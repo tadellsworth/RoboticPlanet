@@ -38,9 +38,10 @@ const RHL = { on: '', of: null, data: null, at: -99, pick: false, arrows: [], to
 
 function rhlKind(k) { return RHL_KINDS.find((d) => d.k === k) || null; }
 
-/** Each tile of kind `d` on this map that the player can see: calls f(t, amount). */
+/** Each tile of kind `d` that the player can see, on the level in view (caves under the map: those it knows): calls f(t, amount). */
 function rhlEach(d, f) {
-  const N = S.W * S.H;
+  const N = S.W * S.H, below = ugOn();
+  if (below) { if (d.res) for (let t = N; t < S.res.length; t++) if (S.res[t] === d.res && S.amt[t] > 0 && ugKnownAt(t % S.W, (t / S.W) | 0)) f(t, S.amt[t]); return; }
   if (d.res) { for (let t = 0; t < N; t++) if (S.res[t] === d.res && S.amt[t] > 0) f(t, S.amt[t]); }
   else if (d.fert) { if (S.fert) for (let t = 0; t < N; t++) if (S.fert[t] && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]) f(t, 1); }
   else if (d.scrap) { for (const s of S.scrap || []) if (s && s.n > 0) { const i = Math.floor(s.x), j = Math.floor(s.y); if (inMap(i, j)) f(tIdx(i, j), s.n); } }
@@ -60,7 +61,7 @@ function rhlTotals() {
 
 /** The picked kind's fields: tiles within 2 of each other grouped; each with its middle, box, amount and whose land it is on. */
 function rhlGroup(d) {
-  const W = S.W, H = S.H, amt = new Map();
+  const W = S.W, H = mapRows(), amt = new Map();
   rhlEach(d, (t, a) => amt.set(t, (amt.get(t) || 0) + a));
   const seen = new Set(), fields = [], foeT = new Set();
   for (const t0 of amt.keys()) {
@@ -147,6 +148,7 @@ function rhlMini(ctx, sx, sy) {
   if (!D || !d) return;
   ctx.save();
   ctx.fillStyle = 'rgba(4,6,10,0.62)'; ctx.fillRect(0, 0, MM.w, MM.h);
+  if (ugOn()) ctx.translate(0, -S.ug.k * sy);
   const W = S.W, s = Math.max(2.2, sx * 1.7), pulse = LESS_MOTION && LESS_MOTION.matches ? 0.75 : 0.55 + 0.45 * Math.sin(R.time * 4);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
   for (const F of D.fields) for (const t of F.tiles) ctx.fillRect(((t % W) + 0.5) * sx - s / 2 - 0.6, (((t / W) | 0) + 0.5) * sy - s / 2 - 0.6, s + 1.2, s + 1.2);
@@ -166,6 +168,7 @@ function rhlMiniField(x, y) {
   const D = RHL.on ? rhlData() : null;
   if (!D || !MM.w) return null;
   const sx = MM.w / S.W, sy = MM.h / S.H;
+  if (ugOn()) y += S.ug.k * sy;
   let best = null, bd = 64; // (8 px)
   for (const F of D.fields) {
     const dx = Math.max(F.x0 * sx - x, 0, x - (F.x1 + 1) * sx), dy = Math.max(F.y0 * sy - y, 0, y - (F.y1 + 1) * sy), dd = dx * dx + dy * dy;

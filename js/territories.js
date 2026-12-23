@@ -367,7 +367,7 @@ function ttyWeak(s) {
  * Supply lines (part of Territories since Dec 23 2026, a switch before that; S.terr.sup; in a game without it nothing here runs). A territory is
  * supplied while an unbroken chain of its side's territories leads from it to a Command Base of that side: over land (a
  * border a robot can cross on foot, as the ground is now: supLand; or a Ropeway, Viaduct or Tunnel of its own across it), by
- * a sea lane between two of its Ports (supLanes), or by an Airship line. The territory a Command Base stands in passes
+ * a sea lane between two of its Ports (supLanes), by an Airship line, or through its caves (supCaves). The territory a Command Base stands in passes
  * supply on whoever holds it: one loss at home doesn't put everything out. With the chain broken it is out of supply
  * SUP.warn s later: it pays nothing and its side's army robots there fire at SUP.slow of their speed; at SUP.count s it
  * no longer counts toward winning. Linked again, all of it is back at once. No robot loses health for it.
@@ -376,7 +376,7 @@ function ttyWeak(s) {
  *
  * State: S.terr.sup = { b: the lanes with an enemy Destroyer in them [[Port id, Port id, seconds, its id], ...] }, and on each
  * mast s (seconds since its chain broke, 0 supplied), up (the mast its supply comes through: its id, -1 the Command Base's
- * own territory, 0 never linked) and uk (how: 1 land, 2 sea, 3 air), wy (why it broke: supWhy), sa (last word of it).
+ * own territory, 0 never linked) and uk (how: 1 land, 2 sea, 3 air, 4 through caves), wy (why it broke: supWhy), sa (last word of it).
  */
 const SUP = { warn: 30, count: 150, slow: 0.5, sit: 8, lane: 2.5, guard: 4, again: 45 };
 
@@ -433,13 +433,75 @@ function supShip(s, l, ships) {
 /** Is lane l blocked (S.terr.sup.b)? Its entry there, or null. */
 function supCut(l) { const e = S.terr.sup.b.find((q) => q[0] === l.a.id && q[1] === l.b.id); return e && e[2] >= SUP.sit ? e : null; }
 
+/** Is tunnel T, into a cave, a way of the side's (mine(p): is colony p of it): its own and open, or a natural opening it holds the ground at the lower end of or has its own road or track through? */
+function supCaveWay(T, mine) {
+  if (!tunOpen(T)) return false;
+  if (!T.nat) return mine(tunEnd(T, 0).owner) && mine(tunEnd(T, 1).owner);
+  const a = T.p[0], b = T.p[T.p.length - 1];
+  return mine(S.owner[b]) || mine(natRail(T)) || !!(S.road[a] && S.road[b] && mine(wayOwner(a)) && mine(wayOwner(b)));
+}
+/**
+ * Through the caves (UG, js/caves.js): the ways of a side down into them and up again. mine(p): is colony p of the side? Every open tunnel of
+ * its own with an end in a cave is one; a natural opening is one only while the side holds the ground at its lower end, or has road or track of
+ * its own through it (it is anyone's to walk through). Ways into the same cave are joined across its floor. put(i, j, cost, way) for each two
+ * territories (indexes) a way comes up in: cost from mast to mast by the length of the way, `way` its tiles (each tunnel's two ends, in order).
+ */
+function supCaves(mine, put) {
+  if (!S.ug || !S.tunnels) return;
+  const W = S.W, M = S.terr.m, map = ttyMap(), E = []; // (the ends: { t, o: its tunnel's other end (index), c: the cave it is in (0: up on the surface), l: the tunnel's length })
+  for (const T of S.tunnels) {
+    if (!tunCave(T) || !supCaveWay(T, mine)) continue;
+    const a = T.p[0], b = T.p[T.p.length - 1], l = tunLen(T), n = E.length, ca = ugCaveAt(a), cb = ugCaveAt(b);
+    E.push({ t: a, o: n + 1, c: ca ? ca.id : 0, l }, { t: b, o: n, c: cb ? cb.id : 0, l });
+  }
+  const n = E.length, D = (x, y, t) => dist(x, y, t % W, (t / W) | 0);
+  for (let s = 0; s < n; s++) {
+    if (E[s].c) continue;
+    // (the nearest way from this end to every other: through tunnels, and over the floor from one to the next)
+    const d = new Float64Array(n).fill(Infinity), up = new Int16Array(n).fill(-1), done = new Uint8Array(n);
+    d[s] = 0;
+    for (;;) {
+      let k = -1;
+      for (let j = 0; j < n; j++) if (!done[j] && d[j] < Infinity && (k < 0 || d[j] < d[k])) k = j;
+      if (k < 0) break;
+      done[k] = 1;
+      const e = E[k], go = (j, c) => { if (!done[j] && d[k] + c < d[j]) { d[j] = d[k] + c; up[j] = k; } };
+      go(e.o, e.l);
+      if (e.c) for (let j = 0; j < n; j++) if (j !== k && E[j].c === e.c) go(j, D(e.t % W, (e.t / W) | 0, E[j].t));
+    }
+    const i = map[E[s].t];
+    for (let e = s + 1; e < n; e++) {
+      const j = E[e].c || !(d[e] < Infinity) ? i : map[E[e].t];
+      if (j === i) continue;
+      const way = [];
+      for (let k = e; k >= 0; k = up[k]) way.unshift(E[k].t);
+      put(i, j, D(M[i].x, M[i].y, E[s].t) + d[e] + D(M[j].x, M[j].y, E[e].t), way);
+    }
+  }
+}
+/** Where side s's way through the caves between territories i and j (indexes) is cut: the end of one of its tunnels into a cave that is sealed or whose bore has caved in, or the foot of a natural opening it no longer holds, nearest the two; or null. */
+function supCaveCut(s, i, j) {
+  const W = S.W, M = S.terr.m;
+  let best = null, bd = Infinity;
+  for (const T of S.tunnels || []) {
+    if (!tunCave(T) || !T.op || (T.nat ? supCaveWay(T, (p) => p >= 0 && teamOf(p) === s) : teamOf(T.o) !== s || tunOpen(T))) continue;
+    for (const k of T.nat ? [1] : [0, 1]) {
+      const t = k ? T.p[T.p.length - 1] : T.p[0], x = t % W, y = (t / W) | 0;
+      if (!T.nat && tunEnd(T, k) && !(T.cv && T.cv.length)) continue;
+      const d = Math.min(ugD(x, y, M[i].x, M[i].y), ugD(x, y, M[j].x, M[j].y));
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+  }
+  return best;
+}
+
 /**
  * Side s's supply as things stand (worked out afresh): { s, n, own (1: it passes supply), src (its Command Bases' territories), w (what a step
- * between two costs: tiles, or Infinity), k (how: 1 land, 2 sea, 3 air), lanes, d (how far each is from a Command Base, Infinity: not
+ * between two costs: tiles, or Infinity), k (how: 1 land, 2 sea, 3 air, 4 through caves), lanes, ug (the ways through caves used: { i, j, way }), d (how far each is from a Command Base, Infinity: not
  * linked), up (the one it comes through: index, -1 none) }. `L` the land borders, if at hand.
  */
 function supGraph(s, L) {
-  const M = S.terr.m, n = M.length, own = new Uint8Array(n), src = [], w = new Float64Array(n * n).fill(Infinity), k = new Uint8Array(n * n), map = ttyMap(), G = { s, n, own, src, w, k, lanes: null };
+  const M = S.terr.m, n = M.length, own = new Uint8Array(n), src = [], w = new Float64Array(n * n).fill(Infinity), k = new Uint8Array(n * n), map = ttyMap(), G = { s, n, own, src, w, k, lanes: null, ug: [] };
   const mine = (p) => p >= 0 && teamOf(p) === s;
   M.forEach((m, i) => { own[i] = mine(m.o) ? 1 : 0; });
   for (const P of S.players) { if (P.out || P.absent || isWild(P.id) || !mine(P.id)) continue; const B = getE(P.lander); if (B && !B.dead && B.owner === P.id) { const i = map[tIdx(B.x, B.y)]; if (!src.includes(i)) src.push(i); } }
@@ -449,7 +511,8 @@ function supGraph(s, L) {
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L[i * n + j]) put(i, j, 1, D(i, j));
   const over = (t, u) => { if (u >= 0 && map[t] !== map[u]) put(map[t], map[u], 1, D(map[t], map[u]) + 2); };
   for (const b of S.buildings) if (!b.dead && b.built && b.link && mine(b.owner)) { const t = tIdx(b.x, b.y); over(t, b.type === 'viaduct' ? viaLink(t) : b.type === 'ropeway' ? ropeLink(t) : -1); }
-  if (S.tunnels) for (const T of S.tunnels) { const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); }
+  if (S.tunnels) for (const T of S.tunnels) { if (tunCave(T)) continue; const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); } // (not one into a cave: the caves lie in no territory; supCaves)
+  if (S.ug) supCaves(mine, (i, j, c, way) => { if (c < w[i * n + j]) { put(i, j, 4, c); G.ug = G.ug.filter((q) => !((q.i === i && q.j === j) || (q.i === j && q.j === i))); G.ug.push({ i, j, way }); } });
   for (const [id, u] of airLines()) { const b = getE(id); if (b && mine(b.owner)) { const t = tIdx(b.x, b.y); put(map[t], map[u], 3, D(map[t], map[u]) * 1.5 + 15); } }
   G.lanes = supLanes(s, own);
   for (const l of G.lanes) if (!supCut(l)) put(l.i, l.j, 2, D(l.i, l.j) * 1.5 + 10);
@@ -505,7 +568,7 @@ function supRate(u) {
 /**
  * Why mast m's chain is broken: back along the way its supply came, the first thing missing. [what, the mast there (id), the colony that did it
  * (-1), x, y (where to look)]: 1 a territory lost, 2 its sea lane blocked, 3 a Port at an end of it gone, 4 the Airship
- * line stopped, 5 the crossing gone (a bridge, a tunnel), 6 never linked, 7 the Command Base gone.
+ * line stopped, 5 the crossing gone (a bridge, a tunnel), 6 never linked, 7 the Command Base gone, 8 the way through the caves cut.
  */
 function supWhy(m, G) {
   const M = S.terr.m, n = G.n;
@@ -515,6 +578,7 @@ function supWhy(m, G) {
     const q = M[c.up - 1], i = c.id - 1, j = q.id - 1;
     if (!G.own[j]) return [1, q.id, q.o, q.x, q.y];
     if (!(G.w[i * n + j] < Infinity)) {
+      if (c.uk === 4) { const at = supCaveCut(G.s, i, j) || [q.x, q.y]; return [8, q.id, -1, at[0], at[1]]; }
       if (c.uk !== 2) return [c.uk === 3 ? 4 : 5, q.id, -1, q.x, q.y];
       for (const l of G.lanes) if ((l.i === i && l.j === j) || (l.i === j && l.j === i)) { const e = supCut(l), u = e && getE(e[3]); if (u) return [2, q.id, u.owner, Math.floor(u.x), Math.floor(u.y)]; }
       return [3, q.id, -1, q.x, q.y];
@@ -527,7 +591,7 @@ function supWhy(m, G) {
 function supBecause(w) {
   const q = ttyName(S.terr.m[w[1] - 1]);
   return w[0] === 1 ? `${q} was lost` : w[0] === 2 ? `an enemy Destroyer blocks the sea lane to ${q}` : w[0] === 3 ? `the sea lane to ${q} lost a Port` : w[0] === 4 ? `the Airship line to ${q} stopped`
-    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : 'no unbroken line leads to a Command Base';
+    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : w[0] === 8 ? `the way through the caves to ${q} is cut` : 'no unbroken line leads to a Command Base';
 }
 /** Territories by name: 'Long Acre', 'Long Acre and Ring View', 'Long Acre, Ring View and 3 more'. */
 function supNames(l) { const n = l.map(ttyName); return n.length < 2 ? n[0] || '' : n.length < 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`; }
@@ -584,21 +648,21 @@ function supLanesOf(s) {
 /** Mast m changed hands: its supply starts afresh. */
 function supNew(m) { m.s = 0; m.up = 0; m.uk = 0; delete m.wy; delete m.sa; }
 
-/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile some mast's. */
-function ttyCheckSave(o, bad) {
+/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile of the surface (`rows` high) some mast's. */
+function ttyCheckSave(o, bad, rows) {
   const T = o.terr, obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = Number.isInteger, fin = Number.isFinite, who = (v) => int(v) && v >= -1 && v < o.players.length;
   if (!obj(T) || !Array.isArray(T.m) || !T.m.length || T.m.length > 64 || !Array.isArray(T.map) || !Array.isArray(T.clk) || T.clk.length !== o.players.length) bad();
-  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < o.H && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
-  if (T.map.length % 2 || T.map.length > 2 * o.W * o.H || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
+  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < rows && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
+  if (T.map.length % 2 || T.map.length > 2 * o.W * rows || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
   if (T.sup != null) {
     const id = (v) => int(v) && v > 0;
     if (!obj(T.sup) || !Array.isArray(T.sup.b) || T.sup.b.length > 4096 || !T.sup.b.every((e) => Array.isArray(e) && e.length === 4 && id(e[0]) && id(e[1]) && int(e[2]) && e[2] >= 0 && id(e[3]))) bad();
-    if (!T.m.every((m) => (m.s === undefined || (int(m.s) && m.s >= 0)) && (m.up === undefined || (int(m.up) && m.up >= -1 && m.up <= T.m.length)) && (m.uk === undefined || (int(m.uk) && m.uk >= 0 && m.uk <= 3)) && (m.sa === undefined || fin(m.sa)) &&
+    if (!T.m.every((m) => (m.s === undefined || (int(m.s) && m.s >= 0)) && (m.up === undefined || (int(m.up) && m.up >= -1 && m.up <= T.m.length)) && (m.uk === undefined || (int(m.uk) && m.uk >= 0 && m.uk <= 4)) && (m.sa === undefined || fin(m.sa)) &&
       (m.wy === undefined || (Array.isArray(m.wy) && m.wy.length === 5 && m.wy.every(int) && m.wy[1] >= 1 && m.wy[1] <= T.m.length && m.wy[2] >= -1 && m.wy[2] < o.players.length)))) bad();
   } else if (T.m.some((m) => m.s !== undefined)) bad();
   let n = 0;
   for (let k = 0; k < T.map.length; k += 2) n += T.map[k];
-  if (n !== o.W * o.H || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
+  if (n !== o.W * rows || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
   for (const P of o.players) if (P.tty != null && !(obj(P.tty) && Array.isArray(P.tty.b) && P.tty.b.length <= 64 && P.tty.b.every((b) => obj(b) && int(b.m) && b.m >= 1 && b.m <= T.m.length && int(b.rid) && fin(b.t)))) bad();
 }
 /** The fingerprint's share (hashState): int and num are its own. */

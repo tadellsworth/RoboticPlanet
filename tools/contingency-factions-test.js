@@ -129,6 +129,7 @@ function rules() {
 
   // campaigns from before the factions, and broken files
   const was = old('contingency-campaign-before-factions'), O = contLoad(was);
+  ok(/VERMILION/.test(was) && O && !/VERMILION/.test(JSON.stringify(O)) && /RUBICON/.test(JSON.stringify(O.reports)), 'a campaign from before the red callsign was RUBICON reads RUBICON in its reports');
   ok(!!O && !O.sides[0].file, 'a campaign saved before the factions loads');
   ok(contWaiting(O, 0).join() === '0,1', 'at T+14 its first two orders are open to pick', contWaiting(O, 0));
   contKeepOrder(O, 0, 'foundries'); contEndTurn(O);

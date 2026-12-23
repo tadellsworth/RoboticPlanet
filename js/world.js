@@ -9,7 +9,41 @@
 let S = null;
 
 function tIdx(i, j) { return j * S.W + i; }
-function inMap(i, j) { return i >= 0 && j >= 0 && i < S.W && j < S.H; }
+function inMap(i, j) { return i >= 0 && j >= 0 && i < S.W && j < (S.ug ? S.ug.rows : S.H); }
+/*
+ * Caves under the map (S.ug: js/caves.js, UG in js/defs.js). The grid has more rows then: the surface's own (0 to S.H - 1,
+ * as in any game), UG.gap rows of solid rock, and the caves', each cave tile S.ug.k rows below the surface tile it lies
+ * under. S.H stays the surface's height: what asks for the map's edge, its middle or its whole ground means the surface.
+ * mapRows() is the whole grid's height, for whatever keeps an array of tiles or works round something that may stand in a cave.
+ */
+/** Rows of the whole grid: the surface's, and the caves' below them. */
+function mapRows() { return S.ug ? S.ug.rows : S.H; }
+/** Is row (or height) y down in the caves' rows? */
+function ugRow(y) { return !!S.ug && y >= S.H; }
+/** Are heights y1 and y2 on the same level (both on the surface, or both underground)? */
+function ugSame(y1, y2) { return !S.ug || (y1 >= S.H) === (y2 >= S.H); }
+/** Height y as it lies on the plan of the surface (a cave's, the surface's right above it). */
+function ugFlat(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
+/**
+ * How far apart two points are for choosing the nearest of several (a store, a charger, who goes): as ever on one level; from one
+ * level to the other as on the plan, the way there being a tunnel, and UG.cross tiles more. ugD2 is its square. (Ranges, sight
+ * and claims keep to dist2: there the levels are far apart, as they lie in the grid.)
+ */
+function ugD(ax, ay, bx, by) {
+  const dx = ax - bx;
+  if (!S.ug || (ay >= S.H) === (by >= S.H)) { const dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
+  const dy = ugFlat(ay) - ugFlat(by);
+  return Math.sqrt(dx * dx + dy * dy) + UG.cross;
+}
+function ugD2(ax, ay, bx, by) {
+  if (!S.ug || (ay >= S.H) === (by >= S.H)) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+  const d = ugD(ax, ay, bx, by);
+  return d * d;
+}
+/** The same along the grid (steps across and down). */
+function ugMan(ax, ay, bx, by) { return !S.ug || (ay >= S.H) === (by >= S.H) ? Math.abs(ax - bx) + Math.abs(ay - by) : Math.abs(ax - bx) + Math.abs(ugFlat(ay) - ugFlat(by)) + UG.cross; }
+/** Tile t's place on the plan of the surface: itself, or for a cave tile the surface tile right above it. */
+function ugFold(t) { return S.ug && t >= S.H * S.W ? t - S.ug.k * S.W : t; }
 function getE(id) { return id ? S.byId.get(id) || null : null; }
 
 /* ------------------------------------------------------------------ map generation */
@@ -4342,7 +4376,7 @@ function rockFace(t) {
 function rockFacesIn(cx, cy, radius) {
   const zone = S.zone[tIdx(cx, cy)], r2 = radius * radius + 0.3;
   let n = 0;
-  for (let j = Math.max(0, cy - radius); j <= Math.min(S.H - 1, cy + radius); j++) {
+  for (let j = Math.max(0, cy - radius); j <= Math.min(mapRows() - 1, cy + radius); j++) {
     for (let i = Math.max(0, cx - radius); i <= Math.min(S.W - 1, cx + radius); i++) {
       const t = j * S.W + i;
       if (dist2(i, j, cx, cy) <= r2 && S.zone[t] === zone && rockFace(t)) n++;
@@ -4379,6 +4413,7 @@ function richRes(t) {
  * map to settle at your own pace). opts.difficulty applies to versus only.
  */
 function newGame(opts) {
+  DANGER.on = true; // (a new game being laid out: dangerMap in js/sim.js)
   // A co-op scenario (opts.scen: { id }, see js/scenarios.js): its own map, players, rival and rules, whatever else the options say.
   if (opts.scen && typeof scenOpts === 'function') opts = scenOpts(opts);
   // Horde (opts.horde: { level, goal }, see HORDE): a Colony game on Long haul against the waves from the Maw.
@@ -4583,10 +4618,12 @@ function newGame(opts) {
   if (S.terr) for (const m of S.terr.m) S.decor[tIdx(m.x, m.y)] = 0; // (nor on a territory's relay mast)
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
+  if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
   if (tip && L0) postMsg(ME, tip, L0.x, L0.y, 'info');
+  DANGER.on = false;
   return S;
 }
 
@@ -4728,6 +4765,7 @@ function viewBiome() { return S && S.region && typeof R === 'object' && R.world 
  * land's), the second biome's where a map with two has it, or the game's own. The one way for the rules to ask.
  */
 function biomeAt(t) {
+  if (S && S.ug) t = ugFold(t); // (in a cave: that of the ground above)
   if (S && S.region) return BIOME_ORDER[S.region[t] & 31] || biome();
   const b2 = S && S.settings && S.settings.biome2;
   if (!b2) return biome();
@@ -4801,6 +4839,7 @@ function worldBan(type, t) {
   if (BDEFS[type] && BDEFS[type].t2) {
     if (biome() === 'lunar') return 'Nothing grows on Argos: there is no air or water here for soil, groves or irrigation.';
     if (hollowOn()) return 'Nothing grows in the Hollow: no light reaches the cavern floor.';
+    if (S && S.ug && t !== undefined) { const w = caveBan('grower', t); if (w) return w; }
     if (BDEFS[type].wpump && biome() === 'volcanic') return 'No Water Pump in the Cinderlands: its lakes are lava.';
     if (S && S.caves && t !== undefined) { const w = caveBan('grower', t); if (w) return w; }
   }
@@ -4811,6 +4850,7 @@ function worldBan(type, t) {
   if (BDEFS[type] && BDEFS[type].rsv && biome() === 'lunar') return 'No Reservoir on Argos: there is no air here to condense water from.';
   if (BDEFS[type] && BDEFS[type].lvl && biome() === 'lunar') return 'No Leveller on Argos: the moon was never on the settlement plan.';
   if (BDEFS[type] && (BDEFS[type].rsv || BDEFS[type].lvl) && hollowOn()) return `No ${BDEFS[type].name} in the Hollow: the settlement plan never reached the caverns.`;
+  if (S && S.ug && t !== undefined) { const w = caveBan(type, t); if (w) return w; } // (the caves under the map: what the roof rules out)
   if (S && S.caves) { // (Hollowgate: the Pathfinder never mapped the caves, so no Trade Posts anywhere; and what the roof rules out, tile by tile)
     if (BDEFS[type] && BDEFS[type].terminal) return 'No Trade Posts on this map: the Pathfinder never mapped the caves, so there is nowhere to dock a Trade Terminal.';
     return t === undefined ? '' : caveBan(type, t);
@@ -4844,6 +4884,7 @@ function caveBan(type, t) {
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No missiles fly from the caves: the roof is in the way. Build it on the surface.';
   if (d.lance || d.sunder) return 'No line of fire from under the roof: build it on the surface.';
   if (d.atmos || d.gup || d.lift) return 'No sky down here: build it on the surface.';
+  if (S.ug && (d.rsv || d.lvl || d.dome || d.city || d.deepcore || d.sunder || d.mandate)) return `No room for ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name} under the roof: build it on the surface.`;
   return '';
 }
 
@@ -4868,7 +4909,7 @@ function canyonMeadow(t) {
  */
 function makeDecor() {
   const W = S.W, H = S.H, d = new Uint8Array(W * H), sd = S.seed % 100000;
-  const primary = BIOMES[biome()], second = S.cave ? BIOMES.hollow : BIOMES[S.settings?.biome2]; // (Hollowgate: the caves wear the Hollow's plants)
+  const primary = BIOMES[biome()], second = S.caves ? BIOMES.hollow : BIOMES[S.settings?.biome2]; // (Hollowgate: the caves wear the Hollow's plants)
   const canyon = SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon;
   // Sky islands: the canyon floor, sheltered down there, is greener than the mesas.
   const sky = !!(S.settings && SHAPE_PRESETS[S.settings.shape || 0] && SHAPE_PRESETS[S.settings.shape || 0].sky);
@@ -4876,7 +4917,7 @@ function makeDecor() {
     const t = j * W + i;
     if (S.terrain[t] !== T_GROUND || S.res[t] || S.fert[t] || S.ramp[t] || S.road[t] || S.plan[t] || S.bAt[t] || (S.tidal && S.tidal[t])) continue;
     if (j > 0 && S.terrain[t - W] === T_GROUND && S.elev[t - W] > S.elev[t]) continue; // the foot of a cliff
-    const local = S.region ? BIOMES[worldPlants(i, j)] : second && (S.cave ? S.cave[t] : secondBiomePlant(i, j, S.seed, biomeMixAt(i, j, W, H, S.seed, S.settings.biomeBoundary))) ? second : primary;
+    const local = S.region ? BIOMES[worldPlants(i, j)] : second && (S.caves ? S.cave[t] : secondBiomePlant(i, j, S.seed, biomeMixAt(i, j, W, H, S.seed, S.settings.biomeBoundary))) ? second : primary;
     const dens0 = canyon && canyonMeadow(t) ? Math.max(0.38, local.plants) : local.plants;
     const patch = fbm(i / 5, j / 5, sd + 77, 2), dens = sky && S.elev[t] <= 1 ? Math.max(0.16, dens0 * 2.5) : dens0;
     if (hash2(i, j, sd + 501) > dens * (0.25 + 1.5 * patch)) continue;
@@ -4954,7 +4995,7 @@ function passTile(t, who) {
   if (b.type === 'viaduct') return true;
   if (BDEFS[b.type].pylon) return !!S.road[t];
   if (b.type === 'saphead' || b.type === 'sapexit') return who !== undefined && who === b.owner; // (stage 4: its owner's robots go down and up a sap through it)
-  if (b.type === 'portal') return who === undefined ? !!(b.built && typeof tunAt === 'function' && tunAt(t) && tunRoad(tunAt(t))) : who === b.owner; // (a tunnel's portal: its owner's robots go through; the road network joins through one with road laid inside: TUNNEL)
+  if (b.type === 'portal') return who === undefined ? !!(b.built && typeof tunAt === 'function' && tunAt(t) && tunRoad(tunAt(t))) : who === b.owner || (S.ug && tunCave(tunById(b.tun))); // (a tunnel's portal: its owner's robots go through, anyone's where it leads to a cave; the road network joins through one with road laid inside: TUNNEL)
   return (b.type === 'outpost' || b.type === 'keep' || b.type === 'gate' || b.type === 'ropeway') && (who === undefined || who === b.owner);
 }
 
@@ -5059,7 +5100,7 @@ function computeZones() { S.zone = zoneFill(true); }
  * a Mass Driver's rate asks (walkZones).
  */
 function zoneFill(links) {
-  const N = S.W * S.H, W = S.W, ov = anyOverpass();
+  const N = S.W * mapRows(), W = S.W, ov = anyOverpass();
   const z = new Int32Array(N).fill(-1);
   let next = 0;
   // Straight on from a onto b (b itself, or past the overpass(es) b starts), or -1.
@@ -5086,7 +5127,8 @@ function zoneFill(links) {
         q.push(b);
       }
       // A Ropeway, a Viaduct, a ferry line or an Airship line joins the areas at its two ends, whatever lies between.
-      if (links && S.bAt[a]) for (const r of [ropeLink(a), viaLink(a), ferryLink(a), airLink(a), S.tunnels ? tunLink(a) : -1]) if (r >= 0 && z[r] < 0) { z[r] = next; q.push(r); } // (and an open tunnel: TUNNEL)
+      if (links && S.bAt[a]) { for (const r of [ropeLink(a), viaLink(a), ferryLink(a), airLink(a), S.tunnels ? tunLink(a) : -1]) if (r >= 0 && z[r] < 0) { z[r] = next; q.push(r); } } // (and an open tunnel: TUNNEL)
+      else if (links && S.ug) { const r = ugOpening(a); if (r >= 0 && z[r] < 0) { z[r] = next; q.push(r); } } // (and a natural opening down to a cave)
     }
     next++;
   }
@@ -5183,7 +5225,7 @@ function reachMap(owner) {
   const key = S.territoryVer + ':' + (S.roadVer || 0) + ':' + (S.railVer || 0);
   if (_reach.S !== S || _reach.key !== key) _reach = { S, key, maps: [] };
   if (_reach.maps[owner]) return _reach.maps[owner];
-  const W = S.W, H = S.H, N = W * H, dist = new Uint8Array(N).fill(255), q = [];
+  const W = S.W, H = mapRows(), N = W * H, dist = new Uint8Array(N).fill(255), q = [];
   const seed = (t) => { if (dist[t]) { dist[t] = 0; q.push(t); } };
   for (const b of S.buildings) if (!b.dead && b.owner === owner && b.built && (BDEFS[b.type].mil || civClaims(b) || BDEFS[b.type].terminal)) seed(tIdx(b.x, b.y)); // (a Trade Terminal reaches out though it holds no land)
   for (let t = 0; t < N; t++) if ((S.road[t] || (S.rail && S.rail[t])) && wayOwner(t) === owner) seed(t);
@@ -5266,7 +5308,7 @@ const _walk = { n: 0, seen: null, q: null, gen: 0 };
 function walkRes(cx, cy, radius, type, visit) {
   const start = tIdx(cx, cy), n = reachableRes(cx, cy, radius, type);
   if (!n) return 0;
-  const W = S.W, N = W * S.H, r2 = radius * radius + 0.3;
+  const W = S.W, N = W * mapRows(), r2 = radius * radius + 0.3;
   if (_walk.n !== N) { _walk.n = N; _walk.seen = new Uint32Array(N); _walk.q = new Int32Array(N); _walk.gen = 0; }
   const seen = _walk.seen, q = _walk.q, gen = ++_walk.gen;
   // Breadth first from the building's tile, a ring of steps at a time (straight steps: cliffs block, Ramps join levels).
@@ -5432,8 +5474,7 @@ function civClaims(b) {
  * claim wins within each kind; on an exact tie whoever held the tile keeps it.
  */
 function computeTerritory() {
-  const { W, H } = S;
-  const N = W * H;
+  const W = S.W, H = mapRows(), N = W * H;
   const d = S.players.map(() => new Float32Array(N).fill(Infinity)); // military claims
   const c = S.players.map(() => new Float32Array(N).fill(Infinity)); // the small claims of everything else
   const stamp = (arr, b, r) => {
@@ -5567,7 +5608,7 @@ function computeTerritory() {
  */
 function cityRing(b) {
   const F = BDEFS[b.type].foot, cx = b.x + F / 2 - 0.5, cy = b.y + F / 2 - 0.5, r = CITY.land, r2 = r * r + 0.3, out = [];
-  for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(S.H - 1, Math.ceil(cy + r)); j++) {
+  for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(mapRows() - 1, Math.ceil(cy + r)); j++) {
     for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(S.W - 1, Math.ceil(cx + r)); i++) if (dist2(i, j, cx, cy) <= r2) out.push(j * S.W + i);
   }
   return out;
@@ -5592,7 +5633,7 @@ function cutOff(b) {
 function landShare(p) {
   let land = 0, mine = 0;
   const home = homeZone(p);
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * S.H; t++) { // (the surface: caves under it count for nobody's share)
     if (S.terrain[t] !== T_GROUND || S.zone[t] !== home) continue;
     land++;
     if (S.owner[t] === p) mine++;
@@ -5605,7 +5646,7 @@ function landShare(p) {
 function countResIn(cx, cy, radius, type, matureOnly, zone) {
   let n = 0;
   const r2 = radius * radius + 0.3;
-  for (let j = Math.max(0, cy - radius); j <= Math.min(S.H - 1, cy + radius); j++) {
+  for (let j = Math.max(0, cy - radius); j <= Math.min(mapRows() - 1, cy + radius); j++) {
     for (let i = Math.max(0, cx - radius); i <= Math.min(S.W - 1, cx + radius); i++) {
       const t = j * S.W + i;
       if (zone !== undefined && S.zone[t] !== zone) continue;
@@ -5619,7 +5660,7 @@ function countResIn(cx, cy, radius, type, matureOnly, zone) {
 function fertileIn(cx, cy, radius) {
   let n = 0;
   const r2 = radius * radius + 0.3, zone = S.zone[tIdx(cx, cy)];
-  for (let j = Math.max(0, cy - radius); j <= Math.min(S.H - 1, cy + radius); j++) {
+  for (let j = Math.max(0, cy - radius); j <= Math.min(mapRows() - 1, cy + radius); j++) {
     for (let i = Math.max(0, cx - radius); i <= Math.min(S.W - 1, cx + radius); i++) {
       const t = j * S.W + i;
       if (!cropSoil(t) || S.bAt[t] || S.ramp[t] || S.zone[t] !== zone || (i === cx && j === cy)) continue;
@@ -5645,7 +5686,7 @@ function isWalkable(i, j) {
 const _wb = { seen: null, gen: 0, q: null };
 
 function wouldBlock(t) {
-  const W = S.W, N = S.W * S.H, bAt = S.bAt;
+  const W = S.W, N = S.W * mapRows(), bAt = S.bAt;
   const ends = [];
   for (let k = 0; k < 4; k++) {
     const u = k === 0 ? (t % W > 0 ? t - 1 : -1) : k === 1 ? (t % W < W - 1 ? t + 1 : -1) : k === 2 ? t - W : t + W;
@@ -5801,6 +5842,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
   } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
+  if (S.ug && ugNatAt(t)) return { ok: false, reason: 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
   if (def.refit && !refitOn()) return { ok: false, reason: 'Refits are only with Upgrades on Full (game setup: Upgrades).' };
@@ -5978,12 +6020,12 @@ const LIFT_WRECK_WHY = 'Fallen cable lies here: Haulers cut it up first (it need
 let _lwS = null, _lwV = -1, _lwM = null, _lwN = -1;
 function liftWreckMap() {
   if (!S || !S.scrap || !S.scrap.length) return null;
-  if (_lwS !== S || _lwV !== (S.scrapVer || 0) || !_lwM || _lwN !== S.W * S.H) {
-    _lwS = S; _lwV = S.scrapVer || 0; _lwN = S.W * S.H;
+  if (_lwS !== S || _lwV !== (S.scrapVer || 0) || !_lwM || _lwN !== S.W * mapRows()) {
+    _lwS = S; _lwV = S.scrapVer || 0; _lwN = S.W * mapRows();
     let any = false;
     for (const s of S.scrap) if (s.cb) { any = true; break; }
     if (!any) { _lwM = new Uint8Array(0); return null; }
-    _lwM = new Uint8Array(S.W * S.H);
+    _lwM = new Uint8Array(S.W * mapRows());
     for (const s of S.scrap) if (s.cb) { const i = Math.floor(s.x), j = Math.floor(s.y); if (inMap(i, j)) _lwM[tIdx(i, j)] = 1; }
   }
   return _lwM.length ? _lwM : null;
@@ -6192,8 +6234,8 @@ function navalMap() {
 /** For each tile, how many tiles it is from dry land (0 on land; 8-way steps over water). Kept per game. */
 let _shoreFor = null, _shoreArr = null;
 function shoreDist() {
-  if (_shoreFor === S && _shoreArr && _shoreArr.length === S.W * S.H) return _shoreArr;
-  const W = S.W, H = S.H, N = W * H, d = new Uint8Array(N).fill(255), q = [];
+  if (_shoreFor === S && _shoreArr && _shoreArr.length === S.W * mapRows()) return _shoreArr;
+  const W = S.W, H = mapRows(), N = W * H, d = new Uint8Array(N).fill(255), q = [];
   for (let t = 0; t < N; t++) if (S.terrain[t] !== T_WATER) { d[t] = 0; q.push(t); }
   for (let h = 0; h < q.length; h++) {
     const t = q[h], i = t % W, j = (t / W) | 0;
@@ -6220,8 +6262,8 @@ function bridgeMul(t) {
 /** Bodies of open water: comp[t] (-1 off the water) and each one's size in tiles. Water never changes, so kept per game. */
 let _seaFor = null, _sea = null;
 function seaNet() {
-  if (_seaFor === S && _sea && _sea.comp.length === S.W * S.H) return _sea;
-  const W = S.W, N = W * S.H, comp = new Int32Array(N).fill(-1), size = [];
+  if (_seaFor === S && _sea && _sea.comp.length === S.W * mapRows()) return _sea;
+  const W = S.W, N = W * mapRows(), comp = new Int32Array(N).fill(-1), size = [];
   for (let t = 0; t < N; t++) {
     if (S.terrain[t] !== T_WATER || comp[t] >= 0) continue;
     const c = size.length, q = [t];
@@ -6388,10 +6430,10 @@ function addWayPlan(k, t, p, owe) {
   if (wayPlanBy(k, t, p)) return;
   if (!S[k][t]) { _setWayPlan(k, t, p + 1); if (k === 'plan') setOwe(t, owe ? 1 : 0); return; }
   const xk = PLAN_X[k];
-  if (!S[xk]) S[xk] = new Uint8Array(S.W * S.H);
+  if (!S[xk]) S[xk] = new Uint8Array(S.W * mapRows());
   S[xk][t] |= 1 << p;
   if (k === 'plan') {
-    if (owe) { if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H); S.oweX[t] |= 1 << p; }
+    if (owe) { if (!S.oweX) S.oweX = new Uint8Array(S.W * mapRows()); S.oweX[t] |= 1 << p; }
     S.planVer = (S.planVer || 0) + 1;
   }
 }
@@ -6425,7 +6467,7 @@ function planOwed(t, p) { return S.plan[t] === p + 1 ? !!(S.owe && S.owe[t]) : !
 function setPlanOwe(t, p, v) {
   if (S.plan[t] === p + 1) { setOwe(t, v); return; }
   if (!S.planX || !((S.planX[t] >> p) & 1)) return;
-  if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H);
+  if (!S.oweX) S.oweX = new Uint8Array(S.W * mapRows());
   const was = (S.oweX[t] >> p) & 1;
   if (was === (v ? 1 : 0)) return;
   if (v) S.oweX[t] |= 1 << p; else S.oweX[t] &= ~(1 << p);
@@ -6437,7 +6479,7 @@ function _planLists() {
   if (_plans.of !== S || _plans.ver !== S.planVer) {
     _plans.lists = S.players.map(() => []); _plans.all = S.players.map(() => []);
     const X = S.planX;
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       if (!S.plan[t]) continue;
       _plans.all[S.plan[t] - 1].push(t); if (!(S.owe && S.owe[t])) _plans.lists[S.plan[t] - 1].push(t);
       if (X && X[t]) for (let p = 0; p < _plans.all.length; p++) if ((X[t] >> p) & 1) { _plans.all[p].push(t); if (!(S.oweX && (S.oweX[t] >> p) & 1)) _plans.lists[p].push(t); }
@@ -6504,7 +6546,7 @@ function setPipe(t, v) {
 
 /** Why `owner` can't run pipe over tile t ('' if it can): its own ground, open or carrying a road or track. */
 function pipeBlocked(owner, t) {
-  if (t < 0 || t >= S.W * S.H) return 'That\'s off the map.';
+  if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
   if (scorched(t)) return 'The ground there is still scorched.';
@@ -6569,7 +6611,7 @@ function sideLane(t, u) {
 function topPave() {
   if (S.topPaveCache) return S.topPaveCache;
   let top = 1;
-  for (let t = 0; t < S.W * S.H && top < 3; t++) if (S.road[t] && S.pave[t] > top) top = S.pave[t];
+  for (let t = 0; t < S.W * mapRows() && top < 3; t++) if (S.road[t] && S.pave[t] > top) top = S.pave[t];
   S.topPaveCache = top;
   return top;
 }
@@ -6588,7 +6630,7 @@ function markDirty(i, j) { S.dirtyTiles.push(tIdx(i, j)); }
 
 /** A bridge is drawn as one level span (see deckLevel), so a change at either end repaints all of it. */
 function dirtySpan(t) {
-  const W = S.W, N = W * S.H, seen = new Set(), q = [];
+  const W = S.W, N = W * mapRows(), seen = new Set(), q = [];
   const add = (u) => { if (u >= 0 && u < N && !seen.has(u) && bridgeable(u) && (S.road[u] || (S.rail && S.rail[u]))) { seen.add(u); q.push(u); } };
   const around = (a) => { const i = a % W; add(a); if (i > 0) add(a - 1); if (i < W - 1) add(a + 1); add(a - W); add(a + W); };
   around(t);
@@ -6662,7 +6704,7 @@ function wearRoad(t, u) {
 /** How many of this player's road tiles are marked for asphalt. */
 function roadsMarked(owner) {
   let n = 0;
-  for (let t = 0; t < S.W * S.H; t++) if (S.paveMark[t] && S.road[t] && wayOwner(t) === owner) n++;
+  for (let t = 0; t < S.W * mapRows(); t++) if (S.paveMark[t] && S.road[t] && wayOwner(t) === owner) n++;
   return n;
 }
 
@@ -6686,7 +6728,7 @@ const _xm = { of: null, at: -1, by: [] };
 function expressMarked(owner) {
   if (_xm.of !== S || _xm.at !== (S.tick >> 5)) {
     _xm.of = S; _xm.at = S.tick >> 5; _xm.by = S.players.map(() => false);
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       if (S.paveMark[t] === 2 && S.road[t]) { const o = wayOwner(t); if (o >= 0) _xm.by[o] = true; }
       else if (S.xdir && S.xdir[t] && S.plan[t]) _xm.by[S.plan[t] - 1] = true;
     }
@@ -6731,7 +6773,7 @@ function roadNet(who) {
   const own = who !== undefined && who !== null && who >= 0;
   let rn = _rn;
   if (own) rn = _rnBy[who] || (_rnBy[who] = { ver: -1, of: null, comp: null, compT: null, junc: null, bnet: new Map(), bnetT: new Map() });
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (rn.of === S && rn.ver === (S.roadVer || 0) && rn.comp && rn.comp.length === N) return rn;
   const rl = own ? (t) => roadLikeFor(t, who) : roadLike;
   const W = S.W;
@@ -6777,6 +6819,12 @@ function roadNet(who) {
     parent[find(parent, comp[t])] = find(parent, comp[o]);
     if (b.type !== 'ropeway') parentT[find(parentT, compT[t])] = find(parentT, compT[o]); // (a Viaduct, or a tunnel with road laid through it: TUNNEL)
   }
+  // (a natural opening down to a cave with road up to it at both ends: anyone's)
+  if (S.ug) for (const T of S.tunnels || []) if (T.nat && comp[T.p[0]] >= 0 && comp[T.p[T.p.length - 1]] >= 0) {
+    const t = T.p[0], o = T.p[T.p.length - 1];
+    parent[find(parent, comp[t])] = find(parent, comp[o]);
+    parentT[find(parentT, compT[t])] = find(parentT, compT[o]);
+  }
   const base = own ? (who + 1) * RN_SPAN : 0;
   for (let t = 0; t < N; t++) if (comp[t] >= 0) { comp[t] = find(parent, comp[t]) + base; compT[t] = find(parentT, compT[t]) + base; }
   for (let k = 0; k < ovs.length; k++) { compV[k] = find(parent, compV[k]) + base; compVT[k] = find(parentT, compVT[k]) + base; }
@@ -6818,7 +6866,7 @@ function isCrossing(t) { return roadNet().junc[t] === 4; }
  * tile past them, or -1 at the map's edge. Nobody turns on an overpass (see findPath).
  */
 function overHop(a, b) {
-  const d = b - a, W = S.W, N = W * S.H;
+  const d = b - a, W = S.W, N = W * mapRows();
   let t = b;
   while (S.over[t]) {
     const i = t % W;
@@ -6978,7 +7026,7 @@ function onHomeGroup(b) {
 /** Tiles next to the owner's Command Base(s), and the road networks joined to them. */
 function roadGoals(owner, except) {
   const stores = S.buildings.filter((s) => !s.dead && s.owner === owner && s.built && s.type === 'lander' && s !== except);
-  const nets = new Set(), next = new Uint8Array(S.W * S.H);
+  const nets = new Set(), next = new Uint8Array(S.W * mapRows());
   for (const s of stores) {
     for (const c of buildingNets(s)) nets.add(c);
     const st = tIdx(s.x, s.y);
@@ -7019,9 +7067,9 @@ function roadNestAvoid(owner) {
   for (const b of S.buildings) {
     if (b.dead || !isNestB(b)) continue;
     const cx = b.x + 0.5, cy = b.y + 0.5;
-    for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(S.H - 1, Math.floor(cy + R)); j++)
+    for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(mapRows() - 1, Math.floor(cy + R)); j++)
       for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(W - 1, Math.floor(cx + R)); i++)
-        if (dist2(i + 0.5, j + 0.5, cx, cy) <= R * R) (m || (m = new Uint8Array(W * S.H)))[j * W + i] = 1;
+        if (dist2(i + 0.5, j + 0.5, cx, cy) <= R * R) (m || (m = new Uint8Array(W * mapRows())))[j * W + i] = 1;
   }
   return m;
 }
@@ -7031,16 +7079,18 @@ function roadNestAvoid(owner) {
  */
 const ROAD_HOT_AVOID = 40;
 /** What roadSearch asks of each tile (is it road, can it be, what it costs), kept for searches that share it while nothing in the game changes. */
-function roadAsk() { const N = S.W * S.H; return { like: new Uint8Array(N), open: new Uint8Array(N), w: new Float64Array(N).fill(-1) }; }
+function roadAsk() { const N = S.W * mapRows(); return { like: new Uint8Array(N), open: new Uint8Array(N), w: new Float64Array(N).fill(-1) }; }
 function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk()) {
-  const W = S.W, N = S.W * S.H;
+  const W = S.W, N = S.W * mapRows();
   const nestAv = roadNestAvoid(owner), hot = safe ? (t) => paveHot(owner, t) : null;
   const cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-2); // (doubles, like the heap's keys: see the stale test below)
   const heap = new MinHeap();
   for (const t of seeds) { cost[t] = roadWeight(t, owner); prev[t] = -1; heap.push(t, cost[t]); }
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
-  const like0 = (t) => roadLikeFor(t, owner);
-  const open0 = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
+  // (Nor through a foe's portal down to a cave: anyone may walk in there, but no road of ours joins it.)
+  const shut = S.ug ? (t) => S.bAt[t] > 0 && getE(S.bAt[t]).type === 'portal' && getE(S.bAt[t]).owner !== owner : () => false;
+  const like0 = (t) => roadLikeFor(t, owner) && !shut(t);
+  const open0 = (t) => (passTile(t, owner) && !shut(t)) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
   // (Each tile's answers are kept for the run: each is asked from every side, and canRoad's checks are many. 1 yes, 2 no.
   // `ask`: kept from one search to the next as well, see roadAsk.)
   const likeM = ask.like, openM = ask.open, wM = ask.w;
@@ -7080,6 +7130,9 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk())
     // (The Hollow: across one of our Ropeways too, out to a floating Crystal mass, which only a Ropeway or a bridge reaches.)
     const r = rope ? ropeLink(t) : -1;
     if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r, owner); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
+    // (Caves under the map: down one of our tunnels with road in it, or being laid, and down a natural opening.)
+    const q = S.ug ? tunRoadWay(t, owner) : -1;
+    if (q >= 0) { const nc = c + roadWeight(q, owner); if (nc < cost[q]) { cost[q] = nc; prev[q] = t; heap.push(q, nc); } }
   }
   return { cost, prev, end: -1 };
 }
@@ -7109,13 +7162,20 @@ function roadRouteTo(owner, b, join, safe, ask) {
   // (With join, b is a Command Base of ours on roads of its own, a captured one: the way to the others' roads.)
   if (join ? g.stores.some((s) => roadLinked(s, b)) : onHomeNet(b)) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
   const net = roadNet(owner);
-  const res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
+  let res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
+  if (res.end < 0 && !join && S.ug && ugRow(b.y)) { // (down in a cave no road of ours leads out of: to its Rail Station, the trains take it from there)
+    const c = ugCaveAt(tIdx(b.x, b.y)), s = S.buildings.filter((q) => !q.dead && q.built && q !== b && q.owner === owner && BDEFS[q.type].station && !BDEFS[q.type].terminal && ugRow(q.y) && ugCaveAt(tIdx(q.x, q.y)) === c);
+    if (s.some((q) => roadLinked(q, b))) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
+    const at = new Set(); // (beside one, or on road that comes up to one)
+    for (const q of s) { for (const t of roadSides(owner, q.x, q.y)) at.add(t); for (const n of buildingNets(q)) for (const t of ugTiles(c)) if (net.comp[t] === n) at.add(t); }
+    if (at.size) res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => at.has(t), safe, Infinity, ask);
+  }
   if (res.end < 0) return null;
   const out = [];
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
   for (let k = res.end; k >= 0; k = res.prev[k]) {
     if (planBy(k, owner)) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
-    else if (!roadLike(k)) {
+    else if (!roadLike(k) && !(S.ug && tunRoadWay(k, owner) >= 0 && S.bAt[k])) { // (a portal whose tunnel's road is still being laid takes none)
       out.push(k); out.cost += roadTileMul(k, owner);
       const c = roadTileCost(k, owner);
       for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];
@@ -7138,7 +7198,7 @@ function roadRouteTo(owner, b, join, safe, ask) {
 function roadJoinRoute(owner, a, b) {
   const ga = buildingGroups(a), gb = buildingGroups(b);
   if (ga.some((c) => gb.indexOf(c) >= 0)) return { tiles: [], add: [], ramps: [], cost: {}, planned: 0, joined: true };
-  const net = roadNet(owner), W = S.W, N = W * S.H, seeds = [tIdx(a.x, a.y)], goal = new Uint8Array(N);
+  const net = roadNet(owner), W = S.W, N = W * mapRows(), seeds = [tIdx(a.x, a.y)], goal = new Uint8Array(N);
   for (let t = 0; t < N; t++) {
     const c = net.comp[t];
     if (c < 0) continue;
@@ -7232,7 +7292,7 @@ function routeWorks(owner, kind, tiles, has) {
  */
 const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 }, ROUTE_ROAD_RAIL = 6;
 function pathRoute(owner, kind, seeds, goal, have, from) {
-  if (goal < 0 || goal >= S.W * S.H) return { why: 'Outside the map.' };
+  if (goal < 0 || goal >= S.W * mapRows()) return { why: 'Outside the map.' };
   const T = from ? from.to(goal) : routeSearch(owner, kind, seeds, goal, have); // (`from`: a routeFrom of the same, to go on with)
   return T.why ? T : routeFromTree(T, goal, seeds.length);
 }
@@ -7248,7 +7308,7 @@ function routeSearch(owner, kind, seeds, goal, have) { return routeFrom(owner, k
  * whole network) and a goal beside another building take a search of their own.
  */
 function routeFrom(owner, kind, seeds, have) {
-  const W = S.W, N = W * S.H, rail = kind === 'rail';
+  const W = S.W, N = W * mapRows(), rail = kind === 'rail';
   const mine0 = (t) => (have && have(t)) || (rail
     ? (S.rail[t] && wayOwner(t) === owner) || wayPlanBy('railPlan', t, owner)
     : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
@@ -7390,7 +7450,7 @@ function routeFromTree(T, goal, nSeeds) {
 function roadReach(owner, limit) {
   const g = roadGoals(owner, null), net = roadNet(owner), seeds = [];
   // (Not an overpass's own tile: roads leave it only straight on, from the roads either side, which are seeds if joined.)
-  for (let t = 0; t < S.W * S.H; t++) if (((net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t]) && !S.over[t]) seeds.push(t);
+  for (let t = 0; t < S.W * mapRows(); t++) if (((net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t]) && !S.over[t]) seeds.push(t);
   return roadSearch(owner, seeds, null, undefined, limit).cost;
 }
 
@@ -7883,7 +7943,7 @@ function serializeGame() {
   const o = {};
   for (const k in S) {
     if (k === 'byId' || k === 'fx' || k === 'decals' || k === 'msgs' || k === 'dirtyTiles' || k === 'bAt' || k === 'zone') continue;
-    o[k] = k === 'tdel' && S[k] ? sparseOut(S[k]) : TYPED_FIELDS[k] && S[k] ? Array.from(S[k]) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
+    o[k] = k === 'tdel' && S[k] ? sparseOut(S[k]) : TYPED_FIELDS[k] && S[k] ? (S.ug ? ugPack(o, k, S[k]) : Array.from(S[k])) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
   }
   o.exact = SAVE_EXACT;
   return JSON.stringify(o);
@@ -7901,6 +7961,15 @@ function ownKey(table, k) { return typeof k === 'string' && Object.prototype.has
  * show what a save holds as HTML, so a file carrying markup would run it the moment it loaded.
  */
 function checkSave(o) {
+  // (Caves under the map: the grid has more rows than the surface, mapRows, and things may stand in any of them.)
+  if (o && o.ug && Number.isInteger(o.H) && Number.isInteger(o.ug.rows)) {
+    const H = o.H;
+    if (typeof ugCheckSave !== 'function' || !ugUnpack(o) || !ugCheckSave(o)) throw new Error('Unsupported save');
+    o.H = o.ug.rows;
+    try { checkSaveIn(o, H); } finally { o.H = H; }
+  } else { if (o && (o.ug != null || o.ugl != null || o.hubs != null)) throw new Error('Unsupported save'); checkSaveIn(o); }
+}
+function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, with caves under it)
   const bad = () => { throw new Error('Unsupported save'); };
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(o) || o.v !== 1) bad();
@@ -8118,7 +8187,7 @@ function checkSave(o) {
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
   if (o.mn != null || o.ls != null || (o.mur && o.mur.z != null)) { if (typeof skiesCheckSave !== 'function') bad(); skiesCheckSave(o, bad); } // (Moving night and Local storms: js/skies.js)
-  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad); } // (Territories: js/territories.js)
+  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad, high); } // (Territories: js/territories.js; the surface alone is shared out, not the caves under it)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();
     for (const q of o.posts) if (!obj(q) || !Number.isInteger(q.x) || !Number.isInteger(q.y) || q.x < 0 || q.y < 0 || q.x >= o.W || q.y >= o.H ||
@@ -8333,7 +8402,7 @@ function checkSave(o) {
     const st = o.settings;
     if (st.size === PLANETARY_SIZE) {
       const max = SIZE_PRESETS[PLANETARY_SIZE];
-      if (st.players > 2 || o.W * o.H > max.w * max.h) bad();
+      if (st.players > 2 || o.W * high > max.w * max.h) bad();
     }
     if (st.upgrades != null && !UPGRADE_LEVELS.includes(st.upgrades)) bad();
     if (st.biome2 != null && !secondBiomeAllowed(st.biome2, st.biome, st.size, st.shape)) bad();
@@ -8553,15 +8622,15 @@ function checkSave(o) {
   {
     const tile = (t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H, id = (v) => Number.isSafeInteger(v) && v >= 0;
     if (o.tunN != null && !id(o.tunN)) bad();
-    if (o.tunnels != null && !(Array.isArray(o.tunnels) && o.tunnels.length <= 4096 && o.tunnels.every((T) => obj(T) && id(T.id) && owner(T.o) &&
-      Array.isArray(T.p) && T.p.length >= 3 && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
+    if (o.tunnels != null && !(Array.isArray(o.tunnels) && o.tunnels.length <= 4096 && o.tunnels.every((T) => obj(T) && id(T.id) && (owner(T.o) || (T.o === -1 && T.nat === 1)) &&
+      Array.isArray(T.p) && T.p.length >= (T.nat === 1 ? 2 : 3) && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
       Number.isFinite(T.acc) && [0, 1].includes(T.fu) && id(T.a) && id(T.b) && [0, 1].includes(T.op) && Number.isInteger(T.rd) && T.rd >= 0 && T.rd <= T.p.length &&
       Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
       (T.cv == null || (Array.isArray(T.cv) && T.cv.length <= 64 && T.cv.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 1 && c[0] <= c[1] && c[1] < T.p.length))) &&
       obj(T.h) && Object.keys(T.h).every((k) => /^\d+$/.test(k) && Number.isFinite(T.h[k]))))) bad();
     if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p)))) bad();
     for (const u of o.bots) if (['tnI', 'tnF', 'tnR'].some((k) => u[k] != null && !id(u[k])) || ['tnS', 'tnT', 'fuelWait'].some((k) => u[k] != null && !Number.isFinite(u[k])) || (u.tnK != null && u.tnK !== 0 && u.tnK !== 1) || (u.bStat != null && typeof u.bStat !== 'string') ||
-      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && [0, 1, 2].includes(u.task.ph))) ||
+      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && ['up', 'at', 'pd'].every((k) => u.task[k] == null || (u.task[k] === 1 && (o.tunnels || []).some((T) => T.id === u.task.tn))) && (u.task.w == null || Number.isFinite(u.task.w)) && [0, 1, 2].includes(u.task.ph))) ||
       (u.task && u.task.type === 'tunlay' && !(id(u.task.tn) && id(u.task.at) && Number.isFinite(u.task.prog)))) bad();
     for (const b of o.buildings) if ((b.tun != null && !(b.type === 'portal' && id(b.tun))) || (b.end != null && b.end !== 0 && b.end !== 1)) bad();
   }
@@ -8609,6 +8678,7 @@ function deserializeGame(json) {
   const o = JSON.parse(json);
   dropOldGuns(o);
   checkSave(o);
+  const rows = o.ug ? o.ug.rows : o.H; // (every row of the grid: the caves' under the surface's, mapRows)
   const exact = o.exact >= SAVE_EXACT; // (a save made as the game stood: nothing it holds is worked out again, see SAVE_EXACT)
   o.difficulty = o.difficulty || 'normal';
   // A mission saved when missions had three levels (Easy, Normal, Hard): now Settler, Colonist, Commander.
@@ -8618,13 +8688,13 @@ function deserializeGame(json) {
   // Saves from before resources were lowered a notch: the setting that matches the map they were made with.
   if (o.settings && !o.settings.resV) { o.settings.rich = resLevelUp(o.settings.rich); o.settings.resV = RES_V; }
   // Saves from before elevation existed load as flat maps.
-  if (!o.elev) { o.elev = new Array(o.W * o.H).fill(0); o.ramp = new Array(o.W * o.H).fill(0); }
+  if (!o.elev) { o.elev = new Array(o.W * rows).fill(0); o.ramp = new Array(o.W * rows).fill(0); }
   // Saves from before fertile soil and oil existed get them from the map's generator, on tiles
   // that are still free.
   if (!o.fert) {
     let m = null;
     try { m = generateMap(o.seed, o.W, o.H, o.settings); } catch (e) { m = null; }
-    o.fert = new Array(o.W * o.H).fill(0);
+    o.fert = new Array(o.W * rows).fill(0);
     if (m && m.fert.length === o.fert.length) {
       const taken = new Set(o.buildings.map((b) => b.y * o.W + b.x));
       for (let t = 0; t < o.fert.length; t++) {
@@ -8640,21 +8710,21 @@ function deserializeGame(json) {
   else if (!o.oneRoad) o.pave = o.pave.map((v) => (v >= 3 ? 2 : v ? 1 : 0));
   o.oneRoad = true;
   // Saves from before road wear: fresh asphalt, nothing marked, and Roadworks keep paving every road.
-  if (!o.wear) o.wear = new Array(o.W * o.H).fill(0);
-  if (!o.decor) o.decor = new Array(o.W * o.H).fill(0); // saves from before biomes: no plants
-  if (!o.rail) o.rail = new Array(o.W * o.H).fill(0); // saves from before railways
+  if (!o.wear) o.wear = new Array(o.W * rows).fill(0);
+  if (!o.decor) o.decor = new Array(o.W * rows).fill(0); // saves from before biomes: no plants
+  if (!o.rail) o.rail = new Array(o.W * rows).fill(0); // saves from before railways
   // Saves from before plans could wait for goods: everything planned was paid for.
-  if (!o.owe) o.owe = new Array(o.W * o.H).fill(0);
-  if (!o.railPlan) o.railPlan = new Array(o.W * o.H).fill(0);
-  if (!o.pipe) o.pipe = new Array(o.W * o.H).fill(0); // saves from before pipelines
-  if (!o.pipePlan) o.pipePlan = new Array(o.W * o.H).fill(0);
+  if (!o.owe) o.owe = new Array(o.W * rows).fill(0);
+  if (!o.railPlan) o.railPlan = new Array(o.W * rows).fill(0);
+  if (!o.pipe) o.pipe = new Array(o.W * rows).fill(0); // saves from before pipelines
+  if (!o.pipePlan) o.pipePlan = new Array(o.W * rows).fill(0);
   const oldWays = !o.wown; // saves from before roads had an owner of their own: see wayOwnersFromLand
-  if (oldWays) o.wown = new Array(o.W * o.H).fill(-1);
+  if (oldWays) o.wown = new Array(o.W * rows).fill(-1);
   o.pipeVer = (o.pipeVer || 0) + 1;
   o.planQ = o.planQ || [];
   o.junPlan = o.junPlan || {};
-  if (!o.paveMark) { o.paveMark = new Array(o.W * o.H).fill(0); for (const b of o.buildings) if (b.type === 'roadworks' && !b.pmode) b.pmode = 'all'; }
-  if (!o.xdir) o.xdir = new Array(o.W * o.H).fill(0); // saves from before Express lanes: no lane planned
+  if (!o.paveMark) { o.paveMark = new Array(o.W * rows).fill(0); for (const b of o.buildings) if (b.type === 'roadworks' && !b.pmode) b.pmode = 'all'; }
+  if (!o.xdir) o.xdir = new Array(o.W * rows).fill(0); // saves from before Express lanes: no lane planned
   o.lights = o.lights || {};
   o.sig = o.sig || {}; // (saves from before rail Signals: none; the track gets its automatic signals, railBlocks)
   o.over = o.over || {};
@@ -8665,25 +8735,25 @@ function deserializeGame(json) {
   o.drought = o.drought && typeof o.drought === 'object' && !Array.isArray(o.drought) ? o.drought : {}; // (crops under a Storm Front: saves from before it, none)
   o.fires = Array.isArray(o.fires) ? o.fires : [];
   o.wrecks = o.wrecks || []; // (saves from before aircraft wrecks stayed: none)
-  for (const k of SPARSE_LAYERS) o[k] = Array.isArray(o[k]) ? sparseIn(o[k], o.W * o.H) : null; // (War scars: made below for a save from before)
+  for (const k of SPARSE_LAYERS) o[k] = Array.isArray(o[k]) ? sparseIn(o[k], o.W * rows) : null; // (War scars: made below for a save from before)
   if (o.clr) { let n = 0; for (let t = 0; t < o.clr.length; t++) if (o.clr[t]) n++; o.clrN = n; } // (ground marked to clear: counted afresh)
   o.roadVer = (o.roadVer || 0) + 1;
   // (The robots looked at their routes with the roads as they are: routeVer. They'd all look again on the first step
   // after a load, and one that then went another way played on differently from the game saved, Dec 22 2026.)
   for (const u of o.bots) if (u && u.rv >= 0) u.rv += 16777216;
   // Saves from before roads were paved by workers have no planned roads.
-  if (!o.plan) o.plan = new Array(o.W * o.H).fill(0);
+  if (!o.plan) o.plan = new Array(o.W * rows).fill(0);
   o.planVer = (o.planVer || 0) + 1;
   o.paveRes = o.paveRes || {}; // (kept as saved: a loaded game must play on exactly as it was)
-  if (Array.isArray(o.tdel)) { const D = new Uint32Array(o.W * o.H * 4); for (let k = 0; k + 1 < o.tdel.length; k += 2) D[o.tdel[k]] = o.tdel[k + 1]; o.tdel = D; } else o.tdel = null; // (what traffic costs: sparse; a save from before has none, made at 0)
-  if (!o.heat || o.heat.length !== o.W * o.H) o.heat = new Array(o.W * o.H).fill(0); // (saves from before the traffic map was kept)
+  if (Array.isArray(o.tdel)) { const D = new Uint32Array(o.W * rows * 4); for (let k = 0; k + 1 < o.tdel.length; k += 2) D[o.tdel[k]] = o.tdel[k + 1]; o.tdel = D; } else o.tdel = null; // (what traffic costs: sparse; a save from before has none, made at 0)
+  if (!o.heat || o.heat.length !== o.W * rows) o.heat = new Array(o.W * rows).fill(0); // (saves from before the traffic map was kept)
   for (const k in TYPED_FIELDS) o[k] = MAP_LAYERS.includes(k) && !o[k] ? null : TYPED_FIELDS[k].from(o[k]); // (a map's optional layers are null when it has none)
   o.hist = o.hist || newHistory();
   for (const P of o.players) { P.made = P.made || {}; P.madeBots = P.madeBots || {}; P.stats.outposts = P.stats.outposts || 0; P.stats.startBots = P.stats.startBots ?? 18; }
   // Each computer player keeps its own doctrine (saved as `style`); one the game doesn't know (a damaged file) plays as a Steward.
   for (const P of o.players) if (P.style !== undefined && !isDoctrine(P.style)) P.style = 'balanced';
   // A rival's railway (aiRail): its stations, its line's tiles (and where its loops are, Signals still to put up); a damaged one is forgotten.
-  const tileList = (a) => Array.isArray(a) && a.length <= o.W * o.H && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H);
+  const tileList = (a) => Array.isArray(a) && a.length <= o.W * rows && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * rows);
   for (const P of o.players) if (P.rail != null && !(P.rail && typeof P.rail === 'object' && Number.isSafeInteger(P.rail.a) && Number.isSafeInteger(P.rail.b) && tileList(P.rail.line) && (P.rail.sigs == null || tileList(P.rail.sigs)) && (P.rail.at == null || (Array.isArray(P.rail.at) && P.rail.at.every(Number.isFinite))))) P.rail = null;
   for (const P of o.players) if (P.railWait != null && !Number.isFinite(P.railWait)) P.railWait = 0;
   // (and what it saves up for one on Long haul, aiRail: a damaged one is dropped)
@@ -8693,7 +8763,7 @@ function deserializeGame(json) {
   // announce its "first" road or Uplink, or the first nightfall, all over again. (Text only: see loreDue.)
   if (!o.lore || typeof o.lore !== 'object') {
     const L = (o.lore = {}), t = o.time || 0, said = new Set();
-    for (let k = 0; k < o.W * o.H; k++) if (o.road[k] && o.wown && o.wown[k] >= 0) said.add(o.wown[k]);
+    for (let k = 0; k < o.W * rows; k++) if (o.road[k] && o.wown && o.wown[k] >= 0) said.add(o.wown[k]);
     for (const p of said) L[`n.road.${p}`] = t;
     for (const u of o.uplinks || []) if (u.owner >= 0) L[`n.uplink.${u.owner}`] = t;
     if (t > 500) for (const P of o.players) L[`n.night.${P.id}`] = t; // (the first nightfall comes at about 8½ minutes)
@@ -8707,7 +8777,7 @@ function deserializeGame(json) {
   o.liftFalls = o.liftFalls || []; // (saves from before the Orbital Lift: no cable coming down)
   o.sunders = o.sunders || []; // (saves from before the Sundering Ray: no ripples)
   o.rads = o.rads || []; o.ruins = o.ruins || []; // (saves from before radiation: no zones, no ruins)
-  o.bAt = new Int32Array(o.W * o.H);
+  o.bAt = new Int32Array(o.W * rows);
   o.byId = new Map();
   // The rest works on S. A save that fails part-way leaves the game that was running as it was.
   const prev = S;
@@ -8774,7 +8844,7 @@ function tradeFromContracts() {
 
 /** An older save's roads and track: each is owned by whoever holds its land, a bridge out past the border by the land it runs from. */
 function wayOwnersFromLand() {
-  const N = S.W * S.H, q = [];
+  const N = S.W * mapRows(), q = [];
   for (let t = 0; t < N; t++) if ((S.road[t] || S.rail[t]) && S.owner[t] >= 0) { S.wown[t] = S.owner[t]; q.push(t); }
   for (let h = 0; h < q.length; h++) {
     const t = q[h], i = t % S.W;
@@ -8880,7 +8950,7 @@ function stationRail(b) {
 }
 
 /** Is there track on tile (i, j)? (Off the map: no.) */
-function railAt(i, j) { return i >= 0 && j >= 0 && i < S.W && j < S.H && !!S.rail[j * S.W + i]; }
+function railAt(i, j) { return i >= 0 && j >= 0 && i < S.W && j < mapRows() && !!S.rail[j * S.W + i]; }
 /**
  * Double track and passing loops (laid by dragging track beside track): two track tiles side by side don't join when
  * each runs straight on across the way between them (track on both its other sides) and neither line carries straight
@@ -8903,9 +8973,10 @@ function railBeside(a, b, at = railAt) {
 
 /** Track tiles a train can go to from track tile a: its neighbours, and the far end of a Viaduct with track on both ends. */
 function railNbrs(a) {
-  const W = S.W, N = W * S.H, ai = a % W, out = [];
+  const W = S.W, N = W * mapRows(), ai = a % W, out = [];
   for (const b of [ai > 0 ? a - 1 : -1, ai < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && railStep(a, b)) out.push(b);
   if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); if (S.tunnels) { const r = tunRailLink(a); if (r >= 0 && railThru(r)) out.push(r); } } // (and through a tunnel with track laid inside: TUNNEL)
+  else if (S.ug && S.rail && S.rail[a]) { const r = tunRailLink(a); if (r >= 0) out.push(r); } // (down a natural opening with track at both ends: natRail)
   return out;
 }
 
@@ -8954,7 +9025,7 @@ function railGlide(u, ahead) {
 const _rail = { of: null, ver: -1, comp: null };
 /** Connected stretches of track (cached until track changes): comp[t] for every track tile, -1 elsewhere. */
 function railNet() {
-  const N = S.W * S.H, W = S.W;
+  const N = S.W * mapRows(), W = S.W;
   if (_rail.of === S && _rail.ver === (S.railVer || 0) && _rail.comp && _rail.comp.length === N) return _rail;
   const comp = new Int32Array(N).fill(-1);
   let next = 0;
@@ -8998,7 +9069,7 @@ function railLinked(a, b) {
  */
 const _rblk = { of: null, key: '', blk: null, seg: null, pos: null, junc: null, plat: null, segLen: [], tiles: [] };
 function railBlocks() {
-  const W = S.W, N = W * S.H, key = (S.railVer || 0) + ':' + (S.sigVer || 0);
+  const W = S.W, N = W * mapRows(), key = (S.railVer || 0) + ':' + (S.sigVer || 0);
   if (_rblk.of === S && _rblk.key === key && _rblk.blk && _rblk.blk.length === N) return _rblk;
   const blk = new Int32Array(N).fill(-1), seg = new Int32Array(N).fill(-1), pos = new Int32Array(N), junc = new Uint8Array(N), plat = new Uint8Array(N);
   const tiles = [], segLen = [], nb = new Map();
@@ -9090,7 +9161,7 @@ function setRail(t, on, owner) {
  * shore tile (x, y), or water tile (x, y). Null if there is none. A ship tied up starts out at its dock.
  */
 function seaRoute(u, x, y, arrivalComps) {
-  const W = S.W, H = S.H, N = W * H, comp = seaNet().comp;
+  const W = S.W, H = mapRows(), N = W * H, comp = seaNet().comp;
   let starts = [];
   if (u.inside) { const b = getE(u.inside); if (b) starts = portDocks(b.x, b.y); }
   else { const t = tIdx(Math.floor(u.x), Math.floor(u.y)); if (S.terrain[t] === T_WATER) starts = [t]; }
@@ -9139,7 +9210,7 @@ function seaRoute(u, x, y, arrivalComps) {
  * Pass a null danger map to check whether the track would connect with the guns out of the way.
  */
 function railRoute(u, x, y, arrivalComps, danger = dangerMap(u.owner)) {
-  const W = S.W, N = W * S.H, net = railNet().comp;
+  const W = S.W, N = W * mapRows(), net = railNet().comp;
   let starts = [];
   if (u.inside) { const b = getE(u.inside); if (b) starts = railPlatforms(b.x, b.y); }
   else { const t = tIdx(Math.floor(u.x), Math.floor(u.y)); if (railOn(t)) starts = [t]; }

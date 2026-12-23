@@ -48,7 +48,7 @@ function reachHover() {
     const d = dist2(u.x, u.y, w.x, w.y);
     if (d < bd) { bd = d; best = u.id; }
   }
-  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, S.H - 1))]); if (b && !b.dead && b.built && armedBuilding(b)) best = b.id; }
+  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, mapRows() - 1))]); if (b && !b.dead && b.built && armedBuilding(b)) best = b.id; }
   return (POL.hover = best);
 }
 
@@ -157,7 +157,7 @@ function drawGoodsPops(ctx, ox, oy, z) {
 /* ------------------------------------------------------------------ the ? on a panel */
 
 /** Panels that aren't about one building or robot, and the section each opens. */
-const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agroup: 'hs-agroups', cmdnew: 'hs-commander', agsel: 'hs-agroups', post: 'hs-trade', road: 'hs-roads', dam: 'hs-dam', econ: 'hs-economy', pop: 'hs-bots', trains: 'hs-trains', wf: 'hs-workforce', res: 'hs-supply', uplink: 'hs-rivals', soil: 'hs-colony', bridge: 'hs-orbital', green: 'hs-bigprojects' };
+const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agroup: 'hs-agroups', cmdnew: 'hs-commander', agsel: 'hs-agroups', post: 'hs-trade', road: 'hs-roads', dam: 'hs-dam', econ: 'hs-economy', pop: 'hs-bots', trains: 'hs-trains', wf: 'hs-workforce', res: 'hs-supply', uplink: 'hs-rivals', soil: 'hs-colony', bridge: 'hs-orbital', green: 'hs-bigprojects', cave: 'hs-under' };
 /** Where a name's own section isn't the one that names it most. */
 const TOPIC_FIX = {
   lander: 'hs-start', outpost: 'hs-land', foundry: 'hs-bots', worker: 'hs-bots', hauler: 'hs-bots', repair: 'hs-defence', wall: 'hs-defence', gate: 'hs-defence',

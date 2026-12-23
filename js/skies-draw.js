@@ -72,7 +72,7 @@ function skyBack() { if (SKY.mixed) { TOD.state = SKY.st; TOD.active = SKY.activ
 
 /** Once a frame (todFrame): which lights are in view, as strips along the line (each { r0, r1 (mnRaw), st, c }). */
 function skyFrame() {
-  SKY.on = skyMoving(); SKY.mixed = false; SKY.dusk = false; SKY.pools = 0; SKY.segs.length = 0;
+  SKY.on = skyMoving() && !(typeof ugOn === 'function' && ugOn()); SKY.mixed = false; SKY.dusk = false; SKY.pools = 0; SKY.segs.length = 0;
   if (!SKY.on || !S.W || !R.w) return;
   SKY.st = TOD.state; SKY.active = TOD.active;
   const a = viewToWorld(0, 0), b = viewToWorld(R.w, R.h);
