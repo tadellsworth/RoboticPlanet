@@ -7910,6 +7910,8 @@ tools/contingency-mp-test.js Contingency with several people on one globe: the r
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in
                           another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
+tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, a picture from elsewhere or absurd counts
+                           can't run, load or hang in a guest's page (`netTame` in js/net.js; needs no server)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
                           reloaded, leaving and coming back (room), two against two (pairs), brought back another day
                           (again, soon, kept), offers (deals); battles played: against each other, alone,

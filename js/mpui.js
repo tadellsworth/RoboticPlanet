@@ -373,7 +373,7 @@ function mpPlanet(st, places) {
   const pan = $('mp-planet'), known = !!(st && Number.isInteger(st.shape));
   pan.classList.toggle('bare', !known);
   $('mp-sum').hidden = known;
-  mpBackdrop(known && !st.biomeRnd ? st.biome : '');
+  mpBackdrop(known && !st.biomeRnd && Object.hasOwn(BIOMES, st.biome) ? st.biome : '');
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
   $('mp-pl-seed').textContent = `Planet #${st.seed}`;
