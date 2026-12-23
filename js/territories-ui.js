@@ -219,6 +219,10 @@ function supLinesNow() {
       const l = V.get(teamOf(m.o)).lanes.filter((e) => (e.i === m.id - 1 && e.j === q.id - 1) || (e.j === m.id - 1 && e.i === q.id - 1)).sort((a, b) => (supCut(a) ? 1 : 0) - (supCut(b) ? 1 : 0) || a.r.length - b.r.length)[0];
       if (l) { const r = l.r.map(xy); pts = l.i === m.id - 1 ? [at(m), [l.a.x + 0.5, l.a.y + 0.5], ...r, [l.b.x + 0.5, l.b.y + 0.5], at(q)] : [at(m), [l.b.x + 0.5, l.b.y + 0.5], ...r.reverse(), [l.a.x + 0.5, l.a.y + 0.5], at(q)]; }
     }
+    if (m.uk === 4) { // (through the caves: by the ways down and up it takes, as they lie on the plan)
+      const e = V.get(teamOf(m.o)).ug.find((e) => (e.i === m.id - 1 && e.j === q.id - 1) || (e.j === m.id - 1 && e.i === q.id - 1));
+      if (e) { const r = e.way.map((t) => xy(ugFold(t))); pts = e.i === m.id - 1 ? [at(m), ...r, at(q)] : [at(m), ...r.reverse(), at(q)]; }
+    }
     out.push({ m, q, how: m.uk, ok, brk, pts });
   }
   for (const e of S.terr.sup.b) {
@@ -227,13 +231,13 @@ function supLinesNow() {
   }
   return { out, blk };
 }
-/** Draw them: `P` a tile place to the screen, `w` the lines' width. Land a plain line, a sea lane dashes that run toward the far end, an Airship line dots; broken, grey-amber dashes with a gap. */
+/** Draw them: `P` a tile place to the screen, `w` the lines' width. Land a plain line, a sea lane dashes that run toward the far end, an Airship line dots, a way through caves short dashes; broken, grey-amber dashes with a gap. */
 function supDraw(ctx, P, w, mini) {
   const { out, blk } = supLinesNow();
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const l of out) {
     const c = l.ok ? ttyCol(l.m.o) : '#ffb347', p = l.pts.map(P), path = () => { ctx.beginPath(); p.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); };
-    ctx.setLineDash(l.how === 2 ? [w * 2.6, w * 2.2] : l.how === 3 ? [0.01, w * 2.2] : l.ok ? [] : [w * 1.6, w * 2.4]);
+    ctx.setLineDash(l.how === 2 ? [w * 2.6, w * 2.2] : l.how === 3 ? [0.01, w * 2.2] : l.how === 4 && l.ok ? [w * 0.9, w * 1.7] : l.ok ? [] : [w * 1.6, w * 2.4]);
     ctx.lineDashOffset = l.how === 2 && l.ok ? R.time * w * 3 : 0;
     ctx.globalAlpha = l.ok ? 0.8 : 0.5; ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = w + (mini ? 1 : 2.4); path(); ctx.stroke();
     ctx.globalAlpha = l.ok ? 1 : 0.75; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
@@ -267,7 +271,7 @@ function supWord(m) {
 function supCure(m) {
   const w = m.wy, q = ttyName(S.terr.m[w[1] - 1]);
   return w[0] === 1 ? `Take ${q} back, or link it another way.` : w[0] === 2 ? 'Sink or drive off the Destroyer, or bring one of your own beside it. A Coastal Battery on the shore will do it too.' : w[0] === 3 ? 'Build the Port again.' : w[0] === 4 ? 'Get its Airship flying again, or link it another way.'
-    : w[0] === 5 ? 'Build the crossing again.' : 'Take the territories between it and your own, build a Port here to match one of yours on the same water, or run an Airship line.';
+    : w[0] === 5 ? 'Build the crossing again.' : w[0] === 8 ? 'Build the lost Tunnel Portal again, have a Tunneler bore out the cave-in (Bore, then click its portal), or hold the ground below the natural opening.' : 'Take the territories between it and your own, build a Port here to match one of yours on the same water, or run an Airship line.';
 }
 /** The supply part of a mast's panel: [the rows, with their running times; the boxes, written again only when their words change, so a click on Go is never lost]. */
 function supRowsHtml(m, mine, kv) {
@@ -275,7 +279,7 @@ function supRowsHtml(m, mine, kv) {
   const st = supState(m), V = supView(), loss = V.loss(m), n = loss.length, names = esc(supNames(loss));
   let h = '', box = '';
   if (m.o >= 0) {
-    const by = m.up > 0 ? ` through ${esc(ttyName(S.terr.m[m.up - 1]))}${m.uk === 2 ? ', by sea lane' : m.uk === 3 ? ', by Airship line' : ''}` : m.up < 0 ? ': the Command Base stands here' : '';
+    const by = m.up > 0 ? ` through ${esc(ttyName(S.terr.m[m.up - 1]))}${m.uk === 2 ? ', by sea lane' : m.uk === 3 ? ', by Airship line' : m.uk === 4 ? ', through your caves' : ''}` : m.up < 0 ? ': the Command Base stands here' : '';
     h += kv('Supply', st ? `<span class="err">${supWord(m)}</span>` : m.up ? `Supplied${by}` : 'Working it out');
     if (st && m.wy) box += `<div class="sup-why"><span><b>${esc(cap1(supBecause(m.wy)))}.</b>${mine ? ` ${esc(supCure(m))}` : ''}${st > 1 ? ` No pay, and ${mine ? 'your' : 'its holder\'s'} warbots here reload at half speed.` : ''}</span><button class="btn small" data-supgo="${m.wy[3]},${m.wy[4]}">Go</button></div>`;
   }

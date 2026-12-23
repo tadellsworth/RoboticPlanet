@@ -479,6 +479,7 @@ function ugHash(int, num) {
   for (const c of S.ug.c) { int(c.id); int(c.op); int(c.nat); int(c.n); for (const v of c.kn) int(v); }
   for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); }
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'survey') { int(u.id); num(u.task.w); }
+  if (S.hubs) hubHash(int); // (links by rail under way: js/hubs.js)
 }
 /** Is a save's S.ug what this game can run (checkSave)? Its rows, and the caves with their tiles in them. */
 function ugCheckSave(o) {
@@ -489,6 +490,7 @@ function ugCheckSave(o) {
     Array.isArray(c.kn) && c.kn.length === o.players.length && c.kn.every((v) => int(v, 0, 3)) && (c.al == null || (typeof c.al === 'object' && Object.values(c.al).every(Number.isFinite))) && o.cave[(c.y + G.k) * o.W + c.x] === 1)) return false;
   if (o.tunnels != null && Array.isArray(o.tunnels) && !o.tunnels.every((T) => T && (T.cave == null || int(T.cave, 1, G.c.length)))) return false;
   if (Array.isArray(o.bots) && !o.bots.every((u) => !(u && u.task && u.task.type === 'survey') || Number.isFinite(u.task.w))) return false;
+  if ((o.hubs != null || o.hubN != null) && !(typeof hubCheckSave === 'function' && hubCheckSave(o))) return false; // (links by rail under way: js/hubs.js)
   // (rock all round the caves' rows, so nothing looks past the grid's edge)
   const N = o.W * o.H, M = o.W * G.rows;
   if (o.cave.length !== M) return false;

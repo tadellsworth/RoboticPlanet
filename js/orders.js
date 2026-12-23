@@ -459,6 +459,10 @@ const ORDERS = {
   /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'); return !!u && boreStop(u); },
+  /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
+  hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
+  /** Call off link `id` ('' or why not). */
+  hubOff(p, id) { return { why: hubOff(p, id | 0) }; },
   /** The Tunneler drives back through the open tunnel of yours nearest it (within TUNNEL.backNear tiles), to stand by its other portal. */
   tunBack(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? tunBackOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Road or rail laid all through the tunnel whose portal is building `id` (its panel), paid now. */

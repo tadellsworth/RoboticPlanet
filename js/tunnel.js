@@ -146,7 +146,7 @@ function boreTap(i, j) {
   if (on >= 0) {
     act('bore', [u.id, [on]], (r) => {
       if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
-      sfx('order'); toast('The Tunneler drives to that portal and goes on cutting the tunnel.', 'info'); setMode('normal');
+      sfx('order'); toast('The Tunneler goes on with that tunnel.', 'info'); setMode('normal');
     });
     return;
   }

@@ -13,7 +13,7 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 23 2026):**
-1. Cave hubs: caves linked by rail into a supply network under the map (*Caves under the map*, *Next*). The caves themselves are built.
+1. Cave hubs: caves linked by rail into a supply network under the map: the rules are built (Dec 23), the screen for them comes next (*Caves under the map*, *Next*).
 2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
 3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
@@ -54,7 +54,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
-- Caves under the map are in (Dec 23 2026): the hubs and the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
+- Caves under the map are in (Dec 23 2026): the hubs' screen and the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -280,12 +280,13 @@ ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the
 whether the warnings come too often; a rival that would dig for a cave itself (today none does).
 
 **Next (the owner's picks, Dec 22 2026), in this order:**
-- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach; with supply lines on, a route through the caves supplies the front it comes up at.
-  - Works already (tested): Rail Stations, track and Freight Trains in a cave, down through a bored tunnel; tunnels from cave to cave; caves placed in groups of two or three, 4 to 9 tiles apart.
-  - *Track through a natural opening* doesn't: `tunRail` says no for one (`nat`). It needs an owner for the track in it (a tunnel's rail is its owner's, an opening is no one's: take the rail tile's owner at its ends), `tunRailLink`
-    and `tunRailPair` to answer for it when both ends carry track, `railBlocked` to allow track on the two tiles, and a call on whether a train there can be shot at the hole.
-  - *Supply lines through caves:* `supGraph` in `js/territories.js` skips tunnels into caves (`tunCave`), as a cave lies in no territory. What it takes: group a side's caves by its open tunnels, and link every
-    two territories that a way up from one group comes out in, at the length of the way; a portal lost cuts it, as a road's. The lines' drawing then needs a look for a stretch below ground, and natural openings a call: do they count, being anyone's?
+- **Cave hubs: the rules are built (Dec 23 2026), the screen for them is not yet.** `js/hubs.js` (README, *Cave hubs*): `hubPlan` gives the whole plan and price between two places, the order `hubLink` builds it, `hubOff` calls it off,
+  `hubsOf` says how each is getting on. Track down a natural opening and supply lines through caves are in with it.
+  - *Still to do, with the screen:* the **Link by rail** button (on a Rail Station's panel and on held ground in a cave), the plan drawn on both levels with its price before the second click, the refusals with their buttons (`fix`), a list of links under way with Call off;
+    its paragraph in How to play and the guide (they tell only of what works by hand so far), a goal in a mission (after *Hollow Ground*, with two caves), and a line in Recent updates.
+  - *Calls made while building, the owner's to change:* goods short don't stop the order, it builds as they come; the link is done, and leaves the list, once its first train runs; one that breaks later isn't mended by itself, the same order mends it; the first train is part of the price;
+    no Missile or bomb reaches a tunnel from cave to cave (a Grader's Cave in does); a Tunneler can put a lost portal up again from inside.
+  - *To look at after he has played it:* a new cave station goes where it is nearest the mines there and the spot clicked, not where the most Ore is; the train only starts for home with a load worth it, so the first Ore takes two to four minutes; Workers trapped in a sealed cave have no charger.
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.

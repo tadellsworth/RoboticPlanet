@@ -471,6 +471,11 @@ function ugThrough(ctx, ox, oy, z, v0, v1) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     line('rgba(0,0,0,0.75)', 0.86); line('#8a5f36', 0.74); line('#cbbfae', 0.62); line('#85817a', 0.5);
     if (T.rd > 0) { line('#4c5058', 0.38); ctx.setLineDash([z * 0.2, z * 0.18]); ctx.lineCap = 'butt'; line('#ffd36b', 0.03); ctx.setLineDash([]); }
+    if (T.rl > 0) { // track, as far as it is laid: sleepers and two rails
+      const Q = P.slice(0, T.rl >= tunIn(T) ? P.length : Math.min(P.length, T.rl + 1)), way = (s) => { ctx.beginPath(); Q.forEach(([x, y], q) => { const [ax, ay] = Q[Math.max(0, q - 1)], [bx, by] = Q[Math.min(Q.length - 1, q + 1)], l = Math.hypot(bx - ax, by - ay) || 1, X = x - ((by - ay) / l) * s * z, Y = y + ((bx - ax) / l) * s * z; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); };
+      ctx.lineCap = 'butt'; ctx.setLineDash([z * 0.07, z * 0.13]); ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = z * 0.3; way(0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#d3d7dc'; ctx.lineWidth = Math.max(1, z * 0.035); for (const s of [-0.09, 0.09]) { way(s); ctx.stroke(); }
+    }
     ctx.fillStyle = '#ffc06a'; for (let q = 1; q < P.length - 1; q += 2) for (const s of [-1, 1]) { const [ax, ay] = P[q], [bx, by] = P[q + 1], l = Math.hypot(bx - ax, by - ay) || 1; ctx.beginPath(); ctx.arc(ax - ((by - ay) / l) * s * z * 0.31, ay + ((bx - ax) / l) * s * z * 0.31, Math.max(1.2, z * 0.045), 0, 7); ctx.fill(); }
     for (const [x, y, col, big] of tunTraffic(T)) { const r = Math.max(2.5, z * (big ? 0.15 : 0.11)); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r + 1.5, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r, 0, 7); ctx.fill(); }
     const e = T.p[0], ex = e % W, ey = ((e / W) | 0) + ((e / W) | 0 < S.H ? k : 0);

@@ -1306,16 +1306,30 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   (drilled within `UG.hear` 4 tiles, or its natural opening), 3 all of it: it broke in, has a robot inside, heard the drilling and then the way opened, or a robot or building of its own within `UG.see` 14 tiles
   of an end saw traffic go in or out (`ugLearn`, `ugSees`). Below 3 what stands in it is hidden (`ugHides`), from a person and a rival alike.
 - **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
-  (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too, but no track
-  runs down a natural opening. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout.
+  (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too (*Cave hubs* below). One whose
+  far portal is lost is opened again by a Tunneler from inside, or from the open where it stood (`boreResumable`'s `up`, `tunReopen`: a portal's goods, 6 s; whichever end was clicked, from the one it can get to): no Worker may be able to get there. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout; nor into
+  a tunnel from cave to cave (`tunDeep`), which only a Grader's Cave in reaches.
+- **Cave hubs** (Dec 23 2026, the owner's pick; `js/hubs.js`, part of the simulation): caves linked by rail, planned and built with one order. No new building and no new rule for a player to learn: a link is a Bore, Rail Stations, track,
+  track inside the tunnel, a Freight Train and road to the mines round the cave's station, each as it is without it.
+  - *The plan:* `hubPlan(p, from, to)` for two tiles, one of them in a cave at least; it only reads the game (the shape of what it returns is at the top of the file: tiles of the bore, track, ramps, road and stations, portals to mend, the
+    price item by item, what storage lacks, the time, or `why` not in plain words with the button that helps, `fix`). An end is the Rail Station of yours clicked, or one within `HUB.near` 12 tiles of the spot on that level, or a new one there (`hubSpot`: in a cave right
+    beside a mine of yours if it can). The way between them (`hubCross`) is the cheapest of: a tunnel of yours there already (unfinished, caved in or with a portal lost too), a natural opening, or a new Bore, straight where it can be, that comes up within `HUB.leash` 12 tiles of
+    the surface station (24 if there's no room) and never under an enemy gun. Track in the open weighs twice track below. About 20 to 80 ms on small maps, so a screen asks once for each spot, not on every mouse move.
+  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; what stands stays). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
+    a lost Tunneler, a portal shot down, a cave-in or a load from a save needs no rule of its own. Goods short don't stop the order: it takes each as it comes. What it waits for is said once (`HUB_WAIT`), and `hubsOf(p)` gives a screen each link's state. The first train is ordered at the station
+    on the home roads, its parts paid straight from storage. With a train on the line the link is done and leaves the list; one that breaks later is mended by the same order, whose plan is then the repair alone.
+  - *Track through a natural opening:* yours while your own track lies on both its tiles (`natRail`); `railNbrs` joins the two. A train is in the open at both, to be shot at, and raiders can tear up either tile.
+  - *A line's home* with stations in caves is the one on the home roads, then the nearest on the surface (`caveHome` in `railPlan`): the cave straight under the base is no home. A mine in a cave no road leads out of joins its Rail Station
+    (`roadRouteTo`), and a Worker comes down to carry between them (`handless`, as for a Mooring Mast).
+  - *Supply lines* in Territories run through caves (`supCaves`, below).
 - **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them (`aiCaveForce`): half its army
   at most, and not while the foe's army is more than a quarter bigger than its own.
-  Either at most once in `UG.raid` 240 s.
+  Either at most once in `UG.raid` 240 s. Rail Stations and track in such a cave are among its spots. They build no hubs.
 - **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
 - **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
   each cave (`UG_BIOMES`, the one table; ART_GUIDE.md), drawing only: in no save, hash or order. Their own sounds (`caveSounds`, `caveMute` in `js/audio.js`): drips and echoes, no wind; nothing is heard out of a cave you don't know.
 - **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`. A game without caves hashes as before.
-- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
+- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays).
 
 **Challenge modifiers** (the setup's Challenge section, and the host's settings in multiplayer): switches mixed freely
@@ -4635,7 +4649,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     mast, so one loss at home doesn't put everything out. Links: **land**, a border a robot can step across between ground both
     masts can be walked to from (`supLand`; bridges, ramps and tunnels as they stand), and the side's own Ropeways, Viaducts and
     dug Tunnels; **sea**, a finished Port of the side in each, with water between that a ship can sail (`supLanes`; the way
-    is kept per game, as water never changes); **air**, a working Airship line (`airLines`). In Teams it is the side's.
+    is kept per game, as water never changes); **air**, a working Airship line (`airLines`); **through
+    caves** (`supCaves`, `uk` 4, Dec 23 2026): the side's open tunnels into caves, joined across each cave's floor, link every two territories they come up in, at the length of the way. A portal lost or a stretch caved in cuts it (`supWhy` 8,
+    `supCaveCut`). A natural opening counts only while the side holds the ground at its lower end, or has road or track of its own at both (`supCaveWay`): it is anyone's to walk through. In Teams it is the side's.
   - *Out of supply:* no line for `warn` 30 s: no pay, and its holder's army robots on that ground reload at `slow` half speed
     (`supRate`, in `warbotAct`). At `count` 150 s (2 minutes later) it stops counting (`ttyCounts`). Linked again, all is back
     at once. Robots never lose health for it. One taken with no line starts its 30 s at once.
@@ -7961,6 +7977,7 @@ js/daynight.js            day and night: the clock, re-lit art sets, grading, he
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
+js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
