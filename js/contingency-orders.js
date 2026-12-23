@@ -186,14 +186,15 @@ function contOrdersTurn(run) {
       if (me) ours[s].push(`Milestone reached: ${contMileLine(run, s)}. Order ${CONT_ORDER_N[next]} is open, ${contOrderDate(run, next) - run.turn} year${contOrderDate(run, next) - run.turn === 1 ? '' : 's'} early. Pick one of the two.`);
     }
     CONT_ORDER_AT.forEach((at, k) => { if (me && at <= run.turn && at > run.turn - contPace(run).years && F.p[k] === null && F.early !== k) ours[s].push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
-    if (!S.human) for (const k of contAiPicks(run, s)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}. ${contOrderDesc(run, k)}`);
+    const why = {};
+    if (!S.human) for (const k of contAiPicks(run, s, why)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}${why[k] ? `, having heard ${contCite(why[k])}` : ''}. ${contOrderDesc(run, k)}`);
   }
   const R = run.reports[run.reports.length - 1];
   if (!R) return;
   for (const s of run.mp ? contPeople(run) : [0]) {
     if (!ours[s].length && !theirs.length) continue;
     const lines = contReportOf(R, s), at = lines.indexOf('§ Standing');
-    lines.splice(at < 0 ? lines.length : at, 0, '§ Sealed orders', ...ours[s], ...theirs);
+    lines.splice(at < 0 ? lines.length : at, 0, '§ Sealed orders', ...ours[s], ...theirs.map((l) => contWhose(run, l, s)));
   }
 }
 
@@ -375,10 +376,87 @@ function contOrderMul(run, b, s) {
   return k;
 }
 
+/* ------------------------------------------------------------------ what the rivals make of the others' orders */
+
+/**
+ * How the computer's sides answer the orders the others have opened (CONTINGENCY.md, Rivals that react). They go by what
+ * they have heard: an order counts from the year after the one it was opened in, when everyone has read it in a report,
+ * so a pick a person hasn't shown yet stays secret. An ally's is never answered, and a neighbour under truce only by a pick.
+ *
+ *  picks: which of the others' orders each order answers (contAiPicks leans to it by `lean`, times the doctrine's `ear`:
+ *         the Herald hears nothing)
+ *  hits:  orders that make a side hit harder or sooner: the Warden builds a level higher where it faces one (contWardenWalls)
+ *  pays:  orders that pay by the year: the Architect asks less for a truce with such a side (`askLess`), and the Salvager
+ *         (the Architect by half: `prey`) goes for the ground they pay from, by what the loss of it would cost (at most `most`)
+ *  crews: how many of Contract Crews' crews an attacker counts on meeting: anywhere, and at a home
+ */
+const CONT_ANSWER = {
+  picks: {
+    siege: ['regrowth', 'engineers'], engineers: ['regrowth'], strike: ['regrowth', 'engineers'], trunk: ['codes'],
+    convoys: ['foundries', 'patterns', 'crews'], regrowth: ['foundries', 'convoys'], crews: ['interstate', 'foundries', 'patterns', 'convoys'], biofuel: ['patterns'], patterns: ['interstate', 'convoys', 'crews'],
+    works: ['convoys', 'crews'], broker: ['patterns', 'convoys', 'trunk', 'works', 'siege'],
+  },
+  lean: 1, ear: { balanced: 1, turtle: 1, tycoon: 0.6, raider: 0.6, rusher: 0 },
+  hits: ['interstate', 'foundries', 'patterns', 'convoys', 'crews', 'siege', 'works', 'trunk', 'strike'], walls: 2,
+  pays: ['seawall', 'supply', 'shafts', 'greenbelt', 'keepers'], prey: { raider: 1, tycoon: 0.5 }, most: 3, askLess: 4,
+  crews: [1, 2],
+};
+/** Has everyone heard that side s opened order k (in an earlier year)? */
+function contHeard(run, s, k) { return contHas(run, s, k) && contFile(run, s).at[CONT_ORDERS[k].tier] < run.turn; }
+/** Do sides a and b hold land next to each other? */
+function contNextDoor(run, a, b) { return run.t.some((T, t) => T.owner === a && CONT_MAP.links[t].some((L) => L.kind !== 'below' && run.t[L.to].owner === b)); }
+/** The orders of `list` that side s has heard of, the newest first: [{ s: whose, k }]. Never an ally's; foe: only of sides next door that it has no truce with. */
+function contHeardOf(run, s, list, foe) {
+  const turn = (r) => ((run.seed >>> 0) % 4 + s + r) % 4, all = []; // (opened in the same year: whose comes first differs from one side and campaign to the next)
+  for (let r = 0; r < 4; r++) if (r !== s && run.sides[r].alive && !contAllies(run, s).includes(r) && (!foe || (!contFriends(run, s, r) && contNextDoor(run, s, r)))) for (const k of list) if (contHeard(run, r, k)) all.push({ s: r, k, at: contFile(run, r).at[CONT_ORDERS[k].tier] });
+  return all.sort((a, b) => b.at - a.at || turn(a.s) - turn(b.s));
+}
+/** Heard orders (contHeardOf), as they stand in the year's log until the report is read: "{0:siege,2:works}". */
+function contCite(list) { return `{${list.map((x) => `${x.s}:${x.k}`).join(',')}}`; }
+/** A line with such orders, as side `me` reads it: "our Siege Doctrine" if one of them is its own, else "COBALT's Mountain Works". named: its own by its callsign too (a line that another side says). */
+function contWhose(run, line, me, named) {
+  return line.replace(/\{([0-3]:[a-z]+(?:,[0-3]:[a-z]+)*)\}/g, (x, l) => {
+    const all = l.split(',').map((y) => y.split(':')), [r, k] = all.find((y) => +y[0] === me) || all[0];
+    return `${+r === me && !named ? 'our' : contSideName(run, +r) + '\'s'} ${CONT_ORDERS[k].name.replace(/^The /, '')}`;
+  });
+}
+/** What losing territory t would cost its owner by the year, of what its orders pay (those side s has heard of): { n, k: the order that would lose the most }. */
+function contOrderLoss(run, s, t) {
+  const T = run.t[t], r = T.owner, out = { n: 0, k: '' };
+  if (r < 0 || r === s || !run.sides[r].alive) return out;
+  const list = CONT_ANSWER.pays.filter((k) => contHeard(run, r, k));
+  if (!list.length) return out;
+  const name = (k) => (k === 'greenbelt' ? CONT_FACTIONS[2].globe[0] : CONT_ORDERS[k].name), pay = () => new Map(contOrderIncome(run, r));
+  const all = pay(); T.owner = -1; const without = pay(); T.owner = r;
+  let most = 0;
+  for (const k of list) {
+    const n = (all.get(name(k)) || 0) - (without.get(name(k)) || 0) + (k === 'keepers' && T.special === 'trade' ? CONT_FX.post - CONT.income.trade : 0);
+    if (n > 0) out.n += n;
+    if (n > most) { most = n; out.k = k; }
+  }
+  return out;
+}
+/** The Warden, once a neighbour's orders hit harder: up to `walls` levels a year on its land facing one (the newest order first), one more than it would build. */
+function contWardenWalls(run, s, usual, most) {
+  if (run.sides[s].doctrine !== 'turtle') return;
+  const all = contHeardOf(run, s, CONT_ANSWER.hits, true);
+  for (const by of all.filter((x, i) => all.findIndex((y) => y.s === x.s) === i)) {
+    const facing = contHeld(run, s).filter((t) => run.t[t].fort >= usual(t) && run.t[t].fort < Math.min(most, usual(t) + 1) && CONT_MAP.links[t].some((L) => L.kind !== 'below' && run.t[L.to].owner === by.s));
+    const up = facing.sort((a, b) => run.t[b].fort - run.t[a].fort || a - b).slice(0, CONT_ANSWER.walls).filter((t) => contFortify(run, s, t));
+    if (!up.length) continue;
+    contLog(run, `${contCite([by])} noted. Walls raised at ${up.map(contName).join(' and ')}.`, s, true);
+    return;
+  }
+}
+
 /* ------------------------------------------------------------------ the rivals' orders */
 
-/** The rival (or the computer playing your side) picks each open order: which suits its doctrine and where it stands, with a little of the run's chance. */
-function contAiPicks(run, s) {
+/**
+ * The rival (or the computer playing your side) picks each open order: which suits its doctrine and where it stands, with a
+ * little of the run's chance, and which answers what the others have opened (CONT_ANSWER). In `why`, by the order it
+ * picked: the ones it answers (contHeardOf).
+ */
+function contAiPicks(run, s, why = {}) {
   const S = run.sides[s], d = S.doctrine, held = contHeld(run, s), n = (f) => held.filter(f).length, out = [];
   const war = d === 'rusher' || d === 'raider', like = {
     seawall: n((t) => CONT_MAP.coastal[t]) * 0.45, interstate: war ? 1.6 : 0.9,
@@ -394,15 +472,21 @@ function contAiPicks(run, s) {
     codes: 1.3 + 0.4 * contUplinks(run, s), crews: war ? 1.6 : 1,
     broker: war ? 0.8 : 1.5, strike: war ? 1.6 : 1.1,
   };
+  const X = CONT_ANSWER, lean = X.lean * (X.ear[d] || 0);
   for (const tier of contWaiting(run, s)) {
-    const k = CONT_FACTIONS[S.cs].orders[tier].map((o) => [o, like[o] + contRand(run) * 0.8]).sort((a, b) => b[1] - a[1])[0][0];
-    if (contPickOrder(run, s, k)) out.push(k);
+    const two = CONT_FACTIONS[S.cs].orders[tier].map((o) => ({ o, v: like[o] + contRand(run) * 0.8, by: lean && X.picks[o] ? contHeardOf(run, s, X.picks[o]) : [] }));
+    const best = (f) => two.slice().sort((a, b) => f(b) - f(a))[0], own = best((x) => x.v);
+    const got = own.o === 'codes' && contUplinks(run, s) ? own : best((x) => x.v + (x.by.length ? lean : 0)); // (never away from a win in reach)
+    if (!contPickOrder(run, s, got.o)) continue;
+    out.push(got.o);
+    if (got.by.length) why[got.o] = got.by;
   }
   return out;
 }
 /** The rival calls its once-only orders when they're worth it (contAiPlan). */
 function contAiOrders(run, s) {
-  for (const k of contAiPicks(run, s)) contLog(run, `Sealed order opened: ${CONT_ORDERS[k].name}.`, s, true); // (a campaign saved before the factions: its orders open as the year is ended)
+  const why = {};
+  for (const k of contAiPicks(run, s, why)) contLog(run, `Sealed order opened: ${CONT_ORDERS[k].name}${why[k] ? `, having heard ${contCite(why[k])}` : ''}.`, s, true); // (a campaign saved before the factions: its orders open as the year is ended)
   const S = run.sides[s], strong = (r) => contStrength(run, r), ready = (k) => contHas(run, s, k) && !contOrderWhy(run, s, k);
   if (ready('harvest') && (run.turn >= 22 || contHeld(run, s).length >= 9)) contOrderUse(run, s, 'harvest');
   if (ready('garden') && S.reserve >= CONT_FX.garden + 6) {

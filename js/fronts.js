@@ -549,7 +549,7 @@ function cmdPanelHtml(g) {
     `<p class="hint">Of every 10 new army robots (once your garrisons are full), ${o.sh / 10} come here${cmdShares(ME, g) ? `, ${cmdShares(ME, g) / 10} go to your other commanders` : ''} and ${left / 10} go ${agMine().some((q) => !cmdOn(q)) ? 'to your other armies, or to no army' : 'to no army'} as usual.</p>`;
 }
 function cmdPanelWire(g) {
-  const on = (id, f) => { const el = $(id); if (el) el.onclick = () => { const q = agById(g.id); if (q) f(q, el); }; };
+  const on = (id, f) => { const el = $(id); if (el) el.onclick = () => { const q = agById(g.id); if (q && (id === 'cmd-assign' || cmdOn(q))) f(q, el); }; };
   for (const id of ['cmd-assign', 'cmd-new']) on(id, (q, el) => { sfx('click'); openCmdMenu({ gid: q.id }, el); }); // (js/armies.js)
   const ask = $('ag-cmd').querySelector('.cmd-ask'); if (ask) ask.onclick = cmdAskTap;
   for (let k = 0; k < 3; k++) on('cmd-gst-' + k, (q) => { sfx('click'); act('cmdStyle', [q.id, k], () => refreshAgSheet()); });
@@ -581,10 +581,11 @@ function cmdAskTap(e) {
 }
 /** Messages with a request that no longer stands (answered, or the need is over) go. */
 function cmdAskTick() {
-  for (const el of document.querySelectorAll('#toasts [data-ask]:not(button)')) { const [gid, rq] = el.dataset.ask.split(':').map(Number), g = S ? agById(gid) : null; if (!g || !cmdOn(g) || !g.ord.rq || g.ord.rq.id !== rq) { el.remove(); continue; }
+  for (const el of document.querySelectorAll('#toasts [data-ask]:not(button)')) { const [gid, rq] = el.dataset.ask.split(':').map(Number), g = S ? agById(gid) : null; if (!g || !cmdOn(g) || !g.ord.rq || g.ord.rq.id !== rq) { if (!pressIn($('toasts'))) el.remove(); continue; } // (gone under a press, the next one's buttons would move from under the mouse)
     // (who can be spared has changed since it came up: the words and the buttons follow)
     const w = cmdAskWords(g), text = `The ${g.name}'s commander: ${w.say} ${w.ask}`, row = el.querySelector('.toast-ask');
-    if (el.dataset.text !== text) { el.dataset.text = text; el.firstChild.textContent = text; if (row && !!row.querySelector('[data-ask="send"]') !== w.send > 0) row.innerHTML = cmdAskButtons(gid, rq, w.send); }
+    if (el.dataset.text !== text) { el.dataset.text = text; el.firstChild.textContent = text; }
+    if (row && !!row.querySelector('[data-ask="send"]') !== w.send > 0 && !pressIn(row)) row.innerHTML = cmdAskButtons(gid, rq, w.send);
   }
 }
 

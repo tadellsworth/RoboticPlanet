@@ -268,6 +268,47 @@ Difficulty runs from Settler to Warlord **(owner)**. It sets the battle AI, as i
 income on the globe (×0.8 to ×1.3). Advanced options: rival doctrines, the Murmur (off, normal, rampant), events on
 or off, the turn cap on or off, and a fixed run seed.
 
+### Rivals that react (built Dec 23 2026; the owner approved it)
+
+A rival takes account of the sealed orders the other sides have opened, yours and each other's. All of it is in
+`CONT_ANSWER` (js/contingency-orders.js).
+
+- **Heard** (`contHeard`): an order counts from the year after the one it was opened in, when everyone has read it in a
+  report. So a pick a person hasn't shown yet stays secret, with several people too. An ally's order is never answered.
+  No more of the run's chance is used. (The odds of an attack still count what every side really has that year, as they
+  do its walls and Command Groups.)
+- **Its own picks** (`contAiPicks`): it leans to an order that answers one it has heard, by less than its strongest
+  reasons of its own. The Steward and the Warden listen fully, the Architect and the Salvager by 0.6, the Herald not at
+  all. TYRIAN never gives up Pathfinder Codes while it holds an Uplink. The report names the order it answers, the
+  reader's own first.
+
+  | It picks | Having heard |
+  | --- | --- |
+  | Relay Convoys | War Foundries, Heavy Patterns, Contract Crews |
+  | The Grand Trunk | Pathfinder Codes |
+  | Accord Engineers | Regrowth |
+  | Heavy Patterns | Interstate, Relay Convoys, Contract Crews |
+  | Mountain Works | Relay Convoys, Contract Crews |
+  | Siege Doctrine | Regrowth, Accord Engineers |
+  | Regrowth | War Foundries, Relay Convoys |
+  | Biofuel | Heavy Patterns |
+  | Contract Crews | Interstate, War Foundries, Heavy Patterns, Relay Convoys |
+  | Truce Broker | Heavy Patterns, Relay Convoys, The Grand Trunk, Mountain Works, Siege Doctrine |
+  | Orbital Strike | Regrowth, Accord Engineers |
+
+- **Truces:** the terms change (below).
+- **The Warden's walls** (`contWardenWalls`): on ground that faces a neighbour whose orders hit harder or sooner, up to two
+  levels a year, one higher than it would build.
+- **Contract Crews:** a rival that weighs an attack counts one crew against it, two at a home, whatever the Reserve (not the
+  Herald). The odds a person is shown never include it.
+- **Ground that pays** (`contOrderLoss`): the Salvager, and the Architect by half, value a territory more by what losing it
+  would cost its owner's orders (at most 3 Reserve a year).
+
+The report says what a rival did and why, after the year, and only where what it heard changed its plan (walls, an attack
+put off, a group sent); never what it is about to do. **Balance** (9,600 full campaigns, the rivals' real picks): COBALT 23.6,
+VERMILION 26.8, VIRIDIAN 25.4, TYRIAN 24.2%, against 23.7, 26.7, 25.5, 24.1% before
+(`contingency-factions-test.js picks` checks it on 2,400).
+
 ## Truces and alliances (owner, Nov 21: in the first build)
 
 - **Offers.** In the Spend phase, a rival may offer a truce, or you can offer one from a rival's card. A truce lasts 5
@@ -281,6 +322,14 @@ or off, the turn cap on or off, and a fixed run seed.
   | Architect | Accepts only for a price in Reserve |
   | Salvager | Takes your Reserve and may break the truce |
   | Herald | Never agrees: "Arrival in one day. No delay authorised." |
+
+  The orders you opened in earlier years change the terms: the Architect asks 4 Reserve, not 6, of a side whose orders pay
+  every year; the Steward agrees from a Murmur meter of 30, not 50, with a side that opened Firebreak or The Garden Holds;
+  the Warden refuses Siege Doctrine within two borders of its home. The button shows the price before you pay it.
+- **Near an Uplink win** (Dec 23 2026: before, a side could win behind its truces). Once either side (or its team) transmits
+  on 3 Uplinks, a truce has a year left; where the win could be a year away it ends at once (`contTruceNotice`: with
+  Pathfinder Codes, or for TYRIAN while its second order is still to pick; in a short campaign always). No alliance comes
+  of it, nobody signs a new truce with either side transmitting, rivals or people, and the Truce Broker's stands.
 
 - **Alliance.** A truce kept for 5 turns can become an alliance for the run. Allied Command Groups in a neighboring
   territory join each other's battles as teammates, and allied Uplinks count together toward the Uplink win.

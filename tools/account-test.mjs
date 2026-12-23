@@ -108,6 +108,11 @@ test('merge rules: missions (either level), records (faster time, higher count),
   assert.deepEqual(m('terrafall.achievements', { win: 500, nest: 900 }, { win: 300, ropeway: 100 }), { win: 300, nest: 900, ropeway: 100 });
   assert.deepEqual(m('terrafall.hordeBest', { hard: 12, coop: { easy: 3 } }, { hard: 9, normal: 4, coop: { easy: 7 } }), { hard: 12, normal: 4, coop: { easy: 7 } });
   assert.deepEqual(m('terrafall.logs', ['a', 'b'], ['b', 'c']), ['a', 'b', 'c']);
+  // The Daily and the Weekly Planet, by day and by week: the faster best time, the more tries, one won on one device only.
+  for (const [id, d1, d2, d3] of [['terrafall.daily', '2026-12-22', '2026-12-23', '2026-12-24'], ['terrafall.weekly', '2026-12-14', '2026-12-21', '2026-12-28']]) {
+    assert.deepEqual(m(id, { [d1]: { tries: 2, wins: 1, best: 1900, at: 5 }, [d2]: { tries: 3, wins: 0, best: null, at: 8 } }, { [d1]: { tries: 1, wins: 1, best: 2400, at: 9 }, [d2]: { tries: 1, wins: 1, best: 1500, at: 7 }, [d3]: { tries: 1, wins: 0, best: null, at: 9 } }),
+      { [d1]: { tries: 2, wins: 1, best: 1900, at: 9 }, [d2]: { tries: 3, wins: 1, best: 1500, at: 8 }, [d3]: { tries: 1, wins: 0, best: null, at: 9 } });
+  }
   const p = (seed, at) => ({ seed, shape: 0, size: 1, rough: 1, rich: 1, biome: 0, players: 2, at });
   assert.deepEqual(m('terrafall.planets', [p(1, 10), p(2, 30)], [p(2, 40), p(3, 20)]).map((x) => x.seed), [2, 3, 1]);
   assert.deepEqual(m('terrafall.games', [{ k: 'a', born: 1, t: 50 }, { k: 'b', born: 3, t: 5 }], [{ k: 'a', born: 1, t: 80 }, { k: 'c', born: 2 }]), [{ k: 'b', born: 3, t: 5 }, { k: 'c', born: 2 }, { k: 'a', born: 1, t: 80 }]);
@@ -139,6 +144,7 @@ test('two devices: settings, progress and saves go across; first sign-in takes t
   a.ls.setItem('botfall.audio', '{"music":0.2,"fx":0.8,"amb":0.5}');
   a.ls.setItem('tf-wallclock', '0');
   a.ls.setItem('botfall.campaign', JSON.stringify({ lv: 5, unlocked: 30, done: { first: [true, false, false, false, false] } }));
+  a.ls.setItem('terrafall.weekly', JSON.stringify({ '2026-11-30': { tries: 2, wins: 1, best: 3100, at: 1 } }));
   a.save(1, '{"v":1,"seed":42,"long":"' + 'x'.repeat(20000) + '"}', now - 1000, 'Base on the ridge');
   a.save(0, '{"v":1,"seed":7}', now - 500);
   a.ls.setItem('terrafall.relay', 'wss://elsewhere'); // (not synced)
@@ -154,6 +160,7 @@ test('two devices: settings, progress and saves go across; first sign-in takes t
   assert.equal(b.ls.getItem('botfall.audio'), a.ls.getItem('botfall.audio'));
   assert.equal(b.ls.getItem('tf-wallclock'), '0');
   assert.deepEqual(JSON.parse(b.ls.getItem('botfall.campaign')).done, { second: [false, true, false, false, false], first: [true, false, false, false, false] });
+  assert.deepEqual(JSON.parse(b.ls.getItem('terrafall.weekly')), { '2026-11-30': { tries: 2, wins: 1, best: 3100, at: 1 } });
   assert.equal(b.ls.getItem('terrafall.slot.1'), a.ls.getItem('terrafall.slot.1'));
   assert.equal(JSON.parse(b.ls.getItem('terrafall.saveMeta.v1')).slots[1].name, 'Base on the ridge');
   assert.equal(b.ls.getItem('botfall.save.v1'), '{"v":1,"seed":7}');

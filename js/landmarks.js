@@ -14,7 +14,7 @@
  *
  * Each is scenery with its name (hovered or tapped: lmSheet; in faded atlas lettering zoomed out: lmLabels) and a light
  * touch where it fits the lore (the owner's to approve: IDEAS.md, Landmarks): the hull, the Spire, the Stone Forest's
- * pillars, Passenger Town's houses and the Breach Fields' shafts block the way; the Spire stands on rich Crystal; the
+ * pillars, Passenger Town's buildings and the Breach Fields' shafts block the way; the Spire stands on rich Crystal; the
  * Stone Forest gives cover; Glass Lake is ice robots cross but nothing is built on; the Clock Geyser erupts on its clock
  * and blocks its vent; a wreck's log is recovered by holding a robot at its hatch (once a run, kept in the run).
  * The art is a lazily loaded set (ensureLandmarkArt: keys lm-*), drawn by lmDraw*; without it each is drawn in code.
@@ -30,8 +30,8 @@ const LM_AT = {
 const LANDMARKS = {
   hull: { name: 'The Pathfinder\'s hull', line: 'The joint lander that came five years before the vanguards, laid the Trade Posts and the Uplinks, sowed the garden and went dormant. Its Accord stripe has faded to grey. Every vanguard\'s map still marks it neutral.',
     does: 'Its hull blocks the way: go round it. Nothing is built on it.' },
-  town: { name: 'Passenger Town', line: 'Built by the Pathfinder for the first colonists: lawns, a bus shelter, a school with its desks set out. The welcome signs still come on at dusk. Cargo list on file: seed packets, school desks, children\'s shoes.',
-    does: 'Its houses block the way; its streets are open. Nothing is built in the town: its plots are held for the colonists. The garden\'s deer graze the lawns.' },
+  town: { name: 'Passenger Town', line: 'Built by the Pathfinder for the first colonists: lawns, a tram at its stop, a school with its desks set out. The welcome signs still come on at dusk. Cargo list on file: seed packets, school desks, children\'s shoes.',
+    does: 'Its buildings block the way; its avenue, side street and square are open. Nothing is built in the town: its plots are held for the colonists. The garden\'s deer graze the lawns.' },
   spire: { name: 'The Ring Shard Spire', line: 'The biggest piece of the Ring ever to come down, standing where it struck. Crystal grows up its faces and spills round its foot.',
     does: 'It blocks the way. Rich Crystal clusters ring its foot, half as much again as the usual.' },
   falls: { name: 'The Long Falls', line: 'Where Tallpine\'s river drops off the escarpment. The survey filed it "scenic reserve: no development."',
@@ -72,6 +72,19 @@ const LM_CRYSTAL = 1.5;
 /* ------------------------------------------------------------------ shapes */
 
 /**
+ * Passenger Town's buildings (the owner's look B, Dec 23 2026: Arrival City's blocks along an avenue with a tram line, and a
+ * square south of it): [its art (lm-pt-*), the tiles it stands on x0, x1, y0, y1 from the middle one, its height in
+ * tiles (drawn in code, without the art)]. Every row and column between them stays open. A game saved before them keeps the eight
+ * houses it has (lmTownOld).
+ */
+const LM_TOWN = [
+  ['welcome', -3, -1, -2, -2, 0.9], ['home', 1, 3, -2, -2, 1.1],
+  ['tram', 1, 2, 0, 0, 0.2], ['stele', 0, 0, 1, 1, 0.5],
+  ['flats', -3, -2, 1, 2, 0.5], ['school', 2, 3, 1, 2, 0.35],
+];
+/** Is L the town as it was laid before (one-tile houses on a street: eight, or the compact one's four)? Told by its saved tiles. */
+function lmTownOld(L) { return L.solid.length === (L.v & 4 ? 4 : 8); }
+/**
  * The tiles of landmark `id` round its middle (offsets [dx, dy]), variant v (0 to 3: mirrored and turned as fits).
  * solid: rock under the art; area: nothing built (the solid tiles are added to it); water, rock: the Long Falls.
  */
@@ -96,8 +109,8 @@ function lmShape(id, v, small) {
   } else if (k === 'lake') { for (let y = -3; y <= 3; y++) for (let x = -5; x <= 5; x++) if ((x / 4.6) ** 2 + (y / 3.1) ** 2 <= 1) out.area.push([x, y]); }
   else if (k === 'geyser') rect(-1, 1, -1, 1, out.area);
   else if (k === 'town') {
-    if (small) { rect(-4, 4, -2, 0, out.area); for (const x of [-3, -1, 1, 3]) out.solid.push([x, -2]); } // (one row of houses on the street)
-    else { rect(-4, 4, -3, 3, out.area); for (const y of [-2, 2]) for (const x of [-3, -1, 1, 3]) out.solid.push([x, y]); }
+    rect(-4, 4, small ? -2 : -3, small ? 0 : 3, out.area); // (the compact one: the avenue, its north side and the tram line)
+    for (const [, x0, x1, y0, y1] of LM_TOWN) if (!small || y1 < -1) rect(x0, x1, y0, y1, out.solid);
   } else if (k === 'breach') {
     for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) {
       if ((x / 3.5) ** 2 + (y / 2.5) ** 2 > 1) continue;
@@ -153,7 +166,8 @@ function lmSetup(id, seed, got, at) {
   const starts = at ? at.from : bases.map((b) => tIdx(b.x, b.y)); // (Ithaca I: from one spot of the landmark's own continent, the rest can't be cut off)
   const before = lmReach(starts);
   const flat = ['lake', 'crater', 'town', 'geyser', 'hull'].includes(id);
-  const rough = (t) => S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.ford && S.ford[t]) || (S.tun && S.tun[t]) || postAt(t) || uplinkAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5);
+  const taken = new Set(S.landmarks.flatMap((L) => L.area)); // (another landmark's open ground too: no river through Passenger Town's square)
+  const rough = (t) => S.terrain[t] !== T_GROUND || taken.has(t) || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.ford && S.ford[t]) || (S.tun && S.tun[t]) || postAt(t) || uplinkAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5);
   // the first pass the strictest: the flat ones all on one level, 7 tiles from a base; then nearer (5); then only what
   // blocks the way on one level; then the compact one (lmShape's small)
   for (const [near, strict, small] of [[7, true, 0], [5, true, 0], [5, false, 0], [5, true, 1], [5, false, 1], [5, false, 2]]) {
@@ -333,14 +347,22 @@ function lmCheckSave(o, bad) {
 
 /* ------------------------------------------------------------------ the art (lazily loaded) and drawing */
 
-/** The landmarks' art loads only in a game with a landmark (in a single-file copy: the bundle landmarks.js beside it). */
-const LANDMARK_ART = /^lm-/;
-const _lmArt = { state: '' };
+/**
+ * The landmarks' art loads only in a game with a landmark (in a single-file copy: the bundle landmarks.js beside it), and
+ * Passenger Town's own (lm-pt-*, the biggest of it) only in a game with that town.
+ */
+const LANDMARK_ART = /^lm-/, LM_TOWN_ART = /^lm-pt-/;
+const _lmArt = { state: '', town: false };
 function lmArtKey(key) { return LANDMARK_ART.test(key); }
+/** Is a landmark's key wanted in the games this device has begun (js/daynight.js asks it for the re-lit ones)? */
+function lmArtWanted(key) { return _lmArt.town || !LM_TOWN_ART.test(key); }
 function ensureLandmarkArt() {
-  if (_lmArt.state || typeof ART_MANIFEST !== 'object') return;
+  if (typeof ART_MANIFEST !== 'object' || (_lmArt.state && (_lmArt.town || _lmArt.state !== 'in'))) return;
+  const first = !_lmArt.state, town = !!S.landmarks && S.landmarks.some((L) => L.id === 'town' && !lmTownOld(L));
+  if (!first && !town) return;
+  _lmArt.town = town;
   _lmArt.state = 'loading';
-  const keys = Object.keys(ART_MANIFEST).filter(lmArtKey);
+  const keys = Object.keys(ART_MANIFEST).filter((k) => lmArtKey(k) && (first ? lmArtWanted(k) : LM_TOWN_ART.test(k)));
   const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
   const done = () => { _lmArt.state = 'in'; if (typeof todLandmarkIn === 'function') todLandmarkIn(); };
   if (typeof window !== 'undefined' && window.LANDMARK_BUNDLE) {
@@ -363,13 +385,18 @@ function lmItems(items, inView) {
     if (LANDMARKS[L.id].post || !inView(L.x, L.y, 8)) continue;
     const k = LANDMARKS[L.id].wreck ? 'wreck' : L.id;
     if (k === 'town') {
-      L.solid.forEach((t, n) => items.push({ ent: 'lm', L, part: 'house', n, x: t % S.W, y: ((t / S.W) | 0) + 0.85 }));
-      items.push({ ent: 'lm', L, part: 'sign', x: L.x - 4, y: L.y - 0.2 });
+      const old = lmTownOld(L);
+      if (old) L.solid.forEach((t, n) => items.push({ ent: 'lm', L, part: 'house', n, x: t % S.W, y: ((t / S.W) | 0) + 0.85 }));
+      else for (const B of LM_TOWN) if (B[4] < -1 || !(L.v & 4)) items.push({ ent: 'lm', L, part: 'block', B, x: L.x + B[1], y: L.y + B[4] + 0.85 });
+      items.push({ ent: 'lm', L, part: 'sign', x: L.x - 4, y: L.y - 0.2 + lmSignAt(L) });
     } else if (k === 'stone' || k === 'breach') L.solid.forEach((t, n) => items.push({ ent: 'lm', L, part: k, n, x: t % S.W, y: ((t / S.W) | 0) + 0.8 }));
     else if (k === 'lake' || k === 'crater') continue; // (flat: lmGround)
     else items.push({ ent: 'lm', L, part: k, x: L.x, y: L.y + (k === 'hull' || k === 'wreck' ? 0.9 : k === 'falls' ? -0.05 : 1.5) });
   }
 }
+
+/** How far down its tile the town's welcome sign stands: on the grass by the tram line (the houses' street had it higher). */
+function lmSignAt(L) { return lmTownOld(L) ? 0 : 0.62; }
 
 /** Landmark art for key k (with the green and purple's fallbacks not needed: none is team-coloured). */
 function lmArt(k) { return (typeof ART !== 'undefined' && ART[k]) || null; }
@@ -378,7 +405,12 @@ function lmArt(k) { return (typeof ART !== 'undefined' && ART[k]) || null; }
 function lmDraw(ctx, e, ox, oy, z) {
   const L = e.L, cx = ox + (e.part === 'house' || e.part === 'stone' || e.part === 'breach' ? e.x + 0.5 : L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
   if (e.part === 'house') { const t = L.solid[e.n], x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z, art = lmArt('lm-house-' + (1 + ((e.n + L.v) % 3))); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.8, 0.55, '#d8d0c2', '#8a3e2e'); return; }
-  if (e.part === 'sign') { const x = ox + (L.x - 3.5) * z, y = oy + (L.y - 0.5) * z, art = lmArt('lm-sign'); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.9, 0.35, '#e9e2cf', '#3a6e9a'); lmSignGlow(ctx, x, y, z); return; }
+  if (e.part === 'block') {
+    const [k, x0, x1, y0, y1, h] = e.B, x = ox + (L.x + (x0 + x1 + 1) / 2) * z, y = oy + (L.y + (y0 + y1 + 1) / 2) * z, art = lmArt('lm-pt-' + k);
+    if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, x1 - x0 + 0.8, h, '#8f8d80', '#b9b4a6');
+    return;
+  }
+  if (e.part === 'sign') { const x = ox + (L.x - 3.5) * z, y = oy + (L.y - 0.5 + lmSignAt(L)) * z, art = lmArt('lm-sign'); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.9, 0.35, '#e9e2cf', '#3a6e9a'); lmSignGlow(ctx, x, y, z); return; }
   if (e.part === 'stone' || e.part === 'breach') {
     const t = L.solid[e.n], x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z;
     const art = lmArt(e.part === 'stone' ? 'lm-pillar-' + (1 + (hash2(t, L.v, 821) * 3 | 0)) : 'lm-shaft');
@@ -492,9 +524,18 @@ function lmGround(ctx, ox, oy, z, inView) {
   for (const L of S.landmarks) {
     if (LANDMARKS[L.id].post || !inView(L.x, L.y, 8)) continue;
     const cx = ox + (L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
-    const flat = L.id === 'lake' ? 'lm-lake' : L.id === 'crater' ? 'lm-crater' : L.id === 'town' ? (L.v & 4 ? 'lm-town-s' : 'lm-town') : null;
+    const old = L.id === 'town' && lmTownOld(L), small = L.v & 4;
+    const flat = L.id === 'lake' ? 'lm-lake' : L.id === 'crater' ? 'lm-crater' : L.id === 'town' ? (old ? 'lm-town' : 'lm-pt-ground') + (small ? '-s' : '') : null;
     const art = flat && lmArt(flat);
-    if (art) { drawArtRaw(ctx, art, cx, cy, z); continue; } // (as it is: the ground's light grades it after)
+    if (art) {
+      drawArtRaw(ctx, art, cx, cy, z); // (as it is: the ground's light grades it after)
+      if (L.id === 'town' && !old) { // (its buildings' shadows, each time of day's own; Moving night: the time it is there)
+        skyAt(L.x + 0.5, L.y + 0.5);
+        for (const k of small ? ['n'] : ['n', 's']) { const sh = lmArt('lm-pt-shade-' + k); if (sh) drawArt(ctx, sh, cx, cy, z); }
+        skyBack();
+      }
+      continue;
+    }
     if (L.id === 'lake') {
       ctx.save(); ctx.globalAlpha = 0.85;
       const g = ctx.createRadialGradient(cx, cy, z, cx, cy, z * 4.6);
@@ -503,10 +544,25 @@ function lmGround(ctx, ox, oy, z, inView) {
     } else if (L.id === 'crater') {
       ctx.save(); ctx.strokeStyle = 'rgba(30,30,34,0.45)'; ctx.lineWidth = z * 0.5; ctx.beginPath(); ctx.ellipse(cx, cy, z * 3.2, z * 3.0, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     } else if (L.id === 'town') {
-      ctx.save(); ctx.fillStyle = 'rgba(120,170,90,0.55)'; ctx.fillRect(ox + (L.x - 4) * z, oy + (L.y - 3) * z, z * 9, z * 7);
-      ctx.fillStyle = 'rgba(120,118,112,0.8)'; ctx.fillRect(ox + (L.x - 4) * z, oy + L.y * z + z * 0.2, z * 9, z * 0.6); ctx.restore();
+      ctx.save(); ctx.fillStyle = 'rgba(120,170,90,0.55)'; ctx.fillRect(ox + (L.x - 4) * z, oy + (L.y - (small ? 2 : 3)) * z, z * 9, z * (small ? 3 : 7));
+      ctx.fillStyle = 'rgba(120,118,112,0.8)'; ctx.fillRect(ox + (L.x - 4) * z, oy + (L.y - (old ? 0 : 0.95)) * z + z * 0.2, z * 9, z * 0.6); ctx.restore();
     }
   }
+}
+
+/** The light in Passenger Town's streets after dark: pools [x, y (from the middle of its middle tile), size] in tiles: along the avenue, on the square, by the tram, in the schoolyard. */
+const LM_TOWN_LIGHTS = [
+  ...[-2.85, -1.96, -1.14, 1.15, 2.12, 2.7].map((x) => [x, -1.45, 1.55]), [-2, -1.2, 3.1], [2, -1.2, 3.1],
+  [0, 1.1, 3.3], [1.5, 0.45, 1.35], [2.2, 1.9, 1.65],
+];
+/** A light pool softer and far dimmer than a lamp's (lightPool in js/daynight.js, kept with its others): a town half lit. */
+const LM_DIM = 'dim';
+function lmDimPool() {
+  if (TOD.poolTint[LM_DIM]) return;
+  const n = 128, c = document.createElement('canvas'), g = (c.width = c.height = n, c.getContext('2d')), q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  for (let k = 0; k <= 8; k++) q.addColorStop(k / 8, `rgba(255,205,140,${(0.34 * (1 - k / 8) ** 1.7).toFixed(3)})`);
+  g.fillStyle = q; g.fillRect(0, 0, n, n);
+  TOD.poolTint[LM_DIM] = c;
 }
 
 /** Night: the lights the landmarks give (the town's windows and signs, the Spire's crystal, the shafts' violet), as light pools. */
@@ -515,7 +571,9 @@ function lmLights(pool, ox, oy, z, inView) {
   if (k < 0.02) return;
   for (const L of S.landmarks) {
     if (!inView(L.x, L.y, 8)) continue;
-    if (L.id === 'town') { pool(ox + (L.x - 3.5) * z, oy + (L.y - 0.2) * z, z * 1.6, '#ffd27a'); for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.9, '#ffcf8a'); }
+    if (L.id === 'town') pool(ox + (L.x - 3.5) * z, oy + (L.y - 0.2 + lmSignAt(L)) * z, z * 1.6, '#ffd27a');
+    if (L.id === 'town' && !lmTownOld(L)) { lmDimPool(); for (const [x, y, r] of LM_TOWN_LIGHTS) if (y < 0 || !(L.v & 4)) pool(ox + (L.x + 0.5 + x) * z, oy + (L.y + 0.5 + y) * z, z * r, LM_DIM); }
+    else if (L.id === 'town') { for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.9, '#ffcf8a'); }
     else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.5) * z, z * 5, '#b88cff');
     else if (L.id === 'breach') for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.8, '#a46cff');
   }

@@ -442,5 +442,5 @@ function walkerSheet() {
 function walkerUiTick() {
   if (!S || !S.walker || typeof UI === 'undefined' || UI.sheetKind !== 'walker') return;
   UI.walkerT = (UI.walkerT || 0) + 1;
-  if (UI.walkerT % 4 === 0) walkerSheet();
+  if (UI.walkerT % 4 === 0 && !pressIn($('sheet'))) walkerSheet(); // (not under a press: its click would be lost)
 }

@@ -284,14 +284,18 @@ function initAgCards(el) {
   el.addEventListener('pointerdown', (e) => {
     const c = cardAt(e); if (!c || (e.button !== undefined && e.button > 0) || e.target.closest('.cmd-ask')) return;
     const n = +c.dataset.g;
-    AGK.press = { n, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, long: false, ghost: null, el };
+    if (AGK.press) { clearTimeout(AGK.press.timer); if (AGK.press.ghost) AGK.press.ghost.remove(); } // (one whose release never came)
+    AGK.press = { n, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, long: false, ghost: null };
     AGK.press.timer = setTimeout(() => { const p = AGK.press; if (p && !p.drag) { p.long = true; AGK.noClick = performance.now() + 600; haptic('order'); agCardPanel(p.n); } }, 550);
   });
   el.addEventListener('pointermove', (e) => {
     const p = AGK.press; if (!p || p.id !== e.pointerId) return;
+    if (!e.buttons) { end({ type: 'pointercancel', pointerId: p.id }); return; } // (let go somewhere the column never heard of)
     if (!p.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12 && !p.long) {
       p.drag = true; clearTimeout(p.timer); cmdMenuClose();
-      try { p.el.setPointerCapture(e.pointerId); } catch (err) { /* (it's gone) */ }
+      // (The column follows the drag, not the card: the cards can change meanwhile, however long it takes.)
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* (the pointer's gone) */ }
+      el.classList.add('drag'); pressEnd();
       const g = agByN(p.n);
       p.ghost = document.createElement('div'); p.ghost.className = 'ag-ghost'; p.ghost.style.setProperty('--agc', g ? agColor(g) : '#fff');
       p.ghost.textContent = g ? `The ${g.name}: drop it where it should ${cmdOn(g) ? 'push to' : 'attack'}` : '';
@@ -303,6 +307,7 @@ function initAgCards(el) {
     const p = AGK.press; if (!p || p.id !== e.pointerId) return;
     clearTimeout(p.timer); AGK.press = null;
     if (!p.drag) return;
+    el.classList.remove('drag');
     AGK.noClick = performance.now() + 400;
     if (p.ghost) p.ghost.remove();
     if (e.type === 'pointercancel') return;

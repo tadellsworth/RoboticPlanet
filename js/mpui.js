@@ -221,6 +221,8 @@ function mpMenuSettings(final, people) {
     scars: scarsPref(), // (War scars: the host's, so every device scars the land alike)
     teams: !colony && !!m.teams && tot === 4, teamOf: !colony && m.teams && tot === 4 ? mpTeamSeats() : null, mods: modList(m.mods, mode),
     greenWin: colony && m.cgoal !== 'free', // (co-op Colony's Goal, Made ready or Free play: the host's pick, the same game on every device)
+    // (The Global War's landing sites: drawn here, once, as the host starts, so every device gets the same. Until then the pair picked, 0: Random; ends: whether it's known who gets which.)
+    ...(gwarOn() ? { landing: final ? gwarLanding() : gwarShown(), ends: final || !!m.end } : {}),
     sum: mpSummary(size),
   };
 }
@@ -320,7 +322,9 @@ function mpSummary(size = menuSize()) {
   const colony = m.mode === 'colony', mode = colony ? 'colony' : 'versus';
   if (!colony && m.teams && Math.max(Math.round(m.players) || 2, m.shapeRnd ? 2 : minPlayers(m.shape || 0)) >= 4) bits.push('Teams, 2 vs 2');
   const otherBiome = chosenSecondBiome(m, size);
-  bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase());
+  if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
+  else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
   if (m.nuke) bits.push('Nuclear race');
@@ -373,19 +377,21 @@ function mpPlanet(st, places) {
   const pan = $('mp-planet'), known = !!(st && Number.isInteger(st.shape));
   pan.classList.toggle('bare', !known);
   $('mp-sum').hidden = known;
-  mpBackdrop(known && !st.biomeRnd ? st.biome : '');
+  mpBackdrop(known && !st.biomeRnd && Object.hasOwn(BIOMES, st.biome) ? st.biome : '');
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
   $('mp-pl-seed').textContent = `Planet #${st.seed}`;
   $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
-  $('mp-pl-sub').textContent = [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
+  const war = !!P.world && st.mode === 'versus' && !scen; // (the Global War: js/worldview.js)
+  $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
   const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : ''].filter(Boolean);
   const facts = [
-    ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
+    ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : war ? (st.coop || []).length ? 'Global War, co-op' : 'Global War' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
     ['Victory', scen || st.mode === 'colony' ? '' : (VICTORY[st.victory] || VICTORY.capture).name],
-    ['Size', SIZE_PRESETS[st.size].name], ['Terrain', TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
+    ['Landing', war ? landingName(st.landing) : ''],
+    ['Size', P.world ? '' : SIZE_PRESETS[st.size].name], ['Terrain', TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
     ['The Murmur', MURMUR_NAMES[st.murmur] || ''], ['Upgrades', st.upgrades === 'off' ? 'Off' : st.upgrades === 'full' ? 'Lab and Refit Works' : 'Research Lab'],
     ['Also on', extra.join(', ')], ['Challenge', mods.join(', ')],
   ].filter((f) => f[1]);
@@ -395,8 +401,9 @@ function mpPlanet(st, places) {
   // (made a moment later, so a tap on a setting shows at once; kept with Custom Game's previews)
   const s = { size: st.size, rough: st.rough, rich: st.rich, shape: st.shape, players: st.players, nuke: !!st.nuke, biome: st.biomeRnd ? 'desert' : st.biome, biome2: st.biomeRnd ? null : st.biome2 };
   if (st.mode === 'versus' && st.teams && st.players === 4) s.teams = true;
+  if (war && worldLandingOk(st.landing)) s.landing = st.landing;
   const horde = !!st.horde, key = st.shapeRnd ? 'rnd' : ['mp', st.seed, st.mode, JSON.stringify(s)].join(':');
-  UI.mpPv = { key, look: [key, places.join(), horde].join('|'), p: { seed: st.seed >>> 0, mode: st.mode, st: s, colors: places.slice(), horde, pair: horde && !!st.horde.pair }, rnd: !!st.shapeRnd };
+  UI.mpPv = { key, look: [key, places.join(), horde, !!st.ends].join('|'), p: { seed: st.seed >>> 0, mode: st.mode, st: s, bare: war && !s.landing, colors: war && !st.ends ? ['#ffc778', '#ffc778'] : places.slice(), horde, pair: horde && !!st.horde.pair }, rnd: !!st.shapeRnd };
   clearTimeout(UI.mpPvT);
   UI.mpPvT = setTimeout(mpDrawPlanet, 60);
 }
@@ -660,6 +667,7 @@ function mpHostStart() {
   if (on.length < 2) return;
   const coop = mpCoopSeats().filter((k) => on.some((s) => s.seat === k)), own = on.filter((s) => !coop.includes(s.seat));
   const settings = mpMenuSettings(true, own.length);
+  if (settings.landing && !UI.menu.start) UI.menu.seed = randomSeed(); // (the Global War with its landing sites left to chance: another planet next time, too)
   // Teams: Team A takes the first two colonies (one side of the map), Team B the other two; the computer fills the rest.
   let slots;
   if (settings.scen) {
@@ -728,7 +736,7 @@ function mpGameOpts(s, humans) {
     // (The Murmur: as the host set them; a host from before the setting sent none, and had none.)
     // (the Upgrades setting: a host from before it sent none, and had the mode's own: Colony's Lab, Versus without)
     upgrades: UPGRADE_LEVELS.includes(s.upgrades) ? s.upgrades : undefined,
-    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, movingNight: !!s.movingNight, localStorms: !!s.localStorms, murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
+    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, movingNight: !!s.movingNight, localStorms: !!s.localStorms, landing: s.landing, /* (the Global War's landing sites, as the host drew them; a host from before them sent none: the planet's own) */ murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
     scars: scarsOk(s.scars) ? s.scars : 'off', // (a host from before War scars sent none, and had none)
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,

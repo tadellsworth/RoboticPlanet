@@ -330,7 +330,7 @@ function updateTerrCard() {
   el.querySelector('.wc-head').textContent = L ? (L.me ? `${L.name} win${L.name === 'Your team' ? 's' : ''} in` : `${L.name} ${S.teams ? 'win' : 'wins'} in`) : `Territories: hold ${need} of ${n}`;
   el.querySelector('.ev-time').textContent = L ? fmtClock(left) : '';
   const rows = sides.map((q) => `<span class="wn">${esc(q.name)}</span><span class="win-bar terr-bar" style="--c:${q.col};--n:${n}">${q.cnt < q.held ? `<i class="cut" style="width:${((q.held / n) * 100).toFixed(1)}%"></i>` : ''}<i style="width:${((q.cnt / n) * 100).toFixed(1)}%"></i><b style="left:${((need / n) * 100).toFixed(1)}%"></b></span><span class="wp">${q.held}${q.clk > 0 && !(L && L.s === q.s) ? ` <small>${fmtClock(TERR.hold - q.clk)}</small>` : ''}</span>${q.sup < q.held ? `<span class="ws">${q.held} held, ${q.sup} supplied${q.cnt < q.held ? `, ${q.cnt} count${q.cnt === 1 ? 's' : ''}` : ''}</span>` : ''}`).join('');
-  const R0 = el.querySelector('.win-rows'); if (R0.dataset.h !== rows) { R0.dataset.h = rows; R0.innerHTML = rows; }
+  liveHtml(el.querySelector('.win-rows'), rows);
   const mine = T.m.filter((m) => m.c > 0 && m.o >= 0 && teamOf(m.o) === teamOf(ME) && !S.watch);
   const cut = S.watch ? [] : T.m.filter((m) => m.o >= 0 && teamOf(m.o) === teamOf(ME) && supState(m) > 1 && m.wy);
   el.querySelector('.win-note').textContent = mine.length ? `${ttyName(mine[0])} is being taken: ${fmtSecs(TERR.take - mine[0].c)} left.`
@@ -366,7 +366,7 @@ function refreshTerrSheet() {
   let us = 0, them = 0;
   for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && isArmy(u) && !aloft(u) && ttyReach(m, u)) { if (foes(u.owner, ME)) them++; else us++; }
   const [rows, box] = supRowsHtml(m, mine, kv), Q = $('sh-sup');
-  if (Q.dataset.h !== box) { Q.dataset.h = box; Q.innerHTML = box; for (const e of Q.querySelectorAll('[data-supgo]')) e.onclick = () => { const [x, y] = e.dataset.supgo.split(',').map(Number); sfx('click'); centerOn(x + 0.5, y + 0.5); }; }
+  if (liveHtml(Q, box)) { for (const e of Q.querySelectorAll('[data-supgo]')) e.onclick = () => { const [x, y] = e.dataset.supgo.split(',').map(Number); sfx('click'); centerOn(x + 0.5, y + 0.5); }; }
   $('sh-dyn').innerHTML = kv('Held by', `<b style="color:${ttyCol(m.o)}">${who(m.o)}</b>`) +
     (m.w ? kv('Contested', '<span class="err">both sides are at the mast: the clock is stopped</span>') : '') +
     rows +

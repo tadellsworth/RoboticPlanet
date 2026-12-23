@@ -214,6 +214,8 @@ const game = new Function('sfx', source + `
     if (process.env.BENCH_RIVAL_REFIT === '0' && typeof aiRefit === 'function') { const f = aiRefit; aiRefit = (p, ...a) => (p === RV ? undefined : f(p, ...a)); }
     if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
     // (The rival's guard at home, aiGuardHome, Dec 14 2026: the rival's alone.)
+    // (Its Barracks and field Repair Station moving up with its front, aiMovesUp in js/ai.js, Dec 22 2026: the rival's alone.)
+    if (typeof aiMovesUp === 'function') { const f = aiMovesUp; aiMovesUp = (p) => p !== ME && f(p); }
     if (typeof aiGuardHome === 'function') { const f = aiGuardHome; aiGuardHome = (p) => p !== ME && f(p); }
     // (The Redoubt's hill pits, aiHillPits, Dec 18 2026: a computer's on the hill, not the turtler's, which stands in for a person.)
     if (typeof aiHillPits === 'function') { const f = aiHillPits; aiHillPits = (p, ...a) => (p === ME ? undefined : f(p, ...a)); }
@@ -498,6 +500,38 @@ const game = new Function('sfx', source + `
     const cap = Math.round(minutes * 60 / SIM_STEP), perMin = Math.round(60 / SIM_STEP);
     const track = [];
     let sovMin = 0;
+    // (Dec 22 2026, 'field': the rival's Repair Stations and Barracks and where they stand, every 20 s: how many (finished
+    // ones, the most at once), how far the nearest of each is from its front fort (its fort nearest the foe's Command Base)
+    // (outHeld, barHeld: from its foremost fort no enemy gun reaches; beside: that station from the nearest Barracks) and how far the farthest-out Repair Station is once it has two, how often each moved, and its warbots mended: visits
+    // that ended whole, and the health given back. Read-only.)
+    const FD = { n: 0, st: 0, stMax: 0, two: 0, near: 0, nearN: 0, out: 0, bar: 0, barN: 0, barMax: 0, moved: {}, called: {}, mends: 0, hp: 0, twoAt: null, held: 0, heldN: 0, beside: 0, besideN: 0, barHeld: 0, barHeldN: 0 }, fdIn = new Map();
+    { const f = finishMove, c = cancelMove;
+      finishMove = (b) => { if (b.owner === RV) FD.moved[b.type] = (FD.moved[b.type] || 0) + 1; return f(b); };
+      cancelMove = (b) => { if (b.owner === RV) FD.called[b.type] = (FD.called[b.type] || 0) + 1; return c(b); }; }
+    const fieldTick = () => {
+      const now = new Map();
+      for (const u of S.bots) if (!u.dead && u.owner === RV && u.inside && isArmy(u) && BDEFS[(getE(u.inside) || {}).type]?.repair) now.set(u.id, u.hp);
+      for (const [id, hp] of now) { const w = fdIn.get(id); if (w !== undefined && hp > w) FD.hp += hp - w; fdIn.set(id, hp); }
+      for (const id of [...fdIn.keys()]) if (!now.has(id)) { const u = getE(id); if (u && !u.dead && u.hp >= u.maxHp) FD.mends++; fdIn.delete(id); }
+      if (S.tick % (every10 * 2) !== 5) return; // (in the middle of a danger map's 15 ticks: read as it stands, never worked out here)
+      const foe = getE(S.players[ME].lander), L = getE(S.players[RV].lander);
+      if (!foe || !L) return;
+      let fr = null, fd = Infinity, fh = null, hd = Infinity; const st = [], bar = [];
+      for (const b of playerBuildings(RV)) {
+        if (!b.built) continue;
+        if (b.type === 'repair') st.push(b); else if (b.type === 'barracks') bar.push(b);
+        if (landFort(BDEFS[b.type]) && S.zone[tIdx(b.x, b.y)] === S.zone[tIdx(L.x, L.y)] && dist2(b.x, b.y, foe.x, foe.y) < fd) { fd = dist2(b.x, b.y, foe.x, foe.y); fr = b; }
+        if (landFort(BDEFS[b.type]) && S.zone[tIdx(b.x, b.y)] === S.zone[tIdx(L.x, L.y)] && dist2(b.x, b.y, foe.x, foe.y) < hd && !(DANGER.maps[RV] && DANGER.maps[RV][tIdx(b.x, b.y)] & 1)) { hd = dist2(b.x, b.y, foe.x, foe.y); fh = b; }
+      }
+      if (!fr) return;
+      const far = (b) => dist(b.x, b.y, fr.x, fr.y);
+      FD.n++; FD.st = st.length; FD.stMax = Math.max(FD.stMax, st.length); FD.barMax = Math.max(FD.barMax, bar.length); FD.bars = bar.length;
+      if (st.length) { FD.near += Math.min(...st.map(far)); FD.nearN++; }
+      if (st.length >= 2) { FD.two++; if (FD.twoAt === null) FD.twoAt = mins(); FD.out += far(st.slice().sort((a, b) => dist2(b.x, b.y, L.x, L.y) - dist2(a.x, a.y, L.x, L.y))[0]); }
+      if (fh && st.length >= 2) { const o = st.slice().sort((a, b) => dist2(b.x, b.y, L.x, L.y) - dist2(a.x, a.y, L.x, L.y))[0]; FD.held += dist(o.x, o.y, fh.x, fh.y); FD.heldN++; if (bar.length) { FD.beside += Math.min(...bar.map((b) => dist(b.x, b.y, o.x, o.y))); FD.besideN++; } }
+      if (fh && bar.length) { FD.barHeld += Math.min(...bar.map((b) => dist(b.x, b.y, fh.x, fh.y))); FD.barHeldN++; }
+      if (bar.length) { FD.bar += Math.min(...bar.map(far)); FD.barN++; }
+    };
     const fdState = {}, every10 = Math.round(10 / SIM_STEP);
     // The steadier measures (the big bench, tools/warlord-bench-set.js): each colony's Bot Foundry every 10 s, sorted
     // as at work, waiting for Alloy, for Chips, at the bot limit, without its Worker (none, away or charging), turned
@@ -589,6 +623,7 @@ const game = new Function('sfx', source + `
     }
     while (S.winner < 0 && S.tick < cap) {
       simStep(SIM_STEP);
+      if (S.tick % 5 === 0) fieldTick();
       if (S.tick % every10 === 0) {
         const fd = playerBuildings(RV).filter((b) => b.built && b.type === 'foundry');
         const k = !fd.length ? 'none' : fd.some((b) => !(b.mode === 'off' || b.paused || !b.staff || /^(Waiting|No |Idle|Bot limit)/.test(b.status || ''))) ? 'working'
@@ -645,6 +680,7 @@ const game = new Function('sfx', source + `
       tunnels: (S.tunnels || []).map((T) => ({ o: T.o, n: T.p.length, op: T.op, cv: T.cv ? 1 : 0, rd: T.rd, kind: T.sup ? 'sup' : T.raid ? 'raid' : '' })), tunnelers: (S.players[RV].madeBots && S.players[RV].madeBots.tunneler) || 0,
       // (Dec 17 2026, Sovereign: how long it saw a turtle, its Mortar Pits at the end and those aimed at the turtle's buildings, its Outposts)
       sov: { turtleMin: sovMin, pits: playerBuildings(RV).filter((b) => b.built && b.type === 'mortar').length, aimed: playerBuildings(RV).filter((b) => b.built && b.sovAim).length, outposts: playerBuildings(RV).filter((b) => b.built && b.type === 'outpost').length },
+      field: { stations: FD.st, most: FD.stMax, twoAt: FD.twoAt, twoMin: r1(FD.two / 3), nearFront: FD.nearN ? r1(FD.near / FD.nearN) : null, outFront: FD.two ? r1(FD.out / FD.two) : null, barracks: FD.bars || 0, barMost: FD.barMax, barFront: FD.barN ? r1(FD.bar / FD.barN) : null, outHeld: FD.heldN ? r1(FD.held / FD.heldN) : null, barHeld: FD.barHeldN ? r1(FD.barHeld / FD.barHeldN) : null, beside: FD.besideN ? r1(FD.beside / FD.besideN) : null, moved: FD.moved, called: FD.called, mends: FD.mends, mendedHp: Math.round(FD.hp) },
       track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});

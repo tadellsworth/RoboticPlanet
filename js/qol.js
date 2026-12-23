@@ -152,6 +152,13 @@ function goodRateTip(g) {
   return (r === null ? '' : `<span class="tip-rate">${rateText(r)} a minute (net, last minute)</span>`) + full;
 }
 
+/** Near the robot limit, your robots against it, at the end of the top bar's count (updateHUD, js/ui.js); '' otherwise. */
+function popCapHtml() {
+  if (UI.watch) return '';
+  const n = botCount(ME), lim = botCap(ME);
+  return n >= lim * 0.9 ? ` <span class="pop-cap">${n}/${lim}</span>` : '';
+}
+
 /** Each quarter second with the HUD (uiTick): sample the goods, show the rates and the warnings. */
 function qolHudTick() {
   if (!UI.inGame || !S) return;
@@ -203,7 +210,6 @@ function qolHudTick() {
   const n = botCount(ME), lim = botCap(ME), pop = $('pop');
   const near = n >= lim * 0.9;
   pop.classList.toggle('cap', near);
-  if (near && !pop.querySelector('.pop-cap')) pop.insertAdjacentHTML('beforeend', ` <span class="pop-cap">${n}/${lim}</span>`);
   if (near) pop.title = `${n} of ${lim} robots: ${n >= lim ? 'at the robot limit, so no Bot Foundry makes more' : 'close to the robot limit'}. Recycle spare ones at a Bot Foundry to make room. ` + pop.title;
   const lvl = n >= lim ? 2 : near ? 1 : 0;
   if (lvl > QOL.botWarn) toast(lvl === 2 ? `Robot limit reached (${lim}): the Bot Foundries stop. Recycle spare robots to make room.` : `${n} of ${lim} robots: close to the robot limit.`, 'warn');
@@ -234,7 +240,7 @@ function metaOf(g, name, at) {
   const mis = g.mission && typeof MISSIONS !== 'undefined' ? MISSIONS.find((d) => d.id === g.mission.id) : null;
   const biome = g.settings && g.settings.biome;
   const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (g.region ? ' · Ithaca I' : biome ? ` · ${regionName(biome, true)}` : '');
-  return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : 'Versus', time: +g.time || 0 };
+  return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : g.weekly ? 'Weekly Planet' : 'Versus', time: +g.time || 0 };
 }
 
 /** Called by saveGame (js/world.js) once Continue's save is written. */

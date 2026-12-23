@@ -566,5 +566,5 @@ function townUiTick() {
   const r = townById(UI.sheetFor);
   if (!r || r.gone) { closeSheet(); return; }
   UI.townT = (UI.townT || 0) + 1;
-  if (UI.townT % 4 === 0) townSheet(r);
+  if (UI.townT % 4 === 0 && !pressIn($('sheet'))) townSheet(r); // (not under a press: its click would be lost)
 }

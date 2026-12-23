@@ -857,8 +857,8 @@ function duskCastShadows(ctx, ox, oy, z, items) {
   ctx.save();
   ctx.globalAlpha = Math.min(0.42, 0.46 * k) * (1 - 0.35 * duskSmooth(0.7, 1, D.h));
   ctx.imageSmoothingEnabled = true;
-  if (SKY.mixed) { skyCast(ctx, ox, oy, z, D, () => duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad)); ctx.restore(); return; } // (Moving night: each strip as dark as its own low sun)
-  duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad);
+  const sx = ox - K.ox - pad, sy = oy - K.oy - pad, blit = (L) => duskBlitBlocks(ctx, L, K.M, K.bw, K.bh, DUSK_SIL.blk, sx, sy);
+  if (SKY.mixed) skyCast(ctx, D, K.c, sx, sy, blit); else blit(K.c); // (Moving night: each place's as dark as its own low sun)
   ctx.restore();
 }
 
