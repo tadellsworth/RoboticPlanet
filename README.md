@@ -5317,7 +5317,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   ones taking two or three colonies, players, biome, ground, resources, three different doctrines, seed, planetary
   events; Versus on Normal, no challenge modifiers), so the game itself stays a plain one. A win's time is kept per day
   in `terrafall.daily` (`{ tries, wins, best }`, the last 60 days; not with Boosts) by `dailyOver` on the end screen,
-  which also says so; Rematch reuses the same options and counts too. No online leaderboard. What a day is picked from
+  which also says so. The game carries its day in `S.daily`, as the Weekly's its week, so Rematch and a game saved and continued
+  count too, for the day it was started. What a day is picked from
   (map types, biomes, doctrines) is written out in `DAILY_POOLS`, by the day each list starts: the hash picks by place in
   the list, so one entry more in the game's own lists would turn every day, today's too, into another planet. A new map
   type or biome joins by a new line with a date still to come, never by editing one that has begun. The card names the
@@ -5335,6 +5336,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   best, at }` by week, the last 60) and says how it went and how long is left; not counted with Boosts, or when the rivals
   were turned down mid-game (`S.diffLow`). `node tools/weekly-test.js [weeks] [seconds] [first Monday]` starts the next 60
   weeks, plays each a few seconds, shows them in a table, and holds the planets of weeks and days that have begun (`PINNED`).
+- **Leaderboards** (`js/leaders.js`, `#screen-leaders`; the server's half is under *Leaderboards* in the relay's section): the best times on the
+  Daily and the Weekly Planet, for signed-in players who join. The way in is a row under the two planets (`m-leaders`) and one in
+  More (`m-leaders-row`), with a line on each planet (`m-daily-board`, `m-weekly-board`): all hidden until a server with boards has answered
+  (`ldThere`, for three days after). `ldStart` (from `startNewGame`) gives a Daily's or a Weekly's game its `S.run`: the board, the server's
+  stamp of when it began, every order given (`ldNote`, called by `recNote` whether or not the game is recorded; packed a few hundred at a
+  time, so a save grows by a few KB) and a `hashState` a minute (`ldStep`, after each step). A name given to an army (`agName`) stays out of it,
+  as anyone may watch the best games later, and `ldPrint` takes the fingerprint as if there were none. Each time the game is taken up
+  again `ldLoaded` notes after how many orders, at which tick and by which version (`w`, sent as `parts`), so a Weekly played over three evenings
+  counts though the site was published anew between them. All of it is in the save and read by nothing in
+  the simulation. `ldNo` ends it with the reason: Boosts and bans, painting, the rivals' level, a save more than `LD_BACK` before the
+  furthest the try has been (as this device remembers), orders missing, no stamp, an older page. At the end `ldOver` takes it out of the game and packs it
+  (`ldRecording`): sent at once if you have joined, else kept on this device until the board closes, with the choice on the end screen
+  (`#o-board`). **Watch** (`ldWatch`, boards that are over) makes the planet from its date and gives the recording to `rpOpen`; a recording has
+  no checkpoints, so they are made as it plays. The menu reads both boards at most every quarter of an hour.
 - **Cloud saves** (`js/cloud.js`, `#screen-cloud`): **Save to the cloud** (pause menu, `cloudSave`; hidden in multiplayer
   and Observer mode) gzips `saveFileText()` in the browser (`CompressionStream`) and sends it to the relay's `POST /save`,
   or `PUT /save/<code>` with the key when this device already has a code for this game (`terrafall.cloud` in
@@ -8697,6 +8712,7 @@ js/blueprint.js           blueprints: a block of buildings and its roads kept on
 js/qol.js                 interface helpers: camera spots, recent alerts (J), goods a minute and warnings, save slots and Continue
 js/polish.js              interface helpers: reach rings, health bars switch, +N popups, panel ?, Idle (,), Surrender, Rematch
 js/weekly.js              the Weekly Planet: its plans, card, briefing and results
+js/leaders.js             the leaderboards of both: a try's orders and stamp, sending a time, joining and leaving, the screen, Watch
 js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours in the lobby, who's reconnecting
 js/online.js              how many are online, the list of open games, the lobby's Private / Public switch, Remove and mute
 js/charts.js              line and bar charts for the statistics screen
@@ -9449,7 +9465,7 @@ the object at most once a minute, about a dozen rows written a win. *Either orde
 without boards (404), or with none in reach, shows nothing of them. *Taking it back:* set `BOARDS_OFF` in
 `relay/wrangler.toml` and deploy (that file says how): a deleted account still takes its name and times with it; the binding, the `v6`
 migration and the class must stay. Tests: `node relay/test/leaders.test.mjs`,
-`node tools/boards-check-test.js`.
+`node tools/boards-check-test.js`, `node tools/leaders-e2e.js`.
 
 *Owner's steps.* (1) Deploy: pushing this change to `relay/` runs **Deploy multiplayer relay** by itself (or run it from
 Actions, or `cd relay && npx wrangler deploy` with a Cloudflare login); the new `v4` migration (the `Accounts` class) goes
@@ -10019,6 +10035,7 @@ node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, 
 node relay/test/accounts.test.mjs
 node relay/test/leaders.test.mjs  # the leaderboards: joining, times, places, what isn't taken (on relay/test/objects.mjs)
 node tools/boards-check-test.js   # their check: a recording played again, a false one set aside
+node tools/leaders-e2e.js         # a browser wins a Daily, joins the board, sees its place, watches the game, leaves
 node tools/account-test.mjs
 node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google end to end (Google played locally)
 ```

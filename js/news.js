@@ -18,6 +18,11 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-27', when: 'December 27', title: 'Leaderboards', items: [
+    ['Leaderboards', 'The best times on the Daily and the Weekly Planet: today, yesterday, this week and last week. Sign in and pick a name, and your best win on each planet is added.', { card: 'leaderboards', name: 'Best times', line: 'Leaderboards, for the Daily and the Weekly Planet', focus: '85% 50%' }],
+    ['Watch the winning games', 'When a day or a week is over, anyone can watch its ten best games from the board.', 'small'],
+    ['A saved Daily counts', 'Save the Daily Planet and finish it later: the time counts for the day you started it.', 'small'],
+  ] },
   { at: '2026-12-26', when: 'December 26', title: 'The Salt Mirror, The Geode, The Giant Forest and Under the Ice', items: [
     ['The Salt Mirror', 'A new map for two, on a salt flat under an inch of water. Robots are hidden from a distance, but every robot leaves a trail.', { card: 'salt-mirror', name: 'The Salt Mirror', line: 'A new map, where every robot leaves a trail' }],
     ['Follow Trail, Spread Out and Break the Crust', 'On The Salt Mirror, Warbots follow a rival\'s trail, cross the salt side by side so it holds, and break it under a rival\'s army.', 'small'],

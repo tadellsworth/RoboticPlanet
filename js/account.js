@@ -579,7 +579,8 @@ async function acctForget() {
   try { r = await acctFetch('/', { method: 'DELETE' }); } catch (e) { r = { ok: false }; } // (/account/: the relay takes it with or without the slash)
   if (!r.ok) { acctSay('Couldn\'t reach the game\'s server: nothing was deleted. Try again when online.', 'bad'); return; }
   acctSignedOut('');
-  acctSay('Deleted: the server no longer has any of your account\'s data. Everything on this device stays.', 'good');
+  if (typeof ldForgot === 'function') ldForgot(); // (its name and times on the leaderboards went with it: js/leaders.js)
+  acctSay('Deleted: the server no longer has any of your account\'s data, nor your name and times on the leaderboards. Everything on this device stays.', 'good');
 }
 
 /* ------------------------------------------------------------------ the dialog */
