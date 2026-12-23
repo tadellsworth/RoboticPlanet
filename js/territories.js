@@ -307,7 +307,7 @@ function ttyTaken(m, by) {
   }
 }
 
-/** What to call side s (a team number): 'You', 'Your team', a colony's name, or 'COBALT and VERMILION'. */
+/** What to call side s (a team number): 'You', 'Your team', a colony's name, or 'COBALT and RUBICON'. */
 function ttySide(s) {
   const l = S.players.filter((P) => !P.absent && !P.out && !isWild(P.id) && teamOf(P.id) === s);
   if (s === teamOf(ME) && !S.watch) return l.length > 1 ? 'Your team' : 'You';

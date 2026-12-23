@@ -24,7 +24,7 @@ Fifteen missions in three acts follow the last reserve Command Base on COBALT's 
 | 14 | The Deep | The Hollow, central chamber | Destroy the Deep's mound | 0.01% |
 | 15 | No Further Instructions | The Rust, at the Pathfinder | Hold every Uplink through the window | 0% |
 
-Rival colonies by callsign: VERMILION runs the Salvager; VIRIDIAN runs the Herald and the Steward; TYRIAN runs the Warden and the Architect, the campaign's main antagonist.
+Rival colonies by callsign: RUBICON runs the Salvager; VIRIDIAN runs the Herald and the Steward; TYRIAN runs the Warden and the Architect, the campaign's main antagonist.
 
 ## Act I: Landfall
 
@@ -46,7 +46,7 @@ The colony learns to build. The war stays at the edges, and the Murmur are only 
 
 ### 3. The Ledger
 
-- **Map:** The Long Grass (savanna). Rival: a VERMILION colony run by the Salvager (Raider).
+- **Map:** The Long Grass (savanna). Rival: a RUBICON colony run by the Salvager (Raider).
 - **Objectives:** The map has no Crystal, so trade for it at a Trade Post. Meet the *Wren* when it lands. Get convoys through the Salvager's raids with Warbot escorts.
 - **Teaches:** Trade Posts, the trader ship, Warbots, convoy defense.
 - **Story:** The *Wren* arrives on schedule with a 31-year-old cargo list. The Salvager: "Nice convoy. Shame about the escort."
