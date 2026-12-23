@@ -56,7 +56,7 @@ const WATCH_DIFF_INFO = {
   normal: 'Colonist: every colony expands, raids the roads and attacks in force.',
   hard: 'Commander: every colony lands with extra goods and attacks early and often.',
   warlord: 'Warlord: every colony works much faster, lands with twice the extra goods and attacks within two minutes.',
-  sovereign: `Sovereign: Warlord, and every colony gets its bonuses: more income (${Math.round((SOVEREIGN.from - 1) * 100)}% to ${Math.round((SOVEREIGN.to - 1) * 100)}%), a robot limit of ${MAX_BOTS + SOVEREIGN.bots}, a cheaper, faster-built army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% to ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% tougher and harder-hitting.`,
+  sovereign: `Sovereign: Warlord, and every colony gets its bonuses: more income (${Math.round((SOVEREIGN.from - 1) * 100)}% to ${Math.round((SOVEREIGN.to - 1) * 100)}%), a robot limit ${SOVEREIGN.bots} higher, a cheaper, faster-built army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% to ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% tougher and harder-hitting.`,
 };
 
 /**
@@ -129,7 +129,7 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && SHAPE_PRESETS[w.shape].world ? [] : [['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
   if (w.rough !== DEFAULT_ROUGH) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');

@@ -201,7 +201,7 @@ function skyLut(b) {
   return L;
 }
 /** Does the map have more than one biome (its dusk is then each place's own)? */
-function skyBiomes() { return !!R.secondRegion || !!(S.regions && S.regions.length > 1) || !!S.bioT; }
+function skyBiomes() { return !!R.world || !!R.secondRegion || !!(S.regions && S.regions.length > 1) || !!S.bioT; }
 
 /** The three small pictures of the light over the view, made once a frame: { cols, rows, q, mul, add, soft, x0, x1 (columns not in plain day), d0, d1 (columns with a dusk) }. */
 function skyPictures(ox, oy, z, sky) {

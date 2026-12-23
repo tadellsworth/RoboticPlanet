@@ -584,7 +584,7 @@ function drawFlakSearchlights(ctx, ox, oy, z, inView, pass) {
 
 /** Low crests drift across open water under the ships. The tips stay within liquid water. */
 function drawWaterRipples(ctx, ox, oy, z, v0, v1) {
-  if (z < 13 || biome() === 'lunar' || biome() === 'volcanic' || (LESS_MOTION && LESS_MOTION.matches)) return;
+  if (z < 13 || viewBiome() === 'lunar' || viewBiome() === 'volcanic' || (LESS_MOTION && LESS_MOTION.matches)) return;
   const step = 2, now = R.time, seed = S.seed | 0, dark = fxNight();
   const wind = ambWind(Math.floor(S.time / WEATHER.slot)).x < 0 ? -1 : 1;
   const low = gfxStep() === 'saver';
@@ -626,7 +626,7 @@ function lavaSurface(t) {
  */
 const GLOW_HALO_PX = 4;
 function drawLavaGlow(ctx, ox, oy, z, v0, v1) {
-  if (!S.lava && R.biome !== 'volcanic' && R.secondRegion?.biome !== 'volcanic') return;
+  if (!S.lava && !R.world && R.biome !== 'volcanic' && R.secondRegion?.biome !== 'volcanic') return;
   const L = lavaLife();
   if (!L.any) return;
   if (!R.lavaGlow || R.lavaGlow.L !== L) {
@@ -717,7 +717,7 @@ function lavaCurrentTexture() {
 const LAVA_CHUNK = 16;
 /** Is the lava alive (animated)? Not on Saver, nor for a device that asks for less motion. */
 function lavaLive() { return gfxStep() !== 'saver' && !(LESS_MOTION && LESS_MOTION.matches); }
-function lavaMap() { return !!(S && (S.lava || R.biome === 'volcanic' || R.secondRegion?.biome === 'volcanic')); }
+function lavaMap() { return !!(S && (S.lava || R.world || R.biome === 'volcanic' || R.secondRegion?.biome === 'volcanic')); }
 
 /** How much of lava tile (i, j) a cliff above it covers, as drawCliffFace bakes it (a fraction of the tile; 1: all of it). */
 function lavaInset(i, j, t) {
@@ -737,7 +737,7 @@ function lavaInset(i, j, t) {
  * where it meets water.
  */
 function lavaLife() {
-  const key = [S.roadVer, S.railVer, S.tide?.high, R.biome, R.secondRegion?.biome, R.lavaRndVer].join(':');
+  const key = [S.roadVer, S.railVer, S.tide?.high, R.world ? 'world' : R.biome, R.secondRegion?.biome, R.lavaRndVer].join(':');
   if (R.lavaLife && R.lavaLife.S === S && R.lavaLife.key === key) return R.lavaLife;
   const W = S.W, H = S.H, N = W * H, V = S.volcano, seed = S.seed | 0;
   const lava = new Uint8Array(N);

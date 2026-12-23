@@ -18,7 +18,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
-const script = new vm.Script(['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const script = new vm.Script(['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
 const mk = () => {
   const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
   vm.createContext(c);
@@ -115,6 +115,23 @@ if (want(5)) { // 5. The storms' places and times.
   check('a minute of warning, a minute or two long', r.slice(0, 4).every((q) => q.warn[0] >= 59 && q.warn[1] <= 61 && q.life[0] >= 60 && q.life[1] <= 125), r);
   check('never twice running over one base, and in turn: no base has two more than another', r.every((q) => !q.twice && !q.uneven) && r.some((q) => Math.max(...q.cov) > 1), r);
   check('one at a time, two on the largest', r.slice(0, 4).every((q) => q.most === (q.big ? 2 : 1)) && r.some((q) => q.big), r.map((q) => [q.most, q.big]));
+}
+
+if (want(5)) { // 5b. The Global War's map, Ithaca I: many biomes on one map.
+  const w = run(mk(), `const o = [];
+    for (const seed of [3, 8, 14]) { newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.world), seed, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories', supply: true, movingNight: true, localStorms: true });
+      const q = { size: S.W + 'x' + S.H, on: !!S.mn && !!S.ls, homes: S.players.slice(0, 2).map((P) => { const L = getE(P.lander); return Math.round(mnDelay(L.x + 1, L.y + 1)); }), dark: [], west: 0, kinds: {}, most: 0, fit: [] }, seen = new Set(), t0 = S.time;
+      let last = null; for (S.time = 0; S.time < 1440; S.time += 30) { const l = []; for (let i = 0; i < S.W; i++) if (darkAt(i + 0.5, S.H / 2)) l.push(i); q.dark.push(l.length / S.W);
+        const lead = l.find((i) => !darkAt(i - 0.5, S.H / 2)); if (last !== null && lead !== undefined && ((last - lead + S.W) % S.W) < S.W / 4) q.west++; if (lead !== undefined) last = lead; }
+      for (S.time = t0, S.tick = 6; S.time < 3 * 3600; S.time += 1) { stormTick(); q.most = Math.max(q.most, S.ls.list.length);
+        for (const e of S.ls.list) { if (seen.has(e.id)) continue; seen.add(e.id); q.kinds[e.k] = (q.kinds[e.k] || 0) + 1;
+          let n = 0, all = 0; const a = (e.t1 - e.t0) / 2, x = e.x + e.vx * a, y = e.y + e.vy * a; // (halfway through its drift)
+          for (let j = Math.max(0, Math.floor(y - e.r)); j < Math.min(S.H, y + e.r); j++) for (let i = Math.max(0, Math.floor(x - e.r)); i < Math.min(S.W, x + e.r); i++) if (dist2(i + 0.5, j + 0.5, x, y) <= e.r * e.r) { const t = tIdx(i, j); all++; if ((S.terrain[t] === T_WATER ? 'sea' : LSTORM.lands[biomeAt(t)] || '') === e.k) n++; }
+          q.fit.push(n / all); } }
+      q.cov = S.ls.cov; q.fit.sort((a, b) => a - b); q.fit = [q.fit[0], q.fit[q.fit.length >> 1]].map((v) => +v.toFixed(2)); q.dark = [Math.min(...q.dark), Math.max(...q.dark)]; o.push(q); }
+    return o;`);
+  check(`Ithaca I (${w[0].size}): night crosses it from east to west, ${Math.round(w[0].dark[0] * 100)} to ${Math.round(w[0].dark[1] * 100)}% of it dark at any time`, w.every((q) => q.on && q.dark[0] > 0.2 && q.dark[1] < 0.4 && q.west >= 40), w);
+  check(`...dust, blizzards and sea storms, two at once, each on its own ground (${w.map((q) => Object.entries(q.kinds).map((k) => k.join(' ')).join(', ')).join('; ')})`, w.every((q) => q.most === 2 && q.kinds.dust && q.kinds.blizzard && q.kinds.sea && q.fit[0] > 0.35 && q.fit[1] > 0.7 && Math.abs(q.cov[0] - q.cov[1]) < 2), w);
 }
 
 if (want(6)) { // 6. What they do, and their edges.

@@ -4234,3 +4234,18 @@ spilling a little past the patch's edge so it reads as growth, not a square, spe
 branching root-vein across each tile (`#a066ee`) lit by a pulse running out from the patch's heart (`#cfa3ff` at its crest); and on about two tiles in
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
+
+### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
+
+The first version draws the whole planet (js/worldmap.js, js/worldview.js) with the ten biomes' own art as it is: ground, crags, water, plants,
+animals. The 13 landmarks of the surface atlas all have their `lm-*` art (Batch 32) and stand in their territories. Wanted once the owner has
+tried it and picked the planet's new shape (the look of the zoomed-out planet comes with that):
+- **Borders between regions**: the two grounds are mixed over three tiles by fading one over the other. A few edge pieces a pair (sand
+  running into grass, ash into snow, moss creeping over limestone) would make it a place and not a blend. Most used: Rust to
+  Greenreach, Greenreach to Emberwood, the Long Grass to Blackwater, the Cinderlands to Steamwells, to the Bloom and to the ice.
+- **The open sea**: one deep-water texture of its own, with a darker middle and a swell; it borrows the Rust's lakes. The ice floes repeat plainly when zoomed out.
+- **Coasts**: beaches for the green and temperate regions, cliffs for the Rust and the Cinderlands (the shore is a white line of foam everywhere).
+- **Relay masts** of their own (they are the Uplink's art, smaller).
+- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Goldleaf, Herdway, Windsweep, the Delta, Southcap,
+  Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
+- **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.
