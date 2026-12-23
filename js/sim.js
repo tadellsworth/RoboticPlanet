@@ -12392,19 +12392,46 @@ function updateDomination() {
 }
 
 /**
- * The rival `p` is up against (the only one, with two players). With three, each AI picks its own
- * and sticks with it for a minute and a half: the nearest one, but whoever attacked it lately
- * comes first, a rival pulling well ahead draws everyone's attention, one left with almost no army
- * gets finished off, and a little whim (changing every five minutes) settles the near ties, so
- * nobody can count on the other two fighting.
+ * A free-for-all's computers pick who they fight evenly and at random (the owner, Dec 23 2026: "it should just be even or
+ * random"): each foe still in the game is a computer's rival for RIVAL_TURN.len s, in an order drawn anew each round
+ * (P.rivalLeft: those still to come in this one), be it the nearest, the weakest, the strongest or a person. Each computer
+ * draws for itself. A march or storm still on its way is seen through first, RIVAL_TURN.see s at most (an Easy rival's
+ * finishing band to its end). One across water or a gap has its turn like any other: that is when the crossing to it goes up
+ * (aiBridge). Not Sovereign (the land leader: S.sovLead), team games, missions, scenarios or The Redoubt (FORT_RIVAL).
+ */
+const RIVAL_TURN = { len: 480, see: 180 };
+function rivalTurns(p) {
+  return !!S.players[p].ai && nColonies() > 2 && S.mode === 'versus' && !S.teams && !S.mission && !S.scen && !fortMap(S.settings) &&
+    !(typeof aiSovereign === 'function' && aiSovereign(p));
+}
+
+/** The next foe in computer p's turns, drawn from `all`, the foes (their ids) still in the game. */
+function rivalDraw(p, all) {
+  const P = S.players[p], first = P.rivalN === undefined;
+  let left = (P.rivalLeft || []).filter((q) => all.includes(q));
+  if (!left.length) left = all;
+  P.rivalN = (P.rivalN || 0) + 1;
+  P.rival = left[Math.min(left.length - 1, Math.floor(hash2(p * 7 + 3, P.rivalN, S.seed) * left.length))];
+  P.rivalLeft = left.filter((q) => q !== P.rival);
+  P.rivalUntil = S.time + RIVAL_TURN.len * (first ? 0.5 + hash2(p * 7 + 5, 1, S.seed) : 1); // (the first of a length of its own, so they don't all turn at once)
+  return P.rival;
+}
+
+/**
+ * The rival `p` is up against (the only one, with two players). With three or more, a colony about to win comes first;
+ * otherwise a free-for-all's computers take their foes in turns (rivalTurns, above). Where they don't (a person's own robots,
+ * teams, The Redoubt) it is the nearest one, for a minute and a half at a time, but whoever attacked lately comes first, a
+ * rival pulling well ahead draws more attention, so does one left with almost no army, and a little whim (changing every
+ * five minutes) settles the near ties.
  */
 function rivalOf(p) {
   if (nColonies() === 2) return 1 - p; // (the Murmur's own slot, after the colonies, is nobody's rival)
   const enemy = (q) => foes(q, p) && !isWild(q);
+  const turns = rivalTurns(p), won = turns && !!S.endless; // (`won`: played on past a victory, the winner's clock still stands but nothing more is won by it)
   // Domination: a colony about to win on land is everyone's rival (Uplinks: one whose clock is running).
-  if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
-  if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
-  if (S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
+  if (!won && S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
+  if (!won && S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
+  if (!won && S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
   // (Sovereign, in a free-for-all: every Sovereign colony goes for the leader, the foe holding the most land (a player
@@ -12419,8 +12446,15 @@ function rivalOf(p) {
     if (q >= 0 && q !== p && foes(q, p) && !isWild(q) && !S.players[q].out) return q;
   }
   const P = S.players[p];
-  const keep = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && S.time < (P.rivalUntil || 0);
-  if (keep) return P.rival;
+  // (In turns, one that is no foe any more, a Mandate Array's holder, is dropped at once.)
+  const live = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && (!turns || enemy(P.rival));
+  if (live && S.time < (P.rivalUntil || 0)) return P.rival;
+  if (turns) {
+    if (live && S.time < (P.rivalUntil || 0) + RIVAL_TURN.see && (P.stormOn || (P.march && rallyById(P.march)))) return P.rival;
+    if (live && P.easyFin && rallyById(P.easyFin)) return P.rival;
+    const all = S.players.filter((Q) => enemy(Q.id) && !Q.absent && !Q.out).map((Q) => Q.id);
+    if (all.length) return rivalDraw(p, all);
+  }
   const L = getE(P.lander), hit = P.hitBy || {};
   const army = (o) => { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === o && isArmy(u)) n++; return n; };
   const mine = army(p);

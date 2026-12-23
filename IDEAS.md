@@ -219,6 +219,8 @@ The owner's standing rules (kept verbatim where they were given):
   back the old limit to compare). The bench's noise: a game in three flips between near-identical rivals, so a change
   is real when the Foundry moves 4 points or more, or the wins by more than 3, the same way.
 - The rival orders no Grader (the owner's call of Dec 6 2026), and the Break Ramp sortie stays as modest as it is.
+- **In a free-for-all rivals pick who they fight evenly or at random**, never the weakest first, a person or not: "No it
+  should just be even or random" (the owner, Dec 23 2026; built as turns, *Fair turns in a free-for-all*).
 
 ## Sovereign, a sixth level given advantages, Dec 17 2026 (built; the owner's calls)
 
@@ -705,9 +707,48 @@ Of its 37 wins 24 took the Command Base and 13 were a nuclear missile. Time per 
   for Alloy 36 to 47% of the time and works a third of it.
 - **Open:** on the owner's Dec 17 free-for-all save it is a little worse (34 and 41 robots made in 8 minutes, the rival
   before it 47 and 38); on the Dec 16 save better (51 and 51 to 49 and 33), and on a game the owner turtled much better (19
-  and 16 to 4 and 5). In a three-way game, should both rivals go for the weakest early (the owner's call)? Tunnels are
+  and 16 to 4 and 5). Tunnels are
   still rare: none in the 24 new-map games, one in the rival's before it (a Tunneler takes twelve rounds of the Foundry, so
   it is ordered only while that is affordable).
+
+## Fair turns in a free-for-all, Dec 23 2026 (shipped)
+
+Asked whether both rivals should go for the weakest colony early in a three-way game, the owner said no: "it should just
+be even or random". A read of every place a rival chooses a colony, and a log of 18 games, showed it was neither:
+- Its *marches* went to `rivalOf`'s pick: the nearest, pulled toward whoever hit it last, an army much bigger than its own
+  and, most of all, a colony with almost no army left.
+- Its *attacks* (the squads sent every 25 s or so) never asked `rivalOf`: the least-guarded building within reach, anyone's.
+  Landings and air bands went for the smallest army outright.
+
+Now each foe has a turn of 8 minutes in a random order (`RIVAL_TURN`, `rivalTurns`, `rivalDraw`), and the attacks, landings,
+air bands, bombers and raids go for the one whose turn it is (`aiFaces`). The same 18 Warlord games each way (3 colonies:
+Standard, The Wheel, Crater on seeds 3, 7, 11 and 21; 4 colonies: Standard and Crossroads on 3, 7 and 11; an hour each at
+most):
+
+| | before | turns |
+|---|---|---|
+| won outright / to the clock | 17 / 1 | 18 / 0 |
+| mean length | 29.5 min | 31.1 min |
+| knockouts, share of base assaults that take it | 16, 32% | 21, 44% |
+| of unequal foes, time set on the weaker | 45% | 52% |
+| attacks on the weaker | 58% | 51% |
+| attacks on its rival of the moment | 86% | 93% |
+| a computer's most-attacked foe gets (3 colonies) | 69% | 63% |
+| two computers on the same third (chance: 75%) | 78% | 64% |
+| attacks a minute, all colonies | 0.90 | 0.80 |
+
+- Fewer attacks (a neighbour with a bare Outpost is left alone when it isn't its turn), but they end more colonies.
+- 63% is not 50%: in half an hour a colony has three or four turns, and it attacks more in some than in others.
+- *Right by a fort of its own* (8 tiles) it attacks whoever's turn it is, or a neighbour could build up at its door for 16
+  minutes. Without that rule the attacks on the weaker were 53% and the attacks a minute 0.75: it doesn't pull it back to the weak.
+- Tried and taken out again: *a foe it has no way to waits while there is one it can walk to*. The crossing goes up toward
+  the rival of the moment (`aiBridge`), so on Sky islands at Settler the colony across the gap never got its turn or its
+  bridge (3 of 10 seeds). *A finished nuclear missile keeps its first foe*: on Islands it then never flew, that foe being out of
+  reach and the other's Outposts in it. *A Trade Terminal judged against every foe*: on Passenger Town one seat could never have one.
+- Left as they were: a colony about to win draws everyone; Sovereign goes for the land leader; The Redoubt's own rule; a
+  missile whose foe is out of reach takes the nearest base in reach (`aiNukeFoe`); the Lance goes for what is worth most; a
+  breakout goes for the Ore it needs; in Territories the strike on a mast next door takes the cheapest (`ttyAi`), and after
+  Keep playing its winner's clock still draws everyone.
 
 ## After it: closing ranks, Mines sooner, resting Quarries, bigger bands, Dec 23 2026 (tried on the shipped rival, not shipped)
 
@@ -2112,8 +2153,8 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
     without and 7 with. In a 48-minute game that made none, Fuel, army or Chips ran short, not a Worker or a site.
 - **Island maps still stall now and then:** a rival dug in behind several Mortar Pits, turrets and a Keep, where the
   leader's bands keep taking Outposts that are lost again; a staging island taken first isn't tried.
-- **Free-for-alls run to the cap.** In 3- and 4-player games the rivals don't gang up on the leader or finish off a
-  weakened third.
+- **Free-for-alls** no longer run to the cap (18 of 18 won inside the hour, *Fair turns in a free-for-all*). The rivals don't
+  gang up on anyone, by the owner's rule.
 - **More challenge modifiers:** no roads over water (no bridges: route planning, the Paths tool and the rival's
   bridging all need to know) and no defences for every colony (the rival's defence planning would have to skip them).
 - **Truce and tribute in free-for-all:** pay a rival (say 20 Alloy) to leave you alone, or to hit the leader, for five
