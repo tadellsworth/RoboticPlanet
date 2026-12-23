@@ -311,6 +311,8 @@ air war, which come first.
 - **The regular robots, waterproofed:** the same ones with a look of their own down there.
 - **No planes under water: submarines take their place,** as spacecraft do in space.
 - **Two players, for now;** a bigger one for four could follow.
+- **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
+  Fiber and hides nothing.
 
 **Proposed (not yet the owner's calls):**
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
@@ -330,7 +332,13 @@ air war, which come first.
   factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
   running opposite ways: a fast, quiet way toward the enemy for each.
 - **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
-  weather (faster with them, slower against), kelp to hide in and cut for Fiber. Always dark.
+  weather (faster with them, slower against), kelp to cut for Fiber. Always dark.
+- **The stealth patch's rules:** a robot standing still in one isn't drawn on the enemy's screen and their turrets and
+  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it shakes the fronds: a hint, not
+  a sight of it. Firing gives it away for 3 seconds, an enemy within a tile finds it, and cutting the patch down leaves
+  nothing to hide in. There is no fog of war in the game, so this would be the first way to hide above ground: rivals
+  have to play blind to it too, and be able to be ambushed. They stand by the bridges and
+  near the middle, thick and dark, and everyone can see where they are. The two kinds of kelp could have two looks.
 - **No Murmur at first,** as in space; perhaps something in the trench later.
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
