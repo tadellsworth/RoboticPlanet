@@ -3355,6 +3355,8 @@ function missionDef(M) { return (M && (MISSIONS.find((m) => m.id === M.id) || MI
 /**
  * Every goal of the running mission, where it stands. A goal once met stays met (M.got), so one that can come
  * undone (a flag recalled, a building lost) still counts, unless the goal says `hold` (it must hold at the end).
+ * (The Goal card's asking notes one too, between the once-a-second checks: a mission is one device's game and is never
+ * recorded, so nothing can part from it. A co-op scenario's goals are only noted by the game: scenGoals.)
  */
 function missionStates(M) {
   const def = missionDef(M);

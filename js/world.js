@@ -4588,6 +4588,7 @@ function newGame(opts) {
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
   if (tip && L0) postMsg(ME, tip, L0.x, L0.y, 'info');
+  for (const b of S.buildings) if (BDEFS[b.type].airfield && !b.rwy) runwayEnds(b); // (one put out ready-made has its runway from the start)
   DANGER.on = false;
   return S;
 }
@@ -5743,8 +5744,12 @@ function runwayDir(owner, i, j, self) {
 
 /** Airfield b's runway: its head (x0, y0), where planes park and start their roll, its far end (x1, y1), and direction. */
 function runwayEnds(b) {
-  if (!b.rwy && (b.rwy = runwayDir(b.owner, b.x, b.y, b))) _rwy.S = null; // (kept clear from now on: see runwayMap)
-  const r = b.rwy || { dx: 1, dy: 0 };
+  let r = b.rwy;
+  if (!r) {
+    r = runwayDir(b.owner, b.x, b.y, b);
+    if (DANGER.on && (b.rwy = r)) _rwy.S = null; // (kept clear from now on: see runwayMap. Drawing it settles nothing: see dangerMap)
+  }
+  r = r || { dx: 1, dy: 0 };
   return { x0: b.x + 0.5 + r.dx * 1.45, y0: b.y + 0.5 + r.dy * 1.45, x1: b.x + 0.5 + r.dx * RUNWAY_LEN, y1: b.y + 0.5 + r.dy * RUNWAY_LEN, dx: r.dx, dy: r.dy };
 }
 
@@ -6572,7 +6577,7 @@ function topPave() {
   if (S.topPaveCache) return S.topPaveCache;
   let top = 1;
   for (let t = 0; t < S.W * S.H && top < 3; t++) if (S.road[t] && S.pave[t] > top) top = S.pave[t];
-  S.topPaveCache = top;
+  if (DANGER.on) S.topPaveCache = top; // (kept by the game alone, not when the screen asks: see dangerMap)
   return top;
 }
 
@@ -6683,15 +6688,20 @@ function setPaveMark(owner, i, j, on, tier) {
   return true;
 }
 
-/** Does `owner` have any road marked (or planned) as an Express lane? Looked up once a second. */
+/**
+ * Does `owner` have any road marked (or planned) as an Express lane? Looked up once a second, by the game; the screen gets
+ * the game's last answer (its asking first used to settle it for that second on its device alone: see dangerMap).
+ */
 const _xm = { of: null, at: -1, by: [] };
 function expressMarked(owner) {
-  if (_xm.of !== S || _xm.at !== (S.tick >> 5)) {
-    _xm.of = S; _xm.at = S.tick >> 5; _xm.by = S.players.map(() => false);
+  if (DANGER.on ? _xm.of !== S || _xm.at !== (S.tick >> 5) : _xm.of !== S) {
+    const by = S.players.map(() => false);
     for (let t = 0; t < S.W * S.H; t++) {
-      if (S.paveMark[t] === 2 && S.road[t]) { const o = wayOwner(t); if (o >= 0) _xm.by[o] = true; }
-      else if (S.xdir && S.xdir[t] && S.plan[t]) _xm.by[S.plan[t] - 1] = true;
+      if (S.paveMark[t] === 2 && S.road[t]) { const o = wayOwner(t); if (o >= 0) by[o] = true; }
+      else if (S.xdir && S.xdir[t] && S.plan[t]) by[S.plan[t] - 1] = true;
     }
+    if (!DANGER.on) return !!by[owner]; // (the game has yet to ask)
+    _xm.of = S; _xm.at = S.tick >> 5; _xm.by = by;
   }
   return !!_xm.by[owner];
 }
@@ -6715,9 +6725,16 @@ function expressMarked(owner) {
  * east-west road is the tile's own label (comp); its north-south road has a label of its own (compV,
  * by the overpass's place in ovk), so two roads that only meet at an overpass are two networks. Ask
  * tileNets for the networks a tile is on, laneComp for the one a bot drives onto from a neighbour.
+ *
+ * What it gives can hang on when it was worked out (turning a road one-way doesn't raise S.roadVer, and a junction depends
+ * on it: sideLane). So the screen, asking between steps, never works out the game's (see dangerMap): it reads the game's
+ * while that is right for the roads as they are, and else works out its own (_rnScr).
  */
-const _rn = { ver: -1, of: null, comp: null, compT: null, junc: null, bnet: new Map(), bnetT: new Map() };
-const _rnBy = [];
+const rnNew = () => ({ ver: -1, of: null, comp: null, compT: null, junc: null, bnet: new Map(), bnetT: new Map() });
+const _rn = rnNew();
+const _rnBy = [], _rnScr = [];
+/** Is road net rn right for the roads as they are? */
+function rnFits(rn, N) { return rn.of === S && rn.ver === (S.roadVer || 0) && !!rn.comp && rn.comp.length === N; }
 const RN_SPAN = 1 << 20;
 
 /**
@@ -6732,9 +6749,10 @@ function anyOverpass() { if (S.over) for (const k in S.over) return true; return
 function roadNet(who) {
   const own = who !== undefined && who !== null && who >= 0;
   let rn = _rn;
-  if (own) rn = _rnBy[who] || (_rnBy[who] = { ver: -1, of: null, comp: null, compT: null, junc: null, bnet: new Map(), bnetT: new Map() });
+  if (own) rn = _rnBy[who] || (_rnBy[who] = rnNew());
   const N = S.W * S.H;
-  if (rn.of === S && rn.ver === (S.roadVer || 0) && rn.comp && rn.comp.length === N) return rn;
+  if (rnFits(rn, N)) return rn;
+  if (!DANGER.on) { const k = own ? who + 1 : 0; rn = _rnScr[k] || (_rnScr[k] = rnNew()); if (rnFits(rn, N)) return rn; }
   const rl = own ? (t) => roadLikeFor(t, who) : roadLike;
   const W = S.W;
   // Overpasses: node t is the east-west road over tile t, node N + k the north-south road under the k-th overpass.

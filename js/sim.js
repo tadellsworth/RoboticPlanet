@@ -9247,6 +9247,7 @@ function hasOrders(b) {
 
 /** Rounds of parts the Foundry has already put into its next `kind` of bot. */
 function foundryParts(b, kind) {
+  if (!DANGER.on) return (b.parts && kind === nextBotKind(b) ? b.parts : b.partsBy && b.partsBy[kind]) || 0; // (the screen only reads: see dangerMap)
   if (!b.partsBy) b.partsBy = {};
   if (b.parts) { b.partsBy[nextBotKind(b)] = b.parts; b.parts = 0; } // a save from before parts were kept per kind
   return b.partsBy[kind] || 0;
@@ -11428,6 +11429,10 @@ function foeReach(v) {
  * territory's panel; why a maker stands still), whenever and as often as each device draws: it gets the map as it last
  * was, a moment old at most. Until Dec 23 2026 its asking could work the map out anew, from where the robots stood at that
  * moment, on that device alone: from then on their routes could part from everyone else's (and a replay's from the game's).
+ *
+ * The rule for everything the screen asks: it only reads. A function it shares with the game that keeps its answer, or
+ * tidies up as it goes (postOf, ferryAboard, runwayEnds, topPave, supRoute, roadNet, expressMarked...), does so only
+ * while DANGER.on. tools/screens-read-only-test.js.
  */
 function dangerMap(p) {
   const ep = Math.floor(S.tick / 15);
@@ -13057,18 +13062,22 @@ function keepAt(b) {
  */
 function usesPosts(owner) { const P = S.players[owner]; return !!P && !P.ai; }
 
-/** Warbot u's post, if it still has one (cleared once that garrison is lost). */
+/**
+ * Warbot u's post, if it still has one. Once that garrison is lost the game clears it when it next asks; the screen, which
+ * asks too (the Reserve's card, several times a second), only gets the answer (DANGER.on: see dangerMap): the robot might
+ * go back to a garrison retaken in the meantime, on every device or on none.
+ */
 function postOf(u) {
   if (!u.post) return null;
   const g = getE(u.post);
-  if (!g || g.dead || g.owner !== u.owner || !BDEFS[g.type].mil) { u.post = 0; return null; }
+  if (!g || g.dead || g.owner !== u.owner || !BDEFS[g.type].mil) { if (DANGER.on) u.post = 0; return null; }
   return g;
 }
 
 /**
  * Player owner's army units that garrison b holds or has stationed (Select garrison on its panel, js/ui.js): the ones
  * inside it and, unless insideOnly, the ones posted there that are out or on the way; for the Command Base, the ones
- * that belong to it (posted nowhere). It only reads (unlike postOf): selecting is the interface's business.
+ * that belong to it (posted nowhere). It only reads: selecting is the interface's business.
  */
 function garrisonUnits(owner, b, insideOnly) {
   if (!b || b.dead || b.owner !== owner || !BDEFS[b.type].mil) return [];
@@ -14413,11 +14422,13 @@ function agHomeXY(g) {
   return r ? [r.x, r.y] : null;
 }
 
-/** Group g's flag: made where its order wants it if it has none. */
+/** Where group g's flag goes when it has none: its home, else by the Command Base. */
+function agFlagSpot(g) { return agHomeXY(g) || (() => { const L = getE(S.players[g.owner].lander); return L ? agPt(agSpot(L.x, L.y, 1) || [L.x, L.y]) : [0.5, 0.5]; })(); }
+/** Group g's flag: made where its order wants it if it has none. (Never for the screen: it would hand out an id, S.nextId, on one device alone.) */
 function agFlag(g) {
   let r = rallyById(g.flag);
   if (r) return r;
-  const at = agHomeXY(g) || (() => { const L = getE(S.players[g.owner].lander); return L ? agPt(agSpot(L.x, L.y, 1) || [L.x, L.y]) : [0.5, 0.5]; })();
+  const at = agFlagSpot(g);
   r = { id: S.nextId++, owner: g.owner, x: at[0], y: at[1], grp: g.id };
   S.rallies.push(r);
   g.flag = r.id;
@@ -15977,15 +15988,16 @@ function cmdAsk(g, us) {
  * Reserve }]. Only fit ones that can walk there. From the Reserve: those with nothing to do, but for the ones the
  * Command Base keeps. From other groups: none under a commander, paused, attacking or raiding, or that has seen a fight
  * or an enemy lately, and no more than half of any. Never one stationed in a garrison. For guns, Railgunners and Torches first.
+ * The screen asks it too, for the request's card, so it makes no flag (a fallen colony's group stands a moment without one).
  */
 function cmdLend(g, n, k) {
-  const owner = g.owner, o = g.ord, r = agFlag(g), L = getE(S.players[owner].lander), to = o.m ? agPt(o.m) : [r.x, r.y], A = CMD.ask;
+  const owner = g.owner, o = g.ord, r = rallyById(g.flag), L = getE(S.players[owner].lander), to = o.m ? agPt(o.m) : r ? [r.x, r.y] : agFlagSpot(g), A = CMD.ask;
   const zone = S.zone[tIdx(Math.floor(to[0]), Math.floor(to[1]))], out = [];
   const pos = (u) => { const b = u.inside ? getE(u.inside) : null; return b ? [b.x + 0.5, b.y + 0.5] : [u.x, u.y]; };
   const fit = (u) => u.hp >= u.maxHp * A.hp && botArmed(u) && agAmmoFrac(u) >= A.ammo && (u.bat ?? 100) > 40 && !(u.ride >= 0) && !u.aboard && !u.trr && !u.tcr && agFree(u) && (() => { const q = pos(u); return S.zone[tIdx(Math.floor(q[0]), Math.floor(q[1]))] === zone || (u.inside && u.inside === (L && L.id)); })();
   const suits = (u) => (k === 'gun' && (BOTS[u.type].railgun || BOTS[u.type].flame) ? 1 : 0), far = (u) => { const q = pos(u); return dist2(q[0], q[1], to[0], to[1]); };
   const best = (list) => list.sort((a, b) => suits(b) - suits(a) || far(a) - far(b) || a.id - b.id);
-  const rest = best(S.bots.filter((u) => !u.dead && u.owner === owner && isArmy(u) && !u.grp && !u.post && !BOTS[u.type].wild && !u.dropping && !u.ferryWait && (!u.inside || (L && u.inside === L.id)) &&
+  const rest = best(S.bots.filter((u) => !u.dead && u.owner === owner && isArmy(u) && !u.grp && !postOf(u) && !BOTS[u.type].wild && !u.dropping && !u.ferryWait && (!u.inside || (L && u.inside === L.id)) &&
     (!u.task || (u.task.type === 'garrison' && L && u.task.bld === L.id)) && !u.fight));
   const atBase = rest.filter((u) => u.inside || (u.task && u.task.type === 'garrison')).length, keep = L && !L.dead ? keepAt(L) : 0;
   let spare = Math.max(0, atBase - keep);
@@ -15994,7 +16006,7 @@ function cmdLend(g, n, k) {
     if (q === g || cmdOn(q) || q.paused || q.ord.k === 'attack' || q.ord.k === 'raid' || S.time - (q.hitT ?? -999) < A.quiet) continue;
     const us = agMembers(q), in2 = us.filter((u) => !u.grpNew && isArmy(u)); if (in2.length < 2 || in2.some((u) => u.fight)) continue;
     const c = cmdMiddle(in2); if (cmdFoesAt(owner, c.x, c.y, A.near).n) continue;
-    for (const u of best(in2.filter((v) => fit(v) && !v.post)).slice(0, Math.floor(in2.length / 2))) out.push({ u, g: q.id });
+    for (const u of best(in2.filter((v) => fit(v) && !postOf(v))).slice(0, Math.floor(in2.length / 2))) out.push({ u, g: q.id });
   }
   if (k === 'gun') out.sort((a, b) => suits(b.u) - suits(a.u)); // (stable: the Reserve still first among equals)
   return out.slice(0, Math.max(0, n));
@@ -27258,11 +27270,12 @@ function deliverShip(u) {
 /** How many of a Ferry's seats bot v takes: a truck 2, a Road Train 3, anything else 1. */
 function seatsFor(v) { const bt = BOTS[v.type]; return bt.train ? 3 : bt.truck ? 2 : 1; }
 
-/** A Ferry's passengers (still alive). */
+/** A Ferry's passengers (still alive). (The list itself is put right only while the game moves, not as a train is drawn: see dangerMap.) */
 function ferryAboard(u) {
   if (!u.aboard) return [];
-  u.aboard = u.aboard.filter((id) => { const v = getE(id); return v && !v.dead; });
-  return u.aboard.map(getE);
+  const on = u.aboard.filter((id) => { const v = getE(id); return v && !v.dead; });
+  if (DANGER.on) u.aboard = on;
+  return on.map(getE);
 }
 
 /** Bot u stops waiting for a ferry (the line or its Port went, or it waited too long) and plans its way again. */

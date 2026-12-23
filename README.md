@@ -8483,6 +8483,14 @@ them.
   marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
+- **A screen only reads**: each device draws when it can and asks the game's own functions as it does (is this Worker
+  free, does a gun reach here, what does a Roadworks need), so a question may never settle anything. A function that
+  keeps its answer, or tidies up as it goes, does so only while the game itself moves (`DANGER.on`: in `simStep`,
+  `applyOrder` and `newGame`; the rule is at `dangerMap` in `js/sim.js`); asked by the screen it gives what the game last
+  worked out, or works it out without keeping it (`postOf`, `ferryAboard`, `foundryParts`, `expressMarked`, `roadNet`,
+  `topPave`, `runwayEnds`, `supRoute`; `scenGoals` and `cmdLend` never write). Until Dec 23 2026 a goal of a co-op scenario met for
+  half a second, or a garrison lost and retaken, could count on one device alone. A new helper that both use follows it.
+  Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
@@ -8538,6 +8546,18 @@ Multiplayer when a line breaks: two to four devices, co-op and a Contingency bat
 made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
 rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+
+```bash
+node tools/screens-read-only-test.js        # about a minute; --only versus,goals, --js DIR: another version of the game
+```
+
+A screen only reads: two copies of one game, the same steps and orders in both, and in one of them everything the screens
+ask is asked between the steps and between the orders (free Workers, guns in reach, what a building needs, where one may
+go, junctions, the Reserve, a request's card, the territories' supply). A Versus and a Territories game must stay alike
+to the end, `S` unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
+(a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
+drawn, a colony that falls while its commander asks for more, an old save's Foundry). A question a screen newly asks goes in its
+`askAll`.
 
 ```bash
 node tools/under-fire-test.js
