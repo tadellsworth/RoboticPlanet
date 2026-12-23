@@ -26,6 +26,7 @@
  *   acts  { y, acts }    what I did in year y, at the reveal
  *   word  { b, w }       about battle b: 'auto' or 'play'; 'go' (play it now, without waiting for an ally's answer); an
  *                        ally's 'join' or 'no'
+ *   quit                 gives its vanguard up for good: a computer's from here on
  *   result { b, e, out } battle b as it was played (contOutcome), from anyone who fought in it: the first one counts
  *   again { b, e }       nobody has the game of battle b any more (their pages all reloaded): from its start again
  *   call  { b }          (the host) everyone in battle b has been away for CGM.hold seconds: it's auto-resolved
@@ -69,7 +70,7 @@ function cgmCopy(x) { return JSON.parse(JSON.stringify(x)); }
 
 /** The code and the numbers that make a year, as text: part of the game's version (gameVersion, js/net.js), as every device works its years out itself. */
 function cgmVersion() {
-  return [contNewRun, contEndTurn, contMoves, contAiPlan, contAutoResolve, contOrder, contBuyGroup, contAim, contOrderUse, contIncome, contSum, contBattleSetup, typeof contBattleOptions === 'function' ? contBattleOptions : 0, cgmDo, cgmStep, cgmVerdict, cgmYear, cgmReplay].map(String).join('|') + JSON.stringify([CONT, CONT_CALLSIGNS, CONT_CARDS, CONT_REFITS, CONT_ORDERS, CONT_FX, CONT_MEGA]);
+  return [contNewRun, contEndTurn, contMoves, contAiPlan, contAutoResolve, contOrder, contBuyGroup, contAim, contOrderUse, contIncome, contSum, contBattleSetup, typeof contBattleOptions === 'function' ? contBattleOptions : 0, cgmDo, cgmStep, cgmVerdict, cgmGiveUp, cgmYear, cgmReplay].map(String).join('|') + JSON.stringify([CONT, CONT_CALLSIGNS, CONT_CARDS, CONT_REFITS, CONT_ORDERS, CONT_FX, CONT_MEGA]);
 }
 
 /* ------------------------------------------------------------------ a device in the room */
@@ -92,6 +93,7 @@ function cgmDevice(o) {
     held: null, asked: 0, askAt: 0, theirs: new Map(), // waiting for the campaign: messages kept for it, how often I've asked
     said: new Map(), sums: new Map(), // what I've just sent (so it isn't said twice), and what my campaign added up to at each step
     keep: o.keep || null,             // (a copy of this campaign kept on this device: used if nobody else has it)
+    seats: o.seats || null, sat: o.sat || '', // brought back in a new room: who's at each vanguard (cgmSeat), and that room's own mark
   };
   if (o.run) cgmSet(G, o.run, null);
   else { G.held = []; cgmAsk(G); }
@@ -105,7 +107,7 @@ function cgmFresh(run) { return { y: run.turn, stage: run.phase === 'over' ? 'ov
 
 /** Take this campaign (and where its year stands) as it is. */
 function cgmSet(G, run, C) {
-  run.mp.me = G.me;
+  run.mp.me = G.me; run.mp.gid = G.gid; run.mp.cfg = { ...G.cfg };
   G.base = run; G.C = C || cgmFresh(run); G.mine = []; G.since = G.now(); G.said.clear();
   cgmView(G);
 }
@@ -148,9 +150,16 @@ function cgmDo(G, m) {
       return true;
     case 'bye': {
       const r = cgmAway(G, s, true);
-      for (const id of Object.keys(C.play)) if (C.play[id].who.includes(s) && C.play[id].who.every((x) => R.sides[x].away)) cgmCall(G, +id); // (nobody left to play it)
+      cgmDeserted(G, s);
       return r;
     }
+    case 'quit':
+      if (!R.sides[s].human) return false;
+      for (const X of new Set([R, G.run])) cgmGiveUp(X, s);
+      C.ready = C.ready.filter((x) => x !== s);
+      cgmDeserted(G, s);
+      G.on('talk', { s, quit: true });
+      return true;
     case 'back': return cgmAway(G, s, false);
     case 'gone': return Number.isInteger(m.s) && m.s !== s && R.sides[m.s] && R.sides[m.s].human ? cgmAway(G, m.s, true) : false;
     case 'late': {
@@ -187,7 +196,7 @@ function cgmDo(G, m) {
       G.on('battle', { b: m.b });
       return true;
     }
-    case 'call': return C.play[m.b] && C.play[m.b].who.every((x) => R.sides[x].away) ? cgmCall(G, m.b) : false;
+    case 'call': return C.play[m.b] && !C.play[m.b].who.some((x) => contHere(R, x)) ? cgmCall(G, m.b) : false;
     case 'card': case 'crew': {
       const b = cgmOpen(R).find((x) => x.id === m.b);
       if (C.stage !== 'battles' || !b || C.play[b.id] || !b.sides.includes(s) || cgmWordOf(C, b.id)[s]) return false;
@@ -268,6 +277,8 @@ function cgmBegin(G, b) {
 }
 /** Battle id is over: the clock starts again for what's left to choose. */
 function cgmPlayed(G, id) { delete G.C.play[id]; delete G.playAt[id]; delete G.lost[id]; G.since = G.now(); }
+/** Side s has left: battles it was in with nobody else there are auto-resolved. */
+function cgmDeserted(G, s) { for (const id of Object.keys(G.C.play)) if (G.C.play[id] && G.C.play[id].who.includes(s) && !G.C.play[id].who.some((x) => contHere(G.base, x))) cgmCall(G, +id); }
 /** Nobody's there to play battle id: it's auto-resolved. */
 function cgmCall(G, id) {
   const R = G.base, b = cgmOpen(R).find((x) => x.id === id), was = R.phase, turn = R.turn;
@@ -452,11 +463,45 @@ function cgmOwnCopy(G) {
   const n = G.keep.mp.n | 0;
   for (const [s, k] of G.theirs) if (s !== G.me && G.up[s] && (k > n || (k === n && s < G.me))) return false;
   const run = cgmCopy(G.keep), at = G.held.reduce((n, x) => Math.max(n, x.seq | 0), 0);
+  if (G.seats && run.mp.sat !== G.sat) { cgmSeat(run, G.seats); run.mp.sat = G.sat; } // (once for each room it's brought back in)
+  cgmRewind(run);
   G.held = null; G.asked = 0; G.theirs.clear(); G.sums.clear();
   cgmSet(G, run, null);
   G.send({ k: 'state', to: -1, at, run: G.base, C: G.C, left: null });
   G.on('joined');
   return true;
+}
+
+/* ------------------------------------------------------------------ brought back another day: who's at each vanguard */
+
+/** The sides a person can take: those with one, and those a person has given up. */
+function cgmPlaces1(run) { return [0, 1, 2, 3].filter((s) => run.sides[s].human || (run.mp.was || []).includes(s)); }
+/** Side s's person has given it up for good: the computer's from here on, with a doctrine nobody else has. Its team keeps it. */
+function cgmGiveUp(run, s) {
+  const S = run.sides[s], used = run.sides.filter((x, k) => k !== s && !x.human).map((x) => x.doctrine), free = CONT_DOCTRINES.filter((d) => !used.includes(d));
+  S.human = false; S.doctrine = free[contHash(run.seed, run.turn, s, 77) % free.length];
+  delete S.away;
+  run.mp.names[s] = null; run.mp.was = [...new Set([...(run.mp.was || []), s])].sort((a, b) => a - b);
+  run.pacts = run.pacts.filter((P) => P.a !== s && P.b !== s);
+  run.offers = run.offers.filter((O) => O.to !== s && O.from !== s); run.carry = run.carry.filter((O) => O.to !== s && O.from !== s);
+}
+/** A new room, some other day. seats, by side: the name of who's there, 'ai' in an array (given to the computer), or null (nobody: the computer holds it, if it's a person's). */
+function cgmSeat(run, seats) {
+  for (const s of cgmPlaces1(run)) {
+    const S = run.sides[s], P = seats[s];
+    if (typeof P === 'string') {
+      if (!S.human) { S.human = true; S.doctrine = null; run.mp.was = run.mp.was.filter((x) => x !== s); }
+      delete S.away; run.mp.names[s] = P.slice(0, 16);
+    } else if (S.human) { if (P) cgmGiveUp(run, s); else S.away = 1; }
+  }
+}
+/** Battles that were under way when everyone's game went are chosen again (whoever was in one hasn't had theirs). */
+function cgmRewind(run) {
+  for (const b of run.battles) {
+    if (b.result || !b.order) continue;
+    if (run.mp.used) run.mp.used.who = run.mp.used.who.filter((s) => !b.order.includes(s) && !(b.with && b.with[s] !== undefined));
+    delete b.order; delete b.with;
+  }
 }
 
 /* ------------------------------------------------------------------ the clock, and the host's few jobs */
@@ -475,6 +520,8 @@ function cgmPresence(G, on) {
 function cgmTick(G) {
   const t = G.now();
   if (G.held) {
+    // (a new room: everyone here has said how far their copy is, so there's nobody to wait for)
+    if (G.seats && [0, 1, 2, 3].every((s) => s === G.me || !G.up[s] || G.theirs.has(s)) && cgmOwnCopy(G)) return;
     if (t - G.askAt < CGM.ask) return;
     if (G.asked >= 3 && cgmOwnCopy(G)) return;
     cgmAsk(G);
@@ -495,7 +542,7 @@ function cgmTick(G) {
   const once = (key, m) => { if (!cgmSaid(G, key, 5)) cgmSay(G, key, m); };
   for (const s of live) if (!G.up[s] && t - G.downAt[s] > CGM.gone) once('gone' + s, { k: 'gone', s });
   for (const id in C.play) {
-    if (!C.play[id].who.every((s) => R.sides[s].away)) { delete G.lost[id]; continue; }
+    if (C.play[id].who.some((s) => contHere(R, s))) { delete G.lost[id]; continue; }
     if (!G.lost[id]) G.lost[id] = t; else if (t - G.lost[id] > CGM.hold) once('call' + id, { k: 'call', b: +id });
   }
   if (left !== null && left < -CGM.grace) once('late', C.stage === 'plan' ? { k: 'late', y: C.y } : { k: 'late', n: R.mp.n | 0 });

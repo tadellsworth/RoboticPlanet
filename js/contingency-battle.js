@@ -173,11 +173,11 @@ function contBegin(run, b, opts, ready) {
   showBriefing();
 }
 /** The saved game's Contingency battle, if the save is one: { run, battle }. */
-function contSavedBattle() {
+function contSavedBattle(key = SAVE_KEY) {
   try {
-    const j = localStorage.getItem(SAVE_KEY); if (!j) return null;
-    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j);
-    return m ? { run: +m[1], battle: +m[2], slot: sl ? +sl[1] : 0 } : null;
+    const j = localStorage.getItem(key); if (!j) return null;
+    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j), at = /"contingency":\{[^{}]*?"at":(\d+)/.exec(j);
+    return m ? { run: +m[1], battle: +m[2], at: at ? +at[1] : -1, slot: sl ? +sl[1] : 0 } : null;
   } catch (e) { return null; }
 }
 /** Is battle b of this run waiting, begun, to be resumed (in the normal save, or kept beside its campaign)? */

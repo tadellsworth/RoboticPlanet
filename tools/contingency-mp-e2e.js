@@ -2,16 +2,20 @@
 // two pages, each a person's device, and the real relay's room (relay/src/index.js) run in this script on the stand-in
 // runtime of relay/test, the pages' sockets led to it by Playwright. Nothing leaves this computer.
 //  - The room: the host opens it from Campaigns, the guest joins by the code; callsigns, ready, the host's settings.
+//  - pairs: two against two, the host's pick of who is with whom.
 //  - A year: both plan, nobody is told what the other did, Ready taken back, the reveal, the battles, the report.
 //  - A page reloaded in the middle of a year comes back to its own orders; a person who leaves is covered, and is back.
 //  - against: a battle between the two, played: in step, the pause menu, a page reloaded in the middle, Withdraw.
 //  - alone: a battle one of them plays against the computer, on their own device: reloaded, left and gone back to, won.
+//  - kept: everyone stops while one plays such a battle: it waits aside, and goes on where it was when they're back.
 //  - beside: an ally asked, joining, sharing the base, out to the globe and back in.
 //  - three: a battle three people fight, one of them out of it early. murmur: a stand against the Murmur, two allies beside.
-// Usage: node tools/contingency-mp-e2e.js [room|against|alone|beside|three|murmur|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
+//  - again: everyone stops; another day one of them brings the campaign back from Campaigns, one comes by the code before the
+//    start and one after it; one leaves for good. soon: back within minutes, in the same room.
+// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['room', 'against', 'alone', 'beside', 'three', 'murmur'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
@@ -167,6 +171,34 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('their own saved game is back on Continue', await B.evaluate(() => localStorage.getItem(SAVE_KEY) === '{"mine":1}' && !localStorage.getItem(CGW_SAVE)), await B.evaluate(() => [String(localStorage.getItem(SAVE_KEY)).slice(0, 60), !!localStorage.getItem(CGW_SAVE)]));
     };
 
+    /* everyone stops while one is in a battle of their own */
+    const kept = async () => {
+      const A = await device('Tess', false), B = await device('Riley', false);
+      check('kept: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      for (const P of [A, B]) await lay(P, 'against'); await A.evaluate(() => { LAID.O = []; }); await B.evaluate(() => { LAID.O = LAID.O.slice(1); });
+      await B.evaluate(() => localStorage.setItem(SAVE_KEY, '{"mine":1}'));
+      await go(A); await go(B); await until(B, () => CG.sheet === 'board' && cgmMyChoices(CGP.G).length > 0);
+      await say(B, 'play');
+      const mine = () => UI.inGame && !MP.on && S.contingency && S.contingency.mp === 1;
+      await until(B, mine); await until(B, () => S.tick > 40, null, 30000);
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); }); await wait(150); await B.evaluate(() => document.getElementById('p-quit').click()); await until(B, () => CG.on && !UI.inGame);
+      const id = await B.evaluate(() => +Object.keys(CGP.G.C.play)[0]);
+      for (const P of [B, A]) { await P.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-camps').click(); }); await P.click('[data-x="m-leave"]'); await until(P, () => CG.sheet === 'slots' && !CGP.G); }
+      check('Continue has their own game again, and the battle is aside', await B.evaluate(() => localStorage.getItem(SAVE_KEY) === '{"mine":1}' && !!localStorage.getItem(CGW_KEPT)));
+      // the copy with the battle still to play is Riley's: as if both had gone at once
+      await wait(300); rooms.clear(); await A.evaluate(() => contSlotDelete(contSlots().list[0].id));
+      await B.click('[data-x="slot-go"]'); await until(B, () => NET.state === 'lobby' && !!CGP.back);
+      const code = await B.evaluate(() => NET.code);
+      await A.evaluate((c) => { closeContingency(); openMulti(c); }, code); await A.click('#mp-join');
+      check('someone whose copy is gone gets their vanguard by name', await until(A, () => CG.sheet === 'room' && cgmPicks().get(NET.seat) === 0), await A.evaluate(() => [NET.seats, [...cgmPicks()]]));
+      await A.click('[data-x="m-ready"]'); await until(B, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent)); await B.click('[data-x="m-start"]');
+      check('back: the battle is still theirs to play', await until(B, (id) => cgmOn() && CGP.G.C.stage === 'battles' && cgmMyChoices(CGP.G).some((b) => b.id === id), id) && await until(A, () => cgmOn() && CGP.G.C.stage === 'battles'), [await where(A), await where(B)]);
+      await until(B, () => CG.sheet === 'board' || (cgSheet('board'), true)); await say(B, 'play');
+      check('and goes on where it was', await until(B, mine, null, 20000) && await B.evaluate((id) => S.tick >= 40 && S.contingency.battle === id && !localStorage.getItem(CGW_KEPT), id), [await where(B), await B.evaluate(() => S && S.tick)]);
+      await B.evaluate(() => { S.winner = 0; S.endHow = 'capture'; if (!UI.overShown) showGameOver(); });
+      check('won, it counts for both', await until(A, () => CGP.G.C.stage === 'plan', null, 20000) && await until(B, () => CG.on && !UI.inGame) && await same(A, B), [await where(A), await where(B)]);
+    };
+
     /* an ally beside */
     const beside = async () => {
       const A = await device('Ada', false), B = await device('Bo', false);
@@ -232,7 +264,89 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await A.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
       check('withdrawn: over for all three, the same on each', await all(() => CG.on && !UI.inGame, null, 30000) && await same(A, B) && await same(A, C), await at());
     };
-    await Promise.all([['three', three], ['murmur', murmur], ['against', against], ['alone', alone], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
+    /* stopping, and coming back */
+    const again = async () => {
+      const [A, B, C] = await Promise.all(['Tess', 'Riley', 'Cy'].map((n) => device(n, false))), D = [A, B, C], all = async (f, x, ms) => (await Promise.all(D.map((P) => until(P, f, x, ms)))).every(Boolean), at = (L = D) => Promise.all(L.map((P) => P.evaluate(() => ({ st: NET.state, err: NET.error, sheet: CG.sheet, on: CG.on, note: CG.note, G: !!CGP.G, held: CGP.G && !!CGP.G.held, turn: CG.run && CG.run.turn, room: CGP.room, back: !!CGP.back }))));
+      const planning = () => cgmOn() && CGP.G.C.stage === 'plan' && !CGA.show;
+      check('again: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]'], C));
+      const year = async (L) => { const y = await L[0].evaluate(() => CGP.G.base.turn); for (const P of L) await P.evaluate(() => { if (CG.sheet) cgSheet(null); cgEndTurn(); }); for (let k = 0; k < 80; k++) { for (const P of L) await P.evaluate(() => { const b = document.querySelector('[data-x="m-say"][data-w="auto"]'); if (b) b.click(); }); if ((await Promise.all(L.map((P) => P.evaluate((y) => CGP.G.base.turn > y && CGP.G.C.stage === 'plan', y)))).every(Boolean)) return true; await wait(100); } return false; };
+      check('a year goes by', await year(D), await at());
+      const was = await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.sides.map((x) => x.cs).join()].join('|'));
+      // everyone stops
+      await A.evaluate(() => { if (CG.sheet) cgSheet(null); }); await A.click('#cg-exit');
+      check('Menu asks: leave for now, or for good', await until(A, () => CG.sheet === 'leave' && /Leave for now.*Stay.*Leave for good/.test(document.getElementById('cg-sheet-box').textContent)), await txt(A, '#cg-sheet-box'));
+      await shot(A, 'leave');
+      await A.click('[data-x="m-stay"]'); check('Stay stays', await A.evaluate(() => cgmOn() && !CG.sheet));
+      for (const P of D) { await P.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-exit').click(); }); await P.click('[data-x="m-leave"]'); await until(P, () => !CG.on && !CGP.G); }
+      await wait(500); rooms.clear(); // (that evening's room is gone)
+      // Riley, a guest that evening, brings it back
+      await B.evaluate(() => openContingency());
+      check('it\'s in Campaigns, with whom', /With Tess, Cy/.test(await txt(B, '.cg-slot') || ''), await txt(B, '.cg-slot'));
+      await shot(B, 'campaigns');
+      await B.click('[data-x="slot-go"]');
+      check('Continue opens a room for it: the year, and who isn\'t here', await until(B, () => NET.state === 'lobby' && /Year T\+2.*Tess isn't here.*Cy isn't here/.test((document.querySelector('.cgm-rules') || {}).textContent || '')) && await B.evaluate(() => cgmPicks().get(NET.seat) === 1 && document.querySelector('.cg-start').getAttribute('aria-disabled') === 'true'), [await txt(B, '.cgm-rules'), await at([B])]);
+      const code = await B.evaluate(() => NET.code);
+      // someone who was never in it comes first, then Tess
+      const N = await device('Nia', false);
+      await N.evaluate((c) => openMulti(c), code); await N.click('#mp-join');
+      check('someone new is offered a vanguard nobody has come for', await until(N, () => CG.sheet === 'room' && NET.seats.length === 2 && cgmPicks().get(NET.seat) === 0), await N.evaluate(() => [CG.sheet, NET.seats, [...cgmPicks()]]));
+      await A.evaluate((c) => openMulti(c), code); await A.click('#mp-join');
+      check('Tess gets her own back, and the newcomer another', await until(A, () => CG.sheet === 'room' && cgmPicks().get(NET.seat) === 0) && await until(N, () => cgmPicks().get(NET.seat) === 2), await B.evaluate(() => [NET.seats, [...cgmPicks()]]));
+      await shot(B, 'room-back'); await shot(N, 'room-new');
+      await N.click('[data-x="back"]'); await until(B, () => NET.seats.length === 2);
+      await A.click('[data-x="m-ready"]'); await until(B, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
+      await B.click('[data-x="m-start"]');
+      check('it goes on where it stopped, each at their own', await until(A, planning) && await until(B, planning) && await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.sides.map((x) => x.cs).join()].join('|')) === was && await A.evaluate(() => contMe(CG.run) === 0) && await B.evaluate(() => contMe(CG.run) === 1), await at());
+      check('the one who isn\'t here is covered', await until(B, () => /Cy.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(B, '#cg-people'));
+      check('and the year turns without them', await year([A, B]) && await same(A, B), await at());
+      // Cy comes late, by the code
+      await C.evaluate((c) => openMulti(c), code); await C.click('#mp-join');
+      check('someone late gets in by the code, and has their ground back', await until(C, planning, null, 20000) && await C.evaluate(() => contMe(CG.run) === 2 && CGP.G.base.turn === 3) && await until(A, () => /Cy.*Planning/.test(document.getElementById('cg-people').textContent)) && await same(A, C), [await at(), await txt(A, '#cg-people')]);
+      check('kept once on each device', (await Promise.all(D.map((P) => P.evaluate(() => contSlots().list.length)))).join() === '1,1,1');
+      // and leaves for good
+      await C.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-exit').click(); }); await C.click('[data-x="m-quit"]');
+      check('Leave for good asks twice', await C.evaluate(() => cgmOn() && /Press again/.test(document.querySelector('[data-x="m-quit"]').textContent)));
+      await C.click('[data-x="m-quit"]');
+      check('gone for good: the computer plays it, and it\'s off their list', await until(C, () => !CG.on && contSlots().list.length === 0) && await until(A, () => !CGP.G.base.sides[2].human && /the computer's from here on/.test(document.getElementById('cg-orders').textContent)), [await at(), await txt(A, '#cg-orders')]);
+      check('the year goes on', await year([A, B]) && await same(A, B), await at());
+    };
+    /* everyone gone, and back within minutes */
+    const soon = async () => {
+      const [A, B] = await Promise.all(['Tess', 'Riley'].map((n) => device(n, false))), at = () => Promise.all([A, B].map((P) => P.evaluate(() => [NET.state, NET.error, CG.sheet, CG.note, !!CGP.G, CGP.room])));
+      const planning = () => cgmOn() && CGP.G.C.stage === 'plan' && !CGA.show;
+      check('soon: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      const code = await A.evaluate(() => NET.code);
+      for (const P of [A, B]) { await P.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-camps').click(); }); await P.click('[data-x="m-leave"]'); await until(P, () => CG.sheet === 'slots' && !CGP.G); }
+      await wait(400); await A.click('[data-x="slot-go"]');
+      check('back within minutes: the room\'s still there', await until(A, planning, null, 25000) && await A.evaluate((c) => NET.code === c, code), await at());
+      await B.click('[data-x="slot-go"]');
+      check('and the other one too', await until(B, planning, null, 25000) && await same(A, B) && await until(A, () => /Riley.*Planning/.test(document.getElementById('cg-people').textContent)), await at());
+      // no free slot: the room says so
+      for (const P of [A]) { await P.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-camps').click(); }); await P.click('[data-x="m-leave"]'); await until(P, () => CG.sheet === 'slots'); }
+      await A.evaluate(() => { while (!contSlotsFull()) { contSlotNew(); contStore(contNewRun({ seed: 90 + contSlots().list.length })); } cgSheet('slots'); });
+      await A.click('[data-x="m-room"]');
+      check('a device with no free slot is told', await until(A, () => /won't be kept on this device/.test((document.querySelector('.cgm-rules') || {}).textContent || '')), await txt(A, '.cgm-rules'));
+    };
+    await Promise.all([['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
+  }
+
+  /* two against two: four people, the host picks the pairs */
+  async function pairs() {
+    const A = await device('Tess', false);
+    await A.evaluate(() => { openContingency(); cgSheet('slots'); }); await A.click('[data-x="m-room"]');
+    await until(A, () => CG.sheet === 'room' && !!document.querySelector('.cgm-code b'));
+    const code = await A.evaluate(() => NET.code), bots = [];
+    for (const n of ['Ann', 'Ben', 'Cy']) bots.push(await connect(rooms.get(code), { id: 'bot' + n, name: n }, { code: code }));
+    await until(A, () => NET.seats.length === 4);
+    await A.click('[data-x="m-set"][data-k="pairs"]');
+    check('two against two says who is with whom', await until(A, () => /You and Ann against Ben and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
+    await A.click('[data-x="m-mate"]');
+    check('Swap teams gives the host another ally', await until(A, () => /You and Ben against Ann and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
+    for (const b of bots) await b.say({ t: 'prefs', ready: true });
+    await until(A, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
+    await A.click('[data-x="m-start"]');
+    check('the teams are the campaign\'s, your ally beside you', await until(A, () => cgmOn() && contAllies(CG.run, 0).join() === '2' && /You.*Ben ally.*Ann/.test(document.getElementById('cg-people').textContent.replace(/, [A-Z]+/g, ''))), [await txt(A, '#cg-people'), await A.evaluate(() => CG.run && CG.run.mp.teams)]);
+    await shot(A, 'pairs');
   }
 
   async function done() {
@@ -242,7 +356,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     process.exit(fails ? 1 : 0);
   }
 
-  if (['against', 'alone', 'beside', 'three', 'murmur'].some(want)) await playPart();
+  if (PARTS.slice(2).some(want)) await playPart();
+  if (want('pairs')) await pairs();
   if (!want('room')) return done();
 
   /* the room */
@@ -321,30 +436,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('it\'s kept on both devices', await A.evaluate(() => contSlotRun(CGP.slot).turn === CGP.G.base.turn) && await B.evaluate(() => !!contSlotRun(CGP.slot).mp));
 
   /* leaving, and coming back */
-  await B.click('#cg-exit');
-  check('leaving asks once', await B.evaluate(() => CG.on && !!CGP.G) && /Leave the room/.test(await txt(B, '#cg-orders')), await txt(B, '#cg-orders'));
-  await B.click('#cg-exit');
-  check('the second press leaves; the computer holds the ground', await until(B, () => !CG.on && !CGP.G) && await until(A, () => /Riley.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(A, '#cg-people'));
+  await B.evaluate(() => { if (CG.sheet) cgSheet(null); }); await B.click('#cg-exit');
+  check('leaving asks once', await B.evaluate(() => CG.on && !!CGP.G && CG.sheet === 'leave'), await txt(B, '#cg-sheet-box'));
+  await B.click('[data-x="m-leave"]');
+  check('Leave for now leaves; the computer holds the ground', await until(B, () => !CG.on && !CGP.G) && await until(A, () => /Riley.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(A, '#cg-people'));
   await year([A]);
   await B.evaluate(() => document.getElementById('m-rejoin').click());
   check('back again, a year later', await until(B, () => cgmOn()) && await until(A, () => /Riley, VIRIDIANPlanning/.test(document.getElementById('cg-people').textContent)) && await same(), [await txt(A, '#cg-people'), await B.evaluate(() => [CG.sheet, NET.state])]);
-
-  /* two against two: four people, the host picks the pairs */
-  await A.click('#cg-exit'); await A.click('#cg-exit'); await A.waitForTimeout(500);
-  await A.evaluate(() => openContingency()); await A.click('[data-x="m-room"]');
-  await until(A, () => CG.sheet === 'room' && !!document.querySelector('.cgm-code b'));
-  const code2 = await A.evaluate(() => NET.code), bots = [];
-  for (const n of ['Ann', 'Ben', 'Cy']) bots.push(await connect(rooms.get(code2), { id: 'bot' + n, name: n }, { code: code2 }));
-  await until(A, () => NET.seats.length === 4);
-  await A.click('[data-x="m-set"][data-k="pairs"]');
-  check('two against two says who is with whom', await until(A, () => /You and Ann against Ben and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
-  await A.click('[data-x="m-mate"]');
-  check('Swap teams gives the host another ally', await until(A, () => /You and Ben against Ann and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
-  for (const b of bots) await b.say({ t: 'prefs', ready: true });
-  await until(A, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
-  await A.click('[data-x="m-start"]');
-  check('the teams are the campaign\'s, your ally beside you', await until(A, () => cgmOn() && contAllies(CG.run, 0).join() === '2' && /You.*Ben ally.*Ann/.test(document.getElementById('cg-people').textContent.replace(/, [A-Z]+/g, ''))), [await txt(A, '#cg-people'), await A.evaluate(() => CG.run && CG.run.mp.teams)]);
-  await shot(A, 'pairs');
 
   await done();
 })().catch((e) => { console.error(e); process.exit(1); });

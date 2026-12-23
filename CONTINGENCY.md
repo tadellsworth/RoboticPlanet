@@ -396,6 +396,15 @@ vanguard. **Someone missing for an evening (owner):** the computer holds their g
 picks no sealed orders and saves their Reserve, and hands everything back the moment they join. Someone who quits for
 good becomes a computer rival, or a new person takes their place.
 
+How it's done: `run.mp.gid` names the campaign on every device, and its Continue (`cgmResume`) goes back into the room
+if that's still open, else opens a new one that says what it brings back (`settings.cg.resume`). A device with a copy
+claims its own vanguard; one without takes the vanguard under its person's name, or one nobody has come for. The host
+can hand a missing person's vanguard to the computer. At the start everyone says how far their copy is and the newest
+goes on (`cgmOwnCopy`), its people seated once for that room (`cgmSeat`). A place nobody came for stays open to the code
+all evening. A battle under way when everyone stopped is chosen again (`cgmRewind`); one that was being played alone
+goes on from where it was. Leaving asks: *for now*, or *for good* (`cgmGiveUp`: a doctrine nobody else has, and it
+stays on its team).
+
 **The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, with its own balance.
 
 **How it works** (js/contingency-mp.js says it in full). The relay hands every message to every device in one order, so
@@ -409,7 +418,7 @@ counts. A battle with one person in it runs on their device alone, with its paus
 doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
-shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back;
+shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back (**done**);
 (5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
 when a whole campaign can be played.
 

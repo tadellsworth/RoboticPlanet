@@ -53,7 +53,7 @@ function cgOpenRun(run) {
 /** The top bar's Campaigns: leave this run (saved already) for the Campaigns screen. */
 function cgToCampaigns() {
   cgSave();
-  if (cgmOn() && !cgmLeave()) return; // (several people: asked twice)
+  if (cgmOn() && !cgmLeave('camps')) return; // (several people: asked first)
   CG.run = null; CG.sel = -1; CG.group = 0; CG.pick = -1; CG.pickTo = -1; CG.confirm = 0; CG.replace = 0; CG.pending = null; CG.note = '';
   $('cg-coach').hidden = true; CG.coach = -1;
   cgSync();
@@ -676,7 +676,7 @@ function cgSheet(kind) {
   el.hidden = !kind;
   el.className = `cg-sheet${kind ? ' cg-sheet-' + kind : ''}${CG_DOCK[kind] ? ' cg-dock' : ''}`;
   if (!kind) { cgSync(); return; }
-  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver, board: cgmBoard, room: cgmRoom }[kind]();
+  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver, board: cgmBoard, room: cgmRoom, leave: cgmLeaving }[kind]();
   box.innerHTML = html;
   box.scrollTop = 0;
   cgWire(box);
@@ -862,7 +862,7 @@ function cgSheetAct(x, d) {
     closeContingency(); return;
   }
   // the Campaigns screen
-  if (x === 'slot-go') { CG.confirm = 0; if (contSlotUse(+d.id)) { const r = contRestore(); if (r) { cgOpenRun(r); return; } } CG.note = 'That campaign couldn\'t be read.'; cgSheet('slots'); return; }
+  if (x === 'slot-go') { CG.confirm = 0; if ((contSlots().list.find((y) => y.id === +d.id) || {}).gid) { cgmResume(+d.id); return; } if (contSlotUse(+d.id)) { const r = contRestore(); if (r) { cgOpenRun(r); return; } } CG.note = 'That campaign couldn\'t be read.'; cgSheet('slots'); return; }
   if (x === 'del') { CG.confirm = +d.id; cgSheet('slots'); return; }
   if (x === 'del-no') { CG.confirm = 0; cgSheet('slots'); return; }
   if (x === 'del-yes') {

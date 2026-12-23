@@ -5,8 +5,10 @@
 //  room:   the shared year (js/contingency-mp.js), several devices side by side on a stand-in for the relay: whole campaigns
 //          with every device's copy the same after each step; nobody's orders sent before everyone's ready; the year the
 //          same whoever is host; the clock; a person dropped, back, gone; a page reloaded; everyone gone; a copy that differs.
+//  back:   brought back in another room, whoever has it: who's there and who isn't, a vanguard given up, one taken over; battles
+//          that were under way.
 //  play:   battles played: who may play what, one a year each, allies beside each other, how they come out, everyone in one gone.
-// Run: node tools/contingency-mp-test.js [rules|room|play]
+// Run: node tools/contingency-mp-test.js [rules|room|play|back]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8');
@@ -100,7 +102,7 @@ if (want('rules')) {
   })()`, c);
 }
 
-for (const part of ['room', 'play'].filter(want)) {
+for (const part of ['room', 'play', 'back'].filter(want)) {
   const c = mk([...RULES, 'contingency-battle', 'contingency-mp'], { part });
   vm.runInContext(`(() => {
     // The room: every message numbered and handed to every device in that order, the sender's too, as text (as it travels).
@@ -282,6 +284,60 @@ for (const part of ['room', 'play'].filter(want)) {
       ok(both >= 5 && !early, 'a battle between two people is auto-resolved only when both say so (' + both + ')', { both, early }); }
     { const all = Object.keys(CGM_ACTS).filter((k) => !did[k]); ok(!all.length && did.bcard && did.crew, 'every kind of thing a person can do was done somewhere above', { missing: all, did }); }
     ok(JSON.stringify(cgmCopy(room(2, { seed: 5 }).live()[0].base)).length < 60000, 'a campaign is small enough to send');
+    }
+
+    if (part === 'back') {
+    // 15. another evening: a new room, the copies everyone kept, the one that's the furthest on goes on
+    const again = (n, o, keeps, seats, sat = 's1') => { const Q = room(n, { ...o, empty: true }); keeps.forEach((k, p) => { if (typeof seats[p] === 'string') Q.join(p, { keep: k ? cgmCopy(k) : null, seats, sat }); }); Q.see(); for (const d of Q.dev) if (d) for (let s = 0; s < 4; s++) if (!Q.dev[s]) d.G.up[s] = false; Q.deliver(); Q.tick(1); return Q; };
+    let steps = 0, off = [];
+    for (let k = 0; k < 8; k++) {
+      const n = 2 + k % 3, o = { k, seed: 5000 + k * 7, teams: k % 4 === 1 ? [1, 1, 1] : k % 4 === 2 ? [1, 1, 2, 2] : null }, R = room(n, o), r = dice(k + 70);
+      for (let y = 0; y < 1 + k % 4; y++) year(R, r);
+      const old = R.live().map((G) => cgmCopy(G.base)); year(R, r); const now = R.live().map((G) => cgmCopy(G.base)); if (now[0].phase === 'over') continue;
+      // the last person isn't there; the first has an older copy
+      const seats = [0, 1, 2, 3].map((s) => (s < n - 1 || n === 2 && s < 2 ? 'P' + s : null)), Q = again(n, o, now.map((c, p) => (p ? c : old[p])), seats), A = Q.live()[0];
+      if (Q.live().length !== seats.filter(Boolean).length || !Q.same() || A.base.turn !== now[0].turn) { off.push(['back', k, Q.live().length, A && A.base.turn, now[0].turn]); continue; }
+      if (n > 2 && (A.base.sides[n - 1].away !== 1 || cgmStatus(A, n - 1).text !== (A.base.sides[n - 1].alive ? 'Away: ground held' : 'Carrier dark'))) off.push(['held', k, A.base.sides[n - 1].away, A.base.sides[n - 1].alive, cgmStatus(A, n - 1).text]);
+      for (let y = 0; y < 2; y++) year(Q, r);
+      if (!Q.same()) off.push(['on', k]);
+      if (n > 2 && A.base.phase !== 'over') { // the missing one comes, by the code: the whole log, and their own old copy
+        const G = Q.join(n - 1, { keep: now[n - 1], seats, sat: 's1' }); for (const x of Q.log) cgmIn(G, JSON.parse(x)); Q.see(); Q.deliver(); Q.tick(3);
+        if (!Q.same() || G.held || G.base.sides[n - 1].away) off.push(['late', k, !!G.held, Q.same()]);
+        year(Q, r); if (!Q.same()) off.push(['late on', k]);
+      }
+      // someone gives theirs up: the computer plays it, in a doctrine of its own, still on its team
+      if (A.base.phase === 'over') continue;
+      const T = JSON.stringify(A.base.mp.teams || null); Q.dev[1].G.send({ k: 'quit' }); Q.deliver(); Q.drop(1);
+      const S = A.base.sides[1]; steps++;
+      if (S.human || !CONT_DOCTRINES.includes(S.doctrine) || S.away || !Q.same() || JSON.stringify(A.base.mp.teams || null) !== T || contPeople(A.base).includes(1) || A.base.sides.some((x, s) => s !== 1 && !x.human && x.doctrine === S.doctrine)) off.push(['quit', k, S.human, S.doctrine]);
+      for (let y = 0; y < 3; y++) year(Q, r);
+      if (!Q.same() || !contValid(cgmCopy(A.base))) off.push(['quit on', k]);
+      if (A.base.phase === 'over') continue;
+      // yet another evening: someone new takes that vanguard, and the host gives the third to the computer
+      const c = cgmCopy(A.base), seats2 = [0, 1, 2, 3].map((s) => (s < 2 ? ['P0', 'Nia'][s] : s < n ? ['ai'] : null)), Z = again(2, { ...o, teams: o.teams }, [c, null], seats2, 's2'), B = Z.live()[1];
+      if (!B || !Z.same() || B.base.mp.names[1] !== 'Nia' || !contHere(B.base, 1) || B.base.sides[1].doctrine !== null || (n > 2 && B.base.sides[2].human)) off.push(['new', k, Z.live().length]);
+      for (let y = 0; y < 2; y++) year(Z, r);
+      if (!Z.same() || !contValid(cgmCopy(Z.live()[0].base))) off.push(['new on', k]);
+    }
+    ok(!off.length && steps >= 5, 'brought back in a new room: the copy that is the furthest on, the missing covered and back late, one given up, one taken over (' + steps + ')', off);
+    // everyone's page reloaded in that same room: nobody is seated again (someone who gave theirs up since stays gone)
+    { const R = room(3, { seed: 5100 }), r = dice(3); year(R, r); const c = R.live().map((G) => cgmCopy(G.base)), seats = ['P0', 'P1', 'P2', null], Q = again(3, { seed: 5100 }, c, seats);
+      Q.dev[2].G.send({ k: 'quit' }); Q.deliver(); Q.drop(2); year(Q, r); const k = [0, 1].map((p) => cgmCopy(Q.dev[p].G.base)); Q.drop(0); Q.drop(1);
+      Q.join(0, { keep: k[0], seats, sat: 's1' }); Q.join(1, { keep: k[1], seats, sat: 's1' }); Q.see(); Q.deliver(); Q.tick(25);
+      ok(Q.same() && Q.live().length === 2 && !Q.dev[0].G.base.sides[2].human, 'everyone reloaded: whoever had given theirs up stays gone', Q.live().length); }
+    // a battle under way as everyone stopped: it's chosen again, and it's still theirs to play
+    { let seen = 0;
+      for (let k = 0; k < 40 && !seen; k++) {
+        const R = room(2, { seed: 4000 + k }), r = dice(k + 3), A = R.dev[0].G;
+        for (let y = 0; y < 8 && !Object.keys(A.C.play).length && A.base.phase !== 'over'; y++) for (let g = 0; g < 30 && !Object.keys(A.C.play).length; g++) {
+          for (const { G } of R.dev) { if (cgmPlanning(G)) { plan(G, r); cgmReady(G, true); } if (G.C.stage === 'battles') for (const b of cgmOpen(G.base)) if (cgmIn1(G.base, b).includes(G.me)) cgmWord(G, b.id, cgmWhyNotPlay(G, b, G.me) ? 'auto' : 'play'); } R.deliver();
+        }
+        const id = +Object.keys(A.C.play)[0]; if (!id) continue;
+        const Q = again(2, { seed: 4000 + k }, R.dev.map((d) => cgmCopy(d.G.base)), ['P0', 'P1', null, null]), G = Q.live()[0], b = G && G.base.battles.find((x) => x.id === id), s = A.C.play[id].who[0];
+        seen++;
+        ok(Q.same() && G.C.stage === 'battles' && b && !b.result && !b.order && !cgmHad(G.base).includes(s) && Q.dev[s].G && !cgmSpent(Q.dev[s].G, s, id), 'a battle under way as everyone stopped is theirs to play when they are back', { b, used: G && G.base.mp.used });
+      }
+      ok(seen === 1, 'seen', seen); }
     }
 
     if (part === 'play') {

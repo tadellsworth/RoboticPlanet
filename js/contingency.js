@@ -1443,7 +1443,8 @@ function contSlotsPut(ix) { try { contLS().setItem(CONT_SLOTS_KEY, JSON.stringif
 /** A campaign's line in the index: callsign, difficulty, year, territories held, Ironman, when last played. */
 function contSlotInfo(id, run) {
   const me = contMe(run);
-  return { id, seed: run.seed, cs: run.sides[me].cs, diff: run.opts.difficulty || 'normal', turn: run.turn, held: contHeld(run, me).length, iron: !!run.opts.ironman, playing: !!run.playing, at: Date.now() }; // lint-ok: when last played, for the Campaigns screen (not the run)
+  return { id, seed: run.seed, cs: run.sides[me].cs, diff: run.opts.difficulty || 'normal', turn: run.turn, held: contHeld(run, me).length, iron: !!run.opts.ironman, playing: !!run.playing, at: Date.now(), // lint-ok: when last played, for the Campaigns screen (not the run)
+    ...(run.mp ? { mp: contPeople(run).filter((s) => s !== me).map((s) => String(run.mp.names[s] || 'Player')), gid: String(run.mp.gid || '') } : {}) }; // (with several people: the others, and its id)
 }
 /** The active campaign's id (0: none). */
 function contSlotActive() { return contSlots().active || 0; }
@@ -1467,8 +1468,8 @@ function contSlotNew() {
 }
 /** Campaign id's run (or null). */
 function contSlotRun(id) { try { const s = contLS().getItem(contSlotKey(id)); return s ? contLoad(s) : null; } catch (e) { return null; } }
-/** The campaign whose run has this seed (0: none). */
-function contSlotOfSeed(seed) { const x = contSlots().list.find((y) => y.seed === seed); return x ? x.id : 0; }
+/** The campaign of your own whose run has this seed (0: none). One with several people goes by its id (cgmSlot, js/contingency-mp-ui.js). */
+function contSlotOfSeed(seed) { const x = contSlots().list.find((y) => y.seed === seed && !y.mp); return x ? x.id : 0; }
 /** Delete campaign id: its run, any battle kept beside it, its line in the index. */
 function contSlotDelete(id) {
   const ix = contSlots(), L = contLS();
