@@ -36,7 +36,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     S.players[1].aiT = 1e9;
     const B = getE(S.players[0].lander), r = frontBase(1), x = B.x + (r.x - B.x) * 0.45, y = B.y + (r.y - B.y) * 0.45, z = S.zone[tIdx(B.x + 1, B.y)];
     const free = (x, y, d) => { for (let q = 0; q < 16; q++) for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (Math.max(Math.abs(i), Math.abs(j)) === q && inMap(a, b) && walkable(tIdx(a, b)) && S.zone[tIdx(a, b)] === z && !S.buildings.some((q) => !q.dead && Math.abs(q.x - a) < d && Math.abs(q.y - b) < d)) return [a, b]; } return null; };
-    const put = (n, x, y) => Array.from({ length: n }, (_, k) => { const s = free(x + (k % 4), y + (k >> 2), 1); return addBot(0, 'warbot', s[0] + 0.5, s[1] + 0.5); });
+    const put = (n, x, y) => Array.from({ length: n }, (_, k) => { const s = free(x + (k % 4), y + (k >> 2), 1); return addBot(0, 'warbot', s[0], s[1]); }); // (tiles: half a tile further, the last row lies over the map's edge, where the caves' rows begin)
     const L = free(B.x + 6, B.y + 6, 3), lab = addBuilding(0, 'lab', L[0], L[1], true);
     for (const g of ['chip', 'crystal', 'alloy', 'cement', 'panel']) B.stock[g] = 60;
     computeZones(); computeTerritory();

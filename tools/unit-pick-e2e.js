@@ -88,7 +88,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (let r = 6; r < 40 && !run; r++) for (let a = 0; a < 32 && !run; a++) { const i = Math.round(L.x + r * Math.cos(a / 5)), j = Math.round(L.y + r * Math.sin(a / 5)); let ok = true; for (let k = 0; k < 10; k++) if (!free(i + k, j) || S.road[tIdx(i + k, j)]) ok = false; if (ok) run = [i, j]; }
     if (run) { for (let k = 0; k < 10; k++) setRail(tIdx(run[0] + k, run[1]), true, ME); spots.unshift([run[0] + 8, run[1]]); }
     let k = 0;
-    const put = (owner, type, at, extra) => { if (!at) return; const u = addBot(owner, type, at[0] + 0.5, at[1] + 0.5); u.face = 0; u.rface = 0; u.bat = 100; Object.assign(u, extra || {}); made.push({ id: u.id, type, owner, cmd: owner === ME && (isArmy(u) || BOTS[type].craft || BOTS[type].grader || BOTS[type].tunneler) }); };
+    const put = (owner, type, at, extra) => { if (!at) return; const u = addBot(owner, type, at[0], at[1]); u.face = 0; u.rface = 0; u.bat = 100; Object.assign(u, extra || {}); made.push({ id: u.id, type, owner, cmd: owner === ME && (isArmy(u) || BOTS[type].craft || BOTS[type].grader || BOTS[type].tunneler) }); };
     put(ME, 'freight', spots[k++]);
     for (const [o, t] of [[ME, 'warbot'], [ME, 'worker'], [ME, 'hauler'], [ME, 'truck'], [ME, 'roadtrain'], [1, 'truck'], [wildOwner(), 'brute'], [wildOwner(), 'harrow'], [ME, 'carrier'], [ME, 'crawler'], [ME, 'grader']]) put(o, t, spots[k++], t === 'warbot' ? { ammo: 10 } : null);
     for (const [o, t] of [[ME, 'bomber'], [ME, 'cargoplane'], [1, 'cargoplane'], [ME, 'airship'], [1, 'airship']]) put(o, t, spots[k++], { flight: { ph: 'cruise' }, alt: 1 });
