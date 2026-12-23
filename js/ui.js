@@ -8925,7 +8925,7 @@ function showRoadBanner(problem, info) {
       (works ? '' : ' <span class="err">Build a Roadworks to pave them.</span>');
     how = `Asphalt is the fastest surface (${PAVE[2].speed}× speed, and Freight Trucks need it to run flat out). A Roadworks' Paver lays it on the marked roads joined to it, nearest first, using 1 Asphalt for every ${ASPHALT_TILES} tiles. ` +
       'Asphalt <b>wears</b> as traffic drives over it, heavy Freight Trucks three times as fast: worn asphalt fades, cracks and slows bots a little, and worn right through it drops back to plain road. ' +
-      'The Paver resurfaces marked roads once they are half worn, so a Roadworks near your busiest roads keeps them fast. Red outlines show worn asphalt. ' +
+      'The Paver resurfaces marked roads once they are half worn, so a Roadworks near your busiest roads keeps them fast. A marked road shows as the asphalt it will be, its edges lit amber, and worn asphalt shows red. ' +
       'A rival\'s road only stays theirs on their own land: mark one on land you hold, or an enemy\'s out on no-one\'s land, and it becomes yours to pave. ' +
       `Marking is free; you have ${works} Roadworks.`;
   } else if (mode === 'express' && draftEmpty()) {
