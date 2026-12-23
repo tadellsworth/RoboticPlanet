@@ -5830,7 +5830,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game by `tools/region-shots.js`; also the menus' backdrops, `regionPic`),
   `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_moles.js`
   with `hero=1`, cropped by `renderer/post/murmur_lore.py`), and the game's own Command Base, Trade Post, Uplink
-  and *Wren* art. The Ithaca I page's catalog plate and the callsign emblems are inline SVG. Only the Scuttler and the
+  and *Wren* art. The Ithaca I page shows the planet as the survey found it and as it is now (`art/lore/ithaca-then-now.webp`, two halves of one picture: `tools/atlas/then_now.py`); the callsign emblems are inline SVG. Only the Scuttler and the
   Brute are met in the game so far, so the Leech, Spitter and Sapper are on file as "sighted".
 - **The Murmur** (players' name for the wildlife; `WILD` and `MURMUR` in `js/defs.js`, the wildlife section of `js/sim.js`).
   **The setting** (`S.settings.murmur`, `murmurLevel()`: 'off', 'quiet' or 'active'; `opts.murmur` to `newGame`; unset,
