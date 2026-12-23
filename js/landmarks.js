@@ -147,7 +147,7 @@ function lmReach(starts) {
  * Put landmark `id` on this battle's map (from the battle's setup, before the kits land): the first spot, outward from
  * the middle of the line between the sides, where its tiles are open ground clear of everything placed (what blocks the
  * way on level ground with a ring of open ground round it), its edge at least 7 tiles from every Command Base, and every tile any base could reach before is still reachable after. `seed`: the
- * battle's. `at` ({ x, y, n, terr }: Ithaca I): round that spot instead, in its territory. `got`: a wreck's log already recovered in this run. Returns the landmark, or null (no room: none this time).
+ * battle's. `at` ({ x, y, n, terr }: Ithaca I): round that spot instead, in its territory (`size`: only the whole town, 0, or the compact one, 1). `got`: a wreck's log already recovered in this run. Returns the landmark, or null (no room: none this time).
  */
 function lmSetup(id, seed, got, at) {
   if (!LANDMARKS[id]) return null;
@@ -171,6 +171,7 @@ function lmSetup(id, seed, got, at) {
   // the first pass the strictest: the flat ones all on one level, 7 tiles from a base; then nearer (5); then only what
   // blocks the way on one level; then the compact one (lmShape's small)
   for (const [near, strict, small] of [[7, true, 0], [5, true, 0], [5, false, 0], [5, true, 1], [5, false, 1], [5, false, 2]]) {
+    if (at && at.size !== undefined && small !== at.size) continue;
     if (small && !['town', 'stone', 'falls'].includes(id)) break;
     if (small > 1 && id === 'town') break;
     const sh = lmShape(id, v | (small ? 4 : 0), small), all = [...sh.area, ...sh.water, ...sh.rock], block = [...sh.solid, ...sh.water, ...sh.rock];
@@ -214,7 +215,7 @@ function lmSetup(id, seed, got, at) {
       if (fine) {
         if (D.wreck) { L.hatch = tIdx(i, j + 1); L.hold = 0; L.got = got ? 2 : 0; }
         if (id === 'geyser') L.on = 0;
-        S.landmarks.push(L);
+        S.landmarks.push(L); _lm.of = null; // (indexed anew: lmIndex)
         lmClearRes(L, sh, i, j);
         computeZones();
         return L;

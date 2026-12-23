@@ -647,6 +647,10 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
 - **The rest from the seed** (`worldMap`, `WORLD_GROUND` a region): lesser hills and crags, lakes (lava in the Cinderlands: `lavaWater`),
   every resource on every continent, Uranium, three Trade Posts (`worldPosts`: one between the colonies, one each), Uplinks
   if that Victory is picked, and the landmarks of js/landmarks.js in their own territories.
+  Passenger Town has all its streets there on 21 planets of 24 and the compact one on the other 3 (the owner, Dec 23 2026; before, 6, 11 and none on 7):
+  where the land leaves no room, `worldTownRoom` clears the spot near its mark that wants the least (`WORLD_TOWN`: 26 tiles at most under it, 18 on average
+  with the ragged edge), rock to open ground and a terrace to one level. No river, lake, shore, ford, deposit beside it, landmark, nest or base is touched, the
+  territory's mast stands where it would without a town, and nothing that could be walked is shut off.
 - **Each tile's biome**: the layer `S.region` (saved, hashed; null on every other map). The rules ask `biomeAt(t)` (js/world.js);
   what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
   screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.

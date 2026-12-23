@@ -1517,9 +1517,10 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
   full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
-- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). Open: on Ithaca I
-  it has the room it needs on 6 of 24 seeds, only the compact one fits on 11, and on 7 there is no town (rock and water in
-  Greenreach; as before the change). Clearing a few tiles of rock for it would put the whole town in every Global War.
+- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). On Ithaca I
+  a little land is cleared for it (the owner, Dec 23 2026: yes to that): the whole town on 21 of 24 planets, from 6, the
+  compact one on 3, from 11, and none without, from 7. What stood in its way: the river runs through its mark on every
+  planet, and round it crags (14 of the 18) or a terrace's edge (4). The last 3 would want about half its ground moved.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
