@@ -6,6 +6,7 @@
  *   hush      the same view of the middle in the silence before they come        rocks     no Murmur: where rock will fall
  *   way       the way down, in the cave it was dug from                          minimap   the minimap, close
  *   find, dig, card, panel, warning                                              the panels and cards of js/deep-ui.js
+ *   time      no picture: what a frame costs over the cavern against the same zoom over an ordinary cave, in turns (only when asked for; best with DPR=1)
  * 1600 x 900 at device scale 2. Without names: all of them. For a closer look: X=48 Y=27 Z=90 NAME=close node tools/deep-scene.js out middle (layout tiles, css pixels a
  * tile). SIZE (4 Immense), PIECES=1 (paint the ground through the game's own frames, a few ms each, as a player sees it, and say how long it took).
  */
@@ -18,6 +19,8 @@ const LONG = 240000, T0 = Date.now(), say = (...a) => console.log(((Date.now() -
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
+  // (the processor time this browser has used, in ms: what a frame costs, whatever else the computer is busy with)
+  const cpu = () => { const kids = {}, t = {}; for (const d of fs.readdirSync('/proc')) if (/^\d+$/.test(d)) try { const s = fs.readFileSync(`/proc/${d}/stat`, 'utf8'), a = s.slice(s.lastIndexOf(')') + 2).split(' '); (kids[a[1]] = kids[a[1]] || []).push(d); t[d] = (+a[11] + +a[12]) * 10; } catch (e) { /* (gone already) */ } let sum = 0; const add = (p) => { for (const k of kids[p] || []) { sum += t[k]; add(k); } }; add(String(process.pid)); return sum; };
   const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files', '--disable-dev-shm-usage'], timeout: LONG });
   let bad = 0;
   try {
@@ -74,6 +77,19 @@ const LONG = 240000, T0 = Date.now(), say = (...a) => console.log(((Date.now() -
     await look(CAM.foothold, false); await art();
     if (E.SURFACE !== '0') { await pg.evaluate(() => { bakeMap = window.__bake; bakeMap(); }); say('surface baked'); }
     await pg.evaluate(() => { R.time = 100; });
+    if (late.includes('time')) {
+      const views = { 'cave close': [0, 60], 'cavern close': [1, 60], 'cave near': [0, 36], 'cavern near': [1, 36], 'cave far': [0, 15], 'cavern far': [1, 15], 'cavern middle': [2, 36], 'cavern middle close': [2, 60] }, got = {}; for (const k in views) got[k] = [];
+      const go = (v) => pg.evaluate(([low, z, foot, mid]) => { const A = S.ug.c[CAVE_A - 1], D = DEEP_STUB.AT, c = low === 2 ? mid : foot; document.body.classList.remove('bare'); R.clean = 0; closeSheet(); if (low) { R.cam.x = D.x0 + c.x; R.cam.y = D.y0 + c.y; } else { R.cam.x = A.x + 0.5; R.cam.y = A.y + S.ug.k + 0.5; } R.cam.z = z; clampCam(); }, [...v, CAM.foothold, CAM.middle]);
+      await pg.evaluate(() => { for (let n = 0, A = S.ug.c[CAVE_A - 1], y = A.y + S.ug.k; n < 6; n++) { const u = addBot(0, n % 2 ? 'hauler' : 'warbot', A.x - 2 + n + 0.5, y + 0.5); u.hold = 1; } window.__px = document.createElement('canvas'); __px.width = __px.height = 1; });
+      for (const k in views) { await go(views[k]); await ground(); await frames(4, 40); }
+      for (let r = 0; r < +(E.ROUNDS || 6); r++) for (const k in views) {
+        await go(views[k]); await pg.evaluate(() => { window.__one = (n) => { const c = __px.getContext('2d', { willReadFrequently: true }), l = []; for (let k = 0; k < n; k++) { const t = performance.now(); R.time += 0.033; render(0.033); const js = performance.now() - t; c.drawImage(R.canvas, 0, 0, 1, 1, 0, 0, 1, 1); c.getImageData(0, 0, 1, 1); l.push([js, performance.now() - t]); } return l; }; __one(2); });
+        const a = cpu(), l = await pg.evaluate(() => __one(8)), used = (cpu() - a) / 8; got[k].push(...l.map((q) => [...q, used]));
+      }
+      const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1], T = {}; for (const k in got) T[k] = [0, 1, 2].map((n) => mid(got[k].map((q) => q[n])));
+      for (const k in T) { const o = T[k.replace('cavern middle close', 'cave close').replace('cavern middle', 'cave near').replace('cavern', 'cave')]; say(`${k.padEnd(20)} processor ${T[k][2].toFixed(1)} ms${o === T[k] ? '' : ` (x ${(T[k][2] / o[2]).toFixed(2)})`}, script ${T[k][0].toFixed(1)} ms, drawn ${T[k][1].toFixed(1)} ms${o === T[k] ? '' : ` (x ${(T[k][1] / o[1]).toFixed(2)})`}`); }
+      late.splice(late.indexOf('time'), 1);
+    }
     for (const name of late) {
       const c = { ...(CAM[name] || CAM.foothold) }; for (const k of ['x', 'y', 'z']) if (E[k.toUpperCase()]) c[k] = +E[k.toUpperCase()];
       const bare = name === 'wide' || name === 'middle' || name === 'hush' || name === 'rocks' || name === 'way';

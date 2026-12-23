@@ -46,7 +46,7 @@ function tunTag() {
   el.hidden = !(typeof UI !== 'undefined' && UI.inGame && (mine || R.under));
   el.classList.toggle('on', tunView());
   el.setAttribute('aria-pressed', tunView() ? 'true' : 'false');
-  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); tunToggleView(); };
+  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (typeof ucxTagTap !== 'function' || !ucxTagTap(e)) tunToggleView(); }; // (three parts once you know the deep cavern: js/deep-ui.js)
 }
 if (typeof document !== 'undefined' && typeof setInterval === 'function') setInterval(() => { if (typeof S !== 'undefined' && S) tunTag(); }, 1000);
 

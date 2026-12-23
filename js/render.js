@@ -1399,7 +1399,7 @@ function drawMapLayer(ctx, ox, oy, z) {
   ctx.imageSmoothingEnabled = true;
   const level = hdLevel(z);
   const under = typeof ugOn === 'function' && ugOn(), base = under ? ugBaseMap() : R.map, rows = under ? S.ug.rows : S.H; // (below ground: the caves' own bake)
-  if (under && typeof dlTop === 'function' && dlTop()) { dlGround(ctx, ox, oy, z, viewToWorld(0, 0), viewToWorld(R.w, R.h)); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, R.w, Math.max(0, Math.round((oy + dlTop() * z) * R.dpr) / R.dpr)); ctx.clip(); try { drawMapPart(ctx, ox, oy, z, level, base, dlTop(), under); } finally { ctx.restore(); } return; } // (the deep cavern's rows are painted by js/deep-look.js; the caves' above them as ever)
+  if (under && typeof dlTop === 'function' && dlTop()) { dlGround(ctx, ox, oy, z, viewToWorld(0, 0), viewToWorld(R.w, R.h)); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, R.w, Math.max(0, Math.round((oy + dlTop() * z) * R.dpr) / R.dpr)); ctx.clip(); try { if (!dlAll(oy, z)) drawMapPart(ctx, ox, oy, z, level, base, dlTop(), under); } finally { ctx.restore(); } return; } // (the deep cavern's rows are painted by js/deep-look.js; the caves' above them as ever)
   drawMapPart(ctx, ox, oy, z, level, base, rows, under);
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */

@@ -76,7 +76,7 @@ const DK = {
     }
   },
   *make(D) {
-    DK.of = null; DK.climb = []; for (const k of ['lines', 'dkm', 'shm', 'hazeM']) DK[k] = null;
+    DK.of = null; DK.climb = []; for (const k of ['lines', 'dkm', 'shm', 'hazeM', 'baseM', 'topM', 'fullM']) DK[k] = null;
     const R = DK.roots = [], V = DK.veins = []; let i = 0;
     for (const q of D.veins) {
       const main = q.of == null, p = DK.walk(q.p, 0.12, main ? 0.16 : 0.1, i + 1, main ? 1.12 : 1.35), n = main ? 3 : 2, L = p[p.length - 1][3]; V.push({ p, L, main, x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 });
@@ -144,7 +144,26 @@ const DK = {
     yield;
     { const [c, x, at] = make(16); at(); x.lineJoin = 'round'; x.strokeStyle = 'rgba(2,1,6,0.13)'; for (let k = 1; k <= 8; k++) { x.lineWidth = 0.22 * k; x.save(); x.translate(0, 0.05 * k); x.stroke(F); x.restore(); yield; } DK.shm = c; }
     yield;
-    { const [c, x, at] = make(12); at(); x.save(); x.clip(F, 'evenodd'); x.clip(D.dry, 'evenodd'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(DK.lm, -M, -M, D.w + 2 * M, D.h + 2 * M); x.restore(); DK.hazeM = c; }
+    { // (the haze is painted into the ground, and the light multiplies that: so what is painted is the haze divided by the light that will fall there)
+      const w = DK.lm.width, h = DK.lm.height, I = DK.lm.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h), q = I.data, A = L.amb.map((a) => 1 - a); yield;
+      for (let y = 0; y < h; y++) { if (!(y & 63)) yield; for (let o = y * w * 4, e = o + w * 4; o < e; o += 4) for (let n = 0; n < 3; n++) { const m = q[o + n] / 255; q[o + n] = 255 * m / (1 - A[n] * (1 - m * 0.95)); } }
+      const t = DK.canvas(w, h); t.getContext('2d').putImageData(I, 0, 0); yield;
+      const [c, x, at] = make(12); at(); x.save(); x.clip(F, 'evenodd'); x.clip(D.dry, 'evenodd'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, -M, -M, D.w + 2 * M, D.h + 2 * M); x.restore(); t.width = 0; DK.hazeM = c; }
+    yield;
+    // (and for light(): the darkest it gets, floor and rock; and the rock's top alone, where no lamp ever lies)
+    { const [c, x, at] = make(12); at(); x.fillStyle = DL.rgb(L.rockAmb); all(x); x.fillStyle = DL.rgb(L.amb); x.fill(F, 'evenodd'); DK.baseM = c; }
+    yield;
+    { const [c, x, at] = make(12), N = new Path2D(); N.rect(-M - 9, -M - 9, D.w + 2 * M + 18, D.h + 2 * M + 18); N.addPath(F); at(); x.save(); x.clip(N, 'evenodd'); x.translate(0, -L.h); x.clip(N, 'evenodd'); x.translate(0, L.h); x.fillStyle = DL.rgb(L.rockAmb); all(x); x.restore(); DK.topM = c; }
+    yield;
+    for (const n of ['lm', 'lmR', 'lm0']) { const x = DK[n].getContext('2d'), t = DK.canvas(DK.topM.width, DK.topM.height), y = t.getContext('2d'); y.drawImage(DK.topM, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#000'; y.fillRect(0, 0, t.width, t.height); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = true; x.drawImage(t, 0, 0, x.canvas.width, x.canvas.height); t.width = 0; yield; } // (the roots' light never lies on it either)
+    { const [c, x] = make(12); x.drawImage(DK.baseM, 0, 0); x.globalCompositeOperation = 'screen'; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(DK.lm, 0, 0, c.width, c.height); DK.fullM = c; } // (the two together, as they are nearly always seen)
+    yield;
+    for (const q of D.crystals) { q.under = null; const k = D.at(Math.floor(q.x), Math.floor(q.y)); if (k !== '~' && k !== 'x') { q.under = DK.under(D, q); yield; } }
+  },
+  /** What lies on the floor under hanging Crystal c: its light round about, and its shade in the middle; none of it on rock, water or a chasm. */
+  under(D, c) {
+    const k = 20, w = c.r * 3.5, h = c.r * 2.04, F = D.floor.path, one = (n, stops, a, b) => { const C = DK.canvas(Math.ceil(w * k), Math.ceil(h * k)), x = C.getContext('2d'); x.setTransform(C.width / w, 0, 0, C.height / h, C.width / 2, C.height / 2); x.translate(-c.x, -c.y - 0.12); x.clip(F, 'evenodd'); x.clip(D.dry, 'evenodd'); x.translate(c.x, c.y + 0.12); x.drawImage(DL.soft(n, stops), -a / 2, -b / 2, a, b); return C; };
+    return { w, h, halo: one('halo', [[0, 'rgba(150,88,255,0.30)'], [0.45, 'rgba(150,88,255,0.27)'], [0.7, 'rgba(150,88,255,0.12)'], [1, 'rgba(150,88,255,0)']], w, h), shade: one('shade', [[0, 'rgba(4,1,13,0.93)'], [0.35, 'rgba(4,1,13,0.84)'], [0.62, 'rgba(4,1,13,0.5)'], [0.82, 'rgba(4,1,13,0.17)'], [1, 'rgba(4,1,13,0)']], c.r * 1.96, c.r) };
   },
   /** The light of vein n alone (the way they will come), brighter than it ever is otherwise. Made once, when it is needed. */
   one(n) {
@@ -255,7 +274,13 @@ const DK = {
   /** Which of the four shafts stands at p: the overgrown one where the Bloom is thick, the others by turns. */
   which(p) { if (p.kind) return p.kind; const q = DK.at(p.x, p.y + 0.9), h = DL.hash(p.x, p.y, 90); return (p.kind = q > 0.42 && h < 0.45 ? 3 : h < 0.33 ? 1 : h < 0.68 ? 2 : h < 0.9 ? 4 : 3); },
   /** Picture i (an image or canvas) as DL.put does. */
-  put(ctx, i, x, y, w, ax, ay) { if (!i) return; const h = (w * i.height) / i.width; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(i, x - w * ax, y - h * ay, w, h); },
+  /** Picture i made ready to be drawn px pixels wide: itself shrunk well, once, in steps of a third, so that no frame has to shrink a big picture again (that is what costs). */
+  fit(i, px) {
+    const T = DK.fits || (DK.fits = new WeakMap()); let m = T.get(i); if (!m) T.set(i, (m = []));
+    const k = clamp(Math.floor(Math.log2(i.width / Math.max(px, 8)) * 2.4), 0, 16); if (m[k]) return m[k];
+    const w = Math.max(4, Math.round(i.width * 2 ** (-k / 2.4))), c = DK.canvas(w, Math.max(4, Math.round((w * i.height) / i.width))), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return (m[k] = c);
+  },
+  put(ctx, i, x, y, w, ax, ay) { if (!i) return; const h = (w * i.height) / i.width, m = ctx.getTransform(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(DK.fit(i, w * Math.hypot(m.a, m.b)), x - w * ax, y - h * ay, w, h); },
 };
 
 const DEEP_LOOK = {
@@ -345,6 +370,7 @@ const DEEP_LOOK = {
     ctx.fillStyle = '#1b1a26'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); ctx.imageSmoothingQuality = 'high';
     if (rk) { DL.tile(ctx, rk, v); ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.7; DL.tile(ctx, rk, v, 13); ctx.restore(); }
     DK.whole(ctx, DK.dkm, D);
+    ctx.fillStyle = L.deep; ctx.beginPath(); ctx.rect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2); ctx.rect(-DK.M, -DK.M, D.w + 2 * DK.M, D.h + 2 * DK.M); ctx.fill('evenodd'); // (past the end of that picture: as dark as it is there)
     yield;
     ctx.translate(0, -L.h); ctx.lineJoin = 'round'; for (const [w, c] of [[0.5, 'rgba(150,120,220,0.10)'], [0.22, 'rgba(160,132,228,0.16)'], [0.07, L.rim]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(F); }
     ctx.translate(0, L.h); for (const [w, c] of [[0.62, 'rgba(150,124,220,0.07)'], [0.34, 'rgba(156,130,226,0.10)'], [0.18, 'rgba(178,154,240,0.30)'], [0.075, 'rgba(222,206,255,0.95)']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(F); } // (and where the rock's top meets the floor in front of us: no face shows there, so a line tells them apart)
@@ -358,43 +384,42 @@ const DEEP_LOOK = {
   /** The Bloom's light (one picture of the whole cavern), then the lamps and headlights. */
   light(b, D, v, lamps, beams) {
     const L = UG_LOOKS.deep, h = v.hush;
-    b.fillStyle = DL.rgb(L.rockAmb); b.fillRect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2);
-    b.fillStyle = DL.rgb(L.amb); b.fill(D.floor.path, 'evenodd');
+    b.fillStyle = DL.rgb(L.rockAmb); b.fillRect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2); DK.whole(b, h < 0.01 ? DK.fullM : DK.baseM, D);
+    if (h < 0.01) { b.globalAlpha = 1 - v.breath; b.fillStyle = DL.rgb(L.amb); b.fillRect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2); } // (its breath: a little back toward the dim)
     b.globalCompositeOperation = 'screen';
-    if (h < 0.01) { b.globalAlpha = v.breath; DK.whole(b, DK.lm, D); }
-    else { // (the silence before they come: the roots go dark, but for the one they come along)
+    if (h >= 0.01) { // (the silence before they come: the roots go dark, but for the one they come along)
       b.globalAlpha = 1 - 0.55 * h; DK.whole(b, DK.lm0, D); if (h < 0.99) { b.globalAlpha = v.breath * (1 - h); DK.whole(b, DK.lmR, D); }
       const o = v.root >= 0 ? DK.one(v.root) : null; if (o) { b.globalAlpha = h * (0.86 + 0.14 * Math.sin(v.t * 9)); DK.whole(b, o, D); DK.whole(b, o, D); }
     }
     b.globalAlpha = 1;
     for (const l of lamps) DL.pool(b, l);
     for (const q of beams) DL.cone(b, q, 5.5, 0.34, [1, 0.95, 0.84], 0.8);
-    DK.pulses(D, v, (x, y, w, k) => { b.globalAlpha = 0.5 * k; b.drawImage(DK.spot, x - 1.5, y - 1.5, 3, 3); }); b.globalAlpha = 1;
+    DK.pulses(D, v, (x, y, w, k) => { b.globalAlpha = Math.min(1, 1.2 * k); b.drawImage(DK.spot, x - 1.5, y - 1.5, 3, 3); }, 3); b.globalAlpha = 1;
     b.globalCompositeOperation = 'source-over';
-    DL.rockTop(b, D, v, DL.rgb(L.rockAmb)); // (lamps never lie on top of the rock)
+    if (lamps.length || beams.length) { // (lamps never lie on top of the rock: it is laid over their light, where there is any)
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [q, r] of [...lamps.map((l) => [l, l.r]), ...beams.map((l) => [l, 5.6])]) { x0 = Math.min(x0, q.x - r); y0 = Math.min(y0, q.y - r); x1 = Math.max(x1, q.x + r); y1 = Math.max(y1, q.y + r); }
+      b.save(); b.beginPath(); b.rect(x0, y0, x1 - x0, y1 - y0); b.clip(); DK.whole(b, DK.topM, D); b.restore();
+    }
   },
 
   /** After the light: what shines by itself, added on the floor: a breath of haze along the veins, and the charge running down them to the mound. */
   glow(ctx, D, v) {
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.11 + 0.02 * Math.sin(v.p * 0.7)) * (1 - 0.8 * v.hush); DK.whole(ctx, DK.hazeM, D);
-    if (v.hush > 0.01 && v.root >= 0) { const o = DK.one(v.root); if (o) { ctx.globalAlpha = 0.3 * v.hush * (0.8 + 0.2 * Math.sin(v.t * 9)); DK.whole(ctx, o, D); } }
+    ctx.globalCompositeOperation = 'lighter'; if (v.hush > 0.01 && v.root >= 0) { const o = DK.one(v.root); if (o) { ctx.globalAlpha = 0.3 * v.hush * (0.8 + 0.2 * Math.sin(v.t * 9)); DK.whole(ctx, o, D); } }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     for (const c of D.crystals) { // the shade under each floating mass, on the floor well below it: over the veins and their light too
-      const k = D.at(Math.floor(c.x), Math.floor(c.y)); if (k === '~' || k === 'x' || c.x + c.r * 1.8 < v.x0 || c.x - c.r * 1.8 > v.x1 || c.y + c.r * 1.1 < v.y0 || c.y - c.r * 1.1 > v.y1) continue;
-      ctx.save(); ctx.clip(D.floor.path, 'evenodd'); ctx.clip(D.dry, 'evenodd'); ctx.translate(c.x, c.y + 0.12);
-      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(DL.soft('halo', [[0, 'rgba(150,88,255,0.30)'], [0.45, 'rgba(150,88,255,0.27)'], [0.7, 'rgba(150,88,255,0.12)'], [1, 'rgba(150,88,255,0)']]), -c.r * 1.75, -c.r * 1.02, c.r * 3.5, c.r * 2.04);
-      ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(DL.soft('shade', [[0, 'rgba(4,1,13,0.93)'], [0.35, 'rgba(4,1,13,0.84)'], [0.62, 'rgba(4,1,13,0.5)'], [0.82, 'rgba(4,1,13,0.17)'], [1, 'rgba(4,1,13,0)']]), -c.r * 0.98, -c.r * 0.50, c.r * 1.96, c.r); ctx.restore();
+      const u = c.under; if (!u || c.x + u.w / 2 < v.x0 || c.x - u.w / 2 > v.x1 || c.y + u.h / 2 < v.y0 || c.y - u.h / 2 > v.y1) continue;
+      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(u.halo, c.x - u.w / 2, c.y + 0.12 - u.h / 2, u.w, u.h); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(u.shade, c.x - u.w / 2, c.y + 0.12 - u.h / 2, u.w, u.h);
     }
     ctx.globalCompositeOperation = 'lighter';
-    DK.pulses(D, v, (x, y, w, k) => { const r = 0.34 + w * 1.5; ctx.globalAlpha = 0.85 * k; ctx.drawImage(DK.spot, x - r, y - r, 2 * r, 2 * r); });
+    const few = v.px < 44; DK.pulses(D, v, (x, y, w, k) => { const r = 0.34 + w * 1.5; ctx.globalAlpha = Math.min(1, (few ? 1.55 : 0.85) * k); ctx.drawImage(DK.spot, x - r, y - r, 2 * r, 2 * r); }, few ? 2 : 1);
   },
 
   /** On the floor, before the light: the mound's outermost roots, that stir. */
   stir(ctx, D, v) {
     const I = DK.strip(), S0 = 1 / (I.height / 2); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     // (each a strip of fibrous root bent along its line, piece by piece, a soft shadow of the same shape under it; the light falls on it with the rest of the floor)
-    const lay = (q, y0, dy, m, a) => { const P = q.p, n = P.length - 1; ctx.globalAlpha = a; for (let k = 0; k < n; k++) { const A = P[k], B = P[k + 1], dx = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(dx, ey) || 1e-6, w = A[2] * m, c = dx / l, s = ey / l, h = w * q.up; ctx.save(); ctx.transform(c, s, -s * h * S0, c * h * S0, A[0], A[1] + dy); ctx.drawImage(I, (k * 13 + q.n * 37) % (I.width - 16), y0, 14, I.height / 2, 0, -I.height / 4, l * 1.25, I.height / 2); ctx.restore(); } };
-    DK.tendrils(D, v, (q) => { lay(q, I.height / 2, 0.10, 2.1, 0.75); lay(q, 0, 0, 1.25, 1); }); ctx.globalAlpha = 1;
+    const by = v.px < 44 ? 2 : 1, lay = (q, y0, dy, m, a) => { const P = q.p, n = P.length - 1; ctx.globalAlpha = a; for (let k = 0; k < n; k += by) { const A = P[k], B = P[Math.min(n, k + by)], dx = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(dx, ey) || 1e-6, w = A[2] * m, c = dx / l, s = ey / l, h = w * q.up; ctx.save(); ctx.transform(c, s, -s * h * S0, c * h * S0, A[0], A[1] + dy); ctx.drawImage(I, (k * 13 + q.n * 37) % (I.width - 16), y0, 14, I.height / 2, 0, -I.height / 4, l * 1.25, I.height / 2); ctx.restore(); } };
+    DK.tendrils(D, v, (q) => { if (q.x1 < v.x0 || q.x0 > v.x1 || q.y1 < v.y0 || q.y0 > v.y1) return; lay(q, I.height / 2, 0.10, 2.1, 0.75); lay(q, 0, 0, 1.25, 1); }); ctx.globalAlpha = 1;
   },
 
   /** After the light: a lake's still black water: what hangs over it mirrored in it, and headlights on it. */
@@ -411,7 +436,7 @@ const DEEP_LOOK = {
   /** A pillar: a round shaft of worn stone with a groove wound round it, going up out of the light. It is solid all the way: it blackens before it ends. */
   pillar(ctx, D, p, v, f) {
     const n = 'pillar-' + DK.which(p), w = 3.2 * (p.r / 0.62), l = DL.lightAt(p.x, p.y + 0.6), a = clamp((l[0] + l[1] + l[2]) / 3 - 0.38, 0, 1) * 1.2 + 0.55 * DK.at(p.x, p.y + 0.9) * v.dimmed + 0.36, ay = 4.8 / 5.8, cut = [0.62, 0.76]; // (3.2 x 5.8 tiles; its foot 4.8 down)
-    DL.tall(ctx, DK.dimmed(n, '#5c5284'), p.x, p.y, w, 0.5, ay, f, cut); ctx.globalAlpha = clamp(a, 0, 1); DL.tall(ctx, DL.art(n), p.x, p.y, w, 0.5, ay, f, cut);
+    if (a < 0.97) DL.tall(ctx, DK.dimmed(n, '#5c5284'), p.x, p.y, w, 0.5, ay, f, cut); ctx.globalAlpha = clamp(a, 0, 1); DL.tall(ctx, DL.art(n), p.x, p.y, w, 0.5, ay, f, cut);
     if (DL.art(n + '-glow')) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.8 + 0.12 * Math.sin(v.p * 0.7 + p.x)) * v.dimmed; DL.tall(ctx, DL.art(n + '-glow'), p.x, p.y, w, 0.5, ay, f, cut); }
   },
   /** A floating mass of Crystal: it hangs c.h up the screen from its shadow at (c.x, c.y), over whatever is under it. */
@@ -425,10 +450,9 @@ const DEEP_LOOK = {
     DL.tall(ctx, DK.dimmed('mound', '#cbbbe6'), m.cx, m.cy, w, 0.5, MOUND_AY, f, cut); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = b; DL.tall(ctx, DL.art('mound-glow'), m.cx, m.cy, w, 0.5, MOUND_AY, f, cut);
   },
 
-  /** Last, over everything standing: a little more dark toward the edges of the screen, and spores adrift (with no Murmur, dust: more of it the more the roof is strained). */
+  /** Last, over everything standing: spores adrift (with no Murmur, dust: more of it the more the roof is strained). */
   over(ctx, D, v) {
-    const w = v.x1 - v.x0, h = v.y1 - v.y0; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(DL.edge(), v.x0, v.y0, w, h);
-    if (v.px < 40) return; ctx.globalCompositeOperation = 'lighter';
+    if (v.px < 40) return; const w = v.x1 - v.x0, h = v.y1 - v.y0; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.globalCompositeOperation = 'lighter';
     for (let k = 0; k < 46; k++) { const x = v.x0 + ((((DL.hash(k, 1, 60) * 97 + v.t * (0.05 + 0.08 * DL.hash(k, 2, 60)) - v.x0) % w) + w) % w), y = v.y0 + ((((DL.hash(k, 3, 60) * 89 - v.t * (0.04 + 0.07 * DL.hash(k, 4, 60)) - v.y0) % h) + h) % h), q = DK.at(x, y) * v.dimmed, a = q * (0.35 + 0.65 * DL.hash(k, 5, 60)) * (0.6 + 0.4 * Math.sin(v.t * 1.3 + k * 2)); if (a < 0.06) continue; const r = 0.05 + 0.06 * DL.hash(k, 6, 60); ctx.globalAlpha = a; ctx.drawImage(DK.spot, x - r, y - r, 2 * r, 2 * r); }
   },
 
@@ -452,10 +476,10 @@ const DEEP_LOOK = {
 const MOUND_W = 16.4 / 8.4, MOUND_AY = 6.6 / 12.8;
 
 /** The charge in the veins: runs of light going down each toward the mound, faster the more they are stirred. f(x, y, width, strength) for each point of them in view. In the silence only the way they come has any, running the other way: quick, toward you. (None in the air over a chasm: the root ends at one lip and goes on at the other.) */
-DK.pulses = (D, v, f) => {
+DK.pulses = (D, v, f, step = 1) => { // (step 2, 3: only every so many points, where spots so wide or so small run together anyway)
   DK.veins.forEach((q, n) => {
     if (q.x1 < v.x0 - 2 || q.x0 > v.x1 + 2 || q.y1 < v.y0 - 2 || q.y0 > v.y1 + 2) return; const hot = v.hush > 0.5 && n === v.root, dim = hot ? 1 : 1 - v.hush; if (dim < 0.02) return; const gap = hot ? 3.2 : q.main ? 9.5 : 7, at = (hot ? v.t * 7 : v.p * 1.5) + DL.hash(n, 4, 70) * gap;
-    for (let s = at % gap; s < q.L + 2.4; s += gap) for (let j = 0; j < 9; j++) { const d = s - j * 0.26, i = Math.round(d / 0.12), p = q.p[i]; if (p && p[0] > v.x0 - 1 && p[0] < v.x1 + 1 && p[1] > v.y0 - 1 && p[1] < v.y1 + 1 && D.at(Math.floor(p[0]), Math.floor(p[1])) !== 'x') f(p[0], p[1], p[2], dim * (1 - j / 9) ** 1.5 * (q.main || hot ? 1 : 0.6) * clamp(d * 1.2, 0, 1) * (q.main ? clamp((q.L - d) / 2.5, 0.25, 1) : 1)); }
+    for (let s = at % gap; s < q.L + 2.4; s += gap) for (let j = 0; j < 9; j += step) { const d = s - j * 0.26, i = Math.round(d / 0.12), p = q.p[i]; if (p && p[0] > v.x0 - 1 && p[0] < v.x1 + 1 && p[1] > v.y0 - 1 && p[1] < v.y1 + 1 && D.at(Math.floor(p[0]), Math.floor(p[1])) !== 'x') f(p[0], p[1], p[2], dim * (1 - j / 9) ** 1.5 * (q.main || hot ? 1 : 0.6) * clamp(d * 1.2, 0, 1) * (q.main ? clamp((q.L - d) / 2.5, 0.25, 1) : 1)); }
   });
 };
 /** The mound's outermost roots, in view: each f({ p: [[x, y, width], ...], its box }). They lie over the floor and stir, slowly, one now and another then; more when the Bloom is stirred. */
@@ -558,11 +582,6 @@ const DL = {
       b.closePath(); b.fill();
     }
   },
-  /** Light layer: the rock's top, all of it one colour. */
-  rockTop(b, D, v, colour) {
-    const all = new Path2D(), h = UG_LOOKS.deep.h; all.rect(v.x0 - 5, v.y0 - 5, v.x1 - v.x0 + 10, v.y1 - v.y0 + 10); all.addPath(D.floor.path);
-    b.save(); b.clip(all, 'evenodd'); b.translate(0, -h); b.clip(all, 'evenodd'); b.translate(0, h); b.fillStyle = colour; b.fillRect(v.x0 - 2, v.y0 - 2, v.x1 - v.x0 + 4, v.y1 - v.y0 + 4); b.restore();
-  },
   /** How lit point (x, y) of the floor is, [r, g, b], 0 to 1: for shading what stands there. */
   lightAt(x, y) {
     const c = UG_LOOKS.deep.amb.slice();
@@ -622,6 +641,8 @@ function dlTop() { return S && S.ug && S.ug.rows > S.ug.k + S.H ? S.ug.k + S.H :
 /** Is there a cavern, open, that this player knows (or watches)? */
 function dlKnown() { return !!(S && S.ug && S.uc && S.uc.open && DL.D && DL.D.of === S.ug && DL.D.c && ugView(DL.D.c) >= 2); }
 /** Is it to be drawn: known, and the view below ground? */
+/** Is nothing but the deep cavern's rows on the screen (whatever the caves would draw is under them)? */
+function dlAll(oy, z) { return dlTop() > 0 && oy + dlTop() * z <= 0; }
 function dlOn() { return !!(R.ug && dlKnown()); }
 /** Is the view over the cavern (not over the caves above it)? */
 function dlAt() { return dlOn() && R.cam.y >= dlTop(); }
@@ -661,7 +682,7 @@ function dlFrame(dt) {
   // rocks about to fall: remembered until their dust has settled, whatever the game does with them
   DL.rocks = (DL.rocks || []).filter((q) => S.time < q.at + 2.3 && S.time > q.at - 60);
   for (const q of S.uc.rocks || []) if (!DL.rocks.some((r) => r.x === q.x && r.y === q.y && r.at === q.at)) DL.rocks.push({ x: q.x, y: q.y, at: q.at });
-  dlWork(R.ug ? HD_BAKE_MS : 2.5);
+  const slow = clamp(d * 1000 * 0.2, 0, 40); dlWork(R.ug ? Math.max(HD_BAKE_MS, slow) : Math.max(2.5, slow / 3)); // (a device with few frames a second does more in each: a fifth of its time at most)
 }
 /** The grid has more rows than a moment ago: everything the screen keeps to its size is made again. */
 function dlGrew() {
@@ -760,6 +781,7 @@ function* dlPaint(ctx, lv, i0, j0, i1, j1, ci, cj) {
   ctx.save(); ctx.setTransform(k, 0, 0, k, -ci * lv, -cj * lv); ctx.over = true; ctx.hdScale = k;
   if (ugView(D.c) >= 3) for (let j = Math.max(0, j0 - 1); j < Math.min(S.ug.rows, j1 + 1); j++) { for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = j * S.W + i; if (S.cave[t] === 1 && S.terrain[t] === T_GROUND) drawTile(i, j, ctx); } if (j % 3 === 0) yield; }
   ctx.over = false; ctx.restore();
+  ctx.save(); ctx.setTransform(lv, 0, 0, lv, (D.x0 - ci) * lv, (D.y0 - cj) * lv); ctx.beginPath(); ctx.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.11; DK.whole(ctx, DK.hazeM, D); ctx.restore(); // (the haze that hangs along the veins)
 }
 
 /** The cavern's rows in the view (drawMapLayer, after the caves' own): its pieces, or what there is until they are painted. */
@@ -813,8 +835,9 @@ function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   if (!dlOn() || !DK.ready(DL.D)) { b.fillStyle = DL.rgb(UG_LOOKS.deep.rockAmb); b.fillRect(v0.x - 1, dlTop(), v1.x - v0.x + 2, v1.y - dlTop() + 2); b.restore(); return; }
   const D = DL.D, top = dlTop();
   DL.lamps = lamps.filter((l) => l.y >= top).map((l) => ({ ...l, x: l.x - D.x0, y: l.y - D.y0 }));
+  for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5; if (x > v0.x - 4 && x < v1.x + 4 && y > v0.y - 4 && y < v1.y + 4) DL.lamps.push({ x: x - D.x0, y: y - D.y0, r: 3.4, k: 0.62, c: [0.80, 0.80, 1], s: 0 }); } // (a little light falls down each way from the cave above: the way out is found)
   DL.beams = ugView(D.c) < 3 ? [] : S.bots.filter((u) => u.y >= top && !u.dead && !u.inside && BOTS[u.type] && !BOTS[u.type].wild && u.x > v0.x - 8 && u.x < v1.x + 8 && u.y > v0.y - 8 && u.y < v1.y + 8).map((u) => ({ x: u.x - D.x0, y: u.y - D.y0, a: u.rface ?? u.face ?? 0, type: u.type }));
-  b.translate(D.x0, D.y0); DEEP_LOOK.light(b, D, { ...dlV(z, v0, v1), px: z * R.dpr * k }, DL.lamps, DL.beams); b.restore();
+  b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.drawImage(DL.edge(), v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
 }
 /** What shines, after the light (render): the lakes, the haze, the charge in the roots; and the rings where rock will fall. */
 function dlGlow(ctx, ox, oy, z, v0, v1) {
@@ -853,7 +876,8 @@ function dlWay(ctx, T, ox, oy, z, v0, v1) {
   const E = dlEnds(T), W = S.W;
   for (const [t, kind] of [[E.a, 'open'], [E.b, 'foot']]) {
     const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    const c = ugCaveAt(t), L = kind === 'open' && c ? ugLookOf(c) : UG_LOOKS.geode, i = ugArt(L, kind) || ugArt(ugMain(), kind), s = (kind === 'open' ? 3.7 : 3.4) * z; if (i) ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s);
+    if (kind === 'foot') { const h = DL.art('heap'), s = 3 * z; if (h) DK.put(ctx, h, ox + x * z, oy + y * z, s, 0.5, 0.5); continue; } // (what fell in when it was dug)
+    const c = ugCaveAt(t), i = ugArt(c ? ugLookOf(c) : UG_LOOKS.geode, kind) || ugArt(ugMain(), kind), s = 3.7 * z; if (i) ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s);
   }
 }
 /** Its light: violet, coming up out of the hole (ugOpenLight). ctx adds. */

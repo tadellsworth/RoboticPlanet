@@ -120,7 +120,7 @@ function ugTag(el) {
   el.hidden = !(typeof UI !== 'undefined' && UI.inGame);
   el.classList.remove('on'); el.classList.toggle('low', !!R.ug); el.setAttribute('aria-pressed', R.ug ? 'true' : 'false');
   ucxTag(el);
-  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (!ucxTagTap(e)) tunToggleView(); }; // (three parts once you know the deep cavern: js/deep-ui.js)
+  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); if (!ucxTagTap(e)) tunToggleView(); }; // (as tunTag's, js/tunnel.js)
   return true;
 }
 
@@ -376,12 +376,13 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   const b = B.getContext('2d'), rgb = (c, m) => `rgb(${c.map((v) => Math.round(clamp(v * m, 0, 1) * 255)).join(',')})`;
   b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(0, 0, w, h);
   b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
+  const lamps = ugLamps(v0, v1), low = dlTop() || 1e9;
+  if (v0.y >= low) { dlLight(b, k, ox, oy, z, v0, v1, lamps); ugLay(ctx, B, w, h, k); return; } // (nothing but the deep cavern in view)
   const V = ugShapes();
   if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
-  for (const q of V.list) { if (q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb(q.L.amb, 1); b.fill(q.path, 'evenodd'); }
+  for (const q of V.list) { if (q.c.deep || q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb(q.L.amb, 1); b.fill(q.path, 'evenodd'); }
   b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one colour first)
-  const lamps = ugLamps(v0, v1), low = dlTop() || 1e9;
-  if (v0.y < low) for (const l of lamps) {
+  for (const l of lamps) {
     if (l.y >= low) continue; // (the deep cavern lights its own rows: dlLight)
     const p = ugVisible(l.x, l.y, l.r, l.s ? 72 : 32, l.s), g = b.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r), c = (m) => `rgba(${l.c.map((v) => Math.round(v * 255)).join(',')},${l.k * m})`;
     g.addColorStop(0, c(1)); g.addColorStop(0.35, c(0.8)); g.addColorStop(0.7, c(0.32)); g.addColorStop(1, c(0));
@@ -395,8 +396,9 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.path); any = true; }
   b.save(); if (any) { b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); } b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
   dlLight(b, k, ox, oy, z, v0, v1, lamps);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); ctx.restore();
+  ugLay(ctx, B, w, h, k);
 }
+function ugLay(ctx, B, w, h, k) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); ctx.restore(); }
 
 /* ------------------------------------------------------------------ each frame, below ground */
 
@@ -404,7 +406,7 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
 function ugInside(ox, oy, z) { return ox <= 0 && ox + S.W * z >= R.w && oy + S.ug.k * z <= 0 && oy + S.ug.rows * z >= R.h; }
 /** Below ground, past the map: the same rock, dark (before the level itself is drawn over it). */
 function ugOffMap(ctx, ox, oy, z) {
-  if (ugInside(ox, oy, z)) return;
+  if (ugInside(ox, oy, z) || dlAll(oy, z)) return;
   const L = ugMain(), rk = ugArt(L, 'rock'), many = !!ugShapes().at;
   ctx.fillStyle = L.off; ctx.fillRect(0, 0, R.w, R.h);
   if (!rk) return;
@@ -415,7 +417,7 @@ function ugOffMap(ctx, ox, oy, z) {
 }
 /** Below ground, over the rock: past the map's edges it is darker still, with a fine line where the ground you can use ends. */
 function ugMapEdge(ctx, ox, oy, z) {
-  if (ugInside(ox, oy, z)) return;
+  if (ugInside(ox, oy, z) || dlAll(oy, z)) return;
   const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z, p = new Path2D();
   p.rect(-2, -2, R.w + 4, R.h + 4); p.rect(x, y, w, h); if (dlTop()) p.rect(-2, y + h, R.w + 4, Math.max(0, R.h + 2 - y - h)); // (the deep cavern's rows, below: their own dark)
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(p, 'evenodd');
@@ -453,6 +455,7 @@ function ugOpenLight(ctx, ox, oy, z, v0, v1) {
 }
 /** Through the rock: what stands above, in outline, and your tunnels, lit. */
 function ugThrough(ctx, ox, oy, z, v0, v1) {
+  if (dlAll(oy, z)) return; // (nothing of yours stands or runs over the deep cavern's rows)
   const L = ugLook(), k = S.ug.k, W = S.W;
   ctx.save();
   // (only over solid rock: nothing over a cave's floor)

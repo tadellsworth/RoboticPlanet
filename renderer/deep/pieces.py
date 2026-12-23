@@ -3,7 +3,7 @@ Build those two first, as their first lines say.
 
   mound out, then mound_show out, then mound_save out      pillar out 1 [1 2 3 4: which]      crystal out 1 <1 or 2> <from> <to> (a strip, 0 to 1), then crystal_save out
 
-usage: python3 pieces.py <mound|pillar|crystal|parts> <outdir> [quality]    (quality: the share of full size, 0.3 for a quick look)
+usage: python3 pieces.py <mound|pillar|heap|crystal|parts> <outdir> [quality]    (quality: the share of full size, 0.3 for a quick look)
 Writes <piece>.webp (lit from the top left) and <piece>-glow.webp (its own light, to be added) into outdir.
 """
 import ctypes, os, sys
@@ -256,6 +256,19 @@ def pillar(out, q, *which):
         gs = down((g * solid * ~top * shade)[..., None] * VIOLET, ss); save(os.path.join(out, f'pillar-{v}-glow.webp'), tone(bloom(gs, px)), q=86)
         k = int(round((4.8 - 1.1) * px)); solid2 = (fc[..., 3:4] > 0.5) & (fp[..., 0:1] < 1.5); gnd = (fc[..., 3:4] < -0.5) | ((fc[..., 3:4] > 0.5) & ~solid2); al = down(solid2.astype(np.float32), ss)[..., 0]; w = 1 - smooth(0.86, 1.0, np.hypot(x / 1.6, y / 1.1)); w = down(np.pad(w, ((int(3.7 * p), 0), (0, 0)))[:len(fc), :, None].astype(np.float32), ss)[..., 0]
         sh = down(gnd * (1 - np.where(fc[..., 3:4] < 0, (0.35 + 0.65 * fc[..., 0:1]) * (0.25 + 0.75 * fc[..., 1:2]), 0)), ss)[..., 0] * w; pf = down(fc[..., :3] * solid2, ss); a2 = (al + (1 - al) * np.clip(sh, 0, 1)); save(os.path.join(out, f'pillar-{v}-foot.webp'), np.clip(tone(pf / np.maximum(a2, 1e-4)[..., None]) * 1.1, 0, 1)[k:], a2[k:]); say('pillar', v)
+
+
+def heap(out, q):
+    """The foot of the way down: a heap of broken black stone fallen in from above, seen from the game's slant, its shade on the floor. 3.2 tiles across, its middle in the middle."""
+    ss = 2; px = int(150 * q); p = px * ss; F = Relief((-1.6, -1.6, 1.6, 1.6), p); x, y = F.grid(); F.hr[:] = -9; rng = np.random.default_rng(77); st = lambda k=1.0: np.array((0.128, 0.122, 0.146)) * rng.uniform(0.65, 1.25) * k
+    top = lambda r: 0.46 * max(0.0, 1 - r / 0.98) ** 1.15                               # (how high it lies at r from its middle)
+    for i in range(150): a = rng.uniform(0, TAU); r = 0.15 + 1.35 * rng.uniform() ** 1.5; F.stone((r * np.cos(a), r * np.sin(a) * 0.9, -0.01), 0.012 + 0.045 * rng.uniform() ** 2, st(), rng, 0.55, 0.6, 1, 7)   # the small stuff round it
+    for i in range(130):
+        r = 1.02 * (1 - i / 130) ** 0.62 * rng.uniform(0.86, 1.1); a = i * 2.399963 + rng.uniform(-0.5, 0.5); s = rng.uniform(0.07, 0.15) * (1.25 if i % 7 == 0 else 1) * (0.8 + 0.4 * (r < 0.7)); F.stone((r * np.cos(a), r * np.sin(a) * 0.86, top(r) - 0.4 * s), s, st(0.8 + 0.5 * top(r)), rng, rng.uniform(0.45, 0.8), 0.75, 0, int(rng.integers(6, 10)))
+    fc, fg, fp = F.show(LEFT, (2.7, 0.34, 0.34), -1.6, 1.6); solid = (fc[..., 3:4] > 0.5) & (fp[..., 0:1] < 1.5); gnd = (fc[..., 3:4] < -0.5) | ((fc[..., 3:4] > 0.5) & ~solid)
+    al = down(solid.astype(np.float32), ss)[..., 0]; w = down((1 - smooth(0.8, 1.0, np.hypot(x, y) / 1.6))[:len(fc), :, None].astype(np.float32), ss)[..., 0]
+    sh = down(gnd * (1 - np.where(fc[..., 3:4] < 0, (0.35 + 0.65 * fc[..., 0:1]) * (0.25 + 0.75 * fc[..., 1:2]), 0)), ss)[..., 0] * w; pf = down(fc[..., :3] * solid, ss); a2 = al + (1 - al) * np.clip(sh, 0, 1)
+    save(os.path.join(out, 'heap.webp'), np.clip(tone(pf / np.maximum(a2, 1e-4)[..., None]) * 1.1, 0, 1), a2); say('heap')
 
 
 # ------------------------------------------------------------------------------------------------ the floating Crystal

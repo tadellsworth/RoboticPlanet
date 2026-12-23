@@ -68,7 +68,7 @@ function ucxRootAt(v) { const D = DL.D, q = D && v.root >= 0 && D.veins[v.root];
 function ucxWords(v) {
   const n = v.drills || 0, own = v.mine ?? n, ds = `${n} drill${n === 1 ? '' : 's'} at work${n && own < n ? own ? `, ${own} of them yours` : ', none of them yours' : ''}.`, free = v.free ?? 2, few = ['None', 'One', 'Two', 'Three', 'Four'][free] || free, mine = !(v.foe >= 0) || v.foe === ME, way = v.dir ? `along the ${v.dir} root` : 'along a root', left = v.left > 0 ? fmtClock(v.left) : '';
   if (v.off) {
-    if (v.ph === 'hush' || v.ph === 'wake') return { tone: 'red', head: 'The roof groans', text: 'Rock falls where the rings are. Move your robots out of them.', time: left };
+    if (v.ph === 'hush' || v.ph === 'wake') return { tone: 'red', head: 'The roof groans', text: 'Rock falls where the rings are: move your robots out of them. Stop drills halves the harm.', time: left };
     if (v.ph === 'rest') return { tone: 'calm', head: UCX_NAME(), text: `The rock has settled.${left ? ' Nothing falls for a while.' : ''}`, time: left };
   } else {
     if (v.ph === 'hush') return { tone: 'red', head: 'The hum has stopped', text: `${mine ? 'Your drilling woke them: they come' : 'They are awake: they come'} ${way}.`, time: left, go: ucxRootAt(v) };
