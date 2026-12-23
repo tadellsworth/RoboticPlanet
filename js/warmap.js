@@ -32,6 +32,7 @@ const WARMAP = {
   look: 5, zq: 3, step: 0.5,
   wide: [1.3, 2.05], minW: 15,           // (an arrow's width in tiles, by how many robots; and in pixels at least, zoomed out)
   chev: 1.5, run: 1.9, beat: 0.9,        // (chevrons: tiles apart, tiles a second; the pulse, times a second)
+  plan: [0.08, 5, 3],                    // (the way under the mouse: wmPlan)
   tooth: 1.15, stray: 0.85, near: 4.5,   // (a front line's teeth: tiles apart; how far smoothing may take it off its ground; how near it a foe makes it flare)
   grey: '#b9c3cf', mark: '#ff5a4a',
   key: 'botfall.orders',
@@ -435,7 +436,7 @@ function wmKey(g) {
   const o = g.ord, f = (q) => (q && q.parts ? q.parts.map((p) => `${p.open ? 1 : 0}${p.pts.length},${p.pts[0]},${p.pts[p.pts.length >> 1]},${p.pts[p.pts.length - 1]}`).join('/') + (q.gates || []).join('/') : ''), w = (q) => (q ? q.join('/') : '');
   const ph = o.ph === 'back' ? 'b' : o.ph === 'keep' ? 'k' : o.goal === 'adv' && o.ph === 'line' ? 'l' : o.say === 'noway' ? 'n' : '';
   const t = o.goal === 'push' || o.goal === 'terr' ? wmTarget(o) : null;
-  return [o.goal, ph, w(o.pts), o.m, w(o.way), t ? [t.x, t.y] : '', o.sub && getE(o.sub) && !getE(o.sub).dead ? o.sub : 0, f(o.fit), f(o.to), (o.lanes || []).map((l) => [l.length, l[0], l[l.length >> 1], l[l.length - 1]]).join('/'),
+  return [o.goal, ph, o.done ? 'd' : '', w(o.pts), o.m, w(o.way), t ? [t.x, t.y] : '', o.sub && getE(o.sub) && !getE(o.sub).dead ? o.sub : 0, f(o.fit), f(o.to), (o.lanes || []).map((l) => [l.length, l[0], l[l.length >> 1], l[l.length - 1]]).join('/'),
     o.goal === 'harass' ? o.co : '', o.goal === 'terr' && S.terr ? cmdTerrMasts(o).map((m) => (cmdTerrOurs(g, m) ? 1 : 0)).join('') : ''].join('|');
 }
 /** The part of way P (points) on the level in view: with the army (at WM.me) on this level, the part it is on; with it on the other, the last part, still ahead of it. None: []. */
@@ -457,6 +458,8 @@ function wmWay(from, via, x, y, cut = 0) {
   if (cut > 0 && C.len > cut + 2) { const Q = []; for (let k = 0; k < C.n && k * WARMAP.step < C.len - cut; k++) Q.push([C.x[k], C.y[k]]); const e = wmAt(C, C.len - cut); Q.push([e[0], e[1]]); C = wmCurve(Q); }
   return C;
 }
+/** How far along way C it comes out of ring [x, y, r]. */
+function wmOut(C, ring) { let i = 0; while (i < C.n - 1 && dist2(C.x[i], C.y[i], ring[0], ring[1]) < sq(ring[2])) i++; return i * WARMAP.step; }
 /** The room beside way C all along (C.room, tiles: wmArrow keeps to it), evened out. */
 function wmRoomy(C) {
   const a = []; for (let k = 0; k < C.n; k++) a.push(wmRoomAt(C.x[k], C.y[k]) + 0.12);
@@ -469,12 +472,16 @@ function wmRoomy(C) {
  * and a broad arrow can't be drawn over itself. Where the way comes back to within `near` tiles of itself, what lies between is left out.
  */
 function wmLoops(C, near) {
-  const st = WARMAP.step, P = []; let cut = false;
+  const st = WARMAP.step, X = C.x, Y = C.y, least = Math.max(3, near * 2.6) / st, P = []; let cut = false;
   for (let i = 0; i < C.n; i++) {
-    P.push([C.x[i], C.y[i]]);
-    for (let j = C.n - 1; (j - i) * st > Math.max(3, near * 2.6); j--) if (Math.hypot(C.x[j] - C.x[i], C.y[j] - C.y[i]) < near) { i = j - 1; cut = true; break; }
+    const x = X[i], y = Y[i]; P.push([x, y]);
+    for (let j = C.n - 1; j - i > least; j--) { const dx = X[j] - x, dy = Y[j] - y; if (dx * dx + dy * dy < near * near) { i = j - 1; cut = true; break; } }
   }
   return cut && P.length > 1 ? wmCurve(wmSmooth(P, 4)) : C;
+}
+/** The arrow of a push, from tile `start` through the tiles of its way to target T (wmTarget), for picture G; m: it sets off from the ring there. (Right at it: none.) */
+function wmMain(G, start, way, T, w, m) {
+  const C = wmLoops(wmWay(start, way, T.x, T.y, T.r + 0.15), 1.1); if (C.len > 2.4) G.arrows.push({ C: wmRoomy(C), w, main: 1, at: m ? [m[0] + 0.5, m[1] + 0.5] : null });
 }
 /**
  * An order made ready to draw: { front (wmFront), dest (the same: the line to reach), arrows [{ C, w }], ring (where it gathers: [x, y, r]),
@@ -518,8 +525,8 @@ function wmMake(g, A, zz) {
   if (o.goal === 'terr' && S.terr) wmTerrPlan(G, g, zz);
   const T = wmTarget(o); if (!T) return G;
   if (o.goal === 'terr' && o.ph === 'keep' && cmdTerrMasts(o).every((m) => cmdTerrOurs(g, m))) return G;
-  if (o.ph === 'keep' || (o.done && o.ph !== 'back')) { G.fort = [T.x, T.y, T.r + 1.6]; return G; }
-  G.aim = T;
+  if (o.ph === 'keep' || (o.done && o.ph === 'strike')) { G.fort = [T.x, T.y, T.r + 1.6]; return G; }
+  if (!o.done) G.aim = T; // (taken, or wrecked before they were there: nothing left to aim at)
   if (back) { home(); return G; }
   const s = o.sub ? getE(o.sub) : null, way = o.way || [];
   if (s && !s.dead) G.sub = [s.x + 0.5, s.y + 0.5];
@@ -527,7 +534,7 @@ function wmMake(g, A, zz) {
   const going = o.ph === 'go' || o.ph === 'strike', far = o.m && A.k ? Math.hypot(A.wx - o.m[0] - 0.5, A.wy - o.m[1] - 0.5) : 99;
   let start = o.m || at;
   if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(way).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
-  const C = wmLoops(wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15), 1.1); if (C.len > 2.4 && o.say !== 'noway') G.arrows.push({ C: wmRoomy(C), w, main: 1, at: start === at ? null : [o.m[0] + 0.5, o.m[1] + 0.5] }); // (right at it, or no way there: no arrow, the target says it)
+  if (way.length && o.say !== 'noway') wmMain(G, start, start === at ? way.slice(o.wi || 0) : way, T, w, start === at ? null : o.m); // (no way there, or none picked yet: no arrow, the target says it)
   if (o.m) G.ring = [o.m[0] + 0.5, o.m[1] + 0.5, 1.7];
   return G;
 }
@@ -629,7 +636,7 @@ function wmTick(z) {
       // Between two lines it lies still. Else its tail follows the army: along the way, never far back, always a few tiles of arrow left; or, while it gathers, it starts at the ring's edge. (While the army is on the other level, above or below: the whole of it.)
       let want = 0; const here = !S.ug || ugRow(A.wy) === ugOn(), free = here && (going || a.join), w = Math.min(Math.max(a.w, WARMAP.minW / zz), Math.max(a.w, a.C.len * 0.3)), ring = here && a.at && !free ? [a.at[0], a.at[1], Math.max(1.7, 11 / zz)] : null;
       if (free && !a.lane) want = wmOn(a.C, A.x, A.y, A.s[k])[0] + 0.2;
-      else if (ring) { if (a.out === undefined) { let i = 0; while (i < a.C.n - 1 && dist2(a.C.x[i], a.C.y[i], ring[0], ring[1]) < sq(ring[2])) i++; a.out = i * WARMAP.step; } want = Math.max(0, a.out - w * 0.6); }
+      else if (ring) { if (a.out === undefined) a.out = wmOut(a.C, ring); want = Math.max(0, a.out - w * 0.6); }
       const most = Math.max(0, a.C.len - Math.min(a.C.len * 0.8, a.w * 1.7)); want = clamp(want, 0, most); if (A.s[k] > most) A.s[k] = most;
       A.s[k] = A.s[k] < 0 || a.ring !== !!ring ? want : A.s[k] + (want - A.s[k]) * ease; a.ring = !!ring;
       if (!a.sh || a.shW !== w || a.shR !== a.ring || Math.abs(a.sh.s0 - A.s[k]) > (z > 20 ? 0.1 : 0.25)) { a.sh = wmArrow(a.C, A.s[k], w, { off: a.off, from: a.from, to: a.to, gap: a.gap || 0.3, ring }); a.shW = w; a.shR = a.ring; a.box = wmBoxOf(a.C, w); a.fill = null; made = 1; }
@@ -930,6 +937,28 @@ function wmPickFor(P) {
   const k = us.length, m = k ? cmdMiddle(us) : R.cam; return { g, n: k || 6, x: m.x, y: m.y, k };
 }
 /**
+ * What a push ordered now would do, its target building b or spot t: cmdPushSteps (js/sim.js), the very rule the order goes by, so that the arrow
+ * under the mouse is the way they will take as things stand. It only reads the game. A search on a big map can take a while: it starts once the
+ * mouse has stayed on the target a moment, and does a few milliseconds of it a frame (WARMAP.plan: [that moment, seconds; milliseconds a frame;
+ * how old it may get, seconds]). null: not known yet. { m, w }
+ */
+function wmPlan(P, Q, b, t) {
+  const K = WM.plan || (WM.plan = { key: '', of: null, since: 0, at: 0, tick: 0, ms: 0, most: 0, p: null, it: null }), key = `${P.g}|${(P.ids || []).length}|${P.st}|${b ? 'b' + b.id : t}`, A = WARMAP.plan;
+  if (K.key !== key || K.of !== S) { K.key = key; K.of = S; K.since = R.time; K.p = K.it = null; }
+  if (!K.it) {
+    if (K.p ? S.tick === K.tick || R.time - K.at < A[2] : R.time - K.since < A[0]) return K.p;
+    const g = Q.g, us = (g ? agMembers(g) : (P.ids || []).map(getE).filter((u) => u && !u.dead)).filter((u) => !u.grpNew && !BOTS[u.type].gunship), st = CMD_STYLES[P.st] ? P.st : g && cmdOn(g) ? g.ord.st : 1;
+    if (!us.length) return null;
+    K.it = cmdPushSteps({ id: g ? g.id : 0, owner: ME, ord: { k: 'cmd', goal: 'push', pts: [b ? [b.x, b.y] : t], tb: b ? b.id : 0, st, ph: '' } }, us, g && !g.paused && g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree));
+    K.ms = 0;
+  }
+  const t0 = performance.now(); let r, ms = 0;
+  do { r = K.it.next(); ms = performance.now() - t0; } while (!r.done && ms < A[1]);
+  K.ms += ms; K.most = Math.max(K.most, ms);
+  if (r.done) { K.p = r.value; K.it = null; K.at = R.time; K.tick = S.tick; }
+  return K.p;
+}
+/**
  * The picture of the order being given, following the mouse: worked out again when the mouse comes to another tile or a
  * point is added. { front, dest, arrows, aim, land, dots, say (its label), bad (why it can't be) }.
  */
@@ -939,8 +968,13 @@ function wmPickMake(P, h, zz) {
   if (P.cmd === 'push' || P.cmd === 'harass') {
     if (!hp) return G;
     const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
-    if (P.cmd === 'push') { G.aim = { x: c.x, y: c.y, r }; G.say = T ? `take the ${BDEFS[T.type].name}` : 'take this spot'; if (Q.k) G.arrows.push({ C: wmWay(at, [], c.x, c.y, r + 0.15), w }); }
-    else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; if (Q.k) G.arrows.push({ C: wmWay(at, [], c.x, c.y, 1), w: 1 }); }
+    if (P.cmd === 'push') {
+      G.aim = { x: c.x, y: c.y, r }; G.say = T ? `take the ${BDEFS[T.type].name}` : 'take this spot';
+      const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), W0 = Q.k && t ? wmPlan(P, Q, T, t) : null; // (as a click here takes it: js/armies.js cmdPickTap)
+      if (Q.k && t) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t); }
+      if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m); else G.say += ': no way there on foot'; }
+    }
+    else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; } // (no arrow: its packs pick their own ways when they set off)
     return G;
   }
   if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, tick: 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
@@ -959,10 +993,11 @@ function wmPickMake(P, h, zz) {
 function wmDrawPick(ctx, P, z, view) {
   const zz = Math.pow(2, Math.round(Math.log2(z) * WARMAP.zq) / WARMAP.zq), h = R.mouse ? R.hover : -1, key = `${P.cmd}|${h}|${P.next ? 1 : 0}${P.near ? 1 : 0}|${(P.pts || []).join('/')}|${zz}${ugOn() ? 'u' : ''}`;
   let G = WM.pick;
-  if (!G || (G.key !== key && R.time - G.at > 0.05)) { G = WM.pick = wmPickMake(P, h, zz); G.arrows = G.arrows.filter((a) => a.C.len > 0.3); G.key = key; G.at = R.time; for (const F of [G.front, G.dest]) if (F) wmOverOf(F); }
+  if (!G || (G.key !== key && R.time - G.at > 0.05) || (G.ask && G.key === key && G.ask() !== G.plan)) { G = WM.pick = wmPickMake(P, h, zz); G.arrows = G.arrows.filter((a) => a.C.len > 0.3); G.key = key; G.at = R.time; for (const F of [G.front, G.dest]) if (F) wmOverOf(F); }
   const C = wmCol(G.Q.g ? agColor(G.Q.g) : wmNextColor()), bad = G.bad ? wmCol('#ff6b6b') : C, px = 1 / z;
   for (const L of G.land) wmDrawLand(ctx, L, C, z, 0.95, view);
-  if (G.arrows.length && !G.arrows[0].sh) { for (const a of G.arrows) { const w = Math.max(a.w, WARMAP.minW / zz); a.sh = wmArrow(a.C, a.off || a.from ? 0 : Math.min(1, a.C.len * 0.2), w, { off: a.off, from: a.from, to: a.to, gap: a.gap || 0.3 }); a.box = wmBoxOf(a.C, w); } wmJoinUp(G.arrows); }
+  if (G.arrows.length && !G.arrows[0].sh) { for (const a of G.arrows) { const w = Math.max(a.w, WARMAP.minW / zz), ring = a.at ? [a.at[0], a.at[1], Math.max(1.7, 11 / zz)] : null, s0 = ring ? clamp(wmOut(a.C, ring) - w * 0.6, 0, Math.max(0, a.C.len - Math.min(a.C.len * 0.8, w * 1.7))) : a.off || a.from ? 0 : Math.min(1, a.C.len * 0.2); a.sh = wmArrow(a.C, s0, w, { off: a.off, from: a.from, to: a.to, gap: a.gap || 0.3, ring }); a.box = wmBoxOf(a.C, w); } wmJoinUp(G.arrows); }
+  if (G.ring) wmDrawRing(ctx, G.ring, C, z, 1, 1);
   for (const a of G.arrows) wmDrawArrow(ctx, a, C, z, 1, 0.7, 0, 0, view);
   if (G.alt) wmDrawFront(ctx, G.alt, C, z, 0.4, { dest: 1, live: 0 }, view);
   if (G.dest) wmDrawFront(ctx, G.dest, bad, z, 1, { dest: 1, live: 0 }, view);

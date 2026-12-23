@@ -100,7 +100,7 @@ const CMD_BRIEF = { // (its label on the map says the same: js/warmap.js wmWords
   gather: (o) => `Gathering: ${o.sa} of ${o.sb} here`, mend: (o) => `Mending: ${o.sa} of ${o.sb} ready`, more: (o) => `Needs more: ${o.sa} against ${o.sb}`,
   gun: (o) => `Needs more: guns worth ${o.sb}`, storm: () => 'Waiting out a storm', round: (o) => (CMD_DIRS[o.sa] ? `Round by the ${CMD_DIRS[o.sa]}` : 'Round the far side'),
   guns: (o) => `Knocking out guns: ${o.sa} left`, siege: () => 'Shelling the guns', back: (o) => `Falling back: ${o.sb} to ${o.sa}`, hurt: () => 'Falling back: losing there',
-  dry: () => 'Falling back to reload', meet: (o) => `Attacked: ${o.sa} against ${o.sb}`, none: () => 'Waits for new robots', quiet: () => 'All guarded there: waiting', gone: () => 'Nothing left to raid there',
+  dry: () => 'Falling back to reload', meet: (o) => `Attacked: ${o.sa} against ${o.sb}`, none: () => 'Waits for new robots', quiet: () => 'All guarded there: waiting', gone: () => 'Nothing left to raid there', seek: () => 'Looking for a way in',
   nohold: () => 'No enemy can come there', noway: () => 'No way there on foot', keep: () => 'Taken: holding it',
   prowl: (o) => cmdPackWords(o), raid: (o) => cmdPackWords(o), home: () => 'Going home to mend',
   line: (o) => (o.goal === 'adv' ? 'Line reached: holding it' : o.fit ? `Holding ${cmdHoldWords(o.fit)}` : 'Holding the line'),

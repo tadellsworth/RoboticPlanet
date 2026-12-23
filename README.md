@@ -4829,6 +4829,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     near) by a way clear of them (`cmdWary`), and heads home if it is still followed after 20 s. The camp fights what it
     can beat, all of it together (the damaged ones too), and moves off from more (`cmdElsewhere`, `ord.ev`). A pack that
     loses half its robots makes the commander lie low (`low`, `ord.lo`).
+  - **The push's arrow** is the way it will go: `cmdPushSteps` picks the muster and the way for an order not given yet, a step at a time and
+    only reading, so `wmPlan` (`js/warmap.js`) runs it for the target under the mouse, `WARMAP.plan` ms a frame at most, and `cmdShowWay` for the
+    order itself as it is given. While the army gathers, `cmdPush` looks again every `CMD.relook` s (`cmdMean`, `ord.wyT`), keeping to the side it meant
+    unless another is better by `CMD.stay`. No way: no arrow, and the words say so.
+  - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
     (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
     who can be spared: the Reserve first (but for those the Command Base keeps), then up to half of each group that is

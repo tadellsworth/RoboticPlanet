@@ -1560,9 +1560,9 @@ const HUNT_CHAIN = 7; // (tiles round a hunted robot's death in which a person's
  * New army units for a group wait at the Reserve until `batch` of them (or as many as the group lacks) are ready, or
  * the first has waited `batchWait` seconds, then set off together. A Patrol or Attack moves on from a point once the
  * group has stood there `dwell` seconds with nothing to fight. Defend area's circle: `radii` (tiles), `rad` at first.
- * A group's target size runs 1 to `maxSize`; Patrol takes 2 to 3 points, Attack 1 to 5 waypoints.
+ * One wiped out says how many fell, `fell` s apart at most (agFallen). A group's target size runs 1 to `maxSize`; Patrol takes 2 to 3 points, Attack 1 to 5 waypoints.
  */
-const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10], rad: 6, maxSize: 40, nameMax: 16,
+const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, fell: 60, radii: [4, 6, 8, 10], rad: 6, maxSize: 40, nameMax: 16,
   colors: ['#ffcf4a', '#4ad6ff', '#ff7ad9', '#9dff6a', '#ff9a4a', '#c8a8ff'],
   // Stage 2. Raid (agRaid): the area's circle at first `raid.rad` tiles; at a target the group stays `strike` s at most
   // (a road: `road` s, `lane` s on a trade lane), and pulls out once it has lost `loss` of those it set off with, its
@@ -1587,8 +1587,8 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * tiles clear of the enemy army. It marches `leap` tiles at a time, and going in nobody runs more than
  * `pace` tiles ahead of the slowest.
  * Places: rows of `row`, `gap` tiles apart. Enemies count within `near` tiles of the target; a muster is `clear` tiles from
- * it at least. It waits `straggle` s for nearly all of its robots, `recruit` s for new ones on their way, looks for a way
- * every `look` s (not enough for the last one: a new search for a way every `relook` s), and gives a hold-up on the march `stuck` s. Robots back from mending join an attack `join` at a time. A
+ * it at least; a spot is taken with half of them within `at` tiles of it. It waits `straggle` s for nearly all of its robots, `recruit` s for new ones on their way, looks for a way
+ * every `look` s (not enough for the last one, or not all here yet: a new search for a way every `relook` s, the way it means to go kept unless another is better by `stay`), and gives a hold-up on the march `stuck` s. Robots back from mending join an attack `join` at a time. A
  * target that falls within `quick` s is shot before the guns, by as many as that takes and `spare` more; with it taken, what
  * stands within `after` tiles goes too.
  * On a new goal an army that stands together goes at once, with no trip to the muster, at `press.odds` times the odds and with health and Ammo
@@ -1640,7 +1640,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
-  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
+  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14, at: 4.5, stay: 1,
   straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
   lineAll: 120, hold: { near: 5.5, off: 0.7, shut: 0.07, shutOff: 0.05, rim: 2, land: 0.25, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
     see: 20, chase: 20, idle: 10, sally: 25, met: 1.5, head: 6, doubt: 3, ring: 1.15, line: 0.6, gap: 0.62, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, join: 1.6, steady: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },

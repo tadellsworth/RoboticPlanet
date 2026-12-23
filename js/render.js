@@ -13141,6 +13141,7 @@ const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'A
 /** What group g's banner says: under a commander, the first words of its card (js/armies.js armySay), so that the two agree. */
 function cmdvWord(g) {
   if (g.paused) return 'Your orders';
+  if (!cmdOn(g) && g.size && !agMembers(g).length) return 'Waits for robots';
   if (!cmdOn(g)) return g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : CMDV_WORD[g.ord.k] || '';
   const s = armySay(g, agStats(g)); return /^\d/.test(s) ? 'Raiding' : s.split(/[:,(]| \d/)[0];
 }
