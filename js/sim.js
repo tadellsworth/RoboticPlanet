@@ -7246,6 +7246,8 @@ function tunAt(t, who) {
 function tunOther(T, t) { return T.p[0] === t ? T.p[T.p.length - 1] : T.p[0]; }
 /** The far end of the open tunnel whose portal stands on t (colony who's, or anyone's), or -1. */
 function tunLink(t, who) { const T = tunAt(t, who); return T ? tunOther(T, t) : -1; }
+/** For a road of `owner`'s on its way to or from a cave (roadSearch): the far end of its tunnel on tile t that has road, or has it being laid, or of a natural opening there; or -1. */
+function tunRoadWay(t, owner) { const T = tunAt(t); return T && tunCave(T) && (T.nat || (T.o === owner && (tunRoad(T) || T.lay === 'road'))) ? tunOther(T, t) : -1; }
 /** The far end of the open tunnel with rail laid through it whose portal stands on t, or -1 (railNbrs). */
 function tunRailLink(t) { const T = tunAt(t); return T && tunRail(T) ? tunOther(T, t) : -1; }
 /** Is a to b the link through a tunnel with rail (a train crossing it): that tunnel, or null. */

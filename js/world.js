@@ -4617,7 +4617,7 @@ function newGame(opts) {
   if (S.terr) for (const m of S.terr.m) S.decor[tIdx(m.x, m.y)] = 0; // (nor on a territory's relay mast)
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
-  if (opts.caves === true && !hand && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
+  if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
@@ -7085,8 +7085,10 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk())
   const heap = new MinHeap();
   for (const t of seeds) { cost[t] = roadWeight(t, owner); prev[t] = -1; heap.push(t, cost[t]); }
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
-  const like0 = (t) => roadLikeFor(t, owner);
-  const open0 = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
+  // (Nor through a foe's portal down to a cave: anyone may walk in there, but no road of ours joins it.)
+  const shut = S.ug ? (t) => S.bAt[t] > 0 && getE(S.bAt[t]).type === 'portal' && getE(S.bAt[t]).owner !== owner : () => false;
+  const like0 = (t) => roadLikeFor(t, owner) && !shut(t);
+  const open0 = (t) => (passTile(t, owner) && !shut(t)) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
   // (Each tile's answers are kept for the run: each is asked from every side, and canRoad's checks are many. 1 yes, 2 no.
   // `ask`: kept from one search to the next as well, see roadAsk.)
   const likeM = ask.like, openM = ask.open, wM = ask.w;
@@ -7126,6 +7128,9 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk())
     // (The Hollow: across one of our Ropeways too, out to a floating Crystal mass, which only a Ropeway or a bridge reaches.)
     const r = rope ? ropeLink(t) : -1;
     if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r, owner); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
+    // (Caves under the map: down one of our tunnels with road in it, or being laid, and down a natural opening.)
+    const q = S.ug ? tunRoadWay(t, owner) : -1;
+    if (q >= 0) { const nc = c + roadWeight(q, owner); if (nc < cost[q]) { cost[q] = nc; prev[q] = t; heap.push(q, nc); } }
   }
   return { cost, prev, end: -1 };
 }
@@ -7161,7 +7166,7 @@ function roadRouteTo(owner, b, join, safe, ask) {
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
   for (let k = res.end; k >= 0; k = res.prev[k]) {
     if (planBy(k, owner)) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
-    else if (!roadLike(k)) {
+    else if (!roadLike(k) && !(S.ug && tunRoadWay(k, owner) >= 0 && S.bAt[k])) { // (a portal whose tunnel's road is still being laid takes none)
       out.push(k); out.cost += roadTileMul(k, owner);
       const c = roadTileCost(k, owner);
       for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];

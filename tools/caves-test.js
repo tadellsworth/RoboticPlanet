@@ -7,7 +7,8 @@
 //  5. A portal shot down seals the cave; a rival knows nothing of it but what it saw, heard or walked into.
 //  6. A natural opening: anyone walks down it.
 //  7. A Troop Carrier drives down into a cave and lets its riders out there; sent home by hand from inside, it brings them back up.
-//  8. Saves with caves load and play on to the same hash; the same game twice comes out the same; no caves unless asked.
+//  8. The mission that teaches them (Hollow Ground) can be played through, goal by goal.
+//  9. Saves with caves load and play on to the same hash; the same game twice comes out the same; no caves unless asked.
 // Run: node tools/caves-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
@@ -215,6 +216,32 @@ const s8 = run(mk(), `${NEW}
 `);
 check('a Troop Carrier drives down into the cave and lets its riders out there', s8.on[1] === 6 && s8.dr === '' && s8.out[0] && s8.out[1] === 6, s8);
 check('sent home from inside, it brings them back up with it, into its Barracks', s8.below && s8.n2 === 6 && s8.home === '' && s8.was && s8.got && s8.inBar === 6 && !s8.dead, s8);
+
+// ---- 8. The mission Hollow Ground
+const s9 = run(mk(), `${NEW}
+  newGame(missionOptions(MISSIONS.findIndex((m) => m.id === 'hollowground'), 2));
+  const done = () => missionStates(S.mission).map((q) => (q.done ? 1 : 0)).join(''), at = [], mark = () => at.push([Math.round(S.time), done()]);
+  const u = S.bots.find((b) => b.type === 'tunneler'), W = S.W, L = getE(S.players[0].lander);
+  mark(); applyOrder(0, 'survey', [u.id]); step(20); mark();
+  const c = S.ug.c.find((q) => q.kn[0] === 1), P = c && ugPatch(c), px = Math.floor(P.x), py = Math.floor(P.y);
+  let r = 'no way in';
+  for (let n = Math.ceil(P.r) + 1; n < 16 && r; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const l = []; for (let k = n; k >= 0; k--) l.push([px + a * k, py + b * k]);
+    if (!r || l.some(([i, j]) => i < 1 || j < 1 || i >= W - 1 || j >= S.H - 1)) continue;
+    const t = l.map(([i, j]) => tIdx(i, j)); t[t.length - 1] += S.ug.k * W;
+    if (!boreWhy(0, u, t)) r = applyOrder(0, 'bore', [u.id, t]);
+  }
+  step(900, () => c.op); mark();
+  const T = S.tunnels.find((q) => q.o === 0), lay = applyOrder(0, 'tunLay', [T.b, 'road']); step(300, () => tunRoad(T)); step(2); mark();
+  const e = T.p[T.p.length - 1], spots = ugTiles(c).filter((t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && [1, -1, W, -W].some((o) => S.res[t + o] === R_ORE)).sort((p, q) => dist2(...XY(p), ...XY(e)) - dist2(...XY(q), ...XY(e)));
+  let pl = null, m = null; for (const t of spots) { pl = applyOrder(0, 'place', ['mine', ...XY(t)]); m = S.buildings.find((b) => !b.dead && b.type === 'mine' && ugRow(b.y)); if (m) break; }
+  const rr = m && roadRouteTo(0, m), route = rr ? [rr.length, rr.filter((t) => ugRow((t / W) | 0)).length] : null, lr = m && applyOrder(0, 'layRoad', [m.id]); // (one click: road in the cave, and from the entrance home)
+  step(300, () => m && m.built); step(2); mark();
+  return { at, r, lay, route, lr, linked: m && onHomeNet(m), m: !!m, built: m && m.built, cave: c.n, won: S.mission.result };
+`);
+check('the mission Hollow Ground: found, bored into, paved and mined, each goal met in turn', s9.at.map((a) => a[1]).join(' ') === '0000 1000 1100 1110 1111', s9);
+check('Lay road on the mine lays all of its way home: in the cave, and from the tunnel\'s entrance to the base', s9.route && s9.route[1] >= 0 && s9.route[0] > s9.route[1] && s9.linked, s9);
+console.log('  goals met at', s9.at.map(([t, g]) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} ${g}`).join(', '), s9.won || '');
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exitCode = fails ? 1 : 0;
