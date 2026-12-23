@@ -10817,7 +10817,7 @@ function hitBuilding(b, dmg, by, src) {
   }
   if (S.time - b.lastAlert > 12) {
     b.lastAlert = S.time;
-    // (who by name: "Warbots from VERMILION", or from a person, "Warbots from Alice")
+    // (who by name: "Warbots from RUBICON", or from a person, "Warbots from Alice")
     postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}!`
       : `Enemy warbots are attacking your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
     if (isMe(b.owner)) sfx('alert');

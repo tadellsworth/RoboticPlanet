@@ -27,7 +27,7 @@ function setScoutsOn(on) { SCOUT.on = !!on; try { localStorage.setItem(SCOUT_KEY
 /** An army's size as a scout would put it: "a few", "about 8", "about 15". */
 function scoutAbout(n) { return n <= 3 ? 'a few' : `about ${n <= 10 ? Math.max(4, Math.round(n / 2) * 2) : Math.round(n / 5) * 5}`; }
 
-/** Whose a building is, in a sentence: "your", "your ally VERMILION's", "the Warden's", "TYRIAN's". */
+/** Whose a building is, in a sentence: "your", "your ally RUBICON's", "the Warden's", "TYRIAN's". */
 function scoutWhose(f) {
   const P = S.players[f];
   if (f === ME) return 'your';

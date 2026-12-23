@@ -129,7 +129,7 @@ Each Sponsor, at war with the others back home, sent vanguards to several Catalo
 | Callsign | Color | The Sponsor, as the archives describe it |
 | --- | --- | --- |
 | COBALT | Blue | A federation of coastal cities, losing them to the sea and the war. Wrote the Accord's road standards. |
-| VERMILION | Red | A mountain republic of mining houses. Built most of the war's machines, then the Foundry designs. |
+| RUBICON | Red | A mountain republic of mining houses. Built most of the war's machines, then the Foundry designs. |
 | VIRIDIAN | Green | An agricultural union whose farmland the war burned. Designed the Bio Farms and Agribots. |
 | TYRIAN | Purple | A merchant league of orbital stations. Paid for the Pathfinder, back when the powers still cooperated. |
 
@@ -358,7 +358,7 @@ Every system keeps working exactly as it does now; the lore only explains it.
 | Trader ship | The *Wren*, on its fixed Accord supply route. |
 | Native nests | Murmur nests. |
 | Colony mode and Research Lab | A region no rival reached. The Lab studies the Murmur and tries to understand the Silence. |
-| Blue, red, green, purple | Accord callsigns: COBALT, VERMILION, VIRIDIAN, TYRIAN. |
+| Blue, red, green, purple | Accord callsigns: COBALT, RUBICON, VIRIDIAN, TYRIAN. |
 
 ## Flavor text samples
 
