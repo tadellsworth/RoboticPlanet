@@ -4,7 +4,7 @@
 //  - the Tunneler: Survey (V) shows a rough patch, a Bore planned from the surface ends down in the hollow ground, breaks
 //    in, and U shows the cave; planning from the view below, back up to the surface and into another cave.
 //  - the view below: the minimap's click moves over the caves, a warning's Go and a robot followed bring the view to their
-//    level, a mine is placed there, and no page errors.
+//    level, a mine is placed there; the same view in Observer mode and in a replay; and no page errors.
 // Pictures at 1440 x 900 go to outDir. Usage: node tools/caves-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -200,6 +200,22 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await wait(300);
   const w2 = await page.evaluate(() => ({ ug: R.ug, y: R.cam.y < S.H }));
   check('Observer mode: the switch in its setup, U shows every cave whole, and U again the surface', w0.shown && w0.on && w1.ug === 1 && w1.all && !w2.ug && w2.y, { w0, w1, w2 });
+  // A replay: U goes below there too, and the view stays down when the bar jumps back and on.
+  await page.evaluate(() => { window._st = { ...S.settings }; toMenu(); });
+  await wait(800);
+  await page.evaluate(() => { startNewGame({ ...window._st, seed: 21, mode: 'versus', shape: 0, size: 3, players: 2, biome: 'desert', biome2: null, difficulty: 'normal', caves: true }); closeBriefing(); });
+  await wait(500);
+  const rc = await page.evaluate(async () => { for (let k = 0; S.tick < 100 * 30; k++) { playStep(); if (k % 600 === 0) await new Promise((r) => setTimeout(r, 0)); } const o = { rec: REC.on, ug: !!S.ug }; toMenu(); await REC.saving; return o; });
+  await page.evaluate(() => document.getElementById('m-replays').click());
+  await page.waitForSelector('#rp-list .rp-row', { timeout: 20000 });
+  await page.click('#rp-list .rp-row button[data-a="watch"]');
+  await page.waitForFunction(() => RP.on && !RP.busy && !document.getElementById('replay-bar').hidden && S.tick > RP.r.t0 + 5, null, { timeout: 60000 });
+  await page.keyboard.press('u'); await wait(500);
+  await page.evaluate(() => { RP.playing = false; });
+  const seek = async (d) => { await page.evaluate((d) => { const r = document.getElementById('rp-range'); r.value = String(RP.r.t0 + d); r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }, d); await page.waitForFunction((d) => !RP.busy && RP.seek < 0 && Math.abs(S.tick - RP.r.t0 - d) < 200, d, { timeout: 90000 }); await wait(600); return page.evaluate(() => ({ ug: R.ug, y: R.cam.y > S.H, tick: S.tick, desync: RP.desync, all: S.ug.c.every((q) => ugView(q) === 3) })); };
+  const j1 = await seek(2400), j2 = await seek(300);
+  await shot('replay');
+  check('a replay: U goes below, and jumping about in it leaves the view there', rc.rec && rc.ug && j1.ug === 1 && j1.y && j2.ug === 1 && j2.y && j1.desync < 0 && j2.desync < 0 && j2.all, { rc, j1, j2 });
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll cave interface checks passed');
