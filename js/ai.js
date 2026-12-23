@@ -6668,12 +6668,17 @@ function aiStorm(p) {
  * clear of its guns, the spot beside it on that side, and the fire on the lane between: each gun that reaches any of
  * it, once (aiGuards' worth). Returns [{ i, j, si, sj, fire, blocked, cover }], the least fire first.
  */
-const AI_SIDE = { dirs: 24, from: 10, to: 19, pad: 1, wall: 1.5, walk: 0.12 };
+const AI_SIDE = { dirs: 24, from: 10, to: 19, pad: 1, wall: 1.5, walk: 0.12, by: 45, turn: 0.4 };
 function aiSides(p, b, sh) {
   const z = homeZone(p), out = [], G = aiGuards(b.owner, b.x, b.y, 24, null).filter((e) => aiDefReach(e.b)), home = getE(S.players[p].lander), free = (i, j) => inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z;
   const over = (g, x, y, pad) => { const r = aiDefReach(g.b) + pad; return dist2(g.b.x + 0.5, g.b.y + 0.5, x, y) <= r * r; };
+  // (The way there counts as well: the last AI_SIDE.by tiles of a straight line from home. A side round the back had the
+  // least fire on it, and a storm of 29 lost 16 walking past the base's guns to get to it: Long haul 5, minute 25; so only
+  // the sides within about 65 degrees of the way home, AI_SIDE.turn its cosine.)
+  const way = (x, y) => { if (!home) return 0; const d = dist(x, y, home.x, home.y), hit = []; for (const g of G) { const gx = g.b.x + 0.5, gy = g.b.y + 0.5, ux = (home.x - x) / (d || 1), uy = (home.y - y) / (d || 1), t = Math.max(0, Math.min(Math.min(d, AI_SIDE.by), (gx - x) * ux + (gy - y) * uy)), r = aiDefReach(g.b) + 2; if (dist2(x + ux * t, y + uy * t, gx, gy) <= r * r) hit.push(g); } return aiFire(hit, sh); };
   for (let k = 0; k < AI_SIDE.dirs; k++) {
     const a = k * 2 * Math.PI / AI_SIDE.dirs, cx = Math.cos(a), cy = Math.sin(a);
+    if (home && (cx * (home.x - b.x) + cy * (home.y - b.y)) < AI_SIDE.turn * dist(b.x, b.y, home.x, home.y)) continue; // (only the sides that face home)
     let st = null, bs = Infinity;
     for (let d = AI_SIDE.from; d <= AI_SIDE.to; d++) {
       const i = Math.round(b.x + cx * d), j = Math.round(b.y + cy * d);
@@ -6688,9 +6693,9 @@ function aiSides(p, b, sh) {
     if (!sp) continue;
     const n = Math.ceil(dist(st.i, st.j, sp.i, sp.j)), hit = new Set(); let blocked = 0;
     for (let s = 0; s <= n; s++) { const x = st.i + 0.5 + (sp.i - st.i) * s / n, y = st.j + 0.5 + (sp.j - st.j) * s / n; if (s && s < n && !free(Math.floor(x), Math.floor(y))) blocked++; for (const g of G) if (!hit.has(g) && over(g, x, y, AI_SIDE.pad)) hit.add(g); }
-    out.push({ i: st.i, j: st.j, si: sp.i, sj: sp.j, fire: aiFire([...hit], sh), blocked, cover: st.c, far: home ? dist(st.i, st.j, home.x, home.y) : 0, keep: [...hit].some((g) => BDEFS[g.b.type].keep) });
+    out.push({ i: st.i, j: st.j, si: sp.i, sj: sp.j, fire: aiFire([...hit], sh), blocked, cover: st.c, way: way(st.i + 0.5, st.j + 0.5), far: home ? dist(st.i, st.j, home.x, home.y) : 0, keep: [...hit].some((g) => BDEFS[g.b.type].keep) });
   }
-  const price = (q) => q.fire + q.blocked * AI_SIDE.wall + q.cover * 3 + q.far * AI_SIDE.walk;
+  const price = (q) => q.fire + q.way + q.blocked * AI_SIDE.wall + q.cover * 3 + q.far * AI_SIDE.walk;
   return out.sort((a, c) => price(a) - price(c) || a.i - c.i || a.j - c.j);
 }
 /**
