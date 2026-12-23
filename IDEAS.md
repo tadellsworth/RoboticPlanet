@@ -1719,10 +1719,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **Wildlife on shifted land** (terraforming stage 2: `wildlife.js` reads the map's biome, not the tile's).
 - **The somber theme** (the owner's direction; for LORE.md when they confirm the wording, since LORE.md is the canon):
   the war is also the suffering of the planet and its animals, a meaningless robot-versus-robot war on behalf of humans
-  who will never arrive; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
+  who have not arrived; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
   energy to the planet, which feeds the Murmur and makes them ever more dominant. This fits the lore's "the war feeds
-  them" and the Leech's power-draining; check wording so it never states Earth's fate outright ("humans who will never
-  arrive" hints at it: ask the owner before it goes into LORE.md or the game's text).
+  them" and the Leech's power-draining; check wording so it never says whether Earth or mankind survived the war
+  (LORE.md, "The question of Earth").
 - **Fauna: better looks and movement** (the owner, Nov 18 2026): review every animal in js/wildlife.js and rework them
   with the renderer (Claude Design): more detailed models at the game's sizes, day and night, and better motion (walk
   and run cycles, wing beats, grazing and startle poses, flocks that turn together, herds that bunch when they run).
@@ -2477,7 +2477,7 @@ These wait for a later expansion:
   show over the Lore guide.
 - **Archives.** The main menu's Lore guide (`#screen-lore`) is the archive as it stands, the same for everyone. Next: pages that fill with logs found across games (ark construction updates that stop, the last
   transmission's background noise, the *Wren*'s silent waystation, machine traffic from other Catalog worlds, one signal
-  that matches no robot protocol), so players piece together Earth's fate without ever being told.
+  that matches no robot protocol), so players weigh what the war left of Earth and mankind without ever being told (LORE.md, "The question of Earth": every sign reads both ways).
 
 ### The Murmur as a real enemy
 
@@ -2508,7 +2508,8 @@ uncapped (Nov 26); co-op side by side on Long Haul 2v2. Left / open:
 
 **Owner's direction:** use this to expand **Colony mode** with greening / terraforming goals, and as part of the
 **main campaign** and other campaigns (e.g. Contingency territories greened, campaign chapters with terraforming
-objectives). Check LORE.md before writing the setting's side of it (never state Earth's fate).
+objectives). Check LORE.md before writing the setting's side of it (the war ravaged Earth; never say whether Earth
+or mankind survived it).
 
 **The owner's decisions still in force:**
 - Stage 1 (Nov 26 2026): **Stone supply: keep the split** (raising's Stone by Hauler where a road reaches, else from
@@ -2559,7 +2560,8 @@ infrastructure and city-building game alongside the war.
 
 - **Fits the canon's open door.** LORE.md, "The question of Earth": "Not every ark is accounted for. Human survivors
   stay possible for later expansions." One late ark, off course and decades overdue, is that door. It must still never
-  say what happened to Earth: the passengers left before the end, or don't know, or won't say. Changing the canon
+  say whether Earth or mankind survived the war: the passengers left before the last transmission, or don't know, or
+  won't say. Changing the canon
   (humans on screen) is the owner's call when this is planned; LORE.md is unchanged for now.
 - **What already points here:** the Arrival clock, Passenger Town and the empty shelters, Arrival City
   (megastructure), the Wren's cargo lists (seed stock, school tablets, children's shoes), the Pathfinder's survey
