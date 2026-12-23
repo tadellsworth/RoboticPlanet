@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -109,7 +109,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -340,8 +340,8 @@ function initUI() {
   // Minimap: tap or drag to move the view; the close button hides it (remembered per device).
   initMinimap($('mm-canvas'));
   const mmMove = (e) => {
-    const r = $('mm-canvas').getBoundingClientRect();
-    centerOn(((e.clientX - r.left) / r.width) * S.W, ((e.clientY - r.top) / r.height) * S.H);
+    const p = mmPoint(e);
+    centerOn(p.x, p.y);
   };
   $('mm-canvas').addEventListener('pointerdown', (e) => {
     if (!UI.inGame) return;
@@ -545,6 +545,7 @@ function checkMenuSettings() {
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
   m.eclipse = m.eclipse === 0 ? 0 : 1; // (the Ring eclipse: the same)
+  m.caves = m.caves === 0 ? 0 : 1; // (Caves: the same)
   m.flood = m.flood === 0 ? 0 : 1; // (Flood season: the same)
   if (!murmurLevelOk(m.murmur)) m.murmur = 'active';
   const ug = m.upgrades && typeof m.upgrades === 'object' ? m.upgrades : {}; // (the Upgrades setting, by mode: menuUpgrades)
@@ -563,7 +564,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -644,6 +645,8 @@ const MURMUR_INFO = {
 };
 /** Are Moving night and Local storms on offer with what the menu is set to (skiesOffered, js/skies.js)? */
 function menuSkies() { const m = UI.menu; return m.mode !== 'horde' && skiesOffered(m.shapeRnd ? -1 : m.shape || 0, menuSize()); }
+/** Are caves on offer with it (ugOffered, js/caves.js)? */
+function menuCaves() { const m = UI.menu; return m.mode !== 'horde' && ugOffered(m.shapeRnd ? -1 : m.shape || 0); }
 /** The time of day as the menu shows it: always day isn't on offer with the Murmur in the game (they live by the night). */
 function menuTodMode() { const m = UI.menu.moving && menuSkies() ? 'cycle' : todStored(); return m === 'day' && menuMurmurLevel() !== 'off' ? 'cycle' : m; }
 const mapGroupName = (g) => { const G = MAP_GROUPS.find((x) => x.key === g); return G ? G.name : ''; };
@@ -754,6 +757,7 @@ function menuSummary() {
   if (m.events) extra.push('Planetary events');
   if (menuSkies() && m.moving) extra.push('Moving night');
   if (menuSkies() && m.storms) extra.push('Local storms');
+  if (menuCaves() && !m.caves) extra.push('no caves');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn()) extra.push('no weather');
@@ -971,7 +975,7 @@ function initMenu() {
     if (!menuUpWinOk()) { $('m-upwin').checked = !!UI.menu.upwin; UI.menuHover['m-sec-match'] = $('m-upwin-row'); syncInfo(); sfx('error'); return; }
     UI.menu.upwin = $('m-upwin').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click');
   };
-  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -1256,7 +1260,7 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
@@ -1265,6 +1269,7 @@ function syncMenu() {
   $('m-carrier-row').hidden = !m.events; // (and the Carrier drop)
   $('m-eclipse-row').hidden = !m.events; // (and the Ring eclipse)
   $('m-flood-row').hidden = !m.events; // (and Flood season)
+  $('m-caves-row').hidden = !menuCaves(); // (Caves: every map with ground to dig in, not Horde)
   $('m-moving-row').hidden = $('m-storms-row').hidden = !menuSkies(); // (Moving night, Local storms: Large maps and up, under the sky)
   // Time of day: with the Murmur on, Always day is off (they live by the night), and says so.
   for (const btn of $('m-daynight').children) {
@@ -2828,6 +2833,7 @@ const SHEET_KEYS = {
   'sh-aim': ['f', 'Aim missiles or the Lance'],
   'sh-crawl': ['g', 'Drive somewhere'],
   'sh-bore': ['b', 'Bore a tunnel'],
+  'sh-survey': ['v', 'Survey for hollow ground'],
   'sh-tcgo': ['g', 'Drive somewhere'],
   'sh-tchome': ['h', 'Home to its Barracks'],
   'sh-tcarmy': ['q', 'Fill with warbots'],
@@ -4167,6 +4173,7 @@ function keyPan(dt) {
   const g = UI.glide;
   if (g) {
     followStop(); // (the map taken somewhere: Join the roads, a plan's tile brought into view)
+    if (S.ug && ugShow(g.y)) { R.cam.x = g.x; R.cam.y = g.y; }
     const k = Math.min(1, dt * 12);
     R.cam.x += (g.x - R.cam.x) * k; R.cam.y += (g.y - R.cam.y) * k;
     clampCam();
@@ -4265,6 +4272,7 @@ function followCam(dt) {
   if (!u || u.dead) { followStop(`Stopped following: the ${FOLLOW.name} ${FOLLOW.wild ? 'died' : 'was destroyed'}.`); return; }
   const p = followSpot(u);
   if (!p) { followStop(`Stopped following: the ${FOLLOW.name} went out of sight.`); return; }
+  if (S.ug && ugShow(p.y)) { R.cam.x = p.x; R.cam.y = p.y; } // (into a cave, or out of one)
   const k = 1 - Math.exp(-Math.min(dt, 0.25) * 8);
   R.cam.x += (p.x - R.cam.x) * k; R.cam.y += (p.y - R.cam.y) * k;
   clampCam();
@@ -4272,6 +4280,12 @@ function followCam(dt) {
 }
 
 /* ------------------------------------------------------------------ minimap */
+
+/** The point of the map under event e on the minimap, on the level it shows. */
+function mmPoint(e) {
+  const r = $('mm-canvas').getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * S.W, y: ((e.clientY - r.top) / r.height) * S.H + (ugOn() ? S.ug.k : 0) };
+}
 
 function setMinimap(on) {
   MM.on = on;
@@ -4450,7 +4464,7 @@ function startNewGame(again) {
     horde: horde ? { level: UI.menu.diff, goal: UI.menu.diff === 'warlord' ? 'endless' : UI.menu.hgoal } : undefined,
     size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich, shape: pick.shape,
     nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), supply: menuSupply(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
-    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, movingNight: menuSkies() && !!UI.menu.moving, localStorms: menuSkies() && !!UI.menu.storms, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
+    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, movingNight: menuSkies() && !!UI.menu.moving, localStorms: menuSkies() && !!UI.menu.storms, caves: !horde && UI.menu.caves !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
     landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
@@ -4472,7 +4486,7 @@ function startNewGame(again) {
   modsBriefing();
   if (S.wildlife && !S.horde) {
     // Pointed at the nest nearest home (J jumps there), the rest are violet on the minimap.
-    const L = getE(S.players[ME].lander), nests = S.buildings.filter((b) => !b.dead && isNestB(b));
+    const L = getE(S.players[ME].lander), nests = S.buildings.filter((b) => !b.dead && isNestB(b) && b.y < S.H); // (not one down in a cave: nobody knows of it)
     const near = L && nests.length ? nests.reduce((a, b) => (dist2(b.x, b.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? b : a)) : null;
     const where = `(violet on the minimap; the nearest is ${near ? dirText(L, near) : 'out there'}${near ? ': press J or tap here to look' : ''})`;
     const every = alwaysNightMap() ? 'every surge' : 'every night';
@@ -8073,7 +8087,7 @@ function draftSummary() {
  */
 function draftOverpasses() {
   const d = UI.draft, W = S.W, seen = new Set();
-  const roadish = (u) => u >= 0 && u < W * S.H && (S.road[u] || S.plan[u] || d.addSet.has(u));
+  const roadish = (u) => u >= 0 && u < W * mapRows() && (S.road[u] || S.plan[u] || d.addSet.has(u));
   const laneAt = (u) => d.express.has(u) ? d.express.get(u) : S.road[u] && S.paveMark[u] === 2 && S.road[u] >= 2 ? S.road[u] : 0;
   const look = (L) => {
     const v = laneAt(L);
@@ -8084,7 +8098,7 @@ function draftOverpasses() {
     if (across(a) && across(b)) seen.add(L);
   };
   for (const [t] of d.express) look(t);
-  for (const t of d.add) { const i = t % W; for (const u of [t - W, t + W, i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1]) if (u >= 0 && u < W * S.H) look(u); }
+  for (const t of d.add) { const i = t % W; for (const u of [t - W, t + W, i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1]) if (u >= 0 && u < W * mapRows()) look(u); }
   return seen.size;
 }
 
@@ -8263,7 +8277,7 @@ function xlHas(t) {
  * there first), 'over' (an overpass), 'water' (water or rock no bridge or tunnel reaches), 'edge', 'ground'.
  */
 function xlWhy(t, v, from) {
-  if (t < 0 || t >= S.W * S.H) return 'edge';
+  if (t < 0 || t >= S.W * mapRows()) return 'edge';
   const has = xlHas(t);
   if (has && has !== v) return 'cross';
   if (S.bAt[t] && !pylonAt(t)) { const b = getE(S.bAt[t]); return b && b.type === 'ramp' && b.owner === ME && !b.built ? '' : 'building'; } // (a lane runs under a Maglev pylon, as a road does, and on up a Ramp of yours)
@@ -8328,7 +8342,7 @@ function xlRamps(a, b, v, single, memo) {
   return null;
 }
 /** Two neighbouring tiles on the same row or column (not wrapped round the map's edge). */
-function xlNext(t, u) { return u >= 0 && u < S.W * S.H && Math.abs((t % S.W) - (u % S.W)) + Math.abs(((t / S.W) | 0) - ((u / S.W) | 0)) === 1; }
+function xlNext(t, u) { return u >= 0 && u < S.W * mapRows() && Math.abs((t % S.W) - (u % S.W)) + Math.abs(((t / S.W) | 0) - ((u / S.W) | 0)) === 1; }
 /** Can the pair's partner lane go on tile c beside centre tile t (the same level, laid that way)? */
 function xlMateOk(t, c, v, from) {
   if (!xlNext(t, c) || xlWhy(c, v === 2 ? 4 : v === 4 ? 2 : v === 3 ? 5 : 3, from)) return false;
@@ -8342,7 +8356,7 @@ function xlMateOk(t, c, v, from) {
  * direction and mode. It may end on a tile beside b (two off, where no lane can go on b), unless `exact`.
  */
 function expressRoute(a, b, seed, single, exact) {
-  const W = S.W, H = S.H, memo = new Map();
+  const W = S.W, H = mapRows(), memo = new Map();
   const ax = a % W, ay = (a / W) | 0, bx = b % W, by = (b / W) | 0;
   const x0 = Math.max(0, Math.min(ax, bx) - XR.pad), x1 = Math.min(W - 1, Math.max(ax, bx) + XR.pad);
   const y0 = Math.max(0, Math.min(ay, by) - XR.pad), y1 = Math.min(H - 1, Math.max(ay, by) + XR.pad);
@@ -8509,7 +8523,7 @@ function expressLay() {
  * of one tile lays nothing.
  */
 function expressLanes(path, single) {
-  const W = S.W, N = W * S.H, out = [];
+  const W = S.W, N = W * mapRows(), out = [];
   if (path.length < 2) return out;
   const one = typeof single === 'function' ? single : () => !!single;
   const dirOf = (a, b) => { const d = b - a; return d === 1 ? 2 : d === W ? 3 : d === -1 ? 4 : d === -W ? 5 : 0; };
@@ -8750,7 +8764,7 @@ function routeHave(rail) {
 /** Where a tapped route starts from: your road network (or track and Rail Stations), with what's planned. */
 function routeSeeds(rail) {
   const d = UI.draft, out = [];
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * mapRows(); t++) {
     if (rail ? (S.rail[t] && wayOwner(t) === ME) || S.railPlan[t] === ME + 1 || d.rail.has(t)
       : (S.road[t] && wayOwner(t) === ME) || planBy(t, ME) || d.addSet.has(t) || d.ramps.has(t)) out.push(t);
   }
@@ -9021,7 +9035,7 @@ function showRoadBanner(problem, info) {
     for (const k in S.lights) if (S.lights[k].owner === ME) lights++;
     for (const k in S.over) if (S.over[k].owner === ME) overs++;
     const net = roadNet();
-    for (let t = 0; t < S.W * S.H; t++) if (net.junc[t] && wayOwner(t) === ME) junctions++;
+    for (let t = 0; t < S.W * mapRows(); t++) if (net.junc[t] && wayOwner(t) === ME) junctions++;
     line = `Tap a <b>junction</b> for a traffic light (${costText(LIGHT_COST)}), tap the light for an <b>overpass</b> (${costText(OVERPASS_COST)}, only where four roads cross), tap again to clear it.`;
     const jp = plansWaiting(ME).junctions;
     how = `A light lets one direction through at a time: it pays where two busy roads cross (50 to 85% more goods through), and costs a little on a quiet crossing. An overpass lifts one road over the other: both run straight through without stopping, but <b>nobody turns there</b>, so bots that need to turn go round by another junction. Best on a jammed crossing of two through roads (more than twice the goods through); a T-junction takes only a light. Short of Alloy? Tap anyway: the light or overpass is planned (a dashed orange marker) and goes up once it's paid for from storage, oldest plans first${jp ? ` (<b>${jp}</b> waiting now)` : ''}. You have ${lights} light${lights === 1 ? '' : 's'}, ${overs} overpass${overs === 1 ? '' : 'es'} and ${junctions} junction${junctions === 1 ? '' : 's'}.`;
@@ -9323,7 +9337,7 @@ function trafficSummary() {
     if (u.task && u.task.type === 'haul') n[u.type][1]++;
   }
   let jams = 0;
-  if (HEAT.jam) for (let t = 0; t < S.W * S.H; t++) if (HEAT.jam[t] > TRAFFIC_JAM && wayOwner(t) === ME) jams++;
+  if (HEAT.jam) for (let t = 0; t < S.W * mapRows(); t++) if (HEAT.jam[t] > TRAFFIC_JAM && wayOwner(t) === ME) jams++;
   return `<b>Traffic map:</b> <i class="tk q"></i>quiet <i class="tk b"></i>busy <i class="tk p"></i>packed; pulsing rings mark jams (${jams} now). `
     + `Haulers ${n.hauler[1]} of ${n.hauler[0]} busy` + (n.truck[0] ? `, Freight Trucks ${n.truck[1]} of ${n.truck[0]}` : '') + (n.tanker[0] ? `, Tankers ${n.tanker[1]} of ${n.tanker[0]}` : '') + '. '
     + `Colour: time lost to traffic (green none, red ${TDELAY.red} s a minute a tile); tags: your worst spots. Click a road for its fixes. ${logisticsLine()}`;
@@ -10456,7 +10470,7 @@ function refreshRoadLink(b) {
     return;
   }
   if (!route) {
-    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. Lay a road to it (round cliffs, or with a Ramp).</div>`;
+    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
     return;
   }
   R.routePreview = route;
@@ -10529,7 +10543,7 @@ function refreshBuildingSheet(b) {
       // Everything on the road network joined to the Roadworks is in reach (or just the marked roads).
       let fresh = 0, worn = 0, todo = 0;
       const nets = buildingNets(b), net = roadNet(b.owner), all = paveMode(b) === 'all';
-      for (let t = 0; t < S.W * S.H; t++) {
+      for (let t = 0; t < S.W * mapRows(); t++) {
         if (!S.road[t] || wayOwner(t) !== b.owner || !(all || S.paveMark[t]) || !onNets(net, t, nets)) continue;
         if (S.pave[t] !== 2) todo++; else if (S.wear[t] >= REPAVE_AT) worn++; else fresh++;
       }
@@ -11857,7 +11871,7 @@ function paveTakes(t) { return !!S.road[t] && wayOwner(t) !== ME && roadClaimabl
 /** The player's roads marked for asphalt: how many, and how many are fresh, worn or still to pave. */
 function paveCounts(owner) {
   const c = { marked: 0, fresh: 0, worn: 0, todo: 0 };
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * mapRows(); t++) {
     if (!S.paveMark[t] || !(S.road[t] ? wayOwner(t) === owner : planBy(t, owner))) continue;
     c.marked++;
     if (S.pave[t] < paveWant(t)) c.todo++;
@@ -12728,6 +12742,7 @@ function refreshSheet() {
     const u = getE(UI.sheetFor);
     if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].air && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop && !BOTS[u.type].grader)) { closeSheet(); return; } // (a Grader resting in a building keeps its panel: GRADER_HAND) // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
+    if (BOTS[u.type].tunneler && typeof tunBotSync === 'function') tunBotSync(u); // (js/tunnel.js)
     followButton(u);
     refreshBombButton(u);
     const bat = Math.round(u.bat ?? 100);
@@ -12866,7 +12881,7 @@ const OBJECTIVES = [
 
 function ownJunction() {
   const net = roadNet();
-  for (let t = 0; t < S.W * S.H; t++) if (net.junc[t] && wayOwner(t) === ME) return true;
+  for (let t = 0; t < S.W * mapRows(); t++) if (net.junc[t] && wayOwner(t) === ME) return true;
   return false;
 }
 
@@ -13406,7 +13421,7 @@ function briefingTick() {
  */
 function expressFootLine() {
   if (S.mission || UI.watch || topPave() < 3 || (S.lore && S.lore['xfoot.' + ME] !== undefined)) return;
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * mapRows(); t++) {
     if (S.pave[t] !== 3 || !S.road[t] || wayOwner(t) !== ME) continue;
     if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains speed along it. Workers, Haulers and Agribots take the service path along its edge, at asphalt speed, out of the trucks\' way.', t % S.W, (t / S.W) | 0, 'info');
     return;
@@ -13416,7 +13431,7 @@ function expressFootLine() {
 function nightfallLine() {
   if (TOD.over != null) return; // (photo mode's time of day is only for the picture)
   if (S.mission || S.time < 30 || S.time > 720 || !todEnabled() || (S.lore && S.lore['n.night.' + ME] !== undefined)) return;
-  if (todNow().lights >= 0.9) narrate(ME, 'night');
+  if (todSky().lights >= 0.9) narrate(ME, 'night');
 }
 
 const COMMAND_RADIO_ENABLED = false;
@@ -13618,7 +13633,7 @@ function initAgCards(el) {
     const at = document.elementFromPoint(e.clientX, e.clientY), g = agByN(p.n);
     if (!g || !at) return;
     let w = null;
-    if (at.id === 'mm-canvas') { const r = at.getBoundingClientRect(); w = { x: ((e.clientX - r.left) / r.width) * S.W, y: ((e.clientY - r.top) / r.height) * S.H }; }
+    if (at.id === 'mm-canvas') w = mmPoint(e);
     else if (at.id === 'game') w = screenToWorld(e.clientX, e.clientY);
     if (w) agSendTo(g, Math.floor(w.x), Math.floor(w.y));
   };

@@ -379,7 +379,7 @@ const ORDERS = {
     } finally { settleHold--; }
     for (const w of L(d.walls)) {
       const [t, kind] = Array.isArray(w) ? w : [];
-      if ((kind !== 'wall' && kind !== 'gate') || !(t >= 0 && t < S.W * S.H)) continue;
+      if ((kind !== 'wall' && kind !== 'gate') || !(t >= 0 && t < S.W * mapRows())) continue;
       const r = placeSite(p, kind, t % S.W, (t / S.W) | 0);
       if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
     }
@@ -410,7 +410,7 @@ const ORDERS = {
     out.lanes = 0;
     for (const e of L(d.express)) {
       const [t, v] = Array.isArray(e) ? e : [];
-      if (!(t >= 0 && t < S.W * S.H) || !(v >= 2 && v <= 5)) continue;
+      if (!(t >= 0 && t < S.W * mapRows()) || !(v >= 2 && v <= 5)) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (S.road[t]) {
         if ((!roadOwnedBy(p, t) && !roadClaimable(p, t)) || (S.paveMark[t] === 2 && S.road[t] >= 2 && (S.road[t] % 2) !== (v % 2))) continue;
@@ -456,6 +456,8 @@ const ORDERS = {
   /** Terraforming stage 4: Sap Head `id`'s sap along `list` (tiles out from beside it), dug again from the start ('' or why not: sapPlan). */
   /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one portal tile of a tunnel to go on with), or stop. */
   bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
+  /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
+  survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'); return !!u && boreStop(u); },
   /** The Tunneler drives back through the open tunnel of yours nearest it (within TUNNEL.backNear tiles), to stand by its other portal. */
   tunBack(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? tunBackOrder(p, u) : 'That Tunneler is gone.' }; },
