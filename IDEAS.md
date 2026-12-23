@@ -647,6 +647,11 @@ the commit "a cutting band counts what the enemy builds while it walks").
 18 maps to minute 20: 3 won to main's 4, level on robots. **Full games stopped at 12 of 24: 5 wins, 7 losses, against
 main's 7.5 on the same maps.** It lost 300 robots in its attacks to main's 500, but killed 435 to main's 516.
 
+*The march's clock alone* on main's rival (90 s from its first robot's arrival on most maps, 420 s at most to get there), all
+24 games: **9 (8 wins, 14 losses, 2 draws) to main's 11.5.** Fewer marches set off
+(121 to 147, 11.4 robots each in both), the ordinary ones lost more (6.6 robots each to 5.9), and all of them together
+killed fewer (571 to 759). Letting a march arrive is no help while what it arrives at beats it.
+
 **What it showed:**
 - **A camp of 15 to 26 out in the field is a target.** Long haul 3, minute 17: 20 of 26 lost to an army a little bigger.
 - Where the Mines did fall it was decisive (Standard 5 from a save: both gone by minute 15, the turtler 18 robots to 6), but
