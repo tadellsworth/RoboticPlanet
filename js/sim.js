@@ -10823,8 +10823,9 @@ function hitBuilding(b, dmg, by, src) {
   if (S.time - b.lastAlert > 12) {
     b.lastAlert = S.time;
     // (who by name: "Warbots from VERMILION", or from a person, "Warbots from Alice")
-    postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}!`
-      : `Enemy warbots are attacking your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
+    const where = S.ug ? ugWhere(b) : ''; // (down in a cave, or on the way into one: js/caves.js)
+    postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}${where}!`
+      : `Enemy warbots are attacking your ${BDEFS[b.type].name}${where}!`, b.x, b.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
   }
   // A computer rival has its say now and then, after the alert it goes with (see toast: a story line never hides one).
@@ -13487,11 +13488,12 @@ function wreckRoad(t, victim, why) {
 function rallySources(owner, i, j, rear, posted) {
   const zone = S.zone[tIdx(i, j)];
   const out = [];
+  if (S.ug && ugHides(owner, tIdx(i, j))) return out; // (into a cave it knows nothing of)
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || !b.built || !BDEFS[b.type].mil || spareFrom(b, rear, posted) < 1) continue;
     if (S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    if (secluded(b) && usesPosts(owner) && dist2(b.x, b.y, i, j) > SECLUDED_REACH * SECLUDED_REACH) continue; // a cut-off post keeps its warbots
-    out.push({ b, d: dist(b.x, b.y, i, j) });
+    if (secluded(b) && usesPosts(owner) && ugD2(b.x, b.y, i, j) > SECLUDED_REACH * SECLUDED_REACH) continue; // a cut-off post keeps its warbots
+    out.push({ b, d: ugD(b.x, b.y, i, j) });
   }
   out.sort((a, c) => a.d - c.d);
   return out.map((o) => o.b);
@@ -17271,10 +17273,11 @@ function ruinTidy() {
 function attackSources(owner, target, posted, all) {
   const out = [];
   const zone = S.zone[tIdx(target.x, target.y)];
+  if (S.ug && ugHides(owner, tIdx(target.x, target.y))) return out; // (in a cave it knows nothing of)
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || !b.built || !BDEFS[b.type].mil) continue;
     if (S.zone[tIdx(b.x, b.y)] !== zone) continue; // warbots there can't walk to the target
-    const d = dist(b.x, b.y, target.x, target.y);
+    const d = ugD(b.x, b.y, target.x, target.y);
     if (secluded(b) && usesPosts(owner) && d > SECLUDED_REACH) continue; // a cut-off post keeps its warbots
     if (d <= ATTACK_RANGE && spareArmed(b, posted, all) > 0) out.push({ b, d });
   }

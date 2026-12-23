@@ -13,7 +13,9 @@
  *             of floor, g: its group (caves close enough to dig between), op: 1 once a way in is open, nat: 1 with a natural
  *             opening, kn: what each colony knows of it }
  *   kn        0 nothing, 1 a rough patch (a Survey), 2 its outline (drilled near, or its natural opening seen), 3 all of it (been
- *             inside, broke in, or saw or heard a foe's way in)
+ *             inside, broke in, or saw or heard a foe's way in). What is in a cave is hidden from a colony until then (ugHides),
+ *             a person's and a computer's alike
+ *   al        when each colony was last warned about it
  * S.cave holds 1 on a cave's floor and pillars and 2 in the rock round them (as on Hollowgate, whose S.caves this isn't).
  * Tunnels do the rest (S.tunnels, js/sim.js): one with an end down here lets anyone through (tunCave), and a natural opening is one
  * of its own, no one's, with no portals: { nat: 1, o: -1, p: [surface tile, cave tile] }.
@@ -272,6 +274,13 @@ function ugOpening(t) { const T = ugNatAt(t); return T ? (T.p[0] === t ? T.p[1] 
 function ugOfTunnel(T) { return ugCaveAt(T.p[T.p.length - 1]) || ugCaveAt(T.p[0]); }
 /** What colony p knows of cave c (kn: 0 to 3). */
 function ugKnows(p, c) { return c.kn[p] || 0; }
+/** Is what stands on tile t hidden from colony p: in a cave it hasn't been in, nor seen or heard anyone's way into? */
+function ugHides(p, t) { const c = ugCaveAt(t); return !!c && ugKnows(p, c) < 3; }
+/** Where building b is, for a warning: ' in the cave', or a cave's portal with what its fall means ('' anywhere else). */
+function ugWhere(b) {
+  if (BDEFS[b.type].portal && tunCave(tunById(b.tun))) return `${ugRow(b.y) ? ' in the cave' : ', the way into your cave'} (if it falls, that end is sealed)`;
+  return ugRow(b.y) ? ' in the cave' : '';
+}
 /** Is there open floor for a portal on cave tile u? */
 function ugFloor(u) { return ugCaveAt(u) !== null && !tunEndWhy(u); }
 
@@ -360,26 +369,39 @@ function ugBrokeIn(T, e) {
   const has = {};
   for (const t of ugTiles(c)) if (S.res[t]) has[S.res[t]] = 1;
   const what = [[R_ORE, 'Ore'], [R_CRYSTAL, 'Crystal'], [R_URANIUM, 'Uranium']].filter(([g]) => has[g]).map(([, n]) => n);
+  // (whoever holds something in there hears of the new way in; so does anyone with a robot inside: ugTick)
+  for (const P of S.players) if (P.id !== T.o && !P.absent && foes(P.id, T.o) && ugHolds(P.id, c)) {
+    ugLearn(P.id, c);
+    postMsg(P.id, `${playerName(T.o)} has bored a tunnel into your cave! Shoot its portal down to seal it, and guard what you have there.`, e.x, e.y, 'bad');
+    if (isMe(P.id)) sfx('alert');
+  }
   postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.`, e.x, e.y, 'good');
 }
 
 /* ------------------------------------------------------------------ who knows what */
 
-/** Colony p finds out all about cave c (how: 'in' its own robots are inside, 'seen' traffic, 'heard' the drilling). */
+/** Colony p finds out all about cave c: its own robots are inside, or it saw the traffic, or heard the drilling. */
 function ugLearn(p, c) { if (c.kn[p] < 3) c.kn[p] = 3; }
+/** Has colony p a building in cave c? */
+function ugHolds(p, c) { for (const b of S.buildings) if (b.owner === p && b.y >= S.H && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c) return true; return false; }
 /**
- * The caves' clock (tunTick, twice a second): a colony knows a cave its robots are in; one with something near a foe's way into a cave sees the
- * traffic there; one that heard the drilling knows where it went once it breaks in; and after enough trips everyone knows.
+ * The caves' clock (tunTick, twice a second). A colony learns of a cave only from what it could notice itself: its robots
+ * are in it; it has a robot or building near a foe's way in while there is traffic (ugSees); it heard the drilling, and the
+ * bore broke in. Then the warnings (ugWarn).
  */
 function ugTick() {
   if (!S.ug) return;
-  const W = S.W, busy = new Map();
+  const W = S.W, busy = new Map(), inside = new Map();
   for (const u of S.bots) {
     if (u.dead || isWild(u.owner)) continue;
-    if (u.y >= S.H) { const c = ugCaveAt((u.y | 0) * W + (u.x | 0)); if (c) ugLearn(u.owner, c); }
+    if (u.y >= S.H) {
+      const c = ugCaveAt((u.y | 0) * W + (u.x | 0));
+      if (c) { ugLearn(u.owner, c); if (!u.inside && isArmy(u)) { const l = inside.get(c.id); if (l) l.push(u); else inside.set(c.id, [u]); } }
+    }
     if (u.tnI && !busy.has(u.tnI)) busy.set(u.tnI, u.owner);
   }
   if (!S.tunnels) return;
+  if (S.mode !== 'colony' && S.tick % 30 < 15) ugWarn(inside);
   for (const T of S.tunnels) {
     if (!tunCave(T) || !T.op) continue;
     for (const c of [ugCaveAt(T.p[0]), ugCaveAt(T.p[T.p.length - 1])]) {
@@ -387,11 +409,33 @@ function ugTick() {
       for (const q in T.h) ugLearn(+q, c);
       const by = busy.get(T.id);
       if (by === undefined) continue;
-      T.tr = (T.tr || 0) + 1;
-      for (const P of S.players) {
-        if (P.absent || c.kn[P.id] >= 3 || P.id === by) continue;
-        if (T.tr >= UG.word || ugSees(P.id, T)) ugLearn(P.id, c);
-      }
+      for (const P of S.players) if (!P.absent && c.kn[P.id] < 3 && P.id !== by && ugSees(P.id, T)) ugLearn(P.id, c);
+    }
+  }
+}
+/**
+ * The warnings, once a second, each cave's at most every UG.warn seconds to each colony with a building in it: armed foes in
+ * the cave (`inside`: the army robots in each); or, before that, armed foes near its way in with nothing armed of the colony's there.
+ */
+function ugWarn(inside) {
+  const hold = new Map();
+  for (const b of S.buildings) if (b.y >= S.H && !b.dead && b.owner >= 0 && !isWild(b.owner)) { const c = ugCaveAt(tIdx(b.x, b.y)); if (c) { const s = hold.get(c.id); if (s) s.add(b.owner); else hold.set(c.id, new Set([b.owner])); } }
+  if (!hold.size) return;
+  const tell = (p, c, text, x, y) => { (c.al = c.al || {})[p] = S.time; postMsg(p, text, Math.floor(x), Math.floor(y), 'bad'); if (isMe(p)) sfx('alert'); };
+  const who = (l) => `${l.length} warbot${l.length === 1 ? '' : 's'} from ${playerName(l[0].owner)}`;
+  for (const [id, owners] of hold) for (const p of owners) {
+    const c = S.ug.c[id - 1];
+    if (S.players[p].absent || S.players[p].out || S.time - ((c.al && c.al[p]) ?? -1e9) < UG.warn) continue;
+    const l = (inside.get(id) || []).filter((u) => foes(u.owner, p));
+    if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} inside your cave! Send warbots down (U shows the cave) before your buildings there fall.`, l[0].x, l[0].y); continue; }
+    for (const T of S.tunnels) {
+      const t = T.p[0], w = T.p[T.p.length - 1], up = t < S.W * S.H ? t : w; // (its end on the surface)
+      if (up >= S.W * S.H || !T.op || (ugCaveAt(t) !== c && ugCaveAt(w) !== c)) continue;
+      const x = (up % S.W) + 0.5, y = ((up / S.W) | 0) + 0.5, near = S.bots.filter((u) => !u.dead && !u.inside && !u.under && isArmy(u) && !isWild(u.owner) && dist2(u.x, u.y, x, y) <= sq(UG.gate)), bad = near.filter((u) => foes(u.owner, p) && botArmed(u));
+      if (!bad.length || near.some((u) => u.owner === p)) continue;
+      if (S.buildings.some((b) => !b.dead && b.built && b.owner === p && gunReach(b) > 0 && dist2(b.x + 0.5, b.y + 0.5, x, y) <= sq(gunReach(b)))) continue; // (a gun of its own covers it)
+      tell(p, c, `${who(bad)} ${bad.length === 1 ? 'is' : 'are'} by the way into your cave, and nothing of yours guards it. Anyone can go in there.`, x, y);
+      break;
     }
   }
 }
@@ -412,7 +456,7 @@ function ugSees(p, T) {
 function ugHash(int, num) {
   int(S.ug.rows); int(S.ug.k);
   for (const c of S.ug.c) { int(c.id); int(c.op); int(c.nat); int(c.n); for (const v of c.kn) int(v); }
-  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.tr || 0); int(T.cave || 0); int(T.p[T.p.length - 1]); }
+  for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); }
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'survey') { int(u.id); num(u.task.w); }
 }
 /** Is a save's S.ug what this game can run (checkSave)? Its rows, and the caves with their tiles in them. */
@@ -421,8 +465,8 @@ function ugCheckSave(o) {
   if (!G || typeof G !== 'object' || Array.isArray(G) || !Array.isArray(o.players) || !Array.isArray(o.cave)) return false;
   if (!int(o.H, 1, 1000) || !int(o.W, 1, 1000) || !int(G.rows, o.H + 1, 3 * o.H) || !int(G.k, o.H, G.rows - 1) || !Array.isArray(G.c) || G.c.length > 250) return false;
   if (!G.c.every((c, i) => c && typeof c === 'object' && c.id === i + 1 && int(c.x, 1, o.W - 2) && int(c.y, 1, o.H - 2) && int(c.y + G.k, o.H + 1, G.rows - 2) && int(c.r, 0, 60) && int(c.n, 0, 1e5) && int(c.g, 0, 1e4) && int(c.op, 0, 1) && int(c.nat, 0, 1) &&
-    Array.isArray(c.kn) && c.kn.length === o.players.length && c.kn.every((v) => int(v, 0, 3)) && o.cave[(c.y + G.k) * o.W + c.x] === 1)) return false;
-  if (o.tunnels != null && Array.isArray(o.tunnels) && !o.tunnels.every((T) => T && (T.tr == null || Number.isSafeInteger(T.tr)) && (T.cave == null || int(T.cave, 1, G.c.length)))) return false;
+    Array.isArray(c.kn) && c.kn.length === o.players.length && c.kn.every((v) => int(v, 0, 3)) && (c.al == null || (typeof c.al === 'object' && Object.values(c.al).every(Number.isFinite))) && o.cave[(c.y + G.k) * o.W + c.x] === 1)) return false;
+  if (o.tunnels != null && Array.isArray(o.tunnels) && !o.tunnels.every((T) => T && (T.cave == null || int(T.cave, 1, G.c.length)))) return false;
   if (Array.isArray(o.bots) && !o.bots.every((u) => !(u && u.task && u.task.type === 'survey') || Number.isFinite(u.task.w))) return false;
   // (rock all round the caves' rows, so nothing looks past the grid's edge)
   const N = o.W * o.H, M = o.W * G.rows;
