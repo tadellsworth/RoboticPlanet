@@ -2683,7 +2683,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
   const cands = [];
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild) continue;
-    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz) continue;
+    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz || (S.ug && ugRow(b.y))) continue; // (nor one in a cave: no beach there)
     const need = Math.max(lvl.threshold, aiTakeNeed(b, lvl, 0) + AI_BEACH.more);
     if (need > avail + FERRY_SEATS || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander);
