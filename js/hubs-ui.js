@@ -546,7 +546,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
   if (performance.now() - (R.linkTopAt || 0) > 1000) { // (what lies over the map at the top: no name half under it)
     R.linkTopAt = performance.now();
     const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
-    R.linkTop = [...box('#topbar .toprow').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons)
+    R.linkTop = [...box('#topbar .toprow').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card, #plan-banner')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons)
   }
   if (below && !S.watch) linkBreaks(ctx, ox, oy, z, v0, v1, N);
   const ways = below ? (S.tunnels || []).filter((T) => T.nat || (T.o === ME && !S.watch)).map((T) => T.p) : [];

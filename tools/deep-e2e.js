@@ -156,7 +156,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
       // Too many for too long.
       await page.evaluate(() => { S.uc.stir = 74.8; S.time = Math.max(S.time, 1500); }); await run(20, "S.uc.ph === 'loud'");
-      check('loud: a message says so, the card turns amber', await until(() => document.getElementById('uc-card').classList.contains('amber') && S.msgs.some((m) => /is loud now/.test(m.text))) && await says('uc-card', 'they wake in'), { t: await text('uc-card'), m: await page.evaluate(() => [document.getElementById('uc-card').className, S.uc.ph, S.msgs.slice(-3).map((m) => m.text)]) });
+      check('loud: a message says so, the card turns amber', await until(() => document.getElementById('uc-card').classList.contains('amber') && UI.msgLog.some((m) => /is loud now/.test(m.text))) && await says('uc-card', 'they wake in'), { t: await text('uc-card'), m: await page.evaluate(() => [document.getElementById('uc-card').className, S.uc.ph, UI.msgLog.slice(-3).map((m) => m.text)]) });
       await page.evaluate(() => { S.uc.stir = 99.8; }); await run(20, "S.uc.ph === 'hush'"); await run(1);
       const q0 = await says('uc-card', 'The hum has stopped.*Your drilling woke them: they come along the [a-z-]+ root.*Go'), q1 = await face();
       check('the silence: the card is red and says which root they come along; no hum at all', q0 && q1.red && q1.hum === 0, { t: await text('uc-card'), q1 });
@@ -257,13 +257,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       // What to put where: as a player would, near the way in, on ground that takes it.
       const clear = () => page.evaluate(() => { setMode('normal'); closeSheet(); }); // (Escape with nothing open would bring up the menu)
       const where = (type, x, y) => page.evaluate(([type, x, y]) => { let best = null, bd = 1e9; for (let j = S.uc.y0; j < S.ug.rows - 1; j++) for (let i = 1; i < S.W - 1; i++) { const d = dist2(i, j, x, y); if (d < bd && ucAt(tIdx(i, j)) && canPlace(0, type, i, j).ok) { bd = d; best = [i, j]; } } return best; }, [type, x, y]);
-      const place = async (type, x, y) => { // (by its keys in the build menu, a click on the ground, Build here; then its panel's Lay road)
+      const place = async (type, x, y) => { // (by its keys in the build menu, a click on the ground; then its panel's Lay road)
         const at = await where(type, x, y); if (!at) return null;
         const k = await page.evaluate((t) => { const q = buildKeyOf(t); return [BUILD_TAB_KEYS[q.tab], q.key.toLowerCase()]; }, type);
         await clear(); await page.keyboard.press('b'); await wait(300); await page.keyboard.press(k[0]); await wait(200); await page.keyboard.press(k[1]); await wait(300);
         const mode = await page.evaluate(() => [R.mode, UI.placeType]); await tile(...at);
-        if (!(await until(() => !document.getElementById('banner-ok').hidden, null, 8000))) { await shot('mission-no-' + type); return { at, mode, banner: await text('banner'), screen: await page.evaluate(() => [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id)) }; }
-        await page.click('#banner-ok'); await wait(300);
+        // (a mouse's click builds at once; where the ground asks for a second word there is a Build here)
+        if (!(await until(([i, j]) => S.bAt[tIdx(i, j)] || !document.getElementById('banner-ok').hidden, at, 8000))) { await shot('mission-no-' + type); return { at, mode, banner: await text('banner') }; }
+        if (await page.evaluate(([i, j]) => !S.bAt[tIdx(i, j)], at)) { await page.click('#banner-ok'); await wait(300); }
         const id = await page.evaluate(([i, j]) => { const b = getE(S.bAt[tIdx(i, j)]); return b ? b.id : 0; }, at); if (!id) return { at, mode, id };
         await clear(); await page.evaluate((id) => { openBuildingSheet(getE(id)); }, id); await wait(300);
         const road = await page.evaluate(() => { const b = document.getElementById('sh-layroad'); return b && !b.disabled; }); if (road) { await page.keyboard.press('r'); await wait(250); }
@@ -271,7 +272,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       };
       const g = await page.evaluate(() => { const T = S.tunnels.find((t) => t.deep), e = T.p[1], W = S.W, XY = (t) => [t % W, (t / W) | 0], [ex, ey] = XY(e), z = S.zone[e], cr = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (S.res[t] === R_CRYSTAL && S.zone[t] === z) cr.push(t); const [cx, cy] = XY(cr.sort((a, b) => dist2(...XY(a), ex, ey) - dist2(...XY(b), ex, ey))[0]), M = ucLay().mound, mx = S.uc.x0 + M.cx, my = S.uc.y0 + M.cy, l = Math.sqrt(dist2(cx, cy, mx, my)); return { ex, ey, cx, cy, gx: cx + ((mx - cx) / l) * 4, gy: cy + ((my - cy) / l) * 4 }; });
       const post = await place('outpost', (g.ex + g.cx) / 2, (g.ey + g.cy) / 2);
-      check('an Outpost by the way in, with its keys, a click and Build here', !!post && post.id > 0, post);
+      check('an Outpost by the way in, with its keys and a click', !!post && post.id > 0, post);
       await run(300, post ? `getE(${post.id}) && getE(${post.id}).built` : '1'); await shot('mission-outpost');
       const taps = []; for (let k = 0; k < 4; k++) taps.push(await place('tap', g.cx + (k % 2), g.cy + (k >> 1)));
       const guns = [await place('turret', g.gx - 1, g.gy), await place('turret', g.gx + 1, g.gy)];
