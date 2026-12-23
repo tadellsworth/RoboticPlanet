@@ -6092,7 +6092,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  * nothing else takes its robots (aiMassing: 11 of 28 went to clear a Murmur exit, with 13 against it).
  * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
  */
-const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0, from: 420, most: 60, share: 0.65, sure: 1.5, bat: 60 };
+const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0, from: 420, most: 60, share: 0.65, sure: 1.5, bat: 75 };
 function aiWave(p, army, foes) { return aiSharp(p) && S.time >= AI_WAVE.from && army >= foes * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time); }
 /** p's armed robots on their way to a garrison (not to its Command Base or a Bunker), fit and charged, nearest (i, j) first. */
 function aiLoose(p, i, j) {
@@ -6132,7 +6132,7 @@ function aiEvery(p, i, j) {
  * which it would rather meet there than under the guns. P.cut: { id (the march's flag), b (the Mine), t }. That one down,
  * the band goes on to the next near (aiCutOn), or stays AI_CUT.stay s, and goes back to the camp to charge.
  */
-const AI_CUT = { from: 330, few: 3, near: 14, lead: 1.2, plus: 2, least: 8, most: 30, stay: 25, bat: 45, next: 18, rich: 6 };
+const AI_CUT = { from: 330, few: 3, near: 14, lead: 1.2, plus: 2, least: 8, most: 30, stay: 25, bat: 45, next: 18, rich: 6, grow: 0.07 };
 function aiCutSpot(p, b, sh) {
   const z = homeZone(p), eb = getE(S.players[b.owner].lander);
   let best = null, bs = Infinity;
@@ -6148,13 +6148,14 @@ function aiCutSpot(p, b, sh) {
 /** The enemy's Mine or Tap that n robots (sh Bulwarks) can cut, the one worth most for what it takes: { b, at, need }, or null. */
 function aiCutPick(p, enemy, n, sh, from, reach) {
   const P = S.players[p], E = S.bots.filter((u) => !u.dead && u.owner === enemy && isArmy(u) && botArmed(u)), mines = S.buildings.filter((b) => !b.dead && b.owner === enemy && b.type === 'mine').length;
+  const h0 = (P.camp && rallyById(P.camp.id)) || getE(P.lander) || { x: 0, y: 0 };
   let best = null, bs = Infinity;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== enemy || (b.type !== 'mine' && b.type !== 'tap') || aiBeaten(P, b, n) || (from && dist(b.x, b.y, from.x, from.y) > reach)) continue;
     const at = aiCutSpot(p, b, sh);
     if (!at) continue;
     const near = E.filter((u) => { const h = u.inside ? getE(u.inside) : u; return dist2(h.x, h.y, b.x, b.y) <= AI_CUT.near * AI_CUT.near; }).length;
-    const need = Math.ceil(at.fire) + Math.max(AI_CUT.least, near * AI_CUT.lead + AI_CUT.plus, E.length * 0.9);
+    const need = Math.ceil(at.fire) + Math.max(AI_CUT.least, near * AI_CUT.lead + AI_CUT.plus, E.length * 0.8 + (from ? 0 : dist(b.x, b.y, h0.x, h0.y) * AI_CUT.grow)); // (and what it builds while the band walks there)
     if (n < need) continue;
     const sc = need + (from ? dist(b.x, b.y, from.x, from.y) * 0.3 : 0) - (b.type === 'mine' ? AI_CUT.rich * (mines <= AI_CUT.few ? 2 : 1) : 0);
     if (sc < bs) { bs = sc; best = { b, at, need }; }
