@@ -664,6 +664,36 @@ killed fewer (571 to 759). Letting a march arrive is no help while what it arriv
   Pulse Turrets, two Mortar Pits), with 13 of the 34 in its garrisons and up to 11 fetching crates on low charge.
   `aiWantArmy` stops at `AI_ARMY_MAX` (30) and one for each fort past eight, whatever its lead.
 
+## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
+
+On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
+the Command Base from the side the fewest guns cover (`aiSides`), and sends those charged or built since after it
+(`aiFollow`). All 24 games: **14.5 (11 wins, 6 losses, 7 draws) to main's 11.5 (11 wins, 12 losses, 1 draw).** Six losses
+became draws and not one more game was won, so by the owner's rule it doesn't ship alone. It holds a turtle in and can't
+finish it.
+- *Gun by gun from the outside* (a storm breaks the outermost gun first, then the next): from 29 saved games, no better.
+- *Attack what you meet* (`sweepGun`: every squad on a march breaks each gun it reaches, where before it stood shooting at
+  whatever was nearest): from saved games +7.8 a game in robots killed less lost, give or take 6.6; better in 6, worse in 4.
+  Likely good, not proven alone.
+- *Smaller storms* (going in at 0.7 or 0.5 of what the count says): worse both times. The count is right.
+- Where main's rival loses its robots (24 games): 1,571 dead, 595 of them on marches and 334 walking to a garrison.
+
+## The rival's economy against the owner's own, Dec 23 2026 (measured)
+
+From a turtle game of the owner's and the bench. At minute 27 the owner made 10.1 Alloy a minute with 15 Workers and 5
+Haulers; a Warlord made 8.4 with 28 Workers and 8 Haulers. **The rival has enough people; they don't work.**
+- **It runs out of Fuel.** Between minutes 9 and 15 it burned more than it made in 14 of 16 bench games. Its charging
+  stations then slow down and robots stand flat: one stalled Warlord had 15 flat robots at minute 34. Handing the same
+  colony free charge took it from 25 Alloy in eight minutes to 56; 8 more Workers gave 35, 8 more Haulers 12.
+- **It charges far from where it works**: one station to 25 robots or so, by the Command Base.
+- When lean on Fuel it recycled 15 to 20 of its own Workers.
+- It built Tunnelers mostly in games that had stalled, and they held up the Foundry.
+- Alloy never lies in store at Warlord: anything that costs Alloy starts only if the plan saves for it.
+- **More charging stations from the start cost more than they gave**: three at minute 4 took a tenth off its Alloy by
+  minute 10, and nothing runs flat that early. From minute 10 the opening is level with main's.
+- From minute 9 on, the fixes together (charging, Fuel, mending, Crystal, Workers before Haulers) made 5% more Alloy, 9%
+  more Chips and about 6 more robots by minute 17 (saved games).
+
 ## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
 
 The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
