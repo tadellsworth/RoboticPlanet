@@ -2816,6 +2816,7 @@ const SHEET_KEYS = {
   'sh-crawl': ['g', 'Drive somewhere'],
   'sh-bore': ['b', 'Bore a tunnel'],
   'sh-survey': ['v', 'Survey for hollow ground'],
+  'sh-ucdig': ['g', 'Dig down to the deep cavern'],
   'sh-tcgo': ['g', 'Drive somewhere'],
   'sh-tchome': ['h', 'Home to its Barracks'],
   'sh-tcarmy': ['q', 'Fill with warbots'],
@@ -4273,6 +4274,7 @@ function followCam(dt) {
 /** The point of the map under event e on the minimap, on the level it shows. */
 function mmPoint(e) {
   const r = $('mm-canvas').getBoundingClientRect();
+  if (typeof dlAt === 'function' && dlAt()) return ucxMiniAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); // (over the deep cavern: its own plan)
   return { x: ((e.clientX - r.left) / r.width) * S.W, y: ((e.clientY - r.top) / r.height) * S.H + (ugOn() ? S.ug.k : 0) };
 }
 
@@ -13024,6 +13026,7 @@ function updateHUD() {
   updateEventCard();
   updateStormCard(); // (Local storms: js/skies-draw.js)
   if (S.ug || !$('hub-card').hidden) updateHubCard(); // (caves being linked by rail: js/hubs-ui.js)
+  if (S.uc || !$('uc-card').hidden) ucCard(); // (the deep cavern: js/deep-ui.js)
   updateNukeCard();
   if (UI.sheetKind === 'build') {
     // keep build-menu affordability current without rebuilding the buttons

@@ -28,7 +28,7 @@ const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART
 // modules, and each time of day's re-lit set: loaded on a space map, ensureSpaceArt in js/space.js).
 const spaceArtKey = (key) => /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post)$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/.test(key); // (as js/space.js: SPACE_ART)
 // Caves under the map (dist/cave-<look>.js: ensureCaveArt in js/caves-ui.js, the looks a map needs).
-const CAVE_LOOKS = ['limestone', 'sandstone', 'geode'], caveData = {};
+const CAVE_LOOKS = ['limestone', 'sandstone', 'geode', 'deep'], caveData = {};
 const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + '-')) || null;
 // Every other image goes in one of four bundles beside the page too (dist/art-<group>.js: buildings, bots, effects, and
 // the rest: tiles, resources, roads, rail, bridges, the canyon, pipes, markers and the Desert's biome art), all loaded as

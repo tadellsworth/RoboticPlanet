@@ -20,7 +20,7 @@ const LINK = { gold: '#ffd36b', go: '#9dffb8', cut: '#ffb347', ok: '#8ff0a0', ba
 
 /** What a place is called: a cave by its number, the surface by what of yours is there ('your base', a territory, 'your station to the north'). */
 function linkName(cave, t) {
-  if (cave) return `Cave ${cave}`;
+  if (cave) return ucxIsDeep(cave) ? UCX_NAME() : `Cave ${cave}`; // (the deep cavern by its name: js/deep-ui.js)
   const L = S.players[ME] ? getE(S.players[ME].lander) : null, x = t % S.W, y = (t / S.W) | 0;
   if (!L || t < 0 || dist2(x, y, L.x, L.y) <= 14 * 14) return 'your base';
   const m = S.terr ? ttyOf(t) : null;
@@ -29,13 +29,14 @@ function linkName(cave, t) {
   return d ? `your ${d} station` : 'your station';
 }
 /** A cave tile's or a surface tile's place on level `ug` (1 below, 0 above): [x, y] in tiles, its middle. */
-function linkXY(t, ug) { const f = ugFold(t); return [(f % S.W) + 0.5, ((f / S.W) | 0) + (ug ? S.ug.k : 0) + 0.5]; }
+function linkXY(t, ug) { if (ucxDeepRow(t)) return [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; const f = ugFold(t); return [(f % S.W) + 0.5, ((f / S.W) | 0) + (ug ? S.ug.k : 0) + 0.5]; }
 /** The tile a cave you know is asked for by: a Rail Station of yours in it (the nearest to `by`), else its middle, or its rough patch's. */
 function linkCaveTile(c, by) {
   let best = -1, bd = Infinity;
   const f = by >= 0 ? ugFold(by) : -1;
   for (const b of S.buildings) if (hubStationOf(ME, b) && b.y >= S.H && ugCaveAt(tIdx(b.x, b.y)) === c) { const d = f < 0 ? 0 : dist2(b.x, b.y - S.ug.k, f % S.W, (f / S.W) | 0); if (d < bd) { bd = d; best = tIdx(b.x, b.y); } }
   if (best >= 0) return best;
+  if (c.deep) { const T = dlWays()[0]; return T ? dlEnds(T).b : (c.y + S.ug.k) * S.W + c.x; } // (the foot of the way down: its middle is far across)
   const p = ugKnows(ME, c) === 1 ? ugPatch(c) : c;
   return (clamp(Math.floor(p.y), 1, S.H - 2) + S.ug.k) * S.W + clamp(Math.floor(p.x), 1, S.W - 2);
 }
@@ -408,19 +409,20 @@ function linkStationInfo(b) {
 function openCaveSheet(c) {
   R.selected = 0; R.selTile = -1; UI.selBot = 0;
   const L = S.players[ME] ? getE(S.players[ME].lander) : null, w = watchingOnly() || S.watch;
-  openSheet('cave', c.id, `<div class="sheet-title"><div class="lk-tt"><h3>${cap1(linkName(c.id))}</h3><div class="sub">${L && !w ? `${dirText(L, c)} of your Command Base` : 'Under the map'}</div></div></div>
+  openSheet('cave', c.id, `<div class="sheet-title"><div class="lk-tt"><h3>${cap1(linkName(c.id))}</h3><div class="sub">${c.deep ? 'Far below the caves' : L && !w ? `${dirText(L, c)} of your Command Base` : 'Under the map'}</div></div></div>
     <div id="sh-cave"></div><div id="sh-linkinfo"></div>${w ? '' : `<div class="actions"><button class="btn primary" id="sh-linkrail" title="Then click another cave, or a Rail Station or land of yours: the tunnel, the track and what else it takes are planned and built for you (L)">Link by rail</button></div>
-    <p class="hint">Linked caves carry Ore, Crystal and supplies between them by train, where no bomb reaches. A click plans the whole link and shows its price.</p>`}`);
+    <p class="hint">${c.deep ? ucxHint() : 'Linked caves carry Ore, Crystal and supplies between them by train, where no bomb reaches. A click plans the whole link and shows its price.'}</p>`}`);
   if ($('sh-linkrail')) $('sh-linkrail').onclick = () => linkStart(linkCaveTile(c, -1));
   refreshSheet();
   // (on a computer the panel stands over the right of the map: a cave that lies under it is brought out beside it)
   const r = $('sheet').getBoundingClientRect(), p = worldToScreen(c.x + 0.5, c.y + (ugOn() ? S.ug.k : 0) + 0.5), half = (c.r + 1) * R.cam.z;
-  if (isWide() && p.x + half > r.left && p.y - half < r.bottom) UI.glide = { x: R.cam.x + (p.x - r.left / 2) / R.cam.z, y: R.cam.y, t: 0.5 };
+  if (isWide() && !c.deep && p.x + half > r.left && p.y - half < r.bottom) UI.glide = { x: R.cam.x + (p.x - r.left / 2) / R.cam.z, y: R.cam.y, t: 0.5 };
 }
 /** The panel's live part (refreshSheet). */
 function refreshCaveSheet() {
   const c = S.ug && S.ug.c[UI.sheetFor - 1], k = c ? ugView(c) : 0;
   if (!k) { closeSheet(); return; }
+  if (c.deep) { ucxSheet(c); return; } // (the deep cavern's: js/deep-ui.js)
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, Q = linkNet().c[c.id], res = {}, mine = {};
   let h = '';
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t]) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits', Object.keys(res).length ? ['ore', 'crystal', 'stone', 'uranium', ...Object.keys(res)].filter((g, i, a) => res[g] && a.indexOf(g) === i).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') : 'nothing to mine'); }
@@ -559,6 +561,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     // Over the cave, or under it where a tunnel of yours comes in at the top (far out, the name would lie on it).
     let at = worldToScreen((s.x0 + s.x1) / 2, below ? s.y0 - 0.55 : s.y0 - k - 0.2), py = at.y - f * 1.25;
     if (below && z < 24 && ways.some((l) => l.some((t) => { const [x, y] = linkXY(t, 1); return y < s.y0 + 0.5 && Math.abs((x - (s.x0 + s.x1) / 2) * z) < f * 5 && (s.y0 - y) * z < f * 3; }))) { at = worldToScreen((s.x0 + s.x1) / 2, s.y1 + 0.4); py = at.y + f * 1.25; }
+    if (c.deep && below) at = { x: worldToScreen((Math.max(s.x0, v0.x) + Math.min(s.x1, v1.x)) / 2, 0).x, y: at.y }; // (so wide that its middle is often out of the picture: over the middle of what shows)
     const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y; let low = Math.max(py, f + 4); // (moved down on its cave, while enough of that shows)
     for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + f * 3.4 > q.left && at.x - f * 3.4 < q.right) low = q.bottom + f + 4;
     if (foot > low + f * 2) py = low;
@@ -591,7 +594,7 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
 }
 /** The name of `at` (a cave: { c }, or a place of yours on the surface: { t, name }) on a dark tag, its state's mark before it; a click finds it (linkHitAt). */
 function linkPill(ctx, at, x, y, f, mark, word, lit) {
-  const c = at.c, txt = c ? `CAVE ${c.id}` : at.name.toUpperCase(), m = R.mouse, r = f * 0.62;
+  const c = at.c, txt = c ? (c.deep ? UCX_NAME().toUpperCase() : `CAVE ${c.id}`) : at.name.toUpperCase(), m = R.mouse, r = f * 0.62;
   ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? r * 2 + f * 0.55 : 0, w = a + b + lead + f * 1.3, h = f * 1.9, X = x - w / 2, Y = y - h / 2;
   const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && !!c && UI.sheetKind === 'cave' && UI.sheetFor === c.id;

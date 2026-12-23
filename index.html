@@ -130,6 +130,8 @@
     <div id="storm-card" class="event-card storm-card" hidden></div>
     <!-- Caves being linked by rail: how far each is, and Call off (updateHubCard in js/hubs-ui.js). -->
     <div id="hub-card" class="event-card hub-card" hidden></div>
+    <!-- The deep cavern: a Survey has heard it, the dig down, the hum and the silence (ucCard in js/deep-ui.js). -->
+    <div id="uc-card" class="event-card uc-card" role="status" hidden></div>
     <div id="nuke-card" class="event-card nuke" hidden></div>
     <!-- The Great Uplink win: a transmission under way, in the sender's colour, for every colony (updateGupCard). -->
     <div id="gup-card" class="event-card gup-card" role="status" hidden></div>
@@ -1097,6 +1099,7 @@
             <a href="#hs-earthworks" data-jump="hs-earthworks">Earthworks and floods</a>
             <a href="#hs-tunnels" data-jump="hs-tunnels">The Tunneler and tunnels</a>
             <a href="#hs-under" data-jump="hs-under">Caves under the map</a>
+            <a href="#hs-deep" data-jump="hs-deep" data-ucname>The Underway</a>
             <a href="#hs-bigprojects" data-jump="hs-bigprojects">Big projects and greening</a>
             <a href="#hs-atmos" data-jump="hs-atmos">The Atmosphere Engine</a>
           </div>
@@ -1438,7 +1441,7 @@
         <ul class="chain">
           <li><b>Two levels, one switch.</b> <b>SURFACE | CAVES</b> by the minimap, or <kbd>U</kbd>, turns the view to what lies under the same spot, and back. The minimap shows the level you're on, the surface shows below as faint outlines, and a warning's <b>Go</b> or a robot you follow takes the view to its own level.</li>
           <li><b>Natural openings</b> are rare: a hole in the ground with a faint light in it at night, one on each colony's share on Huge maps and bigger, and on smaller ones only in about one game in three. Everyone sees where they are, and <b>anyone can walk or drive down</b>. Lay road over the hole and on into the cave and Haulers use it too; lay <b>track</b> over it and on, and trains run down. The hole is no one's: the track in it is yours while yours lies at both ends, and a train can be shot at there.</li>
-          <li><b>Survey.</b> All the other caves are sealed, and nothing shows on the surface. Tap your <b>Tunneler</b> → <b>Survey</b> (<kbd>V</kbd>): it stands and listens for 15 seconds, and hollow ground within <b>15 tiles</b> shows as a <b>rough patch</b>, near enough but never exact. Solid rock? Drive it on and survey again. It costs nothing.</li>
+          <li><b>Survey.</b> All the other caves are sealed, and nothing shows on the surface. Tap your <b>Tunneler</b> → <b>Survey</b> (<kbd>V</kbd>): it stands and listens for 15 seconds, and hollow ground within <b>15 tiles</b> shows as a <b>rough patch</b>, near enough but never exact. Solid rock? Drive it on and survey again. It costs nothing. Down in a cave, a Survey listens for what lies deeper still: see <span data-ucname>The Underway</span>.</li>
           <li><b>Break in.</b> <b>Bore</b> (<kbd>B</kbd>) as for any tunnel, with the last click <b>in the patch</b>: the banner says that its exit is down in the hollow ground. Within 4 tiles of the cave its <b>true outline</b> shows, and the Tunneler goes for the first open floor by itself. A few tiles are enough: start beside the patch. The view below plans one too: from a cave's floor up to the surface, or on into the next cave.</li>
           <li><b>Working down there</b> is as on the surface: mines, taps, Depots, Outposts, turrets, roads and track, on its own land (what you hold in a cave gives you nothing above it). Tap the tunnel's portal → <b>Lay road</b> first; then <b>Lay road</b> on a mine down there plans all of its way home, through the tunnel to your Command Base. <b>Nothing grows, flies or fires out</b>: no Bio Farm, Grove Planter, Airfield, Mass Driver, Missile or megastructure. There is no day and no weather, and no Missile, bomb or nuclear blast reaches down, nor into a tunnel that runs from cave to cave.</li>
           <li><b>Link by rail</b> (<kbd>L</kbd>) makes the caves a <b>supply network under the map</b>, and plans all of it for you. The button is on a <b>Rail Station's</b> panel and on a <b>cave's own</b>: below ground, click the cave's name. The best place it can go is planned at once: a broken link to mend, then in Territories land of yours <b>out of supply</b>, then the nearest. For another, click its name in the banner or on the map, a cave you know, a Rail Station of yours or any ground you hold. The banner says where the link goes. The bright dashes are the tunnel to dig, the rest the track, the stations and the portals; one line gives the price and the time. <b>Link</b> (<kbd>Enter</kbd>), or a second click on the same place, and your Tunneler digs, your Workers lay the track, and the Rail Stations and the first Freight Train are built. If something is missing (a Tunneler, a cave you know), it says what, with a button to it. <b>Right-click</b> takes your choice back; <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> takes back a link ordered in the last 10 seconds.</li>
@@ -1453,6 +1456,23 @@
         </ul>
         <p><b>Three kinds of rock</b>, by the land above: beds of red <b>sandstone</b> under the Rust, the Long Grass and Emberwood; pale <b>limestone</b> under Greenreach, the Polar Caps, Blackwater, Steamwells and the Shoals; and black stone with veins of lit <b>crystal</b> under Cinderlands, the Bloom and Argos.</p>
         <p><b>Where.</b> Every map with ground to dig in: not The Ring, the maps in space, or the Hollow and Hollowgate, which are caves already, nor Contingency, Horde, the co-op scenarios and the Daily and Weekly Planets. <b>Caves</b> is a switch in <b>Custom Game</b> (<b>Advanced</b> → <b>Rules</b>), Multiplayer and Observer, on by default. A game saved before there were any has none. The mission <i>Hollow Ground</i> (First Contact) teaches it.</p>
+        <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
+      </section>
+      <section id="hs-deep">
+        <h3 data-ucname>The Underway</h3>
+        <p>Far under the caves lies one more: a single vast cavern in the dark, nearly as wide as the map itself (80 tiles across at most), with the richest <b>Crystal</b> and <b>Uranium</b> on the planet. Something down there hums, and your drilling can wake it. Nothing on the surface shows where it is.</p>
+        <ul class="chain">
+          <li><b>Finding it.</b> Any cave will do. Drive a <b>Tunneler</b> down into one of yours and tap <b>Survey</b> (<kbd>V</kbd>) there: after 15 seconds it hears the hollow below, and a card at the top left says what a way down costs. Survey costs nothing.</li>
+          <li><b>Dig down</b> (<kbd>G</kbd> on the Tunneler's panel, or the card's button): <b>12 minutes, 48 Fuel and 24 Cement</b>, taken bit by bit as it digs. It needs nothing else from you. The card shows how far it is; short of goods it waits and goes on by itself. <b>Stop</b> calls it off and what is dug stays: <b>Dig on</b> goes on from there. If the Tunneler is lost, another can finish the hole. A tunnel's <b>Bore</b> does not reach that deep.</li>
+          <li><b>The way down</b> is a natural opening, a tunnel of 24 tiles from your cave to the edge of the cavern. It can't be shut again and <b>anyone can use it</b>, so guard it. Robots walk it as it is. Lay <b>road</b> over both ends and Haulers drive through; lay <b>track</b> over both, or press <b>Link by rail</b>, and trains do. Each colony can dig a way of its own.</li>
+          <li><b>The view.</b> It is under the caves in the same view: <kbd>U</kbd> goes to the caves as before, and once you have a way down the switch by the minimap has the cavern's name on it too. There is no daylight down there: what you see is the light of the roots and what you bring. Tap its name on the map for its own panel: what is left in the ground, the ways down, what you have there and how loud the hum is.</li>
+          <li><b>What is there.</b> A tile of Crystal holds eight times as much as on the surface, a tile of Uranium five times. The big fields and the Uranium lie beyond the <b>black lakes</b> and the <b>chasms</b>: build a bridge over. Stone pillars and the great mound in the middle can't be built on or drilled.</li>
+          <li><b>The hum</b> (with the Murmur on) is a bar on the card and a sound you can hear. Every <b>Crystal Tap, Ore Mine and Quarry</b> at work there feeds it, anyone's. <b>Two can work in peace for ever.</b> Four wake them in about half an hour, six in 17 minutes, eight in 11, twelve in 7. <b>Stop drills</b>, one button, stops all of yours there and the hum sinks; <b>Start drills</b> sets them going again.</li>
+          <li><b>When it goes silent, they are coming.</b> At the end of the bar the hum stops dead and all the roots go dark but one. You have <b>25 seconds</b>, and the bright root is the way they take. They come up at the foot of the mound and go for the drills and the guns, more of them the later it is. They don't break drills for good: one beaten down stops until you mend it and press <b>Start drills</b>. Guns alone hold for the first hour or so; later you need warbots beside them. After three minutes at most they are gone, the bar is empty, and it stays quiet for three more.</li>
+          <li><b>With the Murmur off</b> the same bar is the <b>strain</b> on the old roof. At the end of it the roof groans and rings show where rock will fall in 20 seconds, one near each drill at work and two elsewhere: get your robots off them. <b>Stop drills</b> halves what the rock does.</li>
+          <li><b>Who learns of it.</b> Nobody is told that you are digging. But every waking, and every fall of rock, shakes the ground far and wide, and from then on <b>every colony knows the cavern and its way in</b>. Computer rivals never dig down or settle there; once they know of it they do come to attack what you have, as they do in your caves.</li>
+          <li><b>As in any cave</b>, nothing grows there, nothing flies, and no Missile, bomb or nuclear blast reaches down. Buildings, roads, turrets, Outposts and trains work as they do above.</li>
+        </ul>
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
       <section id="hs-bigprojects">
@@ -2801,7 +2821,7 @@
           <li><kbd>Shift</kbd>+<kbd>F</kbd> opens your Bot Foundry's <b>Order bots</b> list from anywhere, to order more robots without leaving what you're looking at (again for your next Foundry, if you have several).</li>
           <li><kbd>Shift</kbd>+<kbd>P</kbd> Photo mode: the interface hidden for a picture of your colony (see Views, statistics and settings).</li>
           <li><kbd>H</kbd> or <kbd>Home</kbd> your base; <kbd>J</kbd> latest alert (again for the one before); <kbd>F1</kbd>–<kbd>F4</kbd> a camera spot (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd> keeps one); <kbd>F</kbd> on a robot's panel: <b>Follow</b> it with the camera (again, or <kbd>Esc</kbd>, to stop); <kbd>M</kbd> minimap; <kbd>.</kbd> or <kbd>Alt</kbd>+click ping the spot under the mouse for your team (multiplayer); <kbd>Enter</kbd> chat (multiplayer); <kbd>Shift</kbd>+<kbd>O</kbd> the Ally panel (a team game with a computer ally); <kbd>+</kbd>/<kbd>−</kbd> zoom.</li>
-          <li><kbd>U</kbd> the <b>Underground view</b>: your tunnels lit, the surface faded (The Tunneler and tunnels), or on a map with caves the level below ground (Caves under the map); on a Tunneler's panel <kbd>B</kbd> <b>Bore</b>, <kbd>V</kbd> <b>Survey</b>; on a Rail Station's or a cave's panel <kbd>L</kbd> <b>Link by rail</b>.</li>
+          <li><kbd>U</kbd> the <b>Underground view</b>: your tunnels lit, the surface faded (The Tunneler and tunnels), or on a map with caves the level below ground (Caves under the map); on a Tunneler's panel <kbd>B</kbd> <b>Bore</b>, <kbd>V</kbd> <b>Survey</b>, <kbd>G</kbd> <b>Dig down</b> (in a cave, once it has heard what lies below); on a Rail Station's or a cave's panel <kbd>L</kbd> <b>Link by rail</b>.</li>
           <li><kbd>I</kbd> Statistics (the Economy panel's History); <kbd>Shift</kbd>+<kbd>B</kbd> Your robots; <kbd>Y</kbd> Economy; <kbd>?</kbd> How to play; <kbd>`</kbd> Boosts.</li>
           <li><kbd>[</kbd> <kbd>]</kbd> game speed; <kbd>Space</kbd> pause; <kbd>Shift</kbd>+<kbd>Space</kbd> (or <kbd>Pause</kbd>) plan while paused, <kbd>Space</kbd> again resumes; <kbd>Alt</kbd>+<kbd>Enter</kbd> full screen.</li>
           <li>Placing a blueprint, <kbd>R</kbd> turns it a quarter turn.</li>
@@ -3402,6 +3422,7 @@
 <script src="js/skies.js"></script>
 <script src="js/caves.js"></script>
 <script src="js/hubs.js"></script>
+<script src="js/deep.js"></script>
 <script src="js/skies-draw.js"></script>
 <script src="js/territories-ui.js"></script>
 <script src="js/missions.js"></script>
@@ -3488,6 +3509,8 @@
 <script src="js/reshl.js"></script>
 <script src="js/tunnel.js"></script>
 <script src="js/caves-ui.js"></script>
+<script src="js/deep-look.js"></script>
+<script src="js/deep-ui.js"></script>
 <script src="js/hubs-ui.js"></script>
 <script src="js/painter.js"></script>
 <script src="js/main.js"></script>
