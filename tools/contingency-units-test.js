@@ -70,7 +70,7 @@ function rules() {
     let n = 0; for (let i = -4; i <= 4; i++) if (S.road[tIdx(Math.floor(o.x) + i, Math.floor(o.y))]) n++;
     ok(q.x > o.x + 3.5 && n === 8 && !S.road[tIdx(Math.floor(o.x) + 1, Math.floor(o.y))], 'it lays road as it goes, but not on a rival\'s land', [q.x - o.x, n]); }
 
-  // VERMILION: the Crucible
+  // RUBICON: the Crucible
   battle(1); clear(); o = open(); let c = stay(put(1 - 1, 'crucible', o.x, o.y)); play(0.2);
   const fell = (p, k, dx) => killBot(put(p, k, o.x + dx, o.y));
   fell(1, 'warbot', 3); fell(1, 'warbot', 5.6); fell(0, 'warbot', 2); play(3);

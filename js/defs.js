@@ -283,7 +283,7 @@ const BOTS = {
   quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
     desc: 'COBALT\'s own, in Contingency battles only. An armored supply truck behind a flood barrier. Your army robots within 4 tiles of it never run short of Ammo or charge, fire a third faster and take a third less damage, and it lays road behind it, so reinforcements come up twice as fast. It has no gun: lose the truck and you lose all of it.' },
   crucible: { name: 'Crucible', plural: 'Crucibles', speed: WARBOT_SPEED * 0.9, hp: 40, war: true, army: true, special: true, range: 0.01, parts: 5,
-    desc: 'VERMILION\'s own, in Contingency battles only. A furnace on tracks. Every two enemy robots destroyed within 5 tiles of it are melted down and poured into a new warbot, up to eight a battle. The Murmur don\'t melt. It has no gun. Facing one, fight out of its reach.' },
+    desc: 'RUBICON\'s own, in Contingency battles only. A furnace on tracks. Every two enemy robots destroyed within 5 tiles of it are melted down and poured into a new warbot, up to eight a battle. The Murmur don\'t melt. It has no gun. Facing one, fight out of its reach.' },
   rainmaker: { name: 'Rainmaker', plural: 'Rainmakers', speed: WARBOT_SPEED, hp: 30, war: true, army: true, special: true, range: 0.01, parts: 5,
     desc: 'VIRIDIAN\'s own, in Contingency battles only. A farm\'s irrigation gun on a tank of water. Its jet reaches 4½ tiles, over your own army: it knocks a knot of up to six enemy robots back and off their feet, too wet to shoot for 3½ seconds, and any gun it soaks falls silent for 3, all but a Command Base\'s hatches and Disruptor Towers. It does no damage. Bulwarks stand firm, and while their shield is up so do the robots close round them.' },
   landbeacon: { name: 'Landing Beacon', plural: 'Landing Beacons', speed: WARBOT_SPEED, hp: 30, war: true, army: true, special: true, range: 0.01, parts: 5,
@@ -2298,15 +2298,15 @@ const PAINT = { tools: ['rock', 'clear', 'raise', 'lower', 'ramp', 'unramp', 'un
 
 /**
  * The Accord's callsigns for the four colours (LORE.md): a colony is named by its callsign, with its colour beside it
- * where that helps find it on the map ("VERMILION (red)"). Any callsign can run any doctrine.
+ * where that helps find it on the map ("RUBICON (red)"). Any callsign can run any doctrine.
  */
-const CALLSIGNS = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'];
-/** Player p's callsign; with `colour`, its colour too: "VERMILION (red)". */
+const CALLSIGNS = ['COBALT', 'RUBICON', 'VIRIDIAN', 'TYRIAN'];
+/** Player p's callsign; with `colour`, its colour too: "RUBICON (red)". */
 function callsign(p, colour) {
   const c = CALLSIGNS[p] || 'UNKNOWN';
   return colour && RIVAL_NAMES[p] ? `${c} (${RIVAL_NAMES[p].toLowerCase()})` : c;
 }
-/** A colony as a name to stand in a sentence about it ("VERMILION's robots"): a person's name in multiplayer, else its callsign. */
+/** A colony as a name to stand in a sentence about it ("RUBICON's robots"): a person's name in multiplayer, else its callsign. */
 function colonyName(p) {
   const G = typeof S !== 'undefined' && S ? S : null;
   return G && G.players && G.players[p] && G.players[p].name ? G.players[p].name : callsign(p);
@@ -2314,7 +2314,7 @@ function colonyName(p) {
 
 /**
  * What to call player p: 'You' (whoever plays on this device), a person's name in multiplayer, else its callsign
- * ('VERMILION'; 'VERMILION (ally)' for your ally in a team game). The Murmur's slot is the Murmur (Colony: the second). In a
+ * ('RUBICON'; 'RUBICON (ally)' for your ally in a team game). The Murmur's slot is the Murmur (Colony: the second). In a
  * sentence (the = true) only 'you' and 'the Murmur' change: a callsign stands without "the".
  */
 function playerName(p, the) {

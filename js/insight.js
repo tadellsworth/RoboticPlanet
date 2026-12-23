@@ -464,7 +464,7 @@ function colonyNow() {
 
 /* ------------------------------------------------------------------ the post-game report */
 
-/** A colony in a sentence: "you", "VERMILION". */
+/** A colony in a sentence: "you", "RUBICON". */
 function insWho(p, the) { return p === ME ? (the ? 'you' : 'You') : insEsc(playerName(p, the)); }
 /** "2 Harvesters, a Depot and a Quarry" from { type: n }. */
 function insTypes(ty) {

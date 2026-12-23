@@ -424,10 +424,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('it opens', await until(B, () => CG.sheet === 'deal' && /COBALT offers a truce.*Tess offers a truce for 5 years.*Accept.*Decline.*Later/.test(document.getElementById('cg-sheet-box').textContent.replace(/\s+/g, ' '))), await txt(B, '#cg-sheet-box'));
       await shot(B, 'offer');
       await B.click('[data-x="m-no"]');
-      check('declined: they hear it', await until(A, () => /VERMILION says no to a truce/.test(document.getElementById('cg-orders').textContent) && /Offer a truce/.test(document.querySelector('.cg-truce').textContent)), [await foot(A), await txt(A, '.cg-truce')]);
+      check('declined: they hear it', await until(A, () => /RUBICON says no to a truce/.test(document.getElementById('cg-orders').textContent) && /Offer a truce/.test(document.querySelector('.cg-truce').textContent)), [await foot(A), await txt(A, '.cg-truce')]);
       await A.evaluate(() => cgSheet('spend'));
       await A.click('#cg-sheet-box [data-x="m-ask"]'); await until(B, () => !!document.querySelector('.cgm-ask')); await B.click('.cgm-ask'); await B.click('[data-x="m-yes"]');
-      check('taken: in force for both, and the order into their ground is called off', ordered === 1 && await until(A, () => contTruce(CG.run, 0, 1) && !Object.keys(CG.run.orders).length && /Truce with VERMILION for 5 years. An order of yours is called off/.test(document.getElementById('cg-orders').textContent)) && await until(B, () => !!contTruce(CG.run, 0, 1) && CG.sheet !== 'deal'), [ordered, await at(), await foot(A)]);
+      check('taken: in force for both, and the order into their ground is called off', ordered === 1 && await until(A, () => contTruce(CG.run, 0, 1) && !Object.keys(CG.run.orders).length && /Truce with RUBICON for 5 years. An order of yours is called off/.test(document.getElementById('cg-orders').textContent)) && await until(B, () => !!contTruce(CG.run, 0, 1) && CG.sheet !== 'deal'), [ordered, await at(), await foot(A)]);
       await shot(A, 'spend');
       check('...and it says so in Spend and on the card', /truce, 5 years left/.test(await txt(A, '#cg-sheet-box')) && await A.evaluate(() => { cgSheet(null); return /Truce: 5 years left/.test(document.querySelector('.cg-truce').textContent); }), await txt(A, '.cg-truce'));
       // its last year: an alliance

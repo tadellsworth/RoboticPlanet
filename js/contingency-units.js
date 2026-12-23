@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Terrafall: the four special units (CONTINGENCY.md, Special units): one a callsign, in a Contingency battle only. COBALT's
- * Quartermaster, VERMILION's Crucible, VIRIDIAN's Rainmaker and TYRIAN's Landing Beacon. The rules only, no screens:
+ * Quartermaster, RUBICON's Crucible, VIRIDIAN's Rainmaker and TYRIAN's Landing Beacon. The rules only, no screens:
  * js/contingency-units-ui.js draws them. The robots themselves are in BOTS (js/defs.js, `special`), the numbers here.
  *
  * Each is built at the Bot Foundry for BOTS parts, CONT_UNIT.most a battle and one at a time (contMayBuild, asked by
@@ -210,7 +210,7 @@ function contArmor(u) {
   return q && !q.inside && dist2(q.x, q.y, u.x, u.y) <= X.r * X.r ? 1 - X.armor : 1;
 }
 
-/* ------------------------------------------------------------------ VERMILION: the Crucible */
+/* ------------------------------------------------------------------ RUBICON: the Crucible */
 
 /** A robot was destroyed (killBot): an enemy colony's near a Crucible goes into it. (And a word when it's a special unit itself.) */
 function contFell(v) {

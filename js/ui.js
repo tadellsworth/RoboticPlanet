@@ -610,7 +610,7 @@ function menuDocAll() {
   const v = menuSlotStyle(slots[0]);
   return slots.every((p) => menuSlotStyle(p) === v) ? v : -1;
 }
-/** Player p (a computer player), as the setup names it: its callsign ('VERMILION'), or 'Your ally VERMILION' in a team game. */
+/** Player p (a computer player), as the setup names it: its callsign ('RUBICON'), or 'Your ally RUBICON' in a team game. */
 function seatName(p) { return menuTeams() && !UI.mpSetup && p === 1 ? `Your ally ${callsign(1)}` : callsign(p); }
 /** The doctrines for newGame: one for each computer player, in player order (Custom Game: players 1 to 3). */
 function menuStyleKeys() { return [1, 2, 3].map((p) => docKeyOf(menuSlotStyle(p))); }
@@ -4401,7 +4401,7 @@ function renderPlanets() {
 
 /* ------------------------------------------------------------------ game flow */
 
-/** Where the rivals landed, from your Command Base: "Two rival colonies landed too: VERMILION (red) to the north, ..." */
+/** Where the rivals landed, from your Command Base: "Two rival colonies landed too: RUBICON (red) to the north, ..." */
 function rivalsLanded() {
   const L0 = getE(S.players[ME].lander), rivals = S.players.filter((P) => foes(P.id, ME) && !P.absent);
   const at = (P) => { const L = getE(P.lander); return `${P.name || callsign(P.id, true)} ${L0 && L ? 'to the ' + dirText(L0, L).replace(/^\d+ tiles? /, '') : ''}`.trim(); };
@@ -4418,7 +4418,7 @@ function rivalColours() {
   return c.length > 1 ? c.slice(0, -1).join(', ') + ' or ' + c[c.length - 1] : c[0] || 'red';
 }
 
-/** The briefing names each computer player's doctrine, so you know what's coming: "VERMILION (red) is a Warden (turtle): ...". */
+/** The briefing names each computer player's doctrine, so you know what's coming: "RUBICON (red) is a Warden (turtle): ...". */
 function doctrineLines() {
   if (S.mode === 'colony') return;
   for (const P of S.players) {
@@ -13127,11 +13127,11 @@ function updateWinCard() {
 
 /**
  * The Great Uplink win: while any colony transmits, a banner under the top bar in the sender's colour, for every colony
- * (and in Observer mode): "VERMILION transmitting · contact in 6:12", a bar filling, and JAMMED or NO POWER while it
+ * (and in Observer mode): "RUBICON transmitting · contact in 6:12", a bar filling, and JAMMED or NO POWER while it
  * stalls; a second line for a second colony transmitting at once. Tap it to look at the one furthest along.
  */
 /**
- * The Mandate Arrays on the event card (MANDATE): each lock under way ("VERMILION locking onto COBALT · taken in 2:41",
+ * The Mandate Arrays on the event card (MANDATE): each lock under way ("RUBICON locking onto COBALT · taken in 2:41",
  * a bar, JAMMED or STALLED), and a Mandate win's countdown. null with none.
  */
 function mandateCard() {
