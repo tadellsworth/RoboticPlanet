@@ -2714,7 +2714,7 @@ const PAN_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arr
  */
 const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
-  make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
+  make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
   defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
@@ -2759,6 +2759,10 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
+  'sh-seaglass': ['g', 'Mend a dome\'s glass'],
+  'sh-searaise': ['g', 'Raise a broken dome'],
+  'sh-seadry': ['n', 'Mend the flooded factories'],
+  'sh-seafix': ['e', 'Mend a flooded factory'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (Army Group)'],
   'ag-order-hold': ['h', 'Hold (Army Group)'],
@@ -7149,7 +7153,8 @@ function enterPlaceMode(type, moveFrom) {
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
     const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
-    showBanner(`<span class="err">There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}</span>`, null, 'Close');
+    const sea = S.ocean ? seaNoSpot(type) : ''; // (The Grey Sound: a factory needs a whole dome: js/ocean-ui.js)
+    showBanner(`<span class="err">${sea || `There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}`}</span>`, null, 'Close');
   }
 }
 
@@ -9912,7 +9917,7 @@ function openBuildingSheet(b) {
   const roadFirst = mine && b.unlinked && needsRoad(b);
   let html = `<div class="sheet-title"><img src="${iconFor(b.type, b.owner)}" alt=""><div><h3>${def.name}</h3>
     <div class="owner"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${ownerLabel(b.owner)}</div>${b.type === 'lander' ? `<div class="flavor clock">${ARRIVAL_CLOCK}</div>` : ''}</div></div>
-    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${def.portal ? '<div id="sh-tun"></div>' : ''}${mine ? '<div id="sh-fix"></div>' : ''}`;
+    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${def.portal ? '<div id="sh-tun"></div>' : ''}${S.ocean ? '<div id="sh-sea"></div>' : ''}${mine ? '<div id="sh-fix"></div>' : ''}`;
   if (mine) {
     // Lay track to… (startTrackTo): from this Rail Station to another of yours, by the best route. With caves under the map, Link by rail
     // beside it (js/hubs-ui.js), and both right at the top.
@@ -10008,7 +10013,7 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-keep-hint"></p>`;
     }
     // Call a worker: one of yours with a building that needs a worker and has none (a mine no one comes to).
-    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff) {
+    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.sunk) {
       html += `<button class="btn" id="sh-callw">Call a worker</button><p class="hint" id="sh-callw-hint">Send the nearest worker here now, even one busy elsewhere, so this keeps working.</p>`;
     }
     // Keep staffed (the Workforce panel's pin, for one building): its worker is never moved off by the game.
@@ -10291,7 +10296,7 @@ function openBuildingSheet(b) {
         // Co-op: something your partner placed less than a minute ago says so first.
         const fresh = typeof coopByMate === 'function' && coopByMate(b) && S.time - (b.born ?? -1e9) < COOP_CONFIRM_S;
         $('sh-demolish').textContent = fresh ? `${coopName(b.by)} placed this ${Math.max(1, Math.round(S.time - b.born))} s ago: tap again to dismantle it anyway`
-          : BDEFS[b.type].mil && b.built ? 'Tap again: buildings outside your border will be lost' : 'Tap again to confirm';
+          : BDEFS[b.type].mil && b.built ? 'Tap again: buildings outside your border will be lost' : (typeof seaTearSay === 'function' && seaTearSay(b)) || 'Tap again to confirm';
         return;
       }
       // Say what's left in crates: all its materials, and anything that was inside it.
@@ -10363,11 +10368,12 @@ function megaParts(b, parts) {
 function refreshFix(b) {
   const el = $('sh-fix'), def = BDEFS[b.type];
   let key, html = '';
-  if (!b.built || b.armor >= armorMax(b) - 0.05 || b.mDown || (b.mOff && !b.mReady)) { key = 'ok'; } // (a megastructure knocked out, or seized and not paid for: see megaParts)
-  else if (b.fixLeft > 0) {
+  const left = (b.fixLeft || 0) - (b.gl ? seaPend(b) : 0); // (a dome's glass has its own part of the panel: refreshSea)
+  if (!b.built || b.sunk || b.armor >= armorMax(b) - 0.05 || b.mDown || (b.mOff && !b.mReady)) { key = 'ok'; } // (a megastructure knocked out, or seized and not paid for: see megaParts)
+  else if (left > 0.01) {
     const w = getE(b.fixer);
-    key = 'fixing' + (w && w.task && w.task.phase === 'work' ? 'w' : 'g') + Math.ceil(b.fixLeft);
-    html = `<div class="kv"><span>Repair</span><span class="ok">${w && w.task && w.task.phase === 'work' ? `Worker repairing: ${Math.ceil(b.fixLeft)} armor to go` : 'A worker is on the way'}</span></div>`;
+    key = 'fixing' + (w && w.task && w.task.phase === 'work' ? 'w' : 'g') + Math.ceil(left);
+    html = `<div class="kv"><span>Repair</span><span class="ok">${w && w.task && w.task.phase === 'work' ? `Worker repairing: ${Math.ceil(left)} armor to go` : 'A worker is on the way'}</span></div>`;
   } else {
     const n = repairCost(b), can = playerGoods(ME).cement >= n;
     key = 'btn' + n + can + (S.time - (b.lastHit || -99) < 3);
@@ -10471,8 +10477,8 @@ function refreshBuildingSheet(b) {
         // (A Roadworks takes two Pavers: how many it has, and how many are out working.)
         const crew = S.bots.filter((u) => !u.dead && u.task && u.task.type === 'staff' && u.task.bld === b.id);
         const out = crew.filter((u) => u.task.phase !== 'go' && u.inside !== b.id).length, coming = crew.filter((u) => u.task.phase === 'go').length;
-        parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} out working` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
-      } else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
+        parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} out working` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
+      } else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
     }
     if (def.roadworks) {
       // Everything on the road network joined to the Roadworks is in reach (or just the marked roads).
@@ -10591,7 +10597,7 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>${mine ? 'Warbots inside' : 'Defenders inside'}</span><span>${b.garrison.length} / ${def.garrison}</span></div>`);
       if (b.garrison.length) parts.push(`<div class="kv"><span>Made up of</span><span>${garrisonMix(b)}</span></div>`);
     }
-    if (def.slots && def.fire && !def.keep) parts.push(`<div class="kv"><span>From its hatches</span><span>up to ${def.slots} armed robots inside fire at enemy robots within ${def.fire} tiles</span></div>`);
+    if (def.slots && def.fire && !def.keep) parts.push(`<div class="kv"><span>From its hatches</span><span>up to ${def.slots} armed robots inside fire at enemy robots within ${def.fire} tiles${S.ocean && seaOver(b) ? ', once the glass is broken' : ''}</span></div>`);
     if (b.sg && siegeSecs(b)) {
       // (beaten to 0: its capture clock, SIEGE)
       const secs = siegeSecs(b), left = Math.max(0, Math.ceil(secs - b.sgT)), us = b.sgBy === ME;
@@ -10734,6 +10740,7 @@ function refreshBuildingSheet(b) {
   if (tunEl && typeof tunPanel === 'function') { const h = b.built ? tunPanel(b, mine).join('') : ''; if (tunEl._h !== h && !pressIn(tunEl)) { tunEl.innerHTML = h; tunEl._h = h; tunBind(b); } }
   if ($('sh-road')) refreshRoadLink(b);
   if ($('sh-fix')) refreshFix(b);
+  if ($('sh-sea') && typeof refreshSea === 'function') refreshSea(b); // (The Grey Sound: a dome's glass, a flooded factory: js/ocean-ui.js)
   if ($('sh-aim') && def.lance) {
     const why = b.lOn ? '' : lanceBlocked(b);
     $('sh-aim').disabled = !!why;
@@ -10826,6 +10833,8 @@ function refreshBuildingSheet(b) {
       ? `No limit: it keeps going while it has inputs. You have ${have}${held}.`
       : `You have ${have}${held}. ${have >= lim ? 'Stopped: it starts again when you drop below the limit.' : 'It stops (and takes no more inputs) when you reach the limit.'}`;
   }
+  if ($('sh-pause')) $('sh-pause').hidden = !!b.sunk; // (flooded: nothing to pause)
+  if (b.sunk) for (const k of ['sh-callw', 'sh-callw-hint', 'sh-move', 'sh-move-hint']) if ($(k)) $(k).hidden = true; // (nor to staff or move)
   if ($('sh-pause')) $('sh-pause').textContent = def.staff ? (b.paused ? 'Resume' : 'Pause') : (b.paused ? 'Turn on' : 'Turn off');
   if ($('sh-prio')) for (const btn of $('sh-prio').children) btn.classList.toggle('on', btn.dataset.v === (b.prio || 'normal'));
   if ($('sh-pmode')) for (const btn of $('sh-pmode').children) btn.classList.toggle('on', btn.dataset.v === paveMode(b));
