@@ -20,6 +20,7 @@ const NEWS = [
     ['What happened to Earth', 'The war ravaged it. Whether Earth survived, or anyone on it, is not on file: see The Arrival clock in the Lore guide.'],
     ['Why Earth\'s animals are here', 'The Lore guide has a new page, The garden: what covered Ithaca I before, who burned it back, and where the deer and the bison came from.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
+    ['Workers across the water', 'Workers a Ferry lands now mend and build at the new Port by themselves.'],
     ['An Outpost at a mast you hold', 'Hold a territory\'s mast and you can build an Outpost beside it, however far from home. Across water a Ferry brings the Workers.'],
     ['Global War under Mode, and where you land', 'Pick it like any other mode. Six pairs of landing sites to choose from, or Random: a new pair and a new planet each game.'],
     ['A simpler Custom Game', 'The first screen has only what you pick every time. Advanced shows every other setting at once, and what you change there is named beside it.'],

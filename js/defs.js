@@ -188,6 +188,7 @@ const BATTERY = {
   // workerMove and workerWork), so one charge lasts a few jobs out at a Terraform plan, not one.
   graderMove: 0.25, graderWork: 0.55,
 };
+const FAR_WORK = 1; // whose Workers take jobs across a ferry or an Airship line in a new game: 1 people's, 2 rivals' too (S.farWork: farWorks)
 
 /*
  * Robot types. Workers build, haul and run ordinary buildings. Specialists:
