@@ -4649,7 +4649,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
   the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (RUBICON)" ("East front 2" for a second on that side: `f.no`, `frontWord`); loose: the compass alone,
-  "(Murmur)" with creatures near. By hand (a click on its name, `frontMenu`): `frontRename`, `frontPin` (a circle:
+  "(Murmur)" with creatures near. **Robots down in a cave** are taken out first and make a place each (`kind: 'cave'`, "Cave 2" by the cave's number, `frontCave`; `frontThe` and `frontOn` put a place in a
+  sentence): beside the 4, never merged, pinned or an axis's, new robots only on "Send here". Where a robot is comes from `agWhere` (sim.js): a rider is where its carrier or train is, one in a building at its door.
+  By hand (a click on its name, `frontMenu`): `frontRename`, `frontPin` (a circle:
   units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Key:** ;
   (`frontKeyF`, MAP_KEYS; F too while there are no armies) selects the robots of the front with most units in view (`frontInView`), else
   the nearest, as `armyIds` (garrisons keep one); twice within `FRONT.twice` s every warbot. **On screen** a front is a
@@ -4785,6 +4787,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     border there facing the way enemies come from (`cmdRoundUs`: how far they walk to each tile without setting foot on our land; `cmdLooksOut`: a line with our land on
     the enemy's side is not taken), else a line across the way between the two bases, as long as `n` robots can hold. Both are pure: the picture under the
     mouse, the banner's words and the order itself (`cmdTakeUp`) all come from them, so what is shown is what is held.
+  - **Two levels** (maps with caves): a line, its places and its foes are all on the level it was drawn on (`cmdLevel`), a cave under a line is no part of it, and an army whose robots are on both is where most of them are
+    (`cmdMiddle`). Points of a line on both levels are refused at the click (`cmdPickNot`), and those that still come are set on the first one's. `cmdWays` has the open tunnels and openings as steps from level to level; a push's lanes keep
+    to the target's own level (`findPath`'s `level`) and go through a cave only where there is no other way.
+  - **Special units** (`special` in `BOTS`: no gun) are in an army and follow it, mended with the rest, but have no place in a line and are not counted for it (`cmdMen`).
   - **Defend a front** (goals `line`, a line drawn, and `front`, the front picked; `cmdLine`): `cmdLay` lays out places along it by
     how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), round the near
     end of each way in, long guns behind, off roads and sites; `cmdDeal` gives each robot one. An attack seen is met at the way in it
@@ -4843,10 +4849,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     army as it would be shared out). `wmMake` turns `g.ord`
     into shapes in tiles (`Path2D`), made again only when `wmKey`, the zoom step or a front changes; an arrow's body
     also as its tail follows the army. `wmLook` looks at the armies 5 times a second: moving, fighting, how many
-    robots at each way through, where they meet the enemy. The marks run on their own clock (`WM.t`), which rests while paused, on
+    robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`). The marks run on their own clock (`WM.t`), which rests while paused, on
     Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
     or the minimap's **ORDERS** hides them all (`botfall.orders`).
-  - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
+  - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
     `commander-bench.js`, `commander-front-bench.js`, `commander-adv-bench.js`, `harass-bench.js`, `commander-games.js` (see Testing).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -8745,6 +8751,7 @@ node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
 node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
 node tools/commander-adv-test.js [1,2,...]     # Push to a line
+node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, a special unit in an army, robots riding
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-posts-e2e.js [OUTDIR]
 node tools/army-cards-e2e.js [OUTDIR]

@@ -13587,11 +13587,7 @@ function cmdGrab(x, y) {
 
 /** The camera to group g: the middle of its units out in the open, else its flag. */
 function agCenter(g) {
-  const us = agMembers(g);
-  let x = 0, y = 0, k = 0;
-  for (const u of us) if (!u.inside) { x += u.x; y += u.y; k++; }
-  if (k) centerOn(x / k, y / k);
-  else { const r = rallyById(g.flag); if (r) centerOn(r.x, r.y); }
+  const p = armyAt(g); if (p) centerOn(p[0], p[1]); // (js/armies.js)
 }
 
 /** A card's panel. */

@@ -12,7 +12,7 @@
 //  6. Several armies on a line: side by side in the order they stand, no gap and none doubled; one leaving, falling back or
 //     disbanded, the others close up.
 //  7. Saves: loaded in either phase the game goes on the same; old ones with a line go on; broken ones are refused.
-//  8. A game where nobody gives a commander a line is the very same game as before there were any (against commit OLD: main as it was then. Another change to the
+//  8. A game where nobody gives a commander a line is the very same game as before there were any (against commit OLD: main just before the armies were joined to it. Another change to the
 //     rules or to the computer colonies makes it differ too: put OLD at the last commit before the commanders' lines changed.)
 //  9. The same game twice, and two devices over the lockstep, one reloading, agree at every fingerprint.
 // Run: node tools/commander-front-test.js [section,section...]   (about three minutes)
@@ -22,7 +22,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
-const ROOT = path.join(__dirname, '..'), OLD = '011e14cf', only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
+const ROOT = path.join(__dirname, '..'), OLD = 'e449f825', only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'replay', 'lockstep'];
 const script = new vm.Script(FILES.map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
 const mk = (s = script) => { const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } }; vm.createContext(c); s.runInContext(c); return c; };

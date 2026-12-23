@@ -20,7 +20,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
-const ROOT = path.join(__dirname, '..'), OLD = '0bba2648', only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
+const ROOT = path.join(__dirname, '..'), OLD = 'e449f825', only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'replay', 'lockstep'];
 const script = new vm.Script(FILES.map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
 const mk = (s = script) => { const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } }; vm.createContext(c); s.runInContext(c); return c; };

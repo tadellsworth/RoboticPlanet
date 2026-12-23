@@ -9,6 +9,8 @@
  *  - Units far from every axis (a raid deep in a corner, a fight with the Murmur) that keep together (FRONT.clusterMin
  *    of them, within FRONT.clusterR of each other) make a front of their own. At most FRONT.max fronts, and Home.
  *  - Named by the compass from your Command Base and the rival faced: "East front (RUBICON)".
+ *  - Robots down in a cave (maps with caves: js/caves.js) are in a place of their own, "Cave 2", and on no front of the
+ *    surface over them. One riding a Troop Carrier or a train counts where that is (agWhere), one in a building at its door.
  *  - Stable: worked out again every FRONT.every seconds of game time, and a unit changes front only when it is clearly
  *    on another (FRONT.hyst tiles of slack). A front keeps its number and name while it lasts; two fronts whose armies
  *    meet (FRONT.mergeD) become one, and part of a merged front that breaks off far enough (FRONT.splitD) is its own again.
@@ -77,8 +79,11 @@ function frontDir(x0, y0, x1, y1) {
   return FRONT.dirs[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
-/** A front's compass word: "North front", and "North front 2" for the second on that side. */
-function frontWord(f) { return `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
+/** A front's compass word: "North front", and "North front 2" for the second on that side; a cave's name for the robots down there: "Cave 2". */
+function frontWord(f) { return f.kind === 'cave' ? `Cave ${f.cave}` : `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
+/** Front f in a sentence: "the North front (RUBICON)", "Cave 2"; and being there: "on the North front (RUBICON)", "in Cave 2". */
+function frontThe(f) { return f.kind === 'cave' && !f.custom ? frontName(f) : `the ${frontName(f)}`; }
+function frontOn(f) { return `${f.kind === 'cave' ? 'in' : 'on'} ${frontThe(f)}`; }
 /** A front's name: yours if you gave one, else its compass word and the rivals it faces. */
 function frontName(f) {
   if (f.custom) return f.custom;
@@ -99,15 +104,16 @@ function frontsCompute(me) {
   const rivals = frontRivals(me);
   const prevOf = FR.of, prev = new Map(FR.list.map((f) => [f.id, f]));
   const homeR = Math.max(FRONT.home, Math.min(S.W, S.H) * FRONT.homeFrac);
-  const units = [];
-  for (const u of S.bots) if (!u.dead && u.owner === me && isArmy(u)) units.push(u);
-  const home = [], axisOf = new Map(), loose = [], pinned = new Map();
+  const units = []; // ({ id, x, y }: where each really is)
+  for (const u of S.bots) if (!u.dead && u.owner === me && isArmy(u)) { const p = agWhere(u); units.push({ id: u.id, x: p[0], y: p[1] }); }
+  const home = [], axisOf = new Map(), loose = [], pinned = new Map(), caves = new Map();
   const pins = FR.list.filter((f) => f.pin);
   // 1. Pinned fronts, then Home, then each rival's axis, else loose.
   for (const u of units) {
     const was = prevOf.get(u.id);
     const pin = pins.find((f) => dist2(u.x, u.y, f.pin.x, f.pin.y) <= f.pin.r * f.pin.r);
     if (pin) { if (!pinned.has(pin.id)) pinned.set(pin.id, []); pinned.get(pin.id).push(u); continue; }
+    if (S.ug && ugRow(u.y)) { const c = frontCave(u.x, u.y); if (!caves.has(c)) caves.set(c, []); caves.get(c).push(u); continue; } // (down in a cave: no part of a front over it)
     const dh = base ? Math.hypot(u.x - base.x, u.y - base.y) : Infinity;
     if (dh <= homeR + (was === 0 ? FRONT.hyst : 0)) { home.push(u); continue; }
     let best = null;
@@ -216,11 +222,15 @@ function frontsCompute(me) {
     if (!a) break;
     mergeInto(a, b);
   }
-  // 7. The new state: empty fronts go (pinned ones stay), names, membership.
+  // 7. The new state: empty fronts go (pinned ones stay), names, membership; then the caves with robots of yours in them, a place each.
   FR.list = live.filter((g) => g.units.length || g.pin);
   for (const g of FR.list.slice().sort((a, b) => a.n - b.n)) if (g.n > FRONT.max) g.n = frontFreeN(FR.list.filter((q) => q.n <= FRONT.max));
   FR.list.sort((a, b) => a.n - b.n);
   FR.list.forEach((g, k) => { g.no = 1 + FR.list.slice(0, k).filter((q) => !q.custom && q.dir === g.dir).length; }); // (two on the same side are told apart: frontWord)
+  for (const [c, us] of [...caves].sort((a, b) => a[0] - b[0])) {
+    const at = centre(us), was = [...prev.values()].find((f) => f.kind === 'cave' && f.cave === c);
+    FR.list.push({ rivals: [], kind: 'cave', cave: c, custom: '', pin: null, held: false, adopt: false, ...was, id: was ? was.id : FR.nextId++, n: 100 + c, no: 1, dir: '', cx: at.x, cy: at.y, units: us });
+  }
   FR.of = new Map();
   for (const u of home) FR.of.set(u.id, 0);
   FR.home = home.map((u) => u.id);
@@ -232,8 +242,13 @@ function frontsCompute(me) {
     if (g.kind === 'loose') g.murmur = frontFoes(me, g).wild > 0;
     delete g.units;
   }
-  for (const u of units) delete u.__fr;
   return FR.list;
+}
+/** The number of the cave (x, y) is in; between caves, in a tunnel, of the one nearest. */
+function frontCave(x, y) {
+  const c = ugCaveAt(tIdx(Math.floor(x), Math.floor(y))); if (c) return c.id;
+  let best = 0, bd = Infinity; for (const q of S.ug.c) { const d = dist2(q.x, q.y + S.ug.k, x, y); if (d < bd) { bd = d; best = q.id; } }
+  return best;
 }
 
 /** Enemies seen near front f (within FRONT.enemyR of its spread): { n (army units and creatures), wild (of them the Murmur's), hp }. */
@@ -288,16 +303,18 @@ function frontInView(x0, y0, x1, y1) {
   const count = new Map();
   for (const [id, fid] of FR.of) {
     const u = getE(id); if (!u || u.dead) continue;
-    if (u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1) count.set(fid, (count.get(fid) || 0) + 1);
+    const [x, y] = agWhere(u);
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) count.set(fid, (count.get(fid) || 0) + 1);
   }
   let best = null, bk = 0;
   for (const [fid, k] of count) if (k > bk) { bk = k; best = fid; }
   if (best !== null) return best;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   let bd = Infinity;
-  for (const f of FR.list) if (f.cx !== undefined) { const d = dist2(cx, cy, f.cx, f.cy); if (d < bd) { bd = d; best = f.id; } }
+  const far = (x, y) => dist2(cx, cy, x, y) + (ugSame(cy, y) ? 0 : 1e9); // (what is on the level in view comes first)
+  for (const f of FR.list) if (f.cx !== undefined) { const d = far(f.cx, f.cy); if (d < bd) { bd = d; best = f.id; } }
   const hb = frontBase(FR.me);
-  if (FR.home.length && hb && dist2(cx, cy, hb.x, hb.y) < bd) best = 0;
+  if (FR.home.length && hb && far(hb.x, hb.y) < bd) best = 0;
   return best;
 }
 
@@ -309,13 +326,13 @@ function frontByN(n) { return FR.list.find((f) => f.n === n) || null; }
 function frontRename(id, name) { const f = frontById(id); if (!f) return false; f.custom = typeof agCleanName === 'function' ? agCleanName(name) : String(name || '').slice(0, 16); return true; }
 /** Pin front `id` where it is (on), or let it move again. */
 function frontPin(id, on) {
-  const f = frontById(id); if (!f || f.cx === undefined) return false;
+  const f = frontById(id); if (!f || f.cx === undefined || f.kind === 'cave') return false;
   f.pin = on ? { x: f.cx, y: f.cy, r: Math.max(6, (f.r || 0) + 4) } : null;
   return true;
 }
 /** Merge front `b` into front `a` by hand: one front till it's split (frontSplit). */
 function frontMerge(aId, bId) {
-  const a = frontById(aId), b = frontById(bId); if (!a || !b || a === b) return false;
+  const a = frontById(aId), b = frontById(bId); if (!a || !b || a === b || a.kind === 'cave' || b.kind === 'cave') return false;
   for (const p of b.rivals) if (!a.rivals.includes(p)) a.rivals.push(p);
   if (b.kind === 'axis') a.kind = 'axis';
   a.held = true; a.adopt = true;
@@ -342,7 +359,7 @@ function frontReinfTarget(me) {
   if (marked) return marked;
   let best = null, bs = Infinity;
   for (const f of live) {
-    if (f.reinf === 'none' || frontCmdGroup(me, f.id)) continue; // (a commander's front has its own share: cmdTurn)
+    if (f.reinf === 'none' || f.kind === 'cave' || frontCmdGroup(me, f.id)) continue; // (a commander's front has its own share: cmdTurn; down into a cave they go only when told to)
     const own = frontStats(f.ids), foe = frontFoes(me, f);
     const ownHp = own.n * (own.hp / 100);
     const s = (ownHp + 1) / (foe.n + 1);
@@ -436,12 +453,12 @@ function frontMenu(fid, x, y) {
   if (!f) return;
   const m = document.createElement('div');
   m.id = 'frmenu'; m.className = 'cmdmenu frmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Front');
-  const others = FR.list.filter((q) => q !== f), rf = f.reinf || 'auto';
+  const cave = f.kind === 'cave', others = cave ? [] : FR.list.filter((q) => q !== f && q.kind !== 'cave'), rf = f.reinf && !(cave && f.reinf === 'auto') ? f.reinf : cave ? 'none' : 'auto';
   m.innerHTML = `<div class="cm-h"><span class="cm-t"><b></b><span>A place on the map, not an army</span></span><button class="cm-x" data-a="x" aria-label="Close">✕</button></div>` +
     `<div class="fr-row"><input id="fr-name" maxlength="16" placeholder="A name of your own" aria-label="A name of your own"><button class="fr-b" data-a="name">Rename</button></div>` +
-    `<div class="fr-ml">New robots in no army</div><div class="fr-row"><span class="cm-st">${[['auto', 'If needed', 'New robots that no army takes go to the front that needs them most'], ['here', 'Send here', 'They all come here'], ['none', 'None here', 'They never come here']].map(([k, t, tip]) => `<button class="${rf === k ? 'on' : ''}" data-a="reinf" data-k="${k}" title="${tip}">${t}</button>`).join('')}</span></div>` +
+    `<div class="fr-ml">New robots in no army</div><div class="fr-row"><span class="cm-st">${[['auto', 'If needed', 'New robots that no army takes go to the front that needs them most'], ['here', 'Send here', 'They all come here'], ['none', 'None here', 'They never come here']].filter((q) => !cave || q[0] !== 'auto').map(([k, t, tip]) => `<button class="${rf === k ? 'on' : ''}" data-a="reinf" data-k="${k}" title="${tip}">${t}</button>`).join('')}</span></div>` +
     (others.length ? `<div class="fr-ml">Merge into</div><div class="fr-row">${others.map((q) => `<button class="fr-b" data-a="merge" data-to="${q.id}">${esc(q.custom || frontWord(q))}</button>`).join('')}</div>` : '') +
-    `<div class="cm-foot"><button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>${f.held ? '<button class="cm-q" data-a="split" title="It may come apart again when its robots part">Let it split</button>' : ''}</div>`;
+    `<div class="cm-foot">${cave ? '' : `<button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>`}${f.held ? '<button class="cm-q" data-a="split" title="It may come apart again when its robots part">Let it split</button>' : ''}</div>`;
   m.querySelector('b').textContent = frontName(f);
   m.querySelector('#fr-name').value = f.custom || '';
   document.body.appendChild(m);
@@ -453,7 +470,7 @@ function frontMenu(fid, x, y) {
     const b = e.target.closest && e.target.closest('button'); if (!b) return;
     const a = b.dataset.a;
     if (a === 'x') { sfx('click'); frontMenuClose(); return; }
-    if (a === 'name') { frontRename(f.id, $('fr-name').value); toast(`That place is the ${frontName(f)} now.`, 'info'); }
+    if (a === 'name') { frontRename(f.id, $('fr-name').value); toast(`That place is ${frontThe(f)} now.`, 'info'); }
     else if (a === 'pin') { frontPin(f.id, !f.pin); toast(f.pin ? `${frontName(f)} is pinned: it stays here, and the units in its circle are its own.` : `${frontName(f)} moves with its army again.`, 'info'); }
     else if (a === 'split') { frontSplit(f.id); toast(`${frontName(f)} may come apart again when its armies part.`, 'info'); }
     else if (a === 'merge') { const to = frontById(+b.dataset.to); if (to && frontMerge(to.id, f.id)) toast(`Merged into the ${frontName(to)}: one front till you let it split.`, 'info'); }
@@ -461,7 +478,7 @@ function frontMenu(fid, x, y) {
       const k = b.dataset.k;
       if (k === 'here') for (const q of FR.list) if (q.reinf === 'here') q.reinf = 'auto';
       f.reinf = k;
-      toast(k === 'here' ? `New robots that no army takes go to the ${frontName(f)}.` : k === 'none' ? `The ${frontName(f)} gets no new robots.` : `The ${frontName(f)} gets new robots when it needs them most.`, 'info');
+      toast(k === 'here' ? `New robots that no army takes go to ${frontThe(f)}.` : k === 'none' ? `${cap1(frontThe(f))} gets no new robots.` : `${cap1(frontThe(f))} gets new robots when it needs them most.`, 'info');
     }
     sfx('click');
     frontMenuClose();
@@ -479,7 +496,7 @@ function drawFrontsMinimap(ctx, sx, sy) {
   if (!frontsOn() || !UI.cmdView) return;
   ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = FRONT.homeColor; ctx.lineWidth = 1;
   for (const f of FR.list) {
-    if (f.cx === undefined) continue;
+    if (f.cx === undefined || ugRow(f.cy)) continue; // (the minimap below ground is its own: js/caves-ui.js)
     ctx.setLineDash(f.pin ? [] : [3, 2]);
     ctx.beginPath(); ctx.arc(f.cx * sx, f.cy * sy, Math.max(4, ((f.pin ? f.pin.r : f.r) + 3) * sx), 0, Math.PI * 2); ctx.stroke();
   }
@@ -493,7 +510,7 @@ function drawFrontsCmd(ctx, ox, oy, z) {
   ctx.save();
   const c = FRONT.homeColor;
   for (const f of FR.list) {
-    if (f.cx === undefined) continue;
+    if (f.cx === undefined || ugRow(f.cy) !== ugOn()) continue; // (only those on the level in view)
     const x = ox + f.cx * z, y = oy + f.cy * z, r = Math.max(18, ((f.pin ? f.pin.r : f.r) + 2.5) * z);
     ctx.globalAlpha = 0.07; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 0.6; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash(f.pin ? [] : [10, 7]); ctx.stroke(); ctx.setLineDash([]);

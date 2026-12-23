@@ -118,8 +118,8 @@ function armyAway(g) {
   const K = AGK.away.get(g.id); if (K && K.F === F && K.t === S.tick) return K.v;
   let n = 0, k = 0;
   for (const u of agMembers(g)) {
-    if (u.inside || u.grpNew) continue; n++;
-    const x = u.x - 0.5, y = u.y - 0.5; if (F.parts.some((p) => p.pts.some((q, e) => e && cmdSegDist2(x, y, p.pts[e - 1][0], p.pts[e - 1][1], q[0], q[1]) < 30))) k++;
+    if (!armyOut(u) || u.grpNew) continue; n++;
+    const p = agWhere(u), x = p[0] - 0.5, y = p[1] - 0.5; if (F.parts.some((p) => p.pts.some((q, e) => e && cmdSegDist2(x, y, p.pts[e - 1][0], p.pts[e - 1][1], q[0], q[1]) < 30))) k++;
   }
   const f = n ? k / n : 1, v = f >= 0.4 ? false : f < 0.25 ? true : !!K && K.F === F && K.v;
   AGK.away.set(g.id, { F, t: S.tick, v }); return v;
@@ -149,21 +149,20 @@ function armyLoose() {
   for (const [fid, n] of all) {
     const ids = cmdFrontTakes(ME, fid).ids; stay += n - ids.length;
     if (!ids.length) continue;
-    let x = 0, y = 0; for (const id of ids) { const u = getE(id), b = u.inside ? getE(u.inside) : null; x += b ? b.x + 0.5 : u.x; y += b ? b.y + 0.5 : u.y; }
-    rows.push({ fid, ids, x: x / ids.length, y: y / ids.length });
+    const m = cmdMiddle(ids.map(getE)); rows.push({ fid, ids, x: m.x, y: m.y });
   }
   rows.sort((a, b) => b.ids.length - a.ids.length || a.fid - b.fid);
   return { rows, stay };
 }
-/** Where army g is: the middle of its robots out in the open, else its flag. */
+/** Is army robot u out on the map: not in a building (one riding a Troop Carrier or a train is out, where that is: agWhere)? */
+function armyOut(u) { return !u.inside || !!(u.ferryWait && u.ferryWait.ferry); }
+/** Where army g is: the middle of its robots out on the map (where the most of them are, if some are down in a cave: cmdMiddle), else its flag. */
 function armyAt(g) {
-  let x = 0, y = 0, k = 0;
-  for (const u of agMembers(g)) if (!u.inside) { x += u.x; y += u.y; k++; }
-  if (k) return [x / k, y / k];
+  const us = agMembers(g).filter(armyOut); if (us.length) { const m = cmdMiddle(us); return [m.x, m.y]; }
   const r = rallyById(g.flag); return r ? [r.x, r.y] : null;
 }
 /** The army nearest (x, y). */
-function armyBeside(x, y) { let best = null, bd = Infinity; for (const g of armyList()) { const p = armyAt(g), d = p ? dist2(p[0], p[1], x, y) : Infinity; if (d < bd) { bd = d; best = g; } } return best; }
+function armyBeside(x, y) { let best = null, bd = Infinity; for (const g of armyList()) { const p = armyAt(g), d = p ? ugD2(p[0], p[1], x, y) : Infinity; if (d < bd) { bd = d; best = g; } } return best; }
 
 /* ------------------------------------------------------------------ the column */
 
@@ -187,12 +186,12 @@ function armyCardHtml(g, sel, whole) {
   const lit = whole === g || (!s.n && AGK.at === g.n && !UI.sel.length), add = whole ? 0 : sel.filter((id) => getE(id).grp !== g.id).length;
   // (Ammo only when it is the army's trouble: a robot or two short of it go and get some by themselves)
   const ammo = s.empty * 4 >= s.n && s.empty ? `<span class="ag-warn bad" title="${robotsWord(s.empty)} out of Ammo">${s.empty} no Ammo</span>` : (s.empty + s.low) * 2 >= s.n && s.low ? `<span class="ag-warn" title="${robotsWord(s.empty + s.low)} low on Ammo">${s.empty + s.low} low Ammo</span>` : '';
-  const tip = `${name}: ${robotsWord(s.n)}${s.n ? `, health ${s.hp}%, ${agAmmoText(s)}` : ''}. ${doing}. Click to select it, again to go there (F steps through your armies, F then ${g.n} or Alt+${g.n} picks this one); right-click for all its settings; drag it onto the map to send it.`, at = fid > 0 ? esc(frontName(frontById(fid))) : 'at your Command Base';
+  const tip = `${name}: ${robotsWord(s.n)}${s.n ? `, health ${s.hp}%, ${agAmmoText(s)}` : ''}. ${doing}. Click to select it, again to go there (F steps through your armies, F then ${g.n} or Alt+${g.n} picks this one); right-click for all its settings; drag it onto the map to send it.`, at = fid > 0 ? esc(frontOn(frontById(fid))) : 'at your Command Base';
   const goal = g.paused ? 'Your orders' : on ? esc(cmdGoalShort(g.ord)) : 'No commander';
   const cmdTip = on ? `${esc(cmdGoalShort(g.ord))} (${CMD_STYLES[g.ord.st]}): ${doing}. Click to change its goal.` : `Nobody runs the ${name} yet. Give it a commander: pick what it should do, then where.`;
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
     `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
-    `${add ? '' : ammo}${add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${fid ? `on the ${at}` : at}">${esc(armyPlace(fid))}</span>`}<i class="ag-gap"></i>` +
+    `${add ? '' : ammo}${add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}<i class="ag-gap"></i>` +
     `${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
     `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on || g.paused ? `<b class="ag-goal">${on && !g.paused ? cmdGoalIcon(g.ord.goal) : ''}<span>${goal}</span></b>` : ''}<span class="ag-doing">${esc(armySay(g, s))}</span></span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots an order of your own. This puts them all back on the army\'s own.">Resume</button>' : ''}` +
@@ -398,7 +397,7 @@ function armyAdd(g, ids) {
 }
 /** The home for an army of robots `ids`, as agHome takes it: the Outpost, Keep or Barracks they stand by, else their spot; null: the Command Base will do. */
 function armyHomeFor(ids) {
-  const at = ids.map((id) => { const u = getE(id), h = u.inside ? getE(u.inside) : null; return h ? [h.x + 0.5, h.y + 0.5] : [u.x, u.y]; }), x = at.reduce((a, p) => a + p[0], 0) / at.length, y = at.reduce((a, p) => a + p[1], 0) / at.length;
+  const { x, y } = cmdMiddle(ids.map(getE));
   let best = null, bd = 36;
   for (const b of S.buildings) if (!b.dead && b.owner === ME && b.built && ['outpost', 'keep', 'barracks', 'lander'].includes(b.type)) { const d = dist2(b.x + 0.5, b.y + 0.5, x, y); if (d < bd) { bd = d; best = b; } }
   if (best) return best.type === 'lander' ? null : [best.id, 0, 0];
@@ -522,7 +521,7 @@ function cmdStartPick(gid, ids, goal, st) {
   sfx('click');
   if (goal === 'line') goal = 'front';
   setMode('agpick');
-  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0, n: gid ? cmdMen(agById(gid)) : (ids || []).map(getE).filter((u) => u && !u.dead && !BOTS[u.type].gunship).length, front: null, fit: null, next: null, near: null, at: null };
+  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0, n: gid ? cmdMen(agById(gid)) : (ids || []).map(getE).filter((u) => u && !u.dead && !BOTS[u.type].gunship && !BOTS[u.type].special).length, front: null, fit: null, next: null, near: null, at: null };
   closeSheet();
   cmdPickBanner();
 }
@@ -557,11 +556,17 @@ function cmdPickHover(i, j) {
   const t = P.at ? cmdPickTile(i, j) : null;
   if (P.pts.length) { if (t && P.pts.length < 5 && !P.pts.some((p) => p[0] === t[0] && p[1] === t[1])) P.next = cmdFit(ME, P.pts.concat([t]), P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g); R.dirty = true; return; }
   if (P.cmd !== 'front') return;
-  P.near = P.at ? cmdFrontAt(ME, i, j, P.n, P.g) : null;
+  P.near = t ? cmdFrontAt(ME, i, j, P.n, P.g) : null;
   cmdPickBanner(); R.dirty = true;
 }
-/** The tile a click at (i, j) means for a line: that one, on water or rock too (the line is fitted to the ground round it: js/sim.js cmdFitLine). */
-function cmdPickTile(i, j) { return inMap(i, j) ? [i, j] : null; }
+/** The tile a click at (i, j) means for a line: that one, on water or rock too (the line is fitted to the ground round it: js/sim.js cmdFitLine); null where cmdPickNot says why. */
+function cmdPickTile(i, j) { return cmdPickNot(i, j) ? null : [i, j]; }
+/** Why no point of a line can be at (i, j), or ''. (With caves under the map a line is all on the surface or all in a cave you know.) */
+function cmdPickNot(i, j) {
+  if (!inMap(i, j)) return 'That is off the map.';
+  const p = UI.agPick.pts[0]; if (!S.ug) return '';
+  return p && !ugSame(p[1], j) ? `Your line starts ${ugRow(p[1]) ? 'in a cave: the rest of it must be down there too' : 'on the surface: the rest of it must be up there too'}.` : ugHides(ME, tIdx(i, j)) ? 'You do not know that cave yet.' : '';
+}
 /** What the points clicked so far come to. */
 function cmdPickFit(P) { const n = P.pts.length; P.next = null; P.fit = n > 1 ? cmdFit(ME, P.pts, P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n, P.g); if (!n) P.front = null; R.dirty = true; }
 /** A click on the map while picking a commander's goal (agPickTap). The same spot again: Done. */
@@ -579,7 +584,7 @@ function cmdPickTap(i, j, wx, wy) {
   if (last && Math.max(Math.abs(last[0] - i), Math.abs(last[1] - j)) <= 1 && cmdPickReady(P)) { cmdPickDone(); return; }
   if (P.pts.length >= 5) { sfx('error'); cmdPickBanner('5 points is the most.'); return; }
   const t = cmdPickTile(i, j);
-  if (!t) { sfx('error'); cmdPickBanner('That is off the map.'); return; }
+  if (!t) { sfx('error'); cmdPickBanner(cmdPickNot(i, j)); return; }
   if (!P.pts.length) P.hit = t;
   P.pts.push(t); P.near = null; sfx('click');
   cmdPickFit(P); cmdPickBanner();

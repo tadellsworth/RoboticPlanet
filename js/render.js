@@ -13154,21 +13154,22 @@ function drawCommandView(ctx, ox, oy, z) {
   if (!cmdViewOn()) return;
   if (typeof drawFrontsCmd === 'function') drawFrontsCmd(ctx, ox, oy, z); // (your fronts' areas and names, under the banners: js/fronts.js)
   const gs = agList(ME), at = new Map();
-  for (const g of gs) at.set(g.id, { x: 0, y: 0, k: 0, n: 0, hp: 0, max: 0 });
+  for (const g of gs) at.set(g.id, { us: [], n: 0, hp: 0, max: 0 });
   for (const u of S.bots) {
     if (u.dead || !u.grp || u.owner !== ME) continue;
     const a = at.get(u.grp); if (!a) continue;
     a.n++; a.hp += u.hp; a.max += u.maxHp;
-    if (!u.inside) { a.x += u.x; a.y += u.y; a.k++; }
+    if (armyOut(u)) a.us.push(u);
   }
   const H = CMDV.h, placed = typeof FR !== 'undefined' && FR.tags ? FR.tags.slice() : []; // (clear of the fronts' names, too)
   ctx.save();
   for (const g of gs) {
     const a = at.get(g.id), r = rallyById(g.flag), c = AGROUP.colors[(g.n - 1) % AGROUP.colors.length];
-    const wx = a.k ? a.x / a.k : r ? r.x : 0, wy = a.k ? a.y / a.k : r ? r.y : 0;
+    const m = a.us.length ? cmdMiddle(a.us) : r || { x: 0, y: 0 }, wx = m.x, wy = m.y; // (js/sim.js: robots riding a Troop Carrier are where that is)
+    if (S.ug && ugRow(wy) !== ugOn()) continue; // (down in a cave, or above it: not on the level in view)
     const px = ox + wx * z, py = oy + wy * z;
     // (its flag away from its units: a line there, an arrowhead at the end)
-    if (r && a.k && dist2(wx, wy, r.x, r.y) > 2.25) {
+    if (r && a.us.length && ugSame(wy, r.y) && dist2(wx, wy, r.x, r.y) > 2.25) {
       const fx = ox + r.x * z, fy = oy + r.y * z, an = Math.atan2(fy - py, fx - px), q = 9;
       ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(fx - Math.cos(an) * q * 0.6, fy - Math.sin(an) * q * 0.6); ctx.stroke();
