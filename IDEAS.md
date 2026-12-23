@@ -664,6 +664,44 @@ killed fewer (571 to 759). Letting a march arrive is no help while what it arriv
   Pulse Turrets, two Mortar Pits), with 13 of the 34 in its garrisons and up to 11 fetching crates on low charge.
   `aiWantArmy` stops at `AI_ARMY_MAX` (30) and one for each fort past eight, whatever its lead.
 
+## Everything together: more Haulers, one wave, a missile that is fired, Dec 23 2026 (shipped)
+
+The owner beats every Warlord by turtling, then winning the long game. The Warlord bench, 48 maps:
+
+| maps | the rival before | this one |
+|---|---|---|
+| the 24 games (before: main 715f4125) | 11 won, 12 lost, 1 drawn: 11.5 | 20 won, 4 lost: 20 |
+| 24 maps nothing had been tuned on, seeds 41 to 63 (before: main 833f76ed) | 10 won, 5 lost, 9 drawn: 14.5 | 17 won, 5 lost, 2 drawn: 18 |
+
+Of its 37 wins 24 took the Command Base and 13 were a nuclear missile. Time per step is the same (3.6 and 4.0 ms).
+- **It stopped at 6 Haulers.** The Bot Foundry made no more while the army was "behind", and a Warlord's own schedule asks
+  for 16 to 25 warbots by minute 2 to 8 with the enemy at 8 to 12, so it nearly always was. On the maps it kept losing it
+  made half the turtler's Alloy by minute 10 (Standard 3: 84 to 144; Standard 25: 87 to 201). Openings on 8 maps to
+  minute 14, Alloy made by minute 10 and robots at 12: everything else 106 and 55 (three maps), the stop lifted 153 and 73;
+  then on all 8 a Hauler for each 0.35 of a building 157 and 73, 0.42 and two spare Workers 169 and 78, 0.5 169 and 77,
+  0.6 145 and 73 (six maps: too many). No second Outpost while one goes up before minute 8: no difference.
+- *It must not take the Workers' places*: with no other limit it ended a lost game (Standard 5) at 19 Haulers and 20
+  Workers for 48 buildings, its Chip Fabs empty two thirds of the time. Now Workers come first below three quarters of the
+  places, and Haulers stay inside the civilian limit less 0.9 of the places.
+- *The missile finishes stalled games.* No rival had fired one in 48 games: its Silo never had the Uranium (one deposit is 3
+  of the 12), and stood 105 to 130 tiles from a base its missile reaches at 40. Built at the front the Silo never got its
+  parts; armed at home and moved, it does. **The bench overstates this:** its turtler hardly ever builds a Shield Dome or
+  goes for the Silo. A person has three warnings.
+- *Openings with extra Fuel Stations from minute 4* cost a tenth of its Alloy by minute 10; from minute 10 they are level.
+- *A storm that waits outside for more was worse.* Formed up short of what the base takes, it called every reserve and
+  stood until it had enough (never in below 1.0 of the need): on two lost games neither storm went in. In three minutes the
+  turtler grew from 13 to 20, or the band was shot up where it stood. Not kept.
+- **What still loses:** the turtler's first big push, at minutes 16 to 18 in 4 of the 5 games lost on the new maps and 34 in
+  the fifth: 24 to 30 against 16 to 22, of which 4 to 13 stand at home, and 8 to 17 of those are lost. Before it the rival's
+  early marches (minutes 7 to 14) go with exactly the number counted, while the need grows on the way (15 to 29 in one). In
+  those games 35% of the warbots it loses die in a garrison or walking to one, 11% in the others. Its Bot Foundry still waits
+  for Alloy 36 to 47% of the time and works a third of it.
+- **Open:** on the owner's Dec 17 free-for-all save it is a little worse (34 and 41 robots made in 8 minutes, the rival
+  before it 47 and 38); on the Dec 16 save better (51 and 51 to 49 and 33), and on a game the owner turtled much better (19
+  and 16 to 4 and 5). In a three-way game, should both rivals go for the weakest early (the owner's call)? Tunnels are
+  still rare: none in the 24 new-map games, one in the rival's before it (a Tunneler takes twelve rounds of the Foundry, so
+  it is ordered only while that is affordable).
+
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
 On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
