@@ -578,7 +578,8 @@ const KEEP_MAX = 60;
  * danger map), nor within `foe` tiles of an armed enemy robot: looking `look` tiles ahead along the way, they let the
  * riders out short of danger instead. A robot let out sits out rides for `again` s. A Barracks with carriers keeps
  * `fuel` Fuel for them; parked there they mend `mend` hp a second. A carrier leaves only with `go` or more in its tank.
- * Its panel's Take Workers aboard boards your Workers within `reach` tiles of it.
+ * Its panel's Take Workers aboard boards your Workers within `reach` tiles of it; Fill with warbots its Barracks' own, or
+ * else those within `reach`.
  * The rival (aiCarriers, Commander and Warlord): with its Command Base `aiFar` tiles or more from its foe's, `aiPer`
  * carriers at each Barracks.
  */
