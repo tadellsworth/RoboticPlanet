@@ -1595,7 +1595,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * has `farther` further to walk to it, `least` at the least, up by half for each attack that came there in the last `recall` s.
  * Holding: a part wants `men[0]` + `men[1]` a tile (up to `men[2]` tiles) times that. Robots stand `ring` round a way in, `line` behind open ground, `gap` apart, long guns
  * `rail` back. With `spareAt` robots or more, `spare` of them wait between two ways in. Attacks are seen `see` out by the way he walks, those who got past up to `chase` behind it; `home`: how much
- * he is taken to mind the way on to our nearest building behind it in choosing where to come over; `sure`: this near he is at it. The share `stay` of the robots, at most one a way
+ * he is taken to mind the way on, to the middle of what we have close behind it, in choosing where to come over; `sure`: this near he is at it. The share `stay` of the robots, at most one a way
  * in, never leaves the others. At a way in `doubt` nearer to him than the one he seems to make for, they wait and see. Those who can't get there
  * behind the line in time go out at him together from `sally` away, once he is within `met` of it. `edge`: how strong he counts at a way in we hold. They let him come within `door` of their places. At one
  * wider than `narrow` they stand two deep round the bit he makes for.
