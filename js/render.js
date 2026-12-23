@@ -866,7 +866,8 @@ function clampCam() {
   const wide = isWide();
   const padX = Math.max(1, Math.min(R.w * 0.3, 440) / c.z), padT = Math.max(1.5, (R.h * (wide ? 0.12 : 0.22)) / c.z);
   // (R.lift: the share of the screen a bottom panel covers, so the last rows can be brought out above it.)
-  const padB = Math.max(2.5, (R.h * (wide ? 0.08 : Math.max(0.4, (R.lift || 0) + 0.14))) / c.z);
+  // (Choosing where a rail link goes, the plan's panel stands over the bottom of the map: more room there. js/hubs-ui.js)
+  const padB = Math.max(2.5, (R.h * (wide ? (R.linkLow ? 0.36 : 0.08) : Math.max(0.4, (R.lift || 0) + 0.14))) / c.z);
   c.x = S.W / 2 <= hw ? S.W / 2 : clamp(c.x, hw - padX, S.W - hw + padX);
   c.y = S.H / 2 <= hh ? S.H / 2 + (S.region ? Math.min(hh - S.H / 2, 28 / c.z) : 0) : clamp(c.y, hh - padT, S.H - hh + padB);
   c.y += up;
@@ -3911,7 +3912,7 @@ function railArc(ctx, x, y, len, k) {
 function railTrainsInView(v0, v1) {
   const out = [];
   for (const u of S.bots) {
-    if (u.dead || u.inside || !BOTS[u.type] || !BOTS[u.type].rail) continue;
+    if (u.dead || u.inside || u.tnR || !BOTS[u.type] || !BOTS[u.type].rail) continue; // (nor one down a tunnel: no glow over the ground there)
     if (u.x < v0.x - 3 || u.x > v1.x + 3 || u.y < v0.y - 3 || u.y > v1.y + 3) continue;
     const sp = clamp(Math.abs(u.vel || 0) / (BOTS[u.type].speed || 1), 0, 1);
     out.push([u, u.moved ? 0.35 + 0.65 * sp : 0]);
@@ -6350,7 +6351,7 @@ function railCatShadow(ctx, x, y, u, pc, t) {
  * The locomotive is drawn at `g` (railGlide: smoothly through curves and along diagonal track, not from tile centre
  * to tile centre as it runs), its wagons along where that point has been, and every car (the locomotive too) turned
  * along the line between points a quarter tile before and behind it, so none swings from side to side.
- * Returns the locomotive's heading.
+ * Returns the locomotive's heading. (`way`: d tiles behind the locomotive -> { x, y }, for a train in a tunnel: linkTrains, js/hubs-ui.js.)
  */
 /**
  * Where unit u, inside a building, is drawn on the map, if it is: a plane at the head of its Airfield's runway, a Troop
@@ -6408,16 +6409,16 @@ function trainBodyLine(u) {
   return pts;
 }
 
-function drawFreightTrain(ctx, u, sx, sy, s, g) {
+function drawFreightTrain(ctx, u, sx, sy, s, g, way) {
   const color = PLAYER_COLORS[u.owner];
   g = g || { x: u.x, y: u.y };
   sx += (g.x - u.x) * s; sy += (g.y - u.y) * s;
   u = Object.assign(Object.create(u), { x: g.x, y: g.y }); // (drawn from that point: u.x, u.y below are g)
-  const NW = trainWagonsN(u), tr = trailOf(u, NW > 4 ? 24 : 12); // (a Long Train: eight wagons, TRAIN_LONG)
+  const NW = trainWagonsN(u), tr = way ? [u] : trailOf(u, NW > 4 ? 24 : 12); // (a Long Train: eight wagons, TRAIN_LONG)
   if (dist2(tr[0].x, tr[0].y, u.x, u.y) > 0.0025) tr.unshift({ x: u.x, y: u.y });
   let len = 0;
   for (let k = 1; k < tr.length; k++) { len += Math.sqrt(dist2(tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y)); if (len > NW * 0.7 + 0.8) { tr.length = k + 1; break; } }
-  const at = (d) => {
+  const at = way || ((d) => {
     if (d < 0) return railGlide(Object.getPrototypeOf(u), -d); // (ahead of the locomotive: along its way)
     let acc = 0;
     for (let k = 1; k < tr.length; k++) {
@@ -6427,7 +6428,7 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
     }
     const e = tr[tr.length - 1];
     return { x: e.x, y: e.y };
-  };
+  });
   const heading = Math.atan2(at(-0.25).y - at(0.25).y, at(-0.25).x - at(0.25).x);
   u.face = heading; // (the locomotive's art, lights and brakes turned with it)
   if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return heading; } // (TRAIN_STREAM: its art, ART_GUIDE Batch 50)
@@ -8484,6 +8485,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].sea) { drawShip(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].air) { drawPlane(ctx, u, sx, sy, s, 0); return; }
   if (BOTS[u.type].rail) {
+    if (u.way) { ctx.save(); ctx.clip(linkHole(u, sx, sy, s)); drawFreightTrain(ctx, u, sx, sy, s, u, u.way); ctx.restore(); return; } // (in a tunnel: linkTrains)
     const g = railGlide(u, 0), ang = drawFreightTrain(ctx, u, sx, sy, s, g);
     if (u.trade) { const f = u.face; u.face = ang; drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); u.face = f; }
     return;
@@ -10702,6 +10704,7 @@ function render(dtReal) {
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
   for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
   const hangarTags = [];
@@ -10951,6 +10954,7 @@ function render(dtReal) {
   skyBack();
   if (!ug && typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
   if (!ug && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
+  if (S.ug && typeof linkPlanDraw === 'function') linkPlanDraw(ctx, ox, oy, z, v0, v1); // (caves linked by rail: the plan, and what is still to bore; js/hubs-ui.js)
   if (typeof tunView === 'function' && tunView()) tunUnderView(ctx, ox, oy, z, v0, v1); // (the Underground view: the surface faded, your tunnels lit, js/tunnel.js)
   if (z >= 14 && R.clean < 2) for (const t of hangarTags) drawHangarTag(ctx, ox + (t.b.x + 0.5) * z, oy + (t.b.y + 0.08) * z, z, t.n);
 
@@ -11059,6 +11063,7 @@ function render(dtReal) {
   if (S.landmarks && S.landmarks.length && typeof lmLabels === 'function') lmLabels(ctx, ox, oy, z, inView); // (the landmarks' names: js/landmarks.js)
   if (typeof RHL !== 'undefined' && RHL.on) rhlOver(ctx, ox, oy, z); // (Highlight a resource, Shift+X: outlines, tags, edge arrows; js/reshl.js)
   if (S.terr) drawTerrNames(ctx, z); // (Territories' names, zoomed far out or with Tab)
+  if (S.ug && typeof linkTags === 'function') linkTags(ctx, ox, oy, z, v0, v1); // (the caves' names and how they are joined: js/hubs-ui.js)
   drawCommandView(ctx, ox, oy, z); // (Army Groups' banners, zoomed far out or with Tab)
   if (R.box) {
     // The selection box being dragged (desktop).
