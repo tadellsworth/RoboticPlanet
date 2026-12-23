@@ -558,7 +558,7 @@ function rtCard() {
   }
   const html = `<div class="rt-head"><b>Terrain routes</b><span class="seg rt-seg">${seg}</span><button type="button" class="rt-x" data-act="close" aria-label="Close Terrain routes" title="Close (Shift+R)">×</button></div>` +
     `<div class="rt-key">${key}${RT.mover === 'ground' ? '' : '; <i class="rk route"></i>approach route <i class="rk door"></i>back door'}</div><div class="rt-line">${line}</div>`;
-  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  liveHtml(el, html);
   rtDodge();
 }
 

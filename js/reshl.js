@@ -331,7 +331,7 @@ function rhlPicker() {
   const html = `<div class="rhl-head"><b>Highlight a resource</b><button type="button" class="rhl-x" data-act="close" aria-label="Close" title="Close (Esc)">×</button></div>` +
     `<div class="rhl-rows">${rows}</div>` +
     `<div class="rhl-foot">${RHL.on ? '<button type="button" class="btn small" data-act="off">Off</button> ' : ''}<kbd>Shift</kbd>+<kbd>X</kbd> next · <kbd>Esc</kbd> off · <span style="color:${RHL_FOE}">red</span>: a rival's land</div>`;
-  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  liveHtml(el, html);
 }
 
 /** The minimap's hover tag (a mouse over a field: what it holds) and a click near a field centring on it. */

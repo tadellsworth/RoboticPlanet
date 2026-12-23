@@ -2579,7 +2579,7 @@ const MISSIONS = [
       'An <b>Ammo Plant</b> packs Alloy and Cement into Ammo (5 shots each; a reload fills a warbot up). Haulers stock your Outposts.',
       'Your <b>Command Base</b> holds no Ammo of its own unless you ask: its guards reload from what is there, and get it first if they run low. <b>Keep Ammo here</b> on its panel holds some for them.',
       'A <b>Repair Station</b> mends hurt robots with Alloy, three at a time.',
-      'A <b>Barracks</b> (Defend tab) holds 25 warbots: no guns, no land, cheap. Near the front it can be the <b>rally point</b>, where new warbots gather.',
+      'A <b>Barracks</b> (Defend tab) holds 25 warbots: no guns, no land, cheap. Near the front it can be the <b>rally point</b>, where new warbots gather. As your front advances, <b>Move</b> it up (<kbd>M</kbd>, free) rather than build another.',
       'An Outpost\'s <b>Supply orders</b> stock it with Ammo before the fight.',
       '<b>Select garrison</b> (<kbd>S</kbd>) on a garrison\'s panel selects every warbot stationed there, inside and out: then give them orders. <kbd>Shift</kbd>+right-click strings orders together; <kbd>Shift</kbd>+<kbd>H</kbd> (<b>Hold</b>) keeps them where they stand.',
       '<b>Army</b> → <b>Hold ground</b> plants a flag: by their roads warbots tear them up, beside a building they storm it.',

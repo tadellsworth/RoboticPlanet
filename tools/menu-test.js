@@ -10,7 +10,8 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(() => { window.BOTFALL_NO_SW = true; if (!sessionStorage.getItem('x')) { localStorage.clear(); sessionStorage.setItem('x', 1); } });
-    await p.goto(URL); await p.waitForTimeout(1500);
+    p.setDefaultTimeout(120000);
+    await p.goto(URL, { timeout: 240000 }); await p.waitForTimeout(1500); // (a busy computer takes its time over the art)
     const view = () => p.evaluate(() => UI.menuView);
     const shown = (id) => p.evaluate((id) => !document.getElementById(id).hidden, id);
     const focus = () => p.evaluate(() => document.activeElement && document.activeElement.id);
@@ -20,7 +21,28 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
 
     check(tag + ': Home on load, no sideways scroll', await onHome() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const homeIds = await p.evaluate(() => [...document.querySelectorAll('#menu-card button')].filter((x) => x.offsetParent).map((x) => x.id));
-    check(tag + ': Home shows Play, the four tiles and the five small buttons', ['m-new', 'm-campaigns', 'm-customise', 'm-multi', 'm-daily', 'm-help', 'm-lore', 'm-settings', 'm-feedback', 'm-extras'].every((i) => homeIds.includes(i)), homeIds);
+    check(tag + ': Home shows Play, the four tiles and the five small buttons', ['m-new', 'm-campaigns', 'm-customise', 'm-multi', 'm-daily', 'm-weekly', 'm-help', 'm-lore', 'm-settings', 'm-feedback', 'm-extras'].every((i) => homeIds.includes(i)), homeIds);
+    // The Daily and the Weekly Planet: one card, two buttons, both inside the rail with everything under them, whatever they say.
+    const railFits = () => p.evaluate(() => {
+      const say = (id, t) => { $(id).textContent = t; }, was = ['m-daily-line', 'm-daily-best', 'm-weekly-line', 'm-weekly-best'].map((i) => [i, $(i).innerHTML]);
+      const R = $('m-rail').getBoundingClientRect(), wk = weeklySetup(weekOf());
+      const bad = () => [...$('m-rail').querySelectorAll('button, p')].filter((b) => b.offsetParent).filter((b) => { const q = b.getBoundingClientRect(); return q.left < R.left || q.right > R.right + 0.5 || q.bottom > Math.min(R.bottom, innerHeight) + 0.5; }).map((b) => b.id || b.className);
+      const o = { week: $('m-weekly').dataset.week === weekOf(), says: $('m-weekly-line').textContent.startsWith(weeklyMap(wk) + ' · ' + weeklyRivals(wk)), left: / left$/.test($('m-weekly-left').textContent), out: bad() };
+      say('m-daily-line', 'The Walking Factory · The Polar Caps · 2 rivals: Industrialist and Balanced'); say('m-daily-best', 'Not won yet · 12 tries'); say('m-weekly-line', 'The Hard Crossing · Warlord · Local storms · Sparse resources'); say('m-weekly-best', 'Best 128:12 · 12 tries');
+      o.longest = bad(); o.scrolls = $('m-rail').scrollHeight > $('m-rail').clientHeight + 1;
+      for (const [i, h] of was) $(i).innerHTML = h;
+      return o;
+    });
+    const rail = await railFits();
+    check(tag + ': the Daily and the Weekly Planet fit the rail, and the Weekly names its planet and what is left', rail.week && rail.says && rail.left && !rail.out.length && !rail.longest.length && !rail.scrolls, rail);
+    if (tag === 'desktop') {
+      for (const [width, height] of [[1280, 720], [1366, 650], [1600, 900], [1920, 1080], [844, 390]]) {
+        await p.setViewportSize({ width, height }); await p.waitForTimeout(400);
+        const q = await railFits();
+        check(`${width}x${height}: everything on the rail is in it and on the screen, with the longest texts too`, !q.out.length && !q.longest.length && !q.scrolls, q);
+      }
+      await p.setViewportSize(opt.viewport); await p.waitForTimeout(400);
+    }
 
     // Campaigns
     await click('#m-campaigns');
@@ -63,7 +85,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       if (via) { check(tag + ': ...back on More', (await view()) === 'extra'); await esc(); check(tag + ': Esc from More returns Home, the focus on More', await onHome() && (await focus()) === 'm-extras'); }
     }
     await click('#m-extras'); 
-    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null), p.click('#m-import')]);
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 20000 }).catch(() => null), p.click('#m-import')]);
     check(tag + ': More → Load a save file opens the file picker', !!chooser);
     await click('#m-extra-back');
     check(tag + ': Back from More returns Home', await onHome());
@@ -110,8 +132,8 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       await p.focus('#m-campaigns');
       const r = await k('ArrowRight'), r2 = await k('ArrowRight'), r3 = await k('ArrowRight');
       await p.focus('#m-campaigns'); const l = await k('ArrowLeft');
-      await p.focus('#m-daily'); const d = await k('ArrowDown'), d2 = await k('ArrowDown'), u = await k('ArrowUp');
-      check('desktop: the arrows walk the dock, out to the rail, down the rail and back to Play', r === 'm-customise' && r2 === 'm-multi' && /^m-(help|lore|settings|feedback|extras)$/.test(r3) && l === 'm-new' && d === 'm-help' && d2 === 'm-lore' && u === 'm-help', { r, r2, r3, l, d, d2, u });
+      await p.focus('#m-daily'); const w = await k('ArrowDown'), d = await k('ArrowDown'), d2 = await k('ArrowDown'), u = await k('ArrowUp'), u2 = await k('ArrowUp');
+      check('desktop: the arrows walk the dock, out to the rail, down the rail and back to Play', r === 'm-customise' && r2 === 'm-multi' && /^m-(help|lore|settings|feedback|extras)$/.test(r3) && l === 'm-new' && w === 'm-weekly' && d === 'm-help' && d2 === 'm-lore' && u === 'm-help' && u2 === 'm-weekly', { r, r2, r3, l, w, d, d2, u, u2 });
     }
 
     // The Daily Planet and Play start games; back to the menu Home.
@@ -119,6 +141,19 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     check(tag + ': the Daily Planet tile starts a game', await p.evaluate(() => UI.inGame && !!UI.daily));
     await p.evaluate(() => { if (UI.briefing) closeBriefing(); toMenu(); }); await p.waitForTimeout(400);
     check(tag + ': back on the menu, Home', await onHome());
+    await click('#m-weekly');
+    const wk = await p.evaluate(() => ({ on: UI.inGame, week: S.weekly === weekOf(), daily: !!UI.lastGame.opts.weekly, seed: S.seed === weeklySetup(weekOf()).seed, title: $('br-title').textContent, level: S.difficulty }));
+    check(tag + ': the Weekly Planet starts the week\'s game, which knows its week', wk.on && wk.week && wk.daily && wk.seed && wk.title === 'The Weekly Planet' && /^(warlord|sovereign)$/.test(wk.level), wk);
+    // A win counts once and says so; the card has it, and a save of the game kept the week.
+    const won = await p.evaluate(() => {
+      if (UI.briefing) closeBriefing();
+      saveGame(); const kept = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}').weekly;
+      S.time = 2892; S.winner = 0; showGameOver();
+      const r = { kept, says: $('o-meta').textContent, rec: weeklyRecords()[weekOf()] };
+      $('o-menu').click(); syncWeekly(); r.card = $('m-weekly-best').textContent; localStorage.removeItem('terrafall.weekly'); clearSave(); syncWeekly(); return r;
+    });
+    check(tag + ': a win is on the end screen, in the record and on the card', won.rec && won.rec.best === 2892 && won.rec.tries === 1 && /Weekly Planet won in 48:12: your time this week\. .* left\./.test(won.says) && won.card === 'Best 48:12 · 1 try', won);
+    await p.waitForTimeout(400);
     await click('#m-new');
     check(tag + ': Play starts a game', await p.evaluate(() => UI.inGame));
     await p.evaluate(() => { if (UI.briefing) closeBriefing(); saveGame(); toMenu(); }); await p.waitForTimeout(500);

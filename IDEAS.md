@@ -80,7 +80,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
-- Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
+- Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
@@ -1283,6 +1283,9 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
   full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
+- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). Open: on Ithaca I
+  it has the room it needs on 6 of 24 seeds, only the compact one fits on 11, and on 7 there is no town (rock and water in
+  Greenreach; as before the change). Clearing a few tiles of rock for it would put the whole town in every Global War.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
@@ -1303,7 +1306,8 @@ Open:
 - Camera spots: Shift+F1–F4 needs fn on a Mac laptop: is another pair (say Shift+Z..V) worth it?
 - "Storage nearly full": should a Fuel Tank (it has a cap) warn too, or a Depot's supply orders?
 - Save slots live in localStorage; if browsers start refusing, the slots could move to IndexedDB.
-- **Daily Planet leaderboard** (see *Global leaderboards*); a weekly harder Daily Planet (Hard, a challenge modifier).
+- **Daily Planet leaderboard** (see *Global leaderboards*); one for the Weekly Planet too (built Dec 23 2026: `js/weekly.js`). The Weekly's order of maps repeats after 30 weeks:
+  a second plan for July 2027 on, and new map types and biomes from then (`WEEKLY_PLANS`, `DAILY_POOLS`).
 - **Pings in a free-for-all** go nowhere (team-only): should a 1 vs 1 or FFA allow pinging for yourself, as a marker?
 - **Colours beyond the four teams** would need more recolours (`recolorArt`).
 - **Chat filter**: none beyond plain text and a rate limit; muting one player could come later.
@@ -1887,10 +1891,27 @@ Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built),
 
 From a full review of the game after the audit work was merged. None is planned yet; each is for the owner to pick
 or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this list are built.)
-- **A Warlord's Repair Stations, three or two** (the owner, Dec 22 2026: three looked like a waste). Tried `AI_MEND.most`
-  2 on the 24-game Warlord set: 11/12/1 became 9/10/5, 11.5 either way, two wins and two losses turned into draws.
-  **Not shipped**: more draws and no more wins. 24 games can't tell whether the third does any good. Not tried: scrap
-  the one farthest behind once a new one stands at the front, so it never has more than two working for nothing.
+- **A Warlord's Repair Stations: two, and the field one moves with the front** (the owner, Dec 22 2026: three looked
+  like a waste; "I follow my front with my barracks and repair station, moving each time instead of building new").
+  All on the 24-game Warlord set (seeds 3 to 37, Standard and Long haul), where the rival had 11 wins, 12 losses and 1
+  game without a winner (11.5, a win 1 and a draw half):
+  - *Two at most, nothing moved* (`AI_MEND.most` 2): 9/10/5, 11.5. Not shipped.
+  - *v1, both move up behind the foremost fort*: stopped after 3 games (1/1/1, where today's won all 3). In the game
+    looked into, Long haul 11, that fort stood in reach of an enemy gun at most of its looks, and each building moved once in 47 minutes.
+  - *v2, behind the foremost fort out of enemy guns' reach*: 10/10/4, 12. Never more than two stations; 43 station and 42
+    Barracks moves in 24 games, 37 more called off; the field station stood 19 tiles from the foremost fort on average and
+    6 from the nearest Barracks. In the 7 games where the old rival was measured the same way: 17 tiles to its 23 (the 5 of
+    them with a field station), and 13 warbots mended a game to its 7 (in longer games: 20 minutes on average to 16).
+  - *v3, v2 going forward only with an army no smaller than its foe's and its base not under attack*: 2/10/3 in the 15
+    games played, where today's had 5/9/1. Stopped there.
+  - **v2 shipped by the owner's call** (Dec 22 2026), for how it plays and not for its score: about level, with one win
+    fewer and three more games without a winner. 24 games can't tell these apart.
+  - Added to v2 on the way in, for three colonies or more (the set is all two-player, where nothing changes): the buildings
+    stay with one foe until the rival has been set on another for 3 minutes (`aiFieldFoe`). Without it, one rival in a
+    4-player game (Standard 21) took its Barracks 56 tiles across the map and sent it back 99 seconds later.
+  - Does it cost the rival its Tunnelers? Not in the games played (`tools/tunneler-ai-test.js`'s settings, the same starts with
+    and without the moves): 5 Tunnelers each way over the six starts that ran past 25 minutes on either side, 5 tunnels
+    without and 7 with. In a 48-minute game that made none, Fuel, army or Chips ran short, not a Worker or a site.
 - **Island maps still stall now and then:** a rival dug in behind several Mortar Pits, turrets and a Keep, where the
   leader's bands keep taking Outposts that are lost again; a staging island taken first isn't tried.
 - **Free-for-alls run to the cap.** In 3- and 4-player games the rivals don't gang up on the leader or finish off a

@@ -4,7 +4,7 @@
  * ordinary game from settings worked out from the date (the same on every device), and chat, pings, Ready and the
  * colour picks go through the relay as messages that are not orders (see relay/src/index.js, caps).
  *  - The Daily Planet: one planet a day (UTC), the same for everyone: a card on the main menu, and the best time to win
- *    it kept on this device (DAILY_KEY).
+ *    it kept on this device (DAILY_KEY). The Weekly Planet beside it: js/weekly.js.
  *  - Chat in a multiplayer game (Enter, or Chat on the bar) and in the lobby: everyone or (with teammates) the team,
  *    the last lines kept, Mute on the chat box. Plain text only. A Contingency campaign with others has it all the way:
  *    in its room, on the globe and in its battles, whoever is where (chatAt).
@@ -31,30 +31,47 @@ function dailyHash(s) {
   h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
   return h >>> 0;
 }
-/** The map types a Daily Planet can be on: any that takes two or three colonies (not the 2 vs 2 ones). */
-function dailyShapes() { return SHAPE_PRESETS.map((s, k) => k).filter((k) => shapeLive(k) && minPlayers(k) <= 3 && !SHAPE_PRESETS[k].teamDefault && !SHAPE_PRESETS[k].twin && !SHAPE_PRESETS[k].noRandom); }
+/*
+ * What a Daily Planet is picked from: the map types that take two or three colonies (by their numbers in SHAPE_PRESETS,
+ * which never move; not the 2 vs 2 ones), the biomes and the doctrines. Written out, not read off the game's own lists:
+ * the date's hash picks by place, so one map type more in the list would make every day another planet, today's too, in
+ * the middle of the day it went live. NEVER EDIT a list whose `from` has come: to bring a new map type or biome in, add a
+ * line with the whole new lists and a `from` still to come. (tools/weekly-test.js checks it, and says what is left out.)
+ */
+const DAILY_POOLS = [
+  { from: '2026-11-21', shapes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37],
+    biomes: ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical'], docs: ['balanced', 'turtle', 'raider', 'rusher', 'tycoon'] },
+];
+function dailyPool(date) { return DAILY_POOLS.filter((p) => p.from <= date).pop() || DAILY_POOLS[0]; }
 /**
  * The day's game: the options startNewGame takes, all from the date. Versus on Normal, one or two computer rivals,
  * the map type, biome, ground, resources and doctrines picked by the date's hash; no challenge modifiers.
  */
 function dailySetup(date) {
-  const r = (k, n) => dailyHash(date + '|' + k) % n;
-  const shapes = dailyShapes(), shape = shapes[r('shape', shapes.length)], sh = SHAPE_PRESETS[shape];
+  const r = (k, n) => dailyHash(date + '|' + k) % n, pool = dailyPool(date);
+  const shape = liveShape(pool.shapes[r('shape', pool.shapes.length)]), sh = SHAPE_PRESETS[shape]; // (a map type taken out since: the one standing in for it)
   const lo = minPlayers(shape), hi = maxPlayers(shape);
   const players = lo >= 3 ? lo : hi >= 3 && !sh.v12 && r('ffa', 3) === 0 ? 3 : 2;
   // (each rival a different doctrine: the doctrines in an order from the date)
-  const styles = PERSONALITY_ORDER.slice().sort((x, y) => dailyHash(date + '|doc|' + x) - dailyHash(date + '|doc|' + y)).slice(0, 3);
+  const styles = pool.docs.slice().sort((x, y) => dailyHash(date + '|doc|' + x) - dailyHash(date + '|doc|' + y)).slice(0, 3);
   return {
     seed: 1 + r('seed', 999998), difficulty: 'normal', mode: 'versus', size: mapSizeForPlayers(DEFAULT_SIZE.versus, players),
     rough: Math.max((sh.minLevels || 1) - 1, r('rough', 5)), rich: 1 + r('rich', 3), shape, nuke: true, mega: true, upWin: false,
-    biome: BIOME_ORDER[r('biome', BIOME_ORDER.length)], biome2: null, players, style: styles[0], styles,
+    biome: pool.biomes[r('biome', pool.biomes.length)], biome2: null, players, style: styles[0], styles,
     events: r('events', 3) === 0, murmur: 'active', unlimited: false, victory: 'capture', teams: false, mods: [], scars: scarsPref(),
   };
+}
+/** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, the space maps). */
+function planetBiome(o) {
+  const SH = SHAPE_PRESETS[liveShape(o.shape)];
+  if (SH.hollow || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world) return '';
+  return biomeAllowed(o.biome, liveShape(o.shape)) ? o.biome : 'desert';
 }
 /** The day's planet in a line: "Crater · Jungle · 2 rivals: the Warden and the Raider". */
 function dailyLine(o) {
   const rivals = o.styles.slice(0, o.players - 1).map((k) => (PERSONALITIES[k] ? PERSONALITIES[k].name : k));
-  return `${SHAPE_PRESETS[o.shape].name} · ${BIOMES[o.biome] ? BIOMES[o.biome].name : o.biome} · ${rivals.length > 1 ? `two rivals: ${rivals.join(' and ')}` : `rival: ${rivals[0]}`}`;
+  const biome = planetBiome(o);
+  return `${SHAPE_PRESETS[o.shape].name}${biome ? ` · ${BIOMES[biome].name}` : ''} · ${rivals.length > 1 ? `two rivals: ${rivals.join(' and ')}` : `rival: ${rivals[0]}`}`;
 }
 function dailyRecords() {
   try { const o = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
@@ -82,7 +99,7 @@ function syncDaily() {
   card.dataset.date = d;
   $('m-daily-date').textContent = dailyShort(d);
   $('m-daily-line').textContent = dailyLine(o);
-  $('m-daily-best').textContent = rec && rec.best != null ? `Your best: won in ${fmtTime(rec.best)}${rec.tries > 1 ? ` · ${rec.tries} tries` : ''}`
+  $('m-daily-best').textContent = rec && rec.best != null ? `Best ${fmtTime(rec.best)} · ${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'}`
     : rec && rec.tries ? `Not won yet · ${rec.tries} ${rec.tries > 1 ? 'tries' : 'try'}` : ''; // (nothing yet: the card's title says what it is)
 }
 
@@ -472,14 +489,16 @@ function polish3Tick() {
   lookTick();
   syncChat();
   if (!MP.on && P3.away.size) P3.away.clear();
-  // (the menu's Daily Planet card: today's, with its best time, looked at now and then: the day turns at midnight UTC)
+  // (the menu's planets, today's and this week's (js/weekly.js), with their best times, looked at now and then: the day turns at midnight UTC)
   const now = performance.now();
-  if (!UI.inGame && now - (P3.dailyAt || 0) > 2000) { P3.dailyAt = now; syncDaily(); }
+  if (!UI.inGame && now - (P3.dailyAt || 0) > 2000) { P3.dailyAt = now; syncDaily(); syncWeekly(); }
 }
 
 function initPolish3() {
   syncDaily();
+  syncWeekly();
   $('m-daily').onclick = startDaily;
+  $('m-weekly').onclick = startWeekly;
   NET.onChat = chatIn;
   initPings();
   // Chat: Enter opens it in a multiplayer game (unless the map's banner takes Enter) and on the globe of a campaign with

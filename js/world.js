@@ -7969,6 +7969,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
+  if (o.weekly != null && !(typeof o.weekly === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.weekly))) bad(); // (the Weekly Planet's week: js/weekly.js)
   // Horde's waves (S.horde: see hordeTick): its level and goal, plain numbers, the queue and the lanes.
   if (o.horde != null) {
     const H = o.horde, num = (v) => Number.isFinite(v);

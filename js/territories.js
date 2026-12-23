@@ -651,21 +651,31 @@ const TTY_AI = { every: 4, from: { easy: 210, medium: 150, normal: 110, hard: 80
 /**
  * A computer colony grows outward (the owner, Dec 22 2026: "build and capture the zones naturally as they expand, maybe 1 zone past
  * their built-up regions", no runners across the map to grab one and grab it back). Built up: a territory with a finished
- * Outpost, Keep, Port or Command Base of its own in it, or two other buildings (not walls, bridges or bunkers). Its reach: those, and the ones
+ * Outpost, Keep, Port or Command Base of its own in it, or two other buildings (not walls, bridges or bunkers, nor the Barracks and
+ * Repair Stations that move with its front: ttyBuilt). Its reach: those, and the ones
  * they share a border with that robots can cross. Holding a mast alone doesn't stretch it; building there does (ttySettle).
  * { b (built up), r (within reach), h (how many borders from its built-up ground, 99 none by land) }, by mast index.
  */
 function ttyZones(p, L) {
-  const M = S.terr.m, n = M.length, map = ttyMap(), c = new Uint16Array(n), h = new Uint8Array(n).fill(99), q = [];
-  for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner !== p) continue;
-    const d = BDEFS[b.type];
-    if (d.ramp || d.earthwork || b.link || b.type === 'wall' || b.type === 'gate' || b.type === 'magpylon' || b.type === 'bunker') continue;
-    c[map[tIdx(b.x, b.y)]] += b.type === 'lander' || b.type === 'outpost' || b.type === 'keep' || d.port ? 2 : 1;
-  }
+  const n = S.terr.m.length, c = ttyBuilt(p), h = new Uint8Array(n).fill(99), q = [];
   for (let i = 0; i < n; i++) if (c[i] >= 2) { h[i] = 0; q.push(i); }
   for (let k = 0; k < q.length; k++) for (let j = 0; j < n; j++) if (L[q[k] * n + j] && h[j] === 99) { h[j] = h[q[k]] + 1; q.push(j); }
   return { b: h.map((v) => (v === 0 ? 1 : 0)), r: h.map((v) => (v <= 1 ? 1 : 0)), h };
+}
+/**
+ * What colony p has built in each territory, by mast index: 2 and up is built up (ttyZones). A Barracks and a Repair Station don't
+ * count, or the pair a rival moves up behind its front (aiMoveUp, js/ai.js) would stretch its reach by a territory each time; and
+ * it puts those only in a territory built up without them (aiFront, aiSearchSpot).
+ */
+function ttyBuilt(p) {
+  const map = ttyMap(), c = new Uint16Array(S.terr.m.length);
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== p) continue;
+    const d = BDEFS[b.type];
+    if (d.ramp || d.earthwork || b.link || b.type === 'wall' || b.type === 'gate' || b.type === 'magpylon' || b.type === 'bunker' || b.type === 'barracks' || b.type === 'repair') continue;
+    c[map[tIdx(b.x, b.y)]] += b.type === 'lander' || b.type === 'outpost' || b.type === 'keep' || d.port ? 2 : 1;
+  }
+  return c;
 }
 /**
  * The next territory built up: one it holds without a building there first, else the nearest free one in reach. An Outpost by

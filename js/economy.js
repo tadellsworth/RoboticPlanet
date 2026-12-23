@@ -614,7 +614,7 @@ function ecFit() {
 /** Bring the panel up to date (from refreshSheet, four times a second; the figures change at most twice a second). */
 function refreshEconomy(now) {
   if (UI.sheetKind !== 'econ' || !$('ec-body')) return;
-  if (!now && UI.ecHold && performance.now() - UI.ecHold < 500) return;
+  if (!now && ((UI.ecHold && performance.now() - UI.ecHold < 500) || pressIn($('ec-body')))) return;
   const set = (id, html) => { const el = $(id); if (el && el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; if (id === 'ec-probs') EC.fit = true; } };
   if (UI.ecTab === 'hist') {
     // (the graphs again when a new sample is in)

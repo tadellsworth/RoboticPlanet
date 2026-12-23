@@ -191,7 +191,7 @@ command deck seen in the dark: glass readouts over the planet.
   (`#screen-contingency`, `.cg-*`) keep the cyan Command Deck below, tinted by the player's callsign. Alarm red in the
   coral game is a magenta-red, `#ff4d8a` (a crimson `#d1205a` under white text), so a danger never reads as the accent;
   the Missions' light there is cyan `#38d4ff`, the one cool colour, so it stands out from everything coral. Amber stays
-  the Daily Planet's and warnings', violet the Murmur's. Player and team colours on the map are untouched.
+  the Daily and Weekly Planet's (the Weekly half warmed with coral: it is the harder one) and warnings', violet the Murmur's. Player and team colours on the map are untouched.
 - **The main menu** (M2, the cinematic Command Deck): Ithaca I large in the middle, lit from the front by Corvane behind
   its left limb; the TERRA/FALL title top left in the icon's gradient (`#fff6ec` → `#ffb08f` → `#ff6b4a`, clipped to the
   text, a soft coral glow, never dimmed); one console docked along the bottom with Play as its coral cell; a bracketed
@@ -1793,7 +1793,8 @@ Contingency battle (`js/landmarks.js`, README, Contingency), at true scale (10 w
 57-degree view; the town's ground, Glass Lake and Silent Crater straight down. No ground is drawn: an invisible floor
 hides what's buried, soft stains blend each foot into the map. Every key starts `lm-`, so it all loads only in a battle
 with a landmark (`ensureLandmarkArt`; in the single file, `dist/landmarks.js` beside the page, with its morning,
-evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670 KB in all.
+evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670 KB in all, and Passenger Town's own
+(`lm-pt-*`, about 520 KB) on top, only in a game with that town.
 
 | Key | What | How it's drawn |
 | --- | --- | --- |
@@ -1802,9 +1803,14 @@ evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670
 | `lm-pillar-1…3` | The Stone Forest: banded red sandstone columns, worn and faceted; 3 a hoodoo with its cap | 2.38 tiles, one on each pillar tile |
 | `lm-falls` | The Long Falls: the lip of the cliff, the water going over it and the foam in the pool | 4.31 tiles at the cliff's foot (the cliff is the map's rock, the pool and stream its water); streaks and spray animated in code |
 | `lm-geyser` | The Clock Geyser: the sinter cone and its terraces, cream to rust, warm pools stepping down, the dark vent | 4.02 tiles; the eruption (a column of steam, the seething before it) drawn in code from the simulation's clock |
-| `lm-house-1…3` | Passenger Town's houses: small bungalows, gable roofs (red, slate, green), porch, door, hedge, mailbox; the windows lit at night | 1.72 tiles, on each house tile |
+| `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small bungalows, gable roofs (red, slate, green), porch, door, hedge, mailbox; the windows lit at night | 1.72 tiles, on each house tile |
 | `lm-sign` (+ `lm-sign-glow`) | The welcome sign: WELCOME TO ITHACA, PASSENGER TOWN, a flower bed; lit at night | 1.82 tiles; its lettering's glow added after dark, flickering now and then |
-| `lm-town`, `lm-town-s` | The town's ground: mown lawns, the street with its faded centre line and grass in the cracks, sidewalks, walks | 9 tiles square, straight down, with the ground (the compact town: one row of houses) |
+| `lm-town`, `lm-town-s` | The ground under those houses: mown lawns, the street with its faded centre line and grass in the cracks, sidewalks, walks | 9 tiles square, straight down, with the ground (the compact town: one row of houses) |
+| `lm-pt-welcome`, `-home` | Passenger Town, the owner's look B, "the district" (`renderer/b/ptown.js`; `renderer/tools/render_ptown.sh`, then `renderer/tools/install_ptown.py`): the avenue's north side, two prefab blocks six storeys high with loggias, the second with a tower of ten, WELCOME and HOME in red letters on their roofs. All of the town is Arrival City's concrete and windows, neutral and long empty: moss, ivy, long grass, street trees grown big; after dark the letters and about a quarter of the windows are lit | 3.94 tiles, each on its 3 × 1 |
+| `lm-pt-flats`, `-school` | A low L of flats, a mosaic on its gable; the school, its yellow trim, painted court, swing and climbing dome | 2.95 tiles, each on its 2 × 2 |
+| `lm-pt-stele`, `-tram` | The clock with the Ring round its top, on the square (as Arrival City's); two tram cars waiting at a glass shelter, grass round the wheels | 2 and 2.6 tiles, on 1 × 1 and 2 × 1 |
+| `lm-pt-ground`, `-ground-s` | The town's ground: old lawns, the avenue and side street cracked and overgrown, sidewalks, two tram tracks, the paved square (`-s`: the compact one's three rows) | 11 tiles square, straight down, by day only: the ground's light grades it |
+| `lm-pt-shade-n`, `-shade-s` | The shadows its buildings throw on the ground, black and see-through: the avenue's north side, and the rest | 13 tiles square, straight down, one for each time of day (the sun moves; the low morning and evening ones are shortened) |
 | `lm-lake` | Glass Lake: clear ice, dark over the deep, bubbles, cracks, snow drifted at its rim | 12 tiles square, straight down, with the ground |
 | `lm-crater` | Silent Crater: the bowl, its rim and central peak, scattered rocks, fading into the ground | 8 tiles square, straight down, with the ground |
 | `lm-shaft` | A shaft of the Breach Fields: a hole down into the Hollow, its lip of heaved earth crusted with violet crystal, root-veins running over the edge | 1.61 tiles; a violet breath of light over it in code |
