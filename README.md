@@ -1292,8 +1292,8 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
 - **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → Rules), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
-  ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles or a
-  hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
+  ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
+  and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
 - **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
   cave tile lies `S.ug.k` rows under the surface tile it is right below (`ugFold`, `ugFlat` give that back). So everything that walks, mines, builds, paves or fights works
   there as it is, nothing but a tunnel joins the two, and at least 48 tiles lie between any tile of the one and any of the other: beyond every range. **`S.H` stays the surface's height**
@@ -1308,7 +1308,8 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
   (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too, but no track
   runs down a natural opening. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout.
-- **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them if it can spare one (`aiCaveForce`).
+- **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them (`aiCaveForce`): half its army
+  at most, and not while the foe's army is more than a quarter bigger than its own.
   Either at most once in `UG.raid` 240 s.
 - **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
 - **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
