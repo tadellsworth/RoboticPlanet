@@ -15887,7 +15887,17 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
   const mine = buildZones(owner), stand = new Set(); for (const u of S.bots) if (!u.dead && u.owner === owner && !u.inside && isArmy(u)) stand.add(S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]);
   if (!st.some((s) => s.open && s.h >= 0 && (mine.has(S.zone[s.h]) || stand.has(S.zone[s.h])))) return 'Your robots can\'t walk there.';
   // (now that the ways through are known: is it he who comes to them from the front? If not, the same the other way round)
-  if (!sure) { let v = 0; for (const s of st) if (s.open && E[s.e] < 65535 && E[s.h] < 65535) v += s.l * (clamp(E[s.h] - E[s.e], -9, 9) + (Hm[s.e] < 65535 && Hm[s.h] < 65535 ? clamp(Hm[s.e] - Hm[s.h], -9, 9) * 0.5 : 0)); if (v < -0.01) { const L = cmdFitLine(owner, side < 0 ? drawn : drawn.slice().reverse(), hi, near, true); if (typeof L !== 'string') return L; } }
+  if (!sure) {
+    // (where he sets foot first and where we do from our base, and how it is all along it: when these don't agree, the ways with the line shut settle it)
+    let v = 0, w = 0, e = 65535, h = 65535, he = 65535, hh = 65535;
+    for (const s of st) if (s.open) { e = Math.min(e, E[s.e]); h = Math.min(h, E[s.h]); he = Math.min(he, Hm[s.e]); hh = Math.min(hh, Hm[s.h]); }
+    for (const s of st) if (s.open && E[s.e] < 65535 && E[s.h] < 65535) v += s.l * (clamp(E[s.h] - E[s.e], -9, 9) + (Hm[s.e] < 65535 && Hm[s.h] < 65535 ? clamp(Hm[s.e] - Hm[s.h], -9, 9) * 0.5 : 0));
+    if (Math.sign(h - e) !== Math.sign(v) || Math.sign(he - hh) !== Math.sign(v)) {
+      const was = cmdShut(m, st), F = cmdFlood(m, cmdFrom(owner).map((t) => [t, 0])), B = cmdFlood(m, base && !base.dead ? [[tIdx(base.x, base.y), 0]] : []); cmdOpen(m, was);
+      for (const s of st) if (s.open) w += s.l * (clamp(F[s.h] - F[s.e], -40, 40) + clamp(B[s.e] - B[s.h], -40, 40) * 0.5); if (w) v = w;
+    }
+    if (v < -0.01) { const L = cmdFitLine(owner, side < 0 ? drawn : drawn.slice().reverse(), hi, near, true); if (typeof L !== 'string') return L; }
+  }
   return cmdWeigh(owner, c, st, hi);
 }
 

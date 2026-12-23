@@ -503,6 +503,21 @@ function drawFrontsMinimap(ctx, sx, sy) {
   ctx.setLineDash([]); ctx.restore();
 }
 
+/** The middle of front f's name, bw wide: over its ring, or beside or under it where orders drawn, a panel or another name are in the way there (js/warmap.js); it stays where it is while it can. */
+const FRONT_NAME = [[0, -1], [0, 1], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8], [-1, 0], [1, 0]];
+function frontNameAt(f, x, y, r, bw) {
+  const at = (k) => { const [a, b] = FRONT_NAME[k]; return [clamp(x + a * (r + bw * 0.5), bw / 2 + 4, R.w - bw / 2 - 4), clamp(y + b * (r + 14), 14, R.h - 14)]; };
+  if (typeof wmUi !== 'function' || !WM.tab) return at(0);
+  if (!FR.nameAt || FR.nameOf !== S) { FR.nameAt = new Map(); FR.nameOf = S; }
+  let N = FR.nameAt.get(f.id); if (!N) FR.nameAt.set(f.id, (N = { k: 0, t: -1 }));
+  const m = R.mouse, [cx, cy] = at(N.k), held = m && Math.abs(m.x - cx) < bw / 2 + 3 && Math.abs(m.y - cy) < 14; // (not from under the mouse)
+  if (N.t !== WM.labAt && !held) { // (a new look at what lies where: a few times a second)
+    N.t = WM.labAt;
+    const ui = wmUi().concat(FR.tags.map((q) => [q.x, q.y, q.x + q.w, q.y + q.h])), cost = (k) => { const [a, b] = at(k), q = [a - bw / 2 - 4, b - 15, a + bw / 2 + 4, b + 15]; return (WM.on ? wmUnder(...q) / 90 : 0) + (ui.some((u) => u[0] < q[2] && u[2] > q[0] && u[1] < q[3] && u[3] > q[1]) ? 20 : 0); };
+    const c = cost(N.k); if (c >= 1) { let b = N.k, bc = c - 1; for (let k = 0; k < FRONT_NAME.length; k++) { const v = cost(k) + k * 0.1; if (v < bc) { bc = v; b = k; } } N.k = b; }
+  }
+  return at(N.k);
+}
 /** The command view (Tab): each front's area outlined, with its name on a small tag (a click there: its menu, frontTagAt), under the armies' banners. */
 function drawFrontsCmd(ctx, ox, oy, z) {
   FR.tags = []; // (where the names are: a click on one opens its menu, and the armies' banners keep clear of them, js/render.js)
@@ -517,7 +532,7 @@ function drawFrontsCmd(ctx, ox, oy, z) {
     ctx.globalAlpha = 1;
     const label = frontName(f);
     ctx.font = "600 13px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const bw = ctx.measureText(label).width + 16, ly = clamp(y - r - 14, 14, R.h - 14), lx = clamp(x, bw / 2 + 4, R.w - bw / 2 - 4);
+    const bw = ctx.measureText(label).width + 16, [lx, ly] = frontNameAt(f, x, y, r, bw);
     ctx.fillStyle = 'rgba(12,17,30,0.8)'; ctx.fillRect(lx - bw / 2, ly - 11, bw, 22);
     ctx.fillStyle = '#d5e2ea'; ctx.fillText(label, lx, ly + 0.5);
     FR.tags.push({ id: f.id, x: lx - bw / 2, y: ly - 11, w: bw, h: 22 });

@@ -15,6 +15,7 @@
 //  8. A game where nobody gives a commander a line is the very same game as before there were any (against commit OLD: main just before the armies were joined to it. Another change to the
 //     rules or to the computer colonies makes it differ too: put OLD at the last commit before the commanders' lines changed.)
 //  9. The same game twice, and two devices over the lockstep, one reloading, agree at every fingerprint.
+// 10. On real maps a line faces the side the enemy comes from (the line shut: he and we reach it from two sides), whichever way it was drawn.
 // Run: node tools/commander-front-test.js [section,section...]   (about three minutes)
 'use strict';
 const fs = require('node:fs');
@@ -267,6 +268,23 @@ if (want(7)) {
     }
     let same = 0, bad = 0; for (const [t, h] of prints[1]) if (prints[0].has(t)) { if (prints[0].get(t) === h) same++; else bad++; }
     check(`two devices over the lockstep, ${lines} commanders on lines, one reloading: ${same} fingerprints the same`, bad === 0 && same > 40 && lines >= 3 && rejoined && devs.every((x) => x.MP.desyncs === 0), { same, bad, lines, rejoined, des: devs.map((x) => x.MP.desyncs) });
+  }
+  // 10. Real maps: a line drawn across the way between the two bases has the enemy on the side he comes from, whichever way it was drawn.
+  if (want(10)) {
+    for (const [seed, size, lines] of [[9, 2, [[[23, 49], [20, 31]], [[27, 32], [30, 23]], [[24, 24], [18, 43]], [[14, 45], [11, 22]]]], [13, 2, [[[36, 54], [24, 34]]]], [11, 2, [[[30, 30], [40, 15]], [[28, 34], [42, 12]]]], [7, 2, null]]) {
+      const r = run(mk(), `newGame({ shape: 0, seed: ${seed}, size: ${size}, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off' }); computeZones(); computeTerritory();
+        const A = getE(S.players[0].lander), B = getE(S.players[1].lander), dx = B.x - A.x, dy = B.y - A.y, d = Math.sqrt(dx * dx + dy * dy), given = ${JSON.stringify(lines)}, L = given || [];
+        if (!given) for (let k = 0; k < 24; k++) { const f = 0.2 + (k % 6) * 0.11, l = 5 + (k % 4) * 2, s = ((k * 7) % 5 - 2) * 3, t = ((k % 3) - 1) * 0.35, x = A.x + dx * f - (dy / d) * s, y = A.y + dy * f + (dx / d) * s, ux = -dy / d + t * dx / d, uy = dx / d + t * dy / d; L.push([[x - ux * l, y - uy * l], [x + ux * l, y + uy * l]].map((p) => p.map(Math.floor))); }
+        let n = 0; const bad = [];
+        for (const P of L) for (const Q of [P, P.slice().reverse()]) {
+          if (Q.some((p) => p[0] < 1 || p[1] < 1 || p[0] >= S.W - 1 || p[1] >= S.H - 1)) continue; const F = cmdFitLine(0, Q.map(agPt)); if (typeof F === 'string') continue;
+          const m = cmdWays().m, st = cmdSteps(m, F.c), was = cmdShut(m, st), E = cmdFlood(m, cmdFrom(0).map((t) => [t, 0])), H = cmdFlood(m, [[tIdx(A.x, A.y), 0]]); cmdOpen(m, was); // (the line shut: which side does he reach first, and we)
+          let v = 0, h = 0, len = 0; for (const s of st) if (s.open) { v += s.l * clamp(E[s.h] - E[s.e], -40, 40); h += s.l * clamp(H[s.e] - H[s.h], -40, 40); len += s.l; }
+          if (v / len > 8 && h / len > 8) n++; else if (v / len < -8 && h / len < -8) { n++; bad.push(Q); }
+        }
+        return { n, bad };`);
+      check(`map ${seed}: ${r.n} lines with him clearly on one side and us on the other all face him`, r.n >= (lines ? 2 * lines.length : 10) && !r.bad.length, r);
+    }
   }
   console.log(fails ? `\ncommander-front-test: ${fails} FAILED` : '\ncommander-front-test: all passed');
   process.exit(fails ? 1 : 0);

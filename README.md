@@ -4607,7 +4607,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   last `AGROUP.hitHold` (5) s (`g.hitT`, kept by `agTick`); not on a Raid. **Command view** (`drawCommandView`,
   `cmdViewOn` in render.js; `toggleCmdView`, `cmdGrab` in ui.js): at zoom `CMDV.z` (13) or less, or with `UI.cmdView`
   (**Tab**, the minimap's `#mm-cmd`; Tab or Esc again restores the camera), a banner per group (badge, count, health
-  bar, order word) over its units, a line and arrow to its flag (not with a commander: that order is on the map already, `js/warmap.js`), and every group's plan (`drawAgPlans`), all drawn on
+  bar, order word) over its units, a line and arrow to its flag (not with a commander: that order is on the map already, and while orders are shown `wmBanners` in `js/warmap.js` draws smaller banners that keep off them, off the fronts' names and off the panels), and every group's plan (`drawAgPlans`), all drawn on
   the map canvas from one pass over the robots; the banners' rectangles (`UI.cmdIcons`) are hit-tested by `mapGrab`
   (input.js `onGrab`, now for a mouse too): a drag drops an Attack there (`agSendTo`), a tap opens the panel.
   **Rivals** (ai.js): `aiGroupRaid` sends each raid but a Torch's farm raid as a "Raiders" group on Raid (that road
@@ -4849,7 +4849,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     army as it would be shared out). `wmMake` turns `g.ord`
     into shapes in tiles (`Path2D`), made again only when `wmKey`, the zoom step or a front changes; an arrow's body
     also as its tail follows the army. `wmLook` looks at the armies 5 times a second: moving, fighting, how many
-    robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`). The marks run on their own clock (`WM.t`), which rests while paused, on
+    robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`, `wmIn`). A line is one smooth curve (`wmFront`), the enemy on the side `cmdFit` put him (`wmSide`); an arrow of a push to a line is cut to run between the two (`wmBetween`); labels, banners and the fronts' names (`frontNameAt`) take a place where they cover none of it (`wmPlaceAll`, `wmUnder`, `wmUi`). The marks run on their own clock (`WM.t`), which rests while paused, on
     Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
     or the minimap's **ORDERS** hides them all (`botfall.orders`).
   - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:

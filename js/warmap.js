@@ -368,22 +368,25 @@ function wmOverOf(F) {
   if (key === F.overK) return; F.overK = key;
   F.over = runs.map(([p, a, b]) => { const line = new Path2D(), l = []; for (let k = a; k <= b; k++) l.push([p.C.x[k], p.C.y[k]]); wmTrace(line, l, false); return { line, s: Math.max(0, a * WARMAP.step - p.a) }; });
 }
-/** Which side of a line the enemy is on: 1 the right hand as it runs, -1 the left (where cmdFit puts them: that counts for most). `to`: a point known to be on that side. */
+/** Is line F (wmFront) on the level in view (the surface, or the caves)? */
+function wmIn(F) { return !S.ug || ugRow(F.mid[1]) === ugOn(); }
+/** Which side of a line the enemy is on: 1 the right hand as it runs, -1 the left (where cmdFit puts him, and the army stands against him). `to`: which side this point is on instead. */
 function wmSide(parts, to) {
   const P = []; for (const q of parts) for (const p of q.pts || []) P.push(p);
   if (P.length < 2) return 1;
-  let s = 0, all = 0; const L = getE(S.players[ME].lander), foe = [];
+  if (!to && !parts[0].raw) return -1;
+  if (to) to = [to[0], ugRow(P[0][1]) === ugRow(to[1]) ? to[1] : ugFlat(to[1]) + (ugRow(P[0][1]) ? S.ug.k : 0)]; // (above it, or below: as if it were beside it)
+  let s = 0; const L = getE(S.players[ME].lander), foe = [];
   for (const Q of S.players) { if (Q.id === ME || Q.out || Q.absent || !foes(Q.id, ME)) continue; const b = getE(Q.lander); if (b && !b.dead) foe.push(b); }
   for (let k = 0; k + 1 < P.length; k++) {
     const x = (P[k][0] + P[k + 1][0]) / 2, y = (P[k][1] + P[k + 1][1]) / 2, dx = P[k + 1][0] - P[k][0], dy = P[k + 1][1] - P[k][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
     const pull = (a, b, w) => { const d = Math.hypot(a - x, b - y) || 1; s += (((a - x) * nx + (b - y) * ny) / d) * w * l; };
-    all += l; if (to) { pull(to[0], to[1], 4); continue; }
+    if (to) { pull(to[0], to[1], 4); continue; }
     if (L && !L.dead) pull(L.x + 0.5, L.y + 0.5, -1);
     let b = null, bd = Infinity; for (const f of foe) { const d = dist2(f.x, f.y, x, y); if (d < bd) { bd = d; b = f; } }
     if (b) pull(b.x + 0.5, b.y + 0.5, 1);
     for (const e of [2.5, 5]) for (const u of [1, -1]) { const i = Math.floor(x + nx * e * u), j = Math.floor(y + ny * e * u); if (!inMap(i, j)) continue; const o = S.owner[tIdx(i, j)]; if (o === ME) s -= u * 0.6 * l; else if (o >= 0 && foes(o, ME)) s += u * 0.6 * l; }
   }
-  if (!to && !parts[0].raw) s -= all * 1.6;
   return s < 0 ? -1 : 1;
 }
 
@@ -430,7 +433,7 @@ const wmGap = (zz) => Math.max(0.62, 11 / zz);
 /** What tells one drawing of an order from the next: nothing that only moves along it (its robots, how far they are). */
 function wmKey(g) {
   const o = g.ord, f = (q) => (q && q.parts ? q.parts.map((p) => `${p.open ? 1 : 0}${p.pts.length},${p.pts[0]},${p.pts[p.pts.length >> 1]},${p.pts[p.pts.length - 1]}`).join('/') + (q.gates || []).join('/') : ''), w = (q) => (q ? q.join('/') : '');
-  const ph = o.ph === 'back' ? 'b' : o.ph === 'keep' ? 'k' : o.goal === 'adv' && o.ph === 'line' ? 'l' : '';
+  const ph = o.ph === 'back' ? 'b' : o.ph === 'keep' ? 'k' : o.goal === 'adv' && o.ph === 'line' ? 'l' : o.say === 'noway' ? 'n' : '';
   const t = o.goal === 'push' || o.goal === 'terr' ? wmTarget(o) : null;
   return [o.goal, ph, w(o.pts), o.m, w(o.way), t ? [t.x, t.y] : '', o.sub && getE(o.sub) && !getE(o.sub).dead ? o.sub : 0, f(o.fit), f(o.to), (o.lanes || []).map((l) => [l.length, l[0], l[l.length >> 1], l[l.length - 1]]).join('/'),
     o.goal === 'harass' ? o.co : '', o.goal === 'terr' && S.terr ? cmdTerrMasts(o).map((m) => (cmdTerrOurs(g, m) ? 1 : 0)).join('') : ''].join('|');
@@ -484,17 +487,18 @@ function wmMake(g, A, zz) {
   if (o.goal === 'line' || o.goal === 'front' || o.goal === 'adv') {
     const F = wmFits(o.fit) || (o.goal === 'adv' ? null : wmPlainFit(o.pts.length > 1 ? o.pts : [o.pts[0], o.pts[0]])), D = o.goal === 'adv' && o.ph !== 'line' ? wmFits(o.to) || wmPlainFit(o.pts) : null;
     const mid = (f) => { const p = f.parts[f.parts.length >> 1].pts, q = p[p.length >> 1]; return [q[0], q[1]]; };
-    if (D) { const s = F ? wmSide(D.parts, mid(F)) * -1 : wmSide(D.parts); G.dest = wmFront(D.parts, [], s, zz, true); }
-    if (F) G.front = wmFront(F.parts, F.gates, D ? wmSide(F.parts, mid(D)) : wmSide(F.parts), zz, false);
+    if (D) { const s = F && ugSame(mid(F)[1], mid(D)[1]) ? wmSide(D.parts, mid(F)) * -1 : wmSide(D.parts); G.dest = wmFront(D.parts, [], s, zz, true); }
+    if (F) G.front = wmFront(F.parts, F.gates, wmSide(F.parts), zz, false);
     if (back) home();
     else if (D) {
       const L = (o.lanes || []).filter((l) => l && l.length > 1), lanes = L.length ? L : F || o.m || A.k ? [[F ? mid(F).map(Math.floor) : at, mid(D).map(Math.floor)]] : [];
       const lw = clamp((G.dest ? G.dest.len : 12) / lanes.length * 0.55, 1.1, WARMAP.wide[1]);
       // (each from the line it stands on to the line ahead, neither of them under it: the ways behind are walked already)
+      const F1 = G.front && wmIn(G.front) ? G.front : null, D1 = G.dest && wmIn(G.dest) ? G.dest : null; // (one of them down in a cave, or above it: to the opening, or from it)
       lanes.forEach((l) => {
-        const e = l[l.length - 1], C = wmBetween(wmWay(l[0], l.slice(1, -1), e[0] + 0.5, e[1] + 0.5), G.front, G.dest, lw * 0.8), B = C ? wmBranch(C, G.arrows) : null; if (!B) return;
-        const free = B.len - (B === C ? lw * 0.8 + wmGap(zz) * 2 : 0); if (free < 2) return; // (its length between the two lines)
-        G.arrows.push({ C: wmRoomy(B), w: Math.min(lw, free * (B === C ? 0.4 : 0.3)), lane: 1, off: B !== C, from: B === C ? G.front : null, to: G.dest, gap: wmGap(zz) });
+        const e = l[l.length - 1], C = wmBetween(wmWay(l[0], l.slice(1, -1), e[0] + 0.5, e[1] + 0.5), F1, D1, lw * 0.8), B = C ? wmBranch(C, G.arrows) : null; if (!B) return;
+        const free = B.len - (B === C && F1 ? lw * 0.8 + wmGap(zz) * 2 : 0); if (free < 2) return; // (its length between the two lines)
+        G.arrows.push({ C: wmRoomy(B), w: Math.min(lw, free * (B === C ? 0.4 : 0.3)), lane: 1, off: B !== C, from: B === C ? F1 : null, to: D1, gap: wmGap(zz) });
       });
       G.arrows = wmRoom(G.arrows);
     } else if (G.front) { // (on its way to a line it isn't at yet)
@@ -523,7 +527,7 @@ function wmMake(g, A, zz) {
   const going = o.ph === 'go' || o.ph === 'strike', far = o.m && A.k ? Math.hypot(A.wx - o.m[0] - 0.5, A.wy - o.m[1] - 0.5) : 99;
   let start = o.m || at;
   if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(way).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
-  const C = wmLoops(wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15), 1.1); if (C.len > 2.4) G.arrows.push({ C: wmRoomy(C), w, main: 1, at: start === at ? null : [o.m[0] + 0.5, o.m[1] + 0.5] }); // (right at it: no arrow, the target says it)
+  const C = wmLoops(wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15), 1.1); if (C.len > 2.4 && o.say !== 'noway') G.arrows.push({ C: wmRoomy(C), w, main: 1, at: start === at ? null : [o.m[0] + 0.5, o.m[1] + 0.5] }); // (right at it, or no way there: no arrow, the target says it)
   if (o.m) G.ring = [o.m[0] + 0.5, o.m[1] + 0.5, 1.7];
   return G;
 }
@@ -855,7 +859,7 @@ function warmapGround(ctx, ox, oy, z) {
   if (typeof natureTiltAt === 'function' && natureTiltAt(z)) { view[0] -= 20; view[1] -= 20; view[2] += 20; view[3] += 20; }
   ctx.save(); ctx.translate(ox, oy); ctx.scale(z, z);
   if (WM.on || pick) {
-    const gs = agList(ME).filter((g) => cmdOn(g) && WM.g.get(g.id) && WM.g.get(g.id).geo && !(pick && pick.g === g.id)).sort((a, b) => (WM.g.get(a.id).sel ? 1 : 0) - (WM.g.get(b.id).sel ? 1 : 0) || a.id - b.id);
+    const gs = agList(ME).filter((g) => cmdOn(g) && WM.g.get(g.id) && WM.g.get(g.id).geo && !(pick && pick.g === g.id)).sort((a, b) => (WM.g.get(a.id).sel ? 1 : 0) - (WM.g.get(b.id).sel ? 1 : 0) || (WM.g.get(a.id).gather ? 1 : 0) - (WM.g.get(b.id).gather ? 1 : 0) || a.id - b.id); // (an outline over a filled arrow: down one road both can be followed)
     // (the arrows of all first, then the lines they stand on: no arrow, of whichever army, hides a line)
     if (WM.on) for (const lines of [0, 1]) for (const g of gs) {
       const A = WM.g.get(g.id), al = A.str * (g.paused ? 0.6 : 1) * (pick && WM.pick && WM.pick.with === g.id ? 0.35 : 1); // (one whose line is being shared: faint, under the line they will have together)
@@ -874,6 +878,7 @@ function warmapGround(ctx, ox, oy, z) {
 
 /** The arrows to line D (wmFront) from line `fit`, or from an army round `m`: side by side, one for every nine tiles or so. */
 function wmAbreast(D, fit, m, w) {
+  if (fit && !wmIn(fit)) fit = null; const D1 = wmIn(D) ? D : null;
   const k = clamp(Math.round(D.len / 9), 1, 4), open = D.parts.filter((p) => p.open), all = open.reduce((s, p) => s + p.C.len, 0) || 1, out = [], from = fit ? fit.parts.filter((p) => p.open).map((p) => wmAt(p.C, p.C.len / 2)) : [];
   for (const i of [...Array(open.length ? k : 0).keys()].sort((a, b) => Math.abs(a - (k - 1) / 2) - Math.abs(b - (k - 1) / 2) || a - b)) { // (the middle one first: the rest branch off it)
     let s = ((i + 0.5) / k) * all, p = open[0]; for (const q of open) { p = q; if (s <= q.C.len) break; s -= q.C.len; }
@@ -881,7 +886,7 @@ function wmAbreast(D, fit, m, w) {
     let a = null, ad = Infinity; for (const q of from) { const f = dist2(q[0], q[1], e[0], e[1]); if (f < ad) { ad = f; a = q; } }
     if (!a) a = d < 3 ? m : [m[0] + ((v[0] - u[0]) / l) * gap, m[1] + ((v[1] - u[1]) / l) * gap];
     let t = [Math.floor(a[0]), Math.floor(a[1])]; if (!inMap(t[0], t[1]) || !walkable(tIdx(t[0], t[1]))) t = agSpot(t[0], t[1]) || [Math.floor(m[0]), Math.floor(m[1])];
-    const C = wmBetween(wmWay(t, [], e[0], e[1]), fit, D, w), B = C ? wmBranch(C, out) : null, free = B ? B.len - (fit && B === C ? w + wmGap(D.zz) * 2 : 0) : 0; if (free > 2) out.push({ C: B, w: Math.min(clamp((D.len / k) * 0.42, 1, w), free * (B === C ? 0.4 : 0.3)), lane: 1, off: B !== C, from: fit && B === C ? fit : null, to: D, gap: wmGap(D.zz) });
+    const C = wmBetween(wmWay(t, [], e[0], e[1]), fit, D1, w), B = C ? wmBranch(C, out) : null, free = B ? B.len - (fit && B === C ? w + wmGap(D.zz) * 2 : 0) : 0; if (free > 2) out.push({ C: B, w: Math.min(clamp((D.len / k) * 0.42, 1, w), free * (B === C ? 0.4 : 0.3)), lane: 1, off: B !== C, from: fit && B === C ? fit : null, to: D1, gap: wmGap(D.zz) });
   }
   return wmRoom(out);
 }
@@ -946,7 +951,7 @@ function wmPickMake(P, h, zz) {
   G.say = (P.cmd === 'adv' ? 'push to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
   if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = 'Done: this front. A click: your own line'; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
   if (P.cmd === 'adv') {
-    const m = [Q.x, Q.y], D = wmFront(F.parts, [], -wmSide(F.parts, m), zz, true); G.dest = D;
+    const m = [Q.x, Q.y], D = wmFront(F.parts, [], ugSame(m[1], F.parts[0].pts[0][1]) ? -wmSide(F.parts, m) : wmSide(F.parts), zz, true); G.dest = D;
     if (D && Q.k) { const L = Q.g && wmFits(Q.g.ord.fit); for (const a of wmAbreast(D, L && wmFront(L.parts, [], wmSide(L.parts, D.mid), zz), m, w)) G.arrows.push(a); }
   } else G.front = wmFront(F.parts, F.gates, wmSide(F.parts), zz, false);
   return G;
@@ -988,8 +993,9 @@ function wmUi() {
 function wmSpots(A) {
   const G = A.geo, out = [];
   const arrow = G.arrows.find((a) => a.main) || G.arrows[0];
-  if (G.front && !(G.dest && arrow)) { // (behind the parts it holds, the middle ones first; further back where its robots stand)
-    const P = G.front.parts.filter((p) => p.open), at = (P.length ? P : G.front.parts).map((p) => wmAt(p.C, p.C.len / 2)), sd = G.front.side, mid = at[at.length >> 1];
+  const F = arrow && G.dest ? null : G.front && wmIn(G.front) ? G.front : G.dest && wmIn(G.dest) ? G.dest : null; // (its front above, the line to reach down in a cave: by the one in view)
+  if (F) { // (behind the parts it holds, the middle ones first; further back where its robots stand)
+    const P = F.parts.filter((p) => p.open), at = (P.length ? P : F.parts).map((p) => wmAt(p.C, p.C.len / 2)), sd = F.side, mid = at[at.length >> 1];
     at.sort((a, b) => dist2(a[0], a[1], mid[0], mid[1]) - dist2(b[0], b[1], mid[0], mid[1]));
     for (const m of at.slice(0, 4)) for (const d of [1.5, 3, 4.6]) out.push([m[0], m[1], m[3] * sd, -m[2] * sd, d]);
     // (off its two ends, beside the line; further back; in front of it)
@@ -1000,7 +1006,7 @@ function wmSpots(A) {
   if (arrow && arrow.sh) { const H = arrow.sh; for (const f of [0.45, 0.62, 0.28, 0.12, 0.8]) { const s = H.t0 + (H.L - H.t0) * f, m = wmAt(H.K, s), h = H.hw(Math.min(s, H.head)) + 0.2, up = m[2] > 0 ? 1 : -1; for (const c of [0.8, 1]) out.push([m[0], m[1], m[3] * up, -m[2] * up, h, c], [m[0], m[1], -m[3] * up, m[2] * up, h, c]); } }
   if (G.fort) out.push([G.fort[0], G.fort[1], 0, 1, G.fort[2] + 0.5], [G.fort[0], G.fort[1], 0, -1, G.fort[2] + 0.5]);
   if (G.ring && !arrow) out.push([G.ring[0], G.ring[1], 0, 1, G.ring[2]], [G.ring[0], G.ring[1], 0, -1, G.ring[2]]);
-  out.push([A.x, A.y, 0, 1, 1.8], [A.x, A.y, 0, -1, 1.8]);
+  if (!out.length || ugRow(A.y) === ugOn()) out.push([A.x, A.y, 0, 1, 1.8], [A.x, A.y, 0, -1, 1.8]);
   return out;
 }
 /** The points of army A's drawing its label keeps off (tiles, about `gap` apart): [x, y, ...]. */
