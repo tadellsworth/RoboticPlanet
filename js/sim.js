@@ -2643,6 +2643,14 @@ function walkField(p, t, budget) {
   }
   return f;
 }
+/**
+ * Whose Workers take jobs across the water, on ground with no charger but a ferry or an Airship line home (walkPick). S.farWork, set as a
+ * game begins (newGame) and kept in its saves and recordings: 1 the sides people play, 2 every side; none (a game begun before
+ * Dec 23 2026) nobody's. Who plays a side is P.ai, the game's own: a person's side is the computer's while they are gone (mpSetAI, the
+ * same turn on every device) and theirs again once back, one shared by several people only when all of them are gone, and a computer
+ * ally's is always the computer's. FAR_WORK is what new games get: 2 once the rivals' bench says they play no worse with it.
+ */
+function farWorks(p) { return S.farWork === 2 || (S.farWork === 1 && !S.players[p].ai); }
 let _walkBack = { S: null, tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { S: null, tick: -1, goal: -1 }; // (this tick's only: S and the tick)
 function walkPick(p, idle, ks, goal, budget) {
   const lineBest = (ok) => {
@@ -2675,12 +2683,17 @@ function walkPick(p, idle, ks, goal, budget) {
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
   }
-  // None on the job's own ground, only across the water (a ferry line joins the two, S.zone): the way to one is by that ferry, so
-  // the walk on is to the Port it calls at. (Only where an Outpost goes up by a held mast, S.terr.post: until Dec 23 2026 the
-  // Workers a Ferry had put down beside its site were turned away, all of them, and nobody mended it once it stood.)
-  if (S.terr && S.terr.post && chargers.size) {
+  // None on the job's own ground, only where a ferry or an Airship line leads (it joins the two, S.zone): the way to one is by that
+  // ride, so the walk on is to the Port or Mast it calls at. (S.farWork, FAR_WORK: until Dec 23 2026 everyone over there was turned
+  // away, too far from the chargers at home. The four Workers who had founded a Port neither mended it nor built its Fuel Station,
+  // for the line it opened with. S.terr.post had the ferries' half of this first, for every side.)
+  const far = farWorks(p);
+  if (chargers.size && (far || (S.terr && S.terr.post)) && (ferryLines().size || airLines().size)) {
     const Z = walkZones(), z = Z[goal];
-    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].port && Z[tIdx(b.x, b.y)] === z && ferryLink(tIdx(b.x, b.y)) >= 0) chargers.add(tIdx(b.x, b.y));
+    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) {
+      const t = tIdx(b.x, b.y);
+      if (!b.dead && b.owner === p && b.built && Z[t] === z && (ferryLink(t) >= 0 || (far && airLink(t) >= 0))) chargers.add(t);
+    }
   }
   // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
   // walkField. The same answer as the search below would come to, without it.)
@@ -5793,7 +5806,7 @@ function graderDispatch(p) {
     if (u.path) steps = Math.max(steps, u.path.length - (u.pi || 0));
     const back = graderBack(u, best), work = (best.buildTime || BDEFS[best.type].buildTime) * (1 - best.progress);
     const need = graderNeed(u, steps, work) + back;
-    if (bat - BATTERY.critical >= need || !canTopUp(u) || P.ai) { u.task.back = Math.ceil(back); continue; } // (headBack: it leaves for a charge with enough to get there)
+    if (bat - BATTERY.critical >= need || !canTopUp(u) || P.ai) { u.task.back = Math.min(100, Math.ceil(back)); continue; } // (headBack: it leaves for a charge with enough to get there)
     cancelTask(u); best.builder = 0;
     if (full && bat >= 90) { best.tfNo = S.time + 60; best.walkFar = 1; } // (too far to get there, work and get back even on a full charge)
     else if (!u.inside) goCharge(u);
@@ -18166,7 +18179,7 @@ function orderBoardCarrier(owner, ids, c) {
     c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = 0; c.path = null;
   } else { R.ph = 'meet'; R.px = pt % S.W; R.py = (pt / S.W) | 0; R.tl = 0; R.t0 = S.time; c.tripAt = 0; c.path = null; }
   for (const u of take) {
-    R.us.push(u.id);
+    if (!R.us.includes(u.id)) R.us.push(u.id); // (called again while on its way: once is enough)
     if (isArmy(u)) { readyForOrder(u); u.task = { type: 'carry', ride: R.id, keep: null }; continue; }
     cancelTask(u); exitBuilding(u); u.recycleTo = 0; u.failGoal = -1; u.failUntil = 0; // (a Worker: off its job, free once let out)
     u.tcr = R.id;
@@ -23659,7 +23672,8 @@ function murmurNightfall(n) {
     const goals = murmurGoals(b, murmurBy(C.branches, n));
     for (let g = 0; g < goals.length; g++) {
       const share = Math.floor(budget / goals.length) + (g < budget % goals.length ? 1 : 0);
-      if (share > 0) b.br.push({ h: murmurFrom(k, goals[g]), g: goals[g], k: share });
+      const h = share > 0 ? murmurFrom(k, goals[g]) : -1;
+      if (h >= 0) b.br.push({ h, g: goals[g], k: share }); // (none left to set out from, an Atmosphere Engine having withered them all: atmosWither)
     }
     b.tunAcc = 0; b.tunRate = budget / 120; // (dug in the first two minutes of the night)
     b.exitsDue = deepExitsDue(b, n, C); // (the Deep's mound, nearer death: more: DEEP_SURGES)
