@@ -15792,6 +15792,14 @@ function cmdWhere(G, x, y) {
 }
 /** Would an enemy at tile t go round the end of line G rather than over it? */
 function cmdRound(G, t) { return !!G.way && G.way[t] !== 65535 && G.way[t] <= G.come[t] + G.lo; }
+/** Is enemy robot v, at tile t, coming: in a fight, or walking to somewhere nearer to what stands behind line G? (One who only stands about out there draws nobody off the line.) */
+function cmdComes(G, v, t) {
+  if (v.fight) return true;
+  const p = v.path; if (!p || v.pi >= p.length) return false;
+  if (!G.way || G.way[t] === 65535) return true;
+  let k = p.length - 1; while (k > v.pi && G.way[p[k]] === 65535) k--;
+  return G.way[p[k]] + 15 < G.way[t];
+}
 /**
  * Where robots `us` get in the way of an enemy at tile t who is past line G or going round its end: the first tile on his way
  * to what he comes for where most of them are before him; where they stand, if that is on it; him, once he is near.
@@ -16135,12 +16143,18 @@ function cmdLine(g, r, us) {
     return M;
   }
   // The attacks coming: enemy robots within CMD.hold.see tiles of the line by the way they walk (CMD.hold.chase of it on our side: those who slipped through), by where they will come over.
-  const seen = [], W = S.W;
+  const seen = [], far = [], W = S.W;
   for (const v of S.bots) {
     if (!cmdFoe(g.owner, v)) continue;
     const t = tIdx(clamp(Math.floor(v.x), 0, W - 1), clamp(Math.floor(v.y), 0, S.H - 1)), a = G.out[t], b = G.in[t], past = b < a;
-    const round = !past && a > H.met * 5 && cmdRound(G, t); // (he goes round the end of it)
+    const round = !past && a > H.met * 5 && cmdRound(G, t); // (his way is round the end of it)
     if (past ? b > H.chase * 5 : a > H.see * 5 && !(round && G.way[t] <= H.see * 5)) continue;
+    far.push({ v, t, a, b, past, round, on: past || round ? cmdComes(G, v, t) : false });
+  }
+  const isOn = (e) => e.on || far.some((q) => q.on && dist2(q.v.x, q.v.y, e.v.x, e.v.y) <= sq(CMD.band)); // (or one he is with)
+  for (const { v, t, a, b, past, round: way, on } of far) {
+    const round = way && isOn({ v, on });
+    if (past ? b > H.idle * 5 && !isOn({ v, on }) : a > H.see * 5 && !round) continue;
     let k = past ? -1 : a <= H.met * 5 ? G.by[t] : G.over[t]; if (k < 0) k = cmdOpenBy(G, Math.floor(clamp(cmdAlongOf(G, v.x, v.y), 0, G.st.length - 1)));
     seen.push({ v, t, d: past ? -b / 5 : a === 65535 ? H.see : a / 5, k, round });
   }

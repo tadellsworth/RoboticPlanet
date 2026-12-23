@@ -6,7 +6,7 @@
 //  2. The fit on real maps (lakes, cliffs, lava, rivers, a sea map, Ithaca I): closed parts really can't be crossed, open ones can,
 //     the parts hang together, and it never strays far from what was drawn.
 //  3. Where robots stand: none along closed ground, round the near end of a way in, long guns behind, off roads and sites.
-//  4. An attack at one way in: enough go there, never all, and they go back.
+//  4. An attack at one way in: enough go there, never all, and they go back. Enemies who only stand about draw nobody off it.
 //  5. Defend a front: on the border, facing the enemy; it moves when the land is won, not at once, not in a fight, not away
 //     to nothing when the border breaks; with no border there, across the way between the bases; on Territories maps.
 //  6. Several armies on a line: side by side in the order they stand, no gap and none doubled; one leaving, falling back or
@@ -128,6 +128,13 @@ if (want(3)) {
   check(`an attack through one: ${r.most} go to meet it, never all, the other is not left empty (${r.left})`, r.dead && /^Meeting an attack/.test(r.met) && r.most >= 10 && r.most < 20 && r.left >= 1, r);
   check(`it is stopped at the pass (${r.past} of 7 got a few tiles past it; ${r.lost} of ours lost); they go back to their places`, r.past <= 2 && r.stood && r.lost <= 3 && r.after === 'Holding the line' && r.off <= 4, r);
   check('it remembers where the attack came', r.hi && r.hi.length === 1 && Math.abs(r.hi[0][0] - 13) <= 2, r.hi);
+  // (enemies who only stand about off the open end of a line draw nobody off it; once they come round it they are met on their way)
+  r = run(mk(), `flat(); const O = addBuilding(0, 'outpost', 20, 50, true); O.stock.ammo = 400; ready(); const us = put(0, 14, 17, 44, MIX), id = ord('cmdSet', 0, ids(us), 'line', [[10, 40], [24, 40]], 0, 1), g = agById(id), o = { far: [], met: [] }; sec(30);
+    const off = () => Math.max(...live(us).map((u) => Math.max(0, 10 - u.x, u.x - 25, 38 - u.y, u.y - 46)));
+    for (const [x, y] of [[36, 47], [37, 36]]) { const en = put(1, 8, x, y), eg = applyOrder(1, 'agNew', [ids(en)]); let m = 0; sec(30, () => { m = Math.max(m, off()); return false; }); o.far.push(Math.round(m * 10) / 10);
+      applyOrder(1, 'agOrder', [eg, 'attack', [[20, 51]]]); o.met.push([sec(90, () => !live(en).length), live(us).length, O.dead ? 0 : 1, live(en).length]); for (const u of live(en)) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); for (const u of live(us)) u.hp = u.maxHp; sec(25); }
+    return o;`);
+  check(`enemies standing off the end of a line draw nobody off it (${r.far.join(' and ')} tiles); coming round it they are met`, r.far.every((d) => d <= 2) && r.met.every((m) => m[0] && m[2]), r);
 }
 
 // 5. Defend a front.
