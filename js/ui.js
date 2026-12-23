@@ -3059,6 +3059,7 @@ const SHIFT_KEYS = {
   t: { group: 'paths', label: 'Toggle Goods flow', run: () => togglePathsMap('goods', R.goodsMap) },
   l: { group: 'paths', label: 'Toggle Rail network map: which stations your track joins', run: () => togglePathsMap('rail', R.railMap) },
   r: { group: 'army', label: 'Terrain routes: click the map for the way on foot from your base to there', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
+  q: { group: 'army', label: 'Orders on the map: show or hide what your commanders are doing', run: () => warmapToggle(), when: () => typeof warmapToggle === 'function' && !!S && !UI.watch },
   o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },

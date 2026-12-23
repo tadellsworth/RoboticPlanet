@@ -5372,3 +5372,12 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
   body.mm-world .mm-spot { width: 18px; height: 18px; }
   body.mm-world .mm-green { right: 100px; }
 }
+
+/* The ORDERS tag on the minimap (js/warmap.js, Shift+Q): your commanders' orders on the map, shown or hidden. */
+.mm-orders { position: absolute; right: 3px; bottom: 27px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
+  color: #ffd98a; background: rgba(14, 11, 6, 0.8); border: 1px solid rgba(255, 207, 74, 0.45); border-radius: 3px; cursor: pointer; }
+.mm-orders:hover { border-color: rgba(255, 207, 74, 0.9); }
+.mm-orders.on { color: #0b0c10; background: #ffcf4a; border-color: #ffcf4a; }
+body.deck .mm-orders { right: 9px; bottom: 30px; }
+body.photo .mm-orders { display: none; }
+@media (pointer: coarse) { .mm-orders { bottom: 33px; padding: 5px 7px; font-size: 11px; } }

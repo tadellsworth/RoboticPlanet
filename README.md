@@ -4670,7 +4670,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     here** on it adds the recruits to the commander's group.
   - *Interface* (end of `js/fronts.js`): Assign a commander (on a front: whom it takes, with the robots stationed in
     a Barracks, Outpost or Keep offered by kind of building, one staying in each: `cmdFrontTakes`), the picks on the map, its
-    part of the group's panel, the line or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
+    part of the group's panel. `CMD_SAYS` is what the card says.
+  - *Orders on the map* (`js/warmap.js`, display only; its header explains the picture): every commander's order drawn
+    on the ground in its army's colour, under the buildings and robots (`warmapGround`, from `render()`), its label, the
+    counts at the ways through and the territories' numbers over them (`warmapTop`), the same small on the minimap
+    (`warmapMini`), and the order being given following the mouse (`wmPickMake`, from `UI.agPick`). `wmMake` turns `g.ord`
+    into shapes in tiles (`Path2D`), made again only when `wmKey`, the zoom step or a front changes; an arrow's body
+    also as its tail follows the army. `wmLook` looks at the armies 5 times a second: moving, fighting, how many
+    robots at each way through, where they meet the enemy. The marks run on their own clock (`WM.t`), which rests while paused, on
+    Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
+    or the minimap's **ORDERS** hides them all (`botfall.orders`).
   - Tests: `commander-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -7098,7 +7107,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Shift+X** Highlight a resource (`js/reshl.js`), **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Shift+X** Highlight a resource (`js/reshl.js`), **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **Shift+Q** your commanders' orders on the map, shown or hidden (`js/warmap.js`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**

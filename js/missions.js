@@ -2629,6 +2629,7 @@ const MISSIONS = [
       'Out in the field your army splits into <b>fronts</b> on its own, one toward each rival: <kbd>F</kbd> picks the front you\'re looking at, <kbd>F</kbd> then <kbd>1</kbd>–<kbd>4</kbd> a front by its number, <kbd>F</kbd> twice every warbot.',
       'A <b>commander</b> can run a group or a front for you: it <b>holds a line</b> you draw, <b>pushes</b> to take what you pick, or <b>harasses</b> a colony with quick raids. <b>Assign a commander</b> is in a group\'s panel and on a front card\'s right-click menu.',
       'Short of robots, a commander asks: <b>Send</b> or <b>Ignore</b>, on its message and under its card. Send takes from the Reserve first, then from a quiet group.',
+      'Each commander\'s order is drawn on the map in its army\'s colour: a line with teeth where it holds, a broad arrow where it is going. <b>Shift+Q</b> hides and shows them.',
       'A <b>Refit Works</b> (Defend tab) refits one kind of robot at a time, Mk II and up: every one you have, and every one built after.',
     ],
     // (refit: the Refit Works, which missions otherwise leave out: refitOn. Free play has it only with Upgrades on Full.)
