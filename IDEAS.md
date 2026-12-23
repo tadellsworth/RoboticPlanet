@@ -1300,7 +1300,9 @@ Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to 
 - A signature unit only one faction can build, if the owner wants one.
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).
-- A rival that weighs what you opened when it picks its own.
+- **Built Dec 23 2026: rivals that react to the orders you open** (their picks, truce terms, the Warden's walls, Contract Crews,
+  the ground that pays: CONTINGENCY.md, *Rivals that react*). Their report and truce lines are new text: the owner may want
+  to rewrite them. Left out after measuring: everyone rushing a side with Pathfinder Codes (TYRIAN fell to 22.9% of campaigns).
 
 ## Polish rounds 1 to 3 (built Nov 21 2026)
 

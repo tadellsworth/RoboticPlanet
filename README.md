@@ -283,14 +283,16 @@ how goods move.
   milestone, what it counts, when each called order was last used), made the first time it's asked for, so a campaign
   from before the factions loads and has its past orders open. `contOrdersTurn` (from `contBeginTurn`) looks for
   milestones, opens orders and has the rivals pick (`contAiPicks`; they call theirs in `contAiOrders`), and writes the
-  report's "Sealed orders" part. `contPathBy` and `contRoutes` say how far a group can go (a step, Through Road, Silent
-  Running, The Grand Trunk) and `contOrder` holds a path to them; `contOrderUse` calls one with a button. In auto-resolve
+  report's "Sealed orders" part. The rivals answer what the others opened a year or more ago (`CONT_ANSWER`, `contHeardOf`;
+  CONTINGENCY.md, Rivals that react): their picks, `contTruceAnswer`, `contWardenWalls`, `contOddsAgainst` (`wary`) and
+  `contOrderLoss`; a log line cites an order as `{0:siege}` (`contCite`), and each reader's report names it (`contWhose`).
+  `contPathBy` and `contRoutes` say how far a group can go (a step, Through Road, Silent Running, The Grand Trunk) and `contOrder` holds a path to them; `contOrderUse` calls one with a button. In auto-resolve
   they count through `contOrderBots` and `contOrderMul` (`CONT_ODDS`). In a battle `contKit` lands what they bring, the
   relay convoy comes in from `contBattleCheck` (`contConvoy`), a hired crew is a card (`crew`), and prices and paces go
   through `contFx(k, colony)` in js/world.js, which asks `contEffect` in a Contingency battle and is 1 in every other
   game: road, bridge, tunnel and viaduct prices take the colony that pays. The seats' callsigns, orders and convoys are
   in `S.contingency` (`cs`, `ord`, `convoy`; `checkSave`). The panel (`cgFile`, `cgFileAct`) opens by itself once a year
-  while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, battles, balance; with
+  while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, reacts, battles, balance, picks; with
   a campaign and a battle saved by the version before, in `tools/fixtures`).
   **Several people on one globe** (CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
   four) gives the first sides to people; the run then has `run.mp` (`names`, `teams`; `me`, this device's side, for the
@@ -7932,8 +7934,8 @@ tools/atlas/              make.py remakes Ithaca I step by step: its land (shape
                           land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js)
 tools/contingency-atlas-test.js Contingency's territories, borders and crossings are what they always were; markers and taps
                           land on the right territory (Node)
-tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |
-                          balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
+tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules |
+                          reacts | battle | balance | picks: each alone, side by side), and saves from before them (tools/fixtures) (Node)
 tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in

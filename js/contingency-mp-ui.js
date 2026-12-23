@@ -517,7 +517,8 @@ function cgmDealBtn(r) {
   if (open(r, G.me)) return `<button type="button" class="btn small primary" data-x="m-deal" data-r="${r}">Answer their offer</button>`;
   if (mine) return `<button type="button" class="btn small" data-x="m-unask" data-r="${r}" data-kind="${mine.kind}">Offered: take it back</button>`;
   if (kind) return `<button type="button" class="btn small" data-x="m-ask" data-r="${r}" data-kind="${kind}">Offer ${kind === 'truce' ? 'a truce' : 'an alliance'}</button>`;
-  return contFriends(G.base, G.me, r) ? '' : '<small class="cgm-nobody">Away: nobody to answer an offer</small>';
+  if (contFriends(G.base, G.me, r)) return '';
+  return `<small class="cgm-nobody">${cgmDealWhy(G.base, G.me, r, 'truce') === 'win' ? 'Transmitting: no truce until it is settled' : 'Away: nobody to answer an offer'}</small>`;
 }
 /** Another person's offer (a cgSheet). */
 function cgmDealSheet() {

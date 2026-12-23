@@ -71,9 +71,13 @@ const CGM_ACTS = {
 function cgmOwn(O, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(O, k); }
 function cgmCopy(x) { return JSON.parse(JSON.stringify(x)); }
 
-/** The code and the numbers that make a year, as text: part of the game's version (gameVersion, js/net.js), as every device works its years out itself. */
+/**
+ * The code and the numbers that make a year, as text: part of the game's version (gameVersion, js/net.js), as every device
+ * works its years out itself. All of Contingency's functions, by name, so that none can be left out.
+ */
 function cgmVersion() {
-  return [contNewRun, contEndTurn, contMoves, contAiPlan, contAutoResolve, contOrder, contBuyGroup, contAim, contOrderUse, contIncome, contSum, contBattleSetup, typeof contBattleOptions === 'function' ? contBattleOptions : 0, cgmDo, cgmStep, cgmVerdict, cgmGiveUp, cgmYear, cgmReplay].map(String).join('|') + JSON.stringify([CONT, CONT_CALLSIGNS, CONT_CARDS, CONT_REFITS, CONT_ORDERS, CONT_FX, CONT_MEGA]);
+  const all = Object.getOwnPropertyNames(globalThis).filter((n) => /^(cont|cgm)[A-Z]/.test(n) && typeof globalThis[n] === 'function').sort();
+  return all.map((n) => String(globalThis[n])).join('|') + JSON.stringify([CONT, CONT_PACE, CONT_CALLSIGNS, CONT_CARDS, CONT_REFITS, CONT_EVENTS, CONT_FACTIONS, CONT_ORDERS, CONT_ORDER_AT, CONT_FX, CONT_ODDS, CONT_ANSWER, CONT_AI, CONT_MEGA]);
 }
 
 /* ------------------------------------------------------------------ a device in the room */
@@ -419,7 +423,9 @@ function cgmDealWhy(run, a, b, kind) {
   const A = run.sides[a], B = Number.isInteger(b) && run.sides[b], T = B && contTruce(run, a, b);
   if (!A || !B || a === b || !A.human || !B.human || !A.alive || !B.alive) return 'no';
   if (!contHere(run, a) || !contHere(run, b)) return 'away';
-  if (kind === 'truce') return contFriends(run, a, b) ? 'friends' : '';
+  if (kind === 'truce' && contFriends(run, a, b)) return 'friends';
+  if (A.streak >= 1 || B.streak >= 1) return 'win'; // (nobody wins from behind a deal: contTruceNotice)
+  if (kind === 'truce') return '';
   if (kind !== 'alliance' || run.mp.teams || contAllies(run, a).length || contAllies(run, b).length) return 'no';
   return T && !T.firm && T.left <= contPace(run).years ? '' : 'early';
 }
