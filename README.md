@@ -8821,6 +8821,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
+tools/boards-check.js     the leaderboards' check (their best games played again), and the owner's list, remove and keep off: boards.yml runs it
 tools/ocean-test.js       The Gray Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
 tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mushrooms, cutting and falling, trunks, fire, rivals, the mission, saves (the same way)
@@ -9405,6 +9406,32 @@ browser, which always sends it on these cross-site calls) or another site's gets
 a Google ID token or session token can't be used from anywhere but the game. Tests: `node relay/test/accounts.test.mjs` (with a
 key pair made in the test standing in for Google's).
 
+**Leaderboards.** The relay keeps the best times on the Daily and the Weekly Planet of signed-in players who join
+(`relay/src/leaders.js`, whose header has the exact contract, what is kept, and how a time is judged). `GET /leaders?b=d:2026-12-23,w:2026-12-21`
+(up to 4 boards; `top=1` for the menu, `me=<pid>` for your own place) reads them, for anyone; `POST /leaders/start` gives a
+try its stamp (the server's clock, signed; nothing about who plays); `POST /leaders/join`, `/me`, `/finish` and `/leave`
+need the account's session token. One SQLite-backed Durable Object for them all (`Leaders`, binding `LEADERS`, migration `v6`).
+*Kept of a player who joined* (privacy.html's words; the code keeps no more than they say): the name they picked, a scrambled
+form of their Google number (an HMAC with a key made and kept there), when they joined and last played for it; for each board
+their best time, when it came, the page's version, and, for the best ten, the game's orders. A board goes three weeks after it
+ends, a player's name after 400 days unused, all of it at once when they leave or delete their account. *What a time must be:*
+sent with a stamp that is that try's, not faster than the clock since it allows (2.55 game seconds in a real one, a minute and a
+half of slack), with the whole game's orders and a fingerprint a minute, from a version the site served when the try began
+(`build.txt`; the versions of the last days are remembered, as the site is published several times a day), with no Boosts, bans,
+painting or lowered level; one a person a board; at most 30 a person (counted in memory, never written) and 4,000 in all a day.
+A game saved and taken up again, by a newer version too, still counts: the recording says after which order and at which tick
+(`parts`). Army names a player types aren't in it. *Checked:* `.github/workflows/boards.yml` runs `tools/boards-check.js` every
+six hours: the best three of each board are played again from their orders by the game's own code of that version (each part by
+its own), and marked or set aside, which deletes the recording; the owner takes an entry off, or a player, by the same workflow's
+**Run workflow** (`list` there shows places, times and entry numbers, no names). **A new simulation file** goes in `MODULES` in
+`tools/boards-check.js`; `tools/lint.js` and its test say so when it's missing. The check needs the Actions secret
+`BOARDS_KEY` (any long random text; the top of `relay.yml`), handed to the relay by **Deploy multiplayer relay**; without it times
+stand unchecked. *Free plan:* about 7 Worker requests a player a day (four readings, a start or two, a finish), each board read from
+the object at most once a minute, about 9 rows written a win. *Either order:* an older page never asks; this page on a relay
+without boards (404), or with none in reach, shows nothing of them. *Taking it back:* delete the `LEADERS` binding alone in
+`relay/wrangler.toml` and deploy; the `v6` migration and the class must stay (that file says how). Tests: `node relay/test/leaders.test.mjs`,
+`node tools/boards-check-test.js`.
+
 *Owner's steps.* (1) Deploy: pushing this change to `relay/` runs **Deploy multiplayer relay** by itself (or run it from
 Actions, or `cd relay && npx wrangler deploy` with a Cloudflare login); the new `v4` migration (the `Accounts` class) goes
 with it, nothing else to set. Check: `https://<relay address>/` still says *Terrafall relay: ok*. (2) Try it on
@@ -9971,6 +9998,8 @@ node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the l
 node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)
 node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, dead lines, and what is written and kept
 node relay/test/accounts.test.mjs
+node relay/test/leaders.test.mjs  # the leaderboards: joining, times, places, what isn't taken (on relay/test/objects.mjs)
+node tools/boards-check-test.js   # their check: a recording played again, a false one set aside
 node tools/account-test.mjs
 node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google end to end (Google played locally)
 ```

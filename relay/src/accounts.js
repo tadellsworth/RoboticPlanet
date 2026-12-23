@@ -10,7 +10,8 @@
  *                                                                    → 200 { ok, rev, done: { key: rev },
  *                                                                        clash: { key: { v, t, rev } }, refused: { key: why } }
  *   POST   /account/signout  Authorization                          → 200 { ok: true } (this device's session ends)
- *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted)
+ *   DELETE /account          Authorization                          → 200 { ok: true } (everything kept is deleted, their
+ *                                                                        name and times on the leaderboards too: leaders.js)
  *   Any other answer is JSON { ok: false, why }: 401 { why: 'session' } (no session, or it ended: sign in again),
  *   400 { why: 'body' | 'token' | ... } (a bad request, or a Google token that didn't check: its why from google.js),
  *   413 { why: 'big' }, 429 { why: 'often' }, 403 { why: 'origin' }. OPTIONS answers the browser's CORS preflight.
@@ -116,6 +117,14 @@ export async function handleAccount(request, env, verify = verifyGoogleToken) {
     if (body == null) return reply(413, { ok: false, why: 'big' }, cors);
   }
   const since = Math.max(0, Math.floor(+url.searchParams.get('since') || 0));
+  // Their leaderboard name and times go with the account: first, so a failure leaves something to try again from.
+  if (op === 'forget' && env.LEADERS) {
+    const who = await store(m[1]).fetch('https://account/who', { method: 'POST', headers });
+    if (who.status !== 200) return pass(who);
+    let gone = false;
+    try { gone = (await env.LEADERS.get(env.LEADERS.idFromName('leaders')).fetch('https://leaders/leave', { method: 'POST', headers: { 'x-sub': m[1] }, body: '{}' })).status === 200; } catch (e) { /* not now */ }
+    if (!gone) return reply(503, { ok: false, why: 'store' }, cors);
+  }
   return pass(await store(m[1]).fetch(`https://account/${op}?since=${since}`, { method: 'POST', headers, body }));
 }
 
@@ -172,6 +181,7 @@ export class Accounts {
     }
     if (now - s.used > 3600e3) this.sql.exec('UPDATE sessions SET used = ? WHERE keyhash = ?', now, keyhash);
 
+    if (op === 'who') return answer(200, { ok: true }); // (leaders.js: is this session one of the account's?)
     if (op === 'signout') {
       this.sql.exec('DELETE FROM sessions WHERE keyhash = ?', keyhash);
       return answer(200, { ok: true });

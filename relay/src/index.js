@@ -59,7 +59,9 @@
  * sends ends up on every player's page. An address is a place (addr.js): of an IPv6 one, its /64.
  *
  * It also takes players' feedback: POST /feedback (see feedback.js), keeps cloud saves: /save (see saves.js), and keeps
- * signed-in players' settings, progress and saves with their Google account: /account (see accounts.js, google.js).
+ * signed-in players' settings, progress and saves with their Google account: /account (see accounts.js, google.js). And it
+ * keeps the leaderboards of the Daily and the Weekly Planet, for signed-in players who ask to be on them: /leaders (see
+ * leaders.js). A page that doesn't know them never asks; without the binding LEADERS that path isn't there at all.
  *
  * Sleeping rooms. A room takes its sockets with the WebSocket Hibernation API (ctx.acceptWebSocket), so Cloudflare can
  * put a quiet room to sleep (out of memory, its sockets still open, not billed) and wake it for the next message. What a
@@ -132,6 +134,7 @@ const AUTO_PING = '{"t":"ping"}', AUTO_PONG = '{"t":"pong"}'; // answered withou
 //   RL_FEEDBACK   3 feedback reports a minute (feedback.js's Gate then allows 5 an hour, 20 a day)
 //   RL_SIGNIN    10 sign-ins a minute
 //   RL_API      120 cloud save and account calls a minute (syncs, saves, loads)
+//   RL_LEADERS   60 leaderboard calls a minute (a page asks a few times an hour)
 // Without the bindings (the unit tests) nothing is limited here; the room's own limits below always apply.
 const MAX_SEATS_PER_IP = 2;   // seats in a public game one address may take (but the host's own; a private one's code lets in more)
 const MAX_SOCKETS_PER_IP = 6; // open sockets from one address in one room (four seats, plus ones still closing)
@@ -148,9 +151,10 @@ import { handleSaves, Saves } from './saves.js';
 import { handleAccount, Accounts } from './accounts.js';
 import { Board } from './board.js';
 import { Play } from './play.js';
+import { handleLeaders, Leaders } from './leaders.js';
 import { cleanText, badName } from './words.js';
 import { place as placeIn } from './addr.js';
-export { Gate, Saves, Accounts, Board };
+export { Gate, Saves, Accounts, Board, Leaders };
 
 /** Is this address within the binding's limit? (No binding, or the limiter failing: yes.) */
 async function allowed(limiter, key) {
@@ -203,6 +207,12 @@ export default {
       const signin = url.pathname.replace(/\/+$/, '') === '/account/signin';
       if (counted && !(await allowed(signin ? env.RL_SIGNIN : env.RL_API, ip))) return TOO_OFTEN();
       return handleAccount(request, env);
+    }
+    // Leaderboards: the Daily and the Weekly Planet's best times (see leaders.js). (An object that doesn't answer, the free
+    // day used up say: 503, and the page goes on without them.)
+    if (env.LEADERS && (url.pathname === '/leaders' || url.pathname.startsWith('/leaders/'))) {
+      if (counted && !(await allowed(env.RL_LEADERS, ip))) return TOO_OFTEN();
+      try { return await handleLeaders(request, env); } catch (e) { return LATER(); }
     }
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response('Terrafall relay: ok', { headers: { 'content-type': 'text/plain', 'access-control-allow-origin': '*' } });
