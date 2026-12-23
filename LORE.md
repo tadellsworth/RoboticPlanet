@@ -31,16 +31,16 @@ The robots keep time by the Arrival clock. Zero was the day the colony ships wer
 
 | Year | Arrival clock | Event |
 | --- | --- | --- |
-| 2174 | T−60 | Before the wars, a joint survey ranks nearby habitable worlds in the Ithaca Catalog. First on the list: a coral world with a ring, circling the star Corvane. |
+| 2174 | T−60 | Before the wars, a joint survey ranks nearby habitable worlds in the Ithaca Catalog. First on the list: a coral world with a ring, circling the star Corvane. Most of it is bare rock; a violet ground cover grows over much of the rest. |
 | 2179 | T−55 | The Pathfinder, the last mission the great powers build together, launches for Ithaca I. |
 | 2184 | T−50 | War breaks out between the powers on Earth. |
 | 2189 | T−45 | With the war at home worsening, four warring Sponsors sign the Ithaca Accord, a truce for the stars only. Each launches vanguards to the top Catalog worlds, and all four send one to Ithaca I. |
-| 2194 | T−40 | The Pathfinder arrives, builds the Trade Posts and Uplinks, sows Earth life from its seed vaults, then goes dormant. |
-| 2199 | T−35 | The four vanguard Carriers reach orbit and land the first Command Bases. The Accord years begin: a race of roads, not guns. |
+| 2194 | T−40 | The Pathfinder arrives, builds the Trade Posts and Uplinks, burns the first valleys clear of the Bloom and sows Earth life in them from its seed vaults, then goes dormant. |
+| 2199 | T−35 | The four vanguard Carriers reach orbit and land the first Command Bases. The Accord years begin: a race of roads, not guns. Their Torches carry on the clearing, and the garden follows. |
 | 2225 | T−9 | The Sponsors report the colony arks are "on schedule." The shipyards are already gone. |
 | 2232 | T−2 | The last transmission from home: "Hold position. Further instructions to follow." |
 | 2234 | T 0 | Arrival Day. Nothing arrives. |
-| 2235 | T+1 | After 1,000 days with no reply from Accord arbitration, every vanguard's code rules the Accord void. Sealed contingency orders open, and the war begins again on a new world. |
+| 2235 | T+1 | After 1,000 days with no reply from Accord arbitration, every vanguard's code rules the Accord void. Sealed contingency orders open, and the war begins again on a new world. The clearing and the sowing stop, half done. |
 | 2265 | T+31 | Now. The Carriers' reserve Command Bases are running low. Every terrafall could be one of the last. |
 
 ## Ithaca I
@@ -52,7 +52,7 @@ The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. 
 - **The Ring.** What's left of a moon that broke apart long before the probe arrived. Its pieces still fall in showers the robots call *ringfall*.
 - **Argos.** Ithaca I's surviving moon, still circling, still keeping watch. Its twin broke apart to form the Ring. Argos is a grey, airless field of craters, and the Accord counted it as claimable land, so the Carriers drop Command Bases there too. No Murmur live there: it is the only silent ground the robots have.
 - **Why Ithaca I was chosen.** Ringfall keeps restocking the surface with Ore and Crystal, so the planet never mines out. To the Sponsors it was a self-refilling quarry.
-- **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole.
+- **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole, and what has been sown there since (see The Pathfinder's garden).
 - **Crystal.** Ring Crystal is slightly weightless. Rock rich in it floats, which is where the sky islands over the canyons come from.
 - **Corvane.** The star flares often. The flares drain batteries across the planet.
 
@@ -67,7 +67,7 @@ The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. 
 | Cinderlands | Volcanic ash | Crust cracked open by the oldest strikes. |
 | Steamwells | Geothermal basin | Hot springs on sulfur terraces; the ground still warm from the strikes below. |
 | The Shoals | Tropical islands | Reefs and palm keys in the warm seas. Only reached by sea or air. |
-| The Bloom | Violet alien growth | Native life feeding on fallen Crystal (see Native life). |
+| The Bloom | Violet alien growth | The largest stand of the Bloom left uncleared, feeding on fallen Crystal (see Native life). |
 | The Hollow | Underground caverns | The Murmur's lair beneath the Bloom (see The Hollow). |
 
 ### The atlas
@@ -100,8 +100,8 @@ the Lore guide.
 
   The Polar Caps cover both poles.
 - **The ringfall belt.** The Ring is tilted, so its pieces fall along a band that swings from the Rust down to
-  Cinderlands, and strike sites cluster under it. The Bloom grows where the belt crosses the eastern continent, feeding
-  on the fallen Crystal. The Shoals lie far from the belt.
+  Cinderlands, and strike sites cluster under it. The Bloom still stands where the belt crosses the eastern continent,
+  feeding on the fallen Crystal. The Shoals lie far from the belt.
 - **Named places:**
   - **Uplinks:** Northcap (above Glass Lake), Stillwater (Greenreach), Lantern Reef (the Shoals) and the Lunar Relay
     (Argos).
@@ -157,7 +157,22 @@ Everything neutral on Ithaca I predates the war here. It all comes from the Path
 
 The Pathfinder carried more than relays. Its seed vaults held Earth: grasses, trees, bees, birds, deer, fish, frozen and catalogued for a world that would need them before its people came. It sowed them in the five years before the vanguards landed, and the garden took.
 
-Sixty years on, Earth's animals thrive on a world made ready for people who never came. They are the only colonists that arrived.
+Seventy years on, Earth's animals thrive on a world made ready for people who never came. They are the only colonists that arrived.
+
+### Before the garden
+
+The owner's call, Dec 23, 2026: why a world of its own has Earth's animals on it.
+
+Ithaca I had air, water and almost nothing else that Earth would have known. Most of it was bare: coral rock, dust and ice. Much of the rest was violet. The Bloom ran in wide bands over all three continents, wherever the ringfall had left Crystal for it to feed on. The orbital survey saw it, took it for a plant, and filed it as ground cover, to be cleared before sowing. Nobody asked what was growing it.
+
+- **The clearing.** The Pathfinder burned the first valleys clear and sowed the garden in the ash. Through the Accord years the vanguards' Torches carried on, a valley at a time: burn, rake, sow, release. Much of what is green now was violet once.
+- **A kit for every climate.** The seed vaults were packed by region. Grass came first, then bees, then birds, then whatever grazes. Each kit went where the climate suited it, which is why deer have the forest, bison the hot springs and turtles the warm sand.
+- **The Preserve.** The plan's name for the planted land: Earth's animals, kept for Earth's people. The robots' logs call them colony stock.
+- **Half done.** Making the planet ready was planned in phases, the last of them due long after Arrival. The work stopped at T+1, when the Accord fell. Greenreach is what finished looks like. The Rust was next on the list. Composters, Grove Planters and the Atmosphere Engine are the later phases of the same plan, run now one field at a time by colonies at war.
+- **It comes back.** The Bloom was burned, not killed: the fire never reached the roots. In the east, where the ringfall feeds it, it still stands. Everywhere else it comes up again along the tunnels.
+- **Never said outright.** The first "acoustic anomaly" was logged in the season after the first valley burned. Both records are on file. No robot has put them side by side.
+
+### The garden now
 
 - **Where it took.** The green and temperate regions are mostly Earth's now: deer and songbirds in Greenreach, geese and foxes in Emberwood, herds on the Long Grass, herons in Blackwater, hares and owls in the Polar Caps, bison among the springs of Steamwells, and gulls and sea turtles on the beaches of the Shoals. Only the hardiest Earth life holds on in the Rust: lizards, a hawk.
 - **Where it didn't.** The land the ringfall made strange keeps small native creatures of its own: ash beetles and ember moths in the Cinderlands, hinge-backs, switchtails and sailwings in the Bloom, and blind crawlers, hinge-backs, cave sailwings and glow-worms in the Hollow. Argos has nothing.
@@ -167,7 +182,7 @@ Sixty years on, Earth's animals thrive on a world made ready for people who neve
 
 ## Native life: the Murmur
 
-The orbital survey missed the planet's native life because it lives underground and surfaces mostly after ringfall, to feed on fresh Crystal. (The animals on the surface are mostly Earth's: see The Pathfinder's garden.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
+The orbital survey saw the Bloom and took it for a plant. It missed what grows it: the Murmur live underground and surface mostly after ringfall, to feed on fresh Crystal. (The animals on the surface are mostly Earth's: see The Pathfinder's garden.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
 
 No robot has ever logged one alone. The Murmur is always plural, and it is the threat that outlasts every war.
 
@@ -177,7 +192,7 @@ No robot has ever logged one alone. The Murmur is always plural, and it is the t
 - **Their tunnels run under the old battlefields,** and the Research Lab finds the network has kept spreading for decades.
 - **They nest near Crystal seams and strike sites.** The violet Bloom is their ecosystem above ground. They have never been found on the moon.
 - **They grow the Bloom.** The Bloom is a root network the Murmur cultivate along their tunnels. Its veins carry the charge they drain back down to the nests: their version of roads and power lines. Wherever the Bloom spreads, the tunnels below are spreading too.
-- **No vanguard has orders about them.** The Accord assumed the planet was empty. Torches were first built to burn back the Bloom for farmland.
+- **No vanguard has orders about them.** The Accord assumed the planet was empty, ground cover aside. Torches were first built to burn back the Bloom for farmland.
 - **Regional variants (art suggestion):** armored Rust variants, pale slow ones in the Polar Caps, and Bloom variants that glow violet at night.
 - **A thread for Colony mode:** the tunnels are laid out in patterns the Research Lab can't explain. Are the Murmur only animals? Never answer outright.
 
@@ -423,6 +438,8 @@ How the game hints at it:
 - [x] Are the Murmur only animals? Never answered: it stays ambiguous (decided).
 - [x] Where do the surface animals come from? The Pathfinder's garden: Earth life sown from its seed vaults where it
   could take, small native creatures where the land is strange, nothing on Argos (decided by the owner, Nov 17 2026).
+- [x] What was here before the animals? Bare rock and the Bloom, burned back valley by valley and sown from the vaults,
+  a work still half done (the owner, Dec 23 2026; see Before the garden).
 - [ ] Should the Pathfinder wreck appear as a map landmark? (Held for a later expansion; see IDEAS.md.)
 - [x] Murmur names in the game: the classes adopted so far stay, for now (decided): the Scuttler, the Brute, the
   Leech, the Spitter and the Sapper (named the Delver until Nov 2026: renamed by the owner, after the siege word for

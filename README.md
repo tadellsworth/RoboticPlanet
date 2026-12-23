@@ -5798,8 +5798,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   stands it down; art and other files that fail don't count, and if a slow load gets there after the 25 s the splash
   fades out as usual.
   **The Lore guide** (`#screen-lore`, `openLore`/`closeLore`/`initLore` in `js/ui.js`): the small **Lore** button in the
-  main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in eleven pages (Terrafall, The Arrival clock,
-  Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The Murmur, Accord standards, Your colony),
+  main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in twelve pages (Terrafall, The Arrival clock,
+  Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The garden, The Murmur, Accord standards, Your colony),
   in the archive's own voice: Earth's fate is never stated, only hinted (an unreviewed second reading of "terrafall",
   "no ark construction update on file after T−14", the *Wren*'s waystation last answering at T−2). It pages like the How
   to play, on the same code (`pagerInit`/`pagerShow`, `HELP_PAGER` and `LORE_PAGER`): it opens on its first page, which
