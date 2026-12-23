@@ -76,6 +76,8 @@ function mnStart() {
   for (let i = 1; i < at.length; i++) if (at[i] - at[i - 1] > big + 1) { big = at[i] - at[i - 1]; k = i; }
   S.mn.o = at[k];
   if (k) S.mn.c = at[k] - big / 2;
+  // (A start picked on Ithaca I: the last base to see the night has it at the usual hour and the others before, so nobody lands in the dark.)
+  if (S.settings.landing) S.mn.o += Math.max(...at.map((r) => r - S.mn.o + (r < S.mn.c ? TOD_LEN : 0)));
 }
 /** Seconds the line needs from the map's east edge to (x, y). */
 function mnRaw(x, y) { const v = (y / S.H) * 2 - 1; return (S.W - x + MOVING_NIGHT.bow * S.H * v * v) * S.mn.p; }

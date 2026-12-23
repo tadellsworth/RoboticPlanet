@@ -117,17 +117,49 @@ function worldTravel(A, from) {
   return D;
 }
 
+/** Where a Command Base goes in territory n of the layout: inland enough for its fields (`shore` thirds of a tile at least), not so far that a Port is a trek, off the ranges and the rivers. -1: nowhere. */
+function worldBase(A, n, shore) {
+  const wet = A.wet || (A.wet = A.far((t) => A.river[t] === 1)), rough = A.rough || (A.rough = A.far((t) => A.high[t] >= 6)), t = A.list[n];
+  let b = -1, bs = Infinity;
+  for (let u = 0; u < A.N; u++) { const i = u % A.W, j = (u / A.W) | 0; if (!A.land[u] || A.terr[u] !== n || i < 14 || j < 15 || i > A.W - 15 || j > A.H - 15 || A.shore[u] < shore) continue; const s = Math.abs(A.shore[u] / 3 - 11) + dist(i, j, t.x, t.y) * 0.8 + Math.max(0, 10 - wet[u] / 3) * 1.5 + Math.max(0, 11 - rough[u] / 3) * 1.5; if (s < bs) { bs = s; b = u; } }
+  return b;
+}
+/**
+ * The starts a player can pick on Ithaca I (the owner, Dec 23 2026: "a way to switch up starting positions on global war so it isnt the
+ * same every time"): settings.landing is a start's place here, counted from 1, less than 0 with colony 0 at its second end. A game without
+ * it (a save, a replay, a room from before) has the seed's own pair, as ever. a, b: [territory, its Command Base's x, y]: the tile moved from
+ * worldBase's own choice where that left one side better off. Even: tools/world-starts.js measures them. Move the coasts and they want measuring again.
+ */
+const WORLD_STARTS = [
+  { id: 'longsea', name: 'The Long Sea', a: ['ironbluff'], b: ['terraces'], say: 'West against east, the whole planet between you. Whoever lands first on the middle continent has the better of it.' },
+  { id: 'corners', name: 'Corner to corner', a: ['goldleaf'], b: ['ringfall'], say: 'The cold north west against the ash of the south east, by sea.' },
+  { id: 'neck', name: 'The neck of land', a: ['tallpine', 62, 15], b: ['delta', 86, 66], say: 'One thin way by land joins you, at Tallpine. Hold it, or go round by sea.' },
+  { id: 'middle', name: 'The middle ground', a: ['ledger', 104, 27], b: ['delta', 85, 67], say: 'North against south on the middle continent, with the sea on every side.' },
+  { id: 'ashsteam', name: 'Ash and steam', a: ['cinderrift'], b: ['terraces'], say: 'South against north on the eastern continent. The rest of the planet is a ship away.' },
+  { id: 'rustember', name: 'Rust and ember', a: ['ironbluff', 20, 54], b: ['goldleaf', 25, 15], say: 'South against north on the western continent, close by and by land.' },
+];
+/** Is v a landing a game can have (0 or none: the seed's own)? */
+function worldLandingOk(v) { return Number.isInteger(v) && v !== 0 && Math.abs(v) <= WORLD_STARTS.length; }
+/** The pair of homes landing v stands for, as in worldLayout().pairs: { a, b, ta, tb }; null for none. */
+function worldStart(v) {
+  if (!worldLandingOk(v)) return null;
+  const A = worldLayout(), D = WORLD_STARTS[Math.abs(v) - 1], P = D.p || (D.p = [D.a, D.b].map(([id, x, y]) => {
+    const n = A.idx.get(id), t = x === undefined ? -1 : y * A.W + x;
+    if (t >= 0 && A.land[t] && A.terr[t] === n) return [n, t];
+    const b = worldBase(A, n, 24);
+    return [n, b >= 0 ? b : worldBase(A, n, 18)];
+  }));
+  return { a: P[0][0], b: P[1][0], ta: P[0][1], tb: P[1][1] };
+}
 /**
  * The homes: pairs of territories on different continents with nothing between them by land, by how even they are: as many territories nearer
  * to one as to the other, as far to the free ones each takes first, as far to the coast and to the middle ground both want. The fairest PLANET.home.pairs of them.
  */
 function worldPairs(A) {
-  const wet = A.far((t) => A.river[t] === 1), rough = A.far((t) => A.high[t] >= 6), H = [], joined = (a, b) => { const seen = new Uint8Array(A.N), q = [a]; seen[a] = 1; for (let h = 0; h < q.length; h++) A.nb(q[h], (u) => { if (A.land[u] && !seen[u]) { seen[u] = 1; q.push(u); } }); return !!seen[b]; };
+  const H = [], joined = (a, b) => { const seen = new Uint8Array(A.N), q = [a]; seen[a] = 1; for (let h = 0; h < q.length; h++) A.nb(q[h], (u) => { if (A.land[u] && !seen[u]) { seen[u] = 1; q.push(u); } }); return !!seen[b]; };
   for (const [n, t] of A.list.entries()) {
     if (t.ice || t.cont > 2 || t.n < 170) continue;
-    // (Where the Command Base goes: inland enough for its fields, not so far that a Port is a trek.)
-    let b = -1, bs = Infinity;
-    for (let u = 0; u < A.N; u++) { const i = u % A.W, j = (u / A.W) | 0; if (!A.land[u] || A.terr[u] !== n || i < 14 || j < 15 || i > A.W - 15 || j > A.H - 15 || A.shore[u] < 24) continue; const s = Math.abs(A.shore[u] / 3 - 11) + dist(i, j, t.x, t.y) * 0.8 + Math.max(0, 10 - wet[u] / 3) * 1.5 + Math.max(0, 11 - rough[u] / 3) * 1.5; if (s < bs) { bs = s; b = u; } }
+    const b = worldBase(A, n, 24);
     if (b < 0) continue;
     const D = worldTravel(A, b);
     // (The ground it grows over before it needs a ship: its own continent's territories, its own too.)
@@ -159,7 +191,8 @@ function worldMap(seed, W, H, cfg) {
   const terrain = new Uint8Array(N), res = new Uint8Array(N), amt = new Uint8Array(N), elev = new Uint8Array(N), ramp = new Uint8Array(N), fert = new Uint8Array(N);
   const rng = makeRng((seed ^ 0x17aca1) >>> 0), sE = seed * 19 + 23, sH = seed * 7 + 11, sL = seed * 3 + 5, sW = seed * 11 + 17, X = (t) => t % W, Y = (t) => (t / W) | 0, G = (t) => WORLD_GROUND[A.list[A.terr[t]].reg];
   // 1) The homes: one of the fair pairs, either way round.
-  const P = A.pairs[Math.floor(rng() * A.pairs.length)] || A.pairs[0], turn = rng() < 0.5, home = turn ? [P.b, P.a] : [P.a, P.b], bases = (turn ? [P.tb, P.ta] : [P.ta, P.tb]).map((t) => ({ x: X(t), y: Y(t) }));
+  // (Or the one picked in the setup: WORLD_STARTS. The seed is asked either way, so the rest of its planet is the same.)
+  const usual = A.pairs[Math.floor(rng() * A.pairs.length)] || A.pairs[0], flip = rng() < 0.5, pick = worldStart(cfg.landing), P = pick || usual, turn = pick ? cfg.landing < 0 : flip, home = turn ? [P.b, P.a] : [P.a, P.b], bases = (turn ? [P.tb, P.ta] : [P.ta, P.tb]).map((t) => ({ x: X(t), y: Y(t) }));
   const dHome = new Float32Array(N).fill(999);
   for (let t = 0; t < N; t++) for (const b of bases) dHome[t] = Math.min(dHome[t], dist(X(t), Y(t), b.x, b.y));
   // Tiles from the nearest border between two territories (thirds of a tile).
@@ -456,5 +489,6 @@ function worldTerritories() {
 function worldCheckSave(o, bad) {
   const N = o.W * o.H, w = o.world, sh = SHAPE_PRESETS[(o.settings && o.settings.shape) || 0];
   if (!sh || !sh.world || !Array.isArray(o.region) || o.region.length !== N || !o.region.every((v) => Number.isInteger(v) && v >= 0 && v < 64 && (v & 31) < BIOME_ORDER.length)) bad();
+  if (o.settings && o.settings.landing !== undefined && !worldLandingOk(o.settings.landing)) bad();
   if (!w || typeof w !== 'object' || !Number.isInteger(w.v) || w.v < 1 || !Array.isArray(w.home) || w.home.length !== 2 || !w.home.every((k) => Number.isInteger(k) && CONT_TERR[k])) bad();
 }
