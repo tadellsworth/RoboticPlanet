@@ -1284,7 +1284,7 @@ function cmdTerr(g, r, live) {
   return F;
 }
 CMD_GOALS.terr = { name: 'Take and keep territory', pts: [1, 24], phs: ['', 'gather', 'go', 'strike', 'back', 'keep'], think: (g, r, us) => cmdTerr(g, r, us),
-  check: (g, pts) => (!S.terr ? 'There are no territories in this game.' : !pts.length ? 'Pick a territory.' : ''),
+  check: (g, pts) => (!S.terr ? 'There are no territories in this game.' : !pts.length || pts.some((p) => !ttyOf(tIdx(p[0], p[1]))) ? 'Pick a territory.' : ''),
   set: (g) => { const o = g.ord, l = [...new Set(o.pts.map((p) => ttyOf(tIdx(p[0], p[1]))))]; o.pts = l.map((m) => [m.x, m.y]); o.tb = 0; o.gs = []; } };
 CMD_SAYS.terr = (o) => (o.sa >= o.sb ? `Holding ${o.sb === 1 ? 'the territory' : `all ${o.sb} territories`}` : `Holding ${o.sa} of ${o.sb} territories`);
 CMD_SAYS.taking = (o) => { const m = S.terr && S.terr.m[o.sb - 1]; return `Taking ${m ? ttyName(m) : 'the territory'}: ${fmtSecs(o.sa)} left`; };

@@ -10,8 +10,9 @@
 //  5. Defend a front: on the border, facing the enemy; it moves when the land is won, not at once, not in a fight, not away
 //     to nothing when the border breaks; with no border there, across the way between the bases; on Territories maps.
 //  6. Several armies on a line: side by side in the order they stand, no gap and none doubled; one leaving, falling back or
-//     disbanded, the others close up.
-//  7. Saves: loaded in either phase the game goes on the same; old ones with a line go on; broken ones are refused.
+//     disbanded, the others close up; one without a robot left leaves its stretch to the others till it gets new ones.
+//  7. Saves: loaded in either phase the game goes on the same; old ones with a line go on; broken ones are refused. A way in that
+//     closes (a wrecked bridge, the thaw) and more robots after it, places at the edge of the map, six armies of 40, none left: the game opens.
 //  8. A game where nobody gives a commander a line is the very same game as before there were any (against commit OLD: main just before the armies were joined to it. Another change to the
 //     rules or to the computer colonies makes it differ too: put OLD at the last commit before the commanders' lines changed.)
 //  9. The same game twice, and two devices over the lockstep, one reloading, agree at every fingerprint.
@@ -99,6 +100,10 @@ if (want(1)) {
   check('our own Walls close by: along them', r.at.every((y) => y >= 36 && y <= 38), r);
 
   r = run(c, `flat(); const W = (pts) => cmdFit(0, pts, 10).why; paint(0, 30, 49, 31, 'water'); ready(); return [W([[5, 40]]), W([[5, 40], [6, 40]]), W([[1, 40], [48, 40], [1, 42], [48, 44]]), W([[5, 40], [40, 41]]), W('x'), W([[5, 40], ['a', {}]]), W([[1e9, 2], [3, 4]]), cmdFit(9, [[1, 2], [3, 4]], 1).why, cmdFit(0, [[3, 45], [46, 45], [46, 52], [3, 52], [3, 60]], 9).why];`);
+  const cl = run(c, `flat(); paint(0, 40, 49, 69, 'high'); paint(3, 40, 4, 40, 'ramp'); ready(); return cmdFit(0, [[15, 36], [35, 36]], 10);`);
+  check('open ground a few tiles before a cliff that is closed all along: held where it was drawn', cl.why === '' && cl.open > 15 && cl.pts.every((p) => p[1] > 33 && p[1] < 38.5), cl);
+  const al = run(mk(), `newGame({ shape: 0, seed: 4, size: 2, rough: 1, players: 4, humans: [0, 1], teams: [0, 0, 1, 1], mode: 'versus', murmur: 'off', events: false }); const at = (p) => getE(S.players[p].lander), us = put(0, 8, at(0).x, at(0).y - 5), b = at(1), e = at(2), go = (goal, t) => ord('cmdSet', 0, ids(us), goal, [[t.x, t.y]], t.id, 1); return { ally: allies(0, 1), no: [go('push', b), go('harass', b), go('push', at(0))], n: agList(0).length, yes: typeof go('push', e) };`);
+  check('told to push at an ally\'s base, or its own, or to raid it: refused', al.ally && al.no.every((w) => /not an enemy/.test(w)) && al.n === 0 && al.yes === 'number', al);
   check('refused, with the reason: one point, too short, too long, nonsense', /2 points/.test(r[0]) && /longer/.test(r[1]) && /too long/.test(r[2]) && r[3] === '' && r.slice(4, 8).every((w) => w), r);
 }
 
@@ -215,6 +220,15 @@ if (want(6)) {
   check('at a ford: on our own bank by it, nobody in the water', w.wet === 0 && w.over === 0 && w.near >= 12, w);
 }
 
+// 6c. One of two armies on a line without a robot left: the line is the other's, shared out once; and shared again once when new robots come.
+if (want(6)) for (const [goal, P] of [['line', [[14, 44], [34, 44]]], ['front', [[24, 46]]], ['adv', [[14, 40], [34, 40]]]]) {
+  const r = run(mk(), `flat(); L.stock.ammo = 900; const P = ${JSON.stringify(P)}, a = agById(ord('cmdSet', 0, ids(put(0, 10, 20, 52, MIX)), '${goal}', P, 0, 1)), B = put(0, 8, 29, 52, MIX), b = agById(ord('cmdSet', 0, ids(B), '${goal}', P, 0, 1)), o = {}; sec(40); let last = '';
+    const turns = (s) => { let n = 0; last = JSON.stringify([a.ord.rr, b.ord.rr]); sec(s, () => { const v = JSON.stringify([a.ord.rr, b.ord.rr]); if (v !== last) { n++; last = v; } return false; }); return n; }; const both = () => [a, b].map((g) => g.ord.rr).sort((p, q) => p[0] - q[0]);
+    o.two = both(); for (const u of B) if (!u.dead) killBot(u, true); o.lost = turns(30); o.one = a.ord.rr; ord('agAdd', b.id, ids(put(0, 8, 29, 50, MIX))); o.back = turns(60); o.again = both(); return o;`);
+  const side = (l) => l[0][0] === 0 && l[1][1] === 1 && l[0][1] === l[1][0] && l[0][1] > 0.3 && l[0][1] < 0.7;
+  check(`${goal}: an army with nobody left leaves the line to the other at once and for good (${r.lost} change${r.lost === 1 ? '' : 's'} in 30 s), and has its stretch again with new robots`, side(r.two) && r.lost === 1 && r.one[0] === 0 && r.one[1] === 1 && r.back >= 1 && r.back <= 4 && side(r.again), r);
+}
+
 // 7. Saves.
 if (want(7)) {
   const r = run(mk(), `flat(); paint(0, 38, 49, 40, 'rock'); paint(12, 38, 14, 40, 'ground'); paint(34, 38, 36, 40, 'ground'); ready(); const O = addBuilding(0, 'outpost', 24, 50, true); O.stock.ammo = 400; ready(); const us = put(0, 14, 24, 46, MIX), two = put(0, 6, 30, 46), id = ord('cmdSet', 0, ids(us), 'line', [[6, 37], [42, 37]], 0, 0), G = () => agById(id), id2 = ord('cmdSet', 0, ids(two), 'front', [[24, 44]], 0, 1); const o = { bad: {}, on: {} };
@@ -230,6 +244,38 @@ if (want(7)) {
   const { fine, ...broken } = r.bad;
   check(`a save with a line loads; ${Object.keys(broken).length} broken ones are refused`, fine && Object.values(broken).every((x) => !x), r.bad);
   check('a save from before (only the points drawn) goes on, on the ground as it is', r.old.length === 2 && r.old.every((x) => x[1]), r.old);
+}
+
+// 7b. Saves in every state the ground and the fighting bring an army to: each reached as play does, opened again, and played on the same.
+if (want(7)) {
+  // `see(s)`: play s seconds, the save tried every one of them: '' or when it was refused. `on(s)`: saved, then s seconds more, and the saved game as long: the same?
+  const SEE = `globalThis.opens = () => { const save = serializeGame(), h = hash(), was = S; let r = ''; try { deserializeGame(save); if (hash() !== h) r = 'another game'; } catch (e) { r = e.message; } S = was; return r; };
+    globalThis.see = (s) => { let r = ''; sec(s, () => { if (S.tick % 30 === 0 && !r) { const w = opens(); if (w) r = w + ' at ' + S.tick; } return !!r; }); return r; };
+    globalThis.on = (s) => { const save = serializeGame(); sec(s); const a = hash(), was = S; try { deserializeGame(save); } catch (e) { S = was; return e.message; } sec(s); const b = hash(); S = was; return a === b ? '' : 'plays on otherwise'; };
+    globalThis.zero = () => S.agroups.filter((g) => [g.ord.fit, g.ord.to].some((f) => f && f.gates.some((q) => !(q[2] > 0)))).length;`;
+  for (const [goal, pts] of [['line', [[16, 36], [32, 36]]], ['front', [[24, 40]]], ['adv', [[16, 36], [32, 36]]]]) {
+    const r = run(mk(), `${SEE} flat(); L.stock.ammo = 900; paint(0, 34, S.W - 1, 37, 'water'); paint(24, 34, 24, 37, 'bridge'); for (let j = 34; j <= 37; j++) S.wown[tIdx(24, j)] = 0; ready(); const id = ord('cmdSet', 0, ids(put(0, 10, 24, 50, MIX)), '${goal}', ${JSON.stringify(pts)}, 0, 1), g = agById(id), o = {}; if (!g) return { id };
+      o.whole = see(30); o.gates = [g.ord.ph, g.ord.fit.gates.length]; setRoad(24, 37, false); computeZones(); o.wrecked = see(6); ord('agAdd', id, ids(put(0, 6, 24, 54, 'warbot'))); o.more = see(25); o.fit = g.ord.fit; o.zero = zero(); o.on = on(6);
+      const old = JSON.parse(serializeGame()); for (const q of old.agroups) for (const f of [q.ord.fit, q.ord.to]) if (f) f.gates = [[24, 37.5, 0]]; try { deserializeGame(JSON.stringify(old)); o.old = ''; } catch (e) { o.old = e.message; } sec(3); return o;`);
+    check(`${goal}: the bridge at its one way in wrecked, then more robots: the game opens at every second of it, and plays on the same`, r.gates && r.gates[0] === 'line' && r.gates[1] === 1 && [r.whole, r.wrecked, r.more, r.on].every((w) => w === ''), r);
+    check('... the way that closed shows closed; a game saved with a way 0 wide opens', r.fit && !r.fit.gates.length && r.fit.parts.every((p) => !p.open) && r.zero === 0 && r.old === '', r);
+  }
+  let r = run(mk(), `${SEE} newGame({ shape: 36, rough: 2, seed: 3, size: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off' }); const L = getE(S.players[0].lander), o = { n: 0, shut: 0, bad: [] }; L.stock.ammo = 900; S.sn.next = 1; sec(3); const C = [];
+    for (let y = 6; y < S.H - 6 && C.length < 60; y += 4) for (let x = 6; x < S.W - 6; x += 3) for (const [dx, dy] of [[5, 0], [0, 5]]) { const P = [[x - dx, y - dy], [x + dx, y + dy]]; let near = false; for (let q = -2; q <= 2 && !near; q++) for (let p = -2; p <= 2; p++) if (inMap(x + p, y + q) && S.tidal[tIdx(x + p, y + q)]) { near = true; break; } if (!near) continue; const F = cmdFit(0, P, 10, 'line', 0); if (F.why || !F.gates.length) continue; C.push([P, cmdFitLine(0, P.map(agPt))]); }
+    S.sn.next = S.time + 1; sec(4); const lost = C.filter(([P, l]) => { const st = cmdSteps(cmdWays().m, l.c); return l.p.some((p) => st.slice(p[0], p[1]).every((s) => !s.open)); }); o.lost = lost.length; // (those with a way in the thaw closes)
+    for (const [P] of lost.filter((e, k) => k % Math.ceil(lost.length / 4) === 0)) { if (!S.sn.w) { S.sn.next = S.time + 1; sec(4); } const id = ord('cmdSet', 0, ids(put(0, 10, L.x, L.y - 4, MIX)), 'line', P, 0, 1), g = agById(id); if (!g) continue; o.n++; let w = see(6); S.sn.next = S.time + 1; w = w || see(5); ord('agAdd', id, ids(put(0, 6, L.x, L.y - 4, 'warbot'))); w = w || see(6); if (zero()) w = w || 'a way 0 wide'; if (g.ord.ln.p.length > g.ord.fit.parts.filter((p) => p.open).length) o.shut++; if (w) o.bad.push([P, w]); ord('agDisband', id); } o.on = on(5); return o;`);
+  check(`the Hard Crossing: ${r.n} lines with a way in over the ice (of ${r.lost}), which thaws, then more robots: the game opens at every second of it`, r.n >= 3 && r.shut >= 1 && !r.bad.length && r.on === '', r);
+
+  r = run(mk(), `${SEE} flat(); L.stock.ammo = 900; const o = {}, us = put(0, 8, 24, 40, MIX), id = ord('cmdSet', 0, ids(us), 'adv', [[14, 30], [34, 30]], 0, 1), g = agById(id), d = g.ord; sec(6);
+    for (const u of us) u.task = { type: 'hold', rally: g.flag, slot: 0 }; cmdPlaces(us, -1.2, 30, Math.PI); o.west = opens(); cmdPlaces(us, S.W + 1.4, S.H + 2, 0); o.south = opens(); o.at = us.every((u) => u.task.cx >= 0 && u.task.cx < S.W && u.task.cy >= 0 && u.task.cy < S.H); // (a fight at the edge of the map: they stop short of an enemy, a few tiles back from him)
+    d.lanes = [[[S.W - 1, S.H - 2], [S.W - 1, S.H - 12]]]; d.lw = [1]; d.tm = [us.map((u) => u.id)]; d.rem = 10; d.rr = [0, 0.4]; const line = cmdAdvLine; cmdAdvLine = () => null; cmdAdvFront(g, 6, 8); d.lanes[0].reverse(); o.edge = opens(); cmdAdvFront(g, 9, 8); cmdAdvLine = line; o.edge2 = opens(); o.plain = [d.ln === undefined, d.fit.parts.length, d.fit.parts[0].pts]; // (its way along the edge of the map, and no line the ground takes; it had held one before)
+    return o;`);
+  check('at the very edge of the map: robots\' places and the front an army goes forward on stay on it, and the game opens', [r.west, r.south, r.edge, r.edge2].every((w) => w === '') && r.at && r.plain[0], r);
+  r = run(mk(), `${SEE} flat(); L.stock.ammo = 900; paint(17, 30, 31, 44, 'water'); paint(18, 31, 30, 43, 'ground'); ready(); const us = put(0, 9, 24, 38, 'warbot'), id = ord('cmdSet', 0, ids(us), 'adv', [[20, 36], [28, 36]], 0, 2), g = agById(id), d = g.ord; sec(20); const o = { ph: d.ph };
+    const T = [[24, 38], [24, 38]]; d.ph = 'adv'; d.lanes = [T]; d.lw = [1]; d.tm = [us.map((u) => u.id)]; d.rem = 0; d.as = 'in'; d.th = [24, 34]; o.fight = opens(); const plan = cmdAdvPlan; cmdAdvPlan = () => false; cmdAdvBack(g, agFlag(g), us, 'back', 9, 20); o.back = opens(); sec(3); o.noway = opens(); cmdAdvPlan = plan; sec(3); o.after = opens(); return o;`);
+  check('driven off on the very spot it set out from, with nowhere to go back to: the game opens', [r.fight, r.back, r.noway, r.after].every((w) => w === ''), r);
+  r = run(mk(), `${SEE} flat(); L.stock.ammo = 900; const o = {}, P = [[8, 40], [40, 40]]; for (let k = 0; k < 6; k++) ord('cmdSet', 0, ids(put(0, 40, 10 + (k % 3) * 14, 46 + (k > 2 ? 8 : 0), MIX)), 'line', P, 0, 1); o.n = agList(0).map((g) => agMembers(g).length); o.over = ord('agAdd', agList(0)[0].id, ids(put(0, 9, 24, 62, 'warbot'))); o.six = see(12); o.one = new Set(agList(0).map((g) => g.ord.lk)).size; o.on = on(4); for (const g of agList(0).slice(0, 5)) for (const u of agMembers(g)) killBot(u, true); o.dead = see(5); for (const u of agMembers(agList(0)[5])) killBot(u, true); o.all = see(5); o.on2 = on(4); return o;`);
+  check('six armies of 40 on one line, then all of them dead: the game opens, and plays on the same', r.n.length === 6 && r.n.every((n) => n === 40) && r.one === 1 && [r.six, r.on, r.dead, r.all, r.on2].every((w) => w === ''), r);
 }
 
 (async () => {

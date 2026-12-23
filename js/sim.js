@@ -15367,7 +15367,7 @@ function cmdPlaces(us, x, y, dir, wide = 0) {
   const set = (u, back, side) => {
     let bx = x, by2 = y;
     for (const f of [1, 0.6, 0.3]) { const tx = x - fx * back * f + px * side * f, ty = y - fy * back * f + py * side * f, i = Math.floor(tx), j = Math.floor(ty); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { bx = tx; by2 = ty; break; } }
-    u.task.cx = Math.round(bx * 100) / 100; u.task.cy = Math.round(by2 * 100) / 100;
+    u.task.cx = Math.round(clamp(bx, 0, S.W - 0.01) * 100) / 100; u.task.cy = Math.round(clamp(by2, 0, mapRows() - 0.01) * 100) / 100; // (never off the map, at its edge)
   };
   let back = 0;
   if (by.front.length) { row(by.front, -0.9); }
@@ -15651,6 +15651,8 @@ const CUT_X = [1, 1, 0, -1, -1, -1, 0, 1], CUT_Y = [0, 1, 1, 1, 0, -1, -1, -1];
 let CMDW = { s: null, z: null, m: null, e: [], h: [], o: [], r: null, l: null };
 /** The rows of the level height y is on, from the first to past the last: the surface's, or the caves' below it (UG). */
 function cmdLevel(y) { return S.ug && y > S.H ? [S.ug.k, S.ug.rows] : [0, S.H]; }
+/** Is row j the rock between the surface and the caves under it: in the grid, but nowhere on the map? */
+function cmdRock(j) { return !!S.ug && j >= S.H && j < S.ug.k; }
 /** The tile (x, y) is on; off the map, the nearest at its edge. */
 function cmdTileOf(x, y) { return tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, mapRows() - 1)); }
 /**
@@ -15889,7 +15891,7 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
   for (const k of dirs) { x += CUT_X[k]; y += CUT_Y[k]; const c = y * (W + 1) + x; if (seen.has(c)) { const n = seen.get(c); for (const [q, v] of seen) if (v > n) seen.delete(q); walk.length = n; } else { walk.push(k); seen.set(c, walk.length); } }
   let c = [sx, sy, walk.map((k) => String.fromCharCode(97 + k)).join('')], st = cmdSteps(m, c);
   // Closed ground past the ends drawn is no part of it.
-  if (!st.some((s) => s.open)) return 'Nobody can walk across there: there is nothing to hold.';
+  if (!st.some((s) => s.open)) return near === H.near ? cmdFitLine(owner, drawn, hi, H.tight, sure, land) : 'Nobody can walk across there: there is nothing to hold.'; // (settled on a cliff or a shore close by, closed all along: once more, close to where it was drawn)
   const past = (s) => { // (nearest to one of its ends, and not close to that)
     const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; let d = 2.25; for (let k = 0; k + 1 < P0.length; k++) d = Math.min(d, cmdSegDist2(x, y, P0[k][0], P0[k][1], P0[k + 1][0], P0[k + 1][1]));
     const beyond = (p, q) => (x - p[0]) * (p[0] - q[0]) + (y - p[1]) * (p[1] - q[1]) > 0.7 * dist(p[0], p[1], q[0], q[1]), n = P0.length;
@@ -15936,6 +15938,7 @@ function cmdShow(L, a = 0, b = L.c[2].length) {
   const add = (k0, k1, op, w) => {
     if (k1 <= k0) return;
     const P = [[st[k0].x0 - 0.5, st[k0].y0 - 0.5]]; let l = 0; for (let k = k0; k < k1; k++) { P.push([st[k].x1 - 0.5, st[k].y1 - 0.5]); all += st[k].l; if (op && st[k].open) l += st[k].l; }
+    if (op && !l) op = false; // (a way in that has closed since: a wrecked bridge, a river thawed)
     open += l; parts.push({ pts: cmdThin(P, op ? 0.75 : 0.6), open: op, w: op ? w : 0 });
     if (!op || l > CMD.hold.gate || !(k0 > 0 || k1 < st.length || L.p.length > 1)) return;
     const Q = parts[parts.length - 1].pts, len = Q.slice(1).map((q, k) => dist(Q[k][0], Q[k][1], q[0], q[1])); let half = len.reduce((x, y) => x + y, 0) / 2, k = 0; // (the way through is marked at its middle)
@@ -16173,7 +16176,7 @@ function cmdAlongOf(G, x, y) { let b = 0, bd = Infinity; for (let k = 0; k < G.s
 function cmdNear(G, x, y, k = 0) {
   const ci = Math.floor(x), cj = Math.floor(y); let best = null, bd = Infinity;
   for (let j = cj - 5; j <= cj + 5; j++) for (let i = ci - 5; i <= ci + 5; i++) { if (!inMap(i, j)) continue; const t = tIdx(i, j), d = dist2(i + 0.5, j + 0.5, x, y) + (cmdClear(t) ? 0 : 6); if (d < bd && walkable(t) && !S.bAt[t] && G.in[t] !== 65535 && G.in[t] <= G.out[t]) { bd = d; best = [i, j]; } }
-  if (!best) { const s = agSpot(ci, cj) || [ci, cj]; return [s[0] + 0.5, s[1] + 0.5]; }
+  if (!best) { const s = agSpot(ci, cj) || [clamp(ci, 0, S.W - 1), clamp(cj, 0, mapRows() - 1)]; return [s[0] + 0.5, s[1] + 0.5]; }
   return [best[0] + 0.3 + (k % 3) * 0.2, best[1] + 0.3 + ((k * 7) % 3) * 0.2];
 }
 
@@ -16217,8 +16220,8 @@ function cmdMates(g, all) { return agList(g.owner).filter((q) => cmdOn(q) && q.o
 function cmdMen(g) { let n = 0; for (const u of agMembers(g)) if (!u.grpNew && !BOTS[u.type].gunship && !BOTS[u.type].special) n++; return n; }
 /** The line g is on shared out again between the armies there, if who they are (or, when it is quiet, how strong) has changed. */
 function cmdDeal(g, quiet) {
-  const o = g.ord, on = cmdMates(g).map((q) => ({ g: q, n: cmdMen(q) })).filter((q) => q.n || q.g === g);
-  if (!on.some((q) => q.g === g)) return;
+  const o = g.ord, all = cmdMates(g).map((q) => ({ g: q, n: cmdMen(q) })), on = all.filter((q) => q.n || (q.g === g && !all.some((e) => e.n))); // (one without robots counts for itself no more than it does for the others, till it gets some)
+  if (!on.some((q) => q.g === g)) { if (!o.rr && o.ln && !cmdMen(g)) { o.rr = [0, 1]; cmdOwnFit(g, true, true); } return; } // (the line has moved since: shown where it is)
   const was = (o.mb || '').split(',').filter(Boolean).map((q) => q.split(':').map(Number)), old = new Map(was);
   if (o.rr && was.length === on.length && on.every((q) => old.has(q.g.id) && q.g.ord.mb === o.mb) && (!quiet || on.every((q) => Math.abs(q.n - old.get(q.g.id)) <= Math.max(2, old.get(q.g.id) * CMD.hold.drift)))) return;
   const G = cmdLay(g.owner, o.ln), at = (q) => { if (q.g.ord.rr && old.has(q.g.id) && (q.g.ord.mb || '') === o.mb) return (q.g.ord.rr[0] + q.g.ord.rr[1]) / 2; const us = agMembers(q.g).filter((u) => !u.grpNew); if (!us.length) return 1; const c = cmdMiddle(us); return cmdWhere(G, c.x, c.y); };
@@ -16460,7 +16463,7 @@ function cmdTheirs(owner, x, y) { const p = S.owner[tIdx(x | 0, y | 0)]; return 
  * army defends already, the front they would share, `with` (its id).
  */
 function cmdFrontAt(owner, x, y, n, gid) {
-  if (!S || !S.players[owner] || !inMap(x | 0, y | 0)) return null;
+  if (!S || !S.players[owner] || !inMap(x | 0, y | 0) || cmdRock(y | 0)) return null;
   const P = [agPt([x | 0, y | 0])], men = Math.max(1, n | 0), F = cmdFrontLine(owner, P[0][0], P[0][1], men); if (!F || (!F.edge && cmdTheirs(owner, x, y))) return null;
   const by = gid === undefined ? null : cmdSharer(owner, gid, 'front', P, F);
   return by ? { ...cmdShow(cmdShared(by[0], by[1], P, men, gid).L), why: '', with: by[0].id } : { ...cmdShow(F.L), why: '' };
@@ -16731,8 +16734,8 @@ function cmdAdvFront(g, rem, n) {
   const o = g.ord; o.rem = Math.round(Math.max(0, rem) * 10) / 10; o.fd = undefined; delete o.pb;
   const L = cmdAdvLine(g, o.rem, n);
   if (L) { o.ln = L; o.fit = o.rem > 0 ? cmdPiece(g.owner, L, [0, 1], true, true) : o.to; return; }
-  delete o.ln; const Q = cmdAdvSpots(o, o.rem), a = Q[0], b = Q[Q.length - 1], r2 = (v) => Math.round(clamp(v, 0, 9999) * 100) / 100; // (none fits: straight across)
-  o.fit = { parts: [{ pts: [[r2(a.x + a.fy * 3 - 0.5), r2(a.y - a.fx * 3 - 0.5)], [r2(b.x - b.fy * 3 - 0.5), r2(b.y + b.fx * 3 - 0.5)]], open: true, w: 1 }], gates: [] };
+  delete o.ln; const Q = cmdAdvSpots(o, o.rem), a = Q[0], b = Q[Q.length - 1], r2 = (v, most) => Math.round(clamp(v, 0, most) * 100) / 100, X = S.W, Y = mapRows(); delete o.rr; // (none fits: straight across)
+  o.fit = { parts: [{ pts: [[r2(a.x + a.fy * 3 - 0.5, X), r2(a.y - a.fx * 3 - 0.5, Y)], [r2(b.x - b.fy * 3 - 0.5, X), r2(b.y + b.fx * 3 - 0.5, Y)]], open: true, w: 1 }], gates: [] };
 }
 /** Robots `on` of g to their places on its front: each party where its way crosses it, Bulwarks first, long guns behind. */
 function cmdAdvForm(g, on) {
@@ -16855,7 +16858,7 @@ function cmdAdv(g, r, us) {
   // Closing up before something in its way.
   if (o.as === 'f') {
     const team = on.filter((u) => u.task.go), E = cmdAdvOdds(g, us, team, seen, forts, kin), P = agPt(o.a), T = agPt(o.th);
-    if (!team.length || !E || E.mine < E.need * 0.85) { delete o.as; for (const u of on) delete u.task.go; o.fd = undefined; o.lookT = S.time + CMD.look; } else {
+    if (!team.some((u) => botArmed(u)) || !E || E.mine < E.need * 0.85) { delete o.as; for (const u of on) delete u.task.go; o.fd = undefined; o.lookT = S.time + CMD.look; } else {
       cmdFormUp(g, r, team, P[0], P[1], datan2(T[1] - P[1], T[0] - P[0])); cmdSay(o, 'form', team.length, 0);
       if (hit || team.filter((u) => cmdAtPlace(u, 1.6)).length >= team.length * 0.85 || S.time - o.t > A.stuck) return cmdAdvIn(g, r, us, on, seen, forts, kin);
       return P;
@@ -16983,7 +16986,7 @@ function cmdAdvBack(g, r, us, say, a, b) {
     const G = cmdLay(g.owner, o.dn), q = G.st[Math.min(G.st.length - 1, cmdStepOf(G, 0.5))], h = agHomeXY(g), far = (m) => m && dist2(m[0], m[1], c.x, c.y) >= sq(A.back[o.st]);
     let m = cmdMuster(g, us, q.x0, q.y0); if (!far(m) && h) m = cmdTile(g.owner, h[0], h[1], c.z, true, 4);
     if (!far(m)) { const L = getE(S.players[g.owner].lander); if (L && !L.dead) m = cmdTile(g.owner, L.x, L.y, c.z, true, 4) || m; }
-    if (m && cmdAdvPlan(g, us, m)) { o.m = m; cmdAdvTeams(g, us); top = o.rem; at = cmdAdvRem(o, on); } else if (!top) { o.ph = ''; return [r.x, r.y]; }
+    if (m && cmdAdvPlan(g, us, m)) { o.m = m; cmdAdvTeams(g, us); top = o.rem; at = cmdAdvRem(o, on); } else if (!top) { o.ph = ''; delete o.as; return [r.x, r.y]; }
   }
   let rem = Math.min(top, at + A.back[o.st]);
   for (; rem < top; rem = Math.min(top, rem + 3)) if (cmdAdvSpots(o, rem).every((q) => !cmdGunsAt(g.owner, q.x, q.y, 1).length && !cmdFoesAt(g.owner, q.x, q.y, A.safe).n)) break;
@@ -17465,7 +17468,7 @@ function cmdLineOk(d, o) {
 /** Is a saved fitted line f ({ parts, gates }, or none) all right? */
 function cmdFitOk(f, xy) {
   return f == null || (typeof f === 'object' && Array.isArray(f.parts) && f.parts.length <= 400 && f.parts.every((p) => p && typeof p === 'object' && Array.isArray(p.pts) && p.pts.length > 1 && p.pts.length <= 1000 && p.pts.every(xy) && typeof p.open === 'boolean' && p.w >= 0 && p.w <= 1) &&
-    Array.isArray(f.gates) && f.gates.length <= 200 && f.gates.every((q) => Array.isArray(q) && q.length === 3 && xy(q.slice(0, 2)) && q[2] > 0 && q[2] <= 100));
+    Array.isArray(f.gates) && f.gates.length <= 200 && f.gates.every((q) => Array.isArray(q) && q.length === 3 && xy(q.slice(0, 2)) && q[2] >= 0 && q[2] <= 100)); // (0: a way in that had closed, as up to Dec 23 2026)
 }
 
 /* The goals */
@@ -17637,8 +17640,10 @@ function cmdSet(g, goal, pts, tb, st) {
   if (!G) return 'Unknown goal.';
   pts = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && inMap(p[0] | 0, p[1] | 0)).map((p) => [p[0] | 0, p[1] | 0]).slice(0, G.pts[1]);
   let b = tb ? getE(tb) : null;
+  if (G.one && b && !b.dead && b.ent === 'b' && b.owner >= 0 && !foes(b.owner, g.owner)) return 'That one is not an enemy\'s.';
   if (b && (b.dead || b.ent !== 'b' || !foes(b.owner, g.owner))) b = null;
   if (b && G.one) pts = [[b.x, b.y]];
+  if (pts.some((p) => cmdRock(p[1]))) return 'That is off the map.';
   const why = G.check(g, pts, b);
   if (why) return why;
   const was = cmdOn(g) ? g.ord : null;
