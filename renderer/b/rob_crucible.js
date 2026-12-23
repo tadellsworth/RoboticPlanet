@@ -1,4 +1,4 @@
-// The Crucible (BOTS.crucible), VERMILION's furnace on tracks: it melts what is destroyed round it and casts new warbots.
+// The Crucible (BOTS.crucible), RUBICON's furnace on tracks: it melts what is destroyed round it and casts new warbots.
 // Three design directions; the owner picked v=b, "Furnace Sled" (installed, Dec 23 2026). No gun; its pool of molten metal, seen from
 // above, is the strongest light on it. Refractory brick, soot-black riveted iron, the robots' gunmetal armour and team
 // strips (robkit), and one family colour on the working parts: worn red-lead paint. Top-down, orthographic, facing +x,

@@ -304,7 +304,7 @@ def gear(cx, cy, r0, r1, n, half, a0, a1):
     return ps
 
 
-def vermilion():
+def rubicon():
     """A mountain republic of mining houses: the peak, its foundry alight inside, the melt run out to the wheel."""
     E = Emblem('#ff5a6e', '#3a0a12')
     hot, amber = np.array([1.0, 0.33, 0.10]), np.array([1.0, 0.62, 0.22])
@@ -472,7 +472,7 @@ def tyrian():
     return E
 
 
-ALL = {'cobalt': cobalt, 'vermilion': vermilion, 'viridian': viridian, 'tyrian': tyrian}
+ALL = {'cobalt': cobalt, 'rubicon': rubicon, 'viridian': viridian, 'tyrian': tyrian}
 if __name__ == '__main__':
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
     names = [a for a in sys.argv[1:] if a in ALL] or list(ALL); rest = [a for a in sys.argv[1:] if a not in ALL]
