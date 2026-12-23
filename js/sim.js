@@ -7,6 +7,7 @@
 function simStep(dt) {
   if (S.unlimited && S.tick % 30 === 0) unlimitedTopUp(0);
   if (S.winner >= 0) return;
+  DANGER.on = true; // (till this step's end: see dangerMap)
   S.time += dt;
   S.tick++;
   if (S.tick % 30 === 0) growStalks(30 * dt);
@@ -133,6 +134,7 @@ function simStep(dt) {
   if (S.grave && S.tick % 30 === 23) graveTick(); // (The Graveyard: who holds the Arbiter, and its salvage)
   for (const f of S.fx) f.t += dt;
   if (S.fx.length && S.tick % 6 === 0) S.fx = S.fx.filter((f) => f.t < f.life);
+  DANGER.on = false;
 }
 
 function checkMilestones() {
@@ -11161,7 +11163,8 @@ function foesNear(p, x, y, r) {
  * gun of one of p's rivals reaches (plus DANGER_PAD), bit 2 where one of their warbots is near (FOE_SHY);
  * DANGER.guns[p] lists those guns. Refreshed twice a second.
  */
-const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0 };
+const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0, on: false };
+// (on: the game itself is moving, in a step, an order or a new game: only then is the map worked out afresh. See dangerMap.)
 const DANGER_PAD = 1;    // robots keep this many tiles further off than a gun can shoot
 const DANGER_COST = 24;  // what crossing a tile in a gun's reach (or near enemy warbots) adds to a route (they go round if they can)
 const FOE_SHY = 4.5;     // robots that don't fight keep this far from an armed enemy warbot (it picks targets within 2.8 tiles, 3.5 at a rally flag)
@@ -11441,13 +11444,26 @@ function foeReach(v) {
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
 
-/** The ground player p's robots should keep off (1 = an enemy gun reaches it). */
+/**
+ * The ground player p's robots should keep off (1 = an enemy gun reaches it).
+ *
+ * Worked out afresh every 15 ticks, by the first that asks once they are up, and only while the game itself moves
+ * (DANGER.on). The screen asks between ticks (the HUD's count of free Workers: isIdleWorker; a building's or a
+ * territory's panel; why a maker stands still), whenever and as often as each device draws: it gets the map as it last
+ * was, a moment old at most. Until Dec 23 2026 its asking could work the map out anew, from where the robots stood at that
+ * moment, on that device alone: from then on their routes could part from everyone else's (and a replay's from the game's).
+ */
 function dangerMap(p) {
-  // (worked out afresh every 15 ticks, at the same ticks on every device and after a game is loaded: see hashState)
-  if (DANGER.s !== S || DANGER.epoch !== Math.floor(S.tick / 15) || !DANGER.maps[p]) {
+  const ep = Math.floor(S.tick / 15);
+  if (DANGER.s !== S || DANGER.epoch !== ep || !DANGER.maps[p]) {
     // (a game loaded part way through: the maps as they were worked out, from what S.dng kept)
-    const ep = Math.floor(S.tick / 15), D = S.dng;
-    updateDanger(DANGER.s !== S && D && D.ep === ep && Array.isArray(D.g) && Array.isArray(D.f));
+    const D = S.dng, kept = !!D && Array.isArray(D.g) && Array.isArray(D.f);
+    if (DANGER.on) updateDanger(DANGER.s !== S && kept && D.ep === ep);
+    else if (DANGER.s !== S || !DANGER.maps[p]) {
+      if (!kept) { DANGER.guns = []; return new Uint8Array(S.W * mapRows()); } // (nothing worked out yet, and not for the screen to do)
+      updateDanger(true);
+      DANGER.epoch = D.ep; // (as old as it is: the game works out its own when it next moves)
+    }
   }
   return DANGER.maps[p] || DANGER.maps[0];
 }

@@ -69,6 +69,7 @@ const out = new Function('assert', 'sfx', 'GAMES', 'MINS', 'ONLY', source + `
   newGame({ shape, size: 1, seed: 5, players: 2, murmur: 'off' });
   const L = getE(S.players[0].lander), guarded = S.town.r.find((r) => r.sen > 0);
   assert.ok(applyOrder(0, 'townStrip', [guarded.id, true]).length > 0, 'a guarded building is refused');
+  DANGER.on = true; // (a fresh danger map, as within a step: see dangerMap)
   const r = S.town.r.filter((q) => !q.sen && q.k === 'flats' && townStands(q).some((t) => !hotFor(0, t))).sort((p, q) => dist2(p.x, p.y, L.x, L.y) - dist2(q.x, q.y, L.x, L.y))[0];
   const total = townLeft(r), store = () => S.buildings.filter((b) => b.owner === 0 && !b.dead).reduce((n, b) => n + (b.stock.cement || 0) + (b.stock.alloy || 0) + (b.stock.chip || 0), 0);
   const before = store(), z0 = S.zone[tIdx(r.x, r.y)];
