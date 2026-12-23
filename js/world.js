@@ -8489,7 +8489,7 @@ function checkSave(o) {
     for (const R of o.rides) {
       if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 160 || !R.us.every(id)) bad();
       if (!til(R.px, R.py) || !til(R.dx, R.dy) || !til(R.tx, R.ty) || !['meet', 'go', 'man'].includes(R.ph) || !['t', 't0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
-      if ((R.man != null && R.man !== 1) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
+      if ((R.man != null && R.man !== 1) || (R.home != null && (R.home !== 1 || R.man !== 1)) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
     }
   }
   // Train cars (sim.js "Train cars"): a train's cars and the one on order, a rider's ride, the rides.

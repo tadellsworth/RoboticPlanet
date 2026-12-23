@@ -2501,13 +2501,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     walks it to the pick-up (`carryWalk`; it gives up with its job gone, hurt or an armed enemy near), it boards and
     rides as the army does (`P.stats.tcWk`), and once let out (`unCarry`) `riderResume` sets it off for the job. Rivals'
     Workers ride by the same rule.
-  - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`, `tcWorkers`): robots picked and a right-click on a
-    carrier out on the map board it (`orderBoardCarrier`, Workers among the ids too; a ride with `man`, waiting loaded
-    at `ph` 'man'); its panel's **Take Workers aboard** (`#sh-tcwk`, **E**; `orderCarrierWorkers`): your Workers within
-    `TROOP.reach` (10) tiles of it, free ones first, then the nearest, off their jobs. Its panel open, a right-click (or
+  - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`, `tcOut`, `tcArmy`, `tcWorkers`): robots picked and
+    a right-click on a carrier out on the map board it (`orderBoardCarrier`, Workers among the ids too; a ride with
+    `man`, waiting loaded at `ph` 'man'); its panel's **Take Workers aboard** (`#sh-tcwk`, **E**;
+    `orderCarrierWorkers`): your Workers within `TROOP.reach` (10) tiles of it, free ones first, then the nearest, off
+    their jobs. **Fill with warbots** (`#sh-tcarmy`, **Q**; `orderCarrierArmy`, `carrierArmy`: its Barracks' own, else
+    those in the open within reach, else the Command Base's; never an Army Group's). Its panel open, a right-click (or
     **Drive somewhere**, mode `tcgo`) drives it there (`orderDrive`, the same watch): army robots get out and hold there
-    (a flag), Workers are free there for work, and it goes home; empty, it waits there (`task` 'wait'). **Home to its
-    Barracks** (`orderCarrierHome`).
+    (a flag), Workers are free there for work, and it goes home; empty, it waits there (`task` 'wait'); with robots
+    still climbing aboard it sets off once they are. **Let them out here** (`#sh-tcout`, **O**; `orderCarrierOut`).
+    **Home to its Barracks** (**H**, or a right-click on it; `orderCarrierHome`, `R.home`): those aboard come home with
+    it and go into the Barracks (`carrierDock`), an Army Group's get out and walk on. The player's order comes first
+    (the owner, Dec 23 2026): a carrier on a ride of its own leaves it for that, with whoever is aboard (`carrierTake`).
   - *Interface*: the Barracks panel's **Vehicle bay** (the yard rows, `renderBay`: each carrier, what it's doing, its
     Fuel, Open); a carrier's panel (`carrierDoing`: parked, driving out, taking on riders, carrying N, driving home;
     Aboard N of 8); a Worker's line says **Walking to / Riding a Troop Carrier** (`botActivity`, `wfWhat`); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn from its art (`drawCarrier`; ART_GUIDE,
