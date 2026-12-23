@@ -1638,7 +1638,7 @@ const MISSIONS = [
 
   {
     id: 'earthworks', name: 'Cut and Fill', chapter: 'Sea and Sky',
-    brief: 'The ground the Pathfinder surveyed has moved in thirty-one years. Order a Grader, level the land and fill the shallows out to the island.',
+    brief: 'The ground the Pathfinder surveyed has moved in seventy-one years. Order a Grader, level the land and fill the shallows out to the island.',
     intro: [
       '<b>Build → Terraform</b> (<kbd>6</kbd>) plans earthworks: Raise, Lower, Flatten, Fill shallows, Dig channel and Break Ramp.',
       'A <b>Grader</b>, ordered at the Bot Foundry, does the work (and builds Ramps, if one is free nearby); Workers never touch Terraform jobs.',
@@ -3243,7 +3243,7 @@ const MISSIONS = [
     intro: [
       'The Pathfinder divided this ground into <b>territories</b>, each with a <b>relay mast</b> near its middle. One is yours from the start, one your rival\'s.',
       'Army robots within 4 tiles of a mast for <b>60 seconds</b>, with no enemy there, take its territory. It stays yours when they leave.',
-      'Every territory you hold brings 1 Alloy every 2 minutes.',
+      'Every territory you hold brings 1 Alloy every 2 minutes. At a mast you hold you can put up an <b>Outpost</b>, however far out, with no road.',
       'From 10 minutes in, whoever holds <b>6 of the 10</b> runs the winning clock: 10 minutes of it wins. With fewer, it runs slowly back.',
       '<b>Supply lines:</b> each must join your Command Base through your others. <b>Out of supply</b>, a territory stops paying, then counting.',
       'The rival holds three in a row: <b>Station Ground</b> links the far one to its base. Take the link and the far one goes out of supply.',
@@ -3258,6 +3258,9 @@ const MISSIONS = [
       { kind: 'terrs', n: [3, 3, 4], text: 'Hold {n} territories', count: (P, S) => terrsHeld(S),
         hint: 'Make <b>Warbots</b>. Click a relay mast (or the <b>Territories</b> card, for the next one) → <b>Take it</b>.',
         ui: '#win-card, #sh-terr-send' },
+      { kind: 'terrpost', n: 1, text: 'Build an Outpost at a mast you took', count: (P, S) => terrPosts(S),
+        hint: 'Click a mast you took → <b>Build an Outpost here</b>. Its goods come from storage, no road: Workers walk out to it.',
+        ui: '#win-card, #sh-terr-post' },
       { kind: 'cmdterr', n: 1, text: 'Give a commander territories to take',
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'terr') ? 1 : 0),
         hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Take and keep territory</b>, click territories, then <b>Done</b>.',
@@ -3307,6 +3310,8 @@ const MISSIONS = [
 /** For the Territories goals: how many player 0 holds. */
 /** (Survey Lines) Is an enemy territory out of supply, or none left to put out of it (its home only)? */
 function terrsCut(S) { return !!S.terr && (S.terr.m.some((m) => m.o > 0 && m.s >= SUP.warn) || !S.terr.m.some((m) => m.o > 0 && m.h < 0)); }
+/** Outposts of yours at masts you took (not the one at home). A game saved before that rule has it done. */
+function terrPosts(S) { return !S.terr ? 0 : !S.terr.post ? 1 : S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'outpost' && S.terr.m.some((m) => m.o === 0 && m.h < 0 && dist2(b.x, b.y, m.x, m.y) <= TERR.post * TERR.post)).length; }
 function terrsHeld(S) { return S.terr ? S.terr.m.filter((m) => m.o === 0).length : 0; }
 /** For the Uplinks goals: how many Uplinks player 0 holds right now (its land covers them, and none is jammed). */
 function uplinksHeld(S) { return (S.uplinks || []).filter((u) => u.owner === 0 && !u.jam).length; }
