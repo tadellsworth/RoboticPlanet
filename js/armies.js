@@ -306,9 +306,11 @@ function armyColumnPlace(el) {
     return;
   }
   el.style.visibility = '';
+  const at = Math.round(right) + 'px', moved = el.style.right !== at;
   el.style.top = Math.round(t) + 'px';
-  el.style.right = Math.round(right) + 'px';
+  el.style.right = at;
   el.style.maxHeight = AGK.room + 'px';
+  if (moved) placeToasts(); // (the messages keep clear of the cards)
 }
 
 /** The column's pointer handling (made once). */

@@ -4313,7 +4313,13 @@ function setMinimap(on) {
  */
 function placeToasts() {
   const box = $('toasts'), st = box.style;
-  const under = () => { st.left = st.width = st.transform = ''; st.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px'; };
+  const under = () => {
+    st.left = st.width = st.transform = ''; st.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px';
+    // (beside the armies' cards, not half behind them: with a panel open they stand left of it)
+    const ac = isWide() && $('agcards'); if (!ac || ac.hidden || ac.classList.contains('row')) return;
+    const a = ac.getBoundingClientRect(), b = box.getBoundingClientRect(), w = Math.min(b.width, a.left - 20);
+    if (a.width && b.right > a.left - 8 && b.left < a.right && w > 200) { st.left = Math.round(a.left - 8 - w) + 'px'; st.width = Math.round(w) + 'px'; st.transform = 'none'; }
+  };
   if (!isWide()) return under();
   const goods = Math.max($('goods').getBoundingClientRect().bottom, document.querySelector('.toprow').getBoundingClientRect().bottom);
   let left = 12;

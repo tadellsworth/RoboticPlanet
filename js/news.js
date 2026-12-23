@@ -10,11 +10,8 @@
  */
 const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
-    ['Armies at a glance', 'The top right shows your armies, a card each: who runs it and what it is doing. F steps through them; Add puts the robots you have selected in one.'],
-    ['A commander in a few clicks', 'Assign a commander on an army\'s card, pick what it should do, click on the map. Done.'],
-    ['Orders drawn on the map', 'Every commander\'s order is on the ground in its army\'s colour: the front it holds, the way it goes, what it raids. Shift+Q hides them.'],
-    ['Push to a line', 'Draw a line ahead and the army moves its whole front up to it, round lakes and cliffs, then holds it. Several armies go side by side.'],
-    ['Defend a front', 'Click a front and a commander holds it. The line bends to the ground, so robots stand at the ways in, and it moves with your border.'],
+    ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.'],
+    ['Orders drawn on the map', 'See each commander\'s front and arrows on the ground. Lines bend round lakes and cliffs, and Push to a line moves the whole front up. Shift+Q hides them.'],
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['All of Passenger Town in a Global War', 'The empty town now stands in Greenreach on every planet, nearly always the whole of it.'],

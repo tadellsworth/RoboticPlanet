@@ -4607,7 +4607,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   last `AGROUP.hitHold` (5) s (`g.hitT`, kept by `agTick`); not on a Raid. **Command view** (`drawCommandView`,
   `cmdViewOn` in render.js; `toggleCmdView`, `cmdGrab` in ui.js): at zoom `CMDV.z` (13) or less, or with `UI.cmdView`
   (**Tab**, the minimap's `#mm-cmd`; Tab or Esc again restores the camera), a banner per group (badge, count, health
-  bar, order word) over its units, a line and arrow to its flag, and every group's plan (`drawAgPlans`), all drawn on
+  bar, order word) over its units, a line and arrow to its flag (not with a commander: that order is on the map already, `js/warmap.js`), and every group's plan (`drawAgPlans`), all drawn on
   the map canvas from one pass over the robots; the banners' rectangles (`UI.cmdIcons`) are hit-tested by `mapGrab`
   (input.js `onGrab`, now for a mouse too): a drag drops an Attack there (`agSendTo`), a tap opens the panel.
   **Rivals** (ai.js): `aiGroupRaid` sends each raid but a Torch's farm raid as a "Raiders" group on Raid (that road

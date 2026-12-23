@@ -13168,8 +13168,8 @@ function drawCommandView(ctx, ox, oy, z) {
     const m = a.us.length ? cmdMiddle(a.us) : r || { x: 0, y: 0 }, wx = m.x, wy = m.y; // (js/sim.js: robots riding a Troop Carrier are where that is)
     if (S.ug && ugRow(wy) !== ugOn()) continue; // (down in a cave, or above it: not on the level in view)
     const px = ox + wx * z, py = oy + wy * z;
-    // (its flag away from its units: a line there, an arrowhead at the end)
-    if (r && a.us.length && ugSame(wy, r.y) && dist2(wx, wy, r.x, r.y) > 2.25) {
+    // (its flag away from its units: a line there, an arrowhead at the end; a commander's order is on the map already: js/warmap.js)
+    if (r && !(cmdOn(g) && typeof WM !== 'undefined' && WM.on) && a.us.length && ugSame(wy, r.y) && dist2(wx, wy, r.x, r.y) > 2.25) {
       const fx = ox + r.x * z, fy = oy + r.y * z, an = Math.atan2(fy - py, fx - px), q = 9;
       ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(fx - Math.cos(an) * q * 0.6, fy - Math.sin(an) * q * 0.6); ctx.stroke();
