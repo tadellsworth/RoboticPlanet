@@ -14999,6 +14999,7 @@ const CMD_SAYS = {
   step: (o) => (o.sa > 0 ? `Pushing forward: ${o.sa} tile${o.sa === 1 ? '' : 's'} to go` : 'Taking the line'),
   form: (o) => `Closing up to attack: ${o.sa} robots`,
   level: () => 'Waiting for the others to come level',
+  yield: () => 'Falling back: they are too strong here',
   // (Harass)
   quiet: () => 'Waiting: everything there is guarded',
   gone: () => 'Nothing left there to raid',
@@ -16516,9 +16517,10 @@ function cmdAdv(g, r, us) {
   const stand = () => { if (o.fd !== 'l' || o.fn !== on.length || on.some((u) => u.task.cx === undefined)) { cmdAdvForm(g, on); o.fd = 'l'; } o.pd = cmdAdvPace(on.map((u) => [u, dist(u.x, u.y, u.task.cx, u.task.cy)]).filter((e) => e[1] < 14)); const gone = on.reduce((a, u) => a + dist(u.x, u.y, u.task.cx, u.task.cy), 0) / Math.max(1, on.length); if (o.pb === undefined || gone < o.pb - 0.4) { o.pb = Math.round(gone * 10) / 10; o.pt = S.time; } };
   // They are upon it: it fights where it stands, or gives way (on its way it need not take a fight it would not have picked: at once, before they are quite there).
   if (seen.length && on.length && !on.every((u) => u.march > S.time)) {
-    const far = o.ph !== 'gather', c = C[0] || cmdMiddle(on); let p = 0; for (const e of seen) if (e.d <= (far ? A.look : A.near2)) p += e.p; if (far) p = Math.max(p, cmdFoesAt(g.owner, c.x, c.y, A.look).p);
-    const weak = p > 0.5 && mine + kin(c.x, c.y, 8) < p * (far ? A.dare : A.out)[o.st];
-    if (weak && (near.length || hit || (far && seen[0].d <= A.close + 2.5))) return cmdAdvBack(g, r, us, seen.length > on.length ? 'back' : 'hurt', on.length, seen.length);
+    const far = o.ph !== 'gather', c = far ? seen[0].v : C[0] || cmdMiddle(on), foe = (R) => cmdFoesAt(g.owner, c.x, c.y, R).p; let p = 0, us1 = mine; for (const e of seen) if (e.d <= (far ? A.look : A.near2)) p += e.p;
+    if (far) { const q = foe(A.near2); p = Math.max(p, q + (foe(A.help[0]) - q) * A.help[1]); us1 = cmdStrength(on.filter((u) => dist2(u.x, u.y, c.x, c.y) <= sq(A.help[0]))); } // (all by the first of them, and most of those who can come to their help; of us, those who are by)
+    const weak = p > 0.5 && us1 + kin(c.x, c.y, far ? A.join : 8) < p * (far ? A.dare : A.out)[o.st];
+    if (weak && (near.length || hit || (far && seen[0].d <= A.close + 2.5))) return cmdAdvBack(g, r, us, seen.length > on.length ? 'back' : far ? 'yield' : 'hurt', on.length, seen.length);
     if ((near.length || hit) && (!all || S.time - o.t > 3)) { if (o.ph !== 'adv') cmdPhase(g, 'adv'); return cmdAdvIn(g, r, us, on, seen, forts, kin); }
   }
   const armed = on.filter((u) => botArmed(u)), at = on.filter((u) => u.task.cx !== undefined && cmdAtPlace(u, all ? 3 : 2.6)).length, quiet = !seen.length || seen[0].d > 8;
@@ -16671,7 +16673,7 @@ function cmdAdvBack(g, r, us, say, a, b) {
   const F = cmdAdvSpots(o, o.rem), f = F[0]; o.m = cmdTile(g.owner, f.x, f.y, c.z, false, 4) || o.m;
   cmdAdvForm(g, on); o.fd = 'l';
   for (const u of on) { u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
-  cmdTell(g, 'back', say === 'dry' ? 'they fall back a little to mend and reload.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to the last line they can hold.` : 'losing the fight. They fall back to the last line they can hold.', f.x, f.y, say === 'dry' ? 'info' : 'warn');
+  cmdTell(g, 'back', say === 'dry' ? 'they fall back a little to mend and reload.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to the last line they can hold.` : say === 'yield' ? 'the enemy there is too strong. They fall back to the last line they can hold.' : 'losing the fight. They fall back to the last line they can hold.', f.x, f.y, say === 'dry' ? 'info' : 'warn');
   return [f.x, f.y];
 }
 

@@ -11,8 +11,8 @@
 //  8. Saves: loaded in every phase the game goes on the same; broken ones are refused.
 //  9. A game where nobody is told to push to a line is the very same game as before there was that (against commit OLD).
 // 10. The same game twice, and two devices over the lockstep, one reloading, agree at every fingerprint.
-// 11. What it costs: the thinking of six such commanders, a step at a time.
-// Run: node tools/commander-adv-test.js [section,section...]   (about four minutes)
+// 11. What it costs: the thinking of six such commanders, a step at a time (processor time, so that a busy machine counts for little).
+// Run: node tools/commander-adv-test.js [section,section...]   (about ten minutes)
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -90,6 +90,8 @@ if (want(3)) {
   check(`a ridge with two narrow passes: some through each (${r.by.join(' and ')}), none fewer than 4`, r.ph === 'line' && r.lanes.length >= 2 && Math.min(...r.by) >= 4, r);
   r = run(mk(), `flat(); paint(0, 34, 49, 37, 'water'); paint(24, 34, 24, 37, 'bridge'); ready(); supply(24, 62); const us = put(0, 14, 24, 54, MIX), P = [[14, 22], [36, 22]], Y = 33; ${far}`);
   check('over a bridge, one after another, and a front again beyond it', r.ph === 'line' && r.by[0] + r.by[1] >= 12, r);
+  r = run(mk(), `flat(); paint(0, 20, 49, 22, 'rock'); paint(8, 20, 9, 22, 'ground'); paint(30, 20, 33, 22, 'ground'); ready(); supply(24, 62); const us = put(0, 8, 24, 54, MIX), P = [[3, 24], [46, 24]], g = agById(give(us, P)), o = { wide: 0, lanes: 0 }; sec(200, () => { if (g.ord.ph === 'adv') { const x = live(us).map((u) => u.x).sort((a, b) => a - b); o.wide = Math.max(o.wide, x[x.length - 2] - x[1]); o.lanes = Math.max(o.lanes, g.ord.lanes.length); } return g.ord.ph === 'line'; }); sec(25); o.ph = g.ord.ph; o.big = us.filter((u) => u.x > 27 && u.x < 37).length; o.x = us.map((u) => Math.round(u.x)); return o;`);
+  check(`a line over the whole map (43 tiles), eight robots: together all the way (${r.wide.toFixed(1)} tiles across at most), and at the line most of them (${r.big}) by the wide pass`, r.ph === 'line' && r.lanes === 1 && r.wide < 11 && r.big >= 4, r);
 }
 
 // 4. What stands in its way.
@@ -190,11 +192,11 @@ if (want(8)) {
   }
   // 11. What it costs.
   if (want(11)) {
-    const c = mk(); vm.runInContext('globalThis.now = () => 0;', c); c.now = () => Number(process.hrtime.bigint() / 1000n) / 1000;
-    const r = run(c, `newGame({ shape: 11, seed: 24, size: 4, rough: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', events: false }); const L = getE(S.players[0].lander), E = getE(S.players[1].lander), o = { why: [] }; for (const [p, B] of [[0, L], [1, E]]) { B.stock.ammo = 900; for (let k = 0; k < 6; k++) { const at = agSpot(B.x + (k % 3) * 5 - 5, B.y + (p ? 5 : -5) + ((k / 3) | 0) * 3); if (!at) continue; const us = put(p, 20, at[0], at[1], MIX), y = Math.round(L.y + (E.y - L.y) * (p ? 0.4 : 0.6)); const f = (x) => clamp(x, 3, S.W - 4), w = applyOrder(p, 'cmdSet', [0, ids(us), p ? 'line' : 'adv', [[f(L.x - 22), y], [f(L.x + 22), y]], 0, 1]); if (typeof w === 'string') o.why.push(w); } }
-      const T = [], think = cmdAdv; let ms = 0, n = 0, worst = 0; cmdAdv = (...a) => { const t = now(), r = think(...a), d = now() - t; ms += d; n++; worst = Math.max(worst, d); return r; }; while (S.tick < 6000 && S.winner < 0) { const t = now(); simStep(SIM_STEP); T.push(now() - t); } T.sort((a, b) => a - b); o.on = agList(0).filter((g) => cmdOn(g)).map((g) => g.ord.ph); o.step = [T[T.length >> 1], T[Math.floor(T.length * 0.99)], T[T.length - 1]].map((v) => Math.round(v * 10) / 10); o.think = [Math.round((ms / Math.max(1, n)) * 100) / 100, Math.round(worst * 10) / 10, n]; return o;`);
-    console.log(`  a step: ${r.step[0]} ms as a rule, ${r.step[1]} ms one in a hundred, ${r.step[2]} ms at worst; the thinking of one commander: ${r.think[0]} ms a second, ${r.think[1]} ms at worst (${r.think[2]} times)`);
-    check('six armies pushing to one line on a big map with lakes: each thinks in less than 25 ms as a rule', r.on.length >= 5 && r.think[0] < 25, r);
+    const play = (goal) => { const c = mk(); vm.runInContext('globalThis.now = () => 0;', c); c.now = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; }; return run(c, `newGame({ shape: 11, seed: 24, size: 4, rough: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', events: false }); const L = getE(S.players[0].lander), E = getE(S.players[1].lander), o = { why: [] }; for (const [p, B] of [[0, L], [1, E]]) { B.stock.ammo = 900; for (let k = 0; k < 6; k++) { const at = agSpot(B.x + (k % 3) * 5 - 5, B.y + (p ? 5 : -5) + ((k / 3) | 0) * 3); if (!at) continue; const us = put(p, 20, at[0], at[1], MIX), y = Math.round(L.y + (E.y - L.y) * (p ? 0.4 : 0.6)); const f = (x) => clamp(x, 3, S.W - 4), w = applyOrder(p, 'cmdSet', [0, ids(us), p ? 'line' : '${goal}', [[f(L.x - 22), y], [f(L.x + 22), y]], 0, 1]); if (typeof w === 'string') o.why.push(w); } }
+      const T = [], think = CMD_GOALS.${goal}.think; let ms = 0, n = 0, worst = 0; CMD_GOALS.${goal}.think = (...a) => { const t = now(), r = think(...a), d = now() - t; ms += d; n++; worst = Math.max(worst, d); return r; }; while (S.tick < 6000 && S.winner < 0) { const t = now(); simStep(SIM_STEP); T.push(now() - t); } T.sort((a, b) => a - b); o.on = agList(0).filter((g) => cmdOn(g)).map((g) => g.ord.ph); o.step = [T[T.length >> 1], T[Math.floor(T.length * 0.99)], T[T.length - 1]].map((v) => Math.round(v * 10) / 10); o.think = [Math.round((ms / Math.max(1, n)) * 100) / 100, Math.round(worst * 10) / 10, n]; return o;`); };
+    const say = (n, r) => console.log(`  ${n}: a step ${r.step[0]} ms as a rule, ${r.step[1]} ms one in a hundred, ${r.step[2]} ms at worst; the thinking of one commander ${r.think[0]} ms a second, ${r.think[1]} ms at worst (${r.think[2]} times)`);
+    const was = play('line'), r = play('adv'); say('all twelve holding lines', was); say('six of them pushing to one', r);
+    check('six armies pushing to one line on a big map with lakes, 240 robots: each thinks in less than 25 ms as a rule, and a step costs little more than with all of them holding lines', r.on.length >= 5 && r.think[0] < 25 && r.step[0] < was.step[0] * 2 + 5, [was, r]);
   }
   console.log(fails ? `\ncommander-adv-test: ${fails} FAILED` : '\ncommander-adv-test: all passed');
   process.exit(fails ? 1 : 0);
