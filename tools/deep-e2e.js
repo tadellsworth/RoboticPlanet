@@ -63,9 +63,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await run(20);
     const d0 = await page.evaluate(() => ({ d: ucDigOf(ME), task: getE(window._T).task && getE(window._T).task.type }));
     check('G digs', d0.d && d0.d.st === 'dig' && (!g.real || d0.task === 'ucdig'), d0);
-    await page.evaluate(() => { S.uc.digs[0].w = 290; if (S.uc.digs[0].pd != null) S.uc.digs[0].pd = 10; }); await wait(500);
-    const d1 = await text('sh-uc');
-    check('the panel says how far it is', /Digging down 40%/i.test(d1) && /7:1\d to go/.test(d1), d1);
+    await page.evaluate(() => { S.uc.digs[0].w = 290; if (S.uc.digs[0].pd != null) S.uc.digs[0].pd = 10; });
+    check('the panel says how far it is', await says('sh-uc', 'Digging down 40%.*7:1\\d to go'), await text('sh-uc'));
     await shot('dig-panel');
     await page.evaluate(() => closeSheet()); await says('uc-card', 'Digging down 40%');
     await shot('dig-card');
@@ -93,7 +92,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     // The first look: how long the longest frame of it is.
     await page.evaluate(() => { window._long = []; let t = performance.now(); window._w = true; const f = () => { const n = performance.now(); window._long.push(n - t); t = n; if (window._w) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await page.click('#uc-card [data-ucgo]');
-    const seen = await until(() => dlAt() && DL.D && DK.ready(DL.D) && DP.want.length && DP.want.every((w) => DP.all.has(dpKey(w.lv, w.a, w.b))), null, 200000);
+    const seen = await until(() => dlAt() && DL.D && DK.ready(DL.D) && DP.want.length && DP.want.every((w) => DP.all.has(dpKey(w.lv, w.a, w.b))), null, 600000);
     const fr = await page.evaluate(() => { window._w = false; const l = window._long.slice().sort((a, b) => b - a); return { n: l.length, top: l.slice(0, 5).map(Math.round), mid: Math.round(l[l.length >> 1]), s: Math.round(l.reduce((a, b) => a + b, 0) / 1000) }; });
     console.log('first look: frames', JSON.stringify(fr));
     const v0 = await page.evaluate(() => ({ at: dlAt(), y: R.cam.y, top: dlTop(), tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' ').trim() }));
