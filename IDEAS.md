@@ -77,7 +77,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, someday (*War on the ocean floor*).
+- War on the ocean floor: a custom map under the sea, someday; the first rules are set (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -297,10 +297,43 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; for the future, nothing designed yet)
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future: being thought through, nothing built)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
-units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests.
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. After the caves and the
+air war, which come first.
+
+**The owner's calls (Dec 23 2026):**
+- **Production buildings stand under a dome or in a sea cave**, never on the open floor.
+- **A dome that is cracked floods at once:** the producing buildings under it are damaged and go offline. They aren't
+  lost: once another dome is built over them, they can be repaired.
+- **The Command Base is sealed:** it keeps working when its own dome breaks.
+- **The regular robots, waterproofed:** the same ones with a look of their own down there.
+- **No planes under water: submarines take their place,** as spacecraft do in space.
+- **Two players, for now;** a bigger one for four could follow.
+
+**Proposed (not yet the owner's calls):**
+- **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
+  Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
+  weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
+- **No dead end:** with the Command Base's stock still there, a new dome costs only what can be had without a factory (no
+  Alloy, say, with the only Smelter flooded). Otherwise the first dome lost would be the game.
+- **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
+- **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
+  Caster's arc jumps further through water.
+- **The submarines,** from a Sub Pen, over trenches and Walls, much as the spacecraft work: a cargo sub (the Shuttle), a
+  troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
+  nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
+  turret does Flak's job. No surface ships.
+- **The layout,** the two halves alike: a shelf at each end with the base's dome, mines, kelp and one small cave; across
+  the middle a strip between two trenches, with the biggest cave and the hot vents, so whoever holds it has the best
+  factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
+  running opposite ways: a fast, quiet way toward the enemy for each.
+- **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
+  weather (faster with them, slower against), kelp to hide in and cut for Fiber. Always dark.
+- **No Murmur at first,** as in space; perhaps something in the trench later.
+
+**The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
