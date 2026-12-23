@@ -28,6 +28,7 @@ const NEWS = [
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
     ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],
+    ['Placing a Coastal Battery', 'It shows under the mouse again while you place or move it, and the game no longer stops saving because of it.'],
     ['Every click counts', 'Cards, messages and panels that change during a battle no longer lose a click made at that moment.'],
     ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
     ['Warlords play to win', 'They run a stronger economy, grow while they are ahead, come at you in one big wave from your weak side, and in a Nuclear race they really build the bomb and fire it.'],

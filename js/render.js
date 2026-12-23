@@ -5004,7 +5004,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   // canister lands (catcher-closed).
   if (art && b && b.built && type === 'mdriver') art = artFor('mdriver-' + mdDir(b), owner) || art;
   if (art && b && b.built && type === 'catcher' && mdArmsIn(b)) art = artFor('catcher-closed', owner) || art;
-  if (art && b && b.built && type === 'coastal' && b.armor < armorMax(b) * 0.4) art = artFor('coastal-dmg', owner) || art; // (the Coastal Battery battered: Batch 69)
+  if (art && b && b.built && b.type && type === 'coastal' && b.armor < armorMax(b) * 0.4) art = artFor('coastal-dmg', owner) || art; // (the Coastal Battery battered: Batch 69; a preview has no type of its own)
   // A Viaduct's abutment: the tile facing its span (viaduct-abut-e: the span leaves eastward).
   if (type === 'viaduct' && ART['viaduct-abut-e']) {
     const [ax, ay] = viaductDir(b);
