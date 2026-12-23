@@ -2288,7 +2288,7 @@ function generateMap(seed, W, H, cfg) {
         const lv = +Object.keys(n).sort((p, r) => n[r] - n[p])[0];
         for (const a of q) { elev[a] = lv; ramp[a] = 0; }
       }
-      for (const a of q) elev[a] = Math.min(elev[a] + lift, 6);
+      for (const a of q) elev[a] = Math.min(elev[a] + lift, TERRA.high);
     }
     const sd = (seed ^ 0x5c1) >>> 0, isFloor = new Uint8Array(N);
     floorMask = isFloor;
@@ -8216,7 +8216,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
@@ -8300,7 +8300,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const k of ['aeStormT', 'aeBolt']) if (b[k] != null && !Number.isFinite(b[k])) bad();
     if (b.aeBolt != null && !(b.aeBolt >= 0 && b.aeBolt <= STORM.boltEvery)) bad();
     // (Terraforming stage 5: a Reservoir's basin, its fill and power; a Leveller's hill, its cut and power)
-    if (b.rv != null && !(BDEFS[b.type].rsv && obj(b.rv) && Number.isInteger(b.rv.lv) && b.rv.lv >= 0 && b.rv.lv <= TERRA.top && [0, 1, 2, 3].includes(b.rv.st) &&
+    if (b.rv != null && !(BDEFS[b.type].rsv && obj(b.rv) && Number.isInteger(b.rv.lv) && b.rv.lv >= 0 && b.rv.lv <= TERRA.high && [0, 1, 2, 3].includes(b.rv.st) &&
       Array.isArray(b.rv.ts) && b.rv.ts.length >= 1 && b.rv.ts.length <= RSV.max && b.rv.ts.every(tileOk))) bad();
     for (const k of ['rsvT', 'rsvFuel', 'rsvS', 'lvAcc', 'lvFuel']) if (b[k] != null && !Number.isFinite(b[k])) bad();
     for (const k of ['rsvGens', 'lvGens']) if (b[k] != null && !(Array.isArray(b[k]) && b[k].length <= RSV.gens && b[k].every(Number.isSafeInteger))) bad();
@@ -8333,7 +8333,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (b.deepSurgeAt != null && !Number.isFinite(b.deepSurgeAt)) bad();
     if (b.deepLast != null && !(b.deepLast === 1 && b.type === 'mound')) bad();
     // a Murmur nest's tunnel branches (see murmurGrow): each its head and goal tiles and the tiles it has left to dig
-    if (b.br != null && !(Array.isArray(b.br) && b.br.every((e) => obj(e) && [e.h, e.g].every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H) && Number.isFinite(e.k)))) bad();
+    if (b.br != null && !(Array.isArray(b.br) && b.br.every((e) => obj(e) && [e.h, e.g].every((t) => Number.isInteger(t) && t >= -1 && t < o.W * o.H) && Number.isFinite(e.k)))) bad();
   }
   for (const u of o.bots) if (!obj(u) || !ownKey(BOTS, u.type) || !owner(u.owner) || !Number.isFinite(u.x) || !Number.isFinite(u.y) || (u.carry != null && !ownKey(GOOD, u.carry)) || (u.drag && !ownKey(BOTS, u.drag)) ||
     (u.pose != null && !['walk', 'feed', 'spit', 'dig', 'under', 'up', 'slam', 'hurt'].includes(u.pose)) || (u.charge != null && !Number.isFinite(u.charge))) bad();
@@ -8371,7 +8371,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     // A creature fighting an armed robot (its id, until when) or falling back from one (how often tonight): murmurThreat.
     if (u.task?.thr != null && !(Number.isSafeInteger(u.task.thr) && u.task.thr >= 0)) bad();
     if (u.task?.av != null && !(Number.isInteger(u.task.av) && u.task.av >= 0 && u.task.av <= 99)) bad();
-    if (u.task?.back != null && !(Number.isFinite(u.task.back) && u.task.back >= 0 && u.task.back <= 100)) bad(); // (walkPick)
+    if (u.task?.back != null && !(Number.isFinite(u.task.back) && u.task.back >= 0 && u.task.back <= 1e4)) bad(); // (walkPick; past 100 for a Grader far from its Fuel Station, in games saved up to Dec 23 2026: graderDispatch)
     for (const k of ['thrT', 'scat', 'sx', 'sy']) if (u.task?.[k] != null && !Number.isFinite(u.task[k])) bad(); // (stunned by a Sundering Ray's Quake)
     if (u.task?.waitT != null && !(Number.isFinite(u.task.waitT) && (u.task.via == null || Number.isSafeInteger(u.task.via)))) bad(); // (a Worker waiting at a site for goods)
     // The Harrow: its task (its colony, what it's after, its phase, its route as tiles) and the Scuttlers on its back.
@@ -8536,7 +8536,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       const h = g.home;
       if (!obj(h) || (h.b != null ? !id(h.b) : !(int(h.x, 0, o.W - 1) && int(h.y, 0, o.H - 1)))) bad();
       const d = g.ord;
-      if (!obj(d) || !ownKey(AG_ORDERS, d.k) || !Array.isArray(d.pts) || d.pts.length > AG_ORDERS[d.k].pts[1] || !d.pts.every(pt) || !int(d.at || 0, 0, 4) ||
+      if (!obj(d) || !ownKey(AG_ORDERS, d.k) || !Array.isArray(d.pts) || (d.k !== 'cmd' && d.pts.length > AG_ORDERS[d.k].pts[1]) || !d.pts.every(pt) || !int(d.at || 0, 0, 4) ||
         (d.t != null && !Number.isFinite(d.t)) || (d.done != null && ![0, 1].includes(d.done)) || (d.r != null && !AGROUP.radii.includes(d.r)) || (d.g != null && !id(d.g))) bad();
       // (stage 2: a raid's state; the group's behaviours; when it was last hit)
       if ((d.rep != null && ![0, 1].includes(d.rep)) || (d.tk != null && !['b', 'u', 'road'].includes(d.tk)) || (d.tg != null && !id(d.tg)) ||
@@ -8554,7 +8554,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
         if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
         if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
         if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
-        for (const q of d.pk || []) if (!obj(q) || !ids(q.us, AGROUP.maxSize) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, AGROUP.maxSize) || !int(q.d8, 0, 7) ||
+        for (const q of d.pk || []) if (!obj(q) || !ids(q.us, 400) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, 400) || !int(q.d8, 0, 7) ||
           ![q.t, q.t0, q.sb].every(Number.isFinite) || !n(q.lt, -1e9, 1e9) || !n(q.ck, -1e9, 1e9)) bad();
         const Q = d.rq, X = d.ax, KQ = ['more', 'gun', 'line', 'few', 'ammo', 'mend'];
         if (Q != null && (!obj(Q) || !id(Q.id) || !KQ.includes(Q.k) || ![Q.n, Q.a, Q.b].every((v) => int(v, 0, 1e4)) || !Number.isFinite(Q.t) || X == null)) bad();
@@ -8573,7 +8573,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     const id = (v) => Number.isSafeInteger(v) && v >= 0, til = (x, y) => Number.isInteger(x) && Number.isInteger(y) && ((x >= 0 && y >= 0 && x < o.W && y < o.H) || (x === -1 && y === -1));
     if (!Array.isArray(o.rides) || o.rides.length > 64 * o.players.length) bad();
     for (const R of o.rides) {
-      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 160 || !R.us.every(id)) bad();
+      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 1e4 || !R.us.every(id)) bad(); // (each robot once; a ride called again and again held them many times over up to Dec 23 2026: orderBoardCarrier)
       if (!til(R.px, R.py) || !til(R.dx, R.dy) || !til(R.tx, R.ty) || !['meet', 'go', 'man'].includes(R.ph) || !['t', 't0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
       if ((R.man != null && R.man !== 1) || (R.home != null && (R.home !== 1 || R.man !== 1)) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
     }
@@ -8609,7 +8609,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const o of [u.armorOrder, u.carOrder, u.streamOrder, u.longOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
-  for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
+  for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(BOTS[u.type].drain ? u.task.ride == null && u.task.keep == null : Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad(); // (a full Leech on its way home has a task of that name too, with no ride: murmurCarry. Refused from Dec 1 2026 to Dec 23, and the save with it)
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
   for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && ![1, 2, 3].includes(u.task.go) && u.task.type === 'hold'))) bad(); // (its place under a commander)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
