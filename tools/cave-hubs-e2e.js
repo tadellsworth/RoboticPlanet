@@ -123,6 +123,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.evaluate((A) => { closeSheet(); const c = S.ug.c[A - 1], s = ugShapes().list.find((q) => q.c === c), x = (s.x0 + s.x1) / 2; R.cam.z = 56; centerOn(x, s.y0 + 7); const p = worldToScreen(x, s.y0); centerOn(x, s.y0 + 7 + (p.y - 24) / 56); }, g.A); await wait(1600);
   const hid = await page.evaluate((A) => { const h = R.linkHit.find((q) => q.c && q.c.id === A), s = ugShapes().list.find((q) => q.c.id === A); return { top: worldToScreen(0, s.y0).y, tag: h && [h.x, h.y, h.w, h.h] }; }, g.A), nm2 = await name(g.A);
   check('a cave whose top lies under the bar: its name is moved down to where it can be clicked', hid.top < 60 && nm2 && await page.evaluate(() => UI.sheetKind) === 'cave', { hid, nm2 });
+  await look(g.ax, g.ay + g.k, 26, true); await wait(1600);
+  const own = await page.evaluate((A) => { const h = R.linkHit.find((q) => q.c && q.c.id === A), s = ugShapes().list.find((q) => q.c.id === A); return { cave: [worldToScreen(0, s.y0).y, worldToScreen(0, s.y1).y], tag: h && h.y + h.h / 2 }; }, g.A);
+  check('with nothing over it, the name stands by the cave, not on it', own.cave[0] > 160 && (own.tag < own.cave[0] || own.tag > own.cave[1]), own);
+  await name(g.A);
   await page.keyboard.press('l'); await wait(700);
   const e1 = await ban(); await shot('all-linked'); await page.keyboard.press('Escape'); await wait(300);
   check('with every place linked the banner says so, and what more there is to do, with a button', e1.mode === 'hublink' && !e1.chips.length && !/by rail to/.test(e1.text) && /linked by rail with every place you know: your base\./.test(e1.text) && /Survey with a Tunneler/.test(e1.text) && e1.fix.length === 1, e1);
