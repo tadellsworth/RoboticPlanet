@@ -7,9 +7,10 @@
 // The line is drawn as a person would, across the way between the two bases with a straight stroke 18 to 24 tiles long, a
 // little askew and a little off. Behind it stand an Outpost with Ammo, a Repair Station, two Mines and a Depot. Four waves of
 // raiders, 45, 60, 70 and 85% of our army, 100 seconds apart, each from another place on the enemy's side some 24 tiles off by
-// the way they walk, are ordered to attack the Depot, and take whatever way there is shortest. Nobody builds and no computer
-// thinks: only the holding differs. A line a kind of ground: how often the Depot still stood at the end (460 seconds at most), how often
-// all five buildings did, what our army lost (in Foundry parts, of how many), and what it destroyed.
+// the way they walk, are ordered to attack the Depot, and take whatever way there is shortest. (Only lines count that do part
+// the places they come from from the Depot, and buildings that shut nobody in.) Nobody builds and no computer
+// thinks: only the holding differs. A line a kind of ground: how often the Depot still stood at the end (460 seconds at most; an
+// army wiped out counts as lost), how often all five buildings did, what our army lost (in Foundry parts, of how many), and what it destroyed.
 //   CMD_TRY='CMD.hold.ring=1.3' node tools/commander-front-bench.js ... tries other numbers (on the new side only).
 //   node tools/commander-front-bench.js [seeds=6] [from=1] [only=open,lakes] [arm=new] [old=14f35271] [jobs=2] [hard=1] [n=16] [verbose] [json=file]
 //        [plans=file] (where the lines were drawn: read from there, or written there, so that later runs fight over the same ones)
