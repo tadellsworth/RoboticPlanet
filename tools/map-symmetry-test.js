@@ -164,6 +164,7 @@ const check = new Function('assert', 'sfx', source + `
   }
 
   for (const [shape, preset] of SHAPE_PRESETS.entries()) {
+    if (preset.world) continue; // (Ithaca I: no symmetry, by design: tools/world-map-test.js has its fairness)
     if (preset.removed) continue; // (a removed map type: a new game gets its stand-in, tested as itself)
     for (let players = minPlayers(shape); players <= maxPlayers(shape); players++) {
       if (!playersFit(shape, players)) continue; // (Hollowgate: two or four colonies, never three)

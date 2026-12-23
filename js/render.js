@@ -198,6 +198,7 @@ function biomeRegion(key) {
 
 /** Which region draws terrain effects on this tile. */
 function renderBiomeAt(t) {
+  if (R.world) return R.world.reg[R.world.loc[t]].biome; // (Ithaca I: js/worldview.js)
   return R.biomeMix?.[t] >= 0.5 ? R.secondRegion.biome : (R.primaryRegion || R).biome; // (R.biome is the tile's own while a tile is painted: drawTile)
 }
 
@@ -213,7 +214,8 @@ function applyBiome() {
   if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
-  const primary = R.primaryRegion = biomeRegion(biome());
+  const L = R.world = typeof worldLook === 'function' ? worldLook() : null; // (Ithaca I: every region's, js/worldview.js)
+  const primary = R.primaryRegion = biomeRegion(L ? L.view || BIOME_ORDER[L.order[0]] : biome());
   // (Hollowgate: the caves are a second region of their own, the Hollow's, over S.cave's tiles; no other second biome there.)
   const second = R.secondRegion = S.cave ? biomeRegion('hollow') : S.settings?.biome2 ? biomeRegion(S.settings.biome2) : null;
   THEME = primary.theme;
@@ -849,7 +851,7 @@ function watchFrameRate(ms) {
   } else fw.good = 0;
 }
 
-function minZoom() { return Math.max(8, Math.min(R.w / (S.W + 2), R.h / (S.H + 2))); }
+function minZoom() { if (S.region) return Math.max(4.5, Math.min(R.w / (S.W + 2), (R.h - 170) / S.H)); /* (Ithaca I: all of it between the bars) */ return Math.max(8, Math.min(R.w / (S.W + 2), R.h / (S.H + 2))); }
 function maxZoom() { return 80; }
 
 function clampCam() {
@@ -863,7 +865,7 @@ function clampCam() {
   // (R.lift: the share of the screen a bottom panel covers, so the last rows can be brought out above it.)
   const padB = Math.max(2.5, (R.h * (wide ? 0.08 : Math.max(0.4, (R.lift || 0) + 0.14))) / c.z);
   c.x = S.W / 2 <= hw ? S.W / 2 : clamp(c.x, hw - padX, S.W - hw + padX);
-  c.y = S.H / 2 <= hh ? S.H / 2 : clamp(c.y, hh - padT, S.H - hh + padB);
+  c.y = S.H / 2 <= hh ? S.H / 2 + (S.region ? Math.min(hh - S.H / 2, 28 / c.z) : 0) : clamp(c.y, hh - padT, S.H - hh + padB);
 }
 
 /** Desktop / widescreen layout (matches the CSS media query). */
@@ -986,7 +988,7 @@ function repaintTile(t) {
  */
 function redrawAround(ctx, i, j) {
   const canyon = SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon;
-  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale) && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear)
+  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale || R.world) && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear)
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b)) drawTile(a, b, ctx);
   ctx.save();
   ctx.beginPath();
@@ -1028,7 +1030,7 @@ const GLOW_PX = 16;
 function bakeGlow() {
   const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
-  const biomes = R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
+  const biomes = R.world ? R.world.reg.filter(Boolean).map((g) => g.biome) : R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
   let any = !!(biomes.some((b) => ART['ground-glow-' + b] || ART['water-glow-' + b]) || S.hollow || typeof drawStalks === 'function' || SEEP.list.length); // (the Hollow: its Bloom veins glow; Stalks' rings and the oil seeps' gleam everywhere)
   for (let k = 1; k <= PLANT_KINDS && !any; k++) if (biomes.some((b) => ART[`plant-${b}-${k}-glow`])) any = true;
   if (!any) { for (const c of [old, oldG]) if (c) c.width = c.height = 0; return; }
@@ -1073,7 +1075,7 @@ function glowTiles(i0, j0, i1, j1) {
     for (const { fill, dx, dy } of shoreRounds(i, j)) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
-      const art = fill === 'land' ? gArt : wArt;
+      const nb = R.world ? renderBiomeAt(tIdx(i + dx, j)) : b, art = R.world ? ART[(fill === 'land' ? 'ground-glow-' : 'water-glow-') + nb] : fill === 'land' ? gArt : wArt;
       if (art) drawTexture(ctx, art, i, j, i * TP, j * TP);
       ctx.restore();
     }
@@ -1462,8 +1464,8 @@ function drawTile(i, j, ctx = R.mapCtx) {
   R.drawScale = ctx.hdScale || 1;
   R.inMap = true; // the baked map is day art: it's graded as a whole when drawn (see todGradeGround)
   const primary = R.primaryRegion, second = R.secondRegion;
-  const mix = R.biomeMix?.[tIdx(i, j)] || 0;
-  const local = mix >= 0.5 ? second : primary, other = mix >= 0.5 ? primary : second;
+  const LW = R.world, mix = LW ? LW.mix[tIdx(i, j)] : R.biomeMix?.[tIdx(i, j)] || 0;
+  const local = LW ? LW.reg[LW.loc[tIdx(i, j)]] : mix >= 0.5 ? second : primary, other = LW ? LW.reg[LW.oth[tIdx(i, j)]] : mix >= 0.5 ? primary : second;
   if (local !== primary) {
     R.biome = local.biome; R.look = local.look; R.tex = local.tex; THEME = local.theme;
   }
@@ -1638,7 +1640,7 @@ function paintTile(ctx, i, j, other, blend) {
  */
 function drawPlant(ctx, v, i, j, x, y, glow) {
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
-  const local0 = secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
+  const local0 = R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
   const sb = S.shift && S.shift[tIdx(i, j)] && typeof t2ArtBiome === 'function' ? t2ArtBiome(tIdx(i, j)) : null;
   const local = sb ? { biome: sb, look: BIOME_LOOK[sb] || BIOME_LOOK.desert } : local0;
@@ -1955,7 +1957,8 @@ const SHORE_R = 0.42;
 /** The rounded corners of tile (i, j) (see shoreCorners): [{ fill: 'land' | 'water', dx, dy }]. */
 function shoreRounds(i, j) {
   const t = tIdx(i, j), terr = S.terrain[t], out = [];
-  if ((terr !== T_WATER && terr !== T_GROUND) || !(R.tex && R.tex.water) || R.biome === 'volcanic') return out;
+  if ((terr !== T_WATER && terr !== T_GROUND) || !(R.tex && R.tex.water) || (R.biome === 'volcanic' && !R.world)) return out;
+  if (R.world && terr === T_WATER && lavaSurface(t)) return out;
   const plainWater = (a, b) => terrAt(a, b) === T_WATER && !lavaSurface(tIdx(a, b)) && !(S.ford && S.ford[tIdx(a, b)]) && !flatTile(tIdx(a, b)) && !S.road[tIdx(a, b)];
   if (terr === T_WATER && !plainWater(i, j)) return out;
   if (terr === T_GROUND && (S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || (S.fert && S.fert[t]) || (S.burnt && S.burnt[t]) || (S.tidal && S.tidal[t]))) return out;
@@ -1978,9 +1981,9 @@ function shoreCorners(ctx, i, j, x, y) {
     ctx.save();
     const { cx, cy, rr, a1, a2, ccw } = shoreCornerPath(ctx, x, y, dx, dy);
     ctx.clip();
-    if (fill === 'land') groundPatch(ctx, i, j, x, y, Math.max(S.elev[tIdx(i + dx, j)], S.elev[tIdx(i, j + dy)]));
+    if (fill === 'land') { const e = Math.max(S.elev[tIdx(i + dx, j)], S.elev[tIdx(i, j + dy)]); if (R.world) asRegion(regionAt(tIdx(i + dx, j)), () => groundPatch(ctx, i, j, x, y, e)); else groundPatch(ctx, i, j, x, y, e); }
     else {
-      drawTexture(ctx, tex.water, i, j, x, y);
+      drawTexture(ctx, (R.world && regionAt(tIdx(i + dx, j)).tex.water) || tex.water, i, j, x, y);
       if (R.biome === 'tropical') {
         const g = ctx.createRadialGradient(cx, cy, rr, cx, cy, rr * 1.62);
         g.addColorStop(0, 'rgba(215,220,169,0.72)');
@@ -2011,7 +2014,7 @@ function plainShore(t) {
 const LAVA_CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 /** Is there lava on this map at all (any region)? */
 function lavaAnywhere() {
-  return !!(S && (S.lava || (R.primaryRegion || R).biome === 'volcanic' || R.secondRegion?.biome === 'volcanic'));
+  return !!(S && (S.lava || R.world || (R.primaryRegion || R).biome === 'volcanic' || R.secondRegion?.biome === 'volcanic'));
 }
 function lavaAt(i, j) { return inMap(i, j) && lavaSurface(tIdx(i, j)); }
 function plainWaterAt(i, j) {
@@ -2111,7 +2114,7 @@ function lavaRimShape(p, i, j, x, y, s, w, m, inset, bankBands, rnd = lavaRounds
 }
 const LAVA_RIM = 'rgba(28,12,8,0.75)', LAVA_RIM_PX = 3;
 /** The region (textures, look) a tile is drawn with. */
-function regionAt(t) { return R.biomeMix?.[t] >= 0.5 ? R.secondRegion : R.primaryRegion; }
+function regionAt(t) { return R.world ? R.world.reg[R.world.loc[t]] : R.biomeMix?.[t] >= 0.5 ? R.secondRegion : R.primaryRegion; }
 /** Tile (i, j)'s rounded corners at lava (lavaRounds), baked: ground or water in a lava tile's corners, lava in a bank's. */
 function lavaCorners(ctx, i, j, x, y) {
   const t = tIdx(i, j), m = lavaRounds(i, j);
@@ -10380,6 +10383,7 @@ function sortItemsBy(items, key) {
 function render(dtReal) {
   R.time += dtReal;
   R.dt = dtReal;
+  if (R.world && typeof worldViewTick === 'function') worldViewTick(); // (Ithaca I: the region under the view: js/worldview.js)
   if (typeof cursorTick === 'function') cursorTick(R.canvas); // (the mouse cursor follows what's under it: js/cursor.js)
   const ctx = R.ctx, z = R.cam.z, began = performance.now(), fw = R.fw && R.fw.t0 ? R.fw : null;
   if (fw) { fw.other += began - fw.t0; fw.t0 = 0; } // (what the frame did before drawing, and below how long drawing took: see watchFrameRate)
@@ -10849,7 +10853,7 @@ function render(dtReal) {
   drawFeeds(ctx, ox, oy, z, inView);
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
-  if (R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
+  if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
@@ -14227,8 +14231,9 @@ function initMinimap(canvas) {
 /** Size the minimap for the current screen and map. Returns its CSS width. */
 function layoutMinimap() {
   if (!S || !MM.canvas) return 0;
-  MM.w = R.w > R.h && R.h < 520 ? 84 : R.w >= 700 ? 156 : 100; // (a phone on its side is short, not wide: it had the big one, two thirds of its height)
+  MM.w = R.w > R.h && R.h < 520 ? 84 : S.region && R.w >= 1000 ? (R.w >= 1400 ? 320 : 272) : R.w >= 700 ? 156 : 100; // (a phone on its side is short, not wide: it had the big one, two thirds of its height)
   MM.h = Math.round((MM.w * S.H) / S.W);
+  document.body.classList.toggle('mm-world', !!S.region && MM.w > 200); // (Ithaca I: twice as wide as high, so it is drawn larger, its buttons in a row under it)
   MM.canvas.style.width = MM.w + 'px';
   MM.canvas.style.height = MM.h + 'px';
   MM.canvas.width = Math.round(MM.w * R.dpr);
@@ -14250,6 +14255,7 @@ function rebuildMinimapBase() {
     let c = terr === T_WATER ? MM_COLORS.water : terr === T_CHASM ? (R.void ? MM_VOID : MM_COLORS.chasm) : terr === T_ROCK ? MM_COLORS.rock : S.res[t] === R_OIL ? MM_COLORS[R_OIL] : S.ramp[t] ? MM_COLORS.ramp
       : S.fert && S.fert[t] ? MM_COLORS.fertile : (S.burnt && S.burnt[t]) || (S.ash && S.ash[t] > SCARS.light) ? MM_COLORS.burnt : S.crater && S.crater[t] >= 3 ? [70, 56, 40] : MM_COLORS.ground;
     const blend = R.biomeMix?.[t] || 0;
+    if (R.world) { const g = regionAt(t).mm, key = c === MM_COLORS.ground ? 'ground' : c === MM_COLORS.water ? 'water' : c === MM_COLORS.rock ? 'rock' : c === MM_COLORS.ramp ? 'ramp' : null; if (key) c = g[key]; if (key && R.world.mix[t]) c = mixBiomeRGB(c, R.world.reg[R.world.oth[t]].mm[key], R.world.mix[t]); }
     if (blend) {
       const key = c === MM_COLORS.ground ? 'ground' : c === MM_COLORS.water ? 'water' : c === MM_COLORS.rock ? 'rock' : null;
       if (key) c = mixBiomeRGB(c, R.secondRegion.mm[key], blend);

@@ -56,7 +56,7 @@ const AI_ARMY_ROOM = 0.4, AI_WORKER_ROOM = 6;
 const AI_CIV_SHARE = 0.5;
 /** How many civilians p (aiSharp) keeps at most: AI_CIV_SHARE of its limit, or at Sovereign SOVEREIGN.civ (fewer from its third number of seconds), the rest of its bigger limit left to the army. */
 function aiCivCap(p, cap = botCap(p)) {
-  if (!S.players[p] || !S.players[p].boon) return Math.floor(cap * AI_CIV_SHARE);
+  if (!S.players[p] || !S.players[p].boon) return Math.floor((cap - botCapMore()) * AI_CIV_SHARE); // (Ithaca I's higher limit is all army)
   const [a, b, at] = SOVEREIGN.civ;
   return S.time >= at ? b : a;
 }
@@ -245,9 +245,10 @@ function aiGuardHome(p) { return S.mode !== 'colony' && diffAtLeast('hard') && !
  * and send warbots from every garrison, the rear's too, to a flag beside the base (P.homeRally): enough for that
  * foe's count and AI_HOMEFIRST.more, less those at home and on their way. Once nothing has called it for `hold` s the
  * flag is called back. (A storm went on across the map, and its Outposts kept their warbots, while a blob twice the
- * home guard walked in behind it and took the base.)
+ * home guard walked in behind it and took the base.) On Ithaca I, where a Ferry's six land anywhere, from `land` of them
+ * on: its army is out at the masts, and six walked in and took a base in the tenth minute.
  */
-const AI_HOMEFIRST = { r: 24, n: 8, home: 12, hold: 45, more: 2 };
+const AI_HOMEFIRST = { r: 24, n: 8, home: 12, hold: 45, more: 2, land: 3 };
 function aiHomeFirst(p, lander) {
   const P = S.players[p], H = AI_HOMEFIRST, cx = lander.x + 0.5, cy = lander.y + 0.5;
   if (P.homeRally && (!(P.homeFirst > S.time) || !rallyById(P.homeRally))) { if (rallyById(P.homeRally)) recallRally(P.homeRally); P.homeRally = 0; }
@@ -260,7 +261,7 @@ function aiHomeFirst(p, lander) {
     per[u.owner] = (per[u.owner] || 0) + 1;
   }
   const top = Math.max(0, ...Object.values(per));
-  if (top < H.n || top <= mine) return;
+  if (top < (S.region ? H.land : H.n) || top <= mine) return;
   P.homeFirst = S.time + H.hold;
   const T = P.stormOn, eb = T && getE(T.base);
   const closing = !!(eb && eb.sg && eb.sgBy === p && eb.sgT >= siegeSecs(eb) * 0.5);
@@ -1473,10 +1474,10 @@ function aiThink(p) {
   // colony that has taken a lot of buildings can't fill the limit with workers, Haulers and the rest and never field an
   // army again. Workers stop where they would eat into that room, and so do the other non-fighting robots (but the one
   // Tanker it can't do without); warbots past what it wants leave AI_WORKER_ROOM free, for the workers it loses.
-  const cap = botCap(p), spare = cap - sumValues(kinds);
+  const cap = botCap(p), more = botCapMore(), spare = cap - sumValues(kinds);
   // (aiSharp: its civilians stop at AI_CIV_SHARE of the limit whatever the army it wants, so late in a war the room
   // they would fill goes to warbots, and the extras with nothing to do are recycled: aiScrap.)
-  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(cap * AI_ARMY_ROOM)) - army,
+  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor((cap - more) * AI_ARMY_ROOM)) + more - army, // (`more`: Ithaca I's higher limit, kept for the army)
     aiSharp(p) ? cap - aiCivCap(p, cap) - army : 0);
   const civilOk = spare > armyRoom;
   wantWorkers = Math.min(wantWorkers, workers + Math.max(0, spare - armyRoom));
@@ -1672,6 +1673,7 @@ function aiThink(p) {
     // (A Salvager keeps only the usual one, threatened or not: its home guard is thin, its bands go out from five minutes
     // in. A Warden used to keep a third home until its push, outnumbered or not: about four wins in 16 lost to it, Nov 2026.)
     if (smart) P.homeGuard = st.harass ? 0 : P.homeCall > S.time ? clamp(Math.ceil(army / 3), 2, 8) : reach ? 2 : 0;
+    if (smart && S.region && S.time > 300) P.homeGuard = Math.max(P.homeGuard, 3); // (Ithaca I: a landing can come ashore anywhere, so a few always stay)
     if (smart) aiHomeGuard(p, lander, P.homeCall > S.time && !st.harass);
     const allIn = (smart && army >= lvl.threshold * 2 && army >= them * 2 + 2) || pushing, massing = P.massFor && S.time <= P.massFor.until;
     for (const b of me) {
@@ -2290,6 +2292,10 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
     orderAtYard(yard, 'ferry', 1);
     if (firstFerry) yard.prio = 'high';
   }
+  // (Ithaca I: half the planet is across a sea: a second Ferry, and a third once it is short of the share that wins or late on, so
+  // landings go to more than one coast.)
+  if (S.region && ferry && yard && army >= lvl.threshold && !(yard.yard && yard.yard.ferry > 0) && !botBanned(p, 'ferry') &&
+    ferries.length < (S.time > PLANET.ferries[1] && army >= lvl.threshold * 2 ? 3 : S.time > PLANET.ferries[0] ? 2 : 1)) orderAtYard(yard, 'ferry', 1);
   // Later on, a second Port out toward the enemy, kept stocked from home by a Container Ship (Cement for
   // building at the front, Ammo for the warbots there).
   if (ports.length === 1 && ports[0].built && S.time > 900 && canBuild && aiAffordable(p, 'port')) {
@@ -5046,7 +5052,7 @@ function aiFireNuke(p, silo) {
 
 /**
  * The army the AI aims for: its starting warbots until AI_ARMY_FROM seconds in, then about one
- * more a minute (scaled by difficulty), up to AI_ARMY_MAX.
+ * more a minute (scaled by difficulty), up to AI_ARMY_MAX (and botCapMore: 30 more on Ithaca I).
  */
 const AI_ARMY_FROM = 240, AI_ARMY_MAX = 30, AI_DEFENCE_AT = 300;
 function aiWantArmy(lvl, p) {
@@ -5062,7 +5068,7 @@ function aiWantArmy(lvl, p) {
   // ...and never stops short of the rival's army: it keeps up with it, and a few more.
   let rivalArmy = 0;
   if (p !== undefined) { const e = rivalOf(p); for (const u of S.bots) if (!u.dead && u.owner === e && isArmy(u)) rivalArmy++; }
-  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX, rivalArmy + 6) + Math.max(0, extra - 8);
+  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX + botCapMore(), rivalArmy + 6) + Math.max(0, extra - 8);
   // Massing for a march (P.massFor, see aiMarch): that many, the home guard and one for each fort besides.
   const P = p !== undefined ? S.players[p] : null, mass = P && P.massFor && S.time <= P.massFor.until ? P.massFor.need + (P.homeGuard || 1) + extra : 0;
   return Math.max(Math.min(cap, START_WARBOTS + 1 + Math.floor((Math.max(0, S.time - from) / 60) * rate)), Math.min(mass, cap + 10));

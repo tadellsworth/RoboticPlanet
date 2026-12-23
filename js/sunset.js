@@ -989,7 +989,7 @@ function duskSmokeRgb() {
  */
 function duskSilWanted() {
   if (typeof gfxStep === 'function' && gfxStep() === 'saver') return false;
-  const b = [R.biome, R.secondRegion && R.secondRegion.biome];
+  const b = R.world ? R.world.order.map((k) => BIOME_ORDER[k]) : [R.biome, R.secondRegion && R.secondRegion.biome];
   return b.some((x) => x && DUSK_BIOMES[x] && !DUSK_BIOMES[x].terminator); // (every biome with a sunset: the plants' long shadows, duskCastShadows; the silhouettes themselves only where `sil`)
 }
 /** Let the silhouettes go (a new map is baked: bakeMap). */

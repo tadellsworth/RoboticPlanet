@@ -76,7 +76,7 @@ const WFX = { get of() { return R.wfx && R.wfx.of; }, get cols() { return R.wfx 
 
 function wfxLess() { return !!(typeof LESS_MOTION !== 'undefined' && LESS_MOTION && LESS_MOTION.matches); }
 function wfxMost(t) { return t[gfxStep()] || t.auto; }
-function wfxAirless() { return biome() === 'lunar'; }
+function wfxAirless() { return viewBiome() === 'lunar'; }
 
 /** The wind now (tiles a second), as the clouds' (ambWind), and none on airless Argos. */
 function wfxWind() {
@@ -234,7 +234,7 @@ const ARM_DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [
 /** Can tile t burn: open grass the war has scorched (or burned to ash), no road, building or water on it? */
 function wfxBurns(t) {
   if (S.terrain[t] !== T_GROUND || !S.ash[t] || S.ash[t] >= SCARS.glass || S.road[t] || S.bAt[t] || (S.rail && S.rail[t])) return false;
-  const b = renderBiomeAt(t) || biome();
+  const b = renderBiomeAt(t) || viewBiome();
   return b !== 'polar' && b !== 'lunar' && b !== 'hollow';
 }
 
@@ -302,7 +302,7 @@ const WFX_BLOOM = {
  * and later small flowers, thickest on the rims of the old craters (the craters themselves stay).
  */
 function paintScarHeal(ctx, i, j, x, y, t, h) {
-  const bm = renderBiomeAt(t) || biome(), B = WFX_BLOOM[bm] || WFX_BLOOM.jungle;
+  const bm = renderBiomeAt(t) || viewBiome(), B = WFX_BLOOM[bm] || WFX_BLOOM.jungle;
   if (!B.grass.length || h <= 0) return;
   if (paintHealArt(ctx, i, j, x, y, t, h, bm)) return; // (the carpet's art; without it, drawn in code)
   const crater = S.crater[t] > 0, n = Math.round((crater ? 10 : 7) * h);
@@ -392,7 +392,7 @@ function healStage(b, st) {
  */
 function healWarm() {
   if (R.healWarmBusy || typeof requestIdleCallback !== 'function') return;
-  const bs = [(R.primaryRegion || R).biome, R.secondRegion && R.secondRegion.biome];
+  const bs = R.world ? R.world.order.map((k) => BIOME_ORDER[k]) : [(R.primaryRegion || R).biome, R.secondRegion && R.secondRegion.biome];
   for (const b of bs) {
     if (!b || !ART['heal-' + b] || !ART['heal-order']) continue;
     for (let st = 1; st <= WARFX.heal.steps; st++) {

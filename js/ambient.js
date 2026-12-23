@@ -88,7 +88,7 @@ function ambStep(g, start, len) { const x = clamp((g - start) / len, 0, 1); retu
  */
 function ambWind(n) {
   const seed = (S.seed || 1) | 0, C = AMB.cloud;
-  const spell = n >= 1 && !!WEATHER.kinds[biome()] && hash2(seed, n, 71) < WEATHER.chance;
+  const spell = n >= 1 && !!WEATHER.kinds[viewBiome()] && hash2(seed, n, 71) < WEATHER.chance;
   const v = spell ? C.speedWx : C.speed, dir = hash2(seed, n, 75) < 0.5 ? 1 : -1;
   return { x: dir * v, y: v * (hash2(seed, n, 611) - 0.5) * 0.7 };
 }
@@ -138,7 +138,7 @@ function ambWeather() {
  * on Ultra), each cloud a cluster of soft puffs, then laid over the view in one draw, darkening it a little.
  */
 function drawCloudShadows(ctx, ox, oy, z) {
-  if (!WX_ON || gfxStep() === 'saver' || S.hollow || biome() === 'lunar' || biome() === 'hollow') return;
+  if (!WX_ON || gfxStep() === 'saver' || S.hollow || viewBiome() === 'lunar' || viewBiome() === 'hollow') return;
   const sun = ambLight(AMB.sun);
   if (sun < 0.01) return;
   const C = AMB.cloud, wx = ambWeather(), cover = C.cover + C.coverWx * wx, seed = (S.seed || 1) | 0;
@@ -430,7 +430,7 @@ function drawRemains(ctx, ox, oy, z, inView) {
   const A = ambState();
   ambScan(A);
   if (!A.ruins.length) return;
-  const now = S.time, G = AMB_GROW[biome()] || AMB_GROW.desert, slow = G.slow || 1;
+  const now = S.time, G = AMB_GROW[viewBiome()] || AMB_GROW.desert, slow = G.slow || 1;
   // Built, paved or laid over (a site, a road, track), or gone back into the ground: let go. (An aircraft's wreck goes
   // when the game lets it go, and isn't drawn from the moment something is built over it.)
   let w = 0;
@@ -852,6 +852,7 @@ function drawSpringSteam(ctx, ox, oy, z, v0, v1) {
     for (let i = Math.max(0, Math.floor(v0.x) - 1); i < Math.min(S.W, v1.x + 1) && budget > 0; i++) {
       const t = tIdx(i, j), kind = S.decor[t];
       if ((kind !== 4 && kind !== 6) || S.bAt[t] || S.road[t] || S.plan[t]) continue;
+      if (R.world && worldPlants(i, j) !== 'springs') continue;
       if (R.secondRegion && (secondBiomePlant(i, j, S.seed, R.biomeMix[t]) ? R.secondRegion.biome : R.biome) !== 'springs') continue;
       const hx = hash2(i, j, 911), hy = hash2(j, i, 912);
       const x = ox + (i + 0.5 + (hx - 0.5) * 0.1) * z, y = oy + (j + 0.5 + (hy - 0.5) * 0.1) * z;
