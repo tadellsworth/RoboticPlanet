@@ -308,6 +308,7 @@ air war, which come first.
 - **Production buildings stand under a dome or in a sea cave**, never on the open floor.
 - **A dome that is cracked floods at once:** the producing buildings under it are damaged and go offline. They aren't
   lost: once another dome is built over them, they can be repaired.
+- **The Command Base is sealed:** it keeps working when its own dome breaks.
 - **The regular robots, waterproofed:** the same ones with a look of their own down there.
 - **No planes under water.**
 
@@ -315,8 +316,8 @@ air war, which come first.
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
   Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
   weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
-- **No dead end:** the Command Base is sealed, so it and its stock go on without a dome, and a new dome needs nothing
-  that only a flooded factory makes. Otherwise the first dome lost would be the game.
+- **No dead end:** with the Command Base's stock still there, a new dome costs only what can be had without a factory (no
+  Alloy, say, with the only Smelter flooded). Otherwise the first dome lost would be the game.
 - **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
 - **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
   Caster's arc jumps further through water.
