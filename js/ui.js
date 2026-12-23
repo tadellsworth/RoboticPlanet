@@ -621,12 +621,6 @@ function docHTML(k) {
   const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
   return `<b>${docLabel(k)}:</b> <i>“${P.quote}”</i> ${P.play} <b>Weak spot:</b> ${P.weak}`;
 }
-/** ...and in a sentence: the name and what it does ("Warden (turtle): it walls its base in ..."). */
-function docShortHTML(k) {
-  if (k === 'random') return `<b>Random:</b> ${DOCTRINE_RANDOM_TAG}, picked from the planet's seed.`;
-  const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
-  return `<b>${docLabel(k)}:</b> it ${P.desc}.`;
-}
 /**
  * Can this device point at things (a mouse or trackpad)? Then the doctrine lines follow the pointer and keep their
  * height; on a touch screen they follow taps, show a short line first and grow only when asked (How it plays).
@@ -704,7 +698,7 @@ function modeInfo(mode, n, teams) {
       : n === 3 && town ? `Free-for-all: you and two rival colonies round ${where}, a round town in the middle with an old avenue from each colony to its heart. ${win}`
       : n === 3 && onCross ? `Free-for-all · 3 players: you and two rival colonies on ${where}, each in a corner quarter; the quarter beside you is free and rich. ${win}`
         : n === 3 ? `Free-for-all: you and two rival colonies${m.shapeRnd ? '' : ' on a round planet'}. ${win}`
-          : 'Versus: race a rival colony across the planet. Build up, then capture its Command Base (or hold most of the land: see Victory) to win.';
+          : 'Versus: race a rival colony across the planet. Build up, then capture its Command Base to win. (Advanced has other ways to win, under Victory.)';
 }
 function terrainInfo(v) {
   const T = TERRAIN_PRESETS[v];
@@ -789,9 +783,9 @@ function showMenuView(v, focus) {
   $('screen-menu').classList.toggle('is-home', home);
   $('menu-card').dataset.view = v;
   $('m-new-label').textContent = UI.mpSetup ? 'Done' : setup ? 'Start' : 'Play';
-  $('m-setup-title').textContent = UI.mpSetup ? 'Multiplayer game' : 'Custom Game';
-  if (!setup) { closePicker(false); closeSetPop(false); }
-  else { $('m-body').scrollTop = 0; }
+  UI.setupView = 'first'; UI.tell = null; UI.planetsOpen = false;
+  if (!setup) closePicker(false);
+  syncSetupView();
   // Play / Start: the first cell of Home's dock, or Custom Game's bar.
   if (setup && $('m-go').parentElement !== $('m-more')) $('m-more').appendChild($('m-go'));
   else if (!setup && $('m-go').parentElement !== $('m-dock')) $('m-dock').prepend($('m-go'));
@@ -848,25 +842,26 @@ function menuOpenContingency() {
 }
 
 /**
- * Arrow keys on the main menu's Home, Campaigns and More (a keyboard or a controller's d-pad mapped to them): the focus
- * moves to the nearest button that way. (Custom Game keeps its arrows: they pick within its choices.)
+ * Arrow keys on the main menu (a keyboard or a controller's d-pad mapped to them): the focus moves to the nearest button
+ * that way, in Custom Game to the nearest option or switch; Enter picks it.
  */
 function menuArrowKey(e) {
   const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }, d = dirs[e.key];
-  if (!d || UI.inGame || $('screen-menu').hidden || UI.menuView === 'setup' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (!d || UI.inGame || $('screen-menu').hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   if (topScreen() !== $('screen-menu') || UI.picker) return;
   const a = document.activeElement, card = $('menu-card');
-  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+  if (a && (/^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.type !== 'checkbox' : a.tagName === 'SELECT' && d[1])) return;
+  const box = (b) => (b.type === 'checkbox' ? b.closest('label') : b).getBoundingClientRect(); // (a switch: its whole row)
   // (the small links at the foot of the rail are reached with Down only, so Right from the dock lands on the rail's buttons)
-  const all = [...card.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length && (!b.classList.contains('m-about') || d[1] > 0 || (a && a.classList.contains('m-about'))));
+  const all = [...card.querySelectorAll('button, .tchip input, select')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length && (!b.classList.contains('m-about') || d[1] > 0 || (a && a.classList.contains('m-about'))));
   if (!all.length) return;
   e.preventDefault();
   if (!a || !card.contains(a) || !all.includes(a)) { all[0].focus(); return; }
-  const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const r = box(a), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   let best = null, bs = Infinity;
   for (const b of all) {
     if (b === a) continue;
-    const q = b.getBoundingClientRect(), bx = q.left + q.width / 2, by = q.top + q.height / 2;
+    const q = box(b), bx = q.left + q.width / 2, by = q.top + q.height / 2;
     const along = (bx - cx) * d[0] + (by - cy) * d[1], across = Math.abs((bx - cx) * d[1] + (by - cy) * d[0]);
     // (that way at all: past the edge it leaves from, so a button beside it doesn't count as below it)
     const out = d[0] ? (d[0] > 0 ? q.left >= r.right - 2 : q.right <= r.left + 2) : (d[1] > 0 ? q.top >= r.bottom - 2 : q.bottom <= r.top + 2);
@@ -916,10 +911,9 @@ function hoverInfo(sec, show) {
 }
 
 function initMenu() {
-  UI.menuHover = {};
   const pick = (fn) => () => { fn(); syncMenu(); saveSettings(); sfx('click'); };
   for (const btn of $('m-mode').children) btn.onclick = () => { setMenuMode(btn.dataset.v); syncMenu(); saveSettings(); sfx('click'); };
-  for (const btn of $('m-hgoal').children) btn.onclick = () => { if (btn.disabled) return; UI.menu.hgoal = btn.dataset.v; syncMenu(); saveSettings(); sfx('click'); };
+  for (const btn of $('m-hgoal').children) btn.onclick = () => { UI.menu.hgoal = btn.dataset.v; syncMenu(); saveSettings(); sfx('click'); };
   for (const btn of $('m-cgoal').children) btn.onclick = () => { UI.menu.cgoal = btn.dataset.v; syncMenu(); saveSettings(); sfx('click'); }; // (Colony's goal: Made ready or Free play)
   for (const btn of $('m-diff').children) { btn.dataset.info = DIFF_INFO[btn.dataset.v] || ''; btn.onclick = pick(() => { UI.menu.diff = btn.dataset.v; }); }
   for (const btn of $('m-players').children) btn.onclick = pick(() => { UI.menu.players = +btn.dataset.v; });
@@ -947,7 +941,6 @@ function initMenu() {
   // wipe them): a second tap gives it to them all.
   const docNames = ['Random', ...PERSONALITY_ORDER.map((k) => PERSONALITIES[k].name)];
   choice('m-style', docNames, menuDocAll, (v) => {
-    UI.docOpen = true; UI.docLast = null;
     if (!canHover() && menuDocAll() === -1 && UI.docPeek !== v) { UI.docPeek = v; return; }
     UI.docPeek = null; UI.menu.style = v; UI.menu.styles = [null, null, null, null];
   }, (v) => docInfo(docKeyOf(v)));
@@ -956,26 +949,13 @@ function initMenu() {
   $('m-seats').innerHTML = [0, 1, 2].map((k) => `<label class="m-seat" data-k="${k}"><i class="dot" style="background:${PLAYER_COLORS[k + 1]}"></i>` +
     `<select data-k="${k}">${docNames.map((n, v) => `<option value="${v}">${n}</option>`).join('')}</select></label>`).join('');
   for (const sel of $('m-seats').querySelectorAll('select')) {
-    sel.onchange = () => { const p = +sel.dataset.k + 1; UI.menu.styles[p] = +sel.value; UI.docLast = p; UI.docPeek = null; UI.docOpen = true; syncMenu(); saveSettings(); sfx('click'); };
+    sel.onchange = () => { const p = +sel.dataset.k + 1; UI.menu.styles[p] = +sel.value; UI.docPeek = null; syncMenu(); saveSettings(); sfx('click'); };
   }
-  // The doctrine line's own buttons (a touch screen): How it plays opens the whole of it, Less closes it again.
-  $('m-style-note').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-docmore]'); if (b) { UI.docOpen = b.dataset.docmore === '1'; sfx('click'); syncInfo(); } });
-  // The Murmur: Off, Quiet or Active (none on Argos: there a tap says why, in the Rules line).
-  for (const btn of $('m-murmur').children) btn.onclick = () => {
-    if (!menuMurmur() || UI.menu.mode === 'horde') { UI.menuHover['m-sec-rules'] = $('m-murmur-row'); syncInfo(); sfx('error'); return; }
-    UI.menu.murmur = btn.dataset.v; UI.menuHover['m-sec-rules'] = btn; syncMenu(); saveSettings(); sfx('click');
-  };
+  // The Murmur: Off, Quiet or Active. (None on Argos, always Active in Horde: greyed there. What is greyed takes no tap, and says why: initSetup.)
+  for (const btn of $('m-murmur').children) btn.onclick = pick(() => { UI.menu.murmur = btn.dataset.v; });
   // Upgrades: Off, Lab only or Full, kept for each mode (menuUpgrades).
-  for (const btn of $('m-upg').children) btn.onclick = () => {
-    UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; UI.menuHover['m-sec-rules'] = btn; syncMenu(); saveSettings(); sfx('click');
-  };
-  // The Great Uplink win (beside Victory): it needs Megastructures, and there is no sky in the Hollow; a tap then says why.
-  $('m-upwin-row').dataset.base = $('m-upwin-row').dataset.info;
-  $('m-upwin').onchange = () => {
-    if (!menuUpWinOk()) { $('m-upwin').checked = !!UI.menu.upwin; UI.menuHover['m-sec-match'] = $('m-upwin-row'); syncInfo(); sfx('error'); return; }
-    UI.menu.upwin = $('m-upwin').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click');
-  };
-  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-unlimited', 'unlimited']]) {
+  for (const btn of $('m-upg').children) btn.onclick = pick(() => { UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; });
+  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -986,10 +966,7 @@ function initMenu() {
   // Time of day (looks only). Always day isn't on offer while the Murmur are on: a tap on it says why.
   for (const btn of $('m-daynight').children) {
     btn.dataset.info = TOD_INFO[btn.dataset.v];
-    btn.onclick = () => {
-      if ((btn.dataset.v === 'day' && menuMurmurLevel() !== 'off') || (btn.dataset.v !== 'cycle' && UI.menu.moving && menuSkies())) { UI.menuHover['m-sec-rules'] = btn; syncInfo(); sfx('error'); return; }
-      setTodMode(btn.dataset.v); syncMenu(); sfx('click');
-    };
+    btn.onclick = () => { setTodMode(btn.dataset.v); syncMenu(); sfx('click'); };
   }
   $('m-weather').onchange = () => { setWeatherOn($('m-weather').checked); syncMenu(); sfx('click'); };
   for (const btn of $('m-gfx').children) { btn.dataset.info = GFX_INFO[btn.dataset.v]; btn.onclick = () => { setGfxStep(btn.dataset.v); syncMenu(); sfx('click'); }; }
@@ -1009,11 +986,11 @@ function initMenu() {
   $('m-contingency').onclick = menuOpenContingency;
   $('m-camp-coop').onclick = () => { sfx('click'); audioUnlock(); UI.menu.scen = UI.menu.scen || SCEN_ORDER[0]; openMulti(); }; // (Co-op scenarios: Multiplayer, a scenario picked for the lobby: js/scenarios.js)
   window.addEventListener('keydown', menuArrowKey);
-  $('m-back').onclick = () => { sfx('click'); if (UI.mpSetup) mpSetupDone(); else showMenuView('home', true); };
+  $('m-back').onclick = () => { sfx('click'); if (UI.setupView === 'adv') showSetupView('first', $('m-adv-toggle')); else if (UI.mpSetup) mpSetupDone(); else showMenuView('home', true); };
   Object.defineProperty($('m-more'), 'open', { configurable: true, get: () => UI.menuView === 'setup', set: (v) => showMenuView(v ? 'setup' : 'home') });
   $('m-new').onclick = () => { audioUnlock(); if (UI.mpSetup) mpSetupDone(); else if (welcomeWanted()) openWelcome(); else startNewGame(); };
   // Map type and Biome open their pickers.
-  $('m-shape').onclick = () => { if (UI.menu.mode === 'horde') { UI.menuHover['m-sec-planet'] = $('m-shape'); syncInfo(); sfx('error'); return; } sfx('click'); openPicker('shape'); }; // (Horde: Long haul only)
+  $('m-shape').onclick = () => { sfx('click'); openPicker('shape'); }; // (Horde: Long haul only, greyed)
   $('m-biome').onclick = () => { sfx('click'); openPicker('biome'); };
   $('m-biome2').onchange = () => { UI.menu.biome2 = $('m-biome2').value || null; syncMenu(); saveSettings(); };
   $('m-picker-close').onclick = () => closePicker();
@@ -1030,7 +1007,7 @@ function initMenu() {
     if (!$('screen-lore').hidden) { e.preventDefault(); closeLore(); return; }
     if (!$('screen-about').hidden) { e.preventDefault(); closeAbout(); return; }
     if (UI.picker) { e.preventDefault(); closePicker(); return; }
-    if (UI.setPop) { e.preventDefault(); closeSetPop(); return; }
+    if (UI.menuView === 'setup' && UI.planetsOpen && topScreen() === $('screen-menu')) { e.preventDefault(); showPlanets(false); return; }
     if (!$('screen-help').hidden) { e.preventDefault(); $('h-close').click(); return; }
     // (Multiplayer's first screen: Esc is its Back; in a lobby it's left alone, as Back there leaves the lobby)
     if (!$('screen-mp').hidden) { if (NET.state !== 'lobby' && !LAUNCH.on && !$('mp-back').hidden) { e.preventDefault(); $('mp-back').click(); } return; }
@@ -1039,86 +1016,154 @@ function initMenu() {
     const over = !$('screen-help').hidden || !$('screen-missions').hidden || !$('screen-stats').hidden;
     if (!over && topScreen() === $('screen-menu') && UI.menuView !== 'home') { e.preventDefault(); if (UI.menuView === 'setup') $('m-back').click(); else showMenuView('home', true); }
   });
-  initSetPop();
-  // One line per section about the option under the mouse, or focused, or else what's chosen.
-  for (const sec of ['m-sec-match', 'm-sec-planet', 'm-sec-rules', 'm-sec-challenge']) hoverInfo($(sec), (k) => { UI.menuHover[sec] = k; syncInfo(); });
-  // The preview follows the size of its box (and the info lines are measured again at the new width).
-  if (window.ResizeObserver) new ResizeObserver(() => { PV.drawn = ''; schedulePreview(true); sizeInfoLines(); }).observe($('m-pv'));
+  initSetup();
+  // The preview follows the size of its box.
+  if (window.ResizeObserver) new ResizeObserver(() => { PV.drawn = ''; schedulePreview(true); if (gwarOn()) drawStartMap(); }).observe($('m-pv'));
   showMenuView('home');
 }
 
-/** Each section's line: the hovered or focused option's, or else the choice's. */
-function syncInfo() {
-  const m = UI.menu, H = { ...(UI.menuHover || {}) }, three = menuThree();
-  const live = (el) => el && el.isConnected && !el.closest('[hidden]');
-  // A doctrine (a chip, or a rival's own) speaks in its own line, under the doctrines; the Match line stays put. Under
-  // the mouse, or focused from the keyboard: on a touch screen a tap focuses it too, and there the taps decide what the
-  // line says (see docNoteDefault).
-  const isDoc = live(H['m-sec-match']) && !!H['m-sec-match'].dataset.doc;
-  const doc = isDoc && (canHover() || H['m-sec-match'].matches(':focus-visible')) ? H['m-sec-match'].dataset.doc : null;
-  if (isDoc) H['m-sec-match'] = null;
-  const line = (sec, def) => (live(H[sec]) ? H[sec].dataset.info : def) || def;
-  const P = SHAPE_PRESETS[menuShownShape()];
-  $('m-mode-desc').textContent = line('m-sec-match', modeInfo(gwarOn() ? 'gwar' : m.mode, menuPlayers(), menuTeams()));
-  const note = $('m-style-note'), html = doc ? docHTML(doc) : docNoteDefault();
-  if (note.innerHTML !== html) note.innerHTML = html;
-  $('m-planet-info').textContent = line('m-sec-planet', m.shapeRnd ? $('m-shape').dataset.info : `${P.name}: ${P.blurb || ''}`);
-  // (On Lunar the Rules line says why the Murmur are off, a touch screen having no hover to ask with)
-  $('m-rules-info').textContent = line('m-sec-rules', $('m-murmur-row').dataset.info);
-  const mods = menuMods(), names = mods.map((k) => MODS[k].name);
-  $('m-challenge-info').textContent = line('m-sec-challenge', mods.length === 1 ? MODS[mods[0]].desc
-    : mods.length ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}. Win a Versus game with them on to earn their badges (Records).`
-      : 'Challenge modifiers make a game harder: mix them as you like. Win a Versus game with one on and it earns a badge (Records).');
-  sizeInfoLines();
-}
+/* ------------------------------------------------------------------ Custom Game: the first screen, Advanced, and the line that tells what an option does */
 
 /**
- * The doctrine line when no doctrine is under the mouse: the chip being looked at (a first tap on a touch screen), the
- * one last picked for a rival of its own, the one every computer player has, or else (each its own) who has which. With
- * a mouse it is said in full; on a touch screen in a sentence until a tap (or How it plays) opens the whole of it.
+ * What the option under the mouse, or focused, does, told in Start's bar (#m-tell; UI.tell is the option: initSetup), and
+ * first of all why it can't be had now, if it can't. With none: what the Mode picked is, or how Advanced is read.
  */
-function docNoteDefault() {
-  const slots = menuCpuSlots(), all = menuDocAll(), touch = !canHover(), mps = !!UI.mpSetup;
-  const who = mps || menuTeams() ? 'computer' : 'rival';
-  const more = (open) => ` <button type="button" class="m-docmore" data-docmore="${open ? 1 : 0}">${open ? 'How it plays' : 'Less'}</button>`;
-  let k = null, hint = '';
-  if (UI.docPeek != null && all === -1) { k = docKeyOf(UI.docPeek); hint = ` <b>Tap ${docNameOf(UI.docPeek)} again</b> to give it to every ${who}.`; }
-  else if (UI.docLast != null && slots.includes(UI.docLast) && !$('m-seats-row').hidden) k = docKeyOf(menuSlotStyle(UI.docLast));
-  else if (all >= 0) k = docKeyOf(all);
-  if (k) return touch && !UI.docOpen ? docShortHTML(k) + more(true) : docHTML(k) + hint + (touch ? more(false) : '');
-  const v = slots.map((p) => menuSlotStyle(p));
-  return `<b>Each ${who} has its own doctrine${mps ? ' (set them in the lobby)' : ''}:</b> ` + slots.map((p, i) => `${seatName(p)}: ${v[i] ? docLabel(docKeyOf(v[i])) : 'Random'}`).join(' · ') +
-    (v.includes(0) ? `. Random deals one no other ${who} has.` : '.') + (touch ? ' Tap a doctrine above to read how it plays.' : ' Point at a doctrine to see how it plays.');
+function syncTell() {
+  const el = UI.tell && UI.tell.isConnected && UI.tell.getClientRects().length ? UI.tell : null, box = $('m-tell'), adv = UI.setupView === 'adv';
+  const line = (t) => { const i = t.indexOf(': '); return i > 0 && i < 48 ? `<b class="tn">${esc(t.slice(0, i))}</b> ${esc(t[i + 2].toUpperCase() + t.slice(i + 3))}` : esc(t); };
+  let html;
+  if (el && el.dataset.doc) {
+    html = docHTML(el.dataset.doc) + (UI.docPeek != null && docKeyOf(UI.docPeek) === el.dataset.doc ? ` <b>Tap ${docNameOf(UI.docPeek)} again</b> to give it to every rival.` : '');
+  } else if (el) html = line(el.dataset.info || '');
+  else html = adv ? 'Point at a setting to see what it does. A greyed one doesn\'t count in this game: it says what it needs.' : line(modeInfo(gwarOn() ? 'gwar' : UI.menu.mode, menuPlayers(), menuTeams()));
+  const why = el && el.closest('[data-why]');
+  if (why && why.dataset.why) { const em = `<em>${esc(why.dataset.why)}.</em> `; html = html.includes('</b>') ? html.replace('</b> ', '</b> ' + em) : em + html; }
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; box.classList.toggle('long', box.textContent.length > 560); box.scrollTop = 0; }
 }
 
+/** An option that can't be picked now stays in sight, greyed (a tap on it, or the mouse, says why: its data-info). */
+function offerBtn(b, ok) { b.classList.toggle('na', !ok); b.setAttribute('aria-disabled', ok ? 'false' : 'true'); }
+
 /**
- * Each section's info line keeps the height of the longest text it can show (any option's, hovered or chosen), so
- * running the mouse over the options doesn't make the menu grow and shrink. Measured again when the texts or the
- * width change. (The doctrine line likewise: every doctrine's description, and the one it shows now.)
+ * Every tweak Advanced holds, as the menu is set now: `row` its place on the screen, `v` what it's set to, `def` its
+ * default (the mode's own: the Global War has settings of its own, GWAR; some map types bring theirs), `why` it doesn't
+ * apply now, in a few words ('' when it does), `say(v)` its name on the first screen's list when it is away from its
+ * default, `put(v)` sets it. (Graphics, Weather and Time of day are this device's own.)
  */
-function sizeInfoLines() {
-  const lines = [['m-sec-match', 'm-mode-desc'], ['m-sec-planet', 'm-planet-info'], ['m-sec-rules', 'm-rules-info'], ['m-sec-challenge', 'm-challenge-info'], [null, 'm-style-note']];
-  for (const [sec, id] of lines) {
-    const el = $(id), box = sec && $(sec);
-    if (!el || (sec && !box) || !el.offsetWidth) continue;
-    const html = !sec;
-    // (On a touch screen the doctrine line changes only with a tap, and grows when asked: no height held for it.)
-    if (html && !canHover()) { el.style.minHeight = ''; el.dataset.sizedFor = ''; continue; }
-    const texts = html ? ['random', ...PERSONALITY_ORDER].map(docHTML)
-      : [...box.querySelectorAll('[data-info]')].filter((k) => !k.closest('[hidden]') && !k.dataset.doc).map((k) => k.dataset.info || '');
-    texts.push(html ? el.innerHTML : el.textContent);
-    const key = el.offsetWidth + '|' + texts.join('\u0001');
-    if (el.dataset.sizedFor === key) continue;
-    const probe = el.cloneNode(false);
-    probe.removeAttribute('id'); probe.removeAttribute('aria-live');
-    probe.style.cssText = `position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:${el.offsetWidth}px`;
-    el.parentNode.appendChild(probe);
-    let h = 0;
-    for (const t of texts) { if (html) probe.innerHTML = t; else probe.textContent = t; h = Math.max(h, probe.offsetHeight); }
-    probe.remove();
-    el.style.minHeight = h + 'px';
-    el.dataset.sizedFor = key;
+function advTweaks() {
+  const m = UI.menu, vs = m.mode === 'versus', horde = m.mode === 'horde', gwar = gwarOn(), mps = !!UI.mpSetup, rnd = m.shapeRnd, sh = m.shape || 0, SH = rnd ? {} : SHAPE_PRESETS[sh] || {}, cpus = menuCpuSlots();
+  const own = (k, d) => (gwar && GWAR[k] !== undefined ? GWAR[k] : d), low = (n) => (/^(Great|Bloom|Ring|Carrier)/.test(n) ? n : n[0].toLowerCase() + n.slice(1));
+  const sw = (id, k, name, d, why) => ({ row: id + '-row', v: m[k] ? 1 : 0, def: own(k, d), why, say: (v) => (v ? name : 'No ' + low(name)), put: (v) => { m[k] = v; } });
+  const on = `Not on ${SH.name}`, space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sky = horde ? 'Not in Horde' : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
+  const ev = (id, k, name, no) => ({ ...sw(id, k, name, 1, !m.events ? 'With Planetary events' : no), mute: !m.events }); // (its four: the reason said once, beside Planetary events)
+  return [
+    { row: 'm-victory-field', v: menuVictory(), def: own('victory', SH.victoryDefault || 'capture'), why: vs ? '' : 'Versus only', note: vs && menuTeams() ? 'Two ways in 2 vs 2' : '', say: (v) => (v === 'uplinks' && graveShape(sh) && !rnd ? GRAVE_VICTORY : VICTORY[v]).name, put: (v) => { m.victory = v; } },
+    sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
+    { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Rivals: each its own' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
+    { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
+    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
+    { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
+    { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : SH.hollow ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
+    sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
+    { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
+    sw('m-nuke', 'nuke', 'Nuclear race', 1, ''),
+    sw('m-mega', 'mega', 'Megastructures', 1, ''),
+    sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Not in multiplayer' : ''),
+    { ...sw('m-events', 'events', 'Planetary events', 0, ''), note: m.events ? '' : 'Needed below' },
+    ev('m-carrier', 'carrier', 'Carrier drop', space || SH.hollow ? on : ''),
+    ev('m-eclipse', 'eclipse', 'Ring eclipse', !rnd && noSkiesWhy(sh) ? on : ''),
+    ev('m-flood', 'flood', 'Flood season', space || SH.hollow || SH.islands || SH.world ? on : ''),
+    ev('m-bloomtide', 'bloomtide', 'Bloom tide', gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
+    { row: 'm-murmur-row', v: menuMurmurLevel(), def: murmurLevelOk(SH.murmur) ? SH.murmur : 'active', why: horde ? 'Always Active in Horde' : menuMurmur() ? '' : !rnd && !murmurShape(sh) ? on : 'None on Argos', say: (v) => (v === 'off' ? 'No Murmur' : `${MURMUR_NAMES[v]} Murmur`), put: (v) => { m.murmur = v; } },
+    sw('m-moving', 'moving', 'Moving night', 0, sky),
+    sw('m-storms', 'storms', 'Local storms', 0, sky),
+    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
+    { row: 'm-daynight-row', v: menuTodMode(), def: 'cycle', why: '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => setTodMode(v) },
+    { row: 'm-gfx-row', v: gfxStep(), def: 'auto', why: '', say: (v) => `${v[0].toUpperCase()}${v.slice(1)} graphics`, put: (v) => setGfxStep(v) },
+    { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: '', say: () => 'No weather', put: (v) => setWeatherOn(!!v) },
+  ];
+}
+
+/** Advanced's tweaks greyed where they don't apply, with the reason, and marked where they are away from their defaults; those by name on the first screen, each a button to its tweak. */
+function syncAdvanced() {
+  const L = advTweaks(), ch = L.filter((t) => t.say && !t.why && t.v !== t.def), n = ch.length;
+  for (const t of L) {
+    const row = $(t.row), why = t.why || '';
+    let w = row.querySelector('.m-why');
+    if (!w) { w = document.createElement('small'); w.className = 'm-why'; (row.querySelector('.cu-l') || row).append(w); if (row.classList.contains('cu-line')) row.querySelector('select').before(w); }
+    w.textContent = t.mute ? '' : why || t.note || '';
+    row.classList.toggle('na', !!why); row.classList.toggle('chg', ch.includes(t)); row.dataset.why = why;
+    for (const b of row.querySelectorAll('input, [role="radio"]')) if (why || !b.classList.contains('na')) b.setAttribute('aria-disabled', why ? 'true' : 'false');
+    for (const b of row.querySelectorAll('select')) b.disabled = !!why;
+    if (why && row.classList.contains('tchip')) { row.classList.remove('on'); row.querySelector('input').checked = false; } // (it isn't in this game; what it's set to is kept)
   }
+  $('m-adv-sum').textContent = n ? `${n} changed` : gwarOn() ? 'Rules, events, challenges: as the Global War has them' : 'Rules, events, challenges and more: all as usual';
+  $('m-adv-n').textContent = n ? `${n} changed` : 'All at their defaults';
+  $('m-adv-reset').hidden = !L.some((t) => t.say && t.v !== t.def);
+  const box = $('m-adv-chg'), most = 6, html = ch.slice(0, n > most ? most - 1 : most).map((t) => `<button type="button" class="cu-chip" data-go="${t.row}" title="Changed in Advanced: go to it">${esc(t.say(t.v))}</button>`).join('')
+    + (n > most ? `<button type="button" class="cu-chip more" data-go="${ch[most - 1].row}">+${n - most + 1} more</button>` : '') + (n ? '<button type="button" class="cu-chip reset" data-reset="1">Reset</button>' : '');
+  box.hidden = !n;
+  afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
+}
+/** All of Advanced back to its defaults (what doesn't apply just now too). */
+function resetAdvanced() {
+  // (first what others wait on: Planetary events, Megastructures)
+  for (const t of advTweaks()) if (t.put) t.put(t.def);
+  UI.docPeek = null;
+  syncMenu(); saveSettings(); sfx('click');
+}
+
+/** Custom Game's two steps: 'first' and 'adv' (Advanced). `go`: what to put the focus on, a tweak's row flashing up. */
+function showSetupView(v, go) {
+  UI.setupView = v; UI.tell = null; UI.planetsOpen = false;
+  syncSetupView(); renderPlanets(); syncTell();
+  if (v === 'first') { syncMenu(); schedulePreview(true); } // (the planet and the cards' pictures, as Advanced left them)
+  if (!go) return;
+  const el = go.matches('button') ? go : go.querySelector('input, select, [role="radio"][tabindex="0"]') || go;
+  el.focus();
+  if (el !== go) { go.classList.remove('flash'); void go.offsetWidth; go.classList.add('flash'); }
+}
+function syncSetupView() {
+  const adv = UI.setupView === 'adv';
+  $('m-more').classList.toggle('is-adv', adv);
+  $('m-first').hidden = adv; $('m-adv-body').hidden = !adv;
+  $('m-adv-toggle').setAttribute('aria-expanded', adv ? 'true' : 'false');
+  $('m-setup-title').textContent = adv ? 'Advanced' : UI.mpSetup ? 'Multiplayer game' : 'Custom Game';
+  $('m-back').setAttribute('aria-label', adv ? 'Back to the first settings' : UI.mpSetup ? 'Back to the lobby' : 'Back to the main menu');
+  $('m-body').scrollTop = 0;
+}
+/** The saved planets, over the preview while they are open. */
+function showPlanets(open) { UI.planetsOpen = open; renderPlanets(); if (open) { const b = $('m-planets').querySelector('button'); if (b) b.focus(); } else $('m-saved').focus(); }
+
+function initSetup() {
+  const body = $('m-body');
+  const at = (e) => { // (the option at the mouse; a greyed-out button may give no events of its own: found by its place)
+    const k = e.target.closest && e.target.closest('[data-info]');
+    if (k || !e.target.matches || !e.target.matches('.seg')) return k;
+    return [...e.target.children].find((b) => { const r = b.getBoundingClientRect(); return b.dataset.info && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) || null;
+  };
+  const tell = (k) => { if (k && k !== UI.tell) { UI.tell = k; syncTell(); } };
+  body.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') tell(at(e)); });
+  body.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { UI.tell = null; syncTell(); } });
+  body.addEventListener('focusin', (e) => tell(at(e)));
+  body.addEventListener('focusout', (e) => { if (!body.contains(e.relatedTarget) && !body.matches(':hover')) { UI.tell = null; syncTell(); } });
+  // What is greyed takes no tap: it says why.
+  body.addEventListener('click', (e) => {
+    const na = e.target.closest('.na');
+    if (!na) return;
+    e.preventDefault(); e.stopPropagation();
+    UI.tell = null; tell(at(e) || na.querySelector('[data-info]')); sfx('error');
+  }, true);
+  body.addEventListener('click', (e) => { const k = at(e); if (k) { UI.tell = k; syncTell(); } });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); } });
+  $('m-adv-toggle').onclick = () => { sfx('click'); showSetupView('adv', $('m-victory-field').classList.contains('na') ? $('m-rough-row') : $('m-victory').querySelector('[tabindex="0"]')); };
+  $('m-adv-chg').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.reset) { resetAdvanced(); $('m-adv-toggle').focus(); } else { sfx('click'); showSetupView('adv', $(b.dataset.go)); }
+  };
+  $('m-adv-reset').onclick = () => { resetAdvanced(); $('m-back').focus(); };
+  $('m-saved').onclick = () => { sfx('click'); showPlanets(!UI.planetsOpen); };
 }
 
 /** Size buttons shared by Custom Game and Observer. */
@@ -1152,10 +1197,8 @@ function syncMenu() {
   $('m-coophost').hidden = mps;
   $('m-coophost').dataset.info = horde ? `Co-op Horde: you host a multiplayer game with these settings; a friend lands beside you with a colony of their own, allies at one end of ${HORDE.pair.shape}, the Maw at the other, and the waves ${HORDE.pair.mul} times as big. (In the lobby you can have them share your colony instead.)`
     : 'Two of you run this one colony together, each on their own device: you host a multiplayer game with these settings, and whoever joins shares your colony.';
-  $('m-coop').hidden = !mps || colony;
-  $('m-coop-row').hidden = mps && colony;
+  $('m-coop-row').hidden = !mps || colony;
   for (const btn of $('m-coop').children) mark(btn, +btn.dataset.v === (m.coop ? 1 : 0));
-  $('m-unlimited-row').hidden = mps;
   $('m-l-diff').textContent = horde ? 'Waves' : mps ? 'Computer rivals' : 'Rival';
   if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Sovereign waves)
   for (const btn of $('m-diff').children) { mark(btn, btn.dataset.v === m.diff); btn.dataset.info = (horde ? HORDE_DIFF_INFO : DIFF_INFO)[btn.dataset.v] || ''; btn.hidden = horde && !hordeLevelOn(btn.dataset.v); }
@@ -1168,7 +1211,7 @@ function syncMenu() {
   for (const btn of $('m-hgoal').children) {
     const off = btn.dataset.v === 'fixed' && m.diff === 'warlord';
     mark(btn, btn.dataset.v === (m.diff === 'warlord' ? 'endless' : m.hgoal));
-    btn.disabled = off;
+    offerBtn(btn, !off);
     btn.dataset.info = off ? 'Warlord waves never end: always Endless.' : HORDE_GOAL_INFO[btn.dataset.v];
   }
   // (The Hollow has no Uplinks, the Pathfinder never having mapped it: that choice is greyed out, and the game is Capture.)
@@ -1176,27 +1219,21 @@ function syncMenu() {
   for (const btn of $('m-victory').children) {
     mark(btn, btn.dataset.v === vic);
     if (btn.dataset.v === 'uplinks') { const gy = !m.shapeRnd && graveShape(m.shape || 0); btn.textContent = gy ? GRAVE_VICTORY.name : VICTORY.uplinks.name; btn.dataset.info = gy ? GRAVE_VICTORY.info : VICTORY.uplinks.info; } // (The Graveyard: Hold the Arbiter)
+    else btn.dataset.info = VICTORY[btn.dataset.v].info;
     const off = menuVictoryWhy(btn.dataset.v);
-    btn.disabled = !!off;
-    btn.title = off;
+    offerBtn(btn, !off);
+    if (off) btn.dataset.info = off;
+    else if (btn.dataset.v === 'capture' && !m.shapeRnd && voidShape(m.shape || 0)) btn.dataset.info += ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.'; // (the Flagship victory, alongside Capture)
   }
   // Teams (four colonies, two against two): won by Capture or Territories (the other two are greyed out).
   const teams = menuTeams();
   $('m-teams-field').hidden = colony || menuPlayers() !== 4 || (!UI.menu.shapeRnd && !!(SHAPE_PRESETS[UI.menu.shape] || {}).noTeams);
   for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win (or, with the Victory Territories, hold them together).' : 'Every colony for itself: the last one standing wins.'; }
-  $('m-victory-field').hidden = colony;
-  $('m-victory-note').hidden = colony;
-  // The Great Uplink win: Versus only, any Victory (teams too); greyed out without Megastructures or in the Hollow.
-  const upOk = menuUpWinOk();
-  $('m-upwin-field').hidden = colony;
-  $('m-upwin').checked = !!m.upwin && upOk;
-  $('m-upwin-row').classList.toggle('on', !!m.upwin && upOk);
-  $('m-upwin-row').classList.toggle('na', !upOk);
-  $('m-upwin').setAttribute('aria-disabled', upOk ? 'false' : 'true');
-  $('m-upwin-row').dataset.info = upOk ? $('m-upwin-row').dataset.base
-    : !m.mega ? 'Great Uplink win: it needs Megastructures (Rules) on: the Great Uplink is one of them.' : 'Great Uplink win: not in the Hollow or Hollowgate, which have no open sky to transmit to.';
-  $('m-victory-note').textContent = vicWhy ? vicWhy.replace(/\.$/, '') + ': this game is won by Capture.' : vic === 'uplinks' && !m.shapeRnd && graveShape(m.shape || 0) ? GRAVE_VICTORY.note : (VICTORY[vic] || VICTORY.capture).note;
-  if (!m.shapeRnd && voidShape(m.shape || 0)) $('m-victory-note').textContent += ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.'; // (the Flagship victory, alongside Capture)
+  const firstLine = (t) => t.split(/(?<=\.) /)[0];
+  $('m-victory-note').textContent = firstLine(colony ? '' : vicWhy ? vicWhy.replace(/\.$/, '') + ': this game is won by Capture.' : vic === 'uplinks' && !m.shapeRnd && graveShape(m.shape || 0) ? GRAVE_VICTORY.note : (VICTORY[vic] || VICTORY.capture).note); // (the rest of it is told where the mouse is)
+  // The Great Uplink win: Versus only, any Victory (teams too); greyed out without Megastructures or in the Hollow (advTweaks).
+  $('m-upwin').checked = menuUpWin();
+  $('m-upwin-row').classList.toggle('on', menuUpWin());
   // Free-for-all: you and two rivals on the map types with room for three, or three rivals on
   // Crossroads (Random picks a map type with room for them all).
   const shape = m.shape || 0, SH = SHAPE_PRESETS[shape], room = m.shapeRnd ? 4 : maxPlayers(shape), want = clamp(Math.round(m.players) || 2, 2, 4);
@@ -1206,7 +1243,7 @@ function syncMenu() {
     mark(btn, v === menuPlayers());
     if (!btn.dataset.lbl) btn.dataset.lbl = btn.textContent;
     btn.textContent = mps ? (v === 3 && !m.shapeRnd && SH.v12 ? '3 (1 vs 2)' : String(v)) : v === 3 && !m.shapeRnd && SH.v12 ? '1 vs 2' : btn.dataset.lbl; // (Long haul with three: 1 vs 2) // (multiplayer: how many colonies, people and computers together)
-    btn.disabled = v > room || (!m.shapeRnd && (v < minPlayers(shape) || !playersFit(shape, v)));
+    offerBtn(btn, !(v > room || (!m.shapeRnd && (v < minPlayers(shape) || !playersFit(shape, v)))));
     btn.dataset.info = v === 2 ? '2 players: you and one rival colony, landing at the far end of the planet.'
       : !m.shapeRnd && v === 3 && !playersFit(shape, 3) ? `${SH.name} takes two or four colonies, not three (for now).`
       : modeInfo('versus', v) + (v <= room ? (m.shapeRnd || v >= minPlayers(shape) ? '' : ` (Not on ${SH.name}: it is for ${minPlayers(shape)} or more.)`)
@@ -1226,21 +1263,19 @@ function syncMenu() {
   // (Random map type: sizes as on a Standard map; the others differ a little.)
   const players = mpHordePair() ? 4 : menuSizePlayers(), dShape = m.shapeRnd ? (players === 4 ? crossIdx() : 0) : menuShownShape(), dims = mapDims({ size: menuSize(), shape: dShape, players });
   syncSizeChoices($('m-size'), dShape, players, m.shapeRnd);
+  for (const b of $('m-size').children) { offerBtn(b, !b.disabled); b.disabled = false; }
   $('m-size-v').textContent = `${m.shapeRnd ? '~' : ''}${dims.W}×${dims.H}`;
   $('m-pv-dims').textContent = m.shapeRnd ? 'Random map type' : `${dims.W}×${dims.H} tiles`;
   $('m-rough-v').textContent = TERRAIN_PRESETS[m.rough].name;
   $('m-rich-v').textContent = RESOURCE_PRESETS[m.rich].name;
-  $('m-style-row').hidden = colony;
-  $('m-style-note').hidden = colony;
   $('m-l-style').textContent = mps ? 'Computer doctrine' : 'Rival doctrine';
   // Each rival (Custom Game with three or four players): a doctrine for each computer player. (In multiplayer the host
   // sets them in the lobby, where it's clear which places the computer takes.)
   const cpus = menuCpuSlots();
-  $('m-seats-row').hidden = colony || mps || cpus.length < 2;
   $('m-l-seats').textContent = menuTeams() ? 'Each computer' : 'Each rival';
   for (const lab of $('m-seats').children) {
     const p = +lab.dataset.k + 1, v = menuSlotStyle(p), sel = lab.querySelector('select');
-    lab.hidden = !cpus.includes(p);
+    lab.classList.toggle('out', !cpus.includes(p)); // (a place nobody plays)
     if (sel.value !== String(v)) sel.value = String(v);
     sel.setAttribute('aria-label', `${seatName(p)}: doctrine`);
     lab.dataset.doc = docKeyOf(v);
@@ -1249,7 +1284,6 @@ function syncMenu() {
   // The Murmur: none on Lunar (Argos, the moon, is silent ground), so there it shows Off and can't be changed (the
   // setting itself is kept for the next biome).
   const silent = !menuMurmur(), mur = menuMurmurLevel();
-  $('m-murmur-row').classList.toggle('na', silent || horde);
   // (The Hollow is their lair: it picks Active, and Off there says what's missing. Whether Off belongs there at all is the
   // owner's call: see IDEAS.md.)
   const lair = !m.shapeRnd && !!(SHAPE_PRESETS[m.shape || 0] || {}).hollow;
@@ -1264,13 +1298,6 @@ function syncMenu() {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
-  // The Bloom tide comes with Planetary events, on the Bloom: shown only with them on.
-  $('m-bloomtide-row').hidden = !m.events;
-  $('m-carrier-row').hidden = !m.events; // (and the Carrier drop)
-  $('m-eclipse-row').hidden = !m.events; // (and the Ring eclipse)
-  $('m-flood-row').hidden = !m.events; // (and Flood season)
-  $('m-caves-row').hidden = !menuCaves(); // (Caves: every map with ground to dig in, not Horde)
-  $('m-moving-row').hidden = $('m-storms-row').hidden = !menuSkies(); // (Moving night, Local storms: Large maps and up, under the sky)
   // Time of day: with the Murmur on, Always day is off (they live by the night), and says so.
   for (const btn of $('m-daynight').children) {
     mark(btn, btn.dataset.v === menuTodMode());
@@ -1281,17 +1308,19 @@ function syncMenu() {
       : btn.dataset.v === 'night' && mur !== 'off' ? 'Time of day: always night (looks only: the Murmur still come out at the game clock\'s nightfall, after the dusk warning; kept on this device).' : TOD_INFO[btn.dataset.v];
   }
   syncGfx();
+  const won = typeof metaModBadges === 'function' ? metaModBadges() : {};
   for (const k of MOD_ORDER) {
     const on = m.mods.includes(k);
     $('m-mod-' + k).checked = on;
     $('m-mod-' + k + '-row').classList.toggle('on', on);
-    $('m-mod-' + k + '-row').hidden = colony && MODS[k].versus; // (Rival head start: Versus only)
+    $('m-mod-' + k + '-row').classList.toggle('won', !!won[k]); // (won with it: its badge, metaModBadges in js/goals.js)
   }
-  syncPvMods();
   syncPickRows();
   // The Global War: its map, biomes and size are the planet's own, so those rows give way to its landing sites.
-  for (const id of ['m-shape', 'm-biome']) $(id).parentElement.hidden = gwar;
-  $('m-size').hidden = gwar;
+  for (const id of ['m-map-row', 'm-size-row']) $(id).hidden = gwar;
+  $('m-pv').classList.toggle('world', gwar);
+  offerBtn($('m-shape'), !horde); $('m-shape').dataset.why = horde ? 'Horde is played on Long haul' : '';
+  $('m-who-row').hidden = [...$('m-who-row').children].every((f) => f.hidden);
   syncStarts();
   // Random can't be saved as a planet: pick a map type and biome first.
   const rnd = !!(m.shapeRnd || m.biomeRnd);
@@ -1301,29 +1330,18 @@ function syncMenu() {
   $('m-more-sum').innerHTML = `<span class="sum-main">${sum.main}</span>` + (sum.extra ? `<span class="sum-extra"><span class="vh"> · </span>${sum.extra}</span>` : '');
   syncContinue(); // (the Continue card and Saved games: js/qol.js)
   if (UI.menuView === 'home') showCheckpoints('m');
-  syncSetupRows();
-  syncInfo();
-  if (UI.setPop) placeSetPop();
+  syncAdvanced();
+  // Tab stops once at each row of choices, at the one picked (the arrows go between them: menuArrowKey).
+  for (const g of document.querySelectorAll('#m-more [role="radiogroup"]')) { const l = [...g.children], on = l.find((b) => b.classList.contains('on')) || l[0]; for (const b of l) b.tabIndex = b === on ? 0 : -1; }
+  syncTell();
   schedulePreview();
-}
-
-/**
- * The planet card's challenge modifiers (under its number): the ones on, each with a badge (◆) once you've won a game
- * with it (see metaModBadges in js/goals.js).
- */
-function syncPvMods() {
-  const el = $('m-pv-mods'), mods = menuMods(), won = typeof metaModBadges === 'function' ? metaModBadges() : {}, mur = menuMurmurLevel();
-  // (the Murmur setting first, on its own line: Off, Quiet or Active)
-  const html = `<span class="pvm-line"><span class="pvm-title">The Murmur</span><span class="pvm mur" title="${esc(MURMUR_INFO[mur])}">${MURMUR_NAMES[mur]}</span></span>` +
-    (mods.length ? '<span class="pvm-line"><span class="pvm-title">Challenge</span>' + mods.map((k) => `<span class="pvm${won[k] ? ' won' : ''}" title="${esc(MODS[k].desc + (won[k] ? ' You have won with it: its badge is in Records.' : ''))}">${won[k] ? '<i aria-hidden="true">◆</i>' : ''}${MODS[k].name}</span>`).join('') + '</span>' : '');
-  el.hidden = false;
-  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 /** The Map type and Biome rows: the choice, with a thumbnail (redrawn as art arrives). */
 function syncPickRows() {
   const m = UI.menu;
   shapePickRow($('m-shape'), m.shapeRnd, menuShownShape(), mpHordePair() ? 2 : menuPlayers());
+  if (m.mode === 'horde') $('m-shape').querySelector('.m-pick-meta').textContent = 'The map of every Horde game';
   biomePickRow($('m-biome'), m.biomeRnd, m.biome || 0, biomeForced(m.shapeRnd, m.shape));
   syncSecondBiome('m', m, menuSize());
 }
@@ -1339,7 +1357,7 @@ function chosenSecondBiome(m, size) {
 
 function syncSecondBiome(prefix, m, size) {
   const choices = secondBiomeChoices(m, size), sel = $(prefix + '-biome2'), signature = choices.join(' ');
-  $(prefix + '-biome2-row').hidden = !choices.length;
+  if (prefix !== 'm') $(prefix + '-biome2-row').hidden = !choices.length; // (Custom Game's Advanced: greyed, with the reason)
   if (sel.dataset.choices !== signature) {
     sel.replaceChildren(new Option('None', ''), ...choices.map((key) => new Option(BIOMES[key].name, key)));
     sel.dataset.choices = signature;
@@ -1389,195 +1407,6 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   }
   row.setAttribute('aria-label', `Biome: ${rnd ? 'Random' : biomeName(biome)}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'biome:' + (rnd ? 'rnd' : bk) + ':' + artCount(), (cv) => drawBiomeSwatch(cv, rnd ? null : bk));
-}
-
-/* ------------------------------------------------------------------ Custom Game's list and its pickers */
-
-/**
- * Custom Game shows Match and Planet as a list: each row (.m-prow, data-pop the id of its control) says what the setting
- * is, and opens a picker for it (openSetPop). The control itself (the radio row, the doctrine chips, the Second biome
- * dropdown) lives hidden in the row (.m-ctl) and is moved into the picker while it is open, so every option keeps its
- * own handlers, info lines and greying out. syncSetupRows (from syncMenu) writes each row's value and hides a row whose
- * control is hidden.
- */
-function setRowValue(id) {
-  const el = $(id), m = UI.menu;
-  if (!el) return ['', ''];
-  if (el.tagName === 'SELECT') return [el.selectedOptions[0] ? el.selectedOptions[0].textContent : '', ''];
-  if (id === 'm-style') {
-    const all = menuDocAll();
-    if (all === -1) return ['Each its own', menuCpuSlots().map((p) => docNameOf(menuSlotStyle(p))).join(' · ')];
-    if (all === 0) return ['Random', menuCpuSlots().length > 1 ? 'a different one each' : 'picked when you land'];
-    const k = docKeyOf(all), P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
-    return [P.name, P.plain];
-  }
-  const on = [...el.children].find((b) => b.classList.contains('on'));
-  const name = on ? (on.getAttribute('aria-label') || on.textContent).trim() : '';
-  if (id === 'm-size') return [name, ''];
-  if (id === 'm-start') { const k = m.start; return k ? [WORLD_STARTS[k - 1].name, m.end ? `you at ${startSites(k)[m.end > 0 ? 0 : 1]}` : startSites(k).join(' v ')] : ['Random', 'one of six pairs']; }
-  if (id === 'm-mode') return [name, gwarOn() ? 'the whole planet' : m.mode === 'colony' ? 'no rival' : m.mode === 'horde' ? 'the Murmur\'s waves' : ''];
-  if (id === 'm-cgoal') return [name, m.cgoal === 'free' ? 'no goal' : `green ${Math.round(GREEN.goal * 100)}% of the land`];
-  if (id === 'm-hgoal') return [name, m.diff === 'warlord' ? 'Warlord' : m.hgoal === 'fixed' ? `${HORDE.waves} waves` : 'best wave kept'];
-  if (id === 'm-diff' && m.mode === 'horde') return [name, 'waves'];
-  if (id === 'm-victory') return [name, menuUpWin() ? '+ Great Uplink win' : ''];
-  if (id === 'm-diff') return [name, menuThree() ? `${menuPlayers() - 1} rivals` : ''];
-  return [name, ''];
-}
-function syncSetupRows() {
-  for (const row of document.querySelectorAll('#m-more .m-prow[data-pop]')) {
-    const ctl = $(row.dataset.pop);
-    row.hidden = !ctl || ctl.hidden;
-    const [v, sub] = setRowValue(row.dataset.pop), vEl = row.querySelector('.m-pv-v'), sEl = row.querySelector('small.m-pv-s');
-    if (vEl.textContent !== v) vEl.textContent = v;
-    if (sEl && sEl.textContent !== sub) sEl.textContent = sub;
-    row.setAttribute('aria-label', `${row.querySelector('.m-rl').textContent}: ${v}${sub ? ' (' + sub + ')' : ''}. Change`);
-  }
-  syncAdvanced();
-}
-
-/** Advanced (Rules and Challenge): open or folded (UI.advOpen; open at first only on a screen big enough to show it beside Match and
- * Planet with no scrolling, 1700x1000 up). Folded, its line says what's set. */
-function syncAdvanced() {
-  if (UI.advOpen == null) UI.advOpen = innerWidth >= 1700 && innerHeight >= 1000;
-  const t = $('m-adv-toggle'), m = UI.menu;
-  t.setAttribute('aria-expanded', UI.advOpen ? 'true' : 'false');
-  $('m-adv-body').hidden = !UI.advOpen;
-  $('m-adv').classList.toggle('open', !!UI.advOpen);
-  const rules = [['nuke', 'Nuclear race'], ['mega', 'Megastructures'], ['events', 'Planetary events'], ['unlimited', 'Unlimited resources']].filter(([k]) => m[k] && !(k === 'unlimited' && UI.mpSetup)).length + (weatherOn() ? 1 : 0);
-  const mods = menuMods().length, mur = menuMurmurLevel();
-  $('m-adv-sum').textContent = UI.advOpen ? '' : `Murmur ${MURMUR_NAMES[mur]} · ${rules} rule${rules === 1 ? '' : 's'} on · ${mods ? mods + ' challenge' + (mods > 1 ? 's' : '') : 'no challenge'}`;
-}
-function toggleAdvanced() {
-  UI.advOpen = !UI.advOpen; sfx('click'); syncAdvanced(); sizeInfoLines();
-  if (UI.advOpen) $('m-adv').scrollIntoView({ block: 'nearest' });
-}
-
-/** Is the picker a sheet from the bottom (a phone), or a popover beside its row? */
-const setPopSheet = () => innerWidth < 700 || innerHeight < 500;
-/** Open the picker for a row (its .m-prow button). */
-function openSetPop(row) {
-  if (UI.setPop) { const same = UI.setPop.row === row; closeSetPop(false); if (same) { row.focus(); return; } }
-  const ctlWrap = row.parentElement.querySelector('.m-ctl'), kids = [...ctlWrap.children];
-  const id = row.dataset.pop, ctl = $(id), pop = $('m-pop'), body = $('m-pop-body');
-  UI.setPop = { row, ctlWrap, kids, id, sel: ctl && ctl.tagName === 'SELECT' ? ctl : null };
-  $('m-pop-title').textContent = row.querySelector('.m-rl').textContent;
-  body.replaceChildren(...kids);
-  // (a dropdown becomes a list of choices, as the rest: the select stays behind, kept in step)
-  if (UI.setPop.sel) {
-    const sel = UI.setPop.sel, list = document.createElement('div');
-    list.className = 'seg m-optlist'; list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-labelledby', 'm-pop-title');
-    for (const o of sel.options) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = o.value; b.textContent = o.textContent;
-      const on = o.value === sel.value; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
-      b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); sfx('click'); for (const x of list.children) { const y = x === b; x.classList.toggle('on', y); x.setAttribute('aria-checked', y ? 'true' : 'false'); } };
-      list.appendChild(b);
-    }
-    sel.hidden = true;
-    body.prepend(list);
-  }
-  pop.dataset.for = id;
-  pop.classList.toggle('sheet', setPopSheet());
-  $('m-pop-scrim').hidden = !setPopSheet();
-  pop.hidden = false;
-  row.setAttribute('aria-expanded', 'true');
-  row.classList.add('open');
-  if (id === 'm-start') syncStarts(); // (its map is drawn once it can be seen: js/worldview.js)
-  setPopInfo(null);
-  sizeInfoLines();
-  placeSetPop();
-  const first = popChoices().find((b) => b.classList.contains('on')) || popChoices()[0] || $('m-pop-close');
-  first.focus({ preventScroll: true });
-}
-/** The choices in the open picker (enabled radios, then the rest of its buttons and fields). */
-function popChoices() {
-  return [...$('m-pop-body').querySelectorAll('button, select, input')].filter((b) => !b.disabled && b.getClientRects().length);
-}
-function placeSetPop() {
-  const P = UI.setPop, pop = $('m-pop');
-  if (!P) return;
-  if (pop.classList.contains('sheet')) { pop.style.left = pop.style.top = pop.style.width = ''; return; }
-  const r = P.row.getBoundingClientRect(), w = Math.min(P.id === 'm-start' ? 480 : 380, innerWidth - 32);
-  pop.style.width = w + 'px';
-  let x = r.right + 12, y = r.top - 8;
-  if (x + w > innerWidth - 16) { x = Math.max(16, Math.min(r.left, innerWidth - 16 - w)); y = r.bottom + 6; }
-  pop.style.left = x + 'px'; pop.style.top = '0px';
-  const h = pop.offsetHeight;
-  if (y + h > innerHeight - 16) y = Math.max(16, (y > r.bottom ? r.top - 6 - h : innerHeight - 16 - h));
-  pop.style.top = Math.max(16, y) + 'px';
-}
-function closeSetPop(restore = true) {
-  const P = UI.setPop;
-  if (!P) return;
-  UI.setPop = null;
-  if (P.sel) { P.sel.hidden = false; $('m-pop-body').querySelector('.m-optlist').remove(); }
-  P.ctlWrap.replaceChildren(...P.kids);
-  $('m-pop').hidden = true; $('m-pop-scrim').hidden = true;
-  P.row.setAttribute('aria-expanded', 'false');
-  P.row.classList.remove('open');
-  syncSetupRows();
-  if (restore && P.row.isConnected) P.row.focus({ preventScroll: true });
-}
-/** The picker's line: the option under the pointer or focused, or else the one chosen (the doctrine has its own line). */
-function setPopInfo(el) {
-  const P = UI.setPop, info = $('m-pop-info');
-  if (!P) return;
-  const own = P.id === 'm-style' || P.id === 'm-victory';
-  const k = el && el.closest && el.closest('#m-pop-body [data-info]');
-  const on = $('m-pop-body').querySelector('.on[data-info]');
-  const t = own ? '' : (k || on) ? (k || on).dataset.info : '';
-  info.textContent = t || '';
-  info.hidden = !t;
-}
-/** Keys in a picker: ← → ↑ ↓ pick the next choice (as a radio group does), Enter (or Space) picks and closes, Esc closes,
- * Tab stays inside. */
-function setPopKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSetPop(); return; }
-  const all = [$('m-pop-close'), ...popChoices()];
-  if (e.key === 'Tab') {
-    const i = all.indexOf(document.activeElement);
-    if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
-    return;
-  }
-  const a = document.activeElement, grp = a && a.getAttribute('role') === 'radio' && a.parentElement;
-  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  if (d && grp) {
-    e.preventDefault();
-    const opts = [...grp.children].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.hidden);
-    const b = opts[(opts.indexOf(a) + d + opts.length) % opts.length];
-    if (b && b !== a) { UI.popArrow = true; b.click(); UI.popArrow = false; b.focus(); setPopInfo(b); }
-    return;
-  }
-  if (e.key === 'Enter' && grp && UI.setPop.id !== 'm-style') {
-    e.preventDefault(); a.click(); closeSetPop();
-  }
-}
-function initSetPop() {
-  const scrim = document.createElement('div');
-  scrim.className = 'm-pop-scrim'; scrim.id = 'm-pop-scrim'; scrim.hidden = true;
-  $('m-pop').before(scrim);
-  for (const row of document.querySelectorAll('#m-more .m-prow[data-pop]')) row.onclick = () => { sfx('click'); openSetPop(row); };
-  $('m-adv-toggle').onclick = toggleAdvanced;
-  $('m-pop-close').onclick = () => closeSetPop();
-  $('m-pop').addEventListener('keydown', setPopKey);
-  $('m-pop').addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') setPopInfo(e.target); });
-  $('m-pop').addEventListener('focusin', (e) => setPopInfo(e.target));
-  // A pick in a single-choice picker closes it (after a moment, so the choice is seen lighting up); the doctrines stay open.
-  $('m-pop-body').addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('[role="radio"]');
-    if (!b || UI.popArrow || !UI.setPop || UI.setPop.id === 'm-style' || UI.setPop.id === 'm-start' || b.disabled || b.getAttribute('aria-disabled') === 'true' || !b.classList.contains('on')) return;
-    const P = UI.setPop; setTimeout(() => { if (UI.setPop === P) closeSetPop(); }, 140);
-  });
-  // The doctrine's line follows the pointer in the picker as it did in the list (UI.menuHover: syncInfo).
-  hoverInfo($('m-pop'), (k) => { if (UI.setPop) { UI.menuHover['m-sec-match'] = k; syncInfo(); } });
-  // A tap or click outside closes it (the row it came from toggles it itself).
-  document.addEventListener('pointerdown', (e) => {
-    if (!UI.setPop || $('m-pop').contains(e.target) || UI.setPop.row.contains(e.target)) return;
-    closeSetPop(false);
-  }, true);
-  if (window.ResizeObserver) new ResizeObserver(() => { if (UI.setPop) placeSetPop(); }).observe($('m-pop'));
-  window.addEventListener('resize', () => { if (UI.setPop) { $('m-pop').classList.toggle('sheet', setPopSheet()); $('m-pop-scrim').hidden = !setPopSheet(); placeSetPop(); } });
-  $('m-body').addEventListener('scroll', () => { if (UI.setPop && !setPopSheet()) placeSetPop(); }, { passive: true });
 }
 
 /* ------------------------------------------------------------------ map type and biome pickers */
@@ -2256,6 +2085,7 @@ function previewKey() {
 }
 
 function schedulePreview(now) {
+  if (gwarOn()) { clearTimeout(PV.timer); PV.drawn = ''; $('m-pv').classList.remove('busy'); return; } // (the atlas instead: drawStartMap)
   if (UI.menuView !== 'setup' || $('screen-menu').hidden) return;
   const key = previewKey();
   if (key === PV.drawn) return;
@@ -4388,7 +4218,11 @@ function renderPlanets() {
   const el = $('m-planets');
   if (!el) return;
   const list = savedPlanets(), cur = UI.menu.shapeRnd || UI.menu.biomeRnd ? '' : planetKey(menuPlanet());
-  el.hidden = !list.length;
+  if (!list.length) UI.planetsOpen = false;
+  el.hidden = !UI.planetsOpen;
+  $('m-saved').hidden = !list.length;
+  $('m-saved').textContent = `Saved planets (${list.length})`;
+  $('m-saved').setAttribute('aria-expanded', UI.planetsOpen ? 'true' : 'false');
   el.innerHTML = list.length ? `<span class="planets-title">Saved planets <small>${list.length}</small></span>` + list.map((p, k) =>
     `<div class="planet-row"><button class="btn small ghost use${planetKey(p) === cur ? ' on' : ''}" data-use="${k}" title="${planetLabel(p).replace(/<[^>]+>/g, '')}">${planetLabel(p)}</button><button class="btn small ghost del" data-del="${k}" aria-label="Forget Planet #${esc(p.seed)}" title="Forget this planet">×</button></div>`).join('') : '';
   for (const b of el.querySelectorAll('[data-use]')) b.onclick = () => {
@@ -4402,6 +4236,7 @@ function renderPlanets() {
     UI.menu.size[UI.menu.mode] = p.size;
     if (SHAPE_PRESETS[p.shape] && SHAPE_PRESETS[p.shape].teamDefault) UI.menu.teams = 1; // (a planet of a map made for 2 vs 2: Teams on)
     checkMenuSettings();
+    UI.planetsOpen = false;
     sfx('click'); syncMenu();
     toast(`Set to Planet #${p.seed}. Tap Start to play it.`, 'info');
   };

@@ -126,7 +126,7 @@ function landingName(v) { return worldLandingOk(v) ? WORLD_STARTS[Math.abs(v) - 
 
 function initStarts() {
   const list = $('m-start-list');
-  list.innerHTML = `<button type="button" role="radio" data-v="0">Random</button>` + WORLD_STARTS.map((D, k) => `<button type="button" role="radio" data-v="${k + 1}">${D.name}</button>`).join('');
+  list.innerHTML = `<button type="button" role="radio" data-v="0"><b>Random</b><small>Any of the six</small></button>` + WORLD_STARTS.map((D, k) => `<button type="button" role="radio" data-v="${k + 1}"><b>${D.name}</b><small></small></button>`).join('');
   const set = (fn) => () => { fn(); UI.startPeek = null; syncMenu(); saveSettings(); sfx('click'); };
   for (const b of list.children) {
     const v = +b.dataset.v, peek = (on) => () => { UI.startPeek = on ? v : null; drawStartMap(); };
@@ -143,16 +143,18 @@ function syncStarts() {
   for (const b of $('m-start-list').children) {
     const v = +b.dataset.v;
     mark(b, v === m.start);
+    if (v) b.lastChild.textContent = startSites(v).map((s) => s.replace(/^the /, '')).join(' – ');
     b.dataset.info = v ? `${startSites(v).join(' against ').replace(/^the /, 'The ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
   }
-  // (Which end: once a pair is picked. Random picks that too.)
+  // (Which end: once a pair is picked. Random picks that too, the row staying so nothing moves under the mouse.)
   const sites = m.start ? startSites(m.start) : null;
-  $('m-end-row').hidden = !sites;
-  if (sites) for (const b of $('m-end').children) {
-    const v = +b.dataset.v;
-    mark(b, v === m.end);
-    b.textContent = v ? sites[v > 0 ? 0 : 1].replace(/^the /, 'The ') : 'Either';
-    b.dataset.info = v ? `You land at ${sites[v > 0 ? 0 : 1]}, the rival at ${sites[v > 0 ? 1 : 0]}.` : 'Either end, picked as you land.';
+  $('m-end-why').textContent = sites ? '' : 'Pick a pair to choose';
+  for (const b of $('m-end').children) {
+    const v = +b.dataset.v, k = v > 0 ? 0 : 1;
+    mark(b, v === (sites ? m.end : 0));
+    offerBtn(b, !!sites || !v);
+    b.textContent = !v ? 'Either' : sites ? sites[k].replace(/^the /, 'The ') : k ? 'The other end' : 'One end';
+    b.dataset.info = !v ? 'Either: one end or the other, picked as you land.' : sites ? `You land at ${sites[k]}, the rival at ${sites[1 - k]}.` : 'You land at: with Random, the end is picked for you too. Pick a pair of landing sites to choose yours.';
   }
   drawStartMap();
 }
@@ -163,6 +165,7 @@ function drawStartMap() {
   const m = UI.menu, n = UI.startPeek ?? m.start, end = n === m.start ? m.end : 0, key = [n, end, cv.clientWidth, artCount()].join(':');
   if (cv.dataset.key === key) return;
   cv.dataset.key = key;
+  $('m-start-say').innerHTML = n ? `<b>${WORLD_STARTS[n - 1].name}</b>${WORLD_STARTS[n - 1].say}` : '<b>Random</b>One of the six pairs, and either end of it, picked as you land.';
   drawGwarMap(cv);
   const { width: pw } = cv, w = cv.clientWidth, h = cv.clientHeight, ctx = cv.getContext('2d'), A = worldLayout(), at = (t) => [((t % A.W) + 0.5) / A.W * w, (((t / A.W) | 0) + 0.5) / A.H * h];
   ctx.setTransform(pw / w, 0, 0, pw / w, 0, 0);

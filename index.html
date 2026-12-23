@@ -306,237 +306,117 @@
         <p class="hint"><span id="m-mpresume-sum"></span> <button type="button" id="m-mpresume-x" class="m-docmore" title="Forget this restore point">Dismiss</button></p>
       </div>
     </div>
-    <!-- Customise: the whole new-game setup (opened by Custom Game; $('m-more').open = true works too). -->
+    <!-- Customise: the new-game setup (opened by Custom Game; $('m-more').open = true works too). Two steps on one page
+         (showSetupView in js/ui.js): first what most people pick each time, #m-first, beside the planet; then Advanced,
+         #m-adv-body, in its place: every tweak there is, in columns by group, each a switch or a few buttons. What an
+         option does is told in Start's bar (syncTell), whichever the mouse or the focus is on. ADV (advTweaks) knows each
+         tweak's default and when it doesn't apply: the greying, the marks, the list on the first screen, the reset. -->
     <div class="m-setup" id="m-more" role="region" aria-labelledby="m-setup-title" hidden>
       <header class="m-head">
-        <button type="button" id="m-back" class="btn small ghost m-back" aria-label="Back to the main menu">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span>
-        </button>
+        <button type="button" id="m-back" class="btn small ghost m-back" aria-label="Back to the main menu"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
         <h2 id="m-setup-title">Custom Game</h2>
         <span class="m-head-logo" aria-hidden="true">TERRAFALL</span>
+        <span class="cu-reset"><span class="cu-n" id="m-adv-n" aria-live="polite"></span><button type="button" id="m-adv-reset" class="btn small ghost">Reset to defaults</button></span>
       </header>
       <div class="m-body" id="m-body">
-        <section class="m-planet" aria-label="Planet preview">
-          <div class="pv" id="m-pv">
-            <canvas id="m-preview" role="img" aria-label="Preview of the planet these settings make"></canvas>
-            <div class="pv-random" id="m-pv-random" hidden><b>?</b><span>A random map type, picked when you land</span></div>
-          </div>
-          <div class="pv-side">
-            <div class="seed-row">
-              <span class="seed-txt"><span id="m-seed" class="seed"></span><small id="m-pv-dims"></small></span>
-              <span class="seed-btns"><button type="button" id="m-saveplanet" class="btn small ghost" title="Keep this planet (with its map settings) to play again">Save</button><button type="button" id="m-reroll" class="btn small" title="Roll a new planet with these settings">New planet</button></span>
+        <div class="cu-first" id="m-first">
+          <section class="m-planet" aria-label="Planet preview">
+            <div class="cu-ph"><span id="m-seed" class="seed"></span><small id="m-pv-dims"></small></div>
+            <div class="pv" id="m-pv">
+              <canvas id="m-preview" role="img" aria-label="Preview of the planet these settings make"></canvas>
+              <!-- (the Global War: the planet from the atlas with its landing sites, drawStartMap in js/worldview.js) -->
+              <canvas id="m-start-map" role="img" aria-label="Ithaca I, with the landing sites picked"></canvas>
+              <p class="cu-say" id="m-start-say"></p>
+              <div class="pv-random" id="m-pv-random" hidden><b>?</b><span>A random map type, picked when you land</span></div>
+              <div id="m-planets" class="planets" hidden></div>
             </div>
-            <div id="m-pv-mods" class="pv-mods" hidden></div>
-            <div id="m-planets" class="planets" hidden></div>
-          </div>
-        </section>
-        <!-- The settings as a compact list: each row names a setting and what it is set to, and opens a picker for it
-             (#m-pop: a popover beside the row on a big screen, a sheet from the bottom on a phone; openSetPop in js/ui.js
-             moves the row's own control, .m-ctl, into it while it is open). Map type and Biome open their card pickers
-             (#m-picker). Rules and Challenge fold away under Advanced. -->
-        <div class="m-sets">
-          <section class="m-sec m-list" id="m-sec-match" aria-labelledby="m-h-match">
-            <h3 id="m-h-match"><i class="m-led" aria-hidden="true"></i>Match</h3>
-            <div class="m-row" id="m-mode-row">
-              <button type="button" class="m-prow" data-pop="m-mode" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-mode">Mode</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-mode" role="radiogroup" aria-labelledby="m-l-mode">
-                <button type="button" role="radio" data-v="versus" class="on">Versus</button>
-                <button type="button" role="radio" data-v="colony">Colony</button>
-                <button type="button" role="radio" data-v="horde">Horde</button>
-                <button type="button" role="radio" data-v="gwar">Global War</button>
-              </div>
-              </div>
-            </div>
-            <!-- The Global War's landing sites (WORLD_STARTS in js/worldmap.js; initStarts, syncStarts in js/worldview.js): a pair on the map, or Random, and which end of it. -->
-            <div class="m-row" id="m-start-row">
-              <button type="button" class="m-prow" data-pop="m-start" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-start">Landing sites</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="m-starts" id="m-start">
-                  <canvas id="m-start-map" role="img" aria-label="Ithaca I, with the landing sites picked"></canvas>
-                  <div class="seg" id="m-start-list" role="radiogroup" aria-labelledby="m-l-start"></div>
-                  <div class="m-endrow" id="m-end-row"><span class="m-rl" id="m-l-end">You land at</span>
-                    <div class="seg" id="m-end" role="radiogroup" aria-labelledby="m-l-end">
-                      <button type="button" role="radio" data-v="0" class="on">Either</button>
-                      <button type="button" role="radio" data-v="1"></button>
-                      <button type="button" role="radio" data-v="-1"></button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <!-- Shared colony co-op (js/coop.js): from Custom Game, host a multiplayer game whose people share your colony;
-                 in the multiplayer settings, whether people who join share it. -->
-            <div class="m-row" id="m-coop-row">
-              <button type="button" class="m-prow m-prow-go" id="m-coophost" data-info="Two of you run this one colony together, each on their own device: you host a multiplayer game with these settings, and whoever joins shares your colony."><span class="m-rl" id="m-l-coop">Co-op</span><span class="m-pv"><b class="m-pv-v">Host a co-op game</b></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <button type="button" class="m-prow" data-pop="m-coop" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl">Co-op</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-coop" role="radiogroup" aria-labelledby="m-l-coop" hidden>
-                <button type="button" role="radio" data-v="0" data-info="Everyone who joins plays a colony of their own (tap one in the lobby to share yours).">Own colonies</button>
-                <button type="button" role="radio" data-v="1" data-info="Everyone who joins shares your colony: one economy, one army, one win or loss, against the computer rivals.">Share my colony</button>
-              </div>
-              </div>
-            </div>
-            <div class="m-row" id="m-players-field">
-              <button type="button" class="m-prow" data-pop="m-players" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-players">Players</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-players" role="radiogroup" aria-labelledby="m-l-players">
-                <button type="button" role="radio" data-v="2" class="on">2 players</button>
-                <button type="button" role="radio" data-v="3">3 players</button>
-                <button type="button" role="radio" data-v="4">4 players</button>
-              </div>
-              </div>
-            </div>
-            <div class="m-row" id="m-teams-field" hidden>
-              <button type="button" class="m-prow" data-pop="m-teams" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-teams">Teams</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-teams" role="radiogroup" aria-labelledby="m-l-teams">
-                <button type="button" role="radio" data-v="0" class="on">Free-for-all</button>
-                <button type="button" role="radio" data-v="1">2 vs 2</button>
-              </div>
-              </div>
-            </div>
-            <div class="m-row" id="m-victory-field">
-              <button type="button" class="m-prow" data-pop="m-victory" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-victory">Victory</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-victory" role="radiogroup" aria-labelledby="m-l-victory">
-                <button type="button" role="radio" data-v="capture" class="on">Capture</button>
-                <button type="button" role="radio" data-v="domination">Domination</button>
-                <button type="button" role="radio" data-v="uplinks">Uplinks</button>
-                <button type="button" role="radio" data-v="territories">Territories</button>
-              </div>
-                <p class="m-vnote" id="m-victory-note" aria-live="polite"></p>
-              </div>
-            </div>
-            <div class="m-row m-swrow" id="m-upwin-field"><span class="m-rl" id="m-l-upwin">Also win by</span>
-              <div class="tchips" role="group" aria-labelledby="m-l-upwin"><label class="tchip" id="m-upwin-row" data-info="Great Uplink win: also win by holding a Great Uplink's transmission for 8 minutes (from 25 minutes in). Needs Megastructures; not in the Hollow."><input type="checkbox" id="m-upwin" role="switch"><span>Great Uplink win</span></label></div>
-            </div>
-            <div class="m-row" id="m-diff-field">
-              <button type="button" class="m-prow" data-pop="m-diff" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-diff">Rival</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-diff" role="radiogroup" aria-labelledby="m-l-diff">
-                <button type="button" role="radio" data-v="easy">Settler</button>
-                <button type="button" role="radio" data-v="medium">Pioneer</button>
-                <button type="button" role="radio" data-v="normal" class="on">Colonist</button>
-                <button type="button" role="radio" data-v="hard">Commander</button>
-                <button type="button" role="radio" data-v="warlord">Warlord</button>
-                <button type="button" role="radio" data-v="sovereign" title="Sovereign is given advantages: more income, a bigger robot limit, a cheaper, faster-built, tougher army">Sovereign <small>+bonuses</small></button>
-              </div>
-              </div>
-            </div>
-            <!-- Horde (HORDE): win by surviving a fixed number of waves (or destroying the Maw), or Endless (the best wave kept). -->
-            <div class="m-row" id="m-hgoal-field" hidden>
-              <button type="button" class="m-prow" data-pop="m-hgoal" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-hgoal">Goal</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-hgoal" role="radiogroup" aria-labelledby="m-l-hgoal">
-                <button type="button" role="radio" data-v="fixed" class="on">Fixed</button>
-                <button type="button" role="radio" data-v="endless">Endless</button>
-              </div>
-              </div>
-            </div>
-            <div class="m-row" id="m-cgoal-field" hidden>
-              <button type="button" class="m-prow" data-pop="m-cgoal" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-cgoal">Goal</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-cgoal" role="radiogroup" aria-labelledby="m-l-cgoal">
-                <button type="button" role="radio" data-v="ready" class="on" data-info="Made ready: green 60% of the planet's open land (soil, groves, water, shifted and graded ground) and you win; then play on if you like. The Greening panel (Shift+G) shows how far along you are.">Made ready</button>
-                <button type="button" role="radio" data-v="free" data-info="Free play: no goal, build at your own pace for as long as you like.">Free play</button>
-              </div>
-              </div>
-            </div>
-            <div class="m-row" id="m-style-row">
-              <button type="button" class="m-prow" data-pop="m-style" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-style">Rival doctrine</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="chips m-chips" id="m-style" role="radiogroup" aria-labelledby="m-l-style"></div>
-                <div class="m-row" id="m-seats-row" hidden><span class="m-rl" id="m-l-seats">Each rival</span>
-                  <div class="m-seats" id="m-seats" role="group" aria-labelledby="m-l-seats"></div>
-                </div>
-                <p class="m-vnote m-docnote" id="m-style-note" aria-live="polite"></p>
-              </div>
+            <div class="seed-btns"><button type="button" id="m-reroll" class="btn small" title="Roll a new planet with these settings">New planet</button><button type="button" id="m-saveplanet" class="btn small ghost" title="Keep this planet (with its map settings) to play again">Save</button><button type="button" id="m-saved" class="btn small ghost" aria-expanded="false" aria-controls="m-planets" hidden>Saved</button></div>
+          </section>
+          <section class="cu-panel cu-pick" id="m-sec-match" aria-label="The game">
+            <div class="cu-f" id="m-mode-row"><div class="cu-l"><span class="m-rl" id="m-l-mode">Mode</span></div><div class="seg cu-tiles" id="m-mode" role="radiogroup" aria-labelledby="m-l-mode"><button type="button" role="radio" data-v="versus"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11 11M4 4v4M4 4h4M20 4L9 15M20 4v4M20 4h-4M6.5 14.5l3 3M4 20l3-3M17.5 14.5l-3 3M20 20l-3-3"/></g></svg><span class="cu-tt"><b>Versus</b><small>Race a rival colony</small></span></button><button type="button" role="radio" data-v="colony"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M5 19v-4a7 7 0 0 1 14 0v4M12 8v11M5.6 13h12.8M12 5.5V3"/></g></svg><span class="cu-tt"><b>Colony</b><small>At your own pace</small></span></button><button type="button" role="radio" data-v="horde"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c2.5-1 3-3.500 3-6s1-5 3-6c-.5 3 0 5 1.500 6M9 19c2-1 2.500-3 2.500-5.500S13 8 15 6.500c-.5 3 .2 4.500 1.500 6M15.500 19c2-1 2.200-2.500 2.200-4.500S19 11 21 10M2.500 21h19"/></g></svg><span class="cu-tt"><b>Horde</b><small>Hold off the Murmur</small></span></button><button type="button" role="radio" data-v="gwar"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.800 2.500 4 5.300 4 8.500s-1.200 6-4 8.500c-2.800-2.500-4-5.300-4-8.500s1.200-6 4-8.500z"/></g></svg><span class="cu-tt"><b>Global War</b><small>All of Ithaca I</small></span></button></div></div>
+            <div class="cu-duo" id="m-who-row">
+              <div class="cu-f" id="m-players-field"><div class="cu-l"><span class="m-rl" id="m-l-players">Players</span></div><div class="seg" id="m-players" role="radiogroup" aria-labelledby="m-l-players"><button type="button" role="radio" data-v="2">2 players</button><button type="button" role="radio" data-v="3">3 players</button><button type="button" role="radio" data-v="4">4 players</button></div></div>
+              <div class="cu-f" id="m-teams-field" hidden><div class="cu-l"><span class="m-rl" id="m-l-teams">Teams</span></div><div class="seg" id="m-teams" role="radiogroup" aria-labelledby="m-l-teams"><button type="button" role="radio" data-v="0">Free-for-all</button><button type="button" role="radio" data-v="1">2 vs 2</button></div></div>
+              <!-- Shared colony co-op in the multiplayer settings (js/coop.js): whether people who join share your colony. (In Custom Game: Host a co-op game, by Start.) -->
+              <div class="cu-f" id="m-coop-row" hidden><div class="cu-l"><span class="m-rl" id="m-l-coop">People who join</span></div><div class="seg" id="m-coop" role="radiogroup" aria-labelledby="m-l-coop"><button type="button" role="radio" data-v="0" data-info="Everyone who joins plays a colony of their own (tap one in the lobby to share yours).">Own colonies</button><button type="button" role="radio" data-v="1" data-info="Everyone who joins shares your colony: one economy, one army, one win or loss, against the computer rivals.">Share mine</button></div></div>
             </div>
             <p class="m-note" id="m-players-note" hidden></p>
-            <p class="m-info" id="m-mode-desc" aria-live="polite"></p>
-          </section>
-          <section class="m-sec m-list" id="m-sec-planet" aria-labelledby="m-h-planet">
-            <h3 id="m-h-planet"><i class="m-led" aria-hidden="true"></i>Planet</h3>
-            <div class="m-row m-pickrow"><button type="button" class="m-pick" id="m-shape" aria-haspopup="dialog"><span class="m-rl">Map type</span><canvas class="m-pick-thumb" aria-hidden="true"></canvas><span class="m-pick-text"><span class="m-pick-name"></span><span class="m-pick-meta"></span></span><svg class="m-pick-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-            <div class="m-row m-pickrow"><button type="button" class="m-pick" id="m-biome" aria-haspopup="dialog"><span class="m-rl">Biome</span><canvas class="m-pick-thumb" aria-hidden="true"></canvas><span class="m-pick-text"><span class="m-pick-name"></span><span class="m-pick-meta"></span></span><svg class="m-pick-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-            <div class="m-row" id="m-biome2-row" hidden>
-              <button type="button" class="m-prow" data-pop="m-biome2" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-biome2">Second biome</span><span class="m-pv"><b class="m-pv-v"></b><small class="m-pv-s"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <select class="biome-choice" id="m-biome2" aria-labelledby="m-l-biome2"></select>
-              </div>
+            <div class="cu-f" id="m-diff-field"><div class="cu-l"><span class="m-rl" id="m-l-diff">Rival</span><small class="cu-d">easiest to hardest</small></div><div class="seg" id="m-diff" role="radiogroup" aria-labelledby="m-l-diff"><button type="button" role="radio" data-v="easy">Settler</button><button type="button" role="radio" data-v="medium">Pioneer</button><button type="button" role="radio" data-v="normal">Colonist</button><button type="button" role="radio" data-v="hard">Commander</button><button type="button" role="radio" data-v="warlord">Warlord</button><button type="button" role="radio" data-v="sovereign" title="Sovereign is given advantages: more income, a bigger robot limit, a cheaper, faster-built, tougher army">Sovereign</button></div></div>
+            <!-- Horde (HORDE): win by surviving a fixed number of waves (or destroying the Maw), or Endless (the best wave kept). -->
+            <div class="cu-f" id="m-hgoal-field" hidden><div class="cu-l"><span class="m-rl" id="m-l-hgoal">Goal</span></div><div class="seg" id="m-hgoal" role="radiogroup" aria-labelledby="m-l-hgoal"><button type="button" role="radio" data-v="fixed">Fixed</button><button type="button" role="radio" data-v="endless">Endless</button></div></div>
+            <div class="cu-f" id="m-cgoal-field" hidden><div class="cu-l"><span class="m-rl" id="m-l-cgoal">Goal</span></div><div class="seg" id="m-cgoal" role="radiogroup" aria-labelledby="m-l-cgoal"><button type="button" role="radio" data-v="ready" data-info="Made ready: green 60% of the planet&#39;s open land (soil, groves, water, shifted and graded ground) and you win; then play on if you like. The Greening panel (Shift+G) shows how far along you are.">Made ready</button><button type="button" role="radio" data-v="free" data-info="Free play: no goal, build at your own pace for as long as you like.">Free play</button></div></div>
+            <!-- The Global War's landing sites (WORLD_STARTS in js/worldmap.js; initStarts, syncStarts in js/worldview.js): a pair on the map, or Random, and which end of it. -->
+            <div class="cu-starts" id="m-start" hidden>
+              <div class="cu-f" id="m-start-row"><div class="cu-l"><span class="m-rl" id="m-l-start">Landing sites</span></div><div class="seg cu-sites" id="m-start-list" role="radiogroup" aria-labelledby="m-l-start"></div></div>
+              <div class="cu-f" id="m-end-row"><div class="cu-l"><span class="m-rl" id="m-l-end">You land at</span><small class="m-why" id="m-end-why"></small></div><div class="seg" id="m-end" role="radiogroup" aria-labelledby="m-l-end"><button type="button" role="radio" data-v="0">Either</button><button type="button" role="radio" data-v="1"></button><button type="button" role="radio" data-v="-1"></button></div></div>
             </div>
-            <div class="m-row" id="m-size-row">
-              <button type="button" class="m-prow" data-pop="m-size" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-size">Size</span><span class="m-pv"><b class="m-pv-v"></b><output id="m-size-v" class="m-pv-s"></output></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg" id="m-size" role="radiogroup" aria-labelledby="m-l-size"></div>
-              </div>
+            <div class="cu-duo" id="m-map-row">
+              <div class="cu-f" id="m-shape-row"><div class="cu-l"><span class="m-rl" id="m-l-shape">Map</span></div><button type="button" class="m-pick" id="m-shape" aria-haspopup="dialog"><canvas class="m-pick-thumb" aria-hidden="true"></canvas><span class="m-pick-text"><span class="m-pick-name"></span><span class="m-pick-meta"></span></span><svg class="m-pick-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+              <div class="cu-f" id="m-biome-row"><div class="cu-l"><span class="m-rl" id="m-l-biome">Biome</span></div><button type="button" class="m-pick" id="m-biome" aria-haspopup="dialog"><canvas class="m-pick-thumb" aria-hidden="true"></canvas><span class="m-pick-text"><span class="m-pick-name"></span><span class="m-pick-meta"></span></span><svg class="m-pick-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
             </div>
-            <div class="m-row" id="m-rough-row">
-              <button type="button" class="m-prow" data-pop="m-rough" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-rough">Terrain</span><span class="m-pv"><b class="m-pv-v"></b><output id="m-rough-v" class="m-pv-s" hidden></output></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg lv" id="m-rough" role="radiogroup" aria-labelledby="m-l-rough"></div>
-              </div>
-            </div>
-            <div class="m-row" id="m-rich-row">
-              <button type="button" class="m-prow" data-pop="m-rich" aria-haspopup="dialog" aria-expanded="false"><span class="m-rl" id="m-l-rich">Resources</span><span class="m-pv"><b class="m-pv-v"></b><output id="m-rich-v" class="m-pv-s" hidden></output></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <div class="m-ctl" hidden>
-                <div class="seg lv" id="m-rich" role="radiogroup" aria-labelledby="m-l-rich"></div>
-              </div>
-            </div>
-            <p class="m-info" id="m-planet-info" aria-live="polite"></p>
-          </section>
-          <!-- Advanced: Rules and Challenge, folded away (open on a very big screen; the fold is remembered for the session). -->
-          <section class="m-adv" id="m-adv" aria-labelledby="m-adv-toggle">
-            <h3 class="m-adv-h"><button type="button" id="m-adv-toggle" aria-expanded="true" aria-controls="m-adv-body"><i class="m-led" aria-hidden="true"></i><span class="m-adv-name">Advanced</span><span class="m-adv-sum" id="m-adv-sum"></span><svg class="m-adv-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="m-adv-plus" d="M12 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></h3>
-            <div class="m-adv-body" id="m-adv-body">
-              <section class="m-sec m-rules" id="m-sec-rules" aria-labelledby="m-h-rules">
-                <h4 id="m-h-rules">Rules</h4>
-                <div class="tchips" role="group" aria-labelledby="m-h-rules">
-              <label class="tchip" id="m-nuke-row" data-info="Nuclear race: a few uranium deposits glow on the planet. Race for them and build the bomb."><input type="checkbox" id="m-nuke" role="switch"><span>Nuclear race</span></label>
-              <label class="tchip" id="m-mega-row" data-info="Megastructures: the Lance of Corvane (a laser cannon that fires across the whole map), the Sundering Ray (a shockwave through the ground, on the Murmur or a colony), the Shield Dome (it stops what falls on a base), Arrival City (its robots work faster; it can only be captured), the Orbital Lift (robots and goods called down from your Carrier in orbit), the Deep Core (Ore, Crystal and Uranium that never run dry) and the Atmosphere Engine (it turns the land round it green). Late-game, one of each per colony."><input type="checkbox" id="m-mega" role="switch"><span>Megastructures</span></label>
-              <label class="tchip" id="m-events-row" data-info="Planetary events: dust storms, Ringfall (meteor showers), solar flares and the Wren, a trader ship, every few minutes."><input type="checkbox" id="m-events" role="switch"><span>Planetary events</span></label>
-              <label class="tchip" id="m-bloomtide-row" data-info="Bloom tide (with Planetary events, on the Bloom only): every 10 to 15 minutes violet growth heaves up over a few patches of every colony's land alike. It closes the roads and track under it, blocks building and halves robots' speed, and spreads if left. Torches burn it back; Harvesters cut it for Fiber."><input type="checkbox" id="m-bloomtide" role="switch"><span>Bloom tide</span></label>
-              <label class="tchip" id="m-carrier-row" data-info="Carrier drop (with Planetary events, on maps you can walk): at about 18 minutes and then every 20 to 25, a pod from the Carriers in orbit comes down on open ground about as far from every Command Base, with 20 Alloy, 10 Chips and 20 Ammo. A 45-second warning shows where; the first colony to get a robot on it, with no armed enemy within 3 tiles, takes it all."><input type="checkbox" id="m-carrier" role="switch"><span>Carrier drop</span></label>
-              <label class="tchip" id="m-eclipse-row" data-info="Ring eclipse (with Planetary events, on maps under the sky): from about 15 minutes, every 20 to 25, always at midday, the Ring passes in front of Corvane. After a 30-second warning it is night for a minute: the lights come on, the birds go quiet, Bio Farms stop growing, and with the Murmur on each colony gets a small pack out of its nearest nest."><input type="checkbox" id="m-eclipse" role="switch"><span>Ring eclipse</span></label>
-              <label class="tchip" id="m-flood-row" data-info="Flood season (with Planetary events, on maps with rivers or lakes): from about 14 minutes, every 15 to 20, after a minute's warning the water rises for 90 seconds. Low ground up to 2 tiles from it floods, the same for every colony: robots wade at half speed, roads and track there close, fords can't be crossed and nothing is built there. After it, Bio Farms by the water grow a quarter faster for 5 minutes."><input type="checkbox" id="m-flood" role="switch"><span>Flood season</span></label>
-              <label class="tchip" id="m-moving-row" data-info="Moving night (Large maps and up): the 12-minute day stays, but every place has its own hour. Night comes in from the east and rolls west across the map, so your base, the front and a rival's can each be in another light. The Murmur come up only where it is dark, and guns reach one tile less into the dark unless a building lights the ground there."><input type="checkbox" id="m-moving" role="switch"><span>Moving night</span></label>
-              <label class="tchip" id="m-storms-row" data-info="Local storms (Large maps and up): instead of over the whole planet, storms hit one region at a time, forecast a minute ahead on the map. Dust storms on dry ground (robots slow, no Missiles), blizzards in the cold regions (aircraft stay down, robots slow off the roads), sea storms (ships at half speed). Greenreach, Blackwater, the Bloom, Steamwells and Argos have none on land."><input type="checkbox" id="m-storms" role="switch"><span>Local storms</span></label>
-              <label class="tchip" id="m-caves-row" data-info="Caves: under the map lie caves, rich in Ore, Crystal and Uranium. A few have an opening of their own; the rest are sealed until a Tunneler finds them (Survey) and a Bore breaks in. U shows them. You mine and build down there as on the surface, and so can anyone who gets in."><input type="checkbox" id="m-caves" role="switch"><span>Caves</span></label>
-              <label class="tchip" id="m-weather-row" data-info="Weather: now and then a storm to suit the biome (looks only; kept on this device)."><input type="checkbox" id="m-weather" role="switch"><span>Weather</span></label>
-              <label class="tchip" id="m-unlimited-row" data-info="Unlimited resources: for trying things out, 500 of everything and nothing waits on hauling. Rivals play as usual."><input type="checkbox" id="m-unlimited" role="switch"><span>Unlimited resources</span></label>
-            </div>
-                <div class="m-tod" id="m-murmur-row"><span class="m-rl" id="m-l-murmur">The Murmur</span>
-                  <div class="seg tod-seg" id="m-murmur" role="radiogroup" aria-labelledby="m-l-murmur"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="quiet">Quiet</button><button type="button" role="radio" data-v="active">Active</button></div>
-                </div>
-                <div class="m-tod" id="m-upg-row"><span class="m-rl" id="m-l-upg">Upgrades</span>
-                  <div class="seg tod-seg" id="m-upg" role="radiogroup" aria-labelledby="m-l-upg"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="lab">Lab only</button><button type="button" role="radio" data-v="full">Full</button></div>
-                </div>
-                <div class="m-tod" id="m-daynight-row"><span class="m-rl" id="m-l-tod">Time of day</span>
-                  <div class="seg tod-seg" id="m-daynight" role="radiogroup" aria-labelledby="m-l-tod"><button type="button" role="radio" data-v="cycle">Cycle</button><button type="button" role="radio" data-v="day">Day</button><button type="button" role="radio" data-v="night">Night</button></div>
-                </div>
-                <div class="m-tod" id="m-gfx-row"><span class="m-rl" id="m-l-gfx">Graphics</span>
-                  <div class="seg tod-seg" id="m-gfx" role="radiogroup" aria-labelledby="m-l-gfx"><button type="button" role="radio" data-v="saver">Saver</button><button type="button" role="radio" data-v="auto">Auto</button><button type="button" role="radio" data-v="high">High</button><button type="button" role="radio" data-v="ultra">Ultra</button></div>
-                </div>
-                <p class="m-info" id="m-rules-info" aria-live="polite"></p>
-              </section>
-              <!-- Challenge modifiers (MODS in js/defs.js): a switch each, built by initMenu. -->
-              <section class="m-sec m-rules m-challenge" id="m-sec-challenge" aria-labelledby="m-h-challenge">
-                <h4 id="m-h-challenge">Challenge</h4>
-                <div class="tchips" id="m-mods" role="group" aria-labelledby="m-h-challenge"></div>
-                <p class="m-info" id="m-challenge-info" aria-live="polite"></p>
-              </section>
+            <div class="cu-f" id="m-size-row"><div class="cu-l"><span class="m-rl" id="m-l-size">Size</span><output id="m-size-v" class="cu-v" hidden></output></div><div class="seg" id="m-size" role="radiogroup" aria-labelledby="m-l-size"></div></div>
+            <!-- Advanced: the way in, and what is set there away from its default, by name (each goes to its tweak). -->
+            <div class="cu-advbar">
+              <button type="button" id="m-adv-toggle" aria-expanded="false" aria-controls="m-adv-body"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="cu-tt"><b>Advanced</b><small id="m-adv-sum"></small></span><svg class="m-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="cu-chg" id="m-adv-chg" role="group" aria-label="Changed in Advanced" hidden></div>
             </div>
           </section>
         </div>
+        <!-- Advanced: every tweak at once, four columns of two groups. -->
+        <section class="cu-adv" id="m-adv-body" aria-label="Advanced settings" hidden>
+          <div class="cu-panel cu-col">
+            <section class="cu-g" aria-labelledby="m-h-win"><h3 id="m-h-win">Victory</h3>
+              <div class="cu-f" id="m-victory-field"><div class="cu-l"><span class="m-rl" id="m-l-victory">Win by</span></div><div class="seg cu-two" id="m-victory" role="radiogroup" aria-labelledby="m-l-victory"><button type="button" role="radio" data-v="capture">Capture</button><button type="button" role="radio" data-v="domination">Domination</button><button type="button" role="radio" data-v="uplinks">Uplinks</button><button type="button" role="radio" data-v="territories">Territories</button></div><p class="cu-note" id="m-victory-note"></p></div>
+              <label class="tchip" id="m-upwin-row" data-info="Great Uplink win: also win by holding a Great Uplink's transmission for 8 minutes (from 25 minutes in). Needs Megastructures; not in the Hollow."><input type="checkbox" id="m-upwin" role="switch"><span>Great Uplink win</span></label>
+            </section>
+            <section class="cu-g" aria-labelledby="m-h-rivals"><h3 id="m-h-rivals">Rivals</h3>
+              <div class="cu-f" id="m-style-row"><div class="cu-l"><span class="m-rl" id="m-l-style">Rival doctrine</span></div><div class="seg cu-three" id="m-style" role="radiogroup" aria-labelledby="m-l-style"></div></div>
+              <div class="cu-f" id="m-seats-row"><div class="cu-l"><span class="m-rl" id="m-l-seats">Each rival</span></div><div class="m-seats" id="m-seats" role="group" aria-labelledby="m-l-seats"></div></div>
+            </section>
+          </div>
+          <div class="cu-panel cu-col">
+            <section class="cu-g" aria-labelledby="m-h-land"><h3 id="m-h-land">The land</h3>
+              <div class="cu-f" id="m-rough-row"><div class="cu-l"><span class="m-rl" id="m-l-rough">Terrain</span><output id="m-rough-v" class="cu-v"></output></div><div class="seg lv" id="m-rough" role="radiogroup" aria-labelledby="m-l-rough"></div></div>
+              <div class="cu-f" id="m-rich-row"><div class="cu-l"><span class="m-rl" id="m-l-rich">Resources</span><output id="m-rich-v" class="cu-v"></output></div><div class="seg lv" id="m-rich" role="radiogroup" aria-labelledby="m-l-rich"></div></div>
+              <div class="cu-f cu-line" id="m-biome2-row" data-info="Second biome: a very big map can have two, one running into the other. Pick the other one here."><span class="m-rl" id="m-l-biome2">Second biome</span><select class="biome-choice" id="m-biome2" aria-labelledby="m-l-biome2"></select></div>
+              <label class="tchip" id="m-caves-row" data-info="Caves: under the map lie caves, rich in Ore, Crystal and Uranium. A few have an opening of their own; the rest are sealed until a Tunneler finds them (Survey) and a Bore breaks in. U shows them. You mine and build down there as on the surface, and so can anyone who gets in."><input type="checkbox" id="m-caves" role="switch"><span>Caves</span></label>
+            </section>
+            <section class="cu-g" aria-labelledby="m-h-tech"><h3 id="m-h-tech">Building and research</h3>
+              <div class="cu-f" id="m-upg-row"><div class="cu-l"><span class="m-rl" id="m-l-upg">Upgrades</span></div><div class="seg" id="m-upg" role="radiogroup" aria-labelledby="m-l-upg"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="lab">Lab only</button><button type="button" role="radio" data-v="full">Full</button></div></div>
+              <label class="tchip" id="m-nuke-row" data-info="Nuclear race: a few uranium deposits glow on the planet. Race for them and build the bomb."><input type="checkbox" id="m-nuke" role="switch"><span>Nuclear race</span></label>
+              <label class="tchip" id="m-mega-row" data-info="Megastructures: the Lance of Corvane (a laser cannon that fires across the whole map), the Sundering Ray (a shockwave through the ground, on the Murmur or a colony), the Shield Dome (it stops what falls on a base), Arrival City (its robots work faster; it can only be captured), the Orbital Lift (robots and goods called down from your Carrier in orbit), the Deep Core (Ore, Crystal and Uranium that never run dry) and the Atmosphere Engine (it turns the land round it green). Late-game, one of each per colony."><input type="checkbox" id="m-mega" role="switch"><span>Megastructures</span></label>
+              <label class="tchip" id="m-unlimited-row" data-info="Unlimited resources: for trying things out, 500 of everything and nothing waits on hauling. Rivals play as usual."><input type="checkbox" id="m-unlimited" role="switch"><span>Unlimited resources</span></label>
+            </section>
+          </div>
+          <div class="cu-panel cu-col">
+            <section class="cu-g" aria-labelledby="m-h-events"><h3 id="m-h-events">Events</h3>
+              <label class="tchip" id="m-events-row" data-info="Planetary events: dust storms, Ringfall (meteor showers), solar flares and the Wren, a trader ship, every few minutes."><input type="checkbox" id="m-events" role="switch"><span>Planetary events</span></label>
+              <div class="cu-sub">
+                <label class="tchip" id="m-carrier-row" data-info="Carrier drop (with Planetary events, on maps you can walk): at about 18 minutes and then every 20 to 25, a pod from the Carriers in orbit comes down on open ground about as far from every Command Base, with 20 Alloy, 10 Chips and 20 Ammo. A 45-second warning shows where; the first colony to get a robot on it, with no armed enemy within 3 tiles, takes it all."><input type="checkbox" id="m-carrier" role="switch"><span>Carrier drop</span></label>
+                <label class="tchip" id="m-eclipse-row" data-info="Ring eclipse (with Planetary events, on maps under the sky): from about 15 minutes, every 20 to 25, always at midday, the Ring passes in front of Corvane. After a 30-second warning it is night for a minute: the lights come on, the birds go quiet, Bio Farms stop growing, and with the Murmur on each colony gets a small pack out of its nearest nest."><input type="checkbox" id="m-eclipse" role="switch"><span>Ring eclipse</span></label>
+                <label class="tchip" id="m-flood-row" data-info="Flood season (with Planetary events, on maps with rivers or lakes): from about 14 minutes, every 15 to 20, after a minute's warning the water rises for 90 seconds. Low ground up to 2 tiles from it floods, the same for every colony: robots wade at half speed, roads and track there close, fords can't be crossed and nothing is built there. After it, Bio Farms by the water grow a quarter faster for 5 minutes."><input type="checkbox" id="m-flood" role="switch"><span>Flood season</span></label>
+                <label class="tchip" id="m-bloomtide-row" data-info="Bloom tide (with Planetary events, on the Bloom only): every 10 to 15 minutes violet growth heaves up over a few patches of every colony's land alike. It closes the roads and track under it, blocks building and halves robots' speed, and spreads if left. Torches burn it back; Harvesters cut it for Fiber."><input type="checkbox" id="m-bloomtide" role="switch"><span>Bloom tide</span></label>
+              </div>
+            </section>
+            <section class="cu-g" aria-labelledby="m-h-danger"><h3 id="m-h-danger">Night and storms</h3>
+              <div class="cu-f" id="m-murmur-row"><div class="cu-l"><span class="m-rl" id="m-l-murmur">The Murmur</span></div><div class="seg" id="m-murmur" role="radiogroup" aria-labelledby="m-l-murmur"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="quiet">Quiet</button><button type="button" role="radio" data-v="active">Active</button></div></div>
+              <label class="tchip" id="m-moving-row" data-info="Moving night (Large maps and up): the 12-minute day stays, but every place has its own hour. Night comes in from the east and rolls west across the map, so your base, the front and a rival's can each be in another light. The Murmur come up only where it is dark, and guns reach one tile less into the dark unless a building lights the ground there."><input type="checkbox" id="m-moving" role="switch"><span>Moving night</span></label>
+              <label class="tchip" id="m-storms-row" data-info="Local storms (Large maps and up): instead of over the whole planet, storms hit one region at a time, forecast a minute ahead on the map. Dust storms on dry ground (robots slow, no Missiles), blizzards in the cold regions (aircraft stay down, robots slow off the roads), sea storms (ships at half speed). Greenreach, Blackwater, the Bloom, Steamwells and Argos have none on land."><input type="checkbox" id="m-storms" role="switch"><span>Local storms</span></label>
+            </section>
+          </div>
+          <div class="cu-panel cu-col">
+            <!-- Challenge modifiers (MODS in js/defs.js): a switch each, built by initMenu. -->
+            <section class="cu-g m-challenge" id="m-sec-challenge" aria-labelledby="m-h-challenge"><h3 id="m-h-challenge">Challenge</h3>
+              <div class="cu-mods" id="m-mods" role="group" aria-labelledby="m-h-challenge"></div>
+            </section>
+            <section class="cu-g" aria-labelledby="m-h-looks"><h3 id="m-h-looks">Looks <small>on this device</small></h3>
+              <div class="cu-f" id="m-daynight-row"><div class="cu-l"><span class="m-rl" id="m-l-tod">Time of day</span></div><div class="seg" id="m-daynight" role="radiogroup" aria-labelledby="m-l-tod"><button type="button" role="radio" data-v="cycle">Cycle</button><button type="button" role="radio" data-v="day">Day</button><button type="button" role="radio" data-v="night">Night</button></div></div>
+              <div class="cu-f" id="m-gfx-row"><div class="cu-l"><span class="m-rl" id="m-l-gfx">Graphics</span></div><div class="seg" id="m-gfx" role="radiogroup" aria-labelledby="m-l-gfx"><button type="button" role="radio" data-v="saver">Saver</button><button type="button" role="radio" data-v="auto">Auto</button><button type="button" role="radio" data-v="high">High</button><button type="button" role="radio" data-v="ultra">Ultra</button></div></div>
+              <label class="tchip" id="m-weather-row" data-info="Weather: now and then a storm to suit the biome (looks only; kept on this device)."><input type="checkbox" id="m-weather" role="switch"><span>Weather</span></label>
+            </section>
+          </div>
+        </section>
       </div>
-    </div>
-    <!-- A setting's picker (openSetPop in js/ui.js): the row's control, moved in while it's open, and a line about the
-         option under the pointer or focused. Esc or a tap outside closes it, the focus going back to its row. -->
-    <div class="m-pop" id="m-pop" role="dialog" aria-modal="false" aria-labelledby="m-pop-title" hidden>
-      <div class="m-pop-head"><h3 id="m-pop-title"></h3><button type="button" class="m-pop-x" id="m-pop-close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></div>
-      <div class="m-pop-body" id="m-pop-body"></div>
-      <p class="m-pop-info" id="m-pop-info" aria-live="polite"></p>
     </div>
     <!-- Campaigns: a card per campaign (renderCampaignHub in js/ui.js fills in the progress and what's ready). -->
     <div class="m-view" id="m-camps" role="region" aria-labelledby="m-camps-title" hidden>
@@ -615,6 +495,9 @@
       <nav class="m-dock" id="m-dock" aria-label="Main menu">
         <!-- Play / Start: one button for both views (the first cell of the dock on Home; the bar of Custom Game). -->
         <div class="m-go" id="m-go">
+          <!-- Custom Game: what the option under the mouse, or focused, does (syncTell); and co-op: host a multiplayer game with these settings, whoever joins sharing your colony (js/coop.js). -->
+          <p class="cu-tell" id="m-tell" aria-live="polite"></p>
+          <button type="button" id="m-coophost" class="cu-host"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.500" cy="9.500" r="2.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.500 19c.8-3.200 3-5 5.500-5s4.700 1.800 5.500 5M13.500 15.200c.9-.8 2-1.200 3-1.200 2.100 0 3.900 1.500 4.600 4.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="cu-tt"><b>Co-op</b><small>Host it with a friend</small></span></button>
           <button id="m-new" class="btn primary big" aria-describedby="m-more-sum"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><span id="m-new-label">Play</span></button>
           <p class="m-sum" id="m-more-sum"></p>
         </div>

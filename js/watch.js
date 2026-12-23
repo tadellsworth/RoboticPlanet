@@ -287,7 +287,7 @@ function watchPickRows() {
   syncSecondBiome('w', w, watchSize(w));
 }
 
-/** Each section's line: the option under the mouse or focused, or else what's chosen (as Custom Game's syncInfo). */
+/** Each section's line: the option under the mouse or focused, or else what's chosen (as Custom Game's syncTell). */
 function syncWatchInfo() {
   const w = WATCH.setup, H = WATCH.hover || {};
   const line = (sec, def) => { const el = H[sec]; return (el && el.isConnected && !el.closest('[hidden]') && el.dataset.info) || def; };
