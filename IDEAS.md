@@ -2213,11 +2213,16 @@ came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 Decided and built (the owner, Dec 23 2026, "yes let us build an outpost at a held mast"): an Outpost within 6 tiles of any mast you hold, in every Territories game (README
-"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Workers at home don't take the ferry line over for a job on a shore with no Fuel Station (`walkPick`): once the two have gone home to charge, a repair there waits. Rivals use it too. The same five seeds of Ithaca I without it and
+"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Rivals use it too. The same five seeds of Ithaca I without it and
 with it, on Hard: a winner in 2, now in 3 (seed 2 by capture at 50, now by territories at 45; seed 5 by capture at 31, now by territories at 41; seed 7 none after 90, now by
 capture at 25; seeds 3 and 6 none after 60 either way, 3 with a clock running at the end). They put Outposts overseas in all five. (That was before their own rule on sites
 too far to walk to, `aiFarSweep`, was told to leave these alone: it called many off within seconds. On Warlord, seed 2, the west had none up overseas by minute 45 before that, four after, and held 15 to 10, not 11 to 12.)
 To watch: a rival whose Ferries are busy leaves such a site waiting, gives it up after 5 minutes and tries again. Not measured on other maps.
+Workers across the water (Dec 23 2026, `farWorks`): the Workers who founded a Port now mend it and build there with a ferry line home, on every sea map, for the sides people
+play. Open: the same for the rivals (`FAR_WORK` 2), once Warlord games on Islands, Lakes and Long Haul: Seas show they play no worse with it. And Workers at home don't
+take a line over for a job on a shore with no Fuel Station: once those there have gone home to charge, a repair waits until **Keep N Workers here** on that Port sends some back
+(tried: two crossed and mended it in under 3 minutes). Doing it unasked would mean counting the ride in `walkTimes`, as `findPath` does: every colony with a line would then send
+Workers over by itself, so it wants a bench of its own.
 
 ## Suggestions from the November review (not decided)
 

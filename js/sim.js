@@ -2643,6 +2643,14 @@ function walkField(p, t, budget) {
   }
   return f;
 }
+/**
+ * Whose Workers take jobs across the water, on ground with no charger but a ferry or an Airship line home (walkPick). S.farWork, set as a
+ * game begins (newGame) and kept in its saves and recordings: 1 the sides people play, 2 every side; none (a game begun before
+ * Dec 23 2026) nobody's. Who plays a side is P.ai, the game's own: a person's side is the computer's while they are gone (mpSetAI, the
+ * same turn on every device) and theirs again once back, one shared by several people only when all of them are gone, and a computer
+ * ally's is always the computer's. FAR_WORK is what new games get: 2 once the rivals' bench says they play no worse with it.
+ */
+function farWorks(p) { return S.farWork === 2 || (S.farWork === 1 && !S.players[p].ai); }
 let _walkBack = { S: null, tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { S: null, tick: -1, goal: -1 }; // (this tick's only: S and the tick)
 function walkPick(p, idle, ks, goal, budget) {
   const lineBest = (ok) => {
@@ -2675,12 +2683,17 @@ function walkPick(p, idle, ks, goal, budget) {
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
   }
-  // None on the job's own ground, only across the water (a ferry line joins the two, S.zone): the way to one is by that ferry, so
-  // the walk on is to the Port it calls at. (Only where an Outpost goes up by a held mast, S.terr.post: until Dec 23 2026 the
-  // Workers a Ferry had put down beside its site were turned away, all of them, and nobody mended it once it stood.)
-  if (S.terr && S.terr.post && chargers.size) {
+  // None on the job's own ground, only where a ferry or an Airship line leads (it joins the two, S.zone): the way to one is by that
+  // ride, so the walk on is to the Port or Mast it calls at. (S.farWork, FAR_WORK: until Dec 23 2026 everyone over there was turned
+  // away, too far from the chargers at home. The four Workers who had founded a Port neither mended it nor built its Fuel Station,
+  // for the line it opened with. S.terr.post had the ferries' half of this first, for every side.)
+  const far = farWorks(p);
+  if (chargers.size && (far || (S.terr && S.terr.post)) && (ferryLines().size || airLines().size)) {
     const Z = walkZones(), z = Z[goal];
-    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].port && Z[tIdx(b.x, b.y)] === z && ferryLink(tIdx(b.x, b.y)) >= 0) chargers.add(tIdx(b.x, b.y));
+    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) {
+      const t = tIdx(b.x, b.y);
+      if (!b.dead && b.owner === p && b.built && Z[t] === z && (ferryLink(t) >= 0 || (far && airLink(t) >= 0))) chargers.add(t);
+    }
   }
   // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
   // walkField. The same answer as the search below would come to, without it.)

@@ -4481,6 +4481,7 @@ function newGame(opts) {
     buildings: [], bots: [], fx: [], decals: [], msgs: [], rallies: [], missiles: [], cans: [], liftFalls: [], rads: [], ruins: [], loot: [],
     dirtyTiles: [], territoryVer: 0, tick: 0, hist: newHistory(settings.players),
   };
+  S.farWork = FAR_WORK; // (whose Workers take jobs across a ferry or an Airship line with no charger there: farWorks)
   if (opts.autoplay) S.players[0].mult = DIFFICULTY[diff].mult;
   // Horde: the waves' state (see hordeTick); the Maw goes down at the far end, the absent colony's landing spot.
   if (horde) {
@@ -8423,6 +8424,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  if (o.farWork !== undefined && o.farWork !== 1 && o.farWork !== 2) bad(); // (farWorks; a save from before has none)
   if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
   if (o.mission) {
     const M = o.mission;
