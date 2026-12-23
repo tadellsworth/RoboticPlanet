@@ -23,6 +23,7 @@ const NEWS = [
     ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
     ['Warlords play to win', 'They run a stronger economy, grow while they are ahead, come at you in one big wave from your weak side, and in a Nuclear race they really build the bomb and fire it.'],
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
+    ['Multiplayer that keeps going', 'A game no longer gets stuck when someone\'s connection drops for a moment.'],
   ] },
   { at: '2026-12-22', when: 'December 22', title: 'Territories and commanders', items: [
     ['Territories', 'A new way to win: take territories, keep them joined to your base by supply lines, and hold 60% of the map for 10 minutes.'],

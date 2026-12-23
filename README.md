@@ -8457,6 +8457,12 @@ them.
   device sends a fingerprint of its game (`hashState`); if they ever differ, the host sends its game to the device
   that went astray. A player who goes quiet for 12 seconds (or leaves) has their colony run by the computer, on every
   device from the same turn, until they're back (`rejoin`); a device with no game asks for it (`want`).
+  A packet lost on its way (a line that breaks for a moment, the relay restarted by a deploy) doesn't stop the game: each
+  device keeps its latest packets and, once the game has stood waiting for a second with the line up, sends them again
+  (`mpAgain`), and a player's packets count one after another (`mpNext`). A device only just back on the line drops nobody:
+  what it missed is still coming in. Test: `tools/line-drop-test.js`. (Someone cut off so long that the computer has their
+  colony when the relay restarts has missed what nobody has any more: they reload the page, and get the game from the
+  others.)
 - **The relay** (`relay/src/index.js`): seats up to four players per room (up to eight places in a game: co-op
   partners come after the colonies), keeps the lobby, numbers every game message
   and hands it to every device in one order (that shared order is what keeps the decisions above the same
@@ -8515,6 +8521,15 @@ Manual order, caps, minimums, pins and Keep staffed, Rebalance, a save and load,
 nobody free, a pinned factory at its stock limit, the player's own presets), then two devices over the lockstep
 (a Versus game on a Large map the computer plays for 10 minutes first, so neither colony has captured the other)
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
+
+```bash
+node tools/line-drop-test.js                # about a minute; --only one,restart, --who 2, --games 200: more of some
+```
+
+Multiplayer when a line breaks: two to four devices, co-op and a Contingency battle, on the relay's own room code, with
+made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
+rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
+alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
 
 ```bash
 node tools/under-fire-test.js

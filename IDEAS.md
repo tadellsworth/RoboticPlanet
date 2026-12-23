@@ -702,6 +702,33 @@ Of its 37 wins 24 took the Command Base and 13 were a nuclear missile. Time per 
   still rare: none in the 24 new-map games, one in the rival's before it (a Tunneler takes twelve rounds of the Foundry, so
   it is ordered only while that is affordable).
 
+## After it: closing ranks, Mines sooner, resting Quarries, bigger bands, Dec 23 2026 (tried on the shipped rival, not shipped)
+
+- *Close ranks.* In the games it still loses, the turtler's push finds 2 to 13 of its warbots at its Command Base and the
+  rest one to an Outpost. So, no longer ahead, its idle warbots went to the garrisons nearest its own base, far Outposts
+  kept none, and a big force was answered from 40 tiles out instead of 24. On 45 saved games (minutes 11 to 15, played on 8
+  minutes): **-0.1 +/- 1.2** against the shipped rival, better in 8, worse in 8. In those minutes it loses 17 warbots a
+  game, 10 of them on its own marches and 2 in garrisons, so the garrisons were never where the numbers went.
+- *Mines ordered sooner.* From minute 10 to 15 its Smelters wait for Ore 41% of the time, with 1.7 Mines up for 2.8 Smelters.
+  Its rule for another Mine (`AI_THIN`: under 4 Ore in store) hardly ever fires, because "in store" counts what lies in
+  the Mines' own boxes; and a later Mine, 12 to 35 tiles out, is up one to four minutes after it is ordered, half of that or
+  more waiting for its road. Ordered once the Smelters stood waiting: no change over 8 openings (a Mine's site was nearly
+  always up already). Ordered while fewer than two Mines have a good field left: 2.4 Mines, **2% more Alloy** by minute 20
+  (14.3 a minute, from 14.1), within luck for 8 games, and the Smelters waited as long: the Mines' boxes stood full 23% of
+  the time. Carrying is the limit (2 a trip, 6 to 26 tiles), as in the older notes; worth taking up only with something
+  that carries more.
+- *Quarries and Cement Works rest* while half the Smelters wait for Ore, with 10 Stone or 20 Cement in store. Over the same 8
+  openings: **13.8 Alloy a minute, from 14.1**, armies 17 to 24 instead of 20 to 21. In the two Standard games looked at the
+  freed time went on Crystal in one and on Fiber and Cement in the other; the Smelters waited for Ore 90 to 100% of the
+  time as before (minutes 13 to 18).
+- *A bigger band before it sets off* (a storm and a march both 1.3 times what was counted): 24 openings to minute 16, on maps
+  of their own. Marches went with 10.0 instead of 7.9 and killed 2.1 for each lost instead of 1.8, but the armies ended level
+  (27.1 to 19.5 against 27.0 to 18.2). Not taken to full games.
+- **Where Haulers' time goes** (minutes 13 to 18, four games): Cement 10 to 15%, Fiber 6 to 15%, Ore 9 to 15%, Alloy 3 to 16%,
+  Crystal 3 to 15%, Stone 6 to 13%, charging 6 to 33%; idle 1 to 6%.
+- **Marches trade better than they did**: on the 24 new maps, 2.2 enemy warbots down for each one lost, to 1.5 for the rival
+  before. Bands of 20 and more still only trade one for one.
+
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
 On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
