@@ -81,7 +81,7 @@ function watchSetup() {
     victory: Object.prototype.hasOwnProperty.call(VICTORY, w.victory) ? w.victory : 'capture',
     size: idx(w.size, SIZE_PRESETS.length, DEFAULT_SIZE.versus), rough: idx(w.rough, TERRAIN_PRESETS.length, DEFAULT_ROUGH), rich: idx(w.rich, RESOURCE_PRESETS.length, DEFAULT_RICH),
     biome: biomeAllowed(BIOME_ORDER[biome], w.shapeRnd ? -1 : shape) ? biome : 0, biome2: BIOME_ORDER.includes(w.biome2) ? w.biome2 : null, biomeRnd: w.biomeRnd === undefined || w.biomeRnd ? 1 : 0,
-    nuke: w.nuke === undefined || w.nuke ? 1 : 0, mega: w.mega === undefined || w.mega ? 1 : 0, upwin: w.upwin ? 1 : 0, events: w.events ? 1 : 0, moving: w.moving ? 1 : 0, storms: w.storms ? 1 : 0,
+    nuke: w.nuke === undefined || w.nuke ? 1 : 0, mega: w.mega === undefined || w.mega ? 1 : 0, upwin: w.upwin ? 1 : 0, events: w.events ? 1 : 0, moving: w.moving ? 1 : 0, storms: w.storms ? 1 : 0, caves: w.caves === 0 ? 0 : 1,
     upgrades: UPGRADE_LEVELS.includes(w.upgrades) ? w.upgrades : 'off', // (Versus's own: Off, unless picked otherwise)
     mods: modList(w.mods).filter((k) => WATCH_MODS.includes(k)),
     seed: Number.isInteger(w.seed) && w.seed >= 0 ? w.seed : null,
@@ -139,6 +139,7 @@ function watchSummary(w) {
   if (w.events) extra.push('Planetary events');
   if (watchSkies(w) && w.moving) extra.push('Moving night');
   if (watchSkies(w) && w.storms) extra.push('Local storms');
+  if (ugOffered(w.shapeRnd ? -1 : w.shape || 0) && !w.caves) extra.push('no caves');
   if (w.upgrades !== 'off') extra.push(w.upgrades === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (w.mods.length) extra.push('Challenge: ' + w.mods.map((k) => MODS[k].name).join(', '));
   return { main: main.join(' · '), extra: extra.join(' · ') };
@@ -180,7 +181,7 @@ function buildWatch() {
     w().murmur = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click');
   };
   for (const b of $('w-upg').children) b.onclick = () => { w().upgrades = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click'); };
-  for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms']) $('w-' + k).onchange = set(() => { w()[k] = $('w-' + k).checked ? 1 : 0; });
+  for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms', 'caves']) $('w-' + k).onchange = set(() => { w()[k] = $('w-' + k).checked ? 1 : 0; });
   $('w-mods').innerHTML = WATCH_MODS.map((k) => `<label class="tchip" id="w-mod-${k}-row" data-info="${esc(MODS[k].desc)}"><input type="checkbox" id="w-mod-${k}" role="switch"><span>${MODS[k].name}</span></label>`).join('');
   for (const k of WATCH_MODS) $('w-mod-' + k).onchange = set(() => { const l = w().mods.filter((x) => x !== k); w().mods = modList($('w-mod-' + k).checked ? l.concat(k) : l); });
   $('w-shape').onclick = () => { sfx('click'); openPicker('shape', watchPickCtx()); };
@@ -262,7 +263,8 @@ function syncWatch() {
   $('w-planet').innerHTML = '<option value="">A new planet each game</option>' + saved.map((q, i) => `<option value="${i}">${planetLabel(q).replace(/<[^>]+>/g, '')}</option>`).join('');
   $('w-planet').value = cur >= 0 ? String(cur) : '';
   // Rules: the Nuclear race, planetary events and the Murmur (none on Argos, or where the map has no room for nests).
-  for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
+  for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms', 'caves']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
+  $('w-caves-row').hidden = !ugOffered(w.shapeRnd ? -1 : w.shape || 0); // (Caves: every map with ground to dig in)
   $('w-moving-row').hidden = $('w-storms-row').hidden = !watchSkies(w); // (Moving night, Local storms: Large maps and up, under the sky)
   $('w-upwin-row').classList.toggle('na', !w.mega || watchHollow(w));
   const silent = !watchMurmurOk(w), mur = watchMurmur(w);
@@ -328,7 +330,7 @@ function watchStart(setup) {
   newGame({
     seed: setup.seed ?? randomSeed(), difficulty: DIFFICULTY[setup.diff] ? setup.diff : 'normal', mode: 'versus', size: watchSize(setup, n),
     rough: setup.rough ?? DEFAULT_ROUGH, rich: setup.rich ?? DEFAULT_RICH, shape, players: n, humans: [], styles: docs, style: 'balanced',
-    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), supply: watchVictory(setup) === 'territories', events: !!setup.events, movingNight: watchSkies(setup) && !!setup.moving, localStorms: watchSkies(setup) && !!setup.storms, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
+    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), supply: watchVictory(setup) === 'territories', events: !!setup.events, movingNight: watchSkies(setup) && !!setup.moving, localStorms: watchSkies(setup) && !!setup.storms, caves: setup.caves !== 0, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
     murmur: murmurLevelOk(setup.murmur) ? setup.murmur : 'active', // (the setup screen's The Murmur)
     scars: scarsPref(), // (War scars: the Settings menu's)
     landing: SHAPE_PRESETS[shape].world ? (1 + Math.floor(Math.random() * WORLD_STARTS.length)) * (Math.random() < 0.5 ? 1 : -1) : undefined, // (Ithaca I: one of its pairs of landing sites, by chance)
@@ -410,7 +412,7 @@ const watchThes = (p, cap) => watchThe(p, cap) + '’s';
 /** Where a tile lies from player p's Command Base, as a compass point ('north-east'), or '' if right beside it. */
 function watchDir(p, x, y) {
   const L = S.players[p] && getE(S.players[p].lander), cx = L ? L.x : S.W / 2, cy = L ? L.y : S.H / 2;
-  const dx = x - cx, dy = y - cy;
+  const dx = x - cx, dy = ugFlat(y) - cy; // (in a cave: where it lies in the plan)
   if (dx * dx + dy * dy < 25) return '';
   const ns = dy < -Math.abs(dx) * 0.4 ? 'north' : dy > Math.abs(dx) * 0.4 ? 'south' : '';
   const ew = dx > Math.abs(dy) * 0.4 ? 'east' : dx < -Math.abs(dy) * 0.4 ? 'west' : '';
@@ -429,9 +431,10 @@ function watchOwner(x, y) {
 function watchBand(r) {
   const band = rallyMembers(r.id).filter((u) => !u.inside);
   if (!band.length) return { x: r.x, y: r.y, n: 0 };
-  let x = 0, y = 0;
-  for (const u of band) { x += u.x; y += u.y; }
-  return { x: x / band.length, y: y / band.length, n: band.length };
+  let x = 0, y = 0, n = 0;
+  const deep = ugRow(band[0].y);
+  for (const u of band) if (ugRow(u.y) === deep) { x += u.x; y += u.y; n++; } // (part of it in a cave already: the middle of one part, not the rock between)
+  return { x: x / n, y: y / n, n: band.length };
 }
 
 /**
@@ -673,6 +676,7 @@ function watchCamera(w, dt) {
   w.spotT -= dt;
   if (w.spotT <= 0) { w.spotT = 0.5; w.spot = watchSpot(w, 0.5) || w.spot; }
   if (w.spot) {
+    if (S.ug && ugShow(w.spot.y)) { c.x = w.spot.x; c.y = w.spot.y; } // (a fight in a cave, or back up from one)
     const f = Math.min(1, dt * 1.8);
     c.x += (w.spot.x - c.x) * f; c.y += (w.spot.y - c.y) * f;
     clampCam();
@@ -705,7 +709,7 @@ function initWatch() {
   };
   window.addEventListener('popstate', () => { if (!UI.inGame) closeWatch(true); });
   // Keys. The setup screen: Esc closes it. In a game being watched: the map moves and zooms, Space and Esc pause, [ ]
-  // the speed, M the minimap, I Statistics, ? How to play, / the shortcut sheet, F follows the action; no other key reaches the game (they
+  // the speed, M the minimap, I Statistics, ? How to play, / the shortcut sheet, F follows the action, U the caves; no other key reaches the game (they
   // give orders, to a colony the computer plays).
   window.addEventListener('keydown', (e) => {
     const k = (e.key || '').toLowerCase(), tag = (e.target && e.target.tagName) || '';
@@ -718,6 +722,7 @@ function initWatch() {
     if (/^Digit[0-9]$/.test(e.code || '') || k === '`') { e.stopPropagation(); return; } // (no control groups, no Boosts)
     if (topScreen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'f') { e.preventDefault(); e.stopPropagation(); watchFollow(!UI.watch.follow, true); return; }
+    if (k === 'u' && S.ug) return; // (the caves under the map, and back up)
     if (PAN_KEYS[k] || ['escape', ' ', 'spacebar', '+', '=', '-', '_', '[', ']', 'm', 'i', '?', SHORTCUT_SHEET_KEY, 'shift'].includes(k)) return;
     e.stopPropagation();
   }, true);

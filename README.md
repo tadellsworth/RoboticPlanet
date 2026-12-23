@@ -50,7 +50,15 @@ how goods move.
   has as many). Capturing a Command Base hands over everything its owner built (`eliminate`); the last colony
   standing wins. Standard, Islands, Crater, Plateaus and Sky islands maps (`ffa: true` in `SHAPE_PRESETS`), and The Wheel and
   Three Mesas, which are made for three (`minPlayers: 3`); the green team's
-  art is the red team's recoloured at run time (`recolorArt`), and each AI fights its nearest rival (`rivalOf`).
+  art is the red team's recoloured at run time (`recolorArt`), and each AI takes its foes
+  in turns, a person no more and no less than the others (`rivalOf`, `rivalTurns`, `RIVAL_TURN`; the owner, Dec 23 2026: "it
+  should just be even or random"): about 8 minutes each, in an order drawn anew each round, whoever is nearest, weakest or
+  strongest. Its marches, storms, attacks, raids, landings, air bands, Missiles, bombers and Port shelling go for that one (`aiFaces`), but for
+  what stands within 12 tiles of its own Command Base or 8 of a fort of its own (`AI_FACE`), a fort taken from it in the
+  last 5 minutes, a fort that holds an Uplink (the Uplinks victory) and an enemy gun over its own buildings. A breakout for Ore or Crystal, a nuclear missile whose foe is out
+  of reach, the Lance and a strike on a Territories mast next door go where they always did. A march under way is seen
+  through first (3 minutes at most; a Settler's finishing march to its end), and a colony about to win draws everyone. Sovereign (the land leader), The Redoubt (`FORT_RIVAL`), teams and missions keep
+  their own rules. `node tools/rival-turns-test.js`.
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
@@ -151,7 +159,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, a cave found, bored into, mined and linked by rail (*Hollow Ground*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
   Territories game that teaches the masts, supply lines (the rival starts with a chain of three to cut), the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
@@ -167,7 +175,7 @@ how goods move.
   mission before then loads at the matching level, `lv5`), and the list marks the first unfinished one **Next up**. A mission is plain data: `chapter`, `brief`, `intro`
   lines for the briefing card, the planet (`seed`, `size`, `rough`, `biome`, `shape`, `players`), the rival (`rival`
   level per difficulty, `style`, `rivalBonus`, `passive`), `limit` (minutes per difficulty), switches for what
-  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`), `pressOn` (the rival's trade convoys keep to
+  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`), `pressOn` (the rival's trade convoys keep to
   schedule whatever comes: Convoy's), `layout(m, W)` to edit the generated map
   (`placeField`, `placeFertile`, `mapTiles`, `mirrored`), `setup(S, diff)` and up to four `goals`. Built-in goal kinds
   count buildings, goods made, bots made or owned, road tiles, one-way tiles, lights, land, Outposts and the capture;
@@ -338,6 +346,19 @@ how goods move.
   to the Murmur (`contTorch` in `torchFire`). In a battle against the Murmur alone the top bar's clock reads the time to
   dawn and the nests left, or the Deep's mound (`contTopLine`).
   On the battle's end the cards played leave the run's hand, and a battle-card one unplayed goes back.
+  **Each callsign's own unit** (`js/contingency-units.js`, the rules; `js/contingency-units-ui.js`, drawing and panels;
+  CONTINGENCY.md, Special units): four army robots with `special: true` in `BOTS` (`quartermaster`, `crucible`,
+  `rainmaker`, `landbeacon`), their numbers in `CONT_UNITS`, how many in `CONT_UNIT`. `botBanned` asks `contMayBuild`, so
+  a Foundry makes one only for its callsign in a Contingency battle (`contUnitWhy`: two a battle, one at a time);
+  `contUnitsTick`, once a second from `contBattleCheck`, drops an order that can't be met and has the computers order
+  theirs (`contAiUnit`). `warbotAct` hands one to `contUnitAct`: it keeps behind the band on its order, or the
+  thickest one out (`contUnitBand`, `contUnitSpot`). The hooks elsewhere are a line each: `damageBot` (`contArmor`),
+  `killBot` (`contFell`), `simStep` (`contTossed`), `spawnFromFoundry` (`contBuilt`), `hashState`. State: `u.sp`, `u.toss`
+  (a robot knocked over), `S.contingency.sp` (`CSP`: built, melted, cast, calls) and `.calls` (landings on their way), all
+  made when first needed, so older battles load. None rides in a Troop Carrier or a train, fits in a garrison, or counts
+  among the survivors. On screen: `drawSpecial`, `drawTossed`, `drawSpecialGround`, `drawSpecialAir`, the Foundry's block
+  (`contUnitBlock`), the button beside the cards (`contUnitBar`). Tests: `node tools/contingency-units-test.js` (the
+  rules; `sides`: whole battles between computers) and `node tools/contingency-units-e2e.js` (in a browser).
   **Ironman** (`run.opts.ironman`, carried into the match as `S.contingency.ironman`; `contIronman`, `contIronmanSave`):
   the battle keeps only the autosave for Continue: `checkpointTick` writes no restore points, `showCheckpoints` offers
   none and `restoreCheckpoint` refuses one, `canSaveSlot` and `cloudCanSave` say no, File and Slots are hidden in the
@@ -1309,6 +1330,54 @@ does where nothing grows (Oil Pumps for its Fuel in place of Bio Farms, the Refi
 (the usual `P.short` rule: short of stalks, Outposts toward them) to the Fiber it has none of; one that starts outside builds as on any surface map and expands toward the Ore and Crystal it lacks. The map picker's card
 is a schematic from the flags; the Custom Game, the Observer and a multiplayer lobby list it like any map. Measured (rival vs rival, Normal, Balanced both, 2 players, Medium seeds 11 to 18 and Large seeds 21 to 24, 45-minute cap): all 12 decided, 6 won by the colony that started inside and 6 by the one outside (Medium 3 against 5, Large 3 against 1), games 6 to 23 minutes (14.6 on average at Medium, 11.8 at Large); three- and four-player games (Small and Medium) all ended in 10 to 22 minutes; with the Murmur Active two Small/Medium games ended in 7 and 8 minutes. The first stock tried (150 Fiber inside, 90 Ore outside) gave 6 inside wins in 8; the numbers above came out of three sweeps of the same seeds. Without a fight, a rival outside runs its Ore stock down by minute 18 and has Outposts and Mines in the caves from minute 12; one inside runs out of Fiber by minute 12 to 15 and has Outposts on the surface by minute 9 to 12, but stays Fiber-bound (a long haul home).
 
+**Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
+How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
+- **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → Rules), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
+  ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
+  and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
+- **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
+  cave tile lies `S.ug.k` rows under the surface tile it is right below (`ugFold`, `ugFlat` give that back). So everything that walks, mines, builds, paves or fights works
+  there as it is, nothing but a tunnel joins the two, and at least 48 tiles lie between any tile of the one and any of the other: beyond every range. **`S.H` stays the surface's height**
+  and `mapRows()` counts all rows. What picks the nearest of several measures by `ugD`; what works over the whole map (weather, territories, land shares, wildlife) keeps to the surface.
+- **Made** by `ugMake`, after the map and from its own dice, so the surface is tile for tile what it is without them: `UG.share` caves a colony by Size (2, 2, 3, 3, 5, 6; twice that alone in a Colony game;
+  `UG.most` 16 in all), the same for every colony by the map's symmetry, the first within `UG.near` (24) tiles of the Command Base, in groups `UG.apart` (4 to 9) tiles from edge to edge, so one can be dug from
+  another. In each: Ore and Crystal `UG.rich` (2.5) times a field's, some Stone, Uranium in a Nuclear race, and with the Murmur on a nest in half of them (`UG.nest`), never in the one nearest home.
+- **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down.
+  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, off by up to `UG.fuzz` 2), 2 its outline
+  (drilled within `UG.hear` 4 tiles, or its natural opening), 3 all of it: it broke in, has a robot inside, heard the drilling and then the way opened, or a robot or building of its own within `UG.see` 14 tiles
+  of an end saw traffic go in or out (`ugLearn`, `ugSees`). Below 3 what stands in it is hidden (`ugHides`), from a person and a rival alike.
+- **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
+  (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too (*Cave hubs* below). One whose
+  far portal is lost is opened again by a Tunneler from inside, or from the open where it stood (`boreResumable`'s `up`, `tunReopen`: a portal's goods, 6 s; whichever end was clicked, from the one it can get to): no Worker may be able to get there. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout; nor into
+  a tunnel from cave to cave (`tunDeep`), which only a Grader's Cave in reaches.
+- **Cave hubs** (Dec 23 2026, the owner's pick; `js/hubs.js`, part of the simulation): caves linked by rail, planned and built with one order. No new building and no new rule for a player to learn: a link is a Bore, Rail Stations, track,
+  track inside the tunnel, a Freight Train and road to the mines round the cave's station, each as it is without it.
+  - *The plan:* `hubPlan(p, from, to)` for two tiles, one of them in a cave at least; it only reads the game (the shape of what it returns is at the top of the file: tiles of the bore, track, ramps, road and stations, portals to mend, the
+    price item by item, what storage lacks, the time, or `why` not in plain words with the button that helps, `fix`). An end is the Rail Station of yours clicked, or one within `HUB.near` 12 tiles of the spot on that level, or a new one there (`hubSpot`: in a cave right
+    beside a mine of yours if it can). It never works out the danger map (`dangerMap`: a plan is also looked at on one device alone): it reads the guns the game wrote down last (`hubGuns`, `S.dng`). A train already on the line is found wherever it is, in a tunnel or a station too (`hubTrainOn`, `hubTrains`), so a line is never sold a second one. In a cave of which it knows the inside, a rival's guns, buildings or the Murmur's nests are told in `miss` (`k: 'rival'`). The way between them (`hubCross`) is the cheapest of: a tunnel of yours there already (unfinished, caved in or with a portal lost too), a natural opening, or a new Bore, straight where it can be, that comes up within `HUB.leash` 12 tiles of
+    the surface station (24 if there's no room) and never under an enemy gun. In Territories with supply lines it comes up on the station's own territory if its side holds that and there is a spot in reach (`HUB.land`), so that the supply line runs. Track in the open weighs twice track below. About 10 to 70 ms of processor time on an Immense map (a far natural opening, whose track runs a long way over the surface, is the slow one: `pathRoute`), so a screen asks once for each spot, not on every mouse move.
+  - *The order:* `hubLink(from, to)` starts it, `hubOff(id)` calls it off (what isn't built is dropped and its goods come back; what stands stays). `S.hubs` holds the links under way, `HUB.most` 6 a colony. `hubTick`, twice a second, looks at each afresh and orders whatever is missing now, so
+    a lost Tunneler, a portal shot down, a cave-in or a load from a save needs no rule of its own. Goods short don't stop the order: it takes each as it comes. What it waits for is said once (`HUB_WAIT`; 11: another colony holds the ground in the cave, `hubTaken`), Stop on the Tunneler at work on it (`boreStop`, `hubOfBot`) calls it off as well, and `hubsOf(p)` gives a screen each link's state. The first train is ordered at the station
+    on the home roads, its parts paid straight from storage. With a train on the line the link is done and leaves the list; one that breaks later is mended by the same order, whose plan is then the repair alone.
+  - *Track through a natural opening:* yours while your own track lies on both its tiles (`natRail`); `railNbrs` joins the two. A train is in the open at both, to be shot at, and raiders can tear up either tile.
+  - *A line's home* with stations in caves is the one on the home roads, then the nearest on the surface (`caveHome` in `railPlan`): the cave straight under the base is no home. A mine in a cave no road leads out of joins its Rail Station
+    (`roadRouteTo`), and a Worker comes down to carry between them (`handless`, as for a Mooring Mast).
+  - *Supply lines* in Territories run through caves (`supCaves`, below).
+  - *The screen* (`js/hubs-ui.js`, display and orders only; How to play, *Caves under the map*): **Link by rail** (L, `#sh-linkrail`) on a Rail Station's panel and on a cave's own, which a click on its name below ground opens (`openCaveSheet`; caves go by their number,
+    CAVE 3). `linkStart` goes to the caves' level and plans the first place on the banner's list that can be linked (three tries at most): a broken link, then in Territories land out of supply, then the nearest (`linkPlaces`; the surface's own places, a tile for each, are `linkLands`, with their names to click below ground too); a click on another cave, a station or land held plans that (`linkPick`, one `hubPlan` a click), a second click on the same place, **Link** or Enter orders it, a right-click or Backspace takes the choice back, Ctrl+Z an order for `SITE_UNDO` 10 s (`linkUndoNow`; the chip is the one for a building, `undoNow`).
+    The plan is drawn on both levels (`linkPlanDraw`), price and time in one line of the banner (`linkBanner`), with what is missing and its button. While it is built: the card `#hub-card` (`updateHubCard`), a tag by the tunnel, and rows on the panels of its ends, each with Go and Call off (asks once more).
+    The network (`linkNet`, worked out afresh every half second from the stations and tracks that meet): a green chain by the name of a linked cave, amber and *cut off*, or *cut off from* a place while another link of it runs (`cuts`), where its tunnel is shut, the break marked; the same on the minimap (`linkMini`); track up on the surface as a ghost; a train in a tunnel as it is, following the bore (`linkTrains`; from far off a dot, as on the surface). Territories' supply lines
+    of kind 4 are drawn on both levels along the tunnels (`supCaveLine`), and a plan that comes out in a territory not held says so (`linkNoLand`: a line joins the territories its portals stand in).
+- **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them (`aiCaveForce`): half its army
+  at most, and not while the foe's army is more than a quarter bigger than its own.
+  Either at most once in `UG.raid` 240 s. Its marches (`aiMarch`) weigh a fort in a cave it knows of with all the others, too. Rail Stations and track in such a cave are among its spots. They build no hubs.
+- **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
+- **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
+  each cave (`UG_BIOMES`, the one table; ART_GUIDE.md), drawing only: in no save, hash or order. Their own sounds (`caveSounds`, `caveMute` in `js/audio.js`): drips and echoes, no wind; nothing is heard out of a cave you don't know.
+- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`; a save holds the rows below as runs (`o.ugl`: `ugPack`, `ugUnpack`), as they are nearly all rock, so it is some 5% bigger, not twice the size. A game without caves hashes as before.
+- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
+  reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays), `node tools/cave-hubs-e2e.js [OUTDIR]` (Link by rail with real clicks: the plan, the price, the card, calling off, a cut and its repair, the hints, a supply line below ground).
+
 **Challenge modifiers** (the setup's Challenge section, and the host's settings in multiplayer): switches mixed freely
 (`MODS`, `MOD_ORDER` in `js/defs.js`), remembered on the device with the other settings (`botfall.settings`, `mods`) and
 kept in the game's settings (`S.settings.mods`, cleaned by `modList`; newGame leaves out Rival head start in Colony), so
@@ -2021,7 +2090,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Warlord bench keeps it off for the turtler.
   - Saves: `checkSave` checks `S.tunnels`, `S.tunN`, `S.drills`, the robots' `tn*` and the tasks `bore` and `tunlay`, the
     portals' `tun` and `end`; `hashState` hashes them. Art (ART_GUIDE, the Tunneler): `renderer/tools/render_tunneler.sh`
-    then `install_tunneler.py`. Mission: Ground War's last goal. Tests: `node tools/tunneler-test.js` (the rules),
+    then `install_tunneler.py`. Missions: Ground War's last goal, and *Hollow Ground* for Survey and caves (Caves under the map). Tests: `node tools/tunneler-test.js` (the rules),
     `node tools/tunneler-breakthrough-test.js` (breaking through on enemy land under a Mortar Pit, orders after it, Lay
     road and rail and what goes through),
     `node tools/tunneler-ai-test.js` (the rival in whole games), `node tools/tunneler-e2e.js` (the interface).
@@ -3602,7 +3671,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   long, dear bridge (`bridgeMul`) or a ship; the AI bridges toward its rival (`aiBridge`) and makes beach landings
   (`aiNaval`: its landed warbots march on once the beach is clear, of what the warbots holding the flag would shoot
   (`RALLY_REACH2`, about 3 tiles, as in `holdRally`), idle ones across the water go after the nearest
-  enemy building there, and once a rival's army is nearly gone (the weakest one, in a free-for-all) it lands by that
+  enemy building there, and once a rival's army is nearly gone (in a free-for-all, the one whose turn it is) it lands by that
   rival's Command Base; warbots stranded across the water out of Ammo don't stop its Foundry, as unarmed ones at home
   do). Specks of land under 8 tiles go under.
   **Long Haul: Seas** (`seas`, two players, `minSize` Large: a smaller size asked for plays as Large, `shapeSize`; 1.05 ×
@@ -4637,7 +4706,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     mast, so one loss at home doesn't put everything out. Links: **land**, a border a robot can step across between ground both
     masts can be walked to from (`supLand`; bridges, ramps and tunnels as they stand), and the side's own Ropeways, Viaducts and
     dug Tunnels; **sea**, a finished Port of the side in each, with water between that a ship can sail (`supLanes`; the way
-    is kept per game, as water never changes); **air**, a working Airship line (`airLines`). In Teams it is the side's.
+    is kept per game, as water never changes); **air**, a working Airship line (`airLines`); **through
+    caves** (`supCaves`, `uk` 4, Dec 23 2026): the side's open tunnels into caves, joined across each cave's floor, link every two territories they come up in, at the length of the way. A portal lost or a stretch caved in cuts it (`supWhy` 8,
+    `supCaveCut`). A natural opening counts only while the side holds the ground at its lower end, or has road or track of its own at both (`supCaveWay`): it is anyone's to walk through. In Teams it is the side's.
   - *Out of supply:* no line for `warn` 30 s: no pay, and its holder's army robots on that ground reload at `slow` half speed
     (`supRate`, in `warbotAct`). At `count` 150 s (2 minutes later) it stops counting (`ttyCounts`). Linked again, all is back
     at once. Robots never lose health for it. One taken with no line starts its 30 s at once.
@@ -5634,7 +5705,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `AI_BARRACKS.near` (12) of it or its room is wanted, the station when it is more than `AI_MEND.near` (10) from both the
   fort and the Barracks by it. One of a kind at a time, `every` (90 s) at most; the fort has to have been the front for
   `hold` (45 s), neither it nor the building hit for `quiet` (20 s), no armed foe within `foe` (7) tiles of the building
-  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which can change every minute or two (in
+  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which changes with each turn, or every minute or two where foes don't take turns (in
   a 4-player game a Barracks crossed the map and came straight back): it turns to another only once the rival has been
   set on it for `turn` (180 s), or its own is out (`P.fieldQ`). Each
   think looks at a move under way and calls it off (`cancelMove`) when a foe or an enemy gun reaches the site, the front has
@@ -7992,6 +8063,10 @@ js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
+js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
+js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
+js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
+js/hubs-ui.js             Cave hubs' screen: Link by rail, the plan on both levels, the card, a cave's panel, the network drawn
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
@@ -8020,6 +8095,10 @@ tools/contingency-mp-test.js Contingency with several people on one globe: the r
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in
                           another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
+tools/contingency-units-test.js each callsign's own unit in Contingency battles: who builds which, what each does, what stops it,
+                          saves (rules); whole battles between two computers with and without it (sides) (Node)
+tools/contingency-units-e2e.js the same on screen: the Foundry's block, the button beside the cards, the panel, all four drawn
+                          by day and by night (browser)
 tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, a picture from elsewhere or absurd counts
                            can't run, load or hang in a guest's page (`netTame` in js/net.js; needs no server)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
@@ -8033,6 +8112,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
+tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
@@ -8040,7 +8120,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set) and lore.js (the Lore guide's pictures). Copied without its folder, the page
+                          day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```

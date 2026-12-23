@@ -210,6 +210,9 @@ const ART_MANIFEST = {
   // Barracks' bay). The rider lamps are lit in code, one a rider (drawCarrierLamps in js/render.js).
   ...driveSet('carrier'),
   ...(() => { const o = {}; for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`carrier-open@${t}-f${f}`] = { src: `bots/carrier-open@${t}-f${f}.webp`, shadow: true }; return o; })(),
+  // The callsigns' special units (ART_GUIDE, the special units: Contingency battles): a driveSet each. Drawn by
+  // js/contingency-units-ui.js.
+  ...driveSet('quartermaster'), ...driveSet('crucible'), ...driveSet('rainmaker'), ...driveSet('landbeacon'),
   ground: 'tiles/ground.webp',
   // The map art the owner picked (ART_GUIDE, Batch 57): the ramp (one see-through overlay for every biome: the tile's own
   // ground shows through), the Red desert's small cliff faces and fertile soil (each other biome has its own fertile-<b>,
@@ -617,6 +620,12 @@ const ART_MANIFEST = {
   'breach-light-hollow': 'biomes/hollow/breach-light.webp', // the pool of daylight under a breach (a mask)
   'breach-beam-hollow': 'biomes/hollow/breach-beam.webp', // the shaft of daylight itself, added over everything
   lava: 'biomes/volcanic/water.webp', // lava (Volcano maps, whatever the biome)
+  // Caves under the map (js/caves-ui.js: UG_BIOMES says which look goes under which biome): each look's floor, rock, natural
+  // opening from above and its foot inside, and what glows. Only the looks a map needs are loaded (ensureCaveArt).
+  'cave-beam': 'caves/beam.webp', // the daylight's shaft down an opening
+  'cave-limestone-ground': 'caves/limestone-ground.webp', 'cave-limestone-rock': 'caves/limestone-rock.webp', 'cave-limestone-open': 'caves/limestone-open.webp', 'cave-limestone-foot': 'caves/limestone-foot.webp', 'cave-limestone-open-glow': 'caves/limestone-open-glow.webp',
+  'cave-sandstone-ground': 'caves/sandstone-ground.webp', 'cave-sandstone-rock': 'caves/sandstone-rock.webp', 'cave-sandstone-open': 'caves/sandstone-open.webp', 'cave-sandstone-foot': 'caves/sandstone-foot.webp', 'cave-sandstone-open-glow': 'caves/sandstone-open-glow.webp',
+  'cave-geode-ground': 'caves/geode-ground.webp', 'cave-geode-rock': 'caves/geode-rock.webp', 'cave-geode-open': 'caves/geode-open.webp', 'cave-geode-foot': 'caves/geode-foot.webp', 'cave-geode-ground-glow': 'caves/geode-ground-glow.webp', 'cave-geode-rock-glow': 'caves/geode-rock-glow.webp', 'cave-geode-open-glow': 'caves/geode-open-glow.webp',
 
   // Batches 11–13 (Claude Design): the Lab, creature nests, Ropeway and Rail Station, on the shared pad.
   'lab@0': B3D('buildings/lab@0.webp'), 'lab@1': B3D('buildings/lab@1.webp'),

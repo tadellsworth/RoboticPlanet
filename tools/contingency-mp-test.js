@@ -129,7 +129,7 @@ if (want('rules')) {
 }
 
 for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
-  const c = mk([...RULES, 'contingency-battle', 'contingency-mp'], { part });
+  const c = mk([...RULES, 'contingency-battle', 'contingency-units', 'contingency-mp'], { part });
   vm.runInContext(`(() => {
     // The room: every message numbered and handed to every device in that order, the sender's too, as text (as it travels).
     const room = (n, o = {}) => {
