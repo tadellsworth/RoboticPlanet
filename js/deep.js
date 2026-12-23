@@ -83,7 +83,7 @@ function ucOff(x, y, ax, ay, bx, by) {
  *   w, h, rows    strings: '#' rock, '.' floor, '^' floor of the raised middle, '~' lake, 'x' chasm, 'o' pillar, 'M' the mound, 'C' Crystal,
  *                 'U' Uranium, 'p' floor with robot parts
  *   necks         [{ x, y }]: the tile each way down comes out on, one a colony (ucNeck)
- *   mound, rise, pillars, crystals, fields, parts, veins   (as tools/deep-layout.json: what js/deep-look.js draws)
+ *   mound, rise, pillars, crystals, fields, parts, veins   (what js/deep-look.js draws)
  * All of the floor hangs together on foot, but for the far side of a chasm (and, where there's room, an island in a lake): the big Crystal
  * fields and the Uranium lie there, a short bridge away. With two colonies one half is the other turned round the mound; with three or four each
  * quarter is the same.

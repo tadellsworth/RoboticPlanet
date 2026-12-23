@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Terrafall — the Underway (its name is UC.name, js/deep.js): how the one deep cavern under a map is drawn. The rules are in js/deep.js, its cards and
+ * Terrafall — the Underway (the name: UC.name, js/deep.js): how the one deep cavern under a map is drawn. The rules are in js/deep.js, its cards and
  * panels in js/deep-ui.js, the view below ground it shares with the caves in js/caves-ui.js. Looks only: nothing here changes the game.
  *
  * The look is the owner's pick, "Rivers of root": the only light is the Bloom's, running in thick violet roots over the floor to a mound in the middle,
@@ -500,13 +500,21 @@ const DEEP_LOOK = {
   },
 
   /** A spot where rock will fall (no Murmur: the strain on the roof): a ring on the floor closing in, its shadow growing, then the stone and its dust. left: seconds until it falls (below 0: since). */
+  /** The ring where rock will fall: whole from the start, so it is seen in the dark; the brighter arc goes round as the time runs out. (Drawn under what stands there, then once more, fainter, over it: a drill hides none of it.) */
+  ring(ctx, q, v, left, a) {
+    const k = clamp(1 - left / 20, 0, 1), f = left < 5 ? 0.65 + 0.35 * Math.sin(v.t * 14) : 1, w = Math.max(0.09, 2.5 / v.px), c = left < 5 ? '255,96,60' : '255,178,84', arc = (r, a0, a1) => { ctx.beginPath(); ctx.arc(0, 0, r, a0, a1); };
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, q.y); ctx.scale(1, 0.62);
+    if (a === 1) { arc(1.25, 0, 7); ctx.fillStyle = `rgba(${c},${0.13 * f})`; ctx.fill(); }
+    ctx.lineWidth = w * 2.6; ctx.strokeStyle = 'rgba(16,6,2,0.55)'; arc(1.25, 0, 7); ctx.stroke();
+    ctx.lineWidth = w; ctx.strokeStyle = `rgba(${c},${0.72 * f})`; arc(1.25, 0, 7); ctx.stroke();
+    ctx.lineWidth = w * 1.7; ctx.strokeStyle = left < 5 ? `rgba(255,120,84,${f})` : 'rgba(255,214,140,1)'; arc(1.25, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k); ctx.stroke(); ctx.restore();
+  },
   falling(ctx, D, q, v, left) {
     const x = q.x, y = q.y;
     if (left > 0) {
-      const k = clamp(1 - left / 20, 0, 1), R0 = 1.25, flash = left < 5 ? 0.65 + 0.35 * Math.sin(v.t * 14) : 0.9;
+      const k = clamp(1 - left / 20, 0, 1);
       ctx.drawImage(DL.soft('shade', []), x - 1.1 * k - 0.2, y - 0.6 * k - 0.1, 2.2 * k + 0.4, 1.2 * k + 0.2);
-      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.62); ctx.lineWidth = Math.max(0.07, 2 / v.px); ctx.strokeStyle = `rgba(20,8,2,${0.7 * flash})`; ctx.beginPath(); ctx.arc(0, 0.05, R0, 0, 7); ctx.stroke();
-      ctx.strokeStyle = `rgba(255,178,84,${0.3 * flash})`; ctx.beginPath(); ctx.arc(0, 0, R0, 0, 7); ctx.stroke(); ctx.lineWidth = Math.max(0.11, 3 / v.px); ctx.strokeStyle = `rgba(255,${left < 5 ? 110 : 186},84,${flash})`; ctx.beginPath(); ctx.arc(0, 0, R0, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k); ctx.stroke(); ctx.restore();
+      this.ring(ctx, q, v, left, 1);
       const fall = left < 0.5 ? (0.5 - left) / 0.5 : 0; if (fall) DL.stone(ctx, x, y - (1 - fall * fall) * 9, 0.7);
       if (left > 0.5) for (let j = 0; j < 7; j++) { const s = (v.t * (1.1 + 0.4 * DL.hash(j, 1, 80)) + DL.hash(j, 2, 80)) % 1, a = (1 - s) * (0.25 + 0.6 * k); ctx.fillStyle = `rgba(206,190,226,${a})`; ctx.fillRect(x + (DL.hash(j, 3, 80) - 0.5) * 1.5, y - 3.2 + 3.2 * s, 0.04, 0.12); } // (grit trickling down)
       return;
@@ -717,9 +725,9 @@ function dlFrame(dt) {
   if (R.ugRows !== S.ug.rows || R.ugRowsOf !== S.ug) { if (R.ugRowsOf === S.ug) dlGrew(); R.ugRows = S.ug.rows; R.ugRowsOf = S.ug; }
   if (!S.uc) return;
   if (DP.askS !== S.ug) { DP.askS = S.ug; DP.askedAt = 0; ensureCaveArt(); } // (someone has heard it: its art is on its way)
-  if (S.uc.open && typeof ucLay === 'function' && !(DL.D && DL.D.of === S.ug && DL.D.x0 === S.uc.x0 && DL.D.y0 === S.uc.y0)) { const o = ucLay(), c = ucCave(); if (o && c) dlSet(o, S.uc.x0, S.uc.y0, c); }
+  if (S.uc.open && !(DL.D && DL.D.of === S.ug && DL.D.x0 === S.uc.x0 && DL.D.y0 === S.uc.y0)) { const o = ucLay(), c = ucCave(); if (o && c) dlSet(o, S.uc.x0, S.uc.y0, c); }
   // (a dig of yours past halfway: its outlines and its light are worked out already, a little a frame, so it is ready when you break through)
-  if (!S.uc.open && typeof ucLay === 'function' && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(1.5); return; }
+  if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(1.5); return; }
   if (S.uc.open && DL.D && DL.D.of === S.ug && !DL.D.c) DL.D.c = ucCave();
   if (!dlKnown()) return;
   // how stirred it is: the light in the roots breathes and runs faster; and goes out, but for one, in the silence before they come
@@ -892,12 +900,14 @@ function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   DL.beams = ugView(D.c) < 3 ? [] : S.bots.filter((u) => u.y >= top && !u.dead && !u.inside && BOTS[u.type] && !BOTS[u.type].wild && u.x > v0.x - 8 && u.x < v1.x + 8 && u.y > v0.y - 8 && u.y < v1.y + 8).map((u) => ({ x: u.x - D.x0, y: u.y - D.y0, a: u.rface ?? u.face ?? 0, type: u.type }));
   b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; const E = DL.edge(b.canvas.width, b.canvas.height); if (v0.y >= top) { b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(E, 0, 0); } else b.drawImage(E, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
 }
+/** The spots in view where rock is about to fall, or just has: f(its middle, in the cavern's tiles; the seconds left). */
+function dlRocks(D, v, f) { for (const q of DL.rocks || []) { const x = q.x - D.x0 + (Number.isInteger(q.x) ? 0.5 : 0), y = q.y - D.y0 + (Number.isInteger(q.y) ? 0.5 : 0); if (x > v.x0 - 3 && x < v.x1 + 3 && y > v.y0 - 9 && y < v.y1 + 3) f({ x, y }, q.at - S.time); } }
 /** What shines, after the light (render): the lakes, the haze, the charge in the roots; and the rings where rock will fall. */
 function dlGlow(ctx, ox, oy, z, v0, v1) {
   dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => {
     g.globalCompositeOperation = 'lighter'; for (const l of D.lakes) if (l.x1 > v.x0 && l.x0 < v.x1 && l.y1 > v.y0 && l.y0 < v.y1) { g.save(); DEEP_LOOK.shine(g, D, l, v, DL.beams); g.restore(); }
     g.save(); g.globalCompositeOperation = 'source-over'; DEEP_LOOK.glow(g, D, v); g.restore(); g.globalCompositeOperation = 'source-over';
-    for (const q of DL.rocks || []) { const x = q.x - D.x0 + (Number.isInteger(q.x) ? 0.5 : 0), y = q.y - D.y0 + (Number.isInteger(q.y) ? 0.5 : 0); if (x > v.x0 - 3 && x < v.x1 + 3 && y > v.y0 - 9 && y < v.y1 + 3) { g.save(); DEEP_LOOK.falling(g, D, { x, y }, v, q.at - S.time); g.restore(); } }
+    dlRocks(D, v, (q, left) => { g.save(); DEEP_LOOK.falling(g, D, q, v, left); g.restore(); });
   });
 }
 /** The tint of held land (render), with nothing but the cavern in view: only the part of it where someone holds any. */
@@ -925,7 +935,7 @@ function dlFade(e) {
   return o.f;
 }
 function dlDraw(ctx, e, ox, oy, z, v0, v1) { dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => DEEP_LOOK[e.what](g, D, e.o, v, dlFade(e))); }
-function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => DEEP_LOOK.over(g, D, v)); }
+function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => { DEEP_LOOK.over(g, D, v); dlRocks(D, v, (q, left) => { if (left > 0) DEEP_LOOK.ring(g, q, v, left, 0.5); }); }); }
 
 /* ------------------------------------------------------------------ the way down */
 
@@ -954,7 +964,7 @@ function dlDigs(ctx, ox, oy, z, v0, v1, light) {
   if (!R.ug || !S.uc || !S.uc.digs || !S.uc.digs.length) return;
   for (const d of S.uc.digs) {
     const x = (d.f % S.W) + 0.5, y = ((d.f / S.W) | 0) + 0.5, c = d.f >= 0 && ugCaveAt(d.f); if (!c || !ugKnownAt(x | 0, y | 0) || x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    const k = clamp(d.w / (typeof UC !== 'undefined' ? UC.digSecs : 720), 0, 1), L = ugLookOf(c);
+    const k = clamp(d.w / UC.digSecs, 0, 1), L = ugLookOf(c);
     if (light) { const a = clamp(k * 1.6 - 0.5, 0, 1); if (a > 0) { const s = (1.6 + 1.8 * k) * z; ctx.globalAlpha = a * (0.8 + 0.2 * Math.sin(R.time * 0.9)); ctx.drawImage(DL.soft('way', [[0, 'rgba(150,80,255,0.62)'], [0.3, 'rgba(122,56,240,0.34)'], [0.65, 'rgba(90,34,210,0.12)'], [1, 'rgba(70,20,190,0)']]), ox + x * z - s / 2, oy + y * z - s / 2, s, s); ctx.globalAlpha = 1; } continue; }
     const f = ugArt(L, 'foot') || ugArt(ugMain(), 'foot'), i = ugArt(L, 'open') || ugArt(ugMain(), 'open'), r = 3.1 * z, s = (1.7 + 2.0 * k) * z;
     if (f) { ctx.globalAlpha = 0.9; ctx.drawImage(f.img, ox + x * z - r / 2, oy + y * z - r / 2, r, r); } if (i) { ctx.globalAlpha = clamp(0.35 + k, 0, 1); ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); } ctx.globalAlpha = 1;

@@ -1395,7 +1395,7 @@ else in the code: the guide and the page take it from there.
   natural and open), so walking, mining, building, paving, rail, fighting, who knows of it and what is hidden all work as they do in those. `ugFold` gives the map's last row for its tiles, `ugD` measures it as lying as far south of the map as its rows do.
   Pillars, mound and walls stay (`ucHard`, `ucKeep`): no building, road, rail, earthwork or Quarry takes them, and no ships go on its lakes. No Bore starts or ends there.
 - **Finding it.** The first robot of a colony in any cave gets a line about a low hum (`ucHumLine`); a **Survey** made down in a cave hears it (`ucHeard`, which makes `S.uc`); from the surface nothing does.
-- **The dig** (`ORDERS.ucDig`, `ucDigStep`): `UC.digSecs` 720 s from the cave's floor, a step of 30 s at a time, each paid as it begins (2 Fuel, 1 Cement: 48 and 24 in all). It waits when storage is short, keeps what is dug when stopped (`boreStop`) or when the Tunneler
+- **The dig** (**Dig down**, G on the Tunneler's panel, or the card's button; `ORDERS.ucDig`, `ucDigStep`): `UC.digSecs` 720 s from the cave's floor, a step of 30 s at a time, each paid as it begins (2 Fuel, 1 Cement: 48 and 24 in all). It waits when storage is short, keeps what is dug when stopped (`boreStop`) or when the Tunneler
   is lost, and any Tunneler of the colony's goes on with it. Then its way is a natural opening for good (`ucBreak`: a tunnel with `deep`, `len` 24, `by`), a colony one each, all into the same cavern. `ucDigPlan` is what the button shows: it only reads the game.
 - **What is there.** Crystal `UC.crystal` 8 times a surface tile's (77 on Normal; 82 tiles and 6,300 on Huge and up, 20 and 1,500 on Small), Uranium 5 times (20; 16 and 320), in a Nuclear race alone.
 - **The hum** (`ucTick`, twice a second). `S.uc.stir`, 0 to 100: each drill at work (`UC.drills`: Crystal Tap, Ore Mine, Quarry; anyone's) adds 1.5 a minute, and it falls by 3 all the time, so two never wake them, 4 do in 33 minutes, 6 in 17, 8 in 11, 12 in 7. From 75 it is *loud* (a warning),
@@ -1407,7 +1407,7 @@ else in the code: the guide and the page take it from there.
 - **Rivals** never survey, dig or settle there. Each waking or fall of rock makes every colony know the cavern, its way in and the cave that starts in (`ucShake`); from then on they raid it or come in force as with any cave (`aiCaveSpots`, `aiCaveForce`): no rule of their own.
 - **What the screen reads:** `ucView`, `ucHum`, `ucDigOf`, `ucDigPlan`, `ucLay`, `ucCave`, `ucAt`; they write nothing.
 - **Saves and hashes:** `S.uc`, the cavern in `S.ug.c`, its ways and its creatures go in both, checked by `ucCheckSave`. A game with caves in which nobody has surveyed down there holds nothing of it and hashes as before.
-- **Tests:** `node tools/deep-test.js [sections]` (every map size, finding, dig, ground, hum, fights, rocks, rivals, saves, older games, step time, the mission), `node tools/deep-lockstep-test.js [pieces]` (two devices, one of them looking all the time: a dig, a waking, a reload in the middle of one, falling rock; and replays). Both can be had in pieces (their heads say which), for a busy computer.
+- **Tests:** `node tools/deep-test.js [sections]` (every map size, finding, dig, ground, hum, fights, rocks, rivals, saves, older games, step time, the mission), `node tools/deep-lockstep-test.js [pieces]` (two devices, one of them looking all the time: a dig, a waking, a reload in the middle of one, falling rock; and replays). `node tools/deep-e2e.js [OUTDIR|-] [part ...]` (the screen with real clicks and keys: `find`, `hum`, `off`, `read`, `small`, `mission`), `node tools/deep-scene.js OUTDIR [name ...]` (pictures of all of it). All can be had in pieces (their heads say which), for a busy computer. For a page of your own at the cavern without an hour of play load `tools/deep-setup.js` into it: it goes by the rules, only fast.
 
 **Challenge modifiers** (the setup's Challenge section, and the host's settings in multiplayer): switches mixed freely
 (`MODS`, `MOD_ORDER` in `js/defs.js`), remembered on the device with the other settings (`botfall.settings`, `mods`) and
@@ -8102,6 +8102,8 @@ js/hubs.js                Cave hubs: caves linked by rail, the plan and the orde
 js/deep.js                The great cavern far under the caves: its ground, the dig, the hum, what comes (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
 js/hubs-ui.js             Cave hubs' screen: Link by rail, the plan on both levels, the card, a cave's panel, the network drawn
+js/deep-look.js           The great cavern's look: ground, roots, lakes, chasms, light, what stands and hangs there (looks only)
+js/deep-ui.js             ...and its screen: the card, the Tunneler's Dig down, the cavern's own panel, its minimap (display and orders only)
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
@@ -8148,6 +8150,7 @@ tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
+tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both

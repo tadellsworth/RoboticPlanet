@@ -146,6 +146,7 @@ function boreTap(i, j) {
   const F = UI.bore, u = F && getE(F.u);
   if (!u || u.dead) { setMode('normal'); return; }
   if (!inMap(i, j)) return;
+  if (S.uc && ucRow(j)) { sfx('error'); toast('Too deep for a Bore: dig down from a cave.', 'warn'); return; } // (the great cavern: js/deep.js)
   const t = tIdx(i, j), on = F.pts.length ? -1 : boreResumable(ME, t) ? t : boreResumable(ME, ugFold(t)) ? ugFold(t) : -1; // (a portal above, clicked through the rock)
   if (on >= 0) {
     act('bore', [u.id, [on]], (r) => {
@@ -167,7 +168,7 @@ function boreUndo() {
   F.pts.pop(); sfx('click'); boreBanner();
 }
 /** The pointer over the map while planning: the run to it, previewed. */
-function boreHover(i, j) { if (UI.bore) UI.bore.hover = inMap(i, j) ? tIdx(i, j) : -1; }
+function boreHover(i, j) { if (UI.bore) UI.bore.hover = inMap(i, j) && !(S.uc && ucRow(j)) ? tIdx(i, j) : -1; }
 /** How long route `list` takes to dig, and its Fuel: { secs, fuel }. */
 function boreCost(list) {
   let s = 0;
