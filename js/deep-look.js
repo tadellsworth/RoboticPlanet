@@ -436,7 +436,7 @@ const DEEP_LOOK = {
 
   /** After the light: a lake's still black water: what hangs over it mirrored in it, and headlights on it. */
   shine(ctx, D, l, v, beams) {
-    const M = DK.mirror(D, l), h = Math.max(2, Math.round(0.09 * v.px)) / v.px; if (M) { ctx.imageSmoothingEnabled = true; const k = M.height / (l.y1 - l.y0 + 2);
+    const M = DK.mirror(D, l), h = Math.max(3, Math.round(0.13 * v.px)) / v.px; if (M) { ctx.imageSmoothingEnabled = true; const k = M.height / (l.y1 - l.y0 + 2);
       for (let y = Math.max(l.y0 - 1, Math.floor(v.y0 / h) * h); y < Math.min(l.y1 + 1, v.y1); y += h) { if (!l.lit[Math.floor(y) - l.y0 + 1]) continue; const o = 0.034 * Math.sin(y * 3.1 + v.t * 0.9) + 0.014 * Math.sin(y * 7.7 - v.t * 1.3); ctx.globalAlpha = 0.86 + 0.14 * Math.sin(y * 5.3 + v.t * 0.6); ctx.drawImage(M, 0, (y - l.y0 + 1) * k, M.width, h * k, l.x0 - 1 + o, y, l.x1 - l.x0 + 2, h); } ctx.globalAlpha = 1; }
     const near = beams.filter((q) => Math.hypot(q.x - l.cx, q.y - l.cy) < 14); if (!near.length) return;
     ctx.save(); ctx.clip(D.floor.path, 'evenodd'); ctx.clip(DK.shore(l).wet); for (const q of near) DL.cone(ctx, q, 7, 0.26, [0.72, 0.74, 1], 0.17); ctx.restore();

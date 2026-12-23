@@ -156,7 +156,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await page.evaluate(() => { const c = ucCave(), D = DL.D, t = [...ugTiles(c)].filter((q) => S.terrain[q] === T_GROUND).slice(400, 403); DEEP_STUB.state('hush', { off: 1, left: 15, rocks: t.map((q) => [(q % S.W) - D.x0, ((q / S.W) | 0) - D.y0, 15]) }); if (DEEP_STUB.real) S.uc.root = -1; UI.ucQ = null; centerOn((t[1] % S.W) + 0.5, ((t[1] / S.W) | 0) + 0.5); });
     check('with the Murmur off: the roof groans, rock falls where the rings are', await says('uc-card', 'The roof groans.*Strain.*rings'), await text('uc-card'));
     await wait(1200); await shot('rock');
-    await state('calm', { off: 1, stir: 50 }); check('and the bar is the strain on the roof', await says('uc-card', 'Strain.*(give way|gives way|in peace|stand still)'), await text('uc-card'));
+    await state('calm', { off: 1, stir: 50 }); check('and the bar is the strain on the roof', await says('uc-card', 'Strain.*(give way|gives way|in peace|stand still|strain eases)'), await text('uc-card'));
     await page.evaluate(() => { wildOn = window._won; });
     if (g.real) { // the rules go on with the screen up: half a minute
       await page.evaluate(() => { DEEP_STUB.state('calm', { stir: 60 }); UI.paused = false; }); await wait(4000);

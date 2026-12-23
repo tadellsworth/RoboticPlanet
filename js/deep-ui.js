@@ -28,7 +28,7 @@ function ucxDeepRow(t) { const y = S && S.uc && S.uc.open && typeof dlTop === 'f
 function ucxNow() {
   if (!S || !S.uc || typeof ucView !== 'function') return { known: 0 };
   const Q = UI.ucQ; if (Q && Q.of === S && Q.at === S.time && Q.me === ME && Q.n === S.buildings.length) return Q.v;
-  const v = ucView(ME) || { known: 0 }; UI.ucQ = { of: S, at: S.time, me: ME, n: S.buildings.length, v }; return v;
+  const v = ucView(ME) || { known: 0 }; if (v.known && typeof ucDrills === 'function' && typeof ucWorks === 'function') v.busy = ucDrills(ME).filter(ucWorks).length; /* (v.mine: yours, at work or not) */ UI.ucQ = { of: S, at: S.time, me: ME, n: S.buildings.length, v }; return v;
 }
 /** Have you a way of your own down to it? (Each colony may dig one.) */
 function ucxWay() { return !!(S && S.tunnels && S.tunnels.some((T) => T.deep && T.by === ME)); }
@@ -66,7 +66,7 @@ function ucxRootAt(v) { const D = DL.D, q = D && v.root >= 0 && D.veins[v.root];
 
 /** What the hum (with no Murmur: the strain on the roof) is doing and what to make of it: { tone: '' | 'amber' | 'red' | 'calm', head, text, time, go }. */
 function ucxWords(v) {
-  const n = v.drills || 0, own = v.mine ?? n, ds = `${n} drill${n === 1 ? '' : 's'} at work${n && own < n ? own ? `, ${own} of them yours` : ', none of them yours' : ''}.`, free = v.free ?? 2, few = ['None', 'One', 'Two', 'Three', 'Four'][free] || free, mine = !(v.foe >= 0) || v.foe === ME, way = v.dir ? `along the ${v.dir} root` : 'along a root', left = v.left > 0 ? fmtClock(v.left) : '';
+  const n = v.drills || 0, own = v.busy ?? v.mine ?? n, idle = !n && v.mine > 0 && v.busy === 0, ds = `${n} drill${n === 1 ? '' : 's'} at work${n && own < n ? own ? `, ${own} of them yours` : ', none of them yours' : ''}.`, free = v.free ?? 2, few = ['None', 'One', 'Two', 'Three', 'Four'][free] || free, mine = !(v.foe >= 0) || v.foe === ME, way = v.dir ? `along the ${v.dir} root` : 'along a root', left = v.left > 0 ? fmtClock(v.left) : '';
   if (v.off) {
     if (v.ph === 'hush' || v.ph === 'wake') return { tone: 'red', head: 'The roof groans', text: 'Rock falls where the rings are: move your robots out of them. Stop drills halves the harm.', time: left };
     if (v.ph === 'rest') return { tone: 'calm', head: UCX_NAME(), text: `The rock has settled.${left ? ' Nothing falls for a while.' : ''}`, time: left };
@@ -78,7 +78,7 @@ function ucxWords(v) {
   const end = v.off ? 'the roof gives way' : 'they wake', sinks = v.stir > 3 ? (v.off ? ' The strain eases.' : ' The hum sinks.') : '', tone = v.ph === 'loud' || v.stir >= (typeof UC !== 'undefined' ? UC.loud : 75) ? 'amber' : '';
   if (v.stopped && !v.drills) return { tone, head: UCX_NAME(), text: `Your drills stand still.${sinks}`, time: '' };
   if (v.eta > 0 && isFinite(v.eta)) return { tone, head: UCX_NAME(), text: `${ds} At this pace ${end} in ${ucxMins(v.eta)}. ${few} can work in peace.`, time: '' };
-  return { tone, head: UCX_NAME(), text: n ? `${ds} That few can work in peace.${sinks}` : `No drills at work.${sinks || ` ${few} can work in peace.`}`, time: '' };
+  return { tone, head: UCX_NAME(), text: n ? `${ds} That few can work in peace.${sinks}` : idle ? `${v.mine === 1 ? 'Your drill there is' : `Your ${v.mine} drills there are`} not at work just now.${sinks}` : `No drills at work.${sinks || ` ${few} can work in peace.`}`, time: '' };
 }
 /** The meter, 0 to 100: the hum, or the strain. In the silence it is empty and dark. */
 function ucxMeter(v) {
