@@ -134,7 +134,7 @@ function armySay(g, s) {
   if (!s.n) return g.size ? `Waits for ${robotsWord(g.size).replace(/ (robots?)$/, ' new $1')}` : 'Nobody in it';
   if (g.ord.k !== 'hold') return doing.replace(/ \(point.*\)$/, '');
   const b = agHomeB(g), at = b ? (b.type === 'lander' ? 'the base' : `the ${BDEFS[b.type].name}`) : 'its flag';
-  return `Holding at ${at}`;
+  return `${at.length > 11 ? 'At' : 'Holding at'} ${at}`; // (two short lines beside the button)
 }
 
 /* ------------------------------------------------------------------ robots in no army */

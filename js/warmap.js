@@ -985,7 +985,7 @@ function wmUi() {
   if (R.time - WM.uiAt < 1.5 && R.time >= WM.uiAt) return WM.ui;
   WM.uiAt = R.time; WM.ui = [];
   const add = (el) => { if (!el || el.hidden) return; const r = el.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.width < R.w * 1.1 && r.height < R.h * 0.95) WM.ui.push([r.left, r.top, r.right, r.bottom]); };
-  for (const id of ['topbar', 'bottombar', 'minimap', 'agcards', 'objective', 'btn-msgs', 'banner', 'sheet', 'goal', 'selbar', 'groupbar', 'paint-bar', 'plan-banner', 'mp-banner', 'event-card', 'storm-card', 'nuke-card', 'gup-card', 'win-card']) add(document.getElementById(id));
+  for (const id of ['topbar', 'bottombar', 'minimap', 'agcards', 'objective', 'btn-msgs', 'banner', 'sheet', 'goal', 'selbar', 'groupbar', 'paint-bar', 'plan-banner', 'mp-banner', 'event-card', 'storm-card', 'nuke-card', 'gup-card', 'win-card', 'cmdmenu']) add(document.getElementById(id));
   const T = document.getElementById('toasts'); if (T) for (const el of T.children) add(el);
   return WM.ui;
 }
@@ -1133,11 +1133,11 @@ function warmapTop(ctx, z) {
       put.push([q.x - r, y - r, q.x + r, y + r]);
     }
     if (G.front && z >= 20 && !G.grey) for (const K of G.front.gates) {
-      const q = worldToScreen(K.x, K.y), e = worldToScreen(K.x - K.nx, K.y - K.ny), d = Math.hypot(e.x - q.x, e.y - q.y) || 1, o = Math.max(19, z * 0.72), x = q.x + ((e.x - q.x) / d) * o, y = q.y + ((e.y - q.y) / d) * o, w = 33, h = 18;
+      const q = worldToScreen(K.x, K.y), e = worldToScreen(K.x - K.nx, K.y - K.ny), d = Math.hypot(e.x - q.x, e.y - q.y) || 1, o = Math.max(19, z * 0.72), x = q.x + ((e.x - q.x) / d) * o, y = q.y + ((e.y - q.y) / d) * o, w = K.n > 9 ? 40 : 33, h = 18, x0 = x - w / 2 + 16.5;
       if (x < -30 || y < -20 || x > R.w + 30 || y > R.h + 20) continue;
       ctx.globalAlpha = al; ctx.beginPath(); roundRect(ctx, x - w / 2, y - h / 2, w, h, 4); ctx.fillStyle = 'rgba(6,11,18,0.9)'; ctx.fill(); ctx.strokeStyle = K.n || G.Q || wait ? C.c : '#ff6b6b'; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = C.c; ctx.fillRect(x - 11.5, y - 5, 2.6, 10); ctx.fillRect(x - 4.5, y - 5, 2.6, 10); ctx.fillRect(x - 12.5, y - 5, 11.6, 2.4);
-      ctx.fillStyle = '#f2f8fc'; ctx.font = WM_FONTN; ctx.textAlign = 'center'; ctx.fillText(G.Q ? '?' : String(K.n), x + 7, y + 0.8);
+      ctx.fillStyle = C.c; ctx.fillRect(x0 - 11.5, y - 5, 2.6, 10); ctx.fillRect(x0 - 4.5, y - 5, 2.6, 10); ctx.fillRect(x0 - 12.5, y - 5, 11.6, 2.4);
+      ctx.fillStyle = '#f2f8fc'; ctx.font = WM_FONTN; ctx.textAlign = 'center'; ctx.fillText(G.Q ? '?' : String(K.n), x0 + (K.n > 9 ? 10.5 : 7), y + 0.8);
       put.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
     }
   };
