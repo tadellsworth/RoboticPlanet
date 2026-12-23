@@ -14905,7 +14905,7 @@ function agSetBeh(g, ret, rel, st) {
  * together), 'strike' (in), 'back' (home to m without stopping to fight), 'keep' (the target taken: hold it), 'line'.
  *
  * Each robot on the group's flag has a place of its own (task.cx, cy: cmdPlaces) and task.go while it is part of the
- * attack (2: it goes for the target whoever shoots at it; 3: on a raid, task.target the building it is to wreck), task.gt at a way in (1: it lets the enemy come out of it to it; 2: it steps up to the few who are there); what it does there is cmdUnit's (called from warbotAct in place of what a robot on a flag does). A robot that
+ * attack (2: it goes for the target whoever shoots at it; 3: on a raid, task.target the building it is to wreck), task.gt at a way in (it lets the enemy come out of it to it); what it does there is cmdUnit's (called from warbotAct in place of what a robot on a flag does). A robot that
  * goes off to reload or mend comes back to the muster, not alone into the fight, and joins the next few going in.
  */
 const CMD_STYLES = ['Careful', 'Balanced', 'Bold'];
@@ -15783,8 +15783,8 @@ function cmdWhere(G, x, y) {
   for (const p of G.parts) { let l = 0; for (let k = p.a; k < p.b; k++) { const s = G.st[k]; if (!s.open) continue; const d = dist2((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, x, y); l += s.l / 2; if (d < bd) { bd = d; best = v + (l / p.len) * p.want; } l += s.l / 2; } v += p.want; }
   return best / G.all;
 }
-/** Is (x, y) on our side of line G, or at most `more` tiles in front of it? */
-function cmdIsIn(G, x, y, more) { const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)), a = G.in[t], b = G.out[t]; return a !== 65535 && a <= b || b <= more * 5; }
+/** Is (x, y) on our side of line G? */
+function cmdIsIn(G, x, y) { const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)), a = G.in[t], b = G.out[t]; return a !== 65535 && a <= b; }
 /** May a robot stand on tile t for good: open ground clear of roads (built and planned), track, buildings and sites. */
 function cmdClear(t) { return walkable(t) && !S.bAt[t] && !S.road[t] && !S.rail[t] && !(S.plan && S.plan[t]) && !(S.tidal && S.tidal[t]); }
 
@@ -15806,7 +15806,7 @@ function cmdRow(G, p, f0, f1, off) {
   let l = 0;
   for (let k = a; k <= b; k++) {
     const s = st[k], n = way(k);
-    if (s.open) for (const q of [0.25, 0.75]) { const f = (l + s.l * q) / p.len; if (f >= f0 - 0.001 && f <= f1 + 0.001) add(s.x0 + (s.x1 - s.x0) * q + n[0] * off, s.y0 + (s.y1 - s.y0) * q + n[1] * off); }
+    if (s.open) for (const q of [0.125, 0.375, 0.625, 0.875]) { const f = (l + s.l * q) / p.len; if (f >= f0 - 0.001 && f <= f1 + 0.001) add(s.x0 + (s.x1 - s.x0) * q + n[0] * off, s.y0 + (s.y1 - s.y0) * q + n[1] * off); }
     if (s.open) l += s.l;
   }
   if (p.gate && f1 >= 0.99) cap(st[b].x1, st[b].y1, way(b), 1);
@@ -16018,6 +16018,12 @@ function cmdLand(owner) {
   if (S.terr && typeof ttyMap === 'function') { const map = ttyMap(), M = S.terr.m.map((m) => m.o >= 0 && our[m.o]); for (let t = 0; t < N; t++) a[t] = M[map[t]] ? 1 : 0; } else for (let t = 0; t < N; t++) { const p = S.owner[t]; a[t] = p >= 0 && our[p] ? 1 : 0; }
   return a;
 }
+/** Line L with no more than `keep` steps of closed ground left before its first open part and after its last. */
+function cmdTrim(L, keep) {
+  const a = Math.max(0, L.p[0][0] - keep), b = Math.min(L.c[2].length, L.p[L.p.length - 1][1] + keep); let x = L.c[0], y = L.c[1];
+  for (let k = 0; k < a; k++) { const d = L.c[2].charCodeAt(k) - 97; x += CUT_X[d]; y += CUT_Y[d]; }
+  return { c: [x, y, L.c[2].slice(a, b)], p: L.p.map((q) => [q[0] - a, q[1] - a, q[2], q[3]]) };
+}
 /**
  * The front near (x, y) (a place on the map) for n robots: { L (o.ln), edge (it runs along the border: else there is none
  * there, and it is the best line between the base and the enemy near that place) }, or null.
@@ -16052,7 +16058,7 @@ function cmdFrontLine(owner, x, y, n, hi) {
     if (P.length >= 4) {
       const Q = P.map((e) => [e.i + x0, e.j + y0]); const z = P[P.length - 1]; Q.push([z.i + x0 + CUT_X[z.d], z.j + y0 + CUT_Y[z.d]]);
       const L = cmdFitLine(owner, cmdThin(Q, 1.6), hi, H.near + 1);
-      if (typeof L !== 'string') return { L, edge: true };
+      if (typeof L !== 'string') return { L: cmdTrim(L, H.tail), edge: true };
     }
   }
   // No border there: across the way he comes, near that place, where the least of it is open.
@@ -16068,7 +16074,7 @@ function cmdFrontLine(owner, x, y, n, hi) {
     const L = cmdFitLine(owner, P, hi); if (typeof L === 'string') continue;
     const F = cmdShow(L), s = F.open + Math.abs(d) * 0.7; if (s < ws) { ws = s; win = L; }
   }
-  return win ? { L: win, edge: false } : null;
+  return win ? { L: cmdTrim(win, H.tail), edge: false } : null;
 }
 /**
  * The front near tile (x, y): the stretch of owner's border that faces the enemy, as long as n robots can hold, fitted to the
@@ -16164,11 +16170,9 @@ function cmdLine(g, r, us) {
       }
       if (!team.length) continue;
       if (!o.th) o.th = [Math.floor(b.x), Math.floor(b.y)];
-      if (!past && b.part.gate) { // (round the near end of it, and there they stay till one is through)
-        // (few of them there yet, and we clearly stronger than those: then they step up to the head of his column; gt 2)
-        let head = 0, ours = 0; for (const e of seen) if (e.d > -1.5 && e.d <= H.head && b.k >= b.part.a && b.k < b.part.b && dist2(e.v.x, e.v.y, b.x, b.y) <= sq(CMD.band * 2)) head += cmdPow(e.v);
-        for (const u of team) if (G.in[tIdx(Math.floor(u.x), Math.floor(u.y))] <= fifths(H.head + 1)) ours += cmdPow(u);
-        cmdStand(G, b.part, 0, 1, team); for (const u of team) { u.task.go = 1; if (u.task.gt && head > 0 && ours >= head * H.bold) u.task.gt = 2; }
+      if (!past && b.part.gate) { // (round the near end of it, of a wide one the bit he makes for, and there they stay till one is through)
+        const p = b.part, w = Math.min(1, Math.max(H.narrow, (team.length * H.gap) / 2) / p.len); let f = 0; for (let k = p.a; k < Math.min(p.b, b.k); k++) if (G.st[k].open) f += G.st[k].l;
+        f = clamp((f + 0.5) / p.len - w / 2, 0, 1 - w); cmdStand(G, p, f, f + w, team); for (const u of team) u.task.go = 1;
       } else { // (on the line where they come, a step behind it; or at them once they are past it)
         const px = past ? b.x : (s.x0 + s.x1) / 2 + s.nx * 0.5, py = past ? b.y : (s.y0 + s.y1) / 2 + s.ny * 0.5, P = past ? agPt(agSpot(Math.floor(px), Math.floor(py)) || [Math.floor(px), Math.floor(py)]) : cmdNear(G, px, py, 1);
         cmdPlaces(team, P[0], P[1], datan2(b.y - P[1], b.x - P[0])); for (const u of team) { u.task.go = 1; delete u.task.gt; } // (in this fight: they may go out to CMD.leash)
@@ -16720,8 +16724,8 @@ function cmdUnit(u, t, r, g, dt, power) {
     foe = u.fight ? getE(u.fight) : null;
     const line = o.goal === 'line' || o.goal === 'front', prey = t.go === 3 && strike, look = prey ? CMD.harass.chase : strike ? (S.time - (g.hitT ?? -99) < 3 ? CMD.reach.strike : CMD.wait) : line ? (t.go ? (S.time - (g.hitT ?? -99) < 3 ? CMD.leash : CMD.wait) : 3.5) : o.ph === 'keep' ? 5 : 4;
     // (round a way in, they let the enemy come out of it to them: they only go for one that is through, or that shoots them from further off than they can)
-    const hold = line && !!t.gt && o.ph === 'line' && !!o.ln;
-    const near = (v) => (strike ? dist2(v.x, v.y, u.x, u.y) <= look * look : dist2(v.x, v.y, hx, hy) <= sq(look + 1) && (!hold || cmdIsIn(cmdLay(g.owner, o.ln, true), v.x, v.y, t.gt > 1 ? CMD.hold.step : 0) || dist2(v.x, v.y, hx, hy) <= sq(CMD.hold.door) || ((BOTS[v.type].railgun || BOTS[v.type].arc) && S.time - (g.hitT ?? -99) < 3)));
+    const hold = line && t.gt === 1 && o.ph === 'line' && !!o.ln;
+    const near = (v) => (strike ? dist2(v.x, v.y, u.x, u.y) <= look * look : dist2(v.x, v.y, hx, hy) <= sq(look + 1) && (!hold || cmdIsIn(cmdLay(g.owner, o.ln, true), v.x, v.y) || dist2(v.x, v.y, hx, hy) <= sq(CMD.hold.door) || ((BOTS[v.type].railgun || BOTS[v.type].arc) && S.time - (g.hitT ?? -99) < 3)));
     if (foe && (foe.dead || foe.ent !== 'u' || !(cmdFoe(u.owner, foe) || (!foe.inside && foes(foe.owner, u.owner) && armyInRange(u, foe))) || !(armyInRange(u, foe) || near(foe)))) foe = null;
     u.scanT -= dt;
     if (u.scanT <= 0) {

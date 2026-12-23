@@ -1597,12 +1597,12 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * `rail` back. With `spareAt` robots or more, `spare` of them wait between two ways in. Attacks are seen `see` out by the way he walks, those who got past up to `chase` behind it; `home`: how much
  * he is taken to mind the way on to our base in choosing where to come over; `sure`: this near he is at it. The share `stay` of the robots, at most one a way
  * in, never leaves the others. At a way in `doubt` nearer to him than the one he seems to make for, they wait and see. Those who can't get there
- * behind the line in time go out at him together from `sally` away. `edge`: how strong he counts at a way in we hold. They let him come within `door` of their places;
- * but while those of his who are within `head` of it are `bold` times weaker than ours there, they step up to `step` tiles in front of it and beat the head of his column.
+ * behind the line in time go out at him together from `sally` away. `edge`: how strong he counts at a way in we hold. They let him come within `door` of their places. At one
+ * wider than `narrow` they stand two deep round the bit he makes for.
  * Sharing: shares are cut anew when an army has changed by `drift` of its size, moved up to `snap` of the whole to lie beside a way in. Two lines `same`
  * apart are one, and so are two fronts when more than `over` of the one is held by the other. Moving: it looks every `look` s, `calm` s after the last fight at the soonest, and moves for `move` on average, never by more than `leap` at once.
  * Defend a front: `front[0]` + `front[1]` a robot long, `front[2]` to `front[3]`; gaps in our land up to 2 x `close` wide are no border; the border within
- * `border` of the place, going on till the enemy has `turn` further to walk to it.
+ * `border` of the place, going on till the enemy has `turn` further to walk to it; at most `tail` of closed ground at either end.
  * Messages of one kind come `msg` s apart at least. A robot in an
  * attack turns on enemies within `reach.strike` tiles once its group is hit, `wait` tiles before that. step (cmdStepBack): one under `hp` health steps out of the front row till it has not been hit for
  * `quiet` s, `off` tiles back. A battered army (health and Ammo `press.hp2` and `ammo2` at least) goes at once too, but only
@@ -1624,7 +1624,7 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
   guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
   straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
   lineAll: 120, hold: { near: 5.5, off: 0.7, shut: 0.07, shutOff: 0.05, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
-    see: 20, chase: 20, head: 4, bold: 1.8, step: 2, sally: 25, doubt: 3, ring: 1.15, line: 0.6, gap: 0.45, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, border: 14, turn: 12 },
+    see: 20, chase: 20, sally: 25, doubt: 3, ring: 1.15, line: 0.6, gap: 0.45, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
