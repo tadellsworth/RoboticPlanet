@@ -114,10 +114,18 @@ function gwarLanding() {
 }
 /** ...as the menu and the lobby show it: the pair picked, its first end first unless the other is picked; 0: Random. */
 function gwarShown() { const m = UI.menu; return gwarOn() && m.start ? m.start * (m.end || 1) : 0; }
-/** The Mode's line: how it's won (by the Victory picked, or its own before it is), then what is different about it. */
+/** Territories on Ithaca I: how many to hold to win, and how many there are. */
+function gwarNeed() { const n = CONT_TERR.filter((t) => WORLD_GROUND[t[2]]).length; return [Math.round(n * TERR.share), n]; }
+/** The Mode's line: how it's won, by the Victory picked, or its own before it is. (What else is different about it is under its map: gwarFacts.) */
 function gwarInfo() {
-  const n = CONT_TERR.filter((t) => WORLD_GROUND[t[2]]).length, v = gwarOn() ? menuVictory() : 'territories', base = 'take the rival\'s Command Base';
-  return `Global War: all of Ithaca I in one battle. ${v === 'territories' ? `Hold ${Math.round(n * TERR.share)} of its ${n} territories for ${Math.round(TERR.hold / 60)} minutes, or ${base}` : v === 'capture' ? base[0].toUpperCase() + base.slice(1) : `Win by ${VICTORY[v].name}, or ${base}`}. ${MAX_BOTS_WORLD} robots a colony, night crossing from the east, storms by region. An early version.`;
+  const [need, n] = gwarNeed(), v = gwarOn() ? menuVictory() : 'territories', base = 'take the rival\'s Command Base';
+  return `Global War: all of Ithaca I in one battle. ${v === 'territories' ? `Hold ${need} of its ${n} territories for ${Math.round(TERR.hold / 60)} minutes, or ${base}` : v === 'capture' ? base[0].toUpperCase() + base.slice(1) : `Win by ${VICTORY[v].name}, or ${base}`}. An early version.`;
+}
+/** What is in store in a Global War, as it is set: a few facts under its map. */
+function gwarFacts() {
+  const m = UI.menu, [need, n] = gwarNeed(), v = menuVictory();
+  return [['To win', v === 'territories' ? `Hold ${need} of ${n} territories for ${Math.round(TERR.hold / 60)} minutes` : v === 'capture' ? 'Take the rival\'s Command Base' : VICTORY[v].name], ['Robots', `Up to ${MAX_BOTS_WORLD} a colony`],
+    ['Night', m.moving ? 'Crosses from the east' : 'Comes everywhere at once'], ['Storms', m.storms ? 'Region by region' : m.events ? 'Over the whole planet' : 'None']];
 }
 /** Territory names of start n (from 1), first end first. */
 function startSites(n) { const A = worldLayout(), D = WORLD_STARTS[n - 1]; return [D.a, D.b].map(([id]) => A.list[A.idx.get(id)].name); }
@@ -126,7 +134,7 @@ function landingName(v) { return worldLandingOk(v) ? WORLD_STARTS[Math.abs(v) - 
 
 function initStarts() {
   const list = $('m-start-list');
-  list.innerHTML = `<button type="button" role="radio" data-v="0">Random</button>` + WORLD_STARTS.map((D, k) => `<button type="button" role="radio" data-v="${k + 1}">${D.name}</button>`).join('');
+  list.innerHTML = `<button type="button" role="radio" data-v="0"><b>Random</b><small>One of the six pairs, a new one each game</small></button>` + WORLD_STARTS.map((D, k) => `<button type="button" role="radio" data-v="${k + 1}"><b>${D.name}</b><small></small></button>`).join('');
   const set = (fn) => () => { fn(); UI.startPeek = null; syncMenu(); saveSettings(); sfx('click'); };
   for (const b of list.children) {
     const v = +b.dataset.v, peek = (on) => () => { UI.startPeek = on ? v : null; drawStartMap(); };
@@ -143,33 +151,40 @@ function syncStarts() {
   for (const b of $('m-start-list').children) {
     const v = +b.dataset.v;
     mark(b, v === m.start);
-    b.dataset.info = v ? `${startSites(v).join(' against ').replace(/^the /, 'The ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
+    if (v) b.lastChild.textContent = startSites(v).map((s) => s.replace(/^the /, '')).join(' – ');
+    b.dataset.info = v ? `${WORLD_STARTS[v - 1].name}: ${startSites(v).join(' against ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
   }
-  // (Which end: once a pair is picked. Random picks that too.)
+  // (Which end: once a pair is picked. Random picks that too, the row staying so nothing moves under the mouse.)
   const sites = m.start ? startSites(m.start) : null;
-  $('m-end-row').hidden = !sites;
-  if (sites) for (const b of $('m-end').children) {
-    const v = +b.dataset.v;
-    mark(b, v === m.end);
-    b.textContent = v ? sites[v > 0 ? 0 : 1].replace(/^the /, 'The ') : 'Either';
-    b.dataset.info = v ? `You land at ${sites[v > 0 ? 0 : 1]}, the rival at ${sites[v > 0 ? 1 : 0]}.` : 'Either end, picked as you land.';
+  $('m-end-why').textContent = sites ? '' : 'Pick a pair to choose';
+  for (const b of $('m-end').children) {
+    const v = +b.dataset.v, k = v > 0 ? 0 : 1;
+    mark(b, v === (sites ? m.end : 0));
+    offerBtn(b, !!sites || !v, 'Pick a pair to choose');
+    b.textContent = !v ? 'Either' : sites ? sites[k].replace(/^the /, 'The ') : k ? 'The other end' : 'One end';
+    b.dataset.info = !v ? 'Either: one end or the other, picked as you land.' : sites ? `${b.textContent}: you land at ${sites[k]}, the rival at ${sites[1 - k]}.` : 'You land at: with Random, the end is picked for you too. Pick a pair of landing sites to choose yours.';
   }
+  liveHtml($('m-start-facts'), gwarFacts().map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join(''));
   drawStartMap();
 }
-/** The picker's map: the planet with the pair picked, or under the pointer, on it; Random: every site there is. */
+/**
+ * The map in the planet's place: Ithaca I with the pair picked, or under the pointer, on it; Random: every site there is.
+ * (In Advanced the small one beside Start's line, #m-mini, without names.)
+ */
 function drawStartMap() {
-  const cv = $('m-start-map');
-  if (!cv.clientWidth) return;
+  const mini = UI.setupView === 'adv', cv = $(mini ? 'm-mini' : 'm-start-map');
+  if (!gwarOn() || !cv.clientWidth) return;
   const m = UI.menu, n = UI.startPeek ?? m.start, end = n === m.start ? m.end : 0, key = [n, end, cv.clientWidth, artCount()].join(':');
   if (cv.dataset.key === key) return;
   cv.dataset.key = key;
+  if (!mini) $('m-start-say').innerHTML = n ? `<b>${WORLD_STARTS[n - 1].name}</b>${WORLD_STARTS[n - 1].say}` : '<b>Random</b>One of the six pairs, and either end of it, picked as you land.';
   drawGwarMap(cv);
   const { width: pw } = cv, w = cv.clientWidth, h = cv.clientHeight, ctx = cv.getContext('2d'), A = worldLayout(), at = (t) => [((t % A.W) + 0.5) / A.W * w, (((t / A.W) | 0) + 0.5) / A.H * h];
   ctx.setTransform(pw / w, 0, 0, pw / w, 0, 0);
   const pin = (x, y, c, r) => { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.shadowColor = c; ctx.shadowBlur = 8; ctx.fillStyle = c; ctx.fillRect(-r, -r, 2 * r, 2 * r); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(-r, -r, 2 * r, 2 * r); ctx.restore(); };
   if (!n) {
     const seen = new Set();
-    for (let k = 1; k <= WORLD_STARTS.length; k++) { const P = worldStart(k); for (const [q, t] of [[P.a, P.ta], [P.b, P.tb]]) if (!seen.has(q)) { seen.add(q); pin(...at(t), 'rgba(255,214,170,0.95)', 3.5); } }
+    for (let k = 1; k <= WORLD_STARTS.length; k++) { const P = worldStart(k); for (const [q, t] of [[P.a, P.ta], [P.b, P.tb]]) if (!seen.has(q)) { seen.add(q); pin(...at(t), 'rgba(255,214,170,0.95)', mini ? 2.5 : 3.5); } }
     return;
   }
   ctx.fillStyle = 'rgba(5,10,20,0.45)'; ctx.fillRect(0, 0, w, h);
@@ -178,7 +193,8 @@ function drawStartMap() {
   ctx.beginPath(); ctx.moveTo(...ends[0]); ctx.lineTo(...ends[1]); ctx.stroke(); ctx.setLineDash([]);
   ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
   ends.forEach(([x, y], q) => {
-    pin(x, y, mine < 0 ? '#ffc778' : q === mine ? PLAYER_COLORS[0] : PLAYER_COLORS[1], 5);
+    pin(x, y, mine < 0 ? '#ffc778' : q === mine ? PLAYER_COLORS[0] : PLAYER_COLORS[1], mini ? 3 : 5);
+    if (mini) return;
     // (A name on the side away from the other site, inside the map.)
     const o = ends[1 - q], t = (q === mine ? 'You: ' : '') + names[q].replace(/^the /, 'The '), tw = ctx.measureText(t).width + 12, up = y <= o[1] === !(y === o[1] && q) ? -20 : 20, x0 = clamp(x - tw / 2, 4, w - tw - 4), y0 = clamp(y + up, 13, h - 13);
     ctx.fillStyle = 'rgba(8,14,26,0.88)'; ctx.fillRect(x0, y0 - 10, tw, 20);
