@@ -6027,8 +6027,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `feed`, `u.charge` up by `rate` a second; the building is cut and stays dark while it feeds, a Fuel every
     `fuelEvery` s and `bat` a second off each bot charging in it), and full (or its building gone) goes home (task
     `carry`, `murmurCarry`; whatever brings one down, `murmurDeliver`: its nest's `born` moves `grow` × charge s
-    back, so it levels sooner). The Spitter (role `spit`, `murmurSpitStep`) goes in with the Brutes for the nearest gun
-    or Wall within 12 tiles of the target, stops `range` tiles off, and spits every `every` s while its charge holds
+    back, so it levels sooner). (A Troop Carrier's rider has a task `carry` too, with a `ride` in it: a save's check,
+    `checkSave`, tells them apart by `drain`.) The Spitter (role `spit`, `murmurSpitStep`) goes in with the Brutes
+    for the nearest gun or Wall within 12 tiles of the target, stops `range` tiles off, and spits every `every` s while its charge holds
     (`cost`, back at `regen`): pose `spit`, `u.fx`/`u.fy` its target, fx `spit` (`tx`, `ty`) and `spitHit`;
     `murmurSpitHit` takes `damage` armor (a Wall or Gate twice that, and can go; anything else not below 1), marks the
     colony raided, and shorts a gun out (`b.shortT`, `short` s: `shorted(b)`; Pulse Turrets, Minigun Nests and Mortar
@@ -8597,8 +8598,16 @@ them.
   Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
   multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
   Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
-  older Long haul save. A save from before Dec 17 2026 holding robots of the removed type `rocket` loads without them,
-  their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing refunded (`dropOldGuns`).
+  older Long haul save. `node tools/saves-open-test.js` checks the saves the check on the way in (`checkSave`)
+  refused though the game had written them ("Unsupported save", up to Dec 23 2026): one with a full Leech on its way home
+  (taken for a Troop Carrier's rider with no ride), a Grader more than a full charge from its Fuel Station, warbots
+  called to one Troop Carrier over and over, a commander told to keep more than five territories, a Harass commander's
+  pack of more than 40, a nest withered by an Atmosphere Engine at nightfall, Terraform jobs on Sky islands' level 5
+  ground (`TERRA.high`, the highest a map has; a job raises ground to `TERRA.top`) or one job taking it down more than four levels, and any game with a cave reaching
+  more than 60 tiles from its middle (the biggest maps). Those saves open now. A new state or
+  a wider limit in the game needs its line in `checkSave` as well. A save from before Dec 17 2026 holding robots of the removed type
+  `rocket` loads without them, their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing
+  refunded (`dropOldGuns`).
 
 ### Testing
 
