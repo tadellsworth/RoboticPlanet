@@ -17,6 +17,7 @@ const NEWS = [
     ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Caves linked by rail', 'Click a cave\'s name, Link by rail, then another cave: the tunnel, the track, the stations and the train are planned and built for you, out of reach of any bomb.'],
     ['The four special units, tidied', 'Contingency\'s own units show their price, and wait for the army instead of driving at the enemy unarmed. No robot gets stuck over a gorge on a Ropeway any more.'],
+    ['What happened to Earth', 'The war ravaged it. Whether Earth survived, or anyone on it, is not on file: see The Arrival clock in the Lore guide.'],
     ['Why Earth\'s animals are here', 'The Lore guide has a new page, The garden: what covered Ithaca I before, who burned it back, and where the deer and the bison came from.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
     ['An Outpost at a mast you hold', 'Hold a territory\'s mast and you can build an Outpost beside it, however far from home. Across water a Ferry brings the Workers.'],

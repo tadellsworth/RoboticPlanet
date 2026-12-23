@@ -1427,7 +1427,7 @@ const TOWN_KINDS = {
   tower: { name: 'Residential tower', h: [2.8, 3.6], mult: 1.5, cache: true, line: 'Its lifts run a test cycle every morning at six. Nobody has ever rung for one.' },
   school: { name: 'The school', h: [0.75, 0.8], mult: 1.1, chips: 2, cache: true, line: 'Desks set out for the first term: names on the coat pegs, blank.' },
   hall: { name: 'The civic hall', h: [1, 1.1], mult: 1.4, chips: 3, cache: true, line: 'The town council\'s chamber. The chairs are numbered; the first meeting is still on the noticeboard.' },
-  spire: { name: 'The civic tower', h: [4.3, 4.4], mult: 1.8, chips: 2, line: 'The tallest thing the Pathfinder built. Its beacon has burned every night for sixty years, for the arks to steer by.' },
+  spire: { name: 'The civic tower', h: [4.3, 4.4], mult: 1.8, chips: 2, line: 'The tallest thing the Pathfinder built. Its beacon has burned every night for seventy years, for the arks to steer by.' },
   arcade: { name: 'Covered arcade', h: [0.55, 0.6], mult: 0.7, line: 'A glass roof over the street, so the colonists could shop in the rain. It rains here more than they were told.' },
   car: { name: 'Parked car', h: [0.12, 0.16], mult: 1, fixed: { cement: 0, alloy: 2, chip: 0 }, line: 'A town runabout from the Pathfinder\'s hold, parked where it was charged. Mileage: zero.' },
 };
@@ -3885,7 +3885,7 @@ const FLAVOR = {
   hauler: 'Certified for paved roads. Will not go anywhere else. Do not ask.',
   agribot: 'Plants for a harvest nobody has scheduled.',
   paver: 'Every road built to passenger standard. No passengers yet.',
-  grader: 'Levels the ground the Pathfinder surveyed for the arks. The survey is thirty-one years old; the ground has moved.',
+  grader: 'Levels the ground the Pathfinder surveyed for the arks. The survey is seventy-one years old; the ground has moved.',
   earthwork: 'Cut and fill, to the Accord grade. Somebody will want a level place to land.',
   composter: 'Humus to the Accord soil standard, bagged and stacked. The gardens it was for are still on the plan.',
   nursery: 'Seed stock from the Pathfinder\'s vaults, planted out on schedule. Shade for a park nobody has walked in.',
@@ -3938,7 +3938,8 @@ const FLAVOR = {
 /** Lines for the loading screen (one at random, in index.html: keep the two lists the same). */
 const SPLASH_LINES = [
   'The Accord gave the colonies four colours so the machines could tell each other apart. It never planned for them to need it.',
-  'Nobody has revoked the contingency orders. Nobody is left to.',
+  'Nobody has revoked the contingency orders. Nobody has said anything at all.',
+  'The war ravaged Earth. No report says how much of it.',
   'Every road on Ithaca I is wide enough for a bus.',
   'The arks were due 31 years ago. The welcome signs are still lit.',
   'Arrival clock: T+31 years. Probability of contact: 0.2%. Still counting.',

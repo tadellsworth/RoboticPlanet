@@ -13,7 +13,7 @@ Arrival clock**, so a full run goes from T+1 to T+31, which is the present day i
 report reads "Arrival clock: T+31." It's a quiet echo of every normal match, and the game never explains it.
 
 **Voice.** Turn reports are written in the colony's log voice (LORE.md, Your colony's voice). Each rival speaks in
-its doctrine's lines. Nothing ever states Earth's fate. Probability of contact drops a little each turn and is never
+its doctrine's lines. The war ravaged Earth, and nothing ever says whether Earth or mankind survived it. Probability of contact drops a little each turn and is never
 shown as zero.
 
 ## Factions

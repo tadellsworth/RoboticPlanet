@@ -59,7 +59,7 @@ const LANDMARKS = {
 };
 /** The three wrecks' logs, recovered in the colony's voice (IDEAS.md, Landmarks: the owner's to approve). */
 const LM_LOGS = {
-  kestrel: 'Log recovered: the Kestrel, cargo lander, down in Blackwater at T−19. Final entries: "Ark construction update received: hull sections 112 to 118 complete." "Ark construction update received: no change." "Awaiting ark construction update." The last line repeats once a day for 1,106 days, then the batteries.',
+  kestrel: 'Log recovered: the Kestrel, cargo lander, down in Blackwater at T−14. Final entries: "Ark construction update received: hull sections 112 to 118 complete." "Ark construction update received: no change." "Awaiting ark construction update." The last line repeats once a day for 1,106 days, then the batteries.',
   survey: 'Log recovered: the Ninth Survey, Accord survey craft, down in the Cinderlands at T−8. It went on listening after the crash. Its last 4,000 entries are the same: "Home channel open. Carrier steady. No content." The carrier is still logged steady on the final entry.',
   halvard: 'Log recovered: the Halvard, relay tender, down in Emberwood at T+3. Its receiver kept the deep-space bands until its power failed: "Machine handshakes, Catalog worlds 2, 5 and 7. Accord protocols. Routine." Every period closes with the same note: "No voice traffic this period."',
 };

@@ -1638,7 +1638,7 @@ const MISSIONS = [
 
   {
     id: 'earthworks', name: 'Cut and Fill', chapter: 'Sea and Sky',
-    brief: 'The ground the Pathfinder surveyed has moved in thirty-one years. Order a Grader, level the land and fill the shallows out to the island.',
+    brief: 'The ground the Pathfinder surveyed has moved in seventy-one years. Order a Grader, level the land and fill the shallows out to the island.',
     intro: [
       '<b>Build → Terraform</b> (<kbd>6</kbd>) plans earthworks: Raise, Lower, Flatten, Fill shallows, Dig channel and Break Ramp.',
       'A <b>Grader</b>, ordered at the Bot Foundry, does the work (and builds Ramps, if one is free nearby); Workers never touch Terraform jobs.',
