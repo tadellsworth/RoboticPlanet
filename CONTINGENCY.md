@@ -362,7 +362,7 @@ Each stage gets tested and shipped to `main` before the next starts.
 
 9. **Several people on one globe:** see *Multiplayer*, next.
 
-## Multiplayer: two to four people on one globe (plan approved Dec 22 2026; being built)
+## Multiplayer: two to four people on one globe (built Dec 23 2026)
 
 Two to four people share one globe; the computer plays any vanguard no one takes. Solo stays exactly as it is.
 
@@ -413,7 +413,27 @@ all evening. A battle under way when everyone stopped is chosen again (`cgmRewin
 goes on from where it was. Leaving asks: *for now*, or *for good* (`cgmGiveUp`: a doctrine nobody else has, and it
 stays on its team).
 
-**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, with its own balance.
+**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, the host's *Length* in the room. A
+solo campaign is always the full one. What goes by the date keeps its date (Old Growth, weapons, a rival's trust; the
+sealed orders open on the first turn from theirs: T+7, T+13, T+19); what goes by the turn is the same a turn as a full
+campaign's a year (income, moves, battles, the meter). A few numbers of its own (`CONT_PACE`, `contPace`) make a third of
+the turns as full a campaign:
+
+| | Full | Short |
+|---|---|---|
+| Command Groups to start with (and the cap's base) | 2 | 4 |
+| Turns the Uplinks are held to win | 3 | 2 |
+| Pathfinder Codes | 2 | 1 with 4 Uplinks, else 2 |
+| A truce | 5 years | 6 years (2 turns) |
+| The Murmur's chance to spread | as ever | times 2.2 |
+| An auto-resolved win | half a star | a star |
+| Orbital Strike | every 3rd turn | every turn |
+
+Measured on 1200 of each with computers in every seat (`contingency-factions-test.js balance`): the callsigns win 22 to 28%
+of full campaigns and 23 to 27% of short ones, and of any order's two upgrades neither leaves the other behind in either.
+Short ones end by the window more often (six in ten, against a third), by the Uplinks four in ten, by conquest seldom; at
+their end a side holds about 10 territories at most (11), 34 battles were fought (46), and the Murmur stand nearly as high (30 levels in all, 34). What a
+short campaign says counts turns, not years (`contTurnWord`, `contByTurn`, `contOrderDesc`).
 
 **How it works** (js/contingency-mp.js says it in full). The relay hands every message to every device in one order, so
 each device takes the same messages through the same rules and works out the year itself. After each step the host's
@@ -427,8 +447,7 @@ doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
 shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back (**done**);
-(5) truces, alliances and teams (**done**); (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
-when a whole campaign can be played.
+(5) truces, alliances and teams (**done**); (6) the short campaign, balance and the guides (**done**).
 
 ## Decided Nov 21, and still open
 

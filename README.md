@@ -292,7 +292,7 @@ how goods move.
   in `S.contingency` (`cs`, `ord`, `convoy`; `checkSave`). The panel (`cgFile`, `cgFileAct`) opens by itself once a year
   while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, battles, balance; with
   a campaign and a battle saved by the version before, in `tools/fixtures`).
-  **Several people on one globe** (being built: CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
+  **Several people on one globe** (CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
   four) gives the first sides to people; the run then has `run.mp` (`names`, `teams`; `me`, this device's side, for the
   screens only: `contMe`), `run.pacts` (alliances) and a report for each person (`contReportOf`). The rules ask
   `contPeople`, `contHere` (a person, and not `away`), `contAllies`, `contTeam` and `contWon`, never "side 0"; a solo run has none
@@ -306,7 +306,9 @@ how goods move.
   someone who leaves for good sends `quit` (`cgmGiveUp`; `run.mp.was`: a new person may take that vanguard). A battle
   played alone waits in `CGW_KEPT` while its person is out of the campaign (`cgmSaveBack`). **Deals between people** are
   messages while they plan (`offer`, `answer`; open ones in `C.asks`; `cgmDealWhy`), a yes is on the campaign at once
-  (`cgmAgree`, `contAgree`); allies ordered onto the same ground don't fight for it (`contSideBySide`). Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
+  (`cgmAgree`, `contAgree`); allies ordered onto the same ground don't fight for it (`contSideBySide`). **A short campaign** (`opts.short`, the room's
+  Length): three years a turn; its numbers are `CONT_PACE.short`, read through `contPace`, and its words come from
+  `contTurnWord`, `contByTurn`, `contOrderDesc` and `contOrderDate`, so a text about what happens every year goes through them. Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
   **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
