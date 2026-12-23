@@ -250,7 +250,7 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
   bombhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
   planefall: 0.3, blimpfall: 0.3, aircrash: 0.3, aircrashnear: 0.3,
-  flame: 0.45, shieldhit: 0.08, shieldbreak: 0.3, arc: 0.12, rail: 0.18, railcharge: 0.3,
+  flame: 0.45, jet: 0.25, shieldhit: 0.08, shieldbreak: 0.3, arc: 0.12, rail: 0.18, railcharge: 0.3,
   lancecharge: 2, lancefire: 1, domehit: 0.12, domefall: 1, citychime: 2.5, cityclock: 3,
   liftclimb: 1.5, liftland: 1, liftgroan: 2, liftsnap: 2, liftimpact: 0.35,
   gupbegin: 2, guppulse: 1.2, gupecho: 1.2, gupanswer: 5,
@@ -272,7 +272,7 @@ const BLAST_SIZE = {
   flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
   bombfall: 0.9, incoming: 1.2, nukefall: 3.2, nukelaunch: 2.8, // (a nuclear missile lifting off: heard far off)
   planefall: 0.9, blimpfall: 0.9, aircrash: 1.5, aircrashnear: 0.9, // (an aircraft shot down: its fall heard only on screen, its crash further off by those it concerns)
-  flame: 0.5, shieldhit: 0.45, shieldbreak: 0.6, arc: 0.5, rail: 0.6, railcharge: 0.4, // (heard only on screen)
+  flame: 0.5, jet: 0.5, shieldhit: 0.45, shieldbreak: 0.6, arc: 0.5, rail: 0.6, railcharge: 0.4, // (heard only on screen)
   mdcharge: 0.5, mdlaunch: 0.7, mdcatch: 0.5, mdburst: 0.45, mdthud: 0.45, // (a Mass Driver and its canisters: heard on screen)
   drizzle: 0.4, // (the Ring drizzle: a soft whoosh, heard only on screen)
   lancecharge: 3, lancefire: 3.2, domehit: 0.95, domefall: 1.4, // (the Lance of Corvane is heard by everyone, wherever it is; a Shield Dome near by)
@@ -618,6 +618,8 @@ function sfx(name, dest, y, dur) {
     case 'click': _tone(720, 0.06, 'triangle', 0.06, null, 0, D); break;
     // A drawbridge starting to move (Orbital platforms; `dur` 1 raising, 0 lowering): a servo whine, then the lock's clunk.
     case 'bridge': _tone(dur === 1 ? 150 : 300, 0.7, 'sawtooth', 0.03, dur === 1 ? 320 : 130, 0, D); _tone(dur === 1 ? 90 : 70, 0.18, 'triangle', 0.07, 45, 0.7, D); break;
+    // A Rainmaker's jet: a hard cough of pressure, water rushing through the brass, and the spatter where it comes down.
+    case 'jet': _tone(150, 0.09, 'square', 0.03, 70, 0, D); _noise(0.42, 0.13, { type: 'bandpass', freq: 1500, to: 3200, q: 0.8, attack: 0.02, dest: D }); _noise(0.5, 0.07, { type: 'highpass', freq: 2400, to: 1500, attack: 0.03, delay: 0.24, dest: D }); break;
     case 'place': _tone(440, 0.08, 'triangle', 0.08, null, 0, D); _tone(660, 0.1, 'triangle', 0.08, null, 0.07, D); break;
     case 'complete': _tone(523, 0.1, 'sine', 0.08, null, 0, D); _tone(659, 0.1, 'sine', 0.08, null, 0.08, D); _tone(784, 0.16, 'sine', 0.08, null, 0.16, D); break;
     case 'produce': _tone(980, 0.05, 'sine', 0.035, null, 0, D); break;

@@ -1936,9 +1936,10 @@ function aiThink(p) {
   // 5) Attack. Domination: a rival about to win on land is attacked at once, at the Outposts and Keeps that hold it.
   // Uplinks: the same for one whose clock is running, at the forts whose land holds its Uplinks (and a band of
   // warbots goes to jam the nearest of them).
-  const domFoe = S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) ? S.dom.lead : -1;
-  const upFoe = S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) ? S.upLead : -1; // (foes: a teammate's running clock is its own win too, and it used to jam it)
-  const upWant = S.victory === 'uplinks' && S.time - (P.lastAttack || -999) > 60 && ((S.upHeld && S.upHeld[p]) || 0) < uplinksNeeded() &&
+  const won = !!S.endless && rivalTurns(p); // (a free-for-all played on past a win on land or Uplinks: that clock is over, rivalOf)
+  const domFoe = !won && S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) ? S.dom.lead : -1;
+  const upFoe = !won && S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) ? S.upLead : -1; // (foes: a teammate's running clock is its own win too, and it used to jam it)
+  const upWant = !won && S.victory === 'uplinks' && S.time - (P.lastAttack || -999) > 60 && ((S.upHeld && S.upHeld[p]) || 0) < uplinksNeeded() &&
     (S.uplinks || []).some((u) => u.owner >= 0 && u.owner !== p);
   if ((domFoe >= 0 || upFoe >= 0 || upWant) && S.time >= lvl.grace) P.nextAttack = Math.min(P.nextAttack, S.time);
   if (upFoe >= 0 && S.time >= lvl.grace) aiJamUplink(p, upFoe);
@@ -1958,8 +1959,16 @@ function aiThink(p) {
   aiBattles(P);
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity, heldGun = 0;
   const sharp = aiSharp(p);
+  // (Whichever rival's building is in reach; in a free-for-all only those of the colony whose turn it is (aiFaces), but for
+  // what stands by its own Command Base or right by a fort of its own (AI_FACE), a fort just lost, an Uplink's and the Murmur's.)
+  const face = aiFaces(p), forts = face >= 0 ? me.filter((e) => e.built && !e.dead && landFort(BDEFS[e.type])) : [];
+  if (face >= 0 && face !== enemy) return; // (its turn passed on during this think, its storm just over: from the next one)
+  const free = (b) => b.owner === face || isWild(b.owner) || (b.takenFrom === p && S.time - (b.takenAt ?? -1e9) < AI_RETAKE.secs) || dist2(b.x, b.y, lander.x, lander.y) <= AI_FACE.base * AI_FACE.base ||
+    forts.some((e) => dist2(b.x, b.y, e.x, e.y) <= AI_FACE.fort * AI_FACE.fort) || (!won && S.victory === 'uplinks' && holdsUplink(b));
   for (const b of S.buildings) {
-    if (b.dead || !rival(b.owner) || aiGraveHomeShut(b)) continue; // whichever rival's building is in reach (on The Graveyard, nothing on a rival's home hulk early on: aiGraveHomeShut)
+    if (b.dead || !rival(b.owner)) continue;
+    if (face >= 0 && !free(b)) continue;
+    if (aiGraveHomeShut(b)) continue; // (on The Graveyard, nothing on a rival's home hulk early on)
     const sp = aiSpare(p, b, false), avail = sp.n;
     if (avail < 2) continue;
     // Enough for the garrison, the defences that cover it (aiGuards: Pulse Turrets, Minigun Nests, Bunkers, Mortar
@@ -1988,7 +1997,7 @@ function aiThink(p) {
     // A Salvager (raider) goes for what the enemy lives on: a working building, a Fuel Station or a Depot over a fort
     // (where little guards it: it got this far). (It used to attack forts twice as often as anything else.)
     if (st.harass && b.built && !def.mil && !def.barrier && (def.staff || def.charger || def.store)) score += 16;
-    if (S.victory === 'uplinks' && holdsUplink(b)) score += b.owner === upFoe ? 40 : 30;
+    if (!won && S.victory === 'uplinks' && holdsUplink(b)) score += b.owner === upFoe ? 40 : 30;
     if (!b.built) score -= 8;
     // Held back by the guns over it (it had the warbots for the rest): noted, for what it does instead (below). A
     // mission's scripted rival (P.bold: Hold the Line's Herald) makes its assault whatever the guns.
@@ -2477,12 +2486,14 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   // The beach: a shore tile the Ferry can reach beside an enemy building, scored by how close it is and
   // how little guards it (turrets and garrisons within 6 tiles count against it).
   let targets = S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(b.owner, p) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out);
+  const face = aiFaces(p);
+  if (face >= 0 && targets.some((b) => b.owner === face)) targets = targets.filter((b) => b.owner === face);
   if (!targets.length) return;
-  // A rival with next to no army left (the weakest, in a free-for-all): land right by its Command Base to finish it.
+  // A rival with next to no army left (in a free-for-all, the one whose turn it is: aiFaces): land right by its Command Base to finish it.
   let weak = -1, wa = 4;
   for (let o = 0; o < S.players.length; o++) {
     const eL = getE(S.players[o].lander);
-    if (!foes(o, p) || S.players[o].out || !eL || eL.dead || eL.owner !== o) continue;
+    if (!foes(o, p) || S.players[o].out || !eL || eL.dead || eL.owner !== o || (face >= 0 && o !== face)) continue;
     const n = S.bots.reduce((k, u) => k + (!u.dead && u.owner === o && isArmy(u) ? 1 : 0), 0);
     if (n < wa) { wa = n; weak = o; }
   }
@@ -2641,8 +2652,8 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
   left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack'));
   // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
   if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
-    const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep));
-    const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
+    const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep)), face = aiFaces(p);
+    const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (face < 0 || b.owner === face) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
       .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
     if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
   }
@@ -2821,10 +2832,11 @@ function aiBeach(p, lvl, army, ferries, yard) {
   // by guns, a Ferry tied up, warbots to spare and the army for it.
   const f0 = ferries.find(docked), hz = seaHome(p, Z), held = S.time - (P.landHeld ?? -999) < 60;
   if (!f0 || S.time < lvl.grace || S.time - (P.lastLanding || -999) < 60 || army < lvl.threshold + 2) return false;
+  const face = aiFaces(p);
   let storm = -1, sa = Infinity;
   for (let o = 0; o < S.players.length; o++) {
     const eL = getE(S.players[o].lander);
-    if (o === p || !foes(o, p) || S.players[o].out || S.players[o].absent || !eL || eL.dead || eL.owner !== o || Z[tIdx(eL.x, eL.y)] === hz) continue;
+    if (o === p || !foes(o, p) || S.players[o].out || S.players[o].absent || !eL || eL.dead || eL.owner !== o || Z[tIdx(eL.x, eL.y)] === hz || (face >= 0 && o !== face)) continue;
     const n = aiArmyOf(o);
     if (army >= n * 1.5 + 4 && n < sa) { sa = n; storm = o; }
   }
@@ -2834,7 +2846,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
   const cands = [];
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild) continue;
-    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz) continue;
+    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz || (face >= 0 && b.owner !== face)) continue;
     const need = Math.max(lvl.threshold, aiTakeNeed(b, lvl, 0) + AI_BEACH.more);
     if (need > avail + FERRY_SEATS || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander);
@@ -3395,8 +3407,9 @@ function aiAir(p, me, kinds, lvl) {
   P.airTry = S.time + 20;
   const pl = ready[0], base = BOTS[pl.type].craft ? craftPad(pl) : planeBase(pl), avail = rallyAvailable(p, base.x, base.y, true);
   if (avail < Math.min(4, lvl.threshold)) return;
+  const face = aiFaces(p);
   let best = null;
-  for (const { q } of foesAir) { const n = aiArmyOf(q); if (army >= n * st.lead + st.more && (!best || n < best.n)) best = { q, n }; }
+  for (const { q } of foesAir) { const n = aiArmyOf(q); if ((face < 0 || q === face) && army >= n * st.lead + st.more && (!best || n < best.n)) best = { q, n }; }
   if (!best) return;
   const cands = [], bases = best.q;
   for (const b of S.buildings) {
@@ -5721,10 +5734,10 @@ const AI_MAGCUT = { every: 300, long: MAGLEV.spacing * 4, term: 12, pylon: 7, fa
 function aiMagCut(p, guards, size, st) {
   const P = S.players[p], L = getE(P.lander);
   if (S.difficulty === 'easy' || !L || S.time - (P.magCutT ?? -999) < AI_MAGCUT.every || (P.raidN || 0) % 2 !== 1) return false;
-  const z = homeZone(p), forts = S.buildings.filter((f) => !f.dead && f.built && f.owner >= 0 && foes(f.owner, p) && BDEFS[f.type].mil);
+  const z = homeZone(p), forts = S.buildings.filter((f) => !f.dead && f.built && f.owner >= 0 && foes(f.owner, p) && BDEFS[f.type].mil), face = aiFaces(p);
   const targets = [];
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner < 0 || isWild(b.owner) || !foes(b.owner, p)) continue;
+    if (b.dead || !b.built || b.owner < 0 || isWild(b.owner) || !foes(b.owner, p) || (face >= 0 && b.owner !== face)) continue;
     const d = BDEFS[b.type];
     if (!d.pylon && !d.magterm) continue;
     const ends = magLineOf(b);
@@ -6273,8 +6286,9 @@ function aiBomber(p, me) {
   // An enemy gun keeping our robots off our own buildings: bomb it first.
   if (gun && !gun.dead && foes(gun.owner, p) && !covered(gun.x + 0.5, gun.y + 0.5) && !strikeBlocked(p, u, gun) && !orderStrike(p, u, gun)) { P.lastStrike = S.time; return; }
   // Napalm on the farmland of an enemy that lives on Bio Farm Fuel (aiNapalmSpot), at most every AI_NAPALM_GAP s.
+  const face = aiFaces(p); // (a free-for-all: the colony whose turn it is)
   if (S.time - (P.napalmAt ?? -999) >= AI_NAPALM_GAP) {
-    const spot = aiNapalmSpot(p, u, covered);
+    const spot = aiNapalmSpot(p, u, covered, face);
     if (spot && !orderNapalm(p, u, spot.i, spot.j)) { P.lastStrike = S.time; P.napalmAt = S.time; return; }
   }
   let best = null, bs = 0;
@@ -6284,12 +6298,12 @@ function aiBomber(p, me) {
     if (soft && aiDefReach(b) && dist2(b.x, b.y, soft.x, soft.y) <= 64) v = Math.max(v || 0, 9);
     if (b.gOn && BDEFS[b.type].gup) v = 30; // (a Great Uplink transmitting: the first target there is)
     if (BDEFS[b.type].mandate && (b.mnTo === p || (b.mnHold ?? -1) >= 0)) v = 28; // (a Mandate Array locking onto it, or holding a colony)
-    if (!v || b.dead || !b.built || !foes(b.owner, p) || b.owner < 0 || covered(b.x + 0.5, b.y + 0.5) || strikeBlocked(p, u, b)) continue;
+    if (!v || b.dead || !b.built || !foes(b.owner, p) || b.owner < 0 || (face >= 0 && b.owner !== face && !isWild(b.owner) && v < 28) || covered(b.x + 0.5, b.y + 0.5) || strikeBlocked(p, u, b)) continue;
     const sc = v - dist(b.x, b.y, field.x, field.y) * 0.05;
     if (sc > bs) { bs = sc; best = b; }
   }
   for (const v of S.bots) {
-    if (v.dead || !foes(v.owner, p) || v.type !== 'tanker' || !v.carry || v.inside || covered(v.x, v.y) || strikeBlocked(p, u, v)) continue;
+    if (v.dead || !foes(v.owner, p) || (face >= 0 && v.owner !== face) || v.type !== 'tanker' || !v.carry || v.inside || covered(v.x, v.y) || strikeBlocked(p, u, v)) continue;
     const sc = 8 - dist(v.x, v.y, field.x, field.y) * 0.05;
     if (sc > bs) { bs = sc; best = v; }
   }
@@ -6300,16 +6314,17 @@ function aiBomber(p, me) {
  * Napalm, for the AI: an enemy getting its Fuel mainly from Bio Farms (AI_NAPALM_FARMS or more at work, and no Oil
  * Pump that isn't dry) has its farmland burned, while our own Fuel is fine (AI_NAPALM_FUEL in hand: a napalm sortie
  * takes BOMBER.fuel + NAPALM.fuel and its tank). The spot: where the napalm scorches the most soil round one of its
- * farms (AI_NAPALM_SOIL patches at least), with no Flak Gun covering it and in the bomber's reach; or null.
+ * farms (AI_NAPALM_SOIL patches at least), with no Flak Gun covering it and in the bomber's reach; or null. (`face`: only
+ * on that colony's land, or -1, anyone's: aiFaces.)
  */
 const AI_NAPALM_FARMS = 2, AI_NAPALM_FUEL = 12, AI_NAPALM_SOIL = 3, AI_NAPALM_GAP = 480;
-function aiNapalmSpot(p, u, covered) {
+function aiNapalmSpot(p, u, covered, face = -1) {
   if (goodTotal(p, 'fuel') < AI_NAPALM_FUEL) return null;
   const R = BDEFS.farm.radius;
   let best = null, bs = -Infinity;
   for (const Q of S.players) {
     const q = Q.id;
-    if (q === p || Q.out || !foes(q, p)) continue;
+    if (q === p || Q.out || !foes(q, p) || (face >= 0 && q !== face)) continue;
     const farms = S.buildings.filter((b) => !b.dead && b.built && b.owner === q && b.type === 'farm' && !b.depleted);
     if (farms.length < AI_NAPALM_FARMS || S.buildings.some((b) => !b.dead && b.built && b.owner === q && b.type === 'pump' && !pumpDry(b))) continue;
     for (const f of farms) {
@@ -6807,9 +6822,9 @@ const AI_MOVE_UP = { far: 14, gain: 5, hold: 45, every: 90, wait: 240, quiet: 20
 function aiMovesUp(p) { return S.mode !== 'colony' && warOn() && S.difficulty !== 'easy' && !!S.players[p] && !!S.players[p].ai; }
 /**
  * The Command Base of the foe rival p's field buildings face (P.fieldQ: q, that foe; n, another it is set on, since t). With
- * two colonies there is only the one. With more, its rival (rivalOf) can change every minute or two, and buildings that
- * went with it crossed the map and back: they turn to another foe only once it has been set on it for AI_MOVE_UP.turn
- * seconds, or theirs is out.
+ * two colonies there is only the one. With more, its rival (rivalOf) changes, every minute or two where foes don't take
+ * turns (rivalTurns), and buildings that went with it crossed the map and back: they turn to another foe only once it has
+ * been set on it for AI_MOVE_UP.turn seconds, or theirs is out.
  */
 function aiFieldFoe(p) {
   const P = S.players[p], q = rivalOf(p), at = (k) => { const L = S.players[k] && !S.players[k].out && foes(k, p) ? getE(S.players[k].lander) : null; return L && !L.dead ? L : null; };
@@ -10989,3 +11004,12 @@ function aiRampBreak(p, lander) {
   P.unramp = { id: site.id, t: best, rid: esc && esc.sent && esc.rally ? esc.rally.id : 0, at: S.time };
   P.stats.unramp = (P.stats.unramp || 0) + 1;
 }
+
+/**
+ * The one colony computer p goes for now in a free-for-all, the one whose turn it is (rivalTurns, rivalOf), or -1: anyone.
+ * Its attacks, landings, air bands, bombers and raids on Maglevs and Ports used to look for the least-defended building of anyone's in reach, so two
+ * computers met at the weakest colony (the owner, Dec 23 2026: "it should just be even or random"). What stands within
+ * AI_FACE.base tiles of its own Command Base, or AI_FACE.fort of a fort of its own, is attacked whoever's it is.
+ */
+const AI_FACE = { base: 12, fort: 8 };
+function aiFaces(p) { return rivalTurns(p) ? rivalOf(p) : -1; }

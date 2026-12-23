@@ -45,7 +45,7 @@ const run = () => new Function('assert', 'sfx', code + `
     return null;
   }
   function linked(p, b) { const road = roadRouteTo(p, b); if (road) for (const t of road) setRoad(t % S.W, (t / S.W) | 0, true, p); return roadLinked(getE(S.players[p].lander), b); }
-  const tick = () => { S.tick += 15; }; // (a fresh danger map: see dangerMap)
+  const tick = () => { DANGER.on = true; S.tick += 15; }; // (a fresh danger map, as within a step: see dangerMap)
   const out = {};
 
   // 1) The Smelter and the Fiber reserve.

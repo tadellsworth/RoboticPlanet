@@ -7,6 +7,7 @@
 function simStep(dt) {
   if (S.unlimited && S.tick % 30 === 0) unlimitedTopUp(0);
   if (S.winner >= 0) return;
+  DANGER.on = true; // (till this step's end: see dangerMap)
   S.time += dt;
   S.tick++;
   if (S.tick % 30 === 0) growStalks(30 * dt);
@@ -53,6 +54,7 @@ function simStep(dt) {
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (u.tnI) { if (S.time < u.tnT) continue; tunSurface(u); } // (inside a tunnel: it comes up at the far end, TUNNEL)
     if (u.tnR && !u.path) { delete u.tnR; u.under = 0; } // (a train stopped on its way through a tunnel's link: back in sight)
+    if (u.toss) { contTossed(u); continue; } // (knocked over by a Rainmaker's jet: js/contingency-units.js)
     if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
   }
   if (S.drops && S.drops.length) updateDrops();
@@ -132,6 +134,7 @@ function simStep(dt) {
   if (S.grave && S.tick % 30 === 23) graveTick(); // (The Graveyard: who holds the Arbiter, and its salvage)
   for (const f of S.fx) f.t += dt;
   if (S.fx.length && S.tick % 6 === 0) S.fx = S.fx.filter((f) => f.t < f.life);
+  DANGER.on = false;
 }
 
 function checkMilestones() {
@@ -1675,7 +1678,7 @@ function haulerStranded(u) {
  */
 function routeOpts(u) {
   const bt = BOTS[u.type];
-  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
+  const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
@@ -9314,7 +9317,8 @@ function spawnFromFoundry(b) {
   }
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
-  if (BOTS[kind].army) {
+  if (BOTS[kind].special) contBuilt(u); // (js/contingency-units.js: it finds the army itself, no post or group)
+  else if (BOTS[kind].army) {
     // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
     const rp = usesPosts(b.owner) && rallyPostOf(b.owner);
     // (Army Groups: garrisons first, then the first group by priority under its target size, then the Reserve: agPickFor.
@@ -9571,7 +9575,7 @@ function boostRival(p, kind) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind); }
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (spaceMap() ? !!bt.air : !!bt.craft); }
 
@@ -10034,6 +10038,8 @@ function botArmed(u) {
   if (tk) return (u.gel ?? tk.cap) > tk.min;
   return (u.ammo ?? botMag(u.type, u.owner)) > 0;
 }
+/** The same, to take or hold a place: a callsign's special unit has no gun (js/contingency-units.js). */
+function botHolds(u) { return botArmed(u) && !BOTS[u.type].special; }
 
 /** The Bulwarks out on the map this step (see simStep), for shieldBlock. */
 const SHIELDS = [];
@@ -10784,6 +10790,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
+  if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
@@ -10814,7 +10821,7 @@ function hitBuilding(b, dmg, by, src) {
   }
   if (S.time - b.lastAlert > 12) {
     b.lastAlert = S.time;
-    // (who by name: "Warbots from VERMILION", or from a person, "Warbots from Alice")
+    // (who by name: "Warbots from RUBICON", or from a person, "Warbots from Alice")
     postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}!`
       : `Enemy warbots are attacking your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
@@ -10894,7 +10901,7 @@ function siegeStep(b, dt) {
 function siegeSide(b) {
   const n = {};
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
     if (!foes(u.owner, b.owner)) return -2;
     n[u.owner] = (n[u.owner] || 0) + 1;
   }
@@ -11137,7 +11144,8 @@ function foesNear(p, x, y, r) {
  * gun of one of p's rivals reaches (plus DANGER_PAD), bit 2 where one of their warbots is near (FOE_SHY);
  * DANGER.guns[p] lists those guns. Refreshed twice a second.
  */
-const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0 };
+const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0, on: false };
+// (on: the game itself is moving, in a step, an order or a new game: only then is the map worked out afresh. See dangerMap.)
 const DANGER_PAD = 1;    // robots keep this many tiles further off than a gun can shoot
 const DANGER_COST = 24;  // what crossing a tile in a gun's reach (or near enemy warbots) adds to a route (they go round if they can)
 const FOE_SHY = 4.5;     // robots that don't fight keep this far from an armed enemy warbot (it picks targets within 2.8 tiles, 3.5 at a rally flag)
@@ -11417,13 +11425,26 @@ function foeReach(v) {
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
 
-/** The ground player p's robots should keep off (1 = an enemy gun reaches it). */
+/**
+ * The ground player p's robots should keep off (1 = an enemy gun reaches it).
+ *
+ * Worked out afresh every 15 ticks, by the first that asks once they are up, and only while the game itself moves
+ * (DANGER.on). The screen asks between ticks (the HUD's count of free Workers: isIdleWorker; a building's or a
+ * territory's panel; why a maker stands still), whenever and as often as each device draws: it gets the map as it last
+ * was, a moment old at most. Until Dec 23 2026 its asking could work the map out anew, from where the robots stood at that
+ * moment, on that device alone: from then on their routes could part from everyone else's (and a replay's from the game's).
+ */
 function dangerMap(p) {
-  // (worked out afresh every 15 ticks, at the same ticks on every device and after a game is loaded: see hashState)
-  if (DANGER.s !== S || DANGER.epoch !== Math.floor(S.tick / 15) || !DANGER.maps[p]) {
+  const ep = Math.floor(S.tick / 15);
+  if (DANGER.s !== S || DANGER.epoch !== ep || !DANGER.maps[p]) {
     // (a game loaded part way through: the maps as they were worked out, from what S.dng kept)
-    const ep = Math.floor(S.tick / 15), D = S.dng;
-    updateDanger(DANGER.s !== S && D && D.ep === ep && Array.isArray(D.g) && Array.isArray(D.f));
+    const D = S.dng, kept = !!D && Array.isArray(D.g) && Array.isArray(D.f);
+    if (DANGER.on) updateDanger(DANGER.s !== S && kept && D.ep === ep);
+    else if (DANGER.s !== S || !DANGER.maps[p]) {
+      if (!kept) { DANGER.guns = []; return new Uint8Array(S.W * S.H); } // (nothing worked out yet, and not for the screen to do)
+      updateDanger(true);
+      DANGER.epoch = D.ep; // (as old as it is: the game works out its own when it next moves)
+    }
   }
   return DANGER.maps[p] || DANGER.maps[0];
 }
@@ -12387,19 +12408,46 @@ function updateDomination() {
 }
 
 /**
- * The rival `p` is up against (the only one, with two players). With three, each AI picks its own
- * and sticks with it for a minute and a half: the nearest one, but whoever attacked it lately
- * comes first, a rival pulling well ahead draws everyone's attention, one left with almost no army
- * gets finished off, and a little whim (changing every five minutes) settles the near ties, so
- * nobody can count on the other two fighting.
+ * A free-for-all's computers pick who they fight evenly and at random (the owner, Dec 23 2026: "it should just be even or
+ * random"): each foe still in the game is a computer's rival for RIVAL_TURN.len s, in an order drawn anew each round
+ * (P.rivalLeft: those still to come in this one), be it the nearest, the weakest, the strongest or a person. Each computer
+ * draws for itself. A march or storm still on its way is seen through first, RIVAL_TURN.see s at most (an Easy rival's
+ * finishing band to its end). One across water or a gap has its turn like any other: that is when the crossing to it goes up
+ * (aiBridge). Not Sovereign (the land leader: S.sovLead), team games, missions, scenarios or The Redoubt (FORT_RIVAL).
+ */
+const RIVAL_TURN = { len: 480, see: 180 };
+function rivalTurns(p) {
+  return !!S.players[p].ai && nColonies() > 2 && S.mode === 'versus' && !S.teams && !S.mission && !S.scen && !fortMap(S.settings) &&
+    !(typeof aiSovereign === 'function' && aiSovereign(p));
+}
+
+/** The next foe in computer p's turns, drawn from `all`, the foes (their ids) still in the game. */
+function rivalDraw(p, all) {
+  const P = S.players[p], first = P.rivalN === undefined;
+  let left = (P.rivalLeft || []).filter((q) => all.includes(q));
+  if (!left.length) left = all;
+  P.rivalN = (P.rivalN || 0) + 1;
+  P.rival = left[Math.min(left.length - 1, Math.floor(hash2(p * 7 + 3, P.rivalN, S.seed) * left.length))];
+  P.rivalLeft = left.filter((q) => q !== P.rival);
+  P.rivalUntil = S.time + RIVAL_TURN.len * (first ? 0.5 + hash2(p * 7 + 5, 1, S.seed) : 1); // (the first of a length of its own, so they don't all turn at once)
+  return P.rival;
+}
+
+/**
+ * The rival `p` is up against (the only one, with two players). With three or more, a colony about to win comes first;
+ * otherwise a free-for-all's computers take their foes in turns (rivalTurns, above). Where they don't (a person's own robots,
+ * teams, The Redoubt) it is the nearest one, for a minute and a half at a time, but whoever attacked lately comes first, a
+ * rival pulling well ahead draws more attention, so does one left with almost no army, and a little whim (changing every
+ * five minutes) settles the near ties.
  */
 function rivalOf(p) {
   if (nColonies() === 2) return 1 - p; // (the Murmur's own slot, after the colonies, is nobody's rival)
   const enemy = (q) => foes(q, p) && !isWild(q);
+  const turns = rivalTurns(p), won = turns && !!S.endless; // (`won`: played on past a victory, the winner's clock still stands but nothing more is won by it)
   // Domination: a colony about to win on land is everyone's rival (Uplinks: one whose clock is running).
-  if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
-  if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
-  if (S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
+  if (!won && S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
+  if (!won && S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
+  if (!won && S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
   // (Sovereign, in a free-for-all: every Sovereign colony goes for the leader, the foe holding the most land (a player
@@ -12414,8 +12462,15 @@ function rivalOf(p) {
     if (q >= 0 && q !== p && foes(q, p) && !isWild(q) && !S.players[q].out) return q;
   }
   const P = S.players[p];
-  const keep = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && S.time < (P.rivalUntil || 0);
-  if (keep) return P.rival;
+  // (In turns, one that is no foe any more, a Mandate Array's holder, is dropped at once.)
+  const live = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && (!turns || enemy(P.rival));
+  if (live && S.time < (P.rivalUntil || 0)) return P.rival;
+  if (turns) {
+    if (live && S.time < (P.rivalUntil || 0) + RIVAL_TURN.see && (P.stormOn || (P.march && rallyById(P.march)))) return P.rival;
+    if (live && P.easyFin && rallyById(P.easyFin)) return P.rival;
+    const all = S.players.filter((Q) => enemy(Q.id) && !Q.absent && !Q.out).map((Q) => Q.id);
+    if (all.length) return rivalDraw(p, all);
+  }
   const L = getE(P.lander), hit = P.hitBy || {};
   const army = (o) => { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === o && isArmy(u)) n++; return n; };
   const mine = army(p);
@@ -12550,6 +12605,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
+  if (BOTS[u.type].special) { contUnitAct(u, dt); return; } // (a special unit: js/contingency-units.js)
   u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
   const t = u.task;
@@ -16233,7 +16289,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 /** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
 function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
@@ -19069,7 +19125,7 @@ function damTick(dt) {
     const by = new Map();
     if (d.by) for (const u of S.bots) {
       if (u.dead || u.inside || u.owner < 0 || !((d.by >> u.owner) & 1) || BOTS[u.type].air || aloft(u)) continue;
-      if (!(isArmy(u) && botArmed(u))) continue;
+      if (!(isArmy(u) && botHolds(u))) continue;
       if (damDist(d, u.x, u.y) > DAM.reach) continue;
       const h = DAM.hit * dt * (S.players[u.owner].ai ? S.players[u.owner].mult || 1 : 1);
       dmg += h; by.set(u.owner, (by.get(u.owner) || 0) + h);
@@ -20073,7 +20129,7 @@ function cdTick() {
     if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea) continue;
     const d2 = dist2(u.x, u.y, cx, cy);
     if (d2 > B2) continue;
-    if (isWildBot(u) || (isArmy(u) && botArmed(u))) armed.push(u);
+    if (isWildBot(u) || (isArmy(u) && botHolds(u))) armed.push(u);
     if (u.owner >= 0 && !isWild(u.owner) && d2 <= R2 && !(on.get(u.owner) <= d2)) on.set(u.owner, d2);
   }
   let by = -1, bd = Infinity;
@@ -24819,7 +24875,7 @@ function terminalOpen(b) { return postTrades(b.owner, nearPost(b.x, b.y)); }
 function seizeSide(near) {
   let by = -1;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || !near(u)) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || !near(u)) continue;
     if (by < 0) by = u.owner; else if (by !== u.owner && foes(by, u.owner)) return -2;
   }
   return by;
@@ -26023,7 +26079,7 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
 /** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
 function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
@@ -31893,6 +31949,8 @@ function hashState() {
   if (S.crk) { int(S.crkN || 0); for (let t = 0; t < S.crk.length; t++) if (S.crk[t]) int(t); }
   if (S.clr) { int(S.clrN || 0); for (const t of clrTiles()) { int(t); int(S.clr[t]); } } // (ground marked to clear: Paths → Clear)
   for (const u of S.bots) if (u.stunT) { int(u.id); num(u.stunT); }
+  for (const u of S.bots) if (u.sp || u.toss) { int(u.id); obj(u.sp); for (const v of u.toss || []) num(v); } // (special units, and robots knocked over: js/contingency-units.js)
+  if (S.contingency) for (const a of [...(S.contingency.sp || []), ...(S.contingency.calls || [])]) for (const v of a) num(v);
   // The Mandate Array's holds, the robots it handed over, the freed colonies' grace and the Mandate win's clock.
   if (S.hj) for (let t = 0; t < S.hj.length; t++) { int(S.hj[t]); int(S.hjA[t]); }
   if (S.hjImm) for (const v of S.hjImm) num(v);
@@ -34125,7 +34183,7 @@ function gupStop(b) {
 /** The colony + 1 one of whose armed warbots stands within GUP.jam tiles of Great Uplink b's square, jamming it; or 0. */
 function gupJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= GUP.jam) return u.owner + 1;
   }
   return 0;
@@ -34324,7 +34382,7 @@ function mandatePay(b, dt) {
 /** The colony + 1 one of whose armed warbots (a foe of b's owner) stands within MANDATE.jam tiles of Mandate Array b; or 0. */
 function mandateJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return u.owner + 1;
   }
   return 0;
@@ -34332,7 +34390,7 @@ function mandateJammer(b) {
 /** Does a held person's colony t have an armed robot of its own within MANDATE.jam tiles of Mandate Array b (slipping it)? */
 function mandateSlipping(b, t) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return true;
   }
   return false;

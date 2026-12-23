@@ -3154,7 +3154,7 @@ body.replaying #watch-card { display: none !important; }
 /* the dossier: the other drawer. Two plates, the three orders a row each, the milestone; the four small emblems turn its pages */
 .cgs-deck .cgs-dos { max-height: calc(100vh - var(--u) * 92 - 24px); padding-block: calc(var(--u) * 14); color: #dcecf2; }
 /* (as tall for every callsign, so the emblems stay under the pointer as you turn from one to the next) */
-.cgs-wide .cgs-dos:not([hidden]) { box-sizing: border-box; display: flex; flex-direction: column; min-height: min(calc(100vh - var(--u) * 92 - 24px), max(576px, calc(var(--u) * 628))); } .cgs-wide .cgs-dos > * { flex: none; } .cgs-wide .cgs-dos .cgs-mile { margin-top: auto; }
+.cgs-wide .cgs-dos:not([hidden]) { box-sizing: border-box; display: flex; flex-direction: column; min-height: min(calc(100vh - var(--u) * 92 - 24px), max(576px, calc(var(--u) * 668))); } .cgs-wide .cgs-dos > * { flex: none; } .cgs-wide .cgs-dos .cgs-mile { margin-top: auto; }
 .cgs-dos > header { gap: calc(var(--u) * 14); margin: 0 0 calc(var(--u) * 10); } .cgs-dos > header h3 { display: flex; flex-direction: column; gap: 6px; font-size: max(17px, calc(var(--u) * 24)); letter-spacing: 0.05em; } .cgs-dos > header h3 small { font: 500 max(14px, calc(var(--u) * 16.5))/1.2 var(--cg-disp); letter-spacing: 0; text-transform: none; color: #dcecf2; }
 .cgs-minis { display: flex; gap: calc(var(--u) * 6); margin-left: auto; }
 .cgs-mini { width: max(36px, calc(var(--u) * 44)); height: max(36px, calc(var(--u) * 44)); padding: 3px; background: none; border: 1px solid transparent; border-bottom: 2px solid color-mix(in srgb, var(--c) 40%, transparent); cursor: pointer; }
@@ -3168,6 +3168,7 @@ body.replaying #watch-card { display: none !important; }
 .cgs-order p { margin: calc(var(--u) * 5) 0 0; font-size: var(--fs); line-height: 1.34; text-wrap: pretty; }
 .cgs-or { font-size: var(--fxs); line-height: 1.7; color: var(--cg-mut); }
 .cgs-mile { margin: 0; padding-top: calc(var(--u) * 11); border-top: 1px solid color-mix(in srgb, var(--c) 28%, transparent); font-size: var(--fs); line-height: 1.4; } .cgs-mile b { color: var(--c); font-weight: 600; margin-right: 4px; }
+@media (max-height: 800px) { .cgs-wide .cgs-orders li { padding-block: calc(var(--u) * 6.5); } .cgs-wide .cgs-dos .cgs-mile { padding-top: calc(var(--u) * 8); line-height: 1.32; } }
 .cgs-deck .cgs-who { position: relative; padding: 0; } .cgs-who::after, .cgs-diff::after { content: ''; position: absolute; inset: -1px; z-index: 3; background: rgba(2, 5, 10, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.2s; } .cgs-deck.adv .cgs-who::after, .cgs-deck.adv .cgs-diff::after { opacity: 1; }
 
 /* the Campaigns screen: a card a campaign, the last one played the large one */
@@ -3274,6 +3275,13 @@ body.replaying #watch-card { display: none !important; }
 .cg-bar-time { padding: 5px 10px; border-radius: 10px; background: rgba(16, 19, 28, 0.86); border: 1px solid rgba(255, 196, 87, 0.5); color: #ffd9a8; font-weight: 800; font-variant-numeric: tabular-nums; }
 #cg-bar-cards { display: flex; flex-wrap: wrap; gap: 6px; }
 .cg-card-b { background: rgba(40, 30, 60, 0.92); border-color: rgba(200, 160, 255, 0.55); }
+/* (your callsign's own unit: its button beside the cards, and its block on the Bot Foundry's panel: js/contingency-units-ui.js) */
+#hud #cg-bar .btn.cg-card-b { background: rgba(40, 30, 60, 0.92); }
+#hud #cg-bar .btn.cg-unit-b { background: rgba(10, 14, 20, 0.9); border-color: color-mix(in srgb, var(--c) 60%, transparent); color: #eef3f7; font-variant-numeric: tabular-nums; }
+.cg-unit-b b { color: var(--c); }
+.cg-unit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 6px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 8px; }
+.cg-unit b { display: block; color: var(--c); font-size: 16px; }
+.cg-unit small { display: block; font-size: 13px; }
 .cg-aim { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
 .cg-aim-x { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 2px dashed #ffdc78; border-radius: 50%; box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.08); }
 .cg-aim-x::before, .cg-aim-x::after { content: ''; position: absolute; background: #ffdc78; left: 50%; top: 50%; }

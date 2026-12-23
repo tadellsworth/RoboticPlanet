@@ -4379,6 +4379,7 @@ function richRes(t) {
  * map to settle at your own pace). opts.difficulty applies to versus only.
  */
 function newGame(opts) {
+  DANGER.on = true; // (a new game being laid out: dangerMap in js/sim.js)
   // A co-op scenario (opts.scen: { id }, see js/scenarios.js): its own map, players, rival and rules, whatever else the options say.
   if (opts.scen && typeof scenOpts === 'function') opts = scenOpts(opts);
   // Horde (opts.horde: { level, goal }, see HORDE): a Colony game on Long haul against the waves from the Maw.
@@ -4587,6 +4588,7 @@ function newGame(opts) {
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
   if (tip && L0) postMsg(ME, tip, L0.x, L0.y, 'info');
+  DANGER.on = false;
   return S;
 }
 
@@ -7482,6 +7484,7 @@ function taskRefs(task, id) {
 
 function killBot(bot, quiet) {
   if (bot.dead) return;
+  if (S.contingency && !quiet && typeof contFell === 'function') contFell(bot); // (into a Crucible near by: js/contingency-units.js)
   // A warbot carrying loot drops its crate where it falls (anyone's warbots can pick it up).
   if (bot.loot && typeof addLoot === 'function' && inMap(Math.floor(bot.x), Math.floor(bot.y))) { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
   // A Crawler wrecked on the move spills the goods it was carrying. (A plane's load is lost with it.)
@@ -8076,6 +8079,8 @@ function checkSave(o) {
     if ((C.cs != null && !ints(C.cs, 0, 3)) || (C.convoy != null && !ints(C.convoy, 0, 2))) bad(); // (the factions: each seat's callsign, sealed orders, relay convoy)
     if (C.ord != null && !(Array.isArray(C.ord) && C.ord.length <= n && C.ord.every((a) => Array.isArray(a) && a.length <= 3 && a.every((k) => typeof k === 'string' && /^[a-z]{2,12}$/.test(k))))) bad();
     if (C.twin != null && ![0, 1].includes(C.twin)) bad();
+    if (C.sp != null && !(Array.isArray(C.sp) && C.sp.length <= n && C.sp.every((a) => ints(a, 0, 1e6, 4) && a.length === 4))) bad(); // (the special units: js/contingency-units.js)
+    if (C.calls != null && !(Array.isArray(C.calls) && C.calls.length <= 99 && C.calls.every((c) => Array.isArray(c) && c.length === 5 && c.every(Number.isFinite) && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < n && Number.isInteger(c[4]) && c[4] > 0 && c[4] <= 128))) bad();
     if (C.waves != null && !(ints(C.waves, 0, 128) && Number.isInteger(C.waveN) && C.waveN >= 0 && C.waveN <= 4)) bad();
   }
   const owner = (p) => p === -1 || (Number.isInteger(p) && !!o.players[p]);
@@ -8281,6 +8286,9 @@ function checkSave(o) {
     }
     if (u.task?.type === 'gpark' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H)) bad();
     if (u.stunT != null && !Number.isFinite(u.stunT)) bad();
+    // (js/contingency-units.js: a special unit's clocks, a robot knocked over by a jet)
+    if (u.sp != null && !(obj(u.sp) && Object.values(u.sp).every(Number.isFinite))) bad();
+    if (u.toss != null && !(Array.isArray(u.toss) && u.toss.length === 5 && u.toss.every(Number.isFinite))) bad();
     if (u.ammoCr != null && !(Number.isInteger(u.ammoCr) && u.ammoCr >= 0 && u.ammoCr < botAmmoShots(u.type))) bad(); // (the spare shots of a part-used Ammo: reloadAmmo)
     if (u.deepGuard != null && u.deepGuard !== true) bad(); // (one of the Deep's own defenders: DEEP_SURGES)
     // A creature fighting an armed robot (its id, until when) or falling back from one (how often tonight): murmurThreat.
