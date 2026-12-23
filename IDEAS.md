@@ -1849,10 +1849,19 @@ README "Territories", with no winner at the 60-minute cap since rivals grow outw
 Custom screen: a first version is built (Dec 22 2026, README "Ithaca I and the Global War"), for the owner to try before any new art. To say after playing
 it: does a game last as long as it should; are the seas the right width (`STRAIT in tools/atlas/world_table.py`); is the ice worth having as
 territory (long, poor, hard to guard); is the west too well off: over the isthmus at Tallpine
-it can walk to 16 territories, so it can win without a ship, and the east to 8 (a wall of crags across it, to tunnel through, would even that). Proposed for it, none built:
-- **Long games between even sides:** of seven games of rivals against each other (hard, an hour each, one let run on) three had a winner: by capture at 25 and 28
-  minutes, by territories at 85. The others stood at 8 to 13 each after the hour, some of the middle still nobody's. Fewer than 15, a shorter clock, or a
-  middle worth more?
+it can walk to 16 territories, so it can win without a ship, and the east to 8 (a wall of crags across it, to tunnel through, would even that).
+
+Decided (the owner, Dec 23 2026): **long games are fine** (most of theirs run over an hour), so 15 of 25 territories for 10 minutes stays. Only a stalemate
+nobody can break would be worth fixing. What rivals did against each other on it, on Hard:
+- With the rules as they shipped, two games, no winner in either: 11 to 8 after 60 minutes (seed 5, night and storms on too), 12 to 11 after 90 (seed 7). Both were
+  still being fought: in the first one army fell from 52 to 23 in three minutes near the end; in the second each side lost 25 to 57 robots in each of the last two
+  stretches of ten minutes. But the map hardly moved: after minute 35 nothing changed hands in the first and three territories did in the second, where the Delta
+  and Lantern Reef stayed nobody's to the end.
+- With a slightly older rival, six games: three had a winner (by capture at 25 and 28 minutes, by territories at 85), three had none after 60 (8 to 11, 11 to 8,
+  6 to 13). The last was changing hands to the end. The first had one change after minute 22. The second is the one to watch: none after
+  minute 30, though one side grew to 65 warbots against 8 to 19. Not looked into yet.
+
+Proposed for it, none built:
 - **What each region is good for** (a bonus for whoever holds all of one, small and told on its territories' panels): the Rust, Ore
   Mines a tenth faster; Greenreach, Stalks grow a tenth faster; Emberwood, robots mend a little faster under its trees; the
   Long Grass, Trade Posts pay a tenth more; Blackwater, Oil Rigs a tenth faster; the Cinderlands, Smelters use less power; Steamwells,
@@ -1871,10 +1880,12 @@ it can walk to 16 territories, so it can win without a ship, and the east to 8 (
   and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
-**Night sweeping east to west** and **regional storms** are built (Dec 22 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
-and the Global War button turns both on). Open there: whether the last base to get dark on a wide map has it easier; a storm that carries lightning to
-towers; sound panned to a storm's side. Next, in order: three and four colonies, and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets. Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
+**Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
+and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
+came out even). Next, in order: ships and aircraft crossing the map's edge,
+and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
+Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 
