@@ -338,6 +338,19 @@ how goods move.
   to the Murmur (`contTorch` in `torchFire`). In a battle against the Murmur alone the top bar's clock reads the time to
   dawn and the nests left, or the Deep's mound (`contTopLine`).
   On the battle's end the cards played leave the run's hand, and a battle-card one unplayed goes back.
+  **Each callsign's own unit** (`js/contingency-units.js`, the rules; `js/contingency-units-ui.js`, drawing and panels;
+  CONTINGENCY.md, Special units): four army robots with `special: true` in `BOTS` (`quartermaster`, `crucible`,
+  `rainmaker`, `landbeacon`), their numbers in `CONT_UNITS`, how many in `CONT_UNIT`. `botBanned` asks `contMayBuild`, so
+  a Foundry makes one only for its callsign in a Contingency battle (`contUnitWhy`: two a battle, one at a time);
+  `contUnitsTick`, once a second from `contBattleCheck`, drops an order that can't be met and has the computers order
+  theirs (`contAiUnit`). `warbotAct` hands one to `contUnitAct`: it keeps behind the band on its order, or the
+  thickest one out (`contUnitBand`, `contUnitSpot`). The hooks elsewhere are a line each: `damageBot` (`contArmor`),
+  `killBot` (`contFell`), `simStep` (`contTossed`), `spawnFromFoundry` (`contBuilt`), `hashState`. State: `u.sp`, `u.toss`
+  (a robot knocked over), `S.contingency.sp` (`CSP`: built, melted, cast, calls) and `.calls` (landings on their way), all
+  made when first needed, so older battles load. None rides in a Troop Carrier or a train, fits in a garrison, or counts
+  among the survivors. On screen: `drawSpecial`, `drawTossed`, `drawSpecialGround`, `drawSpecialAir`, the Foundry's block
+  (`contUnitBlock`), the button beside the cards (`contUnitBar`). Tests: `node tools/contingency-units-test.js` (the
+  rules; `sides`: whole battles between computers) and `node tools/contingency-units-e2e.js` (in a browser).
   **Ironman** (`run.opts.ironman`, carried into the match as `S.contingency.ironman`; `contIronman`, `contIronmanSave`):
   the battle keeps only the autosave for Continue: `checkpointTick` writes no restore points, `showCheckpoints` offers
   none and `restoreCheckpoint` refuses one, `canSaveSlot` and `cloudCanSave` say no, File and Slots are hidden in the
@@ -8009,6 +8022,10 @@ tools/contingency-mp-test.js Contingency with several people on one globe: the r
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in
                           another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
+tools/contingency-units-test.js each callsign's own unit in Contingency battles: who builds which, what each does, what stops it,
+                          saves (rules); whole battles between two computers with and without it (sides) (Node)
+tools/contingency-units-e2e.js the same on screen: the Foundry's block, the button beside the cards, the panel, all four drawn
+                          by day and by night (browser)
 tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, a picture from elsewhere or absurd counts
                            can't run, load or hang in a guest's page (`netTame` in js/net.js; needs no server)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page

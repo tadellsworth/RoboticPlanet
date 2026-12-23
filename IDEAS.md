@@ -83,6 +83,7 @@ One line each; the section named holds the detail.
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
 - Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone. (Chat in the room, on the globe and in its battles: built Dec 23 2026.)
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
+- Contingency's special units (CONTINGENCY.md, *Special units*; built Dec 23 2026), left: the losing looks (two a unit, in the scenes in `renderer/b/rob_*.js`) as skins.
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -1479,7 +1480,7 @@ In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the 
 Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
 Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
-- A signature unit only one faction can build, if the owner wants one.
+- **Built Dec 23 2026: a unit only one callsign can build**, one each (CONTINGENCY.md, *Special units*).
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).
 - **Built Dec 23 2026: rivals that react to the orders you open** (their picks, truce terms, the Warden's walls, Contract Crews,

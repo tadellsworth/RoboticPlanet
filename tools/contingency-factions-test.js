@@ -23,7 +23,7 @@ const mk = (files) => {
   return c;
 };
 const RULES = ['util', 'defs', 'contingency-atlas', 'contingency-orders', 'contingency'];
-const GAME = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'contingency-atlas', 'contingency-orders', 'contingency', 'contingency-battle'];
+const GAME = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'contingency-atlas', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'];
 const icons = new Set([...read('contingency-orders-ui').matchAll(/^ {2}(\w+): '</gm)].map((m) => m[1]));
 
 function rules() {

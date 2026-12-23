@@ -57,6 +57,40 @@ callsign wins 24 to 27% of campaigns, and the two orders of a pair are within ab
 | VIRIDIAN | Bio Farms and Agribots work 20% faster | **Reseed:** a territory loses all its Murmur and grows +1 income for 3 turns |
 | TYRIAN | Trade Posts give 20% better rates | **Ledger Credit:** buy any card at half price this turn |
 
+### Special units (built Dec 23 2026; the owner approved the four, picked their looks, and set what they are worth)
+
+In a battle each callsign's Bot Foundries can build one army unit no other callsign has. The rules are in
+`js/contingency-units.js`, every number in `CONT_UNITS`. **The owner's target:** each worth about five more warbots, "a good
+unit but not overpowered".
+
+| Callsign | Unit | What it does | What stops it |
+| --- | --- | --- | --- |
+| COBALT | **Quartermaster** | Its side's army robots within 4 tiles have Ammo and charge, fire a third faster and take a third less damage. It lays road as it goes (free, never on a rival's land) | 50 health, no gun: shoot the truck |
+| VERMILION | **Crucible** | Every 2 enemy colony robots destroyed within 5 tiles become a warbot, poured in 2 s, up to 8 a battle | Fight more than 5 tiles off. The Murmur don't melt |
+| VIRIDIAN | **Rainmaker** | A jet every 1.4 s, 4.5 tiles: up to 6 robots thrown 1.5 tiles back and down (1.7 s, and as long again too wet to shoot), or a gun silenced while it's soaked and 3 s after. No damage | A Bulwark always stands firm, and with its shield up so do the robots within 1.2 tiles of it; the Murmur's Brutes, Sappers and Harrows |
+| TYRIAN | **Landing Beacon** | The kit's waves land where it stands, and 4 more warbots at 20 s and each minute after, three times a battle; 10 s of warning, a column of light; never within 8 tiles of an enemy Command Base | Hunt it down (30 health): with it lost they land at the base |
+
+- **Two a battle, one at a time;** 5 rounds of parts each. The totals (warbots poured, calls made) are the battle's, not
+  the unit's.
+- **It looks after itself.** With no order it keeps behind the thickest band out on one; ordered with others, behind
+  those; sent alone to open ground, it goes there and stays. Ordered into a garrison it waits outside until it's sent on; called
+  home with the whole army, it goes out with it again. Sent alone to attack, it drops the order. It takes and holds nothing (`botHolds`), and an Army Group's commander with nobody else left lets it go.
+- **Everyone is told** when one comes out, with what to do about it.
+- **The computers** build theirs once a battle is 2:30 old and they have 5 warbots, and order up to 2 Bulwarks when
+  the other side has a Rainmaker (`CONT_AI_UNIT`). In auto-resolve they count for nothing: every side has one.
+- **Measured** (24 fights each, both ways round: two equal bands in the open with more landing at 1 and 2 minutes; and an attack on a
+  fortified base), as how many more warbots would do as well:
+
+  | | In the open | Against a base |
+  | --- | --- | --- |
+  | Quartermaster | 4 | 3 |
+  | Crucible | 3 to 4 | 2 |
+  | Rainmaker | 4 (2 when the foe brings two Bulwarks) | 4 |
+  | Landing Beacon | 4 to 5 | 3 |
+
+  A little under the target for one; a side can build a second.
+- VIRIDIAN's first idea, the Scarecrow (a decoy), was turned down by the owner; the Rainmaker took its place.
+
 ## The globe
 
 **The map is LORE.md's atlas (approved Nov 21; drawn anew Dec 22, the rules unchanged).** The territories, their land borders and the sea crossings are in
