@@ -220,16 +220,21 @@ function ugShapes() {
 function ugPaint(ctx, i0, j0, i1, j1) {
   const V = ugShapes(), W = S.W;
   if (!V.at) { ugPaintAs(ctx, i0, j0, i1, j1, ugMain(), ugMain().deep); return; }
-  // (caves of more than one look: the rock in each in turn, inside its outline)
+  // (caves of more than one look: the rock in each in turn, inside its outline. Each after the first is painted on a sheet of its
+  // own and laid down once: painted straight in, layer on layer along the outline's soft edge left a thin bright line)
   const got = new Set();
   for (let j = Math.max(0, j0 - 2); j <= Math.min(S.ug.rows - 1, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(W - 1, i1 + 2); i++) got.add(V.at[j * W + i]);
   const l = [...got].sort((a, b) => a - b);
   if (!l.length) l.push(0);
   l.forEach((v, n) => {
-    ctx.save();
-    if (n) { ctx.scale(TP, TP); ctx.clip(V.areas[v]); ctx.scale(1 / TP, 1 / TP); }
-    ugPaintAs(ctx, i0, j0, i1, j1, V.looks[v], UG_DEEP);
-    ctx.restore();
+    if (!n) { ctx.save(); ugPaintAs(ctx, i0, j0, i1, j1, V.looks[v], UG_DEEP); ctx.restore(); return; }
+    const m = ctx.getTransform(), x = Math.floor(m.a * i0 * TP + m.e), y = Math.floor(m.d * j0 * TP + m.f), w = Math.ceil(m.a * (i1 + 1) * TP + m.e) - x, h = Math.ceil(m.d * (j1 + 1) * TP + m.f) - y;
+    const C = R.ugSheet || (R.ugSheet = document.createElement('canvas'));
+    if (C.width < w || C.height < h) { C.width = Math.max(C.width, w); C.height = Math.max(C.height, h); }
+    const s = C.getContext('2d');
+    s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, w, h); s.setTransform(m.a, 0, 0, m.d, m.e - x, m.f - y); s.hdScale = ctx.hdScale;
+    s.save(); ugPaintAs(s, i0, j0, i1, j1, V.looks[v], UG_DEEP); s.restore();
+    ctx.save(); ctx.scale(TP, TP); ctx.clip(V.areas[v]); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(C, 0, 0, w, h, x, y, w, h); ctx.restore();
   });
 }
 /** ugPaint, all of it in look L; `deep`: the dark far into the rock. */
