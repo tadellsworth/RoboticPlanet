@@ -360,16 +360,19 @@ function contTruceAnswer(run, rival, s, price) {
   const R = run.sides[rival], d = R.doctrine, P = PERSONALITIES[d];
   if (run.sides[s].trustUntil > run.turn) return { yes: false, line: 'Truce breach on record. Request denied.' };
   if (contTruce(run, rival, s) || contAllies(run, rival).includes(s)) return { yes: false, line: 'A truce is already in force.' };
+  if (run.sides[s].streak >= 1 || R.streak >= 1) return { yes: false, line: `${R.streak >= 1 ? 'We are' : 'You are'} transmitting. No truce until it is settled.` }; // (it would end at once: contTruceNotice)
+  const heard = (...k) => k.find((x) => contHeard(run, s, x)); // (what side s has opened, once everyone has read of it: CONT_ANSWER)
   if (d === 'rusher') return { yes: false, line: 'Arrival in one day. No delay authorised.' };
   if (d === 'balanced') {
-    const yes = contStrength(run, s) >= contStrength(run, rival) * 1.25 || run.meter >= 50;
-    return { yes, line: yes ? 'Accord clause 4: parties shall settle disputes by arbitration. A truce is logged.' : 'The tribunal finds no grounds for a truce at this time.' };
+    const clears = heard('garden', 'firebreak'), yes = contStrength(run, s) >= contStrength(run, rival) * 1.25 || run.meter >= (clears ? 30 : 50);
+    return { yes, line: yes && clears ? `${CONT_ORDERS[clears].name} serves the settlement clause. A truce is logged.` : yes ? 'Accord clause 4: parties shall settle disputes by arbitration. A truce is logged.' : 'The tribunal finds no grounds for a truce at this time.' };
   }
   if (d === 'turtle') {
-    const home = R.home, yes = !(home >= 0 && CONT_MAP.links[home].some((L) => run.t[L.to].owner === s));
-    return { yes, line: yes ? `Line held. Truce accepted. Day ${contWardenDay(run)}.` : 'You stand at our gate. No truce.' };
+    const home = R.home, at = (t) => CONT_MAP.links[t].some((L) => run.t[L.to].owner === s), gate = home >= 0 && at(home);
+    const near = !gate && home >= 0 && !!heard('siege') && CONT_MAP.links[home].some((L) => at(L.to)); // (Siege Doctrine: two borders off is too near)
+    return { yes: !gate && !near, line: gate ? 'You stand at our gate. No truce.' : near ? 'Siege Doctrine, two borders from our gate. No truce.' : `Line held. Truce accepted. Day ${contWardenDay(run)}.` };
   }
-  if (d === 'tycoon') { const ask = 6; return { yes: price >= ask, price: ask, line: price >= ask ? 'A sound investment. Terms accepted.' : `Peace has a price. ${ask} Reserve.` }; }
+  if (d === 'tycoon') { const good = heard(...CONT_ANSWER.pays), ask = good ? CONT_ANSWER.askLess : 6; return { yes: price >= ask, price: ask, line: price >= ask ? (good ? `${CONT_ORDERS[good].name}: a sound neighbour. Terms accepted.` : 'A sound investment. Terms accepted.') : `Peace has a price. ${ask} Reserve.` }; }
   if (d === 'raider') { const ask = 4; return { yes: price >= ask, price: ask, fickle: true, line: price >= ask ? 'Payment received. We\'ll stay off your roads. For now.' : `Truces cost ${ask}. Everything costs something.` }; }
   return { yes: false, line: '' };
 }
@@ -424,6 +427,23 @@ function contBreakTruce(run, s, rival) {
   return true;
 }
 
+/**
+ * With an Uplink win near, an ordinary truce ends, so that nobody wins behind one: with a year's notice as either side
+ * (or its team) starts transmitting, or at once where the next year could win it: TYRIAN with its second order still to
+ * pick may yet open Pathfinder Codes. (The Truce Broker's stands. Alliances: contYearEnd.)
+ */
+function contTruceNotice(run) {
+  const years = (s) => (contIsCs(run, s, 3) && !run.opts.short && !contFile(run, s).p[1] ? CONT_FX.codeYears : contUplinkYears(run, s));
+  for (const x of run.truces.slice()) {
+    if (x.firm || !run.sides[x.a].alive || !run.sides[x.b].alive) continue;
+    const left = Math.min(...[x.a, x.b].flatMap((s) => contTeam(run, s)).map((s) => (run.sides[s].streak >= 1 ? years(s) - run.sides[s].streak : Infinity)));
+    if (left === Infinity || (x.notice && left > 1)) continue;
+    const r = (run.mp ? run.sides[x.a].human : x.a === 0) ? x.b : x.a, other = r === x.a ? x.b : x.a, w = contTurnWord(run);
+    if (left > 1) { x.notice = true; x.left = Math.min(x.left, contPace(run).years); } else run.truces.splice(run.truces.indexOf(x), 1);
+    contDealLog(run, other, r, (n) => (left > 1 ? `Truce with ${n}: notice served, as an Uplink win is near. It ends next ${w}.` : `Truce with ${n} ended: an Uplink win could be a ${w} away.`), true);
+  }
+}
+
 /* ------------------------------------------------------------------ the turn */
 
 /** Income, truce offers: the start of a year (phase plan). */
@@ -443,7 +463,7 @@ function contBeginTurn(run) {
   // a rival may offer you a truce (the Steward, when you're clearly stronger or the Murmur meter is high)
   for (const s of run.mp ? contPeople(run) : [0]) if (run.sides[s].alive && run.sides[s].trustUntil <= run.turn) for (let r = 0; r < 4; r++) {
     const R = run.sides[r];
-    if (r === s || R.human || !R.alive || R.doctrine !== 'balanced' || contTruce(run, s, r) || contAllies(run, s).includes(r)) continue;
+    if (r === s || R.human || !R.alive || R.doctrine !== 'balanced' || contTruce(run, s, r) || contAllies(run, s).includes(r) || run.sides[s].streak || R.streak) continue; // (nor with an Uplink win near: contTruceNotice)
     if (contStrength(run, s) >= contStrength(run, r) * 1.4 || run.meter >= 60) run.offers.push({ kind: 'truce', from: r, to: s, line: 'Accord clause 4: parties shall settle disputes by arbitration. We propose a truce of ' + (run.opts.short ? 'six' : 'five') + ' years.' });
   }
   // the AI answers its own offers when the computer plays your side
@@ -1017,7 +1037,8 @@ function contYearEnd(run) {
       run.truces.splice(run.truces.indexOf(x), 1);
       const other = r === x.a ? x.b : x.a;
       const free = run.mp ? !run.mp.teams && !run.sides[r].human && !contAllies(run, r).length && !contAllies(run, other).length : !run.alliance;
-      if (free && !x.firm && run.sides[r].doctrine !== 'raider') {
+      const near = [r, other].some((s) => contUplinksToward(run, s) >= CONT.uplinksToWin); // (an Uplink win near: as with contTruceNotice, no alliance to hide behind)
+      if (free && !x.firm && !x.notice && !near && run.sides[r].doctrine !== 'raider') {
         const O = { kind: 'alliance', from: r, to: other, line: `Truce kept ${run.opts.short ? 'six' : 'five'} years. We propose an alliance for the duration.` };
         if (run.mp) { if (contHere(run, other)) run.carry.push(O); } else run.pendingAlliance = O;
       } else contDealLog(run, other, r, (n) => `Truce with ${n} lapsed.`);
@@ -1042,7 +1063,7 @@ function contYearEnd(run) {
     const held = contHeld(run, s).length, gs = contGroups(run, s).length;
     run.stats.peak[s] = Math.max(run.stats.peak[s], held);
     if (!held && !gs && run.mp && S.human) continue; // (a person's: below)
-    if (!held && !gs) { S.alive = false; S.out = run.turn; contLogAll(run, `${contSideName(run, s)}: carrier signal lost. “${contPick(run, PERSONALITIES[S.doctrine || 'balanced'].voice.surrender)}”`, true); }
+    if (!held && !gs) { S.alive = false; S.out = run.turn; contLogAll(run, `${contSideName(run, s)}: carrier signal lost. “${contVoice(run, s, 'surrender')}”`, true); }
   }
   for (const s of run.mp ? contPeople(run) : [0]) if (run.sides[s].alive && !contGroups(run, s).length && (run.sides[s].reserve < contGroupCost(run, s) || !contHeld(run, s).length)) {
     run.sides[s].alive = false; run.sides[s].out = run.turn;
@@ -1055,6 +1076,7 @@ function contYearEnd(run) {
     contDealLog(run, run.mp ? A.a : 0, run.mp ? A.b : 0, () => `Alliance notice served: an Uplink win is near. The alliance ends next ${contTurnWord(run)}.`, true);
   }
   contCheckWin(run);
+  if (!run.over) contTruceNotice(run);
   if (!run.over && run.pendingAlliance) { run.carryOffer = run.pendingAlliance; }
   if (!run.mp) run.pendingAlliance = null;
   contReport(run);
@@ -1183,7 +1205,7 @@ function contReportFor(run, me) {
   const forecast = ours.filter((L) => /^Forecast:/.test(L.line));
   lines.push(`Arrival clock: T+${run.turn}. Year report.`);
   if (run.event) lines.push(contByTurn(run, CONT_EVENTS[run.event].now));
-  const who = (L) => (L.s !== me && L.s >= 0 && L.s < 4 ? contSideName(run, L.s) + ': ' : ''), say = (L) => who(L) + (L.s !== me && L.heard ? L.heard : L.line);
+  const who = (L) => (L.s !== me && L.s >= 0 && L.s < 4 ? contSideName(run, L.s) + ': ' : ''), say = (L) => who(L) + contWhose(run, L.s !== me && L.heard ? L.heard : L.line, me, !!who(L));
   const own = ours.filter((L) => !forecast.includes(L));
   if (own.length) { lines.push('§ Our lines'); for (const L of own) lines.push(say(L)); }
   if (heard.length) { lines.push('§ Long-range listening'); for (const L of heard) lines.push(say(L)); }
@@ -1256,8 +1278,8 @@ const CONT_AI = {
   tycoon:   { attack: 0.55, uplink: 1.2, murmur: 1.0, fortTo: 2, keepHome: true, refits: ['foundry', 'research', 'heavy'], cards: 1, city: true },
 };
 
-/** How much territory t is worth to side s (its income, and what it stands for). */
-function contValue(run, s, t, A) {
+/** How much territory t is worth to side s (its income, and what it stands for; `prey`: and what its owner's orders draw from it, contOrderLoss). */
+function contValue(run, s, t, A, prey) {
   const T = run.t[t];
   let v = 2 + (T.res ? 1 : 0) + (T.special ? 2 : 0) - T.murmur * 0.5;
   if (T.uplink) v += 3 * A.uplink * (run.window || run.turn > 20 ? 1.6 : 1);
@@ -1267,6 +1289,7 @@ function contValue(run, s, t, A) {
   if (T.mega) v += 2;
   // stop a leader: its Uplinks are worth more to everyone else
   if (T.owner >= 0 && T.owner !== s && run.sides[T.owner].streak >= 1 && T.uplink) v += 6 * run.sides[T.owner].streak;
+  if (prey) v += prey(t);
   return v;
 }
 
@@ -1276,11 +1299,17 @@ function contAiPlan(run, s) {
   if (!held.length && !contGroups(run, s).length) return;
   contAiOrders(run, s); // (its sealed orders: a pick still waiting, and the ones it calls)
   const threat = (t) => CONT_MAP.links[t].some((L) => L.kind !== 'below' && run.groups.some((g) => g.at === L.to && !contFriends(run, s, g.side)));
+  // what it makes of the others' orders (CONT_ANSWER): the ground they pay from, and the crews they can call in
+  const share = CONT_ANSWER.prey[S.doctrine] || 0, worth = new Map();
+  const prize = share ? (t) => { if (!worth.has(t)) worth.set(t, contFriends(run, s, run.t[t].owner) ? 0 : share * Math.min(CONT_ANSWER.most, contOrderLoss(run, s, t).n)); return worth.get(t); } : null;
+  const value = (t) => contValue(run, s, t, A, prize), wary = CONT_ANSWER.ear[S.doctrine] > 0, against = (g, t, with_) => contOddsAgainst(run, s, g, t, with_, wary);
+  const usual = (t) => (t === S.home || run.t[t].uplink ? A.fortTo : Math.min(A.fortTo, threat(t) ? A.fortTo - 1 : 0));
   // spend: groups first (the Warden fortifies first), then fortifications, refits and cards
   const fortify = () => {
-    const want = held.filter((t) => run.t[t].fort < (t === S.home || run.t[t].uplink ? A.fortTo : Math.min(A.fortTo, threat(t) ? A.fortTo - 1 : 0)))
+    const want = held.filter((t) => run.t[t].fort < usual(t))
       .sort((a, b) => (b === S.home) - (a === S.home) || run.t[b].uplink - run.t[a].uplink || a - b);
     for (const t of want) { if (S.reserve < contFortCost(run, s) + (S.doctrine === 'turtle' ? 0 : 4)) break; contFortify(run, s, t); }
+    contWardenWalls(run, s, usual, A.fortTo);
   };
   if (S.doctrine === 'turtle') fortify();
   while (contCanBuyGroup(run, s)) {
@@ -1318,6 +1347,7 @@ function contAiPlan(run, s) {
   const prey = contPrey(run, s), hunt = A.hunt ? contDistances(contHeld(run, prey).length ? contHeld(run, prey) : [run.sides[prey].home]) : null;
   const keeper = A.keepHome && threat(S.home) && run.t[S.home].fort < 3 ? gs.find((g) => g.at === S.home) : null;
   const used = new Set(keeper ? [keeper.id] : []);
+  let lured = -1, shy = -1;
   // joint attacks first: where two or more groups can reach the same enemy ground, they go in together
   const reach = new Map();
   for (const g of gs) {
@@ -1329,27 +1359,29 @@ function contAiPlan(run, s) {
     }
   }
   const joint = [...reach.entries()].filter(([, l]) => l.length > 1)
-    .map(([t, l]) => ({ t, l, odds: contOddsAgainst(run, s, l[0], t, l.slice(1).map((g) => g.id)) }))
-    .sort((a, b) => contValue(run, s, b.t, A) * b.odds - contValue(run, s, a.t, A) * a.odds || a.t - b.t);
+    .map(([t, l]) => ({ t, l, odds: against(l[0], t, l.slice(1).map((g) => g.id)) }))
+    .sort((a, b) => value(b.t) * b.odds - value(a.t) * a.odds || a.t - b.t);
   for (const J of joint) {
     const l = J.l.filter((g) => !used.has(g.id));
     if (l.length < 2) continue;
-    const odds = contOddsAgainst(run, s, l[0], J.t, l.slice(1).map((g) => g.id));
+    const odds = against(l[0], J.t, l.slice(1).map((g) => g.id));
     const stop = run.t[J.t].owner === leader && run.t[J.t].uplink;
-    if (odds < (stop ? 0.3 : A.attack) || Math.max(...l.map((g) => contOddsAgainst(run, s, g, J.t))) >= A.attack) continue;
+    if (odds < (stop ? 0.3 : A.attack) || Math.max(...l.map((g) => against(g, J.t))) >= A.attack) continue;
     for (const g of l) if (contOrder(run, g.id, [J.t])) { used.add(g.id); taken.set(J.t, [...(taken.get(J.t) || []), g.id]); }
   }
   for (const g of gs) {
     if (used.has(g.id)) continue;
     const opts = [...contRoutes(run, g.id)].map(([to, R]) => ({ to, path: R.path, cost: R.cost })).filter((m) => m.cost <= S.reserve); // (COBALT's longer moves with them)
     let best = null, bestV = 0;
+    // where it would go had it not heard of the Contract Crews, and had it not heard what the ground pays (for the report)
+    const calm = { t: -1, v: 0 }, plain = { t: -1, v: 0 }, note = (o, t, v) => { if (v > o.v) { o.t = t; o.v = v; } };
     // staying: worth it where a threat is near, or to clear the Murmur under you
     const here = run.t[g.at];
-    let stay = (threat(g.at) ? contValue(run, s, g.at, A) * (g.at === S.home ? 1.4 : 0.8) : 0) + (here.murmur > 0 && here.owner === s ? 1.5 : 0);
+    let stay = (threat(g.at) ? value(g.at) * (g.at === S.home ? 1.4 : 0.8) : 0) + (here.murmur > 0 && here.owner === s ? 1.5 : 0);
     for (const m of opts) {
       const t = m.to, T = run.t[t];
       if (t === CONT_MAP.hollow) {
-        if (g.stars >= 3 && (S.doctrine === 'balanced' ? run.meter >= 25 : run.meter >= 55)) { const v = 12 * contOddsAgainst(run, s, g, t); if (v > bestV) { best = m.path; bestV = v; } }
+        if (g.stars >= 3 && (S.doctrine === 'balanced' ? run.meter >= 25 : run.meter >= 55)) { const v = 12 * against(g, t); if (v > bestV) { best = m.path; bestV = v; } note(calm, t, v); note(plain, t, v); }
         continue;
       }
       if (T.owner === s) {
@@ -1359,31 +1391,47 @@ function contAiPlan(run, s) {
         let v = front && !threat(g.at) && !CONT_MAP.links[g.at].some((L) => run.t[L.to].owner !== s && L.kind !== 'below') ? 1 : 0;
         if (toLeader && toLeader[t] < toLeader[g.at]) v = Math.max(v, 2.5);
         if (v > bestV) { best = m.path; bestV = v; }
+        note(calm, t, v); note(plain, t, v);
         continue;
       }
-      const odds = contOddsAgainst(run, s, g, t, taken.get(t));
-      if (T.owner < 0 && T.murmur > 0 && A.murmur === 0) { /* the Herald ignores the Murmur */ }
-      let v = contValue(run, s, t, A) * odds;
-      if (T.owner < 0 && T.murmur > 0) v *= A.murmur || 0.8;
       const stop = T.owner === leader && T.uplink;
-      if (odds < A.attack && T.owner >= 0 && !stop) v *= 0.25;
-      if (toLeader && toLeader[t] < toLeader[g.at]) v += 2;
-      if (odds < 0.45) v *= 0.3;
-      if (hunt && T.owner === prey) v *= 1.6;
-      if (hunt) v += Math.max(0, 6 - hunt[t]) * 0.3;
-      if (run.window && T.uplink) v *= 2;
-      if (m.cost) v -= m.cost * 0.6;
-      if (taken.has(t) && T.owner < 0 && T.murmur === 0) v *= 0.2; // (one walks in alone)
+      const score = (odds, worth) => {
+        let v = worth * odds;
+        if (T.owner < 0 && T.murmur > 0) v *= A.murmur || 0.8; // (the Herald ignores the Murmur)
+        if (odds < A.attack && T.owner >= 0 && !stop) v *= 0.25;
+        if (toLeader && toLeader[t] < toLeader[g.at]) v += 2;
+        if (odds < 0.45) v *= 0.3;
+        if (hunt && T.owner === prey) v *= 1.6;
+        if (hunt) v += Math.max(0, 6 - hunt[t]) * 0.3;
+        if (run.window && T.uplink) v *= 2;
+        if (m.cost) v -= m.cost * 0.6;
+        if (taken.has(t) && T.owner < 0 && T.murmur === 0) v *= 0.2; // (one walks in alone)
+        return v;
+      };
+      const odds = against(g, t, taken.get(t)), v = score(odds, value(t));
       if (v > bestV) { best = m.path; bestV = v; }
+      note(calm, t, wary && T.owner >= 0 && contHeard(run, T.owner, 'crews') ? score(contOddsAgainst(run, s, g, t, taken.get(t)), value(t)) : v);
+      note(plain, t, prize && prize(t) ? score(odds, contValue(run, s, t, A)) : v);
     }
+    const goes = best && bestV > stay ? best[best.length - 1] : -1;
+    if (calm.t !== goes && calm.v > stay && calm.t !== CONT_MAP.hollow && run.t[calm.t].owner >= 0 && run.t[calm.t].owner !== s && contHeard(run, run.t[calm.t].owner, 'crews')) shy = calm.t;
     if (bestV <= stay || !best) continue;
     // Silent Running: a second border, through our own ground
     if (best.length === 1 && S.silent === null && S.cards.includes('silent') && run.t[best[0]].owner === s) {
-      const two = contMovesFrom(run, s, best[0]).find((m) => run.t[m.to].owner >= 0 && run.t[m.to].owner !== s && contMayEnter(run, s, m.to) && contOddsAgainst(run, s, g, m.to) > 0.6);
+      const two = contMovesFrom(run, s, best[0]).find((m) => run.t[m.to].owner >= 0 && run.t[m.to].owner !== s && contMayEnter(run, s, m.to) && against(g, m.to) > 0.6);
       if (two) { contUseCard(run, s, 'silent', g.id); best = [best[0], two.to]; }
     }
-    if (contOrder(run, g.id, best)) taken.set(best[best.length - 1], [...(taken.get(best[best.length - 1]) || []), g.id]);
+    if (contOrder(run, g.id, best)) {
+      const to = best[best.length - 1];
+      taken.set(to, [...(taken.get(to) || []), g.id]);
+      if (to === goes && (to !== plain.t || plain.v <= stay) && run.t[to].owner >= 0 && prize && prize(to) > 0) lured = to;
+    }
   }
+  // said in the report, where what it heard is what changed its plan (an attack put off year after year: once)
+  if (lured >= 0) contLog(run, `Command Group sent to ${contName(lured)}, a source of income for ${contCite([{ s: run.t[lured].owner, k: contOrderLoss(run, s, lured).k }])}.`, s, true);
+  if (taken.has(shy)) shy = -1;
+  if (shy >= 0 && shy !== S.shy) contLog(run, `Attack on ${contName(shy)} put off. ${contCite([{ s: run.t[shy].owner, k: 'crews' }])} are expected there.`, s, true);
+  if (shy >= 0) S.shy = shy; else delete S.shy;
   // battle cards go into its fights automatically (contAiCards, as the battles are set)
 }
 /** Who the Herald goes after: you; with several people, the one still in it who holds the most (and has no truce with it). */
@@ -1392,14 +1440,15 @@ function contPrey(run, s) {
   const P = contPeople(run).filter((p) => run.sides[p].alive), open = P.filter((p) => !contFriends(run, s, p));
   return (open.length ? open : P.length ? P : contPeople(run)).sort((a, b) => contHeld(run, b).length - contHeld(run, a).length || a - b)[0] || 0;
 }
-/** The chance side s's group g (and any already sent there) would take territory t. */
-function contOddsAgainst(run, s, g, t, with_) {
+/** The chance side s's group g (and any already sent there) would take territory t. wary: counting the Contract Crews its holder is known to hire (the computer's plans, never what a person is shown). */
+function contOddsAgainst(run, s, g, t, with_, wary) {
   const T = run.t[t], o = T.owner;
   const b = { at: t, kind: 'assault', sides: [s], defender: -1, groups: { [s]: [g.id, ...(with_ || [])] }, cards: {} };
   if (t === CONT_MAP.hollow) { b.kind = 'hollow'; b.sides.push(CONT_MURMUR); b.defender = CONT_MURMUR; }
   else if (o >= 0) { b.sides.push(o); b.defender = o; b.groups[o] = contGroupAt(run, t, o).map((x) => x.id); if (!b.groups[o].length && !contFortOf(run, t)) return 1; }
   else if (T.murmur > 0) { b.kind = 'murmur'; b.sides.push(CONT_MURMUR); b.defender = CONT_MURMUR; }
   else return 1;
+  if (wary && o >= 0 && contHeard(run, o, 'crews')) b.crew = { [o]: CONT_ANSWER.crews[T.home === o ? 1 : 0] };
   return contOdds(run, b)[0];
 }
 /** The computer answers side s's offers (it plays your side in tests and Observer runs): yes to every truce and alliance. */
@@ -1442,6 +1491,7 @@ function contValid(run) {
   if (!['plan', 'battles', 'murmur', 'surges', 'report', 'over'].includes(run.phase)) return false;
   for (const S of run.sides) if (!S || !int(S.cs, 0, 3) || !Number.isFinite(S.reserve) || S.reserve < 0 || !Array.isArray(S.cards) || !Array.isArray(S.refits) || !contFileOk(S)) return false;
   if (run.mp != null && !contMpOk(run)) return false;
+  if (!Array.isArray(run.truces) || !run.truces.every((x) => x && int(x.a, 0, 3) && int(x.b, 0, 3) && x.a !== x.b && int(x.left, 0, CONT.maxTurns))) return false;
   for (const T of run.t) if (!T || !int(T.owner, -1, 3) || !int(T.fort, 0, 3) || !int(T.murmur, 0, 3) || (T.mega !== null && !CONT_MEGA[T.mega]) || (T.since != null && !int(T.since, 0, CONT.maxTurns + 1))) return false;
   for (const g of run.groups) if (!g || !int(g.side, 0, 3) || !int(g.at, 0, CONT_MAP.n - 1) || !int(g.stars, 1, 5)) return false;
   if (run.aims != null) {
