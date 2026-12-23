@@ -64,7 +64,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   let s = await state();
   check('a click on their line selects them and goes there', s.sel.length === 16 && await page.evaluate((c) => Math.hypot(c[0] - E2E.x - 3, c[1] - E2E.y - 3) < 6, s.cam), s);
   await page.evaluate(() => selectBots(E2E.loose.slice(0, 6), false));
-  check('6 selected: Add 6 on the card, New army and Commander at the top', JSON.stringify(await text('#agcards .ag-add')) === '["Add 6"]' && /^6 selected \| New army \| Commander$/.test((await text('.ar-head'))[0]), [await text('.ar-head'), await text('.ag-add')]);
+  check('6 selected: Add 6 on the card, New army and Assign a commander at the top', JSON.stringify(await text('#agcards .ag-add')) === '["Add 6"]' && /^6 selected \| New army \| Assign a commander$/.test((await text('.ar-head'))[0]), [await text('.ar-head'), await text('.ag-add')]);
   await page.screenshot({ path: `${out}/army-cards-2-add.png` });
   await page.click('#agcards [data-a="add"]');
   s = await state();
@@ -104,6 +104,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('the 1st defends the front there, Balanced', s.gs[0].goal === 'front' && s.gs[0].st === 1 && s.gs[0].pts === 1, s.gs[0]);
   check('no panel opens, and the card shows its commander', await page.evaluate(() => document.getElementById('sheet').hidden && R.mode === 'normal' && !!document.querySelector('.agcard[data-g="1"].cmdr .ag-face')) && /Defend a front/.test((await text('.agcard[data-g="1"] .ag-goal'))[0]), await text('.agcard[data-g="1"]'));
 
+  // Its flag is not drawn while the orders show, so it takes no click there: a robot on that spot is what a click picks.
+  const flag = await page.evaluate(() => { const g = agByN(1), r = S.rallies.find((q) => q.grp === g.id); if (!r) return null; const at = () => rallyAtTap(r.x + 0.1, r.y - 0.35), was = WM.on; WM.on = true; const shown = !!at(); WM.on = false; const hid = at() === r; WM.on = was; return { shown, hid }; });
+  check('a flag nobody can see takes no click; with the orders hidden it is drawn, and does', !!flag && !flag.shown && flag.hid, flag);
+
   // A new goal: its face, a line of one's own by clicks, one taken back, Enter; Bold.
   const line = await page.evaluate((f) => [[-1, -5], [0, 1], [1, 5]].map((d) => E2E.free(f[0] + d[0], f[1] + d[1])), front);
   await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]');
@@ -130,7 +134,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   s = await state();
   check('3: Push at a target, and one click on the building gives it', s.gs[1].goal === 'push' && await page.evaluate(() => agByN(2).ord.tb === E2E.E), s.gs[1]);
 
-  // Robots in no army, straight under a commander: Commander at the top, Push to a line, two clicks, Done.
+  // Robots in no army, straight under a commander: Assign a commander at the top, Push to a line, two clicks, Done.
   const ahead = await page.evaluate(() => { const b = getE(E2E.O), e = getE(E2E.E), l = Math.hypot(e.x - b.x, e.y - b.y), ux = (e.x - b.x) / l, uy = (e.y - b.y) / l, at = (f) => [-4, 4].map((d) => E2E.free(b.x + ux * l * f - uy * d, b.y + uy * l * f + ux * d));
     return [0.55, 0.45, 0.65, 0.35, 0.75].map(at).find((P) => !cmdFit(ME, P, 4).why) || at(0.55); }); // (ground that can be held: see cmdFit)
   await page.evaluate(() => selectBots(E2E.loose.slice(12), false));
@@ -198,7 +202,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.mouse.move(b2.x + 5, b2.y + 8); await page.mouse.down(); await page.mouse.move(b2.x - 60, b2.y + 40, { steps: 3 }); await page.mouse.move(to[0], to[1], { steps: 3 }); await page.mouse.up();
   check('a card dragged onto the map sends the army', await page.evaluate(() => agByN(3).ord.k === 'attack' && Math.hypot(agByN(3).ord.pts[0][0] - getE(E2E.E).x, agByN(3).ord.pts[0][1] - getE(E2E.E).y) < 3), await page.evaluate(() => agByN(3).ord));
   await page.evaluate(() => { const u = agMembers(agByN(1))[0]; act('command', [[u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }]); refreshAgCards(); });
-  check('an order of yours: the card says so, with Resume', /Your orders \| Commander waits \| Resume/.test((await text('.agcard[data-g="1"]'))[0]), await text('.agcard[data-g="1"]'));
+  check('an order of yours: the card says so, with Resume', /^1 \| 1st \| Your orders \|.*Commander waits \| Resume/.test((await text('.agcard[data-g="1"]'))[0]), await text('.agcard[data-g="1"]'));
   await page.click('.agcard[data-g="1"] [data-a="back"]');
   check('Resume: back under its commander', await page.evaluate(() => !agByN(1).paused && cmdOn(agByN(1))), null);
 

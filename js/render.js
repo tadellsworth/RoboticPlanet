@@ -12962,13 +12962,18 @@ function drawLoot(ctx, ox, oy, z, inView) {
   }
 }
 
+/** Is rally flag r on the map (and so there to click: rallyAtTap)? An army's under a commander is not, while the orders show: they say where it is and what it does (js/warmap.js). */
+function rallyDrawn(r) {
+  if (r.owner !== ME || R.clean) return false;
+  const ag = r.grp ? agById(r.grp) : null;
+  return !(ag && cmdOn(ag) && typeof WM !== 'undefined' && WM.on);
+}
 function drawRallies(ctx, ox, oy, z) {
   for (const r of S.rallies) {
-    if (r.owner !== ME || R.clean) continue;
+    if (!rallyDrawn(r)) continue;
     const x = ox + r.x * z, y = oy + r.y * z;
     const n = rallyMembers(r.id).length;
     const ag = r.grp ? agById(r.grp) : null;
-    if (ag && cmdOn(ag) && typeof WM !== 'undefined' && WM.on) continue; // (a commander's order is on the map, with where it is and what it does: js/warmap.js)
     if (ag) { drawAgFlag(ctx, x, y, z, ag, n); continue; } // (an Army Group's flag: see drawAgFlag)
     const art = ART.rally;
     if (art) drawArt(ctx, art, x, y - z * 0.3, z * 0.9);
@@ -13142,7 +13147,7 @@ const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'A
 function cmdvWord(g) {
   if (g.paused) return 'Your orders';
   if (!cmdOn(g)) return g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : CMDV_WORD[g.ord.k] || '';
-  const s = armySay(g, agStats(g)); return /^\d/.test(s) ? 'Raiding' : s.split(/[:,(]| \d/)[0];
+  const s = armySay(g, agStats(g)); return /^\d/.test(s) ? (g.ord.say === 'taking' ? 'Taking' : 'Raiding') : s.split(/[:,(]| \d/)[0];
 }
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;

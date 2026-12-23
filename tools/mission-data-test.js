@@ -98,7 +98,7 @@ const controls = [
   ['masts', 1, ['Take it'], ['#sh-terr-send', '#win-card']],
   ['masts', 2, ['Build an Outpost here'], ['#win-card', '#sh-terr-post']],
   ['masts', 3, ['Assign a commander', 'Take and keep territory', 'Done'], ['#cmd-terr', '#banner-ok']],
-  ['standing', 3, ['Raid (R)'], []],
+  ['standing', 6, ['Raid (R)'], []],
   ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
   ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
   ['motorpool', 4, ['Fill with warbots (Q)', 'Drive somewhere (G)'], ['#sh-tcarmy', '#sh-tcgo']],
@@ -115,11 +115,11 @@ const controls = [
   ['madeready', 3, ['Leveller (G)', 'Level a hill (F)'], [".bcard[data-t='leveller']", '#sh-level']],
   ['deepground', 3, ['Seed Mast (G)', 'Crystal Tap'], [".bcard[data-t='seedmast']", ".bcard[data-t='tap']"]],
   ['deepground', 4, ['Thermal Plant (T)'], [".bcard[data-t='thermal']"]],
-  ['standing', 4, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
-  ['standing', 5, [';'], []],
-  ['standing', 6, ['Assign a commander', 'Defend a front', 'Done'], ['#cmd-front', '#banner-ok']],
-  ['standing', 7, ['Push to a line', 'Done'], ['#cmd-adv', '#banner-ok']],
-  ['standing', 8, ['Harass', 'Send'], ['#cmd-harass']],
+  ['standing', 7, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
+  ['standing', 8, [';'], []],
+  ['standing', 2, ['Assign a commander', 'Defend a front', 'Done'], ['#cmd-front', '#banner-ok']],
+  ['standing', 3, ['Push to a line', 'Done'], ['#cmd-adv', '#banner-ok']],
+  ['standing', 4, ['Harass', 'Send'], ['#cmd-harass']],
   ['standing', 10, ['Build (B)', 'Defend (4)', 'Refit Works (E)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='works']"]],
   ['standing', 11, ['Refit Works', 'Refit', 'Warbots → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
   ['hollowground', 1, ['Survey (V)', 'Right-click'], ['#sh-survey']],
@@ -145,7 +145,7 @@ const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js'
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {
   const goals = byId.get('standing').goals, raid = goals.find((g) => g.kind === 'agraid'), beh = goals.find((g) => g.kind === 'agbeh');
-  assert.equal(goals.indexOf(raid), 2); assert.equal(goals.indexOf(beh), 3);
+  assert.equal(goals.indexOf(raid), 5); assert.equal(goals.indexOf(beh), 6);
   assert.deepEqual(raid.ui.split(',').map((q) => q.trim()), ['#agcards .agcard', '#ag-order-raid'], 'the Raid goal lights the card and the Raid button');
   assert.deepEqual(beh.ui.split(',').map((q) => q.trim()), ['#ag-ret-50', '#ag-st-agg', '#ag-st-hold'], 'the behaviour goal lights its buttons');
   const G = (k, b) => ({ agroups: [{ owner: 0, ord: { k }, beh: b }, { owner: 1, ord: { k: 'raid' }, beh: { ret: 50, rel: 1, st: 'agg' } }] });

@@ -4630,14 +4630,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   building it was posted to). Every robot is counted once. The whole card selects its army but for what looks like a button. Buttons carry `data-a`, read in one
   place (`armyColumnAct`): `sel`, `add` ("Add 12": `armyAdd`, orders `agAdd` and `agSize`; an empty army takes its home
   where they stand, `armyHomeFor`), `cmd` (the goals: **Goal**, or **Assign a commander**), `back` (Resume), `place` (the front's menu, `frontMenu`, on the loose lines), `new`, `selnew`, `selcmd`,
-  `lsel`, `lnew`, `lcmd`, `lgive`. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
+  `lsel`, `lnew`, `lcmd`, `lgive`. The button that gives one is **Assign a commander** wherever it stands. An army under an order of yours says **Your orders** beside its name, with Resume below. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
   lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`); with more armies than fit the cards get smaller
   (`.tight`), then the column scrolls: to the army selected by itself (`armyColumnSee`), with **More below** over its foot.
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
     `adv`; the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
-    the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. Right-click takes a point back, Enter is Done. The style
+    the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
   - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
     with no armies F is `frontKeyF`, which is otherwise on **;**. Shift+Z: the goals for what is selected (`cmdMenuForSel`).

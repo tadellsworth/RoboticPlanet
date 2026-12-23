@@ -15193,7 +15193,7 @@ const CMD_SAYS = {
   gather: (o) => `Gathering ${o.sa} of ${o.sb}`,
   mend: (o) => `Mending and reloading: ${o.sa} of ${o.sb} ready`,
   more: (o) => `Waiting for more robots: ${o.sa} against ${o.sb}`,
-  gun: (o) => `Waiting for more robots: ${o.sa}, and the guns there are worth ${o.sb}`,
+  gun: (o) => { const n = cmdGunMore(o); return n < 0 ? 'Far too few for the guns there: more than one army can be' : n ? `Too few for the guns there: about ${n} more robot${n === 1 ? '' : 's'} would do` : 'Mending and reloading before it takes on the guns there'; },
   noway: () => 'No way there on foot',
   storm: () => 'Waiting for a storm to blow over',
   go: () => 'Going straight in',
@@ -15226,6 +15226,12 @@ const CMD_SAYS = {
   home: () => 'Going home to mend and re-arm',
 };
 const CMD_DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+/** About how many more robots the army on order o needs for the guns where it is going (o.say 'gun': o.sb is what stands there), counted as cmdNeed does; 0: it has enough once they are mended; -1: more than an army can be. For words only. */
+function cmdGunMore(o) {
+  const g = (S.agroups || []).find((q) => q.ord === o); if (!g) return 0;
+  const us = agMembers(g); let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * (BOTS[u.type].special ? 0.15 : 1) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
+  const n = Math.max(0, Math.ceil((o.sb * CMD.style[o.st].guns * (o.more || 1) - full) * 1.1)); return n + us.length > AGROUP.maxSize ? -1 : n;
+}
 /** What a raid is on, in words: "the west Ore Mine", "the roads in the north" (track and pipes too). */
 function cmdPreyWords(o) {
   const b = o.tg ? getE(o.tg) : null, d = CMD_DIRS[o.d8] || 'far', t = o.wk >= 0 ? o.wk : -1;
