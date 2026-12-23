@@ -1260,7 +1260,7 @@ function cmdTerr(g, r, live) {
       for (const u of add) { e.push(u.id); guards.add(u); delete u.task.go; delete u.task.cx; delete u.task.cy; }
       us = us.filter((u) => !guards.has(u));
     }
-    if (m !== cur && us.length) { go(m); cmdTell(g, 'terr', `${ttyName(cur)} is ours: on to ${ttyName(m)}.`, m.x, m.y, 'good'); }
+    if (m !== cur && us.length) { const back = cmdTerrOurs(g, m); go(m); cmdTell(g, 'terr', `${ttyName(cur)} is ours: ${back ? 'back to guard' : 'on to'} ${ttyName(m)}.`, m.x, m.y, 'good'); }
   } else if (o.ph === 'gather' && S.time - o.t > TERR_CMD.wait && ['more', 'gun', 'noway'].includes(o.say)) { const m = cmdTerrNext(g, us, cur, cur); if (m !== cur) go(m); else o.t = S.time; }
   // The guards' places: a step or two from the mast, toward the enemy's side of it; mending and reloading one at a time.
   for (const q of o.gs) {

@@ -608,7 +608,7 @@ function cmdAskButtons(gid, rq, n) { return (n ? `<button class="btn small prima
 /** Group g's commander's open request, as a box with its buttons (its card's and its panel's). */
 function cmdAskHtml(g) {
   const w = cmdAskWords(g), q = g.ord.rq, L = w && !w.send && q.k !== 'ammo' && q.k !== 'mend' ? armyLoose().rows.find((r) => r.fid && r.fid === armyFront(g) && armyBeside(r.x, r.y) === g) : null;
-  if (L) w.ask = `None can be spared, but ${robotsWord(L.ids.length)} in no army ${L.ids.length === 1 ? 'is' : 'are'} near: the button To ${g.n} gives it ${L.ids.length === 1 ? 'that one' : 'those'}.`; // (those holding a flag of yours: Send leaves them there)
+  if (L) w.ask = `It wants ${g.ord.rq.n} more. None can be spared, but ${robotsWord(L.ids.length)} in no army ${L.ids.length === 1 ? 'is' : 'are'} near: the button To ${g.n} gives it ${L.ids.length === 1 ? 'that one' : 'those'}.`; // (those holding a flag of yours: Send leaves them there)
   return w ? `<div class="cmd-ask" style="--agc:${agColor(g)}"><span>${w.say[0].toUpperCase() + w.say.slice(1)} ${w.ask}</span><span class="cmd-ask-b">${cmdAskButtons(g.id, g.ord.rq.id, w.send)}</span></div>` : '';
 }
 /** What goes under a commander's card: what a Harass has had so far, and its request. */

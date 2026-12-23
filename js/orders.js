@@ -927,6 +927,7 @@ const ORDERS = {
     const why = cmdSet(g, String(goal), pts, tb | 0, st | 0);
     if (why) { if (made) agDisband(g); return why; }
     if (!made && us.length) agTake(g, us.filter((u) => u.grp !== g.id));
+    cmdShowWay(g);
     return g.id;
   },
   /** Yes to request `id` of group gid's commander (cmdAsk): the robots that can be spared join it. How many (0: none can now; -1: that request no longer stands). */

@@ -14,6 +14,8 @@
 //     alone; Send and Ignore; gone with the need; what is refused; words only when there is nobody, or no Ammo.
 // 12. Harass: packs go for the mines, round the guns, leave a stronger force, come home; the tally; one area only; the
 //     colony gone.
+// 12. The arrow tells the truth: under the mouse, once given and while it gathers it is the way the army goes; a screen that hovers targets all the
+//     time changes nothing in the game. 13. An army wiped out says so, once.
 // 10. The same game twice, and a replay of it, agree at every fingerprint; two devices over the lockstep too, one reloading.
 // Run: node tools/commander-test.js   (about two minutes)
 'use strict';
@@ -30,11 +32,11 @@ const STUBS = `
   function screenToWorld(sx, sy) { return { x: sx, y: sy }; }
   function act(kind, args, cb) { const r = applyOrder(ME, kind, args); if (cb) cb(r); }
 `;
-const script = new vm.Script(['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + STUBS + js('fronts') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
-const mk = () => {
+const SRC = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + STUBS + js('fronts'), script = new vm.Script(SRC + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const mk = (code = script) => {
   const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
   vm.createContext(c);
-  script.runInContext(c);
+  code.runInContext(c);
   return c;
 };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
@@ -280,6 +282,9 @@ function help() {
   check('a stronger force coming: it leaves before the fight', r.left && /Leaving: \d+ coming/.test(r.words) && r.after[1] >= r.after[0] - 2, [r.left, r.words, r.after]);
   check('an area with nothing in it: it waits, and says so', r.area === -1 && /Nothing left|guarded/.test(r.quiet[0]) && r.quiet[1] === 0, r.quiet);
   check('the colony gone: it says so and stays home', r.out[2] === 'gone' || r.out[1] >= 0, r.out);
+  const w = run(mk(), `const o = {}; field(); const E = getE(S.players[1].lander), us = put(0, 6, F[0], F[1] - 3), s = agSpot(T[0] - 3, T[1]); addBuilding(1, 'mine', s[0], s[1], true); computeZones(); computeTerritory();
+    const fp = findPath; findPath = (a, b, c, d, e, po) => (po && po.safe && po.noRope ? null : fp(a, b, c, d, e, po)); const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), g = agById(id), say = new Set(); sec(40, () => { say.add(g.ord.say); }); o.no = agDoing(g); o.n = (g.ord.pk || []).length; o.gone = say.has('gone'); findPath = fp; o.then = sec(60, () => (g.ord.pk || []).length > 0); return o;`);
+  check('something to raid, but no safe way to it: it looks for one, and goes when there is', w.no === 'Looking for a way in' && w.n === 0 && !w.gone && w.then, w);
   const v = run(mk(), `const o = { bad: {} }; field(); const E = getE(S.players[1].lander), us = put(0, 8, F[0], F[1] - 3), en = put(1, 20, E.x + 3, E.y + 3); for (const [x, y] of [[-3, 0], [3, 2], [0, -4]]) { const s = agSpot(T[0] + x, T[1] + y); addBuilding(1, 'mine', s[0], s[1], true); } computeZones(); computeTerritory();
     const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), G = () => agById(id); sec(120, () => (G().ord.pk || []).some((p) => p.ph === 'hit')); G().ord.rq = { id: 5, k: 'few', n: 3, a: 2, b: 0, t: S.time }; G().ord.ax.l = S.time + 30; G().ord.ax.k = 'few'; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash(); sec(20); const a = hash(); deserializeGame(save); sec(20); o.on = a === hash();
     const tryIt = (n, f) => { const x = JSON.parse(save); f(x.agroups[0].ord, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
@@ -329,6 +334,32 @@ function help() {
   }
   let same = 0, bad = 0; for (const [t, h] of prints[1]) if (prints[0].has(t)) { if (prints[0].get(t) === h) same++; else bad++; }
   check(`two devices over the lockstep, ${cs} commanders, one reloading: ${same} fingerprints the same`, bad === 0 && same > 40 && cs >= 3 && rejoined && devs.every((x) => x.MP.desyncs === 0), { same, bad, cs, rejoined, des: devs.map((x) => x.MP.desyncs) });
+
+  // 12. The arrow under the mouse (js/warmap.js wmPlan) in one of two copies of a game, on another target all the time; the game must not notice.
+  const seen = new vm.Script(SRC + js('warmap') + `;(${help.toString()})();`, { filename: 'terrafall.js' }), eye = mk(seen);
+  const HOVER = `globalThis.ugOn = () => 0; globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} arc() {} closePath() {} addPath() {} rect() {} }; R.time = 0; R.hover = -1; R.mouse = { x: 0, y: 0 }; globalThis.looks = 0; globalThis.plans = 0; globalThis.look = () => { const g = agList(0)[S.tick % 2] || agList(0)[0], E = getE(S.players[1].lander), free = ids(S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u) && !u.grp)).slice(0, 12), n = (S.tick / 12) | 0, bs = S.buildings.filter((b) => !b.dead && b.owner === 1);
+      const t = n % 3 ? bs[n % bs.length] : null, s = agSpot(10 + (n * 7) % (S.W - 20), 10 + (n * 11) % (S.H - 20), 6), at = t ? [t.x, t.y] : s; if (!at || (!g && !free.length)) return; R.time += 1 / 30; looks++;
+      const P = { cmd: n % 7 === 6 ? 'harass' : 'push', g: g && n % 4 ? g.id : 0, ids: g && n % 4 ? [] : free, st: n % 3, pts: [] }; if (!P.g && !P.ids.length) return; const G = wmPickMake(P, tIdx(at[0], at[1]), 20); if (G.plan || (G.ask && G.ask())) plans++; for (const q of agList(0)) if (cmdOn(q)) wmMake(q, 20); };`;
+  const H = run(eye, `${SETUP} ${GIVE} ${HOVER} const h = []; while (S.tick < 7200 && S.winner < 0) { giveOrders((n, a) => applyOrder(0, n, a)); simStep(SIM_STEP); look(); if (S.tick % 300 === 0) h.push(hash()); } return { h, looks, plans };`);
+  check(`a screen that hovers targets all the time (${H.looks} looks, ${H.plans} with a way) changes nothing: ${H.h.length} fingerprints the same`, H.plans > 200 && H.h.length > 10 && H.h.every((x, k) => x === B.h[k]), H.h.findIndex((x, k) => x !== B.h[k]));
+  const W = run(mk(seen), `field(5); R.time = 0; R.hover = -1; R.mouse = { x: 0, y: 0 }; const o = {}, us = put(0, 10, F[0], F[1] - 3), b = foe(); put(0, 1, F[0] - 6, F[1] - 6); addBuilding(1, 'turret', T[0], T[1] + 3, true).stock.ammo = 40; computeZones(); computeTerritory(); sec(2);
+    const P = { cmd: 'push', g: 0, ids: ids(us), st: 1, pts: [] }; let p, n = 0; do { R.time += 0.05; p = (wmPickMake(P, tIdx(b.x, b.y), 20), wmPlan(P, wmPickFor(P), b, [b.x, b.y])); } while (!p && ++n < 400);
+    const id = ord('cmdSet', 0, ids(us), 'push', [[b.x, b.y]], b.id, 1), G = agById(id).ord, J = JSON.stringify; o.hover = J([p.m, p.w && p.w.way]); o.given = J([G.m, G.way]); o.ph = G.ph; o.len = (G.way || []).length;
+    sec(90, () => { if (G.ph === 'gather') o.gather = J([G.m, G.way]); return G.ph === 'go'; }); o.go = J([G.m, G.way]); o.end = G.ph; return o;`);
+  check('the arrow under the mouse is the one the order draws, and the way they go when nobody moves', W.len > 0 && W.hover === W.given && (!W.gather || W.gather === W.given) && W.end === 'go' && JSON.parse(W.go)[1].slice(-3).join() === JSON.parse(W.given)[1].slice(-3).join(), W);
+
+  const Y = run(mk(), `field(5); const us = put(0, 6, F[0], F[1] - 3); sec(1); const id = ord('cmdSet', 0, ids(us), 'push', [T], 0, 1), g = agById(id), far = () => us.map((u) => dist(u.x, u.y, T[0] + 0.5, T[1] + 0.5)).sort((a, b) => a - b)[2], o = { d0: far() }; o.took = sec(120, () => g.ord.done); o.d = far(); o.say = agDoing(g); return o;`);
+  check('a bare spot is taken once they stand on it, not on the way', Y.d0 > 10 && Y.took && Y.d <= 5, Y);
+
+  // 13. Wiped out.
+  const X = run(mk(), `field(5); const o = { m: [] }, take = () => { for (const m of S.msgs.splice(0)) if (/is lost/.test(m.text)) o.m.push([m.text, m.x, m.y]); }, us = put(0, 3, F[0], F[1] - 3), more = put(0, 6, F[0] - 3, F[1] - 3), b = foe(); computeZones(); computeTerritory(); S.msgs = [];
+    const id = ord('cmdSet', 0, ids(us), 'line', [[F[0] - 3, F[1] - 5], [F[0] + 3, F[1] - 5]], 0, 1); sec(4); for (const u of us.slice(0, 2)) damageBot(u, 999); sec(3); take(); o.two = o.m.length; o.dl = !!agById(id).dl; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash();
+    const u3 = agMembers(agById(id))[0]; o.at = [Math.floor(u3.x), Math.floor(u3.y)]; damageBot(u3, 999); sec(10); take(); o.once = o.m.length; o.dl2 = !!agById(id).dl;
+    o.bad = [[0, 1], [1], ['x', 2], [1, 'x']].map((v) => { const y = JSON.parse(save); y.agroups[0].dl = v; try { deserializeGame(JSON.stringify(y)); return 1; } catch { return 0; } }); deserializeGame(save); S.msgs = [];
+    const G2 = ord('agNew', ids(more.slice(0, 3))); sec(1); ord('move', ids(more.slice(0, 3)), F[0], F[1]); ord('agLeave', ids(more.slice(0, 3))); sec(3); take(); o.moved = o.m.length - o.once;
+    return o;`);
+  check('an army wiped out says so once, with what it was doing and where (GO)', X.two === 0 && X.dl && X.once === 1 && !X.dl2 && X.m[0][0] === 'The 1st is lost: 3 robots, defending your line. It waits for new robots.' && Math.hypot(X.m[0][1] - X.at[0], X.m[0][2] - X.at[1]) <= 2, X);
+  check('...never when you took its robots out; its count is saved, and a broken one refused', X.moved === 0 && X.same && X.bad.every((v) => !v), X);
 
   console.log(fails ? `\ncommander-test: ${fails} FAILED` : '\ncommander-test: all passed');
   process.exit(fails ? 1 : 0);
