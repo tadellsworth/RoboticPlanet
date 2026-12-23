@@ -6588,6 +6588,48 @@ function aiStormTurn(p, r, band) {
 }
 
 /**
+ * A storm goes in gun by gun, from the outside (Dec 23 2026). It went for a gun beside the Command Base straight from
+ * where it formed up, and walked in file past every other: on Long haul 5, 36 at full health went by a Keep and 13 came
+ * out, with no gun down. So the next gun it breaks is the first that its way in (the band's own route from its middle
+ * robot to the spot beside the base, P.stormOn.ei/ej) comes under, a Keep too if there are enough of them for it, with
+ * the flag on that way AI_CRACK.by tiles short of the gun, so all of them fight it at once. One still up after
+ * AI_CRACK.time s is left (P.stormOn.skip). True while there is one; then the base, as before.
+ */
+const AI_CRACK = { by: 3, time: 45 };
+function aiCrack(p, r, eb, band) {
+  const P = S.players[p], T = P.stormOn, g = getE(r.first);
+  if (g && !g.dead && foes(g.owner, p) && g.id === T.gun) {
+    if (S.time - T.gunT < AI_CRACK.time || (g.sg && g.sgBy === p)) return true;
+    (T.skip = T.skip || []).push(g.id);
+  }
+  T.gun = 0; r.first = 0;
+  if (!band.length) return false;
+  let mx = 0, my = 0, sh = 0; for (const u of band) { mx += u.x; my += u.y; if (BOTS[u.type].shield) sh++; }
+  mx /= band.length; my /= band.length;
+  let mid = null, md = Infinity; for (const u of band) { const d = dist2(u.x, u.y, mx, my); if (d < md || (d === md && u.id < mid.id)) { md = d; mid = u; } }
+  const st = tIdx(Math.floor(mid.x), Math.floor(mid.y)), way = squadRoute({ owner: p, type: 'warbot', x: mid.x, y: mid.y, ammo: WARBOT_AMMO, fight: 0 }, st, T.ei, T.ej);
+  if (!way) return false;
+  const pts = [st, ...way].map((t) => [t % S.W, (t / S.W) | 0]);
+  let best = null, bk = Infinity, bd = Infinity;
+  for (const e of S.buildings) {
+    if (e.dead || !e.built || e === eb || e.owner < 0 || isWild(e.owner) || !foes(e.owner, p) || (T.skip && T.skip.includes(e.id))) continue;
+    const reach = aiDefReach(e);
+    if (!reach || (BDEFS[e.type].keep && band.length < aiTakeNeed(e, aiLevel(p), sh))) continue;
+    const r2 = sq(reach + 0.5), k = pts.findIndex((q) => dist2(q[0] + 0.5, q[1] + 0.5, e.x + 0.5, e.y + 0.5) <= r2);
+    if (k < 0 || k > bk) continue;
+    const d = dist2(e.x, e.y, mid.x, mid.y);
+    if (k < bk || d < bd || (d === bd && e.id < best.id)) { best = e; bk = k; bd = d; }
+  }
+  if (!best) { r.x = T.ei + 0.5; r.y = T.ej + 0.5; return false; }
+  let at = null, ad = Infinity;
+  for (let k = 0; k < pts.length; k++) { const [i, j] = pts[k], d = Math.abs(dist(i, j, best.x, best.y) - AI_CRACK.by); if (d < ad && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)]) { ad = d; at = pts[k]; } }
+  if (at) { r.x = at[0] + 0.5; r.y = at[1] + 0.5; }
+  r.first = best.id; T.gun = best.id; T.gunT = S.time;
+  for (const u of band) if (u.task && u.task.type === 'hold') u.task.target = best.id;
+  return true;
+}
+
+/**
  * More for a storm on its way (Dec 23 2026). A storm was whoever could go the moment it set off: on Long haul 5, 27 to 29
  * went with 42 in the army, two to four minutes' walk, and 12 more stood charged in a Keep at home. So while a wave
  * walks, every AI_FOLLOW.every s those since charged, built or mended (AI_FOLLOW.bat charge and more, AI_FOLLOW.least of
@@ -6657,7 +6699,9 @@ function aiStorm(p) {
       if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { r.x = i + 0.5; r.y = j + 0.5; break; }
     }
     T.go = 1;
+    if (aiSharp(p) && T.all) { T.ei = Math.floor(r.x); T.ej = Math.floor(r.y); r.first = 0; }
   }
+  if (T.ei !== undefined && aiCrack(p, r, eb, band)) { P.siegeAt = { x: eb.x, y: eb.y, until: S.time + 30 }; return; }
   const g = getE(r.first);
   if (!g || g.dead || !foes(g.owner, p)) r.first = (aiSharp(p) ? aiSoftGun : aiFirstGun)(eb.owner, Math.floor(r.x), Math.floor(r.y));
   P.siegeAt = { x: eb.x, y: eb.y, until: S.time + 30 };
