@@ -4137,7 +4137,14 @@ function paveHot(p, t) {
   if (p < 0 || p >= S.players.length) return false;
   if (dangerMap(p)[t] & 5) return true;
   const P = S.players[p];
-  return !!(P.danger && dangerAt(p, t % S.W, (t / S.W) | 0));
+  return !!(P.danger && dangerAt(p, t % S.W, (t / S.W) | 0)) && !roadMendOk(P, t);
+}
+/** May rival P mend road tile t though its robots were shot down near it: one that joins a building of its cut off (P.fixR, aiMendRoads), quiet for ROAD_MEND.quiet s now (ROAD_MEND.again where one died at such a mend)? */
+const ROAD_MEND = { quiet: 30, again: 180 };
+function roadMendOk(P, t) {
+  if (!P.fixR || !P.fixR.includes(t)) return false;
+  const i = t % S.W, j = (t / S.W) | 0;
+  return !P.danger.some((d) => d.until > S.time && (d.x - i) * (d.x - i) + (d.y - j) * (d.y - j) <= DANGER_R * DANGER_R && S.time - d.last < (d.fix ? ROAD_MEND.again : ROAD_MEND.quiet));
 }
 
 /** Where a worker stands to build bridge or tunnel tile t: a walkable neighbour in `zone` (road first), or -1. */
@@ -11362,6 +11369,7 @@ function noteDanger(bot) {
     let d = D.find((q) => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) <= 9);
     if (!d) { d = { x, y, n: 0 }; D.push(d); if (D.length > 24) D.shift(); }
     d.n++;
+    if (P.fixR && P.fixR.some((t) => { const a = t % S.W - x, b = ((t / S.W) | 0) - y; return a * a + b * b <= DANGER_R * DANGER_R; })) d.fix = 1; // (at a road being mended: roadMendOk)
     d.last = S.time;
     d.until = S.time + Math.min(DANGER_MAX, DANGER_TIME * d.n);
   };
