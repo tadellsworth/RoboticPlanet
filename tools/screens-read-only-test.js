@@ -143,7 +143,7 @@ const CAVE_ORDERS = (s, asks) => `{
     const p = k % 2, L = getE(S.players[p].lander); if (!L || S.winner >= 0) continue;
     if (${s} % 30 === 2) { const G = { fuel: 300, cement: 500, alloy: 300, chip: 60 }; for (const g in G) L.stock[g] = Math.max(L.stock[g] || 0, G[g]); }
     const known = S.ug.c.filter((c) => ugKnows(p, c) > 0), C = pick(known), mid = (C.y + S.ug.k) * W + C.x, sts = S.buildings.filter((b) => hubStationOf(p, b)), st = sts.length && rnd() < 0.5 ? pick(sts) : null, T = S.bots.find((u) => !u.dead && u.owner === p && u.type === 'tunneler'), car = S.bots.find((u) => !u.dead && u.owner === p && BOTS[u.type].troop);
-    const spot = ugTiles(C)[(rnd() * ugTiles(C).length) | 0], mine = (S.hubs || []).filter((h) => h.o === p), e = pick(S.tunnels.length ? S.tunnels : [{ p: [0] }]).p[0];
+    const spot = ugTiles(C)[(rnd() * ugTiles(C).length) | 0], mine = (S.hubs || []).filter((h) => h.o === p), e = pick(S.tunnels && S.tunnels.length ? S.tunnels : [{ p: [0] }]).p[0];
     const o = pick([['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['place', [pick(['mine', 'depot', 'station', 'turret']), spot % W, (spot / W) | 0]], ['survey', [T ? T.id : 0]], ['bore', [T ? T.id : 0, [e]]], ['tcArmy', [car ? car.id : 0]], ['tcOut', [car ? car.id : 0]], ...(rnd() < 0.15 && mine.length ? [['hubOff', [mine[0].id]]] : [])]);
     applyOrder(p, o[0], o[1]);
     ${asks ? 'askAll(p, k * 3);' : ''}
@@ -153,7 +153,7 @@ part('caves', () => {
   both(`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', caves: true });
     for (const p of [0, 1]) { const L = getE(S.players[p].lander); Object.assign(L.stock, { fuel: 300, cement: 700, alloy: 400, chip: 80, fiber: 200, stone: 60 }); addBot(p, 'tunneler', L.x + 1, L.y + 2); addBot(p, 'carrier', L.x + 2, L.y + 2); for (let k = 0; k < 6; k++) addBot(p, k < 4 ? 'worker' : 'warbot', L.x + 1, L.y + 2);
       for (const c of S.ug.c.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 4)) c.kn[p] = Math.max(c.kn[p], 2); }`);
-  const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS), end = run(A, 'return [Math.round(S.time), S.ug.c.length, S.ug.c.filter((c) => c.op).length, S.tunnels.filter((T) => !T.nat && T.op).length, S.buildings.filter((b) => !b.dead && b.type === "station").length, S.players.reduce((n, P) => n + (P.stats.hubs || 0), 0)];');
+  const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS), end = run(A, 'return [Math.round(S.time), S.ug.c.length, S.ug.c.filter((c) => c.op).length, (S.tunnels || []).filter((T) => !T.nat && T.op).length, S.buildings.filter((b) => !b.dead && b.type === "station").length, S.players.reduce((n, P) => n + (P.stats.hubs || 0), 0)];');
   check(`Caves under the map, links by rail ordered by both: alike to the end (${end[0]} s; ${end[2]} of ${end[1]} caves open, ${end[3]} tunnels, ${end[4]} Rail Stations, ${end[5]} links built)`, !why && end[3] > 0, why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
