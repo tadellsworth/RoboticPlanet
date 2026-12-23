@@ -318,17 +318,19 @@ air war, which come first.
   installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js` and `attacksub.js`, with
   the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's looks: to be picked.
 - **Animals live down there:** fish, a few sharks, and a giant squid or two. Their looks: to be picked.
-- **The giant squid attacks a submarine occasionally.** The rest of the animals are to look at.
+- **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
+  are to look at.
 
 **Proposed (not yet the owner's calls):**
 - **The fish and sharks are a sight, not a side,** like the wildlife on land: the game never reads them. Fish scatter from
   guns and engines and gather round lamps, and sharks circle the wrecks.
 - **The squid's rules:** it keeps to the trench and hunts by sound, so only a sub over a trench with its engines running can
-  be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never two
-  close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under the sub), time enough to turn away or go quiet. Then it holds the
-  sub still and crushes it, until enough fire from anyone drives it back down for a good while. It can't be killed and
-  drops nothing. Unlike the other animals it changes the battle, so it belongs in the simulation (seeded, the same on every
-  screen, in saves), and rivals' subs are taken like anyone's.
+  be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never
+  two close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under
+  the sub), time enough to turn away or go quiet. Then it holds the sub still and crushes it until it sinks, unless enough
+  fire from anyone drives the squid back down first, for a good while. It can't be killed and drops nothing. Unlike the
+  other animals it changes the battle, so it belongs in the simulation (seeded, the same on every screen, in saves), and
+  rivals' subs are taken like anyone's.
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
   Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
   weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
