@@ -211,20 +211,22 @@ function battle() {
 function balance() {
   // the picks at random, so that every order is tried as often as its other
   contAiPicks = (run, s) => contWaiting(run, s).map((tier) => CONT_FACTIONS[run.sides[s].cs].orders[tier][contRand(run) < 0.5 ? 0 : 1]).filter((k) => contPickOrder(run, s, k));
+  for (const short of [false, true]) {
   const N = 1200, wins = [0, 0, 0, 0], by = {}, ends = [];
   for (let k = 0; k < N; k++) {
-    const run = contNewRun({ seed: k * 7919 + 13, callsign: k % 4, watch: true, youDoctrine: CONT_DOCTRINES[(k >> 2) % 5], difficulty: 'normal' });
+    const run = contNewRun({ seed: k * 7919 + 13, callsign: k % 4, watch: true, youDoctrine: CONT_DOCTRINES[(k >> 2) % 5], difficulty: 'normal', short });
     for (let y = 0; y < 140 && run.phase !== 'over'; y++) contAutoTurn(run);
     ends.push(run.over ? run.over.turn : 999);
     run.sides.forEach((S, s) => { const won = run.over && run.over.winner === s; if (won) wins[S.cs]++; for (const o of S.file.p) if (o) { const B = by[o] = by[o] || [0, 0]; B[0]++; if (won) B[1]++; } });
   }
   const pct = (a, b) => 100 * a / b, rate = (k) => pct(by[k][1], by[k][0]);
-  ok(ends.every((e) => e <= CONT.lastTurn), `${N} campaigns run to their end`);
+  ok(ends.every((e) => e <= CONT.lastTurn), `${N} ${short ? 'short ' : ''}campaigns run to their end`);
   console.log('     wins: ' + CONT_CS_NAMES.map((n, i) => `${n} ${pct(wins[i], N).toFixed(1)}%`).join(', '));
   ok(wins.every((w) => pct(w, N) > 20 && pct(w, N) < 30), 'each callsign wins between 20% and 30% of them');
   for (const F of CONT_FACTIONS) for (const [a, b] of F.orders) {
     const n = Math.min(by[a][0], by[b][0]), far = Math.abs(rate(a) - rate(b)), noise = 200 * Math.sqrt(0.3 * 0.7 / n);
     ok(far < 6 + noise, `${CONT_ORDERS[a].name} ${rate(a).toFixed(0)}%, ${CONT_ORDERS[b].name} ${rate(b).toFixed(0)}%: neither leaves the other behind`);
+  }
   }
 }
 

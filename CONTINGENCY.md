@@ -362,7 +362,7 @@ Each stage gets tested and shipped to `main` before the next starts.
 
 9. **Several people on one globe:** see *Multiplayer*, next.
 
-## Multiplayer: two to four people on one globe (plan approved Dec 22 2026; being built)
+## Multiplayer: two to four people on one globe (built Dec 23 2026)
 
 Two to four people share one globe; the computer plays any vanguard no one takes. Solo stays exactly as it is.
 
@@ -377,7 +377,12 @@ callsign, one each. A team wins together: its Uplinks count as one to the end.
 3. **Battles,** in one list. Those that share no person start together; anyone free can look round the globe.
    - Two people: an online match on that ground. It's auto-resolved only if both agree.
    - A person against the computer: Play or Auto-resolve, as alone. An ally with a Command Group next door can join.
+     They share the ally's base and bring 0.6 of their group's warbots (as an ally's group counts in the odds), and it
+     is their battle for the year. The battle waits for their answer unless the ally starts without them.
    - A person against the Murmur: as alone. Computer against computer: auto-resolved.
+   - In a battle of three, whoever withdraws is back on the globe while the others go on.
+   - A battle whose people are all away waits four minutes, then it is auto-resolved. The clock stands still while
+     anyone is in a battle.
    - **Battles each (owner):** one per person per year is the default, *Every battle* a host's setting. A battle
      between two people comes first if both have one to play.
 4. **Report.** Each person gets their own, their own lines first.
@@ -385,22 +390,64 @@ callsign, one each. A team wins together: its Uplinks count as one to the end.
 **Deals.** People offer each other truces: five years, and breaking one costs what it always has. The Truce Broker
 works on people too: they can't refuse. Sealed orders stay secret until the year's report.
 
+Offers are open while everyone plans: the other person sees one by the name in the bar, at once, and a yes counts at
+once, so orders into each other's ground are called off. In the last year of a truce both have kept, either can offer an
+alliance in its place, for the run, on the terms a computer's alliance has. Not in *two against two* or *together*,
+where the teams are the alliances.
+
+**Allies ordered onto the same ground** don't fight each other for it (`contSideBySide`; solo runs are as they were):
+the stronger goes in, and the other's Command Group stops next door, no star lost, and fights beside it.
+
 **Stopping and coming back.** Every device keeps the campaign after every step, and the newest copy counts. **Anyone
 who was in it can bring it back (owner):** open it from Campaigns, share the room code, and everyone gets their own
 vanguard. **Someone missing for an evening (owner):** the computer holds their ground. It defends, attacks nobody,
 picks no sealed orders and saves their Reserve, and hands everything back the moment they join. Someone who quits for
 good becomes a computer rival, or a new person takes their place.
 
-**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, with its own balance.
+How it's done: `run.mp.gid` names the campaign on every device, and its Continue (`cgmResume`) goes back into the room
+if that's still open, else opens a new one that says what it brings back (`settings.cg.resume`). A device with a copy
+claims its own vanguard; one without takes the vanguard under its person's name, or one nobody has come for. The host
+can hand a missing person's vanguard to the computer. At the start everyone says how far their copy is and the newest
+goes on (`cgmOwnCopy`), its people seated once for that room (`cgmSeat`). A place nobody came for stays open to the code
+all evening. A battle under way when everyone stopped is chosen again (`cgmRewind`); one that was being played alone
+goes on from where it was. Leaving asks: *for now*, or *for good* (`cgmGiveUp`: a doctrine nobody else has, and it
+stays on its team).
 
-**How it works.** One device (the host) works out each step of the year and sends everyone the whole run, about 20 KB,
-so nothing depends on two browsers rounding alike (`contOdds`). Battles with two or more people in them are lockstep
-games, as every online match is. The relay's server code doesn't change.
+**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, the host's *Length* in the room. A
+solo campaign is always the full one. What goes by the date keeps its date (Old Growth, weapons, a rival's trust; the
+sealed orders open on the first turn from theirs: T+7, T+13, T+19); what goes by the turn is the same a turn as a full
+campaign's a year (income, moves, battles, the meter). A few numbers of its own (`CONT_PACE`, `contPace`) make a third of
+the turns as full a campaign:
+
+| | Full | Short |
+|---|---|---|
+| Command Groups to start with (and the cap's base) | 2 | 4 |
+| Turns the Uplinks are held to win | 3 | 2 |
+| Pathfinder Codes | 2 | 1 with 4 Uplinks, else 2 |
+| A truce | 5 years | 6 years (2 turns) |
+| The Murmur's chance to spread | as ever | times 2.2 |
+| An auto-resolved win | half a star | a star |
+| Orbital Strike | every 3rd turn | every turn |
+
+Measured on 1200 of each with computers in every seat (`contingency-factions-test.js balance`): the callsigns win 22 to 28%
+of full campaigns and 23 to 27% of short ones, and of any order's two upgrades neither leaves the other behind in either.
+Short ones end by the window more often (six in ten, against a third), by the Uplinks four in ten, by conquest seldom; at
+their end a side holds about 10 territories at most (11), 34 battles were fought (46), and the Murmur stand nearly as high (30 levels in all, 34). What a
+short campaign says counts turns, not years (`contTurnWord`, `contByTurn`, `contOrderDesc`).
+
+**How it works** (js/contingency-mp.js says it in full). The relay hands every message to every device in one order, so
+each device takes the same messages through the same rules and works out the year itself. After each step the host's
+device says what its campaign adds up to; a device that gets another number asks for the campaign (about 20 KB) and
+carries on from that copy, so nothing depends on two browsers rounding alike (`contOdds`). What someone does while
+planning stays on their own device until everyone is ready, the host's included. The host is only the first person
+connected: when it goes, the next one takes over. Battles with two or more people in them are lockstep games, as every
+online match is, their messages inside the campaign's own, so two can run at once; the first word of how one came out
+counts. A battle with one person in it runs on their device alone, with its pause and its save. The relay's server code
+doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
-shared year, battles auto-resolved; (3) battles between people and beside each other; (4) stopping and coming back;
-(5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
-when a whole campaign can be played.
+shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back (**done**);
+(5) truces, alliances and teams (**done**); (6) the short campaign, balance and the guides (**done**).
 
 ## Decided Nov 21, and still open
 

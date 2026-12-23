@@ -28,7 +28,7 @@ const CONT_FX = {
   seawall: 5, freeRoad: 40, supplyPer: 2, supplyMax: 5, convoyAt: 180, convoyBots: 4, cross: 0.5,
   foundry: 1.3, shaftMax: 5, shaftGoods: 2, salvagePer: 2, salvageMax: 8, salvageAuto: 3, groupCost: 7,
   beltYears: 3, beltMax: 8, biofuel: 40, garden: 20, gardenDecay: 3,
-  post: 8, codeYears: 2, crewCost: 6, crewBots: 4, crewMax: 2, strikeEvery: 3,
+  post: 8, codeYears: 2, codeUplinks: 4, crewCost: 6, crewBots: 4, crewMax: 2, strikeEvery: 3,
 };
 /** The callsigns, in CONT_CS_NAMES' order: style, icon (CG_ICONS), founding strengths, weakness, milestone, and their orders' keys. */
 const CONT_FACTIONS = [
@@ -79,10 +79,10 @@ const CONT_ORDERS = {
   harvest:    { name: 'Last Harvest', icon: 'wheat', use: true, desc: 'Once a campaign, every territory you hold pays double for a year.' },
   station:    { name: 'Station Keepers', icon: 'sat', desc: 'Orbital Drops cost half, and any territory you hold can launch to Argos.' },
   keepers:    { name: 'Ledger Keepers', icon: 'ledger', desc: 'A Trade Post pays 8 Reserve a year, not 4.' },
-  codes:      { name: 'Pathfinder Codes', icon: 'codes', desc: 'Hold the Uplinks for 2 years to win, not 3.' },
+  codes:      { name: 'Pathfinder Codes', icon: 'codes', desc: 'Hold the Uplinks for 2 years to win, not 3.', short: 'Hold 4 Uplinks for one turn to win, or 3 for two.' },
   crews:      { name: 'Contract Crews', icon: 'crew', desc: 'In a battle, pay 6 Reserve to land 4 warbots by your base. Twice a battle.' },
-  broker:     { name: 'Truce Broker', icon: 'scales', use: true, desc: 'Once a campaign, a five year truce that no rival can refuse or break.' },
-  strike:     { name: 'Orbital Strike', icon: 'strike', use: true, desc: 'Every third year, a ringfall on any territory: −1 fortification, and its Command Groups lose a star.' },
+  broker:     { name: 'Truce Broker', icon: 'scales', use: true, desc: 'Once a campaign, a five year truce that no rival can refuse or break.', short: 'Once a campaign, a six year truce that no rival can refuse or break.' },
+  strike:     { name: 'Orbital Strike', icon: 'strike', use: true, desc: 'Every third year, a ringfall on any territory: −1 fortification, and its Command Groups lose a star.', short: 'Every turn, a ringfall on any territory: −1 fortification, and its Command Groups lose a star.' },
 };
 CONT_FACTIONS.forEach((F, cs) => F.orders.forEach((o, tier) => o.forEach((k) => { CONT_ORDERS[k].cs = cs; CONT_ORDERS[k].tier = tier; })));
 
@@ -95,6 +95,10 @@ function contFile(run, s) {
 }
 /** Has side s order k? */
 function contHas(run, s, k) { const F = s >= 0 && run.sides[s] && run.sides[s].file; return !!F && F.p[CONT_ORDERS[k].tier] === k; }
+/** The turn order `tier` opens on: its date, or in a short campaign (three years a turn) the first turn from then on. */
+function contOrderDate(run, tier) { const n = contPace(run).years; return 1 + Math.ceil((CONT_ORDER_AT[tier] - 1) / n) * n; }
+/** What order k does, as this campaign's clock has it (js/contingency.js CONT_PACE). */
+function contOrderDesc(run, k) { const O = CONT_ORDERS[k]; return (run.opts.short && O.short) || contByTurn(run, O.desc); }
 /** Is side s callsign cs (never the Murmur, or no one)? */
 function contIsCs(run, s, cs) { return s >= 0 && !!run.sides[s] && run.sides[s].cs === cs; }
 /** The orders side s has, in order. */
@@ -179,10 +183,10 @@ function contOrdersTurn(run) {
     const F = contFile(run, s), next = contNextTier(run, s), me = S.human;
     if (!F.mile && next >= 0 && contMile(run, s).done) {
       F.mile = run.turn; F.early = next;
-      if (me) ours[s].push(`Milestone reached: ${contMileLine(run, s)}. Order ${CONT_ORDER_N[next]} is open, ${CONT_ORDER_AT[next] - run.turn} year${CONT_ORDER_AT[next] - run.turn === 1 ? '' : 's'} early. Pick one of the two.`);
+      if (me) ours[s].push(`Milestone reached: ${contMileLine(run, s)}. Order ${CONT_ORDER_N[next]} is open, ${contOrderDate(run, next) - run.turn} year${contOrderDate(run, next) - run.turn === 1 ? '' : 's'} early. Pick one of the two.`);
     }
-    CONT_ORDER_AT.forEach((at, k) => { if (me && at === run.turn && F.p[k] === null && F.early !== k) ours[s].push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
-    if (!S.human) for (const k of contAiPicks(run, s)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}. ${CONT_ORDERS[k].desc}`);
+    CONT_ORDER_AT.forEach((at, k) => { if (me && at <= run.turn && at > run.turn - contPace(run).years && F.p[k] === null && F.early !== k) ours[s].push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
+    if (!S.human) for (const k of contAiPicks(run, s)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}. ${contOrderDesc(run, k)}`);
   }
   const R = run.reports[run.reports.length - 1];
   if (!R) return;
@@ -211,7 +215,11 @@ function contOrderIncome(run, s) {
 /** A fortification level's price, a Command Group's, and the years of Uplinks that win, for side s. */
 function contFortCost(run, s) { return contIsCs(run, s, 0) ? CONT_FX.fortCost : CONT.fortCost; }
 function contGroupCost(run, s) { return contHas(run, s, 'works') ? CONT_FX.groupCost : CONT.groupCost; }
-function contUplinkYears(run, s) { return contHas(run, s, 'codes') ? CONT_FX.codeYears : CONT.uplinkYears; }
+function contUplinkYears(run, s) { // (in a short campaign, turns: two; Pathfinder Codes make it one for four Uplinks)
+  const codes = contHas(run, s, 'codes');
+  if (run.opts.short) return codes && contUplinksToward(run, s) >= CONT_FX.codeUplinks ? 1 : contPace(run).hold;
+  return codes ? CONT_FX.codeYears : CONT.uplinkYears;
+}
 /** The Murmur meter's fall this year: more while anyone holds The Garden Holds. */
 function contMeterFall(run) { return [0, 1, 2, 3].some((s) => run.sides[s].alive && contHas(run, s, 'garden')) ? CONT_FX.gardenDecay : CONT.meterDecay; }
 /** Can the Murmur never spread into territory t (Firebreak)? */
@@ -295,7 +303,7 @@ function contOrderWhy(run, s, k) {
   if (!O || !O.use || !contHas(run, s, k)) return 'Not in your file.';
   if (k === 'strike') { const left = last ? last + CONT_FX.strikeEvery - run.turn : 0; if (left > 0) return `Ready again at T+${run.turn + left}.`; }
   else if (last) return `Used at T+${last}.`;
-  if (run.phase !== 'plan') return 'Only while you plan the year.';
+  if (run.phase !== 'plan') return `Only while you plan the ${contTurnWord(run)}.`;
   if (k === 'garden' && run.sides[s].reserve < CONT_FX.garden) return `Costs ${CONT_FX.garden} Reserve.`;
   if (O.use && k !== 'harvest' && !contOrderTargets(run, s, k).length) return k === 'broker' ? 'No rival left to make a truce with.' : k === 'strike' ? 'Nothing to strike.' : 'No territory for it.';
   return '';
@@ -314,10 +322,10 @@ function contOrderUse(run, s, k, target) {
   if (contOrderWhy(run, s, k) || (k !== 'harvest' && !contOrderTargets(run, s, k).includes(target))) return false;
   const S = run.sides[s], F = contFile(run, s);
   if (k === 'garden') { S.reserve -= CONT_FX.garden; contSetMega(run, target, 'atmos'); }
-  if (k === 'harvest') { const n = contHarvest(run, s); S.reserve += n; contLog(run, `Last Harvest: every territory pays double this year. Reserve +${n}.`, s, true); }
+  if (k === 'harvest') { const n = contHarvest(run, s); S.reserve += n; contLog(run, `Last Harvest: every territory pays double this ${contTurnWord(run)}. Reserve +${n}.`, s, true); }
   if (k === 'broker') {
-    run.truces.push({ a: s, b: target, left: CONT.truceTurns, fickle: false, firm: true, since: run.turn });
-    contLog(run, `Truce Broker: ${CONT.truceTurns} years of truce with ${contSideName(run, target)}, sealed by the ledger. Neither side can break it.`, s, true, [target]);
+    run.truces.push({ a: s, b: target, left: contPace(run).truce, fickle: false, firm: true, since: run.turn });
+    contLog(run, `Truce Broker: ${contPace(run).truce} years of truce with ${contSideName(run, target)}, sealed by the ledger. Neither side can break it.`, s, true, [target]);
   }
   if (k === 'strike') {
     const T = run.t[target];

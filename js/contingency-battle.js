@@ -25,18 +25,21 @@ function contCardInfo(k) { return k === 'crew' ? CONT_CREW_CARD : CONT_CARDS[k];
 const CONT_DROP = { warbots: 6, reach: 4 }, CONT_RINGFALL = { hits: 5, spread: 2 }, CONT_FLARE = { bat: 20 };
 const CONT_GOODS = { ore: 'ore', fiber: 'fiber', stone: 'stone', crude: 'crude', fuel: 'fuel', crystal: 'crystal' };
 
-/** The new-game options for battle b of the run (its setup builds the kits). */
-function contBattleOptions(run, b) {
+/**
+ * The new-game options for battle b of the run (its setup builds the kits). people: how many of its seats, from the
+ * first, people play (one, unless several people fight in it: js/contingency-mp-play.js).
+ */
+function contBattleOptions(run, b, people = 1) {
   const B = contBattleSetup(run, b), def = B.seat.findIndex((x) => x.defender);
   const used = B.seat.map((x) => x.cs), look = used.concat([0, 1, 2, 3].filter((c) => !used.includes(c))).join('');
   return {
     seed: B.seed, mode: B.mode, size: B.size, rough: 1, rich: 1, shape: B.shape, biome: B.biome, players: Math.max(2, B.seat.length),
-    difficulty: B.difficulty, styles: B.seat.slice(1).map((x) => x.doctrine), murmur: B.murmur, victory: B.victory, events: false, mega: true,
+    difficulty: B.difficulty, humans: B.seat.map((x, p) => p).slice(0, people), styles: B.seat.slice(people).map((x) => x.doctrine), murmur: B.murmur, victory: B.victory, events: false, mega: true,
     setup(S) {
       S.contingency = { run: run.seed, battle: b.id, turn: run.turn, at: b.at, kind: B.kind, sides: B.seat.map((x) => x.side), def,
         cap: B.minutes * 60, hold: B.hold * 60, harrow: B.harrow ? 0 : -1, look, mega0: B.mega ? CONT_MEGA_TYPE[B.mega] : null,
-        ironman: !!run.opts.ironman, torch: [], waves: B.seat.map(() => 0), waveN: 0, hands: B.seat.map((X) => contBattleHand(run, X)), pre: B.seat.map((X) => (X.card && CONT_IN_BATTLE.includes(X.card) ? 0 : -1)), used: B.seat.map(() => []), surge: -1, slot: typeof contSlotActive === 'function' ? contSlotActive() : 0,
-        cs: B.seat.map((X) => X.cs), ord: B.seat.map((X) => X.orders.slice()), convoy: B.seat.map((X) => (X.convoy ? 1 : 0)) }; // (cs, ord: the factions; convoy: 1 due, 2 come. Arrays only, and after `slot`: saves are looked over as text, contSavedBattle)
+        ironman: !!run.opts.ironman, torch: [], waves: B.seat.map(() => 0), waveN: 0, hands: B.seat.map((X) => contBattleHand(run, X)), pre: B.seat.map((X) => (X.card && CONT_IN_BATTLE.includes(X.card) ? 0 : -1)), used: B.seat.map(() => []), surge: -1, slot: !run.mp && typeof contSlotActive === 'function' ? contSlotActive() : 0,
+        cs: B.seat.map((X) => X.cs), ord: B.seat.map((X) => X.orders.slice()), convoy: B.seat.map((X) => (X.convoy ? 1 : 0)), ...(run.mp ? { mp: people } : {}) }; // (cs, ord: the factions; convoy: 1 due, 2 come. Arrays only, and after `slot`: saves are looked over as text, contSavedBattle)
       // the territory's landmark (js/landmarks.js), before the kits land: a wreck whose log this run has already has none to give
       const lm = contLandmark(b.at);
       if (lm && b.kind !== 'hollow') lmSetup(lm, B.seed, !!LANDMARKS[lm].wreck && (run.logs || []).includes(LANDMARKS[lm].wreck));
@@ -140,32 +143,41 @@ function contPlayBattle(run, b) {
       if (j) localStorage.removeItem(k);
     } catch (e) { /* storage unavailable */ }
   }
+  contHideGlobe();
+  if (saved) { continueGame(); return; }
+  clearSave();
+  contBegin(run, b, contBattleOptions(run, b));
+  saveGame();
+}
+/** From the globe to a game: its screen and its music away. */
+function contHideGlobe() {
   $('screen-contingency').hidden = true;
   CG.on = false; cancelAnimationFrame(CG.raf);
   if (typeof musicLore === 'function') { MUSIC.loreLevel = null; musicLore(false); }
-  if (saved) { continueGame(); return; }
-  clearSave();
-  newGame({ ...contBattleOptions(run, b), scars: typeof scarsPref === 'function' ? scarsPref() : 'full' });
+}
+/** Battle b made and on the screen, with its briefing. ready: what's to be done once the game is there and before it's shown. */
+function contBegin(run, b, opts, ready) {
+  newGame({ scars: typeof scarsPref === 'function' ? scarsPref() : 'full', ...opts });
+  if (ready) ready();
   UI.lastGame = null;
   enterGame();
   updateHUD();
   placeMinimap();
   const B = contBattleSetup(run, b), C = S.contingency;
   S.msgs.length = 0;
-  const foes = C.sides.slice(1).map((s) => `${contSideName(run, s)} (${PERSONALITIES[run.sides[s].doctrine].name})`);
+  const foes = C.sides.filter((s, p) => p !== ME).map((s) => `${contSideName(run, s)} (${cgWho(run, s)})`);
   postMsg(ME, `Terrafall complete: ${contName(b.at)}, ${CONT_REGIONS[CONT_MAP.T[b.at].region][0]}. Arrival clock: T+${run.turn}.`, 0, 0, 'info');
   if (B.mode === 'colony') postMsg(ME, b.kind === 'hollow' ? 'The Hollow assault: destroy the Deep\'s mound.' : `The Murmur hold this ground. Hold for ${B.hold} minutes, or clear the nests.`, 0, 0, 'warn');
   else postMsg(ME, `${foes.join(' and ')} ${foes.length > 1 ? 'are' : 'is'} here. ${B.victory === 'uplinks' ? 'Uplinks victory: hold the most.' : 'Capture their Command Base.'} At ${B.minutes} minutes the land held decides it${C.def >= 0 ? ', and a close count goes to the defender' : ''}. Withdraw is in the pause menu.`, 0, 0, 'info');
   $('br-title').textContent = `Battle for ${contName(b.at)}`;
   showBriefing();
-  saveGame();
 }
 /** The saved game's Contingency battle, if the save is one: { run, battle }. */
-function contSavedBattle() {
+function contSavedBattle(key = SAVE_KEY) {
   try {
-    const j = localStorage.getItem(SAVE_KEY); if (!j) return null;
-    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j);
-    return m ? { run: +m[1], battle: +m[2], slot: sl ? +sl[1] : 0 } : null;
+    const j = localStorage.getItem(key); if (!j) return null;
+    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j), at = /"contingency":\{[^{}]*?"at":(\d+)/.exec(j);
+    return m ? { run: +m[1], battle: +m[2], at: at ? +at[1] : -1, slot: sl ? +sl[1] : 0 } : null;
   } catch (e) { return null; }
 }
 /** Is battle b of this run waiting, begun, to be resumed (in the normal save, or kept beside its campaign)? */
@@ -211,12 +223,12 @@ function contBattleCheck() {
   if (C.hold && S.time >= C.hold) { S.winner = 0; S.endHow = 'hold'; return; }
   if (C.kind === 'murmur' && S.time > 60 && !S.buildings.some((x) => !x.dead && x.type === 'nest')) { S.winner = 0; S.endHow = 'capture'; return; } // (the nests cleared)
   if (S.mode === 'colony' && S.players[0].out) { S.winner = 1; S.endHow = 'capture'; return; }
-  if (S.time < C.cap) return;
+  if (S.time < C.cap && !(C.mp && S.players.slice(0, C.mp).every((P) => P.out))) return; // (or everyone who plays it is out: the land held decides between the computer's)
   // the cap: scored on land held (the Domination count); a close count goes to the defender
   const land = S.players.map(() => 0);
   for (let t = 0; t < S.W * S.H; t++) { const o = S.owner[t]; if (o >= 0 && o < land.length && !S.players[o].out) land[o]++; }
   let best = 0;
-  for (let p = 1; p < land.length; p++) if (land[p] > land[best]) best = p;
+  for (let p = 1; p < land.length; p++) if (land[p] > land[best] || (S.players[best].out && !S.players[p].out && !S.players[p].absent)) best = p;
   if (C.def >= 0 && C.def !== best && !S.players[C.def].out && land[C.def] >= land[best] * 0.9) best = C.def;
   if (S.mode === 'colony') best = 0;
   S.winner = best; S.endHow = 'domination';
@@ -258,6 +270,7 @@ function contConvoy(p) {
 /** The match is over (showGameOver hands it here): its result to the globe, and back to the globe. */
 function contBattleOver(withdrew) {
   const C = S.contingency;
+  if (C.mp && typeof cgmFightOver === 'function') { cgmFightOver(withdrew); return; } // (one of a campaign with several people)
   // back to the campaign this battle belongs to (its slot, or the one with its run's seed), whichever was open since
   if (typeof contSlotUse === 'function') {
     const own = C.slot && (contSlotRun(C.slot) || {}).seed === C.run ? C.slot : contSlotOfSeed(C.run);
@@ -303,7 +316,7 @@ function contOutcome(b, quit) {
     if (forts === 2 && (n('mortar') || n('dome'))) forts = 3;
   }
   const logs = (S.landmarks || []).filter((L) => L.got === 1 && LANDMARKS[L.id].wreck).map((L) => LANDMARKS[L.id].wreck); // (a wreck's log recovered: kept in the run, won or lost)
-  return { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: quit >= 0, razed: wp >= 0 ? { [winner]: S.players[wp].stats.razed || 0 } : null, me, sides: C.sides.slice(), hands: C.hands || null, used: C.used || null, pre: C.pre || null, logs };
+  return { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: quit >= 0 || !!(C.quit && C.quit.length), razed: wp >= 0 ? { [winner]: S.players[wp].stats.razed || 0 } : null, me, sides: C.sides.slice(), hands: C.hands || null, used: C.used || null, pre: C.pre || null, logs };
 }
 /** The outcome of battle b (contOutcome) into the run: the logs, the cards and crews used, and the result. */
 function contOutcomeIn(run, b, out) {
@@ -325,7 +338,18 @@ function contWithdraw() {
   if (!S || !S.contingency) return;
   $('screen-pause').hidden = true;
   UI.paused = false;
+  if (typeof cgmWithdraw === 'function' && cgmWithdraw()) return; // (others are in it too: an order, as everything is there)
   contBattleOver(true);
+}
+/** Seat p withdraws from a battle several people play (an order): it gives up, and whoever beats it takes what it had. */
+function contQuitBattle(p) {
+  const C = S.contingency;
+  if (!C || !C.mp || S.winner >= 0 || p >= C.sides.length || S.players[p].out) return false;
+  const by = S.mode === 'colony' ? -1 : surrenderTo(p);
+  if (S.mode !== 'colony' && by < 0) return false;
+  C.quit = (C.quit || []).concat(p);
+  if (S.mode === 'colony') { S.winner = 1; S.endHow = 'capture'; } else surrender(p, by);
+  return true;
 }
 
 /* ------------------------------------------------------------------ cards in battle (stage 4): lockstep orders */
@@ -396,12 +420,19 @@ function contLand(p, x, y, most, reach) {
 /** The computer's cards in a battle: the Flare at 4 minutes, the Drop beside its base at 5, the Ringfall on its foe's at 7; a crew hired once it's outnumbered. */
 function contAiCards() {
   const C = S.contingency;
-  for (let p = 1; p < C.hands.length; p++) {
+  // (whom it aims at: you; with several people in it, whoever's nearest)
+  const aim = (p, L) => {
+    if (!C.mp || !L) return getE(S.players[0].lander);
+    let best = null;
+    for (const Q of S.players) { const F = Q.id !== p && !Q.absent && !Q.out && getE(Q.lander); if (F && !F.dead && (!best || dist2(F.x, F.y, L.x, L.y) < dist2(best.x, best.y, L.x, L.y))) best = F; }
+    return best;
+  };
+  for (let p = C.mp ? 0 : 1; p < C.hands.length; p++) {
     const P = S.players[p];
     if (!P || P.absent || P.out || !P.ai) continue;
     C.hands[p].forEach((k, i) => {
       if (C.used[p].includes(i)) return;
-      const L = getE(P.lander), foe = getE(S.players[0].lander);
+      const L = getE(P.lander), foe = aim(p, L);
       if (k === 'flare' && S.time >= 240) contPlayCard(p, i);
       else if (k === 'drop' && S.time >= 300 && L) contPlayCard(p, i, L.x, L.y + 3);
       else if (k === 'ringfall' && S.time >= 420 && foe) contPlayCard(p, i, foe.x, foe.y);

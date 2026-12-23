@@ -73,6 +73,7 @@ function initMulti() {
     if (NET.error !== 'norelay') mpMsg('Joining…', true);
   };
   $('mp-join').onclick = join;
+  $('mp-host-cg').onclick = () => { if (!mpName()) return; audioUnlock(); if (!relayUrl()) { mpMsg(MP_ERRORS.norelay); return; } cgmOpenRoom(); };
   $('mp-code').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') join(); });
   $('mp-code').addEventListener('input', () => { const el = $('mp-code'); el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
   $('mp-name').addEventListener('keydown', (e) => e.stopPropagation());
@@ -134,6 +135,7 @@ function initMulti() {
   NET.onError = (why) => {
     if (LAUNCH.on) mpLaunchStop();
     if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name, place: NET.place, gid: NET.gid }); return; } // (that code's in use: another)
+    if (typeof cgmError === 'function' && cgmError(why)) return; // (a Contingency campaign's room: js/contingency-mp-ui.js)
     if (UI.mpResume && why !== 'taken') UI.mpResume = null; // (a resumed game's lobby that couldn't be made)
     if (MPJ.on || UI.mpRejoining) {
       UI.mpRejoining = false; mpStop();
@@ -145,6 +147,7 @@ function initMulti() {
     UI.mpWasRejoin = false;
   };
   NET.onLobby = () => {
+    if (typeof cgmLobby === 'function' && cgmLobby()) return; // (a Contingency campaign's)
     if (!NET.started) { if (!UI.mpSetup) { if ($('screen-mp').hidden) openMulti(); mpView('lobby'); } renderLobby(); return; }
     mpPresence();
   };
@@ -745,6 +748,7 @@ const LAUNCH_FROM = 3, LAUNCH_GO = 450;
 function mpLaunch(m) {
   if (LAUNCH.on) return;
   const s = m.settings || {};
+  if (s.cg) { if (typeof cgmOnStart === 'function') cgmOnStart(m); return; } // (a Contingency campaign: js/contingency-mp-ui.js)
   if (MP.on || MPJ.on || NET.me < 0 || NET.fresh || s.resume || document.hidden) { mpOnStart(m); return; }
   Object.assign(LAUNCH, { on: true, m, held: [], n: LAUNCH_FROM, end: performance.now() + LAUNCH_FROM * 1000 + LAUNCH_GO });
   const el = $('mp-launch'), look = typeof s.look === 'string' ? s.look : Array.isArray(s.look) ? s.look.join('') : '0123';
@@ -1002,6 +1006,7 @@ function mpSyncPauseMenu() {
   $('p-quit').textContent = on ? (UI.mpQuitArm ? (kept ? 'Tap again to leave: your partner keeps the colony' : 'Tap again to leave: the computer takes over your colony') : 'Leave the game') : 'Save & quit';
   $('p-quit').classList.toggle('p-arm', on && !!UI.mpQuitArm); // (the long line: a row of its own)
   $('p-saved').hidden = on;
+  if (typeof cgmPauseMenu === 'function') cgmPauseMenu(); // (in a battle of a shared campaign: js/contingency-mp-play.js)
 }
 
 /** Leave a multiplayer game for the main menu (the others' computers run my colony from here). */
