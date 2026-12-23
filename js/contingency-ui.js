@@ -530,16 +530,17 @@ function cgSync() {
   const em = cgsEmblem(run.sides[me].cs, true); if ($('cg-cs-em').getAttribute('src') !== em) $('cg-cs-em').src = em;
   const S = run.sides[me], up = contUplinksToward(run, me), leaders = contLeaders(run, me);
   $('cg-clock').textContent = `T+${run.turn}`;
-  $('cg-clock').title = `Arrival clock: T+${run.turn} (one turn is one year). ${run.window ? 'The window: the last turn.' : `The run ends at T+${CONT.lastTurn}${run.opts.turnCap ? '' : ' (turn cap off: it runs until someone wins)'}.`}`;
+  $('cg-clock').title = `Arrival clock: T+${run.turn} (one turn is ${run.opts.short ? 'three years' : 'one year'}). ${run.window ? 'The window: the last turn.' : `The run ends at T+${CONT.lastTurn}${run.opts.turnCap ? '' : ' (turn cap off: it runs until someone wins)'}.`}`;
   $('cg-clock-end').textContent = run.window ? 'the last turn' : run.opts.turnCap ? `ends T+${CONT.lastTurn}` : '';
   const inc = contIncome(run, me);
   $('cg-reserve').textContent = `${S.reserve}`;
-  $('cg-reserve').parentElement.parentElement.title = `This year's income: ${cgIncomeWords(run)}.`;
-  $('cg-reserve-inc').textContent = `${inc >= 0 ? '+' : ''}${inc} / yr`;
+  $('cg-reserve').parentElement.parentElement.title = `This ${contTurnWord(run)}'s income: ${cgIncomeWords(run)}.`;
+  $('cg-reserve-inc').textContent = `${inc >= 0 ? '+' : ''}${inc} / ${run.opts.short ? 'turn' : 'yr'}`;
   $('cg-uplinks').textContent = `${up}/5`;
   [...$('cg-uppips').children].forEach((i, k) => i.classList.toggle('on', k < up));
-  const count = S.streak ? `year ${S.streak} of ${contUplinkYears(run, me)}` : leaders.length ? `${contSideName(run, leaders[0])}: year ${run.sides[leaders[0]].streak} of ${contUplinkYears(run, leaders[0])}` : `hold ${CONT.uplinksToWin} for ${contUplinkYears(run, me)} years`;
+  const word = contTurnWord(run), need = contUplinkYears(run, me), count = S.streak ? `${word} ${S.streak} of ${contUplinkYears(run, me)}` : leaders.length ? `${contSideName(run, leaders[0])}: ${word} ${run.sides[leaders[0]].streak} of ${contUplinkYears(run, leaders[0])}` : `hold ${CONT.uplinksToWin} for ${need > 1 ? `${need} ${word}s` : `a ${word}`}`;
   $('cg-upcount').textContent = count;
+  $('cg-upchip').title = `Uplinks held (of 5): hold 3 at the end of ${need > 1 ? `${need} ${word}s in a row` : `a ${word}`} to win`;
   $('cg-upchip').classList.toggle('warn', !!leaders.length);
   $('cg-upchip').classList.toggle('good', !!S.streak);
   const seg = $('cg-meter'), lit = Math.ceil(clamp(run.meter, 0, 100) / 5);
@@ -574,7 +575,7 @@ function cgCard() {
   const owner = T.owner >= 0 ? `<b style="color:${cgColor(T.owner)}">${contSideName(run, T.owner)}</b>${T.owner === me ? ' (you)' : ` · ${esc(cgWho(run, T.owner))}`}` : t === CONT_MAP.hollow ? 'Nobody: the Murmur\'s lair' : 'Unheld';
   const region = CONT_REGIONS[M.region][0];
   const spec = [];
-  if (T.uplink) spec.push(`<b>Uplink</b> (hold 3 of the 5 for ${contUplinkYears(run, me)} years to win)`);
+  if (T.uplink) spec.push(`<b>Uplink</b> (hold 3 of the 5 for ${contPace(run).hold} ${contTurnWord(run)}s to win${contUplinkYears(run, me) < contPace(run).hold ? `, ${contUplinkYears(run, me)} for you` : ''})`);
   if (T.special === 'pathfinder') spec.push('<b>The Pathfinder\'s landing site</b>: orbital launch, the way to Argos');
   if (T.special === 'passenger') spec.push('<b>Passenger Town</b>: the empty town, the Arrival City site');
   if (T.special === 'trade') spec.push('<b>A Trade Post</b> (neutral): the Accord Ledger Deal');
@@ -588,7 +589,7 @@ function cgCard() {
   const where = contIsArgos(t) ? 'Argos, by orbit' : cgCoords(M.lon, M.lat);
   let h = `<header class="cg-card-head"><div><p class="cg-lbl">Territory · ${where}</p><h3>${esc(M.name)}</h3><p class="cg-sub">${esc(region)} · ${owner}</p></div><button type="button" class="sheet-close" id="cg-card-x" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></header>`;
   h += '<div class="cg-sec"><dl class="cg-facts">';
-  if (T.owner >= 0) h += `<dt>Income</dt><dd><span><span class="cg-inc">${inc >= 0 ? '+' : ''}${inc}</span> <small>Reserve a year</small></span></dd>`;
+  if (T.owner >= 0) h += `<dt>Income</dt><dd><span><span class="cg-inc">${inc >= 0 ? '+' : ''}${inc}</span> <small>Reserve a ${contTurnWord(run)}</small></span></dd>`;
   h += `<dt>Fortification</dt><dd><span>${fort || 'none'}${cgLevel(fort, CONT.maxFort)}${T.mega === 'city' && T.fort < 3 ? ' <small>(Arrival City)</small>' : ''}</span>${mine && plan && T.fort < CONT.maxFort ? `<button type="button" class="btn small" data-act="fort">Fortify <span class="cg-cost">${contFortCost(run, me)}</span></button>` : ''}</dd>`;
   if (!contIsArgos(t)) h += `<dt>The Murmur</dt><dd><span><span class="cg-led ${T.murmur ? '' : 'off'}" style="${T.murmur ? 'background:#c58cff;box-shadow:0 0 6px #c58cff;' : ''}margin-right:8px" aria-hidden="true"></span>${T.murmur ? `level ${T.murmur}: ${mur}` : 'none'}</span></dd>`;
   if (T.mega) h += `<dt>Megastructure</dt><dd><span><b>${CONT_MEGA[T.mega].name}</b>: <small>${CONT_MEGA[T.mega].desc}</small></span></dd>`;
@@ -797,7 +798,7 @@ function cgBattle() {
   const T = run.t[b.at], M = CONT_MAP.T[b.at], setup = typeof contBattleSetup === 'function' ? contBattleSetup(run, b) : null;
   const kind = { assault: 'Assault', claim: 'Landing', murmur: 'Landing on Murmur ground', surge: 'Murmur surge: hold until dawn', hollow: 'The Hollow assault' }[b.kind];
   const left = run.battles.filter((x) => !x.result).length;
-  let h = `<header class="cg-sh-head"><div><p class="cg-lbl"><span class="cg-led" aria-hidden="true"></span> Battle · ${left > 1 ? left + ' battles this year' : 'the last battle this year'}</p><h2>Battle for ${esc(contName(b.at))}</h2>`;
+  let h = `<header class="cg-sh-head"><div><p class="cg-lbl"><span class="cg-led" aria-hidden="true"></span> Battle · ${left > 1 ? left + ' battles left' : 'the last battle'}</p><h2>Battle for ${esc(contName(b.at))}</h2>`;
   h += `<p class="cg-sub">${kind} · ${esc(CONT_REGIONS[M.region][0])}${setup ? ` · ${esc(setup.shapeName)} · ${esc(setup.sizeName)} · ${setup.minutes}-minute cap` : ''}${T.murmur && b.kind !== 'surge' ? ` · Murmur level ${T.murmur}` : ''}</p></div></header>`;
   h += '<ul class="cg-sides">';
   b.sides.forEach((s, k) => {
@@ -837,7 +838,9 @@ function cgLog(lines) {
 function cgOfferAt(run) { return run.offers.findIndex((O) => O.to === contMe(run)); }
 /** Who's behind side s, in a word or two: its person's name, or the computer's doctrine. */
 function cgWho(run, s) { const S = run.sides[s]; return S.human ? (run.mp && run.mp.names[s]) || 'Player' : PERSONALITIES[S.doctrine || 'balanced'].name; }
-function cgOfferWhat(kind) { return kind === 'alliance' ? 'an alliance for the run (allied Command Groups next door join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CONT.truceTurns} years (neither side moves into the other's territory)`; }
+function cgOfferWhat(kind) { // (how long a truce is goes by this campaign's clock)
+  return kind === 'alliance' ? 'an alliance for the run (allied Command Groups next door join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CG.run ? contPace(CG.run).truce : CONT.truceTurns} years (neither side moves into the other's territory)`;
+}
 function cgOffer() {
   const run = CG.run, O = run.offers[cgOfferAt(run)];
   if (!O) return '';
@@ -955,17 +958,19 @@ const CG_COACH = [
   '<b>Spend</b> buys Command Groups, fortifications, refits and cards with your Reserve. The diamonds are the Uplinks: hold 3 of the 5 for 3 years and the run is yours. <b>Sealed orders</b> holds three upgrades only your callsign gets: the first opens at T+6.',
   'When your orders are in, tap <b>End turn</b>. Everyone moves at once, then come the battles: <b>Play</b> one as a match, or <b>Auto-resolve</b> it on the odds shown.',
 ];
+/** The walkthrough's third step, as this campaign's clock has it. */
+function cgCoachSpend(run) { return CG_COACH[2].replace('for 3 years', `for ${contPace(run).hold} ${contTurnWord(run)}s`).replace(/T\+6/, `T+${contOrderDate(run, 0)}`); }
 /** Has the walkthrough been seen (or skipped) on this device? */
 function cgCoachSeen() { try { return localStorage.getItem(CG_COACH_KEY) === '1'; } catch (e) { return true; } }
 /** Show step k of the walkthrough, on the first turn of a run, unless it has been seen. */
 function cgCoach(k) {
-  const el = $('cg-coach'), run = CG.run, say = cgmOn() ? [...CG_COACH.slice(0, 2), CGM_COACH] : CG_COACH;
-  if (!run || run.turn !== 1 || run.phase !== 'plan' || cgCoachSeen() || k >= CG_COACH.length) { el.hidden = true; if (k >= CG_COACH.length) cgCoachDone(); return; }
+  const el = $('cg-coach'), run = CG.run, say = cgmOn() ? [...CG_COACH.slice(0, 2), cgCoachSpend(run), contByTurn(run, CGM_COACH)] : CG_COACH;
+  if (!run || run.turn !== 1 || run.phase !== 'plan' || cgCoachSeen() || k >= say.length) { el.hidden = true; if (k >= say.length) cgCoachDone(); return; }
   CG.coach = k;
   el.hidden = false;
   $('cg-coach-text').innerHTML = say[k];
-  $('cg-coach-n').textContent = `${k + 1} of ${CG_COACH.length}`;
-  $('cg-coach-next').textContent = k === CG_COACH.length - 1 ? 'Got it' : 'Next';
+  $('cg-coach-n').textContent = `${k + 1} of ${say.length}`;
+  $('cg-coach-next').textContent = k === say.length - 1 ? 'Got it' : 'Next';
   $('cg-coach-next').onclick = () => { sfx('click'); cgCoach(k + 1); };
   $('cg-coach-skip').onclick = () => { sfx('click'); cgCoachDone(); };
 }
@@ -996,7 +1001,7 @@ function cgWeapons() {
     let btns = `<button type="button" class="btn small ${picking ? 'primary' : ''}" data-w="${t}" data-wa="pick">${picking ? 'Tap a territory in range' : a && !a.skip ? 'Change' : 'Pick a target'}</button><button type="button" class="btn small ghost" data-w="${t}" data-wa="skip">Skip</button>`;
     if (picking && CG.pickTo >= 0) btns = `<button type="button" class="btn small primary" data-w="${t}" data-wa="murmur">Quake the Murmur (−1)</button><button type="button" class="btn small" data-w="${t}" data-wa="fort">Crack their walls (−1)</button><button type="button" class="btn small ghost" data-w="${t}" data-wa="cancel">Cancel</button>`;
     const range = T.mega === 'lance' ? 'strikes a territory two borders away: −1 fortification, its groups −1 star' : 'quakes a neighbour: −1 Murmur, or −1 enemy fortification';
-    return `<div class="cg-weapon"><p class="cg-lbl"><span class="cg-led" aria-hidden="true"></span>Charged · fires at the year's end</p><p><b>${name}</b> at ${esc(contName(t))} is charged and fires at the year's end: it ${range}. ${what}</p><div class="cg-weapon-btns">${btns}</div></div>`;
+    return `<div class="cg-weapon"><p class="cg-lbl"><span class="cg-led" aria-hidden="true"></span>Charged · fires at the ${contTurnWord(run)}'s end</p><p><b>${name}</b> at ${esc(contName(t))} is charged and fires at the ${contTurnWord(run)}'s end: it ${range}. ${what}</p><div class="cg-weapon-btns">${btns}</div></div>`;
   }).join('');
   el.querySelectorAll('[data-wa]').forEach((b) => { b.onclick = () => cgWeaponAct(+b.dataset.w, b.dataset.wa); });
 }

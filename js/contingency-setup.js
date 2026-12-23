@@ -139,8 +139,10 @@ function cgsPlates(L, k) { return L.map((P) => { const v = P.of(k); return v ? `
 function cgsBanner(k) {
   const C = CONT_CALLSIGNS[k];
   return `<img class="cgs-ghost" src="${cgsEmblem(k)}" alt=""><b class="cgs-name" aria-hidden="true">${CONT_CS_NAMES[k]}</b><span class="cgs-emblem">${cgsImg(k)}</span><p class="cgs-line">${C.who}</p><div class="cgs-plates">${cgsPlates(CGS_PLATES, k)}` +
-    `<button type="button" class="cgs-file" data-x="dos" id="cgs-dosb" aria-expanded="false" aria-controls="cgs-dos"><b>${cgIcon('lock', 18)}Sealed orders</b><small>${CONT_ORDER_AT.map((y) => `T+${y}`).join(' · ')}</small><i aria-hidden="true"></i></button></div>`;
+    `<button type="button" class="cgs-file" data-x="dos" id="cgs-dosb" aria-expanded="false" aria-controls="cgs-dos"><b>${cgIcon('lock', 18)}Sealed orders</b><small>${CONT_ORDER_AT.map((y, i) => `T+${contOrderDate(cgsClock(), i)}`).join(' · ')}</small><i aria-hidden="true"></i></button></div>`;
 }
+/** The clock the campaign being set up goes by, as contPace reads it: a room can be set to a short one. */
+function cgsClock() { const set = CG.sheet === 'room' ? cgmSet1() : null; return { opts: { short: !!set && (set.resume ? !!set.resume.short : set.len === 'short') } }; }
 /** Callsign k's dossier, in its drawer: what it's good at on the globe, its own card, its milestone, and its three orders with the two each holds. */
 function cgsDossier(k) {
   const F = CONT_FACTIONS[k];
@@ -149,7 +151,7 @@ function cgsDossier(k) {
   h += `</div><button type="button" class="btn small" data-x="dos" id="cgs-dosx">Done</button></header><div class="cgs-plates">${cgsPlates(CGS_FILE, k)}</div>`;
   h += '<p class="cgs-rule">Each order opens in its year and holds two upgrades. You keep one for the campaign.</p><ol class="cgs-orders">';
   F.orders.forEach((pair, tier) => {
-    h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${CONT_ORDER_AT[tier]}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${O.desc}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
+    h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${contOrderDate(cgsClock(), tier)}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${contOrderDesc(cgsClock(), o)}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
   });
   return `${h}</ol><p class="cgs-mile"><b>Milestone</b> ${F.mile}, and your next order opens at once.</p>`;
 }

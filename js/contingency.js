@@ -43,6 +43,22 @@ const CONT = {
   spread: { base: 0.1, perMeter: 0.005, rampant: 1.7, slowed: 0.5, grow: 0.4, surge: 0.5, answer: 0.2 },
   megaChance: 0.06, megaChanceArchitect: 0.22,
 };
+/**
+ * How a campaign's clock runs. full: a turn is a year. short (run.opts.short; with several people only): a turn is three,
+ * so 11 turns from T+1 to T+31. What goes by the date (the sealed orders, the weapons, what a rival remembers) goes by it
+ * there too, and what goes by the turn (income, moves, battles) is as in any campaign, but for these, which make a third of
+ * the turns as full a campaign (measured: tools/contingency-factions-test.js balance): groups, the Command Groups each
+ * starts with; hold, the turns the Uplinks are held to win; truce, its years; spread, how much likelier the Murmur is to
+ * spread; xp, half a star (1) or a whole one (2) for a win auto-resolved.
+ */
+const CONT_PACE = {
+  full: { years: 1, groups: CONT.startGroups, hold: CONT.uplinkYears, truce: CONT.truceTurns, spread: 1, xp: 1 },
+  short: { years: 3, groups: 4, hold: 2, truce: 6, spread: 2.2, xp: 2 },
+};
+function contPace(run) { return run.opts.short ? CONT_PACE.short : CONT_PACE.full; }
+/** What a turn is called in this campaign, and a line that says "a year" of what happens every turn, as it goes here. */
+function contTurnWord(run) { return run.opts.short ? 'turn' : 'year'; }
+function contByTurn(run, text) { return run.opts.short ? text.replace(/\b([Aa]|[Ee]ach|[Tt]his|[Tt]he|[Nn]ext|[Oo]ne) year(?!\w)/g, '$1 turn') : text; }
 const CONT_MURMUR = 4; // (a battle's side for the Murmur)
 /** The four callsigns and their colours, as LORE.md has them (fixed here: a battle recolours the game's own while it runs). */
 const CONT_CS_NAMES = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'];
@@ -162,7 +178,7 @@ function contNewRun(opts = {}) {
   const run = {
     v: CONT.version, seed, rng: (seed ^ 0x5eed1e55) | 0, turn: 1, phase: 'plan', over: null,
     opts: { difficulty: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal', murmur: ['off', 'normal', 'rampant'].includes(opts.murmur) ? opts.murmur : 'normal',
-      events: opts.events !== false, turnCap: opts.turnCap !== false, ironman: !!opts.ironman, watch: !!opts.watch },
+      events: opts.events !== false, turnCap: opts.turnCap !== false, ironman: !!opts.ironman, watch: !!opts.watch, ...(opts.short ? { short: true } : {}) },
     sides: [], t: [], groups: [], nextGroup: 1, orders: {}, battles: [], battleN: 0,
     meter: 0, meterMax: 0, hollowDone: 0, event: null, nextEvent: null,
     truces: [], alliance: null, offers: [], window: false,
@@ -215,7 +231,7 @@ function contNewRun(opts = {}) {
   }
   run.t[M.hollow].murmur = 3;
   // the Command Groups: two each, at home
-  for (let s = 0; s < 4; s++) for (let k = 0; k < CONT.startGroups; k++) contAddGroup(run, s, run.sides[s].home, 1);
+  for (let s = 0; s < 4; s++) for (let k = 0; k < contPace(run).groups; k++) contAddGroup(run, s, run.sides[s].home, 1);
   contBeginTurn(run);
   return run;
 }
@@ -278,7 +294,7 @@ function contGroups(run, s) { return run.groups.filter((g) => g.side === s); }
 function contGroupAt(run, t, s) { return run.groups.filter((g) => g.at === t && (s === undefined || g.side === s)); }
 function contGroup(run, id) { return run.groups.find((g) => g.id === id) || null; }
 /** How many Command Groups side s may have: 2, +1 for every 6 territories, at most 5. */
-function contGroupCap(run, s) { return Math.min(CONT.maxGroups, CONT.startGroups + Math.floor(contHeld(run, s).length / CONT.groupsPer)); }
+function contGroupCap(run, s) { return Math.min(CONT.maxGroups, contPace(run).groups + Math.floor(contHeld(run, s).length / CONT.groupsPer)); }
 /** Can side s buy a Command Group now? (A rival with no home left can't.) */
 function contCanBuyGroup(run, s) {
   const S = run.sides[s];
@@ -367,8 +383,8 @@ function contOfferTruce(run, s, rival, price = 0) {
     const pay = A.price || 0;
     if (run.sides[s].reserve < pay) return { yes: false, line: 'Not enough Reserve.' };
     run.sides[s].reserve -= pay; run.sides[rival].reserve += pay;
-    run.truces.push({ a: s, b: rival, left: CONT.truceTurns, fickle: !!A.fickle, since: run.turn });
-    contLog(run, `Truce with ${contSideName(run, rival)} for ${CONT.truceTurns} years${pay ? ` (${pay} Reserve paid)` : ''}.`, s);
+    run.truces.push({ a: s, b: rival, left: contPace(run).truce, fickle: !!A.fickle, since: run.turn });
+    contLog(run, `Truce with ${contSideName(run, rival)} for ${contPace(run).truce} years${pay ? ` (${pay} Reserve paid)` : ''}.`, s);
   }
   return A;
 }
@@ -382,7 +398,7 @@ function contAnswer(run, k, yes) {
 }
 /** Offer O (to, from, kind) is taken: the truce or the alliance is in force. */
 function contAgree(run, O) {
-  if (O.kind === 'truce') { run.truces.push({ a: O.to, b: O.from, left: CONT.truceTurns, fickle: false, since: run.turn }); contDealLog(run, O.to, O.from, (n) => `Truce with ${n} for ${CONT.truceTurns} years.`); }
+  if (O.kind === 'truce') { run.truces.push({ a: O.to, b: O.from, left: contPace(run).truce, fickle: false, since: run.turn }); contDealLog(run, O.to, O.from, (n) => `Truce with ${n} for ${contPace(run).truce} years.`); }
   if (O.kind === 'alliance' && !(run.mp ? contAllies(run, O.to).length || contAllies(run, O.from).length : run.alliance)) {
     run.truces = run.truces.filter((x) => !((x.a === O.to && x.b === O.from) || (x.a === O.from && x.b === O.to)));
     const A = { a: O.to, b: O.from, since: run.turn, ending: 0 };
@@ -428,7 +444,7 @@ function contBeginTurn(run) {
   for (const s of run.mp ? contPeople(run) : [0]) if (run.sides[s].alive && run.sides[s].trustUntil <= run.turn) for (let r = 0; r < 4; r++) {
     const R = run.sides[r];
     if (r === s || R.human || !R.alive || R.doctrine !== 'balanced' || contTruce(run, s, r) || contAllies(run, s).includes(r)) continue;
-    if (contStrength(run, s) >= contStrength(run, r) * 1.4 || run.meter >= 60) run.offers.push({ kind: 'truce', from: r, to: s, line: 'Accord clause 4: parties shall settle disputes by arbitration. We propose a truce of five years.' });
+    if (contStrength(run, s) >= contStrength(run, r) * 1.4 || run.meter >= 60) run.offers.push({ kind: 'truce', from: r, to: s, line: 'Accord clause 4: parties shall settle disputes by arbitration. We propose a truce of ' + (run.opts.short ? 'six' : 'five') + ' years.' });
   }
   // the AI answers its own offers when the computer plays your side
   if (!run.mp && !run.sides[0].human) contAutoAnswer(run, 0);
@@ -458,7 +474,7 @@ function contAdvance(run) {
     if (run.phase === 'report') {
       contYearEnd(run);
       if (run.over) { run.phase = 'over'; return 'over'; }
-      run.turn++;
+      run.turn += contPace(run).years;
       contBeginTurn(run);
       return 'plan';
     }
@@ -799,7 +815,7 @@ function contResolve(run, b, played) {
       const g = contGroup(run, id);
       if (!g) continue;
       if (played) g.stars = Math.min(CONT.maxStars, g.stars + 1);
-      else if (++g.xp >= 2) { g.xp = 0; g.stars = Math.min(CONT.maxStars, g.stars + 1); }
+      else if ((g.xp += contPace(run).xp) >= 2) { g.xp = 0; g.stars = Math.min(CONT.maxStars, g.stars + 1); }
       if (!played && close && contRand(run) < 0.5 && g.stars > 1) { g.stars--; b.result.scarred = true; }
     }
     if (played && played.survivors && played.survivors[W] !== undefined) b.result.survivors = played.survivors[W];
@@ -911,7 +927,7 @@ function contSpreadChance(run) {
   let p = P.base + P.perMeter * run.meter;
   if (run.opts.murmur === 'rampant') p *= P.rampant;
   if (run.hollowDone) p *= P.slowed;
-  return p;
+  return p * contPace(run).spread;
 }
 /** The Murmur spread (+1 into a neighbour no one guards), grow where no one holds, and surge from level 3. */
 function contMurmurSpread(run) {
@@ -997,12 +1013,12 @@ function contYearEnd(run) {
   for (const x of run.truces.slice()) {
     const r = (run.mp ? run.sides[x.a].human : x.a === 0) ? x.b : x.a;
     if (x.fickle && run.sides[r].doctrine === 'raider' && contRand(run) < 0.15) { contBreakTruce(run, r, r === x.a ? x.b : x.a); continue; }
-    if (--x.left <= 0) {
+    if ((x.left -= contPace(run).years) <= 0) {
       run.truces.splice(run.truces.indexOf(x), 1);
       const other = r === x.a ? x.b : x.a;
       const free = run.mp ? !run.mp.teams && !run.sides[r].human && !contAllies(run, r).length && !contAllies(run, other).length : !run.alliance;
       if (free && !x.firm && run.sides[r].doctrine !== 'raider') {
-        const O = { kind: 'alliance', from: r, to: other, line: 'Truce kept five years. We propose an alliance for the duration.' };
+        const O = { kind: 'alliance', from: r, to: other, line: `Truce kept ${run.opts.short ? 'six' : 'five'} years. We propose an alliance for the duration.` };
         if (run.mp) { if (contHere(run, other)) run.carry.push(O); } else run.pendingAlliance = O;
       } else contDealLog(run, other, r, (n) => `Truce with ${n} lapsed.`);
     }
@@ -1035,8 +1051,8 @@ function contYearEnd(run) {
   // the Uplink count and the win checks
   for (let s = 0; s < 4; s++) { const S = run.sides[s]; S.streak = S.alive && contUplinksToward(run, s) >= CONT.uplinksToWin ? S.streak + 1 : 0; }
   for (const A of run.pacts || (run.alliance ? [run.alliance] : [])) if (!A.ending && [A.a, A.b].some((s) => run.sides[s].streak >= 1)) {
-    A.ending = run.turn + 1;
-    contDealLog(run, run.mp ? A.a : 0, run.mp ? A.b : 0, () => 'Alliance notice served: an Uplink win is near. The alliance ends next year.', true);
+    A.ending = run.turn + contPace(run).years;
+    contDealLog(run, run.mp ? A.a : 0, run.mp ? A.b : 0, () => `Alliance notice served: an Uplink win is near. The alliance ends next ${contTurnWord(run)}.`, true);
   }
   contCheckWin(run);
   if (!run.over && run.pendingAlliance) { run.carryOffer = run.pendingAlliance; }
@@ -1049,7 +1065,7 @@ function contYearEnd(run) {
 /** Will the weapon at territory t fire at this year's end (the Lance every 3 years, the Ray every 2, from when it was finished)? */
 function contWeaponReady(run, t) {
   const T = run.t[t], age = run.turn - T.megaAt, every = { lance: 3, ray: 2 }[T.mega];
-  return !!every && T.owner >= 0 && age > 0 && age % every === 0;
+  return !!every && T.owner >= 0 && age > 0 && Math.floor(age / every) > Math.floor((age - contPace(run).years) / every);
 }
 /**
  * What the weapon at t can hit now, each { to, mode }: the Lance any enemy territory two borders away ('strike': −1
@@ -1107,9 +1123,9 @@ function contCheckWin(run) {
     const best = alive.sort((a, b) => uplinks(b) - uplinks(a) || land(b) - land(a) || stars(b) - stars(a) || a - b)[0];
     return contWin(run, best, 'window');
   }
-  if (run.opts.turnCap && run.turn === CONT.lastTurn - 1) {
+  if (run.opts.turnCap && run.turn === CONT.lastTurn - contPace(run).years) {
     run.window = true;
-    contLogAll(run, 'Arrival clock: T+30. The window opens: every Uplink territory will be fought over. Whoever holds the most at T+31 speaks for Ithaca I.', true);
+    contLogAll(run, `Arrival clock: T+${run.turn}. The window opens: every Uplink territory will be fought over. Whoever holds the most at T+31 speaks for Ithaca I.`, true);
   }
   if (run.turn >= CONT.maxTurns) {
     const best = alive.sort((a, b) => land(b) - land(a) || a - b)[0];
@@ -1166,7 +1182,7 @@ function contReportFor(run, me) {
   const heard = run.log.filter((L) => !ours.includes(L) && L.big);
   const forecast = ours.filter((L) => /^Forecast:/.test(L.line));
   lines.push(`Arrival clock: T+${run.turn}. Year report.`);
-  if (run.event) lines.push(CONT_EVENTS[run.event].now);
+  if (run.event) lines.push(contByTurn(run, CONT_EVENTS[run.event].now));
   const who = (L) => (L.s !== me && L.s >= 0 && L.s < 4 ? contSideName(run, L.s) + ': ' : ''), say = (L) => who(L) + (L.s !== me && L.heard ? L.heard : L.line);
   const own = ours.filter((L) => !forecast.includes(L));
   if (own.length) { lines.push('§ Our lines'); for (const L of own) lines.push(say(L)); }
@@ -1182,10 +1198,10 @@ function contReportFor(run, me) {
   if (S.alive) {
     lines.push(`Reserve: ${S.reserve}. Territories held: ${contHeld(run, me).length} of ${CONT_MAP.n}. Command Groups: ${contGroups(run, me).length}.`);
     const u = contUplinksToward(run, me);
-    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Transmitting: year ${S.streak} of ${contUplinkYears(run, me)}.` : ''} Listening on all channels. No response.` : 'Uplinks held: none. Nothing to listen with.');
+    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Transmitting: ${contTurnWord(run)} ${S.streak} of ${contUplinkYears(run, me)}.` : ''} Listening on all channels. No response.` : 'Uplinks held: none. Nothing to listen with.');
   }
   const lead = contLeaders(run, me);
-  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} transmitting on ${contUplinksToward(run, s)} Uplinks. Year ${run.sides[s].streak} of ${contUplinkYears(run, s)}.`);
+  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} transmitting on ${contUplinksToward(run, s)} Uplinks. ${run.opts.short ? 'Turn' : 'Year'} ${run.sides[s].streak} of ${contUplinkYears(run, s)}.`);
   const infested = run.t.filter((T, i) => T.murmur > 0 && i !== CONT_MAP.hollow).length;
   lines.push(`Murmur meter: ${Math.round(run.meter)}. ${infested ? `Ground sensors register them under ${infested} territor${infested === 1 ? 'y' : 'ies'}.` : 'The ground is quiet.'}`);
   if (!run.over) for (const L of forecast) lines.push(L.line);
@@ -1215,7 +1231,7 @@ function contEnding(run, me = contMe(run)) {
     out.push('Reserve exhausted. Carrier dark.');
   }
   if (!won && O.winner >= 0 && (run.mp || run.sides[me].alive)) {
-    const how = { uplinks: `transmitting on ${contUplinks(run, O.winner)} Uplinks for ${contUplinkYears(run, O.winner)} years`, conquest: 'holding every landing', window: 'holding the most Uplinks when the window closed' }[O.how];
+    const how = { uplinks: `transmitting on ${contUplinks(run, O.winner)} Uplinks for ${contUplinkYears(run, O.winner) === 1 ? 'a turn' : `${contUplinkYears(run, O.winner)} ${contTurnWord(run)}s`}`, conquest: 'holding every landing', window: 'holding the most Uplinks when the window closed' }[O.how];
     out.push(`${contSideName(run, O.winner)} speaks for Ithaca I, ${how}. Command authority transferred. Hold position.`);
   }
   // each beaten rival's on-defeat line (beaten: every rival when we win; else those whose carriers went dark)
@@ -1288,7 +1304,7 @@ function contAiPlan(run, s) {
     if (k === 'ringfall') { const t = run.t.map((T, i) => i).find((i) => run.t[i].fort >= 2 && run.t[i].owner >= 0 && run.t[i].owner !== s && !contFriends(run, s, run.t[i].owner) && CONT_MAP.links[i].some((L) => run.t[L.to].owner === s)); if (t !== undefined) contUseCard(run, s, k, t); }
   }
   // the computer playing your side offers a truce now and then, to a neighbour that might take one
-  if (s === 0 && !run.mp && run.turn % 6 === 3) for (let r = 1; r < 4; r++) {
+  if (s === 0 && !run.mp && ((run.turn - 1) / contPace(run).years) % 6 === 2) for (let r = 1; r < 4; r++) {
     if (run.sides[r].alive && ['turtle', 'tycoon', 'raider'].includes(run.sides[r].doctrine) && S.reserve >= 14 && held.some((t) => CONT_MAP.links[t].some((L) => run.t[L.to].owner === r))) {
       if (contOfferTruce(run, 0, r, 6).yes) break;
     }
