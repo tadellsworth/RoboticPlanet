@@ -1838,6 +1838,7 @@ function aiThink(p) {
     // (where little guards it: it got this far). (It used to attack forts twice as often as anything else.)
     if (st.harass && b.built && !def.mil && !def.barrier && (def.staff || def.charger || def.store)) score += 16;
     if (S.victory === 'uplinks' && holdsUplink(b)) score += b.owner === upFoe ? 40 : 30;
+    if (S.ug && b.built && ugRow(b.y) && S.time - (P.caveRaid ?? -1e9) >= UG.raid) score += UG.prize; // (in a foe's cave it knows of: worth a fort, now and then: aiCaveSpots)
     if (!b.built) score -= 8;
     // Held back by the guns over it (it had the warbots for the rest): noted, for what it does instead (below). A
     // mission's scripted rival (P.bold: Hold the Line's Herald) makes its assault whatever the guns.
@@ -1863,6 +1864,7 @@ function aiThink(p) {
     if (smart) for (const u of S.bots) if (!u.dead && u.owner === p && u.task && u.task.type === 'attack' && u.task.target === tg.id) was.add(u.id);
     const sent = sendAttack(p, tg, n, false, false, true);
     if (smart && sent && tg.built) (P.fights = P.fights || []).push({ x: tg.x, y: tg.y, n: sent, t: S.time, ids: S.bots.filter((u) => !u.dead && u.owner === p && u.task && u.task.type === 'attack' && u.task.target === tg.id && !was.has(u.id)).map((u) => u.id) });
+    if (S.ug && sent && ugRow(tg.y)) P.caveRaid = S.time;
     P.siegeAt = { x: best.x, y: best.y, until: S.time + 120 };
     P.nextAttack = S.time + 25;
     P.lastAttack = S.time;
@@ -5331,7 +5333,8 @@ function aiRaid(p, lvl) {
  * Raids on a foe's cave (caves under the map: js/caves.js). Rivals dig, survey and settle none, but one that knows of a foe's
  * (kn: it saw the traffic, heard the drilling or has been inside, the same as a person) raids it like a road: at most one raid in
  * UG.raid seconds goes there. Its spots: road down there, busy road first, and the ground beside each working building;
- * none that a gun covers (`guards`). The attacks and marches pick what stands in such a cave like anything on the surface.
+ * none that a gun covers (`guards`). Under guns an attack comes instead (aiThink), as often at most: what stands in such a cave
+ * is worth a fort to it (UG.prize), with the numbers it takes to win there, as anywhere; the marches go for forts down there too.
  */
 function aiCaveSpots(p, guards) {
   const W = S.W, N = W * S.H, out = [];
