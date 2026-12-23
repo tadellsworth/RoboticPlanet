@@ -201,7 +201,7 @@ function cgmRoom() {
 /** A campaign brought back, in the room: the year, how it's played, and who's still missing (the host can give a vanguard to the computer for good). */
 function cgmBackRows(back, picks, on, name, host) {
   const at = (c) => on.find((s) => picks.get(s.seat) === c);
-  let h = `<p class="cgm-year"><b>Year T+${back.turn}</b> <span>${esc(CGM_WAYS[back.way] ? CGM_WAYS[back.way].name : '')} · ${CGM_LENS[back.short ? 'short' : 'full'][0]} · ${DIFFICULTY[back.diff] ? DIFFICULTY[back.diff].label : ''}</span></p><ul class="cgm-back">`;
+  let h = `<p class="cgm-year"><b>Year T+${back.turn | 0}</b> <span>${esc(CGM_WAYS[back.way] ? CGM_WAYS[back.way].name : '')} · ${CGM_LENS[back.short ? 'short' : 'full'][0]} · ${DIFFICULTY[back.diff] ? DIFFICULTY[back.diff].label : ''}</span></p><ul class="cgm-back">`;
   back.sides.forEach((x, k) => {
     if (!cgmMayTake(x)) return;
     const s = at(x.cs), ai = back.ai.includes(k), n = esc(x.who || '');
