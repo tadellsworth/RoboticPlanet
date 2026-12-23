@@ -10,6 +10,11 @@
  */
 const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
+    ['Armies at a glance', 'The top right shows your armies, a card each: who runs it and what it is doing. F steps through them; Add puts the robots you have selected in one.'],
+    ['A commander in a few clicks', 'Assign a commander on an army\'s card, pick what it should do, click on the map. Done.'],
+    ['Orders drawn on the map', 'Every commander\'s order is on the ground in its army\'s colour: the front it holds, the way it goes, what it raids. Shift+Q hides them.'],
+    ['Push to a line', 'Draw a line ahead and the army moves its whole front up to it, round lakes and cliffs, then holds it. Several armies go side by side.'],
+    ['Defend a front', 'Click a front and a commander holds it. The line bends to the ground, so robots stand at the ways in, and it moves with your border.'],
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
@@ -18,7 +23,7 @@ const NEWS = [
     ['The Weekly Planet', 'A harder planet every Monday, the same for everyone: big maps, Warlord rivals and a twist or two. It is under the Daily Planet on the main menu.'],
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
-    ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],
+    ['Commanders can call out garrisons', 'Giving one the robots of a front, you can add those stationed in a Barracks, Outpost or Keep there. One stays in each.'],
     ['Every click counts', 'Cards, messages and panels that change during a battle no longer lose a click made at that moment.'],
     ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
     ['Warlords play to win', 'They run a stronger economy, grow while they are ahead, come at you in one big wave from your weak side, and in a Nuclear race they really build the bomb and fire it.'],

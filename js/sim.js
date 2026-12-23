@@ -15768,13 +15768,16 @@ const CMD_NOFIT = (why) => ({ pts: [], parts: [], gates: [], all: 0, open: 0, wh
 /**
  * The line of 2 to 5 clicked tiles `pts` fitted to the ground for owner's n robots, as an order on it would hold it now:
  * { pts, parts: [{ pts, open, w }...], gates: [[x, y, width]...], all, open, why ('' or why it can't be held) }. It changes nothing.
+ * With goal ('line' or 'adv') and gid (the army it is for, 0: a new one): the line it would share with another army there, `with` (its id).
  */
-function cmdFit(owner, pts, n) {
+function cmdFit(owner, pts, n, goal, gid = 0) {
   const P = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && inMap(p[0] | 0, p[1] | 0)).slice(0, 5).map((p) => agPt([p[0] | 0, p[1] | 0]));
   if (!S || !S.players[owner] || P.length < 2) return CMD_NOFIT('The line needs 2 points at least.');
   const early = cmdLong(P); if (early) return CMD_NOFIT(early);
   const L = cmdFitLine(owner, P), why = cmdLong(P, L);
-  return typeof L === 'string' ? CMD_NOFIT(why) : { ...cmdShow(L), why };
+  if (typeof L === 'string') return CMD_NOFIT(why);
+  const by = goal && !why ? cmdSharer(owner, gid, goal, P, null) : null;
+  return by ? { ...cmdShow(goal === 'adv' ? by[0].ord.dn : by[0].ord.ln), why, with: by[0].id } : { ...cmdShow(L), why };
 }
 
 /*
@@ -16045,22 +16048,35 @@ function cmdPiece(owner, L, rr, a, b) {
   return { parts: F.parts.map((p) => ({ pts: p.pts.map((q) => q.slice()), open: p.open, w: p.w })), gates: F.gates };
 }
 
+/**
+ * Which of owner's armies is on the line P (goal 'line' or 'adv') or the front at P[0] ('front'; F0: what army gid would hold there alone)
+ * already, so that gid (0: a new one) would share it: [that army, is the place picked right by its front], or null.
+ */
+function cmdSharer(owner, gid, goal, P, F0) {
+  const m = cmdWays().m, mine = F0 ? cmdSteps(m, F0.L.c) : [];
+  for (const q of agList(owner)) {
+    if (q.id === gid || !cmdOn(q) || q.ord.goal !== goal || !(goal === 'adv' ? q.ord.dn : q.ord.ln)) continue;
+    if (goal !== 'front') { if (cmdAlike(P, q.ord.pts.map(agPt))) return [q, false]; continue; }
+    // (the same front: the place is by it, or a good part of what it would hold is held already)
+    const st = cmdSteps(m, q.ord.ln.c), by = st.some((s) => dist2(s.x0, s.y0, P[0][0], P[0][1]) <= sq(CMD.hold.same));
+    if (by || cmdOver(mine, st)) return [q, by];
+  }
+  return null;
+}
+/** The front army q holds, with n robots more of army gid at P: { L, fa, all (the armies there, if L is a new line for them), } (more of them can hold more of it). */
+function cmdShared(q, by, P, n, gid) {
+  const all = cmdMates(q, true).filter((e) => e.id !== gid), N = all.reduce((a, e) => a + cmdMen(e), n), fa = by ? q.ord.fa : [Math.floor((q.ord.fa[0] + P[0][0]) / 2), Math.floor((q.ord.fa[1] + P[0][1]) / 2)]; // (between the two places picked)
+  if (!all.some((e) => S.time - (e.hitT ?? -99) < 6)) { const F = cmdFrontLine(q.owner, fa[0], fa[1], N); if (F && F.L && F.edge) return { L: F.L, fa: cmdNearOn(cmdSteps(cmdWays().m, F.L.c), fa), all }; }
+  return { L: q.ord.ln, fa: q.ord.fa, all: [] };
+}
 /** Commander g takes up the line it was given: worked out, or the one another of its owner's armies holds there. '' or why not. */
 function cmdTakeUp(g) {
   const o = g.ord, front = o.goal === 'front', P = o.pts.map(agPt), n = Math.max(1, cmdMen(g));
-  const F0 = front ? cmdFrontLine(g.owner, P[0][0], P[0][1], n) : null, mine = F0 ? cmdSteps(cmdWays().m, F0.L.c) : []; // (what it would hold alone)
-  let L = null, lk = S.tick * 64 + (g.id % 64), join = null, by = false;
-  for (const q of agList(g.owner)) {
-    if (q === g || !cmdOn(q) || q.ord.goal !== o.goal || !q.ord.ln) continue;
-    const st = front ? cmdSteps(cmdWays().m, q.ord.ln.c) : null; by = front && st.some((s) => dist2(s.x0, s.y0, P[0][0], P[0][1]) <= sq(CMD.hold.same));
-    // (the same front: the place is by it, or a good part of what it would hold is held already)
-    if (front ? by || cmdOver(mine, st) : cmdAlike(P, q.ord.pts.map(agPt))) { join = q; break; }
-  }
+  const F0 = front ? cmdFrontLine(g.owner, P[0][0], P[0][1], n) : null, join = cmdSharer(g.owner, g.id, o.goal, P, F0);
+  let L = null, lk = S.tick * 64 + (g.id % 64);
   if (join) {
-    lk = join.ord.lk; L = join.ord.ln; if (front) o.fa = by ? join.ord.fa : [Math.floor((join.ord.fa[0] + P[0][0]) / 2), Math.floor((join.ord.fa[1] + P[0][1]) / 2)]; // (between the two places picked)
-    const all = cmdMates(join, true), N = all.reduce((a, q) => a + cmdMen(q), n);
-    if (front && !all.some((q) => S.time - (q.hitT ?? -99) < 6)) { const F = cmdFrontLine(g.owner, o.fa[0], o.fa[1], N); if (F && F.L && F.edge) { L = F.L; o.fa = cmdNearOn(cmdSteps(cmdWays().m, L.c), o.fa); for (const q of all) { q.ord.ln = L; q.ord.fa = o.fa; q.ord.mb = ''; q.ord.fd = undefined; } } } // (more of them can hold more of it)
-    if (front) o.fa = join.ord.fa;
+    lk = join[0].ord.lk; L = join[0].ord.ln;
+    if (front) { const T = cmdShared(join[0], join[1], P, n, g.id); L = T.L; o.fa = T.fa; for (const q of T.all) { q.ord.ln = L; q.ord.fa = o.fa; q.ord.mb = ''; q.ord.fd = undefined; } }
   } else if (front) { if (!F0) return 'There is no front there: no enemy can come that way on foot.'; L = F0.L; o.fa = [Math.floor(P[0][0]), Math.floor(P[0][1])]; } else { L = cmdFitLine(g.owner, P); const why = cmdLong(P, L); if (typeof L === 'string') return why; }
   o.ln = L; o.lk = lk; o.lkT = S.time; delete o.rr; delete o.mb; delete o.sg;
   const F = cmdShow(L); o.fit = { parts: F.parts, gates: F.gates };
@@ -16190,12 +16206,14 @@ function cmdFrontLine(owner, x, y, n, hi) {
 }
 /**
  * The front near tile (x, y): the stretch of owner's border that faces the enemy, as long as n robots can hold, fitted to the
- * ground and in the shape cmdFit gives; or null. It changes nothing.
+ * ground and in the shape cmdFit gives; or null. It changes nothing. gid (the army it is for, 0: a new one): where another
+ * army defends already, the front they would share, `with` (its id).
  */
-function cmdFrontAt(owner, x, y, n) {
+function cmdFrontAt(owner, x, y, n, gid) {
   if (!S || !S.players[owner] || !inMap(x | 0, y | 0)) return null;
-  const F = cmdFrontLine(owner, (x | 0) + 0.5, (y | 0) + 0.5, Math.max(1, n | 0));
-  return F ? { ...cmdShow(F.L), why: '' } : null;
+  const P = [agPt([x | 0, y | 0])], men = Math.max(1, n | 0), F = cmdFrontLine(owner, P[0][0], P[0][1], men); if (!F) return null;
+  const by = gid === undefined ? null : cmdSharer(owner, gid, 'front', P, F);
+  return by ? { ...cmdShow(cmdShared(by[0], by[1], P, men, gid).L), why: '', with: by[0].id } : { ...cmdShow(F.L), why: '' };
 }
 
 /** 'Defend a line' and 'Defend a front': robots where the ground wants them; an attack is met by enough of them where it comes; then back to their places. */
@@ -16375,8 +16393,8 @@ function cmdAdvSpots(o, rem) {
 function cmdAdvMates(g) { return agList(g.owner).filter((q) => q === g || (cmdOn(q) && q.ord.goal === 'adv' && q.ord.lk === g.ord.lk && !q.paused && cmdMen(q) > 0)); }
 /** Commander g takes up its order: the line fitted to the ground, or the one another army pushes to there. '' or why not. */
 function cmdAdvTake(g) {
-  const o = g.ord, P = o.pts.map(agPt), join = agList(g.owner).find((q) => q !== g && cmdOn(q) && q.ord.goal === 'adv' && q.ord.dn && cmdAlike(P, q.ord.pts.map(agPt)));
-  if (join) { o.dn = join.ord.dn; o.lk = join.ord.lk; } else { const L = cmdFitLine(g.owner, P), why = cmdLong(P, L); if (why) return why; o.dn = L; o.lk = S.tick * 64 + (g.id % 64); }
+  const o = g.ord, P = o.pts.map(agPt), join = cmdSharer(g.owner, g.id, 'adv', P, null);
+  if (join) { o.dn = join[0].ord.dn; o.lk = join[0].ord.lk; } else { const L = cmdFitLine(g.owner, P), why = cmdLong(P, L); if (why) return why; o.dn = L; o.lk = S.tick * 64 + (g.id % 64); }
   o.to = cmdPiece(g.owner, o.dn, [0, 1], true, true); o.lanes = []; o.rem = 0; o.lkT = S.time;
   return '';
 }

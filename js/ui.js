@@ -13706,7 +13706,7 @@ function refreshAgSheet() {
   const s = agStats(g), mine = agMine(), L = getE(S.players[ME].lander), hb = agHomeB(g), r = rallyById(g.flag);
   const set = (id, v) => { const el = $(id); if (el && el.textContent !== String(v)) el.textContent = v; };
   set('ag-title', g.name);
-  set('ag-doing', agDoing(g));
+  set('ag-doing', armyDoing(g));
   set('ag-size', g.size);
   set('ag-prio', `Priority ${mine.indexOf(g) + 1} of ${mine.length}`);
   $('ag-up').disabled = mine.indexOf(g) === 0;

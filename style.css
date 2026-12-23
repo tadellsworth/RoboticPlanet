@@ -3466,6 +3466,7 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .agcard:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 4px 14px rgba(0, 0, 0, 0.4); }
 .agcard.on { background: linear-gradient(90deg, color-mix(in srgb, var(--agc) 26%, #0f1526), #131a2e 80%); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--agc), 0 0 16px color-mix(in srgb, var(--agc) 34%, transparent); }
 .agcard.ask { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #ff6b4a, 0 0 14px rgba(255, 107, 74, 0.35); }
+.agcards.drag, .agcards.drag :where(button) { cursor: grabbing; }
 .agcard.flash { animation: agflash 0.9s ease-out; }
 @keyframes agflash { 0% { background: color-mix(in srgb, var(--agc) 70%, #0f1526); } 100% { background: var(--dk-pan); } }
 .ag-r1 { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 4px; }

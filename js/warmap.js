@@ -212,7 +212,7 @@ function wmArrowAt(C, s0, w, off, size, short) {
   for (const [e, g] of [[l, 1], [r, -1]]) {
     const B = [bx - ux * back - uy * hb * g, by - uy * back + ux * hb * g], N = [bx - ux * back * 0.55 - uy * nk * g, by - uy * back * 0.55 + ux * nk * g];
     let cut = 0;
-    for (let k = 1; k < e.length && !cut; k++) { const X = wmCross(e[k - 1], e[k], B, [ex, ey]), Y = X ? null : wmCross(e[k - 1], e[k], N, B); if (X || Y) { cut = X ? 1 : 2; e.length = k; if (X) e.push(X); else while (e.length > 1 && (e[e.length - 1][0] - B[0]) * ux + (e[e.length - 1][1] - B[1]) * uy > -0.3) e.pop(); } }
+    for (let k = Math.max(1, e.length - Math.ceil((hd * 2.5) / WARMAP.step)); k < e.length && !cut; k++) { const X = wmCross(e[k - 1], e[k], B, [ex, ey]), Y = X ? null : wmCross(e[k - 1], e[k], N, B); if (X || Y) { cut = X ? 1 : 2; e.length = k; if (X) e.push(X); else while (e.length > 1 && (e[e.length - 1][0] - B[0]) * ux + (e[e.length - 1][1] - B[1]) * uy > -0.3) e.pop(); } }
     if (!cut) { while (e.length > 1 && (e[e.length - 1][0] - bx) * ux + (e[e.length - 1][1] - by) * uy > -back - 0.1) e.pop(); e.push(N); }
     barb.push(cut === 1 ? null : B);
   }
@@ -334,7 +334,8 @@ function wmTerr(m, gap) {
 /* ------------------------------------------------------------------ what each order is */
 
 const wmTarget = (o) => { const b = o.tb ? getE(o.tb) : null; if (b && !b.dead) { const c = bCentre(b), F = BDEFS[b.type].foot || 1; return { x: c.x, y: c.y, r: 0.5 * F + 0.45, b }; } const p = o.pts && o.pts[0]; return p ? { x: p[0] + 0.5, y: p[1] + 0.5, r: 0.95, b: null } : null; };
-const wmFits = (f) => (f && f.parts && f.parts.length ? f : null);
+/** A fitted line (js/sim.js cmdShow: in tiles, a tile's middle a whole number) as places on the map; null when there is none. */
+const wmFits = (f) => (f && f.parts && f.parts.length ? { parts: f.parts.map((p) => ({ open: p.open, w: p.w, pts: p.pts.map((q) => [q[0] + 0.5, q[1] + 0.5]) })), gates: (f.gates || []).map((q) => [q[0] + 0.5, q[1] + 0.5, q[2]]) } : null);
 /** The line an order holds, from its points, for a game whose rules don't fit it to the ground: one open part. */
 const wmPlainFit = (pts) => ({ parts: [{ pts: pts.map((p) => [p[0] + 0.5, p[1] + 0.5]), open: true, w: 1, raw: 1 }], gates: [] });
 /** What tells one drawing of an order from the next: nothing that only moves along it (its robots, how far they are). */
@@ -354,6 +355,18 @@ function wmWay(from, via, x, y, cut = 0) {
   return C;
 }
 /**
+ * Way C without its loops: an army that draws up on the far side of its target passes it, turns and comes back over its own way,
+ * and a broad arrow can't be drawn over itself. Where the way comes back to within `near` tiles of itself, what lies between is left out.
+ */
+function wmLoops(C, near) {
+  const st = WARMAP.step, P = []; let cut = false;
+  for (let i = 0; i < C.n; i++) {
+    P.push([C.x[i], C.y[i]]);
+    for (let j = C.n - 1; (j - i) * st > Math.max(3, near * 2.6); j--) if (Math.hypot(C.x[j] - C.x[i], C.y[j] - C.y[i]) < near) { i = j - 1; cut = true; break; }
+  }
+  return cut && P.length > 1 ? wmCurve(wmSmooth(P, 4)) : C;
+}
+/**
  * An order made ready to draw: { front (wmFront), dest (the same: the line to reach), arrows [{ C, w }], ring (where it gathers: [x, y, r]),
  * aim ({ x, y, r } its target), sub, fort (a target it holds), land [{ hatch, edge, box, n }], grey }.
  */
@@ -370,7 +383,11 @@ function wmMake(g, A, zz) {
     else if (D) {
       const L = (o.lanes || []).filter((l) => l && l.length > 1), lanes = L.length ? L : F || o.m || A.k ? [[F ? mid(F).map(Math.floor) : at, mid(D).map(Math.floor)]] : [];
       const lw = clamp((G.dest ? G.dest.len : 12) / lanes.length * 0.55, 1.1, WARMAP.wide[1]);
-      for (const l of lanes) { const e = l[l.length - 1], C = wmWay(l[0], l.slice(1, -1), e[0] + 0.5, e[1] + 0.5, 0.45), B = C.len > 1 ? wmBranch(C, G.arrows) : null; if (B) G.arrows.push({ C: B, w: Math.min(lw, B.len * (B === C ? 0.45 : 0.32)), lane: 1, off: B !== C }); }
+      // (each from the line it stands on: the ways behind that are walked already)
+      lanes.forEach((l, k) => {
+        const e = l[l.length - 1], C = wmWay(l[0], l.slice(1, -1), e[0] + 0.5, e[1] + 0.5, 0.45), B = C.len > 1 ? wmBranch(C, G.arrows) : null; if (!B) return;
+        const p = L.length ? cmdWayAt(l, o.rem) : null; G.arrows.push({ C: B, w: Math.min(lw, B.len * (B === C ? 0.45 : 0.32)), lane: 1, off: B !== C, k, from: p ? wmOn(B, p[0], p[1])[0] : 0 });
+      });
       G.arrows = wmRoom(G.arrows);
     } else if (G.front) { // (on its way to a line it isn't at yet)
       const f = G.front; let d = Infinity, to = null, td = Infinity;
@@ -398,7 +415,7 @@ function wmMake(g, A, zz) {
   const going = o.ph === 'go' || o.ph === 'strike', far = o.m && A.k ? Math.hypot(A.wx - o.m[0] - 0.5, A.wy - o.m[1] - 0.5) : 99;
   let start = o.m || at;
   if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(way).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
-  const C = wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15); if (C.len > 2.4) G.arrows.push({ C, w, main: 1 }); // (right at it: no arrow, the target says it)
+  const C = wmLoops(wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15), 1.1); if (C.len > 2.4) G.arrows.push({ C, w, main: 1 }); // (right at it: no arrow, the target says it)
   if (o.m) G.ring = [o.m[0] + 0.5, o.m[1] + 0.5, 1.7];
   return G;
 }
@@ -449,9 +466,9 @@ function wmLook() {
     A.mov = goes && !g.paused && R.time - A.movT < 1.4 ? 1 : 0;
     if (!ran && UI.paused) A.mov = A.movP || 0; else A.movP = A.mov; // (paused: as it was)
     A.gather = o.ph === 'gather' || o.ph === '' || !!g.paused;
-    // (is it at its line yet? two in five of it there: yes; fewer than a quarter: no, and an arrow shows it coming)
-    const f0 = A.geo && A.geo.front;
-    if (f0 && !A.geo.dest && q.on.length) { let k = 0; for (const u of q.on) { let d = 9; if (u.x > f0.box[0] - 5 && u.x < f0.box[2] + 5 && u.y > f0.box[1] - 5 && u.y < f0.box[3] + 5) for (const p of f0.parts) d = Math.min(d, wmOn(p.C, u.x, u.y)[1]); if (d < 5.5) k++; } k /= q.on.length; if (k >= 0.4) A.away = 0; else if (k < 0.25) A.away = 1; } else if (!f0) A.away = 0;
+    A.away = armyAway(g) ? 1 : 0; // (not at its line yet: an arrow shows it coming)
+    // (where each of its parties is, for the arrows of a push)
+    A.tm = o.goal === 'adv' && o.ph !== 'line' ? (o.tm || []).map((l) => { let x = 0, y = 0, k = 0; for (const id of l) { const u = getE(id); if (u && !u.dead && !u.inside) { x += u.x; y += u.y; k++; } } return k ? [x / k, y / k] : null; }) : null;
     const key = wmKey(g) + (A.away ? '|away' : '');
     if (key !== A.key) { A.key = key; A.stale = 1; }
     // (far off the way its arrow was drawn along: drawn again, from where it is)
@@ -487,7 +504,7 @@ function wmTick(z) {
     A.sel = sel.has(g.id); A.str += ((sel.size ? (A.sel ? 1 : 0.62) : 0.88) - A.str) * (1 - Math.exp(-dt * 8));
     if (A.stale || !A.geo || A.geo.zz !== zz) {
       const zoomed = !A.stale && A.geo;
-      const was = zoomed ? A.geo.arrows.map((a) => a.C.len) : null; // (the same drawing at another zoom keeps its tails where they are)
+      const was = A.geo ? A.geo.arrows.map((a) => (zoomed || a.lane ? a.C.len : -9)) : null; // (the same drawing at another zoom, or the same push a step further on, keeps its tails where they are)
       if (A.geo && !zoomed) { A.old = A.geo; A.mix = 0; }
       A.geo = wmMake(g, A, zz); A.stale = 0; A.madeT = R.time; A.s.length = A.geo.arrows.length;
       A.geo.arrows.forEach((a, k) => { if (!was || A.s[k] === undefined || Math.abs((was[k] || 0) - a.C.len) > 0.6) A.s[k] = -1; });
@@ -498,7 +515,7 @@ function wmTick(z) {
     A.geo.arrows.forEach((a, k) => {
       // The tail follows the army: along the way, never far back, always a few tiles of arrow left.
       let want = 0;
-      if (a.lane) want = 0; else if (going || a.join) want = wmOn(a.C, A.x, A.y, A.s[k])[0] + 0.2;
+      if (a.lane) { const p = A.tm && A.tm[a.k], s = p ? wmOn(a.C, p[0], p[1])[0] : a.from; want = s > a.from - 3.5 ? a.from : Math.max(s, a.from - 8); } else if (going || a.join) want = wmOn(a.C, A.x, A.y, A.s[k])[0] + 0.2;
       const most = Math.max(0, a.C.len - Math.min(a.C.len * 0.8, a.w * 1.7)); want = clamp(want, 0, most); if (A.s[k] > most) A.s[k] = most;
       A.s[k] = A.s[k] < 0 ? want : A.s[k] + (want - A.s[k]) * ease;
       const w = Math.min(Math.max(a.w, WARMAP.minW / zz), Math.max(a.w, a.C.len * 0.3));
@@ -714,7 +731,7 @@ function warmapGround(ctx, ox, oy, z) {
   if (WM.on || pick) {
     const gs = agList(ME).filter((g) => cmdOn(g) && WM.g.get(g.id) && WM.g.get(g.id).geo && !(pick && pick.g === g.id)).sort((a, b) => (WM.g.get(a.id).sel ? 1 : 0) - (WM.g.get(b.id).sel ? 1 : 0) || a.id - b.id);
     if (WM.on) for (const g of gs) {
-      const A = WM.g.get(g.id), al = A.str * (g.paused ? 0.6 : 1);
+      const A = WM.g.get(g.id), al = A.str * (g.paused ? 0.6 : 1) * (pick && WM.pick && WM.pick.with === g.id ? 0.35 : 1); // (one whose line is being shared: faint, under the line they will have together)
       if (A.old && A.mix < 1) { for (const a of A.old.arrows) a.fill = a.fill || null; wmDrawOrder(ctx, g, A, A.old, z, al * (1 - A.mix), view); }
       wmDrawOrder(ctx, g, A, A.geo, z, al * (A.old ? A.mix : 1), view);
       wmDrawFlares(ctx, g, A, z, al);
@@ -787,7 +804,6 @@ function wmPickFor(P) {
  */
 function wmPickMake(P, h, zz) {
   const Q = wmPickFor(P), hp = h >= 0 ? [h % S.W, (h / S.W) | 0] : null, pts = P.pts || [], n = Q.n, G = { zz, arrows: [], land: [], dots: pts, Q, say: '', bad: '' }, at = [Math.floor(Q.x), Math.floor(Q.y)], w = clamp(WARMAP.wide[0] + n / 16, WARMAP.wide[0], WARMAP.wide[1]);
-  const fit = (l) => { const f = typeof cmdFit === 'function' ? cmdFit(ME, l, n) : wmPlainFit(l); if (f && f.why) G.bad = f.why; return wmFits(f) || (l.length > 1 ? wmPlainFit(l) : null); };
   if (P.cmd === 'push' || P.cmd === 'harass') {
     if (!hp) return G;
     const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
@@ -796,13 +812,12 @@ function wmPickMake(P, h, zz) {
     return G;
   }
   if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p, k) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, n: k + 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
-  // A front to defend, a line to hold, a line to push to.
-  const last = pts[pts.length - 1], far = hp && (!last || Math.max(Math.abs(hp[0] - last[0]), Math.abs(hp[1] - last[1])) > 1), l = far && pts.length ? pts.concat([hp]) : pts;
-  let F = wmFits(P.next || (pts.length > 1 ? P.fit : P.front) || P.near); // (worked out already by whoever picks: js/armies.js)
-  if (F) { G.say = P.cmd === 'adv' ? 'push to this line' : pts.length + (P.next ? 1 : 0) > 1 ? 'hold this line' : 'defend the front here'; const q = P.next || P.fit; if (pts.length && q && q.why) G.bad = q.why; } else if (P.next && P.next.why) G.bad = P.next.why;
-  if (!F && P.cmd !== 'adv' && pts.length < 2 && typeof cmdFrontAt === 'function') { const q = pts[0] || hp; if (q && !(pts.length && far && Math.hypot(hp[0] - q[0], hp[1] - q[1]) > 4)) F = wmFits(cmdFrontAt(ME, q[0], q[1], n)); if (F) G.say = 'defend the front here'; }
-  if (!F && l.length > 1) { F = fit(l); G.say = P.cmd === 'adv' ? 'push to this line' : 'hold this line'; }
-  if (!F) return G;
+  // A front to defend, a line to hold, a line to push to: what Done gives now, or with a click here (js/armies.js has worked them out).
+  const nx = hp ? P.next : null, one = pts.length === 1 && P.cmd === 'front' ? wmFits(P.front) : null, had = pts.length > 1 ? P.fit : one ? P.front : hp ? P.near : null, by = one ? had : nx || had, bad = one ? '' : (by && by.why) || '', w2 = by && by.with ? agById(by.with) : null;
+  const F = one || wmFits(by) || (bad && pts.length + (nx ? 1 : 0) > 1 ? wmPlainFit(nx ? pts.concat([hp]) : pts) : null), own = pts.length + (nx && !one ? 1 : 0) > 1;
+  G.bad = bad; G.with = w2 ? w2.id : 0; if (!F) return G;
+  G.say = (P.cmd === 'adv' ? 'push to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
+  if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = `Done: ${G.say}. A click here: your own line`; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
   if (P.cmd === 'adv') {
     const m = [Q.x, Q.y], D = wmFront(F.parts, [], -wmSide(F.parts, m), zz, false); G.dest = D;
     if (D && Q.k) for (const a of wmAbreast(D, Q.g && wmFits(Q.g.ord.fit), m, w)) G.arrows.push(a);
@@ -817,6 +832,7 @@ function wmDrawPick(ctx, P, z, view) {
   for (const L of G.land) wmDrawLand(ctx, L, C, z, 0.95, view);
   if (G.arrows.length && !G.arrows[0].sh) { for (const a of G.arrows) { const w = Math.max(a.w, WARMAP.minW / zz); a.sh = wmArrow(a.C, a.off ? 0 : Math.min(1, a.C.len * 0.2), w, a.off); a.box = wmBoxOf(a.C, w); } wmJoinUp(G.arrows); }
   for (const a of G.arrows) wmDrawArrow(ctx, a, C, z, 1, 0.7, 0, 0, view);
+  if (G.alt) wmDrawFront(ctx, G.alt, C, z, 0.4, { dest: 1, live: 0 }, view);
   if (G.dest) wmDrawFront(ctx, G.dest, bad, z, 1, { dest: 1, live: 0 }, view);
   if (G.front) wmDrawFront(ctx, G.front, bad, z, 1, { live: 0 }, view);
   if (G.aim) wmDrawAim(ctx, G.aim.x, G.aim.y, G.aim.r, C, z, 1, 0, false);
@@ -827,25 +843,8 @@ function wmNextColor() { const used = agList(ME).map((g) => g.n); let n = 1; whi
 
 /* ------------------------------------------------------------------ the labels, over everything */
 
-const WM_GOAL = { push: 'Push', line: 'Hold the line', front: 'Defend the front', adv: 'Push to the line', harass: 'Harass', terr: 'Take territory' };
-/** What the commander is doing, in a few words for its label (its own words, CMD_SAYS, where there are none here). */
-const WM_SAY = {
-  gather: (o) => `gathering ${o.sa} of ${o.sb}`, mend: (o) => `mending, ${o.sa} of ${o.sb} ready`, more: () => 'waiting for more robots', gun: () => 'waiting for more robots', noway: () => 'no way there on foot', storm: () => 'waiting out a storm',
-  go: () => 'on the way', round: (o) => `on the way, round the ${CMD_DIRS[o.sa] || 'far'} side`, strike: (o) => (o.sb ? `attacking, ${o.sa} against ${o.sb}` : 'attacking'), guns: (o) => `taking out ${o.sa} gun${o.sa === 1 ? '' : 's'}`, siege: () => 'shelling the guns',
-  back: () => 'falling back', hurt: () => 'falling back', dry: () => 'going back to mend', keep: () => 'taken, holding it', line: () => 'holding', nohold: () => 'nobody can come that way', meet: (o) => `under attack, ${o.sa} against ${o.sb}`, none: () => 'no robots left',
-  low: () => 'lying low', few: () => 'too few to raid', quiet: () => 'waiting for a gap', gone: () => 'nothing left to raid', prowl: (o) => wmPacks(o), raid: (o) => wmPacks(o), leave: (o) => wmPacks(o), shot: (o) => wmPacks(o), home: () => 'going home to mend',
-  terr: (o) => `${o.sa} of ${o.sb} held`,
-};
-function wmPacks(o) { const n = (o.pk || []).filter((p) => p.ph !== 'home').length; return n ? `${n} pack${n > 1 ? 's' : ''} out raiding` : 'going home to mend'; }
-function wmWords(g) {
-  const o = g.ord, A = WM.g.get(g.id); if (g.paused) return `${WM_GOAL[o.goal] || 'Order'} · paused`;
-  const F = o.say === 'line' && o.fit, ways = F && F.gates && F.parts.filter((p) => p.open).length === F.gates.length ? F.gates.length : 0; // (all of it ways through)
-  let s = ways ? `holding ${ways} way${ways > 1 ? 's' : ''} in` : WM_SAY[o.say] ? WM_SAY[o.say](o) : CMD_SAYS[o.say] ? CMD_SAYS[o.say](o) : '', a = WM_GOAL[o.goal] || (CMD_GOALS[o.goal] && CMD_GOALS[o.goal].name) || '';
-  if (o.goal === 'terr' && S.terr && ['gather', 'mend', 'go', 'round', 'strike', 'guns', 'more', 'gun'].includes(o.say)) { const m = ttyMastAt(tIdx(o.pts[0][0], o.pts[0][1])); if (m) a = `Take ${ttyName(m, true)}`; }
-  if (o.say === 'line' && A && A.away) s = 'on the way there';
-  if (s) s = s[0].toLowerCase() + s.slice(1);
-  return s ? `${a} · ${s}` : a;
-}
+/** What army g's label says: its goal and what it is doing, in the words of its card (js/armies.js). */
+function wmWords(g) { const s = armySay(g, agStats(g)); return `${g.paused ? 'Your orders' : cmdGoalShort(g.ord)}${s ? ` · ${s[0].toLowerCase()}${s.slice(1)}` : ''}`; }
 /** Text's width, kept. */
 function wmText(ctx, font, s) { const k = font + s; let w = WM.txt.get(k); if (w === undefined) { ctx.font = font; w = ctx.measureText(s).width; if (WM.txt.size > 300) WM.txt.clear(); WM.txt.set(k, w); } return w; }
 const WM_FONT = "600 12.5px 'Chakra Petch', system-ui, sans-serif", WM_FONTN = "700 12.5px 'Chakra Petch', system-ui, sans-serif";
@@ -896,7 +895,7 @@ function warmapTop(ctx, z) {
   const t0 = performance.now(), gs = WM.on ? agList(ME).filter((g) => cmdOn(g) && WM.g.get(g.id) && WM.g.get(g.id).geo && !(pick && pick.g === g.id)) : [], wide = cmdViewOn();
   ctx.save(); ctx.textBaseline = 'middle'; ctx.setLineDash([]); ctx.lineJoin = 'round';
   const put = []; // (what is on the screen already: gates' counts, numbers, labels)
-  const marks = (G, C, al) => {
+  const marks = (G, C, al, wait) => {
     for (const L of G.land) if (L.x !== undefined) {
       const q = worldToScreen(L.x, L.y), r = L.now ? 14 : 12, y = q.y - Math.max(16, z * 0.95); if (q.x < -20 || y < -20 || q.x > R.w + 20 || y > R.h + 20) continue;
       ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = L.now ? C.c : 'rgba(6,11,18,0.9)'; ctx.fill(); ctx.strokeStyle = L.now ? 'rgba(6,11,18,0.9)' : C.c; ctx.lineWidth = 2; ctx.stroke();
@@ -907,13 +906,13 @@ function warmapTop(ctx, z) {
     if (G.front && z >= 11 && !G.grey) for (const K of G.front.gates) {
       const q = worldToScreen(K.x, K.y), e = worldToScreen(K.x - K.nx, K.y - K.ny), d = Math.hypot(e.x - q.x, e.y - q.y) || 1, o = Math.max(19, z * 0.72), x = q.x + ((e.x - q.x) / d) * o, y = q.y + ((e.y - q.y) / d) * o, w = 33, h = 18;
       if (x < -30 || y < -20 || x > R.w + 30 || y > R.h + 20) continue;
-      ctx.globalAlpha = al; ctx.beginPath(); roundRect(ctx, x - w / 2, y - h / 2, w, h, 4); ctx.fillStyle = 'rgba(6,11,18,0.9)'; ctx.fill(); ctx.strokeStyle = K.n || G.Q ? C.c : '#ff6b6b'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al; ctx.beginPath(); roundRect(ctx, x - w / 2, y - h / 2, w, h, 4); ctx.fillStyle = 'rgba(6,11,18,0.9)'; ctx.fill(); ctx.strokeStyle = K.n || G.Q || wait ? C.c : '#ff6b6b'; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.fillStyle = C.c; ctx.fillRect(x - 11.5, y - 5, 2.6, 10); ctx.fillRect(x - 4.5, y - 5, 2.6, 10); ctx.fillRect(x - 12.5, y - 5, 11.6, 2.4);
       ctx.fillStyle = '#f2f8fc'; ctx.font = WM_FONTN; ctx.textAlign = 'center'; ctx.fillText(G.Q ? '?' : String(K.n), x + 7, y + 0.8);
       put.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
     }
   };
-  for (const g of gs) { const A = WM.g.get(g.id); marks(A.geo, wmCol(agColor(g)), Math.min(1, A.str + 0.1)); }
+  for (const g of gs) { const A = WM.g.get(g.id); marks(A.geo, wmCol(agColor(g)), Math.min(1, A.str + 0.1), A.away || A.mov || A.mix < 1 || A.geo.dest); } // (nobody at a way in yet, but they are coming: not marked red)
   const pre = pick && WM.pick; if (pre) marks(pre, wmCol(pre.Q.g ? agColor(pre.Q.g) : wmNextColor()), 1);
   if (!wide) {
     const ui = wmUi(), hit = (r, l) => { let k = 0; for (const q of l) { const w = Math.min(r[2], q[2]) - Math.max(r[0], q[0]), h = Math.min(r[3], q[3]) - Math.max(r[1], q[1]); if (w > 0 && h > 0) k += w * h; } return k; };

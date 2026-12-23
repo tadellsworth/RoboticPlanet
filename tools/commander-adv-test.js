@@ -9,7 +9,8 @@
 //  6. Several armies told to push to one line: a stretch and ways of its own each, level with each other; one leaves, the others close up.
 //  7. Paused, taken over by hand, another goal, another style, dismissed, nobody left and new ones come.
 //  8. Saves: loaded in every phase the game goes on the same; broken ones are refused.
-//  9. A game where nobody is told to push to a line is the very same game as before there was that (against commit OLD).
+//  9. A game where nobody is told to push to a line is the very same game as before there was that (against commit OLD: people only, as the
+//     computer colonies have changed since).
 // 10. The same game twice, and two devices over the lockstep, one reloading, agree at every fingerprint.
 // 11. What it costs: the thinking of six such commanders, a step at a time (processor time, so that a busy machine counts for little).
 // Run: node tools/commander-adv-test.js [section,section...]   (about ten minutes)
@@ -157,7 +158,7 @@ if (want(8)) {
   // 9. Without one, the very same game as before.
   if (want(9)) {
     let was = null; try { was = new vm.Script(FILES.map((f) => { try { return execFileSync('git', ['show', `${OLD}:js/${f}.js`], { cwd: ROOT, maxBuffer: 1 << 28, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { if (f === 'util') throw e; return ''; } }).join('\n') + `;(${help.toString()})();`, { filename: 'before.js' }); } catch { console.log(`SKIP the same game as before: commit ${OLD} is not here`); }
-    if (was) for (const [name, set] of [['a computer rival', 'mode: \'versus\', difficulty: \'normal\', players: 2, humans: [0], size: 2'], ['four colonies, two people, lakes', 'mode: \'versus\', difficulty: \'hard\', players: 4, humans: [0, 1], size: 3, murmur: \'off\', shape: 11']]) {
+    if (was) for (const [name, set] of [['two people, the Murmur, events', 'mode: \'versus\', players: 2, humans: [0, 1], size: 2'], ['four people, lakes', 'mode: \'versus\', players: 4, humans: [0, 1, 2, 3], size: 3, murmur: \'off\', shape: 11']]) {
       const code = `newGame({ seed: 77, shape: 0, ${set} }); const L = getE(S.players[0].lander), E = getE(S.players[1].lander); L.stock.ammo = 60; const us = []; for (let k = 0; k < 30; k++) { const s = agSpot(L.x + 3 + (k % 5), L.y + 3 + ((k / 5) | 0), 3); if (s) us.push(addBot(0, MIX[k % 10], s[0], s[1])); } const h = [], said = new Set();
         while (S.tick < 9000 && S.winner < 0) { const t = S.tick, G = agList(0), at = (f) => agSpot(Math.round(L.x + (E.x - L.x) * f), Math.round(L.y + (E.y - L.y) * f)) || [L.x, L.y], m = at(0.5); if (t === 60) ord('cmdSet', 0, ids(us.slice(0, 10)), 'push', [m], 0, 1); if (t === 120) ord('cmdSet', 0, ids(us.slice(10, 18)), 'harass', [[E.x, E.y]], E.id, 2); if (t === 150) { const q = at(0.3); said.add(typeof ord('cmdSet', 0, ids(us.slice(18, 24)), 'line', [[Math.max(2, q[0] - 8), q[1]], [Math.min(S.W - 3, q[0] + 8), q[1]]], 0, 1)); } if (t === 180) said.add(typeof ord('cmdSet', 0, ids(us.slice(24)), 'front', [at(0.25)], 0, 1)); if (t === 3000 && G[1]) ord('cmdSet', G[1].id, [], 'push', [m], 0, 0); if (t === 6000 && G[0]) ord('cmdDismiss', G[0].id); simStep(SIM_STEP); if (S.tick % 150 === 0) h.push(hash()); } return { h, cs: S.agroups.filter(cmdOn).map((g) => g.ord.goal) };`;
       const a = run(mk(was), code), b = run(mk(), code); let k = 0; while (k < a.h.length && a.h[k] === b.h[k]) k++;

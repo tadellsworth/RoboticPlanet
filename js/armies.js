@@ -87,18 +87,40 @@ function cmdGoalShort(o) {
   return o.goal === 'line' ? 'Defend your line' : o.goal === 'adv' ? 'Push to a line' : 'Defend a front';
 }
 /** The commander's words, short enough for a card (the whole of them: agDoing, in its tip and its panel). */
-const CMD_BRIEF = {
+const CMD_BRIEF = { // (its label on the map says the same: js/warmap.js wmWords)
   gather: (o) => `Gathering: ${o.sa} of ${o.sb} here`, mend: (o) => `Mending: ${o.sa} of ${o.sb} ready`, more: (o) => `Needs more: ${o.sa} against ${o.sb}`,
   gun: (o) => `Needs more: ${o.sa}, guns worth ${o.sb}`, storm: () => 'Waiting out a storm', round: (o) => `Going round the ${CMD_DIRS[o.sa] || 'far'} side`,
   guns: (o) => `Knocking out guns: ${o.sa} left`, siege: () => 'Shelling the guns from afar', back: (o) => `Falling back: ${o.sb} to ${o.sa}`, hurt: () => 'Falling back: losing there',
   dry: () => 'Falling back to reload', meet: (o) => `Under attack: ${o.sa} against ${o.sb}`, none: () => 'Waits for new robots', quiet: () => 'All guarded there: waiting', gone: () => 'Nothing left to raid there',
   nohold: () => 'Nobody can come that way', noway: () => 'No way there on foot', keep: () => 'Taken: holding it',
-  prowl: () => 'Off on a raid', raid: () => 'Raiding', home: () => 'Going home to mend', line: (o) => (o.fit ? `Holding ${cmdFitWords(o.fit).replace(/, \d+ of them.*?ground/, '')}` : 'Holding the line'),
+  prowl: (o) => cmdPackWords(o), raid: (o) => cmdPackWords(o), home: () => 'Going home to mend',
+  line: (o) => (o.goal === 'adv' ? 'Line reached: holding it' : o.fit ? `Holding ${cmdFitWords(o.fit).replace(/, \d+ of them.*?ground/, '')}` : 'Holding the line'),
+  step: (o) => (o.sa > 0 ? `Going forward: ${Math.round(o.sa)} tile${Math.round(o.sa) === 1 ? '' : 's'} left` : 'Taking the line'), form: () => 'Closing up to attack', level: () => 'Waiting for the others', yield: () => 'Falling back: too strong',
 };
+/** How many packs of a Harass are out, in words. */
+function cmdPackWords(o) { const n = (o.pk || []).filter((p) => p.ph !== 'home').length; return n ? `${n} pack${n > 1 ? 's' : ''} out raiding` : 'Going home to mend'; }
+/**
+ * Is army g still on its way to the line it is to hold: fewer than a quarter of its robots there yet (till two in five are)?
+ * Its card, its panel and the map all ask here, so that they say the same.
+ */
+function armyAway(g) {
+  const o = g.ord, F = o.fit; if (!cmdOn(g) || !cmdHolds(o) || o.ph === 'back' || !F || !F.parts || !F.parts.length) return false;
+  if (AGK.awayOf !== S) { AGK.awayOf = S; AGK.away = new Map(); }
+  const K = AGK.away.get(g.id); if (K && K.F === F && K.t === S.tick) return K.v;
+  let n = 0, k = 0;
+  for (const u of agMembers(g)) {
+    if (u.inside || u.grpNew) continue; n++;
+    const x = u.x - 0.5, y = u.y - 0.5; if (F.parts.some((p) => p.pts.some((q, e) => e && cmdSegDist2(x, y, p.pts[e - 1][0], p.pts[e - 1][1], q[0], q[1]) < 30))) k++;
+  }
+  const f = n ? k / n : 1, v = f >= 0.4 ? false : f < 0.25 ? true : !!K && K.F === F && K.v;
+  AGK.away.set(g.id, { F, t: S.tick, v }); return v;
+}
+/** What army g is doing, in full (its panel, its card's tip). */
+function armyDoing(g) { return !g.paused && cmdOn(g) && g.ord.say === 'line' && agDoing(g) === CMD_SAYS.line(g.ord) && armyAway(g) ? `On its way to ${g.ord.goal === 'front' ? 'the front' : 'the line'}` : agDoing(g); }
 /** What army g is doing, short, for its card. */
 function armySay(g, s) {
   if (g.paused) return cmdOn(g) ? 'Commander waits' : 'Its own waits';
-  const doing = agDoing(g);
+  const doing = armyDoing(g);
   if (cmdOn(g)) { const B = CMD_BRIEF[g.ord.say], full = CMD_SAYS[g.ord.say]; return B && full && full(g.ord) === doing ? B(g.ord) : doing; }
   if (!s.n) return g.size ? `Waits for ${robotsWord(g.size).replace(/ (robots?)$/, ' new $1')}` : 'Nobody in it';
   if (g.ord.k !== 'hold') return doing.replace(/ \(point.*\)$/, '');
@@ -151,7 +173,7 @@ function armyWhole(ids) {
 const AG_BOT = '<svg class="ag-bot" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6h8v4.6H2zM5.3 1h1.4v2.6H5.3zM2.8 9h2.4v2.2H2.8zM6.8 9h2.4v2.2H6.8z" fill="currentColor"/></svg>';
 /** An army's card. sel: the robots selected that it could take (none: no Add button). */
 function armyCardHtml(g, sel, whole) {
-  const s = agStats(g), c = agColor(g), on = cmdOn(g), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad', name = esc(g.name), fid = armyFront(g), doing = esc(agDoing(g));
+  const s = agStats(g), c = agColor(g), on = cmdOn(g), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad', name = esc(g.name), fid = armyFront(g), doing = esc(armyDoing(g));
   const asked = (UI.agPick && UI.agPick.g === g.id) || (CMDM && CMDM.T.gid === g.id); // (its menu open, or its place being picked on the map)
   const lit = whole === g || (!s.n && AGK.at === g.n && !UI.sel.length), add = whole ? 0 : sel.filter((id) => getE(id).grp !== g.id).length;
   // (Ammo only when it is the army's trouble: a robot or two short of it go and get some by themselves)
@@ -471,13 +493,14 @@ function cmdMenuForSel() {
  * UI.agPick while a commander's goal is picked: { cmd (the goal: 'front' stands for a front or a line of your own till Done),
  * g (the army, 0 a new one), ids, st, n (how many robots), pts (the tiles clicked), front (the front at the first click, or
  * null), fit (the clicked line fitted to the ground, 2 points on), next (the same with the tile under the mouse added),
- * near (before the first click: the front under the mouse), at (the tile under the mouse) }.
+ * near (before the first click: the front under the mouse), at (the tile under the mouse) }. Each is what the order would
+ * really take (cmdFit, cmdFrontAt), shared with another army where one is there already (`with`).
  */
 function cmdStartPick(gid, ids, goal, st) {
   sfx('click');
   if (goal === 'line') goal = 'front';
   setMode('agpick');
-  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0, n: (ids && ids.length ? ids.length : 0) + (gid ? agMembers(agById(gid)).filter((u) => !(ids || []).includes(u.id)).length : 0), front: null, fit: null, next: null, near: null, at: null };
+  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0, n: gid ? cmdMen(agById(gid)) : (ids || []).map(getE).filter((u) => u && !u.dead && !BOTS[u.type].gunship).length, front: null, fit: null, next: null, near: null, at: null };
   closeSheet();
   cmdPickBanner();
 }
@@ -488,8 +511,8 @@ function cmdPickReady(P) { return P.cmd === 'terr' ? P.pts.length > 0 : cmdPickL
 /** What was found there, in words: how long, how many ways in, and whether it is long for so few robots. */
 function cmdPickWords(P, F) {
   if (F.why) return `<span class="err">${esc(F.why)}</span> Right-click takes the last point back.`;
-  const each = P.n ? F.open / P.n : 0;
-  return `${cmdFitWords(F)}.` + (P.n && each > CMD_THIN ? ` <span class="err">Long for ${robotsWord(P.n)}: ${P.n === 1 ? 'all of it' : `${Math.round(each)} tiles each`}.</span>` : '');
+  const w = F.with ? agById(F.with) : null, n = P.n + (w ? cmdMates(w, true).reduce((a, q) => a + (q.id === P.g ? 0 : cmdMen(q)), 0) : 0), each = P.n ? F.open / n : 0;
+  return `${cmdFitWords(F)}.` + (w ? ` The ${esc(w.name)} is on it: they share it side by side.` : '') + (P.n && each > CMD_THIN ? ` <span class="err">Long for ${robotsWord(n)}: ${n === 1 ? 'all of it' : `${Math.round(each)} tiles each`}.</span>` : '');
 }
 function cmdPickBanner(note) {
   const P = UI.agPick; if (!P) return;
@@ -510,15 +533,15 @@ function cmdPickHover(i, j) {
   const P = UI.agPick; if (!P || !cmdPickLine(P)) return;
   P.at = inMap(i, j) ? [i, j] : null; P.next = null;
   const t = P.at ? cmdPickTile(i, j) : null;
-  if (P.pts.length) { if (t && P.pts.length < 5 && !P.pts.some((p) => p[0] === t[0] && p[1] === t[1])) P.next = cmdFit(ME, P.pts.concat([t]), P.n); R.dirty = true; return; }
+  if (P.pts.length) { if (t && P.pts.length < 5 && !P.pts.some((p) => p[0] === t[0] && p[1] === t[1])) P.next = cmdFit(ME, P.pts.concat([t]), P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g); R.dirty = true; return; }
   if (P.cmd !== 'front') return;
-  P.near = P.at ? cmdFrontAt(ME, i, j, P.n) : null;
+  P.near = P.at ? cmdFrontAt(ME, i, j, P.n, P.g) : null;
   cmdPickBanner(); R.dirty = true;
 }
 /** The tile a click at (i, j) means: that one, or the nearest that robots can stand on. */
 function cmdPickTile(i, j) { return inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] ? [i, j] : agSpot(i, j); }
 /** What the points clicked so far come to. */
-function cmdPickFit(P) { const n = P.pts.length; P.next = null; P.fit = n > 1 ? cmdFit(ME, P.pts, P.n) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n); if (!n) P.front = null; R.dirty = true; }
+function cmdPickFit(P) { const n = P.pts.length; P.next = null; P.fit = n > 1 ? cmdFit(ME, P.pts, P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n, P.g); if (!n) P.front = null; R.dirty = true; }
 /** A click on the map while picking a commander's goal (agPickTap). The same spot again: Done. */
 function cmdPickTap(i, j, wx, wy) {
   const P = UI.agPick, b = buildingAtTap(i, j, wx, wy);
