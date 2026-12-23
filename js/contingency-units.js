@@ -113,8 +113,9 @@ function contStand(x, y) { const i = Math.floor(x), j = Math.floor(y); return in
 function contUnitSpot(u) {
   const X = CONT_UNITS[u.type], t = u.task, band = contUnitBand(u);
   if (!band.length) {
-    if (t && t.type === 'hold') { const r = rallyById(t.rally); return r ? { x: r.x, y: r.y } : null; }
-    if (t && t.type === 'attack') { cancelTask(u); return null; }
+    const r = t && t.type === 'hold' ? rallyById(t.rally) : null;
+    if (t && (t.type === 'attack' || (r && r.follow))) { cancelTask(u); return null; } // (after an enemy with nobody left to do the shooting: it lets it go)
+    if (t && t.type === 'hold') return r ? { x: r.x, y: r.y } : null;
     const L = getE(S.players[u.owner].lander); // (nobody out: it waits by the Command Base)
     if (!L || L.dead || footDist(L, u.x, u.y) <= CONT_UNIT.home) return null;
     return { x: L.x + 0.5, y: L.y + 0.5 };
@@ -373,9 +374,9 @@ function contUnitsTick() {
     for (const k of CONT_UNIT_KEYS) if (b.orders[k]) { if (!contMayBuild(b.owner, k)) delete b.orders[k]; else if (b.orders[k] > 1) b.orders[k] = 1; }
     if (!hasOrders(b)) delete b.orders;
   }
-  for (const u of S.bots) if (u.grp && !u.dead && BOTS[u.type].special) { // (nobody else left in an Army Group with a commander: it would be sent in alone)
+  for (const u of S.bots) if (u.grp && !u.dead && BOTS[u.type].special) { // (nobody else left in an Army Group with a commander, or on its way at the enemy: it would be sent in alone)
     const g = agById(u.grp);
-    if (g && cmdOn(g) && agMembers(g).every((v) => BOTS[v.type].special)) { cancelTask(u); u.path = null; delete u.grp; delete u.grpNew; delete u.grpGo; }
+    if (g && (cmdOn(g) || ['attack', 'raid', 'patrol'].includes(g.ord.k)) && agMembers(g).every((v) => BOTS[v.type].special)) { cancelTask(u); u.path = null; delete u.grp; delete u.grpNew; delete u.grpGo; }
   }
   for (const c of (C.calls || []).slice()) {
     if (S.time < c[1]) continue;

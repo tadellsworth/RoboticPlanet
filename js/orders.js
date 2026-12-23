@@ -535,6 +535,9 @@ const ORDERS = {
     // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
     // right-click. Anything a queue can't hold (an earthwork, a Ferry, a Troop Carrier...) is a plain right-click.
     const step = s.queue && !s.ew && !s.ferry && !s.carrier && !s.flag ? oqStep(p, s) : null;
+    // (A callsign's special unit has no gun: at an enemy with no warbots along it would only drive up and be shot.)
+    const mark = s.ferry || s.carrier ? null : s.b ? liveB(s.b) : s.foe ? liveU(s.foe) : null;
+    if (mark && foes(mark.owner, p) && units.length && units.every((u) => BOTS[u.type].special)) return { why: `The ${BOTS[units[0].type].name} has no gun. Select it together with warbots to send it at an enemy.` };
     if (step) {
       const army = ids.map(getE).filter((u) => isArmy(u)), rest = ids.filter((id) => !isArmy(getE(id)));
       const q = orderQueue(p, army, step), r = rest.length ? ORDERS.command(p, rest, { ...s, queue: 0 }) : null;

@@ -9363,13 +9363,14 @@ function moveFoundryOrder(b, k, d, shown) {
 
 /**
  * What the Foundry builds next: queued orders first, then its standing mode. Orders take turns, one
- * bot of each type in its build order, or (b.omode 'first') all of the top type first, then the next.
+ * bot of each type in its build order, or (b.omode 'first') all of the top type first, then the next (a callsign's
+ * special unit before any: it stands above the list on the panel, with no place in it to move).
  */
 function nextBotKind(b) {
   const no = (k) => botBanned(b.owner, k); // (a rival barred from making it, in the hidden menu)
   if (hasOrders(b)) {
     const list = foundryList(b);
-    if (b.omode === 'first') { for (const k of list) if (b.orders[k] > 0 && !no(k)) return k; }
+    if (b.omode === 'first') { const own = list.find((k) => BOTS[k].special && b.orders[k] > 0 && !no(k)); if (own) return own; for (const k of list) if (b.orders[k] > 0 && !no(k)) return k; }
     const start = b.rr || 0;
     for (let i = 0; i < list.length; i++) {
       const k = list[(start + i) % list.length];
@@ -12628,6 +12629,9 @@ function updateWarbot(u, dt) {
   }
   u.moved = 0;
   u.fought = 0;
+  // Up on a Ropeway with nowhere to go any more (its target fell, its army was lost): it rides on to the far station first.
+  // No way leads on from over the gorge, so it hung there for good.
+  if (u.ride >= 0 && (!u.path || u.goal === -1)) { if (!u.path) { u.path = [u.ride]; u.pi = 0; u.goal = -1; } moveAlong(u, dt); return; }
   vetFiring(u, () => warbotAct(u, dt));
   if (BOTS[u.type].shield) bulwarkTick(u, dt);
   let d = (u.moved ? BATTERY.warbotMove : 0) + (u.fought ? BATTERY.warbotFight : 0);
@@ -15101,7 +15105,7 @@ function cmdOn(g) { return !!g && g.ord.k === 'cmd'; }
 function cmdPow(u) {
   const bt = BOTS[u.type], h = 0.35 + 0.65 * clamp(u.hp / (u.maxHp || bt.hp), 0, 1);
   if (bt.wild) return h * Math.sqrt((bt.bite || 1) * bt.hp) / 4;
-  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botArmed(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0));
+  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botHolds(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0));
 }
 /** Enemy gun b's strength, in Warbots (0: it can't fire on robots now). */
 function cmdGunPow(b) {
@@ -15892,12 +15896,12 @@ function cmdHarass(g, r, us) {
   for (const u of pool) { delete u.task.go; if (u.task.target) u.task.target = 0; }
   if (pool.length) cmdFormUp2(pool, M[0], M[1], dirT, o);
   if (!stand && S.time - (o.ev || -99) > 8) cmdCare(g, r, us.filter((u) => !inPack.has(u.id)), us.length, K.mend, 0.7);
-  const ready = stand ? [] : pool.filter((u) => botArmed(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
+  const ready = stand ? [] : pool.filter((u) => botHolds(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
   if (us.length < H.min) { cmdNeed(us, H.pack, null, 0, us.length, 'few'); if (!o.pk.length && !stand) cmdSay(o, 'few', us.length); }
   if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nobody left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
   else if ((o.lookT || 0) <= S.time && ready.length >= H.min && o.pk.filter((p) => p.ph !== 'home').length < H.packs) {
     // (the fast ones first; slow ones only where there are too few of those: they couldn't get away)
-    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id)), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
+    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id) && !BOTS[u.type].special), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
     const from = quick >= H.min ? fast : ready, wait = S.time - (o.lt || o.t), all = quick >= H.min ? quick : home.length;
     from.sort((a, b) => BOTS[b.type].speed - BOTS[a.type].speed || a.id - b.id);
     // (a full pack, or the few there are once the rest have had time to mend)
@@ -16029,7 +16033,7 @@ let CMD_NEED = null; // (what this think found lacking: { k, n, a, b }, cmdNeed;
 /** This think's need: the army us wants `need` Warbots' strength against f (the robots there) and guns; a: how many are at hand; k: the kind, or worked out. */
 function cmdNeed(us, need, f, guns, a, k) {
   // (as it will be once mended and reloaded: that is not something to ask for)
-  let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
+  let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * (BOTS[u.type].special ? 0.15 : 1) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
   if (full >= need) return;
   CMD_NEED = { k: k || (guns > need * 0.5 ? 'gun' : 'more'), n: clamp(Math.ceil((need - full) * 1.1), 1, CMD.ask.most), a, b: f ? f.n : 0 };
 }
@@ -16806,6 +16810,7 @@ function carrierTake(owner, c) {
 function orderBoardCarrier(owner, ids, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
   const vs = ids.map(getE).filter((u) => { if (!u || !carrierRider(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
+  if (ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; })) return 'It rides in no Troop Carrier: right-click where you want it, and it drives there.';
   if (!vs.length) return 'Only army robots and Workers can ride it (and only ones that can get to it).';
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';

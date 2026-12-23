@@ -356,7 +356,9 @@ how goods move.
   `killBot` (`contFell`), `simStep` (`contTossed`), `spawnFromFoundry` (`contBuilt`), `hashState`. State: `u.sp`, `u.toss`
   (a robot knocked over), `S.contingency.sp` (`CSP`: built, melted, cast, calls) and `.calls` (landings on their way), all
   made when first needed, so older battles load. None rides in a Troop Carrier or a train, fits in a garrison, or counts
-  among the survivors. On screen: `drawSpecial`, `drawTossed`, `drawSpecialGround`, `drawSpecialAir`, the Foundry's block
+  among the survivors. By itself one can't be sent at an enemy (`ORDERS.command` refuses it) and drops the order once its
+  army is lost (`contUnitSpot`); a commander counts it as an unarmed robot (`cmdPow`), and with Top of the list first it
+  is built before the list (`nextBotKind`). On screen: `drawSpecial`, `drawTossed`, `drawSpecialGround`, `drawSpecialAir`, the Foundry's block
   (`contUnitBlock`), the button beside the cards (`contUnitBar`). Tests: `node tools/contingency-units-test.js` (the
   rules; `sides`: whole battles between computers) and `node tools/contingency-units-e2e.js` (in a browser).
   **Ironman** (`run.opts.ironman`, carried into the match as `S.contingency.ironman`; `contIronman`, `contIronmanSave`):
