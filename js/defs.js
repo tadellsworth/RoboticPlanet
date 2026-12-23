@@ -3096,8 +3096,8 @@ function diffAtLeast(k, d = S.difficulty) { return DIFF_ORDER.indexOf(d) >= DIFF
  * words, for the lobby's one-line note: "walls in, then pushes in force"), quote (a
  * line in the doctrine's voice, from LORE.md), play (how it plays, in depth, for the new-game screen: what it builds
  * first, when and how it attacks, how it defends; times are for Normal, and are what games show, not the earliest
- * the code allows: a rival only attacks what it outnumbers, see aiThink) and weak (its weak spot, and how to beat it).
- * docInfo puts them together.
+ * the code allows: a rival only attacks what it outnumbers, see aiThink), weak (its weak spot, and how to beat it) and
+ * tip (that in a sentence, for Custom Game's bar). docInfo puts them together; docBrief is the short of it.
  */
 const PERSONALITIES = {
   balanced: {
@@ -3105,6 +3105,7 @@ const PERSONALITIES = {
     tag: 'builds, defends and attacks in good measure',
     quote: 'This action has been logged for review by the Accord tribunal.',
     play: 'Grows a full economy and a steady army (its bots work 10% faster, and its army starts growing a minute sooner and grows a little faster), and attacks once it has the warbots to beat what guards its target: often 6 to 15 minutes in (at Colonist level). Now and then a band of three raids your roads. It defends with up to three Pulse Turrets, a Minigun Nest or Bunker at the front, a Keep later on and, half the time, a Wall on the side facing you. Later come bombers and Missiles.',
+    tip: 'none to speak of, and no great strength either: a fair first opponent.',
     weak: 'No great strength and no great weakness: a fair first opponent.',
     // What it says to you (doctrineVoice): when it attacks, launches a Missile and surrenders. {day}: see wardenDay.
     voice: {
@@ -3123,6 +3124,7 @@ const PERSONALITIES = {
     tag: 'walls in, then pushes in force',
     quote: 'Position held. Day 12,054.',
     play: 'Digs in as it grows: a Pulse Turret every six minutes, up to four, and once it holds three Outposts it walls in its Command Base, the side facing you first (Gates on its roads, 12 pieces at most; with the Murmur Active, not before 20 minutes, and its army grows faster there); with three turrets as well it starts the first of up to three Keeps. It fields Railgunners behind its walls, rarely raids and never builds bombers. It marches on your forts like a Steward once it has the warbots, and when its army outgrows yours it makes a big push with nearly everything it has: from about 16 minutes in (on Normal) two more warbots than you are enough.',
+    tip: 'its Walls and Keeps cost it warbots early on. Out-grow it while it digs in.',
     weak: 'Its Walls and Keeps cost it warbots early on. Out-grow it while it digs in and keep your army bigger than its own, or it pushes; then burn through its Walls with Torches, shield your warbots with Bulwarks, or crack the shell with Missiles. Skirmishers get round to its Railgunners.',
     voice: {
       attack: ['Position held. Day {day}.', 'No one passes until relieved.', 'Perimeter extended. Day {day}.', 'Sentry line advancing. Hold.'],
@@ -3136,6 +3138,7 @@ const PERSONALITIES = {
     tag: 'raids your roads, again and again',
     quote: 'Nothing\'s coming from home. Everything on the road is supply.',
     play: 'Hits convoys, not cities. Its army grows early and fast, and from about 5 minutes in (at Colonist level) it sends three warbots at your busiest unguarded road every minute or two, keeping none back: they shoot up Haulers and trucks, tear up the road and destroy what stands beside it. It attacks in force too, once it outnumbers what guards a target, with only two turrets and seldom a Wall at home. Its army runs on fast Skirmishers.',
+    tip: 'a thin home guard. While its bands are out, its base is open.',
     weak: 'A thin home guard. Guard your roads with Outposts, turrets and warbots on rally flags (massed warbots beat Skirmishers); while its bands are out, its base is open.',
     voice: {
       attack: ['Nice convoy. Shame about the escort.', 'Nothing\'s coming from home. Everything on the road is supply.',
@@ -3150,6 +3153,7 @@ const PERSONALITIES = {
     tag: 'all warbots, and it keeps coming',
     quote: 'Arrival in one day. Clearing the landing zone.',
     play: 'Puts everything into warbots: its army grows from the first minutes, faster than any other doctrine\'s. It goes for whatever it can outnumber, a lightly guarded building or a construction site, and keeps coming back; a well-manned garrison makes it wait. It raids now and then, and builds only two turrets and seldom a Wall.',
+    tip: 'its economy lags. Hold off the first waves and it runs short.',
     weak: 'Its economy lags. Get a garrison and a turret up early; hold off the first waves and it runs short.',
     voice: {
       attack: ['Arrival in one day. Clearing the landing zone.', 'Colonists inbound. Hostiles in the corridor. Engaging.',
@@ -3164,6 +3168,7 @@ const PERSONALITIES = {
     tag: 'a big economy, then Missiles',
     quote: 'When the colonists come, they\'ll find a city. Mine.',
     play: 'Out-builds everyone: its bots work 15% faster, it adds Smelters and Chip Fabs, and later it docks a Trade Terminal at a Trade Post, and it turns that economy into a steady army. Once its economy is running (two Outposts, its Bot Foundry, a few warbots and workers to spare: usually 8 to 14 minutes in, on Normal) it builds a Missile Factory, then up to three Silos, and holds its Arrival City back until the first Silo stands. Up to four turrets guard its base, and its army mixes Skirmishers, Arc Casters and Railgunners.',
+    tip: 'its Silos take time and Alloy. Hit it before they are ready, or capture them.',
     weak: 'Its army is no bigger than its economy can feed, and its Silos cost it Alloy. Hit it before its Silos are ready (or capture them), and spread your buildings out so one strike can\'t take many.',
     voice: {
       attack: ['I\'ve paved more road this year than your Sponsor did in a century.', 'When the colonists come, they\'ll find a city. Mine.',
@@ -3187,6 +3192,12 @@ function docInfo(k) {
   if (k === 'random') return 'Random: ' + DOCTRINE_RANDOM;
   const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
   return `${docLabel(k)}: “${P.quote}” ${P.play} Weak spot: ${P.weak}`;
+}
+/** ...and in a line or two (Custom Game's bar): what it does, and its weak spot. */
+function docBrief(k) {
+  if (k === 'random') return 'Random: ' + DOCTRINE_RANDOM;
+  const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
+  return `${docLabel(k)}: it ${P.desc}. Weak spot: ${P.tip}`;
 }
 
 /*
@@ -3688,7 +3699,7 @@ const START_BOTS = { worker: 10, hauler: 5, tanker: 1, agribot: 1 };
 const START_WARBOTS = 4;
 
 /*
- * Challenge modifiers (Custom Game, the Challenge section; multiplayer too): switches mixed freely, kept in the
+ * Challenge modifiers (Custom Game, Challenge in Advanced; multiplayer too): switches mixed freely, kept in the
  * game's settings (S.settings.mods, a list of keys) so every device plays them alike, and remembered on the device
  * with the other new-game choices. modsSetup (js/sim.js) applies the ones that change the landing; the rest are
  * looked up as the game runs (modOn). `versus`: only with a rival (left out of a Colony game). `pace`: it changes how

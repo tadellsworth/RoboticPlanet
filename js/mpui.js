@@ -324,7 +324,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size);
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(!m.shapeRnd && SHAPE_PRESETS[m.shape || 0].hollow ? [] : [m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
   if (m.nuke) bits.push('Nuclear race');
@@ -637,6 +637,13 @@ function mpDocNote() {
   probe.remove();
   el.style.minHeight = h + 'px';
 }
+/** A doctrine in depth, for the lobby's line (How it plays): the name in bold, its voice, how it plays and its weak spot. */
+function docHTML(k) {
+  if (k === 'random') return `<b>Random:</b> ${DOCTRINE_RANDOM}`;
+  const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
+  return `<b>${docLabel(k)}:</b> <i>“${P.quote}”</i> ${P.play} <b>Weak spot:</b> ${P.weak}`;
+}
+
 /** A doctrine in a few words, for the lobby's line: "Warden (turtle): walls in, then pushes in force." */
 function mpDocLine(d) {
   return d === 'random' ? `<b>Random:</b> ${DOCTRINE_RANDOM_TAG}.` : `<b>${docLabel(d)}:</b> ${PERSONALITIES[d].tag}.`;

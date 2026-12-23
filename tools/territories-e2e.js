@@ -20,22 +20,23 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 90000 });
   await page.waitForTimeout(1000);
-  // The Custom screen: Victory, Territories.
+  // The Custom screen: Advanced, Victory, Territories.
   await page.evaluate(() => { UI.menu.murmur = 'off'; UI.menu.events = 0; UI.menu.players = 2; UI.menu.seed = 3; UI.menu.shape = 0; UI.menu.shapeRnd = 0; UI.menu.victory = 'capture'; UI.menu.mode = 'versus'; syncMenu(); });
   const custom = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /^\s*Custom/i.test(q.textContent)); if (b) b.click(); return !!b; });
   await page.waitForTimeout(500);
-  const row = page.locator('[data-pop="m-victory"]');
+  if (custom) await page.click('#m-adv-toggle');
+  const row = page.locator('#m-victory-field');
+  await page.waitForTimeout(300);
   if (custom && await row.isVisible()) {
-    await row.click(); await page.waitForTimeout(300);
-    await page.hover('button[data-v="territories"]:visible'); await page.waitForTimeout(300);
+    await page.hover('#m-victory button[data-v="territories"]'); await page.waitForTimeout(300);
     await shot('1-choice');
-    await page.click('#m-victory button[data-v="territories"], .m-pop button[data-v="territories"]');
+    await page.click('#m-victory button[data-v="territories"]');
     await page.waitForTimeout(300);
     await shot('1-custom');
     await page.keyboard.press('Escape');
   } else await page.evaluate(() => document.querySelector('#m-victory [data-v="territories"]').click());
-  check('Territories picked on the Custom screen', await page.evaluate(() => UI.menu.victory === 'territories' && /Territories/.test(document.querySelector('[data-pop="m-victory"] .m-pv-v').textContent)), { custom });
-  const teams = await page.evaluate(() => { const m = UI.menu, k = { p: m.players, s: m.shape, t: m.teams }; m.shape = 21; m.players = 4; m.teams = 1; syncMenu(); const r = [menuVictory(), document.querySelector('#m-victory [data-v="uplinks"]').disabled]; m.shape = 23; m.players = 2; m.teams = 0; syncMenu(); r.push(menuVictory()); m.players = k.p; m.shape = k.s; m.teams = k.t; syncMenu(); r.push(menuVictory()); return r; });
+  check('Territories picked on the Custom screen', await page.evaluate(() => UI.menu.victory === 'territories' && document.querySelector('#m-victory .on').dataset.v === 'territories' && /60%.*territories|territories.*60%/i.test(document.getElementById('m-victory-note').textContent) && !document.getElementById('m-first').hidden && [...document.querySelectorAll('#m-adv-chg .cu-chip')].some((c) => c.textContent === 'Territories')), { custom, note: await page.textContent('#m-victory-note'), chips: await page.textContent('#m-adv-chg') }); // (Esc: back on the first screen, which names what was changed)
+  const teams = await page.evaluate(() => { const m = UI.menu, k = { p: m.players, s: m.shape, t: m.teams }; m.shape = 21; m.players = 4; m.teams = 1; syncMenu(); const r = [menuVictory(), document.querySelector('#m-victory [data-v="uplinks"]').getAttribute('aria-disabled') === 'true']; m.shape = 23; m.players = 2; m.teams = 0; syncMenu(); r.push(menuVictory()); m.players = k.p; m.shape = k.s; m.teams = k.t; syncMenu(); r.push(menuVictory()); return r; });
   check('Teams takes it, the Hollow does not', JSON.stringify(teams) === JSON.stringify(['territories', true, 'capture', 'territories']), teams);
   await page.evaluate(() => { document.getElementById('m-new').click(); });
   await page.waitForFunction(() => UI.inGame && S && S.terr, null, { timeout: 60000 });

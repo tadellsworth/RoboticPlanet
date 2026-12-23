@@ -2,7 +2,7 @@
 /*
  * Terrafall — Observer mode: computer colonies play a game out while you watch.
  *
- * Main menu, More, Observer: a setup card laid out like Custom Game's (Match, Planet, Rules, Challenge), with its controls and
+ * Main menu, More, Observer: a setup card of its own (Match, Planet, Rules, Challenge), with Custom Game's controls and
  * texts (segChoice, the map type and biome pickers, MURMUR_INFO, VICTORY, MODS): how many colonies (two, or three or
  * four where the map type has room; Teams, 2 vs 2, with four), the Victory, the computer's level (DIFFICULTY, the same
  * for every colony), each one's doctrine (or Random: one no other colony has), map type and biome (or Random), size,
@@ -128,7 +128,7 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && SHAPE_PRESETS[w.shape].world ? [] : [['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow) ? [] : [['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
   if (w.rough !== DEFAULT_ROUGH) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
@@ -287,7 +287,7 @@ function watchPickRows() {
   syncSecondBiome('w', w, watchSize(w));
 }
 
-/** Each section's line: the option under the mouse or focused, or else what's chosen (as Custom Game's syncInfo). */
+/** Each section's line: the option under the mouse or focused, or else what's chosen (as Custom Game's syncTell). */
 function syncWatchInfo() {
   const w = WATCH.setup, H = WATCH.hover || {};
   const line = (sec, def) => { const el = H[sec]; return (el && el.isConnected && !el.closest('[hidden]') && el.dataset.info) || def; };

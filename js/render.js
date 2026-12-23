@@ -755,7 +755,7 @@ function gpuReset() {
 const RENDER_BUDGET = 8.3e6;
 
 /*
- * Graphics (a device setting, in the pause menu and Custom Game's Rules; kept in localStorage, never in the game): how
+ * Graphics (a device setting, in the pause menu and Custom Game's Advanced; kept in localStorage, never in the game): how
  * much drawing the device is asked for. Auto is the game as it always was. For each step: dpr, the most device pixels
  * drawn to a CSS pixel; budget, the most pixels a frame (and how high watchFrameRate steps back up); fps, a cap on frames
  * a second (0: as many as the screen shows; see frame in main.js); fx and wx, how many sparks, embers, smoke puffs and
@@ -5004,7 +5004,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   // canister lands (catcher-closed).
   if (art && b && b.built && type === 'mdriver') art = artFor('mdriver-' + mdDir(b), owner) || art;
   if (art && b && b.built && type === 'catcher' && mdArmsIn(b)) art = artFor('catcher-closed', owner) || art;
-  if (art && b && b.built && type === 'coastal' && b.armor < armorMax(b) * 0.4) art = artFor('coastal-dmg', owner) || art; // (the Coastal Battery battered: Batch 69)
+  if (art && b && b.built && b.type && type === 'coastal' && b.armor < armorMax(b) * 0.4) art = artFor('coastal-dmg', owner) || art; // (the Coastal Battery battered: Batch 69; a preview has no type of its own)
   // A Viaduct's abutment: the tile facing its span (viaduct-abut-e: the span leaves eastward).
   if (type === 'viaduct' && ART['viaduct-abut-e']) {
     const [ax, ay] = viaductDir(b);

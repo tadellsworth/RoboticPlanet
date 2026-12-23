@@ -102,6 +102,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const bs = await page.evaluate(() => ({ kind: UI.sheetKind, text: $('sheet-body').textContent }));
     check('the Coastal Battery\'s panel opens', bs.kind === 'bld' && /Coastal Battery/.test(bs.text), bs.kind);
   }
+  // What is shown while you place or move a building draws for every type, with the drawings loaded (a Coastal Battery's threw an error every frame, Dec 2026).
+  const bad = await page.evaluate(() => {
+    const g = document.createElement('canvas').getContext('2d'), out = [];
+    for (const type of Object.keys(BDEFS)) try { artFor(type, 0); drawBuilding(g, type, 100, 100, 40, 0, { built: true, garrison: [], stock: {}, aim: -Math.PI / 2, mdAxis: 'ns' }); } catch (e) { out.push(type + ': ' + e.message); }
+    return { out, art: !!artFor('coastal', 0) };
+  });
+  check('every building\'s preview draws, the Coastal Battery\'s art loaded', bad.art && !bad.out.length, bad);
   check('no page errors', !errors.length, errors.slice(0, 5));
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'all passed');
