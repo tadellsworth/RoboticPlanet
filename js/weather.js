@@ -26,15 +26,17 @@ function wxCount(n) { return Math.max(1, Math.round(n * gfx().wx)); }
 /** The weather at game time t: null, or { kind, k (0..1 how heavy now), front (0..1 how far the front has blown across), dir, slot }. */
 function weatherAt(t) {
   if (!S || !S.settings) return null;
-  const kind = WEATHER.kinds[biome()];
+  const kind = WEATHER.kinds[viewBiome()];
   if (!kind) return null;
+  const near = S.region ? clamp((R.cam.z - 8) / 9, 0, 1) : 1; // (Ithaca I: one region's weather is not the whole planet's; it thins as you zoom out)
+  if (!near) return null;
   const n = Math.floor(t / WEATHER.slot), seed = (S.seed || 1) | 0;
   if (n < 1 || hash2(seed, n, 71) >= WEATHER.chance) return null;
   const t0 = n * WEATHER.slot + 40 + hash2(seed, n, 72) * 160, len = 80 + hash2(seed, n, 73) * 90;
   const x = t - t0;
   if (x < 0 || x > len) return null;
   const rise = kind === 'rain' ? 10 : kind === 'fog' || kind === 'aurora' ? 24 : 14, fall = kind === 'fog' || kind === 'aurora' ? 24 : 16;
-  const k = clamp(Math.min(x / rise, (len - x) / fall), 0, 1) * (0.7 + 0.3 * hash2(seed, n, 74));
+  const k = clamp(Math.min(x / rise, (len - x) / fall), 0, 1) * (0.7 + 0.3 * hash2(seed, n, 74)) * near;
   return { kind, k, front: clamp(x / rise, 0, 1), dir: hash2(seed, n, 75) < 0.5 ? 1 : -1, slot: n, x };
 }
 
@@ -368,7 +370,7 @@ function wxFog(ctx, W, night, camX, camY) {
   const fc = night ? '96,112,108' : '222,230,222';
   wxLayer(ctx, wxTex(fc, 0.3, 0.8), 6, 3.6, -camX + t * 9 * dir, -camY + Math.sin(t * 0.1) * 24, (night ? 0.55 : 0.7) * k);
   if (!wxLean()) wxLayer(ctx, wxTex(fc, 0.5, 0.9, true), 3.2, 1.6, -camX * 1.05 + t * 22 * dir + 53, -camY * 1.05 + 19, (night ? 0.35 : 0.45) * k);
-  if (!night || biome() === 'springs') return;
+  if (!night || viewBiome() === 'springs') return;
   ctx.globalCompositeOperation = 'lighter';
   for (let n = 0, N = wxCount(110); n < N; n++) {
     const h1 = hash2(n, 73, 91), h2 = hash2(n, 79, 93), blink = Math.max(0, Math.sin(t * (1.6 + h2 * 2) + n * 1.7));

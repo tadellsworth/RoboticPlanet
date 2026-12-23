@@ -94,6 +94,7 @@ function ttySpread(from) {
  * island. A crowded map gets a second try with less room round each (`tight`). S.terr, or nothing (and the game is won by Capture) with no room for TERR.min of them.
  */
 function ttyPlace(seed, tight) {
+  if (S.region) return worldTerritories(seed); // (Ithaca I: the atlas's own, js/worldmap.js)
   const W = S.W, H = S.H, N = W * H, SH = SHAPE_PRESETS[S.settings.shape || 0] || {}, np = nColonies();
   const seats = S.players.filter((P) => !P.absent && !isWild(P.id)), Ls = seats.map((P) => getE(P.lander));
   if (Ls.some((L) => !L) || Ls.length < 2) return null;
@@ -229,7 +230,8 @@ function ttyOf(t) { return S.terr && t >= 0 && t < S.W * S.H ? S.terr.m[ttyMap()
 function ttyMastAt(t) { if (S.terr) for (const m of S.terr.m) if (m.y * S.W + m.x === t) return m; return null; }
 /** Is tile (i, j) on the clear ground round a mast (TERR.clear)? */
 function ttyClear(i, j) { if (S.terr) for (const m of S.terr.m) if (Math.abs(m.x - i) <= TERR.clear && Math.abs(m.y - j) <= TERR.clear) return true; return false; }
-function ttyName(m) { return TERR_NAMES[m.n] || 'Survey ground'; }
+/** A territory's name (TERR_NAMES; from 100 on, the atlas's: Ithaca I). `mid`: in the middle of a sentence ('the Delta'). */
+function ttyName(m, mid) { const n = m.n >= 100 ? (CONT_TERR[m.n - 100] || [])[1] : TERR_NAMES[m.n]; return !n ? 'Survey ground' : mid ? n : n.charAt(0).toUpperCase() + n.slice(1); }
 
 /* ------------------------------------------------------------------ the rules */
 

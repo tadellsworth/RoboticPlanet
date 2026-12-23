@@ -21,7 +21,7 @@ how goods move.
   counted once where goods come into being: a primary source's yield (`boonYield`: a gatherer's load, a Quarry's dig, a
   Bio Farm's crop, a Tree Nursery's Fiber, an Oil Pump, a Seam Drill, a Deep Core; the fraction banked per good in
   `P.boonAcc`), and a factory with inputs (`produce`) works `incomeMul` times as fast, its yield per input unchanged;
-  a **robot limit** of 140 (`botCap(p)`: `MAX_BOTS` + `bots` 50; every limit check of a colony's own goes through it);
+  a **robot limit** of 140 (`botCap(p)`: `MAX_BOTS` + `bots` 50, and `botCapMore`'s 30 on Ithaca I; every limit check of a colony's own goes through it);
   **army robots** from its Bot Foundry `armyBuild` (2) times as fast for `armyCost` (0.6) of the parts (a round of
   parts takes its inputs that share of the time, `P.armyAcc`); and its **army** `fight` 1.25 times as tough and as
   hard-hitting, growing to 1.5 by 30 minutes (`armyMul(p)`: what its army robots take is divided by it in `damageBot`,
@@ -414,7 +414,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -564,6 +564,45 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
   outside the hill.
+
+**Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
+built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
+one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories, Supply lines,
+planetary events and the day and night cycle; pressed again it puts back what was there. Contingency is untouched.
+- **Made from the atlas, nothing placed by hand.** `tools/atlas/world_table.py` reads the planet's data (`tools/atlas/data/`: each spot's
+  territory and height, the rivers, the landmarks) and writes `PLANET_SHAPE`, the block at the top of js/worldmap.js: 25 of the 28 territories (not
+  the Hollow, nor Argos's two), cut open down the Long Sea, the ice trimmed to 6 rows or so, columns of open sea drawn narrower, at least 10
+  tiles of water between two continents, the Shoals' two islands grown to 175 tiles each, a wading bar from Lantern Reef to the Delta, and the
+  isthmus at Tallpine, the one dry way between two continents. **For a new shape of planet:** `python3 tools/atlas/make.py data`, `python3 tools/atlas/world_table.py`
+  (Pillow, numpy, scipy), `PLANET.ver` up by one, `node tools/world-map-test.js 20 report=1`, `node tools/build-single.js`. Homes, masts, passes, fords,
+  landmarks, deposits and the menu's picture follow by rule. A save or a replay from the old shape still plays (each holds its whole map; its
+  version is `S.world.v` and `settings.worldV`), as long as `CONT_TERR` keeps its order.
+- **Mountains and rivers** (`worldMap`): ground over about 0.6 in the atlas is crag, the foothills the two levels below it; rivers are water a tile wide,
+  waded at fords (`S.ford`) every dozen tiles or so, lava with crusted crossings in the Cinderlands. Every land border of the atlas can be
+  walked over: where the ranges shut one the cheapest pass is opened, a different one with each seed.
+- **120 robots a colony** there (`MAX_BOTS_WORLD`, the owner, Dec 22 2026; `botCapMore` from `S.region`, in `botCap`), 90 everywhere else, Colony's 150
+  as it was. A computer colony's 30 more are army: its civilians stop where they do at 90 (`aiCivCap`, the army room in `aiThink`), and
+  the army it aims for goes to 60 (`AI_ARMY_MAX` and `botCapMore`).
+- **Home first, sooner** (`AI_HOMEFIRST.land`, 3): six warbots off one Ferry took a computer colony's base in minute 10, its army out at the masts. From three
+  enemies within 24 tiles the army is called home, and its Command Base always keeps three (`P.homeGuard`).
+- **Hauling over a whole planet** (`dispatch`): a Hauler or truck is only thought of for goods on ground it can reach (`S.zone`), and of the rest the
+  `HAUL_LOOK` (4) nearest ones have their way looked for. Before, two Haulers left on a far shore had their island searched for a way to
+  every building at home, 34 searches every pass: a tenth of a second.
+- **Homes** (`worldPairs`): of all pairs of territories on different continents with a sea between, the six most even: how many
+  territories are nearer to one than to the other, how many each has on its own continent (`PLANET.home.grow`, 7, at least; the west has 10, the east 8), how far the first three and the first seven are, how far the coast and
+  the middle ground. The seed picks a pair and who gets which end. Both have the same starting fields, turned to lie on land, on a level
+  terrace; `worldEven` then sees that within 30 tiles neither has under 80% of the other's of anything.
+- **The rest from the seed** (`worldMap`, `WORLD_GROUND` a region): lesser hills and crags, lakes (lava in the Cinderlands: `lavaWater`),
+  every resource on every continent, Uranium, three Trade Posts (`worldPosts`: one between the colonies, one each), Uplinks
+  if that Victory is picked, and the landmarks of js/landmarks.js in their own territories.
+- **Each tile's biome**: the layer `S.region` (saved, hashed; null on every other map). The rules ask `biomeAt(t)` (js/world.js);
+  what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
+  screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.
+- **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
+- **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
+  edge the west coast is drawn (faded, out of reach).
+- Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves) and
+  `node tools/world-map-e2e.js [outDir]` (the button and the first minutes in a browser).
 
 **High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
 Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
@@ -7801,7 +7840,7 @@ art/town/                 Passenger Town's buildings (renderer/tools/install_tow
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
                           pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
-                          land as small files for other tools
+                          land as small files for other tools; world_table.py makes the Global War's map of them (js/worldmap.js)
 tools/contingency-atlas-test.js Contingency's territories, borders and crossings are what they always were; markers and taps
                           land on the right territory (Node)
 tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |

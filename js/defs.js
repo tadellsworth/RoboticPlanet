@@ -11,6 +11,7 @@ const COLONY_MILESTONES = [0.1, 0.25, 0.4, 0.6, 0.8];  // share of land claimed
 const SIM_STEP = 1 / 30;          // fixed simulation step, seconds
 const HIST_STEP = 15;             // seconds between statistics samples
 const MAX_BOTS = 90;              // per player (versus)
+const MAX_BOTS_WORLD = 120;       // per player on Ithaca I, the Global War's map (the owner, Dec 22 2026)
 const MAX_BOTS_COLONY = 150;      // colony mode allows a bigger population
 const MAX_SITES = 6;              // simultaneous construction sites per player
 const SITE_UNDO = 10;             // seconds after placing a construction site that it can be taken back in full (Undo, Ctrl+Z)
@@ -84,7 +85,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -349,6 +350,7 @@ const BLAST = {
 const FEED_TIME = 2, FEED_BOOST = 0.1, FEED_MAX = 2, FEED_MAX_TANK = 4; // (a Fuel Tank, an oil bloc's hub, feeds up to four)
 const FEED_NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const TRUCK_MIN_DIST = 12;
+const HAUL_LOOK = 4; // on Ithaca I: at most so many carriers' ways to a pickup are looked for, the nearest first (dispatch's take)
 const HAUL_FAR = 12, HAUL_NEAR = 6; // a short Hauler run waits for a Hauler finishing within HAUL_NEAR of the pickup rather than send one from over HAUL_FAR away
 const TRUCK_MIN_LOAD = 3;
 const TRUCK_KEEP_LOAD = 4;     // a truck fills a supply order with at least this many (half a load; or half the order), unless the store has run dry
@@ -1319,6 +1321,10 @@ const SHAPE_PRESETS = [
   // (PEAK.feed). Uplinks is the Victory picked with it (victoryDefault). Free-for-all only; with four, the quarter turn.
   { name: 'High Relay', group: 'heights', blurb: 'One tall peak in the middle of the planet holds the only Uplink. Narrow switchback roads climb its sides, one facing each colony, a lane wide: armies go up in single file, and whoever holds the top holds the planet. Rich fields lie on the slopes below.', w: 1.2, h: 1.2, summit: true, minLevels: 5, ffa: true, players: 4, minSize: 1, noTeams: true, victoryDefault: 'uplinks',
     tip: 'High Relay: the planet\'s one Uplink stands on the peak in the middle. A switchback road faces your side: a ramp one lane wide, a ledge to walk along, a ramp at the far end, and so on up, so armies climb in single file. Push Outposts out to the foot of your road and up it (or a Drop Outpost by Shuttle): once your land covers the Uplink it is yours. Then gun the top: Mortar Pits and turrets there hit everything coming up the ledges. The rich Ore and Crystal on the slopes between the roads are worth fighting for too.' },
+  // Ithaca I (the Global War's map): the whole planet, made from Contingency's atlas (js/worldmap.js: the size, the shape and
+  // everything on it). Two colonies, on different continents. Always its own size; every region keeps its own biome (biomeAt).
+  { name: 'Ithaca I', group: 'water', blurb: 'The whole planet on one map: three continents, the Shoals and the ice at both poles, twenty-five named territories, every region its own ground. Your colony lands on one continent, your rival on another. Early version.', w: 1, h: 1, world: true, naval: true, minSize: PLANETARY_SIZE, noRandom: true,
+    tip: 'Ithaca I: you hold one landing site on one continent, and your rival holds one across the sea. Settle your own continent first; its territories are named on the map. No bridge spans the deep water: build a Port on the shore, then a Ferry for robots and a Container Ship for goods. The continent between you is the one both of you want.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
@@ -2995,7 +3001,7 @@ const DIFF_ORDER = Object.keys(DIFFICULTY);
  *   Quarries, Bio Farms, Tree Nurseries, Oil Pumps, Seam Drills and Deep Cores bring in is that much more (the extra
  *   banked as fractions till it makes a whole good: P.boonAcc), and its factories (Smelter, Chip Fab, Kiln, Refinery,
  *   Ammo Plant...) work that much faster, so every link of a chain carries the same share more, never counted twice.
- * - Robot limit: `bots` more than MAX_BOTS (botCap).
+ * - Robot limit: `bots` more than any colony's there (botCap: MAX_BOTS, MAX_BOTS_WORLD on Ithaca I).
  * - Army robots (warbots and the other fighters) made at its Bot Foundry `armyBuild` times as fast, for `armyCost` of
  *   the parts (a round of parts takes its Alloy and Chips that share of the time: P.armyAcc).
  * - Its army robots `fight`: [from, to, by]: that many times as tough (what they take is divided by it) and as

@@ -31,6 +31,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).graveyard) return graveMap(seed, W, H, cfg); // (The Graveyard: hulks of dead ships in space, see graveMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).vfleet) return voidMap(seed, W, H, cfg); // (The Void Fleet: two home stations and open void, see voidMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caves) return cavesMap(seed, W, H, cfg); // (Hollowgate: caves and surface, see cavesMap)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const N = W * H;
@@ -4168,8 +4169,10 @@ function shapeSize(shape, size) { const sh = SHAPE_PRESETS[shape || 0] || {}; re
  * or Maglev pylon goes there (canRoad, railBlocked, magSpotWhy), so the sea is crossed by ship and by air; rivers and the
  * shallows by the shore bridge as anywhere.
  */
+/** Is map type `sh` one with a deep sea (deepSea: Long Haul: Seas and Ithaca I)? */
+function seasShape(sh) { return !!sh && !!(sh.seas || sh.world); }
 function deepSea(t) {
-  if (!S || !S.settings || S.terrain[t] !== T_WATER || !(SHAPE_PRESETS[S.settings.shape || 0] || {}).seas) return false;
+  if (!S || !S.settings || S.terrain[t] !== T_WATER || !seasShape(SHAPE_PRESETS[S.settings.shape || 0])) return false;
   return shoreDist()[t] >= DEEP_SEA;
 }
 
@@ -4213,6 +4216,7 @@ function layoutSeats(st) { return fortMap(st) ? (st.players === 4 ? 3 : 2) : st.
 /** Map width and height for these settings (size and shape); the height stays even so the map mirrors cleanly. */
 function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
+  if (sh.world) return { W: PLANET.w, H: PLANET.h };
   // Hollowgate: an odd width (a middle column to mirror about), and wider for four colonies (two side by side in each half).
   if (sh.caves) return { W: (st.players === 4 ? Math.round(d.W * 1.45) : d.W) | 1, H: d.H };
   // The Redoubt: its bigger planet kept within Planetary's tile budget (Immense for four would be half as big again).
@@ -4404,6 +4408,7 @@ function newGame(opts) {
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].caves) delete settings.biome2; // (Hollowgate: the surface's biome is one, the caves' look is the Hollow's)
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
+  if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -4466,6 +4471,7 @@ function newGame(opts) {
   // Hollowgate: the cave mask (S.cave) and where its seats, entrances and the Murmur's nest sites are (see cavesMap).
   if (m.caves) { S.cave = m.cave; S.caves = { south: m.caves.south, seats: m.caves.seats, entrances: m.caves.entrances, nests: m.caves.nests, nestsOut: m.caves.nestsOut, variant: m.caves.variant }; }
   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
+  if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
   // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
@@ -4477,7 +4483,7 @@ function newGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
     // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
     if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
     else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
@@ -4555,6 +4561,7 @@ function newGame(opts) {
   if (murmur !== 'off') murmurStart(murmur);
   // The Hollow's side chambers: robot parts laid out in rows, crates for warbots to carry home (they never rot).
   if (m.hollow) for (const r of m.hollow.relics) if (!S.bAt[tIdx(r.x, r.y)]) addLoot(r.x, r.y, r.goods, true);
+  if (S.region) worldLandmarks(seed);
   if (!grandCanyon) placePosts(seed);
   if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
   if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
@@ -4712,6 +4719,21 @@ function walkFrom(b, tide) {
 
 /** The biome of the current game. */
 function biome() { return (S && S.settings && S.settings.biome) || 'desert'; }
+/** The biome under the middle of the view (Ithaca I: js/worldview.js), or the game's own: what a whole view's weather, light and sounds go by. For the eye and the ear only, never the rules. */
+function viewBiome() { return S && S.region && typeof R === 'object' && R.world && R.world.of === S && R.world.view ? R.world.view : biome(); }
+
+/**
+ * The biome of tile t, on any map: Ithaca I's region there (S.region: js/worldmap.js; open sea counts as the nearest
+ * land's), the second biome's where a map with two has it, or the game's own. The one way for the rules to ask.
+ */
+function biomeAt(t) {
+  if (S && S.region) return BIOME_ORDER[S.region[t] & 31] || biome();
+  const b2 = S && S.settings && S.settings.biome2;
+  if (!b2) return biome();
+  return biomeMixAt(t % S.W, (t / S.W) | 0, S.W, S.H, S.seed, S.settings.biomeBoundary) >= 0.5 ? b2 : biome();
+}
+/** Is the water on tile t lava (the Cinderlands' lakes; the open sea off them is sea)? */
+function lavaWater(t) { return S.region ? !(S.region[t] & WORLD_SEA) && biomeAt(t) === 'volcanic' : biome() === 'volcanic'; }
 
 /** Signed distance along the seed’s winding biome frontier. */
 function biomeFrontierAt(x, y, w, h, seed) {
@@ -4853,7 +4875,7 @@ function makeDecor() {
     const t = j * W + i;
     if (S.terrain[t] !== T_GROUND || S.res[t] || S.fert[t] || S.ramp[t] || S.road[t] || S.plan[t] || S.bAt[t] || (S.tidal && S.tidal[t])) continue;
     if (j > 0 && S.terrain[t - W] === T_GROUND && S.elev[t - W] > S.elev[t]) continue; // the foot of a cliff
-    const local = second && (S.cave ? S.cave[t] : secondBiomePlant(i, j, S.seed, biomeMixAt(i, j, W, H, S.seed, S.settings.biomeBoundary))) ? second : primary;
+    const local = S.region ? BIOMES[worldPlants(i, j)] : second && (S.cave ? S.cave[t] : secondBiomePlant(i, j, S.seed, biomeMixAt(i, j, W, H, S.seed, S.settings.biomeBoundary))) ? second : primary;
     const dens0 = canyon && canyonMeadow(t) ? Math.max(0.38, local.plants) : local.plants;
     const patch = fbm(i / 5, j / 5, sd + 77, 2), dens = sky && S.elev[t] <= 1 ? Math.max(0.16, dens0 * 2.5) : dens0;
     if (hash2(i, j, sd + 501) > dens * (0.25 + 1.5 * patch)) continue;
@@ -7830,7 +7852,7 @@ function arcFx(x, y, x2, y2, color) { addFx('arc', x, y, { x2, y2, color: color 
 /* ------------------------------------------------------------------ save / load */
 
 const SAVE_KEY = 'botfall.save.v1'; // the game's first name: kept so saves carry over
-const MAP_LAYERS = ['lava', 'ford', 'tidal', 'fault', 'tun', 'cave']; // optional per-tile layers some games have (null otherwise; tun: the Murmur's tunnels)
+const MAP_LAYERS = ['lava', 'ford', 'tidal', 'fault', 'tun', 'cave', 'region']; // optional per-tile layers some games have (null otherwise; tun: the Murmur's tunnels)
 /** Per-tile layers kept in a save as [tile, value, tile, value, ...] for the tiles that aren't 0 (most aren't): War scars' craters and ash. */
 const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank', 'planX', 'oweX', 'railPlanX', 'pipePlanX']; // (planX, oweX, railPlanX, pipePlanX: a second colony's plans on a tile, see PLAN_X; crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
 function sparseOut(a) { const o = []; for (let t = 0; t < a.length; t++) if (a[t]) o.push(t, a[t]); return o; }
@@ -7842,6 +7864,7 @@ const TYPED_FIELDS = {
   pipe: Uint8Array, pipePlan: Uint8Array, wown: Int8Array, lava: Uint8Array, ford: Uint8Array, tidal: Uint8Array, fault: Uint8Array,
   heat: Float32Array, // (the traffic map's flow: see HEAT)
   tun: Uint8Array, // (the Murmur's tunnels: see murmurTick)
+  region: Uint8Array, // (Ithaca I: each tile's biome, see biomeAt and js/worldmap.js)
   cave: Uint8Array, // (Hollowgate: 0 surface, 1 inside the caves, 2 the wall; see cavesMap)
 };
 
@@ -8312,6 +8335,7 @@ function checkSave(o) {
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
   if (o.mission) {
     const M = o.mission;
     if (!obj(M) || ![0, 1, 2, 3, 4].includes(M.diff) || (!M.lv5 && M.diff > 2)) bad();

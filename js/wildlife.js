@@ -146,7 +146,7 @@ function faunaScarCount(v) {
   FAUNA.scarred = n ? Math.min(1, (k / n) * 1.6) : 0;
 }
 function faunaSongs() {
-  return !!(S && S.wildlife && FAUNA_SONG[biome()] && typeof murmurNight === 'function' && !alwaysNightMap());
+  return !!(S && S.wildlife && FAUNA_SONG[viewBiome()] && typeof murmurNight === 'function' && !alwaysNightMap());
 }
 
 /**
@@ -185,7 +185,7 @@ function faunaReset() {
   const F = FAUNA;
   F.of = S; F.cells.clear(); F.spook.clear(); F.list.length = 0; F.fear.length = 0; F.carrion.length = 0; F.prints.length = 0; F.rings.length = 0;
   F.lights.length = 0; F.scatter.clear(); F.seen = new WeakSet(); F.n = 0; F.veeAt = 0; F.murAt = 0; F.lightAt = 0;
-  F.life = FAUNA_LIFE[biome()] || null;
+  F.life = FAUNA_LIFE[viewBiome()] || null;
   // (what's already in the effects when a game is loaded is old news)
   if (S && S.fx) for (const f of S.fx) F.seen.add(f);
 }
@@ -210,16 +210,19 @@ function faunaDevelopment(x, y) {
   return pressure >= 3 ? nearby : null;
 }
 /** Is (i, j) water an animal could stand or swim in (not lava, not the ashlands' lakes, which are lava too)? */
-function faunaWet(i, j) { if (!inMap(i, j)) return false; const t = j * S.W + i; return S.terrain[t] === T_WATER && !(S.lava && S.lava[t]) && biome() !== 'volcanic'; }
+function faunaWet(i, j) { if (!inMap(i, j)) return false; const t = j * S.W + i; return S.terrain[t] === T_WATER && !(S.lava && S.lava[t]) && !lavaWater(t); }
 function faunaNext(i, j, ter) {
   for (const [di, dj] of ARM_DIRS) { const a = i + di, b = j + dj; if (inMap(a, b) && S.terrain[b * S.W + a] === ter && (ter !== T_WATER || faunaWet(a, b))) return true; }
   return false;
 }
 
+/** The animals of cell (ci, cj): the biome's, or on Ithaca I its region's. */
+function faunaLifeAt(ci, cj) { return S.region ? FAUNA_LIFE[biomeAt(tIdx(Math.min(S.W - 1, ci * FAUNA_CELL + (FAUNA_CELL >> 1)), Math.min(S.H - 1, cj * FAUNA_CELL + (FAUNA_CELL >> 1))))] || null : FAUNA.life; }
+
 /** What cell (ci, cj) offers: tile lists by habitat (trees, open ground, shore, shallows, rock faces, shrubs, dead trees). */
-function faunaHab(ci, cj) {
+function faunaHab(ci, cj) { // (faunaLifeAt: Ithaca I's cells each have their own region's animals)
   const H = { tree: [], open: [], shore: [], shallow: [], water: [], rock: [], perch: [], dead: [], edge: [], garden: [] };
-  const Lf = FAUNA.life || {}, W = S.W, i0 = ci * FAUNA_CELL, j0 = cj * FAUNA_CELL;
+  const Lf = faunaLifeAt(ci, cj) || {}, W = S.W, i0 = ci * FAUNA_CELL, j0 = cj * FAUNA_CELL;
   for (let j = j0; j < Math.min(S.H, j0 + FAUNA_CELL); j++) for (let i = i0; i < Math.min(W, i0 + FAUNA_CELL); i++) {
     const t = j * W + i, ter = S.terrain[t];
     if (ter === T_WATER) {
@@ -255,7 +258,7 @@ function faunaNearTree(i, j, trees) {
 
 /** The roster of cell c: which of its biome's animals live there (from the planet's seed: the same each time it's seen). */
 function faunaRoster(c) {
-  const Lf = FAUNA.life, out = [];
+  const Lf = faunaLifeAt(c.ci, c.cj), out = [];
   if (!Lf) return out;
   const seed = ((S.seed | 0) ^ 0x5a17) | 0;
   Lf.kinds.forEach((kind, ki) => {
@@ -397,7 +400,8 @@ function faunaBots(v) {
 /** Once a frame (from faunaGround): bring the cells round the view up to date, spawn, move and retire the animals. */
 function faunaFrame(z, v0, v1) {
   const F = FAUNA, dt = Math.min(0.1, R.dt || 0);
-  if (F.of !== S || F.biome !== biome()) { faunaReset(); F.biome = biome(); }
+  if (F.of !== S || (F.biome !== viewBiome() && !S.region)) { faunaReset(); F.biome = viewBiome(); }
+  if (F.biome !== viewBiome()) { F.biome = viewBiome(); F.life = FAUNA_LIFE[F.biome] || null; } // (Ithaca I: another region's birds and fireflies; what stands about goes by its own cell)
   F.k = FAUNA_STEP[typeof gfxStep === 'function' ? gfxStep() : 'auto'] ?? 1;
   if (!F.k || !F.life) { if (F.list.length || !F.off) { faunaReset(); F.off = true; } return false; }
   if (F.off) { F.off = false; faunaReset(); }
@@ -1641,7 +1645,7 @@ function faunaGlows(ctx, ox, oy, z) {
       if (!faunaQuiet(c)) continue;
       if (g === 'firefly') {
         if (F.rain > 0.3) continue;
-        const n = Math.round((biome() === 'swamp' ? 14 : 10) * Math.min(1.5, F.k));
+        const n = Math.round((viewBiome() === 'swamp' ? 14 : 10) * Math.min(1.5, F.k));
         for (const fl of faunaFlies(c)) {
           if (fl.k >= n) continue;
           const wx = fl.x + Math.sin(t * (0.3 + 0.2 * fl.h) + fl.k) * 0.6, wy = fl.y + Math.cos(t * (0.25 + 0.2 * fl.h) + fl.k * 2) * 0.5;
@@ -2479,7 +2483,7 @@ const FAUNA_DRAW = {
 
   /** A hare folds its legs under a crouch and opens into a long bound, ears pressed back. */
   hare(ctx, x, y, s, m, a) {
-    const { col, lift } = a.K, snow = biome() === 'polar', moving = !!m.mv;
+    const { col, lift } = a.K, snow = viewBiome() === 'polar', moving = !!m.mv;
     const [coat, pale, dark] = snow ? col : ['#aa7f59', '#e5c9a3', '#4f3e36'];
     const gather = moving ? 0.5 + 0.5 * Math.cos(m.ph * 2) : 1;
     const reach = 1 - gather, hop = (m.h || 0) * FAUNA.z;
@@ -3614,7 +3618,7 @@ function marineWater(x, y) {
 
 /** Stable, short appearances in open water that neither ships nor the simulation have to track. */
 function drawSeaLife(ctx, ox, oy, z, v0, v1) {
-  if (!navalMap() || z < 12 || (LESS_MOTION && LESS_MOTION.matches) || biome() === 'lunar' || biome() === 'volcanic') return;
+  if (!navalMap() || z < 12 || (LESS_MOTION && LESS_MOTION.matches) || viewBiome() === 'lunar' || viewBiome() === 'volcanic') return;
   const cell = 7, now = R.time, seed = S.seed | 0, night = TOD.active ? TOD.state.lights : 0;
   let budget = gfxStep() === 'saver' ? 3 : 9;
   ctx.save();
