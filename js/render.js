@@ -869,6 +869,8 @@ function clampCam() {
   // (Choosing where a rail link goes, the plan's panel stands over the bottom of the map: more room there. js/hubs-ui.js)
   const padB = Math.max(2.5, (R.h * (wide ? (R.linkLow ? 0.36 : 0.08) : Math.max(0.4, (R.lift || 0) + 0.14))) / c.z);
   c.x = S.W / 2 <= hw ? S.W / 2 : clamp(c.x, hw - padX, S.W - hw + padX);
+  const deep = up && typeof dlOn === 'function' && dlOn() ? S.ug.rows - S.ug.k : 0; // (and down over the deep cavern, once you know it)
+  if (deep) { c.y = clamp(c.y, Math.min(hh - padT, S.H / 2), Math.max(S.H / 2, deep - hh + padB)); c.y += up; return; }
   c.y = S.H / 2 <= hh ? S.H / 2 + (S.region ? Math.min(hh - S.H / 2, 28 / c.z) : 0) : clamp(c.y, hh - padT, S.H - hh + padB);
   c.y += up;
 }
@@ -1397,6 +1399,11 @@ function drawMapLayer(ctx, ox, oy, z) {
   ctx.imageSmoothingEnabled = true;
   const level = hdLevel(z);
   const under = typeof ugOn === 'function' && ugOn(), base = under ? ugBaseMap() : R.map, rows = under ? S.ug.rows : S.H; // (below ground: the caves' own bake)
+  if (under && typeof dlTop === 'function' && dlTop()) { dlGround(ctx, ox, oy, z, viewToWorld(0, 0), viewToWorld(R.w, R.h)); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, R.w, Math.max(0, Math.round((oy + dlTop() * z) * R.dpr) / R.dpr)); ctx.clip(); try { drawMapPart(ctx, ox, oy, z, level, base, dlTop(), under); } finally { ctx.restore(); } return; } // (the deep cavern's rows are painted by js/deep-look.js; the caves' above them as ever)
+  drawMapPart(ctx, ox, oy, z, level, base, rows, under);
+}
+/** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
+function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
@@ -1608,7 +1615,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (terr === T_GROUND) { if (!ctx.over) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
-  shoreCorners(ctx, i, j, x, y);
+  if (!ctx.over) shoreCorners(ctx, i, j, x, y); // (over: only what lies on a cave's floor is wanted)
   if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
   if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
@@ -10445,6 +10452,7 @@ function render(dtReal) {
   ctx.fillStyle = '#120f14';
   ctx.fillRect(0, 0, R.w, R.h);
   if (!S || !R.map) return;
+  if (typeof dlFrame === 'function') dlFrame(dtReal); // (the deep cavern: js/deep-look.js; and the grid may have grown)
   seepFrame(); // (a pumped seep's puddle made again as its amount crosses a step: js/seep.js)
   flushDirtyTiles();
   updateTerritoryLayer();
@@ -10479,12 +10487,12 @@ function render(dtReal) {
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
-  if (ug) { ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
+  if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
   else if (S.caves) caveGrade(ctx, ox, oy, z); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
   if (!ug && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
-  if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) ugThrough(ctx, ox, oy, z, v0, v1); ugPatches(ctx, ox, oy, z, v0, v1); }
+  if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) { dlGlow(ctx, ox, oy, z, v0, v1); ugThrough(ctx, ox, oy, z, v0, v1); } ugPatches(ctx, ox, oy, z, v0, v1); }
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
   // (skyEach: a strip at a time, each in its own light, where Moving night has several in view; else once, as it says)
   const lava = () => skyEach(ctx, ox, oy, z, v0, v1, (a, b) => {
@@ -10738,6 +10746,7 @@ function render(dtReal) {
   if (S.grave) { const C = S.grave.core; if (inView((C.x0 + C.x1 + 1) / 2, (C.y0 + C.y1 + 1) / 2, 5)) items.push({ ent: 'arb', x: (C.x0 + C.x1 + 1) / 2, y: C.y1 + 0.5 }); } // (The Graveyard: the Arbiter's relay)
   if (S.orb) for (const b of S.orb.bx) if (inView(b.x, b.y, 3)) items.push({ ent: 'obox', x: b.x, y: b.y + 0.5, bx: b }); // (Orbital platforms: a bridge's control box)
   if (S.hollow) for (const t of S.hollow.pillars) { const i = t % S.W, j = (t / S.W) | 0; if (inView(i, j, 3)) items.push({ ent: 'pillar', x: i, y: j + 0.5 }); }
+  if (ug) dlItems(items, v0, v1); // (the deep cavern's pillars, hanging Crystal and mound: js/deep-look.js)
   if (typeof radRuinItems === 'function') radRuinItems(items, inView); // (breached Reactors' ruins: js/radfx.js)
   if (typeof ruinItems === 'function') ruinItems(items, inView); // (buildings destroyed by force: their ruins, js/ruins.js)
   if (S.landmarks && S.landmarks.length && typeof lmItems === 'function') lmItems(items, inView); // (a Contingency battle's landmark: js/landmarks.js)
@@ -10822,6 +10831,7 @@ function render(dtReal) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
+    if (e.ent === 'deep') { dlDraw(ctx, e, ox, oy, z, v0, v1); continue; }
     if (e.ent === 'pillar') { drawPillar(ctx, ox + (e.x + 0.5) * z, oy + e.y * z, z, e.x, e.y); continue; }
     if (e.ent === 'harrowdie') { drawHarrowDying(ctx, e.h, ox, oy, z); continue; }
     if (e.ent === 'lm') { lmDraw(ctx, e, ox, oy, z); continue; }
@@ -10928,6 +10938,7 @@ function render(dtReal) {
   skyBack();
   skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
   skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
+  if (ug) dlOver(ctx, ox, oy, z, v0, v1);
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
   drawFeeds(ctx, ox, oy, z, inView);
@@ -14487,8 +14498,12 @@ function renderMinimap() {
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(k, 0, 0, k, 0, 0);
   const a = viewToWorld(0, 0), c = viewToWorld(R.w, R.h);
-  if (typeof ugOn === 'function' && ugOn()) { a.y -= S.ug.k; c.y -= S.ug.k; }
-  const vx = clamp(a.x, 0, S.W) * sx, vy = clamp(a.y, 0, S.H) * sy, vw = (clamp(c.x, 0, S.W) - clamp(a.x, 0, S.W)) * sx, vh = (clamp(c.y, 0, S.H) - clamp(a.y, 0, S.H)) * sy;
+  let vx, vy, vw, vh;
+  if (typeof dlAt === 'function' && dlAt()) { const M = ucxMini(), px = (q) => clamp((q - M.x) * M.s, 0, MM.w), py = (q) => clamp((q - M.y) * M.s, 0, MM.h); vx = px(a.x); vy = py(a.y); vw = px(c.x) - vx; vh = py(c.y) - vy; } // (over the deep cavern: js/deep-ui.js)
+  else {
+    if (typeof ugOn === 'function' && ugOn()) { a.y -= S.ug.k; c.y -= S.ug.k; }
+    vx = clamp(a.x, 0, S.W) * sx; vy = clamp(a.y, 0, S.H) * sy; vw = (clamp(c.x, 0, S.W) - clamp(a.x, 0, S.W)) * sx; vh = (clamp(c.y, 0, S.H) - clamp(a.y, 0, S.H)) * sy;
+  }
   // the view: a soft dark edge so it shows on pale ground, a thin white frame, brighter corners
   ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.6; ctx.strokeRect(vx, vy, vw, vh);
   ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.strokeRect(vx, vy, vw, vh);
