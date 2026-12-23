@@ -73,6 +73,7 @@ One line each; the section named holds the detail.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
+- War on the ocean floor: a custom map under the sea, someday (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -294,6 +295,11 @@ own level.
 **The hard parts:** everything that measures a straight line (ranges, hearing, Haulers' choice of job, alerts, claims,
 sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
 up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
+
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future, nothing designed yet)
+
+A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
