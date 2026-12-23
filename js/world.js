@@ -7162,7 +7162,14 @@ function roadRouteTo(owner, b, join, safe, ask) {
   // (With join, b is a Command Base of ours on roads of its own, a captured one: the way to the others' roads.)
   if (join ? g.stores.some((s) => roadLinked(s, b)) : onHomeNet(b)) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
   const net = roadNet(owner);
-  const res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
+  let res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
+  if (res.end < 0 && !join && S.ug && ugRow(b.y)) { // (down in a cave no road of ours leads out of: to its Rail Station, the trains take it from there)
+    const c = ugCaveAt(tIdx(b.x, b.y)), s = S.buildings.filter((q) => !q.dead && q.built && q !== b && q.owner === owner && BDEFS[q.type].station && !BDEFS[q.type].terminal && ugRow(q.y) && ugCaveAt(tIdx(q.x, q.y)) === c);
+    if (s.some((q) => roadLinked(q, b))) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
+    const at = new Set(); // (beside one, or on road that comes up to one)
+    for (const q of s) { for (const t of roadSides(owner, q.x, q.y)) at.add(t); for (const n of buildingNets(q)) for (const t of ugTiles(c)) if (net.comp[t] === n) at.add(t); }
+    if (at.size) res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => at.has(t), safe, Infinity, ask);
+  }
   if (res.end < 0) return null;
   const out = [];
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
@@ -7960,7 +7967,7 @@ function checkSave(o) {
     if (typeof ugCheckSave !== 'function' || !ugUnpack(o) || !ugCheckSave(o)) throw new Error('Unsupported save');
     o.H = o.ug.rows;
     try { checkSaveIn(o, H); } finally { o.H = H; }
-  } else { if (o && (o.ug != null || o.ugl != null)) throw new Error('Unsupported save'); checkSaveIn(o); }
+  } else { if (o && (o.ug != null || o.ugl != null || o.hubs != null)) throw new Error('Unsupported save'); checkSaveIn(o); }
 }
 function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, with caves under it)
   const bad = () => { throw new Error('Unsupported save'); };
@@ -8180,7 +8187,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
   if (o.mn != null || o.ls != null || (o.mur && o.mur.z != null)) { if (typeof skiesCheckSave !== 'function') bad(); skiesCheckSave(o, bad); } // (Moving night and Local storms: js/skies.js)
-  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad, high); } // (Territories: js/territories.js)
+  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad, high); } // (Territories: js/territories.js; the surface alone is shared out, not the caves under it)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();
     for (const q of o.posts) if (!obj(q) || !Number.isInteger(q.x) || !Number.isInteger(q.y) || q.x < 0 || q.y < 0 || q.x >= o.W || q.y >= o.H ||
@@ -8622,7 +8629,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       obj(T.h) && Object.keys(T.h).every((k) => /^\d+$/.test(k) && Number.isFinite(T.h[k]))))) bad();
     if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p)))) bad();
     for (const u of o.bots) if (['tnI', 'tnF', 'tnR'].some((k) => u[k] != null && !id(u[k])) || ['tnS', 'tnT', 'fuelWait'].some((k) => u[k] != null && !Number.isFinite(u[k])) || (u.tnK != null && u.tnK !== 0 && u.tnK !== 1) || (u.bStat != null && typeof u.bStat !== 'string') ||
-      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && [0, 1, 2].includes(u.task.ph))) ||
+      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && ['up', 'at', 'pd'].every((k) => u.task[k] == null || (u.task[k] === 1 && (o.tunnels || []).some((T) => T.id === u.task.tn))) && (u.task.w == null || Number.isFinite(u.task.w)) && [0, 1, 2].includes(u.task.ph))) ||
       (u.task && u.task.type === 'tunlay' && !(id(u.task.tn) && id(u.task.at) && Number.isFinite(u.task.prog)))) bad();
     for (const b of o.buildings) if ((b.tun != null && !(b.type === 'portal' && id(b.tun))) || (b.end != null && b.end !== 0 && b.end !== 1)) bad();
   }
@@ -8968,6 +8975,7 @@ function railNbrs(a) {
   const W = S.W, N = W * mapRows(), ai = a % W, out = [];
   for (const b of [ai > 0 ? a - 1 : -1, ai < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && railStep(a, b)) out.push(b);
   if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); if (S.tunnels) { const r = tunRailLink(a); if (r >= 0 && railThru(r)) out.push(r); } } // (and through a tunnel with track laid inside: TUNNEL)
+  else if (S.ug && S.rail && S.rail[a]) { const r = tunRailLink(a); if (r >= 0) out.push(r); } // (down a natural opening with track at both ends: natRail)
   return out;
 }
 

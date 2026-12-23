@@ -1092,7 +1092,8 @@ function railPlan(p) {
   const dh = (b) => dist2(b.x, b.y, hub.x, hub.y);
   for (const s of sts) {
     let h = s;
-    for (const o of sts) if (o !== s && dh(o) < dh(h) && bulkLinked(s, o)) h = o;
+    if (S.ug && sts.some((o) => ugRow(o.y) && (o === s || bulkLinked(s, o)))) h = caveHome(s, sts, hub);
+    else for (const o of sts) if (o !== s && dh(o) < dh(h) && bulkLinked(s, o)) h = o;
     s.home = h.id;
   }
   const magRoute = magRelayPlan(sts, dh);
@@ -1168,6 +1169,21 @@ function railPlan(p) {
     const want = parent.auto || (parent.auto = {});
     for (const g in keep) if (storeWants(parent, g)) want[g] = Math.min(RAIL_AUTO_MAX, (want[g] || 0) + keep[g]);
   }
+}
+
+/**
+ * The home of Rail Station s on a line with stations down in caves (UG): of those on it, one joined to the Command Base by road before
+ * one that isn't, then one on the surface before one in a cave, then the nearest on the plan (straight below the base is no use as such).
+ */
+function caveHome(s, sts, hub) {
+  const rank = (b) => (onHomeNet(b) ? 0 : 2) + (ugRow(b.y) ? 1 : 0);
+  let h = s, r = rank(s), d = ugD2(s.x, s.y, hub.x, hub.y);
+  for (const o of sts) {
+    if (o === s || !bulkLinked(s, o)) continue;
+    const q = rank(o), e = ugD2(o.x, o.y, hub.x, hub.y);
+    if (q < r || (q === r && (e < d || (e === d && o.id < h.id)))) { h = o; r = q; d = e; }
+  }
+  return h;
 }
 
 /**
@@ -2766,12 +2782,16 @@ function dispatch(p) {
   const footLinked = (a, b) => dist2(a.x, a.y, b.x, b.y) <= FOOT_CARRY * FOOT_CARRY && !onHomeNet(a) && !onHomeNet(b) && zoneAt(a.x, a.y) === zoneAt(b.x, b.y);
   const linked = (a, b) => P.noHaulers || roadLinked(a, b) || footLinked(a, b);
   // A far Mooring Mast on an Airship line with no Worker out there (none within FOOT_CARRY, none on its way to it): a
-  // Worker from anywhere on its ground carries its goods by hand (it rides out, and stays to work out there).
+  // Worker from anywhere on its ground carries its goods by hand (it rides out, and stays to work out there). A cave's
+  // Rail Station that trains serve, and what it serves down there, the same, where no road leads down (js/hubs.js).
   const handsAt = new Map();
   const handless = (s) => {
-    if (!BDEFS[s.type].mast || !farStation(s) || !airLines().has(s.id)) return false;
+    const deep = S.ug && ugRow(s.y);
+    if (deep) { if (!s.railBy && !(BDEFS[s.type].station && farStation(s) && P.railSeen && S.time - (P.railSeen[s.home] ?? -999) < 30)) return false; }
+    else if (!BDEFS[s.type].mast || !farStation(s) || !airLines().has(s.id)) return false;
     let v = handsAt.get(s.id);
-    if (v === undefined) { v = !S.bots.some((w) => !w.dead && w.owner === p && w.type === 'worker' && (dist2(w.x, w.y, s.x, s.y) <= FOOT_CARRY * FOOT_CARRY || (w.task && w.task.src === s.id))); handsAt.set(s.id, v); }
+    // (down in a cave the Workers running its mines carry nothing, so they don't count)
+    if (v === undefined) { v = !S.bots.some((w) => !w.dead && w.owner === p && w.type === 'worker' && !(deep && w.task && w.task.type === 'staff') && (dist2(w.x, w.y, s.x, s.y) <= FOOT_CARRY * FOOT_CARRY || (w.task && w.task.src === s.id))); handsAt.set(s.id, v); }
     return v;
   };
   // "No road to storage": a building Haulers can't get to from home, by road or by road and a working ferry line,
@@ -7224,7 +7244,11 @@ function tunEnd(T, k) { const e = tunPortal(k ? T.b : T.a); return e && e.built 
 function tunIn(T) { return Math.max(0, T.p.length - 2); }
 /** Is road (rail) laid all through tunnel T? */
 function tunRoad(T) { return !!T && (T.nat ? !!(S.road[T.p[0]] && S.road[T.p[T.p.length - 1]]) : T.rd >= tunIn(T)); } // (a natural opening: with road up to it at both ends)
-function tunRail(T) { return !!T && !T.nat && T.rl >= tunIn(T); } // (no track runs down a natural opening)
+function tunRail(T) { return !!T && (T.nat ? natRail(T) >= 0 : T.rl >= tunIn(T)); } // (a natural opening: with one colony's track at both ends)
+/** Whose track runs down natural opening T: the colony with track of its own on both its ends (an opening is no one's, so the track there says whose it is), or -1. */
+function natRail(T) { const a = T.p[0], b = T.p[T.p.length - 1], o = S.rail && S.rail[a] && S.rail[b] ? wayOwner(a) : -1; return o >= 0 && wayOwner(b) === o ? o : -1; }
+/** Is all of tunnel T down among the caves (from one cave to another: UG)? It lies as deep as they do: no Missile or bomb reaches it. */
+function tunDeep(T) { return !!S.ug && !!T && T.p[0] >= S.H * S.W && T.p[T.p.length - 1] >= S.H * S.W; }
 /** Does tunnel T lead to a cave (an end down in one: UG)? Anyone goes through it then, foes too. */
 function tunCave(T) { return !!S.ug && !!T && (T.p[0] >= S.H * S.W || T.p[T.p.length - 1] >= S.H * S.W); }
 /** Is tunnel T open for its owner's traffic: broken through, nothing caved in, a built portal at each end? */
@@ -7312,7 +7336,7 @@ function boreWhy(p, u, list) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (u.tnF) return 'It is already cutting a tunnel.';
   if (!Array.isArray(list) || !list.length || !list.every((t, k) => Number.isInteger(t) && t >= 0 && t < S.W * (k === 0 || k === list.length - 1 ? mapRows() : S.H))) return 'Plan a route for it.'; // (its ends may be down in caves; in between it is a route on the plan)
-  if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance) or was caved in (either end).';
+  if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance), was caved in (either end) or, down to a cave, lost its other portal.';
   if (list.length < 3) return 'A tunnel runs at least one tile underground between its two portals.';
   if (list.length > TUNNEL.most) return `A route of ${TUNNEL.most} tiles at most at a time.`;
   const W = S.W, seen = new Set();
@@ -7339,15 +7363,18 @@ function boreWhy(p, u, list) {
 /**
  * Colony p's tunnel whose cutting can go on from its portal on tile t, and from which end: { T, e } (e 0 the entrance, 1
  * the exit), or null. One not broken through goes on from its entrance; one caved in is bored out from either end.
+ * One into a cave (UG) that lost a portal: the Tunneler puts it up again (up: from where it stood; else from inside, by the other end).
  */
 function boreResumable(p, t) {
   if (!S.tunnels) return null;
   for (const T of S.tunnels) {
     if (T.o !== p) continue;
     const e = T.p[0] === t ? 0 : T.p[T.p.length - 1] === t ? 1 : -1;
-    if (e < 0 || !tunEnd(T, e)) continue;
+    if (e < 0 || (!tunEnd(T, e) && !(T.op && tunCave(T) && !tunPortal(e ? T.b : T.a)))) continue;
     if (T.u && getE(T.u) && !getE(T.u).dead) continue; // (another Tunneler is at it)
+    if (!tunEnd(T, e)) return { T, e, up: 1 };
     if ((!T.op && e === 0) || (T.op && T.cv && T.cv.length)) return { T, e };
+    if (T.op && tunCave(T) && !tunPortal(e ? T.a : T.b)) return { T, e }; // (into a cave: its other end sealed, the Tunneler goes through and puts the portal up from inside; no Worker may be able to get there)
   }
   return null;
 }
@@ -7356,7 +7383,12 @@ function orderBore(p, u, list) {
   const why = boreWhy(p, u, list);
   if (why) return why;
   cancelTask(u);
-  if (list.length === 1) { const R = boreResumable(p, list[0]); u.task = { type: 'bore', tn: R.T.id, e: R.e, ph: 0 }; }
+  if (list.length === 1) {
+    let R = boreResumable(p, list[0]);
+    const T = R.T, s = T.p[R.e ? 0 : T.p.length - 1]; // (one into a cave with a portal lost: whichever end was clicked, it starts from the one it can get to)
+    if (T.op && tunCave(T) && !(tunPortal(T.a) && tunPortal(T.b)) && S.zone[T.p[R.e ? T.p.length - 1 : 0]] !== botZone(u) && S.zone[s] === botZone(u)) R = boreResumable(p, s) || R;
+    u.task = { type: 'bore', tn: R.T.id, e: R.e, ph: 0 }; if (R.up) u.task.up = 1;
+  }
   else u.task = { type: 'bore', r: list.slice(), ph: 0 };
   u.path = null; u.post = null;
   return '';
@@ -7391,7 +7423,8 @@ function boreStep(u, t, dt) {
   const e = t.e || 0; // (the end it works from: a caved-in tunnel is bored out from either)
   if (t.ph === 0) {
     const s = T ? T.p[e ? T.p.length - 1 : 0] : t.r[0];
-    if (T && !tunEnd(T, e)) { u.task = null; postMsg(u.owner, 'The tunnel\'s portal there is gone: build a Tunnel Portal there first.', s % S.W, (s / S.W) | 0, 'bad'); return; }
+    if (T && !tunEnd(T, e) && !(t.up && T.op && !tunPortal(e ? T.b : T.a))) { u.task = null; postMsg(u.owner, 'The tunnel\'s portal there is gone: build a Tunnel Portal there first.', s % S.W, (s / S.W) | 0, 'bad'); return; }
+    if (t.at && T) { tunReopen(u, T, e, dt); return; } // (at work on a lost portal: nobody jostles it off)
     if (botTile(u) !== s || Math.abs(u.x - (s % S.W) - 0.5) + Math.abs(u.y - ((s / S.W) | 0) - 0.5) > 0.2) {
       if (!u.path) {
         if (!t.went) { t.went = 1; if (goTo(u, s % S.W, (s / S.W) | 0)) return; }
@@ -7403,6 +7436,7 @@ function boreStep(u, t, dt) {
       if (botTile(u) !== s) { t.went = 0; u.path = null; return; } // (on to it next tick)
     }
     u.vel = 0; u.path = null;
+    if (T && t.up && !tunEnd(T, e)) { t.at = 1; tunReopen(u, T, e, dt); return; } // (its portal here is lost: another goes up)
     if (T) { tunGoDown(u, T); t.ph = 2; return; }
     const why = boreWhy(u.owner, u, t.r);
     if (why) { u.task = null; postMsg(u.owner, `Your Tunneler can't start the tunnel: ${why}`, s % S.W, (s / S.W) | 0, 'bad'); return; }
@@ -7440,6 +7474,7 @@ function boreStep(u, t, dt) {
     return;
   }
   const cv = T.cv && T.cv.length ? T.cv : null;
+  if (!cv && T.op) { tunReopen(u, T, e ? 0 : 1, dt); return; } // (nothing to dig: the far end is sealed)
   const k = cv ? (e ? cv.reduce((m, c) => Math.max(m, c[1]), -1) : cv.reduce((m, c) => Math.min(m, c[0]), Infinity)) : T.d;
   if (k >= T.p.length) { tunBoreDone(u, T, e); return; }
   if (S.ug && !T.op && !cv) ugBoreFace(u, T, k); // (near a cave, its outline shows; bound for one only surveyed, it turns in where the floor lies under it)
@@ -7469,7 +7504,36 @@ function boreStep(u, t, dt) {
   T.sp = (T.sp || 0) + 1;
   if (a) a.stock.stone = Math.min(TUNNEL.spoilCap, (a.stock.stone || 0) + TUNNEL.stone);
   tunHear(T, fp);
-  if (T.d >= T.p.length && !(T.cv && T.cv.length)) tunBoreDone(u, T, e);
+  if (T.d >= T.p.length && !(T.cv && T.cv.length) && !(T.op && tunCave(T) && !tunPortal(e ? T.a : T.b))) tunBoreDone(u, T, e); // (into a cave, its far end sealed: on to that, tunReopen)
+}
+/**
+ * Tunneler u puts the lost portal at end `far` of tunnel T (into a cave) up again, from inside (it went in at the standing end) or from
+ * the open: TUNNEL.entry s of work and a Tunnel Portal's goods from storage. Then it comes up there.
+ */
+function tunReopen(u, T, far, dt) {
+  const s = T.p[far ? T.p.length - 1 : 0], fp = ugFold(s), t = u.task, cost = BDEFS.portal.cost;
+  if (tunPortal(far ? T.b : T.a)) { tunSurfaceTunneler(u, T, far); u.task = null; return; } // (somebody built one meanwhile)
+  u.x = (fp % S.W) + 0.5; u.y = ((fp / S.W) | 0) + 0.5;
+  const at = S.bAt[s] ? getE(S.bAt[s]) : null;
+  if (at && !at.dead && !at.built && at.owner === T.o && BDEFS[at.type].portal) undoSite(at); // (a site for it nobody got to: its goods come back)
+  const why = tunEndWhy(s);
+  if (why) { u.bStat = 'Waiting to put the portal up again: ' + why; return; }
+  if (!t.pd) {
+    if (!canPay(u.owner, cost)) { u.bStat = `Waiting to put the portal up again: it takes ${costText(cost)}`; return; }
+    for (const g in cost) takeGood(u.owner, g, cost[g]);
+    t.pd = 1; t.w = 0;
+  }
+  t.w = (t.w || 0) + dt; u.working = 1;
+  u.bStat = 'Putting the portal up again';
+  if (t.w < TUNNEL.entry) return;
+  const p = addBuilding(T.o, 'portal', s % S.W, (s / S.W) | 0, true);
+  p.tun = T.id; p.end = far;
+  if (far) T.b = p.id; else T.a = p.id;
+  addFx('dustcloud', p.x + 0.5, p.y + 0.5, { r: 1.3 });
+  tunSurfaceTunneler(u, T, far);
+  u.task = null;
+  tunChanged();
+  if (tunOpen(T)) postMsg(T.o, 'Your Tunneler put the portal up again: your tunnel is open.', p.x, p.y, 'good');
 }
 /** Tunneler u goes down tunnel T's entrance to the face. */
 function tunGoDown(u, T) {
@@ -7579,6 +7643,7 @@ function tunHear(T, t) {
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
+  if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
 }
 
@@ -7610,13 +7675,13 @@ function tunSurface(u) {
   else if (u.path) dropPath(u);
 }
 
-/** Has colony `by` hit tunnel tile t with a Cave in, a Missile or a bomb? Tunnels (anyone's) under or right beside t: { T, k } each. */
-function tunUnderTile(t, r) {
+/** Has colony `by` hit tunnel tile t with a Cave in, or (`sky`) a Missile or a bomb? Tunnels (anyone's) under or right beside t: { T, k } each. */
+function tunUnderTile(t, r, sky) {
   const out = [];
   if (!S.tunnels) return out;
   const i = t % S.W, j = (t / S.W) | 0;
   for (const T of S.tunnels) {
-    if (T.nat) continue; // (a natural opening: nothing shuts it)
+    if (T.nat || (sky && tunDeep(T))) continue; // (a natural opening: nothing shuts it; a tunnel from cave to cave: too deep for anything from the sky)
     const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1; // (the bore cut so far, portals aside)
     let best = -1, bd = Infinity;
     for (let k = 1; k <= top; k++) {
@@ -7660,7 +7725,7 @@ function tunCaveIn(T, k, by, what) {
 function tunBlast(x, y, by, what) {
   if (!S.tunnels) return;
   const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, mapRows() - 1));
-  for (const h of tunUnderTile(t, Math.floor(TUNNEL.blast))) {
+  for (const h of tunUnderTile(t, Math.floor(TUNNEL.blast), true)) {
     const tt = h.T.p[h.k];
     if (dist((tt % S.W) + 0.5, ((tt / S.W) | 0) + 0.5, x, y) <= TUNNEL.blast + 0.5) tunCaveIn(h.T, h.k, by, what);
   }
@@ -31739,6 +31804,7 @@ function hashState() {
     if (u.viaFoe) { int(u.viaFoe); num(u.viaT); }
     if (u.task?.arterialTiles) int(u.task.arterialTiles);
     if (u.task?.waitT !== undefined) { num(u.task.waitT); int(u.task.via || 0); } // (a Worker waiting at a site for goods: doBuild)
+    if (u.task?.type === 'bore' && (u.task.up || u.task.pd)) { int(u.task.up || 0); int(u.task.at || 0); int(u.task.pd || 0); num(u.task.w); } // (putting a cave tunnel's lost portal up again: tunReopen)
     if (u.task?.back) num(u.task.back); // (the charge a Worker out at a job needs to walk back: walkPick)
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)

@@ -5696,7 +5696,7 @@ function aiRaid(p, lvl) {
 /**
  * Raids on a foe's cave (caves under the map: js/caves.js). Rivals dig, survey and settle none, but one that knows of a foe's
  * (kn: it saw the traffic, heard the drilling or has been inside, the same as a person) raids it like a road: at most one raid in
- * UG.raid seconds goes there. Its spots: road down there, busy road first, and the ground beside each working building;
+ * UG.raid seconds goes there. Its spots: road down there, busy road first, track, and the ground beside each working building;
  * none that a gun covers (`guards`): under guns a bigger band goes instead (aiCaveForce). The attacks and marches pick what stands
  * in such a cave like anything on the surface. In a free-for-all, only the cave of the colony whose turn it is (aiFaces).
  */
@@ -5704,7 +5704,7 @@ function aiCaveSpots(p, guards) {
   const W = S.W, N = W * S.H, out = [], face = aiFaces(p);
   if (S.time - (S.players[p].caveRaid ?? -1e9) < UG.raid || !S.ug.c.some((c) => ugKnows(p, c) >= 3)) return out;
   const add = (t, s) => { const i = t % W, j = (t / W) | 0; if (!guards.some((g) => dist2(g.x, g.y, i, j) < g.r2)) out.push({ t, s, lane: false }); };
-  for (let t = N; t < W * S.ug.rows; t++) if (S.road[t] && !ugHides(p, t) && wayOwner(t) >= 0 && foes(wayOwner(t), p) && (face < 0 || wayOwner(t) === face)) add(t, HEAT.flow[t] * 2 + 1);
+  for (let t = N; t < W * S.ug.rows; t++) if (S.road[t] && !ugHides(p, t) && wayOwner(t) >= 0 && foes(wayOwner(t), p) && (face < 0 || wayOwner(t) === face)) add(t, HEAT.flow[t] * 2 + 1); else if (S.rail && S.rail[t] && !ugHides(p, t) && railRaidable(t, p) && (face < 0 || wayOwner(t) === face)) add(t, 5); // (and its track: raiders tear that up as they do up here)
   for (const b of S.buildings) {
     if (b.dead || b.y < S.H || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || (face >= 0 && b.owner !== face) || ugHides(p, tIdx(b.x, b.y))) continue;
     const v = agRaidValue(b);
