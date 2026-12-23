@@ -4682,6 +4682,7 @@ function toMenu() {
   syncWakeLock();
   closeSheet();
   setMode('normal');
+  refreshAgCards(); // (the armies' column and its menu go with the game: js/armies.js)
   $('hud').hidden = true;
   placeMinimap();
   document.body.classList.remove('in-game');
@@ -13577,7 +13578,7 @@ function agSendTo(g, i, j) {
     act('cmdSet', [g.id, [], 'push', [t], tb ? tb.id : 0, -1], (why) => {
       if (typeof why === 'string') { sfx('error'); toast(why, 'warn'); return; }
       sfx('order'); haptic('order'); addFx('ring', i + 0.5, j + 0.5, { color: agColor(g) });
-      toast(`The ${g.name}'s commander pushes ${tb ? `for the ${BDEFS[tb.type].name}` : 'to there'} next.`, 'info');
+      toast(`The ${g.name} will push ${tb ? `for the ${BDEFS[tb.type].name}` : 'there'} next.`, 'info');
     });
     return;
   }
@@ -13952,6 +13953,7 @@ function overFlare(word, kick, tone, done) {
   if (green) tone = 'win';
   const scr = $('screen-over'), fl = $('o-flare'), w = fl.querySelector('.of-word'), card = scr.querySelector('.card');
   if (UI.flareEnd) UI.flareEnd(true);
+  cmdMenuClose(); if (R.mode === 'agpick') setMode('normal'); // (a commander's goal half picked: nobody wants it now)
   $('o-title').textContent = word;
   $('o-title').classList.toggle('loss', tone === 'loss');
   $('o-kicker').textContent = kick || ''; $('o-kicker').hidden = !kick;

@@ -1588,7 +1588,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * A line is `lineMax` tiles of open ground at most, and `lineAll` drawn.
  * hold (sim.js, "Lines that read the ground"; tiles unless said). Fitting: it runs at most `near` off the drawn line (past each point drawn within
  * `pass`, its ends from within `slide[0]`); a step costs 1 a tile of open ground, `shut` (+ `shutOff` for running off the line) of closed, times
- * 1 + `off` x (how far off / 3) squared; `room`: how much it likes the narrow on their side and the open on ours; `wall`, `bank`, `by`, `out`: times
+ * 1 + `off` x (how far off / 3) squared (`rim` more for a closed step along the map's own edge, or every line near it would run round the outside; on a front, `land` more for each of the 3 tiles before it that are ours: it faces out); `room`: how much it likes the narrow on their side and the open on ours; `wall`, `bank`, `by`, `out`: times
  * that along our own Walls, on Earth Banks, close in front of our buildings, with one of ours left outside; `pull`, `slide[1]`, `slide[2]`: a tile
  * away from a drawn point, and for an end across the line and along it. Its ends run on to closed ground up to `ends` away. Closed scraps
  * under `scrap` long are not counted as closed. An open part up to `gate` wide is a way in. How much a part needs watching: halved when the enemy
@@ -1631,7 +1631,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
   guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
   straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
-  lineAll: 120, hold: { near: 5.5, off: 0.7, shut: 0.07, shutOff: 0.05, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
+  lineAll: 120, hold: { near: 5.5, off: 0.7, shut: 0.07, shutOff: 0.05, rim: 2, land: 0.25, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
     see: 20, chase: 20, idle: 10, sally: 25, met: 1.5, head: 6, doubt: 3, ring: 1.15, line: 0.6, gap: 0.62, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, join: 1.6, steady: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,

@@ -4544,16 +4544,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   groups and assign commanders to them clearly"). On screen an Army Group is an **army**; a front is only a place. The
   column (`refreshAgCards`, four times a second and on a new selection; never under a press, `pressIn`) is a heading, a card an
   army (`armyCardHtml`) and the robots in no army (`armyLooseHtml`, one line a place from `armyLoose`: those stationed count
-  as on guard but for all past one in each building). Every robot is counted once. Buttons carry `data-a`, read in one
+  as on guard but for all past one in each building; `cmdGuardOf`: a robot sent to a flag or a spot is in the open, whatever
+  building it was posted to). Every robot is counted once. The whole card selects its army but for what looks like a button. Buttons carry `data-a`, read in one
   place (`armyColumnAct`): `sel`, `add` ("Add 12": `armyAdd`, orders `agAdd` and `agSize`; an empty army takes its home
-  where they stand, `armyHomeFor`), `cmd` (the goals), `back` (Resume), `place` (the front's menu, `frontMenu`), `new`, `selnew`, `selcmd`,
+  where they stand, `armyHomeFor`), `cmd` (the goals: **Goal**, or **Assign a commander**), `back` (Resume), `place` (the front's menu, `frontMenu`, on the loose lines), `new`, `selnew`, `selcmd`,
   `lsel`, `lnew`, `lcmd`, `lgive`. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
-  lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`).
-  - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on a card's lower half, a goal (`CMD_MENU`; keys 1 to 5), then the map
+  lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`); with more armies than fit the cards get smaller
+  (`.tight`), then the column scrolls: to the army selected by itself (`armyColumnSee`), with **More below** over its foot.
+  - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
-    (`cmdPickHover`); one click and Done gives goal `front`, more clicks a `line` of your own; **Push to a line** is goal
+    (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
     `adv`; the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
-    the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map and the panel use it too. Right-click takes a point back, Enter is Done. The style
+    the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
   - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
     with no armies F is `frontKeyF`, which is otherwise on **;**. Shift+Z: the goals for what is selected (`cmdMenuForSel`).
@@ -4571,12 +4573,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   centroids come within `mergeD` merge (the lower number keeps it, rivals joined); part of an auto-merged front facing one
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
-  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)"; loose: the compass alone,
+  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)" ("East front 2" for a second on that side: `f.no`, `frontWord`); loose: the compass alone,
   "(Murmur)" with creatures near. By hand (a click on its name, `frontMenu`): `frontRename`, `frontPin` (a circle:
   units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Key:** ;
   (`frontKeyF`, MAP_KEYS; F too while there are no armies) selects the robots of the front with most units in view (`frontInView`), else
   the nearest, as `armyIds` (garrisons keep one); twice within `FRONT.twice` s every warbot. **On screen** a front is a
-  name on the armies' cards and the line of robots in no army there (the column above), never a card; the name opens its menu.
+  name on the armies' cards and the line of robots in no army there (the column above), never a card; the three dots on that line, and the name in the command view, open its menu.
   Drawn in the command view, which opens with fronts alone (`cmdViewOn`): `drawFrontsCmd` (a ring and the name, a click on
   it the menu: `frontTagAt`) and `drawFrontsMinimap`. **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
   (no group, no post, first seen near home: `frontNewRecruits`) gets a plain `command` order (through `act`) to the
@@ -4687,17 +4689,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Lines that read the ground** (`js/sim.js`, the section of that name; numbers in `CMD.hold`). What is drawn is only roughly
     where the line is wanted. `cmdFit(owner, pts, n, goal, gid)` lays it along the ground near there: a walk from tile corner to tile
     corner (`cmdFitLine`), at most `near` tiles off, that costs next to nothing where nobody can step across (water, lava, crags, a
-    cliff without a ramp, own Walls), so the cheapest walk is the shortest front to watch. It gives `{ parts, gates }`: each part
+    cliff without a ramp, own Walls; the map's outer edge is no such wall, `rim`), so the cheapest walk is the shortest front to watch. A ford counts as
+    open while robots can cross it (a frozen river, `cmdWays`). It gives `{ parts, gates }`: each part
     open or shut, each way in with how many it wants; or why the line can't be held. `cmdFrontAt(owner, x, y, n, gid)` finds the front near a place: the
-    border there facing the enemy, else a line across the way between the two bases, as long as `n` robots can hold. Both are pure: the picture under the
+    border there facing the way enemies come from (`cmdRoundUs`: how far they walk to each tile without setting foot on our land; `cmdLooksOut`: a line with our land on
+    the enemy's side is not taken), else a line across the way between the two bases, as long as `n` robots can hold. Both are pure: the picture under the
     mouse, the banner's words and the order itself (`cmdTakeUp`) all come from them, so what is shown is what is held.
   - **Defend a front** (goals `line`, a line drawn, and `front`, the front picked; `cmdLine`): `cmdLay` lays out places along it by
     how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), round the near
     end of each way in, long guns behind, off roads and sites; `cmdDeal` gives each robot one. An attack seen is met at the way in it
     makes for by `CMD.answer` times its strength, never by all; then back. A `front` looks every `look` s whether the border has moved
     (not in a fight, not away to nothing) and moves with it. Below the style's `fall` it gives up the line, mends and comes back.
-    **Several armies on one line** (`ord.lk` the same: `cmdSharer`, `cmdShared`) hold a stretch each (`ord.rr`), side by side in the order they
-    stand; one leaves, the others close up. `ord.fit` is an army's own stretch as the map shows it.
+    **Several armies on one line** (`ord.lk` the same: `cmdSharer`, `cmdShared`), whatever goal took each there (`cmdSame`: most of what is open is the same), hold a stretch each (`ord.rr`), side by side in the order they
+    stand; one leaves, the others close up. A second line that goes on past the first makes it longer (`cmdLonger`). `ord.fit` is an army's own stretch as the map shows it.
     *Measured* (Dec 23 2026, `commander-front-bench.js`, the same army and the same drawn line against four waves; how often the Depot behind it
     stood at the end, before and with the line fitted): river delta 4 and 8 of 8, open ground 3 and 6 of 6, Plateaus 3 and 4 of 8, Volcano 1 and 2
     of 7. Lava and cliffs gain least.

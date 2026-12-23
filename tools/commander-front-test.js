@@ -71,6 +71,12 @@ if (want(1)) {
   check('drawn from the other end it is the same line', JSON.stringify(r.F) === JSON.stringify(r.back), [r.F, r.back]);
   check('it gives what others build on (pts, parts, gates, all, open, why), and changes nothing', r.shape === 'all,gates,open,parts,pts,why' && r.same, r.shape);
 
+  r = run(c, `flat(); return [1, 2, 3, 4].flatMap((k) => [k, S.H - 1 - k]).map((y) => { const F = cmdFit(0, [[y > 35 ? 4 : 13, y], [y > 35 ? 18 : 37, y]], 14, 'line', 0); return [y, F.why, Math.round(F.open)]; });`);
+  check('close to the edge of the map: along it, never round the outside of it', r.every((q) => !q[1] && q[2] >= 9), r);
+  r = run(mk(), `newGame({ shape: 36, seed: 7, size: 2, rough: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', events: false }); let t = -1; for (let k = S.W * S.H - 1; k > S.W * S.H / 2 && t < 0; k--) if (S.ford && S.ford[k] && S.terrain[k] === T_WATER) t = k; if (t < 0) return { no: 1 };
+    const x = t % S.W, y = (t / S.W) | 0, P = [[Math.max(1, x - 9), y], [Math.min(S.W - 2, x + 9), y]], see = () => { const F = cmdFit(0, P, 14, 'line', 0); return [F.why, Math.round(F.open), F.gates.length]; }, o = { summer: see() }; if (S.sn) { S.sn.next = S.time + 1; sec(20); o.winter = see(); S.sn.next = S.time + 1; sec(20); o.thaw = see(); } return o;`);
+  check('the Hard Crossing: a river is closed but for its ford, open once it is frozen, and closed again after the thaw', !r.no && !r.summer[0] && r.summer[1] <= 4 && r.summer[2] >= 1 && r.winter[1] >= 12 && r.thaw[1] <= 4, r);
+
   for (const lava of [0, 1]) {
     r = run(c, `flat(); if (${lava}) S.lava = 1; paint(18, 30, 30, 40, 'water'); ready(); const o = {}; o.F = cmdFit(0, [[8, 35], [42, 35]], 20); o.in = cmdFit(0, [[20, 33], [28, 38]], 20).why; delete S.lava; return o;`);
     const op = r.F.parts.filter((p) => p.open), cl = r.F.parts.filter((p) => !p.open);
@@ -164,6 +170,8 @@ if (want(5)) {
   r = run(c, `flat(); paint(0, 34, 49, 36, 'water'); paint(20, 34, 21, 36, 'ground'); ready(); const F = cmdFrontAt(0, 21, 33, 10), G = cmdFrontAt(0, 24, 30, 10); paint(20, 34, 21, 36, 'water'); ready(); return { F, G, shut: cmdFrontAt(0, 21, 33, 10), no: ord('cmdSet', 0, ids(put(0, 4, 24, 50)), 'front', [[21, 33]], 0, 1) };`);
   check('no border there yet: across the way he must come, at its narrowest', r.F && r.F.gates.length === 1 && r.F.gates[0][2] === 2 && Math.abs(r.F.gates[0][0] - 20.5) < 0.6, r);
   check('no way there on foot for him: no front, and the order says so', r.shut === null && /no enemy can come/.test(r.no), r);
+  r = run(c, `flat(); return { F: cmdFrontAt(0, E.x, E.y + 2, 10), no: ord('cmdSet', 0, ids(put(0, 4, 24, 50)), 'front', [[E.x, E.y + 2]], 0, 1) };`);
+  check('at the enemy\'s own base: no front of ours, and the order says why', r.F === null && /enemy's land/.test(r.no), r);
 
   r = run(mk(), `newGame({ shape: 0, seed: 12, size: 4, rough: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', events: false, victory: 'territories' }); if (!S.terr) return { no: 1 }; const L = getE(S.players[0].lander), E = getE(S.players[1].lander), M = S.terr.m.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y));
     for (const m of S.terr.m) m.o = m.h = -1; for (const m of M.slice(0, 3)) { m.o = 0; } const map = ttyMap(), own = (t) => { const m = S.terr.m[map[t]]; return !!m && m.o === 0; }, m = M[2]; let best = null, bd = 1e9;
@@ -192,6 +200,18 @@ if (want(6)) {
   check(`two armies on one front share it, and hold more of it (${f.n0.toFixed(0)} tiles, then ${f.n1.toFixed(0)})`, f.lk && f.same && f.n1 > f.n0 + 3 && Math.abs(f.r[0][1] - f.r[1][0]) < 1e-6, f);
   const w = run(mk(), `flat(); const O = addBuilding(0, 'outpost', 24, 44, true); O.stock.ammo = 900; ready(); const A = put(0, 10, 20, 44), B = put(0, 10, 28, 44), a = agById(ord('cmdSet', 0, ids(A), 'front', [[20, 30]], 0, 1)), b = agById(ord('cmdSet', 0, ids(B), 'front', [[31, 29]], 0, 1)); sec(30); const x = (u) => u.x, L = [a, b].sort((p, q) => p.ord.rr[0] - q.ord.rr[0]).map((g) => agMembers(g).map(x)); return { lk: a.ord.lk === b.ord.lk, r: [a.ord.rr, b.ord.rr].sort((p, q) => p[0] - q[0]), x: [Math.max(...L[0]), Math.min(...L[1])] };`);
   check('told to defend it from two places well in front of the border: still one front, nobody doubled', w.lk && w.r[0][0] === 0 && Math.abs(w.r[0][1] - w.r[1][0]) < 1e-6 && w.r[1][1] === 1 && w.x[0] < w.x[1] + 0.8, w);
+}
+
+// 6b. Whatever took each there: a line, a front and a push to a line on the same ground are one line.
+if (want(6)) {
+  const r = run(mk(), `flat(); const O = addBuilding(0, 'outpost', 24, 46, true); O.stock.ammo = 900; ready(); const A = put(0, 10, 14, 44), B = put(0, 10, 30, 46), P = [[8, 38], [38, 38]], a = agById(ord('cmdSet', 0, ids(A), 'line', P, 0, 1)); sec(5);
+    const b = agById(ord('cmdSet', 0, ids(B), 'adv', P, 0, 1)), F = cmdFit(0, P, 10, 'line', b.id); sec(70); const L = [a, b].sort((p, q) => p.ord.rr[0] - q.ord.rr[0]), at = [...A, ...B].map((u) => [u.task.cx, u.task.cy]); let same = 0; for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) if (dist2(at[i][0], at[i][1], at[j][0], at[j][1]) < 0.04) same++;
+    return { why: F.with, a: a.id, lk: a.ord.lk === b.ord.lk, ph: b.ord.ph, rr: L.map((g) => g.ord.rr), same };`);
+  check('one army defends a line, another pushes to it: they share it, and no two robots have one place', r.why === r.a && r.lk && r.ph === 'line' && r.rr[0][0] === 0 && Math.abs(r.rr[0][1] - r.rr[1][0]) < 1e-6 && r.rr[1][1] === 1 && r.same === 0, r);
+  const l = run(mk(), `flat(); ready(); const A = put(0, 12, 18, 50), B = put(0, 12, 32, 50); ord('cmdSet', 0, ids(A), 'line', [[10, 38], [30, 38]], 0, 1); sec(2); const Q = [[16, 38], [37, 38]], F = cmdFit(0, Q, 12, 'line', 0), end = Math.max(...F.parts.flatMap((p) => p.pts).map((p) => p[0])); ord('cmdSet', 0, ids(B), 'line', Q, 0, 1); sec(45); const x = live(A.concat(B)).map((u) => u.x); return { end, x: [Math.min(...x), Math.max(...x)] };`);
+  check('a second line that goes on past the first makes it longer: shown before the click, and held to its end', l.end > 35.5 && l.x[0] < 12.5 && l.x[1] > 34, l);
+  const w = run(mk(), `flat(); paint(0, 36, 49, 38, 'water'); paint(23, 36, 25, 38, 'ford'); ready(); const A = put(0, 14, 24, 46, MIX), g = agById(ord('cmdSet', 0, ids(A), 'line', [[10, 37], [38, 37]], 0, 1)); sec(40); return { wet: live(A).filter((u) => S.terrain[tIdx(Math.floor(u.x), Math.floor(u.y))] === T_WATER).length, over: live(A).filter((u) => u.y < 37).length, near: live(A).filter((u) => dist(u.x, u.y, 24.5, 39) < 6).length };`);
+  check('at a ford: on our own bank by it, nobody in the water', w.wet === 0 && w.over === 0 && w.near >= 12, w);
 }
 
 // 7. Saves.

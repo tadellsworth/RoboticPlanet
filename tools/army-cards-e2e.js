@@ -51,10 +51,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
   // What the column shows.
   const c0 = await page.evaluate(() => ({ cards: document.querySelectorAll('#agcards .agcard').length, fr: document.querySelectorAll('#agcards .frcard').length, sum: [...document.querySelectorAll('#agcards .ag-count')].reduce((a, e) => a + +e.textContent, 0), rows: [...document.querySelectorAll('#agcards .ar-where')].map((e) => [+e.querySelector('b').textContent, e.innerText.replace(/\s+/g, ' ')]), tail: (document.querySelector('.ar-tail') || {}).textContent || '', all: S.bots.filter((u) => !u.dead && u.owner === ME && isArmy(u)).length, one: document.querySelector('#agcards .agcard').innerText.replace(/\s*\n\s*/g, ' | ') }));
-  const guard = +(/(\d+) more stays? on guard/.exec(c0.tail) || [0, 0])[1];
+  const guard = +(/(\d+)(?: more)? on guard/.exec(c0.tail) || [0, 0])[1];
   check('a card for the army, none for a front', c0.cards === 1 && c0.fr === 0, c0);
   check('every robot is counted once', c0.sum + c0.rows.reduce((a, r) => a + r[0], 0) + guard === c0.all, c0);
-  check('the card: number, name, the place, how many, and a button for a commander', /^1 \| 1st \| .*front \| 5 \| Assign a commander \| Holding /.test(c0.one), c0.one);
+  check('the card: number, name, the place, how many, and a button for a commander', /^1 \| 1st \| .*front \| 5 \| Holding [^|]* \| \+? ?\|? ?Assign a commander$/.test(c0.one), c0.one);
   check('robots in no army: a line with the place in words', c0.rows.some((r) => r[0] === 16 && /^16 in no army ?.*front$/.test(r[1])), c0.rows);
   await page.screenshot({ path: `${out}/army-cards-1.png` });
 
@@ -78,7 +78,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('New army: the 3 selected are the 2nd', s.gs.length === 2 && s.gs[1].k === 3 && s.on[0] === 2, s);
   await page.evaluate(() => selectBots([], false));
   await page.click('.ar-head [data-a="new"]');
-  check('an empty army says that it waits, and for how many', /^3 \| 3rd \| 0 \| Assign a commander \| Waits for 6 new robots$/.test((await text('#agcards .agcard[data-g="3"]'))[0]), await text('#agcards .agcard[data-g="3"]'));
+  check('an empty army says that it waits, and for how many', /^3 \| 3rd \| 0 \| Waits for 6 new robots \| \+? ?\|? ?Assign a commander$/.test((await text('#agcards .agcard[data-g="3"]'))[0]), await text('#agcards .agcard[data-g="3"]'));
   await page.evaluate(() => selectBots(E2E.loose.slice(9, 12), false));
   await page.click('#agcards .agcard[data-g="3"] [data-a="add"]');
   s = await state();
@@ -97,7 +97,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await map(front, 'hover');
   check('the front under the mouse lights up, with its length in words', /^The front here: \d+ tiles?/.test(await banner()) && await page.evaluate(() => !!UI.agPick.near), await banner());
   await map(front);
-  check('one click: Done, or keep clicking', /^The front here: \d+ tiles?.*Done, or keep clicking/.test(await banner()), await banner());
+  check('one click: Done, or more clicks', /^The front here: \d+ tiles?.*Done \(Enter, or the same spot again\), or more clicks/.test(await banner()), await banner());
   await page.screenshot({ path: `${out}/army-cards-4-front.png` });
   await page.click('#banner-ok');
   s = await state();
@@ -170,6 +170,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await keys([['3', 'Digit3']]);
   check('a number on its own is still a control group', (await state()).sel.length === 0, await state());
 
+  // All of a card selects its army, but for its buttons: its place and its lower half too.
+  for (const q of ['.ag-place', '.ag-face', '.ag-goal', '.ag-doing', '.ag-count']) {
+    await page.evaluate(() => { selectBots([], false); AGK.tapAt = 0; refreshAgCards(); }); await page.click(`#agcards .agcard[data-g="1"] ${q}`);
+    const r = await page.evaluate(() => [UI.sel.length === agMembers(agByN(1)).length, !document.getElementById('cmdmenu'), !document.getElementById('frmenu')]); check(`a click on ${q} selects the army and opens nothing`, r.every(Boolean), r);
+  }
+  await page.evaluate(() => { selectBots([], false); AGK.tapAt = 0; });
+
   // A click on a card selects it, a second goes there; a redraw in the middle of a press loses nothing.
   await look(20, 20);
   await page.click('#agcards .agcard[data-g="1"] [data-a="sel"]'); s = await state();
@@ -179,7 +186,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#agcards .agcard[data-g="1"] [data-a="sel"]'); s = await state();
   check('again: the camera goes there', await near(s.cam, s.gs[0].at), s);
   const b3 = await box('#agcards .agcard[data-g="3"] [data-a="cmd"]');
-  await page.mouse.move(b3.x + 60, b3.y + 15); await page.mouse.down();
+  await page.mouse.move(b3.x + 16, b3.y + 11); await page.mouse.down();
   await page.evaluate(() => { for (const u of agMembers(agByN(3))) u.hp = Math.round(u.maxHp * 0.4); refreshAgCards(); uiTick(0.3); });
   await page.mouse.up();
   check('a card that changes under a press still takes the click', await page.evaluate(() => !!document.getElementById('cmdmenu')), null);
@@ -195,11 +202,18 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('.agcard[data-g="1"] [data-a="back"]');
   check('Resume: back under its commander', await page.evaluate(() => !agByN(1).paused && cmdOn(agByN(1))), null);
 
+  // A robot stationed in a building but sent to a flag is out in the open: in the line of its place, never lost.
+  const sent = await page.evaluate(() => {
+    const O = getE(E2E.O), s = E2E.free(O.x + 5, O.y + 6), u = addBot(0, 'warbot', s[0] + 0.5, s[1] + 0.5); u.post = O.id; act('command', [[u.id], { i: s[0], j: s[1] }]); u.post = O.id; FR.t = -1e9; refreshAgCards();
+    const L = armyLoose(), army = S.bots.filter((q) => !q.dead && q.owner === ME && isArmy(q)); return { task: u.task && u.task.type, out: L.rows.some((r) => r.ids.includes(u.id)), all: army.length, seen: army.filter((q) => q.grp).length + L.rows.reduce((a, r) => a + r.ids.length, 0) + L.stay, tail: (document.querySelector('.ar-tail') || {}).textContent || '' };
+  });
+  check('a robot at a flag is in the open whatever building it was posted to, and every robot is still counted', sent.out && sent.all === sent.seen && /on guard/.test(sent.tail), sent);
+
   // The place's own menu.
   await page.evaluate(() => { selectBots([], false); FR.t = -1e9; refreshAgCards(); });
-  await page.click('#agcards .agcard .ag-place:not([disabled])');
+  await page.click('#agcards .ar-row .ar-dots');
   await page.fill('#fr-name', 'Ridge line'); await page.click('#frmenu [data-a="name"]');
-  check('a place renamed from a card, and the cards say so', (await text('#agcards .ag-place')).includes('Ridge line'), await text('#agcards .ag-place'));
+  check('a place renamed from the line of robots in no army there, and the cards say so', (await text('#agcards .ag-place')).includes('Ridge line'), await text('#agcards .ag-place'));
 
   // Five armies, a request and robots in no army, at 1600x900.
   await page.evaluate(() => {
@@ -209,8 +223,27 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     FR.t = -1e9; R.cam.z = 26; centerOn(E2E.x, E2E.y); refreshAgCards();
   });
   const fit = await page.evaluate(() => { const el = document.getElementById('agcards'), r = el.getBoundingClientRect(); return { cards: el.querySelectorAll('.agcard').length, ask: el.querySelectorAll('.cmd-ask').length, rows: el.querySelectorAll('.ar-row').length, bottom: r.bottom, over: el.scrollHeight - el.clientHeight, w: r.width, cut: [...el.querySelectorAll('.ag-goal span, .ag-doing, .ag-name, .ar-head, .ar-btns')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) }; });
-  check('five armies, a request and the robots in no army all fit, nothing cut off', fit.cards === 5 && fit.ask === 1 && fit.rows >= 1 && fit.over <= 1 && fit.bottom <= 900 && fit.w <= 250 && !fit.cut.length, fit);
+  check('five armies, a request and the robots in no army all fit, nothing cut off', fit.cards === 5 && fit.ask === 1 && fit.rows >= 1 && fit.over <= 1 && fit.bottom <= 900 && fit.w <= 266 && !fit.cut.length, fit);
   await page.screenshot({ path: `${out}/army-cards-5-five.png` });
+
+  // A low screen: more cards than fit. They get smaller, the column says there is more below, and F brings each into view.
+  await page.setViewportSize({ width: 1280, height: 640 }); await page.waitForTimeout(700);
+  await page.evaluate(() => { selectBots([], false); AGK.at = 0; AGK.chordAt = 0; refreshAgCards(); refreshAgCards(); });
+  const low = await page.evaluate(() => { const el = document.getElementById('agcards'), q = el.querySelector('.ar-below'); return { tight: el.classList.contains('tight'), more: el.classList.contains('below') && getComputedStyle(q).display !== 'none', over: el.scrollHeight - el.clientHeight, bottom: el.getBoundingClientRect().bottom }; });
+  check('a low screen: smaller cards, and "More below"', low.tight && low.more && low.over > 0 && low.bottom <= 640, low);
+  const view = [];
+  for (let k = 0; k < 6; k++) { await keys([['f', 'KeyF']]); view.push(await page.evaluate(() => { AGK.chordAt = 0; const c = document.querySelector('.agcard.on').getBoundingClientRect(), r = document.getElementById('agcards').getBoundingClientRect(); return c.top >= r.top - 1 && c.bottom <= r.bottom + 1; })); }
+  check('F: each army\'s card comes into view', view.every(Boolean), view);
+  await page.screenshot({ path: `${out}/army-cards-6-low.png` });
+
+  // The end of the game takes the menu and a goal half picked with it; the main menu has no armies on it.
+  await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForTimeout(400);
+  await page.evaluate(() => { selectBots([], false); refreshAgCards(); });
+  await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]'); await page.click('#cmd-adv');
+  await page.evaluate(() => { openCmdMenu({ gid: agByN(2).id }, null); overFlare('Victory', 'Battle won', 'win'); });
+  check('the game over: no menu, no picking', await page.evaluate(() => !document.getElementById('cmdmenu') && !UI.agPick && R.mode === 'normal'), null);
+  await page.evaluate(() => { document.getElementById('screen-over').hidden = true; toMenu(); }); await page.waitForTimeout(600);
+  check('back on the main menu: no armies', await page.evaluate(() => document.getElementById('agcards').hidden && !document.getElementById('cmdmenu')), null);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

@@ -811,13 +811,13 @@ function wmPickMake(P, h, zz) {
     else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; if (Q.k) G.arrows.push({ C: wmWay(at, [], c.x, c.y, 1), w: 1 }); }
     return G;
   }
-  if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p, k) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, n: k + 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
+  if (P.cmd === 'terr') { if (S.terr) { const m = hp ? ttyOf(h) : null, gap = zz < 20 ? 4 : 2; pts.forEach((p) => { const q = ttyMastAt(tIdx(p[0], p[1])); if (q) { const l = wmTerr(q, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box, x: q.x + 0.5, y: q.y + 0.5, tick: 1, terr: 1, now: 1 }); } }); if (m && !pts.some((p) => p[0] === m.x && p[1] === m.y)) { const l = wmTerr(m, gap); G.land.push({ hatch: l.hatch, edge: l.edge, box: l.box }); } G.dots = []; } return G; }
   // A front to defend, a line to hold, a line to push to: what Done gives now, or with a click here (js/armies.js has worked them out).
   const nx = hp ? P.next : null, one = pts.length === 1 && P.cmd === 'front' ? wmFits(P.front) : null, had = pts.length > 1 ? P.fit : one ? P.front : hp ? P.near : null, by = one ? had : nx || had, bad = one ? '' : (by && by.why) || '', w2 = by && by.with ? agById(by.with) : null;
   const F = one || wmFits(by) || (bad && pts.length + (nx ? 1 : 0) > 1 ? wmPlainFit(nx ? pts.concat([hp]) : pts) : null), own = pts.length + (nx && !one ? 1 : 0) > 1;
   G.bad = bad; G.with = w2 ? w2.id : 0; if (!F) return G;
   G.say = (P.cmd === 'adv' ? 'push to this line' : own ? 'defend this line' : 'defend this front') + (w2 ? `, with the ${w2.name}` : '');
-  if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = `Done: ${G.say}. A click here: your own line`; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
+  if (one && nx) { const l = wmFits(nx); if (!nx.why) G.say = 'Done: this front. A click: your own line'; if (l) G.alt = wmFront(l.parts, [], wmSide(l.parts), zz, false); } // (the front found is what Done takes: a line of your own from here on is shown beside it, faint)
   if (P.cmd === 'adv') {
     const m = [Q.x, Q.y], D = wmFront(F.parts, [], -wmSide(F.parts, m), zz, false); G.dest = D;
     if (D && Q.k) for (const a of wmAbreast(D, Q.g && wmFits(Q.g.ord.fit), m, w)) G.arrows.push(a);
@@ -900,7 +900,7 @@ function warmapTop(ctx, z) {
       const q = worldToScreen(L.x, L.y), r = L.now ? 14 : 12, y = q.y - Math.max(16, z * 0.95); if (q.x < -20 || y < -20 || q.x > R.w + 20 || y > R.h + 20) continue;
       ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(q.x, y, r, 0, Math.PI * 2); ctx.fillStyle = L.now ? C.c : 'rgba(6,11,18,0.9)'; ctx.fill(); ctx.strokeStyle = L.now ? 'rgba(6,11,18,0.9)' : C.c; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = L.now ? '#0a0f15' : C.hi; ctx.strokeStyle = C.hi; ctx.font = "700 15px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center';
-      if (L.held) { ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x - 5, y); ctx.lineTo(q.x - 1, y + 4.5); ctx.lineTo(q.x + 5.5, y - 4.5); ctx.stroke(); } else ctx.fillText(String(L.n), q.x, y + 1);
+      if (L.held || L.tick) { if (L.tick) ctx.strokeStyle = '#0a0f15'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x - 5, y); ctx.lineTo(q.x - 1, y + 4.5); ctx.lineTo(q.x + 5.5, y - 4.5); ctx.stroke(); } else ctx.fillText(String(L.n), q.x, y + 1);
       put.push([q.x - r, y - r, q.x + r, y + r]);
     }
     if (G.front && z >= 11 && !G.grey) for (const K of G.front.gates) {
@@ -946,7 +946,8 @@ function warmapTop(ctx, z) {
     }
   }
   if (pre && (pre.say || pre.bad) && R.mouse) {
-    const C = wmCol(pre.bad ? '#ff6b6b' : pre.Q.g ? agColor(pre.Q.g) : wmNextColor()), text = pre.bad || pre.say[0].toUpperCase() + pre.say.slice(1), w = Math.round(wmText(ctx, WM_FONT, text)) + (pre.Q.g ? 38 : 18), m = R.mouse, x = clamp(m.x + 18 + w / 2, w / 2 + 6, R.w - w / 2 - 6), y = clamp(m.y + 26, 20, R.h - 20);
+    const C = wmCol(pre.bad ? '#ff6b6b' : pre.Q.g ? agColor(pre.Q.g) : wmNextColor()), text = pre.bad || pre.say[0].toUpperCase() + pre.say.slice(1), w = Math.round(wmText(ctx, WM_FONT, text)) + (pre.Q.g ? 38 : 18), m = R.mouse, y = clamp(m.y + 26, 20, R.h - 20);
+    const end = wmUi().reduce((e, b) => (b[0] > m.x && b[1] < y + 12 && b[3] > y - 12 ? Math.min(e, b[0]) : e), R.w), x = clamp(m.x + 18 + w / 2, w / 2 + 6, Math.max(w / 2 + 6, end - w / 2 - 6)); // (never under the cards)
     wmPill(ctx, x, y, w, 24, C, pre.Q.g ? pre.Q.g.n : 0, text, 1, true);
   }
   ctx.restore();

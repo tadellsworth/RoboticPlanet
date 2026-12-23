@@ -13104,7 +13104,12 @@ function drawAgPlans(ctx, ox, oy, z) {
  */
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
 const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid', cmd: 'Commander' };
-const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line', adv: 'Advancing' }; // (a commander's phases)
+/** What group g's banner says: under a commander, the first words of its card (js/armies.js armySay), so that the two agree. */
+function cmdvWord(g) {
+  if (g.paused) return 'Your orders';
+  if (!cmdOn(g)) return g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : CMDV_WORD[g.ord.k] || '';
+  const s = armySay(g, agStats(g)); return /^\d/.test(s) ? 'Raiding' : s.split(/[:,(]| \d/)[0];
+}
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
   return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()) || !!S.terr; // (or your fronts: js/fronts.js; or Territories: js/territories-ui.js)
@@ -13122,7 +13127,7 @@ function drawCommandView(ctx, ox, oy, z) {
     a.n++; a.hp += u.hp; a.max += u.maxHp;
     if (!u.inside) { a.x += u.x; a.y += u.y; a.k++; }
   }
-  const W = CMDV.w, H = CMDV.h, placed = typeof FR !== 'undefined' && FR.tags ? FR.tags.slice() : []; // (clear of the fronts' names, too)
+  const H = CMDV.h, placed = typeof FR !== 'undefined' && FR.tags ? FR.tags.slice() : []; // (clear of the fronts' names, too)
   ctx.save();
   for (const g of gs) {
     const a = at.get(g.id), r = rallyById(g.flag), c = AGROUP.colors[(g.n - 1) % AGROUP.colors.length];
@@ -13135,10 +13140,11 @@ function drawCommandView(ctx, ox, oy, z) {
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(fx - Math.cos(an) * q * 0.6, fy - Math.sin(an) * q * 0.6); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx - Math.cos(an - 0.45) * q, fy - Math.sin(an - 0.45) * q); ctx.lineTo(fx - Math.cos(an + 0.45) * q, fy - Math.sin(an + 0.45) * q); ctx.closePath(); ctx.fill();
     }
-    // The banner: over the spot, nudged clear of the ones already placed.
+    // The banner: over the spot, nudged clear of the ones already placed, as wide as its word needs.
+    const word = cmdvWord(g).toUpperCase(); ctx.font = "600 11px 'Chakra Petch', system-ui, sans-serif"; const W = Math.max(CMDV.w, Math.ceil(ctx.measureText(word).width) + 45);
     let x = Math.round(clamp(px - W / 2, 4, R.w - W - 4)), y = Math.round(clamp(py - H - 12, 4, R.h - H - 4));
-    const y0 = y; for (let k = 1; k < 60 && placed.some((p) => x < p.x + (p.w || W) + 4 && x + W + 4 > p.x && y < p.y + (p.h || H) + 4 && y + H + 4 > p.y); k++) y = clamp(y0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 10, 4, R.h - H - 4); // (the nearest free place, below or above)
-    placed.push({ x, y });
+    const y0 = y; for (let k = 1; k < 60 && placed.some((p) => x < p.x + p.w + 4 && x + W + 4 > p.x && y < p.y + p.h + 4 && y + H + 4 > p.y); k++) y = clamp(y0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 10, 4, R.h - H - 4); // (the nearest free place, below or above)
+    placed.push({ x, y, w: W, h: H });
     const drag = UI.cmdDrag && UI.cmdDrag.n === g.n;
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 2, y + 3, W, H);
     ctx.fillStyle = drag ? 'rgba(10,28,40,0.97)' : 'rgba(6,12,19,0.92)'; ctx.fillRect(x, y, W, H);
@@ -13156,8 +13162,7 @@ function drawCommandView(ctx, ox, oy, z) {
     ctx.fillStyle = '#e6f5fb'; ctx.font = "700 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
     ctx.fillText(cmdOn(g) ? String(a.n) : `${a.n}/${g.size}`, x + 37, y + 11);
     ctx.fillStyle = g.paused ? '#ffcf4a' : '#9dbccb'; ctx.font = "600 11px 'Chakra Petch', system-ui, sans-serif";
-    const word = g.paused ? 'Paused' : g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : (cmdOn(g) ? CMDV_PH[g.ord.ph] : '') || CMDV_WORD[g.ord.k] || '';
-    ctx.fillText(word.toUpperCase(), x + 37, y + 26);
+    ctx.fillText(word, x + 37, y + 26);
     // Health: a segmented bar.
     const hp = a.max ? a.hp / a.max : 0, seg = 8, sw = (W - 14) / seg;
     for (let k = 0; k < seg; k++) {

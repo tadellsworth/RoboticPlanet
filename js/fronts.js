@@ -77,11 +77,13 @@ function frontDir(x0, y0, x1, y1) {
   return FRONT.dirs[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
+/** A front's compass word: "North front", and "North front 2" for the second on that side. */
+function frontWord(f) { return `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
 /** A front's name: yours if you gave one, else its compass word and the rivals it faces. */
 function frontName(f) {
   if (f.custom) return f.custom;
   const who = f.rivals.length ? ` (${f.rivals.map((p) => playerName(p)).join(', ')})` : f.murmur ? ' (Murmur)' : '';
-  return `${f.dir} front${who}`;
+  return `${frontWord(f)}${who}`;
 }
 
 /** The lowest front number not taken (1..FRONT.max; past that, the next one up). */
@@ -218,6 +220,7 @@ function frontsCompute(me) {
   FR.list = live.filter((g) => g.units.length || g.pin);
   for (const g of FR.list.slice().sort((a, b) => a.n - b.n)) if (g.n > FRONT.max) g.n = frontFreeN(FR.list.filter((q) => q.n <= FRONT.max));
   FR.list.sort((a, b) => a.n - b.n);
+  FR.list.forEach((g, k) => { g.no = 1 + FR.list.slice(0, k).filter((q) => !q.custom && q.dir === g.dir).length; }); // (two on the same side are told apart: frontWord)
   FR.of = new Map();
   for (const u of home) FR.of.set(u.id, 0);
   FR.home = home.map((u) => u.id);
@@ -437,7 +440,7 @@ function frontMenu(fid, x, y) {
   m.innerHTML = `<div class="cm-h"><span class="cm-t"><b></b><span>A place on the map, not an army</span></span><button class="cm-x" data-a="x" aria-label="Close">✕</button></div>` +
     `<div class="fr-row"><input id="fr-name" maxlength="16" placeholder="A name of your own" aria-label="A name of your own"><button class="fr-b" data-a="name">Rename</button></div>` +
     `<div class="fr-ml">New robots in no army</div><div class="fr-row"><span class="cm-st">${[['auto', 'If needed', 'New robots that no army takes go to the front that needs them most'], ['here', 'Send here', 'They all come here'], ['none', 'None here', 'They never come here']].map(([k, t, tip]) => `<button class="${rf === k ? 'on' : ''}" data-a="reinf" data-k="${k}" title="${tip}">${t}</button>`).join('')}</span></div>` +
-    (others.length ? `<div class="fr-ml">Merge into</div><div class="fr-row">${others.map((q) => `<button class="fr-b" data-a="merge" data-to="${q.id}">${esc(q.custom || `${q.dir} front`)}</button>`).join('')}</div>` : '') +
+    (others.length ? `<div class="fr-ml">Merge into</div><div class="fr-row">${others.map((q) => `<button class="fr-b" data-a="merge" data-to="${q.id}">${esc(q.custom || frontWord(q))}</button>`).join('')}</div>` : '') +
     `<div class="cm-foot"><button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>${f.held ? '<button class="cm-q" data-a="split" title="It may come apart again when its robots part">Let it split</button>' : ''}</div>`;
   m.querySelector('b').textContent = frontName(f);
   m.querySelector('#fr-name').value = f.custom || '';
@@ -521,18 +524,28 @@ const CMD_STYLE_HOW = [
 /** The commander leading front fid's army (the group with most robots there), if any. */
 function frontCmdGroup(me, fid) { return frontGroups(me, fid).find((g) => cmdOn(g)) || null; }
 /**
+ * The building army robot u is on guard at: the one it is in, or stationed in and out of for a moment. None for one standing
+ * at a flag or on a spot it was sent to: it is out in the open till told otherwise. (It only reads, unlike postOf: looking
+ * must change nothing in the game.)
+ */
+function cmdGuardOf(u) {
+  if (!u.inside && u.task && (u.task.type === 'hold' || u.task.type === 'stand')) return null;
+  const b = typeof u.post === 'number' && u.post ? getE(u.post) : null;
+  return b && !b.dead && b.owner === u.owner && BDEFS[b.type].mil ? b : null;
+}
+/**
  * The robots in no army on front fid (0: home) that a new army or a commander there would take: { ids (all but those
- * stationed in a building: a Barracks, an Outpost, a Keep), posts (the stationed ones it could take too, by the kind of
+ * on guard in a building: a Barracks, an Outpost, a Keep), posts (the stationed ones it could take too, by the kind of
  * building: { type: { n, at (how many buildings) } }; one stays in each: armyIds), also (the kinds it does take) }.
  * `also` unset: none of them, or all of them when the place has nobody else.
  */
 function cmdFrontTakes(me, fid, also) {
   const last = new Set(); // (a building with nobody inside at the moment, its robots out on patrol: one of those stays its own)
-  const all = frontArmy(me, fid).map(getE).filter((u) => { if (!u || u.grp) return false; const b = postOf(u); if (!b || (b.garrison || []).some((id) => id !== u.id) || last.has(b.id)) return true; last.add(b.id); return false; }), posts = {}, at = {};
-  for (const u of all) { const b = postOf(u); if (b) { (posts[b.type] = posts[b.type] || { n: 0, at: 0 }).n++; (at[b.type] = at[b.type] || new Set()).add(b.id); } }
+  const all = frontArmy(me, fid).map(getE).filter((u) => { if (!u || u.grp) return false; const b = cmdGuardOf(u); if (!b || (b.garrison || []).some((id) => id !== u.id) || last.has(b.id)) return true; last.add(b.id); return false; }), posts = {}, at = {};
+  for (const u of all) { const b = cmdGuardOf(u); if (b) { (posts[b.type] = posts[b.type] || { n: 0, at: 0 }).n++; (at[b.type] = at[b.type] || new Set()).add(b.id); } }
   for (const t in posts) posts[t].at = at[t].size;
-  also = also || (all.some((u) => !postOf(u)) ? [] : Object.keys(posts));
-  return { ids: all.filter((u) => { const b = postOf(u); return !b || also.includes(b.type); }).map((u) => u.id), posts, also };
+  also = also || (all.some((u) => !cmdGuardOf(u)) ? [] : Object.keys(posts));
+  return { ids: all.filter((u) => { const b = cmdGuardOf(u); return !b || also.includes(b.type); }).map((u) => u.id), posts, also };
 }
 /** Where stationed robots are, in words: "the Barracks", "2 Outposts". */
 function cmdPostWord(t, k) { const n = BDEFS[t].name; return k > 1 ? `${k} ${n.endsWith('s') ? n : n + 's'}` : `the ${n}`; }

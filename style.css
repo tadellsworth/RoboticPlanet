@@ -886,7 +886,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .gchip.on kbd { background: rgba(125, 255, 160, 0.25); }
 .gchip:hover { border-color: rgba(255, 255, 255, 0.3); }
 /* Armies: a card an army down the right edge, under the minimap (js/armies.js): its face is further down, under "the armies' column". */
-.agcards { position: fixed; z-index: 15; display: flex; flex-direction: column; gap: 4px; width: 248px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 1px; box-sizing: border-box; }
+.agcards { position: fixed; z-index: 15; display: flex; flex-direction: column; gap: 4px; width: 264px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 1px; box-sizing: border-box; }
 .agcards::-webkit-scrollbar { display: none; }
 .agcards[hidden] { display: none; }
 .cmd-tally { padding: 0 10px 6px 50px; font-size: 11px; color: var(--muted); }
@@ -3473,25 +3473,25 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .agcards .ag-sel { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 58px; height: 100%; overflow: hidden; }
 .agcard .ag-badge { width: 22px; height: 22px; font-size: 12px; }
 .ag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 15px/1.1 var(--dk-disp); letter-spacing: 0.02em; color: #fff; }
-.agcards .ag-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-mut); font: 500 11.5px/1.5 var(--dk-disp); }
-.agcards .ag-place:not(:disabled):hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.ag-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-mut); font: 500 11.5px/1.5 var(--dk-disp); }
 .ag-warn { flex: 0 1 auto; padding: 2px 5px; background: rgba(255, 180, 90, 0.18); color: #ffd98a; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; } .ag-warn.bad { background: rgba(255, 77, 138, 0.2); color: #ffb3cf; }
 .ag-count { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 16px/1 var(--dk-mono); color: #fff; font-variant-numeric: tabular-nums; }
 .ag-bot { width: 12px; height: 12px; color: var(--agc); }
 .agcards .ag-add { flex: none; height: 21px; padding: 0 9px; display: inline-flex; align-items: center; background: var(--dk-c); color: #2a0d06; font: 700 12.5px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; } .agcards .ag-add:hover { background: #ff8a6e; }
-.ag-r2 { display: flex; align-items: stretch; margin: 0 5px 3px 4px; background: rgba(255, 255, 255, 0.05); }
-.agcards .ag-cmdr { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding-right: 7px; }
-.agcards .ag-cmdr:hover { background: rgba(255, 255, 255, 0.09); }
+.ag-r2 { display: flex; align-items: center; gap: 7px; height: 36px; margin: 0 5px 3px 4px; padding-right: 5px; background: rgba(255, 255, 255, 0.05); }
+.agcards .ag-cmdr, .agcards .ag-back { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid rgba(180, 185, 201, 0.42); background: rgba(255, 255, 255, 0.07); color: var(--dk-ink); font: 600 12px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; }
+.agcards .ag-cmdr:hover, .agcard.ask .ag-cmdr { background: rgba(255, 107, 74, 0.3); border-color: var(--dk-c); color: #fff; }
 .ag-face { flex: none; width: 36px; height: 36px; background: #0c1222; }
 .ag-lines { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ag-goal { display: flex; align-items: center; gap: 5px; min-width: 0; font: 700 13px/1.1 var(--dk-disp); letter-spacing: 0.01em; color: #fff; } .ag-goal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmd-ic { flex: none; width: 14px; height: 14px; color: var(--agc, var(--dk-c)); }
 .ag-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.15 var(--dk-disp); color: #c4cad8; }
-.ag-more { flex: none; width: 7px; height: 12px; color: var(--dk-mut); } .ag-cmdr:hover .ag-more { color: #fff; }
-.agcard:not(.cmdr) .ag-r2 { background: none; outline: 1px dashed rgba(255, 107, 74, 0.5); outline-offset: -1px; } .agcard:not(.cmdr) .ag-goal { color: #ff9a80; } .agcard:not(.cmdr) .ag-cmdr:hover { background: rgba(255, 107, 74, 0.16); } .agcard:not(.cmdr) .ag-cmdr:hover .ag-goal { color: #fff; }
-.ag-face.none { color: #ff8a6e; background: rgba(255, 107, 74, 0.1); }
+/* (nobody runs it yet: what it is doing, and the button to give it a commander) */
+.agcard:not(.cmdr) .ag-r2 { padding-left: 6px; } .agcard:not(.cmdr) .ag-doing { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.agcard:not(.cmdr):not(.paused) .ag-cmdr { height: 28px; border: 1px dashed rgba(255, 107, 74, 0.7); background: rgba(255, 107, 74, 0.12); color: #ffb29e; font-size: 12.5px; } .agcard:not(.cmdr):not(.paused) .ag-cmdr:hover { background: rgba(255, 107, 74, 0.34); color: #fff; }
+.ag-cmdr i { font: 700 15px/1 var(--dk-mono); color: #ff8a6e; }
 .agcard.paused .ag-goal { color: #ffd98a; }
-.agcards .ag-back { flex: none; display: flex; align-items: center; padding: 0 10px; background: #ffb45a; color: #2a1a06; font: 700 12px/1 var(--dk-disp); } .agcards .ag-back:hover { background: #ffc885; }
+.agcards .ag-back { background: #ffb45a; border-color: #ffb45a; color: #2a1a06; font-weight: 700; } .agcards .ag-back:hover { background: #ffc885; }
 .ag-hp { display: block; height: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; } .ag-hp i { display: block; height: 100%; background: var(--good); } .ag-hp.mid i { background: var(--warn); } .ag-hp.bad i { background: var(--dk-bad); }
 .agcard .cmd-tally { font: 500 11.5px/1.2 var(--dk-disp); }
 .agcard .cmd-ask { font: 500 12.5px/1.35 var(--dk-disp); }
@@ -3503,6 +3503,10 @@ body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family
 .ar-btns { flex: 1 0 100%; display: flex; gap: 5px; } .agcards .ar-row .ar-btns button { flex: 1 1 auto; justify-content: center; border-color: rgba(180, 185, 201, 0.34); background: rgba(255, 255, 255, 0.05); }
 .ar-chip { display: inline-grid; place-items: center; width: 17px; height: 17px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--agc); color: #0c111e; font: 700 10.5px/1 var(--dk-mono); font-style: normal; }
 .ar-tail { padding-top: 3px; font-size: 11.5px; opacity: 0.9; }
+/* more armies than there is room for: smaller cards, and a sign over the foot when there is more below (js/armies.js armyColumnSee) */
+.agcards.tight .ag-r1 { height: 24px; } .agcards.tight .ag-r2 { height: 27px; } .agcards.tight .ag-r2 > .ag-face { width: 27px; height: 27px; } .agcards.tight .ag-lines { gap: 1px; } .agcards.tight .ag-goal { font-size: 12.5px; line-height: 1.05; } .agcards.tight .ag-doing { font-size: 11px; line-height: 1.17; } .agcards.tight .cmd-ask { gap: 4px; padding: 5px 9px 6px; line-height: 1.25; } .agcards.tight .cmd-ask button { min-height: 24px; padding-block: 2px; } .agcards.tight :is(.ag-cmdr, .ag-back), .agcards.tight .agcard:not(.cmdr):not(.paused) .ag-cmdr { height: 22px; }
+.agcards .ar-below { display: none; position: sticky; bottom: 0; z-index: 2; flex: none; align-items: flex-end; justify-content: center; gap: 6px; height: 34px; margin-top: -38px; padding-bottom: 4px; background: linear-gradient(rgba(8, 12, 22, 0), rgba(8, 12, 22, 0.96) 62%); color: #fff; font: 700 11.5px/1.1 var(--dk-disp); letter-spacing: 0.04em; } .ar-below svg { width: 12px; height: 8px; margin-bottom: 2px; color: var(--dk-c); }
+.agcards.below:not(.row) .ar-below { display: flex; }
 /* the little menu beside a card: a commander's goal */
 .cmdmenu { position: fixed; z-index: 70; box-sizing: border-box; width: 344px; background: var(--dk-pan); border-top: 3px solid var(--agc, var(--dk-c)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 14px 40px rgba(0, 0, 0, 0.6); color: var(--dk-ink); font: 500 13px/1.3 var(--dk-disp); animation: cmdmenu 0.12s ease-out; }
 @keyframes cmdmenu { from { transform: translateX(10px); opacity: 0; } }
@@ -5403,3 +5407,4 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
 body.deck .mm-orders { right: 9px; bottom: 30px; }
 body.photo .mm-orders { display: none; }
 @media (pointer: coarse) { .mm-orders { bottom: 33px; padding: 5px 7px; font-size: 11px; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 519px) { .mm-orders, body.deck .mm-orders { bottom: 60px; } } /* (a small minimap: over FIND, not on it) */
