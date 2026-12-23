@@ -2042,7 +2042,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the Bore being planned), `tunSealedEnds`, `tunDrawPortal`, `tunDrawSpoil`, `drawTunneler`. Your robots moved to
     Shift+B (U was theirs). Terrain routes (`rtWalk`) take your open tunnels for Ground.
   - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 25 minutes, with 10 Fuel and its army
-    at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry, at most 2 tunnels a game: one supply tunnel
+    at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry (a Warlord's only while it makes 8 Alloy and 5 Chips a minute with an army no smaller than the enemy's), at most 2 tunnels a game: one supply tunnel
     (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot runs under a foe's guns
     (`detour` 0: none for a long way round alone, after the bench); road laid through it) or one raid (its army at 90% of its want; `aiTunnelRaid`: out 9 tiles short of the rival's Command
     Base; on breaking through, `sendAttack` of 8 at the nearest building). It hunts foe portals within 14 tiles of its
@@ -4453,7 +4453,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (garrison priority High at the forts there, a guard flag of 2 to 4 warbots beside each from 90 s before they come
   online, two more per jammer, and a Bunker right beside each that skips the queue), and sends attacks, marches,
   bombers and missiles at the forts holding a rival's Uplinks (`holdsUplink`), even ahead of a crushed rival's
-  Command Base, jamming them while that rival's clock runs (`aiJamUplink`).
+  Command Base, jamming them while that rival's clock runs (`aiJamUplink`; never a teammate's, nor its Domination clock: fixed Dec 23 2026).
 - **Hold (Shift+H, or Hold on the selection bar; the owner's ask, Dec 11 2026: "a 'Hold' command for war bots so they
   can hold ground even if enemies are nearby"):** order `stand` (`orderStand` in `js/sim.js`) gives each selected army
   robot out on the map (not one in a garrison, aboard anything, dropping or on a Viaduct's deck or Ropeway) the task
@@ -5616,6 +5616,32 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   hurt warbot of its pulls out for repairs (`P.retreatAt`) only with its Repair Station within `AI_MEND.far` (30) tiles
   (`P.retreatFar`, read in `warbotAct`); further off it fights on (the walk home through the foe's land was where most
   of its mending warbots died). With the staffed Foundry, the Warlord bench over 72 games: 33/21/18, 42 (IDEAS.md).
+- **A Warlord that works harder, grows and strikes once** (Warlord and up, `aiSharp`; Dec 23 2026; on 48 maps 37 wins, 9 losses, 2 draws, the rival before it 21, 17, 10: IDEAS.md). The
+  Warlord bench keeps all of it off for its turtler.
+  - *Hands first* (`AI_MOREHANDS`, the Foundry's Hauler rule in `aiThink`): a Hauler for each 0.42 of a building (19 at
+    most, and never so many that under 0.9 of its buildings' places could have a Worker inside its civilian limit), and two
+    more spare Workers before the Foundry turns to warbots. While its army was behind its own schedule, nearly always, it
+    used to stop at 6 Haulers; now only under attack at home, with under `AI_HANDS` of its places filled, or with less than
+    half its foe's army.
+  - *Fuel and charging* (`AI_FUEL_AHEAD`, `AI_CHARGE`): another Fuel maker before what is in store runs out, its Alloy
+    brought to the site as it comes; from minute 10 a Fuel Station for every 14 civilians (5 at most), by the buildings
+    that have none near. Lean on Fuel it keeps the Workers its buildings need.
+  - *Roads cut by raids* (`AI_MEND_ROAD`, `aiMendRoads`, `ROAD_MEND`, `roadMendOk` in `js/sim.js`): the planned tiles that
+    would join a cut-off building to its Command Base are paved once nobody has died there for 30 s.
+  - *Growing while it leads* (`AI_GROW`): with 1.25 times the foe's army and 2 more it wants what the foe's Command Base
+    takes, 1.2 times over, and one for each garrison, within the robot limit less its civilians.
+  - *One wave* (`AI_WAVE`, `aiEvery`, `aiWaveJoin`, `aiMassing`): with that lead a march is every garrison's but the
+    Command Base's, and those walking to one; it waits up to two minutes for the most of them. Never bands with a job of
+    their own (`aiFlagKept`), nor in an Uplinks game. *The weak side* (`AI_SIDE`, `aiSides`): it forms up on the side with
+    the least fire on the lane in. *Sent after it* (`AI_FOLLOW`): those charged, built or mended since. *The last look*
+    (`AI_LOOK`): it goes in only with 0.8 of what the base takes by then.
+  - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
+    gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
+  - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,
+    `aiFireNuke`): from minute 10 of a Nuclear race it digs until it has the 12 Uranium of a missile in hand and in reach,
+    arms a Silo at home, the Foundry leaving it Alloy and Chips while its army holds, then moves the armed Silo (as a
+    player can) to its own land within 39 tiles of a foe's Command Base and 7 clear of its forts, putting up Outposts
+    toward it if it has none there (10 a missile), and fires. Never at its own side, nor at a base under a cave roof.
 - **Field buildings follow the front** (`aiMoveUp`, `aiMoving`, `aiFront`, `AI_MOVE_UP` in `js/ai.js`;
   `tools/rival-move-test.js`; the owner's way of playing, Dec 22 2026: "I follow my front with my barracks and repair
   station, moving each time instead of building new"). The front fort here is the fort nearest the foe's Command Base, on
@@ -6768,7 +6794,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     (`aiCityFunds`: its Alloy and Chips never pile up), where its reach covers the most of its factories and gatherers
     near its Command Base (`aiCitySpot`), its site first for goods (`prio` 'high'), never given up. `aiMarch` treats a
     foe's City as a march target like a fort (scored 2 better, 6 in Domination: the prize), its flag going for the City.
-  - **Uranium for the late game** (`aiUranium`, `AI_MEGA.reactorAt`, `uReach`): from 13 minutes in a Nuclear race, a
+  - **Uranium for the late game** (`aiUranium`, `AI_MEGA.reactorAt`, `uReach`; a Warlord's from minute 10, and for a whole
+    missile's worth: `AI_NUKE`, above): from 13 minutes in a Nuclear race, a
     rival with no Ore Mine on a Uranium deposit and less than 2 Uranium in hand puts a Mine on the deposit nearest its
     Command Base that its land reaches (or an Outpost by the nearest unclaimed one first), every 20 s while it finds
     none; the Mine digs the Uranium first. From then on, with Uranium in hand (or a Mine on a deposit) and no Reactor,
