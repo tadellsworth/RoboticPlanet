@@ -77,6 +77,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
+- War on the ocean floor: a custom map under the sea, someday (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -87,6 +88,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
 - Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone. (Chat in the room, on the globe and in its battles: built Dec 23 2026.)
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
+- Contingency's special units (CONTINGENCY.md, *Special units*; built Dec 23 2026), left: the losing looks (two a unit, in the scenes in `renderer/b/rob_*.js`) as skins.
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -291,6 +293,11 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
+
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future, nothing designed yet)
+
+A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
@@ -1516,7 +1523,7 @@ In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the 
 Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
 Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
-- A signature unit only one faction can build, if the owner wants one.
+- **Built Dec 23 2026: a unit only one callsign can build**, one each (CONTINGENCY.md, *Special units*).
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).
 - **Built Dec 23 2026: rivals that react to the orders you open** (their picks, truce terms, the Warden's walls, Contract Crews,

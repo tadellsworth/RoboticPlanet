@@ -17,6 +17,7 @@ const NEWS = [
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
     ['Global War under Mode, and where you land', 'Pick it like any other mode. Six pairs of landing sites to choose from, or Random: a new pair and a new planet each game.'],
     ['The Weekly Planet', 'A harder planet every Monday, the same for everyone: big maps, Warlord rivals and a twist or two. It is under the Daily Planet on the main menu.'],
+    ['A unit of your own', 'In Contingency battles each callsign can build one no other has: the Quartermaster, the Crucible, the Rainmaker or the Landing Beacon.'],
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
     ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],

@@ -3789,6 +3789,27 @@ in code over it (`walkerMarks`). To regenerate: change `b/walker.js`, run `tools
 four cores), then `python3 tools/install_walker.py`; the concept renders were `view=hero` (the buildings' 57° camera,
 with a crew and a Warbot on the line).
 
+### The callsigns' special units (installed: the owner's picks, Dec 23 2026)
+
+Contingency's four special units (`BOTS` with `special: true`; CONTINGENCY.md, Special units). Three looks were drawn for
+each; **the owner picked** the Quartermaster's A "Breakwater", the Crucible's B "Furnace Sled", the Rainmaker's A "Rain
+Gun" and the Landing Beacon's A "Lantern". The other looks stay in the scenes.
+
+| Unit | Scene (`renderer/b/`) | Reads from above as |
+|---|---|---|
+| Quartermaster (COBALT) | `rob_quartermaster.js?v=a` | one tall ribbed wave of blue steel across the nose, ammo crates and Fuel drums behind it, a road roller at the tail |
+| Crucible (VERMILION) | `rob_crucible.js?v=b` | a line of fire down a brick kiln, a toothed jaw at the front, a glowing warbot on the tray behind |
+| Rainmaker (VIRIDIAN) | `rob_rainmaker.js?v=a` | a round teal tank in a coil of hose on two tracks, a long gun with a brass nozzle |
+| Landing Beacon (TYRIAN) | `rob_beacon.js?v=a` | a violet lantern in two rings on a slim four-wheeled rover |
+
+Top-down like the robots: 256 px, facing east, composed with `compose_any.py --b1 3.5 --b2 10 --glow 1.4`. Keys:
+`<unit>@<team>-f0`…`f3` (+ morning, evening, night), `<unit>-brake`, `<unit>-boost`. `renderer/tools/render_special.sh`
+(about five minutes a unit), then `python3 renderer/tools/install_special.py`. In the game (`js/contingency-units-ui.js`,
+`SP_LOOK`: size, lamps, where each one's light sits) they are 1.08 to 1.12 tiles across; code draws what moves: the melt's
+glow, metal flying into the jaw and the pour onto the tray, the jet, wet ground and dripping robots, the landing light
+and its pods, and the reach rings. Swapping a look: render it, install it, and set its `SP_LOOK` line and its
+`robot_overlays.py` line to where its lamps are.
+
 ### The Troop Carrier (installed: the owner's pick B, "Drover")
 
 The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay). **The owner picked direction B,

@@ -143,7 +143,7 @@ function cgsBanner(k) {
 }
 /** The clock the campaign being set up goes by, as contPace reads it: a room can be set to a short one. */
 function cgsClock() { const set = CG.sheet === 'room' ? cgmSet1() : null; return { opts: { short: !!set && (set.resume ? !!set.resume.short : set.len === 'short') } }; }
-/** Callsign k's dossier, in its drawer: what it's good at on the globe, its own card, its milestone, and its three orders with the two each holds. */
+/** Callsign k's dossier, in its drawer: what it's good at on the globe, its own card, its three orders with the two each holds, its milestone and its own unit. */
 function cgsDossier(k) {
   const F = CONT_FACTIONS[k];
   let h = `<header><h3>${CONT_CS_NAMES[k]} <small>${F.style}</small></h3><div class="cgs-minis" role="radiogroup" aria-label="Whose dossier">`;
@@ -153,7 +153,7 @@ function cgsDossier(k) {
   F.orders.forEach((pair, tier) => {
     h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${contOrderDate(cgsClock(), tier)}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${contOrderDesc(cgsClock(), o)}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
   });
-  return `${h}</ol><p class="cgs-mile"><b>Milestone</b> ${F.mile}, and your next order opens at once.</p>`;
+  return `${h}</ol><p class="cgs-mile"><b>Milestone</b> ${F.mile}, and your next order opens at once.<br><b>Own unit</b> ${BOTS[contUnitKey(k)].name}: ${CONT_UNIT_LINE[contUnitKey(k)]}</p>`;
 }
 /** What a screen reader hears of callsign k on its button: the banner in words. */
 function cgsSpoken(k) { return `${CONT_CALLSIGNS[k].who} ${CGS_PLATES.map((P) => { const v = P.of(k); return v ? `${P.label}: ${v.name ? v.name + '. ' : ''}${v.text}` : ''; }).join(' ')}`; }

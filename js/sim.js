@@ -53,6 +53,7 @@ function simStep(dt) {
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (u.tnI) { if (S.time < u.tnT) continue; tunSurface(u); } // (inside a tunnel: it comes up at the far end, TUNNEL)
     if (u.tnR && !u.path) { delete u.tnR; u.under = 0; } // (a train stopped on its way through a tunnel's link: back in sight)
+    if (u.toss) { contTossed(u); continue; } // (knocked over by a Rainmaker's jet: js/contingency-units.js)
     if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
   }
   if (S.drops && S.drops.length) updateDrops();
@@ -1675,7 +1676,7 @@ function haulerStranded(u) {
  */
 function routeOpts(u) {
   const bt = BOTS[u.type];
-  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
+  const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
@@ -9332,7 +9333,8 @@ function spawnFromFoundry(b) {
   }
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
-  if (BOTS[kind].army) {
+  if (BOTS[kind].special) contBuilt(u); // (js/contingency-units.js: it finds the army itself, no post or group)
+  else if (BOTS[kind].army) {
     // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
     const rp = usesPosts(b.owner) && rallyPostOf(b.owner);
     // (Army Groups: garrisons first, then the first group by priority under its target size, then the Reserve: agPickFor.
@@ -9589,7 +9591,7 @@ function boostRival(p, kind) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind); }
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (spaceMap() ? !!bt.air : !!bt.craft); }
 
@@ -10052,6 +10054,8 @@ function botArmed(u) {
   if (tk) return (u.gel ?? tk.cap) > tk.min;
   return (u.ammo ?? botMag(u.type, u.owner)) > 0;
 }
+/** The same, to take or hold a place: a callsign's special unit has no gun (js/contingency-units.js). */
+function botHolds(u) { return botArmed(u) && !BOTS[u.type].special; }
 
 /** The Bulwarks out on the map this step (see simStep), for shieldBlock. */
 const SHIELDS = [];
@@ -10802,6 +10806,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
+  if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
@@ -10913,7 +10918,7 @@ function siegeStep(b, dt) {
 function siegeSide(b) {
   const n = {};
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
     if (!foes(u.owner, b.owner)) return -2;
     n[u.owner] = (n[u.owner] || 0) + 1;
   }
@@ -12603,6 +12608,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
+  if (BOTS[u.type].special) { contUnitAct(u, dt); return; } // (a special unit: js/contingency-units.js)
   u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
   const t = u.task;
@@ -16287,7 +16293,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 /** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
 function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
@@ -19124,7 +19130,7 @@ function damTick(dt) {
     const by = new Map();
     if (d.by) for (const u of S.bots) {
       if (u.dead || u.inside || u.owner < 0 || !((d.by >> u.owner) & 1) || BOTS[u.type].air || aloft(u)) continue;
-      if (!(isArmy(u) && botArmed(u))) continue;
+      if (!(isArmy(u) && botHolds(u))) continue;
       if (damDist(d, u.x, u.y) > DAM.reach) continue;
       const h = DAM.hit * dt * (S.players[u.owner].ai ? S.players[u.owner].mult || 1 : 1);
       dmg += h; by.set(u.owner, (by.get(u.owner) || 0) + h);
@@ -20128,7 +20134,7 @@ function cdTick() {
     if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea) continue;
     const d2 = dist2(u.x, u.y, cx, cy);
     if (d2 > B2) continue;
-    if (isWildBot(u) || (isArmy(u) && botArmed(u))) armed.push(u);
+    if (isWildBot(u) || (isArmy(u) && botHolds(u))) armed.push(u);
     if (u.owner >= 0 && !isWild(u.owner) && d2 <= R2 && !(on.get(u.owner) <= d2)) on.set(u.owner, d2);
   }
   let by = -1, bd = Infinity;
@@ -24874,7 +24880,7 @@ function terminalOpen(b) { return postTrades(b.owner, nearPost(b.x, b.y)); }
 function seizeSide(near) {
   let by = -1;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || !near(u)) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || !near(u)) continue;
     if (by < 0) by = u.owner; else if (by !== u.owner && foes(by, u.owner)) return -2;
   }
   return by;
@@ -26078,7 +26084,7 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
 /** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
 function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
@@ -31949,6 +31955,8 @@ function hashState() {
   if (S.crk) { int(S.crkN || 0); for (let t = 0; t < S.crk.length; t++) if (S.crk[t]) int(t); }
   if (S.clr) { int(S.clrN || 0); for (const t of clrTiles()) { int(t); int(S.clr[t]); } } // (ground marked to clear: Paths → Clear)
   for (const u of S.bots) if (u.stunT) { int(u.id); num(u.stunT); }
+  for (const u of S.bots) if (u.sp || u.toss) { int(u.id); obj(u.sp); for (const v of u.toss || []) num(v); } // (special units, and robots knocked over: js/contingency-units.js)
+  if (S.contingency) for (const a of [...(S.contingency.sp || []), ...(S.contingency.calls || [])]) for (const v of a) num(v);
   // The Mandate Array's holds, the robots it handed over, the freed colonies' grace and the Mandate win's clock.
   if (S.hj) for (let t = 0; t < S.hj.length; t++) { int(S.hj[t]); int(S.hjA[t]); }
   if (S.hjImm) for (const v of S.hjImm) num(v);
@@ -34181,7 +34189,7 @@ function gupStop(b) {
 /** The colony + 1 one of whose armed warbots stands within GUP.jam tiles of Great Uplink b's square, jamming it; or 0. */
 function gupJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= GUP.jam) return u.owner + 1;
   }
   return 0;
@@ -34380,7 +34388,7 @@ function mandatePay(b, dt) {
 /** The colony + 1 one of whose armed warbots (a foe of b's owner) stands within MANDATE.jam tiles of Mandate Array b; or 0. */
 function mandateJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return u.owner + 1;
   }
   return 0;
@@ -34388,7 +34396,7 @@ function mandateJammer(b) {
 /** Does a held person's colony t have an armed robot of its own within MANDATE.jam tiles of Mandate Array b (slipping it)? */
 function mandateSlipping(b, t) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return true;
   }
   return false;
