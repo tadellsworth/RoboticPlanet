@@ -49,6 +49,14 @@ const NEW = `
   var bld = (p, type, t, done) => addBuilding(p, type, ...XY(t), done !== false);
   // A Tunneler of p in cave n, which p knows, its Survey done.
   var hear = (p, n) => { const C = cave(n), u = put(p, 'tunneler', spots(C)[0]); ugLearn(p, C); applyOrder(p, 'survey', [u.id]); step(16); return u; };
+  // A tunnel of p's from the surface near its base down into cave n, open and paved, so that anyone can walk in.
+  var mouth = (p, n) => {
+    const C = cave(n), W = S.W, z = S.zone[tIdx(L(p).x + 1, L(p).y + 2)], u = spots(C).filter((t) => !ucDigAt(t) && !ugNatAt(t)).sort((a, b) => dist2(...XY(ugFold(a)), L(p).x, L(p).y) - dist2(...XY(ugFold(b)), L(p).x, L(p).y) || a - b)[0], f = ugFold(u);
+    let s = -1, bd = 1e9; for (let t = 0; t < W * S.H; t++) if (!tunEndWhy(t) && S.zone[t] === z && !S.bAt[t]) { const d = dist2(...XY(t), ...XY(f)); if (d > 9 && d < bd) { bd = d; s = t; } }
+    const way = [s], [gx, gy] = XY(f); let [x, y] = XY(s); while (x !== gx || y !== gy) { x += Math.sign(gx - x); y += Math.sign(gy - y); way.push(y * W + x); } way[way.length - 1] = u;
+    const a = bld(p, 'portal', s), b = bld(p, 'portal', u), T = { id: S.tunN = (S.tunN || 0) + 1, o: p, p: way, d: way.length, acc: 0, fu: 0, a: a.id, b: b.id, op: 1, rd: way.length - 2, rl: 0, cv: null, u: 0, sp: 0, h: {} };
+    a.tun = b.tun = T.id; a.end = 0; b.end = 1; S.tunnels = (S.tunnels || []).concat([T]); C.op = 1; ugLearn(p, C); computeTerritory(); tunChanged(); return T;
+  };
   // The way down of p from cave n, dug (but for all but its last second).
   var open = (p, n) => { const u = hear(p, n); give(p, { fuel: 60, cement: 40 }); const r = applyOrder(p, 'ucDig', [u.id]); if (r.why) throw new Error(r.why); step(2); const d = ucDigBy(p); d.w = UC.digSecs - 1; d.pd = UC.digSecs / UC.digStep; if (!step(60, () => ucWays().some((w) => w.by === p))) throw new Error('no way down: ' + u.bStat); return u; };
   var way = (p) => ucWays().find((w) => w.by === p);
@@ -313,18 +321,18 @@ if (want(8)) {
 /* ---- 9. Rivals */
 if (want(9)) {
   const raid = (know) => run(mk(), `
-    mkGame({ humans: [0], difficulty: 'hard', murmur: 'off' }); open(0); const B = base(0, 5), E = L(1), o = {}; for (let k = 0; k < 18; k++) { const u = addBot(1, 'warbot', E.x + 1 + (k % 4), E.y + 2 + (k >> 2) % 3); u.ammo = 5; } Object.assign(E.stock, { ammo: 60, alloy: 40, cement: 60 }); give(0, { cement: 200 });
+    mkGame({ humans: [0], difficulty: 'hard', murmur: 'off' }); open(0); const T = mouth(0), B = base(0, 5), E = L(1), o = {}; o.walk = S.zone[tIdx(E.x + 1, E.y + 2)] === S.zone[way(0).p[1]]; for (let k = 0; k < 18; k++) { const u = addBot(1, 'warbot', E.x + 1 + (k % 4), E.y + 2 + (k >> 2) % 3); u.ammo = 5; } Object.assign(E.stock, { ammo: 60, alloy: 40, cement: 60 }); give(0, { cement: 200 });
     S.time = Math.max(S.time, 600); S.uc.ph = 'rest'; S.uc.phT = 1e9; // (no rock falls meanwhile)
     if (${know ? 1 : 0}) { ucShake(); o.said = said(1, /The ground shook/); } S.players[1].aiT = 0; o.k0 = ugKnows(1, ucCave()); let inAt = 0; const t0 = S.time;
-    step(540, () => { L().armor = BDEFS[L().type].armor; for (const b of S.buildings) if (b.type === 'outpost' && b.owner === 0) b.armor = BDEFS.outpost.armor; for (const P of [S.uc]) P.stir = 0; const n = S.bots.filter((u) => !u.dead && u.owner === 1 && ucRow(u.y) && !isWild(u.owner)).length; o.most = Math.max(o.most || 0, n); if (n && !inAt) inAt = S.time - t0; return inAt && S.time - t0 > inAt + 60; });
+    step(540, () => { for (const id of [L().id, T.a, T.b, B.post.id]) { const b = getE(id); if (b && !b.dead) b.armor = BDEFS[b.type].armor; } S.uc.stir = 0; const n = S.bots.filter((u) => !u.dead && u.owner === 1 && ucRow(u.y) && !isWild(u.owner)).length; o.most = Math.max(o.most || 0, n); if (n && !inAt) inAt = S.time - t0; return inAt && S.time - t0 > inAt + 60; });
     o.inAt = Math.round(inAt); o.kn = ugKnows(1, ucCave()); o.warned = said(0, /in the .* with you/); o.hurt = B.taps.filter((b) => b.dead || b.armor < BDEFS.tap.armor).length; o.theirs = S.buildings.filter((b) => b.owner === 1 && ucRow(b.y)).length; o.digs = S.uc.digs.length; return o;
   `);
   if (part(9, 1)) { const a = raid(true); console.log('  knows: ' + JSON.stringify(a));
-  check('a rival that felt the ground shake comes down for the base, and I am warned', a.k0 === 3 && a.said >= 1 && a.inAt > 0 && a.most > 0 && a.warned > 0, a); }
+  check('a rival that felt the ground shake comes down for the base, and I am warned', a.walk && a.k0 === 3 && a.said >= 1 && a.inAt > 0 && a.most > 0 && a.warned > 0, a); }
   if (part(9, 2)) { const b = raid(false); console.log('  doesn\'t: ' + JSON.stringify(b)); check('one that knows nothing of it never does', b.k0 < 3 && !b.inAt && b.most === 0, b); }
   if (part(9, 3)) {
   const s = run(mk(), `
-    mkGame({ humans: [0], difficulty: 'warlord', murmur: 'off', seed: 14 }); open(0); base(0, 2); ucShake(); let n = 0, bots = 0; step(420, () => { L().armor = 999; if (S.tick % 300) return false; n = Math.max(n, S.buildings.filter((b) => b.owner === 1 && ucRow(b.y)).length); return false; });
+    mkGame({ humans: [0], difficulty: 'warlord', murmur: 'off', seed: 14 }); open(0); mouth(0); base(0, 2); ucShake(); let n = 0, bots = 0; step(420, () => { L().armor = 999; if (S.tick % 300) return false; n = Math.max(n, S.buildings.filter((b) => b.owner === 1 && ucRow(b.y)).length); return false; });
     return { n, dig: S.uc.digs.length, heard: S.uc.heard, sites: S.buildings.filter((b) => b.owner === 1).length };
   `);
   check('a rival left alone for seven minutes builds plenty, but nothing there, and never digs down', s.n === 0 && s.dig === 0 && s.heard[1] === 0 && s.sites > 8, s);
@@ -356,7 +364,7 @@ if (want(10)) {
   if (part(10, 11)) {
   const s = vm.runInContext(`(() => { mkGame(); quiet(); const u = open(0); base(0, 6, { warbot: 2 }); step(5); S.uc.heard[1] = 1; const v = hear(1, 0); give(1, { fuel: 60, cement: 40 }); applyOrder(1, 'ucDig', [v.id]); step(3); wakeNow(0); step(30); return serializeGame(); })()`, A);
   B.SAVE = s; const good = run(B, 'return deserializeGame(SAVE) !== false;');
-  const breaks = ['o.uc = null', 'delete o.uc', 'delete o.ug; delete o.caves', 'o.uc.v = 9', 'o.uc.x0++', 'o.uc.y0 += 3', 'o.uc.open = 0', 'o.uc.cid = 1', 'o.uc.stir = "x"', 'o.uc.stir = 1e9', 'o.uc.ph = "on"', 'o.uc.heard = [1]', 'o.uc.by = null', 'o.uc.root = 99', 'o.uc.foe = 77', 'o.uc.up = [1, 2]', 'o.uc.rocks = [{ x: 1e6, y: 3, at: 1 }]', 'o.uc.digs = 3', 'o.uc.digs[0].f = 5', 'o.uc.digs[0].o = 9', 'o.uc.digs.push({ ...o.uc.digs[0] })', 'o.tunnels.find((T) => T.deep).len = 3', 'o.tunnels.find((T) => T.deep).p[1] = 40', 'delete o.tunnels.find((T) => T.deep).deep', 'o.bots.find((u) => u.deep).task.k = "a"', 'o.bots.find((u) => u.deep).deep = 7', 'o.ug.c[o.ug.c.length - 1].deep = 0', 'o.ug.rows += 5', 'o.uc.n = 40'];
+  const breaks = ['o.uc = null', 'delete o.uc', 'delete o.ug; delete o.caves', 'o.uc.v = 9', 'o.uc.x0++', 'o.uc.y0 += 3', 'o.uc.open = 0', 'o.uc.cid = 1', 'o.uc.stir = "x"', 'o.uc.stir = 1e9', 'o.uc.least = "x"', 'o.uc.least = 500', 'o.uc.ph = "on"', 'o.uc.heard = [1]', 'o.uc.by = null', 'o.uc.root = 99', 'o.uc.foe = 77', 'o.uc.up = [1, 2]', 'o.uc.rocks = [{ x: 1e6, y: 3, at: 1 }]', 'o.uc.digs = 3', 'o.uc.digs[0].f = 5', 'o.uc.digs[0].o = 9', 'o.uc.digs.push({ ...o.uc.digs[0] })', 'o.tunnels.find((T) => T.deep).len = 3', 'o.tunnels.find((T) => T.deep).p[1] = 40', 'delete o.tunnels.find((T) => T.deep).deep', 'o.bots.find((u) => u.deep).task.k = "a"', 'o.bots.find((u) => u.deep).deep = 7', 'o.ug.c[o.ug.c.length - 1].deep = 0', 'o.ug.rows += 5', 'o.uc.n = 40'];
   const r = run(B, `const l = [];
     for (const code of ${JSON.stringify(breaks)}) { let o; try { o = JSON.parse(SAVE); } catch (e) { return ['not JSON']; } try { new Function('o', code)(o); } catch (e) { l.push(['could not break', code, e.message]); continue; } let ok = false; try { ok = deserializeGame(JSON.stringify(o)) !== false; if (ok) { step(1); } } catch (e) { ok = /unsupported|save/i.test(e.message) ? false : 'threw ' + e.message; } if (ok) l.push([code, ok]); }
     return l;`);

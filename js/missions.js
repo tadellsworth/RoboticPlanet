@@ -169,7 +169,7 @@ function deepFoothold(S, L) {
   at.sort((u, v) => dist2(u % W, (u / W) | 0, D0.x, D0.y) - dist2(v % W, (v / W) | 0, D0.x, D0.y));
   const w = UC.digSecs - 90;
   q.digs.push({ id: 1, o: 0, u: 0, f: at[0] ?? ends[ends.length - 1], w, pd: w / UC.digStep, st: 'stop', why: 'Stopped' });
-  q.stir = 94;
+  q.stir = q.least = 94; // (loud from the start, and it stays so: four drills wake them in three minutes or so, however long the building took)
   return D0;
 }
 

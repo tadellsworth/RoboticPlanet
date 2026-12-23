@@ -17,6 +17,7 @@
  *             st: 'dig', 'wait' (short of goods: why) or 'stop' }: one a colony
  *   open      1 once a dig broke through; cid its id in S.ug.c; nw how many ways down there are; due: a dig whose way opens next step
  *   stir      0 to 100: how far the Murmur down there are roused (with the Murmur off: the strain on the roof)
+ *   least     absent, or what stir never sinks below until they have been roused once (a mission's)
  *   by        [colony]: how much its drills have done to rouse them since the last time
  *   ph, phT   'calm', 'loud' (from UC.loud up), 'hush' (they are roused: silence, then they come), 'wake' (they are up), 'rest'; the
  *             game time it ends (0: when it changes by itself)
@@ -25,7 +26,7 @@
  *   rocks     with the Murmur off: where rock is about to fall ({ x, y, at })
  */
 const UC = {
-  name: 'The Undercroft', // (a stand-in until the owner names it: it stands here and nowhere else)
+  name: 'The Underway', // (the owner's name for it, Dec 23 2026: it stands here and nowhere else)
   v: 1,
   // The dig: seconds, and what each step of digStep seconds takes from storage. The way down: as long as a tunnel of len tiles.
   digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, pad: 8,
@@ -624,7 +625,7 @@ function ucTick() {
   const work = ucDrills().filter(ucWorks), off = !wildOn(), T = S.time;
   if (q.ph === 'calm' || q.ph === 'loud') {
     for (const b of work) q.by[b.owner] += (UC.add * dt) / 60;
-    q.stir = clamp(q.stir + ((work.length * UC.add - UC.fall) * dt) / 60, 0, 100);
+    q.stir = clamp(q.stir + ((work.length * UC.add - UC.fall) * dt) / 60, q.least || 0, 100);
     if (!q.stir) q.by.fill(0);
     if (q.ph === 'calm' && q.stir >= UC.loud) {
       q.ph = 'loud';
@@ -675,7 +676,7 @@ function ucTick() {
   q.ph = 'calm'; q.phT = 0; // (rested)
 }
 /** Over: the meter is empty, and stands still for UC.rest seconds. */
-function ucRest() { const q = S.uc; q.ph = 'rest'; q.phT = S.time + UC.rest; q.stir = 0; q.by.fill(0); q.root = -1; q.foe = -1; q.up = null; }
+function ucRest() { const q = S.uc; q.ph = 'rest'; q.phT = S.time + UC.rest; q.stir = 0; delete q.least; q.by.fill(0); q.root = -1; q.foe = -1; q.up = null; }
 
 /* ------------------------------------------------------------------ the Murmur down there */
 
@@ -831,7 +832,7 @@ function ucHum(p) {
 function ucHash(int, num) {
   const q = S.uc, ph = ['calm', 'loud', 'hush', 'wake', 'rest'];
   for (const v of [q.v, q.n, q.x0, q.y0, q.open, q.cid, q.nw, q.due, ph.indexOf(q.ph), q.root, q.foe, q.wakes, q.rocks.length, q.digs.length]) int(v);
-  num(q.stir); num(q.phT);
+  num(q.stir); num(q.phT); if (q.least) num(q.least);
   for (const v of q.heard) int(v);
   for (const v of q.by) num(v);
   for (const v of q.up || []) int(v);
@@ -848,7 +849,7 @@ function ucCheckSave(o) {
   const z = ucSize(W, o.H), top = q.y0 - UC.pad;
   if (q.x0 !== (W - z.w) >> 1 || !int(q.y0, o.H, 1200) || (q.open ? G.rows !== q.y0 + z.h : G.rows !== top)) return false;
   for (const k of ['heard', 'by']) if (!Array.isArray(q[k]) || q[k].length !== np || !q[k].every((v) => fin(v) && v >= 0)) return false;
-  if (!['calm', 'loud', 'hush', 'wake', 'rest'].includes(q.ph) || !fin(q.phT) || !(fin(q.stir) && q.stir >= 0 && q.stir <= 100) || !int(q.root, -1, 7) || !int(q.foe, -1, np - 1) || !int(q.wakes, 0, 1e6) || !int(q.nw, 0, 64) || !int(q.due, 0, 1e6)) return false;
+  if (!['calm', 'loud', 'hush', 'wake', 'rest'].includes(q.ph) || !fin(q.phT) || !(fin(q.stir) && q.stir >= 0 && q.stir <= 100) || (q.least != null && !(fin(q.least) && q.least > 0 && q.least <= 100)) || !int(q.root, -1, 7) || !int(q.foe, -1, np - 1) || !int(q.wakes, 0, 1e6) || !int(q.nw, 0, 64) || !int(q.due, 0, 1e6)) return false;
   if ((q.ph === 'hush' || q.ph === 'wake') && !(q.root >= 0 || (q.ph === 'hush' && Array.isArray(q.rocks) && q.rocks.length))) return false;
   if (q.up != null && !(Array.isArray(q.up) && q.up.length === 3 && q.up.every((v) => int(v, 0, 1000)))) return false;
   if (!Array.isArray(q.rocks) || q.rocks.length > 500 || !q.rocks.every((r) => r && int(r.x, 1, W - 2) && int(r.y, q.y0, G.rows - 2) && fin(r.at))) return false;

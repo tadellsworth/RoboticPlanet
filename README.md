@@ -1337,9 +1337,9 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays), `node tools/cave-hubs-e2e.js [OUTDIR]` (Link by rail with real clicks: the plan, the price, the card, calling off, a cut and its repair, the hints, a supply line below ground).
 
-**The great cavern far under the caves** (Dec 23 2026, the owner's idea and pick; `UC` in `js/deep.js`, part of the simulation; its look and screen in `js/deep-look.js` and
-`js/deep-ui.js`; How to play and the mission *What Lies Under*). One to a map with caves: a payoff for a long game, and a base to dig in and defend. **Its name is a stand-in** (`UC.name`, and nowhere
-else: the guide and the page take it from there) until the owner names it.
+**The Underway, the great cavern far under the caves** (Dec 23 2026, the owner's idea, look and name; `UC` in `js/deep.js`, part of the simulation; its look and screen in `js/deep-look.js` and
+`js/deep-ui.js`; How to play and the mission *What Lies Under*). One to a map with caves: a payoff for a long game, and a base to dig in and defend. Its name stands in `UC.name` and nowhere
+else in the code: the guide and the page take it from there.
 - **Made** by `ucLayout(seed, W, H, n)` from its own dice: a list of rows and what stands where, the same on every device. `ucSize`: 80 by 58 tiles at most, on smaller maps the map's width less 4 (Small 26 by 36, Medium 36 by 38, Large 46 by 48,
   Huge 56 by 58). A mound in the middle, pillars on an even grid, two Crystal masses, parts in rows, eight main roots from the walls to the mound (one opening in the wall is by each), black lakes round four of them, chasms, a way in for each colony
   (`necks`, opposite each other) with Crystal within 14 tiles of it, and the big fields and the Uranium cut off by water or a chasm no more than 8 tiles across. With two colonies one half is the other turned round. Every try is checked for all of

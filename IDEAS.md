@@ -14,7 +14,7 @@ One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 23 2026):**
 1. Cave hubs: caves linked by rail into a supply network under the map: built, rules and screen (Dec 23); a few calls to look at after the owner has played it (*Caves under the map*, *Next*).
-2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
+2. The Underway: the great cavern far under the caves, and what digging there wakes: its rules are built (Dec 23); to be joined with its look, then tuned by playing (*The Underway*).
 3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 Waiting: Global War for four players, until the owner has played the two-player one.
@@ -54,7 +54,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
-- Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
+- Caves under the map are in, with Link by rail (Dec 23 2026): the Underway far under them is built on a branch (*The Underway*); a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -2271,11 +2271,10 @@ infrastructure and city-building game alongside the war.
 
 - **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, artillery on rails. For later: nothing is designed yet.
 
-## The great cavern far under the caves (Dec 23 2026): open questions
+## The Underway (Dec 23 2026): open questions
 
-Built as the owner picked it (look A, Rivers of root); how it works is in README.md, "The great cavern far under the caves".
+The great cavern far under the caves, built as the owner picked and named it (look A, Rivers of root); how it works is in README.md, "The Underway".
 
-- **Its name.** *The Undercroft* is a stand-in, kept in one place (`UC.name` in `js/deep.js`; the guide needs `python3 tools/guide/build.py` after a change).
 - **To tune by playing:** how long the dig is (`UC.digSecs`, 12 minutes), how much is down there (`UC.crystal`, `UC.uranium`), how fast drilling wakes them (`UC.add`, `UC.fall`), how many come (`UC.waves`). The fights were measured with
   robots put in place by a test, not by people.
 - **Rivals** never dig down or settle there, by plan. Should a rival that raids it often keep the way in for itself?
