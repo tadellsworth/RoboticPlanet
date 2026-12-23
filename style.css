@@ -5326,6 +5326,8 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
   body.mm-world .mm-routes { left: 8px !important; }
   body.mm-world .mm-res { left: 66px !important; }
   body.mm-world .mm-under { left: 108px !important; }
+  body.mm-world .mm-under.two { top: 3px !important; bottom: auto !important; left: 3px !important; }
+  body.deck.mm-world .mm-under.two { top: 23px !important; left: 9px !important; }
   body.mm-world .mm-spots { left: auto; right: 6px; }
   body.mm-world .mm-spot { width: 18px; height: 18px; }
   body.mm-world .mm-green { right: 100px; }

@@ -4763,6 +4763,7 @@ function viewBiome() { return S && S.region && typeof R === 'object' && R.world 
  * land's), the second biome's where a map with two has it, or the game's own. The one way for the rules to ask.
  */
 function biomeAt(t) {
+  if (S && S.ug) t = ugFold(t); // (in a cave: that of the ground above)
   if (S && S.region) return BIOME_ORDER[S.region[t] & 31] || biome();
   const b2 = S && S.settings && S.settings.biome2;
   if (!b2) return biome();

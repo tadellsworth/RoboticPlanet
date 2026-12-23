@@ -198,6 +198,7 @@ function biomeRegion(key) {
 
 /** Which region draws terrain effects on this tile. */
 function renderBiomeAt(t) {
+  if (S.ug) t = ugFold(t); // (in a cave: the ground above it)
   if (R.world) return R.world.reg[R.world.loc[t]].biome; // (Ithaca I: js/worldview.js)
   return R.biomeMix?.[t] >= 0.5 ? R.secondRegion.biome : (R.primaryRegion || R).biome; // (R.biome is the tile's own while a tile is painted: drawTile)
 }
@@ -1482,8 +1483,9 @@ function drawTile(i, j, ctx = R.mapCtx) {
   R.drawScale = ctx.hdScale || 1;
   R.inMap = true; // the baked map is day art: it's graded as a whole when drawn (see todGradeGround)
   const primary = R.primaryRegion, second = R.secondRegion;
-  const LW = R.world, mix = LW ? LW.mix[tIdx(i, j)] : R.biomeMix?.[tIdx(i, j)] || 0;
-  const local = LW ? LW.reg[LW.loc[tIdx(i, j)]] : mix >= 0.5 ? second : primary, other = LW ? LW.reg[LW.oth[tIdx(i, j)]] : mix >= 0.5 ? primary : second;
+  const lt = S.ug ? ugFold(tIdx(i, j)) : tIdx(i, j); // (in a cave: the ground above it)
+  const LW = R.world, mix = LW ? LW.mix[lt] : R.biomeMix?.[lt] || 0;
+  const local = LW ? LW.reg[LW.loc[lt]] : mix >= 0.5 ? second : primary, other = LW ? LW.reg[LW.oth[lt]] : mix >= 0.5 ? primary : second;
   if (local !== primary) {
     R.biome = local.biome; R.look = local.look; R.tex = local.tex; THEME = local.theme;
   }
@@ -2132,7 +2134,7 @@ function lavaRimShape(p, i, j, x, y, s, w, m, inset, bankBands, rnd = lavaRounds
 }
 const LAVA_RIM = 'rgba(28,12,8,0.75)', LAVA_RIM_PX = 3;
 /** The region (textures, look) a tile is drawn with. */
-function regionAt(t) { return R.world ? R.world.reg[R.world.loc[t]] : R.biomeMix?.[t] >= 0.5 ? R.secondRegion : R.primaryRegion; }
+function regionAt(t) { if (S.ug) t = ugFold(t); return R.world ? R.world.reg[R.world.loc[t]] : R.biomeMix?.[t] >= 0.5 ? R.secondRegion : R.primaryRegion; }
 /** Tile (i, j)'s rounded corners at lava (lavaRounds), baked: ground or water in a lava tile's corners, lava in a bank's. */
 function lavaCorners(ctx, i, j, x, y) {
   const t = tIdx(i, j), m = lavaRounds(i, j);

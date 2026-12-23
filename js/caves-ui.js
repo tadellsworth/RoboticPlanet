@@ -180,7 +180,8 @@ function ugPathOf(loops) {
 /**
  * The caves you know: each { c, L: its look, know, path (its floor's edge), x0, y0, x1, y1 }, and `near`: tiles by one of them. With caves of
  * more than one look (or another than the map's), `at`: whose look each tile's rock has (an index into `looks`, 0 the map's own), that of the
- * nearest cave within 8 tiles. Made again when any of that changes, or the art comes in.
+ * nearest cave within 8 tiles; and `areas`: for each look but the first, a smooth outline round the rock of that look and of every one after it (so
+ * painted in turn, one over the other, they meet in a curve without a gap). Made again when any of that changes, or the art comes in.
  */
 function ugShapes() {
   ugMain();
@@ -199,14 +200,14 @@ function ugShapes() {
   const looks = [...new Set([ugMain(), ...list.map((q) => q.L)])];
   let at = null, areas = null;
   if (looks.length > 1) {
-    at = new Uint8Array(W * S.ug.rows); areas = looks.map(() => new Path2D());
+    at = new Uint8Array(W * S.ug.rows);
     const far = new Uint8Array(at.length).fill(255), q = [];
     for (const c of list) for (const t of ugTiles(c.c)) { at[t] = looks.indexOf(c.L); far[t] = 0; q.push(t); }
     for (let h = 0; h < q.length; h++) {
       const t = q[h], i = t % W; if (far[t] >= 8) continue;
       for (const u of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (u >= S.W * S.H && u < at.length && far[u] === 255) { far[u] = far[t] + 1; at[u] = at[t]; q.push(u); }
     }
-    for (let j = S.H; j < S.ug.rows; j++) for (let i = 0; i < W;) { const v = at[j * W + i]; let e = i; while (e < W && at[j * W + e] === v) e++; if (v) areas[v].rect(i, j, e - i, 1); i = e; }
+    areas = looks.map((L, v) => { if (!v) return null; const l = new Set(); for (let t = W * S.H; t < at.length; t++) if (at[t] >= v) l.add(t); return ugPathOf(ugTrace(l, W, 0.26)); });
   }
   R.ugS = { of: S.ug, key, list, near, looks, at, areas };
   R.ugBase = null; R.ugVis = new Map(); hdReset();
@@ -219,10 +220,17 @@ function ugShapes() {
 function ugPaint(ctx, i0, j0, i1, j1) {
   const V = ugShapes(), W = S.W;
   if (!V.at) { ugPaintAs(ctx, i0, j0, i1, j1, ugMain(), ugMain().deep); return; }
-  // (caves of more than one look: each tile's rock in the look it goes with)
-  const runs = new Map(), at = (i, j) => (i >= 0 && j >= 0 && i < W && j < S.ug.rows ? V.at[j * W + i] : 0);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1;) { const v = at(i, j); let e = i; while (e <= i1 && at(e, j) === v) e++; let p = runs.get(v); if (!p) runs.set(v, (p = new Path2D())); p.rect(i * TP, j * TP, (e - i) * TP, TP); i = e; }
-  for (const [v, p] of runs) { ctx.save(); if (runs.size > 1) ctx.clip(p); ugPaintAs(ctx, i0, j0, i1, j1, V.looks[v], UG_DEEP); ctx.restore(); }
+  // (caves of more than one look: the rock in each in turn, inside its outline)
+  const got = new Set();
+  for (let j = Math.max(0, j0 - 2); j <= Math.min(S.ug.rows - 1, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(W - 1, i1 + 2); i++) got.add(V.at[j * W + i]);
+  const l = [...got].sort((a, b) => a - b);
+  if (!l.length) l.push(0);
+  l.forEach((v, n) => {
+    ctx.save();
+    if (n) { ctx.scale(TP, TP); ctx.clip(V.areas[v]); ctx.scale(1 / TP, 1 / TP); }
+    ugPaintAs(ctx, i0, j0, i1, j1, V.looks[v], UG_DEEP);
+    ctx.restore();
+  });
 }
 /** ugPaint, all of it in look L; `deep`: the dark far into the rock. */
 function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {

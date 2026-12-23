@@ -255,7 +255,7 @@ function duskFrame(z) {
   // The biome: the one under the middle of the view where a map has two, eased across as the camera crosses.
   const b1 = R.biome || 'desert', b2 = R.secondRegion ? R.secondRegion.biome : null;
   let want = 0;
-  if (b2 && R.biomeMix) { const i = clamp(Math.floor(R.cam.x), 0, S.W - 1), j = clamp(Math.floor(R.cam.y), 0, S.H - 1); want = R.biomeMix[tIdx(i, j)] >= 0.5 ? 1 : 0; }
+  if (b2 && R.biomeMix) { const i = clamp(Math.floor(R.cam.x), 0, S.W - 1), j = clamp(Math.floor(ugFlat(R.cam.y)), 0, S.H - 1); want = R.biomeMix[tIdx(i, j)] >= 0.5 ? 1 : 0; }
   const dt = Math.min(0.25, Math.max(0, R.time - DUSK.mixAt));
   DUSK.mixAt = R.time;
   // (the light grade, faded across: Auto only, see duskWatch)
