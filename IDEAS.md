@@ -633,6 +633,29 @@ Main (715f4125) on the 24 games: **11.5** (11 wins, 12 losses, 1 draw).
 - Its Bot Foundry waits for Alloy 34% of the time and for Chips 30%, works 27% (24 games on main). Of its Alloy in the
   first ten minutes about 85% goes into robots and their Chips already.
 
+## A forward camp, and cutting the turtler off from its Mines, Dec 23 2026 (tried, not shipped)
+
+On top of *everyone storms* above, so the walk no longer eats the lead (branch `claude/cool-goodall-o43o0f`, ac3666f0 to
+the commit "a cutting band counts what the enemy builds while it walks").
+- *The camp* (`aiCamp`): spare garrison robots gather under a flag by the rival's fort nearest the enemy's Command Base,
+  out of its guns' reach, charge there, and marches and storms set off from it.
+- *Cutting it off* (`aiCutPick`): with more robots but no storm to be had, a march on an enemy Mine or Crystal Tap from the
+  side the fewest guns reach, and on to the next one near. Most of the turtler's Mines stand 10 to 20 tiles from its base
+  with no gun over them (15 saves at minute 13).
+- *The march's clock* (`aiMarchOver`): a march's 150 s count from its first robot's arrival, not from setting off.
+
+18 maps to minute 20: 3 won to main's 4, level on robots. **Full games stopped at 12 of 24: 5 wins, 7 losses, against
+main's 7.5 on the same maps.** It lost 300 robots in its attacks to main's 500, but killed 435 to main's 516.
+
+**What it showed:**
+- **A camp of 15 to 26 out in the field is a target.** Long haul 3, minute 17: 20 of 26 lost to an army a little bigger.
+- Where the Mines did fall it was decisive (Standard 5 from a save: both gone by minute 15, the turtler 18 robots to 6), but
+  that is one game; how often a strike brings a Mine down was not counted.
+- Once more, fewer losses did not make more wins: a rival that keeps its robots gives the turtler time.
+- **It leads and cannot storm.** Long haul 5, minutes 25 to 31: about 34 robots to 12, at a Command Base that takes 32 (three
+  Pulse Turrets, two Mortar Pits), with 13 of the 34 in its garrisons and up to 11 fetching crates on low charge.
+  `aiWantArmy` stops at `AI_ARMY_MAX` (30) and one for each fort past eight, whatever its lead.
+
 ## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
 
 The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
