@@ -2675,12 +2675,16 @@ function walkPick(p, idle, ks, goal, budget) {
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
   }
-  // None on the job's own ground, only across the water (a ferry line joins the two, S.zone): the way to one is by that ferry, so
-  // the walk on is to the Port it calls at. (Only where an Outpost goes up by a held mast, S.terr.post: until Dec 23 2026 the
-  // Workers a Ferry had put down beside its site were turned away, all of them, and nobody mended it once it stood.)
-  if (S.terr && S.terr.post && chargers.size) {
+  // None on the job's own ground, only where a ferry or an Airship line leads (it joins the two, S.zone): the way to one is by that
+  // ride, so the walk on is to the Port or Mast it calls at. (S.farWork: until Dec 23 2026 everyone over there was turned away, too far
+  // from the chargers at home. The four Workers who had founded a Port neither mended it nor built its Fuel Station, for the line
+  // it opened with. A save or a recording from before has no S.farWork and plays as it did; S.terr.post had the ferries' half first.)
+  if (chargers.size && (S.farWork || (S.terr && S.terr.post)) && (ferryLines().size || airLines().size)) {
     const Z = walkZones(), z = Z[goal];
-    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].port && Z[tIdx(b.x, b.y)] === z && ferryLink(tIdx(b.x, b.y)) >= 0) chargers.add(tIdx(b.x, b.y));
+    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) {
+      const t = tIdx(b.x, b.y);
+      if (!b.dead && b.owner === p && b.built && Z[t] === z && (ferryLink(t) >= 0 || (S.farWork && airLink(t) >= 0))) chargers.add(t);
+    }
   }
   // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
   // walkField. The same answer as the search below would come to, without it.)

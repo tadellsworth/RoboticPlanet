@@ -19,6 +19,7 @@ const NEWS = [
     ['The four special units, tidied', 'Contingency\'s own units show their price, and wait for the army instead of driving at the enemy unarmed. No robot gets stuck over a gorge on a Ropeway any more.'],
     ['Why Earth\'s animals are here', 'The Lore guide has a new page, The garden: what covered Ithaca I before, who burned it back, and where the deer and the bison came from.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
+    ['Workers across the water', 'Workers who found a Port now mend it and build there with a ferry line home. Before, the line left them standing idle.'],
     ['An Outpost at a mast you hold', 'Hold a territory\'s mast and you can build an Outpost beside it, however far from home. Across water a Ferry brings the Workers.'],
     ['Global War under Mode, and where you land', 'Pick it like any other mode. Six pairs of landing sites to choose from, or Random: a new pair and a new planet each game.'],
     ['The Weekly Planet', 'A harder planet every Monday, the same for everyone: big maps, Warlord rivals and a twist or two. It is under the Daily Planet on the main menu.'],

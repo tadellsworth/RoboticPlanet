@@ -4338,7 +4338,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   job) with `BATTERY.critical` + `WALK_JOB.spare` (4) left over takes it, its research (`speedMul`, `drainMul`)
   counted; one with nowhere to charge goes whatever its charge. If none has it, the nearest that would on a full
   charge goes to charge first (`goCharge`); if none would even then, nobody goes and the site says *too far to walk
-  to and back on a charge* (`b.walkFar`). The walk back's charge is kept on the job (`task.back`, saved and hashed):
+  to and back on a charge* (`b.walkFar`). *Over a ferry or an Airship line*: where no charger stands on the job's own
+  ground (`walkZones`) but a line joins that ground to one that has some, the walk on is to the Port or Mast it calls at,
+  and the ride home to charge costs nothing (`S.farWork`, 1 in every new game; a save or a recording from before has none and
+  plays by the old rule, which sent nobody: a Port just founded, its line open, was neither mended nor given a Fuel Station by the Workers
+  who had founded it). Workers at home still don't cross for a job there: **Keep N Workers here** on that Port brings
+  some over for good. The walk back's charge is kept on the job (`task.back`, saved and hashed):
   a builder or repairer heads back once down to `BATTERY.critical` + that (`headBack`), a staffed Worker steps out
   to charge then (not at `BATTERY.low`) when it is more. Each search stops at the walk a full charge allows (at most
   `WALK_JOB.cap`, 400 s) or `WALK_JOB.tiles` (40000) tiles, and a dispatch pass searches at most `WALK_JOB.passTiles`
@@ -4668,9 +4673,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
     Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
     calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
-    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one. With a ferry line to
-    that shore the chargers at home are the nearest, and `walkPick` turned everyone there away (no walk on to one from there): where no charger stands on the job's own ground (`walkZones`) the walk on is to the
-    Port a ferry line calls at, so they build and mend there, head for it in time, and ride home to charge (only with `S.terr.post`). Those at home still don't take the line over for a job. Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one: they work there and ride a
+    ferry line home to charge (`walkPick`, *Over a ferry or an Airship line* below). Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
     **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
     the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
     and no Worker is sent over while they have few, or while a site that comes first (the Outpost they dig from next: `aiDryUp`) wants one of those free. What calls off sites too far to walk to,
