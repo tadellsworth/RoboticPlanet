@@ -1838,7 +1838,6 @@ function aiThink(p) {
     // (where little guards it: it got this far). (It used to attack forts twice as often as anything else.)
     if (st.harass && b.built && !def.mil && !def.barrier && (def.staff || def.charger || def.store)) score += 16;
     if (S.victory === 'uplinks' && holdsUplink(b)) score += b.owner === upFoe ? 40 : 30;
-    if (S.ug && b.built && ugRow(b.y) && S.time - (P.caveRaid ?? -1e9) >= UG.raid) score += UG.prize; // (in a foe's cave it knows of: worth a fort, now and then: aiCaveSpots)
     if (!b.built) score -= 8;
     // Held back by the guns over it (it had the warbots for the rest): noted, for what it does instead (below). A
     // mission's scripted rival (P.bold: Hold the Line's Herald) makes its assault whatever the guns.
@@ -1864,7 +1863,6 @@ function aiThink(p) {
     if (smart) for (const u of S.bots) if (!u.dead && u.owner === p && u.task && u.task.type === 'attack' && u.task.target === tg.id) was.add(u.id);
     const sent = sendAttack(p, tg, n, false, false, true);
     if (smart && sent && tg.built) (P.fights = P.fights || []).push({ x: tg.x, y: tg.y, n: sent, t: S.time, ids: S.bots.filter((u) => !u.dead && u.owner === p && u.task && u.task.type === 'attack' && u.task.target === tg.id && !was.has(u.id)).map((u) => u.id) });
-    if (S.ug && sent && ugRow(tg.y)) P.caveRaid = S.time;
     P.siegeAt = { x: best.x, y: best.y, until: S.time + 120 };
     P.nextAttack = S.time + 25;
     P.lastAttack = S.time;
@@ -5290,6 +5288,7 @@ function aiRaid(p, lvl) {
   const size = st.raidSize || 3;
   const cave = S.ug ? aiCaveSpots(p, guards) : []; // (a foe's cave it knows of, now and then: aiCaveSpots)
   if (cave.length) spots.splice(0, spots.length, ...cave);
+  else if (S.ug && aiCaveForce(p, lvl)) return; // (guns over all of it: in force)
   // Now and then (Medium and up), a foe's Maglev line instead: a pylon or a Terminal no gun covers (aiMagCut).
   if (!cave.length && aiMagCut(p, guards, size, st)) return;
   if (!spots.length) return;
@@ -5333,8 +5332,8 @@ function aiRaid(p, lvl) {
  * Raids on a foe's cave (caves under the map: js/caves.js). Rivals dig, survey and settle none, but one that knows of a foe's
  * (kn: it saw the traffic, heard the drilling or has been inside, the same as a person) raids it like a road: at most one raid in
  * UG.raid seconds goes there. Its spots: road down there, busy road first, and the ground beside each working building;
- * none that a gun covers (`guards`). Under guns an attack comes instead (aiThink), as often at most: what stands in such a cave
- * is worth a fort to it (UG.prize), with the numbers it takes to win there, as anywhere; the marches go for forts down there too.
+ * none that a gun covers (`guards`): under guns a bigger band goes instead (aiCaveForce). The attacks and marches pick what stands
+ * in such a cave like anything on the surface.
  */
 function aiCaveSpots(p, guards) {
   const W = S.W, N = W * S.H, out = [];
@@ -5348,6 +5347,34 @@ function aiCaveSpots(p, guards) {
     for (const [i, j] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const t = tIdx(b.x + i, b.y + j); if (walkable(t) && !S.bAt[t]) { add(t, v * 3); break; } }
   }
   return out;
+}
+/**
+ * When guns cover all of a foe's cave it knows of, so that no raid goes there: a band big enough to beat them, sent as a march is (a
+ * flag by the easiest building there, the gun over it first), once in UG.raid seconds at most. Not while clearly outnumbered (a
+ * quarter more than its own army), and with half of its own at most. True once sent.
+ */
+function aiCaveForce(p, lvl) {
+  const P = S.players[p], hz = homeZone(p);
+  if (S.time - (P.caveRaid ?? -1e9) < UG.raid || (P.march && rallyById(P.march)) || P.stormOn || P.homeFirst > S.time) return false;
+  const army = aiArmyOf(p);
+  let best = null;
+  for (const b of S.buildings) {
+    if (b.dead || b.y < S.H || !b.built || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || !agRaidValue(b) || ugHides(p, tIdx(b.x, b.y)) || aiArmyOf(b.owner) > army * 1.25) continue;
+    const at = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => tIdx(b.x + i, b.y + j)).find((t) => walkable(t) && !S.bAt[t] && S.zone[t] === hz);
+    if (at === undefined) continue;
+    const i = at % S.W, j = (at / S.W) | 0, sp = aiSpare(p, { x: i, y: j }, 'flag'), rp = aiSharp(p) ? aiRoutePrice(p, i, j) : null;
+    if (rp && rp.later) return false; // (its way is looked at next think: AI_LATER)
+    const need = Math.max(aiTakeNeed(b, lvl, sp.shields), rp ? rp.need(sp.shields) : 0), n = Math.min(22, army >> 1, sp.n, Math.max(lvl.threshold, need + 2));
+    if (n >= need && !aiBeaten(P, b, n) && (!best || need < best.need)) best = { b, i, j, n, need };
+  }
+  if (!best) return false;
+  const { sent, rally, breach } = sendToRally(p, best.i, best.j, best.n, true, false, true);
+  if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, best.b); return false; }
+  if (!sent) return false;
+  rally.first = aiFirstGun(best.b.owner, best.i, best.j) || best.b.id;
+  P.march = rally.id; P.lastMarch = P.caveRaid = P.lastRaidGo = S.time; P.marchN = sent;
+  (P.fights = P.fights || []).push({ x: best.b.x, y: best.b.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
+  return true;
 }
 /**
  * Rail raid spots on `enemy`'s track for rival p's raids (aiRaid): track a raid can tear up (railRaidable) on a stretch its
@@ -6192,6 +6219,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   if (!storm || tgt) P.stormT = 0;
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
+    if (S.ug && ugHides(p, tIdx(b.x, b.y))) continue; // (nothing in a cave it doesn't know)
     if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
     if (!at) continue;
@@ -6476,7 +6504,7 @@ function aiCarriers(p, lvl, me, counts) {
 /** Allow time for the slow units and detours on long marches on Immense or Planetary. */
 function aiMarchTime(lander, flag, baseTime) {
   if (S.settings.size < IMMENSE_SIZE || !lander) return baseTime;
-  const extraTiles = Math.max(0, dist(lander.x + 0.5, lander.y + 0.5, flag.x, flag.y) - 60);
+  const extraTiles = Math.max(0, ugD(lander.x + 0.5, lander.y + 0.5, flag.x, flag.y) - 60);
   return baseTime + extraTiles * WARBOT_OFFROAD / BOTS.bulwark.speed;
 }
 

@@ -4,7 +4,7 @@
 //  2. A robot near the way in, while there is traffic, does; so does hearing the drilling once it breaks in.
 //  3. What is in a cave a colony doesn't know is out of its orders' reach.
 //  4. The warnings: armed foes by an unguarded way in, armed foes inside; not again within UG.warn seconds.
-//  5. A rival that knows of a foe's cave raids it; the same rival in the same game that doesn't know never goes near it.
+//  5. A rival that knows of a foe's cave raids it, in force where a gun covers it; the same rival in the same game that doesn't know never goes near it.
 // Run: node tools/caves-rivals-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
@@ -95,26 +95,29 @@ check('armed foes by an unguarded way in: a warning, not again within a minute, 
 check('armed foes inside: a warning; and what they attack is said to be in the cave', s4.inn === 1 && s4.hit && !!s4.m3, s4);
 
 // ---- 5. A rival raids the cave it knows of
-const raid = (know) => { const c = mk(); vm.runInContext('var G = null;', c); return run(c, `${NEW}
+const raid = (know, gun) => { const c = mk(); vm.runInContext('var G = null;', c); return run(c, `${NEW}
   mkGame({ humans: [0], difficulty: 'hard' });
   const E = getE(S.players[1].lander), base = getE(G.L.id);
   Object.assign(E.stock, { ammo: 60, alloy: 40, cement: 60 });
   for (let k = 0; k < 14; k++) { const u = addBot(1, 'warbot', E.x + 1 + (k % 4), E.y + 2); u.ammo = 5; }
   for (let k = 0; k < 6; k++) addBot(0, 'worker', G.L.x + 1, G.L.y + 2);
   G.C.kn[1] = ${know ? 3 : 0};
+  // (with \`gun\`: a loaded turret among the buildings down there, which reaches all of the cave, and their warbots in their garrison)
+  if (${gun ? 1 : 0}) { const M = getE(G.mine), t = ugTiles(G.C).filter((q) => canPlace(0, 'turret', ...XY(q)).ok).sort((a, b) => dist2(...XY(a), M.x, M.y) - dist2(...XY(b), M.x, M.y))[0]; const b = addBuilding(0, 'turret', ...XY(t), true); b.stock.ammo = 12; G.gun = b.id; for (const u of S.bots) if (u.owner === 1 && u.type === 'warbot') goGarrison(u); }
   S.time = Math.max(S.time, 420);
   S.players[1].aiT = 0; // (no traffic to see: what it knows is as set)
-  let inAt = 0, most = 0, at0 = S.time, sent = 0;
+  let inAt = 0, most = 0, at0 = S.time, sent = 0, force = 0;
   step(420, () => { for (const id of [G.a, G.b, G.L.id]) { const b = getE(id); if (b && !b.dead) b.armor = BDEFS[b.type].armor; }
-    const n = S.bots.filter((u) => !u.dead && u.owner === 1 && ugRow(u.y)).length; most = Math.max(most, n); if (n && !inAt) inAt = S.time - at0; if (S.players[1].caveRaid) sent = 1;
+    const n = S.bots.filter((u) => !u.dead && u.owner === 1 && ugRow(u.y)).length; most = Math.max(most, n); if (n && !inAt) inAt = S.time - at0; if (S.players[1].caveRaid && !sent) { sent = 1; force = S.players[1].march ? S.players[1].marchN : 0; }
     const M = getE(G.mine), D = getE(G.dep); return inAt > 0 && S.time - at0 > inAt + 90; });
   const M = getE(G.mine), D = getE(G.dep), road = ugTiles(G.C).filter((t) => S.road[t]).length;
-  return { inAt: Math.round(inAt), most, sent, kn: G.C.kn[1], road, mine: M && !M.dead ? M.armor : 0, dep: D && !D.dead ? D.armor : 0, warned: said(/inside your cave!/), secs: Math.round(S.time - at0) };
+  return { force, gun: G.gun ? !getE(G.gun) || getE(G.gun).dead ? 'fell' : 'stands' : '', inAt: Math.round(inAt), most, sent, kn: G.C.kn[1], road, mine: M && !M.dead ? M.armor : 0, dep: D && !D.dead ? D.armor : 0, warned: said(/inside your cave!/), secs: Math.round(S.time - at0) };
 `); };
-const r1 = raid(true), r0 = raid(false);
+const r1 = raid(true), r0 = raid(false), r2 = raid(true, true);
 check('a rival that knows of my cave raids it, and I am warned', r1.sent && r1.inAt > 0 && r1.most > 0 && r1.warned > 0, r1);
 check('the same rival, not knowing of it, never goes in', !r0.sent && r0.inAt === 0 && r0.kn === 0, r0);
-console.log(JSON.stringify({ knows: r1, doesnt: r0 }));
+check('with a gun over all of it, it comes in force: more of them than a raid', r2.sent && r2.force > 3 && r2.inAt > 0 && r2.mine + r2.dep < r0.mine + r0.dep, r2);
+console.log(JSON.stringify({ knows: r1, doesnt: r0, guarded: r2 }));
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exitCode = fails ? 1 : 0;
