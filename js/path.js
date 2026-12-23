@@ -132,8 +132,15 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   };
   heap.clear();
   const top = topPave(), minStep = ROAD_PREFERENCE / Math.max(PAVE[top].speed, top === 3 ? lane : 0);
-  const ugk = S.ug ? S.ug.k : 0, sh = S.H, gyp = ugFlat(gy); // (caves: how far it is on the plan, a cave lying right under its surface; never more than the way there)
+  const ugk = S.ug ? S.ug.k : 0, sh = S.H, gyp = ugPlanY(gy); // (caves: how far it is on the plan, a cave lying right under its surface; never more than the way there)
+  // (To the great cavern under them, or out of it: by whichever of its ways down is the shortest. ends: how far round to the end on this side, dl: the rest.)
+  const low = ugk && S.uc ? ucTop() : Infinity, gd = gy >= low, ends = low < Infinity ? ucWays().map((T) => { const a = T.p[gd ? 0 : 1], b = T.p[gd ? 1 : 0], x = Math.abs((b % W) - gx), y = Math.abs(ugPlanY((b / W) | 0) - gyp); return { x: a % W, y: ugPlanY((a / W) | 0), dl: tunLen(T) + Math.max(x, y) + 0.4142 * Math.min(x, y) }; }) : null;
   const h = (i, j) => {
+    if (ends && j >= low !== gd) {
+      const y = ugk && j >= sh ? j - ugk : j; let m = Infinity;
+      for (const e of ends) { const a = Math.abs(i - e.x), b = Math.abs(y - e.y); m = Math.min(m, Math.max(a, b) + 0.4142 * Math.min(a, b) + e.dl); }
+      return m * minStep;
+    }
     const dx = Math.abs(i - gx), dy = Math.abs((ugk && j >= sh ? j - ugk : j) - gyp);
     return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * minStep;
   };
@@ -250,7 +257,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       // (A natural opening down to a cave: anyone goes through, a road-bound robot where road runs up to it on both sides.)
       const nt = ugk ? ugOpening(cur) : -1;
       if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1)) && (!roadOnly || ((road[cur] && road[nt]) || nt === goal))) {
-        const ng = gc + UG.openLen * (road[cur] && road[nt] ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
+        const ng = gc + tunLen(ugNatAt(cur)) * (road[cur] && road[nt] ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
         if (stamp[nt] !== gen || ng < g[nt]) { stamp[nt] = gen; g[nt] = ng; from[nt] = cur; heap.push(nt, ng + h(nt % W, (nt / W) | 0)); }
       }
       continue; // (the rest: ways across from a building the bot goes through)
@@ -423,7 +430,7 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
       // (a tunnel of its own: as long as the tunnel, at road pace with road laid through it, else off-road: TUNNEL)
       const T = S.tunnels && who !== undefined ? tunAt(cur, who) : null;
       if (T) reach(cur, tunOther(T, cur), gc + (tunLen(T) * inv) / (tunRoad(T) ? PAVE[1].speed : OFFROAD_SLOW));
-    } else if (S.ug) { const nt = ugOpening(cur); if (nt >= 0) reach(cur, nt, gc + (UG.openLen * inv) / (road[cur] && road[nt] ? PAVE[1].speed : OFFROAD_SLOW)); } // (a natural opening down to a cave)
+    } else if (S.ug) { const nt = ugOpening(cur); if (nt >= 0) reach(cur, nt, gc + (tunLen(ugNatAt(cur)) * inv) / (road[cur] && road[nt] ? PAVE[1].speed : OFFROAD_SLOW)); } // (a natural opening down to a cave)
   }
   return seen;
 }

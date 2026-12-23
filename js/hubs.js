@@ -124,14 +124,14 @@ function hubEnd(p, t, first) {
   if (!Number.isInteger(t) || t < 0 || t >= W * mapRows()) return { why: 'Outside the map.' };
   let c = null, rough = 0;
   if (ugRow((t / W) | 0)) {
-    const f = ugFold(t), i = f % W, j = (f / W) | 0;
+    const i = t % W, j = ugPlanY((t / W) | 0);
     c = ugCaveAt(t);
     if (c && !ugKnows(p, c)) c = null;
     if (!c) for (const q of S.ug.c) { // (a rough patch; or the rock right beside a cave it knows)
       const k = ugKnows(p, q), P = k === 1 ? ugPatch(q) : null;
       if (c || !k || (P ? dist2(i + 0.5, j + 0.5, P.x, P.y) > sq(P.r) : dist2(i, j, q.x, q.y) > sq(q.r + 3))) continue;
       if (P) { c = q; continue; }
-      const near = ugTiles(q).filter((u) => { const g = ugFold(u); return dist2(g % W, (g / W) | 0, i, j) <= 9; }).sort((a, b) => dist2(a % W, (a / W) | 0, i, j + S.ug.k) - dist2(b % W, (b / W) | 0, i, j + S.ug.k) || a - b)[0];
+      const near = ugTiles(q).filter((u) => dist2(u % W, ugPlanY((u / W) | 0), i, j) <= 9).sort((a, b) => dist2(a % W, (a / W) | 0, i, j + S.ug.k) - dist2(b % W, (b / W) | 0, i, j + S.ug.k) || a - b)[0];
       if (near !== undefined) { c = q; t = near; }
     }
     if (!c) return { why: 'That is solid rock, as far as you know. Survey with a Tunneler to find the caves first.', fix: hubFix(p, true) };
@@ -240,6 +240,7 @@ function hubCross(p, A, B, ban = []) {
     const left = (T.op ? 0 : T.p.length - T.d) + (T.cv ? T.cv.reduce((n, c) => n + c[1] - c[0] + 1, 0) : 0), lost = (tunPortal(T.a) ? 0 : 1) + (T.op && !tunPortal(T.b) ? 1 : 0), secs = left * TUNNEL.soil + lost * 20;
     take(hubFar(A.st, x[0]) + hubFar(B.st, x[1]) + secs * HUB.dig, { k: 'tunnel', T, x, list: [], secs });
   }
+  if ((A.c && A.c.deep) || (B.c && B.c.deep)) return best; // (the great cavern, js/deep.js: too deep for a Bore, so only a way down that is there)
   const P = hubMouths(p, A, ban), Q = hubMouths(p, B, ban), W = S.W;
   // (Supply lines join the territories a tunnel's portals stand in: a way up on the station's own comes first, if its side holds that, else on any it
   // holds, where there is one in reach.)
@@ -419,7 +420,7 @@ function hubPlan(p, from, to) {
       }
       if (ok) X = C;
     }
-    if (!X) { R.ways = [[], []]; R.track = []; R.ramps = []; return no(ban.length ? 'No track gets through between the Rail Stations and a tunnel there. Pick another spot.' : 'There is no room for a tunnel between those two. Pick another spot.'); }
+    if (!X) { R.ways = [[], []]; R.track = []; R.ramps = []; const D = [A, B].find((E) => E.c && E.c.deep); return no(D && !ban.length ? `Too deep for a Bore. Link ${ucThe()} with the cave its way down starts in.` : ban.length ? 'No track gets through between the Rail Stations and a tunnel there. Pick another spot.' : 'There is no room for a tunnel between those two. Pick another spot.'); }
     R.via = X.k; R.tun = X.T ? X.T.id : 0; R.bore = X.list; R.ends = X.x;
     R.stations = [A, B].filter((E) => !E.b && E.st >= 0).map((E) => E.st);
     const T = X.T;

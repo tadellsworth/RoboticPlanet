@@ -458,6 +458,10 @@ const ORDERS = {
   bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
   /** Its Survey: hollow ground near where it stands (UG, js/caves.js). */
   survey(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ugSurveyOrder(p, u) : 'That Tunneler is gone.' }; },
+  /** Dig down from a cave to the great cavern far under it (js/deep.js), or on with a dig begun before; boreStop stops it. */
+  ucDig(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ucDigOrder(p, u.id) : 'That Tunneler is gone.' }; },
+  /** All of p's drills down there stopped (on) or started again. */
+  ucHush(p, on) { return { why: ucHushOrder(p, !!on) }; },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },

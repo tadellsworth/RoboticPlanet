@@ -4818,7 +4818,7 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].airship) { updateAirship(u, dt); return; }
   if (BOTS[u.type].craft) { updateCraft(u, dt); return; } // (a spacecraft: Shuttle, Dropship, Gunship)
   if (BOTS[u.type].magpod) { if (recycling(u)) stopRecycle(u); updatePod(u, dt); return; }
-  if (BOTS[u.type].tunneler && (!u.task || u.task.type === 'bore' || u.task.type === 'park' || u.task.type === 'survey') && updateTunneler(u, dt)) return; // (the Tunneler: TUNNEL)
+  if (BOTS[u.type].tunneler && (!u.task || u.task.type === 'bore' || u.task.type === 'park' || u.task.type === 'survey' || u.task.type === 'ucdig') && updateTunneler(u, dt)) return; // (the Tunneler: TUNNEL)
   if (BOTS[u.type].air) { updatePlane(u, dt); return; }
   if (u.task && u.task.type === 'flee') { doFlee(u, dt); return; }
   if (BOTS[u.type].rail) {
@@ -7252,7 +7252,7 @@ function tunLen(T) {
   if (L !== undefined && L.n === T.p.length) return L.v;
   let v = 0;
   for (let k = 1; k < T.p.length; k++) v += tunStep(T.p[k - 1], T.p[k]);
-  if (T.nat) v = UG.openLen; // (a natural opening: a short climb down)
+  if (T.nat) v = T.len || UG.openLen; // (a natural opening: a short climb down; the one to the great cavern as long as it says)
   _tunLen.set(T, { n: T.p.length, v });
   return v;
 }
@@ -7283,6 +7283,7 @@ function tunChanged() {
 }
 /** Where along tunnel T (an index into T.p, fractional) a point `f` (0..1) of its length from end k is. */
 function tunIdxAt(T, f, k) {
+  if (T.deep) return clamp(k ? 1 - f : f, 0, 1); // (the way down to the great cavern: its two ends, and nothing drawn between)
   const L = tunLen(T), want = clamp(k ? 1 - f : f, 0, 1) * L;
   let s = 0;
   for (let i = 1; i < T.p.length; i++) {
@@ -7326,6 +7327,7 @@ function boreWhy(p, u, list) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (u.tnF) return 'It is already cutting a tunnel.';
   if (!Array.isArray(list) || !list.length || !list.every((t, k) => Number.isInteger(t) && t >= 0 && t < S.W * (k === 0 || k === list.length - 1 ? mapRows() : S.H))) return 'Plan a route for it.'; // (its ends may be down in caves; in between it is a route on the plan)
+  if (S.uc && list.some((t) => ucRow((t / S.W) | 0))) return 'Too deep for a Bore: dig down from a cave.'; // (the great cavern: js/deep.js)
   if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance), was caved in (either end) or, down to a cave, lost its other portal.';
   if (list.length < 3) return 'A tunnel runs at least one tile underground between its two portals.';
   if (list.length > TUNNEL.most) return `A route of ${TUNNEL.most} tiles at most at a time.`;
@@ -7385,6 +7387,7 @@ function orderBore(p, u, list) {
 }
 /** Call off a Tunneler's Bore before it went down (ORDERS.boreStop). Underground it stops at the face and comes up at the entrance. */
 function boreStop(u) {
+  if (u && u.task && u.task.type === 'ucdig') { const d = ucDigBy(u.owner); if (d && d.u === u.id) ucDigStop(d, 'Stopped'); u.task = null; u.path = null; u.vel = 0; u.bStat = undefined; return true; } // (digging down: js/deep.js)
   if (!u || !u.task || u.task.type !== 'bore') return false;
   if (u.tnF) tunSurfaceTunneler(u, tunById(u.tnF), u.task.e || 0);
   u.task = null; u.path = null; u.vel = 0;
@@ -7402,6 +7405,7 @@ function updateTunneler(u, dt) {
     return true;
   }
   if (t.type === 'survey') { ugSurveyStep(u, t, dt); return true; } // (for caves under it: js/caves.js)
+  if (t.type === 'ucdig') { ucDigStep(u, t, dt); return true; } // (down to the great cavern: js/deep.js)
   if (t.type !== 'bore') return false;
   boreStep(u, t, dt);
   return true;
@@ -7616,7 +7620,7 @@ function tunHear(T, t) {
   const i = t % S.W, j = (t / S.W) | 0, r2 = TUNNEL.hear * TUNNEL.hear;
   const heard = new Set();
   for (const e of S.buildings) {
-    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner) || dist2(e.x, ugFlat(e.y), i, j) > r2) continue; // (heard in a cave as above it)
+    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner) || dist2(e.x, ugPlanY(e.y), i, j) > r2) continue; // (heard in a cave as above it)
     const q = e.owner, P = S.players[q];
     heard.add(q);
     if (!P || P.absent || (T.h[q] ?? -1e9) > S.time - TUNNEL.alertEvery) continue;
@@ -7634,6 +7638,7 @@ function tunHear(T, t) {
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
   if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
+  if (S.uc && S.tick % 15 === 9) ucTick(); // (what lies far under them: js/deep.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
 }
 
@@ -18653,8 +18658,8 @@ function rockSpot(rng) {
   return null;
 }
 
-/** Rock from the Hollow's roof lands on (r.x, r.y): buildings dented (never wrecked), robots hurt, Stone left lying. */
-function rockfall(r) {
+/** Rock from the Hollow's roof lands on (r.x, r.y): buildings dented (never wrecked), robots hurt, Stone left lying. (`soft`, in the great cavern of js/deep.js: a drill turned off takes half.) */
+function rockfall(r, soft) {
   const cx = r.x + 0.5, cy = r.y + 0.5, R2 = TREMOR.r * TREMOR.r;
   if (domeCatch(cx, cy, -1, 'rock')) return; // (a Shield Dome takes the falling rock)
   addFx('boom', cx, cy, { r: 1 });
@@ -18663,13 +18668,13 @@ function rockfall(r) {
   const hit = new Set();
   for (const b of S.buildings) {
     if (b.dead || BDEFS[b.type].wild || dist2(b.x + 0.5, b.y + 0.5, cx, cy) > R2) continue;
-    b.armor = Math.max(1, b.armor - TREMOR.damage);
+    b.armor = Math.max(1, b.armor - TREMOR.damage * (soft && b.paused ? 0.5 : 1));
     b.lastHit = S.time;
     b.rocked = 1; // (struck by falling rock: a mission counts the ones mended since)
     if (b.owner >= 0) hit.add(b.owner);
   }
   for (const u of S.bots) if (!u.dead && !u.inside && !BOTS[u.type].air && dist2(u.x, u.y, cx, cy) <= R2) { damageBot(u, TREMOR.botDamage, undefined, undefined, true); if (u.owner >= 0) hit.add(u.owner); }
-  for (const p of hit) postMsg(p, 'Rock fell from the roof onto your colony.', r.x, r.y, 'bad');
+  if (!soft) for (const p of hit) postMsg(p, 'Rock fell from the roof onto your colony.', r.x, r.y, 'bad'); // (down there one line tells of the lot)
   if (hit.has(ME) || S.owner[tIdx(r.x, r.y)] === ME) sfx('boom', cx, cy);
   // What came down lies there: a boulder (Stone for a Quarry), where the ground is clear.
   const t = tIdx(r.x, r.y);
@@ -18837,7 +18842,7 @@ function paintWhy(t, tool) {
   if (S.ewK && S.ewK[t]) return 'An earthwork stands here.';
   if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
-  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2)) return 'This ground stays as it is.';
+  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2) || (S.uc && ucHard(t))) return 'This ground stays as it is.';
   if ((S.road[t] && !(tool === 'unramp' && S.ramp[t])) || (S.rail && S.rail[t] && tool !== 'unramp') || (S.pipe && S.pipe[t])) return 'A road, track or pipe runs here.';
   return '';
 }
@@ -21923,6 +21928,7 @@ function bruteTarget(u, r) {
 
 /** One creature's turn: guard its nest, or run its raid, fighting whatever it catches. */
 function updateCritter(u, dt) {
+  if (u.deep) { ucStep(u, dt); return; } // (one of those from under the mound: js/deep.js)
   if (BOTS[u.type].behemoth) { harrowTick(u, dt); return; } // (the Harrow: see harrowTick)
   const bt = BOTS[u.type], nest = getE(u.nest);
   u.cd -= dt;

@@ -16,6 +16,8 @@
  *             inside, broke in, or saw or heard a foe's way in). What is in a cave is hidden from a colony until then (ugHides),
  *             a person's and a computer's alike
  *   al        when each colony was last warned about it
+ *   deep      1 on the great cavern far under the others (js/deep.js), once someone has dug down to it: the last of the list. Its rows
+ *             come under the caves' own then (rows grows), so its plan lies south of the map's: ugFold gives the map's last row for it
  * S.cave holds 1 on a cave's floor and pillars and 2 in the rock round them (as on Hollowgate, whose S.caves this isn't).
  * Tunnels do the rest (S.tunnels, js/sim.js): one with an end down here lets anyone through (tunCave), and a natural opening is one
  * of its own, no one's, with no portals: { nat: 1, o: -1, p: [surface tile, cave tile] }.
@@ -34,9 +36,9 @@ function ugOffered(shape) { return shape < 0 || !ugWhyNot(shape); }
 
 /* ------------------------------------------------------------------ making them */
 
-/** Every per-tile layer of the game `N` long (and tdel, four a tile), grown to `M` tiles: the new ones hold `fill`. */
-function ugGrow(N, M) {
-  const fill = { terrain: T_ROCK, owner: -1, wown: -1, grow: 1 };
+/** Every per-tile layer of the game `N` long (and tdel, four a tile), grown to `M` tiles: the new ones hold `fill` (`more`: that of other layers). */
+function ugGrow(N, M, more) {
+  const fill = { terrain: T_ROCK, owner: -1, wown: -1, grow: 1, ...more };
   for (const k in S) {
     const a = S[k];
     if (!ArrayBuffer.isView(a) || (a.length !== N && a.length !== N * 4)) continue;
@@ -294,6 +296,7 @@ function ugKnows(p, c) { return c.kn[p] || 0; }
 function ugHides(p, t) { const c = ugCaveAt(t); return !!c && ugKnows(p, c) < 3; }
 /** Where building b is, for a warning: ' in the cave', or a cave's portal with what its fall means ('' anywhere else). */
 function ugWhere(b) {
+  if (S.uc && ucRow(b.y)) return ` in ${ucThe()}`;
   if (BDEFS[b.type].portal && tunCave(tunById(b.tun))) return `${ugRow(b.y) ? ' in the cave' : ', the way into your cave'} (if it falls, that end is sealed)`;
   return ugRow(b.y) ? ' in the cave' : '';
 }
@@ -312,19 +315,20 @@ function ugSurveyOrder(p, u) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (!S.ug) return 'No hollow ground lies under this map.';
   if (u.tnF || u.tnI) return 'It is underground: it surveys from the surface.';
-  if (ugRow(u.y)) return 'It surveys from the surface, not from inside a cave.';
+  if (S.uc && ucRow(u.y)) return `Nothing lies under ${ucThe()}.`;
   cancelTask(u);
   u.task = { type: 'survey', w: 0 }; u.path = null; u.post = null; u.vel = 0;
   return '';
 }
-/** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. */
+/** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. (Down in a cave: what lies far under that, js/deep.js.) */
 function ugSurveyStep(u, t, dt) {
   u.vel = 0; u.drive = 0; u.working = 1;
   if (Math.floor(t.w / 2.5) !== Math.floor((t.w + dt) / 2.5) || !t.w) sfx('survey', u.x, u.y);
   t.w += dt;
   if (t.w < UG.survey) { u.bStat = `Surveying: ${Math.ceil(UG.survey - t.w)} s`; return; }
   u.task = null; u.bStat = undefined;
-  const near = !S.ug ? [] : S.ug.c.filter((c) => Math.sqrt(dist2(u.x, u.y, c.x + 0.5, c.y + 0.5)) - c.r <= UG.reach), fresh = near.filter((c) => !ugKnows(u.owner, c));
+  if (ugRow(u.y)) { ucHeard(u); return; }
+  const near = !S.ug ? [] : S.ug.c.filter((c) => !c.deep && Math.sqrt(dist2(u.x, u.y, c.x + 0.5, c.y + 0.5)) - c.r <= UG.reach), fresh = near.filter((c) => !ugKnows(u.owner, c));
   for (const c of fresh) c.kn[u.owner] = 1;
   if (S.players[u.owner].stats) S.players[u.owner].stats.surveys = (S.players[u.owner].stats.surveys || 0) + 1;
   const x = Math.floor(u.x), y = Math.floor(u.y);
@@ -335,6 +339,7 @@ function ugSurveyStep(u, t, dt) {
 /** Why colony p can't bore into the cave at tile x: a reason, '' for one it only has a rough patch of (it finds the floor as it digs), or null: judge the tile itself. */
 function ugBoreWhy(p, x) {
   const c = ugCaveAt(x), f = ugFold(x), W = S.W;
+  if (S.uc && ucRow((x / W) | 0)) return 'Too deep for a Bore: dig down from a cave.';
   if (c && ugKnows(p, c) >= 2) return null;
   for (const q of S.ug.c) if (ugKnows(p, q) === 1) { const P = ugPatch(q); if (dist2((f % W) + 0.5, ((f / W) | 0) + 0.5, P.x, P.y) <= sq(P.r)) return ''; }
   return 'Its exit: solid rock, as far as you know. Survey first, then bore into the patch it finds.';
@@ -357,7 +362,7 @@ function ugBoreAim(T) {
 function ugBoreFace(u, T, k) {
   const W = S.W, f = ugFold(T.p[k]), x = f % W, y = (f / W) | 0;
   if (!T.acc && !T.fu) for (const c of S.ug.c) {
-    if (ugKnows(T.o, c) >= 2 || Math.sqrt(dist2(x, y, c.x, c.y)) > c.r + UG.hear) continue;
+    if (c.deep || ugKnows(T.o, c) >= 2 || Math.sqrt(dist2(x, y, c.x, c.y)) > c.r + UG.hear) continue;
     if (!ugTiles(c).some((t) => { const g = ugFold(t); return dist2(g % W, (g / W) | 0, x, y) <= sq(UG.hear); })) continue;
     c.kn[T.o] = 2;
     postMsg(T.o, 'Your Tunneler is close to hollow ground: the cave\'s outline shows on the Underground view (U).', x, y, 'good');
@@ -380,7 +385,7 @@ function ugBoreFace(u, T, k) {
 function ugBrokeIn(T, e) {
   const c = ugCaveAt(T.p[T.p.length - 1]);
   if (!c) return;
-  const first = !c.op;
+  const first = !c.op, hum = typeof ucHumLine === 'function' ? ucHumLine(T.o, c) : '';
   c.op = 1;
   c.kn[T.o] = 3;
   const has = {};
@@ -394,7 +399,7 @@ function ugBrokeIn(T, e) {
   }
   if (isMe(T.o)) sfx('breakin'); else sfx('breakin', e.x, e.y);
   const nest = ugNest(c);
-  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.${nest ? ' Something is moving down there: the Murmur have a nest in it.' : ''}`, e.x, e.y, nest ? 'warn' : 'good');
+  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.${nest ? ' Something is moving down there: the Murmur have a nest in it.' : ''}${hum}`, e.x, e.y, nest ? 'warn' : 'good');
 }
 
 /* ------------------------------------------------------------------ who knows what */
@@ -417,7 +422,7 @@ function ugTick() {
     if (u.dead || isWild(u.owner)) continue;
     if (u.y >= S.H) {
       const c = ugCaveAt((u.y | 0) * W + (u.x | 0));
-      if (c) { ugLearn(u.owner, c); if (!u.inside && isArmy(u)) { const l = inside.get(c.id); if (l) l.push(u); else inside.set(c.id, [u]); } }
+      if (c) { if (c.kn[u.owner] < 3 && typeof ucHumLine === 'function') { const hum = ucHumLine(u.owner, c); if (hum) postMsg(u.owner, `Your robots are down in a cave.${hum}`, u.x | 0, u.y | 0, 'info'); } ugLearn(u.owner, c); if (!u.inside && isArmy(u)) { const l = inside.get(c.id); if (l) l.push(u); else inside.set(c.id, [u]); } }
     }
     if (u.tnI && !busy.has(u.tnI)) busy.set(u.tnI, u.owner);
   }
@@ -448,7 +453,7 @@ function ugWarn(inside) {
     const c = S.ug.c[id - 1];
     if (S.players[p].absent || S.players[p].out || S.time - ((c.al && c.al[p]) ?? -1e9) < UG.warn) continue;
     const l = (inside.get(id) || []).filter((u) => foes(u.owner, p));
-    if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} inside your cave! Send warbots down (U shows the cave) before your buildings there fall.`, l[0].x, l[0].y); continue; }
+    if (l.length) { tell(p, c, `${who(l)} ${l.length === 1 ? 'is' : 'are'} ${c.deep ? `in ${ucThe()} with you` : 'inside your cave'}! Send warbots down (U shows ${c.deep ? 'it' : 'the cave'}) before your buildings there fall.`, l[0].x, l[0].y); continue; }
     for (const T of S.tunnels) {
       const t = T.p[0], w = T.p[T.p.length - 1], up = t < S.W * S.H ? t : w; // (its end on the surface)
       if (up >= S.W * S.H || !T.op || (ugCaveAt(t) !== c && ugCaveAt(w) !== c)) continue;
@@ -480,17 +485,19 @@ function ugHash(int, num) {
   for (const T of S.tunnels || []) if (tunCave(T)) { int(T.cave || 0); int(T.p[T.p.length - 1]); }
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'survey') { int(u.id); num(u.task.w); }
   if (S.hubs) hubHash(int); // (links by rail under way: js/hubs.js)
+  if (S.uc) ucHash(int, num); // (what lies far under them: js/deep.js)
 }
 /** Is a save's S.ug what this game can run (checkSave)? Its rows, and the caves with their tiles in them. */
 function ugCheckSave(o) {
   const G = o.ug, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
   if (!G || typeof G !== 'object' || Array.isArray(G) || !Array.isArray(o.players) || !Array.isArray(o.cave)) return false;
-  if (!int(o.H, 1, 1000) || !int(o.W, 1, 1000) || !int(G.rows, o.H + 1, 3 * o.H) || !int(G.k, o.H, G.rows - 1) || !Array.isArray(G.c) || G.c.length > 250) return false;
-  if (!G.c.every((c, i) => c && typeof c === 'object' && c.id === i + 1 && int(c.x, 1, o.W - 2) && int(c.y, 1, o.H - 2) && int(c.y + G.k, o.H + 1, G.rows - 2) && int(c.r, 0, 60) && int(c.n, 0, 1e5) && int(c.g, 0, 1e4) && int(c.op, 0, 1) && int(c.nat, 0, 1) &&
+  if (!int(o.H, 1, 1000) || !int(o.W, 1, 1000) || !int(G.rows, o.H + 1, 3 * o.H + (o.uc && o.uc.open ? 70 : 0)) || !int(G.k, o.H, G.rows - 1) || !Array.isArray(G.c) || G.c.length > 250) return false;
+  if (!G.c.every((c, i) => c && typeof c === 'object' && c.id === i + 1 && int(c.x, 1, o.W - 2) && int(c.y, 1, c.deep ? G.rows : o.H - 2) && int(c.y + G.k, o.H + 1, G.rows - 2) && int(c.r, 0, 60) && int(c.n, 0, 1e5) && int(c.g, 0, 1e4) && int(c.op, 0, 1) && int(c.nat, 0, 1) &&
     Array.isArray(c.kn) && c.kn.length === o.players.length && c.kn.every((v) => int(v, 0, 3)) && (c.al == null || (typeof c.al === 'object' && Object.values(c.al).every(Number.isFinite))) && o.cave[(c.y + G.k) * o.W + c.x] === 1)) return false;
   if (o.tunnels != null && Array.isArray(o.tunnels) && !o.tunnels.every((T) => T && (T.cave == null || int(T.cave, 1, G.c.length)))) return false;
   if (Array.isArray(o.bots) && !o.bots.every((u) => !(u && u.task && u.task.type === 'survey') || Number.isFinite(u.task.w))) return false;
   if ((o.hubs != null || o.hubN != null) && !(typeof hubCheckSave === 'function' && hubCheckSave(o))) return false; // (links by rail under way: js/hubs.js)
+  if (typeof ucCheckSave === 'function' ? !ucCheckSave(o) : o.uc != null) return false; // (what lies far under them: js/deep.js)
   // (rock all round the caves' rows, so nothing looks past the grid's edge)
   const N = o.W * o.H, M = o.W * G.rows;
   if (o.cave.length !== M) return false;

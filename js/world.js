@@ -22,8 +22,10 @@ function mapRows() { return S.ug ? S.ug.rows : S.H; }
 function ugRow(y) { return !!S.ug && y >= S.H; }
 /** Are heights y1 and y2 on the same level (both on the surface, or both underground)? */
 function ugSame(y1, y2) { return !S.ug || (y1 >= S.H) === (y2 >= S.H); }
-/** Height y as it lies on the plan of the surface (a cave's, the surface's right above it). */
-function ugFlat(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
+/** Height y as it lies on the plan of the surface (a cave's, the surface's right above it; in the great cavern under them, js/deep.js: the map's last row). */
+function ugFlat(y) { return S.ug && y >= S.H ? Math.min(y - S.ug.k, S.H - 1) : y; }
+/** The same, but down in the great cavern as many rows south of the map as it lies: for how far away it is. */
+function ugPlanY(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
 /**
  * How far apart two points are for choosing the nearest of several (a store, a charger, who goes): as ever on one level; from one
  * level to the other as on the plan, the way there being a tunnel, and UG.cross tiles more. ugD2 is its square. (Ranges, sight
@@ -32,7 +34,7 @@ function ugFlat(y) { return S.ug && y >= S.H ? y - S.ug.k : y; }
 function ugD(ax, ay, bx, by) {
   const dx = ax - bx;
   if (!S.ug || (ay >= S.H) === (by >= S.H)) { const dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
-  const dy = ugFlat(ay) - ugFlat(by);
+  const dy = ugPlanY(ay) - ugPlanY(by);
   return Math.sqrt(dx * dx + dy * dy) + UG.cross;
 }
 function ugD2(ax, ay, bx, by) {
@@ -41,9 +43,9 @@ function ugD2(ax, ay, bx, by) {
   return d * d;
 }
 /** The same along the grid (steps across and down). */
-function ugMan(ax, ay, bx, by) { return !S.ug || (ay >= S.H) === (by >= S.H) ? Math.abs(ax - bx) + Math.abs(ay - by) : Math.abs(ax - bx) + Math.abs(ugFlat(ay) - ugFlat(by)) + UG.cross; }
-/** Tile t's place on the plan of the surface: itself, or for a cave tile the surface tile right above it. */
-function ugFold(t) { return S.ug && t >= S.H * S.W ? t - S.ug.k * S.W : t; }
+function ugMan(ax, ay, bx, by) { return !S.ug || (ay >= S.H) === (by >= S.H) ? Math.abs(ax - bx) + Math.abs(ay - by) : Math.abs(ax - bx) + Math.abs(ugPlanY(ay) - ugPlanY(by)) + UG.cross; }
+/** Tile t's place on the plan of the surface: itself, or for a cave tile the surface tile right above it (in the great cavern: one in the map's last row). */
+function ugFold(t) { if (!S.ug || t < S.H * S.W) return t; const f = t - S.ug.k * S.W; return f < S.H * S.W ? f : (S.H - 1) * S.W + (f % S.W); }
 function getE(id) { return id ? S.byId.get(id) || null : null; }
 
 /* ------------------------------------------------------------------ map generation */
@@ -4366,7 +4368,7 @@ function rockFace(t) {
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
     const u = tIdx(i + di, j + dj);
-    if (S.terrain[u] === T_ROCK) return true;
+    if (S.terrain[u] === T_ROCK && !(S.uc && ucKeep(u))) return true; // (nobody cuts at the pillars or the mound: js/deep.js)
     if (S.terrain[u] === T_GROUND && S.elev[u] !== S.elev[t] && !canStep(t, u)) return true;
   }
   return false;
@@ -4618,6 +4620,7 @@ function newGame(opts) {
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
   if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
+  if (opts.under && S.ug) opts.under(S); // (a mission's setup down in the caves: What Lies Under)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
@@ -4882,6 +4885,7 @@ function caveBan(type, t) {
   if (type === 'munitions' || d.missile || d.nukeSilo) return 'No missiles fly from the caves: the roof is in the way. Build it on the surface.';
   if (d.lance || d.sunder) return 'No line of fire from under the roof: build it on the surface.';
   if (d.atmos || d.gup || d.lift) return 'No sky down here: build it on the surface.';
+  if (S.uc && ucAt(t) && (d.port || d.coast)) return 'No ships down here: these lakes lead nowhere.';
   if (S.ug && (d.rsv || d.lvl || d.dome || d.city || d.deepcore || d.sunder || d.mandate)) return `No room for ${/^[AEIOU]/.test(d.name) ? 'an' : 'a'} ${d.name} under the roof: build it on the surface.`;
   return '';
 }
@@ -5216,17 +5220,18 @@ function reachZone(owner, t) { return buildZones(owner).has(S.zone[t]); }
 
 /**
  * How far (in 8-way steps) each tile is from something of `owner`'s that reaches out: a finished building
- * that holds land (or a Trade Terminal, which holds none), or road or track of theirs. Kept until land, roads or track change.
+ * that holds land (or a Trade Terminal, which holds none), or road or track of theirs, or the foot of a way down to the great cavern that they dug. Kept until land, roads or track change.
  */
 let _reach = { S: null, key: '', maps: [] };
 function reachMap(owner) {
-  const key = S.territoryVer + ':' + (S.roadVer || 0) + ':' + (S.railVer || 0);
+  const key = S.territoryVer + ':' + (S.roadVer || 0) + ':' + (S.railVer || 0) + (S.uc ? ':' + S.uc.nw : '');
   if (_reach.S !== S || _reach.key !== key) _reach = { S, key, maps: [] };
   if (_reach.maps[owner]) return _reach.maps[owner];
   const W = S.W, H = mapRows(), N = W * H, dist = new Uint8Array(N).fill(255), q = [];
   const seed = (t) => { if (dist[t]) { dist[t] = 0; q.push(t); } };
   for (const b of S.buildings) if (!b.dead && b.owner === owner && b.built && (BDEFS[b.type].mil || civClaims(b) || BDEFS[b.type].terminal)) seed(tIdx(b.x, b.y)); // (a Trade Terminal reaches out though it holds no land)
   for (let t = 0; t < N; t++) if ((S.road[t] || (S.rail && S.rail[t])) && wayOwner(t) === owner) seed(t);
+  if (S.uc) for (const T of ucWays()) if (T.by === owner) seed(T.p[1]); // (the foot of a way it dug to the great cavern: js/deep.js)
   for (let h = 0; h < q.length; h++) {
     const t = q[h], d = dist[t];
     if (d >= BUILD_REACH) continue;
@@ -5840,6 +5845,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
   } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
+  if (S.uc && ucDigAt(t)) return { ok: false, reason: 'A Tunneler is digging down here: nothing is built on it.' };
   if (S.ug && ugNatAt(t)) return { ok: false, reason: 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
@@ -6168,6 +6174,7 @@ function canRoad(owner, i, j, extra) {
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
+  if (S.uc && ucHard(t)) return false; // (nor through a pillar or the mound: js/deep.js)
   if (S.landmarks && typeof lmNoBuild === 'function' && lmNoBuild(t)) return false; // (a landmark's ground: js/landmarks.js)
   if (S.town && townRuinAt(t)) return false; // (Passenger Town's buildings: no road or tunnel through one, strip it)
   if (S.dam && typeof damAt === 'function' && damAt(t)) return false; // (The Dam: no road or tunnel through a dam)
@@ -9103,6 +9110,7 @@ function railBlocked(owner, t, resOk, extra) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
+  if (S.uc && ucHard(t)) return 'This rock is too hard for a tunnel.'; // (the great cavern's walls, its pillars, the mound: js/deep.js)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
