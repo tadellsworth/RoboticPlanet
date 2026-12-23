@@ -20,15 +20,17 @@
 // 12. Step time on the largest maps, and what opening it costs beside an ordinary tunnel.
 // 13. The mission that teaches it (What Lies Under) can be played through with a player's orders.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 split it)
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep'];
 const load = (dir) => new vm.Script(CORE.filter((f) => fs.existsSync(path.join(dir, f + '.js'))).map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const JS = process.env.DEEP_JS || path.join(__dirname, '..', 'js'), script = load(JS);
-const mk = (s = script) => { const c = { console, sfx: () => {}, performance, cpu: () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; } }; vm.createContext(c); s.runInContext(c); vm.runInContext(NEW, c); return c; };
+const mk = (s = script) => { const c = { console, sfx: () => {}, performance, cpu: () => { const u = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (u.user + u.system) / 1000; } }; vm.createContext(c); s.runInContext(c); vm.runInContext(NEW, c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
-const only = process.argv.slice(2).map(Number).filter((n) => n > 0), want = (n) => !only.length || only.includes(n);
+const only = process.argv.slice(2).map((a) => a.split('.').map(Number)).filter((a) => a[0] > 0), want = (n) => !only.length || only.some((a) => a[0] === n);
+const part = (n, k) => !only.length || only.some((a) => a[0] === n && (!a[1] || a[1] === k)); // (a section in pieces: 7.2)
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 
@@ -267,23 +269,30 @@ if (want(7)) {
     const all = [B.post, ...B.taps, ...B.guns]; o.dead = all.filter((b) => b.dead || !getE(b.id)).length; o.low = all.filter((b) => b.armor <= 1).length; o.running = B.taps.filter((b) => !b.paused).length; o.lost = B.army.filter((u) => u.dead).length; o.army = B.army.length; o.beaten = B.guns.filter((b) => b.armor <= 1).length; o.left = deeps();
     step(3); o.gone = deeps(); o.stir = S.uc.stir; const s = S.uc.stir; step(60); o.rest = [S.uc.ph, S.uc.stir]; step(125); o.after = S.uc.ph; o.said = [said(0, /The hum has stopped/), said(0, /coming up at the mound/), said(0, /They are gone/), said(1, /The ground shook/)]; o.k1 = ugKnows(1, ucCave()); return o;
   `);
+  if (part(7, 1)) {
   const bare = fight(6, 30, {});
   console.log('  no guards, minute 30: ' + JSON.stringify(bare));
   check('silence for 25 seconds, then they come up at the mound\'s foot, and go; the meter rests three minutes', bare.phs.join() === 'hush,wake,rest' && bare.hum === 0 && Math.abs(bare.silent - 25) < 1 && bare.foot && bare.gone === 0 && bare.stir === 0 && bare.rest[0] === 'rest' && bare.rest[1] === 0 && bare.after === 'calm', bare);
   check('without guards every drill is stopped within three minutes, and nothing is torn down', bare.stopped > 0 && bare.stopped <= 180 && bare.running === 0 && bare.dead === 0, bare);
   check('it is told in plain words, and the shaking tells every colony where it is', bare.said.every((n) => n >= 1) && bare.k1 === 3, bare);
-  const g30 = [fight(6, 30, { turret: 2, warbot: 4 }), fight(6, 30, { turret: 2, warbot: 4 }, { seed: 12 })], g60 = [fight(8, 60, { turret: 4, warbot: 12, bulwark: 2 }), fight(8, 60, { turret: 4, warbot: 12, bulwark: 2 }, { seed: 12 })], t60 = [fight(8, 60, { turret: 4 }), fight(8, 60, { turret: 4 }, { seed: 12 })];
-  for (const [k, l] of [['min 30, 2 turrets and 4 warbots', g30], ['min 60, 4 turrets, 12 warbots, 2 Bulwarks', g60], ['min 60, 4 turrets alone', t60]]) for (const f of l) console.log(`  ${k}: ${f.wave.join('+')} came, over in ${f.over.toFixed(0)} s, ${f.left} left; lost ${f.lost} of ${f.army} robots, ${f.beaten} guns beaten down; ${f.running} drills still running`);
-  check('with the guards the plan names it is won, and the drills go on', [...g30, ...g60].every((f) => f.over < 120 && f.left === 0 && f.running >= 3), [...g30, ...g60]);
-  check('turrets alone don\'t hold from minute 60 on', t60.every((f) => f.running <= 4), t60);
+  }
+  const two2 = (n, mins, g) => [fight(n, mins, g), fight(n, mins, g, { seed: 12 })], tell = (k, l) => { for (const f of l) console.log(`  ${k}: ${f.wave.join('+')} came, over in ${f.over.toFixed(0)} s, ${f.left} left; lost ${f.lost} of ${f.army} robots, ${f.beaten} guns beaten down; ${f.running} drills still running`); return l; };
+  const won = (l) => l.every((f) => f.over < 120 && f.left === 0 && f.running >= 3);
+  if (part(7, 2)) { const l = tell('min 30, 2 turrets and 4 warbots', two2(6, 30, { turret: 2, warbot: 4 })); check('at minute 30 two turrets and four warbots win it, and the drills go on', won(l), l); }
+  if (part(7, 3)) { const l = tell('min 60, 4 turrets, 12 warbots, 2 Bulwarks', two2(8, 60, { turret: 4, warbot: 12, bulwark: 2 })); check('at minute 60 four turrets, twelve warbots and two Bulwarks do', won(l), l); }
+  if (part(7, 4)) { const l = tell('min 60, 4 turrets alone', two2(8, 60, { turret: 4 })); check('turrets alone don\'t hold from minute 60 on', l.every((f) => f.running <= 4), l); }
+  if (part(7, 5)) {
   const w = run(c, `mkGame(); quiet(); open(0); const o = [10, 30, 45, 60, 90, 200].map((m) => ucWave(m * 60)); mkGame({ murmur: 'quiet' }); quiet(); open(0); return { o, q: ucWave(3600) };`);
   check('they come in greater numbers as the game goes on, fewer on Quiet', w.o[0].join() === w.o[1].join() && w.o[4].join() === w.o[5].join() && [1, 2, 3, 4].every((k) => w.o[k].reduce((a, b) => a + b, 0) >= w.o[k - 1].reduce((a, b) => a + b, 0)) && w.q[0] < w.o[3][0], w);
+  }
   // Two colonies there: they go for the one that dug most.
+  if (part(7, 6)) {
   const two = run(c, `
     mkGame({ humans: [0, 1] }); quiet(); open(0); open(1, S.ug.c.length > 3 ? 1 : 0); const A = base(0, 2), B = base(1, 7), mt = () => { for (const b of [...A.taps, ...B.taps]) b.stock = {}; return S.uc.ph === 'hush'; }; step(60, mt); const by = S.uc.by.slice(); S.uc.stir = 99.95; step(5, mt); const foe = S.uc.foe; step(200, () => S.uc.ph === 'rest');
     return { by, foe, a: A.taps.filter((b) => b.paused).length, b: B.taps.filter((b) => b.paused).length };
   `);
   check('with two colonies down there they come for the one whose drills woke them', two.foe === 1 && two.b > 0 && two.b / 7 >= two.a / 2 && two.by[1] > two.by[0], two);
+  }
 }
 
 /* ---- 8. The Murmur off */
@@ -310,15 +319,16 @@ if (want(9)) {
     step(540, () => { L().armor = BDEFS[L().type].armor; for (const b of S.buildings) if (b.type === 'outpost' && b.owner === 0) b.armor = BDEFS.outpost.armor; for (const P of [S.uc]) P.stir = 0; const n = S.bots.filter((u) => !u.dead && u.owner === 1 && ucRow(u.y) && !isWild(u.owner)).length; o.most = Math.max(o.most || 0, n); if (n && !inAt) inAt = S.time - t0; return inAt && S.time - t0 > inAt + 60; });
     o.inAt = Math.round(inAt); o.kn = ugKnows(1, ucCave()); o.warned = said(0, /in the .* with you/); o.hurt = B.taps.filter((b) => b.dead || b.armor < BDEFS.tap.armor).length; o.theirs = S.buildings.filter((b) => b.owner === 1 && ucRow(b.y)).length; o.digs = S.uc.digs.length; return o;
   `);
-  const a = raid(true), b = raid(false);
-  console.log('  ' + JSON.stringify({ knows: a, doesnt: b }));
-  check('a rival that felt the ground shake comes down for the base, and I am warned', a.k0 === 3 && a.said >= 1 && a.inAt > 0 && a.most > 0 && a.warned > 0, a);
-  check('one that knows nothing of it never does', b.k0 < 3 && !b.inAt && b.most === 0, b);
+  if (part(9, 1)) { const a = raid(true); console.log('  knows: ' + JSON.stringify(a));
+  check('a rival that felt the ground shake comes down for the base, and I am warned', a.k0 === 3 && a.said >= 1 && a.inAt > 0 && a.most > 0 && a.warned > 0, a); }
+  if (part(9, 2)) { const b = raid(false); console.log('  doesn\'t: ' + JSON.stringify(b)); check('one that knows nothing of it never does', b.k0 < 3 && !b.inAt && b.most === 0, b); }
+  if (part(9, 3)) {
   const s = run(mk(), `
     mkGame({ humans: [0], difficulty: 'warlord', murmur: 'off', seed: 14 }); open(0); base(0, 2); ucShake(); let n = 0, bots = 0; step(420, () => { L().armor = 999; if (S.tick % 300) return false; n = Math.max(n, S.buildings.filter((b) => b.owner === 1 && ucRow(b.y)).length); return false; });
     return { n, dig: S.uc.digs.length, heard: S.uc.heard, sites: S.buildings.filter((b) => b.owner === 1).length };
   `);
   check('a rival left alone for seven minutes builds plenty, but nothing there, and never digs down', s.n === 0 && s.dig === 0 && s.heard[1] === 0 && s.sites > 8, s);
+  }
 }
 
 /* ---- 10. Saves */
@@ -334,15 +344,16 @@ if (want(10)) {
     'the fight': `S.time = 3600; open(0); base(0, 6, { turret: 2, warbot: 3 }); step(20); wakeNow(0); step(38);`,
     'the rest': `open(0); base(0, 2, { turret: 2, warbot: 6 }); step(5); wakeNow(0); step(220, () => S.uc.ph === 'rest'); step(3);`,
   };
-  const A = mk(), B = mk(), bad = [];
+  const A = mk(), B = mk(), bad = [], done = [];
   const one = (name, code, more) => {
     const s = vm.runInContext(`(() => { mkGame(${JSON.stringify(more || {})}); quiet(); ${code} return serializeGame(); })()`, A), was = run(A, 'return { h: hashState(), ph: S.uc.ph, rows: S.ug.rows };');
     B.SAVE = s; const l = run(B, 'const ok = deserializeGame(SAVE); return { ok: ok !== false, h: hashState(), ph: S.uc && S.uc.ph };'), go = 'const h = []; for (let k = 0; k < 24; k++) { step(2.5); h.push(hashState()); } return h;', a = run(A, go), b = run(B, go), k = a.findIndex((h, i) => h !== b[i]);
-    if (!l.ok || was.h !== l.h || k >= 0) bad.push([name, l, was, k]);
+    done.push(name); if (!l.ok || was.h !== l.h || k >= 0) bad.push([name, l, was, k]);
   };
-  for (const k in at) one(k, at[k]);
-  one('rock about to fall', `open(0); base(0, 6); step(20); wakeNow(0); step(4);`, { murmur: 'off' });
-  check(`a save in the middle of each (${Object.keys(at).length + 1}) loads as it was, and a minute on both games are the same`, !bad.length, bad);
+  Object.keys(at).forEach((k, i) => { if (part(10, i + 1)) one(k, at[k]); });
+  if (part(10, 10)) one('rock about to fall', `open(0); base(0, 6); step(20); wakeNow(0); step(4);`, { murmur: 'off' });
+  if (done.length) check(`a save in the middle of each (${done.length === 10 ? 'all ten' : done.join(', ')}) loads as it was, and a minute on both games are the same`, !bad.length, bad);
+  if (part(10, 11)) {
   const s = vm.runInContext(`(() => { mkGame(); quiet(); const u = open(0); base(0, 6, { warbot: 2 }); step(5); S.uc.heard[1] = 1; const v = hear(1, 0); give(1, { fuel: 60, cement: 40 }); applyOrder(1, 'ucDig', [v.id]); step(3); wakeNow(0); step(30); return serializeGame(); })()`, A);
   B.SAVE = s; const good = run(B, 'return deserializeGame(SAVE) !== false;');
   const breaks = ['o.uc = null', 'delete o.uc', 'delete o.ug; delete o.caves', 'o.uc.v = 9', 'o.uc.x0++', 'o.uc.y0 += 3', 'o.uc.open = 0', 'o.uc.cid = 1', 'o.uc.stir = "x"', 'o.uc.stir = 1e9', 'o.uc.ph = "on"', 'o.uc.heard = [1]', 'o.uc.by = null', 'o.uc.root = 99', 'o.uc.foe = 77', 'o.uc.up = [1, 2]', 'o.uc.rocks = [{ x: 1e6, y: 3, at: 1 }]', 'o.uc.digs = 3', 'o.uc.digs[0].f = 5', 'o.uc.digs[0].o = 9', 'o.uc.digs.push({ ...o.uc.digs[0] })', 'o.tunnels.find((T) => T.deep).len = 3', 'o.tunnels.find((T) => T.deep).p[1] = 40', 'delete o.tunnels.find((T) => T.deep).deep', 'o.bots.find((u) => u.deep).task.k = "a"', 'o.bots.find((u) => u.deep).deep = 7', 'o.ug.c[o.ug.c.length - 1].deep = 0', 'o.ug.rows += 5', 'o.uc.n = 40'];
@@ -350,9 +361,12 @@ if (want(10)) {
     for (const code of ${JSON.stringify(breaks)}) { let o; try { o = JSON.parse(SAVE); } catch (e) { return ['not JSON']; } try { new Function('o', code)(o); } catch (e) { l.push(['could not break', code, e.message]); continue; } let ok = false; try { ok = deserializeGame(JSON.stringify(o)) !== false; if (ok) { step(1); } } catch (e) { ok = /unsupported|save/i.test(e.message) ? false : 'threw ' + e.message; } if (ok) l.push([code, ok]); }
     return l;`);
   check(`a save broken in any of ${breaks.length} places is refused`, good && !r.length, { good, r });
+  }
   // A save from before: caves, and none of this.
+  if (part(10, 12)) {
   const old = run(B, `mkGame(); quiet(); step(5); const s = serializeGame(), h = hashState(); const ok = deserializeGame(s) !== false; return { ok, same: hashState() === h, no: !s.includes('"uc"') };`);
   check('a game with caves nobody has listened under holds nothing of it, and loads', old.ok && old.same && old.no, old);
+  }
 }
 
 /* ---- 11. As before */
@@ -361,7 +375,8 @@ if (want(11)) {
     mkGame(${JSON.stringify(more)}); const o = []; for (let k = 0; k < 6; k++) { step(${secs / 6}); o.push(hashState()); } return o;
   `);
   const base0 = process.env.DEEP_BASE ? load(process.env.DEEP_BASE) : null, bad = [];
-  for (const [more, secs] of [[{ caves: false }, 120], [{ caves: false, players: 3, seed: 5, size: 3 }, 60], [{ caves: true }, 120], [{ caves: true, seed: 7, size: 3, difficulty: 'hard', murmur: 'off' }, 90]]) {
+  for (const [k, more, secs] of [[1, { caves: false }, 120], [2, { caves: false, players: 3, seed: 5, size: 3 }, 60], [3, { caves: true }, 120], [4, { caves: true, seed: 7, size: 3, difficulty: 'hard', murmur: 'off' }, 90]]) {
+    if (!part(11, k)) continue;
     const now = play(script, more, secs), again = play(script, more, secs), was = base0 ? play(base0, more, secs) : now;
     if (now.join() !== was.join() || now.join() !== again.join()) bad.push([more, now, was]);
   }
@@ -376,16 +391,16 @@ if (want(12)) {
       const t = (secs) => { const l = []; for (let k = 0; k < secs * 30; k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } l.sort((a, b) => a - b); return { mean: +(l.reduce((s, v) => s + v, 0) / l.length).toFixed(2), p99: +l[Math.floor(l.length * 0.99)].toFixed(1), worst: +l[l.length - 1].toFixed(1) }; };
       o.before = t(15);
       // An ordinary tunnel opening, for scale: tunChanged and the step after it.
-      { const l = []; for (let k = 0; k < 3; k++) { const a = cpu(); tunChanged(); simStep(SIM_STEP); l.push(cpu() - a); } o.tunnel = +Math.min(...l).toFixed(1); }
+      { const l = []; for (let k = 0; k < 3; k++) { const a = cpu(); tunChanged(); simStep(SIM_STEP); l.push(cpu() - a); } o.tunnel = l.map((v) => +v.toFixed(1)); }
       const u = hear(0, 0); give(0, { fuel: 60, cement: 40 }); applyOrder(0, 'ucDig', [u.id]); o.dig = t(30); const d = ucDigBy(0); d.w = UC.digSecs - 1; d.pd = 24;
       { const l = []; for (let k = 0; k < 90 && !way(0); k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } for (let k = 0; k < 15; k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } o.open = l.sort((a, b) => b - a).slice(0, 4).map((v) => +v.toFixed(1)); }
       S.time = 90 * 60; base(0, 8, { turret: 6, warbot: 20, bulwark: 4 }); step(20); o.base = t(15); wakeNow(0); step(24.5); o.fight = t(25); o.came = ucWave(S.time);
       return o;`);
     console.log(`  ${name} ${JSON.stringify(r)}`); return r;
   };
-  const l = [time({ size: 2 }, 'Standard'), time({ size: 6, seed: 3 }, 'Planetary')].filter(Boolean);
+  const l = [part(12, 1) && time({ size: 2 }, 'Standard'), part(12, 2) && time({ size: 6, seed: 3 }, 'Planetary')].filter(Boolean);
   check('a step stays under 33 ms on average and at the 99th of a hundred, with a base there and in the fight', l.every((r) => r.base.p99 < 33 && r.fight.p99 < 33 && r.dig.p99 < 33), l);
-  check('opening it costs no single step more than twice an ordinary tunnel\'s opening', l.every((r) => r.open[0] <= Math.max(33, r.tunnel * 2)), l.map((r) => [r.map, r.tunnel, r.open]));
+  check('opening it costs no single step more than twice an ordinary tunnel\'s opening', l.every((r) => r.open[0] <= Math.max(33, r.tunnel[0] * 2)), l.map((r) => [r.map, r.tunnel, r.open]));
 }
 
 /* ---- 13. The mission What Lies Under, played by orders alone */

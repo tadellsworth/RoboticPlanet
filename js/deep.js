@@ -594,7 +594,7 @@ function ucShake() {
   const c = ucCave(), T = ucWays()[0], W = S.W, fresh = ucColonies().filter((P) => ugKnows(P.id, c) < 3);
   for (const P of fresh) {
     c.kn[P.id] = 3;
-    if (T) { const e = T.p[0], a = ugCaveAt(e); if (a) ugLearn(P.id, a); postMsg(P.id, `The ground shook. Someone has dug down into something vast, far under the caves: ${UC.name}. Its way in shows on the Underground view (U).`, e % W, (e / W) | 0, 'warn'); }
+    if (T) { const e = T.p[0], a = ugCaveAt(e); if (a) ugLearn(P.id, a); postMsg(P.id, `The ground shook. Someone has dug down into something vast, far under the caves: ${UC.name}. U shows its way in, down in the caves.`, e % W, (e / W) | 0, 'warn'); }
   }
   return fresh.length > 0;
 }

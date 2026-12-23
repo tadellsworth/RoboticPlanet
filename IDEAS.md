@@ -2270,3 +2270,13 @@ infrastructure and city-building game alongside the war.
 ## Rail gun train (later)
 
 - **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, artillery on rails. For later: nothing is designed yet.
+
+## The great cavern far under the caves (Dec 23 2026): open questions
+
+Built as the owner picked it (look A, Rivers of root); how it works is in README.md, "The great cavern far under the caves".
+
+- **Its name.** *The Undercroft* is a stand-in, kept in one place (`UC.name` in `js/deep.js`; the guide needs `python3 tools/guide/build.py` after a change).
+- **To tune by playing:** how long the dig is (`UC.digSecs`, 12 minutes), how much is down there (`UC.crystal`, `UC.uranium`), how fast drilling wakes them (`UC.add`, `UC.fall`), how many come (`UC.waves`). The fights were measured with
+  robots put in place by a test, not by people.
+- **Rivals** never dig down or settle there, by plan. Should a rival that raids it often keep the way in for itself?
+- Left out by plan: anything to win or attack at the mound, salvage from the robot parts, more than one cavern a map.
