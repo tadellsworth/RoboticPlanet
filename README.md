@@ -4790,7 +4790,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Two levels** (maps with caves): a line, its places and its foes are all on the level it was drawn on (`cmdLevel`), a cave under a line is no part of it, and an army whose robots are on both is where most of them are
     (`cmdMiddle`). Points of a line on both levels are refused at the click (`cmdPickNot`), and those that still come are set on the first one's. `cmdWays` has the open tunnels and openings as steps from level to level; a push's lanes keep
     to the target's own level (`findPath`'s `level`) and go through a cave only where there is no other way.
-  - **Special units** (`special` in `BOTS`: no gun) are in an army and follow it, mended with the rest, but have no place in a line and are not counted for it (`cmdMen`).
+  - **Special units** (`special` in `BOTS`: no gun) are in an army and follow it, mended with the rest, but have no place in a line and are not counted for it (`cmdMen`). Alone they are offered no commander (`armyNoGun` in `js/armies.js`).
   - **Defend a front** (goals `line`, a line drawn, and `front`, the front picked; `cmdLine`): `cmdLay` lays out places along it by
     how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), round the near
     end of each way in, long guns behind, off roads and sites; `cmdDeal` gives each robot one. An attack seen is met at the way in it

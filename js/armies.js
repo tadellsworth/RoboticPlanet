@@ -198,11 +198,13 @@ function armyCardHtml(g, sel, whole) {
     `<button class="ag-cmdr" data-a="cmd" title="${cmdTip}" aria-label="${on ? 'Change its goal' : 'Assign a commander'}: the ${name}">${on ? 'Goal' : g.paused ? 'Commander' : '<i aria-hidden="true">+</i>Assign a commander'}</button></div>` +
     `<span class="ag-hp ${hpc}"><i style="width:${s.n ? s.hp : 0}%"></i></span>${on ? cmdCardExtra(g) : ''}</div>`;
 }
+/** Nobody among these robots with a gun: a callsign's special unit alone (js/contingency-units.js), which leaves a commander's army it would be the whole of. */
+function armyNoGun(ids) { return ids.length > 0 && ids.every((id) => { const u = getE(id); return !u || !!BOTS[u.type].special; }); }
 /** The head of the column: its name, the F key and a new army; with robots selected, what to do with them. */
 function armyHeadHtml(gs, sel, whole) {
   const full = gs.length >= AGROUP.max;
   if (sel.length && !whole) {
-    return `<div class="ar-head pick"><b>${sel.length} selected</b>${full ? `<span class="ar-keys">${AGROUP.max} armies is the most</span>` : `<button data-a="selnew" class="hot" title="Make an army of the ${robotsWord(sel.length)} you have selected">New army</button><button data-a="selcmd" title="Make an army of them under a commander: pick what it should do, then where">Commander</button>`}</div>`;
+    return `<div class="ar-head pick"><b>${sel.length} selected</b>${full ? `<span class="ar-keys">${AGROUP.max} armies is the most</span>` : `<button data-a="selnew" class="hot" title="Make an army of the ${robotsWord(sel.length)} you have selected">New army</button>${armyNoGun(sel) ? '' : '<button data-a="selcmd" title="Make an army of them under a commander: pick what it should do, then where">Commander</button>'}`}</div>`;
   }
   return `<div class="ar-head"><b>Armies</b>${gs.length ? '<span class="ar-keys"><kbd>F</kbd> next</span>' : ''}<i class="ag-gap"></i>${full ? '' : '<button data-a="new" title="A new army with nobody in it yet: new robots from your Bot Foundry fill it. (Select robots first, and it is made of them.)">New army</button>'}</div>`;
 }
@@ -452,7 +454,7 @@ function armyGo(n, add) {
 
 /** The open menu's target: { gid } an army, { ids } the robots selected, { fid, place, also } those of a place in no army. */
 let CMDM = null;
-function cmdMenuToggle(T, from) { sfx('click'); if (CMDM && CMDM.key === JSON.stringify([T.gid || 0, T.fid, T.ids])) { cmdMenuClose(); return; } openCmdMenu(T, from); }
+function cmdMenuToggle(T, from) { sfx('click'); if (CMDM && CMDM.key === JSON.stringify([T.gid || 0, T.fid, T.ids])) { cmdMenuClose(); return; } if (armyNoGun(T.gid ? agMembers(agById(T.gid)).map((u) => u.id) : T.ids || [])) { toast('It has no gun. Put some warbots in with it first, then they can have a commander.', 'info'); return; } openCmdMenu(T, from); }
 /** The menu for a place's robots or a group, as the rest of the game asks for it. */
 function openCmdSheet(fid, gid, also) { openCmdMenu(gid ? { gid } : { fid, place: true, also }, null); }
 
