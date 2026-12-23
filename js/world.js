@@ -7933,7 +7933,7 @@ function serializeGame() {
   const o = {};
   for (const k in S) {
     if (k === 'byId' || k === 'fx' || k === 'decals' || k === 'msgs' || k === 'dirtyTiles' || k === 'bAt' || k === 'zone') continue;
-    o[k] = k === 'tdel' && S[k] ? sparseOut(S[k]) : TYPED_FIELDS[k] && S[k] ? Array.from(S[k]) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
+    o[k] = k === 'tdel' && S[k] ? sparseOut(S[k]) : TYPED_FIELDS[k] && S[k] ? (S.ug ? ugPack(o, k, S[k]) : Array.from(S[k])) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
   }
   o.exact = SAVE_EXACT;
   return JSON.stringify(o);
@@ -7954,10 +7954,10 @@ function checkSave(o) {
   // (Caves under the map: the grid has more rows than the surface, mapRows, and things may stand in any of them.)
   if (o && o.ug && Number.isInteger(o.H) && Number.isInteger(o.ug.rows)) {
     const H = o.H;
-    if (typeof ugCheckSave !== 'function' || !ugCheckSave(o)) throw new Error('Unsupported save');
+    if (typeof ugCheckSave !== 'function' || !ugUnpack(o) || !ugCheckSave(o)) throw new Error('Unsupported save');
     o.H = o.ug.rows;
     try { checkSaveIn(o, H); } finally { o.H = H; }
-  } else { if (o && o.ug != null) throw new Error('Unsupported save'); checkSaveIn(o); }
+  } else { if (o && (o.ug != null || o.ugl != null)) throw new Error('Unsupported save'); checkSaveIn(o); }
 }
 function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, with caves under it)
   const bad = () => { throw new Error('Unsupported save'); };

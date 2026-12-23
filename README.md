@@ -1334,7 +1334,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
 - **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
   each cave (`UG_BIOMES`, the one table; ART_GUIDE.md), drawing only: in no save, hash or order. Their own sounds (`caveSounds`, `caveMute` in `js/audio.js`): drips and echoes, no wind; nothing is heard out of a cave you don't know.
-- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`. A game without caves hashes as before.
+- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`; a save holds the rows below as runs (`o.ugl`: `ugPack`, `ugUnpack`), as they are nearly all rock, so it is some 5% bigger, not twice the size. A game without caves hashes as before.
 - **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays).
 
