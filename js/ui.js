@@ -3178,7 +3178,7 @@ function renderKeys() {
     ]),
     section('Army (Q) and orders', [
       ...map('army'),
-      [['Enter'], 'Confirm the map banner’s main action (multiplayer, with none: open the chat)'],
+      [['Enter'], 'Confirm the map banner’s main action (multiplayer, with none: open the chat; also on the globe of a Contingency campaign with others)'],
       [['B', 'N'], 'Bomb or Napalm (while choosing a target)'],
     ]),
       `<section class="ks-group" aria-label="Army panel keys">${sub('In the Army panel', panel('army'))}</section>`,
