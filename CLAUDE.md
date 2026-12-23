@@ -14,6 +14,8 @@ Standing rules from the owner, for every change to the game:
   lights up the button it needs.
 - **Keep the docs current:** README.md (the reference), the how-to-play guide (`how-to-play.html`: edit
   `tools/guide/template.html`, then `python3 tools/guide/build.py`), ART_GUIDE.md for art, IDEAS.md for open questions.
+- **Keep Recent updates current** (the owner asked for the list, Dec 23 2026): `NEWS` in `js/news.js`, shown on the About
+  screen. A new feature or a change players will notice adds a short line under the day it goes live, in the same commit.
 - **The story is canon in LORE.md** (the owner's lore bible: Ithaca I, the four vanguards, the Murmur, the Silence).
   Text that touches the setting (briefings, flavor lines, names) follows its tone and vocabulary; don't contradict it,
   and never state Earth's fate outright. Changes to the canon come from the owner.

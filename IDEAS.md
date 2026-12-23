@@ -1867,7 +1867,7 @@ Proposed for it, none built:
 - **A commander's landing** (Take and keep across a sea: it asks for the Ferry), the thing most missed when playing it with commanders.
 - **Convoys**: Container Ships that keep together with a Destroyer.
 
-**Supply lines** and blockades: built Dec 22 2026, a switch of the Territories Victory, on by default (README "Supply lines"). Open:
+**Supply lines** and blockades: built Dec 22 2026, part of Territories with no switch since Dec 23 (the owner; README "Supply lines"). Open:
 - **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
   an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
 - Is mild right (no pay, half-speed reload, then not counting), and 30 s and 2 minutes? No robot loses health for it.

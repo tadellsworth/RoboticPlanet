@@ -325,7 +325,6 @@ function mpSummary(size = menuSize()) {
   if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
   if (m.nuke) bits.push('Nuclear race');
   if (m.mega !== 0 && m.mega !== false) bits.push('Megastructures');
-  if (!colony && menuSupply()) bits.push('Supply lines');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
   if (m.events) bits.push('Planetary events');
   if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
@@ -381,7 +380,7 @@ function mpPlanet(st, places) {
   $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
   $('mp-pl-sub').textContent = [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
-  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.supply && st.victory === 'territories' ? 'Supply lines' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : ''].filter(Boolean);
+  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
@@ -722,7 +721,7 @@ function mpGameOpts(s, humans) {
   return {
     seed: s.seed, difficulty: s.diff, mode: s.mode === 'colony' ? 'colony' : 'versus', size: s.size, rough: s.rough, rich: s.rich, shape: s.shape, nuke: !!s.nuke, mega: !!s.mega, // (Megastructures: a host from before them sent none, and had none)
     upWin: !!s.upWin, // (the Great Uplink win: a host from before it sent none, and had it off)
-    supply: !!s.supply, // (Supply lines, with Territories: a host from before them sent none, and had none)
+    supply: !!s.supply, // (Supply lines, part of Territories: a host from before them sent none, and had none)
     greenWin: s.mode === 'colony' && !s.horde && !!s.greenWin, // (co-op Colony's Made ready goal: a host from before it sent none, and had it off)
     biome: s.biome, biome2: s.biome2, players: total, style: docKeyOf(s.style),
     styles: Array.isArray(s.styles) ? cpus.map((p) => (Number.isInteger(s.styles[p]) ? docKeyOf(s.styles[p]) : undefined)) : undefined,
