@@ -16752,9 +16752,9 @@ function cmdUnit(u, t, r, g, dt, power) {
   if (armed && !march) {
     foe = u.fight ? getE(u.fight) : null;
     const line = o.goal === 'line' || o.goal === 'front', prey = t.go === 3 && strike, look = prey ? CMD.harass.chase : strike ? (S.time - (g.hitT ?? -99) < 3 ? CMD.reach.strike : CMD.wait) : line ? (t.go ? (S.time - (g.hitT ?? -99) < 3 ? CMD.leash : CMD.wait) : 3.5) : o.ph === 'keep' ? 5 : 4;
-    // (round a way in, they let the enemy come out of it to them: they only go for one that is through, or that shoots them from further off than they can)
+    // (round a way in, they let the enemy come out of it to them: they only go for one that is through, or that shoots them from further off than they can; and all at those in it once it has begun)
     const hold = line && t.gt === 1 && o.ph === 'line' && !!o.ln;
-    const near = (v) => (strike ? dist2(v.x, v.y, u.x, u.y) <= look * look : dist2(v.x, v.y, hx, hy) <= sq(look + 1) && (!hold || cmdIsIn(cmdLay(g.owner, o.ln, true), v.x, v.y) || dist2(v.x, v.y, hx, hy) <= sq(CMD.hold.door) || ((BOTS[v.type].railgun || BOTS[v.type].arc) && S.time - (g.hitT ?? -99) < 3)));
+    const near = (v) => (strike ? dist2(v.x, v.y, u.x, u.y) <= look * look : dist2(v.x, v.y, hx, hy) <= sq(look + 1) && (!hold || cmdIsIn(cmdLay(g.owner, o.ln, true), v.x, v.y) || dist2(v.x, v.y, hx, hy) <= sq(CMD.hold.door) || (t.go && S.time - (g.hitT ?? -99) < 3 && cmdLay(g.owner, o.ln, true).out[tIdx(Math.floor(v.x), Math.floor(v.y))] <= CMD.hold.join * 5) || ((BOTS[v.type].railgun || BOTS[v.type].arc) && S.time - (g.hitT ?? -99) < 3)));
     if (foe && (foe.dead || foe.ent !== 'u' || !(cmdFoe(u.owner, foe) || (!foe.inside && foes(foe.owner, u.owner) && armyInRange(u, foe))) || !(armyInRange(u, foe) || near(foe)))) foe = null;
     u.scanT -= dt;
     if (u.scanT <= 0) {
@@ -16775,7 +16775,7 @@ function cmdUnit(u, t, r, g, dt, power) {
   if (foe) {
     const range = botRange(u) || WARBOT_RANGE;
     // Badly hurt with others by it to carry on: a few steps back, so the enemy has to pick another, then in again.
-    if (!bt.shield && cmdStepBack(u, foe, hx, hy, dt)) return;
+    if (!bt.shield && cmdStepBack(u, foe, hx, hy, dt, o.goal === 'line' || o.goal === 'front' ? CMD.hold.steady : 0)) return;
     if (bt.flank && skirmFlank(u, foe, dt, power)) return;
     if (bt.railgun && u.rc) { u.path = null; railAct(u, foe, power); return; }
     const covered = firingCover(u, foe.x, foe.y, range, dt), inReach = armyInRange(u, foe);
@@ -16809,10 +16809,18 @@ function cmdUnit(u, t, r, g, dt, power) {
   if (travel(u, i, j, dt) === null && t.cx !== undefined) { t.cx = r.x; t.cy = r.y; }
 }
 
-/** A badly hurt robot in a close fight steps back out of it for a moment, if others fight on by it. True while it does. */
-function cmdStepBack(u, foe, hx, hy, dt) {
+/**
+ * A badly hurt robot in a close fight steps back out of it for a moment, if others fight on by it (steady: holding a line, only
+ * if they are that many for each enemy there). True while it does.
+ */
+function cmdStepBack(u, foe, hx, hy, dt, steady = 0) {
   if (u.hp > u.maxHp * CMD.step.hp || S.time - (u.hurtT ?? -99) > CMD.step.quiet || BOTS[foe.type].railgun) return false;
   const d = dist(u.x, u.y, foe.x, foe.y);
+  if (steady) {
+    let own = 0, his = 0;
+    for (const v of S.bots) if (v !== u && !v.dead && !v.inside && isArmy(v) && dist2(v.x, v.y, foe.x, foe.y) <= 6.25) { if (v.owner === u.owner) { if (v.hp > v.maxHp * CMD.step.hp) own++; } else if (foes(v.owner, u.owner)) his++; }
+    if (own < his * steady) return false;
+  }
   if (d > CMD.step.off) return true; // (out of it: stand there till it has been quiet a moment)
   let n = 0;
   for (const v of S.bots) if (v !== u && v.owner === u.owner && !v.dead && !v.inside && isArmy(v) && v.hp > u.hp && dist2(v.x, v.y, foe.x, foe.y) <= 6.25) n++;
