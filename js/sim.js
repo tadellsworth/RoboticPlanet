@@ -5806,7 +5806,7 @@ function graderDispatch(p) {
     if (u.path) steps = Math.max(steps, u.path.length - (u.pi || 0));
     const back = graderBack(u, best), work = (best.buildTime || BDEFS[best.type].buildTime) * (1 - best.progress);
     const need = graderNeed(u, steps, work) + back;
-    if (bat - BATTERY.critical >= need || !canTopUp(u) || P.ai) { u.task.back = Math.ceil(back); continue; } // (headBack: it leaves for a charge with enough to get there)
+    if (bat - BATTERY.critical >= need || !canTopUp(u) || P.ai) { u.task.back = Math.min(100, Math.ceil(back)); continue; } // (headBack: it leaves for a charge with enough to get there)
     cancelTask(u); best.builder = 0;
     if (full && bat >= 90) { best.tfNo = S.time + 60; best.walkFar = 1; } // (too far to get there, work and get back even on a full charge)
     else if (!u.inside) goCharge(u);
@@ -16848,7 +16848,7 @@ function orderBoardCarrier(owner, ids, c) {
     c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = 0; c.path = null;
   } else { R.ph = 'meet'; R.px = pt % S.W; R.py = (pt / S.W) | 0; R.tl = 0; R.t0 = S.time; c.tripAt = 0; c.path = null; }
   for (const u of take) {
-    R.us.push(u.id);
+    if (!R.us.includes(u.id)) R.us.push(u.id); // (called again while on its way: once is enough)
     if (isArmy(u)) { readyForOrder(u); u.task = { type: 'carry', ride: R.id, keep: null }; continue; }
     cancelTask(u); exitBuilding(u); u.recycleTo = 0; u.failGoal = -1; u.failUntil = 0; // (a Worker: off its job, free once let out)
     u.tcr = R.id;
@@ -22341,7 +22341,8 @@ function murmurNightfall(n) {
     const goals = murmurGoals(b, murmurBy(C.branches, n));
     for (let g = 0; g < goals.length; g++) {
       const share = Math.floor(budget / goals.length) + (g < budget % goals.length ? 1 : 0);
-      if (share > 0) b.br.push({ h: murmurFrom(k, goals[g]), g: goals[g], k: share });
+      const h = share > 0 ? murmurFrom(k, goals[g]) : -1;
+      if (h >= 0) b.br.push({ h, g: goals[g], k: share }); // (none left to set out from, an Atmosphere Engine having withered them all: atmosWither)
     }
     b.tunAcc = 0; b.tunRate = budget / 120; // (dug in the first two minutes of the night)
     b.exitsDue = deepExitsDue(b, n, C); // (the Deep's mound, nearer death: more: DEEP_SURGES)

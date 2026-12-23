@@ -710,7 +710,7 @@ const NAVAL_ON = true; // ships and Ports on naval maps (false switches them off
  * the work, else straight from storage as the work goes (a Wall's way); filling's always comes from storage. Break Ramp
  * (rampBreakJob): a Ramp, anyone's but an ally's, dug out in `time` s for `dug` Stone, and the cliff is back.
  */
-const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig: 3, digTime: 36, top: 4, most: 48 };
+const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig: 3, digTime: 36, top: 4, high: 6, most: 48 }; // (top: as high as a job raises the ground; high: as high as a map has it, Sky islands)
 /*
  * Terraforming, stage 2: soil, plants and water (the player's: rivals never build these, see t2Tick in sim.js and the
  * Terraform tab). Everything here is per tile, in layers made the first time they're needed (S.soil, S.grove, S.wet...).
