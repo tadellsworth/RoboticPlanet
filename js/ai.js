@@ -237,6 +237,92 @@ function aiBlobFoe(p, lander) {
  */
 function aiGuardHome(p) { return S.mode !== 'colony' && diffAtLeast('hard') && !!S.players[p] && !!S.players[p].ai; }
 
+/*
+ * One home for the army (Dec 23 2026; aiPacks: Warlord and up, Territories has its own posts). A rival's idle warbots each
+ * went to the fort shortest of its Keep of one, so they stood one to an Outpost and walked there alone, into the enemy's
+ * band: of 24 that died on the way to a garrison in 7 bench games, 20 were making for an Outpost, with 2 of their own
+ * beside them against 10 (medians).
+ * The owner keeps 22 of 23 at one Barracks by a Repair Station and lost 4 army robots in a game where the Warlords lost
+ * 104. So they gather in one place now: the Barracks nearest its Command Base with a Repair Station within AI_PACK.mend
+ * tiles, else the Command Base (aiPackHome, from goGarrison). And none walks into a bigger band (aiPackTurn, aiPack each
+ * think): with AI_PACK.n or more enemies it can see (within AI_PACK.see tiles of a building or robot of its own) about the
+ * fort it makes for or its way there, over AI_PACK.by times its own beside it and in that fort, it goes to another fort
+ * with a clear way, the pack's first. The Command Base itself is always gone to: losing it ends the game.
+ */
+const AI_PACK = { mend: 12, n: 3, by: 1.3, fort: 9, way: 8, own: 5, see: 10, again: 6 };
+function aiPacks(p) { return aiSharp(p) && warOn() && !S.terr; }
+function aiRoomIn(b) { return !!b && !b.dead && b.built && !!b.garrison && !evacuated(b) && b.garrison.length + b.garInc < BDEFS[b.type].garrison; }
+/** Send idle warbot u to its army's one home, if there is room there and it can walk to it. */
+function aiPackHome(u) {
+  const L = getE(S.players[u.owner].lander), z = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
+  if (!L || L.dead) return false;
+  let home = null, hd = Infinity;
+  const mend = S.buildings.filter((r) => !r.dead && r.built && r.owner === u.owner && BDEFS[r.type].repair);
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== u.owner || !b.built || b.type !== 'barracks' || !mend.some((r) => dist2(r.x, r.y, b.x, b.y) <= AI_PACK.mend * AI_PACK.mend)) continue;
+    const d = dist2(b.x, b.y, L.x, L.y);
+    if (d < hd) { hd = d; home = b; }
+  }
+  for (const b of S.players[u.owner].homeCall > S.time ? [L, home] : [home, L]) {
+    if (!aiRoomIn(b) || S.zone[tIdx(b.x, b.y)] !== z || (u.avoidB === b.id && S.time < u.avoidUntil)) continue;
+    u.task = { type: 'garrison', bld: b.id };
+    b.garInc++;
+    aiPackTurn(u);
+    return true;
+  }
+  return false;
+}
+/** The enemy army robots out in the open that p can see. */
+let _packFoes = { S: null, tick: -1, p: -1, at: [] };
+function aiPackFoes(p) {
+  if (_packFoes.S === S && _packFoes.tick === S.tick && _packFoes.p === p) return _packFoes.at;
+  const R2 = AI_PACK.see * AI_PACK.see, at = [];
+  for (const v of S.bots) {
+    if (v.dead || v.inside || v.owner < 0 || isWild(v.owner) || !foes(v.owner, p) || !isArmy(v)) continue;
+    if (S.buildings.some((b) => !b.dead && b.owner === p && dist2(b.x + 0.5, b.y + 0.5, v.x, v.y) <= R2) ||
+        S.bots.some((u) => !u.dead && !u.inside && u.owner === p && dist2(u.x, u.y, v.x, v.y) <= R2)) at.push(v);
+  }
+  _packFoes = { S, tick: S.tick, p, at };
+  return at;
+}
+/** Would warbot u, walking to its fort b, meet a band too big for it and those beside it (and in the fort)? */
+function aiPackMeets(u, b) {
+  const F = aiPackFoes(u.owner), ax = b.x + 0.5, ay = b.y + 0.5, dx = ax - u.x, dy = ay - u.y, l = dx * dx + dy * dy;
+  if (F.length < AI_PACK.n) return false;
+  let n = 0;
+  for (const f of F) {
+    const k = l ? clamp(((f.x - u.x) * dx + (f.y - u.y) * dy) / l, 0, 1) : 0;
+    if (dist2(f.x, f.y, ax, ay) <= AI_PACK.fort * AI_PACK.fort || dist2(f.x, f.y, u.x + k * dx, u.y + k * dy) <= AI_PACK.way * AI_PACK.way) n++;
+  }
+  if (n < AI_PACK.n) return false;
+  let own = b.garrison ? b.garrison.length : 0;
+  for (const v of S.bots) if (!v.dead && !v.inside && v.owner === u.owner && isArmy(v) && dist2(v.x, v.y, u.x, u.y) <= AI_PACK.own * AI_PACK.own) own++;
+  return n > AI_PACK.by * own;
+}
+/** Turn warbot u, on its way to a garrison, away from a band too big for it: to the best fort with a clear way, if any. */
+function aiPackTurn(u) {
+  const b = u.task && u.task.type === 'garrison' ? getE(u.task.bld) : null;
+  if (!b || b.type === 'lander' || !aiPackMeets(u, b)) return;
+  const z = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
+  let to = null, bs = Infinity;
+  for (const c of S.buildings) {
+    if (c === b || c.owner !== u.owner || !BDEFS[c.type].mil || !aiRoomIn(c) || S.zone[tIdx(c.x, c.y)] !== z) continue;
+    const v = dist(c.x + 0.5, c.y + 0.5, u.x, u.y) - (c.type === 'lander' ? 25 : c.type === 'barracks' ? 12 : 0) - c.garrison.length * 2;
+    if (v < bs && !aiPackMeets(u, c)) { bs = v; to = c; }
+  }
+  if (!to) return;
+  cancelTask(u);
+  u.task = { type: 'garrison', bld: to.id, turn: S.time + AI_PACK.again };
+  to.garInc++;
+  u.path = null; u.fight = 0; u.march = S.time + MARCH_MAX;
+  const P = S.players[u.owner];
+  P.stats.aiPack = (P.stats.aiPack || 0) + 1;
+}
+function aiPack(p) {
+  if (!aiPacks(p) || aiPackFoes(p).length < AI_PACK.n) return;
+  for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u) && !u.inside && !u.grp && u.task && u.task.type === 'garrison' && !(u.task.turn > S.time)) aiPackTurn(u);
+}
+
 /**
  * Home first (aiGuardHome): the most armed army robots of one foe within AI_HOMEFIRST.r tiles of p's Command Base, at
  * least AI_HOMEFIRST.n and more than p's own armed army at home (within AI_HOMEFIRST.home tiles, and inside it), call
@@ -530,6 +616,41 @@ function aiGathers(b, n = 1) {
 }
 
 /**
+ * Nothing left to dig (Dec 23 2026; aiSharp): P.noDig = the deposit (R_CRYSTAL or R_ORE) a rival has under AI_DRY.have of in
+ * store with no spot on its land for another Tap or Mine (the last look found none, P.noSpot, or under two deposits
+ * there), from AI_DRY.at s on; it stays so for AI_DRY.hold s, unless the store fills up. Then an Outpost goes first, past
+ * the limit on sites, by the field nearest its Command Base that no one holds and no enemy covers (aiDryScore), and not
+ * toward the front: in the owner's game of Dec 16 all three Warlords stood at 0 Chips at minute 34 with 20 Workers
+ * idle, their Outposts sent to the front and three Keeps waiting for Chips in every building place, while five Crystal
+ * clusters lay free 8 tiles behind each Command Base.
+ */
+const AI_DRY = { at: 480, have: 8, every: 45, hold: 25, near: 14 };
+function aiDryUp(p, me, inLand) {
+  const P = S.players[p];
+  if (!aiSharp(p) || S.mode === 'colony' || S.time < AI_DRY.at || !me.some((b) => b.type === 'foundry')) { P.noDig = 0; return; }
+  const have = playerGoods(p), none = (t) => !!(P.noSpot && P.noSpot[t] && P.noSpot[t].ver === S.territoryVer && S.time < P.noSpot[t].until);
+  const out = (t, g, r) => (have[g] || 0) < AI_DRY.have && !me.some((b) => b.type === t && !b.built) && (none(t) || (inLand[r] || 0) < 2);
+  const cr = out('tap', 'crystal', R_CRYSTAL), ore = out('mine', 'ore', R_ORE), now = cr && ((have.chip || 0) < 4 || !ore) ? R_CRYSTAL : ore ? R_ORE : 0;
+  if (now) { P.noDig = now; P.noDigT = S.time; }
+  else if (P.noDig && ((have[P.noDig === R_ORE ? 'ore' : 'crystal'] || 0) >= AI_DRY.have || S.time - P.noDigT > AI_DRY.hold)) P.noDig = 0;
+}
+/** Free deposits of kind r for rival p's next Outpost (aiDryUp): no one's, on its home ground, out of enemy reach; and the foes' forts. */
+function aiDryField(p, r) {
+  const hz = homeZone(p), t0 = [];
+  for (let t = 0; t < S.W * S.H; t++) if (S.res[t] === r && S.amt[t] && S.owner[t] < 0 && S.zone[t] === hz && !hotFor(p, t)) t0.push({ x: t % S.W, y: (t / S.W) | 0, n: Math.min(1, S.amt[t] / RES[r].amount) });
+  return { at: t0, foes: S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].terr) };
+}
+/** How good (i, j) is for that Outpost: what its land would take in, near home, away from the foe's forts; with none in reach, the way to the nearest. */
+function aiDryScore(F, i, j, dHome) {
+  const R2 = (BDEFS.outpost.terr - 1) * (BDEFS.outpost.terr - 1);
+  let n = 0, near = Infinity, foe = Infinity;
+  for (const q of F.at) { const d = dist2(i, j, q.x, q.y); if (d <= R2) n += q.n; if (d < near) near = d; }
+  for (const b of F.foes) foe = Math.min(foe, dist2(i, j, b.x, b.y));
+  const shy = Math.max(0, AI_DRY.near - Math.sqrt(foe));
+  return n >= 1.5 ? 60 + Math.min(n, 6) * 3 - dHome - shy * 2 : -Math.sqrt(near) * 1.5 - dHome * 0.3 - shy * 2;
+}
+
+/**
  * What a gatherer at (i, j) could really work, for picking its spot: nodes of `type` in reach and in the same walkable
  * area, on p's own or no-one's land, out of enemy guns' reach; a stalk grove still growing counts half (it will be
  * ripe soon), and one on a rival's land not at all. (reachableRes counted the other colony's groves across the border,
@@ -782,6 +903,7 @@ function aiThink(p) {
   // (Long Haul: Seas: Ore or Crystal counts as short only while there is some no-one holds on ground it can reach: its thin
   // home land soon has none, and an Outpost every 40 seconds there only spent the Cement and Fiber its crossing needs.)
   if (seas) P.short = P.short.filter((r) => (r !== R_ORE && r !== R_CRYSTAL) || seaFree[r] > 0);
+  aiDryUp(p, me, inLand); // (nothing left to dig on its own land: P.noDig)
   const stoneLow = (inLand[R_BOULDER] || 0) < 10;
   const quarrying = me.some((b) => b.type === 'quarry'); // a Quarry always has Stone to cut or dig (see BDEFS.quarry.bedrock)
   // While boulders run low, keep enough Cement for the Outpost that reaches new ones.
@@ -1069,6 +1191,9 @@ function aiThink(p) {
     if (diffAtLeast('hard') && S.mode !== 'colony' && (haveG.cement || 0) < 4 && (haveG.stone || 0) >= AI_THIN.stone && kilns.length && kilns.length < AI_THIN.kilns &&
         !site('kiln') && kilns.every((b) => /^Working|^Output full/.test(b.status || '')) && !starved.includes('kiln')) starved.push('kiln');
   }
+  // Out of Crystal or Ore with nowhere on its land to dig any (aiDryUp): an Outpost by the nearest safe field, past the limit too.
+  const dryOut = !few && P.noDig && !(P.digSite && getE(P.digSite) && !getE(P.digSite).dead && !getE(P.digSite).built) && S.time - (P.digSiteT ?? -999) > AI_DRY.every;
+  if (dryOut && !starved.includes('outpost')) starved.push('outpost');
   // Recover charging as a critical link even when other construction occupies the normal slots.
   const replaceCharger = needsCharge && !counts.charger;
   if (replaceCharger) starved.push('charger');
@@ -1327,6 +1452,7 @@ function aiThink(p) {
       if (spot) spotMemo.reach = null;
       if (placed && placed.ok) {
         if (type === 'outpost') P.lastExpand = S.time;
+        if (type === 'outpost' && dryOut) { P.digSite = placed.building.id; P.digSiteT = S.time; placed.building.prio = 'high'; placed.building.sitePrio = 1; }
         // The chain that makes new bots gets workers first; the Ammo Plant gives its worker up first.
         if (['mine', 'smelter', 'fab', 'foundry'].includes(type) && (!counts[type] || (type === 'mine' && oreLow))) placed.building.prio = 'high';
         if (type === 'armory') placed.building.prio = 'low';
@@ -1692,6 +1818,7 @@ function aiThink(p) {
     }
     // (The Murmur biting at the base never call the army home: lastHit by them is wildHit too. See aiMurmur.)
     if (smart && (near >= 4 || (S.time - (lander.lastHit || -99) < 30 && lander.wildHit !== lander.lastHit))) P.homeCall = S.time + 20;
+    aiPack(p); // (warbots on their way to a garrison keep clear of a bigger band)
     if (aiGuardHome(p) && reach) aiHomeFirst(p, lander); // (a big force making for the base: the army comes home)
     aiHoldClock(p); // (a foe's base beaten down, its capture clock ours: hold it till it falls)
     // Under siege (P.homeCall), each doctrine answers in its own way: a Salvager (raider) raids at once (aiRaid), a
@@ -7543,6 +7670,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
     const want = (P.short || []).filter((r) => (aiNoCrops(p) ? r === fib : r === R_ORE || r === R_CRYSTAL)), zone0 = homeZone(p);
     if (want.length) { freeFar = []; for (let t = 0; t < S.W * S.H; t += 1) if (want.includes(S.res[t]) && S.amt[t] && S.owner[t] < 0 && S.zone[t] === zone0 && (t + (t / S.W | 0)) % 3 === 0) freeFar.push(t); }
   }
+  const dryF = type === 'outpost' && P.noDig ? aiDryField(p, P.noDig) : null; // (out of Crystal or Ore: aiDryUp)
   const enemyL = getE(S.players[rivalOf(p)].lander);
   const ex = enemyL ? enemyL.x : S.W / 2, ey = enemyL ? enemyL.y : S.H / 2;
   const cands = [];
@@ -7740,6 +7868,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
           for (const t of freeFar) dc = Math.min(dc, dist2(i, j, t % S.W, (t / S.W) | 0));
           s += Math.max(0, AI_CAVE_REACH - Math.sqrt(dc)) * 0.7;
         }
+        if (dryF && dryF.at.length) s = aiDryScore(dryF, i, j, dHome);
       } else if (def.farm) {
         // The best patch none of our farms works: up to what one farm keeps up with (a little more for a spare tile
         // or two), off the soil itself where it can be.

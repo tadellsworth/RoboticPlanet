@@ -9980,6 +9980,7 @@ function setHold(b, on) {
  * player's garrison priority (b.gprio 'high' / 'low').
  */
 function goGarrison(u) {
+  if (aiPacks(u.owner) && aiPackHome(u)) return; // (a Warlord's army has one home)
   // Yours go back to their post, or the Command Base (anywhere else only if neither has room).
   if (usesPosts(u.owner)) {
     const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
@@ -10018,6 +10019,7 @@ function goGarrison(u) {
   if (!best) return;
   u.task = { type: 'garrison', bld: best.id };
   best.garInc++;
+  if (aiPacks(u.owner)) aiPackTurn(u);
 }
 
 /** An angle folded into -π..π. */
