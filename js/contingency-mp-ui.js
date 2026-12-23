@@ -8,11 +8,18 @@
  *
  * A callsign is the lobby's colour (the relay's prefs: 0 to 3, the callsigns' own order), so the relay knows nothing of
  * campaigns: a room is one when the host's settings carry `cg`.
+ *
+ * Every device keeps the campaign after every step, so anyone who was in it can bring it back another day (cgmResume,
+ * from Campaigns): a room again, `cg.resume` saying what campaign it is, where everyone gets the vanguard they had
+ * (their device says so with a colour of 4 to 7: "this one is mine"), someone new can take one nobody has come for,
+ * and the relay keeps the places of those who aren't here open (its `open`, as for a restored match): they join by the
+ * code whenever they come.
  */
 
 const CGP = {
   room: false, host: false,     // in a campaign's room (not started yet); am I its host?
   opt: { clock: 180, each: 'one', way: 'each', mate: -1 }, // the host's picks that a campaign alone hasn't got (the rest: CGN)
+  back: null, trying: 0, tried: null, to: '', // a campaign being brought back (cgmBackOf), the old room tried first, copies tried on a started room (cgmLate), where Leave goes
   G: null, timer: 0, slot: 0,   // the campaign under way (cgmDevice), its few-times-a-second tick, the slot it's kept in
   asked: -1, html: '', note: '', // the room: which seat has asked for a callsign, what's drawn, a word on the start button
   gaps: 0,                      // how many holes there have been in the relay's messages (NET.gaps)
@@ -36,14 +43,49 @@ function cgmMayPlan() { return cgmOn() && cgmPlanning(CGP.G); }
 /* ------------------------------------------------------------------ the room, before the start */
 
 /** Host a campaign: open a room (from Campaigns, New campaign, or the Multiplayer screen). */
-function cgmOpenRoom() {
-  Object.assign(CGP, { room: true, host: true, asked: -1, html: '', note: '', arm: 0 });
+function cgmOpenRoom(back) {
+  Object.assign(CGP, { room: true, host: true, back: back || null, trying: 0, asked: -1, html: '', note: '', arm: 0 });
   netConnect(netRandomCode(), { create: true, name: netName() || 'Player' });
   if (!CGP.room) return; // (refused at once)
   if (CG.on) { CG.run = null; cgSync(); cgSheet('room'); } else { closeMulti(); openContingency('room'); }
 }
+/** The campaign with this id kept on this device, the furthest on (its slot; 0: none). */
+function cgmSlot(gid) {
+  let best = 0, n = -1;
+  for (const x of contSlots().list) if (gid && x.gid === gid) { const r = contSlotRun(x.id), k = r && r.mp ? r.mp.n | 0 : -1; if (k > n) { n = k; best = x.id; } }
+  return best;
+}
+/** What a room being brought back says of its campaign: its id, the year, how it's played, who had each vanguard (who: null, the computer's; was: someone gave it up). ai: those the host gives to the computer. */
+function cgmBackOf(run) {
+  const T = run.mp.teams, P = contPeople(run);
+  return { gid: run.mp.gid, turn: run.turn, diff: run.opts.difficulty, way: !T ? 'each' : new Set(cgmPlaces1(run).map((s) => T[s])).size > 1 ? 'pairs' : 'all', ai: [],
+    sides: run.sides.map((S, s) => ({ cs: S.cs, who: P.includes(s) ? String(run.mp.names[s] || 'Player') : null, was: (run.mp.was || []).includes(s), doc: S.doctrine || '', dead: !S.alive })) };
+}
+/** Bring back a campaign with others (Campaigns, Continue): into its room if that's still open, or a new one. */
+function cgmResume(id) {
+  const run = contSlotRun(id), R = netRejoinInfo();
+  if (!run || !run.mp || !run.mp.gid) { CG.note = 'That campaign couldn\'t be read.'; cgSheet('slots'); return; }
+  if (!relayUrl()) { CG.note = MP_ERRORS.norelay; cgSheet('slots'); return; }
+  const back = cgmBackOf(run);
+  Object.assign(CGP.opt, { clock: run.mp.cfg ? run.mp.cfg.clock : 180, each: run.mp.cfg ? run.mp.cfg.each : 'one' });
+  if (!R || R.gid !== run.mp.gid) { cgmOpenRoom(back); return; }
+  Object.assign(CGP, { room: true, host: false, back, trying: 1, asked: -1, html: '', note: '', arm: 0 });
+  netConnect(R.code, { id: R.id, fresh: true, name: netName() || 'Player', place: R.place, gid: R.gid });
+  if (CGP.room) { CG.run = null; cgSync(); cgSheet('room'); }
+}
+/** A room that has started won't have us: it may be a campaign this device was in, brought back without us so far. Its places are open to us: one copy after another says so. True: trying. */
+function cgmLate(why) {
+  if (why !== 'started' || CGP.G) return false;
+  if (!CGP.tried || CGP.tried.code !== NET.code) CGP.tried = { code: NET.code, L: contSlots().list.filter((x) => x.gid).sort((a, b) => (b.at || 0) - (a.at || 0)).map((x) => x.id) };
+  for (let id = CGP.tried.L.shift(); id; id = CGP.tried.L.shift()) {
+    const run = contSlotRun(id);
+    if (run && run.mp && run.mp.gid) { netConnect(NET.code, { name: netName() || 'Player', place: contMe(run), gid: run.mp.gid }); return true; }
+  }
+  return false;
+}
 /** The host's settings, as they go round. */
 function cgmSettings() {
+  if (CGP.back) return { clock: CGP.opt.clock, each: CGP.opt.each, resume: CGP.back };
   return { diff: CGN.diff, docs: CGN.docs.slice(), murmur: CGN.murmur, events: CGN.events, cap: CGN.cap, seed: CGN.seed, ...CGP.opt };
 }
 function cgmSendSettings() { if (CGP.host && NET.state === 'lobby') netLobbySend({ t: 'settings', settings: { cg: cgmSettings() } }); }
@@ -58,12 +100,20 @@ function cgmLobby() {
   if (!CGP.room) Object.assign(CGP, { room: true, host: false, asked: -1, html: '', note: '' });
   if (NET.seat === NET.host && !CGP.host) { // (the host left: the room is ours now, set as it was)
     CGP.host = true;
-    if (cg) { CGN.diff = DIFFICULTY[cg.diff] ? cg.diff : 'normal'; CGN.docs = Array.isArray(cg.docs) ? cg.docs.slice(0, 3) : CGN.docs; CGN.murmur = cg.murmur; CGN.events = !!cg.events; CGN.cap = !!cg.cap; CGN.seed = String(cg.seed || ''); for (const k in CGP.opt) if (cg[k] !== undefined) CGP.opt[k] = cg[k]; }
+    if (cg && cg.resume) { CGP.back = cg.resume; CGP.opt.clock = cg.clock; CGP.opt.each = cg.each; }
+    else if (cg) { CGN.diff = DIFFICULTY[cg.diff] ? cg.diff : 'normal'; CGN.docs = Array.isArray(cg.docs) ? cg.docs.slice(0, 3) : CGN.docs; CGN.murmur = cg.murmur; CGN.events = !!cg.events; CGN.cap = !!cg.cap; CGN.seed = String(cg.seed || ''); for (const k in CGP.opt) if (cg[k] !== undefined) CGP.opt[k] = cg[k]; }
   } else if (NET.seat !== NET.host) CGP.host = false;
   if (CGP.host && !cg) cgmSendSettings();
+  const back = cgmSet1().resume;
+  if (back && cg && cg.off && !cgmPicks().has(NET.seat)) { cgmQuitRoom(); CG.note = 'That campaign has gone on without you: every vanguard in it was taken.'; if (CG.on) cgSheet(CG.sheet); return true; }
   // my callsign: the one I had marked on New campaign if it's free, else the first that is
   const me = NET.seats.find((s) => s.seat === NET.seat);
-  if (me && CGP.asked !== NET.seat && netCan('prefs') && !(Number.isInteger(me.color) && me.color >= 0 && me.color < 4)) {
+  if (me && back && CGP.asked !== NET.seat && netCan('prefs')) { // (a campaign brought back: the vanguard I had in it, or the one under my name, or one nobody has come for)
+    CGP.asked = NET.seat;
+    const id = cgmSlot(back.gid), k = id ? contMe(contSlotRun(id)) : -1, may = back.sides.filter((x) => cgmMayTake(x)), left = may.filter((x) => ![...cgmPicks()].some(([seat, c]) => seat !== NET.seat && c === x.cs));
+    const own = k >= 0 && cgmMayTake(back.sides[k]) ? back.sides[k] : null, x = own || left.find((y) => y.who === me.name) || left[0];
+    if (x) netLobbySend({ t: 'prefs', color: x.cs + (own ? 4 : 0) });
+  } else if (me && !back && CGP.asked !== NET.seat && netCan('prefs') && !(Number.isInteger(me.color) && me.color >= 0 && me.color < 4)) {
     CGP.asked = NET.seat;
     const used = NET.seats.filter((s) => s !== me).map((s) => s.color), free = [CGN.cs, 0, 1, 2, 3].find((c) => !used.includes(c));
     netLobbySend({ t: 'prefs', color: free ?? 0 });
@@ -73,11 +123,20 @@ function cgmLobby() {
 }
 /** Each person's callsign: what they picked, first come in seat order; the others get what's left. Seat to callsign. */
 function cgmPicks() {
-  const on = NET.seats.filter((s) => s.on), out = new Map(), used = new Set();
+  const on = NET.seats.filter((s) => s.on), out = new Map(), used = new Set(), back = cgmSet1().resume;
+  if (back) { // (whoever had a vanguard before anyone who'd like it; someone there's none for has none)
+    const may = back.sides.filter((x) => cgmMayTake(x)).map((x) => x.cs), give = (s, c) => { if (!out.has(s.seat) && may.includes(c) && !used.has(c)) { out.set(s.seat, c); used.add(c); } };
+    for (const s of on) give(s, s.color - 4);
+    for (const s of on) give(s, s.color > 3 ? s.color - 4 : s.color);
+    for (const s of on) if (!out.has(s.seat)) give(s, may.find((c) => !used.has(c)));
+    return out;
+  }
   for (const s of on) if (Number.isInteger(s.color) && s.color >= 0 && s.color < 4 && !used.has(s.color)) { out.set(s.seat, s.color); used.add(s.color); }
   for (const s of on) if (!out.has(s.seat)) { const c = [0, 1, 2, 3].find((x) => !used.has(x)); out.set(s.seat, c); used.add(c); }
   return out;
 }
+/** Can a person take this vanguard of a campaign brought back: is it one's, or was it? */
+function cgmMayTake(x) { return !!x && (x.who !== null || x.was); }
 /** Two against two: the host's pair, then the others (seats), or null unless four are here. */
 function cgmPairs(set) {
   const on = NET.seats.filter((s) => s.on).map((s) => s.seat);
@@ -88,7 +147,11 @@ function cgmPairs(set) {
 /** Why the campaign can't start yet, or ''. */
 function cgmWhyNot(set) {
   const on = NET.seats.filter((s) => s.on), hostV = (NET.seats.find((s) => s.seat === NET.host) || {}).v, odd = on.filter((s) => s.v && hostV && s.v !== hostV);
-  if (on.length < 2) return 'Share the code: it takes two to four people.';
+  if (set.resume) {
+    const P = set.resume.sides.filter((x) => x.who !== null).length, picks = cgmPicks();
+    if (!picks.has(NET.host)) return 'The host has no vanguard in this campaign.';
+    if (picks.size < Math.min(2, P)) return 'Share the code: it takes two of you to go on.';
+  } else if (on.length < 2) return 'Share the code: it takes two to four people.';
   if (odd.length) return `${odd.map((s) => s.name).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} another version of the game: reload the page on both sides.`;
   if (set.way === 'pairs' && on.length !== 4) return 'Two against two takes four people.';
   if (set.way === 'all' && on.length > 3) return 'Together takes a computer vanguard to beat: three people at most.';
@@ -102,32 +165,48 @@ function cgmRoom() {
     CGP.html = '';
     return `<div class="cgs-deck cgs-new cgm-room cgm-wait" id="cgs-deck">${cgsHead('Leave', 'Contingency · two to four people', G ? 'Back into the campaign' : 'Campaign room')}<p class="cg-lede" role="status">${G ? 'Getting the campaign from the others. It comes as soon as one of them is connected.' : 'Opening a room…'}</p></div>`;
   }
-  const set = cgmSet1(), picks = cgmPicks(), mine = picks.get(NET.seat) ?? 0, host = CGP.host, on = NET.seats.filter((s) => s.on), of = (c) => on.find((s) => picks.get(s.seat) === c), name = (s) => (s.seat === NET.seat ? 'You' : esc(s.name || 'Player'));
+  const set = cgmSet1(), back = set.resume, picks = cgmPicks(), none = !picks.has(NET.seat), mine = picks.get(NET.seat) ?? 0, host = CGP.host, side = (c) => back && back.sides.find((x) => x.cs === c), on = NET.seats.filter((s) => s.on), of = (c) => on.find((s) => picks.get(s.seat) === c), name = (s) => (s.seat === NET.seat ? 'You' : esc(s.name || 'Player'));
   CGN.cs = mine;
   let h = `<div class="cgs-deck cgs-new cgm-room" id="cgs-deck">${cgsHead('Leave', 'Contingency · two to four people', 'Campaign room').replace('</header>', `<div class="cgm-code"><span class="cg-lbl">Room code</span><b>${esc(NET.code)}</b><button type="button" class="btn small" data-x="m-share">Share</button></div></header>`)}`;
   h += '<section class="cgs-who"><div class="cgs-picks" role="radiogroup" aria-label="Your callsign">';
   CONT_CS_NAMES.forEach((c, k) => {
-    const s = of(k), other = s && s.seat !== NET.seat, tag = !s ? 'Computer' : `${name(s)}${s.seat === NET.host ? ' · host' : netCan('prefs') ? s.ready ? ' · ready' : '' : ''}`;
-    h += `<button type="button" ${cgsRadio(k === mine)} class="cgs-pick${k === mine ? ' on cg-focus' : ''}${other ? ' cgm-taken' : ''}" data-x="m-cs" data-k="${k}" style="--c:${CONT_CS_COLORS[k]}"${other ? ' disabled' : ''}>${cgsImg(k, true)}<b>${c}</b><small class="cgm-who${s && s.ready ? ' go' : ''}${s ? '' : ' no'}">${tag}</small></button>`;
+    const s = of(k), other = s && s.seat !== NET.seat, x = side(k), lost = back && !s && x.who !== null && !back.ai.includes(back.sides.indexOf(x)), tag = !s ? (lost ? `${esc(x.who)}: not here` : back && cgmMayTake(x) ? 'Anyone\'s' : 'Computer') : `${name(s)}${s.seat === NET.host ? ' · host' : netCan('prefs') ? s.ready ? ' · ready' : '' : ''}`;
+    h += `<button type="button" ${cgsRadio(k === mine && !none)} class="cgs-pick${k === mine && !none ? ' on cg-focus' : ''}${other ? ' cgm-taken' : ''}" data-x="m-cs" data-k="${k}" style="--c:${CONT_CS_COLORS[k]}"${other || (back && !cgmMayTake(x)) ? ' disabled' : ''}>${cgsImg(k, true)}<b>${c}</b><small class="cgm-who${s && s.ready ? ' go' : ''}${s ? '' : ' no'}">${tag}</small></button>`;
   });
   h += `</div><div class="cgs-banner" id="cgs-banner">${cgsBanner(mine)}</div></section>`;
   const seg = (k, label, list, now, wide) => `<div class="cgm-row${wide ? ' wide' : ''}"><span class="cg-lbl" id="cgm-l-${k}">${label}</span><div class="seg" role="radiogroup" aria-labelledby="cgm-l-${k}">${list.map(([v, n]) => `<button type="button" ${cgsRadio(String(v) === String(now))} class="${String(v) === String(now) ? 'on' : ''}" data-x="m-set" data-o="${k}" data-k="${v}"${host ? '' : ' disabled'}>${n}</button>`).join('')}</div></div>`;
   const pairs = cgmPairs(set), who = (seat) => name(on.find((s) => s.seat === seat));
   h += '<section class="cgm-rules" aria-label="The campaign">';
+  if (back) h += cgmBackRows(back, picks, on, name, host);
+  else {
   h += seg('way', 'Play', Object.keys(CGM_WAYS).map((k) => [k, CGM_WAYS[k].name]), set.way, true);
   h += `<p class="hint">${CGM_WAYS[set.way] ? CGM_WAYS[set.way].line : ''}${pairs ? ` <b>${pairs.map((p) => p.map(who).join(' and ')).join(' against ')}.</b>${host ? ' <button type="button" class="btn small ghost" data-x="m-mate">Swap teams</button>' : ''}` : ''}</p>`;
   h += `<label class="cgm-row"><span class="cg-lbl">Difficulty</span><select data-o="diff"${host ? '' : ' disabled'}>${DIFF_ORDER.filter((k) => !DIFFICULTY[k].boon).map((k) => `<option value="${k}"${set.diff === k ? ' selected' : ''}>${DIFFICULTY[k].label}</option>`).join('')}</select></label>`;
+  }
   h += seg('clock', 'Planning clock', CGM.clocks.map((s) => [s, s ? `${s / 60} min` : 'Off']), set.clock);
   h += `<label class="cgm-row"><span class="cg-lbl">Your name</span><input type="text" id="cgm-name" value="${esc(netName())}" maxlength="16" autocomplete="nickname" placeholder="Name"></label>`;
   h += seg('each', 'Battles to play, each person', Object.keys(CGM_EACH).map((k) => [k, CGM_EACH[k][0]]), set.each);
-  h += `<p class="hint">${set.each && CGM_EACH[set.each] ? CGM_EACH[set.each][1] : ''}${host ? '' : ' The host sets the campaign up.'}</p></section>`;
+  h += `<p class="hint">${set.each && CGM_EACH[set.each] ? CGM_EACH[set.each][1] : ''}${host ? '' : ' The host sets the campaign up.'}${contSlotsFull() && !(back && cgmSlot(back.gid)) ? ` <b>All ${CONT.slots} of your campaign slots are full, so this one won't be kept on this device.</b>` : ''}</p></section>`;
   const me = on.find((s) => s.seat === NET.seat), ready = !!(me && me.ready), why = cgmWhyNot(set), wait = on.filter((s) => s.seat !== NET.host && !s.ready && netCan('prefs'));
   h += '<footer class="cgs-go">';
-  if (host) h += `<button type="button" class="btn ghost cgs-advb" data-x="adv" id="cgs-advb" aria-expanded="false" aria-controls="cgs-adv"><span>Advanced</span><small id="cgs-advn">${cgsAdvNote()}</small></button>${cgmAdvanced(picks)}`;
+  if (host && back) h += '<button type="button" class="btn ghost cgs-advb" data-x="m-other"><span>Join instead</span><small>Someone has opened it already</small></button>';
+  else if (host) h += `<button type="button" class="btn ghost cgs-advb" data-x="adv" id="cgs-advb" aria-expanded="false" aria-controls="cgs-adv"><span>Advanced</span><small id="cgs-advn">${cgsAdvNote()}</small></button>${cgmAdvanced(picks)}`;
   h += '<section class="cgs-adv cgs-dos" id="cgs-dos" role="group" aria-label="Sealed orders" hidden></section>';
-  const small = CGP.note || (host ? why || (wait.length ? `Waiting for ${wait.map((s) => esc(s.name)).join(' and ')}` : 'Everyone is ready') : ready ? 'The host starts it' : 'Say when');
-  h += `<button type="button" class="cg-start${host && why ? ' cgm-not' : ''}" data-x="${host ? 'm-start' : 'm-ready'}"${host && why ? ' aria-disabled="true"' : ''}${host ? '' : ` aria-pressed="${ready}"`}><span class="cgs-seal" id="cgs-seal">${cgsImg(mine)}</span><span class="cgs-startt"><small role="status">${small}</small><b>${host ? cgmArmed() ? 'Start anyway' : 'Start campaign' : ready ? 'Ready' : 'I\'m ready'}</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+  const small = CGP.note || (none ? 'Every vanguard is taken' : '') || (host ? why || (wait.length ? `Waiting for ${wait.map((s) => esc(s.name)).join(' and ')}` : 'Everyone is ready') : ready ? 'The host starts it' : 'Say when');
+  h += `<button type="button" class="cg-start${host && why ? ' cgm-not' : ''}" data-x="${host ? 'm-start' : 'm-ready'}"${host && why ? ' aria-disabled="true"' : ''}${host ? '' : ` aria-pressed="${ready}"`}><span class="cgs-seal" id="cgs-seal">${cgsImg(mine)}</span><span class="cgs-startt"><small role="status">${small}</small><b>${host ? cgmArmed() ? 'Start anyway' : back ? 'Carry on' : 'Start campaign' : ready ? 'Ready' : 'I\'m ready'}</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   return (CGP.html = `${h}</footer></div>`);
+}
+/** A campaign brought back, in the room: the year, how it's played, and who's still missing (the host can give a vanguard to the computer for good). */
+function cgmBackRows(back, picks, on, name, host) {
+  const at = (c) => on.find((s) => picks.get(s.seat) === c);
+  let h = `<p class="cgm-year"><b>Year T+${back.turn}</b> <span>${esc(CGM_WAYS[back.way] ? CGM_WAYS[back.way].name : '')} · ${DIFFICULTY[back.diff] ? DIFFICULTY[back.diff].label : ''}</span></p><ul class="cgm-back">`;
+  back.sides.forEach((x, k) => {
+    if (!cgmMayTake(x)) return;
+    const s = at(x.cs), ai = back.ai.includes(k), n = esc(x.who || '');
+    const say = x.dead ? `${s ? name(s) : n} <em>carrier dark</em>` : s ? `${name(s)}${x.who !== null && s.name !== x.who && s.color < 4 ? ` <em>in ${n}'s place</em>` : ''}` : x.who === null ? 'The computer plays it <em>until someone takes it</em>' : ai ? `The computer plays it from now on <em>${n} gives it up</em>` : `${n} isn't here <em>the computer holds the ground until they join with the code</em>`;
+    h += `<li style="--c:${CONT_CS_COLORS[x.cs]}"><b>${CONT_CS_NAMES[x.cs]}</b><span>${say}</span>${host && !s && x.who !== null && !x.dead ? `<button type="button" class="btn small ghost" data-x="m-hold" data-k="${k}">${ai ? `Keep it for ${n}` : 'Give it to the computer'}</button>` : ''}</li>`;
+  });
+  return `${h}</ul>`;
 }
 /** Advanced, in the room: the rivals' doctrines (the callsigns nobody took), the Murmur, events, the turn cap, the seed; and your name. */
 function cgmAdvanced(picks) {
@@ -162,6 +241,10 @@ function cgmRoomFresh() {
 /** A press in the room, on the board or on an ending with several people (cgSheetAct asks first). True: it was one of these. */
 function cgmSheetAct(x, d) {
   if (x === 'cs' && CG.sheet === 'room') { const D = $('cgs-dos'); D.innerHTML = cgsDossier(+d.k); cgWire(D); D.querySelector('.cgs-mini.on').focus({ preventScroll: true }); return true; } // (another callsign's sealed orders: a look, not a pick)
+  if (x === 'm-hold') { const A = CGP.back && CGP.back.ai; if (CGP.host && A) { const k = +d.k; CGP.back.ai = A.includes(k) ? A.filter((y) => y !== k) : [...A, k]; cgmSendSettings(); cgmRoomFresh(); } return true; }
+  if (x === 'm-other') { cgmQuitRoom(); closeContingency(); openMulti(); return true; }
+  if (x === 'm-stay') { cgSheet(CGP.was === 'board' && cgmOn() && CGP.G.C.stage === 'battles' ? 'board' : null); return true; }
+  if (x === 'm-leave' || x === 'm-quit') { cgmGone(x === 'm-quit'); return true; }
   if (x === 'm-room') { if (!relayUrl()) { CG.note = MP_ERRORS.norelay; cgSheet(CG.sheet); return true; } cgReadNew(); cgmOpenRoom(); return true; }
   if (x === 'back' && CG.sheet === 'room') { cgmQuitRoom(); return true; }
   if (x === 'm-share') { cgmShare(); return true; }
@@ -202,6 +285,7 @@ async function cgmShare() {
 /** Out of the room before the start, to where we came from. */
 function cgmQuitRoom() {
   if (CGP.G) { cgmGo(false); closeContingency(); return; }
+  CGP.back = null; CGP.trying = 0;
   if (NET.state === 'lobby') netLobbySend({ t: 'leave' });
   netClose();
   Object.assign(CGP, { room: false, host: false, html: '', note: '' });
@@ -210,6 +294,8 @@ function cgmQuitRoom() {
 }
 /** The connection was refused or is gone for good (NET.onError). True: it was a campaign's. */
 function cgmError(why) {
+  if (CGP.trying && !CGP.G) { cgmOpenRoom(CGP.back); return true; } // (the old room is gone: a new one)
+  if (cgmLate(why)) return true;
   if (!CGP.room && !CGP.G) return false;
   const say = MP_ERRORS[why] || MP_ERRORS.bad;
   if (CGP.G) { // (the room closed behind us: the campaign is on this device)
@@ -236,6 +322,13 @@ function cgmStart() {
   if (cgmWhyNot(set)) { sfx('deny'); return; }
   if (wait.length && !cgmArmed()) { CGP.arm = performance.now(); CGP.note = `${wait.map((s) => s.name).join(' and ')}: not ready yet`; cgmRoomFresh(); setTimeout(() => { if (CGP.room && CG.sheet === 'room') { CGP.arm = 0; CGP.note = ''; cgmRoomFresh(); } }, 5000); return; }
   const picks = cgmPicks(), pairs = cgmPairs(set);
+  if (CGP.back) {
+    const B = CGP.back, places = B.sides.map((x) => { const s = cgmMayTake(x) && on.find((y) => picks.get(y.seat) === x.cs); return s ? s.seat : -1; });
+    const open = B.sides.map((x, k) => (x.who !== null && places[k] < 0 && !B.ai.includes(k) ? { place: k, name: x.who } : null)).filter(Boolean);
+    netLobbySend({ t: 'settings', settings: { cg: { ...set, off: 1 } } }); // (someone there's no vanguard for hears it here: the start doesn't reach them)
+    netLobbySend({ t: 'start', settings: { cg: set, gid: B.gid, resume: { gid: B.gid }, sat: netRandomId() }, slots: places, open });
+    return;
+  }
   const team = (seat) => (set.way === 'all' ? { team: 1 } : pairs ? { team: pairs[0].includes(seat) ? 1 : 2 } : {});
   const cg = { ...set, seed: set.seed ? (+set.seed >>> 0) || 1 : (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, people: on.map((s) => ({ cs: picks.get(s.seat), ...team(s.seat) })) };
   netLobbySend({ t: 'start', settings: { cg, gid: netRandomId() }, slots: on.map((s) => s.seat) });
@@ -243,19 +336,20 @@ function cgmStart() {
 /** The start, from the relay (mpLaunch): every device makes the same campaign, or (a reloaded page) asks the others for it. */
 function cgmOnStart(m) {
   if (CGP.G) return; // (a reconnect brings the start again)
-  const cg = m.settings.cg, me = NET.me, fresh = NET.fresh;
-  if (me < 0 || !cg || !Array.isArray(cg.people)) return;
+  const cg = m.settings.cg, me = NET.me, fresh = NET.fresh, back = cg && cg.resume;
+  if (me < 0 || !cg || !(back ? Array.isArray(back.sides) : Array.isArray(cg.people))) return;
   UI.mpRejoining = false; UI.mpWasRejoin = false;
-  const people = cg.people.map((P, k) => ({ cs: P.cs, team: P.team, name: (m.players[k] && m.players[k].name) || 'Player' }));
-  const run = fresh ? null : contNewRun({ seed: cg.seed, people, difficulty: cg.diff, doctrines: cg.docs, murmur: cg.murmur, events: cg.events, turnCap: cg.cap });
-  const before = !fresh && CG.on && CG.sheet === 'room' ? cgsBefore() : null, gid = String(m.settings.gid || '');
-  Object.assign(CGP, { room: false, host: false, gaps: NET.gaps | 0, html: '', note: '', slot: 0, stage: '', arm: 0, told: '', linkAt: 0 });
+  const people = (cg.people || []).map((P, k) => ({ cs: P.cs, team: P.team, name: (m.players[k] && m.players[k].name) || 'Player' }));
+  const run = fresh || back ? null : contNewRun({ seed: cg.seed, people, difficulty: cg.diff, doctrines: cg.docs, murmur: cg.murmur, events: cg.events, turnCap: cg.cap });
+  const before = !fresh && CG.on && CG.sheet === 'room' ? cgsBefore() : null, gid = String(m.settings.gid || '').slice(0, 24);
+  const seats = back ? [0, 1, 2, 3].map((s) => (m.players[s] ? String(m.players[s].name || 'Player') : Array.isArray(back.ai) && back.ai.includes(s) ? ['ai'] : null)) : null;
+  Object.assign(CGP, { room: false, host: false, back: null, trying: 0, tried: null, gaps: NET.gaps | 0, html: '', note: '', slot: 0, stage: '', arm: 0, told: '', linkAt: 0 });
   if (!CG.on) { closeMulti(); openContingency('room'); }
-  CGP.G = cgmDevice({ me, gid, cfg: { clock: CGM.clocks.includes(cg.clock) ? cg.clock : 0, each: cg.each === 'all' ? 'all' : 'one' }, run, keep: fresh ? cgmKept(cg.seed) : null,
+  CGP.G = cgmDevice({ me, gid, cfg: { clock: CGM.clocks.includes(cg.clock) ? cg.clock : 0, each: cg.each === 'all' ? 'all' : 'one' }, run, keep: run ? null : cgmKept(gid), seats, sat: String(m.settings.sat || ''),
     send: (x) => netSend({ t: 'cg', ...x }), on: cgmEvent, now: () => netClock() / 1000 });
   clearInterval(CGP.timer); CGP.timer = setInterval(cgmBeat, 250);
   cgmSeen();
-  if (fresh) { cgSheet('room'); return; }
+  if (!run) { cgSheet('room'); return; } // (it comes from the others, or from here: 'joined')
   cgmOpen1();
   cgCoach(0);
   if (before) cgShow(before); // (the seal breaks, as it does alone)
@@ -263,16 +357,16 @@ function cgmOnStart(m) {
 /** The campaign on the screen, at its start or as it comes back: its slot, your home, what's to be done. */
 function cgmOpen1() {
   const G = CGP.G, R = G.run;
-  if (!contSlotOfSeed(R.seed) && contSlotNew()) contStore(G.base);
-  CGP.slot = contSlotOfSeed(R.seed);
+  if (!cgmSlot(G.gid) && contSlotNew()) contStore(G.base);
+  CGP.slot = cgmSlot(G.gid);
   CG.run = R; CG.peek = null; CG.group = 0; CG.pick = -1; CG.pickTo = -1; CG.sel = R.sides[G.me].home; CG.showReport = false; CGF.shown = ''; CGF.mark = {};
   CG.note = CGP.slot ? '' : contSlotsFull() ? `All ${CONT.slots} campaign slots are full, so this one isn't kept on this device.` : 'This campaign couldn\'t be kept on this device (storage full?).';
   cgFace(CG.sel);
   cgSheet(null);
   cgmAfter(true);
 }
-/** The copy of the campaign with this seed kept on this device, or null. */
-function cgmKept(seed) { const id = contSlotOfSeed(seed), run = id ? contSlotRun(id) : null; return run && run.mp ? run : null; }
+/** The copy of the campaign with this id kept on this device, or null. */
+function cgmKept(gid) { const id = cgmSlot(gid), run = id ? contSlotRun(id) : null; return run && run.mp ? run : null; }
 /** Keep it: the campaign as everyone has it, and apart from it what I've done this year. */
 function cgmKeep() {
   const G = CGP.G;
@@ -287,7 +381,7 @@ function cgmEvent(what, x) {
   if (!G) return;
   if (what === 'battle') { const P = G.C.play[x.b]; if (P && P.who.includes(G.me)) cgmFight(x.b); else if (CG.on) cgSync(); return; }
   if (!CG.on) { cgmMeanwhile(what, x); return; }
-  if (what === 'talk') { cgmSync(); return; }
+  if (what === 'talk') { if (x.quit) { CGP.told = `${CONT_CS_NAMES[G.base.sides[x.s].cs]} is the computer's from here on: its commander has left for good.`; CGP.toldAt = performance.now(); } cgmSync(); return; }
   if (what === 'reveal') { if (CG_DOCK[CG.sheet] || CG.sheet === 'offer') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
   if (what === 'joined') {
     let kept = null;
@@ -390,6 +484,7 @@ function cgmSync() {
   const T = R.mp.teams, order = [0, 1, 2, 3].sort((a, b) => (b === G.me) - (a === G.me) || (contAllies(R, G.me).includes(b) - contAllies(R, G.me).includes(a)) || a - b);
   const html = order.map((s) => { const S = R.sides[s], w = cgmStatus(G, s), who = s === G.me ? 'You' : S.human ? esc(R.mp.names[s] || 'Player') : 'Computer', ally = s !== G.me && contAllies(R, G.me).includes(s); return `<li style="--k:${CONT_CS_COLORS[S.cs]}" class="${S.alive ? '' : 'out'}" title="${CONT_CS_NAMES[S.cs]}${ally ? T && contTeam(R, G.me).includes(s) ? ', your team' : ', your ally' : ''}"><i aria-hidden="true"></i><span><b>${who}${ally ? ' <em>ally</em>' : ''}<span class="vh">, ${CONT_CS_NAMES[S.cs]}</span></b><small class="${w.kind}">${w.text}</small></span></li>`; }).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  el.title = `Room ${NET.code}`;
   const b = $('cg-end'), mine = cgmMyChoices(G).length;
   b.disabled = !plan || out || C.stage === 'over';
   b.textContent = out ? 'Listening' : plan ? ready ? 'Not ready' : 'Ready' : C.stage === 'reveal' ? 'Revealing' : C.stage === 'battles' ? 'Waiting for battles' : 'Over';
@@ -489,22 +584,35 @@ function cgmBattle(R, b) {
 
 /* ------------------------------------------------------------------ leaving */
 
-/** Menu or Campaigns pressed in the campaign: the first press asks. True: gone. */
-function cgmLeave() {
-  if (CGP.G.C.stage !== 'over' && !cgmArmed()) {
-    CGP.arm = performance.now(); CGP.toldAt = CGP.arm;
-    CGP.told = 'Leave the room? The computer holds your ground until you\'re back. Press again to leave.';
-    cgSync();
-    return false;
-  }
-  cgmGo(false);
-  return true;
+/** Menu ('menu') or Campaigns ('camps') pressed in the campaign: asks first (cgmLeaving), unless it's over. True: gone. */
+function cgmLeave(to) {
+  if (CGP.G.C.stage === 'over') { cgmGo(true); return true; }
+  CGP.to = to || 'menu'; CGP.was = CG.sheet;
+  cgSheet('leave');
+  return false;
 }
-/** Out of the room (for good: it can't be rejoined, as it's over). */
-function cgmGo(good) {
+/** Leave for now, or for good? (a cgSheet) */
+function cgmLeaving() {
+  const G = CGP.G, R = G.base, others = contPeople(R).filter((s) => s !== G.me), kept = !!CGP.slot, team = others.some((s) => contAllies(R, G.me).includes(s));
+  let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Room ${esc(NET.code)}</p><h2>Leave the campaign?</h2></div></header>`;
+  h += `<p><b>For now:</b> the computer holds your ground until you're back. It defends, attacks nobody and saves your Reserve.${others.length ? ` ${esc(cgmNames(others))} can play on, or stop here too.` : ''} ${kept ? 'The campaign stays in <b>Campaigns</b>: any of you can bring it back another day.' : 'It isn\'t kept on this device (no free slot), so one of the others has to bring it back.'}</p>`;
+  if (R.sides[G.me].alive) h += `<p><b>For good:</b> ${CONT_CS_NAMES[R.sides[G.me].cs]} becomes the computer's to play${team ? ', still on your ally\'s side' : ', a rival like any other'}, and this campaign leaves your list.</p>`;
+  return `${h}<div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-leave">Leave for now</button><button type="button" class="btn big" data-x="m-stay">Stay</button><button type="button" class="btn big danger" data-x="m-quit">${cgmArmed() ? 'Press again: leave for good' : 'Leave for good'}</button></div>`;
+}
+/** Leave for now, or (pressed twice) for good, to where the press came from. */
+function cgmGone(good) {
+  if (good && !cgmArmed()) { CGP.arm = performance.now(); cgSheet('leave'); const b = $('cg-sheet-box').querySelector('[data-x="m-quit"]'); if (b) b.focus({ preventScroll: true }); return; }
+  const slot = CGP.slot, camps = CGP.to === 'camps';
+  if (good) { cgmGo(true, true); if (slot) contSlotDelete(slot); } else cgmGo(false);
+  CG.run = null; CG.sheet = null; // (kept already: what's on the screen has this year's plans in it)
+  if (camps) cgToCampaigns(); else closeContingency();
+}
+/** Out of the room (good: it can't be rejoined, as it's over; or, quit, given up). */
+function cgmGo(good, quit) {
   const G = CGP.G;
   if (!G) return;
-  if (!G.held) { cgmKeep(); cgmBye(G); }
+  if (!G.held && quit) G.send({ k: 'quit' });
+  else if (!G.held) { cgmKeep(); cgmBye(G); }
   clearInterval(CGP.timer);
   if (MPJ.on) mpStop();
   CGW.b = 0; cgmSaveBack();

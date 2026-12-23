@@ -246,12 +246,12 @@ function cgsDrawerOpen() { return CG.sheet === 'new' || CG.sheet === 'room' ? Ob
 /** A campaign's line, for its card: difficulty, Ironman, a battle under way. */
 function cgsTags(x) {
   const diff = DIFFICULTY[x.diff] ? DIFFICULTY[x.diff].label : x.diff;
-  return `<span class="cgs-tags"><span>${esc(String(diff))}</span>${x.iron ? '<span class="iron">Ironman</span>' : ''}${x.playing ? '<span class="war">Battle under way</span>' : ''}</span>`;
+  return `<span class="cgs-tags"><span>${esc(String(diff))}</span>${x.iron ? '<span class="iron">Ironman</span>' : ''}${x.playing ? '<span class="war">Battle under way</span>' : ''}${Array.isArray(x.mp) ? `<span class="mp">${x.mp.length ? `With ${esc(x.mp.join(', '))}` : 'With others'}</span>` : ''}</span>`;
 }
 /** The same in words, for the account's choice between two copies (js/account.js). */
 function cgSlotLine(x) {
   const diff = DIFFICULTY[x.diff] ? DIFFICULTY[x.diff].label : x.diff;
-  return `T+${x.turn} · ${x.held} ${x.held === 1 ? 'territory' : 'territories'} · ${esc(diff)}${x.iron ? ' · Ironman' : ''}${x.playing ? ' · a battle under way' : ''}`;
+  return `T+${x.turn} · ${x.held} ${x.held === 1 ? 'territory' : 'territories'} · ${esc(diff)}${x.iron ? ' · Ironman' : ''}${x.playing ? ' · a battle under way' : ''}${Array.isArray(x.mp) && x.mp.length ? ` · with ${esc(x.mp.join(', '))}` : ''}`;
 }
 function cgWhen(at) {
   if (!at) return '';

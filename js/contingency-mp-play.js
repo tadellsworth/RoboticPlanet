@@ -19,6 +19,7 @@
 
 const CGW = { b: 0, e: 0, people: [], k: 0, local: false, joinAt: 0, missed: false }; // the battle this device is in (b: 0 none), its people's places, how many have a seat of their own, since when it's asking for the game, whether a year ended meanwhile
 const CGW_SAVE = CONT.saveKey + '.mysave'; // (your own saved game, put aside while a battle of the campaign needs the save)
+const CGW_KEPT = CONT.saveKey + '.mpbattle'; // (a battle of a campaign with others, put aside while you're not in that campaign)
 
 /** Am I in one of the campaign's battles, several of us in it? */
 function cgmFighting() { return !!CGW.b && !CGW.local && (MP.on || MPJ.on); }
@@ -43,19 +44,30 @@ function cgmFight(id, back) {
 
 /** A battle of mine alone: a match on this device, in the save as any game is (your own save waits aside). */
 function cgmFightAlone(b) {
-  const R = CGP.G.base, was = contSavedBattle(), mine = !!was && was.run === R.seed && was.battle === b.id;
+  const R = CGP.G.base, its = (x) => !!x && x.run === R.seed && x.battle === b.id && x.at === b.at && !x.slot;
   cgmHush();
-  if (mine) { continueGame(); if (UI.inGame) return; $('screen-menu').hidden = true; } // (a save that won't load: from its start)
-  else { try { const j = localStorage.getItem(SAVE_KEY); if (j && !(was && was.run === R.seed)) localStorage.setItem(CGW_SAVE, j); } catch (e) { /* storage full: that save goes, as a new game takes it */ } }
+  if (!its(contSavedBattle())) {
+    const kept = its(contSavedBattle(CGW_KEPT));
+    try {
+      const own = localStorage.getItem(SAVE_KEY);
+      if (own && !cgmSharedSave()) localStorage.setItem(CGW_SAVE, own);
+      if (kept) { const j = localStorage.getItem(CGW_KEPT); localStorage.removeItem(CGW_KEPT); localStorage.setItem(SAVE_KEY, j); }
+    } catch (e) { /* storage full: that save goes, as a new game takes it */ }
+  }
+  if (its(contSavedBattle())) { continueGame(); if (UI.inGame) return; $('screen-menu').hidden = true; } // (a save that won't load: from its start)
   clearSave();
   contBegin(R, b, contBattleOptions(R, b));
   saveGame();
 }
-/** Your own saved game back where Continue looks for it (once no battle of the campaign needs the place). */
+/** Is the save a battle of a campaign with others (which Continue on the main menu can't carry on with)? */
+function cgmSharedSave() { const s = contSavedBattle(); return !!s && !s.slot && contSlots().list.some((x) => x.gid && x.seed === s.run); }
+/** Your own saved game back where Continue looks for it, and a battle of a campaign with others aside, for when you're back in it (after a battle, on leaving, and as the game loads). */
 function cgmSaveBack() {
-  const s = contSavedBattle();
-  if (s && contSlotOfSeed(s.run) && (contSlotRun(contSlotOfSeed(s.run)) || {}).mp) clearSave();
-  try { const j = localStorage.getItem(CGW_SAVE); if (j) { if (!localStorage.getItem(SAVE_KEY)) localStorage.setItem(SAVE_KEY, j); localStorage.removeItem(CGW_SAVE); } } catch (e) { /* storage blocked */ }
+  try {
+    if (cgmSharedSave()) { const j = localStorage.getItem(SAVE_KEY); clearSave(); localStorage.setItem(CGW_KEPT, j); }
+    const own = localStorage.getItem(CGW_SAVE);
+    if (own) { if (!localStorage.getItem(SAVE_KEY)) localStorage.setItem(SAVE_KEY, own); localStorage.removeItem(CGW_SAVE); }
+  } catch (e) { /* storage blocked, or full */ }
 }
 
 /** A battle with someone else in it: every device makes the same match, then the lockstep. */
@@ -131,7 +143,7 @@ function cgmFightOver(withdrew) {
   if (out && P && P.who.includes(G.me)) cgmResult(G, b.id, P.e, out);
   mpStop();
   CGW.b = 0;
-  if (alone) clearSave();
+  if (alone) { clearSave(); try { localStorage.removeItem(CGW_KEPT); } catch (e) { /* storage blocked */ } }
   cgmSaveBack();
   toMenu();
   if (!R) { openContingency(); CG.note = 'That battle was part of a shared campaign, and its room is closed: it doesn\'t count.'; cgSheet(CG.sheet); return; }
@@ -188,3 +200,5 @@ function cgmReturn(at, told) {
   if (missed && CGP.G.C.stage === 'plan') cgSheet('report');
   cgSync();
 }
+
+try { cgmSaveBack(); } catch (e) { /* (a page that has no storage) */ } // (before the main menu looks for a game to continue)
