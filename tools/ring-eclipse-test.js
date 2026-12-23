@@ -57,8 +57,9 @@ const START = (seed, extra = '') => `newGame({ shape: 0, seed: ${seed}, players:
     for (let d = 3; d < 20 && t < 0; d++) for (let j = L.y - d; j <= L.y + d && t < 0; j++) for (let i = L.x - d; i <= L.x + d && t < 0; i++) { const u = tIdx(i, j); if (inMap(i, j) && S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && !S.road[u]) t = u; }
     S.res[t] = R_CROP; S.amt[t] = 1; S.grow[t] = 0.3; globalThis.CROP = t;`);
   run(c, 'runFor(S.ecl.t0 - S.time + 2);');
+  // (cityNight goes by the hour where a building stands: night moves across the map, localT.)
   const d = J(c, `return { dark: eclDark(), g: S.grow[CROP], packs: S.ecl.pack.length, owners: S.ecl.pack.map((id) => getE(id)).filter(Boolean).map((u) => u.task && u.task.x),
-    msg: S.msgs.some((m) => /Night at midday/.test(m.text)), stir: S.msgs.some((m) => /stir in the false dark/.test(m.text) && Number.isFinite(m.x)), city: cityNight() };`);
+    msg: S.msgs.some((m) => /Night at midday/.test(m.text)), stir: S.msgs.some((m) => /stir in the false dark/.test(m.text) && Number.isFinite(m.x)), city: cityNight(getE(S.players[0].lander)) };`);
   check('night at midday', d.dark && d.msg && d.city, d);
   check('a small pack for each colony alike (2 or 3 each), with a message where', d.packs >= 4 && d.packs <= 6 && d.packs % 2 === 0 && d.stir, d);
   run(c, 'runFor(30);');
