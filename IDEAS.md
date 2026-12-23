@@ -312,11 +312,13 @@ air war, which come first.
 - **No planes under water: submarines take their place,** as spacecraft do in space.
 - **Two players, for now;** a bigger one for four could follow.
 - **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
-  Fiber and hides nothing.
+  Fiber and hides nothing. Both are Lantern Kelp: the ordinary glows, and a stealth patch is taller, thicker and dark, its
+  lanterns out. A robot moving in it makes a few of them flicker.
 - **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
-  waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow. Nothing is
-  installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js` and `attacksub.js`, with
-  the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's looks: to be picked.
+  waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow; the kelp
+  **C, Lantern Kelp**. Nothing is installed; the models are kept, all three looks of each: `renderer/b/pdome.js`,
+  `rob_deep.js`, `attacksub.js` and `kelp.js`, with the sea laid over them by `renderer/post/ocean/`
+  (`renderer/tools/render_ocean.sh`).
 - **Animals live down there:** fish, a few sharks, and a giant squid or two. Their looks: to be picked.
 - **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
   are to look at.
@@ -350,11 +352,11 @@ air war, which come first.
 - **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
   weather (faster with them, slower against), kelp to cut for Fiber. Always dark.
 - **The stealth patch's rules:** a robot standing still in one isn't drawn on the enemy's screen and their turrets and
-  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it shakes the fronds: a hint, not
+  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it makes lanterns flicker: a hint, not
   a sight of it. Firing gives it away for 3 seconds, an enemy within a tile finds it, and cutting the patch down leaves
   nothing to hide in. There is no fog of war in the game, so this would be the first way to hide above ground: rivals
-  have to play blind to it too, and be able to be ambushed. They stand by the bridges and
-  near the middle, thick and dark, and everyone can see where they are. The two kinds of kelp could have two looks.
+  have to play blind to it too, and be able to be ambushed. They stand by the bridges and near the middle, and everyone
+  can see where they are.
 - **No Murmur at first,** as in space; perhaps something in the trench later.
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
