@@ -1863,7 +1863,11 @@ nobody can break would be worth fixing. What rivals did against each other on it
   and Lantern Reef stayed nobody's to the end.
 - With a slightly older rival, six games: three had a winner (by capture at 25 and 28 minutes, by territories at 85), three had none after 60 (8 to 11, 11 to 8,
   6 to 13). The last was changing hands to the end. The first had one change after minute 22. The second is the one to watch: none after
-  minute 30, though one side grew to 65 warbots against 8 to 19. Not looked into yet.
+  minute 30, though one side grew to 65 warbots against 8 to 19. The cause: once a Viaduct or a ferry line joined two shores a rival took them for one
+  stretch of ground, left its Ferries tied up and sent small bands round by the crossing.
+- Since then a rival on Ithaca I keeps landing (README "Territories", computer colonies, by sea). The same three seeds without that and with it, on Hard, a small sample:
+  seed 2, no winner after 60 minutes (10 to 11), now won by capture at 50; seed 5, the same game both ways (won by capture at 31); seed 7, no winner after 90 either way,
+  but no longer stuck: 14 territories taken off each other where it was 2, the lead turned round from 15 to 10 to 9 to 16, and a clock running at the end where none ever had.
 
 Proposed for it, none built:
 - **What each region is good for** (a bonus for whoever holds all of one, small and told on its territories' panels): the Rust, Ore
