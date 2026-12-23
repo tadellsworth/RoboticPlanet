@@ -2164,7 +2164,9 @@ than one as drawn; at even strength Push to a line still fails about one time in
 request leaves out robots holding a rally flag (the owner to say); an army that joins another's front can move the front they share (the
 picture shows it before the click); on a phone the cards are only the badge and the count; a line drawn 3 or 4 tiles past a river is held at the river
 (shorter to watch, but not where it was drawn: the owner to say); in about 1 place in 80 a front picked by its place still has a piece of our land before it, where
-the border turns back on itself; far out, the banners of the command view stand on the orders they belong to; nothing on a card says how many enemies face an army, as
+the border turns back on itself; a line drawn along the way between the two bases, not across it, can still face
+the wrong side (about 1 line in 250); on a Global War map the picture under the mouse can take a tenth of a second for a far spot; the 2nd army's blue is close to
+the blue of COBALT's land (the owner to say); nothing on a card says how many enemies face an army, as
 the fronts' cards once did.
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
