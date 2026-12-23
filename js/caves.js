@@ -512,7 +512,7 @@ function ugCheckSave(o) {
   const G = o.ug, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
   if (!G || typeof G !== 'object' || Array.isArray(G) || !Array.isArray(o.players) || !Array.isArray(o.cave)) return false;
   if (!int(o.H, 1, 1000) || !int(o.W, 1, 1000) || !int(G.rows, o.H + 1, 3 * o.H) || !int(G.k, o.H, G.rows - 1) || !Array.isArray(G.c) || G.c.length > 250) return false;
-  if (!G.c.every((c, i) => c && typeof c === 'object' && c.id === i + 1 && int(c.x, 1, o.W - 2) && int(c.y, 1, o.H - 2) && int(c.y + G.k, o.H + 1, G.rows - 2) && int(c.r, 0, 60) && int(c.n, 0, 1e5) && int(c.g, 0, 1e4) && int(c.op, 0, 1) && int(c.nat, 0, 1) &&
+  if (!G.c.every((c, i) => c && typeof c === 'object' && c.id === i + 1 && int(c.x, 1, o.W - 2) && int(c.y, 1, o.H - 2) && int(c.y + G.k, o.H + 1, G.rows - 2) && int(c.r, 0, 1500) && int(c.n, 0, 1e5) && int(c.g, 0, 1e4) && int(c.op, 0, 1) && int(c.nat, 0, 1) &&
     Array.isArray(c.kn) && c.kn.length === o.players.length && c.kn.every((v) => int(v, 0, 3)) && (c.al == null || (typeof c.al === 'object' && Object.values(c.al).every(Number.isFinite))) && o.cave[(c.y + G.k) * o.W + c.x] === 1)) return false;
   if (o.tunnels != null && Array.isArray(o.tunnels) && !o.tunnels.every((T) => T && (T.cave == null || int(T.cave, 1, G.c.length)))) return false;
   if (Array.isArray(o.bots) && !o.bots.every((u) => !(u && u.task && u.task.type === 'survey') || Number.isFinite(u.task.w))) return false;
