@@ -866,6 +866,16 @@ function lavaPart(L, i, j, g) {
   if (!p) ch.parts.set(g, (p = new Path2D()));
   return p;
 }
+/** Where in the view (v0..v1) lava's light falls: skyEach's box (three tiles past the lava, as far as its halo's blur reaches), null for nowhere. */
+function lavaBox(v0, v1) {
+  if (!lavaMap()) return null;
+  const L = lavaLife();
+  if (!L.any) return null;
+  const B = skyBox(v0, v1, 3, (t) => L.body[t] >= 0), V = S.volcano;
+  if (!V) return B && { ...B, cut: true };
+  const r = V.crater + 5;
+  return { x0: Math.min(V.x - r, B ? B.x0 : Infinity), y0: Math.min(V.y - r, B ? B.y0 : Infinity), x1: Math.max(V.x + r, B ? B.x1 : -Infinity), y1: Math.max(V.y + r, B ? B.y1 : -Infinity), cut: true };
+}
 /** Each chunk of the map in view (tiles v0..v1) that has lava. */
 function lavaChunksInView(L, v0, v1, fn) {
   const c0 = Math.max(0, Math.floor(v0.x / LAVA_CHUNK)), c1 = Math.min(L.CW - 1, Math.floor(v1.x / LAVA_CHUNK));
