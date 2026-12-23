@@ -8,7 +8,8 @@
  *   found, find, dig, card, panel, warning                                           the panels and cards of js/deep-ui.js
  *   time      no picture: what a frame costs over the cavern against the same zoom over an ordinary cave, in turns (only when asked for; best with DPR=1)
  * 1600 x 900 at device scale 2. Without names: all of them. For a closer look: X=48 Y=27 Z=90 NAME=close node tools/deep-scene.js out middle (layout tiles, css pixels a
- * tile). SEED (21), SIZE (4 Immense), PIECES=1 (paint the ground through the game's own frames, a few ms each, as a player sees it, and say how long it took).
+ * tile). SEED (21), SIZE (4 Immense), PIECES=1 (paint the ground through the game's own frames, a few ms each, as a player sees it, and say how long it took), PAGE (another page to
+ * open: dist/terrafall.html, the one-file build).
  */
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const wt = path.join(__dirname, '..'), out = path.resolve(process.argv[2] || '.');
@@ -37,7 +38,7 @@ const LONG = 240000, T0 = Date.now(), say = (...a) => console.log(((Date.now() -
       const raf = window.requestAnimationFrame.bind(window); window.__q = []; window.__hold = true; // (the page's own frames are held from the start: every frame is ours)
       window.requestAnimationFrame = (f) => (window.__hold ? (window.__q.push(f), 1) : raf(f));
     });
-    await pg.goto('file://' + path.join(wt, 'index.html'), { waitUntil: 'domcontentloaded', timeout: LONG });
+    await pg.goto('file://' + (E.PAGE ? path.resolve(E.PAGE) : path.join(wt, 'index.html')), { waitUntil: 'domcontentloaded', timeout: LONG });
     await pg.waitForFunction('typeof startNewGame === "function" && typeof dlSet === "function" && window.TERRAFALL_UP === true', null, { timeout: LONG, polling: 500 });
     await pg.addScriptTag({ path: path.join(__dirname, 'deep-setup.js') });
     say('page up');
