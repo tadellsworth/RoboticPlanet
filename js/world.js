@@ -4408,7 +4408,7 @@ function newGame(opts) {
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].caves) delete settings.biome2; // (Hollowgate: the surface's biome is one, the caves' look is the Hollow's)
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
-  if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
+  if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; if (worldLandingOk(opts.landing)) settings.landing = opts.landing; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -7909,6 +7909,7 @@ function checkSave(o) {
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
+  if (o.weekly != null && !(typeof o.weekly === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.weekly))) bad(); // (the Weekly Planet's week: js/weekly.js)
   // Horde's waves (S.horde: see hordeTick): its level and goal, plain numbers, the queue and the lanes.
   if (o.horde != null) {
     const H = o.horde, num = (v) => Number.isFinite(v);

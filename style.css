@@ -3877,6 +3877,8 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-dock .m-tile:focus-visible { outline-offset: -3px; }
 #screen-menu .m-dock .m-tile svg { display: none; }
 #screen-menu .m-dock .mt-name { display: flex; align-items: center; gap: 12px; font: 700 clamp(16px, 1.55vw, 22px)/1.1 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; }
+@media (max-width: 1440px) { #screen-menu .m-dock .mt-name { font-size: clamp(16px, 1.4vw, 20px); letter-spacing: 0.09em; gap: 9px; } } /* ("Multiplayer" stays inside its cell) */
+@media (max-width: 1180px) { #screen-menu .m-dock .mt-name { font-size: 14px; letter-spacing: 0.05em; gap: 8px; } }
 #screen-menu .m-dock .mt-name::before { content: ''; width: 22px; height: 22px; flex: none; background: var(--mc); -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
 #m-campaigns { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 21V4M5 4.5h11.5l-2.2 3.7 2.2 3.8H5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #m-customise { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h10M18 7h2M4 17h4M12 17h8' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='7' r='2.4' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='10' cy='17' r='2.4' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); }
@@ -3891,15 +3893,22 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; overflow: hidden; }
 #screen-menu .m-rail > * { position: relative; z-index: 1; }
 #screen-menu .m-rail-h { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 4px 6px; font: 600 11px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mc); }
-#screen-menu .m-rail .m-daily { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 44px; padding: 12px; margin: 0 0 8px; border-radius: 0; text-align: left;
-  border: 1px solid rgba(255, 196, 87, 0.5); background: rgba(255, 196, 87, 0.06); color: var(--mi); transform: none; }
-#screen-menu .m-rail .m-daily::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; border-top: var(--mdash); }
-#screen-menu .m-rail .m-daily:hover, #screen-menu .m-rail .m-daily:focus-visible { background: rgba(255, 196, 87, 0.12); border-color: rgba(255, 196, 87, 0.8); transform: none; }
-#screen-menu .m-daily .md-when { font: 400 11px/1.2 var(--mmono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mamb); }
-#screen-menu .m-daily .md-when .mt-sub, #screen-menu .m-daily #m-daily-date { color: inherit; font: inherit; }
-#screen-menu .m-daily .md-k { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 15px/1.2 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mi); }
+/* the planets: one amber card, today's in the upper half, this week's harder one in the lower (each a button of its own) */
+#screen-menu .m-planets { position: relative; flex: none; margin: 0 0 8px; border: 1px solid rgba(255, 196, 87, 0.5); background: rgba(255, 196, 87, 0.05); }
+#screen-menu .m-planets::after { content: ''; position: absolute; left: -1px; right: -1px; bottom: -9px; border-top: var(--mdash); }
+#screen-menu .m-rail .m-daily { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; padding: 11px 11px 12px; margin: 0; border: 0; border-radius: 0; text-align: left;
+  background: transparent; color: var(--mi); transform: none; }
+#screen-menu .m-rail .m-weekly { border-top: 1px solid rgba(255, 196, 87, 0.3); background: linear-gradient(100deg, rgba(255, 107, 74, 0.13), rgba(255, 107, 74, 0.03) 75%); }
+#screen-menu .m-rail .m-daily:hover, #screen-menu .m-rail .m-daily:focus-visible { background: rgba(255, 196, 87, 0.13); transform: none; }
+#screen-menu .m-rail .m-weekly:hover, #screen-menu .m-rail .m-weekly:focus-visible { background: rgba(255, 107, 74, 0.2); }
+#screen-menu .m-rail .m-daily:focus-visible { outline-offset: -2px; }
+#screen-menu .m-daily .md-when { font: 400 11px/1.2 var(--mmono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--mamb); white-space: nowrap; }
+#screen-menu .m-daily .md-when .mt-sub, #screen-menu .m-daily .md-when span { color: inherit; font: inherit; }
+#screen-menu .m-daily .md-k { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 15px/1.2 var(--mdisp); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mi); white-space: nowrap; }
 #screen-menu .m-daily .md-k svg { display: block; margin: 0; color: var(--mamb); width: 18px; height: 18px; }
-#screen-menu .m-daily .md-line { font-size: 12px; line-height: 1.4; color: var(--mq); }
+#screen-menu .m-weekly .md-k svg { color: var(--mc); }
+#screen-menu .m-daily .md-line { margin: 0; font-size: 12px; line-height: 1.4; color: var(--mq); opacity: 1; -webkit-line-clamp: 3; text-wrap: pretty; }
+#screen-menu .m-weekly .md-line b { font-weight: 600; color: var(--mp); }
 #screen-menu .m-daily .md-best { font: 400 11px/1.3 var(--mmono); color: var(--mamb); }
 #screen-menu .m-daily .md-best:empty { display: none; }
 #screen-menu .m-rail .m-links { display: block; margin: 4px 0 0; padding: 0; border: 0; }
@@ -3910,7 +3919,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-rail .m-pill:hover, #screen-menu .m-rail .m-pill:focus-visible { color: var(--mi); background: rgba(255, 107, 74, 0.06); border-color: rgba(255, 107, 74, 0.4); }
 #screen-menu .m-rail-foot { margin-top: auto; padding: 0 4px; }
 /* About · Credits: a small text link under the rail's foot line (#screen-about), not a button among the others */
-#screen-menu .m-about { align-self: flex-start; margin: 6px 0 0; padding: 4px; border: 0; background: none; cursor: pointer;
+#screen-menu .m-about { align-self: flex-start; margin: 6px 0 0; padding: 4px; border: 0; white-space: nowrap; background: none; cursor: pointer;
   font: 400 11px/1.4 var(--mmono); letter-spacing: 0.04em; color: var(--mq); text-decoration: underline; text-decoration-color: rgba(180, 185, 201, 0.35); text-underline-offset: 3px; }
 #screen-menu .m-about:hover, #screen-menu .m-about:focus-visible { color: var(--mi); text-decoration-color: var(--mc); }
 #screen-menu .m-foot-links { display: flex; flex-wrap: wrap; gap: 0 14px; } #screen-menu .m-newdot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #ff6b4a; box-shadow: 0 0 8px rgba(255, 107, 74, 0.9); vertical-align: 1px; } #screen-menu .m-newdot[hidden] { display: none; }
@@ -3928,6 +3937,26 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .ma-t b { font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #screen-menu .ma-t small { font: 400 11px/1.3 var(--mmono); color: var(--mq); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #screen-menu .m-acct.is-ask .ma-t small { color: var(--mamb); }
+
+/* a shorter window: the rail closes up, so nothing in it is pushed out; shorter still, its status line goes */
+@media (min-width: 900px) and (max-height: 960px) { #screen-menu .m-rail .m-pill { min-height: 44px; } #screen-menu .m-rail .m-pills { gap: 2px; } }
+@media (min-width: 900px) and (max-height: 800px) {
+  #screen-menu .m-rail { padding: 12px; gap: 4px; }
+  #screen-menu .m-rail .m-daily { gap: 4px; padding: 8px 11px 9px; }
+  #screen-menu .m-daily .md-line { line-height: 1.33; }
+  #screen-menu .m-rail .m-pill { min-height: 36px; }
+  #screen-menu .m-rail .m-pills { gap: 0; }
+  #screen-menu .m-acct { min-height: 44px; margin-bottom: 4px; }
+  #screen-menu .m-rail-foot { line-height: 1.4; }
+  #screen-menu .m-foot-links { flex-wrap: nowrap; justify-content: space-between; gap: 0 6px; } /* (its two links on one row) */
+  #screen-menu .m-about { margin-top: 2px; padding: 4px 0; letter-spacing: -0.03em; }
+}
+@media (min-width: 900px) and (max-height: 710px) {
+  #screen-menu .m-rail-h, #screen-menu .m-rail-foot { display: none; }
+  #screen-menu .m-foot-links { margin-top: auto; }
+  #screen-menu .m-rail .m-daily { gap: 3px; padding: 6px 11px 7px; }
+  #screen-menu .m-rail .m-pill { min-height: 32px; }
+}
 
 /* the planet's marks (Planet background, Home only) */
 .m-marks { position: fixed; z-index: 1; pointer-events: none; }
@@ -3953,8 +3982,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-about { display: none; }
   #screen-menu .m-about-row { display: flex; }
   #screen-menu .m-rail-h, #screen-menu .m-rail-foot, #screen-menu .m-daily .md-when, #screen-menu .m-daily .md-line, #screen-menu .m-daily .md-best { display: none; }
-  #screen-menu .m-rail .m-daily { width: 44px; height: 44px; padding: 0; margin: 0 0 2px; align-items: center; justify-content: center; }
-  #screen-menu .m-rail .m-daily::after { display: none; }
+  #screen-menu .m-planets { width: 44px; margin: 0 0 2px; border: 0; background: none; display: flex; flex-direction: column; gap: 2px; }
+  #screen-menu .m-planets::after { display: none; }
+  #screen-menu .m-rail .m-daily { width: 44px; height: 44px; padding: 0; margin: 0; align-items: center; justify-content: center; border: 1px solid rgba(255, 196, 87, 0.5); background: rgba(255, 196, 87, 0.06); }
+  #screen-menu .m-rail .m-weekly { border-color: rgba(255, 107, 74, 0.55); background: rgba(255, 107, 74, 0.1); }
   #screen-menu .m-rail .m-pills { gap: 2px; }
   #screen-menu .m-rail .m-pill, #screen-menu .m-rail .m-daily { width: 44px; min-height: 44px; height: 44px; padding: 0; justify-content: center; align-items: center; }
   #screen-menu .m-rail .m-pill span, #screen-menu .m-daily .md-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -3963,6 +3994,14 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-acct { width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0 0 2px; justify-content: center; }
   #screen-menu .m-acct .ma-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .m-callout, .m-orbit .m-lead, .m-pin { display: none; }
+}
+/* a phone on its side: the column of icons a little closer, so all eight are on the screen */
+@media (max-width: 899px) and (max-height: 440px) {
+  #screen-menu .m-rail { top: calc(var(--safe-t) + 8px); padding: 5px 6px; gap: 1px; }
+  #screen-menu .m-rail .m-pill, #screen-menu .m-rail .m-daily { height: 40px; min-height: 40px; }
+  #screen-menu .m-acct { height: 40px; min-height: 40px; margin: 0; }
+  #screen-menu .m-planets { margin: 0; gap: 1px; }
+  #screen-menu .m-rail .m-pills { gap: 0; }
 }
 /* an upright screen (a phone): the planet across the top, the title under it, Play docked with the three choices under it */
 @media (max-aspect-ratio: 23/20) {
@@ -4044,19 +4083,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .seed-btns .btn:hover:not(:disabled) { border-color: rgba(255, 107, 74, 0.6); background: rgba(255, 107, 74, 0.08); }
 #screen-menu .pv-mods .pvm, #screen-menu .planets .pl { border-radius: 0; }
 #screen-menu .pvm-title { font: 600 11px/1.2 var(--mdisp); letter-spacing: 0.14em; }
-/* the Global War: the planet's own picture, its name, and whether the match is set for it */
-#screen-menu .m-gwar { position: relative; display: grid; grid-template-columns: 148px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 86px; padding: 6px 16px 6px 6px; border: 1px solid rgba(255, 107, 74, 0.45); border-radius: 0;
-  background: linear-gradient(90deg, rgba(255, 107, 74, 0.04), rgba(255, 107, 74, 0.13)), #0c1322; color: var(--mi); text-align: left; font: inherit; cursor: pointer; }
-#screen-menu .m-gwar:hover { border-color: var(--mc); background: linear-gradient(90deg, rgba(255, 107, 74, 0.08), rgba(255, 107, 74, 0.22)), #0c1322; }
-#screen-menu .m-gwar.on { border-color: var(--mc); box-shadow: inset 0 0 0 1px var(--mc), 0 0 22px rgba(255, 107, 74, 0.22); }
-#screen-menu .m-gwar canvas { width: 148px; height: 74px; display: block; }
-#screen-menu .gw-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-#screen-menu .gw-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
-#screen-menu .gw-name { font: 700 22px/1 var(--mdisp); letter-spacing: 0.1em; text-transform: uppercase; }
-#screen-menu .gw-tag { padding: 3px 7px; border: 1px solid rgba(255, 199, 120, 0.55); color: #ffc778; font: 600 10px/1 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; }
-#screen-menu .gw-sub { font-size: 13px; line-height: 1.35; color: var(--mq); }
-#screen-menu .gw-go { min-width: 84px; padding: 11px 12px; border: 1px solid rgba(255, 107, 74, 0.6); color: var(--mp); font: 600 12px/1 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; text-align: center; }
-#screen-menu .m-gwar.on .gw-go { background: var(--mc); border-color: var(--mc); color: #1c0d08; }
 /* the list: Match and Planet */
 #screen-menu .m-list { display: flex; flex-direction: column; gap: 0; padding: 12px 12px 8px; border-radius: 0; }
 #screen-menu .m-list > * { position: relative; z-index: 1; }
@@ -4137,32 +4163,23 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 @media (max-width: 1239px) {
   #screen-menu .m-body { grid-template-columns: minmax(240px, 34%) minmax(0, 1fr); }
   #screen-menu #m-sec-match { grid-column: 2; grid-row: 1; }
-  #screen-menu .m-gwar { grid-column: 2; grid-row: 1; }
-  #screen-menu #m-sec-match { grid-row: 2; }
-  #screen-menu #m-sec-planet { grid-column: 2; grid-row: 3; }
-  #screen-menu .m-adv { grid-column: 2; grid-row: 4; }
-  #screen-menu .m-planet { grid-row: 1 / span 4; }
+  #screen-menu #m-sec-planet { grid-column: 2; grid-row: 2; }
+  #screen-menu .m-adv { grid-column: 2; grid-row: 3; }
+  #screen-menu .m-planet { grid-row: 1 / span 3; }
 }
 /* A desktop: everything in Match and Planet, and Start, in view without scrolling (1280x720 up). The preview and its
    scan on the left, Match in the middle, Planet on the right with Advanced under it (folded at first, unless the screen
    is big enough to hold it open, its Rules and Challenge side by side). */
 @media (min-width: 1240px) and (min-height: 600px) {
-  #screen-menu .m-body { grid-template-columns: minmax(260px, 400px) minmax(320px, 400px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 12px 20px; }
-  #screen-menu .m-planet { grid-column: 1; grid-row: 1 / span 3; gap: 10px; }
-  #screen-menu .m-gwar { grid-column: 3; grid-row: 1; }
+  #screen-menu .m-body { grid-template-columns: minmax(260px, 400px) minmax(320px, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px 20px; }
+  #screen-menu .m-planet { grid-column: 1; grid-row: 1 / span 2; gap: 10px; }
   #screen-menu .m-planet .pv { height: clamp(180px, 36vh, 400px); }
-  #screen-menu #m-sec-match { grid-column: 2; grid-row: 1 / span 3; }
-  #screen-menu #m-sec-planet { grid-column: 3; grid-row: 2; }
-  #screen-menu .m-adv { grid-column: 3; grid-row: 3; }
+  #screen-menu #m-sec-match { grid-column: 2; grid-row: 1 / span 2; }
+  #screen-menu #m-sec-planet { grid-column: 3; grid-row: 1; }
+  #screen-menu .m-adv { grid-column: 3; grid-row: 2; }
 }
 @media (min-width: 1240px) and (max-width: 1599px) and (min-height: 600px) {
   #screen-menu .m-body { grid-template-columns: minmax(240px, 340px) minmax(320px, 380px) minmax(0, 1fr); }
-  #screen-menu .m-gwar { grid-template-columns: 136px minmax(0, 1fr); gap: 14px; padding-right: 10px; }
-  #screen-menu .m-gwar canvas { width: 136px; height: 68px; }
-  #screen-menu .m-gwar .gw-go { display: none; }
-  #screen-menu .gw-name { font-size: 19px; }
-  #screen-menu .gw-tag { padding: 3px 5px; letter-spacing: 0.08em; }
-  #screen-menu .gw-sub { font-size: 12.5px; }
   #screen-menu #m-sec-planet :is(.m-prow, .m-pick) { grid-template-columns: 92px minmax(0, 1fr) 16px; }
   #screen-menu #m-sec-planet .m-pickrow .m-pick { grid-template-columns: 92px 30px minmax(0, 1fr) 16px; }
 }
@@ -4184,10 +4201,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .seed { font-size: 18px; }
   #screen-menu .seed-row { grid-template-columns: 1fr; gap: 6px; }
   #screen-menu .m-list, #screen-menu .m-adv { width: 100%; }
-  #screen-menu .m-gwar { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding-right: 10px; }
-  #screen-menu .m-gwar canvas { width: 96px; height: 48px; }
-  #screen-menu .m-gwar .gw-go { display: none; }
-  #screen-menu .gw-name { font-size: 18px; }
   #screen-menu .m-prow, #screen-menu .m-pickrow .m-pick { grid-template-columns: 104px minmax(0, 1fr) 16px; }
   #screen-menu .m-pickrow .m-pick { grid-template-columns: 104px 28px minmax(0, 1fr) 16px; }
   #screen-menu .m-swrow { grid-template-columns: 104px minmax(0, 1fr); }
@@ -4231,6 +4244,18 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .m-pop .m-chips button { min-height: 44px; border-radius: 0; padding: 0 12px; text-align: left; border: 1px solid rgba(180, 185, 201, 0.3); background: transparent; color: var(--mq); font: 600 13px/1.2 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; }
 .m-pop .m-chips button.on { color: var(--mi); border-color: var(--mc); background: rgba(255, 107, 74, 0.12); box-shadow: inset 0 -2px 0 var(--mc); }
 .m-pop .m-chips button.peek { border-style: dashed; color: var(--mi); }
+/* the Global War's landing sites: the planet, the pairs two by two under Random, and the end you take in a row */
+.m-pop .m-starts { display: flex; flex-direction: column; gap: 10px; }
+.m-pop #m-start-map { display: block; width: clamp(260px, calc((80vh - 376px) * 2), 100%); margin: 0 auto; box-sizing: border-box; aspect-ratio: 2 / 1; border: 1px solid rgba(180, 185, 201, 0.25); }
+.m-pop #m-start-list { display: grid; grid-template-columns: 1fr 1fr; }
+.m-pop #m-start-list button:first-child { grid-column: 1 / -1; }
+.m-pop #m-start-list button:nth-last-child(2) { border-bottom: 0; }
+.m-pop .m-endrow { display: flex; flex-direction: column; gap: 6px; }
+.m-pop .m-endrow[hidden] { display: none; }
+.m-pop .m-endrow .m-rl { font: 600 11px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); }
+.m-pop #m-end { flex-direction: row; }
+.m-pop #m-end button { flex: 1; min-width: 0; border-bottom: 0; border-right: 1px solid rgba(180, 185, 201, 0.14); padding: 0 10px; gap: 9px; }
+.m-pop #m-end button:last-child { border-right: 0; }
 .m-pop #m-seats-row { display: flex; flex-direction: column; gap: 6px; }
 .m-pop #m-seats-row[hidden] { display: none; }
 .m-pop #m-seats-row .m-rl { font: 600 11px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); }

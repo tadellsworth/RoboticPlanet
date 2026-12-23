@@ -1576,7 +1576,7 @@ function faunaAirDraw(ctx, ox, oy, z) {
   skyFaunaBack();
   ctx.globalAlpha = 1;
   // The night's lights: glows, eyes, moths round the lamps.
-  if (SKY.mixed) { const L = F.L; skyEach(ctx, ox, oy, z, viewToWorld(0, 0), viewToWorld(R.w, R.h), () => { F.L = TOD.state.lights; if (F.L > 0.2) faunaGlows(ctx, ox, oy, z); }, 3); F.L = L; }
+  if (SKY.mixed) { if (SKY.pools > 0.01) faunaGlows(ctx, ox, oy, z); } // (each by the light where it is)
   else if (F.L > 0.2 || F.life.glows && F.life.glows.includes('glowworm')) faunaGlows(ctx, ox, oy, z);
   ctx.restore();
 }
@@ -1616,13 +1616,13 @@ function faunaDot(ctx, x, y, r, color, a) {
 
 /** The night's glows: fireflies, eyes in the grass, glow-worms on the cavern walls; owls' eyes; moths round the lights. */
 function faunaGlows(ctx, ox, oy, z) {
-  const F = FAUNA, t = F.t, M = F.mur, L = F.L;
+  const F = FAUNA, t = F.t, M = F.mur, mix = SKY.mixed, all = mix ? 1 : F.L, at = (x, y) => (mix ? skyStateAt(x, y).lights : all); // (how dark it is there)
   ctx.globalCompositeOperation = 'lighter';
   // The alligators' eyes shine orange, on the bank and on the water.
-  if (L > 0.45 && z >= 14) for (const a of F.list) {
+  if (all > 0.45 && z >= 14) for (const a of F.list) {
     if (!a.K.swims || a.done || a.vis <= 0) continue;
     for (const m of a.m) {
-      const on = clamp((L - 0.45) / 0.4, 0, 1) * clamp(a.vis, 0, 1) * (m.sw ? 1 - m.sw.dive : 1) * (m.fade ?? 1) * (Math.sin(t * 0.7 + m.dry * 9) > -0.97 ? 1 : 0);
+      const on = clamp((at(m.x, m.y) - 0.45) / 0.4, 0, 1) * clamp(a.vis, 0, 1) * (m.sw ? 1 - m.sw.dive : 1) * (m.fade ?? 1) * (Math.sin(t * 0.7 + m.dry * 9) > -0.97 ? 1 : 0);
       if (on <= 0) continue;
       const s = a.K.size * z, c = Math.cos(m.f), n = Math.sin(m.f), r = Math.max(1.6, s * 0.075);
       for (const side of [-0.05, 0.05]) faunaDot(ctx, ox + m.x * z + (c * 0.468 - n * side) * s, oy + m.y * z + (n * 0.468 + c * side) * s, r, FAUNA_GLOW.gator, 0.85 * on);
@@ -1638,7 +1638,7 @@ function faunaGlows(ctx, ox, oy, z) {
         if (z < 10) continue;
         const most = 0.42 * F.k, lull = M.lull ? (NIGHT_FROM - dayClock(localT(R.cam.x, R.cam.y))) / 60 : 1;
         for (const w of faunaWorms(c)) {
-          if (w.h > most) continue;
+          if (w.h > most || (mix && !(at(w.x, w.y) > 0.2))) continue;
           const fade = M.lull ? clamp((lull - w.h * 0.8) * 5, 0, 1) : 1;
           if (fade <= 0) continue;
           const x = ox + w.x * z, y = oy + w.y * z;
@@ -1648,8 +1648,8 @@ function faunaGlows(ctx, ox, oy, z) {
         }
         continue;
       }
-      if (L < 0.45) continue;
-      const night = clamp((L - 0.45) / 0.4, 0, 1);
+      if (all < 0.45) continue;
+      const dark = (x, y) => clamp((at(x, y) - 0.45) / 0.4, 0, 1);
       if (!faunaQuiet(c)) continue;
       if (g === 'firefly') {
         if (F.rain > 0.3) continue;
@@ -1659,7 +1659,8 @@ function faunaGlows(ctx, ox, oy, z) {
           const wx = fl.x + Math.sin(t * (0.3 + 0.2 * fl.h) + fl.k) * 0.6, wy = fl.y + Math.cos(t * (0.25 + 0.2 * fl.h) + fl.k * 2) * 0.5;
           const blink = Math.max(0, Math.sin(t * (1.1 + fl.h * 1.5) + fl.h * 30));
           if (blink < 0.3 || hidden(wx, wy)) continue;
-          faunaDot(ctx, ox + wx * z, oy + wy * z - z * 0.2, Math.max(3, z * 0.13), FAUNA_GLOW.firefly, 0.9 * blink * night);
+          const night = dark(wx, wy);
+          if (night > 0) faunaDot(ctx, ox + wx * z, oy + wy * z - z * 0.2, Math.max(3, z * 0.13), FAUNA_GLOW.firefly, 0.9 * blink * night);
         }
       } else if (g === 'eyes') {
         // Eyes in the grass: a pair here and there, catching the light, blinking, gone and somewhere else.
@@ -1672,7 +1673,8 @@ function faunaGlows(ctx, ox, oy, z) {
           const on = Math.min(1, ph * 6, (1 - ph) * 4) * (Math.sin(t * 9 + k) > -0.85 ? 1 : 0);
           const ex = (tt % S.W) + 0.5 + (h - 0.5) * 0.6, ey = ((tt / S.W) | 0) + 0.5 + (hash2(tt, slot, 96) - 0.5) * 0.6;
           if (on <= 0 || hidden(ex, ey)) continue;
-          const x = ox + ex * z, y = oy + ey * z, gap = z * 0.045, r = Math.max(2.4, z * 0.075);
+          const night = dark(ex, ey), x = ox + ex * z, y = oy + ey * z, gap = z * 0.045, r = Math.max(2.4, z * 0.075);
+          if (!(night > 0)) continue;
           faunaDot(ctx, x - gap, y, r, FAUNA_GLOW.eyes, 0.9 * on * night); faunaDot(ctx, x + gap, y, r, FAUNA_GLOW.eyes, 0.9 * on * night);
         }
       }
@@ -1682,7 +1684,8 @@ function faunaGlows(ctx, ox, oy, z) {
   for (const a of F.list) {
     if (a.done || a.vis <= 0) continue;
     const K = a.K;
-    if (K.eyes && L > 0.4) for (const m of a.m) {
+    if (K.eyes && all > 0.4) for (const m of a.m) {
+      if (mix && !(at(m.x, m.y) > 0.4)) continue;
       if (m.fly || Math.sin(F.t * 0.9 + m.ph * 7) < -0.95) continue; // (a blink now and then)
       // (in the face of FAUNA_DRAW.owl, turning as it looks round)
       const { offset, half } = owlFace(m);
@@ -1692,6 +1695,7 @@ function faunaGlows(ctx, ox, oy, z) {
     }
     if (K.glow) {
       for (const m of a.m) {
+        if (mix && !(at(m.x, m.y) > 0.2)) continue;
         const x = ox + m.x * z, y = oy + m.y * z;
         const pulse = 0.6 + 0.4 * Math.sin(m.ph * 0.5 + F.t * 5);
         faunaDot(ctx, x, y, z * 0.16, K.glow, pulse * a.vis);
@@ -1700,9 +1704,10 @@ function faunaGlows(ctx, ox, oy, z) {
   }
   // Moths (or the biome's own) round the colony's lights.
   const kind = F.life.light, col = FAUNA_GLOW[kind];
-  if (kind && L > 0.3 && z >= 12 && gfxStep() !== 'saver' && !(onTouch() && Math.min(R.w, R.h) < 600)) {
-    const on = clamp((L - 0.3) / 0.4, 0, 1);
+  if (kind && all > 0.3 && z >= 12 && gfxStep() !== 'saver' && !(onTouch() && Math.min(R.w, R.h) < 600)) {
     for (const l of F.lights) {
+      const on = clamp((at(l.x, l.y) - 0.3) / 0.4, 0, 1);
+      if (!(on > 0)) continue;
       let sc = F.scatter.get(l.key);
       // (a pack of the Murmur coming near: they scatter, and keep away a while)
       if ((sc === undefined || F.t - sc > 25) && M.on && M.night && faunaNearest(M.packs, l.x, l.y, 6)) F.scatter.set(l.key, sc = F.t);

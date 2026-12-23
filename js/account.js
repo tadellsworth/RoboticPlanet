@@ -12,7 +12,7 @@
  * What syncs (ACCT_ITEMS), each item by its own rule when two devices both changed it since they last synced:
  * - settings ('set'): the newer change wins (the time this device first saw its change, against the account's);
  * - progress ('merge'): merged, nothing lost: missions finished at each level (either), records (the faster time,
- *   the higher count), achievements (all of them), saved planets, blueprints, Daily Planet results, logs found,
+ *   the higher count), achievements (all of them), saved planets, blueprints, Daily and Weekly Planet results, logs found,
  *   lifetime stats (js/stats.js: each device's own counts, so a device's games count once however often it merges);
  * - saves ('save'): the five save slots and the Autosave (Continue), each with its line (map, mode, time played, when
  *   saved), gzipped. Never overwritten silently: if both devices changed the same one, the player picks which to keep
@@ -78,6 +78,13 @@ function acctDeep(a, b, low) {
   return a;
 }
 
+/** The Daily and the Weekly Planet's results, by day or week: the more tries and wins, and the faster of two best times. */
+function acctPlanets(a, b) {
+  const o = acctDeep(a, b);
+  if (a && b) for (const k of Object.keys(o)) if (a[k] && b[k] && typeof a[k].best === 'number' && typeof b[k].best === 'number') o[k].best = Math.min(a[k].best, b[k].best);
+  return o;
+}
+
 /** Two lists of things with a name (id) joined: this device's first, then the others'; `keep` picks between two. */
 function acctUnion(a, b, id, keep, max) {
   const out = [], at = new Map();
@@ -95,7 +102,8 @@ const ACCT_MERGE = {
   'terrafall.records': (a, b) => acctDeep(a, b),
   'terrafall.achievements': (a, b) => acctDeep(a, b, true),
   'terrafall.hordeBest': (a, b) => acctDeep(a, b),
-  'terrafall.daily': (a, b) => acctDeep(a, b),
+  'terrafall.daily': (a, b) => acctPlanets(a, b),
+  'terrafall.weekly': (a, b) => acctPlanets(a, b),
   'terrafall.logs': (a, b) => acctDeep(a, b),
   'terrafall.games': (a, b) => acctUnion(a, b, (g) => g.k, (x, y) => ((y.t || 0) > (x.t || 0) ? y : x)).sort((x, y) => (y.born || 0) - (x.born || 0)).slice(0, 12),
   'terrafall.planets': (a, b) => acctUnion(a, b, (p) => [p.seed, p.shape, p.size, p.rough, p.rich, p.biome, p.biome2, p.players].join(':')).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 40),
