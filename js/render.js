@@ -10471,7 +10471,8 @@ function render(dtReal) {
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
-  if (!R.terrOff) { if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); } ctx.drawImage(R.terr, ox, oy, S.W * z, mapRows() * z); if (ug) ctx.restore(); }
+  if (!R.terrOff && ug && dlAll(oy, z)) dlLand(ctx, ox, oy, z, v0, v1); // (js/deep-look.js)
+  else if (!R.terrOff) { if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); } ctx.drawImage(R.terr, ox, oy, S.W * z, mapRows() * z); if (ug) ctx.restore(); }
   drawPipes(ctx, ox, oy, z, inView); // (graded with the ground at dusk and night)
   if (S.tun) drawTunnels(ctx, ox, oy, z); // the Murmur's tunnels (graded with the ground too)
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, false); // (and a Sapper's fresh ridge, where the colony can see it)

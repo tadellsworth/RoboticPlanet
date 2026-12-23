@@ -371,12 +371,12 @@ function ugLamps(v0, v1) {
 function ugKnownAt(i, j) { const c = ugCaveAt(j * S.W + i); return !!c && ugView(c) >= 3; }
 /** Grade the ground below: the dim of the cave, and every lamp's light on it as far as the walls let it. */
 function ugLight(ctx, ox, oy, z, v0, v1) {
-  const L = ugLook(), k = Math.min(1, R.dpr * 0.5), B = R.ugLB || (R.ugLB = document.createElement('canvas')), w = Math.ceil(R.w * k), h = Math.ceil(R.h * k);
+  const L = ugLook(), k = Math.min(1, R.dpr * 0.5) * dlFine(v0, z), B = R.ugLB || (R.ugLB = document.createElement('canvas')), w = Math.ceil(R.w * k), h = Math.ceil(R.h * k);
   if (B.width !== w || B.height !== h) { B.width = w; B.height = h; }
   const b = B.getContext('2d'), rgb = (c, m) => `rgb(${c.map((v) => Math.round(clamp(v * m, 0, 1) * 255)).join(',')})`;
-  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(0, 0, w, h);
+  const low = dlTop() || 1e9; b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; if (v0.y < low) { b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(0, 0, w, h); }
   b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
-  const lamps = ugLamps(v0, v1), low = dlTop() || 1e9;
+  const lamps = ugLamps(v0, v1);
   if (v0.y >= low) { dlLight(b, k, ox, oy, z, v0, v1, lamps); ugLay(ctx, B, w, h, k); return; } // (nothing but the deep cavern in view)
   const V = ugShapes();
   if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });

@@ -2239,9 +2239,10 @@ first lines say).
 
 **Drawn in code**, a piece of 8 x 8 tiles at a time over several frames (`dlWork`): the floor's outlines from the tile grid, the far
 walls and the chasms' depths, the roots themselves (each a bundle of fibres with its own light and shadow), the lakes and their shores.
-The haze along the roots is painted in too. Drawn every frame: the light (a layer the picture is multiplied by, half size, laid from one
+The haze along the roots is painted in too. Drawn every frame: the light (a layer the picture is multiplied by, half size or less, laid from one
 ready-made picture of the whole cavern), the light running down the roots, the Crystal's reflections, the ripples, the dust, the outermost
-roots at the mound's foot, which stir. Standing pieces are drawn from copies shrunk once to about the size they show at (`DK.fit`). When the hum stops every root goes dark but the
+roots at the mound's foot, which stir. Standing pieces are drawn from copies shrunk once to about the size they show at and cut to what is in
+them (`DK.fit`: a sheet's empty border costs nothing), and a pillar with its light and glow already in it (`DK.shaft`). When the hum stops every root goes dark but the
 one they come along. `node tools/deep-scene.js out` photographs all of it in a running game (its first lines say how).
 
 ### Batch 73: the caves under the map, three looks (installed)

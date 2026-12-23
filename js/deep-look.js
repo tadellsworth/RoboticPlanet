@@ -288,11 +288,31 @@ const DK = {
   both(n, col, k) { const K = n + ' with its glow', z = DK.dims || (DK.dims = {}); if (z[K]) return z[K]; const i = col ? DK.dimmed(n, col) : DL.art(n), g = DL.art(n + '-glow'); if (!i || !g) return null; const c = DK.canvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'lighter'; x.globalAlpha = k; x.drawImage(g, 0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(i, 0, 0); return (z[K] = c); }, // (a glow's picture is black where it adds nothing, not clear: cut to the thing itself)
   /** Picture i made ready to be drawn px pixels wide: itself shrunk well, once, in steps of a third, so that no frame has to shrink a big picture again (that is what costs). */
   fit(i, px) {
-    const T = DK.fits || (DK.fits = new WeakMap()); let m = T.get(i); if (!m) T.set(i, (m = []));
+    const T = DK.fits || (DK.fits = new WeakMap()); let m = T.get(i); if (!m) T.set(i, (m = { box: DK.box(i) }));
     const k = clamp(Math.floor(Math.log2(i.width / Math.max(px, 8)) * 2.4), 0, 16); if (m[k]) return m[k];
-    const w = Math.max(4, Math.round(i.width * 2 ** (-k / 2.4))), c = DK.canvas(w, Math.max(4, Math.round((w * i.height) / i.width))), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return (m[k] = c);
+    const w = Math.max(4, Math.round(i.width * 2 ** (-k / 2.4))), h = Math.max(4, Math.round((w * i.height) / i.width)), B = m.box, x0 = Math.floor(B[0] * w), y0 = Math.floor(B[1] * h), x1 = Math.min(w, Math.ceil(B[2] * w)), y1 = Math.min(h, Math.ceil(B[3] * h));
+    const c = DK.canvas(x1 - x0, y1 - y0), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, -x0, -y0, w, h); return (m[k] = { c, x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h, W: w, H: h });
   },
-  put(ctx, i, x, y, w, ax, ay) { if (!i) return; const h = (w * i.height) / i.width, m = ctx.getTransform(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(DK.fit(i, w * Math.hypot(m.a, m.b)), x - w * ax, y - h * ay, w, h); },
+  /** The part of picture i with anything in it, in fractions of its size, a little to spare: a pillar's sheet is half empty, the mound's two thirds. (A glow's sheet is black where it adds nothing.) */
+  box(i) {
+    try {
+      const w = Math.min(160, i.width), h = Math.max(1, Math.round((w * i.height) / i.width)), c = DK.canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data, solid = d[3] > 250 && d[w * 4 - 1] > 250 && d[d.length - 1] > 250; let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let q = 0; q < d.length; q += 4) if (solid ? d[q] + d[q + 1] + d[q + 2] > 2 : d[q + 3] > 1) { const a = (q / 4) % w, b = Math.floor(q / 4 / w); if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; }
+      return x1 < x0 ? [0, 0, 1, 1] : [Math.max(0, x0 - 2) / w, Math.max(0, y0 - 2) / h, Math.min(w, x1 + 3) / w, Math.min(h, y1 + 3) / h];
+    } catch (e) { return [0, 0, 1, 1]; } // (a page opened from a file may not look into its own pictures: all of it, then)
+  },
+  put(ctx, i, x, y, w, ax, ay) { if (!i) return; const h = (w * i.height) / i.width, m = ctx.getTransform(), F = DK.fit(i, w * Math.hypot(m.a, m.b)); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(F.c, x - w * ax + F.x * w, y - h * ay + F.y * h, F.w * w, F.h * h); },
+  /** Pillar n as lit as a (0 to 1), its glow at g, w tiles wide with its foot `ay` down it on (x, y): put together once for each of a dozen steps of light, at the size it is seen, so one picture is laid down for three. */
+  shaft(ctx, n, a, g, x, y, w, ay) {
+    const i = DL.art(n); if (!i) return; const m = ctx.getTransform(), F = DK.fit(i, w * Math.hypot(m.a, m.b)), k = Math.round(a * 12), q = Math.round(g * 5), T = DK.lits || (DK.lits = new Map()), K = [n, k, q, F.W].join(); let c = T.get(K);
+    if (!c) {
+      if (T.size > 160) { for (const o of T.values()) o.width = 0; T.clear(); }
+      c = DK.canvas(F.c.width, F.c.height); T.set(K, c); const t = c.getContext('2d'), G = DL.art(n + '-glow'), lay = (o) => t.drawImage(o, -F.x * F.W, -F.y * F.H, F.W, F.H); t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high';
+      if (k < 12) lay(DK.dimmed(n, '#5c5284')); t.globalAlpha = k / 12; lay(i); if (G) { t.globalCompositeOperation = 'lighter'; t.globalAlpha = q / 5; lay(G); t.globalCompositeOperation = 'destination-in'; t.globalAlpha = 1; lay(i); }
+    }
+    const h = (w * i.height) / i.width; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(c, x - w * 0.5 + F.x * w, y - h * ay + F.y * h, F.w * w, F.h * h);
+  },
 };
 
 const DEEP_LOOK = {
@@ -396,8 +416,11 @@ const DEEP_LOOK = {
   /** The Bloom's light (one picture of the whole cavern), then the lamps and headlights. */
   light(b, D, v, lamps, beams) {
     const L = UG_LOOKS.deep, h = v.hush;
-    b.fillStyle = DL.rgb(L.rockAmb); b.fillRect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2); DK.whole(b, h < 0.01 ? DK.fullM : DK.baseM, D);
-    if (h < 0.01) { b.globalAlpha = 1 - v.breath; b.fillStyle = DL.rgb(L.amb); b.fillRect(v.x0 - 1, v.y0 - 1, v.x1 - v.x0 + 2, v.y1 - v.y0 + 2); } // (its breath: a little back toward the dim)
+    const X = v.x0 - 1, Y = v.y0 - 1, W = v.x1 - v.x0 + 2, H = v.y1 - v.y0 + 2, M = DK.M;
+    if (h < 0.01) { // (it breathes: a little of the plain dim shows through it)
+      b.fillStyle = DL.rgb(L.amb); b.fillRect(X, Y, W, H); b.globalAlpha = v.breath; DK.whole(b, DK.fullM, D);
+      if (v.x0 < -M || v.y0 < -M || v.x1 > D.w + M || v.y1 > D.h + M) { b.fillStyle = DL.rgb(L.rockAmb); b.beginPath(); b.rect(X, Y, W, H); b.rect(-M, -M, D.w + 2 * M, D.h + 2 * M); b.fill('evenodd'); }
+    } else { b.fillStyle = DL.rgb(L.rockAmb); b.fillRect(X, Y, W, H); DK.whole(b, DK.baseM, D); }
     b.globalCompositeOperation = 'screen';
     if (h >= 0.01) { // (the silence before they come: the roots go dark, but for the one they come along)
       b.globalAlpha = 1 - 0.55 * h; DK.whole(b, DK.lm0, D); if (h < 0.99) { b.globalAlpha = v.breath * (1 - h); DK.whole(b, DK.lmR, D); }
@@ -406,12 +429,17 @@ const DEEP_LOOK = {
     b.globalAlpha = 1;
     for (const l of lamps) DL.pool(b, l);
     for (const q of beams) DL.cone(b, q, 5.5, 0.34, [1, 0.95, 0.84], 0.8);
-    DK.pulses(D, v, (x, y, w, k) => { b.globalAlpha = Math.min(1, 1.2 * k); b.drawImage(DK.spot, x - 1.5, y - 1.5, 3, 3); }, 3); b.globalAlpha = 1;
+    DK.pulses(D, v, (x, y, w, k) => { if (k < 0.12) return; b.globalAlpha = Math.min(1, 1.2 * k); b.drawImage(DK.spot, x - 1.5, y - 1.5, 3, 3); }, 3); b.globalAlpha = 1;
     b.globalCompositeOperation = 'source-over';
-    if (lamps.length || beams.length) { // (lamps never lie on top of the rock: it is laid over their light, where there is any)
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [q, r] of [...lamps.map((l) => [l, l.r]), ...beams.map((l) => [l, 5.6])]) { x0 = Math.min(x0, q.x - r); y0 = Math.min(y0, q.y - r); x1 = Math.max(x1, q.x + r); y1 = Math.max(y1, q.y + r); }
-      b.save(); b.beginPath(); b.rect(x0, y0, x1 - x0, y1 - y0); b.clip(); DK.whole(b, DK.topM, D); b.restore();
+    // (lamps never lie on top of the rock: it is laid over their light again, wherever one reaches rock)
+    b.imageSmoothingEnabled = true; const T = D.byRock || (D.byRock = new Map()), box = [], k = DK.topM.width / (D.w + 2 * M);
+    for (const [q, r] of [...lamps.map((l) => [l, l.r]), ...beams.map((l) => [l, 5.6])]) {
+      const x0 = Math.floor(q.x - r), y0 = Math.floor(q.y - r), x1 = Math.ceil(q.x + r), y1 = Math.ceil(q.y + r), K = [x0, y0, x1, y1].join(); let on = T.get(K);
+      if (on === undefined) { if (T.size > 4000) T.clear(); on = false; for (let y = y0; y < y1 + 3 && !on; y++) for (let x = x0; x < x1 && !on; x++) on = D.at(x, y) === '#'; T.set(K, on); } // (the rock's top stands up to three tiles up the screen from its foot)
+      if (on) box.push([Math.max(x0, Math.floor(v.x0) - 1, -M), Math.max(y0, Math.floor(v.y0) - 1, -M), Math.min(x1, Math.ceil(v.x1) + 1, D.w + M), Math.min(y1, Math.ceil(v.y1) + 1, D.h + M)]);
     }
+    for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const a = box[i], c = box[j]; if (a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3]) { box[i] = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]; box.splice(j, 1); i = -1; break; } } // (each spot once)
+    for (const [x0, y0, x1, y1] of box) if (x1 > x0 && y1 > y0) b.drawImage(DK.topM, (x0 + M) * k, (y0 + M) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
   },
 
   /** After the light: what shines by itself, added on the floor: a breath of haze along the veins, and the charge running down them to the mound. */
@@ -423,21 +451,21 @@ const DEEP_LOOK = {
       ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(u.halo, c.x - u.w / 2, c.y + 0.12 - u.h / 2, u.w, u.h); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(u.shade, c.x - u.w / 2, c.y + 0.12 - u.h / 2, u.w, u.h);
     }
     ctx.globalCompositeOperation = 'lighter';
-    const few = v.px < 44; DK.pulses(D, v, (x, y, w, k) => { const r = 0.34 + w * 1.5; ctx.globalAlpha = Math.min(1, (few ? 1.55 : 0.85) * k); ctx.drawImage(DK.spot, x - r, y - r, 2 * r, 2 * r); }, few ? 2 : 1);
+    const few = v.px < 44; DK.pulses(D, v, (x, y, w, k) => { if (k < 0.045) return; const r = 0.34 + w * 1.5; ctx.globalAlpha = Math.min(1, (few ? 1.55 : 0.85) * k); ctx.drawImage(DK.spot, x - r, y - r, 2 * r, 2 * r); }, few ? 2 : 1);
   },
 
   /** On the floor, before the light: the mound's outermost roots, that stir. */
   stir(ctx, D, v) {
     const I = DK.strip(), S0 = 1 / (I.height / 2); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
     // (each a strip of fibrous root bent along its line, piece by piece, a soft shadow of the same shape under it; the light falls on it with the rest of the floor)
-    const by = v.px < 44 ? 2 : 1, lay = (q, y0, dy, m, a) => { const P = q.p, n = P.length - 1; ctx.globalAlpha = a; for (let k = 0; k < n; k += by) { const A = P[k], B = P[Math.min(n, k + by)], dx = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(dx, ey) || 1e-6, w = A[2] * m, c = dx / l, s = ey / l, h = w * q.up; ctx.save(); ctx.transform(c, s, -s * h * S0, c * h * S0, A[0], A[1] + dy); ctx.drawImage(I, (k * 13 + q.n * 37) % (I.width - 16), y0, 14, I.height / 2, 0, -I.height / 4, l * 1.25, I.height / 2); ctx.restore(); } };
-    DK.tendrils(D, v, (q) => { if (q.x1 < v.x0 || q.x0 > v.x1 || q.y1 < v.y0 || q.y0 > v.y1) return; lay(q, I.height / 2, 0.10, 2.1, 0.75); lay(q, 0, 0, 1.25, 1); }); ctx.globalAlpha = 1;
+    const lay = (q, y0, dy, m, a, by) => { const P = q.p, n = P.length - 1; ctx.globalAlpha = a; for (let k = 0; k < n; k += by) { const A = P[k], B = P[Math.min(n, k + by)], dx = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(dx, ey) || 1e-6, w = A[2] * m, c = dx / l, s = ey / l, h = w * q.up; ctx.save(); ctx.transform(c, s, -s * h * S0, c * h * S0, A[0], A[1] + dy); ctx.drawImage(I, (k * 13 + q.n * 37) % (I.width - 16), y0, 14, I.height / 2, 0, -I.height / 4, l * 1.25, I.height / 2); ctx.restore(); } };
+    DK.tendrils(D, v, (q) => { if (q.x1 < v.x0 || q.x0 > v.x1 || q.y1 < v.y0 || q.y0 > v.y1) return; const few = v.px < 44; lay(q, I.height / 2, 0.10, 2.1, 0.75, few ? 4 : 1); lay(q, 0, 0, 1.25, 1, few ? 2 : 1); }); ctx.globalAlpha = 1;
   },
 
   /** After the light: a lake's still black water: what hangs over it mirrored in it, and headlights on it. */
   shine(ctx, D, l, v, beams) {
-    const M = DK.mirror(D, l), h = Math.max(3, Math.round(0.13 * v.px)) / v.px; if (M) { ctx.imageSmoothingEnabled = true; const k = M.height / (l.y1 - l.y0 + 2);
-      for (let y = Math.max(l.y0 - 1, Math.floor(v.y0 / h) * h); y < Math.min(l.y1 + 1, v.y1); y += h) { if (!l.lit[Math.floor(y) - l.y0 + 1]) continue; const o = 0.034 * Math.sin(y * 3.1 + v.t * 0.9) + 0.014 * Math.sin(y * 7.7 - v.t * 1.3); ctx.globalAlpha = 0.86 + 0.14 * Math.sin(y * 5.3 + v.t * 0.6); ctx.drawImage(M, 0, (y - l.y0 + 1) * k, M.width, h * k, l.x0 - 1 + o, y, l.x1 - l.x0 + 2, h); } ctx.globalAlpha = 1; }
+    const M = DK.mirror(D, l), wide = l.x1 - l.x0 + 2, mx = l.mx ? Math.max(0, l.mx[0] - l.x0 + 1) : 0, mw = l.mx ? Math.min(wide, l.mx[1] - l.x0 + 1) - mx : wide, kx = M ? M.width / wide : 1, h = Math.max(3, Math.round((v.px < 44 ? 0.17 : 0.13) * v.px)) / v.px; if (M) { ctx.imageSmoothingEnabled = true; const k = M.height / (l.y1 - l.y0 + 2);
+      for (let y = Math.max(l.y0 - 1, Math.floor(v.y0 / h) * h); y < Math.min(l.y1 + 1, v.y1); y += h) { if (!l.lit[Math.floor(y) - l.y0 + 1]) continue; const o = 0.034 * Math.sin(y * 3.1 + v.t * 0.9) + 0.014 * Math.sin(y * 7.7 - v.t * 1.3); ctx.globalAlpha = 0.86 + 0.14 * Math.sin(y * 5.3 + v.t * 0.6); ctx.drawImage(M, mx * kx, (y - l.y0 + 1) * k, mw * kx, h * k, l.x0 - 1 + mx + o, y, mw, h); } ctx.globalAlpha = 1; }
     const near = beams.filter((q) => Math.hypot(q.x - l.cx, q.y - l.cy) < 14); if (!near.length) return;
     ctx.save(); ctx.clip(D.floor.path, 'evenodd'); ctx.clip(DK.shore(l).wet); for (const q of near) DL.cone(ctx, q, 7, 0.26, [0.72, 0.74, 1], 0.17); ctx.restore();
   },
@@ -448,6 +476,7 @@ const DEEP_LOOK = {
   /** A pillar: a round shaft of worn stone with a groove wound round it, going up out of the light. It is solid all the way: it blackens before it ends. */
   pillar(ctx, D, p, v, f) {
     const n = 'pillar-' + DK.which(p), w = 3.2 * (p.r / 0.62), l = DL.lightAt(p.x, p.y + 0.6), a = clamp((l[0] + l[1] + l[2]) / 3 - 0.38, 0, 1) * 1.2 + 0.55 * DK.at(p.x, p.y + 0.9) * v.dimmed + 0.36, ay = 4.8 / 5.8, cut = [0.62, 0.76]; // (3.2 x 5.8 tiles; its foot 4.8 down)
+    if (f > 0.995 && v.px < 72) { DK.shaft(ctx, n, clamp(a, 0, 1), 0.8 * v.dimmed, p.x, p.y, w, ay); return; } // (nearer, its glow breathes)
     if (a < 0.97) DL.tall(ctx, DK.dimmed(n, '#5c5284'), p.x, p.y, w, 0.5, ay, f, cut); ctx.globalAlpha = clamp(a, 0, 1); DL.tall(ctx, DL.art(n), p.x, p.y, w, 0.5, ay, f, cut);
     if (DL.art(n + '-glow')) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.8 + 0.12 * Math.sin(v.p * 0.7 + p.x)) * v.dimmed; DL.tall(ctx, DL.art(n + '-glow'), p.x, p.y, w, 0.5, ay, f, cut); }
   },
@@ -522,8 +551,9 @@ DK.strip = () => {
 /** What lake l mirrors: the Crystal that hangs over it, upside down, and only where there is water. Drawn once. l.lit: the rows of tiles with anything in them. */
 DK.mirror = (D, l) => {
   if (l.mir) return l.mir; if (!DL.art('crystal-1') || !DL.art('crystal-2')) return null; const k = 44, w = l.x1 - l.x0 + 2, h = l.y1 - l.y0 + 2, C = DK.canvas(w * k, h * k), c = C.getContext('2d'); c.setTransform(k, 0, 0, k, (1 - l.x0) * k, (1 - l.y0) * k); c.fillStyle = '#000'; c.fillRect(l.x0 - 1, l.y0 - 1, w, h); // (it is added to the water, so black is nothing)
-  l.lit = new Uint8Array(h + 2); c.clip(D.floor.path, 'evenodd'); c.clip(DK.shore(l).wet); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-  for (const q of D.crystals) if (q.x > l.x0 && q.x < l.x1 && q.y > l.y0 - 1 && q.y < l.y1 + 1) { const n = 'crystal-' + (q.r > 2.3 ? 1 : 2), i = DL.art(n), g = DL.art(n + '-glow'), z = q.r * 2.3, y = q.y + q.h * 0.94; for (let j = Math.max(0, Math.floor(y - z * 0.6 - l.y0)); j <= Math.min(h, y + z * 0.6 - l.y0 + 1); j++) l.lit[j] = 1; c.save(); c.translate(q.x, y); c.scale(Math.round(q.x * 3) & 1 ? -1 : 1, -0.92); c.globalAlpha = 0.5; c.drawImage(i, -z / 2, -z * (1.20 / 2.3), z, z); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.6; if (g) c.drawImage(g, -z / 2, -z * (1.20 / 2.3), z, z); c.restore(); }
+  l.lit = new Uint8Array(h + 2); l.mx = null; // (the rows, and from where to where across, with anything in them)
+  c.clip(D.floor.path, 'evenodd'); c.clip(DK.shore(l).wet); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  for (const q of D.crystals) if (q.x > l.x0 && q.x < l.x1 && q.y > l.y0 - 1 && q.y < l.y1 + 1) { const n = 'crystal-' + (q.r > 2.3 ? 1 : 2), i = DL.art(n), g = DL.art(n + '-glow'), z = q.r * 2.3, y = q.y + q.h * 0.94; l.mx = [Math.min(l.mx ? l.mx[0] : 1e9, q.x - z / 2 - 0.1), Math.max(l.mx ? l.mx[1] : -1e9, q.x + z / 2 + 0.1)]; for (let j = Math.max(0, Math.floor(y - z * 0.6 - l.y0)); j <= Math.min(h, y + z * 0.6 - l.y0 + 1); j++) l.lit[j] = 1; c.save(); c.translate(q.x, y); c.scale(Math.round(q.x * 3) & 1 ? -1 : 1, -0.92); c.globalAlpha = 0.5; c.drawImage(i, -z / 2, -z * (1.20 / 2.3), z, z); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.6; if (g) c.drawImage(g, -z / 2, -z * (1.20 / 2.3), z, z); c.restore(); }
   return (l.mir = C);
 };
 
@@ -562,7 +592,7 @@ const DL = {
     const c = T[name] = DK.canvas(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [f, k] of stops) g.addColorStop(f, k); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
   },
   /** The dark toward the screen's edges. */
-  edge() { if (DL.eg) return DL.eg; const c = (DL.eg = DK.canvas(192, 192)), x = c.getContext('2d'), g = x.createRadialGradient(96, 96, 0.62 * 96, 96, 96, 1.2 * 96); g.addColorStop(0, 'rgba(3,1,8,0)'); g.addColorStop(1, 'rgba(3,1,8,0.42)'); x.fillStyle = g; x.fillRect(0, 0, 192, 192); return c; },
+  edge(w, h) { const o = DL.eg; if (o && o.width === w && o.height === h) return o; const c = o || (DL.eg = DK.canvas(1, 1)); c.width = w; c.height = h; const x = c.getContext('2d'), g = x.createRadialGradient(1, 1, 0.62, 1, 1, 1.2); g.addColorStop(0, 'rgba(3,1,8,0)'); g.addColorStop(1, 'rgba(3,1,8,0.42)'); x.scale(w / 2, h / 2); x.fillStyle = g; x.fillRect(0, 0, 2, 2); return c; }, // (as big as what it is laid over, so it is laid down as it is)
   /** Fallen stone at (x, y), r tiles across: a few broken blocks. */
   stone(ctx, x, y, r) {
     if (r < 0.05) return; const i = DL.art('rock');
@@ -738,14 +768,14 @@ function dpNext() {
   // the art: painted once it is all in (or has had ten seconds, if some of it never comes), and again if more comes later
   const keys = DP.keys || (DP.keys = Object.keys(ART_MANIFEST).filter((k) => k.startsWith('cave-deep-') && !/glow$|crystal/.test(k))), n = keys.reduce((s, k) => s + (ART[k] ? 1 : 0), 0);
   if (n < keys.length && !(DP.askedAt && performance.now() - DP.askedAt > 10000)) { DP.askedAt = DP.askedAt || performance.now(); return null; }
-  if (n !== DP.arts) { DP.arts = n; dpReset(); DL.halves = null; DK.dims = null; DK.wl = null; for (const l of D.lakes) l.mir = null; }
+  if (n !== DP.arts) { DP.arts = n; dpReset(); DL.halves = null; DK.dims = null; DK.lits = null; DK.wl = null; for (const l of D.lakes) l.mir = null; }
   for (const [k, f] of DP.fix) { DP.fix.delete(k); const p = DP.all.get(f.k); if (p) return dpTouch(p, f.i, f.j); }
   for (const w of DP.want) if (!DP.all.has(dpKey(w.lv, w.a, w.b))) return dpPiece(w.lv, w.a, w.b);
   if (DP.whole !== D) { const [nx, ny] = dpSize(); for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) if (!dpFar(a, b) && !DP.all.has(dpKey(32, a, b))) return dpPiece(32, a, b); }
   return null;
 }
 function dpPiece(lv, a, b) {
-  const q = dpBox(a, b), c = DK.canvas((q.i1 - q.i0) * lv, (q.j1 - q.j0) * lv), ctx = c.getContext('2d');
+  const q = dpBox(a, b), c = DK.canvas((q.i1 - q.i0) * lv, (q.j1 - q.j0) * lv), ctx = c.getContext('2d', { alpha: false }); ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, 0, c.width, c.height); // (nothing shows through it: quicker to lay down)
   return { g: dlPaint(ctx, lv, q.i0, q.j0, q.i1, q.j1, q.i0, q.j0), done() { DP.all.set(dpKey(lv, a, b), { c, ctx, lv, a, b, ...q, used: DP.frame, seen: R.time, born: R.time }); } };
 }
 /** Tile (i, j) of piece p, and the ones round it, painted again. */
@@ -805,10 +835,14 @@ function* dlPaint(ctx, lv, i0, j0, i1, j1, ci, cj) {
 function dlGround(ctx, ox, oy, z, v0, v1) {
   if (!dlTop() || v1.y <= dlTop()) return;
   const d = R.dpr, edge = (q) => Math.round(q * d) / d, y0 = edge(oy + dlTop() * z), D = DL.D;
-  ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, Math.max(0, y0), R.w, R.h);
-  if (!dlOn() || !D.floor) return;
+  const plain = () => { ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, Math.max(0, y0), R.w, R.h); };
+  if (!dlOn() || !D.floor) { plain(); return; }
   DP.frame++;
   const lv = dpLevel(z), C = HD_CHUNK, [nx, ny] = dpSize(), a0 = clamp(Math.floor(v0.x / C) + 1, 0, nx), a1 = clamp(Math.floor(v1.x / C) + 1, -1, nx - 1), b0 = clamp(Math.floor((v0.y - dlTop()) / C), 0, ny), b1 = clamp(Math.floor((v1.y - dlTop()) / C), -1, ny - 1), want = [], ring = [];
+  // (the plain dark first, unless finished pieces cover all of the view: nothing shows through them)
+  let all = a1 >= a0 && b1 >= b0; for (let b = b0; b <= b1 && all; b++) for (let a = a0; a <= a1 && all; a++) { const p = !dpFar(a, b) && DP.all.get(dpKey(lv, a, b)); all = !!p && R.time - p.born >= 0.3; }
+  if (all) { const p = dpBox(a0, b0), q = dpBox(a1, b1); all = edge(ox + p.i0 * z) <= 0 && edge(oy + p.j0 * z) <= Math.max(0, y0) && edge(ox + q.i1 * z) >= R.w && edge(oy + q.j1 * z) >= R.h; }
+  if (!all) plain();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   const mx = R.cam.x / C + 0.5, my = (R.cam.y - dlTop()) / C - 0.5, order = [lv, ...DP_LEVELS.filter((q) => q > lv), ...DP_LEVELS.filter((q) => q < lv).reverse()];
   for (let b = b0 - 1; b <= b1 + 1; b++) for (let a = a0 - 1; a <= a1 + 1; a++) {
@@ -845,6 +879,8 @@ function dlLive(ctx, ox, oy, z, v0, v1, f) {
 }
 /** On the floor, before the light (render). */
 function dlFloor(ctx, ox, oy, z, v0, v1) { dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => DEEP_LOOK.stir(g, D, v)); }
+/** How fine the layer of light need be with nothing but the cavern in view (a part of its usual size, ugLight): its light is kept at 12 dots a tile and is soft all over, so ten or more on the screen show all there is of it. */
+function dlFine(v0, z) { if (!dlTop() || v0.y < dlTop()) return 1; const n = z * Math.min(1, R.dpr * 0.5); return [0.5, 2 / 3].find((q) => n * q >= 10) || 1; }
 /** The cavern's rows of ugLight's layer b (k: its scale), over whatever is there. */
 function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   if (!dlTop() || v1.y <= dlTop()) return;
@@ -854,7 +890,7 @@ function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   DL.lamps = lamps.filter((l) => l.y >= top).map((l) => ({ ...l, x: l.x - D.x0, y: l.y - D.y0 }));
   for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5; if (x > v0.x - 4 && x < v1.x + 4 && y > v0.y - 4 && y < v1.y + 4) DL.lamps.push({ x: x - D.x0, y: y - D.y0, r: 3.4, k: 0.62, c: [0.80, 0.80, 1], s: 0 }); } // (a little light falls down each way from the cave above: the way out is found)
   DL.beams = ugView(D.c) < 3 ? [] : S.bots.filter((u) => u.y >= top && !u.dead && !u.inside && BOTS[u.type] && !BOTS[u.type].wild && u.x > v0.x - 8 && u.x < v1.x + 8 && u.y > v0.y - 8 && u.y < v1.y + 8).map((u) => ({ x: u.x - D.x0, y: u.y - D.y0, a: u.rface ?? u.face ?? 0, type: u.type }));
-  b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.drawImage(DL.edge(), v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
+  b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; const E = DL.edge(b.canvas.width, b.canvas.height); if (v0.y >= top) { b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(E, 0, 0); } else b.drawImage(E, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
 }
 /** What shines, after the light (render): the lakes, the haze, the charge in the roots; and the rings where rock will fall. */
 function dlGlow(ctx, ox, oy, z, v0, v1) {
@@ -863,6 +899,13 @@ function dlGlow(ctx, ox, oy, z, v0, v1) {
     g.save(); g.globalCompositeOperation = 'source-over'; DEEP_LOOK.glow(g, D, v); g.restore(); g.globalCompositeOperation = 'source-over';
     for (const q of DL.rocks || []) { const x = q.x - D.x0 + (Number.isInteger(q.x) ? 0.5 : 0), y = q.y - D.y0 + (Number.isInteger(q.y) ? 0.5 : 0); if (x > v.x0 - 3 && x < v.x1 + 3 && y > v.y0 - 9 && y < v.y1 + 3) { g.save(); DEEP_LOOK.falling(g, D, { x, y }, v, q.at - S.time); g.restore(); } }
   });
+}
+/** The tint of held land (render), with nothing but the cavern in view: only the part of it where someone holds any. */
+function dlLand(ctx, ox, oy, z, v0, v1) {
+  const W = S.W, x0 = clamp(Math.floor(v0.x), 0, W - 1), x1 = clamp(Math.floor(v1.x), 0, W - 1), y1 = Math.min(mapRows() - 1, Math.floor(v1.y)); let a = W, b = 1e9, c = -1, d = -1;
+  for (let y = Math.max(dlTop(), Math.floor(v0.y)); y <= y1; y++) for (let x = x0; x <= x1; x++) if (S.owner[y * W + x] >= 0) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }
+  if (c < 0) return; a = Math.max(0, a - 1); b--; c = Math.min(W - 1, c + 1); d = Math.min(mapRows() - 1, d + 1);
+  ctx.save(); ugClipFloor(ctx, ox, oy, z); ctx.drawImage(R.terr, a, b, c - a + 1, d - b + 1, ox + a * z, oy + b * z, (c - a + 1) * z, (d - b + 1) * z); ctx.restore();
 }
 /** The cavern's tall things, sorted in with the robots and buildings. */
 function dlItems(items, v0, v1) {
