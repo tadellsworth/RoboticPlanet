@@ -381,15 +381,19 @@ function ugLight(ctx, ox, oy, z, v0, v1) {
   }
   // The rock's top keeps its own dim light: lamps reach the floor and the walls' faces, and never lie as shapes on the rock.
   b.globalCompositeOperation = 'source-over';
-  const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); for (const q of ugShapes().list) all.addPath(q.path);
-  b.save(); b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
+  const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;
+  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.path); any = true; }
+  b.save(); if (any) { b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); } b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); ctx.restore();
 }
 
 /* ------------------------------------------------------------------ each frame, below ground */
 
+/** Does the view show nothing past the caves' plan? (Then all of it is drawn over.) */
+function ugInside(ox, oy, z) { return ox <= 0 && ox + S.W * z >= R.w && oy + S.ug.k * z <= 0 && oy + S.ug.rows * z >= R.h; }
 /** Below ground, past the map: the same rock, dark (before the level itself is drawn over it). */
 function ugOffMap(ctx, ox, oy, z) {
+  if (ugInside(ox, oy, z)) return;
   const L = ugMain(), rk = ugArt(L, 'rock'), many = !!ugShapes().at;
   ctx.fillStyle = L.off; ctx.fillRect(0, 0, R.w, R.h);
   if (!rk) return;
@@ -400,6 +404,7 @@ function ugOffMap(ctx, ox, oy, z) {
 }
 /** Below ground, over the rock: past the map's edges it is darker still, with a fine line where the ground you can use ends. */
 function ugMapEdge(ctx, ox, oy, z) {
+  if (ugInside(ox, oy, z)) return;
   const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z, p = new Path2D();
   p.rect(-2, -2, R.w + 4, R.h + 4); p.rect(x, y, w, h);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(p, 'evenodd');
