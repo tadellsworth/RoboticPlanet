@@ -16,6 +16,7 @@ const NEWS = [
     ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Caves linked by rail', 'Click a cave\'s name, Link by rail, then another cave: the tunnel, the track, the stations and the train are planned and built for you, out of reach of any bomb.'],
     ['The four special units, tidied', 'Contingency\'s own units show their price, and wait for the army instead of driving at the enemy unarmed. No robot gets stuck over a gorge on a Ropeway any more.'],
+    ['Why Earth\'s animals are here', 'The Lore guide has a new page, The garden: what covered Ithaca I before, who burned it back, and where the deer and the bison came from.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
     ['Global War under Mode, and where you land', 'Pick it like any other mode. Six pairs of landing sites to choose from, or Random: a new pair and a new planet each game.'],
     ['The Weekly Planet', 'A harder planet every Monday, the same for everyone: big maps, Warlord rivals and a twist or two. It is under the Daily Planet on the main menu.'],
