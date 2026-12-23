@@ -11,6 +11,7 @@
 const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
+    ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],

@@ -185,10 +185,10 @@ function todMurmurAdd(name, set) {
 }
 /** The landmarks' re-lit sprites (LANDMARK_TOD_KEYS), likewise once their art is wanted (ensureLandmarkArt). */
 function todLandmarkAdd(name, set) {
-  if (typeof _lmArt === 'undefined' || _lmArt.state !== 'in' || set.landmark || typeof LANDMARK_TOD_KEYS === 'undefined') return;
-  set.landmark = true;
+  if (typeof _lmArt === 'undefined' || _lmArt.state !== 'in' || typeof LANDMARK_TOD_KEYS === 'undefined') return;
+  const has = set.landmark || (set.landmark = new Set()); // (Passenger Town's own come in with the first game that has it)
   const d = typeof window !== 'undefined' && window.LANDMARK_BUNDLE ? window.LANDMARK_DATA && window.LANDMARK_DATA[name] : null;
-  for (const key of LANDMARK_TOD_KEYS) { const src = d ? d[key] : todSrc(name, key); if (src) todAdd(name, set, key, src); }
+  for (const key of LANDMARK_TOD_KEYS) { if (has.has(key) || !lmArtWanted(key)) continue; has.add(key); const src = d ? d[key] : todSrc(name, key); if (src) todAdd(name, set, key, src); }
 }
 function todLandmarkIn() { for (const name in TOD.sets) todLandmarkAdd(name, TOD.sets[name]); }
 /** The space art's re-lit sprites (SPACE_TOD_KEYS), likewise once it is wanted (ensureSpaceArt: a space map). */
