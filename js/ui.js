@@ -5031,9 +5031,9 @@ function missionMeta(def, diff) {
   return `Versus · ${shape} · ${size} · ${terr} · ${rival}${more}${limit}`;
 }
 
-/** The region's picture for a biome (the Lore guide's; a near one for a biome without its own; 'colony': a colony at night, for About), or '' while there is none. */
+/** The region's picture for a biome (the Lore guide's; the Bloom's for the Hollow, which was never surveyed; 'colony': a colony at night, for About), or '' while there is none. */
 function regionPic(b) {
-  const near = { springs: 'desert', tropical: 'swamp', hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
+  const near = { hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
   return !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
 }
 /** The same as a style attribute's --pic, for a card with the picture behind it. */

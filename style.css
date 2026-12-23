@@ -1889,10 +1889,16 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 /* Enlarged (tap the atlas: initLore): the map fills the screen at about its own size, panned with a finger; a tap closes it. */
 .lore-atlas.open .lore-zoom { position: fixed; inset: 0; z-index: 60; overflow: auto; border-radius: 0; cursor: zoom-out; background: rgba(4, 6, 14, 0.96); touch-action: pan-x pan-y; }
 .lore-atlas.open .lore-zoom img { width: min(2400px, max(100vw, 1400px)); max-width: none; border-radius: 0; box-shadow: none; }
-.lore-plate svg { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px rgba(241, 228, 211, 0.1); }
-.lp-label text { font: 700 12.5px system-ui, sans-serif; letter-spacing: 0.12em; fill: #f4ece2; }
-.lp-small text { font: 600 11px system-ui, sans-serif; }
-@media (max-width: 699px) { .lp-label text { font-size: 17px; } .lp-small text { font-size: 15px; } } /* (the plate is drawn smaller on a phone) */
+/* Ithaca I, then and now: one picture (two globes side by side, tools/atlas/then_now.py) shown as two plates, its left half and its right; the page's title is the planet's name, big over them. */
+#screen-lore #ls-ithaca h3 { margin: 10px 0 12px; text-align: center; font: 700 clamp(32px, 5vw, 44px)/1 var(--mdisp); letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: #ffe9d2; }
+.lp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 1px; }
+.lore-body p a, .lore-body li a { color: #ffb08f; } .lore-plate figcaption { text-wrap: pretty; }
+.lore-body .lp-pair p { position: relative; margin: 0; }
+.lp-pair img { aspect-ratio: 792 / 840; object-fit: cover; object-position: 0 50%; box-shadow: 0 0 0 1px rgba(241, 228, 211, 0.14); }
+.lp-pair p + p img { object-position: 100% 50%; }
+.lp-pair b { position: absolute; inset: auto 0 3.2%; text-align: center; font: 600 clamp(16px, 2.4vw, 20px)/1.2 var(--mdisp); color: #f4ece2; text-shadow: 0 1px 6px #060a16; }
+.lp-pair b span { white-space: nowrap; color: #ffb08f; }
+@media (max-width: 699px) { .lp-pair img { aspect-ratio: 700 / 840; object-position: 5.1% 50%; } .lp-pair p + p img { object-position: 94.9% 50%; } } /* (a phone: cut closer, so the globes are bigger) */
 .lore-body p.lore-log { margin: 10px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--accent); font: 12.5px/1.5 var(--mono); color: #ffd9cc; }
 .lore-def { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
 .lore-def dt { font: 700 19px/1.2 Georgia, "Times New Roman", serif; color: var(--text); }
@@ -1914,14 +1920,14 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .lore-time .lt-now::before { background: var(--accent); border-color: #ffd9cc; box-shadow: 0 0 0 5px rgba(255, 107, 74, 0.22); animation: lorePulse 2.6s ease-in-out infinite; }
 @keyframes lorePulse { 50% { box-shadow: 0 0 0 9px rgba(255, 107, 74, 0.05); } }
 @media (prefers-reduced-motion: reduce) { .lore-time .lt-now::before { animation: none; } }
-/* Regions: survey shots from the game's own ground. */
-.lore-regions { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 700px) { .lore-regions { grid-template-columns: repeat(5, 1fr); } }
-.lore-regions li { overflow: hidden; padding-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+/* Regions: survey pictures from the game's own ground (tools/region-shots.js). Twelve cards: one across on a phone, two on anything wider, so the animals can be seen. */
+.lore-regions { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 480px) { .lore-regions { grid-template-columns: 1fr 1fr; } }
+.lore-regions li { overflow: hidden; padding-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
 .lore-regions img, .lr-void { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0a1225; }
-.lore-regions b { display: block; margin: 7px 10px 0; font-size: 14px; }
-.lore-regions small { display: block; margin: 0 10px; font-size: 12px; color: #ffb08f; }
-.lore-regions p { margin: 4px 10px 0; font-size: 12.5px; line-height: 1.4; color: #c9cfd8; }
+.lore-regions b { display: block; margin: 8px 12px 0; font-size: 15px; }
+.lore-regions small { display: block; margin: 0 12px; font-size: 12px; color: #ffb08f; }
+.lore-regions p { margin: 4px 12px 0; font-size: 13px; line-height: 1.4; color: #c9cfd8; }
 .lr-void { display: grid; place-items: center; background: repeating-linear-gradient(135deg, #0a0f1e 0 9px, #10172b 9px 18px); }
 .lr-void i { padding: 4px 8px; border: 1px dashed rgba(179, 107, 255, 0.5); border-radius: 6px; font: 700 10.5px var(--mono); font-style: normal; letter-spacing: 0.2em; color: #a993cf; }
 /* The four vanguards: Accord-issued emblems, one to four bars. */
@@ -3952,7 +3958,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .m-pin { position: absolute; left: 29.25%; top: 74.2%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; background: var(--mc); transform: rotate(45deg); box-shadow: 0 0 8px var(--mc); }
 .m-callout { position: absolute; left: 3%; top: calc(81.5% - 20px); display: flex; flex-direction: column; font: 400 11px/1 var(--mmono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mq);
   text-shadow: 0 0 4px rgba(12, 17, 30, 0.95), 0 0 2px rgba(12, 17, 30, 0.95); white-space: nowrap; }
-.m-callout b { height: 11px; margin-bottom: 9px; font-weight: 500; color: #ffd9cc; }
+.m-callout b { height: 11px; margin-bottom: 14px; font-weight: 500; color: #ffd9cc; }
 
 /* a narrower screen held wide (a tablet, a phone on its side): the rail as a column of icons */
 @media (max-width: 899px) and (min-aspect-ratio: 23/20) {
