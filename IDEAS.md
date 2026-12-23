@@ -310,7 +310,7 @@ air war, which come first.
   lost: once another dome is built over them, they can be repaired.
 - **The Command Base is sealed:** it keeps working when its own dome breaks.
 - **The regular robots, waterproofed:** the same ones with a look of their own down there.
-- **No planes under water.**
+- **No planes under water: submarines take their place,** as spacecraft do in space.
 
 **Proposed (not yet the owner's calls):**
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
@@ -321,8 +321,10 @@ air war, which come first.
 - **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
 - **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
   Caster's arc jumps further through water.
-- **Submarines for the planes,** as spacecraft take their place in space: a cargo, a troop and an attack sub from a Sub
-  Pen, over trenches and Walls. No surface ships.
+- **The submarines,** from a Sub Pen, over trenches and Walls, much as the spacecraft work: a cargo sub (the Shuttle), a
+  troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
+  nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
+  turret does Flak's job. No surface ships.
 - **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
   weather (faster with them, slower against), kelp to hide in and cut for Fiber. Always dark.
 - **No Murmur at first,** as in space; perhaps something in the trench later.
