@@ -6,14 +6,15 @@
  *  - The Daily Planet: one planet a day (UTC), the same for everyone: a card on the main menu, and the best time to win
  *    it kept on this device (DAILY_KEY).
  *  - Chat in a multiplayer game (Enter, or Chat on the bar) and in the lobby: everyone or (with teammates) the team,
- *    the last lines kept, Mute on the chat box. Plain text only.
+ *    the last lines kept, Mute on the chat box. Plain text only. A Contingency campaign with others has it all the way:
+ *    in its room, on the globe and in its battles, whoever is where (chatAt).
  *  - Pings for the team (js/coop.js): Alt+click on the map or the minimap, a long press on the minimap, . or Ping.
  *  - The lobby: Ready for each player (the host starts when everyone's ready, or taps twice to start anyway) and each
  *    player's colour, no two the same; the host's start carries them (settings.look) so every device agrees.
  *  - Reconnecting: who the relay says has lost their connection, on the waiting banner and in a line when they're back.
  */
 
-const P3 = { chat: [], chatOpen: false, team: false, seen: new Set(), lastShown: 0, readyArm: 0, look: '0123', away: new Map(), lp: null };
+const P3 = { chat: [], chatOpen: false, team: false, seen: new Set(), lastShown: 0, readyArm: 0, look: '0123', away: new Map(), lp: null, at: '', code: '', typed: 0, carry: null };
 const DAILY_KEY = 'terrafall.daily', DAILY_KEEP = 60;
 const CHAT_KEEP = 40, CHAT_SHOW = 6, CHAT_FADE = 12000, CHAT_MAX = 140;
 const CHAT_MUTE_KEY = 'terrafall.chatMute';
@@ -212,30 +213,60 @@ function mpReadyGate() {
 
 function chatMuted() { try { return localStorage.getItem(CHAT_MUTE_KEY) === '1'; } catch (e) { return false; } }
 function chatSetMute(on) { try { localStorage.setItem(CHAT_MUTE_KEY, on ? '1' : '0'); } catch (e) { /* storage blocked */ } }
-/** Is chat open to me here: a multiplayer game (playing or watching), or the lobby on a relay that carries it? */
-function chatOn() { return (MP.on && UI.inGame && NET.state === 'game') || (NET.state === 'lobby' && netCan('chat')); }
-/** In a game with teammates, Team or All can be picked; otherwise chat goes to everyone. */
-function chatTeamOk() { return MP.on && UI.inGame && mpTeammates().length > 0 && S.players.some((P, k) => !P.absent && foes(k, ME) && mpCrewOf(k).length); }
+/** The Contingency campaign with others that this device is in (its room before the start: none yet), or null. */
+function chatCamp() { return typeof CGP === 'object' && CGP.G ? CGP.G : null; }
+/**
+ * Where chat is open to me: 'game' (a multiplayer game, playing or watching; and any battle of a campaign with others,
+ * one I fight alone too), 'globe' (that campaign's globe), 'room' (the campaign's room before the start), 'lobby' (on a
+ * relay that carries it); '' nowhere.
+ */
+function chatAt() {
+  if (NET.state === 'game') return UI.inGame ? (MP.on || chatCamp() ? 'game' : '') : chatCamp() && CG.on ? 'globe' : '';
+  if (NET.state !== 'lobby' || !netCan('chat')) return '';
+  return typeof CGP === 'object' && CGP.room ? 'room' : 'lobby';
+}
+/** The line to type in, there. */
+const CHAT_IN = { game: 'chat-in', globe: 'cg-chatin', room: 'cg-chatin', lobby: 'mp-chatin' };
+/** My team's places, for a team's chat: in a campaign my allies among the people, wherever they are; else my teammates. */
+function chatMates() {
+  const G = chatCamp();
+  if (G) return G.base ? contAllies(G.base, G.me).filter((s) => G.base.sides[s].human) : [];
+  return MP.on && UI.inGame ? mpTeammates() : [];
+}
+/** Can Team or All be picked (I have teammates, and there's someone else to keep it from)? Otherwise chat goes to everyone. */
+function chatTeamOk() {
+  const G = chatCamp(), mates = chatMates();
+  if (!mates.length) return false;
+  if (G) return G.base.sides.some((x, s) => x.human && s !== G.me && !mates.includes(s));
+  return S.players.some((P, k) => !P.absent && foes(k, ME) && mpCrewOf(k).length);
+}
 /** A line of text made safe to send: no control characters, trimmed, CHAT_MAX at most. */
 function chatClean(t) { return String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX); }
 
 function chatSend(text) {
   text = chatClean(text);
-  if (!text || !chatOn()) return false;
+  const at = chatAt();
+  if (!text || !at) return false;
   const now = performance.now();
   P3.sent = (P3.sent || []).filter((t) => now - t < 5000);
   if (P3.sent.length >= 5) { chatAdd({ sys: true, text: 'Easy on the chat: wait a moment.' }); return false; }
   P3.sent.push(now);
   const id = NET.seat + '.' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const game = NET.state === 'game', team = game && P3.team && chatTeamOk();
+  const G = chatCamp(), game = NET.state === 'game', team = game && P3.team && chatTeamOk(), up = G ? netLinkOK() : MP.linkOK;
   const msg = { t: 'chat', text, id };
-  if (team) { msg.team = true; msg.to = typeof cgmPlaces === 'function' ? cgmPlaces(mpTeammates()) : mpTeammates(); }
+  if (team) { msg.team = true; msg.to = chatMates(); }
   P3.seen.add(id);
   // (in a game, a line said while the connection is down waits for it, as orders do; in the lobby it's now or never)
   if (game) netSend(msg);
   else if (!netRaw(JSON.stringify(msg))) { chatAdd({ sys: true, text: 'Not sent: the connection is down.' }); return false; }
-  chatAdd({ me: true, name: game && !MP.linkOK ? 'You (sent when the connection is back)' : 'You', text, team });
+  chatAdd({ me: true, name: game && !up ? 'You (sent when the connection is back)' : 'You', text, team, k: at === 'lobby' ? -1 : chatSign(NET.seat) });
   return true;
+}
+/** The callsign of the person in a relay's seat, in a campaign or its room (-1: none), for their colour. */
+function chatSign(seat) {
+  const G = chatCamp();
+  if (G) { const X = G.base && G.base.sides[(NET.players || []).indexOf(seat)]; return X ? X.cs : -1; }
+  return chatAt() === 'room' && cgmPicks().has(seat) ? cgmPicks().get(seat) : -1;
 }
 
 /** A chat line from the relay (NET.onChat). */
@@ -245,14 +276,19 @@ function chatIn(m) {
   if (m.id && P3.seen.has(m.id)) return;
   if (m.id) P3.seen.add(m.id);
   let name = '';
-  if (NET.state === 'game' && MP.on && S) {
-    const at = NET.startMsg ? NET.startMsg.players.findIndex((P) => P && P.seat === m.by) : -1, who = (k) => (typeof cgmPerson === 'function' ? cgmPerson(k) : k), p = at < 0 ? -1 : who(at);
-    if (p < 0) return;
-    if (m.team && !(Array.isArray(m.to) && m.to.map(who).includes(MP.me))) return; // (a team's line through a relay that sends it to everyone)
+  const G = chatCamp(), mine = (me) => !m.team || (Array.isArray(m.to) && m.to.includes(me)); // (a team's line through a relay that sends it to everyone)
+  if (NET.state === 'game' && G) {
+    // (a campaign: from anyone in it, on the globe or in a battle, mine or another)
+    const at = (NET.players || []).indexOf(m.by);
+    if (at < 0 || !mine(G.me)) return;
+    name = String((G.base && G.base.mp && G.base.mp.names[at]) || m.name || 'Player').slice(0, 16);
+  } else if (NET.state === 'game' && MP.on && S) {
+    const p = NET.startMsg ? NET.startMsg.players.findIndex((P) => P && P.seat === m.by) : -1;
+    if (p < 0 || !mine(MP.me)) return;
     name = mpWho(p);
   } else name = ((NET.seats.find((s) => s.seat === m.by) || {}).name) || String(m.name || 'Player').slice(0, 16);
   if (chatMuted()) { P3.missed = (P3.missed || 0) + 1; syncChat(); return; }
-  chatAdd({ name, text: chatClean(m.text), team: !!m.team });
+  chatAdd({ name, text: chatClean(m.text), team: !!m.team, k: chatSign(m.by) });
   sfx('click');
 }
 
@@ -263,61 +299,111 @@ function chatAdd(line) {
   renderChat();
 }
 
-/** The chat lines: in the game's chat box (the last few, fading, or all of them while it's open) and in the lobby's. */
+/** The chat lines: in the game's chat box and on a campaign's globe (the last few, fading, or all of them while it's open), in the lobby's and in a campaign's room. */
 function renderChat() {
-  const row = (l) => l.sys ? `<li class="sys">${esc(l.text)}</li>` : `<li${l.me ? ' class="me"' : ''}>${l.team ? '<i>[Team]</i> ' : ''}<b>${esc(l.name)}:</b> ${esc(l.text)}</li>`;
-  const now = performance.now(), open = P3.chatOpen;
-  const lines = open ? P3.chat : P3.chat.slice(-CHAT_SHOW).filter((l) => now - l.at < CHAT_FADE);
-  const log = $('chat-log');
-  if (log) {
-    const html = lines.map(row).join('');
-    if (log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
+  const row = (l) => l.sys ? `<li class="sys">${esc(l.text)}</li>` : `<li${l.me ? ' class="me"' : ''}>${l.team ? '<i>[Team]</i> ' : ''}<b${l.k >= 0 ? ` style="color:${CONT_CS_COLORS[l.k]}"` : ''}>${esc(l.name)}:</b> ${esc(l.text)}</li>`;
+  const now = performance.now(), all = P3.chat.map(row).join('');
+  const last = P3.chatOpen ? all : P3.chat.slice(-CHAT_SHOW).filter((l) => now - l.at < CHAT_FADE).map(row).join('');
+  for (const [id, html] of [['chat-log', last], ['mp-chatlog', all], ['cg-chatlog', chatSide() ? all : last]]) {
+    const log = $(id);
+    if (log && log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
   }
-  const lb = $('mp-chatlog');
-  if (lb) {
-    const html = P3.chat.map(row).join('');
-    if (lb.dataset.h !== html) { lb.innerHTML = html; lb.dataset.h = html; lb.scrollTop = lb.scrollHeight; }
-  }
+}
+/** A campaign's chat stays open beside what's on the screen: its room, and the end of it, where there's space. */
+function chatSide() {
+  const at = chatAt();
+  return at === 'room' ? $('screen-contingency').classList.contains('cgs-wide') : at === 'globe' && CG.sheet === 'over' && innerWidth >= 1240;
 }
 
 function syncChat() {
-  const box = $('chat'), on = chatOn() && NET.state === 'game';
+  const box = $('chat'), at = chatAt(), now = performance.now();
   if (!box) return;
-  if (!on && P3.chatOpen) chatClose();
-  const now = performance.now(), recent = P3.chat.some((l) => now - l.at < CHAT_FADE);
-  box.hidden = !on || (!P3.chatOpen && !recent);
+  if (at && NET.code !== P3.code) { P3.code = NET.code; P3.chat = []; P3.missed = 0; renderChat(); } // (another room: its own chat)
+  if (at !== P3.at) chatMoved(at);
+  const recent = P3.chat.some((l) => now - l.at < CHAT_FADE);
+  box.hidden = at !== 'game' || (!P3.chatOpen && !recent);
   box.classList.toggle('open', P3.chatOpen);
-  $('btn-chat').hidden = !on;
-  const n = $('chat-n');
-  if (n) { n.hidden = !P3.missed || !chatMuted(); n.textContent = P3.missed > 99 ? '99+' : P3.missed || ''; }
-  const teamOk = chatTeamOk();
-  $('chat-to').hidden = !teamOk;
-  $('chat-to').textContent = P3.team && teamOk ? 'Team' : 'All';
-  $('chat-to').title = P3.team && teamOk ? 'To your team only (tap for everyone)' : 'To everyone (tap for your team only)';
-  const mute = chatMuted();
-  $('chat-mute').textContent = mute ? 'Unmute' : 'Mute';
-  $('chat-mute').setAttribute('aria-pressed', mute ? 'true' : 'false');
+  $('btn-chat').hidden = at !== 'game';
+  const teamOk = chatTeamOk(), team = P3.team && teamOk, mute = chatMuted(), camp = !!chatCamp() && !!at;
+  // (allies no more: said, so that nothing meant for them goes to everyone unseen)
+  if (camp && P3.team && !teamOk) { P3.team = false; chatAdd({ sys: true, text: 'You have no ally to talk to alone any more: your lines go to everyone.' }); }
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; }; // (every frame: only what's new is written)
+  for (const id of ['chat-n', 'cg-chat-n']) { $(id).hidden = !P3.missed || !mute; put($(id), P3.missed > 99 ? '99+' : String(P3.missed || '')); }
+  for (const id of ['chat-to', 'cg-chat-to']) {
+    const b = $(id);
+    b.hidden = !teamOk;
+    put(b, team ? 'Team' : 'All');
+    b.title = camp ? (team ? 'To your allies only (tap for everyone)' : 'To everyone (tap for your allies only)') : team ? 'To your team only (tap for everyone)' : 'To everyone (tap for your team only)';
+  }
+  for (const id of ['chat-mute', 'cg-chat-mute']) { put($(id), mute ? 'Unmute' : 'Mute'); $(id).setAttribute('aria-pressed', mute ? 'true' : 'false'); }
   const lob = $('mp-chat');
-  if (lob) lob.hidden = !(NET.state === 'lobby' && netCan('chat'));
-  if (box.hidden === false && !P3.chatOpen && now - P3.lastShown > 500) { P3.lastShown = now; renderChat(); }
+  if (lob) lob.hidden = at !== 'lobby';
+  syncCgChat(at, recent, team, mute);
+  if ((at === 'game' || at === 'globe' || at === 'room') && !P3.chatOpen && now - P3.lastShown > 500) { P3.lastShown = now; renderChat(); }
+}
+/** The chat of a campaign with others, in its room and on its globe (#cg-chat). */
+function syncCgChat(at, recent, team, mute) {
+  const box = $('cg-chat'), side = chatSide(), here = at === 'room' || at === 'globe', open = here && (side || P3.chatOpen);
+  $('cg-chat-b').hidden = at !== 'globe';
+  $('cg-chat-b').setAttribute('aria-expanded', open ? 'true' : 'false');
+  box.hidden = !here || (!open && !recent);
+  if (box.hidden) return;
+  box.classList.toggle('open', open);
+  box.classList.toggle('side', side);
+  const who = mute ? `the others' lines are hidden${P3.missed ? ` (${P3.missed} so far)` : ''}` : at === 'room' ? 'everyone in the room' : team ? `to ${cgmNames(chatMates())} only` : 'everyone in the campaign';
+  if ($('cg-chat-who').textContent !== who) $('cg-chat-who').textContent = who;
+}
+/** I'm somewhere else than a moment ago (the room to the globe, the globe to a battle and back, with a moment of neither): the chat goes with me, and what I was typing (else the rest of it would be the game's keys). */
+function chatMoved(at) {
+  const from = $(CHAT_IN[P3.at]), to = $(CHAT_IN[at]), text = from ? from.value : '';
+  if (text.trim() && (P3.chatOpen || performance.now() - P3.typed < 4000)) P3.carry = { text, code: NET.code };
+  if (P3.chatOpen) chatClose(true);
+  P3.at = at;
+  if (from) from.value = '';
+  const c = P3.carry;
+  if (!at || !c) return;
+  P3.carry = null;
+  if (c.code !== NET.code) return;
+  to.value = c.text;
+  if (at === 'lobby') to.focus(); else chatOpen();
 }
 
 function chatOpen() {
-  if (!chatOn() || NET.state !== 'game') return false;
-  P3.chatOpen = true;
+  const at = chatAt();
+  if (!at || at === 'lobby') return false;
+  P3.at = at;
+  P3.chatOpen = !chatSide();
   P3.missed = 0;
   syncChat();
   renderChat();
-  $('chat-form').hidden = false;
-  setTimeout(() => $('chat-in').focus(), 0);
+  $('chat-form').hidden = at !== 'game';
+  setTimeout(() => $(CHAT_IN[at]).focus(), 0);
   return true;
 }
-function chatClose() {
+function chatClose(moving) {
   P3.chatOpen = false;
   $('chat-form').hidden = true;
-  $('chat-in').blur();
+  for (const id of ['chat-in', 'cg-chatin']) $(id).blur();
   renderChat();
-  syncChat();
+  if (!moving) syncChat();
+}
+/** What's in the line typed in is said; the line closes, but where the chat stays open. */
+function chatSay(id) {
+  const v = $(id).value;
+  $(id).value = '';
+  if (v.trim()) chatSend(v);
+  if (!chatSide()) chatClose();
+}
+/** The keys of a chat line: Enter sends, Esc closes (in a chat that stays open: empties it, then leaves it), Tab turns to the team or to everyone. */
+function chatKeys(id, to) {
+  $(id).addEventListener('input', () => { P3.typed = performance.now(); });
+  $(id).addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); chatSay(id); }
+    else if (e.key === 'Escape') { e.preventDefault(); const had = $(id).value; $(id).value = ''; if (!chatSide()) chatClose(); else if (!had) $(id).blur(); }
+    else if (e.key === 'Tab' && !$(to).hidden) { e.preventDefault(); P3.team = !P3.team; syncChat(); }
+  });
+  $(to).onclick = () => { P3.team = !P3.team; sfx('click'); syncChat(); $(id).focus(); };
 }
 
 /* ------------------------------------------------------------------ pings: Alt+click, a long press on the minimap */
@@ -396,27 +482,31 @@ function initPolish3() {
   $('m-daily').onclick = startDaily;
   NET.onChat = chatIn;
   initPings();
-  // Chat: Enter opens it in a multiplayer game (unless the map's banner takes Enter), Enter sends, Esc closes.
+  // Chat: Enter opens it in a multiplayer game (unless the map's banner takes Enter) and on the globe of a campaign with
+  // others, Enter sends, Esc closes.
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !UI.inGame || P3.chatOpen) return;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || P3.chatOpen || !chatAt()) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
-    if (typeof topScreen === 'function' && topScreen()) return;
+    const top = topScreen();
+    if (UI.inGame ? top : !top || top.id !== 'screen-contingency') return;
     if (chatOpen()) e.preventDefault();
   });
-  $('chat-in').addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); const v = $('chat-in').value; $('chat-in').value = ''; if (v.trim()) chatSend(v); chatClose(); }
-    else if (e.key === 'Escape') { e.preventDefault(); $('chat-in').value = ''; chatClose(); }
-    else if (e.key === 'Tab' && !$('chat-to').hidden) { e.preventDefault(); P3.team = !P3.team; syncChat(); }
+  // (on that globe too, a button clicked with the mouse doesn't keep Enter for itself: initKeyboard in js/ui.js)
+  window.addEventListener('click', (e) => {
+    const a = document.activeElement;
+    if (e.detail > 0 && a && a.tagName === 'BUTTON' && chatAt() === 'globe') a.blur();
   });
-  $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); const v = $('chat-in').value; $('chat-in').value = ''; if (v.trim()) chatSend(v); chatClose(); });
-  $('chat-send').onclick = () => { const v = $('chat-in').value; $('chat-in').value = ''; if (v.trim()) chatSend(v); chatClose(); };
-  $('chat-to').onclick = () => { P3.team = !P3.team; sfx('click'); syncChat(); $('chat-in').focus(); };
-  $('chat-mute').onclick = () => { chatSetMute(!chatMuted()); P3.missed = 0; sfx('click'); syncChat(); };
-  $('btn-chat').onclick = () => { if (P3.chatOpen) chatClose(); else chatOpen(); };
+  chatKeys('chat-in', 'chat-to');
+  chatKeys('cg-chatin', 'cg-chat-to');
+  $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); chatSay('chat-in'); });
+  $('cg-chatform').addEventListener('submit', (e) => { e.preventDefault(); chatSay('cg-chatin'); });
+  $('chat-send').onclick = () => chatSay('chat-in');
+  for (const id of ['chat-mute', 'cg-chat-mute']) $(id).onclick = () => { chatSetMute(!chatMuted()); P3.missed = 0; sfx('click'); syncChat(); };
+  for (const id of ['btn-chat', 'cg-chat-b']) $(id).onclick = () => { sfx('click'); if (P3.chatOpen) chatClose(); else chatOpen(); };
   // The lobby's chat line.
   const lobbySend = () => { const v = $('mp-chatin').value; $('mp-chatin').value = ''; if (v.trim()) chatSend(v); };
+  $('mp-chatin').addEventListener('input', () => { P3.typed = performance.now(); });
   $('mp-chatin').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); lobbySend(); } });
   $('mp-chatsend').onclick = lobbySend;
 }
