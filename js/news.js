@@ -12,6 +12,7 @@ const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
+    ['All of Passenger Town in a Global War', 'The empty town now stands in Greenreach on every planet, nearly always the whole of it.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
     ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Caves linked by rail', 'Click a cave\'s name, Link by rail, then another cave: the tunnel, the track, the stations and the train are planned and built for you, out of reach of any bomb.'],
