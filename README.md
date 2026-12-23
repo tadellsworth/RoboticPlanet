@@ -4340,9 +4340,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   charge goes to charge first (`goCharge`); if none would even then, nobody goes and the site says *too far to walk
   to and back on a charge* (`b.walkFar`). *Over a ferry or an Airship line*: where no charger stands on the job's own
   ground (`walkZones`) but a line joins that ground to one that has some, the walk on is to the Port or Mast it calls at,
-  and the ride home to charge costs nothing (`S.farWork`, 1 in every new game; a save or a recording from before has none and
-  plays by the old rule, which sent nobody: a Port just founded, its line open, was neither mended nor given a Fuel Station by the Workers
-  who had founded it). Workers at home still don't cross for a job there: **Keep N Workers here** on that Port brings
+  and the ride home to charge costs nothing. Before, nobody was sent: a Port just founded, its line open, was neither mended nor
+  given a Fuel Station by the Workers who had founded it. It holds for the sides people play (`farWorks`: `S.farWork` 1, from
+  `FAR_WORK`, and `P.ai` off, so a computer ally's side and one the computer runs for a player who left keep the old rule);
+  2 would be every side, and waits for the rivals' bench. A save or a recording from before has no `S.farWork` and plays by
+  the old rule. (On Ithaca I and wherever an Outpost goes up at a held mast, `S.terr.post`, a ferry line has it for every side.) Workers at home still don't cross for a job there: **Keep N Workers here** on that Port brings
   some over for good. The walk back's charge is kept on the job (`task.back`, saved and hashed):
   a builder or repairer heads back once down to `BATTERY.critical` + that (`headBack`), a staffed Worker steps out
   to charge then (not at `BATTERY.low`) when it is more. Each search stops at the walk a full charge allows (at most
