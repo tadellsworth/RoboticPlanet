@@ -100,7 +100,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
-  const W = S.W, H = S.H, N = W * H, ov = anyOverpass();
+  const W = S.W, H = mapRows(), N = W * H, ov = anyOverpass();
   _pf.work = 0;
   if (!inMap(gx, gy)) return null;
   const start = sy * W + sx, goal = gy * W + gx;
@@ -132,8 +132,9 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   };
   heap.clear();
   const top = topPave(), minStep = ROAD_PREFERENCE / Math.max(PAVE[top].speed, top === 3 ? lane : 0);
+  const ugk = S.ug ? S.ug.k : 0, sh = S.H, gyp = ugFlat(gy); // (caves: how far it is on the plan, a cave lying right under its surface; never more than the way there)
   const h = (i, j) => {
-    const dx = Math.abs(i - gx), dy = Math.abs(j - gy);
+    const dx = Math.abs(i - gx), dy = Math.abs((ugk && j >= sh ? j - ugk : j) - gyp);
     return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * minStep;
   };
   g[start] = 0; stamp[start] = gen; from[start] = -1;
@@ -245,7 +246,15 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       }
     }
     // A Viaduct: drive straight across to the far abutment (anyone), at plain road cost.
-    if (!bAt[cur]) continue; // (the rest: ways across from a building the bot goes through)
+    if (!bAt[cur]) {
+      // (A natural opening down to a cave: anyone goes through, a road-bound robot where road runs up to it on both sides.)
+      const nt = ugk ? ugOpening(cur) : -1;
+      if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1)) && (!roadOnly || ((road[cur] && road[nt]) || nt === goal))) {
+        const ng = gc + UG.openLen * (road[cur] && road[nt] ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
+        if (stamp[nt] !== gen || ng < g[nt]) { stamp[nt] = gen; g[nt] = ng; from[nt] = cur; heap.push(nt, ng + h(nt % W, (nt / W) | 0)); }
+      }
+      continue; // (the rest: ways across from a building the bot goes through)
+    }
     if (S.bAt[cur]) {
       const nt = viaLink(cur);
       if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
@@ -365,7 +374,7 @@ function walkPace(t) {
   return OFFROAD_SLOW * (S.res[t] ? 0.75 : 1);
 }
 function walkTimes(goal, who, cap, maxTiles, visit) {
-  const W = S.W, H = S.H, N = W * H;
+  const W = S.W, H = mapRows(), N = W * H;
   if (_wj.n !== N) { _wj.n = N; _wj.g = new Float32Array(N); _wj.stamp = new Uint32Array(N); _wj.closed = new Uint32Array(N); _wj.inv = new Float64Array(N); _wj.invS = new Uint32Array(N); _wj.gen = 0; }
   const gen = ++_wj.gen, g = _wj.g, stamp = _wj.stamp, closed = _wj.closed, heap = _wj.heap, fld = S.fld || null;
   // (Each tile's pace is worked out once a search and kept for it: with a dozen repairs waiting, a big colony's dispatch
@@ -414,7 +423,7 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
       // (a tunnel of its own: as long as the tunnel, at road pace with road laid through it, else off-road: TUNNEL)
       const T = S.tunnels && who !== undefined ? tunAt(cur, who) : null;
       if (T) reach(cur, tunOther(T, cur), gc + (tunLen(T) * inv) / (tunRoad(T) ? PAVE[1].speed : OFFROAD_SLOW));
-    }
+    } else if (S.ug) { const nt = ugOpening(cur); if (nt >= 0) reach(cur, nt, gc + (UG.openLen * inv) / (road[cur] && road[nt] ? PAVE[1].speed : OFFROAD_SLOW)); } // (a natural opening down to a cave)
   }
   return seen;
 }

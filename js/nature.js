@@ -645,7 +645,7 @@ function natNightSky(ctx, ox, oy, z, night) {
  */
 function natSkyFlat(ox, oy, z) {
   NAT.skyFolded = -1;
-  if (!S || !S.settings || R.void || S.cave || !natSky()) return null;
+  if (!S || !S.settings || R.void || S.caves || !natSky()) return null;
   const night = fxNight();
   if (night <= 0.02) return null;
   natState();

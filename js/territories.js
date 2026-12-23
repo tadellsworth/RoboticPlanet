@@ -448,7 +448,7 @@ function supGraph(s, L) {
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L[i * n + j]) put(i, j, 1, D(i, j));
   const over = (t, u) => { if (u >= 0 && map[t] !== map[u]) put(map[t], map[u], 1, D(map[t], map[u]) + 2); };
   for (const b of S.buildings) if (!b.dead && b.built && b.link && mine(b.owner)) { const t = tIdx(b.x, b.y); over(t, b.type === 'viaduct' ? viaLink(t) : b.type === 'ropeway' ? ropeLink(t) : -1); }
-  if (S.tunnels) for (const T of S.tunnels) { const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); }
+  if (S.tunnels) for (const T of S.tunnels) { if (tunCave(T)) continue; const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); } // (not one into a cave: the caves lie in no territory; cave hubs come later, IDEAS.md)
   for (const [id, u] of airLines()) { const b = getE(id); if (b && mine(b.owner)) { const t = tIdx(b.x, b.y); put(map[t], map[u], 3, D(map[t], map[u]) * 1.5 + 15); } }
   G.lanes = supLanes(s, own);
   for (const l of G.lanes) if (!supCut(l)) put(l.i, l.j, 2, D(l.i, l.j) * 1.5 + 10);

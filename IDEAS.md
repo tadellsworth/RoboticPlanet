@@ -12,10 +12,14 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
-**Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
-1. Multiplayer Contingency, 2 to 4 people on one globe: the plan is approved and it's being built (CONTINGENCY.md,
-   *Multiplayer*, has the plan, the owner's decisions and how far it is).
-2. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+**Next, in order (the owner, Dec 23 2026):**
+1. Caves under the map, the first version: being built (*Caves under the map*).
+2. Cave hubs: caves linked by rail into a supply network under the map (the same section, *After the first version*).
+3. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
+4. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+
+Beside them, in its own chat: Multiplayer Contingency, 2 to 4 people on one globe (CONTINGENCY.md, *Multiplayer*, has the plan, the
+owner's decisions and how far it is). Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
