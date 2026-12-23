@@ -385,8 +385,12 @@ how goods move.
   reachable (`lmReach`); deterministic from the map and the battle's seed. `S.landmarks` (`id`, `x`, `y`, `v`, `solid`
   rock under its art, `area` nothing built: `lmNoBuild` in `canPlace` and `canRoad`, `water`, `rock`, and a geyser's `on`,
   a wreck's `hatch`, `hold`, `got`) is saved, checked (`lmCheckSave`) and hashed. Solid tiles are drawn as the ground
-  under the art (`pillarAt`). The pieces: the Pathfinder's hull (5 × 2, blocks), Passenger Town (8 houses on a street,
-  or 4 in the compact one; its lawns the garden's deer graze: `lmGarden`; the welcome sign lit at night), the Ring
+  under the art (`pillarAt`). The pieces: the Pathfinder's hull (5 × 2, blocks), Passenger Town (9 × 7: `LM_TOWN`, 17
+  solid tiles: two long blocks north of the avenue, WELCOME and HOME on their roofs, a tram at its stop, a clock on the
+  square, flats and a school; the avenue, the side street and the square between them are open; the compact one, 9 × 3,
+  is the avenue with its two blocks and the tram line; its lawns the garden's deer graze: `lmGarden`; its signs and some
+  windows lit at night; a game saved before it was rebuilt, Dec 23 2026, keeps its 8 or 4 houses and their look, told by
+  its saved tiles: `lmTownOld`; no landmark's water or rock is laid across another's open ground), the Ring
   Shard Spire (3 × 3, blocks; Crystal round its foot at `LM_CRYSTAL` 1.5×), the Long Falls (a 5 × 2 cliff of rock, its
   pool and stream, which can be bridged), the Stone Forest (pillars never side by side; robots among them take
   `LM_COVER` 0.75 of the damage: `lmCover` in `damageBot`), Glass Lake (ice: crossed, not built on), the Clock Geyser
@@ -398,8 +402,9 @@ how goods move.
   atlas page, `#lore-logs`); `contBattleOver` puts it in `run.logs` (checked by `contValid`) and the year's report,
   won or lost, and a later battle there has `got` 2. Hover or tap: `lmSheet`; the names in faded atlas lettering zoomed
   out and over the one hovered (`lmLabels`). Art: `lm-*` keys, loaded only in a battle with a landmark
-  (`ensureLandmarkArt`; one-file: `dist/landmarks.js`), ART_GUIDE Batch 32. Headless test:
-  `lh/contingency-landmark-test.js`.
+  (`ensureLandmarkArt`; one-file: `dist/landmarks.js`), Passenger Town's own (`lm-pt-*`) only in a game with that town,
+  ART_GUIDE Batch 32. Headless tests: `lh/contingency-landmark-test.js`, and `node tools/landmark-town-test.js [seeds]`
+  (Passenger Town: its shape, its place on Ithaca I from the seed, robots driving through, saves from before it was rebuilt).
   Browser test: `lh/contingency-bridge-test.js`. Headless test: `lh/contingency-test.js` in the test kit (50
   whole runs auto-resolved, determinism, saves).
 - **Observer mode:** the computer plays every colony (two to four, each with the doctrine you pick, with Custom Game's map,
@@ -8482,6 +8487,7 @@ with older line records loads.
 
 ```bash
 node tools/moving-night-test.js
+node tools/landmark-town-test.js [seeds=8]
 node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
