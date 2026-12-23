@@ -8175,7 +8175,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
   if (o.mn != null || o.ls != null || (o.mur && o.mur.z != null)) { if (typeof skiesCheckSave !== 'function') bad(); skiesCheckSave(o, bad); } // (Moving night and Local storms: js/skies.js)
-  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad); } // (Territories: js/territories.js)
+  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad, high); } // (Territories: js/territories.js)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();
     for (const q of o.posts) if (!obj(q) || !Number.isInteger(q.x) || !Number.isInteger(q.y) || q.x < 0 || q.y < 0 || q.x >= o.W || q.y >= o.H ||

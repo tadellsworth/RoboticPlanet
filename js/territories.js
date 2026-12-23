@@ -584,12 +584,12 @@ function supLanesOf(s) {
 /** Mast m changed hands: its supply starts afresh. */
 function supNew(m) { m.s = 0; m.up = 0; m.uk = 0; delete m.wy; delete m.sa; }
 
-/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile some mast's. */
-function ttyCheckSave(o, bad) {
+/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile of the surface (`rows` high) some mast's. */
+function ttyCheckSave(o, bad, rows) {
   const T = o.terr, obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = Number.isInteger, fin = Number.isFinite, who = (v) => int(v) && v >= -1 && v < o.players.length;
   if (!obj(T) || !Array.isArray(T.m) || !T.m.length || T.m.length > 64 || !Array.isArray(T.map) || !Array.isArray(T.clk) || T.clk.length !== o.players.length) bad();
-  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < o.H && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
-  if (T.map.length % 2 || T.map.length > 2 * o.W * o.H || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
+  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < rows && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
+  if (T.map.length % 2 || T.map.length > 2 * o.W * rows || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
   if (T.sup != null) {
     const id = (v) => int(v) && v > 0;
     if (!obj(T.sup) || !Array.isArray(T.sup.b) || T.sup.b.length > 4096 || !T.sup.b.every((e) => Array.isArray(e) && e.length === 4 && id(e[0]) && id(e[1]) && int(e[2]) && e[2] >= 0 && id(e[3]))) bad();
@@ -598,7 +598,7 @@ function ttyCheckSave(o, bad) {
   } else if (T.m.some((m) => m.s !== undefined)) bad();
   let n = 0;
   for (let k = 0; k < T.map.length; k += 2) n += T.map[k];
-  if (n !== o.W * o.H || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
+  if (n !== o.W * rows || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
   for (const P of o.players) if (P.tty != null && !(obj(P.tty) && Array.isArray(P.tty.b) && P.tty.b.length <= 64 && P.tty.b.every((b) => obj(b) && int(b.m) && b.m >= 1 && b.m <= T.m.length && int(b.rid) && fin(b.t)))) bad();
 }
 /** The fingerprint's share (hashState): int and num are its own. */
