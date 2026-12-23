@@ -1039,7 +1039,7 @@ function aiThink(p) {
   const cementStarved = !me.some((b) => b.type === 'kiln');
   let siteCap = maxSites;
   if (cementStarved) { plan = [['kiln', 1]].concat(plan); siteCap = maxSites + 1; }
-  const outSite = me.some((b) => b.type === 'outpost' && !b.built);
+  const outSite = me.some((b) => b.type === 'outpost' && !b.built && !b.fw); // (fw: one by a mast across the water, waiting for its Ferry, holds up nothing at home: ttyPostTick)
   if (P.short.length && !outSite && S.time - (P.lastExpand || -99) > 40) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan);
   // Domination: land wins the game, so an Outpost every so often (once the colony runs), wherever it claims most.
   else if (S.victory === 'domination' && !outSite && S.time > 240 && S.time - (P.lastExpand || -99) > 50) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan);
@@ -6056,7 +6056,7 @@ function aiSovPits(p, me, lander) {
   }
   if (best) { const r = placeSite(p, 'mortar', best.i, best.j); if (r && r.ok && r.building) r.building.prio = 'high'; return; }
   // None in reach: an Outpost toward them, the nearest spot to its guns and forts out of their reach.
-  if (S.time - (P.sovOutT ?? -1e9) < AI_SOV.outGap || me.some((b) => b.type === 'outpost' && !b.built) || !aiAffordable(p, 'outpost')) return;
+  if (S.time - (P.sovOutT ?? -1e9) < AI_SOV.outGap || me.some((b) => b.type === 'outpost' && !b.built && !b.fw) || !aiAffordable(p, 'outpost')) return;
   P.sovOutT = S.time;
   let spot = null, bd = Infinity;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
@@ -7557,7 +7557,7 @@ function aiHotSites(p, me) {
     // there (a Hauler turning back from a road the enemy covers, again and again), so it is given up too. (The owner's
     // Long haul game: three Outposts down a long road by the player's land sat for ten minutes, two Fiber "on the way".)
     let idle = false;
-    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle && diffAtLeast('medium')) {
+    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle && diffAtLeast('medium') && !ttyByFerry(b)) {
       have = have || playerGoods(p);
       const cost = siteCost(b);
       idle = Object.keys(cost).every((g) => (b.stock[g] || 0) >= cost[g] || (have[g] || 0) >= cost[g] - (b.stock[g] || 0));
@@ -7725,7 +7725,7 @@ function aiFarSweep(p, me) {
   P.farSweepT = S.time;
   for (const b of me) {
     if (b.built || b.dead || !AI_FAR_TYPES.has(b.type) || b.progress > 0) continue;
-    if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp)) continue;
+    if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp) || ttyByFerry(b)) continue; // (one by a mast across the water: a Ferry brings its Workers, and ttySettle gives it up)
     P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + AI_HOT_SITE.avoid }]);
     demolish(b);
   }

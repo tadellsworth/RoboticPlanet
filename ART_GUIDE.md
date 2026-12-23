@@ -4253,6 +4253,6 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **The open sea**: one deep-water texture of its own, with a darker middle and a swell; it borrows the Rust's lakes. The ice floes repeat plainly when zoomed out.
 - **Coasts**: beaches for the green and temperate regions, cliffs for the Rust and the Cinderlands (the shore is a white line of foam everywhere).
 - **Relay masts** of their own (they are the Uplink's art, smaller).
-- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Goldleaf, Herdway, Windsweep, the Delta, Southcap,
+- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.

@@ -81,6 +81,14 @@ function drawTerrGround(ctx, ox, oy, z, v0, v1) {
     ctx.globalAlpha = 0.75; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.22, z * 0.16]); ctx.stroke(); ctx.setLineDash([]);
     if (m.c > 0 && m.by >= 0) { ctx.globalAlpha = 0.95; ctx.strokeStyle = ttyCol(m.by); ctx.lineWidth = Math.max(3, z * 0.12); ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (m.c / TERR.take) * Math.PI * 2); ctx.stroke(); }
   }
+  // Placing an Outpost: how far from each mast your side holds one may stand (ttyPost), as a ring, bigger than a tile from afar too; red with an enemy there.
+  if (S.terr.post && R.mode === 'place' && UI.placeType === 'outpost') for (const m of M) {
+    if (m.o < 0 || foes(m.o, ME)) continue;
+    const cx = ox + (m.x + 0.5) * z, cy = oy + (m.y + 0.5) * z, r = (TERR.post + 0.5) * z, bad = ttyFoeAt(ME, m);
+    if (cx < -r || cy < -r || cx > R.w + r || cy > R.h + r) continue;
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = bad ? '#ff5a3c' : '#a0ffbe'; ctx.lineWidth = Math.max(2, z * 0.07); ctx.setLineDash([Math.max(5, z * 0.3), Math.max(3, z * 0.18)]);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
   ctx.restore();
 }
 
@@ -348,6 +356,7 @@ function openTerrSheet(m) {
     <div id="sh-sup"></div>
     <div id="sh-dyn"></div>
     <div class="btn-row terr-row"><button class="btn primary" id="sh-terr-send" data-info="Send warbots from the nearest garrisons to stand by the mast: they take the territory, or guard it."></button></div>
+    <div id="sh-terr-postbox" hidden><div class="btn-row terr-row"><button class="btn" id="sh-terr-post" data-info="Put up an Outpost of yours by this mast: it claims the ground round it and garrisons 10 warbots. Anything else you build there needs its goods brought by road, or over the water through a Port.">Build an Outpost here</button></div><p class="hint" id="sh-terr-postnote"></p></div>
     <div class="btn-row terr-row"><button class="btn small" id="sh-terr-prev">Previous</button><button class="btn small" id="sh-terr-next">Next territory</button></div>${flavorLine('terr')}`);
   const go = (d) => { const M = S.terr.m, q = M[(m.id - 1 + d + M.length) % M.length]; sfx('click'); UI.ttyCyc = q.id; centerOn(q.x + 0.5, q.y + 0.5); openTerrSheet(q); };
   $('sh-terr-prev').onclick = () => go(-1); $('sh-terr-next').onclick = () => go(1);
@@ -356,7 +365,46 @@ function openTerrSheet(m) {
     if (n < 1) { sfx('error'); toast('No warbots to spare that can walk there: build more, or select some and right-click by the mast.', 'warn'); return; }
     act('rally', [s % S.W, (s / S.W) | 0, n], (r) => { sfx(r && r.sent ? 'order' : 'error'); if (r && r.sent) toast(`${r.sent} warbot${r.sent > 1 ? 's' : ''} on the way to ${ttyName(m)}.`, 'good'); refreshSheet(); });
   };
+  $('sh-terr-post').onclick = () => {
+    const t = ttyPostSpot(ME, m), bad = t < 0 ? ttyPostNo(m) : '';
+    if (t < 0) { sfx('error'); toast(bad, 'warn'); return; }
+    act('place', ['outpost', t % S.W, (t / S.W) | 0], (r) => {
+      sfx(r && r.ok ? 'order' : 'error');
+      toast(r && r.ok ? `An Outpost at ${ttyName(m, true)}: ${ttyPostHow(t, true)}` : (r && r.reason) || 'No Outpost can go there now.', r && r.ok ? 'good' : 'warn');
+      TTY_POSTAT.k = ''; refreshSheet();
+    });
+  };
   refreshSheet();
+}
+
+let TTY_POSTAT = { k: '', t: -1 };
+/** Why no Outpost can go up by mast m right now. */
+function ttyPostNo(m) {
+  if (ttyFoeAt(ME, m)) return 'Enemy robots stand at this mast: drive them off first.';
+  if (siteCount(ME) >= MAX_SITES) return `You have ${MAX_SITES} construction sites already: finish or cancel one.`;
+  return `No open ground for an Outpost within ${TERR.post} tiles of this mast.`;
+}
+/** How an Outpost on tile t would be built: who comes, and how. */
+function ttyPostHow(t, short) {
+  const F = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].ferry).length, sea = navalMap() && ttyOversea(ME, t);
+  // (too far to walk there and back on a charge: walkPick only finds that out once the site stands)
+  if (!sea) return short ? 'a free Worker sets out to build it.' : F && navalMap() ? 'Workers walk out and build it, or cross on a Ferry where that is too far.' : 'Workers walk out and build it. If that is too far on one charge, a Fuel Station on the way helps.';
+  return F ? `a Ferry at one of your Ports takes ${TERR.crew} Workers over${short ? '.' : ' by itself, as soon as it is free.'}` : short ? 'it waits for a Ferry to bring its Workers. Build a Ferry at a Port of yours.' : 'its Workers wait for a Ferry: build one at a Port of yours first.';
+}
+/** Build an Outpost here: the button, and what is under it (a mast your side holds, in a game with the rule: S.terr.post). */
+function refreshTerrPost(m) {
+  const box = $('sh-terr-postbox'), B = $('sh-terr-post'), N = $('sh-terr-postnote'), show = !!S.terr.post && !S.watch && m.o >= 0 && !foes(m.o, ME);
+  box.hidden = !show;
+  if (!show) return;
+  const o = ttyPostOf(ME, m);
+  B.parentElement.hidden = !!o;
+  if (o) { N.textContent = o.built ? 'Your Outpost stands here.' : `Your Outpost here: ${o.status ? o.status.charAt(0).toLowerCase() + o.status.slice(1) : 'a building site'}.`; return; }
+  // (the search for a spot: once a second)
+  const k = `${m.id}:${Math.floor(S.time)}:${S.buildings.length}`;
+  if (TTY_POSTAT.k !== k) TTY_POSTAT = { k, t: ttyFoeAt(ME, m) || siteCount(ME) >= MAX_SITES ? -1 : ttyPostSpot(ME, m) };
+  const t = TTY_POSTAT.t, h = t < 0 ? '' : ttyPostHow(t);
+  B.disabled = t < 0;
+  N.textContent = t < 0 ? ttyPostNo(m) : `${costText(BDEFS.outpost.cost)}, straight from storage, and no road needed: ${h} Or pick the spot yourself: Build, Outpost, anywhere in the green ring.`;
 }
 /** The panel's live part (refreshSheet). */
 function refreshTerrSheet() {
@@ -377,6 +425,7 @@ function refreshTerrSheet() {
   const b = $('sh-terr-send'), s = L ? ttySpot(ME, m, L.x, L.y) : -1, n = Math.min(4, s >= 0 ? rallyAvailable(ME, s % S.W, (s / S.W) | 0) : 0);
   b.textContent = n < 1 ? 'No warbots to send' : us ? `Send ${n} more warbot${n > 1 ? 's' : ''}` : `${mine ? 'Guard it with' : 'Take it with'} ${n} warbot${n > 1 ? 's' : ''}`;
   b.disabled = n < 1;
+  refreshTerrPost(m);
 }
 
 /** The word at the start of a game (startNewGame), or why this one has no territories. */

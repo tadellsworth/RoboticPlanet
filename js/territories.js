@@ -15,6 +15,7 @@
  *   lead  the side whose clock is running, -1 none; wn  the last warning given of it
  *   pay   seconds since the last bonus; on  1 once the clocks can run (TERR.online)
  *   sup   Supply lines (SUP, below; not in games from before them)
+ *   post  1: whoever holds a mast may build an Outpost by it (ttyPost). A game from before that rule (a save, a replay) has none and plays as it did
  * }
  * P.tty (a computer colony's bands: ttyAi).
  */
@@ -31,9 +32,10 @@
  *   isle     the smallest island (tiles) that gets a mast
  *   clear    tiles round a mast that stay free of buildings
  *   warn     seconds left at which everyone is warned of a clock about to win
+ *   post     tiles from a mast its holder may put an Outpost (ttyPost); crew  the Workers a Ferry takes over to build one across the water
  */
 const TERR = { share: 0.6, hold: 600, back: 0.25, online: 600, take: 60, reach: 4, pay: { every: 120, goods: { alloy: 1 }, say: '1 Alloy' },
-  count: [8, 10, 10, 12, 16, 20], min: 6, clear: 1, isle: 60, home: 8, homeMin: 5, homeMax: 12, apart: 8, warn: [240, 120, 60, 20] };
+  count: [8, 10, 10, 12, 16, 20], min: 6, clear: 1, isle: 60, home: 8, homeMin: 5, homeMax: 12, apart: 8, warn: [240, 120, 60, 20], post: 6, crew: 2 };
 
 /** The territories' names: what the Pathfinder's survey marked the ground for (LORE.md: prepared land, for passengers who never came). */
 const TERR_NAMES = ['First Stake', 'Long Acre', 'Orchard Tract', 'School Field', 'Lamp Street', 'Quiet Common', 'Far Marker', 'Harvest Row', 'Market Field', 'Garden Nine', 'Ring View',
@@ -202,7 +204,7 @@ function ttyPlace(seed, tight) {
   const { who } = ttySpread(all), names = TERR_NAMES.map((_, k) => k), rng = makeRng((seed ^ 0x3c19a5) >>> 0), map = [];
   for (let k = names.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)), v = names[k]; names[k] = names[r]; names[r] = v; }
   for (let t = 0; t < N; t++) { const k = map.length; if (k && map[k - 1] === who[t]) map[k - 2]++; else map.push(1, who[t]); }
-  S.terr = { m: all.map((t, k) => ({ id: k + 1, n: names[k % names.length], x: X(t), y: Y(t), o: -1, by: -1, c: 0, t: 0, h: -1 })), map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0 };
+  S.terr = { m: all.map((t, k) => ({ id: k + 1, n: names[k % names.length], x: X(t), y: Y(t), o: -1, by: -1, c: 0, t: 0, h: -1 })), map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0, post: 1 };
   seats.forEach((P, k) => { const m = S.terr.m[ttyNearest(Ls[k].x, Ls[k].y, homes.length)]; m.o = P.id; m.h = P.id; });
   for (const m of S.terr.m) for (const t of ttyTwins(tIdx(m.x, m.y)) || [tIdx(m.x, m.y)]) { S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; }
   return S.terr;
@@ -307,6 +309,109 @@ function ttyTaken(m, by) {
   }
 }
 
+/* ------------------------------------------------------------------ an Outpost at a held mast */
+/*
+ * The owner, Dec 23 2026: "yes let us build an outpost at a held mast". Whoever holds a mast (its side, in Teams) may put an Outpost
+ * within TERR.post tiles of it, in that territory, on no-one's ground or its own, however far it is from its land and roads
+ * (landRule, canPlace); not with an enemy's army robot by the mast. The mast then stands inside the Outpost's ring. Cost, build time and all the rest are any Outpost's, but
+ * it needs no road to go up: its goods come straight out of storage, as a Wall's do (fromStore), and Workers walk out to it. Where none
+ * can walk, a Ferry tied up at a Port takes TERR.crew over by itself (ttyPostTick). The same for people and computer colonies. Losing
+ * the mast later takes nothing down.
+ */
+
+/** Does an enemy's army robot (one that could take it: ttyTick) stand by mast m, for player p? */
+function ttyFoeAt(p, m) { return S.bots.some((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && !isWild(u.owner) && !BOTS[u.type].wild && ttyReach(m, u) && !aloft(u) && botArmed(u)); }
+/** The mast that lets player p put an Outpost on tile t, whoever's ground it is (landRule sees to that), or null. `calm`: enemies by it or not. */
+function ttyPost(p, t, calm) {
+  const m = S.terr && S.terr.post ? ttyOf(t) : null;
+  return m && m.o >= 0 && !foes(m.o, p) && dist2(t % S.W, (t / S.W) | 0, m.x, m.y) <= TERR.post * TERR.post && (calm || !ttyFoeAt(p, m)) ? m : null;
+}
+/** The best tile by mast m for player p's Outpost: near it, on the side toward home, clear of deposits, good soil and enemy guns if there is such a place. -1: none. */
+function ttyPostSpot(p, m) {
+  const L = getE(S.players[p].lander), R = TERR.post, c = [];
+  for (let j = m.y - R; j <= m.y + R; j++) for (let i = m.x - R; i <= m.x + R; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || (S.owner[t] >= 0 && S.owner[t] !== p) || !ttyPost(p, t, true)) continue;
+    c.push([Math.abs(dist(i, j, m.x, m.y) - 3) + (L ? dist(i, j, L.x, L.y) * 0.15 : 0) + (S.fert[t] ? 3 : 0) + (gunCovers(p, t) ? 50 : 0), t]);
+  }
+  c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, t] of c) if (canPlace(p, 'outpost', t % S.W, (t / S.W) | 0).ok) return t;
+  return -1;
+}
+/** Does player p's Outpost (or its site) stand by mast m already? It, or null. */
+function ttyPostOf(p, m) { return S.buildings.find((b) => !b.dead && b.owner === p && b.type === 'outpost' && dist2(b.x, b.y, m.x, m.y) <= TERR.post * TERR.post && ttyOf(tIdx(b.x, b.y)) === m) || null; }
+/** Is tile t across the water for player p's Workers: none of them stands on that ground, nor can walk there from home? */
+function ttyOversea(p, t) { const z = S.zone[t]; return homeZone(p) !== z && !S.bots.some((u) => !u.dead && u.owner === p && u.type === 'worker' && !u.inside && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z); }
+
+/** Is b a site by a mast across the water, that Workers come to by Ferry? (Two of a rival's own rules leave such a site to ttySettle: the one that calls off what is too far to walk to, aiFarSweep, and the one for sites that stand idle, aiHotSites.) */
+function ttyByFerry(b) {
+  if (b.type !== 'outpost' || !b.fromStore || !S.terr || !S.terr.post) return false;
+  const Z = seaZones();
+  return Z[tIdx(b.x, b.y)] !== seaHome(b.owner, Z);
+}
+
+/** Why nobody is at work on Outpost site b yet (b.fw: ttyPostTick), for its status. */
+const TTY_POST_SAY = ['', 'Waiting for a Ferry to bring its Workers over: build one at a Port of yours', 'Waiting for a free Ferry to bring its Workers over', 'No shore by it that a Ferry of yours can reach: bring Workers another way',
+  'Waiting: no Ferry sets out while the mast isn\'t yours or enemies stand by it', 'Waiting for a free Worker at a Port with a Ferry', 'A Ferry is bringing its Workers over'];
+/**
+ * Once a second: Outpost sites by a mast whose goods are in and that no Worker can walk to. A Ferry tied up at a Port of its colony takes
+ * TERR.crew idle Workers over (doLanding): a spare one before the one on a ferry line. Each site is looked at every 5 s.
+ */
+function ttyPostTick() {
+  const now = Math.floor(S.time);
+  for (const b of S.buildings) {
+    if (b.dead || b.built || b.type !== 'outpost' || !b.fromStore || now % 5 !== b.id % 5) continue;
+    const p = b.owner, t = tIdx(b.x, b.y);
+    delete b.fw;
+    if (b.builder || !navalMap() || Object.keys(stillOwed(b)).length || !(b.walkFar || ttyOversea(p, t))) continue;
+    const F = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+    if (F.some((u) => u.landing && u.landing.crew === b.id)) { b.fw = 6; continue; }
+    if (!F.length) { b.fw = 1; continue; }
+    if (!ttyPost(p, t)) { b.fw = 4; continue; }
+    const at = (u) => getE(u.inside), line = (u) => { const h = getE(u.home), o = h && h.ferryTo ? getE(h.ferryTo) : null; return !!o && lineFerry(h, o) === u; };
+    const free = F.filter((u) => u.inside && !u.landing && !u.path && !u.manual && !ferryAboard(u).length && at(u) && at(u).built && BDEFS[at(u).type].port)
+      .map((u) => ({ u, d: (line(u) ? 1000 : 0) + dist(at(u).x, at(u).y, b.x, b.y) })).sort((x, y) => x.d - y.d || x.u.id - y.u.id);
+    if (!free.length) { b.fw = 2; continue; }
+    b.fw = 3;
+    for (const { u } of free.slice(0, 3)) {
+      const s = ttyShore(p, u, t);
+      if (s < 0) continue;
+      if (orderCrew(p, u, b, s % S.W, (s / S.W) | 0)) { b.fw = 6; break; }
+      b.fw = 5;
+    }
+  }
+}
+/** The shore nearest tile t that Ferry f can sail to and Workers can walk to t from, off enemy ground and out of its guns' reach, or -1. */
+function ttyShore(p, f, t) {
+  const W = S.W, Z = walkZones(), z = Z[t], x = t % W, y = (t / W) | 0, c = [], R = 45;
+  for (let j = Math.max(1, y - R); j <= Math.min(S.H - 2, y + R); j++) for (let i = Math.max(1, x - R); i <= Math.min(W - 2, x + R); i++) {
+    const u = j * W + i;
+    if (Z[u] !== z || S.terrain[u] !== T_GROUND || S.bAt[u] || (S.terrain[u - 1] !== T_WATER && S.terrain[u + 1] !== T_WATER && S.terrain[u - W] !== T_WATER && S.terrain[u + W] !== T_WATER)) continue;
+    if ((S.owner[u] >= 0 && foes(S.owner[u], p)) || hotFor(p, u)) continue;
+    c.push([dist2(i, j, x, y), u]);
+  }
+  c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, u] of c.slice(0, 60)) if (!landingBlocked(p, f, u % W, (u / W) | 0)) return u;
+  return -1;
+}
+/** Ferry f takes up to TERR.crew idle Workers who can get to its Port over to shore (i, j), to build site b (doLanding, landing.crew). How many are coming. */
+function orderCrew(p, f, b, i, j) {
+  const port = getE(f.inside), zone = S.zone[tIdx(port.x, port.y)];
+  const l = S.bots.filter((v) => !v.dead && v.owner === p && v.type === 'worker' && !v.carry && !v.ferryWait && (!v.task || v.task.type === 'home') && S.zone[tIdx(Math.floor(v.x), Math.floor(v.y))] === zone && (v.bat ?? 100) > BATTERY.low * 2)
+    .sort((a, c) => dist2(a.x, a.y, port.x, port.y) - dist2(c.x, c.y, port.x, port.y) || a.id - c.id).slice(0, TERR.crew);
+  // (A computer colony keeps its Workers home while it has few, or while a site that comes first (sitePrio) still wants one of those free.)
+  if (S.players[p].ai) {
+    const own = S.bots.filter((v) => !v.dead && v.owner === p && v.type === 'worker'), idle = own.filter((v) => !v.task || v.task.type === 'home').length;
+    if (own.length < AI_FEW || (idle < l.length + 1 && S.buildings.some((s) => !s.dead && !s.built && s.owner === p && s.sitePrio && !s.builder && !s.fw))) return 0;
+  }
+  if (!l.length) return 0;
+  for (const v of l) { cancelTask(v); exitBuilding(v); v.path = null; v.task = { type: 'board', port: port.id, ferry: f.id }; }
+  f.landing = { x: i, y: j, phase: 'gather', since: S.time, n: l.length, crew: b.id };
+  ferryChanged();
+  return l.length;
+}
+
 /** What to call side s (a team number): 'You', 'Your team', a colony's name, or 'COBALT and VERMILION'. */
 function ttySide(s) {
   const l = S.players.filter((P) => !P.absent && !P.out && !isWild(P.id) && teamOf(P.id) === s);
@@ -322,6 +427,7 @@ function callsignOf(p) { return S.players[p] && S.players[p].name ? S.players[p]
 function ttyClock() {
   const T = S.terr;
   if (T.sup) supTick();
+  if (T.post) ttyPostTick();
   const held = ttyCounts(), need = ttyNeed();
   if (S.time < TERR.online) return;
   if (!T.on) { T.on = 1; postMsg(ME, `The relay masts are answering: from now on, whoever holds ${need} of the ${T.m.length} territories runs the winning clock.`, undefined, undefined, 'info'); }
@@ -598,6 +704,7 @@ function ttyCheckSave(o, bad) {
   } else if (T.m.some((m) => m.s !== undefined)) bad();
   let n = 0;
   for (let k = 0; k < T.map.length; k += 2) n += T.map[k];
+  if (T.post !== undefined && T.post !== 1) bad();
   if (n !== o.W * o.H || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
   for (const P of o.players) if (P.tty != null && !(obj(P.tty) && Array.isArray(P.tty.b) && P.tty.b.length <= 64 && P.tty.b.every((b) => obj(b) && int(b.m) && b.m >= 1 && b.m <= T.m.length && int(b.rid) && fin(b.t)))) bad();
 }
@@ -646,7 +753,7 @@ function ttyRival(p) {
  */
 const TTY_AI = { every: 4, from: { easy: 210, medium: 150, normal: 110, hard: 80, warlord: 60, sovereign: 60 }, bands: { easy: 1, medium: 2, normal: 2, hard: 3, warlord: 3, sovereign: 4 }, scouts: 2, near: 7,
   rush: 240, guard: 0.3, strike: 80, give: 240, rest: 150, sea: 90, quiet: 5, link: 10, port: 90,
-  force: 5, swap: 240, soon: 90, sure: 2, gather: 90, settle: 40, from2: 150, stay: 150, skip: 180 };
+  force: 5, swap: 240, soon: 90, sure: 2, gather: 90, settle: 40, from2: 150, stay: 150, skip: 180, kit: 300 };
 
 /**
  * A computer colony grows outward (the owner, Dec 22 2026: "build and capture the zones naturally as they expand, maybe 1 zone past
@@ -681,12 +788,23 @@ function ttyBuilt(p) {
  * The next territory built up: one it holds without a building there first, else the nearest free one in reach. An Outpost by
  * its mast, on the side toward home, where its Workers can walk and no enemy gun reaches; what it builds next follows on that
  * land. A place where none can go (or whose Outpost keeps falling) is passed over for TTY_AI.skip s.
+ * By a mast it holds it may build however far that is from its land (ttyPost): so one it has landed at gets an Outpost too, its Workers brought
+ * by Ferry, one such site at a time beside the one at home, once it has a Ferry, and given up (its goods back) after TTY_AI.kit s with nobody there.
  */
 function ttySettle(p, lander, A, Z, foe) {
   if (S.time < TTY_AI.from2 || S.time - (A.st ?? -999) < TTY_AI.settle) return;
-  if (S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'outpost' && !b.built) || aiSiteCount(p) > (S.players[p].siteCap || aiLevel(p).maxSites) || !aiAffordable(p, 'outpost')) return;
+  const post = S.terr.post, zone = post ? seaZones() : S.zone, home = post && S.region ? seaHome(p, zone) : S.zone[tIdx(lander.x, lander.y)], over = (t) => !!post && zone[t] !== home;
+  let sea = false; // (a site across the water already)
+  if (post) for (const b of S.buildings.slice()) {
+    if (b.dead || b.built || b.owner !== p || b.type !== 'outpost' || !b.fromStore || !over(tIdx(b.x, b.y))) continue;
+    if (S.time - b.born > TTY_AI.kit && !b.builder && b.fw !== 6) undoSite(b); else sea = true;
+  }
+  const busy = S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'outpost' && !b.built && !(b.fromStore && over(tIdx(b.x, b.y)))); // (one going up at home: it holds up the next there, not one over the water)
+  if ((busy && !post) || aiSiteCount(p) > (S.players[p].siteCap || aiLevel(p).maxSites) || !aiAffordable(p, 'outpost')) return;
   const T = S.terr, map = ttyMap(), sk = A.sk || (A.sk = {}), hz = S.zone[tIdx(lander.x, lander.y)];
-  const l = T.m.filter((m) => { const k = m.id - 1; return !Z.b[k] && Z.r[k] && (m.o === p || m.o < 0) && foe[k] < 2 && S.time >= (sk[m.id] || 0); })
+  const boat = !!post && S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+  const has = post ? S.buildings.filter((b) => !b.dead && !b.built && b.owner === p && b.type === 'outpost').map((b) => map[tIdx(b.x, b.y)]) : []; // (one going up there already, for whatever need: aiDryUp, aiNukeFort)
+  const l = T.m.filter((m) => { const k = m.id - 1; return !Z.b[k] && !has.includes(k) && (over(tIdx(m.x, m.y)) ? !sea && (Z.r[k] || (m.o === p && boat)) : Z.r[k] && !busy) && (m.o === p || m.o < 0) && foe[k] < 2 && S.time >= (sk[m.id] || 0); })
     .sort((a, b) => (a.o === p ? 0 : 1) - (b.o === p ? 0 : 1) || dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y) || a.id - b.id);
   if (!l.length) return;
   A.st = S.time;
@@ -694,7 +812,7 @@ function ttySettle(p, lander, A, Z, foe) {
   sk[m.id] = S.time + TTY_AI.skip;
   for (let j = Math.max(1, m.y - 14); j <= Math.min(S.H - 2, m.y + 14); j++) for (let i = Math.max(1, m.x - 14); i <= Math.min(S.W - 2, m.x + 14); i++) {
     const t = tIdx(i, j);
-    if (map[t] !== m.id - 1 || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.fert[t] || (S.owner[t] !== p && !(S.owner[t] < 0 && inReach(p, t)))) continue;
+    if (map[t] !== m.id - 1 || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.fert[t] || (S.owner[t] !== p && !(S.owner[t] < 0 && (inReach(p, t) || (post && ttyPost(p, t)))))) continue;
     const d = dist(i, j, m.x, m.y);
     if (d >= 2) c.push([Math.abs(d - 3) + dist(i, j, lander.x, lander.y) * 0.15, t]);
   }
@@ -703,7 +821,7 @@ function ttySettle(p, lander, A, Z, foe) {
     const t = c[k][1], i = t % S.W, j = (t / S.W) | 0;
     if (gunCovers(p, t) || dangerAt(p, i, j) || rivalLandNear(p, i, j, 3)) continue;
     asked++;
-    if (!canPlace(p, 'outpost', i, j, true).ok || wouldBlock(t) || (z === hz && diffAtLeast('hard') && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
+    if (!canPlace(p, 'outpost', i, j, true).ok || wouldBlock(t) || (z === hz && !over(t) && diffAtLeast('hard') && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
     const r = placeSite(p, 'outpost', i, j);
     if (r.ok) { S.players[p].lastExpand = S.time; if (r.building && m.o === p) r.building.prio = 'high'; }
     return;

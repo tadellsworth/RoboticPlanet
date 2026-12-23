@@ -4587,6 +4587,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
+  - *An Outpost at a held mast* (the owner, Dec 23 2026: "yes let us build an outpost at a held mast"; `S.terr.post`, set in every new game with this Victory; a save
+    or a replay from before has none and plays as it did). Whoever holds a mast (its side, in Teams) may put an Outpost, nothing else, within `TERR.post` 6 tiles of it,
+    in that territory, on no-one's ground or its own, past `BUILD_REACH` and across water (`ttyPost`, asked by `landRule` and `canPlace`), but not while an enemy's
+    armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
+    Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
+    calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
+    **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
+    the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
+    and no Worker is sent over while they have few, or while a site that comes first (the Outpost they dig from next: `aiDryUp`) wants one of those free. What calls off sites too far to walk to,
+    or idle (`aiFarSweep`, `aiHotSites`), leaves these alone (`ttyByFerry`).
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s. They grow outward (the owner, Dec 22
     2026: "build and capture the zones naturally as they expand, maybe 1 zone past their built-up regions", not a rat race of
     small squads trading far masts). **Reach** (`ttyZones`): a territory is built up with a finished Outpost, Keep, Port or Command
@@ -4600,7 +4611,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
     hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
     a guard that come too late to a mast turn back: without that, one Long haul mast changed hands every 90 seconds between one to three robots. Ordinary marches take a mast they stand by, as
-    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last;
+    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last (an Outpost at the mast it holds: `ttySettle`);
     on Ithaca I the sea is whatever it can't walk over (`seaZones`, for `aiBeach` too), so a Viaduct or a ferry line that joins two shores doesn't end its landings. What it
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this

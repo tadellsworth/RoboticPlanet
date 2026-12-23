@@ -8973,7 +8973,7 @@ function updateBuilding(b, dt) {
     if (owed && Object.keys(owed).length && !(b.builder && siteReady(b))) b.status = `Waiting for ${costText(owed)} from storage`;
     else if (b.unlinked && sumValues(b.stock) < sumValues(siteCost(b))) b.status = 'No road to storage yet';
     else if (sumValues(b.stock) + sumValues(b.inc) === 0) b.status = 'Waiting for materials';
-    else if (!b.builder) b.status = !siteReady(b) ? 'Waiting for materials' : b.walkFar ? 'Waiting for a builder: too far to walk to and back on a charge (a road or a Fuel Station nearer it brings one)' : 'Waiting for a builder'; // (built as far as what's in it goes; walkFar: walkPick)
+    else if (!b.builder) b.status = !siteReady(b) ? 'Waiting for materials' : b.fw ? TTY_POST_SAY[b.fw] || 'Waiting for a builder' : b.walkFar ? 'Waiting for a builder: too far to walk to and back on a charge (a road or a Fuel Station nearer it brings one)' : 'Waiting for a builder'; // (built as far as what's in it goes; walkFar: walkPick)
     else {
       // Its Worker waiting there for goods on their way (see doBuild): what's bringing them.
       const w = getE(b.builder), t = w && w.task, v = t && t.type === 'build' && t.phase === 'wait' && getE(t.via);
@@ -27621,6 +27621,9 @@ function orderLanding(owner, f, i, j, count, all) {
   return '';
 }
 
+/** The Outpost site a Ferry's Workers are to build (landing.crew), or null when it is gone or up. */
+function crewSite(L) { const b = getE(L.crew); return b && !b.dead && b.ent === 'b' && !b.built ? b : null; }
+
 /** A Ferry on a beach landing: wait at its Port for the warbots to come aboard, sail to the shore, put them ashore, go home. */
 function doLanding(u, dt) {
   const L = u.landing;
@@ -27633,6 +27636,11 @@ function doLanding(u, dt) {
     }
     const aboard = ferryAboard(u).length;
     const coming = S.bots.some((v) => !v.dead && v.task && v.task.type === 'board' && v.task.ferry === u.id);
+    if (L.crew && !crewSite(L)) { // (the site it was to build is gone, or up already: everyone off again)
+      for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; }
+      u.aboard = []; u.landing = null; ferryChanged();
+      return;
+    }
     if (L.found) {
       // Founding a Port: load the kit from this Port's stock (haulers bring it), then sail with whoever's aboard.
       if (!L.loaded) {
@@ -27665,7 +27673,7 @@ function doLanding(u, dt) {
     } else if (!aboard && !coming && S.time - L.since > 3) { u.landing = null; ferryChanged(); }
     return;
   }
-  if (!moveAlong(u, dt)) return;
+  if (!moveAlong(u, dt) && !(L.crew && !crewSite(L))) return; // (Workers whose site is gone turn round at once)
   if (L.found) {
     const b = foundPortAt(u, L), ox = L.x + 0.5, oy = L.y + 0.5;
     let n = 0;
@@ -27686,6 +27694,19 @@ function doLanding(u, dt) {
       const h = getE(u.home);
       if (!(h && !h.dead && h.owner === u.owner && sailTo(u, h))) { const p2 = nearestPort(u); if (p2) sailTo(u, p2); }
     }
+    ferryChanged();
+    return;
+  }
+  if (L.crew) { // (Workers for an Outpost by a mast across the water: ttyPostTick. The site gone meanwhile, they come home again.)
+    const site = crewSite(L), l = ferryAboard(u);
+    u.landing = null; u.path = null;
+    if (site) {
+      for (const v of l) { v.ferryWait = null; v.inside = 0; v.x = L.x + 0.5; v.y = L.y + 0.5; v.path = null; v.vel = 0; v.task = null; }
+      u.aboard = [];
+      if (l.length) postMsg(u.owner, `A Ferry landed ${l.length} Worker${l.length === 1 ? '' : 's'} to build your Outpost at ${ttyName(ttyOf(tIdx(site.x, site.y)), true)}.`, L.x, L.y, 'good');
+    }
+    const h = getE(u.home);
+    if (!(h && !h.dead && h.owner === u.owner && sailTo(u, h))) { const p2 = nearestPort(u); if (p2) sailTo(u, p2); }
     ferryChanged();
     return;
   }

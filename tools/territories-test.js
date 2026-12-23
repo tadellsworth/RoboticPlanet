@@ -10,6 +10,8 @@
 //  8. The commander goal "Take and keep territory".
 //  8b. Supply lines: the chain, a break, the warning, half-speed reload, no pay, it stops counting, linked again; the home
 //     territory lost; a sea lane, its blockade and its clearing (and a sea storm over it); an Airship line; teams; switched off; saves; the rival.
+//  8c. An Outpost at a held mast: where it may go and where not, that it goes up without a road, that every mast has room for one, across
+//     the water by Ferry, in teams, saves (in the middle of the crossing; from before the rule), and a rival that does the same.
 //  9. The same game twice, a replay of it, and two devices over the lockstep, one reloading, agree at every fingerprint.
 // Run: node tools/territories-test.js   (about two minutes)
 'use strict';
@@ -158,7 +160,8 @@ function help() {
 { // 7b. The mission that teaches it (Survey Lines): the winning clock waits for its other goals.
   const r = run(mk(), `const k = MISSIONS.findIndex((m) => m.id === 'masts'), o = {}; newGame({ ...missionOptions(k, 0), humans: [0] }); o.start = [S.victory, S.terr.m.length, ttyNeed()];
     S.time = Math.max(TERR.online, NIGHT_TO + 10); /* (its night at the Command Base behind it: that goal is met) */ S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0], TERR.hold - 1];
-    applyOrder(0, 'cmdSet', [0, ids(put(0, 4, S.terr.m.find((m) => m.h === 0))), 'terr', [[S.terr.m[2].x, S.terr.m[2].y]], 0, 1]); sec(4); finishMission(); o.end = [S.winner, S.endHow, S.mission.result]; return o;`);
+    applyOrder(0, 'cmdSet', [0, ids(put(0, 4, S.terr.m.find((m) => m.h === 0))), 'terr', [[S.terr.m[2].x, S.terr.m[2].y]], 0, 1]);
+    { const t = ttyPostSpot(0, S.terr.m.find((m) => m.o === 0 && m.h < 0)); addBuilding(0, 'outpost', t % S.W, (t / S.W) | 0, true); } sec(4); finishMission(); o.end = [S.winner, S.endHow, S.mission.result]; return o;`);
   check('the mission: its clock waits a second short while a goal is open, then wins it', r.start.join() === 'territories,10,6' && r.wait[0] === -1 && r.wait[1] === r.wait[2] && r.end.join() === '0,territories,won', r);
 }
 
@@ -251,6 +254,38 @@ const LINE = `globalThis.line = (p = 0) => { const M = S.terr.m, L = supLand(), 
     const L0 = supLand(), n = M.length, G = supGraph(0), hz = S.zone[tIdx(M.find((m) => m.h === 1).x, M.find((m) => m.h === 1).y)], by = M.find((m) => m.o === 1 && S.zone[tIdx(m.x, m.y)] === hz && c.some((k) => L0[(k.id - 1) * n + m.id - 1] && supLoss(G, k.id - 1).length)); o.by = by && by.id; if (by) { let at = null; for (let r = 2; r < 8 && !at; r++) for (let dj = -r; dj <= r && !at; dj++) for (let di = -r; di <= r && !at; di++) { const x = by.x + di, y = by.y + dj; if (inMap(x, y) && ttyMap()[tIdx(x, y)] === by.id - 1 && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && !S.res[tIdx(x, y)]) at = [x, y]; } addBuilding(1, 'outpost', at[0], at[1], true); }
     const L = getE(S.players[1].lander); L.stock.ammo = 300; const first = sec(420, () => (S.players[1].tty && S.players[1].tty.b.some((b) => b.k === 'hit'))); const b = first && S.players[1].tty.b.find((x) => x.k === 'hit'); o.hit = b && b.m; o.loss = b ? supLoss(supGraph(0), b.m - 1).length : -1; o.lk = S.players[1].tty.lk; o.chain = c.map((m) => m.id); return o;`);
   check('a computer colony strikes a territory that others hang on', q && q.loss >= 1, q);
+}
+
+{ // 8c. An Outpost at a held mast.
+  const HELP = `const stock = (p) => { const L = getE(S.players[p].lander); Object.assign(L.stock, { cement: 60, fiber: 40, alloy: 40, fuel: 60 }); return L; };
+    const crewAt = (p, n) => { const L = getE(S.players[p].lander); for (let r = 2; r < 7 && n > 0; r++) for (let di = -r; di <= r && n > 0; di++) { const x = L.x + di, y = L.y + r, t = tIdx(x, y); if (inMap(x, y) && walkable(t) && !S.bAt[t] && S.zone[t] === S.zone[tIdx(L.x, L.y)]) { addBot(p, 'worker', x + 0.5, y + 0.5); n--; } } };
+    const spots = (p, m, type) => { let n = 0, far = 0; for (let j = m.y - 9; j <= m.y + 9; j++) for (let i = m.x - 9; i <= m.x + 9; i++) if (inMap(i, j) && canPlace(p, type || 'outpost', i, j).ok) { n++; far = Math.max(far, Math.sqrt(dist2(i, j, m.x, m.y))); } return [n, far]; };
+    const farOne = (L) => S.terr.m.filter((q) => q.o < 0 && dist(q.x, q.y, L.x, L.y) > 24).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0];
+    const over = () => { // Ithaca I: a Port and a Ferry at home, the nearest mast across the water
+      newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.world), seed: 2, size: 5, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, victory: 'territories', supply: true });
+      const L = stock(0), Z = walkZones(), hz = Z[tIdx(L.x, L.y)]; let P = null, bd = 1e9;
+      for (let j = 2; j < S.H - 2; j++) for (let i = 2; i < S.W - 2; i++) { const t = tIdx(i, j), d = dist2(i, j, L.x, L.y); if (d < bd && Z[t] === hz && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t] && portDocks(i, j).length) { bd = d; P = [i, j]; } }
+      const port = addBuilding(0, 'port', P[0], P[1], true); computeTerritory(); computeZones(); const F = addBot(0, 'ferry', port.x, port.y); F.inside = port.id; F.home = port.id;
+      const m = S.terr.m.filter((q) => walkZones()[tIdx(q.x, q.y)] !== walkZones()[tIdx(L.x, L.y)] && q.h < 0).sort((x, y) => dist2(x.x, x.y, port.x, port.y) - dist2(y.x, y.y, port.x, port.y))[0]; m.o = 0; return { L, port, F, m }; };`;
+  const a = run(mk(), `${HELP} const o = {}; field(); const L = stock(0), m = farOne(L); o.free = spots(0, m)[0]; m.o = 1; o.theirs = spots(0, m)[0]; m.o = 0; o.held = spots(0, m); o.other = spots(0, m, 'depot')[0] + spots(0, m, 'turret')[0]; o.beside = canPlace(0, 'outpost', m.x + 1, m.y).ok;
+    const e = put(1, 1, m); o.foe = spots(0, m)[0]; kill(e); delete S.terr.post; o.before = spots(0, m)[0]; S.terr.post = 1;
+    crewAt(0, 3); const t = ttyPostSpot(0, m), c0 = L.stock.cement, f0 = L.stock.fiber, res = applyOrder(0, 'place', ['outpost', t % S.W, (t / S.W) | 0]), b = getE(res.id); o.paid = [c0 - L.stock.cement, f0 - L.stock.fiber];
+    o.up = sec(180, () => b.built); o.land = S.owner[tIdx(m.x, m.y)] === 0; ttyTaken(m, 1); sec(5); o.stays = !b.dead && b.built && b.owner === 0; return o;`);
+  check(`an Outpost within ${a.held[1]} tiles of a mast you hold, no other building, not beside it, not at a free or an enemy's one, not with an enemy there, not in an older game`, a.free === 0 && a.theirs === 0 && a.held[0] > 20 && a.held[1] <= 6 && a.held[1] > 5 && a.other === 0 && !a.beside && a.foe === 0 && a.before === 0, a);
+  check('it is paid from storage, Workers walk out and build it with no road, the mast stands in its land, and it stays when the mast is lost', a.paid.join() === '4,2' && a.up && a.land && a.stays, a);
+  const n = run(mk(), `const bad = []; let n = 0, few = 999; SHAPE_PRESETS.forEach((SH, shape) => { if (SH.removed || noTerrWhy(shape)) return; newGame({ shape, seed: 3 + shape, size: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); if (!S.terr) return;
+    for (const m of S.terr.m) { if (m.h === 1) continue; const w = m.o; m.o = 0; n++; let k = 0; for (let j = m.y - 6; j <= m.y + 6; j++) for (let i = m.x - 6; i <= m.x + 6; i++) if (inMap(i, j) && ttyPost(0, tIdx(i, j)) && canPlace(0, 'outpost', i, j).ok) k++; few = Math.min(few, k); if (k < 5 || ttyPostSpot(0, m) < 0) bad.push([SH.name, ttyName(m), k]); m.o = w; } }); return { n, few, bad };`);
+  check(`every mast on every map has room for one, across the water too (${n.n} masts, ${n.few} tiles at the tightest)`, n.n > 200 && !n.bad.length, n);
+  const w = run(mk(), `${HELP} const o = {}; const { F, port, m } = over(), t = ttyPostSpot(0, m); o.sea = ttyOversea(0, t); const res = applyOrder(0, 'place', ['outpost', t % S.W, (t / S.W) | 0]); const id = res.id; sec(8); o.crew = F.landing && F.landing.crew === id; sec(240, () => F.landing && F.landing.phase === 'sail'); o.sail = !!F.landing; sec(3);
+    const save = serializeGame(), go = () => { const h = []; for (let k = 0; k < 12; k++) { sec(10); h.push(hash()); } return h; }; const h1 = go(); o.up = getE(id).built; o.t = Math.round(S.time); sec(90); o.home = F.inside === port.id; deserializeGame(save); const h2 = go(); o.same = h1.join() === h2.join(); o.up2 = getE(id).built;
+    o.bad = 0; for (const f of [(x) => { x.buildings[0].fw = 'constructor'; }, (x) => { x.buildings[0].fw = 7; }, (x) => { x.bots.find((u) => u.landing).landing.crew = 'x'; }, (x) => { x.bots.find((u) => u.landing).landing.crew = -1; }]) { const x = JSON.parse(save); f(x); try { deserializeGame(JSON.stringify(x)); } catch { o.bad++; } }
+    { const q = over(), t = ttyPostSpot(0, q.m), r = applyOrder(0, 'place', ['outpost', t % S.W, (t / S.W) | 0]); sec(240, () => q.F.landing && q.F.landing.phase === 'sail'); destroyBuilding(getE(r.id)); const at = S.bots.filter((u) => u.owner === 0 && u.type === 'worker').length; sec(150); o.back = q.F.inside === q.port.id && !q.F.landing && S.bots.filter((u) => u.owner === 0 && u.type === 'worker' && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === S.zone[tIdx(q.L.x, q.L.y)]).length === at; }
+    { const q = over(); q.F.dead = true; S.bots = S.bots.filter((u) => !u.dead); const t = ttyPostSpot(0, q.m), r = applyOrder(0, 'place', ['outpost', t % S.W, (t / S.W) | 0]); sec(12); const b = getE(r.id); o.none = b.status; { const z = S.zone[t], h = homeZone(0); for (let u = 0; u < S.zone.length; u++) if (S.zone[u] === z) S.zone[u] = h; } /* (as any ferry line joins them) */ const sweep = () => { delete S.players[0].farSweepT; aiFarSweep(0, [b]); return !b.dead; }; o.kept = sweep(); b.fromStore = false; o.swept = !sweep(); } return o;`);
+  check(`across the water a Ferry takes Workers over by itself and it goes up (${w.t} s); saved in the middle of the crossing it plays on the same`, w.sea && w.crew && w.sail && w.up && w.up2 && w.home && w.same && w.bad === 4, w);
+  check('called off while they sail, they come home again; with no Ferry the site says so; a rival does not call it off as too far to walk to', w.back && /Ferry/.test(w.none) && w.kept && w.swept, w);
+  const v = run(mk(), `${HELP} const o = {}; field({ players: 4, teams: true, shape: 21, seed: 6 }); const L = stock(0), ally = S.players.find((P) => P.id !== 0 && teamOf(P.id) === teamOf(0)).id, m = farOne(L); m.o = ally; o.ally = spots(0, m)[0]; m.o = S.players.find((P) => teamOf(P.id) !== teamOf(0)).id; o.foe = spots(0, m)[0];
+    field(); const x = JSON.parse(serializeGame()); o.fine = true; try { deserializeGame(JSON.stringify(x)); } catch { o.fine = false; } x.terr.post = 7; o.bad = false; try { deserializeGame(JSON.stringify(x)); } catch { o.bad = true; } delete x.terr.post; deserializeGame(JSON.stringify(x)); S.terr.m.forEach((q) => { q.o = 0; }); o.old = spots(0, farOneAll())[0]; function farOneAll() { const L = getE(S.players[0].lander); return S.terr.m.slice().sort((a, b) => dist2(b.x, b.y, L.x, L.y) - dist2(a.x, a.y, L.x, L.y))[0]; } return o;`);
+  check('in Teams an ally\'s mast does too; a save from before the rule plays without it, a broken one is refused', v.ally > 5 && v.foe === 0 && v.fine && v.bad && v.old === 0, v);
 }
 
 (async () => {

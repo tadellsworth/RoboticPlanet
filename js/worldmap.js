@@ -479,7 +479,7 @@ function worldTerritories() {
     m.push({ id: n + 1, n: 100 + t.k, x: at % A.W, y: (at / A.W) | 0, o: L ? L.owner : -1, by: -1, c: 0, t: 0, h: L ? L.owner : -1 });
   }
   for (let t = 0; t < N; t++) { const k = map.length; if (k && map[k - 1] === A.terr[t]) map[k - 2]++; else map.push(1, A.terr[t]); }
-  S.terr = { m, map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0 };
+  S.terr = { m, map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0, post: 1 };
   return S.terr;
 }
 
