@@ -582,6 +582,8 @@ planetary events, Moving night and Local storms; pressed again it puts back what
 - **Mountains and rivers** (`worldMap`): ground over about 0.6 in the atlas is crag, the foothills the two levels below it; rivers are water a tile wide,
   waded at fords (`S.ford`) every dozen tiles or so, lava with crusted crossings in the Cinderlands. Every land border of the atlas can be
   walked over: where the ranges shut one the cheapest pass is opened, a different one with each seed.
+- **Over the sea without a ship:** no bridge goes out over it (`deepSea`), but a Viaduct (12 tiles) or a Ropeway (14) can span its narrowest place, Heron Reach to
+  Ringfall Basin (on every one of 20 seeds; a Viaduct from Ledger Post to Geyser Field on 17). A Viaduct is open to both sides, and it joins `S.zone` across the sea.
 - **120 robots a colony** there (`MAX_BOTS_WORLD`, the owner, Dec 22 2026; `botCapMore` from `S.region`, in `botCap`), 90 everywhere else, Colony's 150
   as it was. A computer colony's 30 more are army: its civilians stop where they do at 90 (`aiCivCap`, the army room in `aiThink`), and
   the army it aims for goes to 60 (`AI_ARMY_MAX` and `botCapMore`).
