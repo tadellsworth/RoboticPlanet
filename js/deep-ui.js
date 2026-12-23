@@ -15,8 +15,8 @@
  * With no js/deep.js, or on a map where nobody has heard it, none of this shows.
  */
 
-const UCX_NAME = () => (typeof UC !== 'undefined' ? UC.name : 'The Undercroft');
-/** Its name inside a sentence: 'the Undercroft'. */
+const UCX_NAME = () => (typeof UC !== 'undefined' ? UC.name : 'The Underway');
+/** Its name inside a sentence: 'the Underway'. */
 function ucxName() { return UCX_NAME().replace(/^The /, 'the '); }
 // (Names here that aren't in the list above begin with ucx, so none is one of js/deep.js.)
 // How to play (index.html, #hs-deep) and its contents name it too: from the one constant, as everything else does.
@@ -208,9 +208,7 @@ function ucMinimap(ctx) {
   const r0 = Math.max(1, u * 2.2); for (const q of S.bots) if (!q.dead && !q.inside && q.y >= D.y0 && ugKnownAt(q.x | 0, q.y | 0) && (isArmy(q) || isWildBot(q))) { ctx.fillStyle = isWildBot(q) ? '#ff5fd0' : MM_WARBOT[q.owner] || '#fff'; ctx.fillRect(q.x - r0 / 2, q.y - r0 / 2, r0, r0); }
   for (const q of (S.uc && S.uc.rocks) || []) { ctx.strokeStyle = '#ffb347'; ctx.lineWidth = u * 1.4; ctx.beginPath(); ctx.arc(q.x + 0.5, q.y + 0.5, Math.max(1.6, u * 3), 0, 7); ctx.stroke(); }
   ctx.restore();
-  // its name, under it if there is room
-  const f = clamp(MM.w * 0.055, 9, 13), y = (D.y0 + D.h - M.y) * M.s + f * 1.2; if (y < MM.h - 4) { ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(200,170,255,0.85)'; ctx.fillText(UCX_NAME().toUpperCase(), MM.w / 2, y); }
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 /** Its floor, lakes and chasms as a small sharp picture (12 pixels a tile), made once a cavern. */
 function ucxPlan() {
@@ -219,7 +217,7 @@ function ucxPlan() {
   for (const [l, f, e] of [[D.lakes, '#0d1238', '#4a58b8'], [D.chasms, '#050309', '#7a6a9a']]) for (const q of l) { x.fillStyle = f; x.fill(q.path, 'evenodd'); x.strokeStyle = e; x.lineWidth = 0.32; x.stroke(q.path); }
   x.restore(); x.strokeStyle = '#8a78b0'; x.lineWidth = 0.4; x.lineJoin = 'round'; x.stroke(D.floor.path); return c;
 }
-/** The switch by the minimap (ugTag): its third part, once you know the cavern: SURFACE, CAVES, UNDERCROFT. */
+/** The switch by the minimap (ugTag): its third part, once you know the cavern: SURFACE, CAVES, UNDERWAY. */
 function ucxTag(el) {
   const on = ucxSeen(), at = on && dlAt();
   if (on !== el.classList.contains('three')) {

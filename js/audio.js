@@ -2197,8 +2197,8 @@ function ucxNear() {
   const x = R.cam.x, y = R.cam.y;
   if (dlAt()) { const D = DL.D, d = Math.hypot(x - D.x0 - D.mound.cx, y - D.y0 - D.mound.cy); return clamp(1.05 - d / 62, 0.3, 1); }
   let k = 0;
-  if (S.uc && S.uc.open) for (const T of dlWays()) { const a = dlEnds(T).a; k = Math.max(k, 0.42 * clamp(1 - Math.hypot(x - (a % S.W), y - ((a / S.W) | 0)) / 26, 0, 1)); }
-  else for (const c of S.ug.c) if (ugView(c) >= 3) k = Math.max(k, 0.13 * clamp(1.2 - Math.hypot(x - c.x, y - c.y - S.ug.k) / (c.r + 9), 0, 1));
+  if (dlKnown()) for (const T of dlWays()) { const a = dlEnds(T).a; k = Math.max(k, 0.42 * clamp(1 - Math.hypot(x - (a % S.W), y - ((a / S.W) | 0)) / 26, 0, 1)); }
+  else for (const c of S.ug.c) if (ugView(c) >= 3) k = Math.max(k, 0.5 * clamp(1.2 - Math.hypot(x - c.x, y - c.y - S.ug.k) / (c.r + 9), 0, 1));
   return k;
 }
 function ucxHumBed(live, dt, zl) {
@@ -2213,7 +2213,7 @@ function ucxHumBed(live, dt, zl) {
     n.buffer = AUDIO.noise; n.loop = true; nb.type = 'bandpass'; nb.frequency.value = 190; nb.Q.value = 2.6; ng.gain.value = 0.16; n.connect(nb).connect(ng).connect(lp); n.start(); // (a breath in it)
     lp.connect(trem).connect(g).connect(AUDIO.natureBus); H.bed = { lp, g, os, nb, lfo, depth };
   }
-  const B = H.bed, h = !near || !wild ? 0 : S.uc && S.uc.open ? clamp(ucHum(ME), 0, 1) : 0.4, dead = h <= 0 && near > 0 && !!v, up = 1 + 0.34 * h * h;
+  const B = H.bed, h = !near || !wild ? 0 : clamp(ucHum(ME), 0, 1), dead = h <= 0 && near > 0 && !!v, up = 1 + 0.34 * h * h;
   B.g.gain.setTargetAtTime(0.17 * near * (0.25 * Math.min(1, h * 8) + 0.75 * h) * (0.75 + 0.25 * zl), t, dead ? 0.03 : 0.7); // (it stops dead; it never starts at once)
   if (h > 0) { for (const q of B.os) q.o.frequency.setTargetAtTime(q.f * up, t, 2); B.lp.frequency.setTargetAtTime((120 + 520 * h * h) * (dlAt() ? 1 : 0.6), t, 1.2); B.nb.frequency.setTargetAtTime(170 + 190 * h, t, 1.5); B.lfo.frequency.setTargetAtTime(0.32 + 2.6 * h * h, t, 1.5); B.depth.gain.setTargetAtTime(0.14 + 0.2 * h, t, 1.5); }
   if (H.hush) duckMusic(0.08, 1.2);

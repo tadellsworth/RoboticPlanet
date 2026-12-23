@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Terrafall — the Undercroft (its name is UC.name, js/deep.js): how the one deep cavern under a map is drawn. The rules are in js/deep.js, its cards and
+ * Terrafall — the Underway (its name is UC.name, js/deep.js): how the one deep cavern under a map is drawn. The rules are in js/deep.js, its cards and
  * panels in js/deep-ui.js, the view below ground it shares with the caves in js/caves-ui.js. Looks only: nothing here changes the game.
  *
  * The look is the owner's pick, "Rivers of root": the only light is the Bloom's, running in thick violet roots over the floor to a mound in the middle,
@@ -132,6 +132,8 @@ const DK = {
     yield;
     // the floor's broad changes of tone, so no two parts of it are alike
     const t = DK.tone = DK.canvas((D.w + 2 * M) * 4, (D.h + 2 * M) * 4), e = t.getContext('2d'), T = e.createImageData(t.width, t.height); for (let k = 0; k < T.data.length / 4; k++) { if (!(k % (t.width * 8))) yield; const x = (k % t.width) / 4, y = Math.floor(k / t.width) / 4, n = fbm(x * 0.16, y * 0.16, 7300, 4), v = clamp((n - 0.5) * 3.2, -1, 1), o = k * 4; if (v > 0) { T.data[o] = 6; T.data[o + 1] = 4; T.data[o + 2] = 14; T.data[o + 3] = 92 * v; } else { T.data[o] = 168; T.data[o + 1] = 158; T.data[o + 2] = 214; T.data[o + 3] = -58 * v; } } e.putImageData(T, 0, 0);
+    // and where the floor's picture lies turned over, so that its cracks don't come round again and again
+    const t2 = DK.other = DK.canvas(t.width, t.height), e2 = t2.getContext('2d'), T2 = e2.createImageData(t.width, t.height); for (let k = 0; k < T2.data.length / 4; k++) { if (!(k % (t.width * 8))) yield; T2.data[k * 4 + 3] = 255 * clamp((fbm((k % t.width) * 0.085, Math.floor(k / t.width) * 0.085, 7900, 3) - 0.5) * 7 + 0.5, 0, 1); } e2.putImageData(T2, 0, 0);
     // one soft spot of the Bloom's light, for the pulses
     const s = DK.spot = DK.canvas(64, 64), z = s.getContext('2d'), g = z.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(226,190,255,1)'); g.addColorStop(0.18, 'rgba(176,96,255,0.62)'); g.addColorStop(0.5, 'rgba(110,40,255,0.18)'); g.addColorStop(1, 'rgba(80,20,255,0)'); z.fillStyle = g; z.fillRect(0, 0, 64, 64);
     yield; DK.grain(); yield; DK.shade(); yield;
@@ -176,6 +178,13 @@ const DK = {
   /** How bright the Bloom's light is on tile point (x, y), 0 to 1. */
   at(x, y) { if (!DK.of) return 0; const K = DK.K, w = (DK.of.w + 2 * DK.M) * K, i = Math.round((x + DK.M) * K), j = Math.round((y + DK.M) * K); return DK.lit[j * w + i] || 0; },
   /** The whole-cavern picture c (lm, mask, tone) laid over the view. */
+  /** Picture t laid over view v (a copy per n tiles) where the soft picture `mask` of the whole cavern lets it through. */
+  through(ctx, D, v, t, n, mask) {
+    const w = Math.ceil((v.x1 - v.x0) * v.px), h = Math.ceil((v.y1 - v.y0) * v.px), C = DK.mt && DK.mt.width === w && DK.mt.height === h ? DK.mt : (DK.mt = DK.canvas(w, h)), c = C.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.fillStyle = 'rgba(0,0,0,0)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
+    c.setTransform(v.px, 0, 0, v.px, -v.x0 * v.px, -v.y0 * v.px); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; DL.tile(c, t, v, n); c.globalCompositeOperation = 'destination-in'; DK.whole(c, mask, D); ctx.drawImage(C, v.x0, v.y0, w / v.px, h / v.px);
+  },
+  /** The floor's picture with its left-to-right laid top-to-bottom: other cracks to the eye, and lit from the same side. */
+  turned(g) { if (DK.trn && DK.trn.of === g) return DK.trn; const c = (DK.trn = DK.canvas(g.width, g.height)), x = c.getContext('2d'); x.setTransform(0, 1, 1, 0, 0, 0); x.drawImage(g, 0, 0); c.of = g; return c; },
   whole(ctx, c, D) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; /* (all soft: the cheap way is as good) */ ctx.drawImage(c, -DK.M, -DK.M, D.w + 2 * DK.M, D.h + 2 * DK.M); },
 
   /* ---- roots as solid things: height, bark and the light in their cracks worked out pixel by pixel, once, into the ground ---- */
@@ -274,6 +283,8 @@ const DK = {
   /** Which of the four shafts stands at p: the overgrown one where the Bloom is thick, the others by turns. */
   which(p) { if (p.kind) return p.kind; const q = DK.at(p.x, p.y + 0.9), h = DL.hash(p.x, p.y, 90); return (p.kind = q > 0.42 && h < 0.45 ? 3 : h < 0.33 ? 1 : h < 0.68 ? 2 : h < 0.9 ? 4 : 3); },
   /** Picture i (an image or canvas) as DL.put does. */
+  /** Picture n (toned by col, if given) with its own glow in it, k as strong: one thing to draw in place of two, where the glow's slow breath would hardly show. */
+  both(n, col, k) { const K = n + ' with its glow', z = DK.dims || (DK.dims = {}); if (z[K]) return z[K]; const i = col ? DK.dimmed(n, col) : DL.art(n), g = DL.art(n + '-glow'); if (!i || !g) return null; const c = DK.canvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'lighter'; x.globalAlpha = k; x.drawImage(g, 0, 0, c.width, c.height); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(i, 0, 0); return (z[K] = c); }, // (a glow's picture is black where it adds nothing, not clear: cut to the thing itself)
   /** Picture i made ready to be drawn px pixels wide: itself shrunk well, once, in steps of a third, so that no frame has to shrink a big picture again (that is what costs). */
   fit(i, px) {
     const T = DK.fits || (DK.fits = new WeakMap()); let m = T.get(i); if (!m) T.set(i, (m = []));
@@ -289,7 +300,7 @@ const DEEP_LOOK = {
   /** The floor, everywhere: the raised middle too (a low rise you drive over, never a wall). */
   *ground(ctx, D, v) {
     ctx.fillStyle = '#3a3946'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); ctx.imageSmoothingQuality = 'high';
-    const g = DL.art('ground'), r = DL.art('rock'); if (g) DL.tile(ctx, g, v);
+    const g = DL.art('ground'), r = DL.art('rock'); if (g) { DL.tile(ctx, g, v); yield; DK.through(ctx, D, v, DK.turned(g), 4.6, DK.other); yield; }
     if (r) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.6; DL.tile(ctx, r, v, 11); ctx.restore(); }
     DK.whole(ctx, DK.tone, D);
     yield;
@@ -300,7 +311,7 @@ const DEEP_LOOK = {
       yield;
     }
     // the Bloom's finest roots, grown into the stone along its veins
-    const t = DL.art('mat'); if (t) { const w = Math.ceil((v.x1 - v.x0) * v.px), h = Math.ceil((v.y1 - v.y0) * v.px), C = DK.mt && DK.mt.width === w && DK.mt.height === h ? DK.mt : (DK.mt = DK.canvas(w, h)), c = C.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.fillStyle = 'rgba(0,0,0,0)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; c.setTransform(v.px, 0, 0, v.px, -v.x0 * v.px, -v.y0 * v.px); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; DL.tile(c, t, v, 6); c.globalCompositeOperation = 'destination-in'; DK.whole(c, DK.mask, D); ctx.drawImage(C, v.x0, v.y0, w / v.px, h / v.px); yield; }
+    const t = DL.art('mat'); if (t) { DK.through(ctx, D, v, t, 6, DK.mask); yield; }
   },
   /** The Bloom's veins over the floor, all of them. (Lakes, chasms, the rock and the mound are painted over them: a vein comes out from under a shore or a wall, and dives into a chasm.) */
   *veins(ctx, D, v) { yield* DK.paint(ctx, DK.roots, v, 1); },
@@ -442,11 +453,13 @@ const DEEP_LOOK = {
   /** A floating mass of Crystal: it hangs c.h up the screen from its shadow at (c.x, c.y), over whatever is under it. */
   crystal(ctx, D, c, v, f) {
     const y = c.y - c.h * 1.12 + 0.07 * Math.sin(v.t * 0.7 + c.x), n = 'crystal-' + (c.r > 2.3 ? 1 : 2), g = Math.round(c.x * 3) & 1 ? -1 : 1;
-    ctx.translate(c.x, y); ctx.scale(g, 1); ctx.globalAlpha = 0.16 + 0.84 * f; DL.put(ctx, n, 0, 0, c.r * 2.3, 0.5, 1.20 / 2.3); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.6 + 0.1 * Math.sin(v.t * 0.9 + c.y)) * (0.3 + 0.7 * f); DL.put(ctx, n + '-glow', 0, 0, c.r * 2.3, 0.5, 1.20 / 2.3);
+    const one = v.px < 44 && f > 0.995 && DK.both(n, null, 0.6); ctx.translate(c.x, y); ctx.scale(g, 1); if (one) { DK.put(ctx, one, 0, 0, c.r * 2.3, 0.5, 1.20 / 2.3); return; }
+    ctx.globalAlpha = 0.16 + 0.84 * f; DL.put(ctx, n, 0, 0, c.r * 2.3, 0.5, 1.20 / 2.3); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.6 + 0.1 * Math.sin(v.t * 0.9 + c.y)) * (0.3 + 0.7 * f); DL.put(ctx, n + '-glow', 0, 0, c.r * 2.3, 0.5, 1.20 / 2.3);
   },
   /** The mound, solid: on the ground D.mound, rising a few tiles up the screen. Nothing of what is in it shows, ever. */
   mound(ctx, D, m, v, f) {
     const w = m.w * MOUND_W, b = (0.84 + 0.16 * Math.max(0, Math.sin(v.p * 0.55)) ** 2) * (1 - 0.6 * v.hush), h = w * 1280 / 1640, y0 = m.cy - h * MOUND_AY, cut = [(m.y - 0.2 - y0) / h, (m.y + 1.6 - y0) / h];
+    const one = v.px < 44 && v.hush < 0.01 && DK.both('mound', '#cbbbe6', 0.88); if (one) { DL.tall(ctx, one, m.cx, m.cy, w, 0.5, MOUND_AY, f, cut); return; }
     DL.tall(ctx, DK.dimmed('mound', '#cbbbe6'), m.cx, m.cy, w, 0.5, MOUND_AY, f, cut); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = b; DL.tall(ctx, DL.art('mound-glow'), m.cx, m.cy, w, 0.5, MOUND_AY, f, cut);
   },
 
@@ -640,9 +653,9 @@ function* dlShape(D) {
 function dlTop() { return S && S.ug && S.ug.rows > S.ug.k + S.H ? S.ug.k + S.H : 0; }
 /** Is there a cavern, open, that this player knows (or watches)? */
 function dlKnown() { return !!(S && S.ug && S.uc && S.uc.open && DL.D && DL.D.of === S.ug && DL.D.c && ugView(DL.D.c) >= 2); }
-/** Is it to be drawn: known, and the view below ground? */
 /** Is nothing but the deep cavern's rows on the screen (whatever the caves would draw is under them)? */
 function dlAll(oy, z) { return dlTop() > 0 && oy + dlTop() * z <= 0; }
+/** Is it to be drawn: known, and the view below ground? */
 function dlOn() { return !!(R.ug && dlKnown()); }
 /** Is the view over the cavern (not over the caves above it)? */
 function dlAt() { return dlOn() && R.cam.y >= dlTop(); }

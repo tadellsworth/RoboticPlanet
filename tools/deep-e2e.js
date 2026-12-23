@@ -39,6 +39,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       return { real: DEEP_STUB.real, W: S.W, H: S.H, rows: S.ug.rows };
     }, layout);
     console.log('game', JSON.stringify(g));
+    const NAME = await page.evaluate(() => UC.name); // (its name, wherever it is said: from the one constant)
     const run = (s, f) => page.evaluate(([s, u]) => { if (!DEEP_STUB.real) return true; const f = u ? new Function('return ' + u) : null; for (let k = 0; k < 30 * s && !(f && f()); k++) simStep(SIM_STEP); return f ? !!f() : true; }, [s, f]);
     await wait(1200);
     const p0 = await text('sh-uc');
@@ -95,8 +96,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const seen = await until(() => dlAt() && DL.D && DK.ready(DL.D) && DP.want.length && DP.want.every((w) => DP.all.has(dpKey(w.lv, w.a, w.b))), null, 200000);
     const fr = await page.evaluate(() => { window._w = false; const l = window._long.slice().sort((a, b) => b - a); return { n: l.length, top: l.slice(0, 5).map(Math.round), mid: Math.round(l[l.length >> 1]), s: Math.round(l.reduce((a, b) => a + b, 0) / 1000) }; });
     console.log('first look: frames', JSON.stringify(fr));
-    const v0 = await page.evaluate(() => ({ at: dlAt(), y: R.cam.y, top: dlTop(), tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' ') }));
-    check('Go: the view is over the cavern, painted whole, and the switch has a third part', seen && v0.at && v0.y > v0.top && /SURFACE CAVES UNDERCROFT/.test(v0.tag), { seen, v0 });
+    const v0 = await page.evaluate(() => ({ at: dlAt(), y: R.cam.y, top: dlTop(), tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' ').trim() }));
+    check('Go: the view is over the cavern, painted whole, and the switch has a third part', seen && v0.at && v0.y > v0.top && v0.tag === `SURFACE CAVES ${NAME.replace(/^The /, '').toUpperCase()}`, { seen, v0 });
     await shot('first-look');
     const mm = await page.evaluate(() => { const r = document.getElementById('mm-canvas').getBoundingClientRect(), D = DL.D, M = ucxMini(); return { x: r.left, y: r.top, w: r.width, h: r.height, fx: ((D.x0 + D.mound.cx - M.x) * M.s) / MM.w, fy: ((D.y0 + D.mound.cy - M.y) * M.s) / MM.h }; });
     await page.mouse.click(mm.x + mm.w * mm.fx, mm.y + mm.h * mm.fy); await wait(600);
@@ -131,7 +132,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (let k = 0; k < 40 && !nm; k++) { await wait(250); nm = await page.evaluate(() => { const h = (R.linkHit || []).find((q) => q.c && q.c.deep), x = h && h.x + h.w / 2, y = h && h.y + h.h / 2, at = h && document.elementFromPoint(x, y); return at && at.tagName === 'CANVAS' ? { x, y } : null; }); }
     if (nm) { await page.evaluate(() => { UI.plan = true; }); await page.mouse.click(nm.x, nm.y); await wait(600); await page.evaluate(() => { UI.plan = false; }); } // (paused for good the map takes no clicks; paused to plan it does)
     const s0 = await text('sheet');
-    check('a click on its name opens its panel: the hum, the deposits, the ways down, yours there', nm && /The Undercroft/i.test(s0) && /Hum/i.test(s0) && /Deposits/i.test(s0) && /Ways down/i.test(s0) && /Yours there/i.test(s0), { nm, s0: s0.slice(0, 400) });
+    check('a click on its name opens its panel: the hum, the deposits, the ways down, yours there', nm && s0.toLowerCase().includes(NAME.toLowerCase()) && /Hum/i.test(s0) && /Deposits/i.test(s0) && /Ways down/i.test(s0) && /Yours there/i.test(s0), { nm, s0: s0.slice(0, 400) });
     if (!s0) await page.evaluate(() => openCaveSheet(ucCave())); await wait(300);
     await shot('panel');
     const c1 = await text('uc-card');
@@ -169,8 +170,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('How to play names it from the one constant', hp.t === hp.n, hp);
     await page.evaluate(() => { startNewGame({ seed: 9, difficulty: 'normal', mode: 'versus', size: 1, rough: 1, rich: DEFAULT_RICH, shape: 0, nuke: true, mega: true, biome: 'jungle', players: 2, style: 'balanced', murmur: 'active', caves: true }); closeBriefing(); });
     await wait(1500); await page.keyboard.press('u'); await wait(1500);
-    const z = await page.evaluate(() => ({ ug: R.ug, card: document.getElementById('uc-card').hidden, tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' '), at: dlAt(), known: dlKnown() }));
-    check('a new game starts clean: no card, two levels on the switch', z.card && !/UNDERCROFT/.test(z.tag) && !z.at && !z.known, z);
+    const z = await page.evaluate(() => ({ ug: R.ug, card: document.getElementById('uc-card').hidden, tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' ').trim(), at: dlAt(), known: dlKnown() }));
+    check('a new game starts clean: no card, two levels on the switch', z.card && z.tag === 'SURFACE CAVES' && !z.at && !z.known, z);
     check('no page errors', !errors.length, errors.slice(0, 4));
   } finally { await browser.close(); }
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

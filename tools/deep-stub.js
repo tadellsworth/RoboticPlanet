@@ -17,7 +17,7 @@
   const need = { '~': T_WATER, x: T_CHASM, o: T_ROCK, M: T_ROCK };
 
   if (!real) {
-    G.UC = { name: 'The Undercroft', digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, crystal: 8, uranium: 5, add: 1.5, fall: 3, loud: 75, hush: 25, last: 180, rest: 180, groan: 20, waves: [[1800, 12, 2, 0], [3600, 24, 6, 2], [5400, 40, 14, 5]] };
+    G.UC = { name: 'The Underway', digSecs: 720, digStep: 30, fuel: 2, cement: 1, len: 24, crystal: 8, uranium: 5, add: 1.5, fall: 3, loud: 75, hush: 25, last: 180, rest: 180, groan: 20, waves: [[1800, 12, 2, 0], [3600, 24, 6, 2], [5400, 40, 14, 5]] };
     G.ucLayout = () => ST.layout; G.ucLay = () => (S && S.uc && S.uc.open ? ST.layout : null); G.ucCave = () => (S && S.uc && S.uc.open ? S.ug.c[S.uc.cid - 1] : null);
     G.ucAt = (t) => { const c = ucCave(); return !!c && ugCaveAt(t) === c; };
     const inCave = (u) => { const c = u && !u.dead && ugRow(u.y) ? ugCaveAt(tIdx(Math.floor(u.x), Math.floor(u.y))) : null; return c && !c.deep ? c : null; };
