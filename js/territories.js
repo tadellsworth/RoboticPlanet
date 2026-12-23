@@ -1247,7 +1247,7 @@ function cmdTerr(g, r, live) {
   let us = live.filter((u) => !guards.has(u));
   if (!us.length && guards.size) { for (const u of guards) if (u.task) { delete u.task.cx; delete u.task.cy; } o.gs = []; guards.clear(); us = live; } // (only guards left: they are the army again)
   const cur = ttyMastAt(tIdx(o.pts[0][0], o.pts[0][1])) || all[0], calm = !cmdFoesAt(g.owner, cur.x + 0.5, cur.y + 0.5, TERR_CMD.far).n;
-  const go = (m) => { const p = [m.x, m.y]; o.pts = [p].concat(o.pts.filter((q) => q[0] !== p[0] || q[1] !== p[1])); o.ph = ''; delete o.done; delete o.sub; delete o.way; delete o.tg; o.fd = undefined; };
+  const go = (m) => { const p = [m.x, m.y]; o.pts = [p].concat(o.pts.filter((q) => q[0] !== p[0] || q[1] !== p[1])); o.ph = ''; delete o.done; delete o.sub; delete o.way; o.wi = 0; delete o.tg; o.fd = undefined; };
   const held = all.filter((m) => cmdTerrOurs(g, m)).length;
   if (!o.ph) { const m = cmdTerrNext(g, us, cur, null); if (m !== cur) go(m); }
   else if (cmdTerrOurs(g, cur) && calm) {

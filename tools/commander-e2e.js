@@ -165,9 +165,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.screenshot({ path: `${out}/commander-12-request-panel.png` });
   await page.evaluate(() => { closeSheet(); FR.t = -1e9; refreshAgCards(); }); await page.waitForTimeout(200);
   check('it is on the message, the card and the panel, with Send', ask.toast && ask.card && ask.panel, ask);
+  // (the game runs between the words above and the click, so who can be spared is counted again at the click itself)
+  await page.evaluate(() => { document.addEventListener('click', (e) => { if (e.target.closest('[data-ask="send"]')) E2E.spare = cmdAskWords(agByN(1)).send; }, true); });
   await page.evaluate(() => { UI.paused = false; }); await page.click('#agcards [data-ask="send"]'); await page.waitForTimeout(400); await page.evaluate(() => { UI.paused = true; });
-  const sent = await page.evaluate(() => ({ n: agMembers(agByN(1)).length, went: S.players[0].stats.cmdSent, rq: agByN(1).ord.rq || null, left: document.querySelectorAll('#toasts [data-ask], #agcards [data-ask]').length }));
-  check('Send: they join it, and the buttons go', sent.went === ask.w.send && sent.n > ask.n && !sent.rq && sent.left === 0, [ask, sent]);
+  const sent = await page.evaluate(() => ({ n: agMembers(agByN(1)).length, spare: E2E.spare, went: S.players[0].stats.cmdSent, rq: agByN(1).ord.rq || null, left: document.querySelectorAll('#toasts [data-ask], #agcards [data-ask]').length }));
+  check('Send: they join it, and the buttons go', sent.went > 0 && sent.went === sent.spare && sent.n > ask.n && !sent.rq && sent.left === 0, [ask, sent]);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'commander e2e: all passed');

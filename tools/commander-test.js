@@ -360,6 +360,12 @@ function help() {
     return o;`);
   check('an army wiped out says so once, with what it was doing and where (GO)', X.two === 0 && X.dl && X.once === 1 && !X.dl2 && X.m[0][0] === 'The 1st is lost: 3 robots, defending your line. It waits for new robots.' && Math.hypot(X.m[0][1] - X.at[0], X.m[0][2] - X.at[1]) <= 2, X);
   check('...never when you took its robots out; its count is saved, and a broken one refused', X.moved === 0 && X.same && X.bad.every((v) => !v), X);
+  // (part of the way to its target when the last one falls: the game must still save and load, and new robots go on)
+  const X2 = run(mk(), `field(5); const us = put(0, 8, F[0], F[1] - 3), b = foe(), o = {}; computeZones(); computeTerritory(); const id = ord('cmdSet', 0, ids(us), 'push', [[b.x, b.y]], b.id, 1), g = agById(id);
+    o.on = sec(120, () => g.ord.ph === 'go'); if (g.ord.way.length < 2) g.ord.way.unshift(g.ord.way[0].slice()); g.ord.wi = 1; for (const u of us) if (!u.dead) damageBot(u, 9999); sec(3); o.left = agMembers(g).length; o.wi = g.ord.wi; const h = hash();
+    try { deserializeGame(serializeGame()); o.same = hash() === h; } catch (e) { o.err = String(e); }
+    const more = put(0, 8, F[0], F[1] - 3); ord('agAdd', id, ids(more)); o.again = sec(60, () => agById(id).ord.ph === 'go'); return o;`);
+  check('an army lost on its way: the game still saves and loads, and new robots set off again', X2.on && X2.left === 0 && X2.same && !X2.err && X2.again, X2);
 
   console.log(fails ? `\ncommander-test: ${fails} FAILED` : '\ncommander-test: all passed');
   process.exit(fails ? 1 : 0);
