@@ -78,7 +78,7 @@ function fill(n) {
   for (let k = 0; k < 4; k++) {
     if (k) await p.keyboard.press('ArrowRight');
     const v = await E(() => ({ cs: CGN.cs, txt: document.getElementById('cgs-banner').textContent, c: getComputedStyle(document.getElementById('screen-contingency')).getPropertyValue('--c').trim(), foc: document.activeElement.dataset.k, tabs: [...document.querySelectorAll('.cgs-pick')].filter((b) => b.tabIndex === 0).length, em: document.querySelector('.cgs-emblem img').getAttribute('src'), lon: CGA.ty, moon: CGA.tm, dn: [...document.querySelectorAll('.cgs-dn')].map((n) => n.textContent).join(), col: CONT_CS_COLORS[CGN.cs], name: CONT_CS_NAMES[CGN.cs] }));
-    const others = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'].filter((c) => c !== v.name).join();
+    const others = ['COBALT', 'RUBICON', 'VIRIDIAN', 'TYRIAN'].filter((c) => c !== v.name).join();
     check(`${v.name}: arrows pick it; the banner says who, the strength in battle and the weakness; its colour, emblem, view and rivals`, v.cs === k && v.foc === String(k) && v.tabs === 1 && words[k].every((w) => v.txt.includes(w)) && v.c === v.col && v.em.includes(v.name.toLowerCase()) && v.dn === others && v.moon === (k === 3 ? 1 : 0), v);
   }
   check('every emblem loads, large and small', await E(async () => (await Promise.all([0, 1, 2, 3].flatMap((k) => [0, 1].map((s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth === (s ? 128 : 512)); i.onerror = () => ok(false); i.src = cgsEmblem(k, s); }))))).every(Boolean)));

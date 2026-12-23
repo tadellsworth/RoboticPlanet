@@ -18,11 +18,11 @@ const CONT_ORDER_AT = [6, 12, 18];
 const CONT_ORDER_N = ['I', 'II', 'III'];
 /** Every number of the factions, in one place. */
 const CONT_FX = {
-  // founding strengths, in battle: COBALT's road price and pace, VERMILION's mines and smelters, VIRIDIAN's farms, TYRIAN's trades
+  // founding strengths, in battle: COBALT's road price and pace, RUBICON's mines and smelters, VIRIDIAN's farms, TYRIAN's trades
   road: 0.75, pave: 1.25, mine: 1.15, farm: 1.2, trade: 1.2,
   // and on the globe: Old Growth's years and most a year; what TYRIAN's first card of the year saves
   oldYears: 5, oldMax: 4, cardOff: 2,
-  // weaknesses: COBALT's dearer walls, VERMILION's farms and the Murmur drawn to it, VIRIDIAN's slow foundries (for so many seconds), TYRIAN's smaller kit
+  // weaknesses: COBALT's dearer walls, RUBICON's farms and the Murmur drawn to it, VIRIDIAN's slow foundries (for so many seconds), TYRIAN's smaller kit
   fortCost: 7, farmSlow: 0.8, lure: 1.5, slowFoundry: 0.75, slowFor: 300, fewer: 1,
   // the orders
   seawall: 5, freeRoad: 40, supplyPer: 2, supplyMax: 5, convoyAt: 180, convoyBots: 4, cross: 0.5,

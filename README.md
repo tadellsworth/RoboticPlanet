@@ -4553,7 +4553,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   centroids come within `mergeD` merge (the lower number keeps it, rivals joined); part of an auto-merged front facing one
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
-  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)"; loose: the compass alone,
+  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (RUBICON)"; loose: the compass alone,
   "(Murmur)" with creatures near. By hand (a card's right-click, `frontMenu`): `frontRename`, `frontPin` (a circle:
   units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Keys:** F
   (`frontKeyF`, MAP_KEYS) selects the army of the front with most units in view (`frontInView`), else the nearest, as
@@ -5703,10 +5703,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   won in only 2 of 7 such runs, so its Hard rival is Medium, as on Normal: 4 of 4 won, at 9 to 11 minutes (measured: IDEAS.md's git history). On Warlord it keeps that Medium rival with 16 minutes on the clock (its own five-long values, the balance audit of Nov 22 2026: with a Normal rival and 13 minutes none of three runs was won; now 4 of 5, at 11 to 13½ minutes). No mission's rival is across the water, so none makes beach landings (`aiBeach`) yet;
   Harbour's briefing tells of them.
 - **The story** (LORE.md is canon; text and presentation only, nothing in it changes a rule). **Callsigns**
-  (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), VERMILION (red), VIRIDIAN (green) and
+  (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), RUBICON (red), VIRIDIAN (green) and
   TYRIAN (purple) wherever the game used to say "the Red rival" (`playerName`: 'You', a person's name in multiplayer,
-  'VERMILION (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the colour where it helps find them
-  ("VERMILION (red) to the north"); the setup's Each rival dropdowns and the lobby's computer places are named so too.
+  'RUBICON (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the colour where it helps find them
+  ("RUBICON (red) to the north"); the setup's Each rival dropdowns and the lobby's computer places are named so too.
   **The narrator** (`NARRATOR`, `narrate(p, key, x, y, every)` in `js/world.js`): your Command AI's dry lines, as toasts
   of kind `narr` (italic, a grey edge): the first road (`layRoad`), the first nightfall (`nightfallLine`, UI-side, with
   the day/night cycle on), the first Uplink taken, a rival Command Base captured (or one changing hands between two
