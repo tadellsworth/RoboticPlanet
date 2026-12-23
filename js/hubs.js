@@ -11,7 +11,7 @@
  * hubPlan returns {
  *   why    '' if it can be done, or the plain reason it can't (the rest is then filled in as far as it got)
  *   fix    null, or the button that helps with `why`: { label, to: 'bld' | 'bot' | 'build', id (a building's or a robot's), type (what to build) }
- *   miss   [{ k: 'goods' | 'busy' | 'workers', text, fix }]: what it will have to wait for on the way. None of it stops the order
+ *   miss   [{ k: 'goods' | 'busy' | 'workers' | 'rival', text, fix }]: what it will have to wait for on the way. None of it stops the order
  *   from, to   { t: the tile asked for, cave: the cave's id (0: the surface), st: the Rail Station's tile (-1: not known yet, only a rough patch is),
  *              id: the station standing there (0: a new one), rough: 1 when only a Survey's patch is known of that cave }
  *   via    'bore' (a new tunnel), 'tunnel' (one of p's own, put right if need be), 'opening' (down a natural opening) or 'none' (joined already: only a train, or road to new mines, is missing)
@@ -59,10 +59,13 @@ const HUB_WAIT = {
   8: 'you have no Worker to lay the track inside',
   9: 'something stands where its portal goes',
   10: 'you have as many robots as you may, so no Freight Train is built',
+  11: 'another colony holds the ground in that cave. Drive it out, or call the link off',
 };
 
 /* ------------------------------------------------------------------ the two places */
 
+/** Does another colony hold ground in cave c, so far as p knows: it has been in there, or someone of its has? */
+function hubTaken(p, c) { return !!c && ugKnows(p, c) >= 3 && ugTiles(c).some((t) => S.owner[t] >= 0 && S.owner[t] !== p); }
 /** The level tile t is on: 0 the surface, a cave's id, or -1 in the rock between. */
 function hubLevel(t) { if (!ugRow((t / S.W) | 0)) return 0; const c = ugCaveAt(t); return c ? c.id : -1; }
 /** Is building b a Rail Station of p's trains run between (built or a site)? */
@@ -148,7 +151,7 @@ function hubEnd(p, t, first) {
     }
   }
   const st = b ? tIdx(b.x, b.y) : hubSpot(p, t, c);
-  if (st < 0) return { why: `There is no room for a Rail Station ${c ? 'in that cave' : 'near there'}.` };
+  if (st < 0) return { why: hubTaken(p, c) ? 'Another colony holds that cave: no ground is left there for a Rail Station of yours.' : `There is no room for a Rail Station ${c ? 'in that cave' : 'near there'}.` };
   return { t, c, b, st, rough };
 }
 
@@ -156,6 +159,11 @@ function hubEnd(p, t, first) {
 
 /** How far from station tile st to tile t, for weighing one tunnel against another: track on the surface weighs more (HUB.open). */
 function hubFar(st, t) { return st < 0 ? 6 : (Math.abs((st % S.W) - (t % S.W)) + Math.abs(((st / S.W) | 0) - ((t / S.W) | 0))) * (ugRow((t / S.W) | 0) ? 1 : HUB.open); }
+/**
+ * The enemy guns p's robots keep clear of: [[id, owner, type, x, y, reach], ...], as the game last wrote them down (S.dng). Never dangerMap here:
+ * that works the map out afresh when it is out of date, and a plan is also asked for by a screen, on one device only.
+ */
+function hubGuns(p) { return ((S.dng && S.dng.g) || []).filter((g) => foes(p, g[1])); }
 /** Tiles by end E where a new tunnel of p's could come out: open ground clear of its station, near it on the surface, anywhere in a cave. */
 function hubMouths(p, E, ban) {
   const W = S.W, out = [];
@@ -163,12 +171,12 @@ function hubMouths(p, E, ban) {
   const x = E.st % W, y = (E.st / W) | 0, no = (t) => ban.some((b) => Math.abs((b % W) - (t % W)) <= 1 && Math.abs(((b / W) | 0) - ((t / W) | 0)) <= 1);
   const clear = (t) => ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => { const b = S.bAt[t + j * W + i]; return b > 0; });
   if (E.c) { for (const t of ugTiles(E.c)) if (Math.abs((t % W) - x) + Math.abs(((t / W) | 0) - y) > 1 && hubBare(p, t) && clear(t) && !no(t)) out.push(t); return out; }
-  const D = dangerMap(p);
+  const G = hubGuns(p), shot = (i, j) => G.some((g) => dist2(i, j, g[3], g[4]) <= g[5] * g[5]);
   for (const R of [HUB.leash, HUB.far]) {
     for (let j = y - R; j <= y + R; j++) for (let i = x - R; i <= x + R; i++) {
       if (!inMap(i, j) || ugRow(j) || i < 1 || j < 1 || i > W - 2 || j > S.H - 2) continue;
       const t = tIdx(i, j);
-      if (dist2(i, j, x, y) <= R * R && Math.abs(i - x) + Math.abs(j - y) > 1 && S.zone[t] === S.zone[E.st] && hubBare(p, t) && clear(t) && !(D && D[t] & 1) && !no(t)) out.push(t);
+      if (dist2(i, j, x, y) <= R * R && Math.abs(i - x) + Math.abs(j - y) > 1 && S.zone[t] === S.zone[E.st] && hubBare(p, t) && clear(t) && !no(t) && !shot(i, j)) out.push(t);
     }
     if (out.length) break;
   }
@@ -326,11 +334,29 @@ function hubRoads(p, c, st, b, way) {
   }
   return out;
 }
-/** Has p a Freight Train on the track of station a or b, or one being built at either? */
+/** The stretches of track train u is on. Down a tunnel, on a station's own tile or between two tiles of a curve: those it came from and goes on to. */
+function hubTrainOn(u) {
+  const deep = !!u.tnR && !u.inside, on = deep ? [] : trainComps(u); // (down there, the tile over it may be another line's)
+  if (on.length || u.inside) return on;
+  const c = railNet().comp, W = S.W, out = [];
+  for (const t of [deep ? -1 : Math.floor(u.y) * W + Math.floor(u.x), ...(u.path ? [u.path[u.pi - 1], u.path[u.pi]] : [])]) {
+    if (!(t >= 0 && t < W * mapRows())) continue;
+    const b = S.bAt[t] ? getE(S.bAt[t]) : null;
+    for (const k of railOn(t) ? [c[t]] : b && BDEFS[b.type].station ? railComps(b) : []) if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+/** The Freight Trains the line of p's Rail Stations `sts` has: 2 when one runs on it, 1 when one is on order at a station of it, else 0. */
+function hubTrains(p, sts) {
+  const on = sts.filter((s) => s && !s.dead && s.built), line = [];
+  for (const s of on) for (const k of railComps(s)) if (!line.includes(k)) line.push(k);
+  if (S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].rail && hubTrainOn(u).some((k) => line.includes(k)))) return 2;
+  return S.buildings.some((b) => hubStationOf(p, b) && b.yard && b.yard.freight > 0 && (on.includes(b) || railComps(b).some((k) => line.includes(k)))) ? 1 : 0;
+}
+/** Does a link of p's between stations a and b need no Freight Train of its own: one runs there or is on order, or comes with a link under way to the same station? */
 function hubTrain(p, a, b) {
   const sts = [a, b].filter((s) => s && !s.dead);
-  if (sts.some((s) => s.yard && s.yard.freight > 0)) return true;
-  return S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].rail && sts.some((s) => s.built && trainAt(u, s)));
+  return hubTrains(p, sts) > 0 || (S.hubs || []).some((H) => H.o === p && H.e.some((E) => sts.some((s) => E.b === s.id)));
 }
 /** The Tunneler of p's to send for a dig from any of `starts` (tiles): { u, at: which of them, busy }, a free one before a busy one, then the nearest; { none: 1 } with no Tunneler, { no: 1 } when none can drive there. */
 function hubTunneler(p, starts) {
@@ -436,6 +462,11 @@ function hubPlan(p, from, to) {
   const have = spendable(p);
   for (const g in R.cost) { const n = R.cost[g] - (have[g] || 0); if (n > 0) R.short[g] = Math.ceil(n); }
   if (Object.keys(R.short).length) R.miss.push({ k: 'goods', text: `Short of ${costText(R.short)}. It starts with what there is and goes on as more comes in.`, fix: null });
+  for (const E of [A, B]) { // (what it knows of another colony in a cave it goes to)
+    if (!E.c || ugKnows(p, E.c) < 3) continue;
+    const l = S.buildings.filter((b) => !b.dead && b.owner >= 0 && foes(p, b.owner) && !BDEFS[b.type].portal && ugCaveAt(tIdx(b.x, b.y)) === E.c), gun = l.some((b) => hubGuns(p).some((g) => g[0] === b.id));
+    if (l.length) R.miss.push({ k: 'rival', text: isWild(l[0].owner) ? `The Murmur nests in Cave ${E.c.id}: clear it out before your Workers go in.` : gun ? `${playerName(l[0].owner)} has guns in Cave ${E.c.id}: your Workers and trains there will be shot at. Clear them out first.` : `${playerName(l[0].owner)} has buildings in Cave ${E.c.id} too: expect company there.`, fix: null });
+  }
   if (!S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].build)) R.miss.push({ k: 'workers', text: 'You have no Workers to build it.', fix: hubFix(p) });
   return R;
 }
@@ -566,19 +597,19 @@ function hubPut(H, k, T, wait) {
   const p = H.o, E = H.e[k], W = S.W, old = E.b ? getE(E.b) : null;
   if (hubStationOf(p, old)) return old;
   E.b = 0;
-  const c = E.c ? S.ug.c[E.c - 1] : null, at = E.t >= 0 && hubStationOf(p, getE(S.bAt[E.t])) ? getE(S.bAt[E.t]) : null;
+  const c = E.c ? S.ug.c[E.c - 1] : null, at = E.t >= 0 && hubStationOf(p, getE(S.bAt[E.t])) ? getE(S.bAt[E.t]) : null, full = () => wait(hubTaken(p, c) ? 11 : 6);
   if (at) { E.b = at.id; return at; } // (built there by hand meanwhile)
   const x = T ? hubMouth(H, T, k) : -1;
   if (c && !(E.t >= 0 && hubReach(p, S.zone[E.t])) && !(x >= 0 && hubReach(p, S.zone[x]))) return null;
-  if (E.t < 0) { E.t = x >= 0 ? hubSpot(p, x, c, hubRound(x)) : -1; if (E.t < 0) { if (x >= 0) wait(6); return null; } }
+  if (E.t < 0) { E.t = x >= 0 ? hubSpot(p, x, c, hubRound(x)) : -1; if (E.t < 0) { if (x >= 0) full(); return null; } }
   let r = placeSite(p, 'station', E.t % W, (E.t / W) | 0, undefined, true);
   if (!r.ok && !/^(Maximum|Too far out)/.test(r.reason)) { // (something stands there now: the next best spot)
     const t = hubSpot(p, E.t, c, hubRound(x));
-    if (t < 0) { wait(6); return null; }
+    if (t < 0) { full(); return null; }
     if (t !== E.t) { E.t = t; E.nx = 0; r = placeSite(p, 'station', t % W, (t / W) | 0, undefined, true); }
   }
   if (r.ok) { E.b = r.building.id; E.mk = 1; E.rd = 0; return r.building; }
-  if (/^Maximum/.test(r.reason)) wait(5); else if (!/^Too far out/.test(r.reason)) wait(6); // (too far out: once its track is there, it is in reach)
+  if (/^Maximum/.test(r.reason)) wait(5); else if (!/^Too far out/.test(r.reason)) full(); // (too far out: once its track is there, it is in reach)
   return null;
 }
 /** The tiles right round tunnel end x, where no station goes (the track has to get between). */
@@ -598,7 +629,7 @@ function hubLay(H, E, x, nat, b, wait) {
       return;
     }
   }
-  if (E.no) wait(7);
+  if (E.no) wait(E.c && hubTaken(p, S.ug.c[E.c - 1]) ? 11 : 7);
   else if (S.tick > E.nx - HUB.again + 60 && E.q.some((t) => !S.rail[t] && wayPlanBy('railPlan', t, p) && !S.bAt[t] && !S.res[t])) wait(4);
 }
 /** The road the station b at end E of link H wants (hubRoads), planned once it stands. */
@@ -610,15 +641,15 @@ function hubRoad(H, E, b) {
 }
 /** Link H is joined up: is there a Freight Train on it? One is ordered if not, its parts brought from storage. True once one runs. */
 function hubGoing(H, st, wait) {
-  const p = H.o, on = S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].rail && (trainAt(u, st[0]) || trainAt(u, st[1])));
-  if (on) return true;
+  const p = H.o, has = hubTrains(p, st);
+  if (has === 2) return true;
   const y = H.tr ? getE(H.ts) : null;
   if (H.tr && y && !y.dead) {
     if (!(y.yard && y.yard.freight > 0)) return true; // (called off at the station by hand)
     if (botCount(p) >= botCap(p)) wait(10);
     return false;
   }
-  if (st.some((s) => s.yard && s.yard.freight > 0)) return false; // (one is on order already)
+  if (has) { if (botCount(p) >= botCap(p)) wait(10); return false; } // (one is on order already)
   const c = hubTrainCost(), rank = (s) => (onHomeNet(s) ? 0 : 2) + (ugRow(s.y) ? 1 : 0), s = rank(st[1]) < rank(st[0]) ? st[1] : st[0];
   if (!canPay(p, c)) { wait(4); return false; }
   for (const g in c) { takeGood(p, g, c[g]); bump(s.stock, g, c[g]); }
@@ -626,6 +657,10 @@ function hubGoing(H, st, wait) {
   H.tr = 1; H.ts = s.id;
   return false;
 }
+/** Is Tunneler u at work on link H: on its way to its tunnel, or in it? */
+function hubJob(H, u) { const t = u.task && u.task.type === 'bore' ? u.task : null; return H.u === u.id && !!t && (H.tn ? t.tn === H.tn : !!t.r && !!H.r && t.r[0] === H.r[0]); }
+/** The link Tunneler u is at work on, or null. */
+function hubOfBot(u) { return (S.hubs || []).find((H) => H.o === u.owner && hubJob(H, u)) || null; }
 /**
  * Colony p calls link `id` off (ORDERS.hubOff): '' or why not. Its Tunneler stops and comes up, and what isn't built or laid yet is dropped, its
  * goods back in storage. What stands stays: a tunnel part way can be gone on with (Bore on its portal, or the link again).
@@ -633,8 +668,8 @@ function hubGoing(H, st, wait) {
 function hubOff(p, id) {
   const H = (S.hubs || []).find((q) => q.id === id && q.o === p);
   if (!H) return 'That link is not under way any more.';
-  const u = getE(H.u), t = u && !u.dead && u.task && u.task.type === 'bore' ? u.task : null;
-  if (t && (H.tn ? t.tn === H.tn : t.r && H.r && t.r[0] === H.r[0])) boreStop(u);
+  const u = getE(H.u);
+  if (u && !u.dead && hubJob(H, u)) boreStop(u);
   for (const E of H.e) {
     const b = E.mk ? getE(E.b) : null;
     if (b && !b.dead && !b.built && b.owner === p) undoSite(b);
@@ -671,7 +706,7 @@ function hubsOf(p) {
   return (S.hubs || []).filter((H) => H.o === p).map((H) => {
     const T = H.tn ? tunById(H.tn) : null, n = T && !T.nat ? T.p.length - 1 : 0, fallen = T && T.cv ? T.cv.reduce((s, c) => s + c[1] - c[0] + 1, 0) : 0, st = H.e.map((E) => (E.b ? getE(E.b) : null)), up = st.some((b) => !b || b.dead || !b.built), last = up ? 'Building its Rail Stations' : railLinked(st[0], st[1]) ? 'Building its Freight Train' : 'Laying its track';
     const text = H.k === 3 || (H.k === 2 && T) ? last
-      : !T || (T.d < 2 && !tunPortal(T.a)) ? 'The Tunneler is on its way' : !tunPortal(T.a) ? 'Putting a lost portal up again' : !T.op ? `Boring ${T.d - 1} of ${n} tiles` : T.cv && T.cv.length ? `Boring out a cave-in, ${fallen} tile${fallen === 1 ? '' : 's'} to go` : !tunOpen(T) ? 'Putting a lost portal up again'
+      : !T || (T.d < 2 && !tunPortal(T.a)) ? (H.w >= 1 && H.w <= 3 ? 'Not begun yet' : 'The Tunneler is on its way') : !tunPortal(T.a) ? 'Putting a lost portal up again' : !T.op ? `Boring ${T.d - 1} of ${n} tiles` : T.cv && T.cv.length ? `Boring out a cave-in, ${fallen} tile${fallen === 1 ? '' : 's'} to go` : !tunOpen(T) ? 'Putting a lost portal up again'
       : !tunRail(T) ? `Laying track in the tunnel, ${T.rl} of ${tunIn(T)} tiles` : last;
     const frac = fallen ? 0.7 * (1 - fallen / Math.max(1, n)) : H.k >= 2 ? (H.tr ? 0.9 : 0.4) : !T ? 0 : !T.op ? 0.7 * (T.d - 1) / Math.max(1, n) : 0.7 + 0.25 * Math.min(1, T.rl / Math.max(1, tunIn(T)));
     return { id: H.id, ends: H.e.map((E) => ({ cave: E.c, st: E.t, id: E.b })), tun: H.tn, text, frac, wait: H.w ? hubWaitText(H) : '', fix: H.w === 1 ? hubFix(p) : H.w === 2 || H.w === 3 ? hubFix(p, true) : null, at: hubAt(H) };
@@ -696,6 +731,6 @@ function hubCheckSave(o) {
   if (!G || !Array.isArray(G.c) || !int(o.hubN, 1, big) || !Array.isArray(o.hubs) || !o.hubs.length || o.hubs.length > 400) return false;
   const N = o.W * G.rows, tiles = (l, n) => Array.isArray(l) && l.length <= n && l.every((t) => int(t, 0, N - 1));
   return o.hubs.every((H) => H && typeof H === 'object' && int(H.id, 1, o.hubN) && int(H.o, 0, o.players.length - 1) && int(H.k, 0, 3) && int(H.s, 0, 1) && int(H.tn, 0, big) && int(H.u, 0, big) && int(H.tr, 0, 1) && int(H.ts, 0, big) &&
-    int(H.w, 0, 10) && int(H.wt, 0, big) && int(H.sd, 0, 10) && int(H.nx, 0, big) && int(H.t0, 0, big) && (H.r === null || (tiles(H.r, TUNNEL.most) && H.r.length >= 3)) && Array.isArray(H.e) && H.e.length === 2 &&
+    int(H.w, 0, 11) && int(H.wt, 0, big) && int(H.sd, 0, 11) && int(H.nx, 0, big) && int(H.t0, 0, big) && (H.r === null || (tiles(H.r, TUNNEL.most) && H.r.length >= 3)) && Array.isArray(H.e) && H.e.length === 2 &&
     H.e.every((E) => E && typeof E === 'object' && int(E.c, 0, G.c.length) && int(E.t, -1, N - 1) && int(E.b, 0, big) && int(E.mk, 0, 1) && int(E.nx, 0, big) && int(E.no, 0, 1) && int(E.rd, 0, 1) && tiles(E.q, 4000) && tiles(E.rq, 4000)));
 }

@@ -4,7 +4,8 @@
  *
  *  - "Link by rail" (L) on a Rail Station's panel, and on a cave's own: a click on a cave's name below ground opens it (openCaveSheet).
  *  - Choosing the other end (the mode 'hublink', linkStart): the nearest place not linked yet is planned at once; a click on another cave, on
- *    land or a Rail Station of yours, or on a name in the banner plans that instead. The plan is drawn on both levels (linkPlanDraw), its price
+ *    land or a Rail Station of yours (named below ground too: linkLands), or on a name in the banner plans that instead. A broken link comes first, then
+ *    in Territories land of yours out of supply. The plan is drawn on both levels (linkPlanDraw), its price
  *    and time stand in the banner, and Enter, Link or a second click on the same place agrees.
  *  - While it is built: a card at the top left (updateHubCard), a tag by the tunnel, and the same line on the panels; each can call it off.
  *  - Once built: every cave you know has its name over it, with a mark for linked or cut off (linkNet, linkTags), and on the caves' minimap the
@@ -40,13 +41,15 @@ function linkCaveTile(c, by) {
 }
 /**
  * How your caves are joined (looked at twice a second): { c: for each cave id { st: your Rail Stations there, to: the levels it is linked with (cave
- * ids, 0 the surface: [level, a station's tile there]), cut: what broke its link ('' none) }, cut: the tunnels of yours with track through them that are shut }.
+ * ids, 0 the surface: [level, a station's tile there]), cuts: its links that are broken [{ lv: the level the other end is on, name, t: the tile to link
+ * it to again (-1: none of yours left there), why }], cut: the first one's why when nothing joins it to anything any more ('' else) }, cut: the tunnels
+ * of yours with track through them that are shut }.
  */
 function linkNet() {
   const N = R.linkN;
   if (N && N.of === S.ug && S.tick - N.at < 15 && S.tick >= N.at) return N;
   const out = R.linkN = { of: S.ug, at: S.tick, c: [], cut: new Set() }, me = S.watch ? -1 : ME;
-  for (const c of S.ug.c) out.c[c.id] = { st: [], to: [], cut: '' };
+  for (const c of S.ug.c) out.c[c.id] = { st: [], to: [], cuts: [], cut: '' };
   const all = me < 0 || !S.rail ? [] : S.buildings.filter((b) => hubStationOf(me, b) && b.built).map((b) => { const t = tIdx(b.x, b.y); return { b, t, v: hubLevel(t), n: railComps(b) }; });
   for (const s of all) if (s.v > 0) out.c[s.v].st.push(s);
   for (const s of all) if (s.v > 0) for (const o of all) if (o.v !== s.v && o.v >= 0 && s.n.some((k) => o.n.includes(k)) && !out.c[s.v].to.some((q) => q[0] === o.v && (o.v || linkName(0, q[1]) === linkName(0, o.t)))) out.c[s.v].to.push([o.v, o.t]);
@@ -55,9 +58,17 @@ function linkNet() {
     if (me < 0 || !railed || !ends.some((v) => v > 0)) continue;
     const open = tunOpen(T);
     if (!open) out.cut.add(T.id);
-    for (const v of ends) if (v > 0 && out.c[v].st.length && !out.c[v].to.length && !out.c[v].cut) out.c[v].cut = open ? 'a gap in its track' : T.cv && T.cv.length ? 'a cave-in in its tunnel' : 'a lost Tunnel Portal';
+    ends.forEach((v, k) => {
+      if (!(v > 0) || !out.c[v].st.length) return;
+      // (the place it went to: a cave, or up here the Rail Station by its mouth, or your land there; joined to it another way, nothing is cut)
+      const w = ends[1 - k], m = T.p[k ? 0 : T.p.length - 1], x = m % S.W, y = (m / S.W) | 0, far = (q) => dist2(q.t % S.W, (q.t / S.W) | 0, x, y), near = w ? null : all.filter((q) => q.v === 0 && far(q) <= HUB.far * HUB.far).sort((a, b) => far(a) - far(b) || a.t - b.t)[0];
+      const t = w > 0 ? linkCaveTile(S.ug.c[w - 1], m) : near ? near.t : S.owner[m] === me ? m : -1, name = linkName(Math.max(0, w), t < 0 ? m : t), Q = out.c[v];
+      if (open && Q.to.length && !(w > 0 ? out.c[w].st.length : near)) return; // (track that ends at a tunnel: nothing was joined there)
+      if (Q.to.some((q) => (w > 0 ? q[0] === w : !q[0] && linkName(0, q[1]) === name)) || Q.cuts.some((q) => q.lv === w && q.name === name)) return;
+      Q.cuts.push({ lv: w, name, t, why: open ? 'a gap in its track' : T.cv && T.cv.length ? 'a cave-in in its tunnel' : 'a lost Tunnel Portal' });
+    });
   }
-  for (const q of out.c) if (q) q.to.sort((a, b) => a[0] - b[0]);
+  for (const q of out.c) if (q) { q.to.sort((a, b) => a[0] - b[0]); if (!q.to.length && q.cuts.length) q.cut = q.cuts[0].why; }
   return out;
 }
 /** Your links under way (hubsOf), looked at three times a second. */
@@ -96,22 +107,44 @@ function linkStart(t) {
 }
 /** Nobody plays from this seat (Observer mode, a recording). */
 function watchingOnly() { return !!UI.watch || (typeof RP !== 'undefined' && RP.on); }
-/** The places the link being planned could go: [{ t, name, cave, far (tiles), linked, live }], the nearest first. */
+/** Your land on the surface a link can come up at, a place each: your base, a Rail Station of each name, and in Territories each territory you hold: [[tile, territory or null]]. */
+function linkLands() {
+  const N = R.linkLd;
+  if (N && N.of === S.ug && S.tick >= N.at && S.tick - N.at < 30 && N.n === S.buildings.length) return N.l;
+  const L = S.players[ME] ? getE(S.players[ME].lander) : null, l = [], seen = new Set(), put = (t, m) => { const n = linkName(0, t); if (!seen.has(n)) { seen.add(n); l.push([t, m]); } };
+  for (const b of S.buildings) if (hubStationOf(ME, b) && b.y < S.H) { const t = tIdx(b.x, b.y); put(t, ttyOf(t)); }
+  if (L && !L.dead) put(tIdx(L.x, L.y), null);
+  if (S.terr) { // (land of yours nearest the middle of each)
+    const best = new Map(), map = ttyMap();
+    for (let t = 0; t < S.W * S.H; t++) {
+      if (S.owner[t] !== ME) continue;
+      const m = S.terr.m[map[t]], d = m ? dist2(t % S.W, (t / S.W) | 0, m.x, m.y) : 0, q = m && best.get(m);
+      if (m && m.o === ME && (!q || d < q[0]) && hubBare(ME, t)) best.set(m, [d, t]);
+    }
+    for (const m of S.terr.m) if (best.has(m)) put(best.get(m)[1], m);
+  }
+  R.linkLd = { of: S.ug, at: S.tick, n: S.buildings.length, l };
+  return l;
+}
+/**
+ * The places the link being planned could go: [{ t, name, cave, far (tiles), linked, live, cut: what broke a link to it, need: a territory of yours out
+ * of supply that this cave could supply }]. A broken one first, then a territory in need, then the nearest.
+ */
 function linkPlaces() {
   const F = UI.link, N = linkNet(), out = [], f = ugFold(F.fix), x = f % S.W, y = (f / S.W) | 0, far = (t) => { const g = ugFold(t); return Math.round(dist(g % S.W, (g / S.W) | 0, x, y)); };
   const mine = F.cave ? N.c[F.cave] : null, live = linkLive();
-  const add = (cave, t) => {
-    const linked = F.cave ? !!mine && mine.to.some((q) => q[0] === cave && (cave || linkName(0, q[1]) === linkName(0, t))) : !!N.c[cave] && N.c[cave].to.some((q) => !q[0] && dist2(q[1] % S.W, (q[1] / S.W) | 0, x, y) <= HUB.near * HUB.near);
-    const l = live.some((h) => h.ends.some((e) => e.cave === cave) && h.ends.some((e) => e.cave === F.cave));
-    out.push({ t, cave, name: cap1(linkName(cave, t)), far: far(t), linked, live: l });
+  const same = (name, t) => linkName(0, t) === name, here = linkName(0, F.fix);
+  const add = (cave, t, m) => {
+    const name = linkName(cave, t), linked = F.cave ? !!mine && mine.to.some((q) => q[0] === cave && (cave || same(name, q[1]))) : !!N.c[cave] && N.c[cave].to.some((q) => !q[0] && dist2(q[1] % S.W, (q[1] / S.W) | 0, x, y) <= HUB.near * HUB.near);
+    const l = live.some((h) => h.ends.some((e) => e.cave === cave && (cave || same(name, e.st))) && h.ends.some((e) => e.cave === F.cave));
+    const cut = linked ? null : F.cave ? mine && mine.cuts.find((q) => q.lv === cave && q.name === name) : N.c[cave] && N.c[cave].cuts.find((q) => !q.lv && q.name === here);
+    out.push({ t: cut && F.cave && cut.t >= 0 ? cut.t : t, cave, name: cap1(name), far: far(t), linked, live: l, cut: cut ? cut.why : '', need: !!m && !linked && supOn() && supState(m) > 0 && !!mine && mine.to.length > 0 });
   };
   for (const c of S.ug.c) if (c.id !== F.cave && ugKnows(ME, c) && (!F.to || ugHolds(ME, c))) add(c.id, linkCaveTile(c, F.fix));
-  if (F.cave) {
-    const L = getE(S.players[ME].lander), up = S.buildings.filter((b) => hubStationOf(ME, b) && b.y < S.H).map((b) => tIdx(b.x, b.y)).sort((a, b) => far(a) - far(b) || a - b);
-    if (up.length) add(0, up[0]);
-    if (L && !L.dead && !up.slice(0, 1).some((t) => linkName(0, t) === 'your base')) add(0, tIdx(L.x, L.y));
-  }
-  return out.sort((a, b) => a.far - b.far || a.cave - b.cave);
+  if (F.cave) for (const [t, m] of linkLands()) add(0, t, m);
+  if (mine) for (const q of mine.cuts) if (!q.lv && q.t >= 0 && !out.some((o) => !o.cave && o.name === cap1(q.name))) add(0, q.t, ttyOf(q.t));
+  const rank = (q) => (q.cut ? 0 : q.need ? 1 : 2);
+  return (F.l = out.sort((a, b) => rank(a) - rank(b) || a.far - b.far || a.cave - b.cave));
 }
 /** Plan the link to (or from) tile t. */
 function linkPick(t, quiet) {
@@ -144,7 +177,7 @@ function linkOnPatch(c, f) { const P = ugPatch(c); return dist2((f % S.W) + 0.5,
 function linkTap(i, j, wx, wy) {
   const F = UI.link;
   if (!F) { setMode('normal'); return; }
-  const hit = linkHitAt(wx, wy), t = hit ? linkCaveTile(hit, F.fix) : inMap(i, j) ? linkMeant(tIdx(i, j)) : -1;
+  const hit = linkHitAt(wx, wy), t = hit ? (hit.c ? linkCaveTile(hit.c, F.fix) : hit.t) : inMap(i, j) ? linkMeant(tIdx(i, j)) : -1;
   if (t < 0) return;
   linkChoose(t);
 }
@@ -220,20 +253,23 @@ function linkDoes(P) {
 function linkBanner() {
   const F = UI.link;
   if (!F) return;
-  const P = F.P, l = linkPlaces(), have = playerGoods(ME), fixes = [], open = l.filter((q) => !q.linked && !q.live);
+  const P = F.P, l = linkPlaces(), have = playerGoods(ME), fixes = [], open = l.filter((q) => !q.linked && !q.live), at = F.pick >= 0 ? hubLevel(F.pick) : -1;
   const btn = (f) => (f ? ` <button class="btn small lk-fix" data-fx="${fixes.push(f) - 1}">${esc(f.label)}</button>` : '');
-  const on = (q) => F.pick >= 0 && linkSame(q.t, F.pick), shown = open.slice(0, 5); // (what is linked already shows on the map)
-  const picked = l.find(on);
+  const pn = at === 0 ? cap1(linkName(0, F.pick)) : '', on = (q) => F.pick >= 0 && (q.cave ? linkSame(q.t, F.pick) : q.name === pn), shown = open.slice(0, 5); // (what is linked already shows on the map)
+  const picked = l.find(on) || (pn && F.cave ? { t: F.pick, cave: 0, name: pn, far: Math.round(ugD(F.pick % S.W, (F.pick / S.W) | 0, F.fix % S.W, (F.fix / S.W) | 0)) } : null);
   if (picked && !shown.includes(picked)) shown.splice(Math.min(4, shown.length), 1, picked);
-  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : `${q.far} tiles`}</small></button>`).join('');
+  const chips = shown.map((q) => `<button class="lk-chip${on(q) ? ' on' : ''}${q.cut || q.need ? ' ask' : ''}" data-t="${q.t}">${esc(q.name)}<small>${q.linked ? 'linked' : q.live ? 'being built' : q.cut ? 'cut off, mend it' : q.need ? 'out of supply' : `${q.far} tiles`}</small></button>`).join('');
   const fix = linkName(F.cave, F.fix);
-  let h = `<div class="lk-row"><b>Link ${esc(fix)} by rail${l.length ? (F.to ? ' from' : ' to') : ''}</b>${chips}</div>`;
+  let h = `<div class="lk-row"><b>Link ${esc(fix)} by rail${chips ? (F.to ? ' from' : ' to') : ''}</b>${chips}</div>`;
   const none = !l.length ? `<div class="lk-why"><span class="err">You know no ${F.cave ? 'other ' : ''}cave${F.to ? ' of yours, and have no base to start from' : ' yet'}. A Survey with a Tunneler finds them.</span>${btn(hubFix(ME, true))}</div>` : '';
   if (none) h += none;
-  else if (!P) h += `<div class="lk-does">${open.length ? 'Click a cave you know, a Rail Station or land of yours.' : 'It is linked with every place you know. Click land of yours to come up there, or find more caves with a Survey.'}</div>`;
+  else if (!P) h += open.length ? `<div class="lk-does">Click a cave you know, or a Rail Station or land of yours.</div>`
+    : `<div class="lk-does">It is linked by rail with every place you know: ${esc(linkNames(l.filter((q) => q.linked || q.live).map((q) => q.name.replace(/^Your/, 'your'))))}.</div><div class="lk-why"><span>For more: ${F.cave ? 'click land of yours somewhere else to come up there, or ' : ''}Survey with a Tunneler from the surface to find another cave.</span>${btn(hubFix(ME, true))}</div>`;
   else {
-    if (P.via && P.via !== 'none') h += `<div class="lk-does">${linkDoes(P)}.</div>`;
-    else if (P.via === 'none') h += `<div class="lk-does">Joined by track already. Still missing: ${linkDoes(P).replace(/^./, (c) => c.toLowerCase())}.</div>`;
+    // (named, whether a button is lit for it or not)
+    const to = at >= 0 && P.via ? `${F.to ? 'From' : 'To'} <b>${esc(linkName(at, F.pick))}</b>: ` : '', low = (t) => t.replace(/^./, (c) => c.toLowerCase());
+    if (P.via && P.via !== 'none') h += `<div class="lk-does">${to}${low(linkDoes(P))}.</div>`;
+    else if (P.via === 'none') h += `<div class="lk-does">${to}joined by track already. Still missing: ${low(linkDoes(P))}.</div>`;
     if (P.via) h += `<div class="lk-price">${GOODS.filter((g) => P.cost[g]).map((g) => `<span class="lk-g${have[g] < P.cost[g] ? ' short' : ''}"><i class="gi ${g}"></i>${P.cost[g]} ${GOOD[g].name}</span>`).join('')}<span class="lk-time">about <b>${fmtClock(P.secs)}</b></span></div>`;
     if (P.why) h += `<div class="lk-why"><span class="err">${esc(P.why)}</span>${btn(P.fix)}</div>`;
     else {
@@ -242,6 +278,7 @@ function linkBanner() {
       if (no) h += `<div class="lk-why"><span>${esc(no)}</span></div>`;
       for (const m of linkMiss(P)) h += `<div class="lk-why"><span>${esc(m.text)}</span>${btn(m.fix)}</div>`;
     }
+    if (F.cave && !F.mine) h += '<div class="lk-hint">For another place, click its name, a cave, or any land of yours: the link comes up there.</div>';
   }
   const text = $('banner-text');
   if ($('banner').hidden || text.dataset.link !== h) {
@@ -283,9 +320,29 @@ function linkConfirm() {
   act('hubLink', F.to ? [F.pick, F.fix] : [F.fix, F.pick], (r) => {
     if (!r || r.why) { sfx('error'); if (r) toast(r.why, 'warn'); return; }
     sfx('place'); if (typeof haptic === 'function') haptic('order');
+    UI.linkUndo = { of: S, id: r.id, at: S.time };
     toast(`Rail link ordered: ${say}, about ${fmtClock(P.secs)}. The card at the top left follows it.`, 'good');
     setMode('normal'); UI.hudT = 0;
   });
+}
+/** The link you ordered last, while Undo (the chip, Ctrl+Z) can take it back: { link: its id, left: seconds }, or null. For SITE_UNDO seconds, as with a building. */
+function linkUndoNow() {
+  const U = UI.linkUndo;
+  if (!U || U.of !== S || !(S.hubs || []).some((H) => H.id === U.id && H.o === ME)) return null;
+  const left = SITE_UNDO - siteUndoLead() - (S.time - U.at);
+  return left > 0 ? { link: U.id, left } : null;
+}
+/** Take it back: called off, everything spent on it back in storage. */
+function linkUndo(id) {
+  UI.linkUndo = null;
+  act('hubOff', [id], (r) => { if (r && r.why) { sfx('error'); toast(r.why, 'warn'); } else sfx('click'); UI.hudT = 0; }); // (the rules' own notice says that it is off)
+}
+/** Ctrl+Z when it is too late for that, with the link still being built: it says what does stop it. True if it said so. */
+function linkUndoLate() {
+  const U = UI.linkUndo;
+  if (!U || U.of !== S || S.time - U.at > 120 || linkUndoNow() || !(S.hubs || []).some((H) => H.id === U.id && H.o === ME)) return false;
+  sfx('error'); toast('Too late to undo the rail link: Call off, on its card at the top left, stops it and gives back what isn\'t used yet.', 'warn');
+  return true;
 }
 /** Call link `id` off: asked once more first. */
 function linkOff(id, el) {
@@ -302,6 +359,12 @@ function linkRow(h, go) {
   return `<div class="lk-live"><div class="ev-head"><b>Linking ${esc(linkWay(h).replace(/^Your/, 'your'))}</b></div>
     <div class="lk-bar"><i style="width:${Math.round(h.frac * 100)}%"></i></div>
     <div class="lk-foot"><span class="ev-desc">${esc(h.text)}${h.wait ? `. <span class="lk-wait">It waits: ${esc(h.wait)}.</span>` : ''}</span>${h.wait && h.fix ? `<button class="btn small" data-lkfix="${h.id}">${esc(h.fix.label)}</button>` : go ? `<button class="btn small" data-lkgo="${h.id}">Go</button>` : ''}<button class="btn small" data-lkoff="${h.id}">${arm ? 'Sure?' : 'Call off'}</button></div></div>`;
+}
+/** On a Tunneler's panel (tunBotSync): the link it is at work on, with Call off (its Stop, there). True if there is one. */
+function linkBotInfo(u) {
+  const el = $('sh-linkinfo'), H = S.hubs ? hubOfBot(u) : null, h = H && linkLive().find((q) => q.id === H.id);
+  if (el && liveHtml(el, h ? linkRow(h, false) : '')) linkBind(el);
+  return !!H;
 }
 /** Bind those rows' buttons inside el. */
 function linkBind(el) {
@@ -332,8 +395,9 @@ function linkStationInfo(b) {
   let h = live.map((q) => linkRow(q, true)).join('');
   if (b.built && !live.length) {
     const N = linkNet(), n = railComps(b), to = v > 0 ? N.c[v].to.map((q) => linkName(q[0], q[1])) : S.ug.c.filter((c) => N.c[c.id].st.some((s) => s.n.some((k) => n.includes(k)))).map((c) => linkName(c.id));
+    const cuts = v > 0 ? N.c[v].cuts.map((q) => [q.name, q.why]) : S.ug.c.flatMap((c) => N.c[c.id].cuts.filter((q) => q.t === t).map((q) => [linkName(c.id), q.why]));
     if (to.length) h = `<div class="lk-to"><i class="lk-dot"></i>Linked by rail with ${esc(linkNames(to))}</div>`;
-    else if (v > 0 && N.c[v].cut) h = `<div class="lk-to cut"><i class="lk-dot"></i>Cut off: ${esc(N.c[v].cut)}. Link by rail puts it right.</div>`;
+    for (const [n, why] of cuts) h += `<div class="lk-to cut"><i class="lk-dot"></i>Cut off from ${esc(n)}: ${esc(why)}. Link by rail mends it.</div>`;
   }
   if (liveHtml(el, h)) linkBind(el);
 }
@@ -362,16 +426,31 @@ function refreshCaveSheet() {
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t]) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits', Object.keys(res).length ? ['ore', 'crystal', 'stone', 'uranium', ...Object.keys(res)].filter((g, i, a) => res[g] && a.indexOf(g) === i).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') : 'nothing to mine'); }
   else h += kv('Known', k === 2 ? 'its outline: no robot of yours has been in yet' : 'roughly, from a Survey');
   const ways = (S.tunnels || []).filter((T) => T.op && [T.p[0], T.p[T.p.length - 1]].some((t) => ugCaveAt(t) === c)), nat = ways.filter((T) => T.nat).length, own = ways.filter((T) => !T.nat && T.o === ME && !S.watch), n = own.length;
-  h += kv('Ways in', nat || n ? linkNames([nat ? (nat > 1 ? `${nat} natural openings` : 'a natural opening') : '', n ? `${n} tunnel${n > 1 ? 's' : ''} of yours` : ''].filter(Boolean)) : 'none you know of');
+  h += kv('Ways in', nat || n ? linkNames([nat ? (nat > 1 ? `${nat} natural openings` : 'a natural opening') : '', n ? `${n} tunnel${n > 1 ? 's' : ''} of yours${own.every(tunOpen) ? '' : n > 1 ? `, ${own.filter((T) => !tunOpen(T)).length} shut` : ', shut'}` : ''].filter(Boolean)) : 'none you know of');
   if (!S.watch) {
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.y >= S.H && !BDEFS[b.type].portal && ugCaveAt(tIdx(b.x, b.y)) === c) mine[b.type] = (mine[b.type] || 0) + 1;
     const l = Object.keys(mine).map((y) => (mine[y] > 1 ? `${mine[y]} ${BDEFS[y].name}s` : BDEFS[y].name));
     h += kv('Yours there', l.length ? esc(l.slice(0, 4).join(', ')) + (l.length > 4 ? ' and more' : '') : 'nothing yet');
     h += kv('By rail', Q.to.length ? `<span class="lk-ok">linked with ${esc(linkNames(Q.to.map((q) => linkName(q[0], q[1]))))}</span>` : Q.cut ? `<span class="err">cut off: ${esc(Q.cut)}</span>` : 'not linked');
+    if (Q.to.length) for (const q of Q.cuts) h += kv('Cut off', `<span class="err">from ${esc(q.name)}: ${esc(q.why)}</span>`);
+    h += linkGoods(c, Q, kv);
   }
   liveHtml($('sh-cave'), h);
   const live = linkLive().filter((q) => q.ends.some((e) => e.cave === c.id)), el = $('sh-linkinfo');
-  if (liveHtml(el, live.map((q) => linkRow(q, true)).join('') || (Q.cut ? '<p class="hint"><b>Link by rail</b> to the same place puts it right.</p>' : ''))) linkBind(el);
+  if (liveHtml(el, live.map((q) => linkRow(q, true)).join('') || (Q.cuts.length ? '<p class="hint"><b>Link by rail</b> shows the repair first, with its price.</p>' : linkSlow(c, Q)))) linkBind(el);
+}
+
+/** The goods of cave c that wait at its Rail Station for a train, and how many make a load. */
+function linkGoods(c, Q, kv) {
+  if (!Q.to.length || !hubMakers(ME, c).length) return '';
+  const g = {}; for (const m of hubMakers(ME, c)) for (const k of Object.keys(BDEFS[m.type].out)) if (!isLiquid(k)) g[k] = Math.floor(Q.st.reduce((n, s) => n + (s.b.stock[k] || 0), 0));
+  const some = Object.keys(g).filter((k) => g[k]);
+  return kv('Goods to go up', `${some.length ? some.map((k) => `${g[k]} ${GOOD[k].name}`).join(', ') : 'none yet'}; a train takes ${RAIL_MIN_LOAD} or more`);
+}
+/** What would speed a linked cave up, in a hint: a Fuel Station down there, when its Workers have to come up to charge. */
+function linkSlow(c, Q) {
+  if (!Q.to.length || !hubMakers(ME, c).length || S.buildings.some((b) => !b.dead && b.owner === ME && b.y >= S.H && BDEFS[b.type].charger && ugCaveAt(tIdx(b.x, b.y)) === c)) return '';
+  return `<p class="hint">Its Workers go up to the surface to charge, and the work stands still meanwhile: a <b>${BDEFS.charger.name}</b> down there saves them the way.</p>`;
 }
 
 /* ------------------------------------------------------------------ on the map */
@@ -444,7 +523,7 @@ function linkHover() {
   const m = R.mouse;
   if (!m || !INPUT.mouse) return null;
   const w = screenToWorld(m.x, m.y), hit = linkHitAt(w.x, w.y);
-  if (hit) return hit;
+  if (hit) return hit.c || null;
   const i = Math.floor(w.x), j = Math.floor(w.y), t = inMap(i, j) ? tIdx(i, j) : -1, c = t >= 0 ? ugCaveAt(ugRow(j) ? t : t + S.ug.k * S.W) : null;
   return c && ugKnows(ME, c) >= 2 && c.id !== UI.link.cave ? c : null;
 }
@@ -461,21 +540,36 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
   R.linkHit = [];
   if (R.clean || (typeof UI !== 'undefined' && !UI.inGame)) return;
   const below = ugOn(), F = R.mode === 'hublink' ? UI.link : null, k = S.ug.k, N = linkNet(), live = linkLive();
-  if (below && S.terr && supOn() && ttyWide()) linkSupply(ctx, z);
+  if (below && S.terr && supOn() && ttyWide()) linkSupply(ctx, z, F && F.l);
+  if (performance.now() - (R.linkTopAt || 0) > 1000) { // (what lies over the map at the top: no name half under it)
+    R.linkTopAt = performance.now();
+    R.linkTop = [...document.querySelectorAll('#topbar, #objective, #btn-goals, #btn-msgs, .event-card')].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height).sort((a, b) => a.top - b.top);
+  }
   if (below && !S.watch) linkBreaks(ctx, ox, oy, z, v0, v1, N);
   const ways = below ? (S.tunnels || []).filter((T) => T.nat || (T.o === ME && !S.watch)).map((T) => T.p) : [];
   for (const c of S.ug.c) {
     const v = ugView(c);
     if (!below && !F && !(v === 1 && z >= 16)) continue; // (on the surface: only hollow ground's own tag)
     if (!v || z < 7) continue;
-    if (v === 1) { const p = ugPatch(c), q = worldToScreen(p.x, p.y + (below ? k : 0)), f = clamp(z * 0.34, 11, 17); if (z >= 16) R.linkHit.push({ c, x: q.x - f * 9, y: q.y - f, w: f * 18, h: f * 2 }); else linkPill(ctx, c, q.x, q.y, 11, '', ''); continue; }
+    if (v === 1) { const p = ugPatch(c), q = worldToScreen(p.x, p.y + (below ? k : 0)), f = clamp(z * 0.34, 11, 17); if (z >= 16) R.linkHit.push({ c, x: q.x - f * 9, y: q.y - f, w: f * 18, h: f * 2 }); else linkPill(ctx, { c }, q.x, q.y, 11, '', ''); continue; }
     const s = ugShapes().list.find((q) => q.c === c);
     if (!s || s.x1 < v0.x - 2 || s.x0 > v1.x + 2 || s.y1 + (below ? 0 : -k) < v0.y - 2 || s.y0 + (below ? 0 : -k) > v1.y + 3) continue;
-    const pick = !!F && !!F.P && c.id === (F.to ? F.P.from : F.P.to)?.cave, Q = N.c[c.id], mark = Q.to.length ? 'ok' : Q.cut ? 'cut' : '', f = clamp(z * 0.4, 11, 15);
+    const pick = !!F && !!F.P && c.id === (F.to ? F.P.from : F.P.to)?.cave, Q = N.c[c.id], mark = Q.cuts.length ? 'cut' : Q.to.length ? 'ok' : '', f = clamp(z * 0.4, 11, 15);
     // Over the cave, or under it where a tunnel of yours comes in at the top (far out, the name would lie on it).
     let at = worldToScreen((s.x0 + s.x1) / 2, below ? s.y0 - 0.55 : s.y0 - k - 0.2), py = at.y - f * 1.25;
     if (below && z < 24 && ways.some((l) => l.some((t) => { const [x, y] = linkXY(t, 1); return y < s.y0 + 0.5 && Math.abs((x - (s.x0 + s.x1) / 2) * z) < f * 5 && (s.y0 - y) * z < f * 3; }))) { at = worldToScreen((s.x0 + s.x1) / 2, s.y1 + 0.4); py = at.y + f * 1.25; }
-    linkPill(ctx, c, at.x, py, f, mark, pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? 'cut off' : '', !!F && (c.id === F.cave || pick));
+    const foot = worldToScreen(0, s.y1 + (below ? 0 : -k)).y; let low = Math.max(py, f + 4); // (moved down on its cave, while enough of that shows)
+    for (const q of R.linkTop || []) if (low + f > q.top && low - f < q.bottom && at.x + f * 3.4 > q.left && at.x - f * 3.4 < q.right) low = q.bottom + f + 4;
+    if (foot > low + f * 2) py = low;
+    linkPill(ctx, { c }, at.x, py, f, mark, pick && F.mine && !F.P.why && F.P.via ? 'click again to link' : mark === 'cut' ? (Q.to.length ? `cut off from ${Q.cuts[0].name}` : 'cut off') : '', !!F && (c.id === F.cave || pick));
+  }
+  // Where on the surface it can come up: your base, your stations, your territories, each with its name to click.
+  if (F && F.cave) for (const q of F.l || []) {
+    if (q.cave) continue;
+    const [x, y] = linkXY(q.t, below ? 1 : 0), p = worldToScreen(x, y), f = clamp(z * 0.38, 11, 14), r = clamp(z * 0.3, 5, 9), on = F.pick >= 0 && !ugRow((F.pick / S.W) | 0) && cap1(linkName(0, F.pick)) === q.name;
+    if (p.x < -80 || p.x > R.w + 80 || p.y < 0 || p.y > R.h + 40) continue;
+    ctx.save(); ctx.fillStyle = PLAYER_COLORS[ME] || '#7ae8ff'; ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    linkPill(ctx, { t: q.t, name: q.name }, p.x, p.y + r + f * 1.2, f, q.linked ? 'ok' : q.cut ? 'cut' : '', on && F.mine && F.P && !F.P.why && linkSame(q.t, F.pick) ? 'click again to link' : q.cut ? 'cut off' : q.need ? 'out of supply' : '', on);
   }
   // A link under way: what it is at, by the middle of its tunnel.
   if (!F && z >= 9) for (const h of live) {
@@ -494,30 +588,32 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
     ctx.fillStyle = '#ffe9c4'; ctx.fillText(txt, q.x, at); ctx.restore();
   }
 }
-/** A cave's name on a dark tag, its state's mark before it; a click on it opens its panel (linkHitAt). */
-function linkPill(ctx, c, x, y, f, mark, word, lit) {
-  const txt = `CAVE ${c.id}`, m = R.mouse, r = f * 0.62;
+/** The name of `at` (a cave: { c }, or a place of yours on the surface: { t, name }) on a dark tag, its state's mark before it; a click finds it (linkHitAt). */
+function linkPill(ctx, at, x, y, f, mark, word, lit) {
+  const c = at.c, txt = c ? `CAVE ${c.id}` : at.name.toUpperCase(), m = R.mouse, r = f * 0.62;
   ctx.save(); ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const a = ctx.measureText(txt).width, b = word ? ctx.measureText(word).width * 0.92 + f * 0.7 : 0, lead = mark ? r * 2 + f * 0.55 : 0, w = a + b + lead + f * 1.3, h = f * 1.9, X = x - w / 2, Y = y - h / 2;
-  const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && UI.sheetKind === 'cave' && UI.sheetFor === c.id;
-  ctx.fillStyle = 'rgba(14,10,6,0.88)'; ctx.beginPath(); ctx.roundRect(X, Y, w, h, f * 0.4); ctx.fill();
-  ctx.strokeStyle = lit || open ? LINK.gold : hot ? '#fff1d0' : 'rgba(255,202,122,0.55)'; ctx.lineWidth = lit || open || hot ? 1.8 : 1; ctx.stroke();
+  const hot = m && INPUT.mouse && m.x >= X && m.x <= X + w && m.y >= Y && m.y <= Y + h, open = typeof UI !== 'undefined' && !!c && UI.sheetKind === 'cave' && UI.sheetFor === c.id;
+  ctx.fillStyle = c ? 'rgba(14,10,6,0.88)' : 'rgba(8,14,22,0.9)'; ctx.beginPath(); ctx.roundRect(X, Y, w, h, f * 0.4); ctx.fill();
+  ctx.strokeStyle = lit || open ? LINK.gold : hot ? '#fff1d0' : c ? 'rgba(255,202,122,0.55)' : 'rgba(150,190,220,0.6)'; ctx.lineWidth = lit || open || hot ? 1.8 : 1; ctx.stroke();
   if (mark) linkMark(ctx, X + f * 0.65 + r, y, r, mark);
-  ctx.fillStyle = hot || lit || open ? '#fff4dc' : '#ffd99a'; ctx.fillText(txt, X + f * 0.65 + lead, y + 1);
+  ctx.fillStyle = hot || lit || open ? '#fff4dc' : c ? '#ffd99a' : '#dcebf7'; ctx.fillText(txt, X + f * 0.65 + lead, y + 1);
   if (word) { ctx.font = `600 ${f * 0.92}px 'Chakra Petch', system-ui, sans-serif`; ctx.fillStyle = mark === 'cut' ? LINK.cut : '#c9bda6'; ctx.fillText(word, X + f * 0.65 + lead + a + f * 0.6, y + 1); }
   ctx.restore();
-  R.linkHit.push({ c, x: X, y: Y, w, h });
+  R.linkHit.push({ c, t: at.t, name: at.name, x: X, y: Y, w, h });
 }
-/** The cave whose name lies at world point (wx, wy) on the screen, or null. */
+/** The tag (a cave's name: { c }, or a place of yours up here: { t }) at world point (wx, wy) on the screen, or null. */
 function linkHitAt(wx, wy) {
   if (!R.linkHit || !R.linkHit.length || !S.ug) return null;
   const p = worldToScreen(wx, wy);
-  for (const h of R.linkHit) if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h.c;
+  for (const h of R.linkHit) if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h;
   return null;
 }
-/** A click on a cave's name (onMapTap): its panel. True if there was one. */
+/** A click on a cave's name, or below ground anywhere on one nobody of yours has been in (onMapTap): its panel. True if there was one. */
 function linkNameTap(i, j, wx, wy) {
-  const c = linkHitAt(wx, wy);
+  const hit = linkHitAt(wx, wy), t = ugOn() && inMap(i, j) ? tIdx(i, j) : -1;
+  let c = hit && hit.c;
+  if (!c && t >= 0 && ugRow(j)) { const q = ugCaveAt(t); c = q && ugView(q) === 2 ? q : !(q && ugView(q) === 3) && S.ug.c.find((o) => ugView(o) === 1 && linkOnPatch(o, ugFold(t))); }
   if (!c || (!ugOn() && inMap(i, j) && S.bAt[tIdx(i, j)])) return false;
   sfx('click'); openCaveSheet(c);
   return true;
@@ -533,7 +629,7 @@ function linkBreaks(ctx, ox, oy, z, v0, v1, N) {
   }
 }
 /** Territories, seen wide: the supply lines that run through the caves, on the caves' level, with the names of the places they join. */
-function linkSupply(ctx, z) {
+function linkSupply(ctx, z, not) { // (`not`: places named already)
   const l = supLinesNow().out.filter((q) => q.how === 4), k = S.ug.k;
   if (!l.length) return;
   supDraw(ctx, (p) => { const q = worldToScreen(p[0], p[1] + k); return [q.x, q.y]; }, clamp(z * 0.24, 2, 4.5), false, 4);
@@ -543,7 +639,8 @@ function linkSupply(ctx, z) {
     seen.add(m.id);
     const p = worldToScreen(m.x + 0.5, m.y + k + 0.5), r = clamp(z * 0.42, 5, 8);
     ctx.save(); ctx.fillStyle = ttyCol(m.o); ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ttyLabel(ctx, ttyName(m), p.x, p.y + r + 3, z < 8 ? 10 : 12); ctx.restore();
+    if (!not || !not.some((o) => !o.cave && (o.name === cap1(ttyName(m, true)) || ttyOf(o.t) === m))) ttyLabel(ctx, ttyName(m), p.x, p.y + r + 3, z < 8 ? 10 : 12);
+    ctx.restore();
   }
 }
 /** On the caves' minimap (ugMinimap; its units are tiles of the plan's rows below): your tunnels, those with track solid, those shut broken and amber, a dot for each Rail Station. */

@@ -5431,6 +5431,9 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
 .lk-chip:hover { border-color: rgba(255, 211, 107, 0.7); }
 .lk-chip.on { border-color: #ffd36b; background: rgba(255, 211, 107, 0.14); color: #fff4dc; }
 .lk-chip.on small { color: #e6cf9c; }
+.lk-chip.ask { border-color: rgba(255, 179, 71, 0.7); }
+.lk-chip.ask small { color: #ffb347; }
+.lk-hint { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .lk-does { line-height: 1.4; }
 .lk-price { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .lk-g { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-weight: 600; }

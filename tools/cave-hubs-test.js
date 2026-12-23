@@ -11,12 +11,16 @@
 //  9. Two devices in step, one of them reloading.
 // 10. A recording played back.
 // 11. A game without caves: the same hash with js/hubs.js loaded or not (and as an older copy of js/: HUBS_BASE=<its folder>).
-// Run: node tools/cave-hubs-test.js [sections, all without]      (the lot takes a few minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11 split it)
+// 12. Looking only (a plan on one device's screen, no order): the game goes on the same as on a device that didn't look, enemy guns and warbots about.
+// 13. One Freight Train to a line: wherever it is just then (down a tunnel, at a station), no plan asks for another.
+// 14. A rival in the cave: the plan says so, and a link whose far cave it takes waits with that as the reason; Stop on the Tunneler calls its link off.
+// Run: node tools/cave-hubs-test.js [sections, all without]      (the lot takes a few minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 split it)
+// HUBS_JS=<a folder>: the game's code from there instead of js/ (an older copy, to see a check fail on it).
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
 const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves'];
-const load = (files, dir = path.join(__dirname, '..', 'js')) => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
+const load = (files, dir = process.env.HUBS_JS || path.join(__dirname, '..', 'js')) => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const script = load([...CORE, 'hubs']);
 const mk = (s = script) => { const c = { console, sfx: () => {}, performance, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream }; vm.createContext(c); s.runInContext(c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${NEW} ${code} })())`, c));
@@ -59,7 +63,7 @@ if (want(1) || want(2)) {
   const c = mk();
   const a = run(c, `
     start([${FIRST}]);
-    const C = S.ug.c[${FIRST - 1}], seen = dangerMap(0), h0 = hashState(), s0 = serializeGame(), P = hubPlan(0, near(), mid(C)), same = hashState() === h0 && serializeGame() === s0; // (the danger map is worked out for whoever asks first, the screen too)
+    const C = S.ug.c[${FIRST - 1}], h0 = hashState(), s0 = serializeGame(), P = hubPlan(0, near(), mid(C)), same = hashState() === h0 && serializeGame() === s0;
     const all = (g) => S.buildings.filter((b) => !b.dead && b.owner === 0).reduce((n, b) => n + (b.stock[g] || 0), 0) + S.bots.filter((u) => !u.dead && u.owner === 0).reduce((n, u) => n + ((u.cargo && u.cargo[g]) || (u.carry && u.carry.g === g && u.carry.n) || 0), 0);
     const g0 = {}, g1 = {}; for (const g in P.cost) g0[g] = all(g);
     const r = link(near(), mid(C));
@@ -391,6 +395,73 @@ const lockstep = async () => {
   const back = await ev(B, '(async () => { const r = await recDecode(new Uint8Array(BYTES)); const o = await rpRun(r); return { desync: o.desync, tick: o.tick, h: hashState() >>> 0 }; })()');
   check(`a recording with links in it (${end.orders} orders) plays back to the same game`, back.desync === -1 && back.tick === end.tick && back.h === end.h && end.below > 0, { back: { ...back }, end });
 };
+
+/* ---- 12. Looking only */
+if (want(12)) {
+  const setup = `
+    mkGame(true, { seed: 5, difficulty: 'hard', autoplay: true }); Object.assign(L().stock, { fuel: 300, cement: 700, alloy: 400, chip: 80, fiber: 200, stone: 60 });
+    addBot(0, 'tunneler', L().x + 1, L().y + 2); for (const c of S.ug.c) c.kn[0] = 2;
+    for (let k = 0; k < 30; k++) { addBot(0, 'worker', L().x + 1, L().y + 2); addBot(0, 'hauler', L().x + 1, L().y + 2); }
+    globalThis.waves = () => { if (S.bots.filter((b) => !b.dead && b.owner === 1 && b.wave).length < 24) for (let k = 0; k < 12; k++) { const u = addBot(1, 'warbot', L().x - 14 + k, L().y - 12); if (u) u.wave = 1; }
+      let i = 0; for (const u of S.bots) if (!u.dead && u.owner === 1 && u.wave) { i++; const a = S.tick / 300 + i * 1.7; goTo(u, clamp(Math.round(L().x + 9 * Math.cos(a)), 1, S.W - 2), clamp(Math.round(L().y + 9 * Math.sin(a)), 1, S.H - 2)); } };
+    return hashState();`;
+  const A = mk(), B = mk(), h0 = run(A, setup), h1 = run(B, setup);
+  let looks = 0, apart = h0 === h1 ? 0 : -1, plans = 0;
+  for (let s = 0; s < 40 && !apart; s++) {
+    // (A looks whenever the danger map is out of date, before anything in the game has asked for it: the worst moment there is)
+    const a = run(A, `let n = 0, ok = 0; if (${s} % 4 === 0) waves(); for (let k = 0; k < 30; k++) { simStep(SIM_STEP); if (DANGER.epoch !== Math.floor(S.tick / 15) || k === 7) { const D = S.ug.c[n % S.ug.c.length]; if (!hubPlan(0, near(), mid(D)).why) ok++; hubsOf(0); n++; } } return [n, ok, hashState(), JSON.stringify(S.dng)];`);
+    const b = run(B, `if (${s} % 4 === 0) waves(); for (let k = 0; k < 30; k++) simStep(SIM_STEP); return [hashState(), JSON.stringify(S.dng)];`);
+    looks += a[0]; plans += a[1]; if (a[2] !== b[0] || a[3] !== b[1]) apart = s + 1;
+  }
+  check(`${looks} plans looked at on one device and on the other none, warbots about: the same game after 40 s`, !apart && looks > 60 && plans > 40, { looks, plans, apart });
+}
+
+/* ---- 13. One train to a line */
+if (want(13)) {
+  const r = run(mk(), `
+    start([${FIRST}, ${SECOND}], { fuel: 300, cement: 900, alloy: 500, chip: 90, fiber: 200, stone: 60 });
+    const C = S.ug.c[${FIRST - 1}], D = S.ug.c[${SECOND - 1}], trains = () => S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'freight').length, o = { asks: 0, more: 0, deep: 0, at: 0, off: 0 };
+    const q1 = applyOrder(0, 'hubLink', [near(), mid(C)]); step(600, () => S.hubs && S.hubs[0].tr); const st0 = inCave(C), tr = hubPlan(0, tIdx(st0.x, st0.y), mid(D)); o.ordered = [tr.why, tr.train]; // (its train still on order)
+    step(300, () => !S.hubs); const st = inCave(C); o.first = [q1.why, S.hubs, trains()];
+    for (const t of ugTiles(C)) { const [x, y] = XY(t); if (o.at < 2 && dist(x, y, st.x, st.y) < 6 && canPlace(0, 'mine', x, y).ok) { const m = addBuilding(0, 'mine', x, y, true); applyOrder(0, 'layRoad', [m.id]); o.at++; } } o.at = 0;
+    for (let k = 0; k < 240; k++) {
+      step(1); st.stock.ore = Math.max(st.stock.ore || 0, 12); for (const u of S.bots) if (u.owner === 0) u.bat = 100;
+      const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'freight'); if (u.tnR) o.deep++; else if (!trainComps(u).length) o.off++; else if (u.inside) o.at++;
+      const P = hubPlan(0, tIdx(st.x, st.y), mid(D)); o.asks++; if (P.why || P.train) o.more++;
+    }
+    const r2 = link(tIdx(st.x, st.y), mid(D)); o.second = [r2.why, r2.done, trains()];
+    return o;
+  `);
+  check(`the one train of a line is found wherever it is (${r.deep} times down the tunnel, ${r.off} between tracks): ${r.asks} plans, none asks for another`, r.first[1] === null && r.first[2] === 1 && !r.more && r.deep > 3 && r.ordered[0] === '' && r.ordered[1] === 0, r);
+  check('and the next link on that line builds none', r.second[0] === '' && r.second[1] && r.second[2] === 1, r);
+}
+
+/* ---- 14. A rival in the cave, and Stop on the Tunneler */
+if (want(14)) {
+  const r = run(mk(), `
+    const o = {}, W = S && S.W;
+    start([${FIRST}, ${SECOND}]); const C = S.ug.c[${FIRST - 1}], n0 = near(), u = () => S.bots.find((v) => !v.dead && v.type === 'tunneler' && v.owner === 0);
+    // Two links and one Tunneler: the second hasn't begun, and says nothing else.
+    const q = applyOrder(0, 'hubLink', [n0, mid(C)]), q2 = applyOrder(0, 'hubLink', [n0, mid(S.ug.c[${SECOND - 1}])]); step(12); const l = hubsOf(0); o.two = l.map((h) => [h.text, h.wait]);
+    applyOrder(0, 'hubOff', [q2.id]);
+    // The far cave's ground taken by another colony while the bore runs.
+    step(400, () => S.tunnels && S.tunnels.length && S.tunnels[0].d >= 2); o.of = hubOfBot(u()) && hubOfBot(u()).id === q.id;
+    const mine = new Map(); for (const t of ugTiles(C)) { mine.set(t, S.owner[t]); S.owner[t] = 1; } step(300, () => { for (const t of ugTiles(C)) if (S.owner[t] !== 0) S.owner[t] = 1; const h = hubsOf(0)[0]; return h && /another colony/.test(h.wait); }); o.taken = hubsOf(0).map((h) => h.wait)[0]; step(6); o.said = said(0, /waits: another colony holds the ground/);
+    for (const t of ugTiles(C)) if (S.owner[t] === 1) S.owner[t] = -1; computeTerritory(); o.free = step(900, () => !S.hubs) && !!inCave(C);
+    // It has a turret in the cave: known, the plan says so; not known, it says nothing.
+    const D = S.ug.c[${SECOND - 1}], at = ugTiles(D).filter((t) => !tunEndWhy(t))[4], b = addBuilding(1, 'turret', ...XY(at), true); b.shots = 5; step(1);
+    const hid = hubPlan(0, n0, mid(D)); D.kn[0] = 3; const P = hubPlan(0, n0, mid(D)); o.guns = [hid.miss.some((m) => m.k === 'rival'), P.why, (P.miss.find((m) => m.k === 'rival') || {}).text];
+    for (const t of ugTiles(D)) S.owner[t] = 1; o.full = hubPlan(0, n0, mid(D)).why || hubPlan(0, n0, ugTiles(D)[0]).why; computeTerritory(); destroyBuilding(b, 0);
+    // Stop on the Tunneler: the link is called off, and it stays where it is.
+    D.kn[0] = 2; for (const t of ugTiles(D)) S.owner[t] = -1; const q3 = applyOrder(0, 'hubLink', [n0, mid(D)]); o.q3 = q3.why; step(8); o.busy = !!u().task; o.stop = applyOrder(0, 'boreStop', [u().id]); step(6); o.after = [S.hubs, !!(u().task && u().task.type === 'bore'), said(0, /Rail link called off/)];
+    return o;
+  `);
+  console.log('  ' + JSON.stringify(r));
+  check('two links and one Tunneler: the one that waits says it hasn\'t begun, not that the Tunneler is on its way', r.two.length === 2 && !r.two[0][1] && /^Not begun/.test(r.two[1][0]) && /busy/.test(r.two[1][1]), r.two);
+  check('the far cave taken by another colony: the link waits with that as the reason, and goes on once the ground is free', r.of && /another colony holds the ground/.test(r.taken || '') && r.said && r.free, r);
+  check('the plan tells of guns in a cave you know, and of none in one you haven\'t been in', r.guns[0] === false && /has guns in Cave/.test(r.guns[2] || '') && /Another colony/.test(r.full), r);
+  check('Stop on a Tunneler at work on a link calls the link off, and it stays stopped', r.q3 === '' && r.busy && r.stop && r.after[0] === null && !r.after[1] && r.after[2], r);
+}
 
 /* ---- 11. A game without caves */
 const flat = () => {

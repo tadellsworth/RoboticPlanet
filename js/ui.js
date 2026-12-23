@@ -3283,9 +3283,9 @@ function initKeyboard() {
       return;
     }
     // Ctrl+Z (Cmd+Z) on the map, for a few seconds after placing a building: the Undo chip (takes the site back).
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && R.mode === 'normal' && !topScreen() && siteUndoNow()) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && R.mode === 'normal' && !topScreen() && (undoNow() || (S && S.ug))) {
       e.preventDefault();
-      undoLastSite();
+      if (!undoLastSite()) linkUndoLate();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3576,26 +3576,29 @@ function siteUndoNow() {
 function siteUndoTick() {
   const el = $('undo-site');
   if (!el) return;
-  const U = UI.inGame && R.mode === 'normal' ? siteUndoNow() : null;
+  const U = UI.inGame && R.mode === 'normal' ? undoNow() : null, what = U && (U.link ? 'Rail link' : BDEFS[U.b.type].name);
   if (el.hidden !== !U) el.hidden = !U;
   if (!U) return;
   if (!el.onclick) el.onclick = () => undoLastSite();
-  const key = `${U.b.id}:${Math.ceil(U.left)}`;
+  const key = `${U.link ? 'link' + U.link : U.b.id}:${Math.ceil(U.left)}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     // (its parts are made once and only written into: made again each second, a click on one of them was lost)
     if (!el.firstChild) el.innerHTML = `<b>Undo</b><span class="us-name"></span><span class="us-n"></span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘Z' : 'Ctrl+Z'}</kbd><i class="us-bar"></i>`;
-    el.querySelector('.us-name').textContent = BDEFS[U.b.type].name;
+    el.querySelector('.us-name').textContent = what;
     el.querySelector('.us-n').textContent = `${Math.ceil(U.left)}s`;
-    el.title = `Take the ${BDEFS[U.b.type].name} back: everything spent on it comes back`;
+    el.title = `Take the ${what} back: everything spent on it comes back`;
   }
   el.style.setProperty('--us-left', (U.left / SITE_UNDO).toFixed(3));
 }
 
-/** Undo on the chip (or Ctrl+Z): the newest site placed is taken back, its goods refunded. False if there's none to take back. */
+/** What Undo takes back now: the newest site, or the rail link just ordered (linkUndoNow, js/hubs-ui.js) if that is newer. */
+function undoNow() { const a = siteUndoNow(), b = S && S.ug ? linkUndoNow() : null; return a && b ? (a.left > b.left ? a : b) : a || b; }
+/** Undo on the chip (or Ctrl+Z): the newest site placed (or rail link ordered) is taken back, its goods refunded. False if there's none to take back. */
 function undoLastSite() {
-  const U = siteUndoNow();
+  const U = undoNow();
   if (!U) return false;
+  if (U.link) { linkUndo(U.link); siteUndoTick(); return true; }
   UI.siteUndo.pop();
   const id = U.b.id, name = BDEFS[U.b.type].name;
   act('undoSite', [id], (r) => {
@@ -5613,7 +5616,8 @@ function setMode(mode, keepPlan) {
 
 /** "14 tiles north-east" from building a to building b. */
 function dirText(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y, d = Math.round(Math.hypot(dx, dy));
+  const lv = S.ug ? ugRow(Math.floor(b.y)) - ugRow(Math.floor(a.y)) : 0; // (one of them down in a cave: measured as if it lay on the other's level)
+  const dx = b.x - a.x, dy = b.y - a.y - lv * (S.ug ? S.ug.k : 0), d = Math.round(Math.hypot(dx, dy));
   const ns = dy < -Math.abs(dx) * 0.4 ? 'north' : dy > Math.abs(dx) * 0.4 ? 'south' : '';
   const ew = dx > Math.abs(dy) * 0.4 ? 'east' : dx < -Math.abs(dy) * 0.4 ? 'west' : '';
   return `${d} tile${d === 1 ? '' : 's'} ${ns && ew ? ns + '-' + ew : ns || ew || 'away'}`;

@@ -67,13 +67,16 @@ function tunBotButtons(u) {
   const T = u.tnF ? tunById(u.tnF) : null;
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
-  return `<div class="section-label">Bore</div>${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
+  const linked = typeof hubOfBot === 'function' && S.hubs && hubOfBot(u); // (at work on a rail link: Call off, on its line there, is its Stop)
+  return `<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>${S.ug ? `<p class="hint" id="sh-svwhy"${ugRow(u.y) ? '' : ' hidden'}><b>Survey</b> works from the surface only: drive the Tunneler up out of the cave first.</p>` : ''}
     <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands and listens for ${UG.survey} s. Hollow ground within ${UG.reach} tiles then shows as a rough patch, to you alone. End a Bore on the patch to break into the cave.</p>` : ''}`;
 }
 /** They follow what it does while the panel is open. */
 function tunBotSync(u) {
   const s = $('sh-bstop'), v = $('sh-survey');
-  if (s) s.hidden = !(u.task && u.task.type === 'bore');
+  const linked = !!S.ug && typeof linkBotInfo === 'function' && linkBotInfo(u);
+  if (s) s.hidden = linked || !(u.task && u.task.type === 'bore');
+  if ($('sh-svwhy')) $('sh-svwhy').hidden = !ugRow(u.y);
   if (v) v.disabled = !!(u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey'));
 }
 /** Bind those buttons (openBotSheet). */
