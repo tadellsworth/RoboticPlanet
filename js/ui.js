@@ -3725,7 +3725,7 @@ function refreshSelection() {
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : SEL_MOUSE_HINT;
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -10143,6 +10143,7 @@ function openBuildingSheet(b) {
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
     if (b.type === 'foundry' && b.built) {
+      if (S.contingency && typeof contUnitBlock === 'function') html += contUnitBlock(b); // (your callsign's own unit: js/contingency-units-ui.js)
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
         <div id="sh-orders"></div>
@@ -11027,6 +11028,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-tk-n')) refreshDepotVans(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
+  if ($('sh-cu-b')) contUnitBlockTick(b);
   if ($('sh-orders')) {
     // The bot being built now (or next) is marked in the list.
     const next = hasOrders(b) ? nextBotKind(b) : null;
@@ -11209,7 +11211,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -11284,6 +11286,7 @@ function murmurActivity(u) {
 function botActivity(u) {
   const t = u.task;
   if (BOTS[u.type].wild) return murmurActivity(u);
+  if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
@@ -12567,7 +12570,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || ((warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -12764,12 +12767,12 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild ? '' : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
       (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: heading for a Port to rearm)' : ''}</span></div>` : '') +
-      (BOTS[u.type].shield ? shieldRows(u) : '') +
+      (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +

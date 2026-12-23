@@ -8480,6 +8480,8 @@ function hpBar(ctx, id, frac, x, y, w, h) {
 }
 
 function drawBot(ctx, u, sx, sy, s) {
+  if (u.toss && typeof drawTossed === 'function' && drawTossed(ctx, u, sx, sy, s)) return; // (knocked over by a Rainmaker's jet: js/contingency-units-ui.js)
+  if (BOTS[u.type].special && typeof drawSpecial === 'function') { drawSpecial(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (a callsign's own unit)
   if (BOTS[u.type].craft) return; // (spacecraft: drawn over everything, as aircraft are, spaceDrawAir in js/space.js)
   if (BOTS[u.type].wild) { drawCritter(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].sea) { drawShip(ctx, u, sx, sy, s); return; }
@@ -10646,6 +10648,7 @@ function render(dtReal) {
   drawScorch(ctx, ox, oy, z);
   if (typeof drawRadGround === 'function') drawRadGround(ctx, ox, oy, z, v0, v1); // (radiation zones: dead grass, the haze, the edge: js/radfx.js)
   drawDecals(ctx, ox, oy, z, inView);
+  if (S.contingency && typeof drawSpecialGround === 'function') drawSpecialGround(ctx, ox, oy, z, inView); // (wet ground, reach rings, landing spots: js/contingency-units-ui.js)
   drawCuts(ctx, ox, oy, z); // (the Lance of Corvane's trenches, glowing as they cool)
   drawSunderGround(ctx, ox, oy, z, v0, v1); // (the Sundering Ray: its ripples, cracks, cracked roads and the Quake's ring)
   drawLiftLines(ctx, ox, oy, z); // (the Orbital Lifts' shadows along their fall lines, and fresh cable sparking)
@@ -10950,6 +10953,7 @@ function render(dtReal) {
   drawAtmosStorms(ctx, ox, oy, z); // (their Storm Fronts: a dark cloud turning over the spot, rain under it, everyone sees it)
   drawSunderAir(ctx, ox, oy, z); // (the Sundering Ray: dust along its ripple, cracked buildings, stunned robots)
   skyBack();
+  if (S.contingency && typeof drawSpecialAir === 'function') drawSpecialAir(ctx, ox, oy, z, inView); // (jets, metal into a Crucible, the landing light)
   drawAirLayer(ctx, ox, oy, z, inView);
   skyBack();
   if (!ug && typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
