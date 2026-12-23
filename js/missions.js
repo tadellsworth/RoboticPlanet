@@ -2184,7 +2184,7 @@ const MISSIONS = [
   // Green it, push the Bloom back, and keep it standing to the Garden.
   {
     id: 'underbloom', name: 'Under the Bloom', chapter: 'First Contact',
-    brief: '"Survey corridor 2: overgrown. Native growth not in the Catalog." Green the clearing, push the Bloom back and hold.',
+    brief: '"Survey corridor 2: burned clear, T−31. Overgrown again." Green the clearing, push the Bloom back and hold.',
     intro: [
       'A clearing in the <b>Bloom</b>, the Murmur\'s own ground. They are on Active, and they hate the Engine: every night they go for it first.',
       'Each new stage, the Bloom fights back: <b>Sappers</b> dig in under the Engine the next night. Catch them as they heave up.',
