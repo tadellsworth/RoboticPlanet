@@ -90,9 +90,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await shot('through');
 
     // The first look: how long the longest frame of it is.
-    await page.evaluate(() => { window._long = []; let t = performance.now(); window._w = true; const f = () => { const n = performance.now(); window._long.push(n - t); t = n; if (window._w) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await page.evaluate(() => { window._fr0 = DP.frame; window._long = []; let t = performance.now(); window._w = true; const f = () => { const n = performance.now(); window._long.push(n - t); t = n; if (window._w) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await page.click('#uc-card [data-ucgo]');
-    const seen = await until(() => dlAt() && DL.D && DK.ready(DL.D) && DP.want.length && DP.want.every((w) => DP.all.has(dpKey(w.lv, w.a, w.b))), null, 600000);
+    const seen = await until(() => dlAt() && DL.D && DK.ready(DL.D) && DP.all.size && DP.frame > window._fr0 + 2 && !DP.want.some((w) => !DP.all.has(dpKey(w.lv, w.a, w.b))), null, 200000); // (DP.want: what the last frame missed)
     const fr = await page.evaluate(() => { window._w = false; const l = window._long.slice().sort((a, b) => b - a); return { n: l.length, top: l.slice(0, 5).map(Math.round), mid: Math.round(l[l.length >> 1]), s: Math.round(l.reduce((a, b) => a + b, 0) / 1000) }; });
     console.log('first look: frames', JSON.stringify(fr));
     const v0 = await page.evaluate(() => ({ at: dlAt(), y: R.cam.y, top: dlTop(), tag: document.getElementById('mm-under').innerText.replace(/\s+/g, ' ').trim() }));

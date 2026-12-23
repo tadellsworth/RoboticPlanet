@@ -50,12 +50,14 @@ function ucxPrice(P) { return `<div class="lk-price">${GOODS.filter((g) => P.cos
 
 /** Is there a view of the cavern to turn to? */
 function ucxSeen() { return typeof dlKnown === 'function' && dlKnown(); }
-/** Look at the cavern: at tile (x, y) of the grid, else where you looked last, else what you have down there, else the foot of a way down. */
+/** Look at the cavern: at tile (x, y) of the grid, else where you looked last, else what you have down there, else the foot of a way down and the ground before it. */
 function ucxGo(x, y) {
   if (!ucxSeen()) return;
   if (x === undefined) {
+    // (the way in lies at the cavern's edge: seen a quarter of the view in from the side, or half of what shows is rock)
+    const inward = (a, b) => { const m = DL.D.mound, u = (R.w / R.cam.z) * 0.26, v = (R.h / R.cam.z) * 0.22; return [a + clamp(DL.D.x0 + m.cx - a, -u, u), b + clamp(DL.D.y0 + m.cy - b, -v, v)]; };
     const D = DL.D, B = UI.ucAt && UI.ucAt.of === S.ug ? UI.ucAt : null, b = S.buildings.find((q) => !q.dead && q.owner === ME && ucAt(tIdx(q.x, q.y))), T = dlWays()[0], t = T ? dlEnds(T).b : -1;
-    [x, y] = B ? [B.x, B.y] : b ? [b.x + 0.5, b.y + 0.5] : t >= 0 ? [(t % S.W) + 2.5, ((t / S.W) | 0) - 1.5] : [D.x0 + D.w / 2, D.y0 + D.h / 2];
+    [x, y] = B ? [B.x, B.y] : b ? [b.x + 0.5, b.y + 0.5] : t >= 0 ? inward((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) : [D.x0 + D.w / 2, D.y0 + D.h / 2];
   }
   sfx('click'); if (!R.ug) ugFlip(true); DL.back = null; centerOn(x, y); tunTag();
 }
