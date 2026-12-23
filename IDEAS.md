@@ -76,7 +76,7 @@ One line each; the section named holds the detail.
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
-- Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
+- Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
@@ -1310,7 +1310,8 @@ Open:
 - Camera spots: Shift+F1–F4 needs fn on a Mac laptop: is another pair (say Shift+Z..V) worth it?
 - "Storage nearly full": should a Fuel Tank (it has a cap) warn too, or a Depot's supply orders?
 - Save slots live in localStorage; if browsers start refusing, the slots could move to IndexedDB.
-- **Daily Planet leaderboard** (see *Global leaderboards*); a weekly harder Daily Planet (Hard, a challenge modifier).
+- **Daily Planet leaderboard** (see *Global leaderboards*); one for the Weekly Planet too (built Dec 23 2026: `js/weekly.js`). The Weekly's order of maps repeats after 30 weeks:
+  a second plan for July 2027 on, and new map types and biomes from then (`WEEKLY_PLANS`, `DAILY_POOLS`).
 - **Pings in a free-for-all** go nowhere (team-only): should a 1 vs 1 or FFA allow pinging for yourself, as a marker?
 - **Colours beyond the four teams** would need more recolours (`recolorArt`).
 - **Chat filter**: none beyond plain text and a rate limit; muting one player could come later.

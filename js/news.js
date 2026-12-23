@@ -14,6 +14,7 @@ const NEWS = [
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
+    ['The Weekly Planet', 'A harder planet every Monday, the same for everyone: big maps, Warlord rivals and a twist or two. It is under the Daily Planet on the main menu.'],
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
     ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],

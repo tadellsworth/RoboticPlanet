@@ -191,7 +191,7 @@ command deck seen in the dark: glass readouts over the planet.
   (`#screen-contingency`, `.cg-*`) keep the cyan Command Deck below, tinted by the player's callsign. Alarm red in the
   coral game is a magenta-red, `#ff4d8a` (a crimson `#d1205a` under white text), so a danger never reads as the accent;
   the Missions' light there is cyan `#38d4ff`, the one cool colour, so it stands out from everything coral. Amber stays
-  the Daily Planet's and warnings', violet the Murmur's. Player and team colours on the map are untouched.
+  the Daily and Weekly Planet's (the Weekly half warmed with coral: it is the harder one) and warnings', violet the Murmur's. Player and team colours on the map are untouched.
 - **The main menu** (M2, the cinematic Command Deck): Ithaca I large in the middle, lit from the front by Corvane behind
   its left limb; the TERRA/FALL title top left in the icon's gradient (`#fff6ec` → `#ffb08f` → `#ff6b4a`, clipped to the
   text, a soft coral glow, never dimmed); one console docked along the bottom with Play as its coral cell; a bracketed

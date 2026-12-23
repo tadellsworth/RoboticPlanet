@@ -4432,6 +4432,7 @@ function startNewGame(again) {
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
   };
   newGame(opts);
+  if (opts.weekly) S.weekly = opts.weekly; // (the Weekly Planet: which week's game this is, kept in its save; read by js/weekly.js alone)
   UI.lastGame = { s: S, opts }; // (for Rematch: this game, while it's the one being played)
   enterGame();
   updateHUD();
@@ -4471,7 +4472,8 @@ function startNewGame(again) {
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
-  $('br-title').textContent = 'Before you start';
+  if (opts.weekly) weeklyBriefing(opts);
+  $('br-title').textContent = opts.weekly ? 'The Weekly Planet' : 'Before you start';
   showBriefing(landingLog());
 }
 
@@ -5008,6 +5010,7 @@ function showGameOver() {
   $('o-keep').hidden = !(won && !MP.on);
   metaGameOver(); // (records that fell and achievements earned: js/goals.js)
   dailyOver(won); // (the Daily Planet's best time: js/polish3.js)
+  weeklyOver(won); // (the Weekly Planet's: js/weekly.js)
   syncRematch(); // (js/polish.js)
   overFlare(word, kick, how === 'green' && won ? 'green' : won ? 'win' : 'loss');
 }
