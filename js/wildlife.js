@@ -122,15 +122,15 @@ const FAUNA = {
 /** How hushed the day's birdsong is (0 to 1): from FAUNA_DREAD seconds before a Murmur night (the game's clock) to dawn. */
 function faunaHush() {
   if (!faunaSongs()) return 0;
-  if (murmurNight(S.time)) return 1;
+  if (S.mn) { const c = mnClock(R.cam.x, R.cam.y); if (c >= NIGHT_FROM && c < NIGHT_TO) return 1; } else if (murmurNight(S.time)) return 1;
   if (S.ecl && typeof eclHush === 'function' && eclHush() > 0) return eclHush(); // (the Ring's shadow coming: the birds fall silent, ECLIPSE)
-  const x = dayClock(S.time), from = NIGHT_FROM - FAUNA_DREAD;
+  const x = dayClock(localT(R.cam.x, R.cam.y)), from = NIGHT_FROM - FAUNA_DREAD;
   return x >= from && x < NIGHT_FROM ? clamp((x - from) / 12, 0, 1) : 0;
 }
 /** The dawn chorus after a Murmur night (0 to 1): the birds coming back, for about fifty seconds from dawn. */
 function faunaChorus() {
   if (!faunaSongs() || S.time < NIGHT_TO) return 0;
-  const d = (dayClock(S.time) - NIGHT_TO + TOD_LEN) % TOD_LEN;
+  const d = (dayClock(localT(R.cam.x, R.cam.y)) - NIGHT_TO + TOD_LEN) % TOD_LEN;
   return d < 50 ? 1 - d / 50 : 0;
 }
 /** How much of the land in view is battlefield (War scars: cratered or burned out), 0 to 1: the birdsong there thins out (js/audio.js). */
@@ -361,8 +361,8 @@ function faunaMurmur(v) {
   M.danger.length = 0; M.packs.length = 0;
   M.dread = M.night = M.lull = false;
   if (!M.on) return;
-  const always = alwaysNightMap(), x = dayClock(S.time);
-  M.night = murmurNight(S.time);
+  const always = alwaysNightMap(), x = dayClock(localT(R.cam.x, R.cam.y));
+  M.night = S.mn ? darkAt(R.cam.x, R.cam.y) : murmurNight(S.time);
   M.lull = always && murmurLull(S.time);
   M.dread = !always && (M.night || (x >= NIGHT_FROM - FAUNA_DREAD && x < NIGHT_FROM));
   if (M.night) M.came = true;
@@ -413,6 +413,7 @@ function faunaFrame(z, v0, v1) {
   const W = weatherOn() && typeof weatherAt === 'function' ? weatherAt(S.time) : null;
   if (W) { if (['rain', 'snow', 'sand', 'leaves', 'dust'].includes(W.kind)) F.storm = W.k; if (W.kind === 'rain') F.rain = W.k; }
   if (S.event && S.event.type === 'dust') F.storm = 1;
+  if (S.ls) F.storm = Math.max(F.storm, stormHush());
   faunaHear(v);
   if (F.t >= F.murAt) { F.murAt = F.t + 0.5; faunaMurmur(v); faunaScarCount(v); }
   // The cells round the view (kept), and those on screen (where animals appear).
@@ -423,6 +424,7 @@ function faunaFrame(z, v0, v1) {
   for (let cj = d0; cj <= d1; cj++) for (let ci = c0; ci <= c1; ci++) {
     const c = faunaCell(ci, cj);
     c.keep = F.t;
+    skyFaunaL(c.x0 + FAUNA_CELL / 2, c.y0 + FAUNA_CELL / 2); // (Moving night: by the light there)
     const shown = c.x0 + FAUNA_CELL > v.x0 && c.x0 < v.x1 && c.y0 + FAUNA_CELL > v.y0 && c.y0 < v.y1;
     if (!shown) { c.since = -1; continue; }
     if (c.since < 0) c.since = F.t;
@@ -440,6 +442,7 @@ function faunaFrame(z, v0, v1) {
   F.n = 0;
   for (const a of F.list) {
     if (a.done) continue;
+    if (a.m[0]) skyFaunaL(a.m[0].x, a.m[0].y);
     faunaReact(a);
     FAUNA_MODES[a.K.mode].tick(a, dt, bots);
     if (a.displaced && a.m.every((m) => !m.mv && !m.fly && !m.wait)) a.out = true;
@@ -451,6 +454,7 @@ function faunaFrame(z, v0, v1) {
     if (z < a.K.z * 0.8) { a.done = true; a.zoom = true; }
     if (!a.done) F.n += a.m.length;
   }
+  F.L = SKY.mixed ? Math.max(F.L0 = faunaLight(), SKY.pools > 0.3 ? 0.31 : 0) : faunaLight();
   let w = 0;
   for (const a of F.list) {
     if (a.done) {
@@ -1530,9 +1534,11 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
       const x = ox + m.x * z, y = oy + m.y * z;
       if (x < -z || y < -z || x > R.w + z || y > R.h + z) continue;
       ctx.globalAlpha = clamp(a.vis, 0, 1);
+      skyFauna(m.x, m.y); // (Moving night: in the light there)
       D(ctx, x, y, Math.max(2, a.K.size * z), m, a, false);
     }
   }
+  skyFaunaBack();
   ctx.restore();
 }
 
@@ -1566,10 +1572,12 @@ function faunaAirDraw(ctx, ox, oy, z) {
     }
   }
   air.sort((p, q) => p.m.h - q.m.h);
-  for (const p of air) { ctx.globalAlpha = clamp(p.a.vis, 0, 1); FAUNA_DRAW[p.a.K.draw](ctx, p.x, p.y, p.s, p.m, p.a, true); }
+  for (const p of air) { ctx.globalAlpha = clamp(p.a.vis, 0, 1); skyFauna(p.m.x, p.m.y); FAUNA_DRAW[p.a.K.draw](ctx, p.x, p.y, p.s, p.m, p.a, true); }
+  skyFaunaBack();
   ctx.globalAlpha = 1;
   // The night's lights: glows, eyes, moths round the lamps.
-  if (F.L > 0.2 || F.life.glows && F.life.glows.includes('glowworm')) faunaGlows(ctx, ox, oy, z);
+  if (SKY.mixed) { const L = F.L; skyEach(ctx, ox, oy, z, viewToWorld(0, 0), viewToWorld(R.w, R.h), () => { F.L = TOD.state.lights; if (F.L > 0.2) faunaGlows(ctx, ox, oy, z); }, 3); F.L = L; }
+  else if (F.L > 0.2 || F.life.glows && F.life.glows.includes('glowworm')) faunaGlows(ctx, ox, oy, z);
   ctx.restore();
 }
 
@@ -1628,7 +1636,7 @@ function faunaGlows(ctx, ox, oy, z) {
         // On the cavern walls (rock faces beside the floor): tiny blue-green points, twinkling. The lull before a surge puts
         // them out one by one; while it lasts they stay dark near the nests, the exits and the packs.
         if (z < 10) continue;
-        const most = 0.42 * F.k, lull = M.lull ? (NIGHT_FROM - dayClock(S.time)) / 60 : 1;
+        const most = 0.42 * F.k, lull = M.lull ? (NIGHT_FROM - dayClock(localT(R.cam.x, R.cam.y))) / 60 : 1;
         for (const w of faunaWorms(c)) {
           if (w.h > most) continue;
           const fade = M.lull ? clamp((lull - w.h * 0.8) * 5, 0, 1) : 1;
@@ -1889,7 +1897,7 @@ function faunaGraded(A, lift, k) {
   const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
   if (!A.wet && (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2]))) return A.img;
   if (A.noGrade) return A.img;
-  const key = FAUNA.sprKey + '|' + (lift || 0), cells = A.graded || (A.graded = []);
+  const key = FAUNA.sprKey + '|' + (lift || 0), cells = SKY.mixed ? skyFaunaCells(A) : A.graded || (A.graded = []);
   let c = cells[k];
   if (c && c.key === key) return c;
   if (c && FAUNA_ART.regrade >= FAUNA_REGRADE && FAUNA_ART.step - c.step <= 2) return c;

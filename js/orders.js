@@ -69,6 +69,7 @@ const ORDERS = {
    * everything it had, as when a Command Base falls. Versus games only (not Colony, a mission or a watched game).
    */
   /** Contingency: play card i of p's hand in this battle (at tile x, y for those aimed): js/contingency-battle.js. */
+  contQuit(p) { return typeof contQuitBattle === 'function' && contQuitBattle(p); }, // (withdraw, in a battle several people play)
   contCard(p, i, x, y) { return typeof contPlayCard === 'function' && !!S.contingency && contPlayCard(p, i, x, y); },
   /**
    * Let fallen teammate q help command p's colony (on), or take it back (off): while q is down (FALLEN), its people's

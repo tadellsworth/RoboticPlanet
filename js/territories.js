@@ -372,7 +372,7 @@ function ttyWeak(s) {
  * SUP.warn s later: it pays nothing and its side's army robots there fire at SUP.slow of their speed; at SUP.count s it
  * no longer counts toward winning. Linked again, all of it is back at once. No robot loses health for it.
  * An enemy Destroyer within SUP.lane tiles of a sea lane for SUP.sit s, with none of the lane's side within SUP.guard
- * tiles of it, blocks the lane until it leaves, is sunk or is met.
+ * tiles of it, blocks the lane until it leaves, is sunk or is met, or a sea storm is over it (Local storms: js/skies.js).
  *
  * State: S.terr.sup = { b: the lanes with an enemy Destroyer in them [[Port id, Port id, seconds, its id], ...] }, and on each
  * mast s (seconds since its chain broke, 0 supplied), up (the mast its supply comes through: its id, -1 the Command Base's
@@ -420,10 +420,11 @@ function supLanes(s, own) {
 }
 /** The sides still in it (team numbers). */
 function supSides() { const l = []; for (const P of S.players) if (!P.out && !P.absent && !isWild(P.id) && !l.includes(teamOf(P.id))) l.push(teamOf(P.id)); return l; }
-/** The Destroyer in lane l of side s: an enemy's by it with none of the side's beside it, or null. */
+/** The Destroyer in lane l of side s: an enemy's by it with none of the side's beside it, or null. (Local storms: one in a sea storm holds no lane, so a blockade lifts while it blows.) */
 function supShip(s, l, ships) {
   for (const u of ships) {
     if (teamOf(u.owner) === s || !foes(u.owner, l.a.owner)) continue;
+    if (S.ls && stormAt(tIdx(Math.floor(u.x), Math.floor(u.y))) === 'sea') continue;
     if (!l.r.some((t) => dist2((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, u.x, u.y) <= SUP.lane * SUP.lane)) continue;
     if (!ships.some((v) => teamOf(v.owner) === s && dist2(v.x, v.y, u.x, u.y) <= SUP.guard * SUP.guard)) return u;
   }

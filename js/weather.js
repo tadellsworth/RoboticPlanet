@@ -27,7 +27,7 @@ function wxCount(n) { return Math.max(1, Math.round(n * gfx().wx)); }
 function weatherAt(t) {
   if (!S || !S.settings) return null;
   const kind = WEATHER.kinds[viewBiome()];
-  if (!kind) return null;
+  if (!kind || (S.ls && (kind === 'sand' || kind === 'snow' || kind === 'rain'))) return null; // (Local storms: those come as storms of their own)
   const near = S.region ? clamp((R.cam.z - 8) / 9, 0, 1) : 1; // (Ithaca I: one region's weather is not the whole planet's; it thins as you zoom out)
   if (!near) return null;
   const n = Math.floor(t / WEATHER.slot), seed = (S.seed || 1) | 0;

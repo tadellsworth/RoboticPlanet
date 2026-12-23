@@ -73,6 +73,7 @@ function initMulti() {
     if (NET.error !== 'norelay') mpMsg('Joining…', true);
   };
   $('mp-join').onclick = join;
+  $('mp-host-cg').onclick = () => { if (!mpName()) return; audioUnlock(); if (!relayUrl()) { mpMsg(MP_ERRORS.norelay); return; } cgmOpenRoom(); };
   $('mp-code').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') join(); });
   $('mp-code').addEventListener('input', () => { const el = $('mp-code'); el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
   $('mp-name').addEventListener('keydown', (e) => e.stopPropagation());
@@ -134,6 +135,7 @@ function initMulti() {
   NET.onError = (why) => {
     if (LAUNCH.on) mpLaunchStop();
     if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name, place: NET.place, gid: NET.gid }); return; } // (that code's in use: another)
+    if (typeof cgmError === 'function' && cgmError(why)) return; // (a Contingency campaign's room: js/contingency-mp-ui.js)
     if (UI.mpResume && why !== 'taken') UI.mpResume = null; // (a resumed game's lobby that couldn't be made)
     if (MPJ.on || UI.mpRejoining) {
       UI.mpRejoining = false; mpStop();
@@ -145,6 +147,7 @@ function initMulti() {
     UI.mpWasRejoin = false;
   };
   NET.onLobby = () => {
+    if (typeof cgmLobby === 'function' && cgmLobby()) return; // (a Contingency campaign's)
     if (!NET.started) { if (!UI.mpSetup) { if ($('screen-mp').hidden) openMulti(); mpView('lobby'); } renderLobby(); return; }
     mpPresence();
   };
@@ -212,7 +215,7 @@ function mpMenuSettings(final, people) {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape: pick.shape, shapeRnd: !final && !!m.shapeRnd, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
-    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, victory: m.victory || 'capture',
+    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, victory: m.victory || 'capture',
     upgrades: menuUpgrades(), // (the Upgrades setting: every device builds the same game)
     murmur: murmurLevelOk(m.murmur) ? m.murmur : 'active', // (Off, Quiet or Active: every device makes the same Murmur)
     scars: scarsPref(), // (War scars: the host's, so every device scars the land alike)
@@ -378,7 +381,7 @@ function mpPlanet(st, places) {
   $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
   $('mp-pl-sub').textContent = [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
-  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.supply && st.victory === 'territories' ? 'Supply lines' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : ''].filter(Boolean);
+  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.supply && st.victory === 'territories' ? 'Supply lines' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
@@ -726,7 +729,7 @@ function mpGameOpts(s, humans) {
     // (The Murmur: as the host set them; a host from before the setting sent none, and had none.)
     // (the Upgrades setting: a host from before it sent none, and had the mode's own: Colony's Lab, Versus without)
     upgrades: UPGRADE_LEVELS.includes(s.upgrades) ? s.upgrades : undefined,
-    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
+    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, movingNight: !!s.movingNight, localStorms: !!s.localStorms, murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
     scars: scarsOk(s.scars) ? s.scars : 'off', // (a host from before War scars sent none, and had none)
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,
@@ -745,6 +748,7 @@ const LAUNCH_FROM = 3, LAUNCH_GO = 450;
 function mpLaunch(m) {
   if (LAUNCH.on) return;
   const s = m.settings || {};
+  if (s.cg) { if (typeof cgmOnStart === 'function') cgmOnStart(m); return; } // (a Contingency campaign: js/contingency-mp-ui.js)
   if (MP.on || MPJ.on || NET.me < 0 || NET.fresh || s.resume || document.hidden) { mpOnStart(m); return; }
   Object.assign(LAUNCH, { on: true, m, held: [], n: LAUNCH_FROM, end: performance.now() + LAUNCH_FROM * 1000 + LAUNCH_GO });
   const el = $('mp-launch'), look = typeof s.look === 'string' ? s.look : Array.isArray(s.look) ? s.look.join('') : '0123';
@@ -1002,6 +1006,7 @@ function mpSyncPauseMenu() {
   $('p-quit').textContent = on ? (UI.mpQuitArm ? (kept ? 'Tap again to leave: your partner keeps the colony' : 'Tap again to leave: the computer takes over your colony') : 'Leave the game') : 'Save & quit';
   $('p-quit').classList.toggle('p-arm', on && !!UI.mpQuitArm); // (the long line: a row of its own)
   $('p-saved').hidden = on;
+  if (typeof cgmPauseMenu === 'function') cgmPauseMenu(); // (in a battle of a shared campaign: js/contingency-mp-play.js)
 }
 
 /** Leave a multiplayer game for the main menu (the others' computers run my colony from here). */

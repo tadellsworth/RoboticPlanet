@@ -292,11 +292,23 @@ how goods move.
   in `S.contingency` (`cs`, `ord`, `convoy`; `checkSave`). The panel (`cgFile`, `cgFileAct`) opens by itself once a year
   while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, battles, balance; with
   a campaign and a battle saved by the version before, in `tools/fixtures`).
-  **Several people on one globe** (being built: CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
+  **Several people on one globe** (CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
   four) gives the first sides to people; the run then has `run.mp` (`names`, `teams`; `me`, this device's side, for the
   screens only: `contMe`), `run.pacts` (alliances) and a report for each person (`contReportOf`). The rules ask
   `contPeople`, `contHere` (a person, and not `away`), `contAllies`, `contTeam` and `contWon`, never "side 0"; a solo run has none
-  of these fields. Test: `node tools/contingency-mp-test.js`.
+  of these fields. In the room, `js/contingency-mp.js` says who may play a battle (`cgmWhyNotPlay`, `cgmMates`, `cgmVerdict`;
+  who had theirs this year: `run.mp.used`) and begins it (`cgmBegin`: `b.order`, the seats, people first; `b.with`, who
+  fights beside whom); `js/contingency-mp-play.js` makes it a match: on one's own device, or in lockstep among those in it
+  (`S.contingency.mp`: how many seats people play; partners share a base through `S.crew`). Withdraw is an order there
+  (`contQuit`). **Coming back another day:** `run.mp.gid` is the campaign's id (its slot: `cgmSlot`; `contSlotOfSeed` is for
+  solo runs only), `cgmResume` (Continue in Campaigns) brings it back in a room (`settings.cg.resume`, `cgmBackOf`), the
+  relay's `slots` and `open` keep everyone's place, and the newest copy goes on (`cgmOwnCopy`, `cgmSeat`, `cgmRewind`);
+  someone who leaves for good sends `quit` (`cgmGiveUp`; `run.mp.was`: a new person may take that vanguard). A battle
+  played alone waits in `CGW_KEPT` while its person is out of the campaign (`cgmSaveBack`). **Deals between people** are
+  messages while they plan (`offer`, `answer`; open ones in `C.asks`; `cgmDealWhy`), a yes is on the campaign at once
+  (`cgmAgree`, `contAgree`); allies ordered onto the same ground don't fight for it (`contSideBySide`). **A short campaign** (`opts.short`, the room's
+  Length): three years a turn; its numbers are `CONT_PACE.short`, read through `contPace`, and its words come from
+  `contTurnWord`, `contByTurn`, `contOrderDesc` and `contOrderDate`, so a text about what happens every year goes through them. Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
   **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
@@ -558,7 +570,7 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
 **Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
 built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
 one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories, Supply lines,
-planetary events and the day and night cycle; pressed again it puts back what was there. Contingency is untouched.
+planetary events, Moving night and Local storms; pressed again it puts back what was there. Contingency is untouched.
 - **Made from the atlas, nothing placed by hand.** `tools/atlas/world_table.py` reads the planet's data (`tools/atlas/data/`: each spot's
   territory and height, the rivers, the landmarks) and writes `PLANET_SHAPE`, the block at the top of js/worldmap.js: 25 of the 28 territories (not
   the Hollow, nor Argos's two), cut open down the Long Sea, the ice trimmed to 6 rows or so, columns of open sea drawn narrower, at least 10
@@ -570,6 +582,8 @@ planetary events and the day and night cycle; pressed again it puts back what wa
 - **Mountains and rivers** (`worldMap`): ground over about 0.6 in the atlas is crag, the foothills the two levels below it; rivers are water a tile wide,
   waded at fords (`S.ford`) every dozen tiles or so, lava with crusted crossings in the Cinderlands. Every land border of the atlas can be
   walked over: where the ranges shut one the cheapest pass is opened, a different one with each seed.
+- **Over the sea without a ship:** no bridge goes out over it (`deepSea`), but a Viaduct (12 tiles) or a Ropeway (14) can span its narrowest place, Heron Reach to
+  Ringfall Basin (on every one of 20 seeds; a Viaduct from Ledger Post to Geyser Field on 17). A Viaduct is open to both sides, and it joins `S.zone` across the sea.
 - **120 robots a colony** there (`MAX_BOTS_WORLD`, the owner, Dec 22 2026; `botCapMore` from `S.region`, in `botCap`), 90 everywhere else, Colony's 150
   as it was. A computer colony's 30 more are army: its civilians stop where they do at 90 (`aiCivCap`, the army room in `aiThink`), and
   the army it aims for goes to 60 (`AI_ARMY_MAX` and `botCapMore`).
@@ -588,6 +602,8 @@ planetary events and the day and night cycle; pressed again it puts back what wa
 - **Each tile's biome**: the layer `S.region` (saved, hashed; null on every other map). The rules ask `biomeAt(t)` (js/world.js);
   what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
   screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.
+- **Night and storms** (see *Moving night and Local storms*): 200 tiles at 3.6 s each, so the night takes the whole day to cross and about 58 columns
+  (a little under a third of the planet) are dark at any time. A storm's kind is its ground's (`biomeAt`), two at once, and it stays on that ground as it drifts; the dusk's colours are each region's own.
 - **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
 - **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
   edge the west coast is drawn (faded, out of reach).
@@ -4578,7 +4594,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`supRate`, in `warbotAct`). At `count` 150 s (2 minutes later) it stops counting (`ttyCounts`). Linked again, all is back
     at once. Robots never lose health for it. One taken with no line starts its 30 s at once.
   - *Blockade* (`supShip`, `S.terr.sup.b`): an enemy Destroyer within `lane` 2.5 tiles of the lane for `sit` 8 s, none of the
-    side's within `guard` 4 tiles of it. It ends as soon as the ship is met, sunk or gone.
+    side's within `guard` 4 tiles of it. It ends as soon as the ship is met, sunk or gone, or a sea storm is over it (`stormAt`: Local storms).
   - *Messages*, one a change however many territories: the warning (in the message of the loss itself, when a loss did it), out of
     supply with why (`supWhy`, `supBecause`), stops counting, back; whoever cut it hears of it too.
   - *Computer colonies*: within their reach (see Territories), a strike is worth more for each territory it puts out of supply (`TTY_AI.link` tiles each), and guards
@@ -7263,8 +7279,9 @@ through `todPhase`), starting at dawn, with half-minute crossfades. It runs on g
 is saved with it; the clock in the top bar shows a sun (coloured for dawn, day and dusk) or a moon. Turn it off in the
 pause menu (Day and night; a display setting kept on the device, `todStored`), except in a game with the Murmur: they
 live by the night, so `todMode()` shows the cycle for Always day there (`todForced` 'murmur', `TOD.force` set by
-`js/ui.js`) and the pause menu says why under the button. A map type with `alwaysNight` (the Hollow) is night whatever
-the setting (`todForced` 'night'), photo mode's slider included. Nothing in the game itself ever asks what the light is:
+`js/ui.js`) and the pause menu says why under the button. With **Moving night** each place has its own hour: see below. A map type with `alwaysNight` (the Hollow) is night whatever
+the setting (`todForced` 'night'), photo mode's slider included. Nothing in the game itself asks what the light is (but for
+Moving night's guns, by the place's own clock):
 the Murmur's nights (and the Hollow's surges) come from the game clock (`murmurNight`). Always night stays a choice
 with the Murmur on, for its looks only: they still come out at the game clock's nightfall, after the dusk warning (the
 pause menu's line under the button says so, as does the new-game Rules' Always night).
@@ -7341,6 +7358,45 @@ Ground light follows each structure’s footprint. Mass Drivers and Catchers hav
 
 On Active outside missions, working industry near Murmur exits can feed up to two additional Scuttlers per pack
 from the second night onward. Existing raid population limits still apply.
+
+### Moving night and Local storms
+
+Two Rules of a new game (Dec 2026, step 4 of the owner's global war plan; rules in `js/skies.js`, looks in `js/skies-draw.js`),
+off by default: `newGame({ movingNight: true, localStorms: true })`, kept as `S.settings.movingNight` and
+`S.settings.localStorms`, their state in `S.mn` and `S.ls`. With both off neither exists and a game hashes as before.
+The menus offer them on Large maps and up (`skiesOffered`; `UI.menu.moving`, `UI.menu.storms`: Custom Game, Multiplayer,
+Observer); never on maps underground or in space (`noSkiesWhy`), nor in Horde and the co-op scenarios. Moving night shows
+the full day whatever the Time of day setting (`todForced` 'moving'). The mission Survey Lines has both.
+
+- **Local time.** `localT(x, y)` is the game's time at a place and everything that asks whether it is night goes by it;
+  `darkAt(x, y)` answers it. The line needs `p` seconds a tile (720 / width, 6.2 at most: `MOVING_NIGHT.pace`), so it takes
+  the whole day across a Planetary map and faster over smaller ones, and is bowed (`bow`). The first base's first night
+  comes when it always did (495 s); the others follow by their place. What goes by it: the Murmur (nests in bands of
+  90 s, each with its own dusk warning, strikes and dawn: `mnMurmurTick`, `S.mur.z`), alarms, the calls a Deep Core, an
+  Atmosphere Engine or a Sundering Ray brings, Arrival City's lights, the rivals' night guards.
+- **The guns** reach `gun` (1) tile less into unlit dark (`darkMiss`, `darkSees`): turrets, robots, Keeps, Bunkers, Mortar
+  Pits. Lit: within `lamp` (3) tiles of a colony's building at work (`mnLit`, `mnLamp`). Reaches of 2 tiles and less don't
+  change. Danger maps, routes and plans take it off a gun whose whole edge is dark (`darkReach` in `gunReach`).
+- **The storms** (`LSTORM`; `stormTick`, `stormPlace`): from 4 minutes in, one every 110 to 210 s, two at once from 16,000
+  tiles; 60 s of warning, then 75 to 120 s. The kind is the ground's (`stormKind`, through the game's own biome lookup, so
+  a map of many biomes works): dust on the Rust, the Long Grass and the Cinderlands, a blizzard on the Polar Caps and
+  Emberwood, a sea storm where six tenths is water. Placed from the seed and a counter; never over the base the last one
+  was over, nor over a base that has had more than another (`S.ls.cov`, `S.ls.last`). **`stormAt(t)`** is the one
+  question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
+- **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
+  stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
+  over the view (`skyGround`). What glows on the ground at night (roads, street lamps, borders, tunnels, water, the glow map) is
+  drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
+  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings) is drawn one by one, as bright as the night is there (`skyWake`:
+  use it for any new glow); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
+  with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
+  the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
+  When night reaches your base is the clock's second line (`nightLine`).
+- **Fair?** Fifteen computer-only pairs on two-player maps (up to 60 minutes, Dec 2026), the same game with both off and on:
+  the south start won 8 and the north start 4 with both off, 6 and 7 with both on; games without a winner, 3 and 2. On most map types night
+  reaches both bases within seconds; on the four where it reaches the north-east base 3 to 4 minutes sooner
+  (Crossroads, Pinwheel) the wins with both on were 2 and 2.
+- Tests: `node tools/moving-night-test.js` (rules, places, edges, saves, two devices), `tools/moving-night-e2e.js` (in the browser).
 
 ### Wildlife
 
@@ -7811,6 +7867,8 @@ js/routes.js              Terrain routes (Shift+R): walkable ground, cliffs, ram
 js/reshl.js               Highlight a resource (Shift+X, FIND on the minimap): one kind's deposits lit, fields tagged, edge arrows (looks only)
 js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
+js/skies.js               Moving night and Local storms: the rules (part of the simulation)
+js/skies-draw.js          ...and their looks, the card and the countdown under the clock
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
@@ -7836,7 +7894,13 @@ tools/contingency-atlas-test.js Contingency's territories, borders and crossings
 tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |
                           balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
 tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
-                          person's report, saves (Node)
+                          person's report, saves (rules); and the room: several devices side by side, the same year on each,
+                          the clock, people dropping, leaving and coming back (room); brought back in
+                          another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
+tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
+                          reloaded, leaving and coming back (room), two against two (pairs), brought back another day
+                          (again, soon, kept), offers (deals); battles played: against each other, alone,
+                          beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
@@ -8379,6 +8443,7 @@ parked read as trucks at work, not as its trains busy; a game saved mid-way play
 with older line records loads.
 
 ```bash
+node tools/moving-night-test.js
 node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]

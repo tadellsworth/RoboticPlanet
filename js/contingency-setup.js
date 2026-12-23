@@ -14,7 +14,7 @@
  */
 
 /** The setup screens (cgSheet kinds): the globe stands beside them, not behind them. */
-const CGS_SETUP = { new: 1, slots: 1, replace: 1 };
+const CGS_SETUP = { new: 1, slots: 1, replace: 1, room: 1 }; // (room: js/contingency-mp-ui.js)
 /**
  * How each callsign's country looks from orbit: where the globe turns (degrees), and Argos in the frame (moon). It
  * suits who they are (LORE.md), and is never where you start: homes are dealt at random with the run.
@@ -139,8 +139,10 @@ function cgsPlates(L, k) { return L.map((P) => { const v = P.of(k); return v ? `
 function cgsBanner(k) {
   const C = CONT_CALLSIGNS[k];
   return `<img class="cgs-ghost" src="${cgsEmblem(k)}" alt=""><b class="cgs-name" aria-hidden="true">${CONT_CS_NAMES[k]}</b><span class="cgs-emblem">${cgsImg(k)}</span><p class="cgs-line">${C.who}</p><div class="cgs-plates">${cgsPlates(CGS_PLATES, k)}` +
-    `<button type="button" class="cgs-file" data-x="dos" id="cgs-dosb" aria-expanded="false" aria-controls="cgs-dos"><b>${cgIcon('lock', 18)}Sealed orders</b><small>${CONT_ORDER_AT.map((y) => `T+${y}`).join(' · ')}</small><i aria-hidden="true"></i></button></div>`;
+    `<button type="button" class="cgs-file" data-x="dos" id="cgs-dosb" aria-expanded="false" aria-controls="cgs-dos"><b>${cgIcon('lock', 18)}Sealed orders</b><small>${CONT_ORDER_AT.map((y, i) => `T+${contOrderDate(cgsClock(), i)}`).join(' · ')}</small><i aria-hidden="true"></i></button></div>`;
 }
+/** The clock the campaign being set up goes by, as contPace reads it: a room can be set to a short one. */
+function cgsClock() { const set = CG.sheet === 'room' ? cgmSet1() : null; return { opts: { short: !!set && (set.resume ? !!set.resume.short : set.len === 'short') } }; }
 /** Callsign k's dossier, in its drawer: what it's good at on the globe, its own card, its milestone, and its three orders with the two each holds. */
 function cgsDossier(k) {
   const F = CONT_FACTIONS[k];
@@ -149,7 +151,7 @@ function cgsDossier(k) {
   h += `</div><button type="button" class="btn small" data-x="dos" id="cgs-dosx">Done</button></header><div class="cgs-plates">${cgsPlates(CGS_FILE, k)}</div>`;
   h += '<p class="cgs-rule">Each order opens in its year and holds two upgrades. You keep one for the campaign.</p><ol class="cgs-orders">';
   F.orders.forEach((pair, tier) => {
-    h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${CONT_ORDER_AT[tier]}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${O.desc}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
+    h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${contOrderDate(cgsClock(), tier)}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${contOrderDesc(cgsClock(), o)}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
   });
   return `${h}</ol><p class="cgs-mile"><b>Milestone</b> ${F.mile}, and your next order opens at once.</p>`;
 }
@@ -191,7 +193,7 @@ function cgNewRun() {
 function cgReadNew() {
   const box = $('cg-sheet-box');
   box.querySelectorAll('[data-doc]').forEach((s) => { CGN.docs[+s.dataset.doc] = s.value; });
-  const ev = $('cg-o-events'); if (ev) { CGN.events = ev.checked; CGN.cap = $('cg-o-cap').checked; CGN.ironman = $('cg-o-iron').checked; CGN.seed = $('cg-o-seed').value.replace(/\D/g, ''); }
+  const ev = $('cg-o-events'); if (ev) { CGN.events = ev.checked; CGN.cap = $('cg-o-cap').checked; if ($('cg-o-iron')) CGN.ironman = $('cg-o-iron').checked; CGN.seed = $('cg-o-seed').value.replace(/\D/g, ''); }
 }
 /** The radio picked in its group: checked, lit, and the one Tab stops at. */
 function cgsMark(sel, k) {
@@ -232,26 +234,26 @@ function cgsDrawer(open, id = cgsDrawerOpen() || 'cgs-adv') {
   if (open === undefined) open = D.hidden;
   cgReadNew();
   if (open && id === 'cgs-dos') { D.innerHTML = cgsDossier(CGN.cs); cgWire(D); }
-  for (const k in CGS_DRAWERS) { const on = open && k === id; $(k).hidden = !on; $(CGS_DRAWERS[k].btn).setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  for (const k in CGS_DRAWERS) if ($(k)) { const on = open && k === id; $(k).hidden = !on; $(CGS_DRAWERS[k].btn).setAttribute('aria-expanded', on ? 'true' : 'false'); }
   $('cgs-deck').classList.toggle('adv', open);
-  $('cgs-advn').textContent = cgsAdvNote();
-  for (const el of $('cgs-deck').querySelectorAll('.cgs-who, .cgs-diff')) el.inert = open; // (under the drawer)
+  if ($('cgs-advn')) $('cgs-advn').textContent = cgsAdvNote();
+  for (const el of $('cgs-deck').querySelectorAll('.cgs-who, .cgs-diff, .cgm-rules')) el.inert = open; // (under the drawer)
   if (open) { D.scrollTop = 0; D.querySelector(CGS_DRAWERS[id].focus).focus({ preventScroll: true }); } else if (was) $(CGS_DRAWERS[was].btn).focus({ preventScroll: true });
 }
 /** The open drawer's id, or ''. */
-function cgsDrawerOpen() { return CG.sheet === 'new' ? Object.keys(CGS_DRAWERS).find((k) => { const D = $(k); return !!D && !D.hidden; }) || '' : ''; }
+function cgsDrawerOpen() { return CG.sheet === 'new' || CG.sheet === 'room' ? Object.keys(CGS_DRAWERS).find((k) => { const D = $(k); return !!D && !D.hidden; }) || '' : ''; }
 
 /* ------------------------------------------------------------------ the Campaigns screen */
 
 /** A campaign's line, for its card: difficulty, Ironman, a battle under way. */
 function cgsTags(x) {
   const diff = DIFFICULTY[x.diff] ? DIFFICULTY[x.diff].label : x.diff;
-  return `<span class="cgs-tags"><span>${esc(String(diff))}</span>${x.iron ? '<span class="iron">Ironman</span>' : ''}${x.playing ? '<span class="war">Battle under way</span>' : ''}</span>`;
+  return `<span class="cgs-tags"><span>${esc(String(diff))}</span>${x.iron ? '<span class="iron">Ironman</span>' : ''}${x.playing ? '<span class="war">Battle under way</span>' : ''}${Array.isArray(x.mp) ? `<span class="mp">${x.mp.length ? `With ${esc(x.mp.join(', '))}` : 'With others'}</span>` : ''}</span>`;
 }
 /** The same in words, for the account's choice between two copies (js/account.js). */
 function cgSlotLine(x) {
   const diff = DIFFICULTY[x.diff] ? DIFFICULTY[x.diff].label : x.diff;
-  return `T+${x.turn} · ${x.held} ${x.held === 1 ? 'territory' : 'territories'} · ${esc(diff)}${x.iron ? ' · Ironman' : ''}${x.playing ? ' · a battle under way' : ''}`;
+  return `T+${x.turn} · ${x.held} ${x.held === 1 ? 'territory' : 'territories'} · ${esc(diff)}${x.iron ? ' · Ironman' : ''}${x.playing ? ' · a battle under way' : ''}${Array.isArray(x.mp) && x.mp.length ? ` · with ${esc(x.mp.join(', '))}` : ''}`;
 }
 function cgWhen(at) {
   if (!at) return '';
@@ -290,7 +292,7 @@ function cgSlotsSheet() {
   });
   h += '</ul>';
   if (!n) h += '<div class="cgs-none"><b>No campaigns yet.</b><p>Four vanguards hold the same sealed orders. Take a callsign, and Ithaca I is yours to win.</p></div>';
-  h += `<footer class="cgs-go"><button type="button" class="btn big ${n ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></footer>`;
+  h += `<footer class="cgs-go"><button type="button" class="btn big ${n ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="m-room">Play with others</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></footer>`;
   if (n >= CONT.slots) h += `<p class="hint">All ${CONT.slots} slots are taken: a new campaign replaces one, and you pick which.</p>`;
   return h + '</div>';
 }
@@ -324,17 +326,21 @@ function cgsOpened(kind) {
   const box = $('cg-sheet-box'), deck = $('cgs-deck');
   // coming from the main menu, the globe turns in from the side
   if (CGA.fresh) { const v = CGS_VIEW[CGN.cs]; CGA.fresh = false; CG.yaw = (v.lon + 62) * Math.PI / 180; CG.pitch = 0.05; CGA.moon = 0; CGA.vy = CGA.vp = CGA.vm = 0; deck.classList.add('in'); }
-  if (kind === 'new') {
-    cgsLook();
-    $('cgs-adv').addEventListener('change', () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); });
-    $('cgs-adv').addEventListener('input', () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); });
-  } else {
+  if (kind === 'new' || kind === 'room') cgsLook();
+  else {
     const ix = contSlots(), list = cgsList(), at = (e) => { const li = e.target.closest && e.target.closest('.cg-slot'); if (li) cgsPeek(+li.dataset.id); };
     CGA.peekId = 0; CG.peek = null;
     cgsPeek(CG.confirm || (list.some((x) => x.id === ix.active) ? ix.active : list.length ? list[0].id : 0));
     deck.addEventListener('pointerover', at); deck.addEventListener('focusin', at);
   }
-  // arrows in a radio group pick the next one, as everywhere
+  cgsWired(deck);
+}
+/** A deck's fields and keys, once it's drawn: Advanced read as it changes, arrows in a radio group picking the next one, as everywhere. */
+function cgsWired(deck) {
+  const adv = $('cgs-adv'), read = () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); if (CG.sheet === 'room') cgmSendSettings(); };
+  if (adv) { adv.addEventListener('change', read); adv.addEventListener('input', read); }
+  deck.querySelectorAll('select[data-o]').forEach((s) => { s.onchange = () => cgmSheetAct('m-set', { o: s.dataset.o, k: s.value }); });
+  if ($('cgm-name')) $('cgm-name').onchange = (e) => cgmNamed(e.target.value);
   deck.addEventListener('keydown', (e) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], g = d && e.target.closest('[role="radiogroup"]'); if (!g) return;
     e.preventDefault();

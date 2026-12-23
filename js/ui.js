@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, supply: 1, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, supply: 1, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -109,7 +109,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'supply', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'supply', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -219,7 +219,7 @@ function initUI() {
   // Time of day (a display setting): Cycle, Day (always day) or Night (always night). In a game with the Murmur, Day
   // can't be picked (they live by the night: see todForced), and on an always-night map (the Hollow) it stays night;
   // the line under the choices says why.
-  const todLocked = (v, f) => (f === 'night' ? v !== 'night' : f === 'murmur' && v === 'day');
+  const todLocked = (v, f) => (f === 'night' ? v !== 'night' : f === 'moving' ? v !== 'cycle' : f === 'murmur' && v === 'day');
   UI.syncTod = () => {
     const f = UI.inGame ? todForced() : '', now = todMode();
     for (const b of $('p-daynight').children) {
@@ -228,7 +228,7 @@ function initUI() {
       b.setAttribute('aria-checked', v === now ? 'true' : 'false');
       b.classList.toggle('na', locked);
       b.setAttribute('aria-disabled', locked ? 'true' : 'false');
-      b.title = locked ? (f === 'night' ? 'Always night here: this map lies underground.' : 'No Always day in this game: the Murmur live by the night.') : TOD_INFO[v];
+      b.title = locked ? (f === 'night' ? 'Always night here: this map lies underground.' : f === 'moving' ? 'This game has Moving night: every place has its own hour.' : 'No Always day in this game: the Murmur live by the night.') : TOD_INFO[v];
     }
     $('p-daynight-note').hidden = !f;
     $('p-daynight-note').textContent = f === 'night' ? 'Always night here: this map lies underground.' : f === 'murmur' ? 'No Always day in this game: the Murmur live by the night. Always night only changes the look: they still come out at the game clock\'s nightfall, after the dusk warning.' : '';
@@ -289,6 +289,7 @@ function initUI() {
   syncVol();
   $('p-help').onclick = () => showHelp();
   $('p-quit').onclick = () => {
+    if (typeof cgmQuitPause === 'function' && cgmQuitPause()) return; // (a battle of a shared campaign: back to the globe)
     if (MP.on) {
       if (!UI.mpQuitArm) { UI.mpQuitArm = true; mpSyncPauseMenu(); return; }
       mpQuit();
@@ -540,7 +541,7 @@ function checkMenuSettings() {
   // is how an earlier build kept them, for players 1 to 3.)
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
-  for (const k of ['nuke', 'upwin', 'events', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
   m.supply = m.supply === 0 ? 0 : 1; // (Supply lines, with Territories: on unless switched off)
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
@@ -562,7 +563,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, supply: m.supply, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -641,8 +642,10 @@ const MURMUR_INFO = {
   quiet: 'The Murmur: quiet. Fewer nests; by night their tunnels creep toward your power and a few small packs come up through the exits.',
   active: 'The Murmur: active. Nests out in the wilds; every night their tunnels spread toward power, new exits open and packs come up to raid every colony. The longer the game, the more of them. Keeps the day-and-night cycle on.',
 };
+/** Are Moving night and Local storms on offer with what the menu is set to (skiesOffered, js/skies.js)? */
+function menuSkies() { const m = UI.menu; return m.mode !== 'horde' && skiesOffered(m.shapeRnd ? -1 : m.shape || 0, menuSize()); }
 /** The time of day as the menu shows it: always day isn't on offer with the Murmur in the game (they live by the night). */
-function menuTodMode() { const m = todStored(); return m === 'day' && menuMurmurLevel() !== 'off' ? 'cycle' : m; }
+function menuTodMode() { const m = UI.menu.moving && menuSkies() ? 'cycle' : todStored(); return m === 'day' && menuMurmurLevel() !== 'off' ? 'cycle' : m; }
 const mapGroupName = (g) => { const G = MAP_GROUPS.find((x) => x.key === g); return G ? G.name : ''; };
 /**
  * How many players the menu is set to (Versus): you and one to three rivals, as many as the map type
@@ -743,6 +746,8 @@ function menuSummary() {
   if (!m.mega) extra.push('no Megastructures');
   extra.push(menuMurmurLevel() === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[menuMurmurLevel()]}`);
   if (m.events) extra.push('Planetary events');
+  if (menuSkies() && m.moving) extra.push('Moving night');
+  if (menuSkies() && m.storms) extra.push('Local storms');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn()) extra.push('no weather');
@@ -962,7 +967,7 @@ function initMenu() {
   };
   // Supply lines (beside Victory, with Territories picked).
   $('m-supply').onchange = () => { UI.menu.supply = $('m-supply').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
-  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -974,7 +979,7 @@ function initMenu() {
   for (const btn of $('m-daynight').children) {
     btn.dataset.info = TOD_INFO[btn.dataset.v];
     btn.onclick = () => {
-      if (btn.dataset.v === 'day' && menuMurmurLevel() !== 'off') { UI.menuHover['m-sec-rules'] = btn; syncInfo(); sfx('error'); return; }
+      if ((btn.dataset.v === 'day' && menuMurmurLevel() !== 'off') || (btn.dataset.v !== 'cycle' && UI.menu.moving && menuSkies())) { UI.menuHover['m-sec-rules'] = btn; syncInfo(); sfx('error'); return; }
       setTodMode(btn.dataset.v); syncMenu(); sfx('click');
     };
   }
@@ -1249,7 +1254,7 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
@@ -1258,13 +1263,14 @@ function syncMenu() {
   $('m-carrier-row').hidden = !m.events; // (and the Carrier drop)
   $('m-eclipse-row').hidden = !m.events; // (and the Ring eclipse)
   $('m-flood-row').hidden = !m.events; // (and Flood season)
+  $('m-moving-row').hidden = $('m-storms-row').hidden = !menuSkies(); // (Moving night, Local storms: Large maps and up, under the sky)
   // Time of day: with the Murmur on, Always day is off (they live by the night), and says so.
   for (const btn of $('m-daynight').children) {
     mark(btn, btn.dataset.v === menuTodMode());
-    const locked = btn.dataset.v === 'day' && mur !== 'off';
+    const moves = menuSkies() && !!m.moving, locked = moves ? btn.dataset.v !== 'cycle' : btn.dataset.v === 'day' && mur !== 'off';
     btn.classList.toggle('na', locked);
     btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
-    btn.dataset.info = locked ? 'Always day is off while the Murmur are in the game: they live by the night, so the day-and-night cycle stays on. Set The Murmur to Off to have it.'
+    btn.dataset.info = moves && locked ? 'With Moving night on, the day-and-night cycle stays on: every place on the map has its own hour. Switch Moving night off to pick another.' : locked ? 'Always day is off while the Murmur are in the game: they live by the night, so the day-and-night cycle stays on. Set The Murmur to Off to have it.'
       : btn.dataset.v === 'night' && mur !== 'off' ? 'Time of day: always night (looks only: the Murmur still come out at the game clock\'s nightfall, after the dusk warning; kept on this device).' : TOD_INFO[btn.dataset.v];
   }
   syncGfx();
@@ -4421,7 +4427,7 @@ function startNewGame(again) {
     horde: horde ? { level: UI.menu.diff, goal: UI.menu.diff === 'warlord' ? 'endless' : UI.menu.hgoal } : undefined,
     size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich, shape: pick.shape,
     nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), supply: menuSupply(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
-    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
+    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, movingNight: menuSkies() && !!UI.menu.moving, localStorms: menuSkies() && !!UI.menu.storms, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
   };
@@ -5922,12 +5928,14 @@ function planeStatus(u) {
     const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
     if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'flying home';
+    if (M && M.storm && M.phase === 'load') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
     if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? (planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} Fuel at its Airfield`) + ` (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
     return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s)` : 'ready on the ground';
   }
   const M = u.mission, load = (m) => (m.kind === 'outpost' ? 'a Drop Outpost' : m.kind === 'supply' ? 'supplies' : `${m.n} ${m.n === 1 ? BOTS[m.kind].name : BOTS[m.kind].plural}`);
   if (u.flight) return M && M.phase === 'out' ? `flying out with ${load(M)}` : 'flying home';
   if (M && M.phase === 'load') {
+    if (M.storm && M.phase !== 'out' && M.phase !== 'back') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
     if (M.noFuel) return planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} more Fuel at its Airfield to fly`;
     if (M.kind === 'warbot' || M.kind === 'worker') return `boarding ${BOTS[M.kind].plural}: ${ferryAboard(u).length} of ${M.n} aboard`;
     return `loading ${load(M)}`;
@@ -6349,6 +6357,7 @@ function shipStatus(u) {
   if (here && BDEFS[here.type].mast) {
     if (!line) return `moored at ${mastWhere(here)}, waiting for a line`;
     if (line[0] !== here && line[1] !== here) return `moored at ${mastWhere(here)}, off to its line`;
+    if (u.storm) return `moored at ${mastWhere(here)}, waiting for a blizzard to blow over (about ${u.storm} s)`; // (Local storms)
     if (u.noFuel) return `moored at ${mastWhere(here)}, waiting for ${u.noFuel} more Fuel to cross`;
     if (riders) return `moored at ${mastWhere(here)}, boarding riders (${riders} of ${BOTS[u.type].seats})`;
     return `moored at ${mastWhere(here)}, loading when there's a trip worth making`;
@@ -9874,7 +9883,8 @@ function openBuildingSheet(b) {
   if (def.burrow) {
     // A tunnel exit: what it is (its description), whose network, and how to deal with it.
     const nest = getE(b.nest), up = S.bots.filter((u) => !u.dead && u.exit === b.id && u.task && u.task.night).length;
-    desc += ` <b>${murmurNight(S.time) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are up'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : 'nightfall'} (${fmtClock(murmurNextNight())}).`}</b>` +
+    const mt = localT(b.x, b.y); // (Moving night: its own hour)
+    desc += ` <b>${murmurNight(mt) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are up'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : S.mn ? 'night reaches it' : 'nightfall'} (${fmtClock(murmurNextNight(mt))}).`}</b>` +
       ` Its nest is ${nest ? dirText(b, nest) + ' of here' : 'gone'}. <b>To deal with it:</b> Army → Attack, then tap it (by day 4 armed warbots are plenty; at night bring more), or send warbots below.`;
   } else if (def.wild) {
     const n = S.bots.filter((u) => !u.dead && u.nest === b.id).length;
@@ -10619,7 +10629,7 @@ function refreshBuildingSheet(b) {
         parts.push(`<div class="kv"><span>Reload</span><span>${b.sReload > 0 ? fmtSecs(b.sReload) : 'Ready'}</span></div>`);
         parts.push(`<div class="kv"><span>Reach</span><span>Strike the Deep: anywhere, a ${SUNDER.deep}-tile circle · Quake: ${SUNDER.range} tiles, a ${SUNDER.quake}-tile circle</span></div>`);
       }
-      if (b.sLure && wildOn() && b.sLure >= murmurNights(S.time)) parts.push(`<div class="kv"><span>The Murmur</span><span><b>They heard it</b>: ${murmurNight(S.time) && b.sLure === murmurNights(S.time) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles come for it first</span></div>`);
+      if (b.sLure && wildOn() && b.sLure >= murmurNights(localT(b.x, b.y))) parts.push(`<div class="kv"><span>The Murmur</span><span><b>They heard it</b>: ${murmurNight(localT(b.x, b.y)) && b.sLure === murmurNights(localT(b.x, b.y)) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles come for it first</span></div>`);
     }
     if (def.dome) {
       const st = b.dDown ? `Down: back in ${fmtSecs(b.dDown - S.time)}` : b.dUp ? 'Up' : 'Down';
@@ -10694,6 +10704,7 @@ function refreshBuildingSheet(b) {
       }
     }
   }
+  if (S.mn || S.ls) parts.push(skyRows(b)); // (Moving night: the gun's reach in the dark; Local storms: the one over it)
   $('sh-dyn').innerHTML = parts.join('');
   // (a tunnel's portal: its lines and Lay road / Lay rail in a box of their own, redrawn and bound again only when they
   // change, so a click isn't lost to the panel's refresh: js/tunnel.js)
@@ -12818,6 +12829,35 @@ function objectiveText() {
     : 'Gather warbots in Outposts near the rival, then tap the <b>rival Command Base</b> and send them in to capture it.';
 }
 
+/**
+ * The top bar's readouts never lie over each other: where the goods don't fit beside the counts and the clock (all fourteen
+ * of them, stocks of four digits, the season's chip), the bar tightens a step at a time, as it does on a narrower screen:
+ * 1 without the rates and the callsign, 2 without your local time, 3 the goods in two rows, 4 the season under its time and
+ * without the count of free Workers (style.css, #topbar.fit1 to fit4).
+ * It holds still: measured only when something in it gets longer or the screen changes, and it never loosens in between.
+ */
+function fitTopbar() {
+  const bar = $('topbar'), row = bar.querySelector('.toprow');
+  const len = (e) => e.textContent.length, key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', S.seed].join(); // (measured again once the fonts are in)
+  let n = 0;
+  for (const g of GOODS) if (!UI.goodEls[g].hidden) n += 20 + Math.max(3, UI.goodEls[g].lastChild.textContent.length);
+  n = [n, len($('pop')), len($('clock')), $('season').hidden ? 0 : len($('season')), $('wallclock').hidden ? 0 : len($('wallclock'))];
+  const F = UI.barFit;
+  if (F && F.key === key && F.n.every((v, k) => v >= n[k])) return;
+  const from = F && F.key === key ? F.at : 0;
+  UI.barFit = { key, n: F && F.key === key ? F.n.map((v, k) => Math.max(v, n[k])) : n, at: from };
+  const over = () => {
+    let r = 0;
+    for (const g of GOODS) { const e = UI.goodEls[g]; if (!e.hidden) r = Math.max(r, e.getBoundingClientRect().right); }
+    return r > row.getBoundingClientRect().left - 2 && Math.abs(row.getBoundingClientRect().top - $('goods').getBoundingClientRect().top) < 30; // (on a phone they are rows of their own)
+  };
+  for (let k = from; k <= 4; k++) {
+    for (let q = 1; q <= 4; q++) bar.classList.toggle('fit' + q, q <= k);
+    UI.barFit.at = k;
+    if (!over()) break;
+  }
+}
+
 function updateHUD() {
   const goods = playerGoods(ME);
   for (const g of GOODS) {
@@ -12853,10 +12893,12 @@ function updateHUD() {
   if (cs && cs.dataset.k !== CALLSIGNS[ME] + PLAYER_COLORS[ME]) { cs.dataset.k = CALLSIGNS[ME] + PLAYER_COLORS[ME]; cs.style.setProperty('--pc', PLAYER_COLORS[ME]); $('callsign-name').textContent = callsign(ME); }
   // With day and night on, the time of day leads (a sun, a half-lit disc at dawn and dusk, a moon).
   const tn = todName(), tod = todEnabled() ? `<span class="tod-mark" style="color:${{ morning: '#ffb38a', day: '#ffd166', evening: '#ff8a4a', night: '#b8c8ff' }[tn]}">${tn === 'night' ? '☾' : '☀'}</span> ` : '';
-  const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
+  const nl = typeof nightLine === 'function' ? nightLine() : null; // (Moving night: when it reaches your base; js/skies-draw.js. The sun or moon still says how light it is where you look.)
+  const ct = (nl ? nl.html : todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
-  $('clock').title = todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '';
+  $('clock').title = (todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '') + (nl ? ' where you are looking. ' + nl.title : '');
   updateSeasonChip(); // (The Hard Crossing: the season)
+  fitTopbar();
   updateWinCard(); // (first: folded under the Goal chip, it leaves a summary there)
   updateGupCard(); // (the Great Uplink win: a transmission's countdown, for every colony)
   goalsHUD(); // (Colony free play: the goals button beside the Goal card, js/goals.js)
@@ -12872,6 +12914,7 @@ function updateHUD() {
   // (The messages button sits beside the folded card on a small screen: the open card needs the whole width.)
   $('btn-msgs').hidden = !UI.msgLog.length || (!UI.objCollapsed && !isWide());
   updateEventCard();
+  updateStormCard(); // (Local storms: js/skies-draw.js)
   updateNukeCard();
   if (UI.sheetKind === 'build') {
     // keep build-menu affordability current without rebuilding the buttons

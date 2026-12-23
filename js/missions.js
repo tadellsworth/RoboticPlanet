@@ -3211,7 +3211,9 @@ const MISSIONS = [
       '<b>Supply lines:</b> each must join your Command Base through your others. <b>Out of supply</b>, a territory stops paying, then counting.',
       'The rival holds three in a row: <b>Station Ground</b> links the far one to its base. Take the link and the far one goes out of supply.',
       'Many places to hold at once: give an army to a <b>commander</b> and tell it which territories to take and keep.',
+      'Night comes from the east here, and storms strike one place at a time: the line under the clock and the card at the top say when.',
     ],
+    movingNight: true, localStorms: true,
     mode: 'versus', seed: 5, size: 2, rough: 1, rich: 3, biome: 'desert', shape: 0, players: 2, style: 'balanced',
     victory: 'territories', supply: true, rival: ['easy', 'medium', 'normal'], limit: [0, 0, 45],
     setup(S) { kit(S, [...KIT8, 'armory'], 4); for (const m of S.terr.m) if (m.id === 9 || m.id === 10) m.o = 1; }, // (the colony so far, with the Ammo Plant; the rival's chain: Lamp Street, Station Ground, Wren Landing)
@@ -3226,6 +3228,10 @@ const MISSIONS = [
       { kind: 'terrcut', n: 1, text: 'Put an enemy territory out of supply', count: (P, S) => (terrsCut(S) ? 1 : 0),
         hint: 'Click <b>Station Ground</b>\'s mast: taking it puts Wren Landing out of supply. Hold it 30 s.',
         ui: '#win-card, #sh-terr-send' },
+      { kind: 'mnight', n: 1, text: 'Hold through a night at your Command Base',
+        count: (P, S) => { const L = getE(P.lander); return L && !L.dead && localT(L.x + 0.5, L.y + 0.5) >= NIGHT_TO ? 1 : 0; },
+        hint: '<b>Night in</b>, under the clock, counts down. Guns reach a tile less in the dark, except by a working building.',
+        ui: '#clock' },
       { kind: 'terrwin', n: 1, text: 'Win by territories', count: (P, S) => (S.winner === 0 && S.endHow === 'territories' ? 1 : 0),
         hint: 'Hold 6 of the 10 for 10 min. <kbd>Tab</kbd> shows whose is whose. Take one of theirs to stop their clock.',
         ui: '#win-card, #sh-terr-send, #cmd-new-terr' },
@@ -3238,7 +3244,7 @@ const MISSIONS = [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
-      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
+      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer. <b>Contingency</b> is a war for the whole globe, alone or with friends.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
     mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)
@@ -3408,6 +3414,7 @@ function missionOptions(k, diff) {
     seed: def.seed, mode: def.mode, size: def.size, rough: def.rough, rich: def.rich, biome: def.biome,
     difficulty: def.rival ? mPick(def.rival, diff) : 'normal',
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
+    movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
     layout: def.layout,
     setup(S) {

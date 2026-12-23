@@ -229,7 +229,7 @@ function chatSend(text) {
   const id = NET.seat + '.' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const game = NET.state === 'game', team = game && P3.team && chatTeamOk();
   const msg = { t: 'chat', text, id };
-  if (team) { msg.team = true; msg.to = mpTeammates(); }
+  if (team) { msg.team = true; msg.to = typeof cgmPlaces === 'function' ? cgmPlaces(mpTeammates()) : mpTeammates(); }
   P3.seen.add(id);
   // (in a game, a line said while the connection is down waits for it, as orders do; in the lobby it's now or never)
   if (game) netSend(msg);
@@ -246,9 +246,9 @@ function chatIn(m) {
   if (m.id) P3.seen.add(m.id);
   let name = '';
   if (NET.state === 'game' && MP.on && S) {
-    const p = NET.startMsg ? NET.startMsg.players.findIndex((P) => P && P.seat === m.by) : -1;
+    const at = NET.startMsg ? NET.startMsg.players.findIndex((P) => P && P.seat === m.by) : -1, who = (k) => (typeof cgmPerson === 'function' ? cgmPerson(k) : k), p = at < 0 ? -1 : who(at);
     if (p < 0) return;
-    if (m.team && !(Array.isArray(m.to) && m.to.includes(MP.me))) return; // (a team's line through a relay that sends it to everyone)
+    if (m.team && !(Array.isArray(m.to) && m.to.map(who).includes(MP.me))) return; // (a team's line through a relay that sends it to everyone)
     name = mpWho(p);
   } else name = ((NET.seats.find((s) => s.seat === m.by) || {}).name) || String(m.name || 'Player').slice(0, 16);
   if (chatMuted()) { P3.missed = (P3.missed || 0) + 1; syncChat(); return; }
@@ -365,8 +365,9 @@ function initPings() {
 function mpPresence3() {
   if (!MP.on || !UI.inGame || !NET.startMsg) return;
   const now = performance.now();
-  NET.startMsg.players.forEach((P, p) => {
-    if (!P || p === MP.me) return;
+  NET.startMsg.players.forEach((P, k) => {
+    const p = typeof cgmPerson === 'function' ? cgmPerson(k) : k;
+    if (!P || p < 0 || p === MP.me) return;
     const s = NET.seats.find((x) => x.seat === P.seat), off = !s || !s.on;
     if (off && !P3.away.has(p)) P3.away.set(p, now);
     else if (!off && P3.away.has(p)) {

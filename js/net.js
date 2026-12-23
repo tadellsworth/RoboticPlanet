@@ -63,7 +63,7 @@ function relayUrl() {
  */
 function gameVersion() {
   if (NET.ver) return NET.ver;
-  const src = [simStep, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS); // (the upgrade tables: builds that differ in them refuse to pair)
+  const src = [simStep, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
   let h = 2166136261;
   for (let k = 0; k < src.length; k++) h = Math.imul(h ^ src.charCodeAt(k), 16777619);
   NET.ver = (h >>> 0).toString(36);
@@ -215,7 +215,7 @@ function netIn(text) {
     default:
   }
   // The game's messages, in the relay's order (once each: a reconnect can bring some again).
-  if (m.seq) { if (m.seq <= NET.seq) return; NET.seq = m.seq; }
+  if (m.seq) { if (m.seq <= NET.seq) return; if (NET.seq && m.seq > NET.seq + 1) NET.gaps = (NET.gaps | 0) + 1; NET.seq = m.seq; } // (gaps: what the relay no longer had after a long drop)
   // A chat line (js/polish3.js): never part of the game. (An older relay numbers and logs one sent in a game.)
   if (m.t === 'chat') { if (NET.onChat) NET.onChat(m); return; }
   if (m.t === 'part') {
@@ -228,6 +228,8 @@ function netIn(text) {
   }
   // (a restore point's question, votes and rollback: the relay says whose seat sent it, so nobody speaks for another)
   if ((m.t === 'rq' || m.t === 'rv' || m.t === 'rx' || m.t === 'roll') && Number.isInteger(m.by) && Array.isArray(NET.players)) m.p = NET.players.indexOf(m.by);
+  if (m.t === 'cg') { if (typeof cgmNetIn === 'function') cgmNetIn(m); return; } // (a Contingency campaign: js/contingency-mp-ui.js)
+  if ((m.t === 'cur' || m.t === 'mark') && typeof cgmPerson === 'function') m.p = cgmPerson(m.p); // (in a campaign's battle people are numbered by it: js/contingency-mp-play.js)
   if (typeof mpLaunchHold === 'function' && mpLaunchHold(m)) return; // (the start's countdown: held till our game begins)
   if (typeof mpIn === 'function') mpIn(m);
 }

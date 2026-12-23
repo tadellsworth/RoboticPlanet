@@ -18,8 +18,7 @@ One line each; the section named holds the detail.
 3. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
 4. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
-Beside them, in its own chat: Multiplayer Contingency, 2 to 4 people on one globe (CONTINGENCY.md, *Multiplayer*, has the plan, the
-owner's decisions and how far it is). Waiting: Global War for four players, until the owner has played the two-player one.
+Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
@@ -87,7 +86,7 @@ owner's decisions and how far it is). Waiting: Global War for four players, unti
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Multiplayer Contingency: 2 to 4 people on one globe, being built (CONTINGENCY.md, *Multiplayer*).
+- Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a word to the others while planning (the room has no chat), a short campaign alone.
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: one device works out each year and sends the others the result, so it can stay (`lint-ok`).
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
@@ -1289,8 +1288,8 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
   them over; whether a log counts across devices.
 - Landmark marks on the minimap; the Pathfinder wreck as a landmark is the owner's (LORE.md's open question).
-- **Multiplayer Contingency (the owner, Dec 22 2026: plan approved).** 2 to 4 people on the same globe, as allies or
-  against each other. The plan, the owner's decisions and what's built: CONTINGENCY.md, *Multiplayer*.
+- **Multiplayer Contingency: built Dec 23 2026.** 2 to 4 people on the same globe, as allies or against each other, at
+  full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
@@ -1884,9 +1883,10 @@ Proposed for it, none built:
   and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
-Next, in order: **night sweeping east to west** and **regional storms** (the Global War button asks for both already, `moving` and `storms` in `GWAR`,
-js/worldview.js; tried on Ithaca I they work: night takes the 12-minute day to cross it, dust, blizzards and sea storms keep to their regions. When they
-ship, the button's text, How to play, the guide and the README should say so); then ships and aircraft crossing the map's edge,
+**Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
+and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
+came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 

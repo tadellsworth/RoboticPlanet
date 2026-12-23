@@ -44,17 +44,18 @@ const TOD_MODE_NAMES = { cycle: 'Cycle', day: 'Always day', night: 'Always night
  * the Murmur in the game it can't be always day (they live by the night: the cycle shows instead), and an
  * always-night map (the Hollow) is always night. The game's own logic never reads any of this (see murmurNight).
  */
-function todMode() { const f = todForced(); return f === 'night' ? 'night' : f === 'murmur' && TOD.mode === 'day' ? 'cycle' : TOD.mode; }
+function todMode() { const f = todForced(); return f === 'night' ? 'night' : f === 'moving' || (f === 'murmur' && TOD.mode === 'day') ? 'cycle' : TOD.mode; }
 /** The setting as kept on this device, whatever the game overrules. */
 function todStored() { return TOD.mode; }
 /**
  * Does the game overrule the setting? 'night': a map where it's always night (the Hollow: no daylight underground but
  * down the breach shafts; SHAPE_PRESETS alwaysNight), whatever the setting and photo mode's slider; 'murmur': the
- * Murmur are in the game, so no always day (TOD.force, set by ui.js); else ''. Looks only: the game itself never asks
+ * Murmur are in the game, so no always day (TOD.force, set by ui.js); 'moving': Moving night, always the cycle; else ''. Looks only: the game itself never asks
  * what the light is (the Murmur's nights and surges come from its clock: murmurNight).
  */
 function todForced() {
   if (typeof S !== 'undefined' && S && S.settings && typeof SHAPE_PRESETS !== 'undefined' && (SHAPE_PRESETS[S.settings.shape || 0] || {}).alwaysNight && !todHeld()) return 'night';
+  if (typeof S !== 'undefined' && S && S.mn && !todHeld()) return 'moving'; // (Moving night: every place has its hour, and the guns go by it: js/skies.js)
   try { return typeof TOD.force === 'function' ? TOD.force() || '' : ''; } catch (e) { return ''; }
 }
 function setTodMode(m) {
@@ -96,6 +97,7 @@ function todSky() {
   if (TOD.over != null && todForced() !== 'night') return todAt(TOD.over);
   const m = todMode();
   if (m === 'night') return todMix('night', 'night', 0);
+  if (typeof skyMoving === 'function' && skyMoving()) return skyStateAt(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   // (Under the Ring's shadow, night at midday: the game's own event, whatever the setting. ECLIPSE, js/sim.js)
   const k = S && !todHeld() && S.ecl && typeof eclDepth === 'function' ? eclDepth() : 0;
   if (k > 0) return todMix('day', 'night', k * ECLIPSE.dark);
@@ -111,6 +113,7 @@ function todFrame() {
   const st = todNow();
   TOD.state = st;
   TOD.active = st.a !== 'day' || st.b !== 'day';
+  const moving = typeof skyFrame === 'function' && S && (skyFrame(), SKY.on);
   const over = TOD.over != null && todForced() !== 'night'; // (photo mode's time of day: its sets load whatever the setting)
   const m = todMode();
   if (typeof ugOn === 'function' && ugOn()) { todLoadSet('night'); todLoadShared(); todWarm(); return; } // (below ground, whatever the setting: the night's art, lamps lit)
@@ -120,6 +123,7 @@ function todFrame() {
   const want = m === 'night' && !over ? new Set(['night']) : new Set([st.a, st.b, todAt(at + 45).a, todAt(at + 45).b]);
   if (S.ecl && S.ecl.t1 > 0) want.add('night'); // (the Ring's shadow coming: its night sprites loaded ahead, ECLIPSE)
   if (S.ug && (R.ugAt || S.tunnels)) want.add('night'); // (caves to look into: ready for the switch)
+  if (moving) for (const n of ['morning', 'evening', 'night']) want.add(n); // (Moving night: every hour is somewhere on the map, and the view can jump to it)
   want.delete('day');
   for (const name of want) todLoadSet(name);
   for (const name in TOD.sets) if (!want.has(name)) todDropSet(name);

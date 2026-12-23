@@ -52,7 +52,7 @@ function cgFileBadge() {
 /** Should the panel open by itself: an order waits for your pick, and it hasn't been shown this year? */
 function cgFileDue() {
   const run = CG.run;
-  return !!run && run.phase === 'plan' && contWaiting(run, contMe(run)).length > 0 && CGF.shown !== `${run.seed}:${run.turn}`;
+  return !!run && cgPlans(run) && contWaiting(run, contMe(run)).length > 0 && CGF.shown !== `${run.seed}:${run.turn}`;
 }
 
 /** The Sealed orders panel. */
@@ -68,7 +68,7 @@ function cgFile() {
 /** An order you have kept: what it does, what it pays now, and its button if it's one you call. */
 function cgFileKept(run, tier) {
   const me = contMe(run), F = contFile(run, me), k = F.p[tier], O = CONT_ORDERS[k], pays = contOrderIncome(run, me).find((x) => x[0] === (k === 'greenbelt' ? CONT_FACTIONS[2].globe[0] : O.name));
-  return `<div class="cgo cgo-kept"><span class="cgo-tile">${cgIcon(O.icon)}</span><div class="cgo-what"><p class="cgo-top"><span class="cg-lbl">Order ${CONT_ORDER_N[tier]} · opened</span><small>T+${F.at[tier]}</small></p><h3>${esc(O.name)}</h3><p>${esc(O.desc)}</p>${pays ? `<p class="cgo-pays">+${pays[1]} Reserve a year now</p>` : ''}${O.use ? cgFileCall(run, k) : ''}</div></div>`;
+  return `<div class="cgo cgo-kept"><span class="cgo-tile">${cgIcon(O.icon)}</span><div class="cgo-what"><p class="cgo-top"><span class="cg-lbl">Order ${CONT_ORDER_N[tier]} · opened</span><small>T+${F.at[tier]}</small></p><h3>${esc(O.name)}</h3><p>${esc(contOrderDesc(run, k))}</p>${pays ? `<p class="cgo-pays">+${pays[1]} Reserve a ${contTurnWord(run)} now</p>` : ''}${O.use ? cgFileCall(run, k) : ''}</div></div>`;
 }
 /** The button of an order you call yourself, with what to call it on; or why it can't be called now. */
 function cgFileCall(run, k) {
@@ -81,52 +81,52 @@ function cgFileCall(run, k) {
 }
 /** An order open now: keep one of the two. */
 function cgFileOpen(run, tier, first) {
-  const me = contMe(run), F = contFile(run, me), pair = CONT_FACTIONS[run.sides[me].cs].orders[tier], at = CONT_ORDER_AT[tier], mark = cgMarked(run, tier), early = F.early === tier, by = at - F.mile, plan = run.phase === 'plan';
+  const me = contMe(run), F = contFile(run, me), pair = CONT_FACTIONS[run.sides[me].cs].orders[tier], at = contOrderDate(run, tier), mark = cgMarked(run, tier), early = F.early === tier, by = at - F.mile, plan = cgPlans(run);
   const why = early && by > 0 ? `${contMile(run, me).done ? esc(contMileLine(run, me)) : 'Milestone reached'}: opened ${by} year${by === 1 ? '' : 's'} early. ` : '';
   let h = `<div class="cgo cgo-open"><p class="cgo-top"><b>Order ${CONT_ORDER_N[tier]} · open now</b><small>T+${run.turn}${run.turn < at ? `, due T+${at}` : ''}</small></p><p>${why}Keep one order. The other is struck from the file.</p><div role="radiogroup" aria-label="Order ${CONT_ORDER_N[tier]}: keep one">`;
   for (const k of pair) {
     const O = CONT_ORDERS[k], on = k === mark;
-    h += `<button type="button" role="radio" aria-checked="${on}" class="cgo-opt${on && first ? ' cg-focus' : ''}" data-x="o-mark" data-k="${k}"><span class="cgo-tile">${cgIcon(O.icon)}</span><span class="cgo-what"><span class="cgo-name">${esc(O.name)}<i class="cgo-dot" aria-hidden="true"></i></span><span>${esc(O.desc)}</span></span></button>`;
+    h += `<button type="button" role="radio" aria-checked="${on}" class="cgo-opt${on && first ? ' cg-focus' : ''}" data-x="o-mark" data-k="${k}"><span class="cgo-tile">${cgIcon(O.icon)}</span><span class="cgo-what"><span class="cgo-name">${esc(O.name)}<i class="cgo-dot" aria-hidden="true"></i></span><span>${esc(contOrderDesc(run, k))}</span></span></button>`;
   }
   h += `</div><button type="button" class="btn big primary cgo-keep" data-x="o-keep" data-k="${mark}"${plan ? '' : ' disabled'}>Keep ${esc(CONT_ORDERS[mark].name)}</button>`;
-  return `${h}${plan ? '' : '<p class="cgo-why">You can pick once this year\'s battles are settled.</p>'}</div>`;
+  return `${h}${plan ? '' : '<p class="cgo-why">You can pick once the battles are settled.</p>'}</div>`;
 }
 /** The next order to open: its date, your milestone (it opens it at once) and the two it holds. */
 function cgFileNext(run, tier) {
-  const me = contMe(run), F = contFile(run, me), C = CONT_FACTIONS[run.sides[me].cs], M = contMile(run, me), left = CONT_ORDER_AT[tier] - run.turn;
-  let h = `<div class="cgo cgo-next"><p class="cgo-top"><b>${cgIcon('lock', 18)} Order ${CONT_ORDER_N[tier]} · next</b><strong>T+${CONT_ORDER_AT[tier]} <small>in ${left} year${left === 1 ? '' : 's'}</small></strong></p>`;
+  const me = contMe(run), F = contFile(run, me), C = CONT_FACTIONS[run.sides[me].cs], M = contMile(run, me), at = contOrderDate(run, tier), left = at - run.turn;
+  let h = `<div class="cgo cgo-next"><p class="cgo-top"><b>${cgIcon('lock', 18)} Order ${CONT_ORDER_N[tier]} · next</b><strong>T+${at} <small>in ${left} year${left === 1 ? '' : 's'}</small></strong></p>`;
   if (F.mile) h += `<p class="cgo-dim">Milestone reached at T+${F.mile}. It opens one order early, once a campaign.</p>`;
   else {
     const n = Math.min(M.have, M.need), segs = M.need <= 10 ? M.need : 20, lit = Math.floor(n / M.need * segs);
     h += `<div class="cgo-mile"><p class="cgo-top"><span class="cg-lbl">Milestone: opens it now</span><strong>${n} of ${M.need}</strong></p><p>${esc(C.mile)}</p><div class="cgo-bar" role="img" aria-label="${n} of ${M.need} ${esc(C.unit)}">${'<i class="on"></i>'.repeat(lit)}${'<i></i>'.repeat(segs - lit)}</div>${M.posts !== undefined ? `<p class="cgo-dim">Trade Posts held: ${M.posts} of 2</p>` : ''}</div>`;
   }
-  for (const k of C.orders[tier]) h += `<p class="cgo-small">${cgIcon(CONT_ORDERS[k].icon, 20)}<span><b>${esc(CONT_ORDERS[k].name)}.</b> ${esc(CONT_ORDERS[k].desc)}</span></p>`;
+  for (const k of C.orders[tier]) h += `<p class="cgo-small">${cgIcon(CONT_ORDERS[k].icon, 20)}<span><b>${esc(CONT_ORDERS[k].name)}.</b> ${esc(contOrderDesc(run, k))}</span></p>`;
   return h + '</div>';
 }
 /** An order further off: its date and the two it holds, by name (what each does, on hovering). */
 function cgFileSealed(run, tier) {
-  const pair = CONT_FACTIONS[run.sides[contMe(run)].cs].orders[tier].map((k) => CONT_ORDERS[k]);
-  return `<div class="cgo cgo-sealed"><span class="cgo-tile">${cgIcon('lock')}</span><div class="cgo-what"><p class="cg-lbl">Order ${CONT_ORDER_N[tier]} · sealed</p><p>${pair.map((O) => `<span title="${esc(O.desc)}">${esc(O.name)}</span>`).join(', or ')}</p></div><strong>T+${CONT_ORDER_AT[tier]}</strong></div>`;
+  const pair = CONT_FACTIONS[run.sides[contMe(run)].cs].orders[tier];
+  return `<div class="cgo cgo-sealed"><span class="cgo-tile">${cgIcon('lock')}</span><div class="cgo-what"><p class="cg-lbl">Order ${CONT_ORDER_N[tier]} · sealed</p><p>${pair.map((k) => `<span title="${esc(contOrderDesc(run, k))}">${esc(CONT_ORDERS[k].name)}</span>`).join(', or ')}</p></div><strong>T+${contOrderDate(run, tier)}</strong></div>`;
 }
 /** What the rivals have opened, the oldest first. */
 function cgFileOthers(run) {
   const rows = [];
   for (let s = 0; s < 4; s++) { const F = run.sides[s].file; if (F && s !== contMe(run)) F.p.forEach((k, i) => { if (k) rows.push({ s, k, at: F.at[i] }); }); }
   rows.sort((a, b) => a.at - b.at || a.s - b.s);
-  return `<div class="cgo cgo-others"><h3>Opened by the others</h3>${rows.length ? `<ul>${rows.map((r) => `<li title="${esc(CONT_ORDERS[r.k].desc)}">${cgIcon(CONT_ORDERS[r.k].icon, 18, cgColor(r.s))}<b style="color:${cgColor(r.s)}">${contSideName(run, r.s)}</b><span>${esc(CONT_ORDERS[r.k].name)}<small class="vh">. ${esc(CONT_ORDERS[r.k].desc)}</small></span><small>T+${r.at}</small></li>`).join('')}</ul>` : '<p class="cgo-dim">Nothing yet.</p>'}</div>`;
+  return `<div class="cgo cgo-others"><h3>Opened by the others</h3>${rows.length ? `<ul>${rows.map((r) => `<li title="${esc(contOrderDesc(run, r.k))}">${cgIcon(CONT_ORDERS[r.k].icon, 18, cgColor(r.s))}<b style="color:${cgColor(r.s)}">${contSideName(run, r.s)}</b><span>${esc(CONT_ORDERS[r.k].name)}<small class="vh">. ${esc(contOrderDesc(run, r.k))}</small></span><small>T+${r.at}</small></li>`).join('')}</ul>` : '<p class="cgo-dim">Nothing yet.</p>'}</div>`;
 }
 /** What your callsign was founded on: its strengths, its weakness and its card, folded away. */
 function cgFileFounding(run) {
   const cs = run.sides[contMe(run)].cs, F = CONT_FACTIONS[cs], card = CONT_CARDS[CONT_CALLSIGNS[cs].card];
   const row = (l, n, t, bad) => `<div><dt class="cg-lbl">${l}</dt><dd>${n ? `<b>${esc(n)}.</b> ` : ''}${esc(t)}</dd></div>`.replace('<div>', bad ? '<div class="bad">' : '<div>');
-  return `<details class="cg-adv cgo-found"><summary>${CONT_CS_NAMES[cs]} <small>strengths and weakness</small></summary><dl>${row('In every battle', F.battle[0], F.battle[1])}${row('On the globe', F.globe[0], F.globe[1])}${row('Your own card', card.name, `${card.desc}.`)}${row('Weakness', '', F.weak, true)}</dl></details>`;
+  return `<details class="cg-adv cgo-found"><summary>${CONT_CS_NAMES[cs]} <small>strengths and weakness</small></summary><dl>${row('In every battle', F.battle[0], F.battle[1])}${row('On the globe', F.globe[0], contByTurn(run, F.globe[1]))}${row('Your own card', card.name, `${card.desc}.`)}${row('Weakness', '', F.weak, true)}</dl></details>`;
 }
 
 /** A press in the panel: mark one of the two, keep it, or call an order. */
 function cgFileAct(x, d) {
   const run = CG.run, box = $('cg-sheet-box'), top = box.scrollTop, open = box.querySelector('.cgo-found') && box.querySelector('.cgo-found').open;
   if (x === 'o-mark') CGF.mark[CONT_ORDERS[d.k].tier] = d.k;
-  if (x === 'o-keep' && contKeepOrder(run, contMe(run), d.k)) { CGF.mark = {}; CG.note = `${CONT_ORDERS[d.k].name} is yours for the campaign.`; }
+  if (x === 'o-keep' && cgDo('keep', d.k)) { CGF.mark = {}; CG.note = `${CONT_ORDERS[d.k].name} is yours for the campaign.`; }
   if (x === 'o-call') cgCallOrder(d.k, $(`cg-call-${d.k}`) ? +$(`cg-call-${d.k}`).value : undefined);
   if (x !== 'o-mark') cgSave();
   cgSheet('file');
@@ -138,8 +138,8 @@ function cgFileAct(x, d) {
 /** Call order k on `target`, and say what came of it. */
 function cgCallOrder(k, target) {
   const run = CG.run, me = contMe(run), n = k === 'harvest' ? contHarvest(run, me) : 0, why = contOrderWhy(run, me, k);
-  if (!contOrderUse(run, me, k, target)) { CG.note = why || 'That order can\'t be called there.'; return false; }
-  CG.note = { harvest: `Last Harvest: Reserve +${n}.`, garden: `The Atmosphere Engine rises at ${k === 'garden' ? contName(target) : ''}.`, broker: `A truce with ${k === 'broker' ? contSideName(run, target) : ''}, for ${CONT.truceTurns} years. Neither side can break it.`, strike: `A ringfall on ${k === 'strike' ? contName(target) : ''}. Fortification and rank reduced.` }[k];
+  if (!cgDo('call', k, target)) { CG.note = why || 'That order can\'t be called there.'; return false; }
+  CG.note = { harvest: `Last Harvest: Reserve +${n}.`, garden: `The Atmosphere Engine rises at ${k === 'garden' ? contName(target) : ''}.`, broker: `A truce with ${k === 'broker' ? contSideName(run, target) : ''}, for ${contPace(run).truce} years. Neither side can break it.`, strike: `A ringfall on ${k === 'strike' ? contName(target) : ''}. Fortification and rank reduced.` }[k];
   return true;
 }
 
