@@ -320,6 +320,7 @@ function ugSurveyOrder(p, u) {
 /** A Tunneler at its Survey: it stands and listens, then hollow ground within UG.reach tiles shows. */
 function ugSurveyStep(u, t, dt) {
   u.vel = 0; u.drive = 0; u.working = 1;
+  if (Math.floor(t.w / 2.5) !== Math.floor((t.w + dt) / 2.5) || !t.w) sfx('survey', u.x, u.y);
   t.w += dt;
   if (t.w < UG.survey) { u.bStat = `Surveying: ${Math.ceil(UG.survey - t.w)} s`; return; }
   u.task = null; u.bStat = undefined;
@@ -391,6 +392,7 @@ function ugBrokeIn(T, e) {
     postMsg(P.id, `${playerName(T.o)} has bored a tunnel into your cave! Shoot its portal down to seal it, and guard what you have there.`, e.x, e.y, 'bad');
     if (isMe(P.id)) sfx('alert');
   }
+  if (isMe(T.o)) sfx('breakin'); else sfx('breakin', e.x, e.y);
   const nest = ugNest(c);
   postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.${nest ? ' Something is moving down there: the Murmur have a nest in it.' : ''}`, e.x, e.y, nest ? 'warn' : 'good');
 }

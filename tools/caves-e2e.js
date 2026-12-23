@@ -59,7 +59,6 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       if (c && !S.ug.c.some((q) => q !== c && q.g === c.g + 0 && dist2(q.x, q.y, c.x, c.y) < 60 * 60)) c = null;
     }
     closeBriefing();
-    UI.paused = true;
     window._c = c.id;
     // (a clear strip of level ground beside it, to come down from)
     const L = getE(S.players[ME].lander), side = L.x < c.x ? -1 : 1, ex = Math.max(3, Math.min(S.W - 4, c.x + side * (c.r + 6))), ey = c.y;
@@ -77,7 +76,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.mouse.move(700, 450);
   await page.evaluate(() => openBotSheet(getE(window._T)));
   await wait(300);
-  const s0 = await page.evaluate(() => ({ btn: !!document.getElementById('sh-survey'), tag: document.getElementById('mm-under').innerText, hid: document.getElementById('mm-under').hidden }));
+  const s0 = await page.evaluate(() => ({ btn: !!document.getElementById('sh-survey'), tag: document.getElementById('mm-under').textContent.replace('SURFACE', 'SURFACE | '), hid: document.getElementById('mm-under').hidden }));
   await shot('tunneler-panel');
   await page.keyboard.press('v');
   await wait(300);
@@ -125,11 +124,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('a click in the middle of the minimap moves the view there, still below', v1.ug === 1 && Math.abs(v1.x - v1.W / 2) < 6 && Math.abs(v1.y - v1.H / 2) < 6, v1);
   const mine = await page.evaluate(() => {
     const c = S.ug.c[window._c - 1]; let at = null;
-    for (const t of ugTiles(c)) if (S.res[t] === R_ORE && !S.bAt[t]) { at = t; break; }
+    for (const t of ugTiles(c)) if (S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && [1, -1, S.W, -S.W].some((d) => S.res[t + d] === R_ORE)) { at = t; break; }
     if (at == null) return null;
     const f = (u) => { if (S.terrain[u] === T_GROUND) S.owner[u] = ME; };
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) f(at + a + b * S.W);
-    centerOn((at % S.W) + 0.5, ((at / S.W) | 0) + 0.5); R.cam.z = 44; terrainChanged(); beginPlace('mine');
+    centerOn((at % S.W) + 0.5, ((at / S.W) | 0) + 0.5); R.cam.z = 44; terrainChanged(); enterPlaceMode('mine');
     return [at % S.W, (at / S.W) | 0];
   });
   await wait(500);
@@ -139,9 +138,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await shot('placing');
     await page.mouse.click(p.x, p.y); await wait(300);
     pl = await page.evaluate(([i, j]) => { const b = S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null; return { type: b && b.type, mode: R.mode, toast: document.getElementById('toasts').innerText }; }, mine);
-    await page.keyboard.press('Escape');
+    await page.evaluate(() => { setMode('normal'); closeSheet(); });
   }
-  check('an Ore Mine is placed on a deposit down there', pl && pl.type === 'mine', { mine, pl });
+  check('an Ore Mine is placed by a deposit down there', pl && pl.type === 'mine', { mine, pl });
   await page.evaluate(() => { const L = getE(S.players[ME].lander); setMode('normal'); goToAlert(L.x, L.y); });
   await wait(700);
   const a0 = await page.evaluate(() => ({ ug: R.ug, y: R.cam.y, H: S.H }));
