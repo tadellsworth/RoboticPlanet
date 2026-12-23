@@ -2208,6 +2208,32 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 73: the caves under the map, three looks (installed)
+
+The owner's pick of Dec 23 2026: all three looks, by biome. A cave takes the look of the ground above its middle, and its natural
+opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `js/caves-ui.js`, the one place that says so:
+
+| Look | Biomes above | What it is |
+|---|---|---|
+| **sandstone** | The Rust (desert), the Long Grass (savanna), Emberwood (autumn) | Beds of red and ochre stone cut open, dust and rubble on the floor, warm light. The opening is a cleft with slabs fallen in |
+| **limestone** | Greenreach (jungle), the Polar Caps (polar), Blackwater (swamp), Steamwells (springs), the Shoals (tropical) | Pale stone worn by water, flowstone terraces, small still pools, cool light. The opening is a round sinkhole |
+| **geode** | Cinderlands (volcanic), the Bloom (alien), Argos (lunar) | Black basalt columns with veins of crystal that glow. The opening is a shaft with a crystal lip |
+
+`art/caves/<look>-<piece>.webp`, loaded only for the looks a map needs (`ensureCaveArt`; in the one-file build `cave-<look>.js`):
+
+| Piece | What |
+|---|---|
+| `ground`, `rock` | The floor and the rock round it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
+| `open` | The natural opening seen from the surface, 3.7 tiles across |
+| `foot` | The same opening from below: the fallen rock at the bottom of the climb, on the cave's floor, 3.6 tiles across |
+| `*-glow` | What stays lit in the dark: the geode's seams, and every opening's faint light at night |
+| `beam` | The daylight falling in under an opening (one for all three) |
+
+Made by `renderer/terrain/terrain_caves.py` (run from `renderer/`: `python3 terrain/terrain_caves.py all ../art/caves`). Drawn in code: the rock
+face under each edge, the rim, the lamps' light round buildings and robots, the outlines of the other level. Each opening is ringed
+with a rim (`rim`) strong enough to find on its own biome's ground, by day and at night: checked on all eleven, limestone on snow and coral sand and black stone on ash
+and on the Moon among them. Colours, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.
+
 ### Batch 72: alligators in the water (installed)
 
 The owner, of Batch 71's alligator: "have them swim around too" (Dec 22 2026). The same model (`renderer/herd`, kind `swimmer`:
@@ -4274,6 +4300,6 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **The open sea**: one deep-water texture of its own, with a darker middle and a swell; it borrows the Rust's lakes. The ice floes repeat plainly when zoomed out.
 - **Coasts**: beaches for the green and temperate regions, cliffs for the Rust and the Cinderlands (the shore is a white line of foam everywhere).
 - **Relay masts** of their own (they are the Uplink's art, smaller).
-- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Goldleaf, Herdway, Windsweep, the Delta, Southcap,
+- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.

@@ -12,8 +12,12 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
-**Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
-1. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+**Next, in order (the owner, Dec 23 2026):**
+1. Cave hubs: caves linked by rail into a supply network under the map: built, rules and screen (Dec 23); a few calls to look at after the owner has played it (*Caves under the map*, *Next*).
+2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
+3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+
+Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
@@ -50,7 +54,7 @@ One line each; the section named holds the detail.
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
-- Caves under every map, found and reached with the Tunneler: next after the Global War map (the owner, Dec 22 2026) (*Caves under the map*).
+- Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -73,7 +77,7 @@ One line each; the section named holds the detail.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, someday (*War on the ocean floor*).
+- War on the ocean floor: a custom map under the sea, someday; the first rules are set (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -261,47 +265,83 @@ Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the 
 should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
 
-## Caves under the map (owner's idea, Dec 22 2026; to build after the Global War map)
+## Caves under the map (owner's idea, Dec 22 2026; the first version built Dec 23)
 
-**The owner's calls:** caves and hollow ground lie under each map; natural openings are rare; the Tunneler has a way of
-finding the sealed ones, so you can dig to them; you mine and build down there as on the surface; a switch between the
-view above and below ground. Rivals needn't dig or settle caves themselves for now, but they must know when you have a
-road or buildings in one, and attack it. Enemies come inside the caves and fight there: today only a tunnel's owner can
-go through it (`tunAt`, `findPath`), so a portal that leads to a cave has to let foes in too, and needs guarding.
+**Built** (README, *Caves under the map*; How to play, *Caves under the map*; the mission *Hollow Ground*), as extra rows below the surface's own in the
+same grid, and by the owner's calls: caves under each map, natural openings rare, the Tunneler finds the sealed ones, you mine and build there as on the
+surface, one switch between the views, and rivals that settle none but attack yours once they know of them, by the ways anyone can walk in.
 
-**Proposed (not yet the owner's calls):**
-- **Finding them:** the Tunneler's panel gets Survey: it stands still a few seconds and hollow ground within about 15
-  tiles shows as a rough patch on the Underground view; drilling near one draws its true outline. A Bore into it opens it.
-- **What's inside:** rich Ore, Crystal and Uranium, sometimes a Murmur nest. No farms, aircraft or missiles (`caveBan`).
-- **Shooting a cave's portal down** seals that end until it is rebuilt, as now.
-- **What rivals know:** nothing for free. They learn of a cave by seeing traffic at its portal or opening, hearing the
-  drilling, or having a robot inside; then it is a target like any outpost, weighed by what is known to be in it.
-- **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
-  caves already. A switch in Custom Game turns them off.
+**The looks: answered (the owner, Dec 23 2026).** All three stay, by biome: layered sandstone under the dry maps, pale limestone under the green and snowy
+ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the table is in ART_GUIDE.md, Batch 73).
 
-**After the first version (the owner's picks, Dec 22 2026), in this order:**
-- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach. Rail Stations
-  and storage go in caves and trains run from cave to cave through tunnels with track; with supply lines on, a route
-  through the caves supplies the front it comes up at. The first version should leave room for it: caves placed so that two
-  or three lie within a sensible dig of each other.
+**Settled while building:**
+- What a colony knows of a cave it noticed itself: traffic in or out within a robot's or building's 14 tiles, the drilling, or a robot of its own inside. The same for people and rivals.
+- Natural openings show to everyone from the start; on maps smaller than Huge only about a third of the games have any.
+- None on the Graveyard and the Void Fleet (no ground), in Horde, the co-op scenarios or Contingency's battles. Three Mesas at Small with three colonies has too little room and gets none.
+- A cave's land is its own: holding it claims nothing above and counts for no share of the map or territory.
+
+**To look at after the owner has played it:** how rich the caves are (2.5 times a field) against the dig it takes; whether the first one lies near enough;
+whether the warnings come too often; a rival that would dig for a cave itself (today none does).
+
+**Next (the owner's picks, Dec 22 2026), in this order:**
+- **Cave hubs: built, rules and screen (Dec 23 2026).** README, *Cave hubs*; How to play and the guide, *Caves under the map*; the last goal of *Hollow Ground*. **Link by rail** (L) on a Rail Station's panel and on a cave's own, the plan on both levels
+  with price and time, a card while it is built, linked and cut-off caves marked on the map and the minimap, supply lines drawn below ground.
+  - *The screen's calls, the owner's to change:* caves go by a number (CAVE 3) and no names; a place is planned as soon as the button is pressed, so one more click (Link) is enough: a broken link first, then a front out of supply, then the nearest; the names of your own land show below ground while you choose; Stop on the Tunneler calls its link off; a click on a cave's name opens its panel (the floor is left for buildings and robots); the view goes to the caves' level by itself;
+    Call off asks once more; the card takes the top left and shows three links at most in full.
+  - *Open:* whether caves should have names (the setting has a tone for it: LORE.md). One click for all the caves of a group.
+    A list of all links in one panel, if there are ever many. Not tried on a touch screen.
+  - *Calls made while building, the owner's to change:* goods short don't stop the order, it builds as they come; the link is done, and leaves the list, once its first train runs; one that breaks later isn't mended by itself, the same order mends it; the first train is part of the price;
+    no Missile or bomb reaches a tunnel from cave to cave (a Grader's Cave in does); a Tunneler can put a lost portal up again from inside.
+  - *To look at after he has played it:* a new cave station goes where it is nearest the mines there and the spot clicked, not where the most Ore is; the train only starts for home with 10 Ore, so the first takes two to four minutes, and up to nine with one Worker who goes up to charge (the cave's panel now says so and names the Fuel Station); Workers trapped in a sealed cave have no charger. On an Immense map the order for a far natural opening costs one step of about 140 ms, nearly all of it the ordinary track planner run twice over the long way on the surface.
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
-  is (LORE.md). Open: what guards it when the Murmur is off in the setup.
+  is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-**How it could be built:** the grid holds one thing a tile and nearly all the code reads it that way, so not a second
-grid: the caves as extra rows below the surface's own (same columns, each cave tile lined up under its surface tile),
-solid rock between, joined only by tunnel links. Paths, building, mining, roads and fights then work as they are. U
-becomes the switch: camera, minimap and clicks go to the other level, the surface a faint outline, an alert jumps to its
-own level.
-
-**The hard parts:** everything that measures a straight line (ranges, hearing, Haulers' choice of job, alerts, claims,
-sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
-up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
-
-## War on the ocean floor (owner's idea, Dec 23 2026; for the future, nothing designed yet)
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future: being thought through, nothing built)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
-units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests.
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. After the caves and the
+air war, which come first.
+
+**The owner's calls (Dec 23 2026):**
+- **Production buildings stand under a dome or in a sea cave**, never on the open floor.
+- **A dome that is cracked floods at once:** the producing buildings under it are damaged and go offline. They aren't
+  lost: once another dome is built over them, they can be repaired.
+- **The Command Base is sealed:** it keeps working when its own dome breaks.
+- **The regular robots, waterproofed:** the same ones with a look of their own down there.
+- **No planes under water: submarines take their place,** as spacecraft do in space.
+- **Two players, for now;** a bigger one for four could follow.
+- **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
+  Fiber and hides nothing.
+
+**Proposed (not yet the owner's calls):**
+- **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
+  Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
+  weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
+- **No dead end:** with the Command Base's stock still there, a new dome costs only what can be had without a factory (no
+  Alloy, say, with the only Smelter flooded). Otherwise the first dome lost would be the game.
+- **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
+- **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
+  Caster's arc jumps further through water.
+- **The submarines,** from a Sub Pen, over trenches and Walls, much as the spacecraft work: a cargo sub (the Shuttle), a
+  troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
+  nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
+  turret does Flak's job. No surface ships.
+- **The layout,** the two halves alike: a shelf at each end with the base's dome, mines, kelp and one small cave; across
+  the middle a strip between two trenches, with the biggest cave and the hot vents, so whoever holds it has the best
+  factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
+  running opposite ways: a fast, quiet way toward the enemy for each.
+- **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
+  weather (faster with them, slower against), kelp to cut for Fiber. Always dark.
+- **The stealth patch's rules:** a robot standing still in one isn't drawn on the enemy's screen and their turrets and
+  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it shakes the fronds: a hint, not
+  a sight of it. Firing gives it away for 3 seconds, an enemy within a tile finds it, and cutting the patch down leaves
+  nothing to hide in. There is no fog of war in the game, so this would be the first way to hide above ground: rivals
+  have to play blind to it too, and be able to be ambushed. They stand by the bridges and
+  near the middle, thick and dark, and everyone can see where they are. The two kinds of kelp could have two looks.
+- **No Murmur at first,** as in space; perhaps something in the trench later.
+
+**The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
@@ -776,6 +816,27 @@ most):
   Crystal 3 to 15%, Stone 6 to 13%, charging 6 to 33%; idle 1 to 6%.
 - **Marches trade better than they did**: on the 24 new maps, 2.2 enemy warbots down for each one lost, to 1.5 for the rival
   before. Bands of 20 and more still only trade one for one.
+
+## Ports back sooner on sea maps, Dec 23 2026 (tried, not shipped), and what the sea games show
+
+On Islands seed 5 a Port shelled at minute 12 wasn't replaced in 18 minutes: a Port needs its whole price in store at once,
+and the Bot Foundry takes every bar of Alloy as it is made. So a Warlord started a Port or a Coastal Battery with its
+Cement in hand and its Alloy still to come, first in line for it (`aiStart`, `aiStarted`: High priority), and a lost Port
+no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Warlord against the bench's turtler, an hour:
+
+| | shipped | Ports sooner |
+|---|---|---|
+| Islands | 4 won, 4 lost, 4 drawn: 6 | 3, 5, 4: 5 |
+| Lakes | 10, 1, 1: 10.5 | 11, 1, 0: 11 |
+| Long Haul: Seas | 1, 0, 11: 6.5 | 1, 2, 9: 5.5 |
+| all | 15, 5, 16: **23** | 15, 8, 13: **21.5** |
+
+- It does what it was meant to: of the looks taken every 2 minutes after its first Port, 9 found it with none, from 51; and
+  24 Destroyers built, from 18. It doesn't win games: the same 15 won, and three draws became losses. (A first 7 maps: 5.5
+  against 5.)
+- **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
+  warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
 
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
@@ -1517,9 +1578,10 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
   full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
-- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). Open: on Ithaca I
-  it has the room it needs on 6 of 24 seeds, only the compact one fits on 11, and on 7 there is no town (rock and water in
-  Greenreach; as before the change). Clearing a few tiles of rock for it would put the whole town in every Global War.
+- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). On Ithaca I
+  a little land is cleared for it (the owner, Dec 23 2026: yes to that): the whole town on 21 of 24 planets, from 6, the
+  compact one on 3, from 11, and none without, from 7. What stood in its way: the river runs through its mark on every
+  planet, and round it crags (14 of the 18) or a terrace's edge (4). The last 3 would want about half its ground moved.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
@@ -2125,6 +2187,12 @@ towers; sound panned to a storm's side; who gains on Ithaca I itself, where one 
 came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
+Decided and built (the owner, Dec 23 2026, "yes let us build an outpost at a held mast"): an Outpost within 6 tiles of any mast you hold, in every Territories game (README
+"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Rivals use it too. The same five seeds of Ithaca I without it and
+with it, on Hard: a winner in 2, now in 3 (seed 2 by capture at 50, now by territories at 45; seed 5 by capture at 31, now by territories at 41; seed 7 none after 90, now by
+capture at 25; seeds 3 and 6 none after 60 either way, 3 with a clock running at the end). They put Outposts overseas in all five. (That was before their own rule on sites
+too far to walk to, `aiFarSweep`, was told to leave these alone: it called many off within seconds. On Warlord, seed 2, the west had none up overseas by minute 45 before that, four after, and held 15 to 10, not 11 to 12.)
+To watch: a rival whose Ferries are busy leaves such a site waiting, gives it up after 5 minutes and tries again. Not measured on other maps.
 
 ## Suggestions from the November review (not decided)
 

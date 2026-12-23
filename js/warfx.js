@@ -78,9 +78,9 @@ function wfxLess() { return !!(typeof LESS_MOTION !== 'undefined' && LESS_MOTION
 function wfxMost(t) { return t[gfxStep()] || t.auto; }
 function wfxAirless() { return viewBiome() === 'lunar'; }
 
-/** The wind now (tiles a second), as the clouds' (ambWind), and none on airless Argos. */
+/** The wind now (tiles a second), as the clouds' (ambWind), and none on airless Argos or below ground. */
 function wfxWind() {
-  if (wfxAirless() || typeof ambWind !== 'function' || typeof WEATHER === 'undefined') return { x: 0, y: 0 };
+  if (wfxAirless() || typeof ambWind !== 'function' || typeof WEATHER === 'undefined' || (typeof ugOn === 'function' && ugOn())) return { x: 0, y: 0 }; // (nor in the caves under the map)
   return ambWind(Math.max(0, Math.floor(S.time / WEATHER.slot)));
 }
 
