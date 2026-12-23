@@ -131,7 +131,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('3: Push at a target, and one click on the building gives it', s.gs[1].goal === 'push' && await page.evaluate(() => agByN(2).ord.tb === E2E.E), s.gs[1]);
 
   // Robots in no army, straight under a commander: Commander at the top, Push to a line, two clicks, Done.
-  const ahead = await page.evaluate(() => { const b = getE(E2E.O), e = getE(E2E.E), l = Math.hypot(e.x - b.x, e.y - b.y), ux = (e.x - b.x) / l, uy = (e.y - b.y) / l, m = [b.x + ux * l * 0.55, b.y + uy * l * 0.55]; return [-4, 4].map((d) => E2E.free(m[0] - uy * d, m[1] + ux * d)); });
+  const ahead = await page.evaluate(() => { const b = getE(E2E.O), e = getE(E2E.E), l = Math.hypot(e.x - b.x, e.y - b.y), ux = (e.x - b.x) / l, uy = (e.y - b.y) / l, at = (f) => [-4, 4].map((d) => E2E.free(b.x + ux * l * f - uy * d, b.y + uy * l * f + ux * d));
+    return [0.55, 0.45, 0.65, 0.35, 0.75].map(at).find((P) => !cmdFit(ME, P, 4).why) || at(0.55); }); // (ground that can be held: see cmdFit)
   await page.evaluate(() => selectBots(E2E.loose.slice(12), false));
   await page.click('.ar-head [data-a="selcmd"]');
   await page.click('#cmd-adv');
@@ -139,7 +140,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await map(ahead[0]);
   check('one point is not a line yet', await page.evaluate(() => document.getElementById('banner-ok').disabled), await banner());
   await map(ahead[1]);
-  check('the line to reach, in words', /^The line to reach: \d+ tiles?/.test(await banner()), await banner());
+  check('the line to reach, in words, and Done', /^The line to reach: [1-9]\d* tiles?/.test(await banner()) && await page.evaluate(() => !document.getElementById('banner-ok').disabled), await banner());
   await page.click('#banner-ok');
   s = await state();
   check('the 4 are a new army that pushes to that line', s.gs.length === 4 && s.gs[3].k === 4 && s.gs[3].goal === 'adv' && s.gs[3].st === 1, s.gs[3]);

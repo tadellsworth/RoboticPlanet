@@ -36,6 +36,8 @@ if (typeof cmdFrontAt === 'undefined') globalThis.cmdFrontAt = function (owner, 
   const pts = [...bins.keys()].sort((a, b) => a - b).map((k) => bins.get(k).slice(0, 2));
   return pts.length < 2 ? null : cmdFit(owner, pts, n);
 };
+// (rules that hold a line already but don't push to one yet: it goes and holds it)
+if (typeof CMD_GOALS !== 'undefined' && CMD_GOALS.front && !CMD_GOALS.adv && typeof cmdTakeUp === 'function') CMD_GOALS.adv = { ...CMD_GOALS.line, name: 'Push to a line' };
 if (typeof CMD_GOALS !== 'undefined' && !CMD_GOALS.front) {
   const asLine = (g, r, us) => { const o = g.ord, keep = o.pts; o.pts = o.lp || keep; try { return cmdLine(g, r, us); } finally { o.pts = keep; } };
   const ends = (g, F) => { g.ord.lp = F.pts.map((p) => p.slice()); g.ord.fit = { parts: F.parts, gates: F.gates }; };

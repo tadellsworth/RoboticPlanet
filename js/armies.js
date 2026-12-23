@@ -482,18 +482,18 @@ function cmdPickLine(P) { return P.cmd === 'front' || P.cmd === 'adv'; }
 function cmdPickReady(P) { return P.cmd === 'terr' ? P.pts.length > 0 : cmdPickLine(P) && (P.pts.length > 1 ? !!P.fit && !P.fit.why : P.cmd === 'front' && P.pts.length === 1 && !!P.front && !P.front.why); }
 /** What was found there, in words: how long, how many ways in, and whether it is long for so few robots. */
 function cmdPickWords(P, F) {
-  if (F.why) return `${cmdFitWords(F)}. <span class="err">${esc(F.why)}</span>`;
+  if (F.why) return `<span class="err">${esc(F.why)}</span> Right-click takes the last point back.`;
   const each = P.n ? F.open / P.n : 0;
   return `${cmdFitWords(F)}.` + (P.n && each > CMD_THIN ? ` <span class="err">Long for ${robotsWord(P.n)}: ${P.n === 1 ? 'all of it' : `${Math.round(each)} tiles each`}.</span>` : '');
 }
 function cmdPickBanner(note) {
   const P = UI.agPick; if (!P) return;
   if (P.cmd === 'terr') { cmdTerrBanner(P, note); return; } // (js/territories-ui.js)
-  const n = P.pts.length, line = cmdPickLine(P), F = n > 1 ? P.fit : P.front;
+  const n = P.pts.length, line = cmdPickLine(P), F = n > 1 ? P.fit : P.front, more = F && F.why ? '' : ` <b>Done</b>${n < 5 ? `, or click more points (${n} of 5)` : ''}.`;
   const text = P.cmd === 'push' ? 'Click the enemy building the commander should take, or a spot on open ground.'
     : P.cmd === 'harass' ? `Click any building of the enemy colony to harass, or open ground to raid only what is within ${CMD.harass.rad} tiles of it.`
-    : P.cmd === 'adv' ? (n > 1 ? `<b>The line to reach</b>: ${cmdPickWords(P, F)} <b>Done</b>${n < 5 ? `, or click more points (${n} of 5)` : ''}.` : n ? 'Now the next point of the line it should reach.' : 'Draw the line it should push to: click 2 to 5 points across the ground ahead.')
-    : n > 1 ? `<b>Your line</b>: ${cmdPickWords(P, F)} <b>Done</b>${n < 5 ? `, or click more points (${n} of 5)` : ''}.`
+    : P.cmd === 'adv' ? (n > 1 ? `<b>The line to reach</b>: ${cmdPickWords(P, F)}${more}` : n ? 'Now the next point of the line it should reach.' : 'Draw the line it should push to: click 2 to 5 points across the ground ahead.')
+    : n > 1 ? `<b>Your line</b>: ${cmdPickWords(P, F)}${more}`
     : n ? (P.front ? `<b>The front here</b>: ${cmdPickWords(P, F)} <b>Done</b>, or keep clicking to draw your own line.` : 'First point of your own line. Click the next one.')
     : P.near ? `<b>The front here</b>: ${cmdPickWords(P, P.near)} Click to take it.` : 'Point at your border where it faces the enemy: the front there lights up. Or click 2 to 5 points for a line of your own.';
   showBanner((note ? `<span class="err">${note}</span> ` : '') + text, line ? 'Done' : null, 'Cancel');
