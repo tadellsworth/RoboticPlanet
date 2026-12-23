@@ -8593,8 +8593,11 @@ them.
   keeps its answer, or tidies up as it goes, does so only while the game itself moves (`DANGER.on`: in `simStep`,
   `applyOrder` and `newGame`; the rule is at `dangerMap` in `js/sim.js`); asked by the screen it gives what the game last
   worked out, or works it out without keeping it (`postOf`, `ferryAboard`, `foundryParts`, `expressMarked`, `roadNet`,
-  `topPave`, `runwayEnds`, `supRoute`; `scenGoals` and `cmdLend` never write). Until Dec 23 2026 a goal of a co-op scenario met for
-  half a second, or a garrison lost and retaken, could count on one device alone. A new helper that both use follows it.
+  `topPave`, `runwayEnds`, `supRoute`, `evacZones`; `scenGoals` and `cmdLend` never write). What is kept for one tick
+  (`buildZones`, `runwayMap`, `tickTotal`...) the screen keeps apart from the game (`TICK_KEPT`, `gameMoves`): orders run
+  between two steps, on the same tick, and the second of two orders in one turn could meet an answer a screen had asked
+  for before the first. Until Dec 23 2026 a goal of a co-op scenario met for half a second, or a garrison lost and
+  retaken, could count on one device alone. A new helper that both use follows it.
   Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
@@ -8661,16 +8664,18 @@ rollback and a resync, and the relay restarted: each game must go on, every colo
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
 
 ```bash
-node tools/screens-read-only-test.js        # about a minute; --only versus,goals, --js DIR: another version of the game
+node tools/screens-read-only-test.js        # two or three minutes; --only versus,goals, --js DIR: another version of the game
 ```
 
 A screen only reads: two copies of one game, the same steps and orders in both, and in one of them everything the screens
 ask is asked between the steps and between the orders (free Workers, guns in reach, what a building needs, where one may
-go, junctions, the Reserve, a request's card, the territories' supply). A Versus and a Territories game must stay alike
-to the end, `S` unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
+go, junctions, the Reserve, a request's card, the territories' supply, caves and their rail links). A Versus and a
+Territories game, a map with caves both sides link by rail, and a Contingency battle must stay alike to the end, `S`
+unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
 (a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
-drawn, a colony that falls while its commander asks for more, an old save's Foundry). A question a screen newly asks goes in its
-`askAll`.
+drawn, a colony that falls while its commander asks for more, an old save's Foundry, a blast ring just clear, two orders in one
+turn). It also checks that every answer kept for a tick is in `TICK_KEPT`, and that a building's panel says at every moment
+when an enemy gun covers it. A question a screen newly asks goes in its `askAll`.
 
 ```bash
 node tools/under-fire-test.js

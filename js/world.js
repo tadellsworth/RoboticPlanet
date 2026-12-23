@@ -4413,8 +4413,8 @@ function richRes(t) {
  * map to settle at your own pace). opts.difficulty applies to versus only.
  */
 function newGame(opts) {
-  DANGER.on = true; // (a new game being laid out: dangerMap in js/sim.js)
-  try { return layGame(opts); } finally { DANGER.on = false; }
+  gameMoves(true); // (a new game being laid out: dangerMap in js/sim.js)
+  try { return layGame(opts); } finally { gameMoves(false); }
 }
 /** newGame's work. */
 function layGame(opts) {

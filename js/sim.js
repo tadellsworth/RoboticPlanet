@@ -7,7 +7,7 @@
 function simStep(dt) {
   if (S.unlimited && S.tick % 30 === 0) unlimitedTopUp(0);
   if (S.winner >= 0) return;
-  DANGER.on = true; // (till this step's end: see dangerMap)
+  gameMoves(true); // (till this step's end: see dangerMap)
   S.time += dt;
   S.tick++;
   if (S.tick % 30 === 0) growStalks(30 * dt);
@@ -134,7 +134,7 @@ function simStep(dt) {
   if (S.grave && S.tick % 30 === 23) graveTick(); // (The Graveyard: who holds the Arbiter, and its salvage)
   for (const f of S.fx) f.t += dt;
   if (S.fx.length && S.tick % 6 === 0) S.fx = S.fx.filter((f) => f.t < f.life);
-  DANGER.on = false;
+  gameMoves(false);
 }
 
 function checkMilestones() {
@@ -277,7 +277,7 @@ function storeFor(owner, g, x, y, except, from) {
  * tick, and each count walks all the buildings and bots): see atLimit. Kept for the tick only, so a game loaded
  * between two ticks counts the same. (A good made earlier in the same tick isn't counted until the next one.)
  */
-const _totals = { of: null, tick: -1, by: [] };
+let _totals = { of: null, tick: -1, by: [] };
 function tickTotal(p, g) {
   if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; }
   const m = _totals.by[p] || (_totals.by[p] = {});
@@ -510,7 +510,7 @@ function navyHeld(b, g) {
   if (_navyHas.t !== S.tick || _navyHas.s !== S) { _navyHas.t = S.tick; _navyHas.s = S; _navyHas.by = new Set(); for (const u of S.bots) if (!u.dead && BOTS[u.type].destroyer) _navyHas.by.add(u.owner); }
   return _navyHas.by.has(b.owner) ? (g === 'ammo' ? DESTROYER.portAmmo : PORT_FUEL) : 0;
 }
-const _navyHas = { t: -1, s: null, by: null };
+let _navyHas = { t: -1, s: null, by: null };
 /** What b can spare of g for a building's own needs (not a supply order: keepSupply): all but what it holds for its craft. */
 function freeSupply(b, g) { return supplyOf(b, g) - planeHeld(b, g); }
 
@@ -4007,7 +4007,7 @@ const PAVE_SPARE = 2;   // charge kept in hand on top of BATTERY.critical when a
 const PAVE_FULL = 95;   // a Worker charged this far goes whatever the trip (charging can't give it more)
 const PAVE_TAKE = 8;    // a Worker this many tiles nearer a tile than the one still walking out to it takes it over
 const PAVE_QUEUE = 8;   // tiles: how much further off another end of a road (or another road) can be and still come before the tile just past one being paved
-const _paveM = { S: null, key: '', zone: null, maps: new Map() };
+let _paveM = { S: null, key: '', zone: null, maps: new Map() };
 
 /**
  * What paving looks like for player p's Workers standing on ground `zone`, worked out once a tick (and again when
@@ -11529,7 +11529,8 @@ function foeReach(v) {
  *
  * The rule for everything the screen asks: it only reads. A function it shares with the game that keeps its answer, or
  * tidies up as it goes (postOf, ferryAboard, runwayEnds, topPave, supRoute, roadNet, expressMarked...), does so only
- * while DANGER.on. tools/screens-read-only-test.js.
+ * while DANGER.on (gameMoves sets it). What is kept for one tick only is kept apart, the game's and the screen's: TICK_KEPT.
+ * tools/screens-read-only-test.js.
  */
 function dangerMap(p) {
   const ep = Math.floor(S.tick / 15);
@@ -11548,6 +11549,59 @@ function dangerMap(p) {
     }
   }
   return DANGER.maps[p] || DANGER.maps[0];
+}
+/*
+ * Answers kept for one tick (buildZones, runwayMap, tickTotal, carsNow...). A step begins by raising the tick, so it never
+ * meets one from before it; orders are carried out between steps, while the tick stands still. A screen that had asked
+ * first left them what was so before the orders given with them: an Outpost demolished and a building placed on the ground
+ * it had held, in one turn, was allowed on the device whose player had been looking for a place, and turned down on the
+ * others. So the screen keeps its own: the game's are put by while it rests, and the screen starts afresh after each step
+ * and each order. A new answer kept for the tick joins this list (tools/screens-read-only-test.js looks for it). RS isn't
+ * in it: the trains' own step makes it anew before anything moves, and the screen draws the level crossings from it.
+ */
+const TICK_KEPT = [
+  [() => _buildZones, (v) => { _buildZones = v; }],
+  [() => _rwy, (v) => { _rwy = v; }],
+  [() => ({ s: _ferryFor, t: _ferryTick, m: _ferryMap }), (v) => { _ferryFor = v.s; _ferryTick = v.t; _ferryMap = v.m; }],
+  [() => ({ s: _airFor, t: _airTick, m: _airMap }), (v) => { _airFor = v.s; _airTick = v.t; _airMap = v.m; }],
+  [() => ({ s: _ngFor, t: _ngTick, v: _ngVer, m: _ng }), (v) => { _ngFor = v.s; _ngTick = v.t; _ngVer = v.v; _ng = v.m; }],
+  [() => ({ s: _cityS, t: _cityT, v: _cityV, m: _cityL }), (v) => { _cityS = v.s; _cityT = v.t; _cityV = v.v; _cityL = v.m; }],
+  [() => _megaOwe, (v) => { _megaOwe = v; }],
+  [() => _totals, (v) => { _totals = v; }],
+  [() => _navyHas, (v) => { _navyHas = v; }],
+  [() => ROUTES, (v) => { ROUTES = v; }],
+  [() => _walkFar, (v) => { _walkFar = v; }],
+  [() => _walkBack, (v) => { _walkBack = v; }],
+  [() => _paveM, (v) => { _paveM = v; }],
+  [() => _tfHas, (v) => { _tfHas = v; }],
+  [() => KEEPS, (v) => { KEEPS = v; }],
+  [() => _rearMemo, (v) => { _rearMemo = v; }],
+  [() => MUR_GUNS, (v) => { MUR_GUNS = v; }],
+  [() => MUR_POWER, (v) => { MUR_POWER = v; }],
+  [() => MUR_FAIR, (v) => { MUR_FAIR = v; }],
+  [() => _cars, (v) => { _cars = v; }],
+  [() => _railAt, (v) => { _railAt = v; }],
+  [() => _tcFree, (v) => { _tcFree = v; }],
+  [() => _lay, (v) => { _lay = v; }],
+  [() => _railBots, (v) => { _railBots = v; }],
+  [() => AIRW, (v) => { AIRW = v; }],
+  [() => ATMOS_HOLD, (v) => { ATMOS_HOLD = v; }],
+  [() => RAIN_HOLD, (v) => { RAIN_HOLD = v; }],
+  [() => _craftDown, (v) => { _craftDown = v; }],
+  [() => _aiLL, (v) => { _aiLL = v; }],
+  [() => _aiWalk, (v) => { _aiWalk = v; }],
+];
+let _tickKept = null; // (the game's own, while the screen has its turn; null: the game is moving)
+/** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, and whose answers for this tick are out (TICK_KEPT). */
+function gameMoves(on) {
+  if (on) {
+    if (_tickKept) TICK_KEPT.forEach((k, i) => k[1](_tickKept[i]));
+    _tickKept = null;
+  } else {
+    if (!_tickKept) _tickKept = TICK_KEPT.map((k) => k[0]());
+    for (const k of TICK_KEPT) k[1]({}); // (nothing kept: whoever asks works it out)
+  }
+  DANGER.on = on;
 }
 /** Does an enemy gun reach tile t, for player p's robots? */
 function gunCovers(p, t) { return p >= 0 && p < S.players.length && (dangerMap(p)[t] & 1) === 1; }
@@ -22630,7 +22684,7 @@ function murmurWave(n, C) {
 function murmurSmart() { return murmurLevel() === 'active'; }
 
 /** The colonies' guns as the Murmur meet them ({ x, y, r }: gunReach of every colony's building), made once a tick. */
-const MUR_GUNS = { s: null, tick: -1, list: [] };
+let MUR_GUNS = { s: null, tick: -1, list: [] };
 function murmurGuns() {
   if (MUR_GUNS.s === S && MUR_GUNS.tick === S.tick && MUR_GUNS.nb === S.buildings.length) return MUR_GUNS.list;
   const list = [];
@@ -23482,7 +23536,7 @@ function murmurDeliver(u) {
 function murmurBold() { return murmurSmart() && (!S.mission || !!S.mission.bold); }
 
 /** Colony p's power as the Murmur feel it: its finished buildings and twice its armed robots (made once a tick). */
-const MUR_POWER = { s: null, tick: -1, by: {} };
+let MUR_POWER = { s: null, tick: -1, by: {} };
 function murmurColonyPower(p) {
   if (MUR_POWER.s !== S || MUR_POWER.tick !== S.tick) { MUR_POWER.s = S; MUR_POWER.tick = S.tick; MUR_POWER.by = {}; }
   if (MUR_POWER.by[p] !== undefined) return MUR_POWER.by[p];
@@ -23524,7 +23578,7 @@ function murmurFair(q) {
   }
   return MUR_FAIR.by[q] ?? 1;
 }
-const MUR_FAIR = { s: null, tick: -1, by: {} };
+let MUR_FAIR = { s: null, tick: -1, by: {} };
 
 /**
  * How hard they press colony p on night n: 1 on the first nights; from nightFrom more each night, times its power

@@ -979,12 +979,12 @@ function applyOrder(p, name, args, by) {
   if (S.players[p].out && name !== 'rivalDifficulty') return undefined;
   ORDER_BY = Number.isInteger(by) && by >= 0 ? by : -1;
   const on = DANGER.on;
-  DANGER.on = true; // (an order is the game moving: dangerMap in js/sim.js)
+  gameMoves(true); // (an order is the game moving: dangerMap in js/sim.js)
   try {
     return f(p, ...(Array.isArray(args) ? args : []));
   } catch (e) {
     // (a bad order is dropped, the same way on every device; the game goes on)
     if (typeof console !== 'undefined') console.warn(`Order ${name} failed:`, e && e.message);
     return undefined;
-  } finally { ORDER_BY = -1; DANGER.on = on; }
+  } finally { ORDER_BY = -1; gameMoves(on); }
 }

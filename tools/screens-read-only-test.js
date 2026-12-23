@@ -5,24 +5,29 @@
 // own screen, when it can and as often as it can, and the screen asks the game's own functions: is this Worker free, does
 // a gun reach here, what does that Roadworks need, may an Outpost go here. A function that keeps its answer for later, or
 // tidies something up as it goes, may do so only while the game itself moves (DANGER.on: dangerMap in js/sim.js). Until
-// Dec 23 2026 eleven did it for the screen too, and the games of two people could part.
+// Dec 23 2026 a dozen did it for the screen too, and the games of two people could part.
 //
 // Two copies of one game, then: the same steps and orders in both. In copy A everything the screens ask is asked between
 // the steps, and between one order and the next; in copy B nothing ever is. Their fingerprints (hashState) and the record
 // of dangerous ground (S.dng) must stay alike to the end. And the questions by themselves, asked at last in B, must leave S as it was.
 //  1. A Versus game with the computer playing, and orders of many sorts in both.
-//  2. A Territories game with supply lines, the computer playing.
+//  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
+//     a Contingency battle between two people.
 //  3. The moments where the screen used to settle something: a goal of a co-op scenario met for less than a second; a
 //     garrison lost and taken back; a road marked as an Express lane; roads turned one-way beside a junction; an Airfield
-//     drawn before it has its runway; a colony that falls while its commander's request is up; an old save's Foundry.
+//     drawn before it has its runway; a colony that falls while its commander's request is up; an old save's Foundry; a
+//     blast ring just clear as the nuclear warning is drawn; two orders in one turn, the second about what the first
+//     changed, with a look between turns. And that every answer kept for a tick is on the list the screen has its own of
+//     (TICK_KEPT), that a panel says at every moment when an enemy gun covers its building, and that a new game that
+//     fails lets go of the switch.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,goals,posts,express,oneway,runway,flag,parts]
-//   (about a minute; --js DIR: the js/ in DIR, another version of the game)
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
+//   (two or three minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean);
-const FILES = ['util', 'defs', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 const script = new vm.Script(FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 
 /* What the screens ask, for the person at colony `me` (and of the others, where a panel of theirs asks). Each with who asks it. */
@@ -39,16 +44,33 @@ globalThis.askAll = (me, n) => {
   for (const b of mine) if (BDEFS[b.type].bots) for (const k of ['worker', 'hauler', 'warbot']) foundryParts(b, k); // a Foundry's panel
   for (const u of S.bots) if (!u.dead && u.aboard) ferryAboard(u);                                              // drawing a Troop Car, a carrier's panel
   topPave();                                                                                                   // the note on Express lanes' service path (expressFootLine)
-  const net = roadNet(); roadNet(me); for (let t = n % 5; t < W * S.H; t += 5) if (S.road[t]) isJunction(t);     // the Paths overlay, a road's panel
+  const net = roadNet(), N = W * mapRows(); roadNet(me); for (let t = n % 5; t < N; t += 5) if (S.road[t]) isJunction(t); // the Paths overlay, a road's panel
   for (const b of some(mine, 3)) { buildingNets(b); if (L) roadLinked(L, b); }                                   // the count of cut-off sites (cutOffUnplanned)
   if (L) for (const [k, type] of ['depot', 'outpost', 'turret', 'airfield'].entries()) canPlace(me, type, L.x + ((n * 3 + k * 5) % 17) - 8, L.y + ((n * 5 + k * 7) % 15) - 7); // a building held over the map
   for (const g of S.agroups || []) if (g.owner === me && g.ord && g.ord.rq) cmdAskWords(g);                       // a commander's request (refreshAgCards)
+  for (const b of some(mine, 4)) if (b.built) { ME = me; whyNow(b); whyIdle(b); whyShort(b); ME = 0; }             // why a maker stands still, the box on its panel (refreshWhy)
+  evacZones(me); for (const m of nukesThreatening(me)) evacuating(me, m);                                       // the nuclear warning's card
+  for (const u of us) if (BOTS[u.type].troop) carrierArmy(u);                                                   // a Troop Carrier's panel, Fill with warbots
+  if (L) { rallySources(me, L.x + (n % 11) - 5, L.y + 4); const foe = S.buildings[n % S.buildings.length]; if (foe && !foe.dead && foes(me, foe.owner)) attackSources(me, foe); } // a flag or a target held over the map
+  for (const T of S.tunnels || []) for (const t of [T.p[0], T.p[T.p.length - 1]]) { tunAt(t); tunAt(t, me); tunOpen(T); tunRail(T); boreResumable(me, t); } // tunnels, a portal's panel
+  if (S.ug) askCaves(me, n);
+  if (S.contingency && typeof contUnitOf === 'function') for (const k of CONT_UNIT_KEYS) { botBanned(me, k); contUnitWhy(me, k); const u = contUnitLive(me, k); if (u) contUnitBand(u); contSpSee(me); } // a callsign's own unit: its button, its block on a Foundry's panel, its own panel
   if (S.scen) scenGoals();                                                                                      // the Goal card
   if (S.terr) {                                                                                                 // the territories' names, a mast's panel
     for (const m of some(S.terr.m, 3)) if (L) ttySpot(me, m, L.x, L.y);
+    for (const m of some(S.terr.m, 3)) { ttyPostOf(me, m); ttyFoeAt(me, m); if (m.o === me) { const t = ttyPostSpot(me, m); if (t >= 0) { ttyPost(me, t); ttyOversea(me, t); canPlace(me, 'outpost', t % W, (t / W) | 0); } } } // Build an Outpost here (refreshTerrPost), its ring
     if (S.terr.sup) for (const s of supSides()) supGraph(s);
   }
   layerPlans(me); carsNow(); cityList(); netGroups(); planAll(me); if (n % 4 === 0) { reachMap(me); buildZones(me); } // (kept for the tick: panels of trains, the build menu)
+};
+// The caves' view, a cave's panel, a rail link being chosen and built, a Tunneler's course (js/caves-ui.js, js/hubs-ui.js, js/tunnel.js)
+globalThis.askCaves = (me, n) => {
+  const L = getE(S.players[me].lander), W = S.W, C = S.ug.c[n % S.ug.c.length], t = (C.y + S.ug.k) * W + C.x, sts = S.buildings.filter((b) => hubStationOf(me, b) && b.built), from = L ? tIdx(L.x, L.y) : -1;
+  ugPatch(C); ugTiles(C); ugKnows(me, C); ugHolds(me, C); ugHides(me, t); ugCaveAt(t); ugNatAt(t); hubMakers(me, C);
+  for (const b of sts) { railComps(b); hubLevel(tIdx(b.x, b.y)); } hubsOf(me);
+  for (const u of S.bots) if (!u.dead && u.owner === me && BOTS[u.type].tunneler && L) { hubOfBot(u); boreWhy(me, u, [tIdx(L.x + 3, L.y + 3), t - S.ug.k * W, t]); }
+  for (const type of ['mine', 'depot', 'station']) canPlace(me, type, C.x + (n % 5) - 2, C.y + S.ug.k + (n % 3) - 1);
+  if (n % 3 === 0 && L) { const st = sts.length ? sts[n % sts.length] : null; hubEnd(me, from, true); hubPlan(me, st ? tIdx(st.x, st.y) : from + 3 * W + 3, t); if (st) hubPlan(me, tIdx(st.x, st.y), from + 3 * W + 3); }
 };
 // S as text, but for what only screens read (messages, effects, tiles to redraw)
 globalThis.stateText = () => JSON.stringify(S, (k, v) => (k === 'msgs' || k === 'fx' || k === 'dirtyTiles' ? undefined : ArrayBuffer.isView(v) ? Array.from(v).join() : v instanceof Map || v instanceof Set ? undefined : v));
@@ -114,6 +136,37 @@ part('territories', () => {
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
 
+// Caves under the map, both colonies with a Tunneler, goods and caves they know: links by rail ordered, called off, a bore, a Survey, mines and stations down there, a Troop Carrier filled and emptied.
+const CAVE_ORDERS = (s, asks) => `{
+  let q = ${s * 6151 + 5}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0], W = S.W;
+  for (let k = 0; k < 4; k++) {
+    const p = k % 2, L = getE(S.players[p].lander); if (!L || S.winner >= 0) continue;
+    if (${s} % 30 === 2) { const G = { fuel: 300, cement: 500, alloy: 300, chip: 60 }; for (const g in G) L.stock[g] = Math.max(L.stock[g] || 0, G[g]); }
+    const known = S.ug.c.filter((c) => ugKnows(p, c) > 0), C = pick(known), mid = (C.y + S.ug.k) * W + C.x, sts = S.buildings.filter((b) => hubStationOf(p, b)), st = sts.length && rnd() < 0.5 ? pick(sts) : null, T = S.bots.find((u) => !u.dead && u.owner === p && u.type === 'tunneler'), car = S.bots.find((u) => !u.dead && u.owner === p && BOTS[u.type].troop);
+    const spot = ugTiles(C)[(rnd() * ugTiles(C).length) | 0], mine = (S.hubs || []).filter((h) => h.o === p), e = pick(S.tunnels.length ? S.tunnels : [{ p: [0] }]).p[0];
+    const o = pick([['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['place', [pick(['mine', 'depot', 'station', 'turret']), spot % W, (spot / W) | 0]], ['survey', [T ? T.id : 0]], ['bore', [T ? T.id : 0, [e]]], ['tcArmy', [car ? car.id : 0]], ['tcOut', [car ? car.id : 0]], ...(rnd() < 0.15 && mine.length ? [['hubOff', [mine[0].id]]] : [])]);
+    applyOrder(p, o[0], o[1]);
+    ${asks ? 'askAll(p, k * 3);' : ''}
+  } }
+  ${ORDERS(s, asks)}`;
+part('caves', () => {
+  both(`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', caves: true });
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander); Object.assign(L.stock, { fuel: 300, cement: 700, alloy: 400, chip: 80, fiber: 200, stone: 60 }); addBot(p, 'tunneler', L.x + 1, L.y + 2); addBot(p, 'carrier', L.x + 2, L.y + 2); for (let k = 0; k < 6; k++) addBot(p, k < 4 ? 'worker' : 'warbot', L.x + 1, L.y + 2);
+      for (const c of S.ug.c.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 4)) c.kn[p] = Math.max(c.kn[p], 2); }`);
+  const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS), end = run(A, 'return [Math.round(S.time), S.ug.c.length, S.ug.c.filter((c) => c.op).length, S.tunnels.filter((T) => !T.nat && T.op).length, S.buildings.filter((b) => !b.dead && b.type === "station").length, S.players.reduce((n, P) => n + (P.stats.hubs || 0), 0)];');
+  check(`Caves under the map, links by rail ordered by both: alike to the end (${end[0]} s; ${end[2]} of ${end[1]} caves open, ${end[3]} tunnels, ${end[4]} Rail Stations, ${end[5]} links built)`, !why && end[3] > 0, why || end);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+part('battle', () => {
+  if (!fs.existsSync(path.join(JS, 'contingency-units.js'))) return;
+  both(`const run = contNewRun({ seed: 11, callsign: 1, difficulty: 'hard' }), t = CONT_MAP.ix.redwash, side = run.sides.findIndex((s) => s.cs === 3); run.groups = [{ id: 1, side: 0, at: t, stars: 2, xp: 0 }, { id: 2, side, at: t, stars: 2, xp: 0 }]; Object.assign(run.t[t], { owner: side, fort: 1, murmur: 0, res: null });
+    newGame({ ...contBattleOptions(run, contNewBattle(run, t, 'assault', [0, side], side, { 0: [1], [side]: [2] }, {}), 2) }); for (const P of S.players) P.ai = !P.absent;
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander); addBot(p, contUnitOf(p), L.x + 1, L.y + 2); for (let k = 0; k < 5; k++) addBot(p, 'warbot', L.x + 2, L.y + 2); }`);
+  const why = playOn(+arg('secs', 150) * 0.6 | 0, ORDERS), end = run(A, 'return [Math.round(S.time), S.bots.filter((u) => !u.dead && BOTS[u.type].special).length, S.bots.length];');
+  check(`A Contingency battle between two people, each with its callsign's own unit: alike to the end (${end[0]} s, ${end[2]} robots)`, !why, why);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+
 /* ------------------------------------------------------------------ 3: the moments */
 
 /** Both copies made ready (`set`), the screen's question in A alone (`ask`), then the orders or events in both (`then`): what each has after, and how they go on. */
@@ -167,6 +220,43 @@ moment('flag', 'A colony that surrenders while its commander asks for more: the 
 moment('parts', 'An older save\'s Foundry, its parts not yet put down to a kind of robot, looked at: they go to the same robot on both',
   plain(`const s = at(3, 12, (i, j) => canPlace(0, 'foundry', i, j).ok); if (!s) return 0; const F = addBuilding(0, 'foundry', s[0], s[1], true); F.orders = { worker: 1 }; F.parts = 1; delete F.partsBy; globalThis.FO = F.id; return nextBotKind(F) === 'worker';`),
   `foundryParts(getE(FO), 'worker');`, `const F = getE(FO); F.orders = { hauler: 1 }; DANGER.on = true; const r = ['worker', 'hauler'].map((k) => foundryParts(F, k)); DANGER.on = false; return r;`, 1);
+
+moment('evac', 'A blast ring cleared of robots, its time just up as the nuclear warning\'s card is drawn: the list is put right by the game alone',
+  plain('S.evac = { 0: [{ x: L.x, y: L.y, r: 5, until: S.time - 0.01 }] }; return true;'),
+  'evacZones(0); evacuating(0, { x1: L0().x, y1: L0().y });'.replace(/L0\(\)/g, 'getE(S.players[0].lander)'), 'return S.evac[0].length;', 1);
+
+moment('turn', 'Two orders in one turn, an Outpost on an island demolished and a Depot placed on its ground, after the screen looked for a place there: allowed or not, alike',
+  plain(`const q = at(10, 24, (i, j) => { for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (!inMap(i + a, j + b) || S.bAt[tIdx(i + a, j + b)] || S.road[tIdx(i + a, j + b)]) return false; return true; }); if (!q) return 0;
+   for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const t = tIdx(q[0] + a, q[1] + b); S.terrain[t] = Math.max(Math.abs(a), Math.abs(b)) === 4 ? T_WATER : T_GROUND; S.elev[t] = S.ramp[t] = S.res[t] = 0; } terrainChanged(); computeZones();
+   const O = addBuilding(0, 'outpost', q[0] - 2, q[1] - 2, true); for (let a = -2; a <= 2; a++) setRoad(q[0] + a, q[1], true, 0); computeTerritory(); globalThis.TT = [O.id, q[0] + 1, q[1] + 1]; const ok = canPlace(0, 'depot', TT[1], TT[2]).ok; simStep(SIM_STEP); return ok;`),
+  "canPlace(0, 'depot', TT[1], TT[2]);", "applyOrder(0, 'demolish', [TT[0]]); const r = applyOrder(0, 'place', ['depot', TT[1], TT[2]]); return [!!(r && r.ok), S.buildings.length];");
+part('kept', () => {
+  // Every answer kept for a tick is on the list of those the screen has its own of (TICK_KEPT): RS, the trains' step, and _xm, kept a second, look after themselves.
+  const names = new Set(), src = FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n');
+  const own = (n) => new RegExp(`^(let|const) (.*, )?${n.replace('$', '\\$')} = `, 'm').test(src);
+  for (const m of src.matchAll(/(?<![\w.$])([\w$]+)(?:\.\w+)? [!=]== S\.tick\b/g)) if (own(m[1])) names.add(m[1]);
+  for (const m of src.matchAll(/const key = S\.tick \+[^\n]*\n[^\n]*?(?<![\w.$])([\w$]+)\.key !== key/g)) if (own(m[1])) names.add(m[1]);
+  const listed = run(A, 'return typeof TICK_KEPT === "undefined" ? "" : TICK_KEPT.map((k) => k[1].toString()).join("\\n");'), out = [...names].filter((n) => n !== 'RS' && !new RegExp(`(^|[^\\w$])${n.replace('$', '\\$')} = `).test(listed));
+  check(`The ${names.size} answers kept for one tick are the game's own, not the screen's`, names.size > 20 && !out.length, 'not on the list: ' + out.join(', '));
+});
+
+// Where nothing is out of step but the screen itself, or the switch: a building's panel under an enemy gun, and a game that can't be laid out.
+part('gunline', () => {
+  if (!fs.existsSync(path.join(JS, 'insight.js'))) return;
+  const ready = both(plain(`let f = null, g = null; { const s = at(4, 16, (i, j) => canPlace(0, 'smelter', i, j).ok); if (!s) return 0; f = addBuilding(0, 'smelter', s[0], s[1], true); }
+    for (let r = 2; r < 5 && !g; r++) for (let j = -r; j <= r && !g; j++) for (let i = -r; i <= r && !g; i++) { const x = f.x + i, y = f.y + j; if (inMap(x, y) && !S.bAt[tIdx(x, y)] && S.terrain[tIdx(x, y)] === T_GROUND) g = addBuilding(1, 'turret', x, y, true); }
+    globalThis.GL = [f.id, g.id]; return !!g;`));
+  const step = `const [f, g] = GL.map(getE); f.armor = g.armor = 99; g.stock.crystal = 9; simStep(SIM_STEP); f.unlinked = f.working = f.cut = false; for (const o in BDEFS.smelter.out) f.stock[o] = 20; f.status = 'Output full';`;
+  const said = run(A, `const o = {}; for (let k = 0; k < 150; k++) { ${step} const w = whyNow(f); if (k >= 15) { const t = w ? w.text : 'nothing'; o[t] = (o[t] || 0) + 1; } } return o;`);
+  run(B, `for (let k = 0; k < 150; k++) { ${step} }`);
+  const l = Object.keys(said);
+  check('A full Smelter under an enemy gun: its panel says so at every step of 5 s', ready && l.length === 1 && /covers it/.test(l[0]), said);
+  check('  and the two games are still alike', !alike(), alike());
+});
+part('throws', () => {
+  const r = both(`let threw = false; try { newGame({ shape: 0, size: 1, seed: 11, players: 2, humans: [0], mode: 'versus', murmur: 'off', setup() { throw new Error('no such mission'); } }); } catch (e) { threw = true; } const a = DANGER.on; ${plain('').replace('const L', 'const L1')} return [threw, a, DANGER.on];`);
+  check('A new game that fails half way lets go of the switch, so a screen after it only reads', r[0] && !r[1] && !r[2], r);
+});
 
 console.log(fails ? `\nscreens only read: ${fails} FAILED` : '\nscreens only read: all passed');
 process.exit(fails ? 1 : 0);
