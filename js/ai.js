@@ -2576,6 +2576,15 @@ function aiCoastSpot(p, f) {
   return best;
 }
 /**
+ * What counts as across the water for a rival's landings. Ithaca I: whatever it can't walk to on its own feet. Its sea is narrow enough in a place or
+ * two for a Viaduct, and one of those (anybody's) or a ferry line joins S.zone over the whole planet: the strong side then saw nothing to land at, its
+ * Ferries tied up, and sent its bands round over the one crossing a few at a time. Elsewhere S.zone, as ever.
+ */
+function seaZones() { return S.region ? walkZones() : S.zone; }
+/** Player p's home ground in those areas (Z: seaZones). */
+function seaHome(p, Z) { const L = S.region && getE(S.players[p].lander); return L && L.owner === p ? Z[tIdx(L.x, L.y)] : homeZone(p); }
+
+/**
  * A band on the beach (P.beach), a Medium, Normal or Hard rival's, against a rival across the water (one it can't walk
  * to: Islands, Four Isles): its single landings of six (aiNaval) go on as before until it has a decisive lead over that
  * rival (half as many warbots again and four more, as for a storm: aiMarch) or one is held back by the guns over the
@@ -2597,7 +2606,7 @@ function aiCoastSpot(p, f) {
  */
 const AI_BEACH = { reach: 16, more: 2, wait: 240, part: 0.7, give: 420, bat: 40 };
 function aiBeach(p, lvl, army, ferries, yard) {
-  const P = S.players[p], B = P.beach;
+  const P = S.players[p], B = P.beach, Z = seaZones();
   const docked = (f) => !f.landing && f.inside && !f.path && getE(f.inside) && BDEFS[getE(f.inside).type].port;
   if (B) {
     const T = getE(B.tgt);
@@ -2624,10 +2633,10 @@ function aiBeach(p, lvl, army, ferries, yard) {
     B.need = Math.max(lvl.threshold, aiTakeNeed(T, lvl, band.filter((u) => BOTS[u.type].shield).length) + AI_BEACH.more);
     const low = have && band.reduce((n, u) => n + (u.bat ?? 100), 0) < AI_BEACH.bat * have;
     if (r && have && (have >= B.need || ((waited > AI_BEACH.wait || low) && have >= B.need * AI_BEACH.part))) {
-      const z = S.zone[tIdx(B.i, B.j)];
+      const z = Z[tIdx(B.i, B.j)];
       for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
         const i = T.x + di, j = T.y + dj;
-        if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { r.x = i + 0.5; r.y = j + 0.5; break; }
+        if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && Z[tIdx(i, j)] === z) { r.x = i + 0.5; r.y = j + 0.5; break; }
       }
       r.first = aiFirstGun(T.owner, Math.floor(r.x), Math.floor(r.y));
       B.go = have;
@@ -2659,12 +2668,12 @@ function aiBeach(p, lvl, army, ferries, yard) {
   }
   // No band gathering: start one, with a decisive lead over a rival across the water or a single landing just held back
   // by guns, a Ferry tied up, warbots to spare and the army for it.
-  const f0 = ferries.find(docked), hz = homeZone(p), held = S.time - (P.landHeld ?? -999) < 60;
+  const f0 = ferries.find(docked), hz = seaHome(p, Z), held = S.time - (P.landHeld ?? -999) < 60;
   if (!f0 || S.time < lvl.grace || S.time - (P.lastLanding || -999) < 60 || army < lvl.threshold + 2) return false;
   let storm = -1, sa = Infinity;
   for (let o = 0; o < S.players.length; o++) {
     const eL = getE(S.players[o].lander);
-    if (o === p || !foes(o, p) || S.players[o].out || S.players[o].absent || !eL || eL.dead || eL.owner !== o || S.zone[tIdx(eL.x, eL.y)] === hz) continue;
+    if (o === p || !foes(o, p) || S.players[o].out || S.players[o].absent || !eL || eL.dead || eL.owner !== o || Z[tIdx(eL.x, eL.y)] === hz) continue;
     const n = aiArmyOf(o);
     if (army >= n * 1.5 + 4 && n < sa) { sa = n; storm = o; }
   }
@@ -2674,7 +2683,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
   const cands = [];
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild) continue;
-    if (S.players[b.owner].out || S.zone[tIdx(b.x, b.y)] === hz) continue;
+    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz) continue;
     const need = Math.max(lvl.threshold, aiTakeNeed(b, lvl, 0) + AI_BEACH.more);
     if (need > avail + FERRY_SEATS || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander);
@@ -2686,12 +2695,12 @@ function aiBeach(p, lvl, army, ferries, yard) {
   dangerMap(p);
   const guns = DANGER.guns[p] || [];
   for (const c of cands.slice(0, 4)) {
-    const T = c.b, z = S.zone[tIdx(T.x, T.y)], R = AI_BEACH.reach;
+    const T = c.b, z = Z[tIdx(T.x, T.y)], R = AI_BEACH.reach;
     const forts = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && BDEFS[e.type].mil && !BDEFS[e.type].bunker && e.garrison && e.garrison.length && dist2(e.x, e.y, T.x, T.y) <= (R + 8) * (R + 8));
     let best = null, bs = Infinity;
     for (let j = Math.max(1, T.y - R); j <= Math.min(S.H - 2, T.y + R); j++) for (let i = Math.max(1, T.x - R); i <= Math.min(S.W - 2, T.x + R); i++) {
       const t = tIdx(i, j), d = dist(i, j, T.x, T.y);
-      if (d > R || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
+      if (d > R || Z[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
       let cover = 0;
       for (const g of guns) if (dist2(g.b.x + 0.5, g.b.y + 0.5, i + 0.5, j + 0.5) <= (g.r + 2) * (g.r + 2)) cover++;
       if (cover && !lead) continue; // (never under the guns: a band gathering there was shot down load by load)
