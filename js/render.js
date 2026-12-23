@@ -1275,8 +1275,8 @@ function markBlocks(M, bw, bh, B, x0, y0, x1, y1, pad) {
   for (let j = j0; j <= j1; j++) if (i1 >= i0) M.fill(1, j * bw + i0, j * bw + i1 + 1);
 }
 
-/** Add the biome's night glow over the ground (after it's graded for the time of day), stronger the darker it is. */
-function drawBiomeGlow(ctx, ox, oy, z, k) {
+/** Add the biome's night glow over the ground (after it's graded for the time of day), stronger the darker it is (or as strong as k), between x0 and x1 (tiles) where they are given. */
+function drawBiomeGlow(ctx, ox, oy, z, k, x0 = -ox / z, x1 = (R.w - ox) / z) {
   if (!R.glowMap) return;
   const n = k != null ? k : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0); // (the Bloom's glow wakes as the light fades: js/sunset.js)
   if (n < 0.02) return;
@@ -1288,8 +1288,8 @@ function drawBiomeGlow(ctx, ox, oy, z, k) {
   // Only the parts of the map in view with any glow in them (G.occ, the tiles with any; most of the map has none but
   // on the Bloom and the ash): blocks of tiles about 48 px across on screen.
   const occ = G.occ, bt = Math.max(2, Math.ceil(48 / z));
-  const ti0 = clamp(Math.floor(-ox / z) - 1, 0, S.W), tj0 = clamp(Math.floor(-oy / z) - 1, 0, S.H);
-  const ti1 = clamp(Math.ceil((R.w - ox) / z) + 1, 0, S.W), tj1 = clamp(Math.ceil((R.h - oy) / z) + 1, 0, S.H);
+  const ti0 = clamp(Math.floor(x0) - 1, 0, S.W), tj0 = clamp(Math.floor(-oy / z) - 1, 0, S.H);
+  const ti1 = clamp(Math.ceil(x1) + 1, 0, S.W), tj1 = clamp(Math.ceil((R.h - oy) / z) + 1, 0, S.H);
   if (!occ || ti1 <= ti0 || tj1 <= tj0) { if (!occ) draw(); ctx.restore(); return; }
   const bw = Math.ceil((ti1 - ti0) / bt), bh = Math.ceil((tj1 - tj0) / bt);
   const M = G.M && G.M.length === bw * bh ? G.M.fill(0) : (G.M = new Uint8Array(bw * bh));
@@ -3618,12 +3618,13 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
   }
 }
 
-/** Every Viaduct's deck: each built pair once, and those still going up as far as they've got. */
-function drawViaducts(ctx, ox, oy, z) {
+/** Every Viaduct's deck: each built pair once, and those still going up as far as they've got. (Moving night: one that runs across the line, a strip at a time.) */
+function drawViaducts(ctx, ox, oy, z, v0, v1) {
+  const deck = (b, o, frac, up) => skyEach(ctx, ox, oy, z, v0, v1, () => drawViaductDeck(ctx, ox, oy, z, b, o, frac, up), 4, SKY.mixed ? { x0: Math.min(b.x, o.x) - 1, y0: Math.min(b.y, o.y) - 1, x1: Math.max(b.x, o.x) + 2, y1: Math.max(b.y, o.y) + 3 } : undefined);
   for (const b of S.buildings) {
     if (b.dead || b.type !== 'viaduct' || b.far) continue;
-    if (b.link) { const o = getE(b.link); if (o && !o.dead) drawViaductDeck(ctx, ox, oy, z, b, o, 1, false); continue; }
-    if (b.viaTo >= 0) drawViaductDeck(ctx, ox, oy, z, b, { x: b.viaTo % S.W, y: (b.viaTo / S.W) | 0 }, b.built ? 1 : Math.max(0.04, b.progress), !b.built);
+    if (b.link) { const o = getE(b.link); if (o && !o.dead) deck(b, o, 1, false); continue; }
+    if (b.viaTo >= 0) deck(b, { x: b.viaTo % S.W, y: (b.viaTo / S.W) | 0 }, b.built ? 1 : Math.max(0.04, b.progress), !b.built);
   }
 }
 
@@ -4211,6 +4212,7 @@ function drawBridgeRigging(ctx, ox, oy, z, inView) {
   for (const t of list) {
     const i = t % W, j = (t / W) | 0;
     if (!inView(i, j, 6)) continue;
+    skyAt(i + 0.5, j + 0.5); // (Moving night: in the light there)
     const arms = bridgeArms(i, j, t), deep = S.terrain[t] === T_CHASM, hw = (S.road[t] ? 9 : 10) * u;
     const x = ox + i * z, y = oy + j * z, cx = x + z / 2;
     const below = inMap(i, j + 1) ? tIdx(i, j + 1) : -1;
@@ -4264,6 +4266,7 @@ function drawBridgeRigging(ctx, ox, oy, z, inView) {
       towers.push({ x: cx, y: y + z / 2, di, dj, L, landed, hw });
     });
   }
+  skyBack();
   // Back towers first (the north and west ones), so nearer ones stand in front.
   towers.sort((a, b) => a.y - b.y);
   if (ART['skybridge-tower']) { drawTowerArt(ctx, towers, z); return; }
@@ -7607,23 +7610,28 @@ function drawMurmurBody(ctx, x, y, s, type, a, rot) {
   ctx.restore();
 }
 
+/** Does a tunnel's glow reach tile t (a tunnel there or beside it)? */
+function tunnelNear(t) { const W = S.W, T = S.tun; return T[t] || T[t - 1] || T[t + 1] || T[t - W] || T[t + W] || T[t - W - 1] || T[t - W + 1] || T[t + W - 1] || T[t + W + 1]; }
+
 /**
  * At night (after the ground is graded): the veins glow, and pulses of light run along them back to the nest (each
  * tile in view lit as a band, by how far it is from its nest along the network, moves past it), on the ridge's curve.
  */
 function drawTunnelGlow(ctx, ox, oy, z, v0, v1) {
-  const n = fxNight(), T = n > 0.02 ? tunnelLayers() : null;
+  const mix = SKY.mixed && !!SKY.pic, n = mix ? (SKY.pools > 0.01 ? 1 : 0) : fxNight(), T = n > 0.02 ? tunnelLayers() : null; // (mix: each as bright as the night is where it lies)
   if (!T || !T.n) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = n * (0.6 + 0.15 * Math.sin(R.time * 1.3));
+  const glow = n * (0.6 + 0.15 * Math.sin(R.time * 1.3));
+  ctx.globalAlpha = glow;
   const near = tunnelsLive(T, ox, oy, z);
   if (near) {
     // Zoomed in: the veins drawn live, and the pulses flowing smoothly along each curve (its length counted from the
     // nest end, between how far along the network its two ends are).
+    if (mix) skyLit(ctx, ox, oy, z, SKY.pic.lit, (g, k, a, b) => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = glow * k; g.translate(ox, oy); paintRidgeVeins(g, near.filter((r) => r.x1 > a - 1 && r.x0 < b + 1), z); }, tunnelNear);
     ctx.translate(ox, oy);
-    paintRidgeVeins(ctx, near, z);
+    if (!mix) paintRidgeVeins(ctx, near, z);
     ctx.globalAlpha = 1;
     let drawn = 0;
     for (const r of near) {
@@ -7636,13 +7644,14 @@ function drawTunnelGlow(ctx, ox, oy, z, v0, v1) {
         if (k2 <= 0.05) continue;
         drawn++;
         const [nx, ny] = runNormal(r.pts, k), o = crestOff(r, q.s);
-        fxGlow(ctx, (q[0] + nx * o) * z, (q[1] + ny * o) * z, z * 0.3 * Math.min(1, ridgeWidth(r, q.s) / 0.26 + 0.2), '#c08cff', n * k2 * 0.5);
+        fxGlow(ctx, (q[0] + nx * o) * z, (q[1] + ny * o) * z, z * 0.3 * Math.min(1, ridgeWidth(r, q.s) / 0.26 + 0.2), '#c08cff', n * k2 * 0.5 * (mix ? skyNight(mnClock(q[0], q[1])) : 1));
       }
     }
     ctx.restore();
     return;
   }
-  ctx.drawImage(T.g, ox, oy, S.W * z, S.H * z);
+  if (mix) skyLit(ctx, ox, oy, z, SKY.pic.lit, (g, k) => { g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true; g.globalAlpha = glow * k; g.drawImage(T.g, ox, oy, S.W * z, S.H * z); }, tunnelNear, { c: T.g, px: TUN_PX, a: glow });
+  else ctx.drawImage(T.g, ox, oy, S.W * z, S.H * z);
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1), j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 1);
   let drawn = z < 8 ? 300 : 0; // (zoomed right out, the glowing veins alone: the pulses would be specks)
   for (let j = j0; j <= j1 && drawn < 300; j++) for (let i = i0; i <= i1; i++) {
@@ -7652,7 +7661,7 @@ function drawTunnelGlow(ctx, ox, oy, z, v0, v1) {
     if (k <= 0.05) continue;
     drawn++;
     const [px, py] = tunnelPoint(t);
-    fxGlow(ctx, ox + px * z, oy + py * z, z * 0.4, '#c08cff', n * k * 0.75);
+    fxGlow(ctx, ox + px * z, oy + py * z, z * 0.4, '#c08cff', n * k * 0.75 * (mix ? skyNight(mnClock(px, py)) : 1));
   }
   ctx.restore();
 }
@@ -10357,14 +10366,20 @@ function nightDark(b) { return !!b && (murmurCutOn(b) || shorted(b) || murmurDar
 /** A megastructure knocked out or seized and not online yet (MEGA: megaDark in sim.js), for its looks. */
 function megaOut(b) { return typeof megaDark === 'function' && megaDark(b); }
 
-/** Player p's border glowing at night (Moving night: on skyGlow's layer). */
+/** Player p's border glowing at night where Moving night has several lights in view: each edge as the night is there, those alike stroked together. */
 function borderGlow(ctx, ox, oy, z, v0, v1, p) {
-  const P = new Path2D(), L = (R.bordersBy && R.bordersBy[p]) || [];
-  let any = false;
-  for (const g of L) { if (g[3] < v0.x - 1 || g[1] > v1.x + 1 || g[4] < v0.y - 1 || g[2] > v1.y + 1) continue; P.moveTo(ox + g[1] * z, oy + g[2] * z); P.lineTo(ox + g[3] * z, oy + g[4] * z); any = true; }
-  if (!any) return;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]); ctx.strokeStyle = PLAYER_COLORS[p];
-  ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke(P); ctx.restore();
+  const by = [];
+  for (const g of (R.bordersBy && R.bordersBy[p]) || []) {
+    if (g[3] < v0.x - 1 || g[1] > v1.x + 1 || g[4] < v0.y - 1 || g[2] > v1.y + 1) continue;
+    const k = Math.round(skyStateAt((g[1] + g[3]) / 2, (g[2] + g[4]) / 2).lights * 24);
+    if (!k) continue;
+    const P = by[k] || (by[k] = new Path2D());
+    P.moveTo(ox + g[1] * z, oy + g[2] * z); P.lineTo(ox + g[3] * z, oy + g[4] * z);
+  }
+  if (!by.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]); ctx.lineWidth = Math.max(3, z * 0.22);
+  by.forEach((P, k) => { ctx.globalAlpha = (0.22 * k) / 24; ctx.stroke(P); });
+  ctx.restore();
 }
 
 function drawCityGlow(ctx, ox, oy, z, items) {
@@ -10484,13 +10499,13 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) ugThrough(ctx, ox, oy, z, v0, v1); ugPatches(ctx, ox, oy, z, v0, v1); }
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
-  // (skyEach: a strip at a time, each in its own light, where Moving night has several in view; else once, as it says)
+  // (skyEach: a strip at a time, each in its own light, where Moving night has several in view and it lies across them; else once, as it says)
   const lava = () => skyEach(ctx, ox, oy, z, v0, v1, (a, b) => {
     drawLavaGlow(ctx, ox, oy, z, a, b);
     drawLavaLife(ctx, ox, oy, z, a, b); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
-  }, 3);
-  if (!SKY.mixed || S.lava || lavaMap()) lava();
-  if (SKY.mixed) skyWakeGlow(ctx, ox, oy, z); else if (!ug) drawBiomeGlow(ctx, ox, oy, z); // (else with the night's other lights, below: skyGlow)
+  }, 3, SKY.mixed ? lavaBox(v0, v1) : undefined);
+  lava();
+  if (SKY.mixed) skyGlowMap(ctx, ox, oy, z); else if (!ug) drawBiomeGlow(ctx, ox, oy, z);
   drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
   drawPlantGlow(ctx, ox, oy, z, v0, v1); // (and zoomed in, the glowing plants, the same)
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
@@ -10501,26 +10516,16 @@ function render(dtReal) {
   if ((S.seams || S.sbed) && typeof t3Marks === 'function') t3Marks(ctx, ox, oy, z, v0, v1); // (the found seams' survey marks and a drill's line to its seam: js/terraform3.js)
   drawReedLights(ctx, ox, oy, z, v0, v1); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
   drawSeepShimmer(ctx, ox, oy, z, v0, v1); // (the slow shimmer in the oil seeps' sheen)
-  if (S.tun && !SKY.mixed) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
+  if (S.tun) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, true);
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); }
-  if (!ug && typeof natureLight === 'function') {
-    const nl = (g, a, b) => natureLight(g, ox, oy, z, a, b);
-    // (where Moving night has several lights in view, all that glows on the ground at night goes on one layer: skyGlow)
-    skyGlow(ctx, ox, oy, z, v0, v1, SKY.mixed ? (g, a, b) => {
-      drawBiomeGlow(g, ox, oy, z);
-      if (S.tun) drawTunnelGlow(g, ox, oy, z, a, b);
-      nl(g, a, b);
-      drawStreetLights(g, ox, oy, z, a, b);
-      for (let p = 0; p < S.players.length && !R.terrOff; p++) borderGlow(g, ox, oy, z, a, b, p);
-    } : nl, nl);
-  } // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
+  if (!ug && typeof natureLight === 'function') natureLight(ctx, ox, oy, z, v0, v1); // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
-  drawRoadGlow(ctx, ox, oy, z, v0, v1); // (thin lines: never on skyGlow's half-size layer)
-  if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3); // (the track's power: its live rail, current, halo at night, trains' sparks)
-  if (!SKY.mixed && !ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
+  drawRoadGlow(ctx, ox, oy, z, v0, v1);
+  if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
+  if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
   if (R.void) ctx.restore();
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
@@ -10541,8 +10546,8 @@ function render(dtReal) {
     }
     ctx.stroke();
     // At dusk and night the border glows: a soft, wider line of light under the dashes.
-    // (With several lights in view, on skyGlow's layer: borderGlow.)
-    if (!SKY.mixed && TOD.active && TOD.state.lights > 0.01) {
+    if (SKY.mixed) borderGlow(ctx, ox, oy, z, v0, v1, p);
+    else if (TOD.active && TOD.state.lights > 0.01) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]);
       ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke();
       ctx.restore();
@@ -10552,7 +10557,8 @@ function render(dtReal) {
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   if (S.terr) drawTerrGround(ctx, ox, oy, z, v0, v1); // (Territories: js/territories-ui.js)
-  skyEach(ctx, ox, oy, z, v0, v1, () => { drawBridgeRigging(ctx, ox, oy, z, inView); drawViaducts(ctx, ox, oy, z); }, 4);
+  drawBridgeRigging(ctx, ox, oy, z, inView);
+  drawViaducts(ctx, ox, oy, z, v0, v1);
   drawMaglevShadows(ctx, ox, oy, z); // (the Maglev guideways' shadows, on the ground)
   drawCrossingGates(ctx, ox, oy, z, inView);
   drawRailSignals(ctx, ox, oy, z, inView);
@@ -10923,14 +10929,14 @@ function render(dtReal) {
   }
 
   skyBack();
-  skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
-  skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
+  if (S.rail) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
+  skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4, SKY.mixed ? maglevBox() : undefined); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
   drawFeeds(ctx, ox, oy, z, inView);
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
-  if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') skyEach(ctx, ox, oy, z, v0, v1, () => drawSpringSteam(ctx, ox, oy, z, v0, v1), 2);
+  if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
@@ -15056,6 +15062,16 @@ function drawMagPod(ctx, owner, gx, gy, z, ang, loaded, alpha) {
   ctx.restore();
 }
 
+/** Where on the map (tiles) drawMaglevs draws anything: skyEach's box, null for nowhere. */
+function maglevBox() {
+  if (typeof UI !== 'undefined' && UI.placeType === 'maglev') return undefined; // (a line being placed: anywhere)
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const at = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  for (const ln of magLinesToDraw()) for (const [x, y] of ln.edit ? ln.pts.concat(ln.edit.pts) : ln.pts) at(x, y);
+  for (const b of S.buildings) if (!b.dead && BDEFS[b.type].pylon) at(b.x + 0.5, b.y + 0.5);
+  return x1 < x0 ? null : { x0: x0 - 3, y0: y0 - 3, x1: x1 + 3, y1: y1 + 3 };
+}
+
 /**
  * The lines over the buildings: pylons (and fallen ones), the bands with their night glow, the pods running and
  * docked, a repair pod on its way out, and the band of a line going up; while a line is being placed, its preview
@@ -17451,6 +17467,7 @@ function drawFeeds(ctx, ox, oy, z, inView) {
   for (const b of S.buildings) {
     if (b.dead || !b.built || !inView(b.x + 0.5, b.y + 0.5, 2)) continue;
     const def = BDEFS[b.type];
+    skyAt(b.x + 0.5, b.y + 0.5); // (Moving night: in the light there)
     // A Rail Station's conveyors: to the factories round it (and their output back), and to a Command Base or Depot.
     if (def.station && !def.terminal) {
       for (const { c } of stationLinks(b)) {
@@ -17467,6 +17484,7 @@ function drawFeeds(ctx, ox, oy, z, inView) {
       drawFeedLink(ctx, ox, oy, z, b.x, b.y, l.c.x, l.c.y, l.goods, f && S.time - f.t < FEED_TIME ? f : null, false);
     }
   }
+  skyBack();
 }
 
 /**

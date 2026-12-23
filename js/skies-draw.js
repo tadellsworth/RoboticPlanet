@@ -10,9 +10,12 @@
  *   it), in the same two passes as ever (times a colour, plus a colour), and one more, soft light, for the low sun's colours
  *   where dusk or dawn is in view. Those colours run along the line itself: gold, fire, violet, then night, and behind it
  *   violet, rose and pale gold (each biome's own, DUSK_BIOMES).
- * - Each building, robot and lamp takes the light where it stands: skyAt(x, y), then skyBack().
- * - What draws its lights for the whole view at once (the roads' edges, the street lamps' pools, the glow of the ground) is
- *   drawn a strip at a time along the line, each at its own strength: skyEach.
+ * - Each building, robot and lamp takes the light where it stands: skyAt(x, y), then skyBack(). So does each small light on
+ *   the ground (a lamp's pool, a border's edge, a road's line, a star on the water): skyStateAt, skyWake.
+ * - The pictures of light that cover the whole map (the night glow map, the tunnels' veins) are laid on as strong as the
+ *   night is at each place: skyLit. Nothing that glows goes by way of a smaller layer: stretched, its thin lines blur.
+ * - The few things too long for one light (lava, rails, Viaducts, Maglev lines) are drawn a strip at a time along the line:
+ *   skyEach.
  *
  * Where the whole view has one light (most of the time, zoomed in) none of that is used: it is drawn as it always was.
  * The clock, the sounds and the music follow the middle of the view (todNow).
@@ -50,14 +53,16 @@ function skyStateAt(x, y) { return skyState(mnClock(x, y)); }
 /** Draw what stands at (x, y) in the light there, until the next skyAt or skyBack. */
 function skyAt(x, y) { if (SKY.mixed) skySet(skyState(mnClock(x, y))); }
 function skySet(st) { TOD.state = st; TOD.active = st.a !== 'day' || st.b !== 'day'; }
-/** How strongly what glows at night glows at (x, y): fxNight or duskWake there. For lights drawn one by one at full sharpness (skyGlow's layer is half the size). */
+/** How far night has come by the clock c: fxNight there, 0..1. */
+function skyNight(c) { return clamp(skyState(c).pools / 0.8, 0, 1); }
+/** How strongly what glows at night glows at (x, y): fxNight or duskWake there. For lights drawn one by one. */
 function skyWake(x, y) {
   const c = mnClock(x, y);
   return skyWakeAt(c, typeof DUSK_BIOMES === 'undefined' ? null : DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)))]);
 }
 /** The same by the clock c, on ground of the biome with the sunset B (DUSK_BIOMES). */
 function skyWakeAt(c, B) {
-  const n = clamp(skyState(c).pools / 0.8, 0, 1);
+  const n = skyNight(c);
   if (n >= 1 || !B || !B.wake) return n;
   const D = duskEnv(c);
   return D.dawn ? n : Math.max(n, B.wake * duskSmooth(0.25, 0.85, D.h) * Math.min(1, D.env * 1.4));
@@ -112,73 +117,124 @@ function skyClip(ctx, g, ox, oy, z) {
   ctx.clip();
   return [lo, hi];
 }
-/** Draw fn(v0, v1) (a view's corners, in tiles) in the light of each strip in view, clipped to it; once, as ever, where there is one light. */
-function skyEach(ctx, ox, oy, z, v0, v1, fn, q) {
+/**
+ * Draw fn(v0, v1) (a view's corners, in tiles) in the light of each strip in view, clipped to it; once, as ever, where there
+ * is one light. `box` ({ x0, y0, x1, y1 } in tiles: skyBox), if given, is where fn draws at all: only the strips across it
+ * are drawn, and where it lies in one light it is drawn once, uncut. (null: it draws nothing; its `cut`: nothing it draws
+ * reaches past it, so it is clipped to it, which spares a picture of the whole map most of its cost.)
+ */
+function skyEach(ctx, ox, oy, z, v0, v1, fn, q, box) {
   if (!SKY.mixed) { fn(v0, v1); return; }
-  for (const g of q ? skySegs(SKY.r0, SKY.r1, q) : SKY.segs) {
+  if (box === null) return;
+  let segs = q ? skySegs(SKY.r0, SKY.r1, q) : SKY.segs, x0 = v0.x, x1 = v1.x;
+  if (box) {
+    x0 = Math.max(x0, box.x0); x1 = Math.min(x1, box.x1);
+    if (x1 <= x0) return;
+    let r0 = Infinity, r1 = -Infinity;
+    for (const y of [box.y0, box.y1, clamp(S.H / 2, box.y0, box.y1)]) { r0 = Math.min(r0, mnRaw(x1, y)); r1 = Math.max(r1, mnRaw(x0, y)); }
+    segs = segs.filter((g) => g.r1 > r0 && g.r0 < r1);
+  }
+  ctx.save();
+  if (box && box.cut) { const X = Math.floor(ox + x0 * z), Y = Math.floor(oy + box.y0 * z); ctx.beginPath(); ctx.rect(X, Y, Math.ceil(ox + x1 * z) - X, Math.ceil(oy + box.y1 * z) - Y); ctx.clip(); }
+  if (box && segs.length === 1) { skySet(segs[0].st); fn({ x: x0, y: v0.y }, { x: x1, y: v1.y }); }
+  else for (const g of segs) {
     ctx.save();
-    const X = skyClip(ctx, g, ox, oy, z), a = Math.max(v0.x, X[0] - 1), b = Math.min(v1.x, X[1] + 1);
+    const X = skyClip(ctx, g, ox, oy, z), a = Math.max(x0, X[0] - 1), b = Math.min(x1, X[1] + 1);
     if (b > a) { skySet(g.st); fn({ x: a, y: v0.y }, { x: b, y: v1.y }); }
     ctx.restore();
   }
+  ctx.restore();
   skyBack();
+}
+/** The part of the view (v0..v1, tiles) with a tile in it that has(t) is true of, `pad` tiles more all round: skyEach's box, or null where there is none. */
+function skyBox(v0, v1, pad, has) {
+  const W = S.W, i0 = Math.max(0, Math.floor(v0.x) - pad), i1 = Math.min(W - 1, Math.ceil(v1.x) + pad), j0 = Math.max(0, Math.floor(v0.y) - pad), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + pad);
+  let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (has(j * W + i)) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; y1 = j; }
+  return x1 < 0 ? null : { x0: x0 - pad, y0: y0 - pad, x1: x1 + 1 + pad, y1: y1 + 1 + pad };
 }
 
 /**
- * Lights that only add to what is under them (fn draws with 'lighter'), over the whole view at once: drawn as at full night
- * on a layer of half the screen's size, dimmed by the picture of the night (G.lit), and added. One layer costs what two
- * strips do, however many lights are in view. `day`, if given, draws what belongs to the light part of the view (its sun).
+ * Draw fn(g, k, x0, x1), a picture that only adds light ('lighter'), as bright as picture P of the light (skyPictures: its
+ * alpha) says at each place: k its strength, x0 and x1 (tiles) how much of the map across. Where the light is one over the
+ * whole height of the view (full night, the long evening) it goes straight on the screen; where it changes, a few tiles
+ * either side, it is drawn at full strength on a layer, dimmed by P, and added, only near the tiles has(t) is true of (where
+ * that is given). The layer is as sharp as the screen; or, where fn draws no more than a picture of the whole map (`map`:
+ * { c, px its pixels a tile, a its strength }) with fewer pixels than the screen, it has the picture's own, stretched over the
+ * screen as the picture is. So it blurs nothing, and costs one pass over the view and a little for the change.
  */
-function skyGlow(ctx, ox, oy, z, v0, v1, fn, day) {
-  const G = SKY.pic;
-  if (!SKY.mixed || !G) { fn(ctx, v0, v1); return; }
-  if (day) {
-    let run = null; const runs = [];
-    for (const g of SKY.segs) { if (g.st.lights > 0.05) { run = null; continue; } if (run) { run.r1 = g.r1; if (g.st.a === 'day' && g.st.b === 'day') run.st = g.st; } else runs.push(run = { r0: g.r0, r1: g.r1, st: g.st }); }
-    for (const g of runs) { ctx.save(); const X = skyClip(ctx, g, ox, oy, z), a = Math.max(v0.x, X[0] - 1), b = Math.min(v1.x, X[1] + 1); if (b > a) { skySet(g.st); day(ctx, { x: a, y: v0.y }, { x: b, y: v1.y }); } ctx.restore(); }
-  }
-  if (G.n1 >= 0 && SKY.pools > 0.01) {
-    let K = SKY.glow; const w = Math.ceil(R.w / 2), h = Math.ceil(R.h / 2);
-    if (!K) { const c = document.createElement('canvas'); K = SKY.glow = { c, x: c.getContext('2d') }; }
-    if (K.c.width !== w || K.c.height !== h) { K.c.width = w; K.c.height = h; }
-    const g = K.x, px0 = clamp((G.n0 - 1) * G.q, 0, R.w), px1 = clamp((G.n1 + 0.5) * G.q, 0, R.w);
-    if (px1 > px0) {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
-      g.save(); g.setTransform(0.5, 0, 0, 0.5, 0, 0); g.beginPath(); g.rect(px0, 0, px1 - px0, R.h); g.clip();
-      skySet(skyState(600)); fn(g, { x: Math.max(v0.x, (px0 - ox) / z), y: v0.y }, { x: Math.min(v1.x, (px1 - ox) / z), y: v1.y });
-      g.restore();
-      g.setTransform(0.5, 0, 0, 0.5, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'destination-in';
-      g.drawImage(G.lit.c, 1, 1, R.w / G.q, R.h / G.q, 0, 0, R.w, R.h);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(K.c, px0 / 2, 0, (px1 - px0) / 2, h, px0, 0, px1 - px0, h * 2);
-      ctx.restore();
+function skyLit(ctx, ox, oy, z, P, fn, has, map) {
+  const G = SKY.pic, d = R.dpr || 1, own = !!map && map.px < z * d, px = own ? map.px : z * d, s = px / z; // (s: the layer's pixels a css px)
+  if (!SKY.mixed || !G || P.x1 < 0) return;
+  const B = 64, bh = Math.ceil(R.h / B), pad = z * 0.25;
+  for (const [x0, x1, i] of skyRuns(G, [P], P.x0, P.x1)) {
+    const a = (x0 - ox) / z, b = (x1 - ox) / z;
+    if (i >= 0) {
+      const k = P.u[i] >>> 24; // (its alpha)
+      if (k) { ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, R.h); ctx.clip(); fn(ctx, k / 255, a, b); ctx.restore(); }
+      continue;
     }
+    // The blocks of it, B css px each, with anything in them (M), and the part of the screen they cover (l, t, r, e).
+    const bw = Math.ceil((x1 - x0) / B), M = new Uint8Array(bw * bh);
+    let l = x1, t = R.h, r = x0, e = 0;
+    if (has) {
+      const i0 = Math.max(0, Math.floor(a) - 1), i1 = Math.min(S.W - 1, Math.floor(b) + 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), j1 = Math.min(S.H - 1, Math.floor((R.h - oy) / z) + 1);
+      for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) if (has(j * S.W + q)) markBlocks(M, bw, bh, B, ox + q * z - x0, oy + j * z, ox + (q + 1) * z - x0, oy + (j + 1) * z, pad);
+    } else M.fill(1);
+    for (let j = 0; j < bh; j++) for (let q = 0; q < bw; q++) if (M[j * bw + q]) { l = Math.min(l, x0 + q * B); r = Math.max(r, x0 + (q + 1) * B); t = Math.min(t, j * B); e = Math.max(e, (j + 1) * B); }
+    if (r <= l) continue;
+    r = Math.min(r, x1); e = Math.min(e, R.h);
+    // (the layer's corner and size, in its own pixels: whole ones of the picture, and two more all round for the smoothing)
+    const X = own ? Math.floor(((l - ox) / z) * px) - 2 : Math.floor(l * d), Y = own ? Math.floor(((t - oy) / z) * px) - 2 : Math.floor(t * d);
+    const w = own ? Math.ceil(((r - ox) / z) * px) + 2 - X : Math.ceil(r * d) - X, h = own ? Math.ceil(((e - oy) / z) * px) + 2 - Y : Math.ceil(e * d) - Y;
+    const lx = (own ? -ox * s : 0) - X, ly = (own ? -oy * s : 0) - Y; // (where the screen's corner is on it)
+    let K = SKY.glow;
+    if (!K) { const c = document.createElement('canvas'); c.width = c.height = 0; K = SKY.glow = { c, x: c.getContext('2d') }; }
+    if (K.c.width < w || K.c.height < h) { K.c.width = Math.max(K.c.width, Math.ceil(w / 128) * 128); K.c.height = Math.max(K.c.height, Math.ceil(h / 64) * 64); }
+    const g = K.x, q = G.q;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.clearRect(0, 0, w, h);
+    if (own) { // (its own pixels as they are; those past the map's edge stay clear)
+      const u = Math.max(0, X), v = Math.max(0, Y), W = Math.min(map.c.width, X + w) - u, H = Math.min(map.c.height, Y + h) - v;
+      g.imageSmoothingEnabled = false;
+      if (W > 0 && H > 0) g.drawImage(map.c, u, v, W, H, u - X, v - Y, W, H);
+    }
+    g.setTransform(s, 0, 0, s, lx, ly);
+    if (!own) { g.save(); fn(g, 1, a, b); g.restore(); }
+    g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'destination-in';
+    g.drawImage(P.c, 0.5, 0.5, G.cols - 1, G.rows - 1, -q / 2, -q / 2, (G.cols - 1) * q, (G.rows - 1) * q); // (cell (i, j)'s middle is at ((i - 0.5) q, (j - 0.5) q))
+    g.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = own ? map.a : 1; ctx.imageSmoothingEnabled = own;
+    ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, R.h); ctx.clip();
+    blitMarked(ctx, () => ctx.drawImage(K.c, 0, 0, w, h, -lx / s, -ly / s, w / s, h / s), M, bw, bh, (i0, j0, i1, j1) => [x0 + i0 * B, j0 * B, Math.min(x1, x0 + i1 * B), Math.min(R.h, j1 * B)]);
+    ctx.restore();
   }
-  skyBack();
 }
-
-/** What the glow of the ground here has over skyGlow's as the light fades, a strip at a time: the Bloom wakes before the night (duskWake). */
-function skyWakeGlow(ctx, ox, oy, z) {
-  if (!R.glowMap || !SKY.dusk || typeof DUSK_BIOMES === 'undefined') return;
-  const c = viewToWorld(R.w / 2, R.h / 2), B = DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(c.x), 0, S.W - 1), clamp(Math.floor(c.y), 0, S.H - 1)))];
-  if (!B || !B.wake) return;
-  for (const g of SKY.segs) {
-    const more = skyWakeAt(g.c, B) - clamp(g.st.pools / TOD_TIMES.night.pools, 0, 1);
-    if (more < 0.02) continue;
-    ctx.save(); skyClip(ctx, g, ox, oy, z); drawBiomeGlow(ctx, ox, oy, z, more); ctx.restore();
-  }
+/** The glow of the ground (R.glowMap) where several lights are in view: as strong as the night is there, or as the ground wakes before it (skyWakeAt: the Bloom). */
+function skyGlowMap(ctx, ox, oy, z) {
+  const M = R.glowMap;
+  if (M && SKY.pic) skyLit(ctx, ox, oy, z, SKY.pic.glow, (g, k, a, b) => drawBiomeGlow(g, ox, oy, z, k, a, b), M.occ && ((t) => M.occ[t]), { c: plantGlowSharp(z) ? M.g : M.c, px: GLOW_PX, a: 0.8 + 0.2 * Math.sin(S.time * 0.9) });
+}
+/** Dim what is drawn on g (a layer over the view, w x h, k of its size) by how dark each place is. */
+function skyDim(g, w, h, k) {
+  const G = SKY.pic;
+  if (!G || G.lit.x1 < 0) return;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'destination-in';
+  g.drawImage(G.lit.c, 1, 1, w / k / G.q, h / k / G.q, 0, 0, w, h);
+  g.restore();
 }
 
 /* ------------------------------------------------------------------ the ground */
 
 const SKY_LUT = 720; // (a colour for every second of the day)
-/** The colours of the ground by the clock in biome b: times (0..255), plus (0..255), soft light (0..255, 127.5 changes nothing) and how much of a dusk it is. */
+/** The colours of the ground by the clock in biome b: times (0..255), plus (0..255), soft light (0..255, 127.5 changes nothing; `much`, the most it is off it), and how far night has come and how strongly the ground glows (0..1). */
 function skyLut(b) {
   const e = S.ecl && typeof eclDepth === 'function' ? Math.round(eclDepth() * ECLIPSE.dark * 20) : 0, key = b + '|' + e;
   let L = SKY.luts.get(key);
   if (L) return L;
   const n = SKY_LUT, B = DUSK_BIOMES[b] || DUSK_BIOMES.desert, airless = !!B.terminator;
-  L = { mul: new Float32Array(n * 3), add: new Float32Array(n * 3), soft: new Float32Array(n * 3).fill(127.5), env: new Float32Array(n), night: new Float32Array(n) };
+  L = { mul: new Float32Array(n * 3), add: new Float32Array(n * 3), soft: new Float32Array(n * 3).fill(127.5), much: new Float32Array(n), night: new Float32Array(n), glow: new Float32Array(n) };
   for (let i = 0; i < n; i++) {
     const c = ((i + 0.5) * TOD_LEN) / n, st = skyState(c), D = duskEnv(c);
     let m = st.mul, a = st.add;
@@ -187,14 +243,13 @@ function skyLut(b) {
       m = [0, 1, 2].map((q) => 1 + (N.mul[q] - 1) * k); a = N.add.map((v) => v * k);
     }
     for (let q = 0; q < 3; q++) { L.mul[i * 3 + q] = clamp(m[q], 0, 1) * 255; L.add[i * 3 + q] = clamp(a[q], 0, 1) * 255; }
-    L.night[i] = st.pools / TOD_TIMES.night.pools;
+    L.night[i] = st.pools / TOD_TIMES.night.pools; L.glow[i] = skyWakeAt(c, B);
     if (airless || D.env < 0.004) continue;
     // The low sun's colours: the light itself while it is golden, the sky's as it reddens, the long shade as it goes.
     const P = duskStops(D.dawn ? B.dawn || DUSK_DAWN : B.dusk, D.h), late = D.dawn ? 1 - D.h : D.h;
     const warm = duskMixRgb(duskDeep(P.sun).map((v) => Math.min(255, v * 1.12)), duskDeep(P.tint), 0.3 + 0.4 * late), s = duskMixRgb(warm, P.shade, 0.75 * duskSmooth(0.62, 1, late));
     const k = Math.min(1, D.env * (D.dawn ? 1.15 : 0.9) * (B.k || 1));
-    for (let q = 0; q < 3; q++) L.soft[i * 3 + q] = 127.5 + (s[q] - 127.5) * k;
-    L.env[i] = D.env;
+    for (let q = 0; q < 3; q++) { const v = (s[q] - 127.5) * k; L.soft[i * 3 + q] = 127.5 + v; L.much[i] = Math.max(L.much[i], Math.abs(v)); }
   }
   if (SKY.luts.size > 40) SKY.luts.clear();
   SKY.luts.set(key, L);
@@ -203,74 +258,104 @@ function skyLut(b) {
 /** Does the map have more than one biome (its dusk is then each place's own)? */
 function skyBiomes() { return !!R.world || !!R.secondRegion || !!(S.regions && S.regions.length > 1) || !!S.bioT; }
 
-/** The three small pictures of the light over the view, made once a frame: { cols, rows, q, mul, add, soft, x0, x1 (columns not in plain day), d0, d1 (columns with a dusk) }. */
+const SKY_PICS = ['mul', 'add', 'soft', 'lit', 'glow'];
+/**
+ * The small pictures of the light over the view, made once a frame: { cols, rows, q (px a cell), and each picture: { c its
+ * canvas, d its pixels, u the same as whole numbers, x0, x1 its columns with anything to draw } }: `mul` and `add` the
+ * grade of the ground, `soft` the low sun's colours (x2, x3: the columns where they are strong), and as alpha `lit`, how far night has
+ * come, and `glow`, how strongly the ground glows (skyWakeAt). k: the clock of each cell (SKY_LUT).
+ */
 function skyPictures(ox, oy, z, sky) {
   const q = clamp(z * 0.5, SKY.cell, 20), cols = Math.ceil(R.w / q) + 2, rows = Math.ceil(R.h / q) + 2;
   let G = SKY.g;
   if (!G || G.cols !== cols || G.rows !== rows) {
-    const mk = () => { const c = document.createElement('canvas'); c.width = cols; c.height = rows; const x = c.getContext('2d'); return { c, x, d: x.createImageData(cols, rows) }; };
-    if (G) for (const k of ['mul', 'add', 'soft', 'lit']) G[k].c.width = 0;
-    G = SKY.g = { cols, rows, mul: mk(), add: mk(), soft: mk(), lit: mk() };
-    for (const k of ['mul', 'add', 'soft', 'lit']) G[k].d.data.fill(255);
+    if (G) for (const k of SKY_PICS) G[k].c.width = 0;
+    G = SKY.g = { cols, rows, k: new Int16Array(cols * rows) };
+    for (const k of SKY_PICS) { const c = document.createElement('canvas'); c.width = cols; c.height = rows; const x = c.getContext('2d'), d = x.createImageData(cols, rows); d.data.fill(255); G[k] = { c, x, d, u: new Uint32Array(d.data.buffer) }; }
   }
   G.q = q;
-  const M = G.mul.d.data, A = G.add.d.data, D = G.soft.d.data, N = G.lit.d.data, many = skyBiomes(), main = skyLut(R.biome || 'desert'), p = S.mn.p, bow = MOVING_NIGHT.bow * S.H;
-  let x0 = cols, x1 = -1, d0 = cols, d1 = -1, n0 = cols, n1 = -1;
+  const M = G.mul.d.data, A = G.add.d.data, D = G.soft.d.data, N = G.lit.d.data, H = G.glow.d.data, many = skyBiomes(), main = skyLut(R.biome || 'desert'), p = S.mn.p, bow = MOVING_NIGHT.bow * S.H;
+  let x0 = cols, x1 = -1, d0 = cols, d1 = -1, e0 = cols, e1 = -1, n0 = cols, n1 = -1, h0 = cols, h1 = -1;
   for (let j = 0; j < rows; j++) {
     const wy = ((j - 0.5) * q - oy) / z, v = (wy / S.H) * 2 - 1, base = S.time + S.mn.o - (S.W + bow * v * v) * p, tj = Math.floor(wy);
     for (let i = 0; i < cols; i++) {
       const wx = ((i - 0.5) * q - ox) / z, c = dayClock(base + wx * p), k = Math.min(SKY_LUT - 1, Math.floor((c * SKY_LUT) / TOD_LEN)), o = (j * cols + i) * 4;
       let L = main;
       if (many) { const ti = Math.floor(wx); if (ti >= 0 && tj >= 0 && ti < S.W && tj < S.H) L = skyLut(renderBiomeAt(tj * S.W + ti)); }
-      const n = L.night[k], s = sky ? sky.a * n : 0, r = 1 - s;
+      G.k[j * cols + i] = k;
+      const n = L.night[k], s = sky ? sky.a * n : 0, r = 1 - s, g = L.glow[k];
       N[o + 3] = n * 255; if (n > 0.01) { if (i < n0) n0 = i; if (i > n1) n1 = i; }
+      H[o + 3] = g * 255; if (g > 0.01) { if (i < h0) h0 = i; if (i > h1) h1 = i; }
       M[o] = L.mul[k * 3] * r; M[o + 1] = L.mul[k * 3 + 1] * r; M[o + 2] = L.mul[k * 3 + 2] * r;
       if (sky) { A[o] = L.add[k * 3] * r + sky.rgb[0] * 255 * s; A[o + 1] = L.add[k * 3 + 1] * r + sky.rgb[1] * 255 * s; A[o + 2] = L.add[k * 3 + 2] * r + sky.rgb[2] * 255 * s; }
       else { A[o] = L.add[k * 3]; A[o + 1] = L.add[k * 3 + 1]; A[o + 2] = L.add[k * 3 + 2]; }
       if (M[o] + M[o + 1] + M[o + 2] < 762 || A[o + 2] > 0) { if (i < x0) x0 = i; if (i > x1) x1 = i; }
       D[o] = L.soft[k * 3]; D[o + 1] = L.soft[k * 3 + 1]; D[o + 2] = L.soft[k * 3 + 2];
-      if (L.env[k] > 0.004) { if (i < d0) d0 = i; if (i > d1) d1 = i; }
+      if (L.much[k] > 1.5) { if (i < d0) d0 = i; if (i > d1) d1 = i; if (L.much[k] > 4) { if (i < e0) e0 = i; if (i > e1) e1 = i; } }
     }
   }
-  G.x0 = x0; G.x1 = x1; G.d0 = d0; G.d1 = d1; G.n0 = n0; G.n1 = n1;
-  if (x1 >= 0) { G.mul.x.putImageData(G.mul.d, 0, 0); G.add.x.putImageData(G.add.d, 0, 0); }
-  if (d1 >= 0) G.soft.x.putImageData(G.soft.d, 0, 0);
-  if (n1 >= 0) G.lit.x.putImageData(G.lit.d, 0, 0);
+  const put = (P, a, b) => { P.x0 = a; P.x1 = b; if (b >= 0) P.x.putImageData(P.d, 0, 0); };
+  put(G.mul, x0, x1); put(G.add, x0, x1); put(G.soft, d0, d1); put(G.lit, n0, n1); put(G.glow, h0, h1);
+  G.soft.x2 = e0; G.soft.x3 = e1;
   return G;
 }
-/** Lay picture P (of G) over the screen between its columns a and b, in ctx's blend. */
-function skyLay(ctx, G, P, a, b) {
-  a = Math.max(0, a - 1); b = Math.min(G.cols - 1, b + 1);
-  if (b <= a) return;
-  // (cell (i, j)'s middle is at ((i - 0.5) q, (j - 0.5) q); cut half a cell in from each side, so nothing is read past the picture's edge)
-  const x0 = Math.max(0, a * G.q - G.q * (a ? 0.5 : 0)), x1 = Math.min(R.w, (b - 0.5) * G.q), q = G.q;
-  if (x1 <= x0) return;
-  ctx.drawImage(P.c, x0 / q + 1, 1, (x1 - x0) / q, R.h / q, x0, 0, x1 - x0, R.h);
+/**
+ * Pictures Ps of G between their columns a and b (and the one either side) as runs across the screen, [x0, x1, i] in css px on whole pixels of
+ * the screen: i is a column with the run's one colour, where it is the same from top to bottom and side to side, or -1 where it changes.
+ */
+function skyRuns(G, Ps, a, b) {
+  const w = G.cols, h = G.rows, d = R.dpr || 1, out = [];
+  a = Math.max(0, a - 1); b = Math.min(w - 1, b + 1);
+  const flat = (i) => { for (const P of Ps) for (let o = i + w, v = P.u[i]; o < w * h; o += w) if (P.u[o] !== v) return false; return true; };
+  const like = (i, k) => { for (const P of Ps) if (P.u[i] !== P.u[k]) return false; return true; };
+  const px = (i) => Math.round(clamp((i - 0.5) * G.q, 0, R.w) * d) / d; // (a cell's middle)
+  // (a flat run from the middle of its first column to the middle of its last; under three cells it is not worth its own)
+  let from = a;
+  for (let i = a; i < b;) {
+    let e = i;
+    if (flat(i)) while (e < b && like(i, e + 1) && flat(e + 1)) e++;
+    if (e - i >= 3) { if (px(i) > px(from)) out.push([px(from), px(i), -1]); if (px(e) > px(i)) out.push([px(i), px(e), i]); from = e; }
+    i = Math.max(e, i + 1);
+  }
+  if (px(b) > px(from)) out.push([px(from), px(b), -1]);
+  return out;
 }
+/** Lay picture P (of G) over the screen from x0 to x1 (css px), in ctx's blend. (Cell (i, j)'s middle is at ((i - 0.5) q, (j - 0.5) q).) */
+function skyLay(ctx, G, P, x0, x1) {
+  const q = G.q;
+  if (x1 > x0) ctx.drawImage(P.c, x0 / q + 1, 1, (x1 - x0) / q, R.h / q, x0, 0, x1 - x0, R.h);
+}
+/** The same between its columns a and b. */
+function skyLayCols(ctx, G, P, a, b) { skyLay(ctx, G, P, clamp((a - 1.5) * G.q, 0, R.w), clamp((b + 0.5) * G.q, 0, R.w)); }
 /** Grade the ground drawn so far, each place for its own time of day (in todGradeGround's place). */
 function skyGround(ctx, ox, oy, z) {
   let sky = null;
   if (SKY.pools > 0.01) { // (the night sky's light, at full night: natSkyFlat reads the light in view)
     skySet(skyState(600)); sky = typeof natSkyFlat === 'function' ? natSkyFlat(ox, oy, z) : null; skyBack2();
   }
-  const G = SKY.pic = skyPictures(ox, oy, z, sky);
+  const G = SKY.pic = skyPictures(ox, oy, z, sky), M = G.mul, A = G.add;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
-  if (G.x1 >= 0) {
-    ctx.globalCompositeOperation = 'multiply'; skyLay(ctx, G, G.mul, G.x0, G.x1);
-    ctx.globalCompositeOperation = 'lighter'; skyLay(ctx, G, G.add, G.x0, G.x1);
+  // (where the light is one over the whole height of the view, full night or the long evening, as plain colours: a third of the cost)
+  if (M.x1 >= 0) for (const [x0, x1, i] of skyRuns(G, [M, A], M.x0, M.x1)) {
+    const flat = i >= 0, rgb = (P) => `rgb(${P.d.data[i * 4]},${P.d.data[i * 4 + 1]},${P.d.data[i * 4 + 2]})`;
+    ctx.globalCompositeOperation = 'multiply';
+    if (flat) { ctx.fillStyle = rgb(M); ctx.fillRect(x0, 0, x1 - x0, R.h); } else skyLay(ctx, G, M, x0, x1);
+    if (flat && !(A.u[i] & 0xffffff)) continue;
+    ctx.globalCompositeOperation = 'lighter';
+    if (flat) { ctx.fillStyle = rgb(A); ctx.fillRect(x0, 0, x1 - x0, R.h); } else skyLay(ctx, G, A, x0, x1);
   }
-  if (G.d1 >= 0) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5 + 0.5 * duskSmooth(10, 28, z); skyLay(ctx, G, G.soft, G.d0, G.d1); }
+  if (G.soft.x1 >= 0) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5 + 0.5 * duskSmooth(10, 28, z); skyLayCols(ctx, G, G.soft, G.soft.x0, G.soft.x1); }
   ctx.restore();
 }
 function skyBack2() { TOD.state = SKY.st; TOD.active = SKY.active; }
 /** The low sun's colours over what stands on the ground too, fainter (in duskSky's place). */
 function skyOver(ctx, z) {
   const G = SKY.pic;
-  if (!G || G.d1 < 0) return;
+  if (!G || G.soft.x3 < 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.34 * (1 - 0.55 * duskSmooth(36, 80, z));
-  skyLay(ctx, G, G.soft, G.d0, G.d1);
+  skyLayCols(ctx, G, G.soft, G.soft.x2, G.soft.x3);
   ctx.restore();
 }
 
@@ -555,14 +640,37 @@ function updateStormCard() {
 
 /* ------------------------------------------------------------------ the guns in the dark, and the panels */
 
-/** The long shadows (duskCastShadows), a strip at a time, each as strong as the low sun there. */
-function skyCast(ctx, ox, oy, z, D, blit) {
-  const a = ctx.globalAlpha / Math.max(0.03, D.env);
-  for (const g of skySegs(SKY.r0, SKY.r1, 4)) {
-    const e = duskEnv(skyClock((g.r0 + g.r1) / 2));
-    if (e.env < 0.03 || e.dawn !== D.dawn) continue;
-    ctx.save(); skyClip(ctx, g, ox, oy, z); ctx.globalAlpha = Math.min(0.42, a * e.env); blit(); ctx.restore();
-  }
+/**
+ * The long shadows (duskCastShadows), each place's as strong as the low sun there: their layer (L, a third of the screen's size,
+ * lying at (sx, sy)) dimmed by a small picture of that and laid over the screen at once by blit(layer, strength).
+ */
+function skyCast(ctx, D, L, sx, sy, blit) {
+  const G = SKY.pic, a = ctx.globalAlpha / Math.max(0.03, D.env);
+  if (!G) return;
+  let E = SKY.env;
+  if (!E) { E = SKY.env = { up: new Float32Array(SKY_LUT), down: new Float32Array(SKY_LUT) }; for (let i = 0; i < SKY_LUT; i++) { const e = duskEnv(((i + 0.5) * TOD_LEN) / SKY_LUT); if (e.env >= 0.02) (e.dawn ? E.up : E.down)[i] = e.env; } }
+  let K = SKY.cast;
+  if (!K) { const mk = () => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d') }; }; K = SKY.cast = { p: mk(), l: mk() }; }
+  const w = G.cols, h = G.rows, env = D.dawn ? E.up : E.down;
+  if (K.p.c.width !== w || K.p.c.height !== h || !K.d) { K.p.c.width = w; K.p.c.height = h; K.d = K.p.x.createImageData(w, h); }
+  let x0 = w, x1 = -1;
+  for (let o = 0; o < w * h; o++) { const e = env[G.k[o]]; K.d.data[o * 4 + 3] = Math.min(1, (a * e) / 0.42) * 255; if (e > 0) { const i = o % w; if (i < x0) x0 = i; if (i > x1) x1 = i; } }
+  if (x1 < 0) return;
+  K.p.x.putImageData(K.d, 0, 0);
+  if (K.l.c.width !== L.width || K.l.c.height !== L.height) { K.l.c.width = L.width; K.l.c.height = L.height; }
+  // (only the part on the screen, and half a cell round it for the smoothing)
+  const g = K.l.x, q = G.q, l = clamp((x0 - 1.5) * q, -q / 2, R.w + q / 2), r = clamp((x1 + 0.5) * q, -q / 2, R.w + q / 2), t = -q / 2, b = R.h + q / 2;
+  const X = Math.floor((l - sx) / 3), Y = Math.floor((t - sy) / 3), W = Math.ceil((r - sx) / 3) - X, H = Math.ceil((b - sy) / 3) - Y;
+  g.save();
+  g.beginPath(); g.rect(X, Y, W, H); g.clip();
+  g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = false; g.drawImage(L, X, Y, W, H, X, Y, W, H);
+  g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.setTransform(1 / 3, 0, 0, 1 / 3, -sx / 3, -sy / 3);
+  g.drawImage(K.p.c, 0.5, 0.5, w - 1, h - 1, -q / 2, -q / 2, (w - 1) * q, (h - 1) * q);
+  g.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(Math.max(0, l), 0, Math.min(R.w, r) - Math.max(0, l), R.h); ctx.clip();
+  ctx.globalAlpha = 0.42; blit(K.l.c);
+  ctx.restore();
 }
 /** Round a gun at (x, y) with reach r, on its circle: the ground it can't see to in the dark (its last tile, unlit), shaded blue with a dashed edge. */
 function skyReach(ctx, cx, cy, x, y, r, z) {

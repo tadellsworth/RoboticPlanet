@@ -576,8 +576,28 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
 
 **Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
 built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
-one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories,
-planetary events, Moving night and Local storms; pressed again it puts back what was there. Contingency is untouched.
+one. **Global War** is a choice under Mode in Custom Game (`data-v="gwar"` in `#m-mode`; the owner, Dec 23 2026; a button of its own before). Inside it is
+still Versus: `gwarOn()` is Versus on Ithaca I, so nothing else needs to know of a fourth mode. Picking it (`gwarEnter`) sets Territories,
+planetary events, Moving night and Local storms (`GWAR`), hides Map type, Biome, Size and Players, and keeps what was set (`UI.menu.gwarBack`); another
+mode puts that back (`gwarLeave`) and keeps the war's own settings for the next time (`gwarSet`). Both are remembered on the device. Contingency is untouched.
+- **Landing sites** (`WORLD_STARTS`, `settings.landing`; the owner, Dec 23 2026: "so it isnt the same every time"): six pairs of homes to pick from by name on a
+  map (`#m-start`), and which end is yours, or Random, the default: one of the six and either end, with a new planet number for each game. Three are far apart by sea or
+  by the isthmus, three on one continent. `landing` is the pair's place in the list, counted from 1, less than 0 with colony 0 at its second end; it is drawn once by whoever
+  starts the game (`gwarLanding`; in multiplayer the host, `mpMenuSettings(true)`) and is in the game's settings, so guests, saves, replays and Rematch have the same.
+  A game without it (a save, a replay or a room from before) has the seed's own pair as ever (`worldPairs`, below), and so does any code calling `newGame` without one.
+  Observer draws one each game. A site's tile may be written out where `worldBase`'s own choice left one side better off.
+  `node tools/world-starts.js [planets]` measures them: building land and fields within 30 tiles on foot, steps to the first masts, how far the enemy is, when it is dark.
+  Averages of 6 planets (land; steps to the first three masts; first night, minutes):
+  | Pair | One end | The other | Apart on foot |
+  | --- | --- | --- | --- |
+  | 1 The Long Sea | Ironbluff 1136; 20 26 31; 5.1 | the Terraces 1275; 19 23 35; 8.3 | by sea |
+  | 2 Corner to corner | Goldleaf 1376; 9 20 24; 3.6 | Ringfall Basin 1429; 16 21 30; 8.3 | by sea |
+  | 3 The neck of land | Tallpine 1428; 14 22 26; 8.3 | the Delta 1204; 18 20 21; 6.7 | 74 |
+  | 4 The middle ground | Ledger Post 1312; 21 25 40; 7.2 | the Delta 1184; 18 21 22; 8.3 | 53 |
+  | 5 Ash and steam | Cinder Rift 1052; 23 30 32; 8.3 | the Terraces 1252; 19 24 39; 6.4 | 69 |
+  | 6 Rust and ember | Ironbluff 1288; 20 24 27; 8.3 | Goldleaf 1329; 11 21 25; 8.3 | 47 |
+- **Nobody lands in the dark:** with a pair picked (or drawn) the last of the two bases has its first night at the usual 8.25 minutes and the other's comes before it
+  (`mnStart` in js/skies.js); without one, one base could land in the night.
 - **Made from the atlas, nothing placed by hand.** `tools/atlas/world_table.py` reads the planet's data (`tools/atlas/data/`: each spot's
   territory and height, the rivers, the landmarks) and writes `PLANET_SHAPE`, the block at the top of js/worldmap.js: 25 of the 28 territories (not
   the Hollow, nor Argos's two), cut open down the Long Sea, the ice trimmed to 6 rows or so, columns of open sea drawn narrower, at least 10
@@ -599,7 +619,7 @@ planetary events, Moving night and Local storms; pressed again it puts back what
 - **Hauling over a whole planet** (`dispatch`): a Hauler or truck is only thought of for goods on ground it can reach (`S.zone`), and of the rest the
   `HAUL_LOOK` (4) nearest ones have their way looked for. Before, two Haulers left on a far shore had their island searched for a way to
   every building at home, 34 searches every pass: a tenth of a second.
-- **Homes** (`worldPairs`): of all pairs of territories on different continents with a sea between, the six most even: how many
+- **Homes without a pair picked** (`worldPairs`): of all pairs of territories on different continents with a sea between, the six most even: how many
   territories are nearer to one than to the other, how many each has on its own continent (`PLANET.home.grow`, 7, at least; the west has 10, the east 8), how far the first three and the first seven are, how far the coast and
   the middle ground. The seed picks a pair and who gets which end. Both have the same starting fields, turned to lie on land, on a level
   terrace; `worldEven` then sees that within 30 tiles neither has under 80% of the other's of anything.
@@ -614,8 +634,8 @@ planetary events, Moving night and Local storms; pressed again it puts back what
 - **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
 - **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
   edge the west coast is drawn (faded, out of reach).
-- Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves) and
-  `node tools/world-map-e2e.js [outDir]` (the button and the first minutes in a browser).
+- Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves, the landing sites),
+  `node tools/world-starts.js` (how even those are) and `node tools/world-map-e2e.js [outDir]` (the setup screen and the first minutes in a browser).
 
 **High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
 Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
@@ -7469,10 +7489,13 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`). What glows on the ground at night (the roads' soft light, street lamps, borders, tunnels, water, the glow map) is
-  drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
-  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings, the roads' kerb lines in `drawRoadGlow`) is drawn one by one, as bright as the
-  night is there (`skyWake`, `skyStateAt`: use them for any new glow with a thin line in it); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
+  over the view (`skyGround`; as plain colours where the light is one over the whole height of the view: `skyRuns`). What glows on the
+  ground at night goes straight on the screen, never by way of a smaller layer stretched over it, which blurs thin lines and small lamps: each thing
+  by itself as bright as the night is there (`skyWake`, `skyStateAt`: ore, plants, the Stalks' rings, the roads' kerb lines, street lamps,
+  borders, the light on the water; use them for any new glow), and the pictures of the whole map (the night glow map, the tunnels' veins) by
+  `skyLit`, which needs a layer, as sharp as the screen, only for the few tiles where the light changes. The long shadows are dimmed the same
+  way on their own layer (`skyCast`). Lava, rails, Viaducts and Maglev lines go a strip at a time along the line (`skyEach`: dear, so few
+  strips, and given a box only those across it). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
   When night reaches your base is the clock's second line (`nightLine`).

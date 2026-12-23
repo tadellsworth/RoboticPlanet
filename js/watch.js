@@ -333,6 +333,7 @@ function watchStart(setup) {
     nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), supply: watchVictory(setup) === 'territories', events: !!setup.events, movingNight: watchSkies(setup) && !!setup.moving, localStorms: watchSkies(setup) && !!setup.storms, caves: setup.caves !== 0, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
     murmur: murmurLevelOk(setup.murmur) ? setup.murmur : 'active', // (the setup screen's The Murmur)
     scars: scarsPref(), // (War scars: the Settings menu's)
+    landing: SHAPE_PRESETS[shape].world ? (1 + Math.floor(Math.random() * WORLD_STARTS.length)) * (Math.random() < 0.5 ? 1 : -1) : undefined, // (Ithaca I: one of its pairs of landing sites, by chance)
     biome2: chosenSecondBiome(setup, watchSize(setup, n)),
     biome: setup.biomeRnd === 0 ? BIOME_ORDER[setup.biome] : randomBiomeFor(shape, !!setup.murmur && setup.murmur !== 'off'),
   });

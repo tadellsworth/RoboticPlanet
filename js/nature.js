@@ -422,8 +422,9 @@ function natWetGround(ctx, ox, oy, z, v0, v1, w) {
 
 /** At night, wet ground mirrors the lights: streaks under the streetlamps and the lit buildings, the Ring in the puddles. */
 function natWetNight(ctx, ox, oy, z, v0, v1, w) {
-  const on = TOD.active ? TOD.state.lights : 0;
-  if (on < 0.05 || z < 8) return;
+  const mix = natMix(), all = TOD.active ? TOD.state.lights : 0;
+  if ((mix ? SKY.pools < 0.05 : all < 0.05) || z < 8) return;
+  const onAt = (x, y) => (mix ? skyStateAt(x, y).lights : all); // (how lit it is there)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const streak = (x, y, len, wid, rgb, a) => {
@@ -434,13 +435,13 @@ function natWetNight(ctx, ox, oy, z, v0, v1, w) {
   };
   if (S.road) for (const e of streetLamps(v0, v1)) {
     if (murmurDarkAt(e.i, e.j)) continue;
-    const L = STREETLIGHT[e.kind];
-    streak(ox + e.x * z, oy + (e.y + 0.1) * z, z * 1.3, z * 0.14, L.rgb.join(','), 0.5 * w * on);
+    const L = STREETLIGHT[e.kind], on = onAt(e.x, e.y);
+    if (on >= 0.05) streak(ox + e.x * z, oy + (e.y + 0.1) * z, z * 1.3, z * 0.14, L.rgb.join(','), 0.5 * w * on);
   }
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.x < v0.x - 2 || b.x > v1.x + 2 || b.y < v0.y - 2 || b.y > v1.y + 2 || !buildingNightOn(b)) continue;
-    const c = bCentre(b), col = PLAYER_COLORS[b.owner];
-    if (!col) continue;
+    const c = bCentre(b), col = PLAYER_COLORS[b.owner], on = onAt(c.x, c.y);
+    if (!col || on < 0.05) continue;
     const r = parseInt(col.slice(1, 3), 16), g = parseInt(col.slice(3, 5), 16), bl = parseInt(col.slice(5, 7), 16);
     streak(ox + c.x * z, oy + (c.y + 0.45) * z, z * 1.1, z * 0.28, `${r},${g},${bl}`, 0.22 * w * on);
   }
@@ -565,7 +566,7 @@ function natFrost(ctx, ox, oy, z, f) {
 function natureLight(ctx, ox, oy, z, v0, v1) {
   if (!S || !S.settings) return;
   natState();
-  const night = fxNight();
+  const night = natMix() ? (SKY.pools > 0.01 ? 1 : 0) : fxNight(); // (Moving night, with several lights in view: drawn as at full night, each thing as dark as it is where it lies)
   if (night > 0.02 && natSky() && !R.void && NAT.skyFolded !== R.time) { // (or folded into the ground's grade already: natSkyFlat)
     natNightSky(ctx, ox, oy, z, night);
   }
@@ -573,6 +574,9 @@ function natureLight(ctx, ox, oy, z, v0, v1) {
   const wet = natureWet();
   if (wet > 0.01 && night > 0.05) natWetNight(ctx, ox, oy, z, v0, v1, wet);
 }
+
+/** Does the view hold several lights at once (Moving night: js/skies-draw.js)? */
+function natMix() { return typeof SKY !== 'undefined' && SKY.mixed; }
 
 /** This planet's Ring: the way its light falls, how bright, its tint, where Argos and the Ring's band are reflected. */
 function natRing() {
@@ -627,6 +631,7 @@ function natNightSky(ctx, ox, oy, z, night) {
       }
     }
   }
+  if (natMix()) skyDim(g, bw, bh, k);
   ctx.save();
   ctx.globalAlpha = 0.09 * night; // (plain blending, faint: the cheapest way over the whole screen)
   // (The Ring's light alone is a gradient so gentle that eight pixels apart it differs by a hundredth of a shade: laid
@@ -687,7 +692,8 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
   if (!NAT.hasWater) return;
   const T = natClock(), still = natStill(), seed = S.seed | 0, sky = natSky();
   const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
-  const sun = sky ? ambLight(AMB.sun) * (1 - 0.8 * ambWeather()) : 0, clear = natClear();
+  const mix = natMix(), dry = 1 - 0.8 * ambWeather(), clear = natClear();
+  const sun = !sky ? 0 : mix ? (SKY.segs.some((g) => g.st.lights < 0.99) ? dry : 0) : ambLight(AMB.sun) * dry; // (mix: at most; each fleck by the sun where it is)
   const step = z < 14 ? 2 : 1;
   // The water in view (its bounds): none, nothing to do.
   let wi0 = S.W, wi1 = -1, wj0 = S.H, wj1 = -1;
@@ -697,8 +703,17 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
   ctx.globalCompositeOperation = 'lighter';
   // The sun's sparkle: each glint flashes a moment and is gone.
   if (sun > 0.05 && z >= 6) {
-    const warm = TOD.active && (TOD.state.a === 'evening' || TOD.state.b === 'evening' || TOD.state.a === 'morning') ? '255,214,150' : '255,252,236';
-    const P = new Path2D(), Q = new Path2D(), r = Math.max(0.6, z * 0.028);
+    // (the flecks alike in light are filled together: one pair of paths, or with several lights in view one for each tenth of the sun's strength)
+    const warmth = () => (TOD.active && (TOD.state.a === 'evening' || TOD.state.b === 'evening' || TOD.state.a === 'morning') ? '255,214,150' : '255,252,236');
+    const by = new Map(), one = mix ? null : { P: new Path2D(), Q: new Path2D(), warm: warmth(), sun }, r = Math.max(0.6, z * 0.028);
+    if (one) by.set('', one);
+    const lit = (x, y) => {
+      skyAt(x, y);
+      const n = Math.round(ambLight(AMB.sun) * 10), warm = warmth(), key = n + warm;
+      let L = by.get(key);
+      if (!L) by.set(key, L = { P: new Path2D(), Q: new Path2D(), warm, sun: (n / 10) * dry });
+      return L;
+    };
     for (let j = wj0 - (wj0 % step); j <= wj1; j += step) for (let i = wi0 - (wi0 % step); i <= wi1; i += step) {
       const t = j * S.W + i;
       if (!natWaterTile(t)) continue;
@@ -709,13 +724,17 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
         const x = ox + (i + 0.15 + 0.7 * hash2(j, i * 3 + n, seed + 4092)) * z, y = oy + (j + 0.15 + 0.7 * hash2(i, j * 3 + n, seed + 4093)) * z;
         const zone = 0.45 + 0.55 * clamp(1.15 - (y / R.h) * 1.3 - (x / R.w) * 0.4, 0, 1); // (toward the sun, up the view)
         if (hash2(i, j * 7 + n, seed + 4094) > zone * 0.75) continue;
-        const s = r * (1 + fl * 1.4), th = Math.max(0.6, s * 0.28);
-        (fl > 0.7 ? Q : P).rect(x - s * 1.6, y - th / 2, s * 3.2, th); // (a fleck of light along a ripple)
-        if (fl > 0.96 && z >= 20) Q.rect(x - th / 2, y - s * 0.9, th, s * 1.8);
+        const s = r * (1 + fl * 1.4), th = Math.max(0.6, s * 0.28), L = one || lit(i + 0.5, j + 0.5);
+        (fl > 0.7 ? L.Q : L.P).rect(x - s * 1.6, y - th / 2, s * 3.2, th); // (a fleck of light along a ripple)
+        if (fl > 0.96 && z >= 20) L.Q.rect(x - th / 2, y - s * 0.9, th, s * 1.8);
       }
     }
-    ctx.fillStyle = `rgba(${warm},${0.32 * sun})`; ctx.fill(P); // (toned down a touch: the owner, Nov 21)
-    ctx.fillStyle = `rgba(${warm},${0.55 * sun})`; ctx.fill(Q);
+    if (mix) skyBack();
+    for (const L of by.values()) {
+      if (!(L.sun > 0.05)) continue;
+      ctx.fillStyle = `rgba(${L.warm},${0.32 * L.sun})`; ctx.fill(L.P); // (toned down a touch: the owner, Nov 21)
+      ctx.fillStyle = `rgba(${L.warm},${0.55 * L.sun})`; ctx.fill(L.Q);
+    }
   }
   // Night: the Ring's band and Argos mirrored on the water (fixed on the view, as a reflection is), shimmering.
   if (night > 0.05 && sky) {
@@ -744,6 +763,7 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in';
     g.imageSmoothingEnabled = true;
     g.drawImage(mask, ox * k, oy * k, S.W * z * k, S.H * z * k);
+    if (mix) skyDim(g, bw, bh, k);
     ctx.globalAlpha = 0.42 * night;
     ctx.imageSmoothingEnabled = true;
     const qx0 = clamp(Math.floor((ox + wi0 * z) * k), 0, bw), qy0 = clamp(Math.floor((oy + wj0 * z) * k), 0, bh);
@@ -752,16 +772,17 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
     ctx.globalAlpha = 1;
     // stars on a clear night, twinkling slowly
     if (clear > 0.3 && z >= 6 && night > 0.5) { // (once it's properly dark)
-      const P = new Path2D(), sr = Math.max(0.7, z * 0.025);
+      const by = [], sr = Math.max(0.7, z * 0.025); // (by how dark it is there, in tenths: 10, but with several lights in view)
       for (let j = wj0 - (wj0 % step); j <= wj1; j += step) for (let i = wi0 - (wi0 % step); i <= wi1; i += step) {
         const t = j * S.W + i;
         if (!natWaterTile(t) || hash2(i, j, seed + 4101) > 0.22) continue;
         const tw = still ? 0.7 : 0.5 + 0.5 * Math.sin(T * (0.8 + hash2(j, i, seed + 4102)) + i * 3.1 + j);
         if (tw < 0.35) continue;
         const x = ox + (i + hash2(j, i, seed + 4103)) * z, y = oy + (j + hash2(i, j, seed + 4104)) * z, s = sr * (0.6 + tw * 0.8);
-        P.rect(x - s / 2, y - s / 2, s, s);
+        const n = mix ? Math.round(skyNight(mnClock(i + 0.5, j + 0.5)) * 10) : 10;
+        if (n > 5) (by[n] || (by[n] = new Path2D())).rect(x - s / 2, y - s / 2, s, s);
       }
-      ctx.fillStyle = `rgba(230,236,255,${0.55 * night * clear})`; ctx.fill(P);
+      by.forEach((P, n) => { ctx.fillStyle = `rgba(230,236,255,${0.55 * (n === 10 ? night : n / 10) * clear})`; ctx.fill(P); });
     }
   }
   ctx.restore();
@@ -771,13 +792,16 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
 /** Small waves lapping along the shores: a line of foam that runs up the beach and slides back, a little apart on each tile. */
 function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
   const land = (i, j) => inMap(i, j) && S.terrain[j * S.W + i] !== T_WATER;
-  const buckets = [new Path2D(), new Path2D(), new Path2D()];
+  // (the foam by how strong it is now, and with several lights in view by how dark it is there, in eighths)
+  const mix = natMix(), by = new Map();
   let n = 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i;
     if (!natWaterTile(t) || S.road[t]) continue;
+    let buckets = null;
     for (const [dx, dy] of ARM_DIRS) {
       if (!land(i + dx, j + dy)) continue;
+      if (!buckets) { const q = mix ? Math.round(skyNight(mnClock(i + 0.5, j + 0.5)) * 8) / 8 : night; if (!(buckets = by.get(q))) by.set(q, buckets = [new Path2D(), new Path2D(), new Path2D()]); }
       const ph = (T * 0.32 + (i * 0.37 + j * 0.53) + dx * 0.21 + dy * 0.13) % 1;
       const run = Math.sin(ph * Math.PI); // (up the beach and back)
       const off = 0.04 + 0.16 * (1 - run), b = run > 0.66 ? 0 : run > 0.33 ? 1 : 2;
@@ -794,11 +818,13 @@ function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
   if (!n) return;
   ctx.save();
   ctx.lineCap = 'round';
-  const c = night > 0.5 ? '170,196,214' : '246,252,248', dim = 1 - 0.55 * night;
-  [0.7, 0.42, 0.18].forEach((a, b) => {
-    ctx.strokeStyle = `rgba(${c},${a * 0.35 * dim})`; ctx.lineWidth = Math.max(2, z * 0.16); ctx.stroke(buckets[b]); // (the foam's soft spread)
-    ctx.strokeStyle = `rgba(${c},${a * dim})`; ctx.lineWidth = Math.max(1, z * 0.045); ctx.stroke(buckets[b]);
-  });
+  for (const [q, buckets] of by) {
+    const c = q > 0.5 ? '170,196,214' : '246,252,248', dim = 1 - 0.55 * q;
+    [0.7, 0.42, 0.18].forEach((a, b) => {
+      ctx.strokeStyle = `rgba(${c},${a * 0.35 * dim})`; ctx.lineWidth = Math.max(2, z * 0.16); ctx.stroke(buckets[b]); // (the foam's soft spread)
+      ctx.strokeStyle = `rgba(${c},${a * dim})`; ctx.lineWidth = Math.max(1, z * 0.045); ctx.stroke(buckets[b]);
+    });
+  }
   ctx.restore();
 }
 
