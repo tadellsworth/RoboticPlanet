@@ -2445,7 +2445,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     it, it wants a Barracks there (`P.barWant`, hashed; up to 2, one site at a time), placed 4 tiles from that fort on the
     side away from the enemy (`aiSearchSpot`); its warbots fill the garrisons nearest the front first (`goGarrison`), so
     the army gathers in it, and a march draws on it (`aiSpare`). It stocks one with 10 Ammo while it has Ammo to spare
-    (`AI_GARRISON_KEEP`). It doesn't march on a Barracks (no land to take).
+    (`AI_GARRISON_KEEP`). It doesn't march on a Barracks (no land to take). One its front has left behind is moved up
+    rather than another built (`aiMoveUp`: *Field buildings follow the front*, in the rival's section).
 - **Troop Carriers (Dec 1 2026; the owner's design; sim.js "Troop Carriers"; `tools/troop-carrier-test.js`,
   `tools/troop-carrier-audit.js`):** `BOTS.carrier` (`troop`, `truck`, `offroad`, `offSlow` 0.55; speed
   `WORKER_SPEED` × 1.75, hp 22, 3 rounds of parts, 8 `seats`, army robots and Workers: `carrierRider`), built in a Barracks'
@@ -4562,7 +4563,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s. They grow outward (the owner, Dec 22
     2026: "build and capture the zones naturally as they expand, maybe 1 zone past their built-up regions", not a rat race of
     small squads trading far masts). **Reach** (`ttyZones`): a territory is built up with a finished Outpost, Keep, Port or Command
-    Base of its own in it, or two other buildings; in reach are those and the ones they share a border with that robots can cross.
+    Base of its own in it, or two other buildings (not a Barracks or Repair Station, which move with its front: `ttyBuilt`;
+    those stand only in a territory built up without them); in reach are those and the ones they share a border with that robots can cross.
     Holding a mast alone doesn't stretch it. First to last: break an enemy's clock (an assault on the territory of its nearest
     its own front, massing for one if it must, everything it can spare in the last 4 minutes); help one of its own with
     enough to hold it, or leave it; take the free ones in reach with 2 scouts, who stand there while `ttySettle` puts up an
@@ -5540,11 +5542,31 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   hurt warbot of its pulls out for repairs (`P.retreatAt`) only with its Repair Station within `AI_MEND.far` (30) tiles
   (`P.retreatFar`, read in `warbotAct`); further off it fights on (the walk home through the foe's land was where most
   of its mending warbots died). With the staffed Foundry, the Warlord bench over 72 games: 33/21/18, 42 (IDEAS.md).
+- **Field buildings follow the front** (`aiMoveUp`, `aiMoving`, `aiFront`, `AI_MOVE_UP` in `js/ai.js`;
+  `tools/rival-move-test.js`; the owner's way of playing, Dec 22 2026: "I follow my front with my barracks and repair
+  station, moving each time instead of building new"). The front fort here is the fort nearest the foe's Command Base, on
+  its home ground, out of reach of enemy guns (`P.fieldF`: which, and since when). A Barracks (Pioneer and up,
+  `aiBarracks`) or the field Repair Station (Warlord, `aiMend`) moves behind it with the player's own Move (`startMove`:
+  no goods, a Worker's usual build time, one of the six site slots every colony has; the old one works till the new one
+  stands, so nothing is ever packed up): a Barracks when it is more than `far` (14) tiles from that fort and none is within
+  `AI_BARRACKS.near` (12) of it or its room is wanted, the station when it is more than `AI_MEND.near` (10) from both the
+  fort and the Barracks by it. One of a kind at a time, `every` (90 s) at most; the fort has to have been the front for
+  `hold` (45 s), neither it nor the building hit for `quiet` (20 s), no armed foe within `foe` (7) tiles of the building
+  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which can change every minute or two (in
+  a 4-player game a Barracks crossed the map and came straight back): it turns to another only once the rival has been
+  set on it for `turn` (180 s), or its own is out (`P.fieldQ`). Each
+  think looks at a move under way and calls it off (`cancelMove`) when a foe or an enemy gun reaches the site, the front has
+  gone elsewhere, or it isn't up in `wait` (240 s). A move's site doesn't count toward the rival's own limit on sites
+  (`maxSites`). `P.fieldF`, `P.fieldQ`, `P.mvT` (the next look of each kind) and `P.mendWant` are in `hashState`. On the 24-game Warlord
+  bench it came out level, 10 wins, 10 losses and 4 without a winner to 11, 12 and 1: it is in for how it plays, by the
+  owner's call (IDEAS.md). The bench keeps it off for its turtler (`aiMovesUp`), and its `field` line counts stations,
+  moves, distances from the front and warbots mended.
 - **Field repairs** (Warlord only: `aiMend`, `AI_MEND` in `js/ai.js`; the owner's ask of Dec 10 2026, "pull back damaged
-  units instead of fighting to the death"). With an army of its attack threshold or more, the rival wants a Repair Station
-  within `AI_MEND.near` (10) tiles of its front fort (the fort nearest its foe's Command Base, as for a Barracks), one site at
-  a time and `AI_MEND.most` (3) in all (`P.mendWant`: placed `AI_MEND.back` (4) tiles behind that fort, away from the
-  foe), and its hurt warbots pull out at half health (`P.retreatAt`, `AI_MEND.retreat`) instead of 35%, and go back in once
+  units instead of fighting to the death"). The rival has two Repair Stations at most (`AI_MEND.most`; three until Dec 22
+  2026; one that comes with a captured base is on top of these): the one by its Command Base, which stays, and a field one. With an army of its attack threshold or more and none
+  within `AI_MEND.near` (10) tiles of its front, it builds the field one there (`P.mendWant`: `AI_MEND.beside` (3) tiles from
+  the Barracks by its front fort, or `AI_MEND.back` (4) behind the fort when there is none, away from the
+  foe), and from then on moves it (above). With one left, out in the field, that one moves and no other is built. Its hurt warbots pull out at half health (`P.retreatAt`, `AI_MEND.retreat`) instead of 35%, and go back in once
   mended (only with a Repair Station within `AI_MEND.far`, 30 tiles: see below). Both are a player's tools: build where you like, and set an Army Group's Retreat when weak. On the Warlord
   bench (18 games, the turtler on 4 sites) it scored 9 to main's 8.5 (8 wins to 6, 2 draws to 5): IDEAS.md. The bench keeps it off for its turtler (`aiSharp`).
 - **Megastructures only with parts to spare** (every level: `aiMegaSpare`, `AI_MEGA_SPARE`): a rival starts Arrival
