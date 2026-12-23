@@ -77,6 +77,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
+- War on the ocean floor: a custom map under the sea, someday; the first rules are set (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -87,6 +88,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
 - Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone. (Chat in the room, on the globe and in its battles: built Dec 23 2026.)
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
+- Contingency's special units (CONTINGENCY.md, *Special units*; built Dec 23 2026), left: the losing looks (two a unit, in the scenes in `renderer/b/rob_*.js`) as skins.
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -221,6 +223,8 @@ The owner's standing rules (kept verbatim where they were given):
   back the old limit to compare). The bench's noise: a game in three flips between near-identical rivals, so a change
   is real when the Foundry moves 4 points or more, or the wins by more than 3, the same way.
 - The rival orders no Grader (the owner's call of Dec 6 2026), and the Break Ramp sortie stays as modest as it is.
+- **In a free-for-all rivals pick who they fight evenly or at random**, never the weakest first, a person or not: "No it
+  should just be even or random" (the owner, Dec 23 2026; built as turns, *Fair turns in a free-for-all*).
 
 ## Sovereign, a sixth level given advantages, Dec 17 2026 (built; the owner's calls)
 
@@ -292,6 +296,69 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
+
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future: being thought through, nothing built)
+
+A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. After the caves and the
+air war, which come first.
+
+**The owner's calls (Dec 23 2026):**
+- **Production buildings stand under a dome or in a sea cave**, never on the open floor.
+- **A dome that is cracked floods at once:** the producing buildings under it are damaged and go offline. They aren't
+  lost: once another dome is built over them, they can be repaired.
+- **The Command Base is sealed:** it keeps working when its own dome breaks.
+- **The regular robots, waterproofed:** the same ones with a look of their own down there.
+- **No planes under water: submarines take their place,** as spacecraft do in space.
+- **Two players, for now;** a bigger one for four could follow.
+- **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
+  Fiber and hides nothing.
+- **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
+  waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow. Nothing is
+  installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js` and `attacksub.js`, with
+  the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's three (`kelp.js`: Giant
+  Kelp, Ribbon Bed, Lantern Kelp) are on the same page, to be picked: one for Fiber, one for the stealth patches.
+- **Animals live down there:** fish, a few sharks, and a giant squid or two. Their looks: to be picked.
+- **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
+  are to look at.
+
+**Proposed (not yet the owner's calls):**
+- **The fish and sharks are a sight, not a side,** like the wildlife on land: the game never reads them. Fish scatter from
+  guns and engines and gather round lamps, and sharks circle the wrecks.
+- **The squid's rules:** it keeps to the trench and hunts by sound, so only a sub over a trench with its engines running can
+  be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never
+  two close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under
+  the sub), time enough to turn away or go quiet. Then it holds the sub still and crushes it until it sinks, unless enough
+  fire from anyone drives the squid back down first, for a good while. It can't be killed and drops nothing. Unlike the
+  other animals it changes the battle, so it belongs in the simulation (seeded, the same on every screen, in saves), and
+  rivals' subs are taken like anyone's.
+- **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
+  Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
+  weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
+- **No dead end:** with the Command Base's stock still there, a new dome costs only what can be had without a factory (no
+  Alloy, say, with the only Smelter flooded). Otherwise the first dome lost would be the game.
+- **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
+- **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
+  Caster's arc jumps further through water.
+- **The submarines,** from a Sub Pen, over trenches and Walls, much as the spacecraft work: a cargo sub (the Shuttle), a
+  troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
+  nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
+  turret does Flak's job. No surface ships.
+- **The layout,** the two halves alike: a shelf at each end with the base's dome, mines, kelp and one small cave; across
+  the middle a strip between two trenches, with the biggest cave and the hot vents, so whoever holds it has the best
+  factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
+  running opposite ways: a fast, quiet way toward the enemy for each.
+- **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
+  weather (faster with them, slower against), kelp to cut for Fiber. Always dark.
+- **The stealth patch's rules:** a robot standing still in one isn't drawn on the enemy's screen and their turrets and
+  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it shakes the fronds: a hint, not
+  a sight of it. Firing gives it away for 3 seconds, an enemy within a tile finds it, and cutting the patch down leaves
+  nothing to hide in. There is no fog of war in the game, so this would be the first way to hide above ground: rivals
+  have to play blind to it too, and be able to be ambushed. They stand by the bridges and
+  near the middle, thick and dark, and everyone can see where they are. The two kinds of kelp could have two looks.
+- **No Murmur at first,** as in space; perhaps something in the trench later.
+
+**The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
@@ -603,6 +670,248 @@ the fortress (12 Long haul) and the 18 games; score fortress / 18: main 10.5 / 1
 - *3, Silos at the foe's guns* (`AI_SILO`): 10 / 8: Missiles fired, but the Alloy went from the army. At the Warlord's
   Alloy a Missile costs more army than it is worth (as the Dec 6 `counter-1to4` try).
 - Not tried: rushing a fort inside the Mortar Pits' blind zone spread out (unit micro in the march code).
+
+## One wave, a second look, everyone storms: Dec 22-23 2026 (tried, not shipped)
+
+What a Warlord sends at the turtler's Command Base and when, with no commander (branch `claude/cool-goodall-o43o0f`).
+Main (715f4125) on the 24 games: **11.5** (11 wins, 12 losses, 1 draw).
+- *One wave* (96eed23e): with 1.25 times the turtler's army and 2 more, a march takes those walking between garrisons too.
+  Level with main over the first 15 minutes of 12 maps; from the start it also rushed at minute 3 to 4 with 9 to 11 and
+  lost them, so later ones do it from minute 7 on.
+- *A second look before going in* (448b87f4): a storm set off a third stronger than the count says, counted again at the
+  gate and turned to a weaker fort when short. Stopped at **1.5 of 6** (main 4 of 6 on those maps). It saved its robots,
+  led 40 to 18 at minute 14, and never spent the lead: the turtler masses from minute 12 and had 37 at minute 20.
+- *Everyone storms* (12817a07): when main would storm, every fit robot goes, off nests, crates and other flags too
+  (`aiEvery`); no nest, Trade Post or raid starts till it's over; no storm with a handful; it turns only under 0.8 of the
+  count. **12 of 24: 10 wins, 10 losses, 4 draws.** Fewer wins than main and three more draws, so not shipped. It lost
+  731 robots in its marches for 801 kills (main 837 for 776).
+
+**What it showed, for the next try:**
+- **Correction: a lead at minute 15 tells the winner only for main** (the section below). A version that holds its robots
+  back looks well ahead at minute 15 and loses (12.6 "estimated wins" of 18 to main's 8.7, then 1.5 of 6). Count games won
+  by then; for the rest, play them out.
+- **The count is good.** Every storm that took the base had at least as many robots as `aiTakeNeed` says at the gate (1.08
+  times and up), and none with fewer did (about 15 storms).
+- **The walk loses the lead.** Home to the enemy's base is 140 to 250 tiles, two and a half to five minutes; the turtler
+  builds about 3 robots a minute, so enough setting off is short on arrival. Long haul 17's storm got there with 26% of
+  its charge and fought on at half strength.
+- **Half its army is on side jobs** when it storms. Long haul 3, minute 13: 17 of 39 went in, killed 6 and had the base's
+  clock running, while 11 set off for a Murmur nest.
+- **After a won fight it goes back with too few:** Long haul 13, 21 robots to 5, sent 8 and lost them, twice.
+- *A rush at minute 5* (one game looked at): 12 robots, three minutes' walk, 14 waiting.
+- Its Bot Foundry waits for Alloy 34% of the time and for Chips 30%, works 27% (24 games on main). Of its Alloy in the
+  first ten minutes about 85% goes into robots and their Chips already.
+
+## A forward camp, and cutting the turtler off from its Mines, Dec 23 2026 (tried, not shipped)
+
+On top of *everyone storms* above, so the walk no longer eats the lead (branch `claude/cool-goodall-o43o0f`, ac3666f0 to
+the commit "a cutting band counts what the enemy builds while it walks").
+- *The camp* (`aiCamp`): spare garrison robots gather under a flag by the rival's fort nearest the enemy's Command Base,
+  out of its guns' reach, charge there, and marches and storms set off from it.
+- *Cutting it off* (`aiCutPick`): with more robots but no storm to be had, a march on an enemy Mine or Crystal Tap from the
+  side the fewest guns reach, and on to the next one near. Most of the turtler's Mines stand 10 to 20 tiles from its base
+  with no gun over them (15 saves at minute 13).
+- *The march's clock* (`aiMarchOver`): a march's 150 s count from its first robot's arrival, not from setting off.
+
+18 maps to minute 20: 3 won to main's 4, level on robots. **Full games stopped at 12 of 24: 5 wins, 7 losses, against
+main's 7.5 on the same maps.** It lost 300 robots in its attacks to main's 500, but killed 435 to main's 516.
+
+*The march's clock alone* on main's rival (90 s from its first robot's arrival on most maps, 420 s at most to get there), all
+24 games: **9 (8 wins, 14 losses, 2 draws) to main's 11.5.** Fewer marches set off
+(121 to 147, 11.4 robots each in both), the ordinary ones lost more (6.6 robots each to 5.9), and all of them together
+killed fewer (571 to 759). Letting a march arrive is no help while what it arrives at beats it.
+
+**What it showed:**
+- **A camp of 15 to 26 out in the field is a target.** Long haul 3, minute 17: 20 of 26 lost to an army a little bigger.
+- Where the Mines did fall it was decisive (Standard 5 from a save: both gone by minute 15, the turtler 18 robots to 6), but
+  that is one game; how often a strike brings a Mine down was not counted.
+- Once more, fewer losses did not make more wins: a rival that keeps its robots gives the turtler time.
+- **It leads and cannot storm.** Long haul 5, minutes 25 to 31: about 34 robots to 12, at a Command Base that takes 32 (three
+  Pulse Turrets, two Mortar Pits), with 13 of the 34 in its garrisons and up to 11 fetching crates on low charge.
+  `aiWantArmy` stops at `AI_ARMY_MAX` (30) and one for each fort past eight, whatever its lead.
+
+## Everything together: more Haulers, one wave, a missile that is fired, Dec 23 2026 (shipped)
+
+The owner beats every Warlord by turtling, then winning the long game. The Warlord bench, 48 maps:
+
+| maps | the rival before | this one |
+|---|---|---|
+| the 24 games (before: main 715f4125) | 11 won, 12 lost, 1 drawn: 11.5 | 20 won, 4 lost: 20 |
+| 24 maps nothing had been tuned on, seeds 41 to 63 (before: main 833f76ed) | 10 won, 5 lost, 9 drawn: 14.5 | 17 won, 5 lost, 2 drawn: 18 |
+
+Of its 37 wins 24 took the Command Base and 13 were a nuclear missile. Time per step is the same (3.6 and 4.0 ms).
+- **It stopped at 6 Haulers.** The Bot Foundry made no more while the army was "behind", and a Warlord's own schedule asks
+  for 16 to 25 warbots by minute 2 to 8 with the enemy at 8 to 12, so it nearly always was. On the maps it kept losing it
+  made half the turtler's Alloy by minute 10 (Standard 3: 84 to 144; Standard 25: 87 to 201). Openings on 8 maps to
+  minute 14, Alloy made by minute 10 and robots at 12: everything else 106 and 55 (three maps), the stop lifted 153 and 73;
+  then on all 8 a Hauler for each 0.35 of a building 157 and 73, 0.42 and two spare Workers 169 and 78, 0.5 169 and 77,
+  0.6 145 and 73 (six maps: too many). No second Outpost while one goes up before minute 8: no difference.
+- *It must not take the Workers' places*: with no other limit it ended a lost game (Standard 5) at 19 Haulers and 20
+  Workers for 48 buildings, its Chip Fabs empty two thirds of the time. Now Workers come first below three quarters of the
+  places, and Haulers stay inside the civilian limit less 0.9 of the places.
+- *The missile finishes stalled games.* No rival had fired one in 48 games: its Silo never had the Uranium (one deposit is 3
+  of the 12), and stood 105 to 130 tiles from a base its missile reaches at 40. Built at the front the Silo never got its
+  parts; armed at home and moved, it does. **The bench overstates this:** its turtler hardly ever builds a Shield Dome or
+  goes for the Silo. A person has three warnings.
+- *Openings with extra Fuel Stations from minute 4* cost a tenth of its Alloy by minute 10; from minute 10 they are level.
+- *A storm that waits outside for more was worse.* Formed up short of what the base takes, it called every reserve and
+  stood until it had enough (never in below 1.0 of the need): on two lost games neither storm went in. In three minutes the
+  turtler grew from 13 to 20, or the band was shot up where it stood. Not kept.
+- **What still loses:** the turtler's first big push, at minutes 16 to 18 in 4 of the 5 games lost on the new maps and 34 in
+  the fifth: 24 to 30 against 16 to 22, of which 4 to 13 stand at home, and 8 to 17 of those are lost. Before it the rival's
+  early marches (minutes 7 to 14) go with exactly the number counted, while the need grows on the way (15 to 29 in one). In
+  those games 35% of the warbots it loses die in a garrison or walking to one, 11% in the others. Its Bot Foundry still waits
+  for Alloy 36 to 47% of the time and works a third of it.
+- **Open:** on the owner's Dec 17 free-for-all save it is a little worse (34 and 41 robots made in 8 minutes, the rival
+  before it 47 and 38); on the Dec 16 save better (51 and 51 to 49 and 33), and on a game the owner turtled much better (19
+  and 16 to 4 and 5). Tunnels are
+  still rare: none in the 24 new-map games, one in the rival's before it (a Tunneler takes twelve rounds of the Foundry, so
+  it is ordered only while that is affordable).
+
+## Fair turns in a free-for-all, Dec 23 2026 (shipped)
+
+Asked whether both rivals should go for the weakest colony early in a three-way game, the owner said no: "it should just
+be even or random". A read of every place a rival chooses a colony, and a log of 18 games, showed it was neither:
+- Its *marches* went to `rivalOf`'s pick: the nearest, pulled toward whoever hit it last, an army much bigger than its own
+  and, most of all, a colony with almost no army left.
+- Its *attacks* (the squads sent every 25 s or so) never asked `rivalOf`: the least-guarded building within reach, anyone's.
+  Landings and air bands went for the smallest army outright.
+
+Now each foe has a turn of 8 minutes in a random order (`RIVAL_TURN`, `rivalTurns`, `rivalDraw`), and the attacks, landings,
+air bands, bombers and raids go for the one whose turn it is (`aiFaces`). The same 18 Warlord games each way (3 colonies:
+Standard, The Wheel, Crater on seeds 3, 7, 11 and 21; 4 colonies: Standard and Crossroads on 3, 7 and 11; an hour each at
+most):
+
+| | before | turns |
+|---|---|---|
+| won outright / to the clock | 17 / 1 | 18 / 0 |
+| mean length | 29.5 min | 31.1 min |
+| knockouts, share of base assaults that take it | 16, 32% | 21, 44% |
+| of unequal foes, time set on the weaker | 45% | 52% |
+| attacks on the weaker | 58% | 51% |
+| attacks on its rival of the moment | 86% | 93% |
+| a computer's most-attacked foe gets (3 colonies) | 69% | 63% |
+| two computers on the same third (chance: 75%) | 78% | 64% |
+| attacks a minute, all colonies | 0.90 | 0.80 |
+
+- Fewer attacks (a neighbour with a bare Outpost is left alone when it isn't its turn), but they end more colonies.
+- 63% is not 50%: in half an hour a colony has three or four turns, and it attacks more in some than in others.
+- *Right by a fort of its own* (8 tiles) it attacks whoever's turn it is, or a neighbour could build up at its door for 16
+  minutes. Without that rule the attacks on the weaker were 53% and the attacks a minute 0.75: it doesn't pull it back to the weak.
+- Tried and taken out again: *a foe it has no way to waits while there is one it can walk to*. The crossing goes up toward
+  the rival of the moment (`aiBridge`), so on Sky islands at Settler the colony across the gap never got its turn or its
+  bridge (3 of 10 seeds). *A finished nuclear missile keeps its first foe*: on Islands it then never flew, that foe being out of
+  reach and the other's Outposts in it. *A Trade Terminal judged against every foe*: on Passenger Town one seat could never have one.
+- Left as they were: a colony about to win draws everyone; Sovereign goes for the land leader; The Redoubt's own rule; a
+  missile whose foe is out of reach takes the nearest base in reach (`aiNukeFoe`); the Lance goes for what is worth most; a
+  breakout goes for the Ore it needs; in Territories the strike on a mast next door takes the cheapest (`ttyAi`), and after
+  Keep playing its winner's clock still draws everyone.
+
+## After it: closing ranks, Mines sooner, resting Quarries, bigger bands, Dec 23 2026 (tried on the shipped rival, not shipped)
+
+- *Close ranks.* In the games it still loses, the turtler's push finds 2 to 13 of its warbots at its Command Base and the
+  rest one to an Outpost. So, no longer ahead, its idle warbots went to the garrisons nearest its own base, far Outposts
+  kept none, and a big force was answered from 40 tiles out instead of 24. On 45 saved games (minutes 11 to 15, played on 8
+  minutes): **-0.1 +/- 1.2** against the shipped rival, better in 8, worse in 8. In those minutes it loses 17 warbots a
+  game, 10 of them on its own marches and 2 in garrisons, so the garrisons were never where the numbers went.
+- *Mines ordered sooner.* From minute 10 to 15 its Smelters wait for Ore 41% of the time, with 1.7 Mines up for 2.8 Smelters.
+  Its rule for another Mine (`AI_THIN`: under 4 Ore in store) hardly ever fires, because "in store" counts what lies in
+  the Mines' own boxes; and a later Mine, 12 to 35 tiles out, is up one to four minutes after it is ordered, half of that or
+  more waiting for its road. Ordered once the Smelters stood waiting: no change over 8 openings (a Mine's site was nearly
+  always up already). Ordered while fewer than two Mines have a good field left: 2.4 Mines, **2% more Alloy** by minute 20
+  (14.3 a minute, from 14.1), within luck for 8 games, and the Smelters waited as long: the Mines' boxes stood full 23% of
+  the time. Carrying is the limit (2 a trip, 6 to 26 tiles), as in the older notes; worth taking up only with something
+  that carries more.
+- *Quarries and Cement Works rest* while half the Smelters wait for Ore, with 10 Stone or 20 Cement in store. Over the same 8
+  openings: **13.8 Alloy a minute, from 14.1**, armies 17 to 24 instead of 20 to 21. In the two Standard games looked at the
+  freed time went on Crystal in one and on Fiber and Cement in the other; the Smelters waited for Ore 90 to 100% of the
+  time as before (minutes 13 to 18).
+- *A bigger band before it sets off* (a storm and a march both 1.3 times what was counted): 24 openings to minute 16, on maps
+  of their own. Marches went with 10.0 instead of 7.9 and killed 2.1 for each lost instead of 1.8, but the armies ended level
+  (27.1 to 19.5 against 27.0 to 18.2). Not taken to full games.
+- **Where Haulers' time goes** (minutes 13 to 18, four games): Cement 10 to 15%, Fiber 6 to 15%, Ore 9 to 15%, Alloy 3 to 16%,
+  Crystal 3 to 15%, Stone 6 to 13%, charging 6 to 33%; idle 1 to 6%.
+- **Marches trade better than they did**: on the 24 new maps, 2.2 enemy warbots down for each one lost, to 1.5 for the rival
+  before. Bands of 20 and more still only trade one for one.
+
+## Ports back sooner on sea maps, Dec 23 2026 (tried, not shipped), and what the sea games show
+
+On Islands seed 5 a Port shelled at minute 12 wasn't replaced in 18 minutes: a Port needs its whole price in store at once,
+and the Bot Foundry takes every bar of Alloy as it is made. So a Warlord started a Port or a Coastal Battery with its
+Cement in hand and its Alloy still to come, first in line for it (`aiStart`, `aiStarted`: High priority), and a lost Port
+no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Warlord against the bench's turtler, an hour:
+
+| | shipped | Ports sooner |
+|---|---|---|
+| Islands | 4 won, 4 lost, 4 drawn: 6 | 3, 5, 4: 5 |
+| Lakes | 10, 1, 1: 10.5 | 11, 1, 0: 11 |
+| Long Haul: Seas | 1, 0, 11: 6.5 | 1, 2, 9: 5.5 |
+| all | 15, 5, 16: **23** | 15, 8, 13: **21.5** |
+
+- It does what it was meant to: of the looks taken every 2 minutes after its first Port, 9 found it with none, from 51; and
+  24 Destroyers built, from 18. It doesn't win games: the same 15 won, and three draws became losses. (A first 7 maps: 5.5
+  against 5.)
+- **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
+  warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
+
+## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
+
+On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
+the Command Base from the side the fewest guns cover (`aiSides`), and sends those charged or built since after it
+(`aiFollow`). All 24 games: **14.5 (11 wins, 6 losses, 7 draws) to main's 11.5 (11 wins, 12 losses, 1 draw).** Six losses
+became draws and not one more game was won, so by the owner's rule it doesn't ship alone. It holds a turtle in and can't
+finish it.
+- *Gun by gun from the outside* (a storm breaks the outermost gun first, then the next): from 29 saved games, no better.
+- *Attack what you meet* (`sweepGun`: every squad on a march breaks each gun it reaches, where before it stood shooting at
+  whatever was nearest): from saved games +7.8 a game in robots killed less lost, give or take 6.6; better in 6, worse in 4.
+  Likely good, not proven alone.
+- *Smaller storms* (going in at 0.7 or 0.5 of what the count says): worse both times. The count is right.
+- Where main's rival loses its robots (24 games): 1,571 dead, 595 of them on marches and 334 walking to a garrison.
+
+## The rival's economy against the owner's own, Dec 23 2026 (measured)
+
+From a turtle game of the owner's and the bench. At minute 27 the owner made 10.1 Alloy a minute with 15 Workers and 5
+Haulers; a Warlord made 8.4 with 28 Workers and 8 Haulers. **The rival has enough people; they don't work.**
+- **It runs out of Fuel.** Between minutes 9 and 15 it burned more than it made in 14 of 16 bench games. Its charging
+  stations then slow down and robots stand flat: one stalled Warlord had 15 flat robots at minute 34. Handing the same
+  colony free charge took it from 25 Alloy in eight minutes to 56; 8 more Workers gave 35, 8 more Haulers 12.
+- **It charges far from where it works**: one station to 25 robots or so, by the Command Base.
+- When lean on Fuel it recycled 15 to 20 of its own Workers.
+- It built Tunnelers mostly in games that had stalled, and they held up the Foundry.
+- Alloy never lies in store at Warlord: anything that costs Alloy starts only if the plan saves for it.
+- **More charging stations from the start cost more than they gave**: three at minute 4 took a tenth off its Alloy by
+  minute 10, and nothing runs flat that early. From minute 10 the opening is level with main's.
+- From minute 9 on, the fixes together (charging, Fuel, mending, Crystal, Workers before Haulers) made 5% more Alloy, 9%
+  more Chips and about 6 more robots by minute 17 (saved games).
+
+## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
+
+The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
+losses, 1 draw).
+- *What a fort takes* (the commander bench's siege: 7 guns, two of them Mortar Pits, and 7 defenders): 20 robots lost
+  all 6 times, 30 took it all 6 times, losing about 11. **The number decides it, not the kind**: six mixes of about 20
+  (Bulwarks, Railgunners, Torches among them) all failed 0 of 6, and all took a lighter fort 5 or 6 times of 6.
+- *A commander leads the rival's marches* (the player's Commanders, `aiCmdMarch`; the last of it is commit ebc235a4 on
+  `claude/cool-goodall-o43o0f`). On the commander bench it won 28 fights of 30 against 15 for a plain
+  attack, so it looked sure. Four versions, none shipped: the second (storms in one wave, against the enemy's whole army)
+  stopped at 1 of 4 (main 2 of 4 on those maps); the third (gathers further off, marches in one wave too) and the fourth
+  (takes robots between garrisons, strikes from nearer, presses on) were level with main over six minutes from 26
+  mid-game saves (+1.4 and +1.3, error 2.8 and 2.3); the fourth then stopped at **1 of 7** in full games (main 3.5).
+  **Why:** a commander saves its robots. It gathers for one to three minutes, while the turtler adds about four robots a
+  minute, and it falls back when the odds turn; the rival's quick wins come from an early storm that fights to the end
+  (Standard 7: main's 12 robots lost 8, killed 14 and won at 7.5 minutes; the commander's 15 fell back after one kill and
+  lost at 62). A person with a base to hold is served by that; a rival with a lead that is running out isn't.
+
+**What it showed, for the next try:**
+- **The rival's first march, at minute 5 to 9, settles most games.** In 8 of the turtler's 10 wins that had one, it lost
+  more than half its band for few kills; in the rival's 11 wins, twice. It had about twice the turtler's army nearly
+  every time and sent about half of its own.
+- **Most of its army can't be sent:** `aiSpare` counts the robots inside garrisons, not those walking to one. Long haul 17,
+  minute 12: 29 robots to 13, a storm wanted, 3 to send (11 on their way to a garrison, 11 sent to a Murmur exit).
+- **Minute 15 tells the winner:** won by then or 12 robots ahead, the rival won 7 of 8; else 4 of 16. So the first 15
+  minutes (about a minute of computer time each) can be played over many more maps than whole games can.
+- Its army isn't held back by its target: from minute 11 its Bot Foundry waits for Alloy or Chips, as the turtler's does.
 
 ## The rival's carrying, Dec 10 2026 (three tried, none shipped)
 
@@ -1107,7 +1416,7 @@ cloud save; a ladder per Outpost area (far-off bases); the ladder's effect over 
 
 ## The cinematic main menu and the coral game (built Nov 24 2026)
 
-Open: VERMILION's red still sits close to coral in the callsign block (worth a look in play); Custom Game on a short
+Open: RUBICON's red still sits close to coral in the callsign block (worth a look in play); Custom Game on a short
 screen scrolls as one column (a two-column version could fit more).
 
 ## Aiming defences (built Nov 23 2026)
@@ -1286,9 +1595,10 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
   full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
-- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). Open: on Ithaca I
-  it has the room it needs on 6 of 24 seeds, only the compact one fits on 11, and on 7 there is no town (rock and water in
-  Greenreach; as before the change). Clearing a few tiles of rock for it would put the whole town in every Global War.
+- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). On Ithaca I
+  a little land is cleared for it (the owner, Dec 23 2026: yes to that): the whole town on 21 of 24 planets, from 6, the
+  compact one on 3, from 11, and none without, from 7. What stood in its way: the river runs through its mark on every
+  planet, and round it crags (14 of the 18) or a terrace's edge (4). The last 3 would want about half its ground moved.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
@@ -1296,7 +1606,7 @@ In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the 
 Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
 Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
-- A signature unit only one faction can build, if the owner wants one.
+- **Built Dec 23 2026: a unit only one callsign can build**, one each (CONTINGENCY.md, *Special units*).
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).
 - **Built Dec 23 2026: rivals that react to the orders you open** (their picks, truce terms, the Warden's walls, Contract Crews,
@@ -1411,10 +1721,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **Wildlife on shifted land** (terraforming stage 2: `wildlife.js` reads the map's biome, not the tile's).
 - **The somber theme** (the owner's direction; for LORE.md when they confirm the wording, since LORE.md is the canon):
   the war is also the suffering of the planet and its animals, a meaningless robot-versus-robot war on behalf of humans
-  who will never arrive; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
+  who have not arrived; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
   energy to the planet, which feeds the Murmur and makes them ever more dominant. This fits the lore's "the war feeds
-  them" and the Leech's power-draining; check wording so it never states Earth's fate outright ("humans who will never
-  arrive" hints at it: ask the owner before it goes into LORE.md or the game's text).
+  them" and the Leech's power-draining; check wording so it never says whether Earth or mankind survived the war
+  (LORE.md, "The question of Earth").
 - **Fauna: better looks and movement** (the owner, Nov 18 2026): review every animal in js/wildlife.js and rework them
   with the renderer (Claude Design): more detailed models at the game's sizes, day and night, and better motion (walk
   and run cycles, wing beats, grazing and startle poses, flocks that turn together, herds that bunch when they run).
@@ -1836,7 +2146,8 @@ slower than a plain Attack on something undefended (it gathers and marches in ra
 Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
 Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
 of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
-Alloy), only by what a building is worth; should the rivals use them (they have generals of their own, so not now).
+Alloy), only by what a building is worth. Rivals leading their marches with a commander: the
+owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
@@ -1848,7 +2159,7 @@ README "Territories", with no winner at the 60-minute cap since rivals grow outw
 - **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3, and left to play on it is won by territories at 62. One mast
   goes back and forth by sea, four times in the hour and about ten minutes or more apart, and each time a clock starts or stops.
 
-**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), with the **Global War** button on the
+**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), **Global War** under Mode on the
 Custom screen: a first version is built (Dec 22 2026, README "Ithaca I and the Global War"), for the owner to try before any new art. To say after playing
 it: does a game last as long as it should; are the seas the right width (`STRAIT in tools/atlas/world_table.py`); is the ice worth having as
 territory (long, poor, hard to guard); is the west too well off: over the isthmus at Tallpine
@@ -1888,11 +2199,17 @@ Proposed for it, none built:
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
 **Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
-and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+and Global War turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
 towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
 came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
+Decided and built (the owner, Dec 23 2026, "yes let us build an outpost at a held mast"): an Outpost within 6 tiles of any mast you hold, in every Territories game (README
+"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Workers at home don't take the ferry line over for a job on a shore with no Fuel Station (`walkPick`): once the two have gone home to charge, a repair there waits. Rivals use it too. The same five seeds of Ithaca I without it and
+with it, on Hard: a winner in 2, now in 3 (seed 2 by capture at 50, now by territories at 45; seed 5 by capture at 31, now by territories at 41; seed 7 none after 90, now by
+capture at 25; seeds 3 and 6 none after 60 either way, 3 with a clock running at the end). They put Outposts overseas in all five. (That was before their own rule on sites
+too far to walk to, `aiFarSweep`, was told to leave these alone: it called many off within seconds. On Warlord, seed 2, the west had none up overseas by minute 45 before that, four after, and held 15 to 10, not 11 to 12.)
+To watch: a rival whose Ferries are busy leaves such a site waiting, gives it up after 5 minutes and tries again. Not measured on other maps.
 
 ## Suggestions from the November review (not decided)
 
@@ -1921,8 +2238,8 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
     without and 7 with. In a 48-minute game that made none, Fuel, army or Chips ran short, not a Worker or a site.
 - **Island maps still stall now and then:** a rival dug in behind several Mortar Pits, turrets and a Keep, where the
   leader's bands keep taking Outposts that are lost again; a staging island taken first isn't tried.
-- **Free-for-alls run to the cap.** In 3- and 4-player games the rivals don't gang up on the leader or finish off a
-  weakened third.
+- **Free-for-alls** no longer run to the cap (18 of 18 won inside the hour, *Fair turns in a free-for-all*). The rivals don't
+  gang up on anyone, by the owner's rule.
 - **More challenge modifiers:** no roads over water (no bridges: route planning, the Paths tool and the rival's
   bridging all need to know) and no defences for every colony (the rival's defence planning would have to skip them).
 - **Truce and tribute in free-for-all:** pay a rival (say 20 Alloy) to leave you alone, or to hit the leader, for five
@@ -2168,7 +2485,7 @@ These wait for a later expansion:
   show over the Lore guide.
 - **Archives.** The main menu's Lore guide (`#screen-lore`) is the archive as it stands, the same for everyone. Next: pages that fill with logs found across games (ark construction updates that stop, the last
   transmission's background noise, the *Wren*'s silent waystation, machine traffic from other Catalog worlds, one signal
-  that matches no robot protocol), so players piece together Earth's fate without ever being told.
+  that matches no robot protocol), so players weigh what the war left of Earth and mankind without ever being told (LORE.md, "The question of Earth": every sign reads both ways).
 
 ### The Murmur as a real enemy
 
@@ -2199,7 +2516,8 @@ uncapped (Nov 26); co-op side by side on Long Haul 2v2. Left / open:
 
 **Owner's direction:** use this to expand **Colony mode** with greening / terraforming goals, and as part of the
 **main campaign** and other campaigns (e.g. Contingency territories greened, campaign chapters with terraforming
-objectives). Check LORE.md before writing the setting's side of it (never state Earth's fate).
+objectives). Check LORE.md before writing the setting's side of it (the war ravaged Earth; never say whether Earth
+or mankind survived it).
 
 **The owner's decisions still in force:**
 - Stage 1 (Nov 26 2026): **Stone supply: keep the split** (raising's Stone by Hauler where a road reaches, else from
@@ -2250,7 +2568,8 @@ infrastructure and city-building game alongside the war.
 
 - **Fits the canon's open door.** LORE.md, "The question of Earth": "Not every ark is accounted for. Human survivors
   stay possible for later expansions." One late ark, off course and decades overdue, is that door. It must still never
-  say what happened to Earth: the passengers left before the end, or don't know, or won't say. Changing the canon
+  say whether Earth or mankind survived the war: the passengers left before the last transmission, or don't know, or
+  won't say. Changing the canon
   (humans on screen) is the owner's call when this is planned; LORE.md is unchanged for now.
 - **What already points here:** the Arrival clock, Passenger Town and the empty shelters, Arrival City
   (megastructure), the Wren's cargo lists (seed stock, school tablets, children's shoes), the Pathfinder's survey

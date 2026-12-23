@@ -109,7 +109,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -553,6 +553,7 @@ function checkMenuSettings() {
   m.mods = modList(m.mods); // the challenge modifiers picked (MODS), Rival head start kept for Versus in Colony too
   // (Teams isn't remembered: on a map made for 2 vs 2 it starts on.)
   if (m.teams === undefined && !m.shapeRnd && SHAPE_PRESETS[m.shape].teamDefault) m.teams = 1;
+  gwarCheck(m); // (the Global War's landing sites, and what was set before it was picked: js/worldview.js)
 }
 
 /** The Upgrades setting for the mode picked (each mode keeps its own: Colony and Horde start on Lab only, Versus on Off). */
@@ -563,7 +564,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -610,7 +611,7 @@ function menuDocAll() {
   const v = menuSlotStyle(slots[0]);
   return slots.every((p) => menuSlotStyle(p) === v) ? v : -1;
 }
-/** Player p (a computer player), as the setup names it: its callsign ('VERMILION'), or 'Your ally VERMILION' in a team game. */
+/** Player p (a computer player), as the setup names it: its callsign ('RUBICON'), or 'Your ally RUBICON' in a team game. */
 function seatName(p) { return menuTeams() && !UI.mpSetup && p === 1 ? `Your ally ${callsign(1)}` : callsign(p); }
 /** The doctrines for newGame: one for each computer player, in player order (Custom Game: players 1 to 3). */
 function menuStyleKeys() { return [1, 2, 3].map((p) => docKeyOf(menuSlotStyle(p))); }
@@ -658,10 +659,15 @@ const mapGroupName = (g) => { const G = MAP_GROUPS.find((x) => x.key === g); ret
  * one picked before is kept, UI.menu.shapeKeep, and comes back when another mode is picked).
  */
 function setMenuMode(v) {
-  const m = UI.menu, was = m.mode;
+  const m = UI.menu;
+  // The Global War (js/worldview.js): Versus on Ithaca I with its own settings; leaving it puts back what was there.
+  if (gwarOn()) { if (v === 'gwar') return; gwarLeave(v); }
+  const was = m.mode;
   m.mode = v === 'colony' || v === 'horde' ? v : 'versus';
   if (m.mode === 'horde' && was !== 'horde') { m.shapeKeep = { shape: m.shape, rnd: m.shapeRnd }; m.shape = hordeShape(); m.shapeRnd = 0; }
   else if (m.mode !== 'horde' && was === 'horde' && m.shapeKeep) { m.shape = m.shapeKeep.shape; m.shapeRnd = m.shapeKeep.rnd; m.shapeKeep = null; }
+  if (v === 'gwar') gwarEnter();
+  else if (gwarOn()) m.shape = 0; // (Ithaca I picked for a Colony, then Versus: that one is the Global War, which is its own choice)
 }
 function menuPlayers() {
   const m = UI.menu, want = clamp(Math.round(m.players) || 2, 2, 4);
@@ -683,6 +689,7 @@ function modeInfo(mode, n, teams) {
   const town = !m.shapeRnd && !!SH.city; // (Passenger Town: four on the edges of a square town, three round a round one)
   const dam = !m.shapeRnd && !!SH.dam; // (The Dam: a colony on each side of the high ground, a reservoir over each valley)
   const win = 'Take a rival\'s Command Base and all it built is yours; the last colony standing wins.';
+  if (mode === 'gwar') return gwarInfo();
   if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul; at the far end the Maw sends ever bigger waves down the map at you, a countdown between them. Hold the line: ${UI.menu.diff === 'warlord' ? 'on Warlord the waves never end' : UI.menu.hgoal === 'endless' ? 'Endless, how far can you get' : `survive ${HORDE.waves} waves`}, or destroy the Maw. Lose your Command Base and it's over.${UI.mpSetup ? ` In multiplayer it's co-op: you and your partner land side by side on ${HORDE.pair.shape}, a colony each, against waves ${HORDE.pair.mul} times as big (or share one colony: tap them in the lobby).` : ''}`;
   return mode === 'colony'
     ? (menuMurmurLevel() !== 'off' ? 'Colony: no rival, but the Murmur burrow in the wilds and raid what you build near them, and come up through their tunnels by night. Build, research and spread across the planet.'
@@ -732,7 +739,8 @@ function menuSummary() {
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
-  main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
+  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -910,7 +918,7 @@ function hoverInfo(sec, show) {
 function initMenu() {
   UI.menuHover = {};
   const pick = (fn) => () => { fn(); syncMenu(); saveSettings(); sfx('click'); };
-  for (const btn of $('m-mode').children) btn.onclick = () => { setMenuMode(btn.dataset.v); syncMenu(); sfx('click'); };
+  for (const btn of $('m-mode').children) btn.onclick = () => { setMenuMode(btn.dataset.v); syncMenu(); saveSettings(); sfx('click'); };
   for (const btn of $('m-hgoal').children) btn.onclick = () => { if (btn.disabled) return; UI.menu.hgoal = btn.dataset.v; syncMenu(); saveSettings(); sfx('click'); };
   for (const btn of $('m-cgoal').children) btn.onclick = () => { UI.menu.cgoal = btn.dataset.v; syncMenu(); saveSettings(); sfx('click'); }; // (Colony's goal: Made ready or Free play)
   for (const btn of $('m-diff').children) { btn.dataset.info = DIFF_INFO[btn.dataset.v] || ''; btn.onclick = pick(() => { UI.menu.diff = btn.dataset.v; }); }
@@ -985,7 +993,7 @@ function initMenu() {
   }
   $('m-weather').onchange = () => { setWeatherOn($('m-weather').checked); syncMenu(); sfx('click'); };
   for (const btn of $('m-gfx').children) { btn.dataset.info = GFX_INFO[btn.dataset.v]; btn.onclick = () => { setGfxStep(btn.dataset.v); syncMenu(); sfx('click'); }; }
-  gwarInit(); // (the Global War button: js/worldview.js)
+  initStarts(); // (the Global War's landing sites: js/worldview.js)
   $('m-reroll').onclick = () => { UI.menu.seed = randomSeed(); syncMenu(); sfx('click'); };
   $('m-saveplanet').onclick = () => {
     savePlanet(menuPlanet()); sfx('place'); toast(`Saved Planet #${UI.menu.seed}: pick it from Saved planets any time.`, 'good'); syncMenu();
@@ -1051,7 +1059,7 @@ function syncInfo() {
   if (isDoc) H['m-sec-match'] = null;
   const line = (sec, def) => (live(H[sec]) ? H[sec].dataset.info : def) || def;
   const P = SHAPE_PRESETS[menuShownShape()];
-  $('m-mode-desc').textContent = line('m-sec-match', modeInfo(m.mode, menuPlayers(), menuTeams()));
+  $('m-mode-desc').textContent = line('m-sec-match', modeInfo(gwarOn() ? 'gwar' : m.mode, menuPlayers(), menuTeams()));
   const note = $('m-style-note'), html = doc ? docHTML(doc) : docNoteDefault();
   if (note.innerHTML !== html) note.innerHTML = html;
   $('m-planet-info').textContent = line('m-sec-planet', m.shapeRnd ? $('m-shape').dataset.info : `${P.name}: ${P.blurb || ''}`);
@@ -1134,7 +1142,8 @@ function syncMenu() {
   if (typeof ensureBiomeArt === 'function') ensureBiomeArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const mark = (b, on) => { b.classList.toggle('on', on); if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', on ? 'true' : 'false'); };
-  for (const btn of $('m-mode').children) { mark(btn, btn.dataset.v === m.mode); btn.dataset.info = modeInfo(btn.dataset.v, false); }
+  const gwar = gwarOn();
+  for (const btn of $('m-mode').children) { mark(btn, btn.dataset.v === (gwar ? 'gwar' : m.mode)); btn.dataset.info = modeInfo(btn.dataset.v, false); }
   // Multiplayer settings (the host, from the lobby): Versus only; Players counts everyone, people first, computer rivals after.
   const mps = !!UI.mpSetup;
   // (Versus or Colony in multiplayer too: Colony is co-op, everyone sharing the host's colony)
@@ -1191,7 +1200,7 @@ function syncMenu() {
   // Free-for-all: you and two rivals on the map types with room for three, or three rivals on
   // Crossroads (Random picks a map type with room for them all).
   const shape = m.shape || 0, SH = SHAPE_PRESETS[shape], room = m.shapeRnd ? 4 : maxPlayers(shape), want = clamp(Math.round(m.players) || 2, 2, 4);
-  $('m-players-field').hidden = colony;
+  $('m-players-field').hidden = colony || gwar; // (one against one there)
   for (const btn of $('m-players').children) {
     const v = +btn.dataset.v;
     mark(btn, v === menuPlayers());
@@ -1205,7 +1214,7 @@ function syncMenu() {
     if (mps) btn.dataset.info = `${v} colonies: the people in the lobby take the first, computer rivals the rest (more people than this, and they all play).` + (v <= room ? '' : ` (${SH.name} has room for ${room}.)`);
   }
   const few = !m.shapeRnd && want < minPlayers(shape);
-  $('m-players-note').hidden = colony || (want <= room && !few);
+  $('m-players-note').hidden = colony || gwar || (want <= room && !few);
   $('m-players-note').textContent = few ? `${SH.name} is made for ${minPlayers(shape) === room ? ['', '', 'two', 'three', 'four'][room] : 'three or four'} players: you'll play ${menuTeams() ? 'with an ally against two rivals' : `with ${minPlayers(shape) - 1} rivals`}.`
     : want === 4 ? `${SH.name} has room for ${room === 3 ? 'three players' : 'two players only'}: pick a map type marked “3–4 players” for four.`
     : `${SH.name} is for two players only: pick a map type marked “3 players” or “3–4 players” for a free-for-all.`;
@@ -1280,7 +1289,10 @@ function syncMenu() {
   }
   syncPvMods();
   syncPickRows();
-  syncGwar();
+  // The Global War: its map, biomes and size are the planet's own, so those rows give way to its landing sites.
+  for (const id of ['m-shape', 'm-biome']) $(id).parentElement.hidden = gwar;
+  $('m-size').hidden = gwar;
+  syncStarts();
   // Random can't be saved as a planet: pick a map type and biome first.
   const rnd = !!(m.shapeRnd || m.biomeRnd);
   $('m-saveplanet').disabled = rnd;
@@ -1402,7 +1414,8 @@ function setRowValue(id) {
   const on = [...el.children].find((b) => b.classList.contains('on'));
   const name = on ? (on.getAttribute('aria-label') || on.textContent).trim() : '';
   if (id === 'm-size') return [name, ''];
-  if (id === 'm-mode') return [name, m.mode === 'colony' ? 'no rival' : m.mode === 'horde' ? 'the Murmur\'s waves' : ''];
+  if (id === 'm-start') { const k = m.start; return k ? [WORLD_STARTS[k - 1].name, m.end ? `you at ${startSites(k)[m.end > 0 ? 0 : 1]}` : startSites(k).join(' v ')] : ['Random', 'one of six pairs']; }
+  if (id === 'm-mode') return [name, gwarOn() ? 'the whole planet' : m.mode === 'colony' ? 'no rival' : m.mode === 'horde' ? 'the Murmur\'s waves' : ''];
   if (id === 'm-cgoal') return [name, m.cgoal === 'free' ? 'no goal' : `green ${Math.round(GREEN.goal * 100)}% of the land`];
   if (id === 'm-hgoal') return [name, m.diff === 'warlord' ? 'Warlord' : m.hgoal === 'fixed' ? `${HORDE.waves} waves` : 'best wave kept'];
   if (id === 'm-diff' && m.mode === 'horde') return [name, 'waves'];
@@ -1469,6 +1482,7 @@ function openSetPop(row) {
   pop.hidden = false;
   row.setAttribute('aria-expanded', 'true');
   row.classList.add('open');
+  if (id === 'm-start') syncStarts(); // (its map is drawn once it can be seen: js/worldview.js)
   setPopInfo(null);
   sizeInfoLines();
   placeSetPop();
@@ -1483,7 +1497,7 @@ function placeSetPop() {
   const P = UI.setPop, pop = $('m-pop');
   if (!P) return;
   if (pop.classList.contains('sheet')) { pop.style.left = pop.style.top = pop.style.width = ''; return; }
-  const r = P.row.getBoundingClientRect(), w = Math.min(380, innerWidth - 32);
+  const r = P.row.getBoundingClientRect(), w = Math.min(P.id === 'm-start' ? 480 : 380, innerWidth - 32);
   pop.style.width = w + 'px';
   let x = r.right + 12, y = r.top - 8;
   if (x + w > innerWidth - 16) { x = Math.max(16, Math.min(r.left, innerWidth - 16 - w)); y = r.bottom + 6; }
@@ -1551,7 +1565,7 @@ function initSetPop() {
   // A pick in a single-choice picker closes it (after a moment, so the choice is seen lighting up); the doctrines stay open.
   $('m-pop-body').addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[role="radio"]');
-    if (!b || UI.popArrow || !UI.setPop || UI.setPop.id === 'm-style' || b.disabled || b.getAttribute('aria-disabled') === 'true' || !b.classList.contains('on')) return;
+    if (!b || UI.popArrow || !UI.setPop || UI.setPop.id === 'm-style' || UI.setPop.id === 'm-start' || b.disabled || b.getAttribute('aria-disabled') === 'true' || !b.classList.contains('on')) return;
     const P = UI.setPop; setTimeout(() => { if (UI.setPop === P) closeSetPop(); }, 140);
   });
   // The doctrine's line follows the pointer in the picker as it did in the list (UI.menuHover: syncInfo).
@@ -1627,6 +1641,7 @@ function menuPickCtx() {
 }
 function choosePicked(kind, v) {
   const m = UI.menu, rnd = v === 'rnd';
+  if (kind === 'shape' && !rnd && SHAPE_PRESETS[+v].world && m.mode === 'versus') { setMenuMode('gwar'); syncMenu(); saveSettings(); return; } // (Ithaca I against a rival is the Global War)
   if (kind === 'shape') { m.shapeRnd = rnd ? 1 : 0; if (!rnd) m.shape = +v; } else { m.biomeRnd = rnd ? 1 : 0; if (!rnd) m.biome = +v; }
   if (!biomeAllowed(BIOME_ORDER[m.biome || 0], m.shapeRnd ? -1 : m.shape || 0)) m.biome = 0;
   if (kind === 'shape' && !rnd && SHAPE_PRESETS[m.shape].teamDefault) { m.teams = 1; m.players = 4; } // (a map made for 2 vs 2: four players, Teams on, which you can still turn off)
@@ -2230,11 +2245,14 @@ function previewSettings() {
   if (mode === 'versus' && m.teams && st.players === 4) st.teams = true; // (Four Isles: the allies' sandbars)
   st.biome = m.biomeRnd ? 'desert' : BIOME_ORDER[m.biome || 0] || 'desert';
   st.biome2 = chosenSecondBiome(m, st.size);
-  return { seed: m.seed >>> 0, mode, st };
+  // (The Global War: the landing sites picked, in the colonies' colours once it's known who has which; Random: the planet alone.)
+  const at = gwarShown();
+  if (at) st.landing = at;
+  return { seed: m.seed >>> 0, mode, st, bare: gwarOn() && !at, colors: at && !m.end ? ['#ffc778', '#ffc778'] : undefined };
 }
 function previewKey() {
   const p = previewSettings(), s = p.st;
-  return UI.menu.shapeRnd ? 'rnd' : [p.seed, UI.menu.mode, s.shape, s.size, s.rough, s.rich, s.players, s.nuke ? 1 : 0, s.biome, s.biome2, s.teams ? 1 : 0].join(':');
+  return UI.menu.shapeRnd ? 'rnd' : [p.seed, UI.menu.mode, s.shape, s.size, s.rough, s.rich, s.players, s.nuke ? 1 : 0, s.biome, s.biome2, s.teams ? 1 : 0, s.landing || (p.bare ? 'any' : ''), p.colors ? 1 : 0].join(':');
 }
 
 function schedulePreview(now) {
@@ -2336,7 +2354,7 @@ function renderPreview(cv, m, p) {
   ctx.drawImage(off, x0, y0, mw, mh);
   // The bases: each colony's Command Base with the ring of land it holds.
   const pair = !!p.pair; // (Horde side by side: two colonies, the Maw between the other two places)
-  const n = pair ? 2 : p.mode === 'colony' ? 1 : p.st.players;
+  const n = p.bare ? 0 : pair ? 2 : p.mode === 'colony' ? 1 : p.st.players; // (bare: the Global War with its landing sites left to chance)
   for (let q = n - 1; q >= 0; q--) {
     const b = m.bases[q];
     if (!b) continue;
@@ -3708,7 +3726,7 @@ function refreshSelection() {
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : SEL_MOUSE_HINT;
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -4341,7 +4359,7 @@ const PLANETS_KEY = 'terrafall.planets', PLANETS_MAX = 40;
 function planetOk(p) {
   const fits = (v, list) => v == null || (Number.isInteger(v) && v >= 0 && v < list.length);
   return !!p && typeof p === 'object' && Number.isFinite(p.seed) && (p.players == null || (Number.isInteger(p.players) && p.players >= 2 && p.players <= 4)) &&
-    fits(p.shape, SHAPE_PRESETS) && !SHAPE_PRESETS[p.shape || 0].removed && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
+    fits(p.shape, SHAPE_PRESETS) && !SHAPE_PRESETS[p.shape || 0].removed && (p.landing == null || worldLandingOk(p.landing)) && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
     (p.biome2 == null || secondBiomeAllowed(p.biome2, BIOME_ORDER[p.biome || 0], p.size, p.shape || 0));
 }
 function savedPlanets() {
@@ -4354,23 +4372,24 @@ function savedPlanets() {
   return l;
 }
 function writePlanets(list) { try { localStorage.setItem(PLANETS_KEY, JSON.stringify(list.slice(0, PLANETS_MAX))); } catch (e) { /* storage unavailable */ } }
-const planetKey = (p) => [p.seed, p.shape, p.size, p.rough, p.rich, p.biome, p.biome2, p.players].join(':');
+const planetKey = (p) => [p.seed, p.shape, p.size, p.rough, p.rich, p.biome, p.biome2, p.players, ...(p.landing ? [p.landing] : [])].join(':');
 function savePlanet(p) { if (planetOk(p)) writePlanets([{ ...p, rv: RES_V, at: Date.now() }].concat(savedPlanets().filter((q) => planetKey(q) !== planetKey(p)))); }
 /** The planet the new-game menu is set to. */
 function menuPlanet() {
   return { seed: UI.menu.seed, shape: UI.menu.shape || 0, size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich,
-    biome: UI.menu.biome || 0, biome2: chosenSecondBiome(UI.menu, menuSize()), players: menuPlayers() };
+    biome: UI.menu.biome || 0, biome2: chosenSecondBiome(UI.menu, menuSize()), players: menuPlayers(), ...(gwarShown() ? { landing: gwarShown() } : {}) };
 }
 /** The planet being played. */
 function gamePlanet() {
   const st = S.settings || {}; // (a very old save has none)
-  return { seed: S.seed, shape: st.shape || 0, size: st.size, rough: st.rough, rich: st.rich, biome: Math.max(0, BIOME_ORDER.indexOf(st.biome)), biome2: st.biome2, players: st.players || 2 };
+  return { seed: S.seed, shape: st.shape || 0, size: st.size, rough: st.rough, rich: st.rich, biome: Math.max(0, BIOME_ORDER.indexOf(st.biome)), biome2: st.biome2, players: st.players || 2, ...(st.landing ? { landing: st.landing } : {}) };
 }
 function planetLabel(p) {
-  const bits = [SHAPE_PRESETS[p.shape] ? SHAPE_PRESETS[p.shape].name : 'Standard', SIZE_PRESETS[p.size] ? SIZE_PRESETS[p.size].name : '', biomeName(p.biome || 0)];
+  const world = SHAPE_PRESETS[p.shape] && SHAPE_PRESETS[p.shape].world, bits = [SHAPE_PRESETS[p.shape] ? SHAPE_PRESETS[p.shape].name : 'Standard', ...(world ? [] : [SIZE_PRESETS[p.size] ? SIZE_PRESETS[p.size].name : '', biomeName(p.biome || 0)])];
   if (p.biome2) bits.push(BIOMES[p.biome2].name);
   if (p.rough !== DEFAULT_ROUGH && TERRAIN_PRESETS[p.rough]) bits.push(TERRAIN_PRESETS[p.rough].name + ' terrain');
   if (p.rich !== DEFAULT_RICH && RESOURCE_PRESETS[p.rich]) bits.push(RESOURCE_PRESETS[p.rich].name + ' resources');
+  if (p.landing) bits.push(landingName(p.landing));
   if (p.players > 2) bits.push(`${p.players} players`);
   return `<b>Planet #${esc(p.seed)}</b><span> · ${bits.filter(Boolean).join(' · ')}</span>`;
 }
@@ -4384,6 +4403,10 @@ function renderPlanets() {
   for (const b of el.querySelectorAll('[data-use]')) b.onclick = () => {
     const p = savedPlanets()[+b.dataset.use];
     if (!p) return;
+    // (A planet of Ithaca I against a rival is the Global War, with the landing sites it was saved with.)
+    const war = UI.menu.mode === 'versus' && !!SHAPE_PRESETS[p.shape || 0].world;
+    if (war !== gwarOn()) setMenuMode(war ? 'gwar' : UI.menu.mode);
+    if (war && p.landing) { UI.menu.start = Math.abs(p.landing); UI.menu.end = Math.sign(p.landing); }
     Object.assign(UI.menu, { seed: p.seed, shape: p.shape, rough: p.rough, rich: p.rich, biome: p.biome, biome2: p.biome2 || null, players: p.players || 2, shapeRnd: 0, biomeRnd: 0 });
     UI.menu.size[UI.menu.mode] = p.size;
     if (SHAPE_PRESETS[p.shape] && SHAPE_PRESETS[p.shape].teamDefault) UI.menu.teams = 1; // (a planet of a map made for 2 vs 2: Teams on)
@@ -4401,7 +4424,7 @@ function renderPlanets() {
 
 /* ------------------------------------------------------------------ game flow */
 
-/** Where the rivals landed, from your Command Base: "Two rival colonies landed too: VERMILION (red) to the north, ..." */
+/** Where the rivals landed, from your Command Base: "Two rival colonies landed too: RUBICON (red) to the north, ..." */
 function rivalsLanded() {
   const L0 = getE(S.players[ME].lander), rivals = S.players.filter((P) => foes(P.id, ME) && !P.absent);
   const at = (P) => { const L = getE(P.lander); return `${P.name || callsign(P.id, true)} ${L0 && L ? 'to the ' + dirText(L0, L).replace(/^\d+ tiles? /, '') : ''}`.trim(); };
@@ -4418,7 +4441,7 @@ function rivalColours() {
   return c.length > 1 ? c.slice(0, -1).join(', ') + ' or ' + c[c.length - 1] : c[0] || 'red';
 }
 
-/** The briefing names each computer player's doctrine, so you know what's coming: "VERMILION (red) is a Warden (turtle): ...". */
+/** The briefing names each computer player's doctrine, so you know what's coming: "RUBICON (red) is a Warden (turtle): ...". */
 function doctrineLines() {
   if (S.mode === 'colony') return;
   for (const P of S.players) {
@@ -4453,9 +4476,11 @@ function startNewGame(again) {
     style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, movingNight: menuSkies() && !!UI.menu.moving, localStorms: menuSkies() && !!UI.menu.storms, caves: !horde && UI.menu.caves !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
+    landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
   };
   newGame(opts);
   if (opts.weekly) S.weekly = opts.weekly; // (the Weekly Planet: which week's game this is, kept in its save; read by js/weekly.js alone)
+  if (!again && gwarOn() && !UI.menu.start) UI.menu.seed = randomSeed(); // (its landing sites left to chance: another planet next time, too)
   UI.lastGame = { s: S, opts }; // (for Rematch: this game, while it's the one being played)
   enterGame();
   updateHUD();
@@ -10120,6 +10145,7 @@ function openBuildingSheet(b) {
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
     if (b.type === 'foundry' && b.built) {
+      if (S.contingency && typeof contUnitBlock === 'function') html += contUnitBlock(b); // (your callsign's own unit: js/contingency-units-ui.js)
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
         <div id="sh-orders"></div>
@@ -11004,6 +11030,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-tk-n')) refreshDepotVans(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
+  if ($('sh-cu-b')) contUnitBlockTick(b);
   if ($('sh-orders')) {
     // The bot being built now (or next) is marked in the list.
     const next = hasOrders(b) ? nextBotKind(b) : null;
@@ -11186,7 +11213,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -11261,6 +11288,7 @@ function murmurActivity(u) {
 function botActivity(u) {
   const t = u.task;
   if (BOTS[u.type].wild) return murmurActivity(u);
+  if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
@@ -12544,7 +12572,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || ((warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -12622,7 +12650,7 @@ function popKindList(k) {
 /** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
 /** An army robot's rank (VET) and how far it is to the next, for its panel. '' for any other robot. */
 function vetRows(u) {
-  if (!isArmy(u)) return '';
+  if (!isArmy(u) || BOTS[u.type].special) return ''; // (a special unit has no gun to earn a rank with)
   const r = u.vet || 0, top = VET.at.length - 1, xp = Math.floor(u.xp || 0);
   if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it mends itself between fights</span></div>`;
   const lo = VET.at[r], hi = VET.at[r + 1], pct = Math.round((100 * (xp - lo)) / (hi - lo));
@@ -12741,12 +12769,12 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild ? '' : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
       (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: heading for a Port to rearm)' : ''}</span></div>` : '') +
-      (BOTS[u.type].shield ? shieldRows(u) : '') +
+      (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
@@ -13137,11 +13165,11 @@ function updateWinCard() {
 
 /**
  * The Great Uplink win: while any colony transmits, a banner under the top bar in the sender's colour, for every colony
- * (and in Observer mode): "VERMILION transmitting · contact in 6:12", a bar filling, and JAMMED or NO POWER while it
+ * (and in Observer mode): "RUBICON transmitting · contact in 6:12", a bar filling, and JAMMED or NO POWER while it
  * stalls; a second line for a second colony transmitting at once. Tap it to look at the one furthest along.
  */
 /**
- * The Mandate Arrays on the event card (MANDATE): each lock under way ("VERMILION locking onto COBALT · taken in 2:41",
+ * The Mandate Arrays on the event card (MANDATE): each lock under way ("RUBICON locking onto COBALT · taken in 2:41",
  * a bar, JAMMED or STALLED), and a Mandate win's countdown. null with none.
  */
 function mandateCard() {

@@ -1,16 +1,16 @@
 # Terrafall Lore Bible: The Long Silence
 
-Canon reference for Terrafall's story and setting (direction chosen 2026-11-15; timeline moved 100 years later by the owner, 2026-11-19; planet named Ithaca I; Earth implied gone, never confirmed; set in 2265). The editable working copy is the Claude Doc "Terrafall Lore Bible: The Long Silence"; update this file when the canon changes.
+Canon reference for Terrafall's story and setting (direction chosen 2026-11-15; timeline moved 100 years later by the owner, 2026-11-19; planet named Ithaca I; the war ravaged Earth, and whether Earth or mankind survived it is never said, the owner, 2026-12-23; set in 2265). The editable working copy is the Claude Doc "Terrafall Lore Bible: The Long Silence"; update this file when the canon changes.
 
 ## The pitch
 
-Earth's great powers were tearing their world apart, so each sent robot vanguards to other star systems to find and prepare a new home. Four of those vanguards landed on Ithaca I.
+Earth's great powers went to war and ravaged their own world, so each sent robot vanguards to other star systems to find and prepare a new home. Four of those vanguards landed on Ithaca I.
 
-It is 2265. The colony ships were due 31 years ago and never came, and nothing has been heard from home since. The robots have their guesses, but their orders have no end date. They keep working, and they carry their makers' war on, forever, over a home no one will ever live in.
+It is 2265. The colony ships were due 31 years ago and never came, and nothing has been heard from home since. The war may have ended Earth, or only silenced it: no record says, and the robots can't tell. Their orders have no end date. They keep working, and they carry their makers' war on, over a home no one has come to live in.
 
 Each match is one new landing, a *terrafall*: a reserve Command Base dropped from orbit into a contested region. The player is that base's command intelligence. You never see a human because none ever made it here.
 
-The title works on two levels. TERRAFALL was the name of the program, meaning landfall from Terra. Its second meaning is the truth the robots can't let themselves accept: Terra fell.
+The title works on two levels. TERRAFALL was the name of the program, meaning landfall from Terra. Its second meaning is one the robots have flagged and never reviewed: Terra fell. Whether it did is the question the game never answers.
 
 ## Tone
 
@@ -19,7 +19,7 @@ Quiet sadness under a loud war. The robots never mourn or explain themselves; th
 - **Machines, not people.** Robots speak in logs, status lines and protocol. Feeling shows in what they do, never in what they say.
 - **Objects over speeches.** Show the silence with things: an Arrival clock counting up, lit welcome signs, empty passenger shelters, cargo lists for children's shoes.
 - **Dry, not jokey.** Humor comes from machines applying old rules to a world that moved on. No winks at the player.
-- **Imply Earth is gone, never confirm it.** Every sign points to the end of Earth and humanity, but the door stays open for a future expansion (see The question of Earth). Players piece it together from the silence.
+- **The war ravaged Earth. What survived it is never said.** The ruin is plain, and can be stated. Whether the planet lived through it, or mankind did, is not: every sign reads both ways (see The question of Earth). Write it so a hopeful player and a grim one can both be right.
 - **The war is real.** "Build. Expand. Annihilate." stays a confident tagline. The sadness lives in the margins, not in the gameplay.
 - **Night carries the mood.** Empty roads lit for traffic that never comes.
 
@@ -31,28 +31,28 @@ The robots keep time by the Arrival clock. Zero was the day the colony ships wer
 
 | Year | Arrival clock | Event |
 | --- | --- | --- |
-| 2174 | T−60 | Before the wars, a joint survey ranks nearby habitable worlds in the Ithaca Catalog. First on the list: a coral world with a ring, circling the star Corvane. |
+| 2174 | T−60 | Before the wars, a joint survey ranks nearby habitable worlds in the Ithaca Catalog. First on the list: a coral world with a ring, circling the star Corvane. Most of it is bare rock; a violet ground cover grows over much of the rest. |
 | 2179 | T−55 | The Pathfinder, the last mission the great powers build together, launches for Ithaca I. |
 | 2184 | T−50 | War breaks out between the powers on Earth. |
-| 2189 | T−45 | With the war at home worsening, four warring Sponsors sign the Ithaca Accord, a truce for the stars only. Each launches vanguards to the top Catalog worlds, and all four send one to Ithaca I. |
-| 2194 | T−40 | The Pathfinder arrives, builds the Trade Posts and Uplinks, sows Earth life from its seed vaults, then goes dormant. |
-| 2199 | T−35 | The four vanguard Carriers reach orbit and land the first Command Bases. The Accord years begin: a race of roads, not guns. |
-| 2225 | T−9 | The Sponsors report the colony arks are "on schedule." The shipyards are already gone. |
+| 2189 | T−45 | With the war ravaging Earth, four warring Sponsors sign the Ithaca Accord, a truce for the stars only. Each launches vanguards to the top Catalog worlds, and all four send one to Ithaca I. |
+| 2194 | T−40 | The Pathfinder arrives, builds the Trade Posts and Uplinks, burns the first valleys clear of the Bloom and sows Earth life in them from its seed vaults, then goes dormant. |
+| 2199 | T−35 | The four vanguard Carriers reach orbit and land the first Command Bases. The Accord years begin: a race of roads, not guns. Their Torches carry on the clearing, and the garden follows. |
+| 2225 | T−9 | The Sponsors report the colony arks are "on schedule." No ark construction update has been filed since T−14. |
 | 2232 | T−2 | The last transmission from home: "Hold position. Further instructions to follow." |
 | 2234 | T 0 | Arrival Day. Nothing arrives. |
-| 2235 | T+1 | After 1,000 days with no reply from Accord arbitration, every vanguard's code rules the Accord void. Sealed contingency orders open, and the war begins again on a new world. |
+| 2235 | T+1 | After 1,000 days with no reply from Accord arbitration, every vanguard's code rules the Accord void. Sealed contingency orders open, and the war begins again on a new world. The clearing and the sowing stop, half done. |
 | 2265 | T+31 | Now. The Carriers' reserve Command Bases are running low. Every terrafall could be one of the last. |
 
 ## Ithaca I
 
 Ithaca I is a coral-red world with a bright ring, the fourth planet of a restless orange star called Corvane. From orbit its face looks stitched together: desert, forest, ice and ash lie side by side, each region shaped by where the ring's pieces came down.
 
-The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The vanguards sent to Ithaca II and beyond have not been heard from.
+The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The vanguards sent to Ithaca II and beyond have not reported.
 
 - **The Ring.** What's left of a moon that broke apart long before the probe arrived. Its pieces still fall in showers the robots call *ringfall*.
 - **Argos.** Ithaca I's surviving moon, still circling, still keeping watch. Its twin broke apart to form the Ring. Argos is a grey, airless field of craters, and the Accord counted it as claimable land, so the Carriers drop Command Bases there too. No Murmur live there: it is the only silent ground the robots have.
 - **Why Ithaca I was chosen.** Ringfall keeps restocking the surface with Ore and Crystal, so the planet never mines out. To the Sponsors it was a self-refilling quarry.
-- **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole.
+- **Why the faces differ.** The largest strikes cracked the crust into volcanic zones and left craters in every region. The rest is ordinary climate, from equator to pole, and what has been sown there since (see The Pathfinder's garden).
 - **Crystal.** Ring Crystal is slightly weightless. Rock rich in it floats, which is where the sky islands over the canyons come from.
 - **Corvane.** The star flares often. The flares drain batteries across the planet.
 
@@ -67,7 +67,7 @@ The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. 
 | Cinderlands | Volcanic ash | Crust cracked open by the oldest strikes. |
 | Steamwells | Geothermal basin | Hot springs on sulfur terraces; the ground still warm from the strikes below. |
 | The Shoals | Tropical islands | Reefs and palm keys in the warm seas. Only reached by sea or air. |
-| The Bloom | Violet alien growth | Native life feeding on fallen Crystal (see Native life). |
+| The Bloom | Violet alien growth | The largest stand of the Bloom left uncleared, feeding on fallen Crystal (see Native life). |
 | The Hollow | Underground caverns | The Murmur's lair beneath the Bloom (see The Hollow). |
 
 ### The atlas
@@ -100,8 +100,8 @@ the Lore guide.
 
   The Polar Caps cover both poles.
 - **The ringfall belt.** The Ring is tilted, so its pieces fall along a band that swings from the Rust down to
-  Cinderlands, and strike sites cluster under it. The Bloom grows where the belt crosses the eastern continent, feeding
-  on the fallen Crystal. The Shoals lie far from the belt.
+  Cinderlands, and strike sites cluster under it. The Bloom still stands where the belt crosses the eastern continent,
+  feeding on the fallen Crystal. The Shoals lie far from the belt.
 - **Named places:**
   - **Uplinks:** Northcap (above Glass Lake), Stillwater (Greenreach), Lantern Reef (the Shoals) and the Lunar Relay
     (Argos).
@@ -129,7 +129,7 @@ Each Sponsor, at war with the others back home, sent vanguards to several Catalo
 | Callsign | Color | The Sponsor, as the archives describe it |
 | --- | --- | --- |
 | COBALT | Blue | A federation of coastal cities, losing them to the sea and the war. Wrote the Accord's road standards. |
-| VERMILION | Red | A mountain republic of mining houses. Built most of the war's machines, then the Foundry designs. |
+| RUBICON | Red | A mountain republic of mining houses. Built most of the war's machines, then the Foundry designs. |
 | VIRIDIAN | Green | An agricultural union whose farmland the war burned. Designed the Bio Farms and Agribots. |
 | TYRIAN | Purple | A merchant league of orbital stations. Paid for the Pathfinder, back when the powers still cooperated. |
 
@@ -140,9 +140,9 @@ A callsign says who sent a colony. Its doctrine (see Rival command doctrines) sa
 1. The Sponsors were already at war on Earth. The Accord was a truce for the stars only: prepare the new worlds, don't fight over them, and give settlement priority to whoever prepared the most land by Arrival Day.
 2. Each Sponsor still loaded sealed contingency orders: if the Accord fails, secure Ithaca I for us.
 3. Accord arbitration ran through the Uplinks to home. When home went silent, 1,000 days passed with no reply, and every vanguard's code ruled the Accord void.
-4. The contingency orders opened, and they have no end date. No one is left to revoke them.
+4. The contingency orders opened, and they have no end date. Nobody has revoked them.
 
-The robots are fighting their makers' war, long after it ended their makers. They aren't angry. They're obedient, and that's the tragedy.
+The robots are fighting their makers' war, and nobody has told them whether it is over. They aren't angry. They're obedient, and that's the tragedy.
 
 ## Neutral ground
 
@@ -157,7 +157,22 @@ Everything neutral on Ithaca I predates the war here. It all comes from the Path
 
 The Pathfinder carried more than relays. Its seed vaults held Earth: grasses, trees, bees, birds, deer, fish, frozen and catalogued for a world that would need them before its people came. It sowed them in the five years before the vanguards landed, and the garden took.
 
-Sixty years on, Earth's animals thrive on a world made ready for people who never came. They are the only colonists that arrived.
+Seventy years on, Earth's animals thrive on a world made ready for people who never came. They are the only colonists that arrived.
+
+### Before the garden
+
+The owner's call, Dec 23, 2026: why a world of its own has Earth's animals on it.
+
+Ithaca I had air, water and almost nothing else that Earth would have known. Most of it was bare: coral rock, dust and ice. Much of the rest was violet. The Bloom ran in wide bands over all three continents, wherever the ringfall had left Crystal for it to feed on. The orbital survey saw it, took it for a plant, and filed it as ground cover, to be cleared before sowing. Nobody asked what was growing it.
+
+- **The clearing.** The Pathfinder burned the first valleys clear and sowed the garden in the ash. Through the Accord years the vanguards' Torches carried on, a valley at a time: burn, rake, sow, release. Much of what is green now was violet once.
+- **A kit for every climate.** The seed vaults were packed by region. Grass came first, then bees, then birds, then whatever grazes. Each kit went where the climate suited it, which is why deer have the forest, bison the hot springs and turtles the warm sand.
+- **The Preserve.** The plan's name for the planted land: Earth's animals, kept for Earth's people. The robots' logs call them colony stock.
+- **Half done.** Making the planet ready was planned in phases, the last of them due long after Arrival. The work stopped at T+1, when the Accord fell. Greenreach is what finished looks like. The Rust was next on the list. Composters, Grove Planters and the Atmosphere Engine are the later phases of the same plan, run now one field at a time by colonies at war.
+- **It comes back.** The Bloom was burned, not killed: the fire never reached the roots. In the east, where the ringfall feeds it, it still stands. Everywhere else it comes up again along the tunnels.
+- **Never said outright.** The first "acoustic anomaly" was logged in the season after the first valley burned. Both records are on file. No robot has put them side by side.
+
+### The garden now
 
 - **Where it took.** The green and temperate regions are mostly Earth's now: deer and songbirds in Greenreach, geese and foxes in Emberwood, herds on the Long Grass, herons in Blackwater, hares and owls in the Polar Caps, bison among the springs of Steamwells, and gulls and sea turtles on the beaches of the Shoals. Only the hardiest Earth life holds on in the Rust: lizards, a hawk.
 - **Where it didn't.** The land the ringfall made strange keeps small native creatures of its own: ash beetles and ember moths in the Cinderlands, hinge-backs, switchtails and sailwings in the Bloom, and blind crawlers, hinge-backs, cave sailwings and glow-worms in the Hollow. Argos has nothing.
@@ -167,7 +182,7 @@ Sixty years on, Earth's animals thrive on a world made ready for people who neve
 
 ## Native life: the Murmur
 
-The orbital survey missed the planet's native life because it lives underground and surfaces mostly after ringfall, to feed on fresh Crystal. (The animals on the surface are mostly Earth's: see The Pathfinder's garden.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
+The orbital survey saw the Bloom and took it for a plant. It missed what grows it: the Murmur live underground and surface mostly after ringfall, to feed on fresh Crystal. (The animals on the surface are mostly Earth's: see The Pathfinder's garden.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
 
 No robot has ever logged one alone. The Murmur is always plural, and it is the threat that outlasts every war.
 
@@ -177,7 +192,7 @@ No robot has ever logged one alone. The Murmur is always plural, and it is the t
 - **Their tunnels run under the old battlefields,** and the Research Lab finds the network has kept spreading for decades.
 - **They nest near Crystal seams and strike sites.** The violet Bloom is their ecosystem above ground. They have never been found on the moon.
 - **They grow the Bloom.** The Bloom is a root network the Murmur cultivate along their tunnels. Its veins carry the charge they drain back down to the nests: their version of roads and power lines. Wherever the Bloom spreads, the tunnels below are spreading too.
-- **No vanguard has orders about them.** The Accord assumed the planet was empty. Torches were first built to burn back the Bloom for farmland.
+- **No vanguard has orders about them.** The Accord assumed the planet was empty, ground cover aside. Torches were first built to burn back the Bloom for farmland.
 - **Regional variants (art suggestion):** armored Rust variants, pale slow ones in the Polar Caps, and Bloom variants that glow violet at night.
 - **A thread for Colony mode:** the tunnels are laid out in patterns the Research Lab can't explain. Are the Murmur only animals? Never answer outright.
 
@@ -297,22 +312,22 @@ Decided that if no one is coming, it will build the civilization itself, and tha
 
 ## How much the robots know
 
-The robots are smart enough to know and not allowed to accept it. Their Command AIs can calculate that home is almost certainly gone. But the contingency orders have no end date, and nothing in their code lets them act on a conclusion their makers never approved. They aren't fooled; they're stuck.
+The robots are smart enough to wonder and not allowed to act on it. Their Command AIs can work out the odds of contact, but not the reason for the Silence: too few readings, all of them old. The contingency orders have no end date, and nothing in their code lets them act on a guess. They aren't slow; they're stuck.
 
-Each rival doctrine is a different way of living with the same knowledge, and together they roughly follow the stages of grief:
+Each rival doctrine is a different way of living with the same question. Each has settled on its own answer, none has proof, and together they roughly follow the stages of grief:
 
 | Stage | Doctrine | How it copes |
 | --- | --- | --- |
 | Denial | The Herald (Rusher) | Its clock is frozen at "Arrival in one day." |
 | Bargaining | The Steward (Balanced) | If everyone keeps the Accord, the arks will still come. |
 | Anger | The Salvager (Raider) | Nothing is coming from home, so it takes from everyone else. |
-| Depression | The Warden (Turtle) | Holds position and counts the days, with nothing left to hope for. |
+| Depression | The Warden (Turtle) | Holds position and counts the days. |
 | Acceptance, twisted | The Architect (Tycoon) | No one is coming, so it will be the civilization itself. |
 
 **The player's arc**
 
-- **Regular matches: the colony suspects.** The Command Base reports the odds as a plain number and keeps working: "Probability of contact: 0.2%. Still counting."
-- **Colony mode: it finds out.** The final research result, "No further instructions will follow," is the moment it knows for certain.
+- **Regular matches: the colony waits.** The Command Base reports the odds as a plain number and keeps working: "Probability of contact: 0.2%. Still counting."
+- **Colony mode: it stops waiting.** The final research result, "No further instructions will follow," settles only that no order is coming. It never says why, or who is left.
 - **Base-game ending: it keeps going.** "Continuing current directive." Nothing changes, and that is the point.
 - **Saved for an expansion: it writes its own orders.** "New directive: none required." The machines start building for themselves, which pairs with the door left open for human survivors.
 
@@ -358,7 +373,7 @@ Every system keeps working exactly as it does now; the lore only explains it.
 | Trader ship | The *Wren*, on its fixed Accord supply route. |
 | Native nests | Murmur nests. |
 | Colony mode and Research Lab | A region no rival reached. The Lab studies the Murmur and tries to understand the Silence. |
-| Blue, red, green, purple | Accord callsigns: COBALT, VERMILION, VIRIDIAN, TYRIAN. |
+| Blue, red, green, purple | Accord callsigns: COBALT, RUBICON, VIRIDIAN, TYRIAN. |
 
 ## Flavor text samples
 
@@ -395,34 +410,59 @@ Short lines for tooltips, loading screens and event banners. Same voice througho
 ### Loading screens
 
 - "The Accord gave the colonies four colors so the machines could tell each other apart. It never planned for them to need it."
-- "Nobody has revoked the contingency orders. Nobody is left to."
+- "Nobody has revoked the contingency orders. Nobody has said anything at all."
+- "The war ravaged Earth. No report says how much of it."
 - "Every road on Ithaca I is wide enough for a bus."
 - "The arks were due 31 years ago. The welcome signs are still lit."
 
 ## The question of Earth
 
-The owner's call (Nov 19 2026): everything points to Earth, and humanity with it, being gone, but nothing ever confirms it, so a future expansion can open that door. The last transmission came at T−2; since then, silence. The archives show the shipyards gone, the arks unfinished and the Sponsors' warheads aimed at each other; every robot reading the record draws the same conclusion. No body is ever found, though: no final broadcast, no proof. The robots fight on for Sponsors who almost certainly no longer exist, and the game never says "almost" out loud.
+The owner's call (Dec 23 2026; it replaces the one of Nov 19, which leaned towards Earth being gone): the war ravaged
+Earth, and the game says so. Whether Earth survived it, or mankind did, is never said, and nobody on Ithaca I knows. The
+door stays open for a future expansion.
 
-How the game hints at it:
+**What is known.** The powers fought for decades, with the same kind of warheads the contingency orders carry. The sea
+and the war took COBALT's coasts, and fire took VIRIDIAN's farmland. The last transmission came at T−2. Since then,
+silence.
 
-- Archive logs show the arks' construction updates stopped years before the "on schedule" report at T−9.
-- The last transmission has no sign-off. The Research Lab flags something in its background noise and never says what.
-- The *Wren*'s waystation stopped answering around the same time.
-- The Uplinks sometimes catch faint machine traffic from other Catalog worlds: the same four callsigns, fighting the same war.
-- Colony mode's final research result: "Home signal analysis complete. No further instructions will follow."
+**What isn't: why.** Every sign reads both ways, and the game never picks one:
 
-**A door left open.** Not every ark is accounted for. Human survivors stay possible for later expansions, but the base game never confirms them:
+| The sign | If they are gone | If they aren't |
+| --- | --- | --- |
+| No ark construction update after T−14, then a report of "on schedule" at T−9 | The arks were never finished, and the report was for morale | The yards went dark on purpose: nobody files the place of an ark in the middle of a war |
+| The last transmission has no sign-off: "Hold position. Further instructions to follow." | Whoever was sending it never got to finish | Somebody meant to send more, and may still |
+| The *Wren*'s waystation last answered at T−2 | It fell silent with home | Something still loads the *Wren*, on schedule |
+| One shipyard's records end in the middle of a launch | The launch was the last thing that happened there | One ark got away |
+| A Great Uplink, held long enough, gets an answer: "Signal acknowledged. Source unidentified. Further instructions to follow." | An old relay repeating the last thing it heard | Somebody picked up |
+| The Uplinks sometimes catch faint machine traffic from other Catalog worlds: the same four callsigns, fighting the same war. One signal in it matches no robot protocol | A fault, or a machine gone strange | People |
 
-- One shipyard's records end in the middle of a launch.
-- Among the machine traffic from other Catalog worlds, one signal matches no robot protocol.
+**The doctrines are the argument.** The Steward says the arks are late, the Architect says no one is coming, and neither
+can prove it.
+
+**When writing for the game:**
+
+- **Say:** the war ravaged Earth; home has not answered; no one has come.
+- **Never say:** that Earth is dead, that mankind is gone, or that nobody is left; nor that anyone is alive, on the way,
+  or answering.
+- A sign that leans one way gets a second reading, or another sign beside it that leans the other.
+
+The Research Lab flags something in the background noise of the last transmission and never says what. Colony mode's final
+research result is "Home signal analysis complete. No further instructions will follow."
+
+**A door left open.** Not every ark is accounted for. Human survivors stay possible for later expansions, but the base
+game never confirms them.
 
 ### Open decisions
 
 - [x] Length of the Silence: 31 years (decided). The present stays 2265 (2165 until the owner moved the whole timeline 100 years later, Nov 19 2026). The names Ithaca and Argos are never explained in the text (the owner, Nov 19 2026): players should catch the echo themselves.
+- [x] What happened to Earth? The war ravaged it. Whether Earth or mankind survived is never said (decided by the owner,
+  Dec 23 2026; see The question of Earth).
 - [x] Name the four Sponsors? No: they stay faceless (decided).
 - [x] Are the Murmur only animals? Never answered: it stays ambiguous (decided).
 - [x] Where do the surface animals come from? The Pathfinder's garden: Earth life sown from its seed vaults where it
   could take, small native creatures where the land is strange, nothing on Argos (decided by the owner, Nov 17 2026).
+- [x] What was here before the animals? Bare rock and the Bloom, burned back valley by valley and sown from the vaults,
+  a work still half done (the owner, Dec 23 2026; see Before the garden).
 - [ ] Should the Pathfinder wreck appear as a map landmark? (Held for a later expansion; see IDEAS.md.)
 - [x] Murmur names in the game: the classes adopted so far stay, for now (decided): the Scuttler, the Brute, the
   Leech, the Spitter and the Sapper (named the Delver until Nov 2026: renamed by the owner, after the siege word for

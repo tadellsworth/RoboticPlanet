@@ -68,41 +68,122 @@ function asRegion(g, fn) {
   try { fn(); } finally { R.biome = b; R.look = l; R.tex = t; THEME = th; }
 }
 
-/* ------------------------------------------------------------------ the Global War button (Custom Game, #m-gwar) */
+/* ------------------------------------------------------------------ Custom Game: the Global War, a choice under Mode (#m-mode), and its landing sites (#m-start) */
 
 /** The map type the Global War is played on: its place in SHAPE_PRESETS. */
 const gwarShape = () => SHAPE_PRESETS.findIndex((p) => p.world);
-/** What the button sets: the planet, one colony against one, Territories, planetary events, the day and night, moving (js/skies.js), and local storms. All of it can be changed after. */
-const GWAR = { mode: 'versus', players: 2, teams: 0, shapeRnd: 0, biomeRnd: 0, biome2: null, victory: 'territories', events: 1, moving: 1, storms: 1, nuke: 1, mega: 1 }; // (moving, storms: Moving night and Local storms)
-/** Is the menu set for a Global War (the map and its Victory: the rest is a matter of taste)? */
-function gwarOn() { const m = UI.menu; return m.mode === 'versus' && !m.shapeRnd && !!(SHAPE_PRESETS[m.shape || 0] || {}).world && m.victory === 'territories'; }
-/** Pressed: everything set for it; pressed again: what was set before. */
-function gwarPress() {
-  const m = UI.menu;
-  if (gwarOn()) {
-    const b = UI.gwarBack || { shape: 0, victory: 'capture', events: 0 };
-    Object.assign(m, b); UI.gwarBack = null;
-  } else {
-    const keep = {};
-    if (m.mode !== 'versus') setMenuMode('versus');
-    for (const k of [...Object.keys(GWAR), 'shape']) keep[k] = m[k];
-    UI.gwarBack = keep;
-    Object.assign(m, GWAR, { shape: gwarShape() });
-    if (todStored() !== 'cycle') setTodMode('cycle');
+const worldMenuShape = () => !UI.menu.shapeRnd && !!(SHAPE_PRESETS[UI.menu.shape || 0] || {}).world;
+/** Its own settings: one colony against one, Territories, planetary events, the day and night, moving, and local storms (js/skies.js). All of it can be changed after, and is kept (gwarSet) for the next time it's picked. */
+const GWAR = { players: 2, teams: 0, shapeRnd: 0, biomeRnd: 0, biome2: null, victory: 'territories', events: 1, moving: 1, storms: 1, nuke: 1, mega: 1 }; // (moving, storms: Moving night and Local storms)
+const GWAR_KEPT = ['victory', 'events', 'moving', 'storms', 'nuke', 'mega'];
+/** Is the menu set for a Global War: a rival (Versus), on Ithaca I? */
+function gwarOn() { return UI.menu.mode === 'versus' && worldMenuShape(); }
+/** Picked (setMenuMode has put the mode on Versus): what was set is kept (gwarBack), its own settings go on. */
+function gwarEnter() {
+  const m = UI.menu, keep = { shape: m.shape, tod: todStored() };
+  for (const k in GWAR) keep[k] = m[k];
+  m.gwarBack = keep;
+  Object.assign(m, GWAR, m.gwarSet, { shape: gwarShape() });
+  if (keep.tod !== 'cycle') setTodMode('cycle');
+}
+/** Another mode picked: back to what was set before. (A menu remembered from before the Global War was a Mode has none.) */
+function gwarLeave(v) {
+  const m = UI.menu, b = m.gwarBack;
+  m.gwarSet = Object.fromEntries(GWAR_KEPT.map((k) => [k, m[k]]));
+  m.gwarBack = null;
+  if (b) { for (const k in GWAR) if (b[k] !== undefined) m[k] = b[k]; m.shape = b.shape; if (['day', 'night'].includes(b.tod)) setTodMode(b.tod); }
+  else { m.victory = 'capture'; if (v !== 'colony') Object.assign(m, { shape: 0, events: 0, moving: 0, storms: 0 }); }
+  checkMenuSettings();
+}
+/** The remembered start, end and settings as this version has them (checkMenuSettings; a planet's own shape is checked there). */
+function gwarCheck(m) {
+  m.start = Number.isInteger(m.start) && m.start >= 0 && m.start <= WORLD_STARTS.length ? m.start : 0;
+  m.end = m.end === 1 || m.end === -1 ? m.end : 0;
+  const b = m.gwarBack, k = m.gwarSet;
+  m.gwarBack = b && typeof b === 'object' && Number.isInteger(b.shape) && b.shape >= 0 && b.shape < SHAPE_PRESETS.length ? { ...b, shape: liveShape(b.shape) } : null;
+  m.gwarSet = {};
+  if (k && typeof k === 'object') for (const q of GWAR_KEPT) if (q === 'victory' ? Object.prototype.hasOwnProperty.call(VICTORY, k[q]) : k[q] === 0 || k[q] === 1) m.gwarSet[q] = k[q];
+}
+/**
+ * The landing sites for a game starting now (settings.landing: WORLD_STARTS in js/worldmap.js): the pair picked, or one of them by
+ * chance, and the end picked, or either by chance. Drawn once, by whoever starts the game (in multiplayer the host), and part of its settings.
+ */
+function gwarLanding() {
+  const m = UI.menu, n = m.start || 1 + Math.floor(Math.random() * WORLD_STARTS.length);
+  return n * ((m.start && m.end) || (Math.random() < 0.5 ? 1 : -1));
+}
+/** ...as the menu and the lobby show it: the pair picked, its first end first unless the other is picked; 0: Random. */
+function gwarShown() { const m = UI.menu; return gwarOn() && m.start ? m.start * (m.end || 1) : 0; }
+/** The Mode's line: how it's won (by the Victory picked, or its own before it is), then what is different about it. */
+function gwarInfo() {
+  const n = CONT_TERR.filter((t) => WORLD_GROUND[t[2]]).length, v = gwarOn() ? menuVictory() : 'territories', base = 'take the rival\'s Command Base';
+  return `Global War: all of Ithaca I in one battle. ${v === 'territories' ? `Hold ${Math.round(n * TERR.share)} of its ${n} territories for ${Math.round(TERR.hold / 60)} minutes, or ${base}` : v === 'capture' ? base[0].toUpperCase() + base.slice(1) : `Win by ${VICTORY[v].name}, or ${base}`}. ${MAX_BOTS_WORLD} robots a colony, night crossing from the east, storms by region. An early version.`;
+}
+/** Territory names of start n (from 1), first end first. */
+function startSites(n) { const A = worldLayout(), D = WORLD_STARTS[n - 1]; return [D.a, D.b].map(([id]) => A.list[A.idx.get(id)].name); }
+/** Landing v in a line for the lobby: 'The neck of land'. */
+function landingName(v) { return worldLandingOk(v) ? WORLD_STARTS[Math.abs(v) - 1].name : 'Random'; }
+
+function initStarts() {
+  const list = $('m-start-list');
+  list.innerHTML = `<button type="button" role="radio" data-v="0">Random</button>` + WORLD_STARTS.map((D, k) => `<button type="button" role="radio" data-v="${k + 1}">${D.name}</button>`).join('');
+  const set = (fn) => () => { fn(); UI.startPeek = null; syncMenu(); saveSettings(); sfx('click'); };
+  for (const b of list.children) {
+    const v = +b.dataset.v, peek = (on) => () => { UI.startPeek = on ? v : null; drawStartMap(); };
+    b.onclick = set(() => { UI.menu.start = v; });
+    b.onpointerenter = (e) => { if (e.pointerType === 'mouse') peek(1)(); };
+    b.onpointerleave = peek(0);
   }
-  sfx('click'); syncMenu(); saveSettings();
+  for (const b of $('m-end').children) b.onclick = set(() => { UI.menu.end = +b.dataset.v; });
 }
-function gwarInit() {
-  const b = $('m-gwar');
-  if (b) b.onclick = gwarPress;
+function syncStarts() {
+  const m = UI.menu, on = gwarOn(), mark = (b, y) => { b.classList.toggle('on', y); b.setAttribute('aria-checked', y ? 'true' : 'false'); };
+  $('m-start').hidden = !on;
+  if (!on) return;
+  for (const b of $('m-start-list').children) {
+    const v = +b.dataset.v;
+    mark(b, v === m.start);
+    b.dataset.info = v ? `${startSites(v).join(' against ').replace(/^the /, 'The ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
+  }
+  // (Which end: once a pair is picked. Random picks that too.)
+  const sites = m.start ? startSites(m.start) : null;
+  $('m-end-row').hidden = !sites;
+  if (sites) for (const b of $('m-end').children) {
+    const v = +b.dataset.v;
+    mark(b, v === m.end);
+    b.textContent = v ? sites[v > 0 ? 0 : 1].replace(/^the /, 'The ') : 'Either';
+    b.dataset.info = v ? `You land at ${sites[v > 0 ? 0 : 1]}, the rival at ${sites[v > 0 ? 1 : 0]}.` : 'Either end, picked as you land.';
+  }
+  drawStartMap();
 }
-function syncGwar() {
-  const b = $('m-gwar'), on = gwarOn();
-  if (!b) return;
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  $('m-gwar-go').textContent = on ? 'Ready' : 'Set up';
-  drawThumbOnce($('m-gwar-map'), 'gwar:' + artCount(), drawGwarMap);
+/** The picker's map: the planet with the pair picked, or under the pointer, on it; Random: every site there is. */
+function drawStartMap() {
+  const cv = $('m-start-map');
+  if (!cv.clientWidth) return;
+  const m = UI.menu, n = UI.startPeek ?? m.start, end = n === m.start ? m.end : 0, key = [n, end, cv.clientWidth, artCount()].join(':');
+  if (cv.dataset.key === key) return;
+  cv.dataset.key = key;
+  drawGwarMap(cv);
+  const { width: pw } = cv, w = cv.clientWidth, h = cv.clientHeight, ctx = cv.getContext('2d'), A = worldLayout(), at = (t) => [((t % A.W) + 0.5) / A.W * w, (((t / A.W) | 0) + 0.5) / A.H * h];
+  ctx.setTransform(pw / w, 0, 0, pw / w, 0, 0);
+  const pin = (x, y, c, r) => { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.shadowColor = c; ctx.shadowBlur = 8; ctx.fillStyle = c; ctx.fillRect(-r, -r, 2 * r, 2 * r); ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(-r, -r, 2 * r, 2 * r); ctx.restore(); };
+  if (!n) {
+    const seen = new Set();
+    for (let k = 1; k <= WORLD_STARTS.length; k++) { const P = worldStart(k); for (const [q, t] of [[P.a, P.ta], [P.b, P.tb]]) if (!seen.has(q)) { seen.add(q); pin(...at(t), 'rgba(255,214,170,0.95)', 3.5); } }
+    return;
+  }
+  ctx.fillStyle = 'rgba(5,10,20,0.45)'; ctx.fillRect(0, 0, w, h);
+  const P = worldStart(n), names = startSites(n), ends = [at(P.ta), at(P.tb)], mine = end > 0 ? 0 : end < 0 ? 1 : -1;
+  ctx.strokeStyle = 'rgba(255,241,236,0.75)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(...ends[0]); ctx.lineTo(...ends[1]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font = '600 13px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  ends.forEach(([x, y], q) => {
+    pin(x, y, mine < 0 ? '#ffc778' : q === mine ? PLAYER_COLORS[0] : PLAYER_COLORS[1], 5);
+    // (A name on the side away from the other site, inside the map.)
+    const o = ends[1 - q], t = (q === mine ? 'You: ' : '') + names[q].replace(/^the /, 'The '), tw = ctx.measureText(t).width + 12, up = y <= o[1] === !(y === o[1] && q) ? -20 : 20, x0 = clamp(x - tw / 2, 4, w - tw - 4), y0 = clamp(y + up, 13, h - 13);
+    ctx.fillStyle = 'rgba(8,14,26,0.88)'; ctx.fillRect(x0, y0 - 10, tw, 20);
+    ctx.fillStyle = '#fff1ec'; ctx.fillText(t, x0 + 6, y0 + 0.5);
+  });
 }
 /** The planet from the atlas, flat: each region in its own ground's colour on a dark sea, the coasts lit. */
 function drawGwarMap(cv) {
@@ -141,6 +222,12 @@ function worldBriefing() {
   const a = worldSite(ME), b = worldSite(ME ? 0 : 1);
   if (!a) return 'Your bots have landed.';
   if (S.mode === 'colony' || !b) return `Your bots have landed at ${a.name}. The rest of Ithaca I is empty ground with names on it. Build, expand and make this planet home.`;
+  const [L, E] = [ME, ME ? 0 : 1].map((p) => getE(S.players[p].lander)), who = `Your bots have landed at ${a.name}. A rival colony, ${callsign(ME ? 0 : 1, true)}, landed at ${b.name}`;
+  // (Some of the starts to pick from are joined by land: WORLD_STARTS.)
+  if (L && E && walkZones()[tIdx(L.x, L.y)] === walkZones()[tIdx(E.x, E.y)]) {
+    const dx = E.x - L.x, dy = E.y - L.y, way = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north';
+    return `${who}, to the ${way}${a.cont === b.cont ? ' on this same continent' : ''}. ${a.cont === b.cont ? 'Their army can walk here' : 'One way by land joins your continent to theirs'}, so guard that side first. For the rest of the planet, build a Port on the shore: robots cross by Ferry, goods by Container Ship.`;
+  }
   const sea = WORLD_SEAS[[a.cont, b.cont].sort().join(',')] || 'the sea';
-  return `Your bots have landed at ${a.name}. A rival colony, ${callsign(ME ? 0 : 1, true)}, landed at ${b.name}, across ${sea}. Settle your own continent first, then build a Port on the shore: robots cross by Ferry, goods by Container Ship.`;
+  return `${who}, across ${sea}. Settle your own continent first, then build a Port on the shore: robots cross by Ferry, goods by Container Ship.`;
 }

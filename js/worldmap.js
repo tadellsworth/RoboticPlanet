@@ -117,17 +117,49 @@ function worldTravel(A, from) {
   return D;
 }
 
+/** Where a Command Base goes in territory n of the layout: inland enough for its fields (`shore` thirds of a tile at least), not so far that a Port is a trek, off the ranges and the rivers. -1: nowhere. */
+function worldBase(A, n, shore) {
+  const wet = A.wet || (A.wet = A.far((t) => A.river[t] === 1)), rough = A.rough || (A.rough = A.far((t) => A.high[t] >= 6)), t = A.list[n];
+  let b = -1, bs = Infinity;
+  for (let u = 0; u < A.N; u++) { const i = u % A.W, j = (u / A.W) | 0; if (!A.land[u] || A.terr[u] !== n || i < 14 || j < 15 || i > A.W - 15 || j > A.H - 15 || A.shore[u] < shore) continue; const s = Math.abs(A.shore[u] / 3 - 11) + dist(i, j, t.x, t.y) * 0.8 + Math.max(0, 10 - wet[u] / 3) * 1.5 + Math.max(0, 11 - rough[u] / 3) * 1.5; if (s < bs) { bs = s; b = u; } }
+  return b;
+}
+/**
+ * The starts a player can pick on Ithaca I (the owner, Dec 23 2026: "a way to switch up starting positions on global war so it isnt the
+ * same every time"): settings.landing is a start's place here, counted from 1, less than 0 with colony 0 at its second end. A game without
+ * it (a save, a replay, a room from before) has the seed's own pair, as ever. a, b: [territory, its Command Base's x, y]: the tile moved from
+ * worldBase's own choice where that left one side better off. Even: tools/world-starts.js measures them. Move the coasts and they want measuring again.
+ */
+const WORLD_STARTS = [
+  { id: 'longsea', name: 'The Long Sea', a: ['ironbluff'], b: ['terraces'], say: 'West against east, the whole planet between you. Whoever lands first on the middle continent has the better of it.' },
+  { id: 'corners', name: 'Corner to corner', a: ['goldleaf'], b: ['ringfall'], say: 'The cold north west against the ash of the south east, by sea.' },
+  { id: 'neck', name: 'The neck of land', a: ['tallpine', 62, 15], b: ['delta', 86, 66], say: 'One thin way by land joins you, at Tallpine. Hold it, or go round by sea.' },
+  { id: 'middle', name: 'The middle ground', a: ['ledger', 104, 27], b: ['delta', 85, 67], say: 'North against south on the middle continent, with the sea on every side.' },
+  { id: 'ashsteam', name: 'Ash and steam', a: ['cinderrift'], b: ['terraces'], say: 'South against north on the eastern continent. The rest of the planet is a ship away.' },
+  { id: 'rustember', name: 'Rust and ember', a: ['ironbluff', 20, 54], b: ['goldleaf', 25, 15], say: 'South against north on the western continent, close by and by land.' },
+];
+/** Is v a landing a game can have (0 or none: the seed's own)? */
+function worldLandingOk(v) { return Number.isInteger(v) && v !== 0 && Math.abs(v) <= WORLD_STARTS.length; }
+/** The pair of homes landing v stands for, as in worldLayout().pairs: { a, b, ta, tb }; null for none. */
+function worldStart(v) {
+  if (!worldLandingOk(v)) return null;
+  const A = worldLayout(), D = WORLD_STARTS[Math.abs(v) - 1], P = D.p || (D.p = [D.a, D.b].map(([id, x, y]) => {
+    const n = A.idx.get(id), t = x === undefined ? -1 : y * A.W + x;
+    if (t >= 0 && A.land[t] && A.terr[t] === n) return [n, t];
+    const b = worldBase(A, n, 24);
+    return [n, b >= 0 ? b : worldBase(A, n, 18)];
+  }));
+  return { a: P[0][0], b: P[1][0], ta: P[0][1], tb: P[1][1] };
+}
 /**
  * The homes: pairs of territories on different continents with nothing between them by land, by how even they are: as many territories nearer
  * to one as to the other, as far to the free ones each takes first, as far to the coast and to the middle ground both want. The fairest PLANET.home.pairs of them.
  */
 function worldPairs(A) {
-  const wet = A.far((t) => A.river[t] === 1), rough = A.far((t) => A.high[t] >= 6), H = [], joined = (a, b) => { const seen = new Uint8Array(A.N), q = [a]; seen[a] = 1; for (let h = 0; h < q.length; h++) A.nb(q[h], (u) => { if (A.land[u] && !seen[u]) { seen[u] = 1; q.push(u); } }); return !!seen[b]; };
+  const H = [], joined = (a, b) => { const seen = new Uint8Array(A.N), q = [a]; seen[a] = 1; for (let h = 0; h < q.length; h++) A.nb(q[h], (u) => { if (A.land[u] && !seen[u]) { seen[u] = 1; q.push(u); } }); return !!seen[b]; };
   for (const [n, t] of A.list.entries()) {
     if (t.ice || t.cont > 2 || t.n < 170) continue;
-    // (Where the Command Base goes: inland enough for its fields, not so far that a Port is a trek.)
-    let b = -1, bs = Infinity;
-    for (let u = 0; u < A.N; u++) { const i = u % A.W, j = (u / A.W) | 0; if (!A.land[u] || A.terr[u] !== n || i < 14 || j < 15 || i > A.W - 15 || j > A.H - 15 || A.shore[u] < 24) continue; const s = Math.abs(A.shore[u] / 3 - 11) + dist(i, j, t.x, t.y) * 0.8 + Math.max(0, 10 - wet[u] / 3) * 1.5 + Math.max(0, 11 - rough[u] / 3) * 1.5; if (s < bs) { bs = s; b = u; } }
+    const b = worldBase(A, n, 24);
     if (b < 0) continue;
     const D = worldTravel(A, b);
     // (The ground it grows over before it needs a ship: its own continent's territories, its own too.)
@@ -159,7 +191,8 @@ function worldMap(seed, W, H, cfg) {
   const terrain = new Uint8Array(N), res = new Uint8Array(N), amt = new Uint8Array(N), elev = new Uint8Array(N), ramp = new Uint8Array(N), fert = new Uint8Array(N);
   const rng = makeRng((seed ^ 0x17aca1) >>> 0), sE = seed * 19 + 23, sH = seed * 7 + 11, sL = seed * 3 + 5, sW = seed * 11 + 17, X = (t) => t % W, Y = (t) => (t / W) | 0, G = (t) => WORLD_GROUND[A.list[A.terr[t]].reg];
   // 1) The homes: one of the fair pairs, either way round.
-  const P = A.pairs[Math.floor(rng() * A.pairs.length)] || A.pairs[0], turn = rng() < 0.5, home = turn ? [P.b, P.a] : [P.a, P.b], bases = (turn ? [P.tb, P.ta] : [P.ta, P.tb]).map((t) => ({ x: X(t), y: Y(t) }));
+  // (Or the one picked in the setup: WORLD_STARTS. The seed is asked either way, so the rest of its planet is the same.)
+  const usual = A.pairs[Math.floor(rng() * A.pairs.length)] || A.pairs[0], flip = rng() < 0.5, pick = worldStart(cfg.landing), P = pick || usual, turn = pick ? cfg.landing < 0 : flip, home = turn ? [P.b, P.a] : [P.a, P.b], bases = (turn ? [P.tb, P.ta] : [P.ta, P.tb]).map((t) => ({ x: X(t), y: Y(t) }));
   const dHome = new Float32Array(N).fill(999);
   for (let t = 0; t < N; t++) for (const b of bases) dHome[t] = Math.min(dHome[t], dist(X(t), Y(t), b.x, b.y));
   // Tiles from the nearest border between two territories (thirds of a tile).
@@ -365,11 +398,97 @@ function worldLandmarks(seed) {
     // (Out of a home's own country, if its territory has room: the Spire's Crystal is nobody's start.)
     let x = mx, y = my, bs = Infinity;
     if (Ls.some((L) => dist2(L.x, L.y, x, y) < away * away)) for (let u = 0; u < A.N; u++) { if (A.terr[u] !== n || A.shore[u] < 15) continue; const i = u % A.W, j = (u / A.W) | 0, s = dist(i, j, mx, my) + Ls.reduce((q, L) => q + Math.max(0, away - dist(i, j, L.x, L.y)) * 2, 0); if (s < bs) { bs = s; x = i; y = j; } }
-    lmSetup(lm, seed + n, false, { x, y, n, terr: A.terr, from: [from[t.cont]].filter((q) => q !== undefined) });
+    const at = { x, y, n, terr: A.terr, from: [from[t.cont]].filter((q) => q !== undefined) };
+    // (Passenger Town has all its streets: with no room for them as the land lies, a little of it is cleared; the compact one only where that would be a lot.)
+    if (lm === 'town') { for (const size of [0, 1]) if (lmSetup(lm, seed + n, false, { ...at, size }) || worldTownRoom(seed, { ...at, size })) break; continue; }
+    lmSetup(lm, seed + n, false, at);
   }
   // (Where there is no room for that, Geyser Field beside Ringfall: none of what it brings on a home's own ground.)
   for (const L of Ls) for (let t = 0; t < A.N; t++) if (S.res[t] && !was[t] && dist2(t % A.W, (t / A.W) | 0, L.x, L.y) <= 225) { S.res[t] = 0; S.amt[t] = 0; }
   worldEven(seed);
+}
+/**
+ * Room for Passenger Town (`at.size`: the whole of it, 0, or the compact one, 1) where the land leaves none (the owner's call, Dec 23 2026): the spot in its territory (`at`: lmSetup's)
+ * that wants the least cleared, near its mark. Rock under it goes, a terrace that runs across it is evened to the level most of it has, and
+ * both leave a ragged edge, not a square one. Never a river, a lake, the shore, a ford, another landmark, a nest, a Command Base's
+ * ground or where the territory's mast will stand (`mast` tiles clear of it; only where nothing else will do, it moves aside), and nothing that could be walked before is shut off (WORLD_TOWN; within `by` tiles, not even
+ * the short way). Returns the town, or null: more than `most` tiles to move.
+ */
+const WORLD_TOWN = { most: [26, 14], tries: 40, by: 7, base: 7, mast: 2 };
+function worldTownRoom(seed, at) { return worldTownAt(seed, at, WORLD_TOWN.mast) || worldTownAt(seed, at, -9); }
+function worldTownAt(seed, at, clear) {
+  const A = worldLayout(), W = A.W, H = A.H, C = WORLD_TOWN, up = 3, down = at.size ? 0 : 3, T = A.list[at.n], bases = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean);
+  const taken = new Set(S.landmarks.flatMap((L) => [...L.area, ...L.water, ...L.rock])), nests = S.buildings.filter((b) => !b.dead && BDEFS[b.type].wild), walk = worldWalk();
+  const fixed = (t) => !A.land[t] || A.river[t] || S.terrain[t] === T_WATER || (S.ford && S.ford[t]) || (S.lava && S.lava[t]) || S.road[t] || S.bAt[t] || taken.has(t);
+  const area = []; for (let y = -up; y <= down; y++) for (let x = -4; x <= 4; x++) area.push([x, y]); // (its own ground, and the ring of open ground round what blocks the way)
+  const mast = worldSpot(at.n, (u) => (walk[u] ? dist(u % W, (u / W) | 0, T.x, T.y) : 999), []), l = [];
+  for (let j = 8; j < H - 8; j++) for (let i = 9; i < W - 9; i++) {
+    if (A.terr[tIdx(i, j)] !== at.n || nests.some((b) => Math.max(Math.abs(b.x - i), Math.abs(b.y - j)) <= 6)) continue;
+    if (mast >= 0 && Math.abs((mast % W) - i) <= 4 + clear && ((mast / W) | 0) - j <= down + clear && j - ((mast / W) | 0) <= up + clear) continue;
+    const lv = [0, 0, 0, 0, 0, 0, 0, 0]; let rock = 0, ramps = 0, field = 0, ok = true;
+    for (const [x, y] of area) {
+      const t = tIdx(i + x, j + y);
+      if (fixed(t) || bases.some((b) => Math.max(Math.abs(b.x - i - x), Math.abs(b.y - j - y)) < C.base)) { ok = false; break; }
+      if (S.terrain[t] === T_ROCK) rock++; else lv[S.elev[t]]++;
+      if (S.ramp[t]) ramps++;
+      if (S.res[t] || S.fert[t]) field++;
+    }
+    if (!ok) continue;
+    const e = lv.indexOf(Math.max(...lv)), off = area.length - rock - lv[e];
+    if (rock + off + ramps <= C.most[at.size]) l.push([rock + off * 1.2 + ramps * 1.5 + field * 0.15 + dist(i, j, at.x, at.y) * 0.4, i, j, e]);
+  }
+  l.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+  for (const [, i, j, e] of l.slice(0, C.tries)) {
+    const was = new Map(), field = area.map(([x, y]) => tIdx(i + x, j + y)).map((t) => [t, S.res[t], S.amt[t], S.fert[t]]), put = (t, g, v, r) => { if (!was.has(t)) was.set(t, [S.terrain[t], S.elev[t], S.ramp[t]]); S.terrain[t] = g; S.elev[t] = v; S.ramp[t] = r; };
+    const undo = () => { for (const [t, [g, v, r]] of was) { S.terrain[t] = g; S.elev[t] = v; S.ramp[t] = r; } }, inn = new Set(area.map(([x, y]) => tIdx(i + x, j + y)));
+    const before = lmReach(at.from), parts = worldParts(i, j, C.by);
+    for (const t of inn) if (S.terrain[t] !== T_GROUND || S.elev[t] !== e || S.ramp[t]) put(t, T_GROUND, e, 0);
+    // (The edge, ragged: what touches a tile that was moved goes too, here and there, and now and then one more behind it.)
+    let ring = [...was.keys()];
+    for (const share of [0.6, 0.3]) {
+      const next = [];
+      for (const t of ring) A.nb(t, (u) => {
+        if (inn.has(u) || was.has(u) || fixed(u) || S.ramp[u] || S.res[u] || S.fert[u] || (S.terrain[u] === T_GROUND && S.elev[u] === e) || hash2(u % W, (u / W) | 0, seed + 977) >= share) return;
+        let level = true; A.nb(u, (q) => { if (S.terrain[q] === T_GROUND && (Math.abs(S.elev[q] - e) > 1 || (S.ramp[q] && !inn.has(q)))) level = false; });
+        if (level) { put(u, T_GROUND, e, 0); next.push(u); }
+      });
+      ring = next;
+    }
+    // (A level a step, as everywhere: what stands two over it, or under, comes a level nearer.)
+    let fine = true;
+    const steps = [...was.keys()];
+    for (let h = 0; h < steps.length && fine; h++) if (S.terrain[steps[h]] === T_GROUND) A.nb(steps[h], (u) => {
+      const v = S.elev[steps[h]], d = S.elev[u] - v;
+      if (S.terrain[u] !== T_GROUND || Math.abs(d) < 2) return;
+      if (inn.has(u) || fixed(u) || was.size > area.length) fine = false; else { put(u, T_GROUND, v + Math.sign(d), S.ramp[u]); steps.push(u); }
+    });
+    // (A lone rock left over goes with the rest; a ramp that leads nowhere now is level ground.)
+    const round = new Set(); for (const t of was.keys()) A.nb(t, (u) => { if (!was.has(u)) round.add(u); });
+    for (const t of round) {
+      if (S.terrain[t] === T_ROCK && !fixed(t)) { let alone = true; A.nb(t, (u) => { if (S.terrain[u] === T_ROCK) alone = false; }); if (alone) put(t, T_GROUND, e, 0); }
+      if (S.ramp[t]) { let up = false; A.nb(t, (u) => { if (S.terrain[u] === T_GROUND && S.elev[u] === S.elev[t] + 1) up = true; }); if (!up) put(t, S.terrain[t], S.elev[t], 0); }
+    }
+    if (fine) { const after = lmReach(at.from); fine = before.every((b, k) => b.seen.every((v, t) => !v || after[k].seen[t])); }
+    if (fine) { const now = worldParts(i, j, C.by); fine = parts.every((q) => q.filter((t) => !inn.has(t)).every((t, k, a) => now.of.get(t) === now.of.get(a[0]))); }
+    const L = fine && lmSetup('town', seed + at.n, false, { ...at, x: i, y: j });
+    if (L && L.x === i && L.y === j) return L; // (there, not beside it)
+    if (L) { lmUnlay(L); S.landmarks.pop(); _lm.of = null; for (const [t, r, a, f] of field) { S.res[t] = r; S.amt[t] = a; S.fert[t] = f; } }
+    undo();
+  }
+  computeZones();
+  return null;
+}
+/** The ground within r tiles of (i, j)'s town by what can be walked without leaving it: lists of tiles, and `of`: each tile's. */
+function worldParts(i, j, r) {
+  const A = worldLayout(), out = [], of = new Map(), on = (t) => Math.abs((t % A.W) - i) <= 4 + r && Math.abs(((t / A.W) | 0) - j) <= 3 + r && groundLike(t);
+  for (let y = Math.max(0, j - 3 - r); y <= Math.min(A.H - 1, j + 3 + r); y++) for (let x = Math.max(0, i - 4 - r); x <= Math.min(A.W - 1, i + 4 + r); x++) {
+    const s = tIdx(x, y); if (of.has(s) || !on(s)) continue;
+    const q = [s]; of.set(s, out.length);
+    for (let h = 0; h < q.length; h++) A.nb(q[h], (u) => { if (!of.has(u) && on(u) && canStep(q[h], u)) { of.set(u, out.length); q.push(u); } });
+    out.push(q);
+  }
+  out.of = of;
+  return out;
 }
 /** The country round the two homes evened out, once the landmarks are down (the Ring Shard Spire brings Crystal): more fields for the one that has less of a thing. */
 function worldEven(seed) {
@@ -446,7 +565,7 @@ function worldTerritories() {
     m.push({ id: n + 1, n: 100 + t.k, x: at % A.W, y: (at / A.W) | 0, o: L ? L.owner : -1, by: -1, c: 0, t: 0, h: L ? L.owner : -1 });
   }
   for (let t = 0; t < N; t++) { const k = map.length; if (k && map[k - 1] === A.terr[t]) map[k - 2]++; else map.push(1, A.terr[t]); }
-  S.terr = { m, map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0 };
+  S.terr = { m, map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0, post: 1 };
   return S.terr;
 }
 
@@ -456,5 +575,6 @@ function worldTerritories() {
 function worldCheckSave(o, bad) {
   const N = o.W * o.H, w = o.world, sh = SHAPE_PRESETS[(o.settings && o.settings.shape) || 0];
   if (!sh || !sh.world || !Array.isArray(o.region) || o.region.length !== N || !o.region.every((v) => Number.isInteger(v) && v >= 0 && v < 64 && (v & 31) < BIOME_ORDER.length)) bad();
+  if (o.settings && o.settings.landing !== undefined && !worldLandingOk(o.settings.landing)) bad();
   if (!w || typeof w !== 'object' || !Number.isInteger(w.v) || w.v < 1 || !Array.isArray(w.home) || w.home.length !== 2 || !w.home.every((k) => Number.isInteger(k) && CONT_TERR[k])) bad();
 }

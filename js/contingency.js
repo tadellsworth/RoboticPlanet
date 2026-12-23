@@ -61,7 +61,7 @@ function contTurnWord(run) { return run.opts.short ? 'turn' : 'year'; }
 function contByTurn(run, text) { return run.opts.short ? text.replace(/\b([Aa]|[Ee]ach|[Tt]his|[Tt]he|[Nn]ext|[Oo]ne) year(?!\w)/g, '$1 turn') : text; }
 const CONT_MURMUR = 4; // (a battle's side for the Murmur)
 /** The four callsigns and their colours, as LORE.md has them (fixed here: a battle recolours the game's own while it runs). */
-const CONT_CS_NAMES = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'];
+const CONT_CS_NAMES = ['COBALT', 'RUBICON', 'VIRIDIAN', 'TYRIAN'];
 const CONT_CS_COLORS = ['#38d4ff', '#ff5a6e', '#5be06c', '#b36bff'];
 const CONT_DOCTRINES = ['balanced', 'turtle', 'raider', 'rusher', 'tycoon'];
 /** Each callsign: who sent it (LORE.md, The four vanguards) and its own card; what it's good and bad at is in CONT_FACTIONS (js/contingency-orders.js). */
@@ -376,7 +376,7 @@ function contTruceAnswer(run, rival, s, price) {
   if (d === 'raider') { const ask = 4; return { yes: price >= ask, price: ask, fickle: true, line: price >= ask ? 'Payment received. We\'ll stay off your roads. For now.' : `Truces cost ${ask}. Everything costs something.` }; }
   return { yes: false, line: '' };
 }
-function contWardenDay(run) { return String(12054 + run.turn * 365).replace(/\B(?=(\d{3})+$)/g, ','); }
+function contWardenDay(run) { return String(12054 + (run.turn - CONT.lastTurn) * 365).replace(/\B(?=(\d{3})+$)/g, ','); }
 
 /** Side s offers rival a truce, paying price Reserve if asked. Returns the answer; a yes starts it at once. */
 function contOfferTruce(run, s, rival, price = 0) {
@@ -817,13 +817,13 @@ function contResolve(run, b, played) {
   if (b.sides.length > 1 && !b.sides.includes(CONT_MURMUR)) run.meter = Math.min(CONT.meterMax, run.meter + CONT.meterPerBattle);
   else run.meter = Math.min(CONT.meterMax, run.meter + 1);
   run.meterMax = Math.max(run.meterMax, run.meter);
-  // the losers retreat, a star down (a 1-star group has nothing left to lose: it's lost; VERMILION's keep theirs), or are lost with nowhere to go
+  // the losers retreat, a star down (a 1-star group has nothing left to lose: it's lost; RUBICON's keep theirs), or are lost with nowhere to go
   for (const s of b.sides) {
     if (s === W || s === CONT_MURMUR) continue;
     for (const id of b.groups[s] || []) contRetreat(run, b, contGroup(run, id));
   }
   if (W !== CONT_MURMUR) {
-    contCount(run, W, 1); // (VERMILION's milestone)
+    contCount(run, W, 1); // (RUBICON's milestone)
     if (contHas(run, W, 'salvage')) {
       const razed = played ? (played.razed && played.razed[W]) || 0 : 0, pay = played ? Math.min(CONT_FX.salvageMax, Math.floor(razed / CONT_FX.salvagePer)) : CONT_FX.salvageAuto;
       if (pay) { run.sides[W].reserve += pay; contLog(run, `Salvage Rights at ${contName(t)}: ${played ? `${razed} of their buildings stripped` : 'the field stripped'}. Reserve +${pay}.`, W); }
@@ -960,7 +960,7 @@ function contMurmurSpread(run) {
     const T = run.t[t];
     if (T.murmur <= 0 || contIsArgos(t)) continue;
     const next = M.links[t].filter((L) => L.kind !== 'orbit' && !contIsArgos(L.to) && L.to !== M.hollow && run.t[L.to].murmur < 3 && !contGuarded(run, L.to)).map((L) => L.to);
-    if (next.length) { // (VERMILION's digging draws it: half again as often into its land)
+    if (next.length) { // (RUBICON's digging draws it: half again as often into its land)
       const r = contRand(run), q = p * T.murmur / 2;
       if (r < q * CONT_FX.lure) { const to = contPick(run, next); if (r < q || contIsCs(run, run.t[to].owner, 1)) spreadTo.push(to); }
     }
@@ -1479,7 +1479,7 @@ function contLoad(str) {
   try {
     const o = JSON.parse(str);
     if (!o || o.k !== 'terrafall-contingency' || o.v !== CONT.version || typeof o.run !== 'string' || contSum(o.run) !== o.sum) return null;
-    const run = JSON.parse(o.run);
+    const run = JSON.parse(o.run.replace(/\bVERMILION\b/g, CONT_CS_NAMES[1])); // (the red callsign's name until Dec 23 2026, in the reports of campaigns begun before then)
     return contValid(run) ? run : null;
   } catch (e) { return null; }
 }

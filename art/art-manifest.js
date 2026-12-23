@@ -210,6 +210,9 @@ const ART_MANIFEST = {
   // Barracks' bay). The rider lamps are lit in code, one a rider (drawCarrierLamps in js/render.js).
   ...driveSet('carrier'),
   ...(() => { const o = {}; for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`carrier-open@${t}-f${f}`] = { src: `bots/carrier-open@${t}-f${f}.webp`, shadow: true }; return o; })(),
+  // The callsigns' special units (ART_GUIDE, the special units: Contingency battles): a driveSet each. Drawn by
+  // js/contingency-units-ui.js.
+  ...driveSet('quartermaster'), ...driveSet('crucible'), ...driveSet('rainmaker'), ...driveSet('landbeacon'),
   ground: 'tiles/ground.webp',
   // The map art the owner picked (ART_GUIDE, Batch 57): the ramp (one see-through overlay for every biome: the tile's own
   // ground shows through), the Red desert's small cliff faces and fertile soil (each other biome has its own fertile-<b>,

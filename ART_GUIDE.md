@@ -200,7 +200,7 @@ command deck seen in the dark: glass readouts over the planet.
   scanlines, Chakra Petch labels and monospace readouts as below, in coral.
 
 - **Palette.** Panels `rgba(5, 12, 20, 0.9)` (near opaque: no backdrop blur, for speed), text `#e3f4fb`, quiet text
-  `#93b4c4`. Accents in the player's callsign colour, `--c` (COBALT `#38d4ff`, VERMILION `#ff5a6e`, VIRIDIAN `#5be06c`,
+  `#93b4c4`. Accents in the player's callsign colour, `--c` (COBALT `#38d4ff`, RUBICON `#ff5a6e`, VIRIDIAN `#5be06c`,
   TYRIAN `#b36bff`): the panel hairlines, the corner brackets, section headings, lit diamonds and the primary button
   (dark ink `#031620` on it). Fixed meanings: amber `#ffc457` for warnings and charged weapons, green `#7ee08a` for
   income, violet `#c58cff` for the Murmur, yellow `#ffdc78` for orders, alarm red `#ff5a6e` for a battle.
@@ -1640,7 +1640,7 @@ etched lines, one source of light inside each. No letters. On a transparent grou
 | Emblem | What it shows (LORE.md, the four vanguards) |
 |---|---|
 | `cobalt` | A road-sign shield: the coast's towers, the tide in bands before them, an arterial road running out to sea with lit dashes. |
-| `vermilion` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
+| `rubicon` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
 | `viridian` | An ear of wheat over ploughed furrows, a rising sun behind, between two leaves. |
 | `tyrian` | A planet whose Ring is the beam of a ledger's balance, a pan on each side. |
 
@@ -3528,7 +3528,7 @@ whole dioramas; the game needs pieces:
 colours, the Murmur's violet, lava, Ring Crystal and the lamps:
 - **Sluice: spillway mint `#b8ffe8`** (pale foam green), nearest the Harvester and Grower (ΔE 26) and the Uplink (27),
   far from the Water Pump's blue.
-- **Sap Head: tunnel-lamp salmon `#ffa38c`**, nearest the window glow (29), the Composter (33), Vermilion (35): warm
+- **Sap Head: tunnel-lamp salmon `#ffa38c`**, nearest the window glow (29), the Composter (33), Rubicon (35): warm
   like work lamps underground, not the Murmur's violet.
 - **Earthworks: team colour only**, like Walls and every defence: stakes, lamps and cat's-eyes in the owner's colour.
 
@@ -3569,7 +3569,7 @@ lava and Ring Crystal), measured as distance in Lab colour space:
   Farm's pink, and it echoes the Deep Core's violet shaft glow.
 - **Seed Mast: rose `#f78fc0`** (rose quartz), not the canvas's indigo `#5c6bff`, which sat beside the Refinery's blue
   `#5b8cff` and the Crystal Tap's `#8f7bff`. The saturated hues are all taken; this pale rose is the farthest of any
-  candidate from every accent and team colour (nearest: the Vermilion team and the Bio Farm, both well off), and it
+  candidate from every accent and team colour (nearest: the Rubicon team and the Bio Farm, both well off), and it
   reads beside the lilac Crystal it grows. The seed pins on the bed tiles carry it too.
 - **Thermal Plant: pale sulfur `#c9ef8f`**, not the canvas's `#e4ff3a`, which was too near the Generator's `#ffe23d` and
   the Chip Fab's lime. It keeps the Steamwells' sulfur idea, paler and greener than any yellow, cool against lava.
@@ -3825,6 +3825,27 @@ one-file build it's a bundle beside the page (`dist/walker-art.js`, `window.WALK
 in code over it (`walkerMarks`). To regenerate: change `b/walker.js`, run `tools/render_walker.sh` (about two minutes on
 four cores), then `python3 tools/install_walker.py`; the concept renders were `view=hero` (the buildings' 57° camera,
 with a crew and a Warbot on the line).
+
+### The callsigns' special units (installed: the owner's picks, Dec 23 2026)
+
+Contingency's four special units (`BOTS` with `special: true`; CONTINGENCY.md, Special units). Three looks were drawn for
+each; **the owner picked** the Quartermaster's A "Breakwater", the Crucible's B "Furnace Sled", the Rainmaker's A "Rain
+Gun" and the Landing Beacon's A "Lantern". The other looks stay in the scenes.
+
+| Unit | Scene (`renderer/b/`) | Reads from above as |
+|---|---|---|
+| Quartermaster (COBALT) | `rob_quartermaster.js?v=a` | one tall ribbed wave of blue steel across the nose, ammo crates and Fuel drums behind it, a road roller at the tail |
+| Crucible (RUBICON) | `rob_crucible.js?v=b` | a line of fire down a brick kiln, a toothed jaw at the front, a glowing warbot on the tray behind |
+| Rainmaker (VIRIDIAN) | `rob_rainmaker.js?v=a` | a round teal tank in a coil of hose on two tracks, a long gun with a brass nozzle |
+| Landing Beacon (TYRIAN) | `rob_beacon.js?v=a` | a violet lantern in two rings on a slim four-wheeled rover |
+
+Top-down like the robots: 256 px, facing east, composed with `compose_any.py --b1 3.5 --b2 10 --glow 1.4`. Keys:
+`<unit>@<team>-f0`…`f3` (+ morning, evening, night), `<unit>-brake`, `<unit>-boost`. `renderer/tools/render_special.sh`
+(about five minutes a unit), then `python3 renderer/tools/install_special.py`. In the game (`js/contingency-units-ui.js`,
+`SP_LOOK`: size, lamps, where each one's light sits) they are 1.08 to 1.12 tiles across; code draws what moves: the melt's
+glow, metal flying into the jaw and the pour onto the tray, the jet, wet ground and dripping robots, the landing light
+and its pods, and the reach rings. Swapping a look: render it, install it, and set its `SP_LOOK` line and its
+`robot_overlays.py` line to where its lamps are.
 
 ### The Troop Carrier (installed: the owner's pick B, "Drover")
 
@@ -4316,6 +4337,6 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **The open sea**: one deep-water texture of its own, with a darker middle and a swell; it borrows the Rust's lakes. The ice floes repeat plainly when zoomed out.
 - **Coasts**: beaches for the green and temperate regions, cliffs for the Rust and the Cinderlands (the shore is a white line of foam everywhere).
 - **Relay masts** of their own (they are the Uplink's art, smaller).
-- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Goldleaf, Herdway, Windsweep, the Delta, Southcap,
+- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.

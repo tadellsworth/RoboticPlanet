@@ -487,6 +487,32 @@ function ugHash(int, num) {
   if (S.hubs) hubHash(int); // (links by rail under way: js/hubs.js)
   if (S.uc) ucHash(int, num); // (what lies far under them: js/deep.js)
 }
+/**
+ * A save's layer k (serializeGame) in a game with caves: the surface's tiles one by one, as ever, and the rows below, nearly all of them
+ * one and the same (solid rock), as runs in o.ugl: [how many, of what, ...]. (Tile by tile they more than doubled a save: the Global
+ * War's from 1.1 to 2.6 MB, with some 5 MB for all of a browser's saves.)
+ */
+function ugPack(o, k, a) {
+  const N = S.W * S.H, runs = [];
+  for (let t = N; t < a.length;) { let u = t + 1; while (u < a.length && a[u] === a[t]) u++; runs.push(u - t, a[t]); t = u; }
+  (o.ugl = o.ugl || {})[k] = runs;
+  return Array.from(a.subarray(0, N));
+}
+/** The other way, in a save as read (checkSave): its layers whole again. False when they don't fit. */
+function ugUnpack(o) {
+  const L = o.ugl, N = o.W * o.H, more = o.W * o.ug.rows - N;
+  if (!L || typeof L !== 'object' || Array.isArray(L) || !(N > 0 && more > 0 && N + more <= 1e6)) return false;
+  for (const k in L) {
+    const r = L[k], a = o[k];
+    if (!ownKey(TYPED_FIELDS, k) || !Array.isArray(a) || a.length !== N || !Array.isArray(r) || r.length % 2) return false;
+    let n = 0;
+    for (let q = 0; q < r.length; q += 2) { if (!Number.isInteger(r[q]) || r[q] < 1 || !Number.isFinite(r[q + 1])) return false; n += r[q]; }
+    if (n !== more) return false;
+    for (let q = 0; q < r.length; q += 2) for (let c = r[q]; c > 0; c--) a.push(r[q + 1]);
+  }
+  delete o.ugl;
+  return true;
+}
 /** Is a save's S.ug what this game can run (checkSave)? Its rows, and the caves with their tiles in them. */
 function ugCheckSave(o) {
   const G = o.ug, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;

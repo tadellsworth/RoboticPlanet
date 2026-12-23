@@ -203,6 +203,9 @@ const s7 = run(c2, `${NEW}
   let bad = '';
   const o = JSON.parse(j); o.ug.rows += 3; try { deserializeGame(JSON.stringify(o)); bad += 'rows '; } catch (e) { /* refused */ }
   const o2 = JSON.parse(j); delete o2.ug; try { deserializeGame(JSON.stringify(o2)); bad += 'none '; } catch (e) { /* refused */ }
+  const o3 = JSON.parse(j); o3.ugl.terrain[0] += 1; try { deserializeGame(JSON.stringify(o3)); bad += 'runs '; } catch (e) { /* refused */ }
+  const o4 = JSON.parse(j); o4.ugl.nothing = [1, 0]; try { deserializeGame(JSON.stringify(o4)); bad += 'layer '; } catch (e) { /* refused */ }
+  const o5 = JSON.parse(j); delete o5.ugl; try { deserializeGame(JSON.stringify(o5)); bad += 'no-runs '; } catch (e) { /* refused */ }
   return { same: h0 === r0, on: h1 === r1, bad, kb: Math.round(j.length / 1024) };
 `);
 check('a save with caves loads to the same game and plays on the same; one with the wrong rows is refused', s7.same && s7.on && !s7.bad, s7);

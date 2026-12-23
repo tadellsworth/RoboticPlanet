@@ -76,7 +76,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const after = await page.evaluate(() => { const e = S.ls.list[0], c = stormSpot(e), a = viewToWorld(R.w / 2, R.h / 2); return Math.sqrt(dist2(c.x, c.y, a.x, a.y)); });
   check('Go takes the view there', after < 8, { before, after });
   await shot('5-coming');
-  await page.evaluate(() => { const e = S.ls.list[0]; e.t0 = S.time - 15; }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { const e = S.ls.list[0]; e.t0 = S.time - 15; });
+  await page.waitForFunction(() => /\d:\d\d left/.test(document.getElementById('storm-card').textContent), null, { timeout: 15000 }).catch(() => {});
   check('...and then how long is left', /\d:\d\d left/.test(await card()), await card());
   await shot('6-inside');
   // A save keeps both.

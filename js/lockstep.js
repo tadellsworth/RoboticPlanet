@@ -7,6 +7,10 @@
  * same game, as long as the game itself always does the same thing given the same orders (no Math.random, no
  * clocks, exact maths: see util.js).
  *
+ * A packet can be lost: one on its way when a player's line breaks, or when the relay restarts. So each device keeps its
+ * latest ones and, when the game stands waiting, sends them again (mpAgain); and a player's packets count one after
+ * another (mpNext), so there's never a hole that nobody can fill any more.
+ *
  * Messages go through a relay (relay/, and net.js here) that hands every one to every device in the same order, the
  * sender's included, numbered (seq). That shared order settles who goes first whenever it matters: a player dropped
  * as their last packet arrives, say, is dropped from the same turn everywhere. mpReceive(msg) takes them in.
@@ -59,6 +63,9 @@ const MP = {
   d: LS.DELAY,      // how many turns ahead I send my orders: long enough for them to reach everyone in time (see mpAdapt)
   clock: 0,         // real seconds since the start (for timing the relay)
   sentAt: new Map(), // turn → when I sent my packet for it
+  mine: new Map(),  // turn → my packet for it, kept as long as anybody may still want it (see mpAgain)
+  againT: -99,      // when I last sent them again
+  downT: -99,       // when my line was last down
   rtt: 0,           // how long my packets take to come back from the relay (seconds, smoothed)
   peerD: [],        // each player's delay, from their packets
   paused: false, pausedBy: -1, desyncs: 0, snapAt: -1, snapTo: null, snapTurn: -1, snaps: 0,
@@ -89,7 +96,7 @@ function mpStart(opts) {
     turn: S.tick / LS.TURN | 0, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], seq: 0, cbs: new Map(),
     packets: new Map(), last: Array.from({ length: n }, () => -1), hashes: new Map(), sentTo: -1, ctl: new Map(), seen: 0,
     paused: false, pausedBy: -1, desyncs: 0, snapAt: -1, snapTo: null, snapFull: false, snapTurn: -1, snaps: 0, linkOK: true, rejoinT: -99,
-    d: LS.DELAY, clock: 0, sentAt: new Map(), rtt: 0, adaptT: 0, peerD: Array.from({ length: n }, () => LS.DELAY),
+    d: LS.DELAY, clock: 0, sentAt: new Map(), mine: new Map(), againT: -99, downT: -99, rtt: 0, adaptT: 0, peerD: Array.from({ length: n }, () => LS.DELAY),
     epoch: 0, vote: null, rollData: null, rolls: 0,
   });
   MP.t0 = MP.turn;
@@ -203,7 +210,16 @@ MP.order = (name, args, cb) => {
   if (cb) MP.cbs.set(seq, cb);
 };
 
-function mpSend(msg) { if (MP.send) MP.send(msg); }
+function mpSend(msg) {
+  if (msg.t === 'turn') {
+    MP.mine.set(msg.turn, msg);
+    for (const k of MP.mine.keys()) if (k < msg.turn - 2 * LS.DELAY_MAX) MP.mine.delete(k); // (it's for a turn at most LS.DELAY_MAX on from mine)
+  }
+  if (MP.send) MP.send(msg);
+}
+
+/** The turn player p's next packet is for: the one after their last. (The first LS.DELAY turns need none.) */
+function mpNext(p) { return Math.max(MP.last[p] + 1, MP.t0 + LS.DELAY); }
 
 /** A message from the relay (mine too), in the relay's order. */
 function mpReceive(msg) {
@@ -214,6 +230,7 @@ function mpReceive(msg) {
       const p = msg.p, T = msg.turn;
       if ((msg.e | 0) !== MP.epoch) return; // (sent before a rollback: that game is gone)
       if (!MP.humans.includes(p) || mpAI(p, T)) return; // (too late: run by the computer then)
+      if (T > mpNext(p)) return; // (one before it was lost on the way: it counts when it comes again after that one. Or p, gone for good, would be dropped from after the gap, and everyone wait there for ever)
       if (!MP.packets.has(T)) MP.packets.set(T, new Map());
       const m = MP.packets.get(T);
       if (m.has(p)) return; // (the first packet for a turn is the one: a second, from a reloaded page say, is ignored everywhere)
@@ -242,7 +259,7 @@ function mpReceive(msg) {
       for (const q of MP.humans) from = Math.max(from, MP.last[q] + 1);
       MP.ctl.get(p).push({ from, ai: false });
       MP.last[p] = from - 1;
-      if (p === MP.me) { MP.sentTo = from - 1; MP.q = []; }
+      if (p === MP.me) { MP.sentTo = from - 1; MP.q = []; MP.mine.clear(); }
       if (MP.onEvent) MP.onEvent('rejoin', { p, from });
       return;
     }
@@ -394,7 +411,7 @@ function mpApplyRoll(msg) {
   Object.assign(MP, {
     epoch: msg.e | 0, turn: T, t0: T, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], packets: new Map(),
     last: MP.last.map(() => -1), hashes: new Map(), ctl: new Map(), snapAt: -1, snapTo: null, snapFull: false, snapTurn: T - 1,
-    sentAt: new Map(), vote: null, rollData: null,
+    sentAt: new Map(), mine: new Map(), vote: null, rollData: null,
   });
   MP.cbs.clear();
   MP.rolls++;
@@ -411,7 +428,7 @@ function mpApplyRoll(msg) {
  */
 function mpDrop(p) {
   if (!MP.humans.includes(p) || mpAINow(p)) return;
-  const from = Math.max(MP.last[p] + 1, MP.t0 + LS.DELAY);
+  const from = mpNext(p);
   if (!MP.ctl.has(p)) MP.ctl.set(p, []);
   MP.ctl.get(p).push({ from, ai: true });
   for (const [T, m] of MP.hashes) if (T >= from) m.delete(p);
@@ -535,6 +552,21 @@ function mpAdapt() {
 function mpNow() { return typeof performance !== 'undefined' ? performance.now() : 0; }
 
 /**
+ * The game waits, and the line is up: my packets again. One can be lost on its way when a line breaks (the socket had
+ * taken it, so it counts as sent), and when the relay restarts, even one that some of the devices have had (its log is
+ * gone). So all of them from the first turn anybody can be waiting at: LS.DELAY_MAX behind mine, or I'd have run out of
+ * their packets by now. One that's in already is ignored everywhere. A turn I sent none for goes out empty: a snap took
+ * me past it, say, or my colony came back from the computer at the very turn I'm at.
+ */
+function mpAgain() {
+  MP.againT = MP.clock;
+  MP.sentTo = Math.max(MP.sentTo, MP.turn);
+  for (let T = Math.max(MP.t0 + LS.DELAY, Math.min(mpNext(MP.me), MP.turn - LS.DELAY_MAX)); T <= MP.sentTo; T++) {
+    mpSend(MP.mine.get(T) || { t: 'turn', p: MP.me, turn: T, d: MP.d, e: MP.epoch, o: [] });
+  }
+}
+
+/**
  * Called every frame with the real time passed: runs as many ticks as are owed and allowed (a turn can't start until
  * its packets are in). Well behind the others (back from a pause in the background, say) it runs flat out until it's
  * caught up. Waiting on a player for LS.STALL_S seconds, it drops them (the host first; the others a little later,
@@ -544,6 +576,7 @@ function mpFrame(dt) {
   if (MPJ.on) { MPJ.t += dt; if (MPJ.t > 10) { MPJ.t = 0; MPJ.opts.send({ t: 'want', p: MPJ.opts.me }); } return; } // (asking again)
   if (!MP.on) return;
   MP.clock += dt;
+  if (!MP.linkOK) MP.downT = MP.clock;
   // Back after being dropped (and caught up): take my colony back from the computer.
   // (the host: a question nobody answered in time is called off)
   if (MP.vote && MP.vote.p === MP.me && !MP.vote.ok && !MP.vote.sent && MP.clock - MP.vote.at > LS.VOTE_S) mpRollCancel('time');
@@ -565,8 +598,10 @@ function mpFrame(dt) {
         MP.waitFor = mpMissing(MP.turn);
         MP.stalled += dt;
         MP.acc = Math.min(MP.acc, SIM_STEP * LS.TURN);
+        if (MP.stalled > 1 && MP.linkOK && !mpAINow(MP.me) && MP.clock - MP.againT > 2) mpAgain();
         const patience = LS.STALL_S + (mpIsHost() ? 0 : 6);
-        if (MP.stalled > patience && MP.linkOK && !mpAINow(MP.me)) {
+        // (just back on the line: what I missed is still coming in, so it's not the others who are late)
+        if (MP.stalled > patience && MP.clock - MP.downT > 1 && !mpAINow(MP.me)) {
           for (const p of MP.waitFor) if (p !== MP.me) mpSend({ t: 'drop', p, e: MP.epoch });
           MP.stalled = LS.STALL_S / 2; // (and again in a while, if that didn't do it)
         }

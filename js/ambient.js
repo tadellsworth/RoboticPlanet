@@ -849,8 +849,9 @@ const SPRING_PHASE = new Map(), SPRING_HEARD = { at: -99 }; // (render-only: eac
 /** Local steam and intermittent jets. Vent positions are the same as the baked mineral deposits. */
 function drawSpringSteam(ctx, ox, oy, z, v0, v1) {
   if (z < 11 || (LESS_MOTION && LESS_MOTION.matches)) return;
-  const night = TOD.active ? TOD.state.lights : 0, gold = night <= 0.65 && typeof duskSteamRgb === 'function' ? duskSteamRgb() : null; // (lit gold by the sunset: js/sunset.js)
-  const cloud = wxCloud(night > 0.65 ? '139,174,188' : gold || '235,242,225');
+  const gold = typeof duskSteamRgb === 'function' ? duskSteamRgb() : null; // (lit gold by the sunset: js/sunset.js)
+  const lit = (night) => wxCloud(night > 0.65 ? '139,174,188' : gold || '235,242,225'), mix = typeof SKY !== 'undefined' && SKY.mixed;
+  let cloud = lit(TOD.active ? TOD.state.lights : 0);
   const wind = ambWind(Math.floor(S.time / WEATHER.slot)).x, now = R.time;
   const saver = gfxStep() === 'saver', count = saver ? 3 : 7;
   let budget = saver ? 10 : 25;
@@ -861,6 +862,7 @@ function drawSpringSteam(ctx, ox, oy, z, v0, v1) {
       if ((kind !== 4 && kind !== 6) || S.bAt[t] || S.road[t] || S.plan[t]) continue;
       if (R.world && worldPlants(i, j) !== 'springs') continue;
       if (R.secondRegion && (secondBiomePlant(i, j, S.seed, R.biomeMix[t]) ? R.secondRegion.biome : R.biome) !== 'springs') continue;
+      if (mix) cloud = lit(skyStateAt(i + 0.5, j + 0.5).lights); // (Moving night: in the light there)
       const hx = hash2(i, j, 911), hy = hash2(j, i, 912);
       const x = ox + (i + 0.5 + (hx - 0.5) * 0.1) * z, y = oy + (j + 0.5 + (hy - 0.5) * 0.1) * z;
       const period = 10 + 8 * hx, phase = (now + hy * period) % period;

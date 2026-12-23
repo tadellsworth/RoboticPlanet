@@ -13,7 +13,7 @@ Arrival clock**, so a full run goes from T+1 to T+31, which is the present day i
 report reads "Arrival clock: T+31." It's a quiet echo of every normal match, and the game never explains it.
 
 **Voice.** Turn reports are written in the colony's log voice (LORE.md, Your colony's voice). Each rival speaks in
-its doctrine's lines. Nothing ever states Earth's fate. Probability of contact drops a little each turn and is never
+its doctrine's lines. The war ravaged Earth, and nothing ever says whether Earth or mankind survived it. Probability of contact drops a little each turn and is never
 shown as zero.
 
 ## Factions
@@ -30,7 +30,7 @@ The first table is what it starts with, the second what it opens.
 | Callsign | On the globe | Weakness | Milestone (opens the next order at once, once a campaign) |
 | --- | --- | --- | --- |
 | COBALT: roads, movement, supply | **Through Road:** a Command Group can redeploy two borders through land it holds; attacks cross one | A fortification level costs 7 Reserve, not 5 | 6 territories linked to home, by land or sea |
-| VERMILION: industry, heavy armies | **Iron Ranks:** a beaten Command Group keeps its stars (one at 1 star is still lost) | Bio Farms 20% slower; the Murmur spreads into its land ×1.5 as often | 4 battles won |
+| RUBICON: industry, heavy armies | **Iron Ranks:** a beaten Command Group keeps its stars (one at 1 star is still lost) | Bio Farms 20% slower; the Murmur spreads into its land ×1.5 as often | 4 battles won |
 | VIRIDIAN: growth, holding, clearing | **Old Growth:** territories held 5 years pay +1, up to +4 | Bot Foundries 25% slower for a battle's first 5 minutes | The Murmur cleared from 2 territories |
 | TYRIAN: money, orbit, deals | **The Ledger:** the first card each year costs 2 less; a Trade Post pays +1 | Each Command Group lands 1 warbot fewer | Both Trade Posts held, or 40 Reserve banked |
 
@@ -40,7 +40,7 @@ by T+23). Each is one of two, kept for the campaign.
 | | I (T+6) | II (T+12) | III (T+18) |
 | --- | --- | --- | --- |
 | COBALT | Seawall Standard, or Interstate | Supply Lines, or Relay Convoys | The Grand Trunk, or Accord Engineers |
-| VERMILION | War Foundries, or Deep Shafts | Heavy Patterns, or Salvage Rights | Mountain Works, or Siege Doctrine |
+| RUBICON | War Foundries, or Deep Shafts | Heavy Patterns, or Salvage Rights | Mountain Works, or Siege Doctrine |
 | VIRIDIAN | Firebreak, or Green Belt | Regrowth, or Biofuel | The Garden Holds, or Last Harvest |
 | TYRIAN | Station Keepers, or Ledger Keepers | Pathfinder Codes, or Contract Crews | Truce Broker, or Orbital Strike |
 
@@ -53,9 +53,45 @@ callsign wins 24 to 27% of campaigns, and the two orders of a pair are within ab
 | Callsign | Perk (every battle) | Its own card |
 | --- | --- | --- |
 | COBALT | Roads, bridges and tunnels cost 25% less and go down 25% faster | **Road Standard:** the battle starts with your base already linked to its nearest Stone and Ore by road |
-| VERMILION | Ore Mines and Smelters work 15% faster | **Foundry Surge:** for the first 5 minutes the Bot Foundry builds at double speed |
+| RUBICON | Ore Mines and Smelters work 15% faster | **Foundry Surge:** for the first 5 minutes the Bot Foundry builds at double speed |
 | VIRIDIAN | Bio Farms and Agribots work 20% faster | **Reseed:** a territory loses all its Murmur and grows +1 income for 3 turns |
 | TYRIAN | Trade Posts give 20% better rates | **Ledger Credit:** buy any card at half price this turn |
+
+### Special units (built Dec 23 2026; the owner approved the four, picked their looks, and set what they are worth)
+
+In a battle each callsign's Bot Foundries can build one army unit no other callsign has. The rules are in
+`js/contingency-units.js`, every number in `CONT_UNITS`. **The owner's target:** each worth about five more warbots, "a good
+unit but not overpowered".
+
+| Callsign | Unit | What it does | What stops it |
+| --- | --- | --- | --- |
+| COBALT | **Quartermaster** | Its side's army robots within 4 tiles have Ammo and charge, fire a third faster and take a third less damage. It lays road as it goes (free, never on a rival's land) | 50 health, no gun: shoot the truck |
+| RUBICON | **Crucible** | Every 2 enemy colony robots destroyed within 5 tiles become a warbot, poured in 2 s, up to 8 a battle | Fight more than 5 tiles off. The Murmur don't melt |
+| VIRIDIAN | **Rainmaker** | A jet every 1.4 s, 4.5 tiles: up to 6 robots thrown 1.5 tiles back and down (1.7 s, and as long again too wet to shoot), or a gun silenced while it's soaked and 3 s after. No damage | A Bulwark always stands firm, and with its shield up so do the robots within 1.2 tiles of it; the Murmur's Brutes, Sappers and Harrows |
+| TYRIAN | **Landing Beacon** | The kit's waves land where it stands, and 4 more warbots at 20 s and each minute after, three times a battle; 10 s of warning, a column of light; never within 8 tiles of an enemy Command Base | Hunt it down (30 health): with it lost they land at the base |
+
+- **Two a battle, one at a time;** 5 rounds of parts each (5 Alloy, 5 Chips). On Top of the list first it is built before
+  the list. The totals (warbots poured, calls made) are the battle's, not the unit's.
+- **It looks after itself.** With no order it keeps behind the thickest band out on one; ordered with others, behind
+  those; sent alone to open ground, it goes there and stays. Ordered into a garrison it waits outside until it's sent on; called
+  home with the whole army, it goes out with it again. Sent alone at an enemy, robot or building, the order
+  is refused, and one whose army is lost on the way drops it. It takes and holds nothing (`botHolds`), and an Army Group under a commander, or
+  on an Attack, Raid or Patrol, lets it go when nobody else is left. Hurt, it goes to a Repair Station only when sent.
+- **Everyone is told** when one comes out, with what to do about it.
+- **The computers** build theirs once a battle is 2:30 old and they have 5 warbots, and order up to 2 Bulwarks when
+  the other side has a Rainmaker (`CONT_AI_UNIT`). In auto-resolve they count for nothing: every side has one.
+- **Measured** (24 fights each, both ways round: two equal bands in the open with more landing at 1 and 2 minutes; and an attack on a
+  fortified base), as how many more warbots would do as well:
+
+  | | In the open | Against a base |
+  | --- | --- | --- |
+  | Quartermaster | 4 | 3 |
+  | Crucible | 3 to 4 | 2 |
+  | Rainmaker | 4 (2 when the foe brings two Bulwarks) | 4 |
+  | Landing Beacon | 4 to 5 | 3 |
+
+  A little under the target for one; a side can build a second.
+- VIRIDIAN's first idea, the Scarecrow (a decoy), was turned down by the owner; the Rainmaker took its place.
 
 ## The globe
 
@@ -306,7 +342,7 @@ A rival takes account of the sealed orders the other sides have opened, yours an
 
 The report says what a rival did and why, after the year, and only where what it heard changed its plan (walls, an attack
 put off, a group sent); never what it is about to do. **Balance** (9,600 full campaigns, the rivals' real picks): COBALT 23.6,
-VERMILION 26.8, VIRIDIAN 25.4, TYRIAN 24.2%, against 23.7, 26.7, 25.5, 24.1% before
+RUBICON 26.8, VIRIDIAN 25.4, TYRIAN 24.2%, against 23.7, 26.7, 25.5, 24.1% before
 (`contingency-factions-test.js picks` checks it on 2,400).
 
 ## Truces and alliances (owner, Nov 21: in the first build)
@@ -354,7 +390,7 @@ battle.
 - **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
   undimmed on the right and the controls on the left, all in the picked callsign's colour.
   - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
-    its strength in battle and its weakness), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
+    its strength in battle and its weakness), and the globe swinging to country that suits it: COBALT the Narrows, RUBICON the Rust's
     mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
     where you start: homes are dealt at random with the run.
   - **Sealed orders** on the banner opens the callsign's dossier, a drawer like Advanced: its strength on the globe, its own

@@ -50,7 +50,15 @@ how goods move.
   has as many). Capturing a Command Base hands over everything its owner built (`eliminate`); the last colony
   standing wins. Standard, Islands, Crater, Plateaus and Sky islands maps (`ffa: true` in `SHAPE_PRESETS`), and The Wheel and
   Three Mesas, which are made for three (`minPlayers: 3`); the green team's
-  art is the red team's recoloured at run time (`recolorArt`), and each AI fights its nearest rival (`rivalOf`).
+  art is the red team's recoloured at run time (`recolorArt`), and each AI takes its foes
+  in turns, a person no more and no less than the others (`rivalOf`, `rivalTurns`, `RIVAL_TURN`; the owner, Dec 23 2026: "it
+  should just be even or random"): about 8 minutes each, in an order drawn anew each round, whoever is nearest, weakest or
+  strongest. Its marches, storms, attacks, raids, landings, air bands, Missiles, bombers and Port shelling go for that one (`aiFaces`), but for
+  what stands within 12 tiles of its own Command Base or 8 of a fort of its own (`AI_FACE`), a fort taken from it in the
+  last 5 minutes, a fort that holds an Uplink (the Uplinks victory) and an enemy gun over its own buildings. A breakout for Ore or Crystal, a nuclear missile whose foe is out
+  of reach, the Lance and a strike on a Territories mast next door go where they always did. A march under way is seen
+  through first (3 minutes at most; a Settler's finishing march to its end), and a colony about to win draws everyone. Sovereign (the land leader), The Redoubt (`FORT_RIVAL`), teams and missions keep
+  their own rules. `node tools/rival-turns-test.js`.
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
@@ -338,6 +346,21 @@ how goods move.
   to the Murmur (`contTorch` in `torchFire`). In a battle against the Murmur alone the top bar's clock reads the time to
   dawn and the nests left, or the Deep's mound (`contTopLine`).
   On the battle's end the cards played leave the run's hand, and a battle-card one unplayed goes back.
+  **Each callsign's own unit** (`js/contingency-units.js`, the rules; `js/contingency-units-ui.js`, drawing and panels;
+  CONTINGENCY.md, Special units): four army robots with `special: true` in `BOTS` (`quartermaster`, `crucible`,
+  `rainmaker`, `landbeacon`), their numbers in `CONT_UNITS`, how many in `CONT_UNIT`. `botBanned` asks `contMayBuild`, so
+  a Foundry makes one only for its callsign in a Contingency battle (`contUnitWhy`: two a battle, one at a time);
+  `contUnitsTick`, once a second from `contBattleCheck`, drops an order that can't be met and has the computers order
+  theirs (`contAiUnit`). `warbotAct` hands one to `contUnitAct`: it keeps behind the band on its order, or the
+  thickest one out (`contUnitBand`, `contUnitSpot`). The hooks elsewhere are a line each: `damageBot` (`contArmor`),
+  `killBot` (`contFell`), `simStep` (`contTossed`), `spawnFromFoundry` (`contBuilt`), `hashState`. State: `u.sp`, `u.toss`
+  (a robot knocked over), `S.contingency.sp` (`CSP`: built, melted, cast, calls) and `.calls` (landings on their way), all
+  made when first needed, so older battles load. None rides in a Troop Carrier or a train, fits in a garrison, or counts
+  among the survivors. By itself one can't be sent at an enemy (`ORDERS.command` refuses it) and drops the order once its
+  army is lost (`contUnitSpot`); a commander counts it as an unarmed robot (`cmdPow`), and with Top of the list first it
+  is built before the list (`nextBotKind`). On screen: `drawSpecial`, `drawTossed`, `drawSpecialGround`, `drawSpecialAir`, the Foundry's block
+  (`contUnitBlock`), the button beside the cards (`contUnitBar`). Tests: `node tools/contingency-units-test.js` (the
+  rules; `sides`: whole battles between computers) and `node tools/contingency-units-e2e.js` (in a browser).
   **Ironman** (`run.opts.ironman`, carried into the match as `S.contingency.ironman`; `contIronman`, `contIronmanSave`):
   the battle keeps only the autosave for Continue: `checkpointTick` writes no restore points, `showCheckpoints` offers
   none and `restoreCheckpoint` refuses one, `canSaveSlot` and `cloudCanSave` say no, File and Slots are hidden in the
@@ -576,8 +599,28 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
 
 **Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
 built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
-one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories,
-planetary events, Moving night and Local storms; pressed again it puts back what was there. Contingency is untouched.
+one. **Global War** is a choice under Mode in Custom Game (`data-v="gwar"` in `#m-mode`; the owner, Dec 23 2026; a button of its own before). Inside it is
+still Versus: `gwarOn()` is Versus on Ithaca I, so nothing else needs to know of a fourth mode. Picking it (`gwarEnter`) sets Territories,
+planetary events, Moving night and Local storms (`GWAR`), hides Map type, Biome, Size and Players, and keeps what was set (`UI.menu.gwarBack`); another
+mode puts that back (`gwarLeave`) and keeps the war's own settings for the next time (`gwarSet`). Both are remembered on the device. Contingency is untouched.
+- **Landing sites** (`WORLD_STARTS`, `settings.landing`; the owner, Dec 23 2026: "so it isnt the same every time"): six pairs of homes to pick from by name on a
+  map (`#m-start`), and which end is yours, or Random, the default: one of the six and either end, with a new planet number for each game. Three are far apart by sea or
+  by the isthmus, three on one continent. `landing` is the pair's place in the list, counted from 1, less than 0 with colony 0 at its second end; it is drawn once by whoever
+  starts the game (`gwarLanding`; in multiplayer the host, `mpMenuSettings(true)`) and is in the game's settings, so guests, saves, replays and Rematch have the same.
+  A game without it (a save, a replay or a room from before) has the seed's own pair as ever (`worldPairs`, below), and so does any code calling `newGame` without one.
+  Observer draws one each game. A site's tile may be written out where `worldBase`'s own choice left one side better off.
+  `node tools/world-starts.js [planets]` measures them: building land and fields within 30 tiles on foot, steps to the first masts, how far the enemy is, when it is dark.
+  Averages of 6 planets (land; steps to the first three masts; first night, minutes):
+  | Pair | One end | The other | Apart on foot |
+  | --- | --- | --- | --- |
+  | 1 The Long Sea | Ironbluff 1136; 20 26 31; 5.1 | the Terraces 1275; 19 23 35; 8.3 | by sea |
+  | 2 Corner to corner | Goldleaf 1376; 9 20 24; 3.6 | Ringfall Basin 1429; 16 21 30; 8.3 | by sea |
+  | 3 The neck of land | Tallpine 1428; 14 22 26; 8.3 | the Delta 1204; 18 20 21; 6.7 | 74 |
+  | 4 The middle ground | Ledger Post 1312; 21 25 40; 7.2 | the Delta 1184; 18 21 22; 8.3 | 53 |
+  | 5 Ash and steam | Cinder Rift 1052; 23 30 32; 8.3 | the Terraces 1252; 19 24 39; 6.4 | 69 |
+  | 6 Rust and ember | Ironbluff 1288; 20 24 27; 8.3 | Goldleaf 1329; 11 21 25; 8.3 | 47 |
+- **Nobody lands in the dark:** with a pair picked (or drawn) the last of the two bases has its first night at the usual 8.25 minutes and the other's comes before it
+  (`mnStart` in js/skies.js); without one, one base could land in the night.
 - **Made from the atlas, nothing placed by hand.** `tools/atlas/world_table.py` reads the planet's data (`tools/atlas/data/`: each spot's
   territory and height, the rivers, the landmarks) and writes `PLANET_SHAPE`, the block at the top of js/worldmap.js: 25 of the 28 territories (not
   the Hollow, nor Argos's two), cut open down the Long Sea, the ice trimmed to 6 rows or so, columns of open sea drawn narrower, at least 10
@@ -599,13 +642,17 @@ planetary events, Moving night and Local storms; pressed again it puts back what
 - **Hauling over a whole planet** (`dispatch`): a Hauler or truck is only thought of for goods on ground it can reach (`S.zone`), and of the rest the
   `HAUL_LOOK` (4) nearest ones have their way looked for. Before, two Haulers left on a far shore had their island searched for a way to
   every building at home, 34 searches every pass: a tenth of a second.
-- **Homes** (`worldPairs`): of all pairs of territories on different continents with a sea between, the six most even: how many
+- **Homes without a pair picked** (`worldPairs`): of all pairs of territories on different continents with a sea between, the six most even: how many
   territories are nearer to one than to the other, how many each has on its own continent (`PLANET.home.grow`, 7, at least; the west has 10, the east 8), how far the first three and the first seven are, how far the coast and
   the middle ground. The seed picks a pair and who gets which end. Both have the same starting fields, turned to lie on land, on a level
   terrace; `worldEven` then sees that within 30 tiles neither has under 80% of the other's of anything.
 - **The rest from the seed** (`worldMap`, `WORLD_GROUND` a region): lesser hills and crags, lakes (lava in the Cinderlands: `lavaWater`),
   every resource on every continent, Uranium, three Trade Posts (`worldPosts`: one between the colonies, one each), Uplinks
   if that Victory is picked, and the landmarks of js/landmarks.js in their own territories.
+  Passenger Town has all its streets there on 21 planets of 24 and the compact one on the other 3 (the owner, Dec 23 2026; before, 6, 11 and none on 7):
+  where the land leaves no room, `worldTownRoom` clears the spot near its mark that wants the least (`WORLD_TOWN`: 26 tiles at most under it, 18 on average
+  with the ragged edge), rock to open ground and a terrace to one level. No river, lake, shore, ford, deposit beside it, landmark, nest or base is touched, the
+  territory's mast stands where it would without a town, and nothing that could be walked is shut off.
 - **Each tile's biome**: the layer `S.region` (saved, hashed; null on every other map). The rules ask `biomeAt(t)` (js/world.js);
   what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
   screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.
@@ -614,8 +661,8 @@ planetary events, Moving night and Local storms; pressed again it puts back what
 - **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
 - **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
   edge the west coast is drawn (faded, out of reach).
-- Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves) and
-  `node tools/world-map-e2e.js [outDir]` (the button and the first minutes in a browser).
+- Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves, the landing sites),
+  `node tools/world-starts.js` (how even those are) and `node tools/world-map-e2e.js [outDir]` (the setup screen and the first minutes in a browser).
 
 **High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
 Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
@@ -1329,12 +1376,12 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
     of kind 4 are drawn on both levels along the tunnels (`supCaveLine`), and a plan that comes out in a territory not held says so (`linkNoLand`: a line joins the territories its portals stand in).
 - **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them (`aiCaveForce`): half its army
   at most, and not while the foe's army is more than a quarter bigger than its own.
-  Either at most once in `UG.raid` 240 s. Rail Stations and track in such a cave are among its spots. They build no hubs.
+  Either at most once in `UG.raid` 240 s. Its marches (`aiMarch`) weigh a fort in a cave it knows of with all the others, too. Rail Stations and track in such a cave are among its spots. They build no hubs.
 - **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
 - **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
   each cave (`UG_BIOMES`, the one table; ART_GUIDE.md), drawing only: in no save, hash or order. Their own sounds (`caveSounds`, `caveMute` in `js/audio.js`): drips and echoes, no wind; nothing is heard out of a cave you don't know.
-- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`. A game without caves hashes as before.
-- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
+- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`; a save holds the rows below as runs (`o.ugl`: `ugPack`, `ugUnpack`), as they are nearly all rock, so it is some 5% bigger, not twice the size. A game without caves hashes as before.
+- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/cave-hubs-test.js [sections]` (cave hubs: links from nothing to the first goods, refusals, calling off, losses, openings, supply lines, saves, lockstep and a replay), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays), `node tools/cave-hubs-e2e.js [OUTDIR]` (Link by rail with real clicks: the plan, the price, the card, calling off, a cut and its repair, the hints, a supply line below ground).
 
 **The Underway, the great cavern far under the caves** (Dec 23 2026, the owner's idea, look and name; `UC` in `js/deep.js`, part of the simulation; its look and screen in `js/deep-look.js` and
@@ -2066,7 +2113,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the Bore being planned), `tunSealedEnds`, `tunDrawPortal`, `tunDrawSpoil`, `drawTunneler`. Your robots moved to
     Shift+B (U was theirs). Terrain routes (`rtWalk`) take your open tunnels for Ground.
   - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 25 minutes, with 10 Fuel and its army
-    at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry, at most 2 tunnels a game: one supply tunnel
+    at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry (a Warlord's only while it makes 8 Alloy and 5 Chips a minute with an army no smaller than the enemy's), at most 2 tunnels a game: one supply tunnel
     (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot runs under a foe's guns
     (`detour` 0: none for a long way round alone, after the bench); road laid through it) or one raid (its army at 90% of its want; `aiTunnelRaid`: out 9 tiles short of the rival's Command
     Base; on breaking through, `sendAttack` of 8 at the nearest building). It hunts foe portals within 14 tiles of its
@@ -3655,7 +3702,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   long, dear bridge (`bridgeMul`) or a ship; the AI bridges toward its rival (`aiBridge`) and makes beach landings
   (`aiNaval`: its landed warbots march on once the beach is clear, of what the warbots holding the flag would shoot
   (`RALLY_REACH2`, about 3 tiles, as in `holdRally`), idle ones across the water go after the nearest
-  enemy building there, and once a rival's army is nearly gone (the weakest one, in a free-for-all) it lands by that
+  enemy building there, and once a rival's army is nearly gone (in a free-for-all, the one whose turn it is) it lands by that
   rival's Command Base; warbots stranded across the water out of Ammo don't stop its Foundry, as unarmed ones at home
   do). Specks of land under 8 tiles go under.
   **Long Haul: Seas** (`seas`, two players, `minSize` Large: a smaller size asked for plays as Large, `shapeSize`; 1.05 ×
@@ -4477,7 +4524,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (garrison priority High at the forts there, a guard flag of 2 to 4 warbots beside each from 90 s before they come
   online, two more per jammer, and a Bunker right beside each that skips the queue), and sends attacks, marches,
   bombers and missiles at the forts holding a rival's Uplinks (`holdsUplink`), even ahead of a crushed rival's
-  Command Base, jamming them while that rival's clock runs (`aiJamUplink`).
+  Command Base, jamming them while that rival's clock runs (`aiJamUplink`; never a teammate's, nor its Domination clock: fixed Dec 23 2026).
 - **Hold (Shift+H, or Hold on the selection bar; the owner's ask, Dec 11 2026: "a 'Hold' command for war bots so they
   can hold ground even if enemies are nearby"):** order `stand` (`orderStand` in `js/sim.js`) gives each selected army
   robot out on the map (not one in a garrison, aboard anything, dropping or on a Viaduct's deck or Ropeway) the task
@@ -4606,7 +4653,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   centroids come within `mergeD` merge (the lower number keeps it, rivals joined); part of an auto-merged front facing one
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
-  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)"; loose: the compass alone,
+  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (RUBICON)"; loose: the compass alone,
   "(Murmur)" with creatures near. By hand (a card's right-click, `frontMenu`): `frontRename`, `frontPin` (a circle:
   units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Keys:** F
   (`frontKeyF`, MAP_KEYS) selects the army of the front with most units in view (`frontInView`), else the nearest, as
@@ -4640,6 +4687,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
+  - *An Outpost at a held mast* (the owner, Dec 23 2026: "yes let us build an outpost at a held mast"; `S.terr.post`, set in every new game with this Victory; a save
+    or a replay from before has none and plays as it did). Whoever holds a mast (its side, in Teams) may put an Outpost, nothing else, within `TERR.post` 6 tiles of it,
+    in that territory, on no-one's ground or its own, past `BUILD_REACH` and across water (`ttyPost`, asked by `landRule` and `canPlace`), but not while an enemy's
+    armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
+    Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
+    calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one. With a ferry line to
+    that shore the chargers at home are the nearest, and `walkPick` turned everyone there away (no walk on to one from there): where no charger stands on the job's own ground (`walkZones`) the walk on is to the
+    Port a ferry line calls at, so they build and mend there, head for it in time, and ride home to charge (only with `S.terr.post`). Those at home still don't take the line over for a job. Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
+    **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
+    the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
+    and no Worker is sent over while they have few, or while a site that comes first (the Outpost they dig from next: `aiDryUp`) wants one of those free. What calls off sites too far to walk to,
+    or idle (`aiFarSweep`, `aiHotSites`), leaves these alone (`ttyByFerry`).
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s. They grow outward (the owner, Dec 22
     2026: "build and capture the zones naturally as they expand, maybe 1 zone past their built-up regions", not a rat race of
     small squads trading far masts). **Reach** (`ttyZones`): a territory is built up with a finished Outpost, Keep, Port or Command
@@ -4653,7 +4713,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
     hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
     a guard that come too late to a mast turn back: without that, one Long haul mast changed hands every 90 seconds between one to three robots. Ordinary marches take a mast they stand by, as
-    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last;
+    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last (an Outpost at the mast it holds: `ttySettle`);
     on Ithaca I the sea is whatever it can't walk over (`seaZones`, for `aiBeach` too), so a Viaduct or a ferry line that joins two shores doesn't end its landings. What it
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
@@ -5642,6 +5702,32 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   hurt warbot of its pulls out for repairs (`P.retreatAt`) only with its Repair Station within `AI_MEND.far` (30) tiles
   (`P.retreatFar`, read in `warbotAct`); further off it fights on (the walk home through the foe's land was where most
   of its mending warbots died). With the staffed Foundry, the Warlord bench over 72 games: 33/21/18, 42 (IDEAS.md).
+- **A Warlord that works harder, grows and strikes once** (Warlord and up, `aiSharp`; Dec 23 2026; on 48 maps 37 wins, 9 losses, 2 draws, the rival before it 21, 17, 10: IDEAS.md). The
+  Warlord bench keeps all of it off for its turtler.
+  - *Hands first* (`AI_MOREHANDS`, the Foundry's Hauler rule in `aiThink`): a Hauler for each 0.42 of a building (19 at
+    most, and never so many that under 0.9 of its buildings' places could have a Worker inside its civilian limit), and two
+    more spare Workers before the Foundry turns to warbots. While its army was behind its own schedule, nearly always, it
+    used to stop at 6 Haulers; now only under attack at home, with under `AI_HANDS` of its places filled, or with less than
+    half its foe's army.
+  - *Fuel and charging* (`AI_FUEL_AHEAD`, `AI_CHARGE`): another Fuel maker before what is in store runs out, its Alloy
+    brought to the site as it comes; from minute 10 a Fuel Station for every 14 civilians (5 at most), by the buildings
+    that have none near. Lean on Fuel it keeps the Workers its buildings need.
+  - *Roads cut by raids* (`AI_MEND_ROAD`, `aiMendRoads`, `ROAD_MEND`, `roadMendOk` in `js/sim.js`): the planned tiles that
+    would join a cut-off building to its Command Base are paved once nobody has died there for 30 s.
+  - *Growing while it leads* (`AI_GROW`): with 1.25 times the foe's army and 2 more it wants what the foe's Command Base
+    takes, 1.2 times over, and one for each garrison, within the robot limit less its civilians.
+  - *One wave* (`AI_WAVE`, `aiEvery`, `aiWaveJoin`, `aiMassing`): with that lead a march is every garrison's but the
+    Command Base's, and those walking to one; it waits up to two minutes for the most of them. Never bands with a job of
+    their own (`aiFlagKept`), nor in an Uplinks game. *The weak side* (`AI_SIDE`, `aiSides`): it forms up on the side with
+    the least fire on the lane in. *Sent after it* (`AI_FOLLOW`): those charged, built or mended since. *The last look*
+    (`AI_LOOK`): it goes in only with 0.8 of what the base takes by then.
+  - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
+    gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
+  - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,
+    `aiFireNuke`): from minute 10 of a Nuclear race it digs until it has the 12 Uranium of a missile in hand and in reach,
+    arms a Silo at home, the Foundry leaving it Alloy and Chips while its army holds, then moves the armed Silo (as a
+    player can) to its own land within 39 tiles of a foe's Command Base and 7 clear of its forts, putting up Outposts
+    toward it if it has none there (10 a missile), and fires. Never at its own side, nor at a base under a cave roof.
 - **Field buildings follow the front** (`aiMoveUp`, `aiMoving`, `aiFront`, `AI_MOVE_UP` in `js/ai.js`;
   `tools/rival-move-test.js`; the owner's way of playing, Dec 22 2026: "I follow my front with my barracks and repair
   station, moving each time instead of building new"). The front fort here is the fort nearest the foe's Command Base, on
@@ -5652,7 +5738,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `AI_BARRACKS.near` (12) of it or its room is wanted, the station when it is more than `AI_MEND.near` (10) from both the
   fort and the Barracks by it. One of a kind at a time, `every` (90 s) at most; the fort has to have been the front for
   `hold` (45 s), neither it nor the building hit for `quiet` (20 s), no armed foe within `foe` (7) tiles of the building
-  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which can change every minute or two (in
+  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which changes with each turn, or every minute or two where foes don't take turns (in
   a 4-player game a Barracks crossed the map and came straight back): it turns to another only once the rival has been
   set on it for `turn` (180 s), or its own is out (`P.fieldQ`). Each
   think looks at a move under way and calls it off (`cancelMove`) when a foe or an enemy gun reaches the site, the front has
@@ -5721,10 +5807,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   won in only 2 of 7 such runs, so its Hard rival is Medium, as on Normal: 4 of 4 won, at 9 to 11 minutes (measured: IDEAS.md's git history). On Warlord it keeps that Medium rival with 16 minutes on the clock (its own five-long values, the balance audit of Nov 22 2026: with a Normal rival and 13 minutes none of three runs was won; now 4 of 5, at 11 to 13½ minutes). No mission's rival is across the water, so none makes beach landings (`aiBeach`) yet;
   Harbour's briefing tells of them.
 - **The story** (LORE.md is canon; text and presentation only, nothing in it changes a rule). **Callsigns**
-  (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), VERMILION (red), VIRIDIAN (green) and
+  (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), RUBICON (red), VIRIDIAN (green) and
   TYRIAN (purple) wherever the game used to say "the Red rival" (`playerName`: 'You', a person's name in multiplayer,
-  'VERMILION (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the colour where it helps find them
-  ("VERMILION (red) to the north"); the setup's Each rival dropdowns and the lobby's computer places are named so too.
+  'RUBICON (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the colour where it helps find them
+  ("RUBICON (red) to the north"); the setup's Each rival dropdowns and the lobby's computer places are named so too.
   **The narrator** (`NARRATOR`, `narrate(p, key, x, y, every)` in `js/world.js`): your Command AI's dry lines, as toasts
   of kind `narr` (italic, a grey edge): the first road (`layRoad`), the first nightfall (`nightfallLine`, UI-side, with
   the day/night cycle on), the first Uplink taken, a rival Command Base captured (or one changing hands between two
@@ -5754,9 +5840,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   stands it down; art and other files that fail don't count, and if a slow load gets there after the 25 s the splash
   fades out as usual.
   **The Lore guide** (`#screen-lore`, `openLore`/`closeLore`/`initLore` in `js/ui.js`): the small **Lore** button in the
-  main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in eleven pages (Terrafall, The Arrival clock,
-  Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The Murmur, Accord standards, Your colony),
-  in the archive's own voice: Earth's fate is never stated, only hinted (an unreviewed second reading of "terrafall",
+  main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in twelve pages (Terrafall, The Arrival clock,
+  Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The garden, The Murmur, Accord standards, Your colony),
+  in the archive's own voice: the war ravaged Earth, and whether Earth or mankind survived it is left open (LORE.md, "The question of Earth"; The Arrival clock's
+  "What is on file about home"), with hints both ways (an unreviewed second reading of "terrafall",
   "no ark construction update on file after T−14", the *Wren*'s waystation last answering at T−2). It pages like the How
   to play, on the same code (`pagerInit`/`pagerShow`, `HELP_PAGER` and `LORE_PAGER`): it opens on its first page, which
   lists the rest; a picker stays on top, Previous / Next end each page, ← → turn them; Esc, Back or a phone's Back
@@ -6794,7 +6881,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     (`aiCityFunds`: its Alloy and Chips never pile up), where its reach covers the most of its factories and gatherers
     near its Command Base (`aiCitySpot`), its site first for goods (`prio` 'high'), never given up. `aiMarch` treats a
     foe's City as a march target like a fort (scored 2 better, 6 in Domination: the prize), its flag going for the City.
-  - **Uranium for the late game** (`aiUranium`, `AI_MEGA.reactorAt`, `uReach`): from 13 minutes in a Nuclear race, a
+  - **Uranium for the late game** (`aiUranium`, `AI_MEGA.reactorAt`, `uReach`; a Warlord's from minute 10, and for a whole
+    missile's worth: `AI_NUKE`, above): from 13 minutes in a Nuclear race, a
     rival with no Ore Mine on a Uranium deposit and less than 2 Uranium in hand puts a Mine on the deposit nearest its
     Command Base that its land reaches (or an Outpost by the nearest unclaimed one first), every 20 s while it finds
     none; the Mine digs the Uranium first. From then on, with Uranium in hand (or a Mine on a deposit) and no Reactor,
@@ -7515,10 +7603,13 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`). What glows on the ground at night (the roads' soft light, street lamps, borders, tunnels, water, the glow map) is
-  drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
-  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings, the roads' kerb lines in `drawRoadGlow`) is drawn one by one, as bright as the
-  night is there (`skyWake`, `skyStateAt`: use them for any new glow with a thin line in it); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
+  over the view (`skyGround`; as plain colours where the light is one over the whole height of the view: `skyRuns`). What glows on the
+  ground at night goes straight on the screen, never by way of a smaller layer stretched over it, which blurs thin lines and small lamps: each thing
+  by itself as bright as the night is there (`skyWake`, `skyStateAt`: ore, plants, the Stalks' rings, the roads' kerb lines, street lamps,
+  borders, the light on the water; use them for any new glow), and the pictures of the whole map (the night glow map, the tunnels' veins) by
+  `skyLit`, which needs a layer, as sharp as the screen, only for the few tiles where the light changes. The long shadows are dimmed the same
+  way on their own layer (`skyCast`). Lava, rails, Viaducts and Maglev lines go a strip at a time along the line (`skyEach`: dear, so few
+  strips, and given a box only those across it). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
   When night reaches your base is the clock's second line (`nightLine`).
@@ -8039,6 +8130,10 @@ tools/contingency-mp-test.js Contingency with several people on one globe: the r
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in
                           another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
+tools/contingency-units-test.js each callsign's own unit in Contingency battles: who builds which, what each does, what stops it,
+                          saves (rules); whole battles between two computers with and without it (sides) (Node)
+tools/contingency-units-e2e.js the same on screen: the Foundry's block, the button beside the cards, the panel, all four drawn
+                          by day and by night (browser)
 tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, a picture from elsewhere or absurd counts
                            can't run, load or hang in a guest's page (`netTame` in js/net.js; needs no server)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
@@ -8052,6 +8147,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
+tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
@@ -8487,6 +8583,12 @@ them.
   device sends a fingerprint of its game (`hashState`); if they ever differ, the host sends its game to the device
   that went astray. A player who goes quiet for 12 seconds (or leaves) has their colony run by the computer, on every
   device from the same turn, until they're back (`rejoin`); a device with no game asks for it (`want`).
+  A packet lost on its way (a line that breaks for a moment, the relay restarted by a deploy) doesn't stop the game: each
+  device keeps its latest packets and, once the game has stood waiting for a second with the line up, sends them again
+  (`mpAgain`), and a player's packets count one after another (`mpNext`). A device only just back on the line drops nobody:
+  what it missed is still coming in. Test: `tools/line-drop-test.js`. (Someone cut off so long that the computer has their
+  colony when the relay restarts has missed what nobody has any more: they reload the page, and get the game from the
+  others.)
 - **The relay** (`relay/src/index.js`): seats up to four players per room (up to eight places in a game: co-op
   partners come after the colonies), keeps the lobby, numbers every game message
   and hands it to every device in one order (that shared order is what keeps the decisions above the same
@@ -8545,6 +8647,15 @@ Manual order, caps, minimums, pins and Keep staffed, Rebalance, a save and load,
 nobody free, a pinned factory at its stock limit, the player's own presets), then two devices over the lockstep
 (a Versus game on a Large map the computer plays for 10 minutes first, so neither colony has captured the other)
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
+
+```bash
+node tools/line-drop-test.js                # about a minute; --only one,restart, --who 2, --games 200: more of some
+```
+
+Multiplayer when a line breaks: two to four devices, co-op and a Contingency battle, on the relay's own room code, with
+made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
+rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
+alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
 
 ```bash
 node tools/under-fire-test.js
