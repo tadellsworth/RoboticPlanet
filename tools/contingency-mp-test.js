@@ -343,6 +343,12 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
       cgmOffer(B, 0, 'alliance', true); R.deliver(); cgmAnswerTo(A, 1, 'alliance', true); R.deliver();
       ok(R.same() && contAllies(A.base, 0).join() === '1' && contAllies(B.run, 1).join() === '0' && !contTruce(A.base, 0, 1) && cgmDealWhy(A.base, 0, 2, 'alliance') === 'no', 'allied: the truce is over, and it is one alliance at a time', A.base.pacts);
       quiet(); quiet(); ok(R.same() && contAllies(A.base, 1).join() === '0' && contValid(cgmCopy(A.base)), 'and it lasts'); }
+    // 19b. near an Uplink win: no new truce, and no alliance out of one under notice
+    { const R = room(3, { seed: 6001 }), [A, B] = R.dev.map((d) => d.G);
+      cgmOffer(A, 1, 'truce', true); R.deliver(); cgmAnswerTo(B, 0, 'truce', true); R.deliver();
+      both(R, (run) => { run.sides[0].streak = 1; const T = contTruce(run, 0, 1); T.left = 1; T.notice = true; });
+      ok(cgmDealWhy(A.base, 0, 1, 'alliance') === 'win' && cgmDealWhy(B.base, 1, 0, 'alliance') === 'win' && cgmDealWhy(A.base, 0, 2, 'truce') === 'win' && !cgmDealWhy(A.base, 1, 2, 'truce'), 'with one of them transmitting, two people make no deals');
+      cgmOffer(B, 0, 'alliance', true); R.deliver(); ok(!A.C.asks.length && R.same(), 'and an offer of one goes nowhere', A.C.asks); }
     // 20. a truce broken costs a star each, and opens the way; the Truce Broker's can't be, nor refused
     { const R = room(2, { seed: 6002, k: 0 }), [A, B] = R.dev.map((d) => d.G), F = free(A.base);
       both(R, (run) => { run.t[F[0]].owner = 1; run.t[F[0]].fort = 0; const g = contGroups(run, 0)[0]; run.t[F[1]].owner = 0; g.at = F[1]; g.stars = 3; run.t[F[2]].owner = 1; contGroups(run, 1)[0].at = F[2]; });

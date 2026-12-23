@@ -175,6 +175,26 @@ function netCan(cap) { return NET.caps.includes(cap); }
 function netLinkOK() { return !!NET.ws && NET.ws.readyState === 1 && Date.now() - NET.lastIn < 4000; }
 function netLink() { MP.linkOK = netLinkOK(); if (NET.onLink) NET.onLink(MP.linkOK); }
 
+/**
+ * The host's settings as they come in, made safe to show: they are another person's words, and the relay passes them on
+ * unread. No text keeps the signs that would end a word in our HTML or a url(), and no count is one a loop could hang on.
+ * (Everyone, the host too, gets them this way, so all devices play by the same.)
+ */
+const NET_MOST = { players: 4, cols: 8, slotsN: 8 };
+function netTame(x, depth) {
+  if (typeof x === 'string') return x.replace(/[<>"]/g, '');
+  if (!x || typeof x !== 'object') return x;
+  if ((depth | 0) > 12) return null;
+  if (Array.isArray(x)) return x.map((v) => netTame(v, (depth | 0) + 1));
+  const o = {};
+  for (const k of Object.keys(x)) {
+    if (k === '__proto__') continue;
+    const v = netTame(x[k], (depth | 0) + 1);
+    o[k] = NET_MOST[k] && typeof v === 'number' ? Math.min(Math.max(0, v | 0), NET_MOST[k]) : v;
+  }
+  return o;
+}
+
 function netIn(text) {
   NET.lastIn = Date.now();
   let m;
@@ -192,7 +212,7 @@ function netIn(text) {
       netLink();
       return;
     case 'lobby':
-      NET.seats = m.seats || []; NET.host = m.host; NET.settings = m.settings; NET.started = m.started;
+      NET.seats = m.seats || []; NET.host = m.host; NET.settings = netTame(m.settings); NET.started = m.started;
       if (Array.isArray(m.players)) NET.players = m.players;
       if (NET.onLobby) NET.onLobby();
       return;
@@ -202,6 +222,7 @@ function netIn(text) {
       if (NET.onError) NET.onError(m.why);
       return;
     case 'start':
+      m.settings = netTame(m.settings);
       NET.state = 'game'; NET.started = true; NET.startMsg = m;
       NET.players = m.players.map((P) => (P ? P.seat : -1));
       NET.me = m.players.findIndex((p) => p && p.seat === NET.seat);
