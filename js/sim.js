@@ -11441,7 +11441,11 @@ function dangerMap(p) {
     const D = S.dng, kept = !!D && Array.isArray(D.g) && Array.isArray(D.f);
     if (DANGER.on) updateDanger(DANGER.s !== S && kept && D.ep === ep);
     else if (DANGER.s !== S || !DANGER.maps[p]) {
-      if (!kept) { DANGER.guns = []; return new Uint8Array(S.W * S.H); } // (nothing worked out yet, and not for the screen to do)
+      if (!kept) { // (nothing worked out yet, and not for the screen to do: nothing to keep off)
+        const N = S.W * S.H;
+        DANGER.guns = [];
+        return DANGER.none && DANGER.none.length === N ? DANGER.none : (DANGER.none = new Uint8Array(N));
+      }
       updateDanger(true);
       DANGER.epoch = D.ep; // (as old as it is: the game works out its own when it next moves)
     }
@@ -17141,7 +17145,7 @@ function evacZones(p) {
   const z = S.evac && S.evac[p];
   if (!z || !z.length) return null;
   const live = z.filter((e) => e.until > S.time);
-  if (live.length !== z.length) S.evac[p] = live;
+  if (DANGER.on && live.length !== z.length) S.evac[p] = live; // (not when the screen asks, the nuclear warning's card: see dangerMap)
   return live.length ? live : null;
 }
 

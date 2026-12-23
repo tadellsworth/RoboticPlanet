@@ -4044,8 +4044,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Chips used to move its buttons up to 120 px several times a minute. **The colony's shortage**
   (`insightColony`, once a second): the good gone longest without while something waits for it (`P.dry`, below), the
   Foundry's first; its counter in the top bar is ringed red (`.res-chip.starved`) and the Economy panel's
-  Bottlenecks lead with it. Display only: it never asks the danger map unless it is current (`insGuns`), so it
-  can't change when the simulation works it out.
+  Bottlenecks lead with it. Display only, the danger map too: it gets the
+  map the game last worked out (`dangerMap`), so a gun over the building is named for as long as it is there.
 - **The end announced (`overFlare(word, kick, tone, done)`, `js/ui.js`; `#o-flare` in `#screen-over`; the `.o-flare`
   rules at the end of `style.css`):** every end screen (`showGameOver`, `showMissionOver`, `showHordeOver`, `watchOver`)
   shows itself through it: the word (`#o-title`, VICTORY / DEFEAT / CONTACT, COMPLETE / FAILED, HELD / OVERRUN, GAME
