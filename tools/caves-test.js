@@ -6,7 +6,8 @@
 //  4. Fighting in it: robots of both sides walk in by the portals and fight there; none on the other level shoots or claims.
 //  5. A portal shot down seals the cave; a rival knows nothing of it but what it saw, heard or walked into.
 //  6. A natural opening: anyone walks down it.
-//  7. Saves with caves load and play on to the same hash; the same game twice comes out the same; no caves unless asked.
+//  7. A Troop Carrier drives down into a cave and lets its riders out there; sent home by hand from inside, it brings them back up.
+//  8. Saves with caves load and play on to the same hash; the same game twice comes out the same; no caves unless asked.
 // Run: node tools/caves-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
@@ -192,6 +193,28 @@ const s6 = run(mk(), `${NEW}
 `);
 check('a natural opening, right above its cave: anyone walks down it and back up', s6.fold && s6.zones && s6.inn && s6.up, s6);
 check('both see its outline from the start, and know it all once inside; nothing is built on it', s6.kn.every((v) => v === 2) && s6.knows[1] === 3 && s6.knows[0] === 2 && /natural opening/i.test(s6.ban), s6);
+
+// ---- 7. A Troop Carrier in a cave
+const s8 = run(mk(), `${NEW}
+  mkGame(true, { size: 4 }); quiet();
+  const T = S.tunnels.find((q) => q.nat), [a, b] = T.p, c = ugCaveAt(b), L = getE(S.players[0].lander), bar = preBuild(0, 'barracks', L.x + 3, L.y + 3, { road: true });
+  const car = addBot(0, 'carrier', bar.x, bar.y); car.home = bar.id; enterBuilding(car, bar);
+  const us = []; for (let k = 0; k < 6; k++) { const u = addBot(0, 'warbot', bar.x, bar.y); u.home = bar.id; enterBuilding(u, bar); us.push(u); }
+  const full = () => { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; return false; };
+  const load = (at) => { const n = applyOrder(0, 'tcArmy', [car.id]); step(at, () => full() || (ferryAboard(car).length >= 6 && car.trip && rideById(car.trip).ph === 'man')); return [n, ferryAboard(car).length]; };
+  const [i, j] = XY(ugTiles(c).filter((t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.road[t] && t !== b).sort((p, q) => dist2(...XY(q), ...XY(b)) - dist2(...XY(p), ...XY(b)))[0]);
+  const on = load(60), dr = applyOrder(0, 'tcDrive', [car.id, i, j]);
+  step(400, () => full() || (ugRow(car.y) && !ferryAboard(car).length));
+  const out = [ugRow(car.y), us.filter((u) => !u.inside && ugRow(u.y)).length];
+  // They climb back aboard down there; it is sent home from inside, with them.
+  const car2 = getE(car.id), g2 = applyOrder(0, 'tcDrive', [car.id, i, j]); step(120, () => full() || (ugRow(car.y) && dist2(car.x, car.y, i + 0.5, j + 0.5) < 4));
+  const on2 = applyOrder(0, 'tcArmy', [car.id]); step(60, () => full() || ferryAboard(car).length >= 6);
+  const n2 = ferryAboard(car).length, below = ugRow(car.y), home = applyOrder(0, 'tcHome', [car.id]);
+  let was = 0; const got = step(400, () => { full(); if (ferryAboard(car).length === n2 && !ugRow(car.y)) was = 1; return car.inside === bar.id && !ferryAboard(car).length; }); step(20, full); // (they get out there and walk in)
+  return { on, dr, out, g2, on2, n2, below, home, was, got, inBar: us.filter((u) => u.inside === bar.id).length, dead: us.filter((u) => u.dead).length, msgs: S.msgs.slice(-3).map((m) => m.text) };
+`);
+check('a Troop Carrier drives down into the cave and lets its riders out there', s8.on[1] === 6 && s8.dr === '' && s8.out[0] && s8.out[1] === 6, s8);
+check('sent home from inside, it brings them back up with it, into its Barracks', s8.below && s8.n2 === 6 && s8.home === '' && s8.was && s8.got && s8.inBar === 6 && !s8.dead, s8);
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exitCode = fails ? 1 : 0;
