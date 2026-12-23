@@ -316,8 +316,9 @@ air war, which come first.
   lanterns out. A robot moving in it makes a few of them flicker.
 - **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
   waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow; the kelp
-  **C, Lantern Kelp**; the sharks **B, Lantern Hunter**; the giant squid **A, Red Giant**. The fish: to be picked. Nothing is
-  installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
+  **C, Lantern Kelp**; the sharks **B, Lantern Hunter**; the giant squid **A, Red Giant**; the fish
+  **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix. Nothing is installed;
+  the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
   `sea_fish.js`, `sea_shark.js` and `sea_squid.js`, with the sea laid over them by `renderer/post/ocean/`
   (`renderer/tools/render_ocean.sh`).
 - **Animals live down there:** fish, a few sharks, and a giant squid or two.
@@ -326,7 +327,8 @@ air war, which come first.
 
 **Proposed (not yet the owner's calls):**
 - **The fish and sharks are a sight, not a side,** like the wildlife on land: the game never reads them. Fish scatter from
-  guns and engines and gather round lamps, and sharks circle the wrecks.
+  guns and engines and gather round lamps, and sharks circle the wrecks. The silver shoals and the big blue fish swim
+  anywhere; the lantern fish keep to the dark, along the trenches and away from the domes, where their lights show.
 - **The squid's rules:** it keeps to the trench and hunts by sound, so only a sub over a trench with its engines running can
   be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never
   two close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under
