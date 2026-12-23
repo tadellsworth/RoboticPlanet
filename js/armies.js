@@ -357,7 +357,7 @@ function initAgCards(el) {
     const at = document.elementFromPoint(e.clientX, e.clientY), g = agByN(p.n);
     if (!g || !at) return;
     let w = null;
-    if (at.id === 'mm-canvas') { const r = at.getBoundingClientRect(); w = { x: ((e.clientX - r.left) / r.width) * S.W, y: ((e.clientY - r.top) / r.height) * S.H }; }
+    if (at.id === 'mm-canvas') w = mmPoint(e);
     else if (at.id === 'game') w = screenToWorld(e.clientX, e.clientY);
     if (w) agSendTo(g, Math.floor(w.x), Math.floor(w.y));
   };

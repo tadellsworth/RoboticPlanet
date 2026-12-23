@@ -21,6 +21,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
   await page.waitForTimeout(1200);
+  await page.evaluate(() => { UI.menu.caves = 0; }); // (with caves U turns to them instead: tools/caves-e2e.js)
   await page.click('#m-new');
   await page.waitForTimeout(800);
   await page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); });

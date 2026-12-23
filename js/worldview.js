@@ -51,7 +51,7 @@ function worldViewTick() {
   const L = R.world;
   if (!S || !S.region || !L || L.of !== S) return;
   // (Up against the north or the south edge, the middle of the view can't get to the ice, a few rows wide: what is looked at is nearer the edge.)
-  const hh = R.h / 2 / R.cam.z, y = R.cam.y + 3 * (Math.max(0, R.cam.y + hh - S.H) - Math.max(0, hh - R.cam.y));
+  const hh = R.h / 2 / R.cam.z, cy = ugFlat(R.cam.y), y = cy + 3 * (Math.max(0, cy + hh - S.H) - Math.max(0, hh - cy)); // (in a cave: the land above it)
   const t = tIdx(clamp(Math.floor(R.cam.x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)), k = S.region[t] & 31, now = R.time || 0;
   if (k !== L.want) { L.want = k; L.since = now; }
   if (L.view && (BIOME_ORDER[k] === L.view || now - L.since < 0.5)) return;

@@ -8,6 +8,9 @@
  *    last click the exit; each run between two clicks is a straight line (diagonals too). Backspace or right-click
  *    takes the last point back; the banner's Bore sends it (ORDERS.bore). Clicking one of your portals first, on a
  *    tunnel not finished or caved in, sends it to go on with that one.
+ *  - With caves under the map (js/caves.js) it is planned on either level, the same way: an exit on hollow ground you know
+ *    of goes down into the cave, any other comes up on the surface (boreEnd), and the banner says which. Survey (V), on
+ *    the Tunneler's panel, finds the hollow ground.
  *  - A portal's panel: the tunnel's state, Lay road and Lay rail inside (ORDERS.tunLay).
  *  - The normal view (tunMarks, over the ground): a faint dashed line along each of your tunnels (fainter where it is
  *    still to be cut), small dots for your robots inside, the Tunneler's face; the marks of drilling you heard. Enemy
@@ -29,6 +32,7 @@ const TUN_COL = { lamp: '#ff9a3c', face: '#ffb347', bore: '#d9d4c8', road: '#8d9
 function tunView() { return !!(R.under || R.mode === 'bore'); }
 /** Turn the Underground view on or off (U; no argument: the other way). */
 function tunToggleView(on) {
+  if (S && S.ug) { R.under = false; ugFlip(on); tunTag(); return; } // (a map with caves: the one switch between the levels)
   R.under = on === undefined ? !R.under : !!on;
   tunTag();
   if (typeof sfx === 'function') sfx('click');
@@ -38,6 +42,7 @@ function tunTag() {
   const el = typeof document !== 'undefined' && document.getElementById('mm-under');
   if (!el) return;
   const mine = !!S && !!S.players && ((S.tunnels && S.tunnels.some((T) => T.o === ME)) || S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].tunneler));
+  if (ugTag(el)) return;
   el.hidden = !(typeof UI !== 'undefined' && UI.inGame && (mine || R.under));
   el.classList.toggle('on', tunView());
   el.setAttribute('aria-pressed', tunView() ? 'true' : 'false');
@@ -54,21 +59,36 @@ function tunActivity(u) {
   if (t && t.type === 'bore') return t.ph === 1 ? 'Putting up the entrance portal' : 'Driving to the tunnel\'s entrance';
   if (u.tnI) return 'Driving through a tunnel';
   if (t && t.type === 'park') return 'Driving where you sent it';
-  return 'Waiting: Bore (B), or right-click ground to drive it';
+  if (t && t.type === 'survey') return u.bStat || 'Surveying';
+  return `Waiting: Bore (B)${S.ug ? ', Survey (V)' : ''}, or right-click ground to drive it`;
 }
 /** The Tunneler's buttons on its panel (yours). */
 function tunBotButtons(u) {
   const T = u.tnF ? tunById(u.tnF) : null;
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
   const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
-  return `<div class="section-label">Bore</div>${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button><button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>`;
+  const linked = typeof hubOfBot === 'function' && S.hubs && hubOfBot(u); // (at work on a rail link: Call off, on its line there, is its Stop)
+  return `<div class="section-label">Bore</div>${S.ug ? '<div id="sh-linkinfo"></div>' : ''}${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' && !linked ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button>${S.ug ? `<button class="btn" id="sh-survey"${u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey') ? ' disabled' : ''} title="Listen for hollow ground: ${UG.survey} s where it stands, ${UG.reach} tiles round it">Survey</button>` : ''}<button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>${S.ug ? `<p class="hint" id="sh-svwhy"${ugRow(u.y) ? '' : ' hidden'}><b>Survey</b> works from the surface only: drive the Tunneler up out of the cave first.</p>` : ''}
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>${S.ug ? `<p class="hint"><b>Survey</b>: it stands and listens for ${UG.survey} s. Hollow ground within ${UG.reach} tiles then shows as a rough patch, to you alone. End a Bore on the patch to break into the cave.</p>` : ''}`;
+}
+/** They follow what it does while the panel is open. */
+function tunBotSync(u) {
+  const s = $('sh-bstop'), v = $('sh-survey');
+  const linked = !!S.ug && typeof linkBotInfo === 'function' && linkBotInfo(u);
+  if (s) s.hidden = linked || !(u.task && u.task.type === 'bore');
+  if ($('sh-svwhy')) $('sh-svwhy').hidden = !ugRow(u.y);
+  if (v) v.disabled = !!(u.tnF || u.tnI || ugRow(u.y) || (u.task && u.task.type === 'survey'));
 }
 /** Bind those buttons (openBotSheet). */
 function tunBotBind(u) {
   const b = $('sh-bore'), s = $('sh-bstop'), v = $('sh-bview');
   if (b) b.onclick = () => boreStart(getE(u.id));
   if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped: underground, it came up at the portal behind it.', 'info'); refreshSheet(); });
+  const sv = $('sh-survey');
+  if (sv) sv.onclick = () => act('survey', [u.id], (r) => {
+    if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
+    sfx('order'); toast(`Surveying: ${UG.survey} s, standing still. An order calls it off.`, 'info'); refreshSheet();
+  });
   const k = $('sh-bback');
   if (k) k.onclick = () => act('tunBack', [u.id], (r) => {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
@@ -102,26 +122,38 @@ function boreLine(a, b) {
   }
   return out;
 }
-/** The route of the Bore being planned: the clicked points joined by straight runs, and on to `extra` (a tile, or -1). */
+/**
+ * The route of the Bore being planned: the clicked points joined by straight runs, and on to `extra` (a tile, or -1). It
+ * runs in the plan (surface tiles), but for its ends, which may be down in a cave (boreEntry, boreEnd).
+ */
 function boreRoute(F, extra) {
-  const pts = extra >= 0 && F.pts.length && F.pts[F.pts.length - 1] !== extra ? F.pts.concat([extra]) : F.pts, out = pts.length ? [pts[0]] : [];
-  for (let k = 1; k < pts.length; k++) for (const t of boreLine(pts[k - 1], pts[k])) out.push(t);
+  const pts = extra >= 0 && F.pts.length && ugFold(F.pts[F.pts.length - 1]) !== ugFold(extra) ? F.pts.concat([extra]) : F.pts, out = pts.length ? [boreEntry(pts[0])] : [];
+  for (let k = 1; k < pts.length; k++) for (const t of boreLine(ugFold(pts[k - 1]), ugFold(pts[k]))) out.push(t);
+  if (S.ug && out.length > 1) out[out.length - 1] = boreEnd(out[out.length - 1], out[0]);
   return out;
+}
+/** The tile an entrance clicked at t goes on: the floor of a cave you know, clicked in the view below, else the surface over it. */
+function boreEntry(t) { const c = S.ug && ugCaveAt(t); return c && ugKnows(ME, c) >= 2 && S.terrain[t] !== T_ROCK ? t : ugFold(t); }
+/** Where an exit at surface tile f goes, from entrance `from`: down into the cave there, if you know of one (or its rough patch) and it isn't the one it starts in; else up. */
+function boreEnd(f, from) {
+  const d = f + S.ug.k * S.W, c = ugCaveAt(d);
+  if (c && ugKnows(ME, c) >= 2) return ugCaveAt(from) === c ? f : d;
+  return ugBoreWhy(ME, d) === '' ? d : f;
 }
 /** A click while planning a Bore: the entrance, a bend, or (on a portal of yours, first) a tunnel to go on with. */
 function boreTap(i, j) {
   const F = UI.bore, u = F && getE(F.u);
   if (!u || u.dead) { setMode('normal'); return; }
   if (!inMap(i, j)) return;
-  const t = tIdx(i, j);
-  if (!F.pts.length && boreResumable(ME, t)) {
-    act('bore', [u.id, [t]], (r) => {
+  const t = tIdx(i, j), on = F.pts.length ? -1 : boreResumable(ME, t) ? t : boreResumable(ME, ugFold(t)) ? ugFold(t) : -1; // (a portal above, clicked through the rock)
+  if (on >= 0) {
+    act('bore', [u.id, [on]], (r) => {
       if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
-      sfx('order'); toast('The Tunneler drives to that portal and goes on cutting the tunnel.', 'info'); setMode('normal');
+      sfx('order'); toast('The Tunneler goes on with that tunnel.', 'info'); setMode('normal');
     });
     return;
   }
-  if (F.pts.length && F.pts[F.pts.length - 1] === t) { boreConfirm(); return; } // (the last point clicked again: send it)
+  if (F.pts.length && ugFold(F.pts[F.pts.length - 1]) === ugFold(t)) { boreConfirm(); return; } // (the last point clicked again: send it)
   F.pts.push(t);
   sfx('click');
   boreBanner();
@@ -147,9 +179,10 @@ function boreBanner() {
   if (!u) { setMode('normal'); return; }
   const list = boreRoute(F, -1), n = list.length, why = n >= 2 ? boreWhy(ME, u, list) : '';
   const c = boreCost(list);
+  const deep = S.ug && n >= 3 && ugRow((list[n - 1] / S.W) | 0), k = deep ? ugCaveAt(list[n - 1]) : null;
   const sum = !n ? 'Click the <b>entrance</b>: open ground of yours or no-one\'s (or one of your portals, to go on with that tunnel).'
-    : n < 3 ? 'Now click each <b>bend</b>, the last click the <b>exit</b> (open ground, anyone\'s).'
-      : `<b>${n - 2}</b> tile${n === 3 ? '' : 's'} underground · about <b>${fmtClock(c.secs)}</b> to cut · <b>${c.fuel}</b> Fuel`;
+    : n < 3 ? `Now click each <b>bend</b>, the last click the <b>exit</b> (open ground, anyone\'s${S.ug ? '; on hollow ground it goes down into the cave' : ''}).`
+      : `<b>${n - 2}</b> tile${n === 3 ? '' : 's'} underground · about <b>${fmtClock(c.secs)}</b> to cut · <b>${c.fuel}</b> Fuel${!S.ug ? '' : ` · its exit: <b>${!deep ? 'up on the surface' : k && ugKnows(ME, k) >= 2 ? 'down in the cave' : 'down in the hollow ground, where it finds the floor'}</b>`}`;
   showBanner(`<div class="tf-how"><b>Bore a tunnel</b>: straight runs between your clicks, under anything but a chasm or lava. <kbd>Backspace</kbd> or right-click takes a point back.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Bore', 'Cancel');
   $('banner-ok').disabled = n < 3 || !!why;
   if (typeof bannerMissionHint === 'function') bannerMissionHint();
@@ -162,9 +195,9 @@ function boreConfirm() {
   if (list.length < 3) { sfx('error'); return; }
   act('bore', [F.u, list], (r) => {
     if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
-    const c = boreCost(list);
+    const c = boreCost(list), deep = S.ug && ugRow((list[list.length - 1] / S.W) | 0);
     sfx('place'); if (typeof haptic === 'function') haptic('order');
-    toast(`Bore ordered: ${list.length - 2} tiles underground, about ${fmtClock(c.secs)} to cut and ${c.fuel} Fuel. Only you can see it; anyone near the face hears drilling.`, 'info');
+    toast(`Bore ordered: ${list.length - 2} tiles underground, about ${fmtClock(c.secs)} to cut and ${c.fuel} Fuel. Only you can see it; anyone near the face hears drilling.${deep ? ' It opens the cave: whoever finds the way in can use it, so guard it.' : ''}`, 'info');
     setMode('normal');
   });
 }
@@ -219,12 +252,14 @@ function tunBind(b) {
 /** The way tunnel T's portal at end k faces (its mouth): 's', 'n', 'e' or 'w', away from the bore. */
 function tunFacing(T, k) {
   const a = k ? T.p[T.p.length - 1] : T.p[0], b = k ? T.p[T.p.length - 2] : T.p[1];
-  const dx = (b % S.W) - (a % S.W), dy = ((b / S.W) | 0) - ((a / S.W) | 0);
+  const dx = (b % S.W) - (a % S.W), dy = ugFlat((b / S.W) | 0) - ugFlat((a / S.W) | 0); // (a cave's portal: its way in the plan)
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'w' : 'e';
   return dy > 0 ? 'n' : 's';
 }
 /** The screen point of tile t's centre. */
-function tunPt(t, ox, oy, z) { return [ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z]; }
+function tunPt(t, ox, oy, z) { return [ox + ((t % S.W) + 0.5) * z, oy + (tunRow((t / S.W) | 0) + 0.5) * z]; }
+/** The row a tunnel's tile is drawn on in the view there is: a tunnel into a cave runs in the plan, whichever level is shown. */
+function tunRow(y) { return !S.ug ? y : R.ug ? (y < S.H ? y + S.ug.k : y) : y >= S.H ? y - S.ug.k : y; }
 /** Trace tunnel T's tiles from index a to b (inclusive) as one path on ctx. */
 function tunTrace(ctx, T, a, b, ox, oy, z) {
   ctx.beginPath();
@@ -233,7 +268,7 @@ function tunTrace(ctx, T, a, b, ox, oy, z) {
 /** Is tunnel T's bounding box in view? */
 function tunInView(T, v0, v1) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const t of T.p) { const i = t % S.W, j = (t / S.W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  for (const t of T.p) { const i = t % S.W, j = tunRow((t / S.W) | 0); if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
   return x1 >= v0.x - 2 && x0 <= v1.x + 2 && y1 >= v0.y - 2 && y0 <= v1.y + 2;
 }
 /** Where your robots and trains inside tunnel T are drawn: [x, y] in tiles, and the colour. */
@@ -241,13 +276,13 @@ function tunTraffic(T) {
   const out = [];
   for (const u of S.bots) {
     if (u.dead || u.owner !== T.o) continue;
-    if (u.tnI === T.id) { const p = tunPoint(T, tunRiderIdx(u)); out.push([p.x, p.y, BOTS[u.type].truck || BOTS[u.type].haul ? '#ffe9a6' : PLAYER_COLORS[u.owner]]); }
+    if (u.tnI === T.id) { const p = tunPoint(T, tunRiderIdx(u)); out.push([p.x, tunRow(p.y), BOTS[u.type].truck || BOTS[u.type].haul ? '#ffe9a6' : PLAYER_COLORS[u.owner]]); }
     else if (u.tnR === T.id && u.path && u.pi > 0) {
       // (a train: as far along the tunnel as it is across the link's straight line)
       const a = u.path[u.pi - 1], b = u.path[u.pi], ax = (a % S.W) + 0.5, ay = ((a / S.W) | 0) + 0.5, bx = (b % S.W) + 0.5, by = ((b / S.W) | 0) + 0.5;
       const d = Math.max(0.01, Math.hypot(bx - ax, by - ay)), f = clamp(Math.hypot(u.x - ax, u.y - ay) / d, 0, 1);
       const p = tunPoint(T, tunIdxAt(T, f, T.p[0] === a ? 0 : 1));
-      out.push([p.x, p.y, '#ffffff', 1]);
+      out.push([p.x, tunRow(p.y), '#ffffff', 1]);
     }
   }
   return out;
@@ -261,7 +296,7 @@ function tunCutter(T) { const u = T.u ? getE(T.u) : null; return u && !u.dead &&
  * heard (rings round the rough mark, for a while). Nothing of a rival's tunnels.
  */
 function tunMarks(ctx, ox, oy, z, v0, v1) {
-  if (tunView()) { tunDrills(ctx, ox, oy, z); return; }
+  if (tunView() || (typeof ugOn === 'function' && ugOn())) { tunDrills(ctx, ox, oy, z); return; } // (below ground: ugThrough draws them)
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const T of S.tunnels || []) {
@@ -326,6 +361,7 @@ function tunDrills(ctx, ox, oy, z) {
  * outlined; the Bore being planned, and the drilling you heard.
  */
 function tunUnderView(ctx, ox, oy, z, v0, v1) {
+  if (S.ug && ugOn()) { ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; tunPlan(ctx, ox, oy, z); ctx.restore(); return; } // (planning below ground: the caves' own view, js/caves-ui.js, and the plan)
   ctx.save();
   ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, R.w, R.h);
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(10,11,14,0.64)'; ctx.fillRect(0, 0, R.w, R.h);
@@ -337,6 +373,7 @@ function tunUnderView(ctx, ox, oy, z, v0, v1) {
     if (b.x + L[0] < v0.x - 1 || b.x > v1.x + 1 || b.y + L[1] < v0.y - 1 || b.y > v1.y + 1) continue;
     ctx.strokeRect(ox + b.x * z + z * 0.1 + 0.5, oy + b.y * z + z * 0.1 + 0.5, L[0] * z - z * 0.2, L[1] * z - z * 0.2);
   }
+  if (S.ug) ugUnderSurface(ctx, ox, oy, z, v0, v1);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const T of S.tunnels || []) {
     if (T.o !== ME || !tunInView(T, v0, v1)) continue;
@@ -375,7 +412,7 @@ function tunUnderView(ctx, ox, oy, z, v0, v1) {
       if (k && !T.op) continue;
       const t = k ? T.p[T.p.length - 1] : T.p[0], e = tunPortal(k ? T.b : T.a);
       ctx.strokeStyle = e ? TUN_COL.lamp : 'rgba(255,90,90,0.9)'; ctx.lineWidth = Math.max(1.5, z * 0.06);
-      ctx.strokeRect(ox + (t % S.W) * z + z * 0.06, oy + ((t / S.W) | 0) * z + z * 0.06, z * 0.88, z * 0.88);
+      ctx.strokeRect(ox + (t % S.W) * z + z * 0.06, oy + tunRow((t / S.W) | 0) * z + z * 0.06, z * 0.88, z * 0.88);
     }
     // the traffic
     for (const [x, y, col, big] of tunTraffic(T)) {
@@ -395,7 +432,13 @@ function tunUnderView(ctx, ox, oy, z, v0, v1) {
       drawTunneler(ctx, c, ox + c.x * z, oy + c.y * z, z, true);
     }
   }
-  // the Bore being planned
+  tunPlan(ctx, ox, oy, z);
+  ctx.restore();
+  tunDrills(ctx, ox, oy, z);
+}
+
+/** The Bore being planned, over the view there is (tunUnderView, and below ground ugThrough's level). */
+function tunPlan(ctx, ox, oy, z) {
   const F = typeof UI !== 'undefined' && R.mode === 'bore' ? UI.bore : null;
   if (F) {
     const u = getE(F.u), list = boreRoute(F, F.hover), fixed = boreRoute(F, -1).length;
@@ -405,7 +448,7 @@ function tunUnderView(ctx, ox, oy, z, v0, v1) {
       ctx.beginPath(); list.forEach((t, k) => { const [x, y] = tunPt(t, ox, oy, z); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
       ctx.strokeStyle = why ? 'rgba(255,107,107,0.95)' : 'rgba(255,214,120,0.95)'; ctx.lineWidth = z * 0.32; ctx.setLineDash([z * 0.25, z * 0.12]); ctx.lineDashOffset = -(R.time || 0) * z * 0.5;
       ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-      if (fixed < list.length) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = fixed; k < list.length; k++) { const t = list[k]; ctx.fillRect(ox + (t % S.W) * z + z * 0.3, oy + ((t / S.W) | 0) * z + z * 0.3, z * 0.4, z * 0.4); } }
+      if (fixed < list.length) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = fixed; k < list.length; k++) { const t = list[k]; ctx.fillRect(ox + (t % S.W) * z + z * 0.3, oy + tunRow((t / S.W) | 0) * z + z * 0.3, z * 0.4, z * 0.4); } }
       for (const [k, t] of F.pts.entries()) {
         const [x, y] = tunPt(t, ox, oy, z);
         ctx.fillStyle = k === 0 ? '#9dffb8' : '#ffd36b'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
@@ -414,12 +457,10 @@ function tunUnderView(ctx, ox, oy, z, v0, v1) {
       const e = list[list.length - 1], [ex, ey] = tunPt(e, ox, oy, z);
       if (list.length >= 3) { ctx.strokeStyle = why ? '#ff6b6b' : '#9dffb8'; ctx.lineWidth = 2.5; ctx.strokeRect(ex - z * 0.45, ey - z * 0.45, z * 0.9, z * 0.9); }
     } else if (F.hover >= 0) {
-      const [x, y] = tunPt(F.hover, ox, oy, z), ok = u && !tunEndWhy(F.hover) && (S.owner[F.hover] < 0 || S.owner[F.hover] === ME);
+      const [x, y] = tunPt(F.hover, ox, oy, z), h = boreEntry(F.hover), ok = u && !tunEndWhy(h) && (S.owner[h] < 0 || S.owner[h] === ME);
       ctx.strokeStyle = ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2.5; ctx.strokeRect(x - z * 0.45, y - z * 0.45, z * 0.9, z * 0.9);
     }
   }
-  ctx.restore();
-  tunDrills(ctx, ox, oy, z);
 }
 
 /** A rendered art piece by key, or null (the game draws it in code meanwhile). */
@@ -493,6 +534,7 @@ function tunDrawSpoil(ctx, T, cx, cy, s) {
 /** The sealed ends of the tunnels in view (anyone's: a portal's ruin stands on the surface for all to see). */
 function tunSealedEnds(ctx, ox, oy, z, v0, v1) {
   for (const T of S.tunnels || []) for (const k of [0, 1]) {
+    if (T.nat) continue; // (a natural opening into a cave: js/caves-ui.js)
     if ((k && !T.op) || (!k && !T.op && T.d <= 1) || tunPortal(k ? T.b : T.a)) continue; // (an entrance still going up isn't sealed)
     const t = k ? T.p[T.p.length - 1] : T.p[0], i = t % S.W, j = (t / S.W) | 0;
     if (i < v0.x - 1 || i > v1.x + 1 || j < v0.y - 1 || j > v1.y + 1 || S.bAt[t]) continue;

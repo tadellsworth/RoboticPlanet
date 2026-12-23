@@ -17,6 +17,11 @@ CFG = {  # brake lens centres and dust sources (rear end of each track / rear wh
   'railgunner': {'brake': [(12.5, 97), (12.5, 159)],  'dust': [(24, 72), (24, 184)]},
   'grader':     {'brake': [(33, 105.5), (33, 150.5)],   'dust': [(40, 64), (40, 192)]},
   'carrier':    {'brake': [(25, 95), (25, 161)],        'dust': [(43, 90), (43, 166)]},
+  # the four callsigns' special units (tools/render_special.sh)
+  'quartermaster': {'brake': [(51, 86.5), (51, 168.5)], 'dust': [(24, 84), (24, 171)]},
+  'crucible':      {'brake': [(33.5, 89.5), (33.5, 165.5)], 'dust': [(46, 76), (46, 179)]},
+  'rainmaker':     {'brake': [(19, 105.5), (19, 149.5)], 'dust': [(17, 73), (17, 183)]},
+  'landbeacon':    {'brake': [(40.5, 124), (40.5, 131)], 'dust': [(55, 88), (55, 168)]},
 }
 if len(sys.argv) > 3: CFG = {k: v for k, v in CFG.items() if k in sys.argv[3:]}  # (only these robots)
 def noise(seed, size):

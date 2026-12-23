@@ -154,6 +154,7 @@ function cgmWithdraw() {
   const C = S.contingency;
   if (!C.mp || !MP.on) return false;
   if (cgmOnlyLooking()) { cgmFightLeave(); return true; }
+  if (mpAINow(MP.me)) { toast('The computer is holding your base until you\'ve caught up. Withdraw again in a moment.', 'warn'); return true; } // (an order of mine wouldn't count: MP.order)
   act('contQuit', [], (ok) => { if (ok && S.winner < 0) cgmFightLeave(); else if (!ok) toast('You can\'t withdraw just now.', 'warn'); });
   return true;
 }
