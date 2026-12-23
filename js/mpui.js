@@ -637,6 +637,13 @@ function mpDocNote() {
   probe.remove();
   el.style.minHeight = h + 'px';
 }
+/** A doctrine in depth, for the lobby's line (How it plays): the name in bold, its voice, how it plays and its weak spot. */
+function docHTML(k) {
+  if (k === 'random') return `<b>Random:</b> ${DOCTRINE_RANDOM}`;
+  const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
+  return `<b>${docLabel(k)}:</b> <i>“${P.quote}”</i> ${P.play} <b>Weak spot:</b> ${P.weak}`;
+}
+
 /** A doctrine in a few words, for the lobby's line: "Warden (turtle): walls in, then pushes in force." */
 function mpDocLine(d) {
   return d === 'random' ? `<b>Random:</b> ${DOCTRINE_RANDOM_TAG}.` : `<b>${docLabel(d)}:</b> ${PERSONALITIES[d].tag}.`;

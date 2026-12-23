@@ -195,8 +195,8 @@ command deck seen in the dark: glass readouts over the planet.
 - **The main menu** (M2, the cinematic Command Deck): Ithaca I large in the middle, lit from the front by Corvane behind
   its left limb; the TERRA/FALL title top left in the icon's gradient (`#fff6ec` → `#ffb08f` → `#ff6b4a`, clipped to the
   text, a soft coral glow, never dimmed); one console docked along the bottom with Play as its coral cell; a bracketed
-  rail on the right; a ticked ring and the planet's name on a leader line. Custom Game: a large preview, the settings
-  as rows that open pickers (popovers, or sheets on a phone), Advanced folding out, Start docked. The same brackets,
+  rail on the right; a ticked ring and the planet's name on a leader line. Custom Game: a large preview
+  beside the few choices most people make, and Advanced in their place, every tweak in four columns; Start docked, and the bar beside it says what an option does. The same brackets,
   scanlines, Chakra Petch labels and monospace readouts as below, in coral.
 
 - **Palette.** Panels `rgba(5, 12, 20, 0.9)` (near opaque: no backdrop blur, for speed), text `#e3f4fb`, quiet text

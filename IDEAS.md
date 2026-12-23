@@ -22,6 +22,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
   multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
+- Done Dec 23 2026: Custom Game in two steps (the owner's ask): a first screen with what most pick, and Advanced with every
+  tweak at once (*Two steps on one page* in README.md). Open: should Observer's setup get the same two steps? It keeps its one page for now.
 
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).

@@ -6,7 +6,7 @@ spread across the map. Roads are the heart of the game: Haulers only drive on th
 how goods move.
 
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
-  faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes), **Uplinks** (hold
+  faster **Victory** in Custom Game's Advanced: **Domination** (hold most of the land for 3 minutes), **Uplinks** (hold
   neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 10 minutes, joined to your Command Base by supply lines). A rival that's clearly beaten surrenders.
   The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Sovereign** (easiest to hardest; `DIFFICULTY` in
   `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
@@ -859,7 +859,7 @@ nothing can be put into space. Nothing flies on wings out here: spacecraft from 
 Missiles (see **Space** below). There are no ships or Ferries (no water).
 **Look and rules**: `newGame` sets the biome to Lunar whatever the Biome setting (and drops the second biome), so Argos's art, cliffs
 (the canyon wall under each rim) and rules hold: silent (no Murmur, which `noMurmur` also says), no weather, no Arrival City or Atmosphere Engine
-(`worldBan`), no Crystal from the Deep Core; the new-game Biome row reads *set by the map: The Ring* (`biomeForced` in js/ui.js,
+(`worldBan`), no Crystal from the Deep Core; Custom Game's Biome reads *Set by the map: The Ring* (`biomeForced` in js/ui.js,
 the Observer's setup too). Planetary events run but **no dust storm** (`updateEvents`; the Endless dust storm challenge does nothing there);
 Ringfall, solar flares and the Wren come. Ringfall here is the Ring shedding pieces among its own rocks (`spaceRingfall`, see Planetary
 events): the usual strikes, all on solid rock clear of the edge, so its deposits can be mined; the misses burn up over the void
@@ -1311,7 +1311,7 @@ is a schematic from the flags; the Custom Game, the Observer and a multiplayer l
 
 **Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
 How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
-- **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → Rules), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
+- **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → The land), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
   ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
   and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
 - **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
@@ -1338,7 +1338,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 - **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
   reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays).
 
-**Challenge modifiers** (the setup's Challenge section, and the host's settings in multiplayer): switches mixed freely
+**Challenge modifiers** (Challenge in Custom Game's Advanced, and the host's settings in multiplayer): switches mixed freely
 (`MODS`, `MOD_ORDER` in `js/defs.js`), remembered on the device with the other settings (`botfall.settings`, `mods`) and
 kept in the game's settings (`S.settings.mods`, cleaned by `modList`; newGame leaves out Rival head start in Colony), so
 every device plays them alike and saves keep them. **Half Fuel**: Refineries and energy crops make Fuel at
@@ -1348,8 +1348,8 @@ every device plays them alike and saves keep them. **Half Fuel**: Refineries and
 4 Workers, 2 Haulers and 2 warbots more (`modsSetup`, from newGame). **Scarce Crystal**: Crystal clusters and every
 Command Base's Crystal halved at the landing. **Fragile robots**: `damageBot` multiplies by `MODS.fragile.takes` (1.5).
 **No turrets**: the `place` order refuses Pulse Turrets, Minigun Nests, Mortar Pits and Disruptor Towers to people
-(`modNoBuild`; the Build menu leaves them out), while the computer places its own. The ones on show on the setup's
-planet card (`syncPvMods`, ◆ on each with a badge), the summary under Start, one line of the briefing (`modsBriefing`,
+(`modNoBuild`; the Build menu leaves them out), while the computer places its own. The ones on are named on
+Custom Game's first screen (◆ in Advanced on each with a badge), in the summary under Play, one line of the briefing (`modsBriefing`,
 `MODS[k].brief`), the pause menu (`#p-mods`) and the lobby's summary.
 
 Terrafall is an original game in the colony-logistics genre. It contains no code, art, sound or data from
@@ -4964,7 +4964,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   and a 60-minute recording's size: about 0.7 MB on a Large Colony map), `node tools/replay-e2e.js [outDir]`
   (Playwright, file://: record, list, watch, pause, Space, 8×, seek, the end in sync, no page errors).
 - **Observer mode** (`js/watch.js`, `#screen-watch`, `#watch-card`): **Observer** (`#m-watch`, in the main menu's **More**) opens a setup card
-  (`openWatch`, built once by `buildWatch`, kept up to date by `syncWatch`), laid out like Custom Game's (sections **Match**,
+  (`openWatch`, built once by `buildWatch`, kept up to date by `syncWatch`), on one page (sections **Match**,
   **Planet**, **Rules**, **Challenge**, `.m-sec`, with the summary and Start observing in a bar that stays in view) and
   built from its parts: `segChoice`/`markSeg` (the choice rows), `hoverInfo` (each section's line), `shapePickRow`/
   `biomePickRow` and `openPicker(kind, ctx)` (the map type and biome pickers, picking for `watchPickCtx`), `randomShape`,
@@ -5429,7 +5429,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`aiMissileWorth`, by `AI_BOMB_VALUE`), then any other working building, and at a fort only when its warbots in reach
   could follow; nothing worth less, a Wall say, gets one. Under siege (`P.homeCall`) the doctrines answer in their own
   ways: a Salvager raids at once, a Warden starts no push, and an Architect on Normal or Hard fires its Missiles into the
-  biggest knot of enemy warbots within 12 tiles of its Command Base (`aiMissileKnot`). The new-game screen's **Rival doctrine** chips set every computer player's (`UI.menu.style`: 0 Random, then
+  biggest knot of enemy warbots within 12 tiles of its Command Base (`aiMissileKnot`). The **Rival doctrine** buttons in Custom Game's Advanced set every computer player's (`UI.menu.style`: 0 Random, then
   `PERSONALITY_ORDER`); with three or four players **Each rival** (a dropdown per colour) sets each computer player's own
   (`UI.menu.styles`, by player slot 0 to 3, null: as the chips), and in multiplayer the host picks each computer place's
   in the lobby (sent round with the settings as `styles`, by player slot, so a choice stays with its colony when people
@@ -5439,13 +5439,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   computer player has, picked from the seed after the named ones are taken out. Saves keep each player's `style`. Each
   doctrine's `quote`, `play` (what it builds first, when and how it attacks, how it defends: what headless games on
   Normal show, not the earliest the code allows, since a rival only attacks what it outnumbers) and `weak` are the
-  setup's in-depth description (`docInfo`/`docHTML`). With a mouse, pointing at a doctrine (or focusing it) shows it in
-  the line under the doctrines, which keeps the height of the longest so nothing moves. On a touch screen (`canHover`)
-  the line is a sentence (`docShortHTML`) with **How it plays** until a tap opens the whole of it, and nothing is held for
-  it; while the rivals have doctrines of their own, a first tap on a chip only shows it (`UI.docPeek`, a dashed chip) and
-  a second gives it to them all. The lobby's line (`mpDocNote`) is shorter still, a few words per doctrine (`tag`), with
-  How it plays for the rest: with a mouse it is always there and sized to the longest; on a touch screen it opens with a
-  tap on a row and closes with another. Missions use the Steward unless they name one (Hold the Line's Herald, Convoy's Salvager, Siege Breakers' Warden). The
+  in-depth description (`docInfo`, `docHTML`): the lobby's, and in *How to play*. Custom Game's bar shows the
+  short of it (`docBrief`: the quote, `tip`, a sentence on how it plays, and `weak`) for the doctrine pointed at or
+  focused. On a touch screen (`canHover`), while the rivals have doctrines of their own, a first tap on a chip only
+  shows it (`UI.docPeek`, a dashed chip) and a second gives it to them all. The lobby's line (`mpDocNote`) is shorter
+  still, a few words per doctrine (`tag`), with How it plays for the rest: with a mouse it is always there and sized to
+  the longest; on a touch screen it opens with a tap on a row and closes with another. Missions use the Steward unless they name one (Hold the Line's Herald, Convoy's Salvager, Siege Breakers' Warden). The
   briefing (`doctrineLines`, multiplayer too), the rival Command Base's panel and the Boosts menu name it, as
   "Warden (turtle)" (`docLabel`).
   A mission's scripted rival (`P.bold`: Hold the Line's Herald, which also lands with a Bulwark) makes its assault
@@ -5774,8 +5773,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **The Murmur** (players' name for the wildlife; `WILD` and `MURMUR` in `js/defs.js`, the wildlife section of `js/sim.js`).
   **The setting** (`S.settings.murmur`, `murmurLevel()`: 'off', 'quiet' or 'active'; `opts.murmur` to `newGame`; unset,
   the map type's own `SHAPE_PRESETS[shape].murmur` outside a hand-made map, else off; an older Colony `opts.wildlife` is
-  Active; the new-game Rules' Off / Quiet / Active, `UI.menu.murmur`, remembered on the device, Active by default, an old
-  saved `wild: 0` reading as Off; sent with the multiplayer settings, `mpGameOpts`; shown on the planet card, the summary,
+  Active; Off / Quiet / Active in Custom Game's Advanced, `UI.menu.murmur`, remembered on the device, Active by default, an old
+  saved `wild: 0` reading as Off; sent with the multiplayer settings, `mpGameOpts`; shown in the summary under Play,
   the briefing and the pause menu). In missions only where one asks (`murmur: 'quiet'|'active'`, or the older `wildlife:
   true` as Active), as The Murmur (id `bughunt`) does. `murmurStart(level)` brings them into a game: `S.wildlife`, their
   owner slot (`wildOwner()`: Colony's empty second slot, `WILD_OWNER`; in Versus a slot of their own appended after the
@@ -6375,7 +6374,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     trefoil on its north side; motes drifting up (`RADFX.motes`, by Graphics step), robots in a zone glowing green, and
     on the minimap a ringed disc (`drawRadMinimap`). With a robot selected in a zone, or the camera over one, a faint
     Geiger crackle on the Effects volume (`radGeiger`). Reduce motion: no flicker, drift or creeping ring.
-- **Megastructures** (the new-game rule, on by default; IDEAS.md "Megastructures", the owner's look A for each, built
+- **Megastructures** (a switch in Custom Game's Advanced, on by default; IDEAS.md "Megastructures", the owner's look A for each, built
   Nov 2026). Late-game, one of each type per colony (`megaBlocked`), on the Build menu's own **Mega** tab (`BUILD_GROUPS` `mega`,
   key **5**; L the Lance, Y the Sundering Ray, H the Dome, C Arrival City, O the Orbital Lift, N the Atmosphere Engine, E the Deep Core, U the Great Uplink, M the Mandate Array), all bigger than a tile: `def.foot` (3, 3, 2, 4, 3, 4, 3 or 3)
   is a square of tiles from the building's own tile (its north-west corner, its door) east and south (`footTiles`,
@@ -6958,7 +6957,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   (two taps) clears both. Challenge modifiers don't stop a game counting: records keep the ones on (`mods`, `metaMods`)
   and achievements too (`_mods` in `terrafall.achievements`), both marked ◆ on the Records screen; a win with some on
   earns each one's **challenge badge** (`R0.mods[k]`: wins and the hardest rival, `metaModBadges`, its own row on the
-  Records screen and ◆ on the planet card), and a win with a `pace` modifier (Fragile robots) isn't a fastest win.
+  Records screen and ◆ in Custom Game's Advanced), and a win with a `pace` modifier (Fragile robots) isn't a fastest win.
 - **Lifetime stats** (`js/stats.js`; display and device only: nothing there changes `S`, sends an order, or goes in a
   save, a replay or the hash). The **Stats** screen (main menu, **More**, `#m-life`; or **Your stats** `#ac-life` in
   Your account; `#screen-life`, `renderLifeStats`): time played (real time while a game is on screen, not paused, the end
@@ -7415,7 +7414,7 @@ the setting (`todForced` 'night'), photo mode's slider included. Nothing in the 
 Moving night's guns, by the place's own clock):
 the Murmur's nights (and the Hollow's surges) come from the game clock (`murmurNight`). Always night stays a choice
 with the Murmur on, for its looks only: they still come out at the game clock's nightfall, after the dusk warning (the
-pause menu's line under the button says so, as does the new-game Rules' Always night).
+pause menu's line under the button says so, as does Night in Custom Game's Advanced).
 
 - **Re-lit art.** Every 3D sprite (buildings, robots and vehicles, track and bridge pieces: the 207 keys in
   `art/tod/tod-keys.js`) has a morning, evening and night version from the Claude Design day/night kit, at
@@ -7634,7 +7633,7 @@ which tiles are lava, the map and the game are unchanged.
 
 ### Steamwells (geothermal basin)
 
-Select **Steamwells** under **Custom Game → Planet → Biome**. The geothermal basin has sulfur-stained
+Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has sulfur-stained
 limestone textures, mineral bands along lake shores, and six terrain decorations, including steaming
 vents and periodic geysers. The mini pools are decorations cleared by construction. The selected
 map type still determines water crossings and resource placement. The terrain and Sky islands
@@ -7742,18 +7741,25 @@ clouds' drift (`natureCloudTime`).
     `http(s)://` link, a page that takes tips, and a small **Support the game** button (`#ab-tip`) appears at the
     bottom under "Terrafall is free. If you enjoy it, you can leave a tip.", opening it in a new tab
     (`target="_blank"`, `rel="noopener"`). Nothing else in the game links to it. `tools/menu-test.js` checks both.
-- **Custom Game's list and pickers** (`syncSetupRows`, `openSetPop`, `closeSetPop`, `setPopKey`, `syncAdvanced` in
-  js/ui.js). A large preview on the left (seed, Save, New planet, saved planets), **Match** and **Planet** as a list of
-  rows (`.m-prow`, `data-pop` the id of the setting's control) and **Advanced** (`#m-adv`: Rules and Challenge, folded
-  or open by `#m-adv-toggle`, `UI.advOpen`, open at first only on a screen at least 1700 × 1000; folded, `#m-adv-sum` sums it
-  up), with Start in a docked bar. Each row shows its value (`setRowValue`: the lit choice, the doctrine or *Each its
-  own*) and hides with its control. A row opens `#m-pop`: the row's own control (the radio row, the doctrine chips and
-  each rival's dropdown, kept hidden in the row's `.m-ctl`) is moved into it while it's open and moved back on close,
-  so every option keeps its handlers, data-info lines and greying out; the Second biome dropdown is shown as a list of
-  choices kept in step with it. A popover beside its row on a big screen (`placeSetPop`), a sheet from the bottom under
-  a scrim below 700 px wide or 500 tall. A pick closes it (not the doctrine's: each rival can get its own); ← → ↑ ↓
-  move the pick through the enabled choices, Enter picks and closes, Esc or a tap outside closes, Tab stays inside, and
-  the focus goes back to the row. Map type and Biome keep their card pickers (`openPicker`).
+- **Custom Game: two steps on one page** (`#m-more`; `showSetupView`, `syncSetupView`, `syncMenu` in js/ui.js; the owner, Dec 23
+  2026: "make it look nice and simple but the advanced settings menu lets you see all the advanced tweaks to be made"). The
+  **first screen** (`#m-first`): the planet (`#m-pv`; seed, New planet, Save, saved planets) and the choices most people make each
+  time: Mode, Players (2, 3, 4 and 2 vs 2 in one row: `#m-players`, and `#m-teams` beside it, whose Free-for-all is hidden), Rival (each
+  button has a line under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
+  landing sites in Global War (its map and facts in the planet's place: `drawStartMap`, `gwarFacts`). **Advanced** (`#m-adv-body`,
+  by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
+  Rivals; The land, Building and research; Events, Night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
+  buttons, without scrolling from 1366 by 768 up. `advTweaks` is the list of them: each one's row, its value in this game, its
+  default (the mode's or the map type's own where it has one), why it doesn't apply now (it stays in sight, greyed, the reason in
+  its row and in the bar; its stored value is kept), its name when changed and how to set it. A new tweak goes in the page's
+  markup and in this list (and in `ADV_KEYS`, for Undo). `syncAdvanced` marks the changed ones, names them on the first screen
+  (`#m-adv-chg`: a click goes to the tweak), and keeps the one Reset (`resetAdvanced`; the button is Undo afterwards until
+  Advanced is changed again, `UI.advUndo`; Time of day, Graphics and Weather, this device's own, go with it). What an option does is
+  told in Start's bar, wherever the mouse or the focus is (`syncTell`, `#m-tell`, from each option's `data-info`; three lines at most, so the
+  long version belongs in How to play); in Advanced the planet is drawn small beside it (`#m-mini`), as Terrain, Resources and Second biome change it.
+  Esc and Back go from Advanced to the first screen, then to the main menu. Map type and Biome have card pickers (`openPicker`).
+  The host's multiplayer settings are the same page (`UI.mpSetup`: Start is Done, People who join beside Players).
+  `tools/custom-game-e2e.js` clicks through it and checks that a game starts with the same settings as before the two steps.
 - **The main menu** (`js/menuplanet.js`): Corvane's system behind the menu on its own canvas (`#menu-planet`), the
   menu's edges shaded over it (`#screen-menu::after`). Ithaca I sits large and still in the middle of Home (`mplLayout`:
   left of the rail, between the title and the dock; across the top on an upright screen), its lit side toward you:

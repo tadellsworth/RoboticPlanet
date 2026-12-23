@@ -1438,16 +1438,7 @@ div.mh-card.is-soon, .mh-card.is-later { cursor: default; }
 .planet-row .use span { color: var(--muted); font-weight: 500; }
 .planet-row .use.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 .planet-row .del { flex: none; width: 30px; padding: 0; font-size: 17px; border-color: transparent; color: var(--muted); }
-/* The planet card's challenge modifiers (the ones on; ◆: won with it before, its badge in Records). */
-.pv-mods { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
-.pv-mods[hidden] { display: none; }
-.pvm-title { font-size: 11.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 2px; }
-.pvm { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.35;
-  color: #ffd2b8; background: rgba(255, 107, 74, 0.12); border: 1px solid rgba(255, 107, 74, 0.38); }
-.pvm i, .p-mods i, .rc-modmark { font-style: normal; color: var(--warn); }
-/* (the Murmur setting, a line of its own above the challenge modifiers, in the Murmur's violet) */
-.pvm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; width: 100%; }
-.pvm.mur { color: #e4d2ff; background: rgba(164, 108, 255, 0.14); border-color: rgba(164, 108, 255, 0.45); }
+.p-mods i, .rc-modmark { font-style: normal; color: var(--warn); }
 .p-tod-note { margin: -4px 0 8px; }
 
 /* Settings: Match, Planet, Rules. A row is a label and its control; the line under them describes. */
@@ -1574,13 +1565,6 @@ div.mh-card.is-soon, .mh-card.is-later { cursor: default; }
   .m-planet { grid-template-columns: 1fr; gap: 8px; position: sticky; top: 0; align-self: start; }
   .pv { height: 112px; }
   .planets { max-height: 64px; }
-  /* (the challenge modifiers in a slim column that can't scroll: a line of their names, not a stack of pills) */
-  .pv-mods { display: block; font-size: 12px; line-height: 1.35; color: #ffd2b8; }
-  .pvm-title { font-size: 12px; margin-right: 5px; }
-  .pvm { display: inline; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 600; }
-  .pvm + .pvm::before { content: ' · '; color: var(--muted); }
-  .pvm-line { display: block; }
-  .m-planet:has(.pv-mods:not([hidden])) .pv { height: 84px; } /* (and a smaller preview, so they fit) */
 }
 @media (max-width: 420px) {
   .m-row { grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }
@@ -4055,7 +4039,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu.is-setup #menu-card { position: fixed; inset: 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden;
   padding: calc(var(--safe-t) + clamp(12px, 2.6vh, 32px)) calc(var(--safe-r) + var(--gx) * 0.75) calc(var(--safe-b) + clamp(12px, 2.6vh, 32px)) calc(var(--safe-l) + var(--gx) * 0.75); }
 #screen-menu #m-more { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(10px, 2.1vh, 22px); height: 100%; min-height: 0; width: 100%; max-width: 1760px; margin: 0 auto;
-  --bh: clamp(42px, 5.6vh, 56px); --rh: clamp(35px, calc(5.1vh - 2px), 54px); --cb: rgba(180, 185, 201, 0.28); }
+  --bh: clamp(42px, 5.6vh, 56px); --bh2: clamp(52px, 6.7vh, 66px); --rh: clamp(35px, calc(5.1vh - 2px), 54px); --rs: var(--rh); --cb: rgba(180, 185, 201, 0.28); }
 #screen-menu #m-more[hidden], #m-more [hidden] { display: none !important; }
 #screen-menu #m-more > .m-head { padding: 0; border: 0; gap: 20px; }
 #screen-menu .m-head .m-back, #screen-menu .cu-reset .btn { min-height: 44px; padding: 0 16px 0 12px; border-radius: 0; border: 1px solid rgba(180, 185, 201, 0.4); background: rgba(14, 20, 36, 0.7); color: var(--mi);
@@ -4074,7 +4058,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .cu-f { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 #screen-menu .cu-l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 14px; padding: 0 1px; }
 #screen-menu #m-more .m-rl { font: 600 11.5px/1.2 var(--mdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mq); white-space: nowrap; }
-#screen-menu .cu-d { font: 400 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--mq); opacity: 0.8; }
 #screen-menu .cu-v { font: 400 12px/1.2 var(--mmono); color: var(--mi); }
 #screen-menu #m-more .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0; border-radius: 0; background: rgba(8, 12, 22, 0.5); border: 1px solid var(--cb); }
 #screen-menu #m-more .seg button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: var(--bh); padding: 0 6px; border: 0; border-right: 1px solid rgba(180, 185, 201, 0.16); border-radius: 0; background: transparent;
@@ -4084,6 +4067,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu #m-more .seg button.on { background: rgba(255, 107, 74, 0.17); color: #fff; box-shadow: inset 0 -2px 0 var(--mc); }
 #screen-menu #m-more .seg button.na { opacity: 0.36; cursor: default; }
 #screen-menu #m-more :is(.seg button, .tchip, .m-pick, .cu-chip):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* (a button with a line under its name: data-sub) */
+#screen-menu #m-more .cu-subs button { flex-direction: column; gap: 5px; min-height: var(--bh2); }
+#screen-menu .cu-subs button::after { content: attr(data-sub); max-width: 100%; font: 400 12px/1.15 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mq); overflow: hidden; text-overflow: ellipsis; }
+#screen-menu .cu-subs button.on::after { color: #e6d3cd; }
+/* (Players and Teams in one row: 2, 3, 4 players, 2 vs 2) */
+#screen-menu .cu-in { display: contents; } #screen-menu #m-more #m-players button:last-child { border-right: 1px solid rgba(180, 185, 201, 0.16); }
 #screen-menu .cu-tt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; text-align: left; }
 #screen-menu .cu-tt b { font: 700 16px/1.1 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mi); }
 #screen-menu .cu-tt small { max-width: 100%; font: 400 12.5px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mq); overflow: hidden; text-overflow: ellipsis; }
@@ -4101,9 +4090,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu #m-start-map { display: none; width: 100%; height: auto; aspect-ratio: 2 / 1; border: 1px solid var(--cb); box-sizing: border-box; }
 #screen-menu .pv.world #m-preview { display: none; } #screen-menu .pv.world #m-start-map { display: block; }
 #screen-menu .m-planet .pv-random { z-index: 2; }
-#screen-menu .pv.world { flex-direction: column; gap: clamp(14px, 2.4vh, 24px); }
-#screen-menu .cu-say { display: none; position: relative; z-index: 1; margin: 0; padding: 0 10px; max-width: 440px; min-height: 5.2em; text-align: center; text-wrap: balance; font: 400 13.5px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #c9ccd8; }
+#screen-menu .m-planet .pv.world { flex-direction: column; justify-content: flex-start; gap: clamp(10px, calc(3vh - 11px), 24px); padding: clamp(12px, 1.9vh, 20px); }
+#screen-menu .cu-say { display: none; position: relative; z-index: 1; width: 100%; margin: 0; min-height: 4.7em; text-wrap: pretty; font: 400 13.5px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #c9ccd8; }
 #screen-menu .cu-say b { display: block; margin-bottom: 5px; font: 700 16px/1.2 var(--mdisp); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mi); } #screen-menu .pv.world .cu-say { display: block; }
+#screen-menu .cu-facts { display: none; } #screen-menu .pv.world .cu-facts { display: block; position: relative; z-index: 1; width: 100%; margin: auto 0 0; font: 400 13.5px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+#screen-menu .cu-facts div { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: clamp(4px, calc(3vh - 18px), 12px) 0; border-top: var(--mdash); }
+#screen-menu .cu-facts dt { font: 600 11.5px/1.2 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mq); } #screen-menu .cu-facts dd { margin: 0; color: var(--mi); }
 #screen-menu .seed-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
 #screen-menu .seed-btns .btn { min-height: calc(var(--bh) + 2px); border: 0; border-right: 1px solid var(--mline); border-radius: 0; background: transparent; color: var(--mi); font: 600 12.5px/1.1 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; }
 #screen-menu .seed-btns .btn:last-child { border-right: 0; }
@@ -4114,6 +4106,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .planet-row { min-width: 0; flex: none; } #screen-menu .planet-row .use { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #screen-menu .planet-row .use, #screen-menu .planet-row .del { min-height: 44px; border-radius: 0; } #screen-menu .planet-row .del { width: 44px; }
 #screen-menu .cu-pick { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(12px, 2vh, 24px); min-width: 0; min-height: 0; padding: clamp(14px, 2.2vh, 24px) clamp(16px, 1.5vw, 26px); }
+#screen-menu .cu-pick:has(> .m-note:not([hidden])) { gap: clamp(7px, 1.3vh, 24px); } /* (a line more in it; what room there is still goes between the rows) */
 #screen-menu .cu-panel > * { position: relative; z-index: 1; }
 #screen-menu .cu-duo { display: flex; gap: clamp(12px, 1.3vw, 22px); } #screen-menu .cu-duo > * { flex: 1 1 0; } #screen-menu .cu-duo > #m-players-field { flex-grow: 1.3; }
 #screen-menu #m-more .cu-tiles { gap: 10px; background: none; border: 0; }
@@ -4128,10 +4121,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu :is(.m-chev, .m-pick-chev) { flex: none; margin-left: auto; color: var(--mc); }
 #screen-menu #m-more .m-note { margin: -4px 1px 0; color: var(--mamb); }
 #screen-menu .cu-starts { display: contents; }
-#screen-menu #m-more .cu-sites { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#screen-menu #m-more .cu-sites button { flex-direction: column; gap: 5px; min-height: clamp(54px, 7.2vh, 78px); } #screen-menu .cu-sites b { font-weight: inherit; }
-#screen-menu .cu-sites small { max-width: 100%; font: 400 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mq); overflow: hidden; text-overflow: ellipsis; }
-#screen-menu #m-more .cu-sites button { border-bottom: 1px solid rgba(180, 185, 201, 0.16); } #screen-menu #m-more .cu-sites button:first-child { grid-column: span 2; } #screen-menu #m-more .cu-sites button:nth-child(n + 4) { border-bottom: 0; } #screen-menu #m-more .cu-sites button:nth-child(3) { border-right: 0; }
+/* (the Global War's landing sites: Random, tall, then six pairs, under the four modes) */
+#screen-menu #m-more .cu-sites { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; background: none; border: 0; }
+#screen-menu #m-more .cu-sites button, #screen-menu #m-more .cu-sites button:last-child { flex-direction: column; gap: 6px; min-height: clamp(54px, 7.6vh, 84px); border: 1px solid var(--cb); background: rgba(8, 12, 22, 0.5); }
+#screen-menu #m-more .cu-sites button.on { border-color: var(--mc); background: rgba(255, 107, 74, 0.17); } #screen-menu #m-more .cu-sites button:first-child { grid-row: span 2; }
+#screen-menu .cu-sites b { max-width: 100%; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
+#screen-menu .cu-sites small { max-width: 100%; font: 400 12px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mq); overflow: hidden; text-overflow: ellipsis; } #screen-menu .cu-sites button:first-child small { padding: 0 8px; white-space: normal; text-wrap: balance; }
 /* ...and the way to Advanced, with what is changed there */
 #screen-menu .cu-advbar { display: flex; align-items: stretch; gap: 18px; }
 #screen-menu #m-adv-toggle { flex: 1 1 auto; display: flex; align-items: center; gap: 16px; min-height: clamp(54px, 7.6vh, 72px); padding: 0 16px; border: 1px solid rgba(255, 107, 74, 0.45); border-radius: 0; background: rgba(255, 107, 74, 0.05); color: var(--mc); text-align: left; }
@@ -4139,9 +4134,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .cu-advbar:has(.cu-chg:not([hidden])) #m-adv-toggle { flex: 0 0 clamp(210px, 17vw, 300px); }
 #screen-menu .cu-chg { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 8px; }
 #screen-menu .cu-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 11px 0 9px; border: 1px solid rgba(255, 107, 74, 0.4); border-radius: 0; background: rgba(255, 107, 74, 0.09); color: var(--mi); font: 500 12.5px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; white-space: nowrap; }
-#screen-menu .cu-chip::before, #screen-menu #m-adv-body .chg .m-rl::before, #screen-menu #m-adv-body .tchip.chg > span::before { content: ''; display: inline-block; width: 6px; height: 6px; flex: none; transform: rotate(45deg); background: var(--mc); box-shadow: 0 0 6px rgba(255, 107, 74, 0.8); }
+#screen-menu .cu-chip::before, #screen-menu #m-adv-body .chg::before { content: ''; display: inline-block; width: 6px; height: 6px; flex: none; transform: rotate(45deg); background: var(--mc); box-shadow: 0 0 6px rgba(255, 107, 74, 0.8); }
 #screen-menu .cu-chip:hover { border-color: var(--mc); background: rgba(255, 107, 74, 0.18); }
 #screen-menu .cu-chip.more::before, #screen-menu .cu-chip.reset::before { display: none; }
+#screen-menu .cu-done { font: 400 12.5px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--mq); }
 #screen-menu .cu-chip.reset { padding: 0 8px; border-color: transparent; background: none; color: var(--mp); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Advanced: four columns of two groups, the second groups on one line */
@@ -4150,22 +4146,22 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .cu-g { min-width: 0; display: flex; flex-direction: column; gap: 0; padding: clamp(10px, 1.75vh, 18px) clamp(12px, 1.1vw, 18px) clamp(8px, 1.4vh, 16px); }
 #screen-menu .cu-g + .cu-g { border-top: 1px solid var(--mline); }
 #screen-menu .cu-g h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 clamp(6px, 1.2vh, 12px); font: 700 14px/1.2 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mc); }
-#screen-menu .cu-g h3::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 8px var(--mc); }
+/* (what is changed: a mark in the column's margin, so the names stay in line) */
+#screen-menu #m-adv-body .chg { position: relative; } #screen-menu #m-adv-body .chg::before { position: absolute; left: -12px; top: 5px; } #screen-menu #m-adv-body :is(.tchip, .cu-line).chg::before { top: 50%; margin-top: -3px; }
 #screen-menu .cu-g h3 small { font: 400 11.5px/1.2 var(--mmono); letter-spacing: 0.02em; text-transform: none; color: var(--mq); }
 #screen-menu .cu-adv .cu-f { gap: clamp(4px, 0.7vh, 7px); margin-bottom: clamp(6px, 1.2vh, 12px); }
 #screen-menu .cu-adv .cu-f:last-child { margin-bottom: 0; }
-#screen-menu #m-more .cu-adv .m-rl, #screen-menu .cu-adv .tchip > span { display: inline-flex; align-items: center; gap: 8px; font: 500 13.5px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mi); }
+#screen-menu #m-more .cu-adv .m-rl, #screen-menu .cu-adv .tchip > span { display: inline-flex; align-items: center; gap: 8px; font: 500 var(--fl, 13.5px)/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; color: var(--mi); }
 #screen-menu #m-more .cu-adv .seg button { min-height: var(--rh); font-size: 12px; letter-spacing: 0.07em; }
 #screen-menu #m-more .cu-adv :is(.cu-two, .cu-three) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 #screen-menu #m-more .cu-adv .cu-three { grid-template-columns: 1fr 1fr 1fr; }
 #screen-menu #m-more .cu-adv .cu-two button:nth-child(-n + 2), #screen-menu #m-more .cu-adv .cu-three button:nth-child(-n + 3) { border-bottom: 1px solid rgba(180, 185, 201, 0.16); }
 #screen-menu #m-more .cu-adv :is(.cu-two button:nth-child(2n), .cu-three button:nth-child(3n)) { border-right: 0; }
 #screen-menu #m-more .cu-three button.peek { color: var(--mi); box-shadow: inset 0 0 0 1px var(--mp); }
-/* (Terrain and Resources: a bar a step, the name of the one picked beside the label) */
-#screen-menu #m-more .seg.lv button { align-items: flex-end; padding: 7px 0; } #screen-menu #m-more .seg.lv button i { width: 40%; max-width: 26px; border-radius: 0; }
-#screen-menu .cu-adv .cu-v { font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mp); }
+/* (Terrain and Resources: five words, each as wide as it needs) */
+#screen-menu #m-more .seg.cu-words { display: flex; } #screen-menu #m-more .cu-adv .cu-words button { flex: 1 1 auto; padding: 0 5px; font: 500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; text-transform: none; }
 /* (a switch: its name, why it can't be had, and the switch) */
-#screen-menu .cu-adv .tchip, #screen-menu .cu-adv .cu-line { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: var(--rh); margin: 0; padding: 0 1px; border: 0; border-bottom: var(--mdash); border-radius: 0; background: none; color: var(--mi); cursor: pointer; }
+#screen-menu .cu-adv .tchip, #screen-menu .cu-adv .cu-line { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: var(--rs); margin: 0; padding: 0 1px; border: 0; border-bottom: var(--mdash); border-radius: 0; background: none; color: var(--mi); cursor: pointer; }
 #screen-menu .cu-g > :is(.tchip, .cu-line):last-child, #screen-menu .cu-sub > .tchip:last-child, #screen-menu .cu-mods > .tchip:last-child { border-bottom: 0; }
 #screen-menu .cu-adv .tchip:hover:not(.na) { background: rgba(255, 107, 74, 0.07); }
 #screen-menu .cu-adv .tchip:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: -1px; }
@@ -4175,11 +4171,11 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .cu-adv .tchip input:checked { border-color: var(--mc); background: rgba(255, 107, 74, 0.28); }
 #screen-menu .cu-adv .tchip input:checked::after { left: 18px; background: var(--mc); box-shadow: 0 0 8px rgba(255, 107, 74, 0.7); }
 #screen-menu .cu-sub { margin-left: 5px; padding-left: 14px; border-left: 1px solid rgba(255, 107, 74, 0.35); }
-#screen-menu .m-why { flex: none; font: 400 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #d9b36a; white-space: nowrap; }
+#screen-menu .m-why { flex: none; font: 400 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--mq); white-space: nowrap; }
 #screen-menu .m-why:empty { display: none; }
 #screen-menu .cu-adv .tchip.na { opacity: 1; cursor: default; } #screen-menu .cu-adv .tchip.na > span { opacity: 0.5; } #screen-menu .cu-adv .tchip.na input { opacity: 0.35; cursor: default; }
 #screen-menu .cu-adv .cu-f.na .m-rl { opacity: 0.5; } #screen-menu .cu-note { margin: 3px 1px 0; font: 400 12.5px/1.42 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--mq); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; } #screen-menu .cu-note:empty { display: none; }
-#screen-menu .cu-adv .cu-f.na :is(.seg, .m-seats, select) { opacity: 0.42; cursor: default; } #screen-menu #m-more .cu-adv .cu-f.na .seg button { cursor: default; opacity: 1; }
+#screen-menu .cu-adv .cu-f.na :is(.seg, .m-seats) { pointer-events: none; opacity: 0.45; cursor: default; } #screen-menu #m-more .cu-adv .cu-f.na .seg button { cursor: default; opacity: 1; }
 #screen-menu .cu-adv .tchip.won > span::after { content: '◆'; color: var(--mamb); font-size: 11px; }
 #screen-menu #m-more #m-murmur .on { background: rgba(197, 140, 255, 0.17); box-shadow: inset 0 -2px 0 var(--mvio); }
 #screen-menu .cu-adv .m-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -4193,31 +4189,40 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 @media (prefers-reduced-motion: reduce) { #screen-menu .cu-adv .flash { animation-duration: 0.01s; } }
 
 /* Start's bar: the game in a line and what an option does, Host a co-op game, Start */
-#screen-menu #m-more > .m-go { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 0; padding: 0; height: clamp(94px, 11.6vh, 112px); }
+#screen-menu #m-more > .m-go { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 0; padding: 0; --gh: clamp(94px, 11.6vh, 112px); height: var(--gh); }
 #screen-menu #m-more > .m-go > * { position: relative; z-index: 1; }
 #screen-menu #m-more .m-sum { display: none; } /* (what is picked is in sight, and what is changed in Advanced listed beside it: Home shows this line) */
-#screen-menu .m-dock :is(.cu-tell, .cu-host) { display: none; }
-#screen-menu .cu-tell { grid-column: 1; min-width: 0; max-width: 1280px; margin: 0; padding: 0 24px; align-self: center; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; font: 400 13.5px/1.42 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #c9ccd8; text-align: left; }
-#screen-menu .cu-tell b { color: var(--mi); font-weight: 600; } #screen-menu .cu-tell em { font-style: normal; color: #e8bd6c; }
-#screen-menu .cu-tell .tn { display: block; margin-bottom: 3px; font: 700 15px/1.25 var(--mdisp); letter-spacing: 0.08em; text-transform: uppercase; }
-#screen-menu .cu-tell.long { font-size: 12px; line-height: 1.3; -webkit-line-clamp: 6; }
+#screen-menu :is(.m-dock, #m-more:not(.is-adv)) .cu-mini, #screen-menu .m-dock :is(.cu-tell, .cu-host) { display: none; }
+#screen-menu .cu-mini { grid-column: 1; align-self: center; display: block; width: calc(var(--gh) - 18px); height: calc(var(--gh) - 18px); margin-left: 8px; } #screen-menu .cu-mini.wide { width: calc((var(--gh) - 22px) * 2); height: calc(var(--gh) - 22px); margin-left: 10px; }
+/* (its name, with why it can't be had, then what it does: three lines at most) */
+#screen-menu .cu-tell { grid-column: 2; min-width: 0; align-self: center; display: grid; grid-template-columns: clamp(140px, 11vw, 190px) minmax(0, 1fr); gap: 0 clamp(16px, 1.6vw, 28px); align-items: center; margin: 0; padding: 0 24px; text-align: left; }
+#screen-menu .cu-tell .tn b { display: block; font: 700 15.5px/1.25 var(--mdisp); letter-spacing: 0.07em; text-transform: uppercase; color: var(--mi); text-wrap: balance; } #screen-menu .cu-tell .tn b span { white-space: nowrap; }
+#screen-menu .cu-tell em { display: block; margin-top: 5px; font: 400 13px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e8bd6c; }
+#screen-menu .cu-tell p { margin: 0; max-width: 860px; font: 400 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #c9ccd8; } #screen-menu .cu-tell p b { font-weight: 600; color: var(--mi); }
+#screen-menu .cu-tell.idle { grid-template-columns: minmax(0, 1fr); row-gap: 6px; } #screen-menu .cu-tell.idle p { color: var(--mq); }
 #screen-menu .is-adv .cu-host { display: none; }
-#screen-menu .cu-host { grid-column: 2; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 24px; border: 0; border-left: 1px solid var(--mline); background: transparent; color: var(--mc); }
+#screen-menu .cu-host { grid-column: 3; display: flex; align-items: center; gap: 14px; padding: 0 26px 0 24px; border: 0; border-left: 1px solid var(--mline); background: transparent; color: var(--mc); }
 #screen-menu .cu-host:hover { background: rgba(255, 107, 74, 0.08); } #screen-menu .cu-host:focus-visible { outline-offset: -4px; }
-#screen-menu #m-more #m-new { grid-column: 3; width: clamp(160px, 20vw, 320px); min-height: 44px; margin: -1px; padding: 0 24px; border: 0; border-radius: 0; gap: 18px;
+#screen-menu #m-more #m-new { grid-column: 4; width: clamp(160px, 20vw, 320px); min-height: 44px; margin: -1px; padding: 0 24px; border: 0; border-radius: 0; gap: 18px;
   background: var(--mc); color: #2a0d06; box-shadow: 0 0 24px rgba(255, 107, 74, 0.35); font: 700 clamp(20px, 2.3vw, 32px)/1 var(--mdisp); letter-spacing: 0.22em; text-transform: uppercase; }
 #screen-menu #m-more #m-new:hover { background: #ff7d5f; }
-#screen-menu #m-more.is-adv #m-new { width: clamp(150px, 14vw, 230px); font-size: clamp(18px, 1.6vw, 26px); letter-spacing: 0.18em; }
-#screen-menu #m-more #m-new svg { width: 20px; height: 20px; }
+#screen-menu #m-more #m-new svg { width: 20px; height: 20px; } #screen-menu #m-more.is-mp #m-new svg { display: none; }
+
+/* a tall window: the rows of Advanced use the room */
+@media (min-height: 1000px) { #screen-menu #m-more { --rh: clamp(50px, 5.3vh, 64px); --rs: clamp(53px, 5.6vh, 68px); --fl: 15px; } #screen-menu .cu-g h3 { margin-bottom: 16px; } #screen-menu .cu-adv .cu-f { gap: 9px; margin-bottom: 16px; } #screen-menu #m-more .cu-adv .seg button { font-size: 13px; } #screen-menu #m-more .cu-adv .cu-words button { font-size: 14px; } #screen-menu .m-why { font-size: 13px; } }
 
 @media (max-width: 1439px) {
   #screen-menu .cu-tiles svg { width: 22px; height: 22px; } #screen-menu #m-more .cu-tiles button { gap: 11px; padding: 0 8px 0 12px; }
   #screen-menu .cu-tt b { font-size: 14.5px; } #screen-menu .cu-tt small { font-size: 12px; }
   #screen-menu #m-more .seg button { font-size: 12px; letter-spacing: 0.07em; }
   #screen-menu #m-more .cu-adv .seg button { font-size: 11px; letter-spacing: 0.04em; padding: 0 3px; }
+  #screen-menu #m-more .cu-adv .cu-words button { font-size: 12px; letter-spacing: 0; padding: 0 2px; } #screen-menu .cu-subs button::after { font-size: 11.5px; }
+  #screen-menu .cu-tell { padding: 0 18px; } #screen-menu .cu-tell .tn b { font-size: 14.5px; } #screen-menu .cu-tell p { font-size: 13.5px; }
   #screen-menu .cu-adv .m-seat select { padding: 0 14px 0 20px; font-size: 11.5px; background-position: right 8px center, right 3px center; } #screen-menu .cu-adv .m-seat .dot { left: 6px; } #screen-menu .cu-note { font-size: 12px; line-height: 1.36; }
-  #screen-menu #m-more .cu-adv .m-rl, #screen-menu .cu-adv .tchip > span { font-size: 13px; } #screen-menu .m-why { font-size: 11.5px; }
+  #screen-menu #m-more { --fl: 13px; } #screen-menu .m-why { font-size: 11.5px; }
 }
+@media (max-height: 749px) and (min-width: 1160px) { #screen-menu .cu-pick { gap: 9px; } #screen-menu #m-more { --bh: 40px; --bh2: 50px; } #screen-menu .cu-pick:has(> .m-note:not([hidden])) { gap: 5px; } } /* (1280 by 720) */
+@media (min-width: 1160px) and (max-width: 1320px) { #screen-menu #m-more .cu-tiles { gap: 7px; } #screen-menu #m-more .cu-tiles button { gap: 9px; padding: 0 5px 0 9px; } #screen-menu .cu-tt b { letter-spacing: 0.05em; } }
 /* smaller than a desktop: Advanced in two columns, then all of it in one; the screen scrolls, Start stays docked */
 @media (max-width: 1159px), (max-height: 599px) {
   #screen-menu .cu-adv { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; gap: 14px; min-height: 0; }
@@ -4227,10 +4232,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 }
 @media (max-width: 899px) {
   #screen-menu .cu-first { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  #screen-menu .m-planet .pv { height: 220px; }
+  #screen-menu .m-planet .pv { height: 220px; } #screen-menu .m-planet .pv.world { height: auto; }
+  #screen-menu .cu-tiles small { white-space: normal; }
   #screen-menu #m-more .cu-tiles { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   #screen-menu #m-more #m-diff, #screen-menu #m-more #m-size { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  #screen-menu #m-more .cu-sites { grid-template-columns: 1fr 1fr; }
+  #screen-menu #m-more .cu-sites { grid-template-columns: 1fr 1fr; } #screen-menu #m-more .cu-sites button:first-child { grid-row: auto; grid-column: span 2; }
+  #screen-menu .cu-mini, #screen-menu .cu-mini.wide { display: none; } #screen-menu .cu-tell { grid-template-columns: minmax(0, 1fr); row-gap: 3px; }
   #screen-menu .cu-advbar { flex-direction: column; } #screen-menu .cu-advbar:has(.cu-chg:not([hidden])) #m-adv-toggle { flex: none; }
   #screen-menu .cu-host .cu-tt { display: none; } #screen-menu .cu-host { padding: 0 14px; }
 }
@@ -4241,10 +4248,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-body { touch-action: pan-y; overscroll-behavior: contain; }
   #screen-menu .cu-duo { flex-wrap: wrap; } #screen-menu .cu-duo > * { flex: 1 1 100%; } #screen-menu #m-map-row > * { flex: 1 1 40%; }
   #screen-menu #m-more > .m-go { height: auto; min-height: 76px; }
-  #screen-menu .cu-tell { padding: 0 8px 0 12px; font-size: 11.5px; line-height: 1.35; -webkit-line-clamp: 3; } #screen-menu .cu-tell .tn { font-size: 13px; }
+  #screen-menu .cu-tell { padding: 8px 10px 8px 12px; } #screen-menu .cu-tell .tn b { font-size: 13px; } #screen-menu .cu-tell em { margin-top: 2px; font-size: 11.5px; } #screen-menu .cu-tell p { font-size: 11.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   #screen-menu #m-more #m-new { width: 116px; padding: 0 10px; gap: 8px; font-size: 18px; letter-spacing: 0.14em; }
 }
-@media (max-width: 559px) { #screen-menu .cu-adv { grid-template-columns: minmax(0, 1fr); } #screen-menu .cu-reset .btn { font-size: 11px; padding: 0 10px; } }
+@media (max-width: 559px) { #screen-menu .cu-adv { grid-template-columns: minmax(0, 1fr); } #screen-menu #m-map-row > * { flex: 1 1 100%; } #screen-menu #m-more .cu-tiles button { gap: 9px; padding: 0 6px 0 10px; } #screen-menu .cu-tt b { font-size: 14px; letter-spacing: 0.04em; } #screen-menu .cu-reset .btn { font-size: 11px; padding: 0 10px; } }
 
 /* the map type and biome pickers, in the same look */
 .m-picker { background: rgba(6, 8, 14, 0.7); }
