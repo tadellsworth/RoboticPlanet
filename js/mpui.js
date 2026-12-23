@@ -464,7 +464,7 @@ function renderLobby() {
   // settings (st.styles, by player slot: a choice stays with its colony), so every device deals the same. The rows are
   // the places the game will have: people away at the start get none (see mpHostStart), so they're listed apart.
   const slots = [];
-  // (each place by its callsign, the Accord's name for its colour: VERMILION for red...)
+  // (each place by its callsign, the Accord's name for its colour: RUBICON for red...)
   const cpu = (slot, ally) => {
     slots.push(slot);
     const v = mpSeatDoc(slot), sign = signs[slot] || 'Computer', who = `${sign}, computer ${ally ? 'player' : 'rival'}`;
@@ -633,7 +633,7 @@ function mpDocNote() {
   probe.style.cssText = `position:absolute;visibility:hidden;left:-9999px;top:0;min-height:0;width:${el.offsetWidth}px`;
   el.parentNode.appendChild(probe);
   let h = 0;
-  for (const x of ['random', ...PERSONALITY_ORDER]) { probe.innerHTML = `<span class="mp-docwho">VERMILION</span> ${mpDocLine(x)} ${btn('more', 'How it plays')}`; h = Math.max(h, probe.offsetHeight); }
+  for (const x of ['random', ...PERSONALITY_ORDER]) { probe.innerHTML = `<span class="mp-docwho">VIRIDIAN</span> ${mpDocLine(x)} ${btn('more', 'How it plays')}`; h = Math.max(h, probe.offsetHeight); }
   probe.remove();
   el.style.minHeight = h + 'px';
 }

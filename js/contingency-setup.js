@@ -21,7 +21,7 @@ const CGS_SETUP = { new: 1, slots: 1, replace: 1, room: 1 }; // (room: js/contin
  */
 const CGS_VIEW = [
   { lon: 34, lat: 6, moon: 0 },     // COBALT: the Narrows and both its coasts
-  { lon: -124, lat: 14, moon: 0 },  // VERMILION: the Rust and its mountains
+  { lon: -124, lat: 14, moon: 0 },  // RUBICON: the Rust and its mountains
   { lon: -11, lat: 16, moon: 0 },   // VIRIDIAN: the Long Grass
   { lon: 104, lat: 4, moon: 1 },    // TYRIAN: Spring Market's coast, Argos over it
 ];

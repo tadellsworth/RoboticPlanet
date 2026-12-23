@@ -1291,7 +1291,7 @@ cloud save; a ladder per Outpost area (far-off bases); the ladder's effect over 
 
 ## The cinematic main menu and the coral game (built Nov 24 2026)
 
-Open: VERMILION's red still sits close to coral in the callsign block (worth a look in play).
+Open: RUBICON's red still sits close to coral in the callsign block (worth a look in play).
 
 ## Aiming defences (built Nov 23 2026)
 
