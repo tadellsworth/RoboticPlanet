@@ -27,6 +27,9 @@ const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART
 // The space art likewise (dist/space-art.js: the craft, the Launch Pad, Point-Defence, the drifting rocks and the derelict
 // modules, and each time of day's re-lit set: loaded on a space map, ensureSpaceArt in js/space.js).
 const spaceArtKey = (key) => /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post)$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/.test(key); // (as js/space.js: SPACE_ART)
+// Caves under the map (dist/cave-<look>.js: ensureCaveArt in js/caves-ui.js, the looks a map needs).
+const CAVE_LOOKS = ['limestone', 'sandstone', 'geode'], caveData = {};
+const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + '-')) || null;
 // Every other image goes in one of four bundles beside the page too (dist/art-<group>.js: buildings, bots, effects, and
 // the rest: tiles, resources, roads, rail, bridges, the canyon, pipes, markers and the Desert's biome art), all loaded as
 // the page starts (see loadArt), so the page holds the code alone and can't fill up again as art is added.
@@ -39,7 +42,8 @@ for (const key of Object.keys(manifest)) {
   if (!fs.existsSync(file)) { console.warn('missing art file, skipped:', entry.src); continue; }
   const data = `data:${mime[path.extname(file).toLowerCase()] || 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`;
   const lb = lazyBiomeOf(key);
-  if (lb) { (biomeData[lb] = biomeData[lb] || {})[key] = data; entry.src = ''; } else if (lmArtKey(key)) { lmData.day[key] = data; entry.src = ''; } else if (spaceArtKey(key)) { spaceData.day[key] = data; entry.src = ''; } else if (murmurArtKey(key)) { murmurData.day[key] = data; entry.src = ''; } else { (artData[artGroupOf(entry.src)] = artData[artGroupOf(entry.src)] || {})[key] = data; entry.src = ''; }
+  const cl = caveLookOf(key);
+  if (cl) { (caveData[cl] = caveData[cl] || {})[key] = data; entry.src = ''; } else if (lb) { (biomeData[lb] = biomeData[lb] || {})[key] = data; entry.src = ''; } else if (lmArtKey(key)) { lmData.day[key] = data; entry.src = ''; } else if (spaceArtKey(key)) { spaceData.day[key] = data; entry.src = ''; } else if (murmurArtKey(key)) { murmurData.day[key] = data; entry.src = ''; } else { (artData[artGroupOf(entry.src)] = artData[artGroupOf(entry.src)] || {})[key] = data; entry.src = ''; }
   inlined[key] = entry;
 }
 let biomeBytes = 0, artBytes = 0;
@@ -55,6 +59,8 @@ for (const b of LAZY_BIOMES) {
   fs.writeFileSync(path.join(root, 'dist', `biome-${b}.js`), js);
   biomeBytes += js.length;
 }
+
+for (const l of CAVE_LOOKS) fs.writeFileSync(path.join(root, 'dist', `cave-${l}.js`), `window.CAVE_DATA = window.CAVE_DATA || {};\nwindow.CAVE_DATA[${JSON.stringify(l)}] = ${JSON.stringify(caveData[l] || {})};\n`);
 
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const code = scripts.map((src) => (src === 'art/art-manifest.js'
@@ -208,7 +214,7 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');

@@ -1,0 +1,542 @@
+'use strict';
+/*
+ * Terrafall — caves under the map: the view below ground, and a cave's marks on the surface. The rules are in js/caves.js.
+ *
+ *  - R.ug: 1 while the view is below ground. The camera then moves over the caves' own rows of the grid (S.ug.k rows below
+ *    the surface tile each lies under), so clicks, picking and drawing work there as they do above; ugFlip keeps the spot.
+ *  - What is drawn below: only the caves you know (c.kn: 2 their outline, 3 all of it), as open floor in solid rock. Their
+ *    walls are one smooth line round each cave (ugShape), never the tiles' edges: it leans up to a quarter tile into the
+ *    rock, so no floor is hidden. The rock is baked with the sharp ground chunks (ugPaint); a faint outline of what stands
+ *    above shows through it, and your tunnels, lit.
+ *  - The light: no day, no weather. The floor is in the cave's own dim light and lit again round every lamp (buildings,
+ *    lamps, robots, deposits, daylight down an opening) as far as the walls let it: each light is a shape with the walls'
+ *    edges, not a soft blob (ugLight).
+ *  - UG_BIOMES: which of the three looks a cave has, by the biome of the ground over its middle (ugLookOf). One cave never
+ *    mixes two; the rock far from any cave is the map's own. The art is art/caves (renderer/terrain/terrain_caves.py), and
+ *    only the looks a map needs are loaded (ensureCaveArt).
+ * Looks only: nothing here changes the simulation.
+ */
+
+/** A cave's look by the biome of the ground above it: the one place that says so. */
+const UG_BIOMES = {
+  desert: 'sandstone', savanna: 'sandstone', autumn: 'sandstone',
+  jungle: 'limestone', polar: 'limestone', swamp: 'limestone', springs: 'limestone', tropical: 'limestone',
+  volcanic: 'geode', alien: 'geode', lunar: 'geode',
+};
+const UG_LOOKS = {
+  // pale limestone, flowstone, quiet pools; cool light
+  limestone: { amb: [0.43, 0.44, 0.46], rockAmb: [0.5, 0.52, 0.55], face: [[34, 42, 49], [142, 154, 158]], bands: 0, rim: 'rgba(214,232,236,0.5)', deep: 'rgba(7,10,14,0.96)', reach: 2.6, night: 0.62,
+    lamp: [1, 0.86, 0.66], day: [1, 0.98, 0.9], h: 0.62, ghost: '170,200,214', off: '#0a0d11' },
+  // the land's own beds of stone, cut open; warm light
+  sandstone: { amb: [0.5, 0.42, 0.38], rockAmb: [0.62, 0.52, 0.47], face: [[62, 33, 24], [190, 124, 80]], bands: 1, rim: 'rgba(255,214,160,0.55)', deep: 'rgba(24,12,9,0.8)', reach: 3.6, night: 0.5,
+    lamp: [1, 0.84, 0.58], day: [1, 0.97, 0.86], h: 0.7, ghost: '255,220,180', off: '#170d0a' },
+  // black columns, seams of lit crystal
+  geode: { amb: [0.45, 0.51, 0.62], rockAmb: [0.52, 0.56, 0.66], face: [[10, 12, 18], [64, 72, 88]], bands: 2, rim: 'rgba(120,236,238,0.75)', deep: 'rgba(5,6,10,0.95)', reach: 2.2, night: 0.72,
+    lamp: [1, 0.9, 0.76], day: [0.94, 0.98, 1], h: 0.6, ghost: '130,214,222', off: '#07080c' },
+};
+for (const k in UG_LOOKS) UG_LOOKS[k].key = k;
+const UG_DEEP = 'rgba(9,9,11,0.97)'; // (the dark far into the rock, where a map has caves of two looks: theirs meet there unseen)
+/** What the player sees of cave c: as its own colony knows it (kn), all of every cave in a game being watched. */
+function ugView(c) { return UI.watch ? 3 : ugKnows(ME, c); }
+/** The look of the ground over surface tile t. */
+function ugLookAt(t) { return UG_LOOKS[UG_BIOMES[renderBiomeAt(t)] || 'sandstone']; }
+/** Cave c's look. (Worked out once a game; the biomes are in by the first frame: applyBiome.) */
+function ugLookOf(c) {
+  if (R.ugL?.of !== S.ug) R.ugL = { of: S.ug, by: S.ug.c.map((q) => ugLookAt(q.y * S.W + q.x)), main: UG_LOOKS[UG_BIOMES[R.biome] || 'sandstone'], at: -1, now: null };
+  return R.ugL.by[c.id - 1];
+}
+/** The map's own look: the rock far from any cave. */
+function ugMain() { if (R.ugL?.of !== S.ug) ugLookOf({ id: 1 }); return R.ugL.main; }
+/** The look in the middle of the view: that of the nearest cave you know (what stands down there is lit by it). */
+function ugLook() {
+  const m = ugMain(), Q = R.ugL;
+  if (Q.at === R.time && Q.now) return Q.now;
+  let best = m, bd = Infinity;
+  for (const c of S.ug.c) if (ugView(c) >= 2) { const d = dist2(c.x, c.y + S.ug.k, R.cam.x, R.cam.y) - c.r * c.r; if (d < bd) { bd = d; best = ugLookOf(c); } }
+  Q.at = R.time; Q.now = best;
+  return best;
+}
+
+/* ------------------------------------------------------------------ the art */
+
+const _ugArt = {};
+/** Load what this map's caves are drawn with (applyBiome): the looks it needs, each once. In a single-file copy each is a bundle beside the page (cave-<look>.js). */
+function ensureCaveArt() {
+  if (typeof ART_MANIFEST !== 'object' || !S.ug.c.length) return;
+  for (const L of new Set([ugMain(), ...S.ug.c.map(ugLookOf)])) {
+    if (_ugArt[L.key]) continue;
+    _ugArt[L.key] = 1;
+    const keys = Object.keys(ART_MANIFEST).filter((k) => k.startsWith('cave-' + L.key + '-')), entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+    if (typeof window !== 'undefined' && window.CAVE_BUNDLE) {
+      const s = document.createElement('script');
+      s.src = `cave-${L.key}.js`;
+      s.onload = () => { const d = window.CAVE_DATA && window.CAVE_DATA[L.key]; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); };
+      document.head.appendChild(s); // (missing: the rock is drawn plain)
+      continue;
+    }
+    for (const k of keys) loadArtKey(k, entryOf(k));
+  }
+}
+function ugArt(L, n) { return ART[`cave-${L.key}-${n}`] || null; }
+
+/** Is the view below ground? */
+function ugOn() { return !!(R.ug && S && S.ug); }
+/** Turn the view to below ground or back up, over the same spot. */
+function ugFlip(on) {
+  if (!S || !S.ug) return;
+  const to = on === undefined ? !R.ug : !!on;
+  if (to === !!R.ug) return;
+  if (typeof followStop === 'function') followStop(); // (the player's own look elsewhere)
+  if (UI.watch && UI.watch.follow) watchFollow(false);
+  R.cam.y += to ? S.ug.k : -S.ug.k;
+  ugLevel(to);
+  if (typeof sfx === 'function') sfx('click');
+  clampCam();
+}
+function ugLevel(to) {
+  R.ug = to ? 1 : 0; R.ugAt = R.time;
+  if (typeof MM !== 'undefined' && MM) { MM.overAt = -1e9; MM.dirty = true; }
+  if (typeof RHL !== 'undefined') RHL.data = null;
+  if (typeof tunTag === 'function') tunTag();
+}
+/** The camera is going to row y (a jump, a robot followed): the view goes to that row's level. True if it wasn't on it. */
+function ugShow(y) {
+  if (!S || !S.ug || ugRow(y) === !!R.ug) return false;
+  ugLevel(ugRow(y));
+  return true;
+}
+
+/** The switch between the levels, by the minimap: SURFACE | CAVES (in place of the UNDER tag, on a map with caves). */
+function ugTag(el) {
+  const on = !!(S && S.ug);
+  if (on !== el.classList.contains('two')) {
+    el.classList.toggle('two', on);
+    if (on) { el.innerHTML = '<span>SURFACE</span><span>CAVES</span>'; el.title = 'Look at the surface or below ground: the caves you know, your tunnels (U)'; }
+    else { el.textContent = 'UNDER'; el.classList.remove('low'); el.title = 'Underground view: your tunnels lit, the surface faded (U)'; }
+    el.setAttribute('aria-label', el.title);
+  }
+  if (!on) return false;
+  el.hidden = !(typeof UI !== 'undefined' && UI.inGame);
+  el.classList.remove('on'); el.classList.toggle('low', !!R.ug); el.setAttribute('aria-pressed', R.ug ? 'true' : 'false');
+  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); tunToggleView(); };
+  return true;
+}
+
+/* ------------------------------------------------------------------ a cave's outline */
+
+/** The loops of a set of tiles' edges, each a smooth closed line of points in tiles, leaning into the rock by up to `lean`. */
+function ugTrace(set, W, lean) {
+  const out = [], from = new Map(), key = (x, y) => y * 4096 + x;
+  const add = (x, y, dx, dy) => { const k = key(x, y), l = from.get(k); const e = { x, y, dx, dy, used: false }; if (l) l.push(e); else from.set(k, [e]); };
+  for (const t of set) {
+    const i = t % W, j = (t / W) | 0;
+    if (!set.has(t - W)) add(i, j, 1, 0);
+    if (!set.has(t + 1)) add(i + 1, j, 0, 1);
+    if (!set.has(t + W)) add(i + 1, j + 1, -1, 0);
+    if (!set.has(t - 1)) add(i, j + 1, 0, -1);
+  }
+  for (const l of from.values()) for (const e0 of l) {
+    if (e0.used) continue;
+    const pts = [];
+    let e = e0;
+    while (e && !e.used) {
+      e.used = true;
+      for (const f of [0.25, 0.75]) {
+        const x = e.x + e.dx * f, y = e.y + e.dy * f, n = fbm(x * 0.9 + 7, y * 0.9 + 3, 771, 2);
+        const w = 0.03 + lean * clamp(n * 1.5 - 0.25, 0, 1);
+        pts.push([x + e.dy * w, y - e.dx * w, e.dy, -e.dx, x, y]);
+      }
+      const nx = from.get(key(e.x + e.dx, e.y + e.dy));
+      let best = null; // (where two loops touch at a corner: keep to the same tile)
+      for (const q of nx || []) if (!q.used && (!best || (q.dx === -e.dy && q.dy === e.dx))) best = q;
+      e = best;
+    }
+    // The tiles' steps worn away: each point drawn toward its neighbours, but never more than an eighth of a tile onto
+    // the floor nor half a tile into the rock.
+    const n = pts.length;
+    if (n > 12) for (let q = 0; q < 14; q++) {
+      const was = pts.map((p) => [p[0], p[1]]);
+      for (let k = 0; k < n; k++) {
+        const p = pts[k], a = was[(k + n - 1) % n], b = was[(k + 1) % n], a2 = was[(k + n - 2) % n], b2 = was[(k + 2) % n];
+        const x = was[k][0] * 0.4 + (a[0] + b[0]) * 0.2 + (a2[0] + b2[0]) * 0.1, y = was[k][1] * 0.4 + (a[1] + b[1]) * 0.2 + (a2[1] + b2[1]) * 0.1;
+        const off = (x - p[4]) * p[2] + (y - p[5]) * p[3], lim = clamp(off, -0.12, 0.55) - off;
+        p[0] = x + p[2] * lim; p[1] = y + p[3] * lim;
+      }
+    }
+    out.push(pts);
+  }
+  return out;
+}
+function ugPathOf(loops) {
+  const p = new Path2D();
+  for (const l of loops) {
+    const n = l.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const s = m(l[n - 1], l[0]); p.moveTo(s[0], s[1]);
+    for (let k = 0; k < n; k++) { const q = m(l[k], l[(k + 1) % n]); p.quadraticCurveTo(l[k][0], l[k][1], q[0], q[1]); }
+    p.closePath();
+  }
+  return p;
+}
+/**
+ * The caves you know: each { c, L: its look, know, path (its floor's edge), x0, y0, x1, y1 }, and `near`: tiles by one of them. With caves of
+ * more than one look (or another than the map's), `at`: whose look each tile's rock has (an index into `looks`, 0 the map's own), that of the
+ * nearest cave within 8 tiles; and `areas`: for each look but the first, a smooth outline round the rock of that look and of every one after it (so
+ * painted in turn, one over the other, they meet in a curve without a gap). Made again when any of that changes, or the art comes in.
+ */
+function ugShapes() {
+  ugMain();
+  let key = '';
+  for (const k in UG_LOOKS) key += (ugArt(UG_LOOKS[k], 'ground') ? 1 : 0) + (ugArt(UG_LOOKS[k], 'rock') ? 2 : 0);
+  key += ':'; for (const c of S.ug.c) key += Math.max(1, ugView(c));
+  if (R.ugS && R.ugS.of === S.ug && R.ugS.key === key) return R.ugS;
+  const W = S.W, list = [], near = new Uint8Array(W * S.ug.rows);
+  for (const c of S.ug.c) {
+    if (ugView(c) < 2) continue;
+    const tiles = ugTiles(c), floor = new Set(tiles.filter((t) => S.terrain[t] !== T_ROCK));
+    let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+    for (const t of tiles) { const i = t % W, j = (t / W) | 0; x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) near[t + b * W + a] = 1; }
+    list.push({ c, L: ugLookOf(c), know: ugView(c), floor, path: ugPathOf(ugTrace(floor, W, 0.26)), x0, y0, x1, y1 });
+  }
+  const looks = [...new Set([ugMain(), ...list.map((q) => q.L)])];
+  let at = null, areas = null;
+  if (looks.length > 1) {
+    at = new Uint8Array(W * S.ug.rows);
+    const far = new Uint8Array(at.length).fill(255), q = [];
+    for (const c of list) for (const t of ugTiles(c.c)) { at[t] = looks.indexOf(c.L); far[t] = 0; q.push(t); }
+    for (let h = 0; h < q.length; h++) {
+      const t = q[h], i = t % W; if (far[t] >= 8) continue;
+      for (const u of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (u >= S.W * S.H && u < at.length && far[u] === 255) { far[u] = far[t] + 1; at[u] = at[t]; q.push(u); }
+    }
+    areas = looks.map((L, v) => { if (!v) return null; const l = new Set(); for (let t = W * S.H; t < at.length; t++) if (at[t] >= v) l.add(t); return ugPathOf(ugTrace(l, W, 0.26)); });
+  }
+  R.ugS = { of: S.ug, key, list, near, looks, at, areas };
+  R.ugBase = null; R.ugVis = new Map(); hdReset();
+  return R.ugS;
+}
+
+/* ------------------------------------------------------------------ the rock and the floor, baked */
+
+/** Paint the tiles i0..i1 x j0..j1 below ground into ctx (its transform: TP a tile, from the grid's corner; ctx.hdScale). */
+function ugPaint(ctx, i0, j0, i1, j1) {
+  const V = ugShapes(), W = S.W;
+  if (!V.at) { ugPaintAs(ctx, i0, j0, i1, j1, ugMain(), ugMain().deep); return; }
+  // (caves of more than one look: the rock in each in turn, inside its outline. Each after the first is painted on a sheet of its
+  // own and laid down once: painted straight in, layer on layer along the outline's soft edge left a thin bright line)
+  const got = new Set();
+  for (let j = Math.max(0, j0 - 2); j <= Math.min(S.ug.rows - 1, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(W - 1, i1 + 2); i++) got.add(V.at[j * W + i]);
+  const l = [...got].sort((a, b) => a - b);
+  if (!l.length) l.push(0);
+  l.forEach((v, n) => {
+    if (!n) { ctx.save(); ugPaintAs(ctx, i0, j0, i1, j1, V.looks[v], UG_DEEP); ctx.restore(); return; }
+    const m = ctx.getTransform(), x = Math.floor(m.a * i0 * TP + m.e), y = Math.floor(m.d * j0 * TP + m.f), w = Math.ceil(m.a * (i1 + 1) * TP + m.e) - x, h = Math.ceil(m.d * (j1 + 1) * TP + m.f) - y;
+    const C = R.ugSheet || (R.ugSheet = document.createElement('canvas'));
+    if (C.width < w || C.height < h) { C.width = Math.max(C.width, w); C.height = Math.max(C.height, h); }
+    const s = C.getContext('2d');
+    s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, w, h); s.setTransform(m.a, 0, 0, m.d, m.e - x, m.f - y); s.hdScale = ctx.hdScale;
+    s.save(); ugPaintAs(s, i0, j0, i1, j1, V.looks[v], UG_DEEP); s.restore();
+    ctx.save(); ctx.scale(TP, TP); ctx.clip(V.areas[v]); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(C, 0, 0, w, h, x, y, w, h); ctx.restore();
+  });
+}
+/** ugPaint, all of it in look L; `deep`: the dark far into the rock. */
+function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
+  const V = ugShapes(), W = S.W, g = ugArt(L, 'ground'), rk = ugArt(L, 'rock'), sc = ctx.hdScale || 1;
+  const x = i0 * TP, y = j0 * TP, w = (i1 - i0 + 1) * TP, h = (j1 - j0 + 1) * TP;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  const tiles = (f) => { for (let j = Math.max(0, j0); j <= Math.min(S.ug.rows - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(W - 1, i1); i++) f(i, j, i * TP, j * TP, j * W + i); };
+  const rock = (art, f) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!f || f(i, j)) drawTexture(ctx, art, ((i % 4) + 4) % 4, ((j % 4) + 4) % 4, i * TP, j * TP); }; // (it goes on past the map's edges)
+  const caves = V.list.filter((q) => q.x1 + 5 > i0 && q.x0 - 5 < i1 + 1 && q.y1 + 5 > j0 && q.y0 - 5 < j1 + 1);
+  if (caves.length && g) tiles((i, j, px, py, t) => { if (V.near[t]) drawTexture(ctx, g, i, j, px, py); });
+  const gg = ugArt(L, 'ground-glow'), kg = ugArt(L, 'rock-glow');
+  if (caves.length && gg) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; tiles((i, j, px, py, t) => { if (V.near[t]) drawTexture(ctx, gg, i, j, px, py); }); ctx.restore(); }
+  // The rock: everything but the caves' floors.
+  const all = new Path2D(), floor = new Path2D(); all.rect(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3);
+  for (const q of caves) { all.addPath(q.path); floor.addPath(q.path); }
+  const T = (dy) => { ctx.translate(0, dy); };
+  ctx.save(); ctx.scale(TP, TP);
+  ctx.save(); ctx.clip(all, 'evenodd');
+  // its face, where the wall comes down to the floor: from the foot up, course by course
+  const n = L.bands === 1 ? 16 : 12, [lo, hi] = L.face;
+  for (let k = 0; k < n; k++) {
+    const f = k / (n - 1), s = L.bands === 1 ? [0.62, 0.95, 0.74, 1, 0.55, 0.86, 0.7, 0.98][(k * 5 + 2) % 8] : 1, m = (1 - f) * (1 - f) * 0.75 + 0.25 * (1 - f);
+    ctx.fillStyle = `rgb(${[0, 1, 2].map((q) => Math.round((lo[q] + (hi[q] - lo[q]) * (L.bands === 1 ? 0.35 + 0.65 * (1 - f) : m)) * s)).join(',')})`;
+    ctx.save(); T(-L.h * f); ctx.fill(all, 'evenodd'); ctx.restore();
+  }
+  if (rk && L.bands !== 1) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.55; ctx.scale(1 / TP, 1 / TP); tiles((i, j, px, py, t) => { if (V.near[t]) drawTexture(ctx, rk, i, j, px, py); }); ctx.restore(); }
+  // its top, back from the edge by the wall's height, darker the further into the rock
+  ctx.save(); T(-L.h);
+  ctx.clip(all, 'evenodd'); T(L.h);
+  ctx.save(); ctx.scale(1 / TP, 1 / TP);
+  if (rk) rock(rk); else { ctx.fillStyle = L.off; ctx.fillRect(x, y, w, h); }
+  if (kg) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; rock(kg); }
+  ctx.restore();
+  const D = R.ugDark || (R.ugDark = document.createElement('canvas')), dw = Math.ceil(w * sc), dh = Math.ceil(h * sc);
+  if (D.width < dw || D.height < dh) { D.width = Math.max(D.width, dw); D.height = Math.max(D.height, dh); }
+  const d = D.getContext('2d');
+  d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = deep; d.fillRect(0, 0, D.width, D.height);
+  if (caves.length) {
+    d.globalCompositeOperation = 'destination-out'; d.setTransform(sc * TP, 0, 0, sc * TP, -x * sc, (-y - L.h * TP) * sc); d.lineJoin = 'round';
+    for (let k = 1; k <= 26; k++) { d.strokeStyle = `rgba(0,0,0,${(0.012 + 0.13 * (1 - k / 26) ** 1.4).toFixed(3)})`; d.lineWidth = 2 * L.reach * 1.25 * (k / 26) ** 1.15; d.stroke(floor); } // (many faint steps: no ring shows)
+  }
+  ctx.save(); ctx.scale(1 / TP, 1 / TP); ctx.drawImage(D, 0, 0, dw, dh, x, y, dw / sc, dh / sc); ctx.restore();
+  // the lit edge
+  T(-L.h); ctx.lineJoin = 'round';
+  ctx.strokeStyle = L.rim; ctx.lineWidth = 0.1; ctx.stroke(floor);
+  ctx.restore();
+  ctx.restore();
+  // the wall's shade on the floor under it, crisp at the foot
+  ctx.save(); ctx.clip(floor, 'evenodd'); ctx.lineJoin = 'round';
+  for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(floor); ctx.restore(); }
+  ctx.restore();
+  ctx.restore();
+  // What lies on the floor: pools or rubble, road, track, deposits (of a cave you have been in).
+  ctx.over = true;
+  tiles((i, j, px, py, t) => { if (V.near[t] && S.cave[t] === 1 && S.terrain[t] === T_GROUND) { const c = ugCaveAt(t); if (c && ugView(c) >= 3) drawTile(i, j, ctx); } });
+  ctx.over = false;
+  ctx.restore();
+}
+/** The whole level at the whole-map bake's sharpness (far out). */
+function ugBaseMap() {
+  ugShapes();
+  if (R.ugBase) return R.ugBase;
+  const c = document.createElement('canvas'), px = R.mapPx; c.width = S.W * px; c.height = S.H * px;
+  const x = c.getContext('2d'), k = px / TP; x.hdScale = k;
+  x.setTransform(k, 0, 0, k, 0, -S.ug.k * px);
+  for (let j = 0; j < S.H; j += 16) for (let i = 0; i < S.W; i += 16) ugPaint(x, i, j + S.ug.k, Math.min(S.W - 1, i + 15), Math.min(S.H - 1, j + 15) + S.ug.k);
+  R.ugBase = c;
+  return c;
+}
+/** A changed tile below ground, painted again. */
+function ugRepaint(i, j) {
+  if (R.ugBase) { const x = R.ugBase.getContext('2d'); ugPaint(x, i - 1, j - 1, i + 1, j + 1); }
+}
+
+/* ------------------------------------------------------------------ the light */
+
+/** The time of day below ground (todNow): none, the lamps on: between the day's art and the night's, by the look. */
+function ugTod() {
+  const L = ugLook(), s = todMix('day', 'night', L.night);
+  s.name = 'night'; s.lights = 1; s.headlights = 0.9; s.pools = 0; s.mul = L.amb; s.add = [0, 0, 0];
+  s.shadow = { dx: 0.03, dy: 0.06, alpha: 0.38, blur: 1.1 };
+  return s;
+}
+/** How much daylight comes down an opening now (0 night to 1 noon), and its colour. */
+function ugDay() {
+  const s = todSky();
+  const m = (s.mul[0] + s.mul[1] + s.mul[2]) / 3, k = clamp((m - 0.2) / 0.75, 0, 1);
+  return { k, c: k > 0.05 ? [1, 0.72 + 0.26 * k, 0.5 + 0.4 * k] : [0.42, 0.52, 0.78] };
+}
+/** How far light from (x, y) reaches each way: a ring of points at the walls or at r. */
+function ugVisible(x, y, r, n, keep) {
+  const k = keep ? Math.round(x * 16) + ',' + Math.round(y * 16) + ',' + Math.round(r * 8) : '';
+  if (keep) { const v = R.ugVis.get(k); if (v) return v; }
+  const W = S.W, out = new Float32Array(n * 2), rock = (a, b) => { const t = (b | 0) * W + (a | 0); return S.cave[t] !== 1 || S.terrain[t] === T_ROCK; };
+  for (let q = 0; q < n; q++) {
+    const a = (q / n) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    let d = 0;
+    while (d < r) { d += 0.16; if (rock(x + dx * d, y + dy * d)) { let lo = d - 0.16, hi = d; for (let s = 0; s < 4; s++) { const m = (lo + hi) / 2; if (rock(x + dx * m, y + dy * m)) hi = m; else lo = m; } d = lo + (dy < 0 ? 0.75 : 0.3); break; } }
+    d = Math.min(d, r);
+    out[q * 2] = x + dx * d; out[q * 2 + 1] = y + dy * d;
+  }
+  if (keep) R.ugVis.set(k, out);
+  return out;
+}
+/** Every light in view: { x, y, r, c, k, s: 1 it stays where it is }. */
+function ugLamps(v0, v1) {
+  const main = ugMain(), lit = (x, y) => { const c = ugCaveAt((y | 0) * S.W + (x | 0)); return c ? ugLookOf(c) : main; };
+  const out = [], see = (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
+  for (const b of S.buildings) {
+    if (b.dead || b.y < S.H || !see(b.x, b.y, 6) || !ugKnownAt(b.x, b.y)) continue;
+    const portal = b.type === 'portal', D = BDEFS[b.type];
+    if (D.barrier) continue;
+    out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
+  }
+  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && see(u.x, u.y, 4) && ugKnownAt(u.x | 0, u.y | 0)) out.push({ x: u.x, y: u.y, r: 1.9, c: lit(u.x, u.y).lamp, k: 0.42 });
+  for (const e of streetLamps(v0, v1)) if (e.j >= S.H) out.push({ x: e.i + 0.5, y: e.j + 0.5, r: 3.6, c: [1, 0.88, 0.68], k: 0.8, s: 1 });
+  const W = S.W;
+  for (let j = Math.max(S.H, Math.floor(v0.y) - 2); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y) + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i <= Math.min(W - 1, Math.ceil(v1.x) + 2); i++) {
+    const t = j * W + i, r = S.res[t];
+    if ((r !== R_CRYSTAL && r !== R_URANIUM) || S.bAt[t] || !ugKnownAt(i, j)) continue;
+    out.push({ x: i + 0.5, y: j + 0.5, r: 1.7, c: r === R_CRYSTAL ? [0.55, 0.85, 1] : [0.6, 1, 0.45], k: lit(i, j).key === 'geode' ? 0.55 : 0.36, s: 1 });
+  }
+  const day = ugDay();
+  for (const T of S.tunnels || []) if (T.nat) { const u = T.p[1], i = u % W, j = (u / W) | 0; if (see(i, j, 7) && ugKnownAt(i, j)) out.push({ x: i + 0.5, y: j + 0.5, r: 4.6, c: day.c, k: 0.35 + 0.75 * day.k, s: 1, day: 1 }); }
+  return out;
+}
+/** Is (i, j) in a cave you know all of (what stands in one shows only then: ugHides)? */
+function ugKnownAt(i, j) { const c = ugCaveAt(j * S.W + i); return !!c && ugView(c) >= 3; }
+/** Grade the ground below: the dim of the cave, and every lamp's light on it as far as the walls let it. */
+function ugLight(ctx, ox, oy, z, v0, v1) {
+  const L = ugLook(), k = Math.min(1, R.dpr * 0.5), B = R.ugLB || (R.ugLB = document.createElement('canvas')), w = Math.ceil(R.w * k), h = Math.ceil(R.h * k);
+  if (B.width !== w || B.height !== h) { B.width = w; B.height = h; }
+  const b = B.getContext('2d'), rgb = (c, m) => `rgb(${c.map((v) => Math.round(clamp(v * m, 0, 1) * 255)).join(',')})`;
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(0, 0, w, h);
+  b.setTransform(k * z, 0, 0, k * z, ox * k, oy * k);
+  const V = ugShapes();
+  if (V.areas) V.areas.forEach((p, n) => { if (n) { b.fillStyle = rgb(V.looks[n].rockAmb, 1); b.fill(p); } });
+  for (const q of V.list) { if (q.x1 < v0.x - 1 || q.x0 > v1.x + 1 || q.y1 < v0.y - 1 || q.y0 > v1.y + 1) continue; b.fillStyle = rgb(q.L.amb, 1); b.fill(q.path, 'evenodd'); }
+  b.globalCompositeOperation = 'screen'; // (lamps over one another brighten toward white evenly, never past it in one colour first)
+  const lamps = ugLamps(v0, v1);
+  for (const l of lamps) {
+    const p = ugVisible(l.x, l.y, l.r, l.s ? 72 : 32, l.s), g = b.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r), c = (m) => `rgba(${l.c.map((v) => Math.round(v * 255)).join(',')},${l.k * m})`;
+    g.addColorStop(0, c(1)); g.addColorStop(0.35, c(0.8)); g.addColorStop(0.7, c(0.32)); g.addColorStop(1, c(0));
+    b.fillStyle = g; b.beginPath(); b.moveTo(p[0], p[1]);
+    for (let q = 2; q < p.length; q += 2) b.lineTo(p[q], p[q + 1]);
+    b.closePath(); b.fill();
+  }
+  // The rock's top keeps its own dim light: lamps reach the floor and the walls' faces, and never lie as shapes on the rock.
+  b.globalCompositeOperation = 'source-over';
+  const all = new Path2D(); all.rect(v0.x - 3, v0.y - 3, v1.x - v0.x + 6, v1.y - v0.y + 6); let any = false;
+  for (const q of V.list) if (q.x1 > v0.x - 3 && q.x0 < v1.x + 3 && q.y1 > v0.y - 3 && q.y0 < v1.y + 3) { all.addPath(q.path); any = true; }
+  b.save(); if (any) { b.clip(all, 'evenodd'); b.translate(0, -L.h); b.clip(all, 'evenodd'); b.translate(0, L.h); } b.fillStyle = rgb(L.rockAmb, 1); b.fillRect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); b.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); ctx.restore();
+}
+
+/* ------------------------------------------------------------------ each frame, below ground */
+
+/** Does the view show nothing past the caves' plan? (Then all of it is drawn over.) */
+function ugInside(ox, oy, z) { return ox <= 0 && ox + S.W * z >= R.w && oy + S.ug.k * z <= 0 && oy + S.ug.rows * z >= R.h; }
+/** Below ground, past the map: the same rock, dark (before the level itself is drawn over it). */
+function ugOffMap(ctx, ox, oy, z) {
+  if (ugInside(ox, oy, z)) return;
+  const L = ugMain(), rk = ugArt(L, 'rock'), many = !!ugShapes().at;
+  ctx.fillStyle = L.off; ctx.fillRect(0, 0, R.w, R.h);
+  if (!rk) return;
+  if (!R.ugPat || R.ugPat.img !== rk.img) R.ugPat = { img: rk.img, pat: ctx.createPattern(rk.img, 'repeat') };
+  const s = (4 * z) / rk.img.width;
+  if (R.ugPat.pat.setTransform) R.ugPat.pat.setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
+  ctx.fillStyle = R.ugPat.pat; ctx.fillRect(0, 0, R.w, R.h); ctx.fillStyle = many ? UG_DEEP : L.deep; ctx.fillRect(0, 0, R.w, R.h);
+}
+/** Below ground, over the rock: past the map's edges it is darker still, with a fine line where the ground you can use ends. */
+function ugMapEdge(ctx, ox, oy, z) {
+  if (ugInside(ox, oy, z)) return;
+  const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z, p = new Path2D();
+  p.rect(-2, -2, R.w + 4, R.h + 4); p.rect(x, y, w, h);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(p, 'evenodd');
+  ctx.strokeStyle = `rgba(${ugLook().ghost},0.25)`; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+}
+/** The ground below: rock and caves, whole or in sharp chunks (drawMapLayer does those), then the openings' foot. */
+function ugOpenings(ctx, ox, oy, z, v0, v1) {
+  for (const T of S.tunnels || []) {
+    if (!T.nat) continue;
+    const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
+    if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
+    const art = ugArt(ugLookOf(ugCaveAt(T.p[1])), R.ug ? 'foot' : 'open');
+    if (art) { const s = (R.ug ? 3.6 : 3.7) * z; ctx.drawImage(art.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
+  }
+}
+/** After the grade: an opening's own light (crystal at its lip; below, the daylight's shaft). */
+function ugOpenLight(ctx, ox, oy, z, v0, v1) {
+  const day = ugDay(), beam = ART['cave-beam'];
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const T of S.tunnels || []) {
+    if (!T.nat) continue;
+    const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
+    if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 6 || y > v1.y + 6) continue;
+    const glow = R.ug ? null : ugArt(ugLookOf(ugCaveAt(T.p[1])), 'open-glow');
+    if (glow) { // (crystal glows a little by day too; stone gives back a faint light by night, so the way in is found)
+      const s = 3.7 * z, night = S.mn && skyMoving() ? skyStateAt(x, y).lights : TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+      ctx.globalAlpha = ugLookOf(ugCaveAt(T.p[1])).key === 'geode' ? 0.25 + 0.75 * night : 0.55 * night; ctx.drawImage(glow.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
+    if (R.ug && beam && day.k > 0.03) { ctx.globalAlpha = 0.5 * day.k; const s = 2.5 * z; ctx.drawImage(beam.img, ox + x * z - s / 2, oy + y * z - s * 1.72, s, s * 2); }
+  }
+  ctx.restore();
+}
+/** Through the rock: what stands above, in outline, and your tunnels, lit. */
+function ugThrough(ctx, ox, oy, z, v0, v1) {
+  const L = ugLook(), k = S.ug.k, W = S.W;
+  ctx.save();
+  // (only over solid rock: nothing over a cave's floor)
+  const V = ugShapes(), rock = new Path2D(); rock.rect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); for (const q of V.list) rock.addPath(q.path);
+  ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(rock, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy);
+  ctx.strokeStyle = `rgba(${L.ghost},0.34)`; ctx.fillStyle = `rgba(${L.ghost},0.05)`; ctx.lineWidth = Math.max(1, z * 0.03);
+  for (const b of S.buildings) {
+    if (b.dead || b.y >= S.H || BDEFS[b.type].barrier || BDEFS[b.type].wild) continue;
+    const y = b.y + k, F = BDEFS[b.type].foot || (b.type === 'lander' ? 1 : 1);
+    if (b.x + F < v0.x || b.x > v1.x + 1 || y + F < v0.y || y > v1.y + 1) continue;
+    ctx.beginPath(); ctx.roundRect(ox + (b.x + 0.12) * z, oy + (y + 0.12) * z, (F - 0.24) * z, (F - 0.24) * z, z * 0.12); ctx.fill(); ctx.stroke();
+  }
+  ctx.beginPath();
+  for (let j = Math.max(S.ug.k, Math.floor(v0.y)); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y)); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(W - 1, Math.ceil(v1.x)); i++) {
+    const t = (j - k) * W + i; if (!S.road[t]) continue;
+    for (const [d, a, b] of [[1, 1, 0], [W, 0, 1]]) if (S.road[t + d] && (a === 0 || i < W - 1)) { ctx.moveTo(ox + (i + 0.5) * z, oy + (j + 0.5) * z); ctx.lineTo(ox + (i + 0.5 + a) * z, oy + (j + 0.5 + b) * z); }
+  }
+  ctx.strokeStyle = `rgba(${L.ghost},0.16)`; ctx.lineWidth = Math.max(1, z * 0.06); ctx.stroke();
+  // the tunnels: a bore in the rock, its lamps, road or track on its floor
+  for (const T of S.tunnels || []) {
+    if (T.nat || (T.o !== ME && !UI.watch)) continue;
+    const n = T.op ? T.p.length : Math.min(T.d, T.p.length), P = [];
+    for (let q = 0; q < n; q++) { const t = T.p[q], j = (t / W) | 0; P.push([ox + ((t % W) + 0.5) * z, oy + ((j < S.H ? j + k : j) + 0.5) * z]); }
+    if (P.length < 2) continue;
+    const line = (c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * z; ctx.beginPath(); P.forEach(([x, y], q) => (q ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    line('rgba(0,0,0,0.75)', 0.86); line('#8a5f36', 0.74); line('#cbbfae', 0.62); line('#85817a', 0.5);
+    if (T.rd > 0) { line('#4c5058', 0.38); ctx.setLineDash([z * 0.2, z * 0.18]); ctx.lineCap = 'butt'; line('#ffd36b', 0.03); ctx.setLineDash([]); }
+    ctx.fillStyle = '#ffc06a'; for (let q = 1; q < P.length - 1; q += 2) for (const s of [-1, 1]) { const [ax, ay] = P[q], [bx, by] = P[q + 1], l = Math.hypot(bx - ax, by - ay) || 1; ctx.beginPath(); ctx.arc(ax - ((by - ay) / l) * s * z * 0.31, ay + ((bx - ax) / l) * s * z * 0.31, Math.max(1.2, z * 0.045), 0, 7); ctx.fill(); }
+    for (const [x, y, col, big] of tunTraffic(T)) { const r = Math.max(2.5, z * (big ? 0.15 : 0.11)); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r + 1.5, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r, 0, 7); ctx.fill(); }
+    const e = T.p[0], ex = e % W, ey = ((e / W) | 0) + ((e / W) | 0 < S.H ? k : 0);
+    if (((e / W) | 0) < S.H) { ctx.strokeStyle = '#ffc06a'; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.beginPath(); ctx.roundRect(ox + (ex + 0.1) * z, oy + (ey + 0.1) * z, z * 0.8, z * 0.8, z * 0.12); ctx.fillStyle = 'rgba(20,14,8,0.8)'; ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffc06a'; ctx.beginPath(); ctx.moveTo(ox + (ex + 0.5) * z, oy + (ey + 0.28) * z); ctx.lineTo(ox + (ex + 0.72) * z, oy + (ey + 0.62) * z); ctx.lineTo(ox + (ex + 0.28) * z, oy + (ey + 0.62) * z); ctx.closePath(); ctx.fill(); }
+  }
+  ctx.restore();
+}
+/** On the surface (or below, in the rock): the rough patch of each cave a Survey has found, not its true shape. */
+function ugPatches(ctx, ox, oy, z, v0, v1) {
+  for (const c of S.ug.c) {
+    if (ugView(c) !== 1) continue;
+    const p = ugPatch(c), py = p.y + (R.ug ? S.ug.k : 0);
+    if (p.x + p.r < v0.x || p.x - p.r > v1.x || py + p.r < v0.y || py - p.r > v1.y) continue;
+    const pts = [];
+    for (let q = 0; q < 48; q++) { const a = (q / 48) * Math.PI * 2, r = p.r * (0.93 + 0.07 * Math.sin(3 * a + c.id) + 0.05 * Math.sin(5 * a + 2 * c.id)); pts.push([ox + (p.x + Math.cos(a) * r) * z, oy + (py + Math.sin(a) * r) * z]); }
+    const path = ugPathOf([pts]);
+    ctx.save();
+    if (R.ug) { const rock = new Path2D(); rock.rect(v0.x - 2, v0.y - 2, v1.x - v0.x + 4, v1.y - v0.y + 4); for (const q of ugShapes().list) rock.addPath(q.path); ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(rock, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy); } // (not over a cave you know)
+    ctx.fillStyle = 'rgba(20,12,4,0.3)'; ctx.fill(path);
+    ctx.save(); ctx.clip(path); ctx.strokeStyle = 'rgba(255,200,110,0.34)'; ctx.lineWidth = Math.max(1, z * 0.035); ctx.beginPath();
+    const s = z * 0.5, X0 = ox + (p.x - p.r * 1.1) * z, X1 = ox + (p.x + p.r * 1.1) * z, Y0 = oy + (py - p.r * 1.1) * z, Y1 = oy + (py + p.r * 1.1) * z;
+    for (let q = X0 - (Y1 - Y0); q < X1; q += s) { ctx.moveTo(q, Y1); ctx.lineTo(q + (Y1 - Y0), Y0); }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(10,6,2,0.6)'; ctx.lineWidth = Math.max(3, z * 0.12); ctx.stroke(path);
+    ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.setLineDash([z * 0.3, z * 0.2]); ctx.stroke(path); ctx.setLineDash([]);
+    if (z >= 16) {
+      const f = clamp(z * 0.34, 11, 17), txt = 'HOLLOW GROUND'; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(txt).width + f * 1.4, cx = ox + p.x * z, cy = oy + py * z;
+      ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
+    }
+    ctx.restore();
+  }
+}
+
+/** Planning a Bore on the surface: the caves you know, each its floor's shape, under the faded ground (tunUnderView). */
+function ugUnderSurface(ctx, ox, oy, z, v0, v1) {
+  const k = S.ug.k;
+  ctx.save(); ctx.translate(ox, oy - k * z); ctx.scale(z, z);
+  for (const q of ugShapes().list) {
+    if (q.x1 < v0.x || q.x0 > v1.x || q.y1 - k < v0.y || q.y0 - k > v1.y) continue;
+    ctx.fillStyle = 'rgba(8,8,10,0.72)'; ctx.fill(q.path, 'evenodd');
+    ctx.strokeStyle = 'rgba(255,202,122,0.95)'; ctx.lineWidth = Math.max(0.06, 1.6 / z); ctx.stroke(q.path);
+  }
+  ctx.restore();
+}
+/** Clip ctx to the floors of the caves you know (a colony's land and border show on them, not in the rock). */
+function ugClipFloor(ctx, ox, oy, z) {
+  const p = new Path2D(); for (const q of ugShapes().list) p.addPath(q.path);
+  ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(p, 'evenodd'); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy);
+}
+
+/* ------------------------------------------------------------------ the minimap below ground */
+
+function ugMinimap(ctx, sx, sy) {
+  const L = ugMain(), k = S.ug.k, W = S.W;
+  ctx.fillStyle = L.off; ctx.fillRect(0, 0, MM.w, MM.h);
+  ctx.globalAlpha = 0.2; if (MM.base) ctx.drawImage(MM.base, 0, 0, MM.w, MM.h); ctx.globalAlpha = 1;
+  ctx.save(); ctx.scale(sx, sy); ctx.translate(0, -k);
+  for (const q of ugShapes().list) { ctx.fillStyle = `rgb(${q.L.face[1].join(',')})`; ctx.fill(q.path, 'evenodd'); ctx.strokeStyle = q.L.rim; ctx.lineWidth = 0.35; ctx.stroke(q.path); }
+  for (const c of S.ug.c) if (ugView(c) === 1) { const p = ugPatch(c); ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = 0.5; ctx.setLineDash([1.2, 0.8]); ctx.beginPath(); ctx.arc(p.x, p.y + k, p.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  for (const T of S.tunnels || []) if (!T.nat && (T.o === ME || UI.watch)) { ctx.strokeStyle = '#ffb35c'; ctx.lineWidth = 0.7; ctx.beginPath(); T.p.forEach((t, q) => { const j = (t / W) | 0, y = (j < S.H ? j + k : j) + 0.5; if (q) ctx.lineTo((t % W) + 0.5, y); else ctx.moveTo((t % W) + 0.5, y); }); ctx.stroke(); }
+  for (const q of ugShapes().list) if (q.know >= 3) for (const t of q.floor) if (S.res[t]) { const c = MM_COLORS[S.res[t]]; if (c) { ctx.fillStyle = `rgb(${c.join(',')})`; ctx.fillRect((t % W) + 0.1, ((t / W) | 0) + 0.1, 0.8, 0.8); } }
+  for (const b of S.buildings) if (!b.dead && b.y >= S.H && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x - 0.4, b.y - 0.4, 1.8, 1.8); ctx.fillStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.fillRect(b.x - 0.15, b.y - 0.15, 1.3, 1.3); }
+  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && isArmy(u) && ugKnownAt(u.x | 0, u.y | 0)) { ctx.fillStyle = MM_WARBOT[u.owner] || '#fff'; ctx.fillRect(u.x - 0.6, u.y - 0.6, 1.2, 1.2); }
+  ctx.restore();
+  if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy);
+  if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCoopMini(ctx, sx, sy); ctx.restore(); }
+}

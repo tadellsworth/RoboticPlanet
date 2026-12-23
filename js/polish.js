@@ -48,7 +48,7 @@ function reachHover() {
     const d = dist2(u.x, u.y, w.x, w.y);
     if (d < bd) { bd = d; best = u.id; }
   }
-  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, S.H - 1))]); if (b && !b.dead && b.built && armedBuilding(b)) best = b.id; }
+  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, mapRows() - 1))]); if (b && !b.dead && b.built && armedBuilding(b)) best = b.id; }
   return (POL.hover = best);
 }
 

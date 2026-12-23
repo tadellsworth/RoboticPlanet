@@ -135,7 +135,7 @@ function haulWhy(g, cons, have, who) {
 function insLeft(b) {
   const def = BDEFS[b.type], r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type), guns = insGuns();
   const out = { all: 0, own: 0, safe: 0, ripe: 0 };
-  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) {
+  for (let j = Math.max(0, b.y - r); j <= Math.min(mapRows() - 1, b.y + r); j++) {
     for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
       const t = j * S.W + i;
       if (!types.includes(S.res[t]) || !S.amt[t] || S.zone[t] !== zone || dist2(i, j, b.x, b.y) > r2) continue;

@@ -79,8 +79,8 @@ function mnStart() {
   // (A start picked on Ithaca I: the last base to see the night has it at the usual hour and the others before, so nobody lands in the dark.)
   if (S.settings.landing) S.mn.o += Math.max(...at.map((r) => r - S.mn.o + (r < S.mn.c ? TOD_LEN : 0)));
 }
-/** Seconds the line needs from the map's east edge to (x, y). */
-function mnRaw(x, y) { const v = (y / S.H) * 2 - 1; return (S.W - x + MOVING_NIGHT.bow * S.H * v * v) * S.mn.p; }
+/** Seconds the line needs from the map's east edge to (x, y). (A cave keeps the hour of the ground above it: ugFlat.) */
+function mnRaw(x, y) { const v = (ugFlat(y) / S.H) * 2 - 1; return (S.W - x + MOVING_NIGHT.bow * S.H * v * v) * S.mn.p; }
 /** How far behind the game's clock (x, y) is, in seconds (localT). Less than 0: ahead of it, out east of the first base. */
 function mnDelay(x, y) { const r = mnRaw(x, y); return r - S.mn.o + (r < S.mn.c ? TOD_LEN : 0); }
 /** Seconds into its own day at (x, y). */
@@ -161,8 +161,8 @@ function mnLit(x, y) {
 }
 /** Does building b light the ground round it at night? Any colony's own, built and with its power on; no Wall, Gate or bridge. */
 function mnLamp(b) { const def = BDEFS[b.type]; return b.built && b.owner >= 0 && !def.wild && !def.barrier && !def.viaduct && b.type !== 'bridge' && !b.cut && !murmurCutOn(b); }
-/** Is (x, y) dark ground, out of every lamp's light, with Moving night? */
-function mnUnlit(x, y) { const c = mnClock(x, y); return c >= NIGHT_FROM && c < NIGHT_TO && !mnLit(x, y); }
+/** Is (x, y) dark ground, out of every lamp's light, with Moving night? (Never in a cave: guns reach there as they always do.) */
+function mnUnlit(x, y) { if (ugRow(y)) return false; const c = mnClock(x, y); return c >= NIGHT_FROM && c < NIGHT_TO && !mnLit(x, y); }
 /** A gun with reach r, sqrt(d2) tiles from (x, y): is that too far to see in the dark? (Moving night only: S.mn.) */
 function darkMiss(x, y, d2, r) { return r > 2 && d2 > sq(r - MOVING_NIGHT.gun) && mnUnlit(x, y); }
 /** Gun building b's reach r as routes and plans reckon it: a tile less where nearly all the ground at its edge is unlit dark. */
@@ -233,7 +233,7 @@ function stormKind(t, r) {
   let all = 0;
   for (let k = 0; k < 24; k++) {
     const a = k * 2.4, q = r * 0.85 * Math.sqrt((k + 0.5) / 24), x = Math.round(i + dcos(a) * q), y = Math.round(j + dsin(a) * q);
-    if (!inMap(x, y)) continue;
+    if (!inMap(x, y) || ugRow(y)) continue;
     const v = tIdx(x, y), what = S.terrain[v] === T_WATER ? (S.lava && S.lava[v] ? '' : 'sea') : LSTORM.lands[t2BaseBiome(v)] || '';
     all++; n[what] = (n[what] || 0) + 1;
   }
@@ -287,7 +287,7 @@ function stormPlace(rng) {
     if (!kind || L.list.some((e) => dist(e.x, e.y, x, y) < e.r + r + 12)) continue;
     const vx = dcos(a) * v, vy = dsin(a) * v;
     // (Where biomes meet, on Ithaca I or a planet of two, it stays on its own ground as it drifts.)
-    if ((S.region || S.settings.biome2) && [0.5, 1].some((q) => { const i = Math.floor(x + vx * dur * q), j = Math.floor(y + vy * dur * q); return !inMap(i, j) || stormKind(tIdx(i, j), r) !== kind; })) continue;
+    if ((S.region || S.settings.biome2) && [0.5, 1].some((q) => { const i = Math.floor(x + vx * dur * q), j = Math.floor(y + vy * dur * q); return !inMap(i, j) || ugRow(j) || stormKind(tIdx(i, j), r) !== kind; })) continue;
     const over = (pad) => (kind === 'sea' ? [] : bases.filter((b) => { for (let q = 0; q <= 8; q++) if (dist2(x + (vx * dur * q) / 8, y + (vy * dur * q) / 8, b.x, b.y) <= sq(r + pad)) return true; return false; }));
     const hit = over(0);
     if (over(2).some((b) => (L.cov[b.p] || 0) > least || L.last.includes(b.p))) continue;

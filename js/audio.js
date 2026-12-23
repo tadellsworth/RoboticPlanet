@@ -244,7 +244,7 @@ function _noise(dur, vol, o) {
   src.stop(t0 + dur + 0.05);
 }
 
-const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
+const SFX_GAP = { survey: 0.8, breakin: 2, rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
   touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, xinghorn: 2.5, brakes: 1, airhiss: 1, couple: 0.6, clack: 0.05, streamchime: 1.2, streamxing: 2.5, regen: 1, streamsigh: 1, whoosh: 1.2, sclack: 0.04, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
   launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
@@ -267,6 +267,7 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
  * whistle is heard only near by, a missile's roar further.)
  */
 const BLAST_SIZE = {
+  survey: 0.8, breakin: 1.6, // (a Tunneler's Survey on screen; its bore breaking into a cave, near by)
   rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
   capture: 3, alert: 3, // (news, not noises: heard wherever you look)
   flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
@@ -285,6 +286,8 @@ const BLAST_SIZE = {
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
 };
 
+/** Is (x, y) in a cave you don't know, so nothing of it is heard? */
+function caveMute(x, y) { return !!(S && S.ug) && y >= S.H && !ugKnownAt(x | 0, y | 0); }
 /** How far past the edge of the screen a sound of this size carries, in tiles: 5 for a small one, 9 for a gun, 32 for a volcano. */
 function soundReach(size) { return size < 1 ? 5 : 9 * Math.pow(size, 1.25); }
 
@@ -297,6 +300,7 @@ function soundReach(size) { return size < 1 ? 5 : 9 * Math.pow(size, 1.25); }
  */
 function blastWhere(wx, wy, size) {
   if (typeof R === 'undefined' || !R.w || typeof worldToScreen !== 'function') return { far: 0.3, pan: 0, vol: 1 };
+  if (caveMute(wx, wy)) return null;
   const p = worldToScreen(wx, wy), zl = zoomLoud(), near = 0.6 + 0.4 * zl;
   const ex = Math.max(0, -p.x, p.x - R.w), ey = Math.max(0, -p.y, p.y - R.h);
   if (!ex && !ey) return { far: 0.08 + 0.55 * (1 - zl), pan: Math.max(-0.75, Math.min(0.75, (p.x / R.w) * 2 - 1)), vol: near };
@@ -658,6 +662,14 @@ function sfx(name, dest, y, dur) {
     // A Mortar Pit firing: a deep hollow thump.
     case 'thump': _tone(90, 0.22, 'sine', 0.14, 45, 0, D); _noise(0.12, 0.05, { freq: 500, to: 120, dest: D }); break;
     // The ground shaking (a volcano rumbling, an earthquake): a long, deep, swelling rumble with a sub under it.
+    // A Tunneler's Survey: a weight dropped on the ground, and the hollow answering from below.
+    case 'survey': _tone(95, 0.22, 'sine', 0.16, 42, 0, D); _noise(0.1, 0.08, { type: 'lowpass', freq: 600, to: 140, attack: 0.002, dest: D }); _tone(410, 0.7, 'sine', 0.02, 370, 0.42, D); _tone(410, 0.6, 'sine', 0.008, 370, 0.9, D); break;
+    // A bore breaking through into a cave: the last of the rock falling away, and the long breath of a big dark room.
+    case 'breakin':
+      _noise(0.5, 0.2, { type: 'lowpass', freq: 900, to: 140, attack: 0.004, dest: D }); _tone(70, 0.5, 'sine', 0.16, 34, 0, D);
+      for (let k = 0; k < 9; k++) _noise(0.05 + Math.random() * 0.06, 0.05, { type: 'bandpass', freq: 500 + Math.random() * 900, q: 1.4, attack: 0.002, delay: 0.25 + Math.random() * 1.1, dest: D });
+      _noise(3.4, 0.06, { type: 'bandpass', freq: 420, to: 150, q: 0.9, attack: 0.9, delay: 0.5, dest: D });
+      break;
     case 'rumble':
       _noise(3.2, 0.26, { freq: 160, to: 60, attack: 0.9, dest: D });
       _noise(2.4, 0.12, { type: 'bandpass', freq: 320, to: 120, q: 0.8, attack: 0.6, delay: 0.3, dest: D });
@@ -1367,7 +1379,7 @@ function duckMusic(to, secs) {
 
 /** Where on screen (wx, wy) is: a panner and gain for it, or null if it's off screen. */
 function mapVoice(wx, wy, vol) {
-  if (typeof R === 'undefined' || !R.w) return null;
+  if (typeof R === 'undefined' || !R.w || caveMute(wx, wy)) return null;
   const p = worldToScreen(wx, wy);
   if (p.x < -40 || p.y < -40 || p.x > R.w + 40 || p.y > R.h + 40) return null;
   const ac = AUDIO.ctx, g = ac.createGain();
@@ -1678,7 +1690,7 @@ function audioTick(dt) {
   // wild it is: the share of its land that isn't built on, paved or laid with track (with a third of it built up,
   // it's all town). See natureBeds.
   let tiles = 0, sea = 0, lava = 0, land = 0, urban = 0, shore = 0;
-  const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
+  const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y));
   // (On Argos the pools are frozen: no water to hear. In the Cinderlands the lakes are lava, as they look.)
   const bm = viewBiome(), frozen = bm === 'lunar', molten = bm === 'volcanic';
   const isLava = (u) => (S.region ? lavaWater(u) : molten) || !!(S.lava && S.lava[u]);
@@ -1701,7 +1713,7 @@ function audioTick(dt) {
   // How near a Murmur nest the view is (none live on Argos), and the volcano (see natureBeds).
   const cx = (v0.x + v1.x) / 2, cy = (v0.y + v1.y) / 2, span = Math.max(8, Math.abs(v1.x - v0.x) / 2);
   let nest = 0;
-  if (typeof murmurGround !== 'function' || murmurGround(viewBiome())) for (const b of S.buildings) if (!b.dead && (isNestB(b) || b.type === 'burrow')) nest = Math.max(nest, (isNestB(b) ? 1 : 0.7) * (1 - Math.hypot(b.x - cx, b.y - cy) / (span + 18)));
+  if (typeof murmurGround !== 'function' || murmurGround(viewBiome())) for (const b of S.buildings) if (!b.dead && (isNestB(b) || b.type === 'burrow') && !caveMute(b.x, b.y)) nest = Math.max(nest, (isNestB(b) ? 1 : 0.7) * (1 - Math.hypot(b.x - cx, b.y - cy) / (span + 18)));
   WORLD.nest = nest;
   // (the Hollow: how near the Deep's mound in the middle the view is; the murmur there never stops, louder toward it)
   let deep = 0;
@@ -1709,7 +1721,7 @@ function audioTick(dt) {
   WORLD.deep = deep;
   // ...and how much of the Murmur's tunnel network is on screen (every other tile counted): heard at night (natureBeds).
   let tun = 0;
-  if (S.tun) for (let j = j0; j <= j1; j += 2) for (let i = i0; i <= i1; i += 2) if (S.tun[j * S.W + i]) tun++;
+  if (S.tun) for (let j = j0; j <= j1; j += 2) for (let i = i0; i <= i1; i += 2) if (S.tun[j * S.W + i] && !caveMute(i, j)) tun++;
   WORLD.tun = Math.min(1, tun / 12);
   const V = S.volcano;
   WORLD.volc = V ? Math.max(0, Math.min(1, 1 - (Math.hypot(V.x - cx, V.y - cy) - (V.r || 0)) / (span + 20))) : 0;
@@ -1801,10 +1813,11 @@ function updateBeds(live, dt) {
   if (live && WORLD.moving) { B.o1.frequency.setTargetAtTime(52 * (1 + 0.03 * Math.sin(t * 0.17)), t, 1.5); B.o2.frequency.setTargetAtTime(78.5 * (1 + 0.025 * Math.sin(t * 0.11 + 2)), t, 1.5); }
   B.g3.gain.setTargetAtTime(Math.min(1, (WORLD.trucks || 0) * 0.5), t, 0.4);
   B.lp.frequency.setTargetAtTime(160 + Math.min(240, (WORLD.moving || 0) * 6 + (WORLD.jam || 0) * 10), t, 0.5);
-  const b = typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
+  const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
+  const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns)
-  const wx = live ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], cave: [130, 0.45, 0.005] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns)
+  const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {
     // A new gust every few seconds: the wind swells, drops and changes pitch (higher in a sandstorm, blizzard or gale).
@@ -1819,6 +1832,7 @@ function updateBeds(live, dt) {
   WORLD.wild = (WORLD.wild || 0) + ((live ? WORLD.wildT || 0 : 0) - (WORLD.wild || 0)) * Math.min(1, dt * 0.8);
   natureBeds(live, dt, zl, b, sway, wx);
   nightSounds(live, dt, b, wx, zl);
+  if (live && below) caveSounds(dt, zl);
   if (live && BIOME_CALLS[b]) {
     B.chirp -= dt;
     if (B.chirp <= 0) {
@@ -2104,6 +2118,30 @@ function natureBeds(live, dt, zl, b, sway, wx) {
     M.murmur -= dt;
     if (M.murmur <= 0) { M.murmur = ((25 + Math.random() * 40) / (0.3 + near)) * (up ? 0.35 : lair || night > 0.5 ? 0.6 : 1) * (lair ? 0.5 : 1); groundMurmur(near * zq); }
   }
+}
+
+/**
+ * The view is in a cave: every few seconds something small in the big dark, with its echo. Water dripping into still pools
+ * (limestone), sand trickling down from the beds (sandstone), crystal ringing under its breath (geode), and in all of them
+ * now and then a stone settling. In a cave you know nothing of, or out in solid rock, only the air.
+ */
+const CAVE_AIR = { t: 2 };
+function caveSounds(dt, zl) {
+  CAVE_AIR.t -= dt;
+  if (CAVE_AIR.t > 0 || !natureReady()) return;
+  if (!S.ug.c.some((c) => ugView(c) >= 3 && dist2(c.x, c.y + S.ug.k, R.cam.x, R.cam.y) < sq(c.r + 8))) { CAVE_AIR.t = 1.5; return; }
+  const look = ugLook().key, v = 0.5 + 0.5 * zl, n = Math.random(), D = () => aroundVoice(0.8, v, AUDIO.natureBus);
+  CAVE_AIR.t = (look === 'limestone' ? 1.2 : 2.5) + Math.random() * (look === 'limestone' ? 3.5 : 6);
+  if (n < 0.14) { // (a stone settling, far off)
+    const d = D();
+    for (let k = 0; k < 3; k++) _noise(0.09, 0.03 / (k + 1), { type: 'lowpass', freq: 700 - 120 * k, to: 160, attack: 0.002, delay: k * (0.13 + Math.random() * 0.1), dest: d });
+    return;
+  }
+  if (look === 'limestone') { // (a drop falls, the pool answers, the walls repeat it)
+    const d = D(), f = 900 + Math.random() * 900;
+    for (let k = 0; k < 4; k++) _tone(f * (1 + 0.01 * k), 0.09, 'sine', 0.035 * Math.pow(0.42, k), f * 1.7, k * 0.21, d);
+  } else if (look === 'sandstone') _noise(1.4 + Math.random(), 0.012, { type: 'bandpass', freq: 3600, to: 1900, q: 0.9, attack: 0.25, dest: D() });
+  else { const d = D(), f = 620 * [1, 1.125, 1.335, 1.5, 1.78][Math.floor(Math.random() * 5)]; _tone(f, 3.2, 'sine', 0.011, null, 0, d); _tone(f * 2.005, 2.4, 'sine', 0.006, null, 0.05, d); }
 }
 
 /** Thunder: a crack, then a long roll, from somewhere off to one side. */
@@ -2464,7 +2502,7 @@ function murmurVoices(dt, live) {
     const bit = !fresh && cd > (r.cd ?? cd) + 0.2, spat = !fresh && sp > (r.sp || 0) + 0.01, moved = Math.hypot(u.x - (r.x ?? u.x), u.y - (r.y ?? u.y)) > 0.02;
     const was = r.pose;
     Object.assign(r, { u, x: u.x, y: u.y, cd, sp, pose, on, e });
-    if (!ok) continue;
+    if (!ok || caveMute(u.x, u.y)) continue;
     // (the Harrow: until it has come into view, heard breathing from just out of sight)
     if (u.type === 'harrow') { if (e <= 0) r.saw = 1; else if (!r.saw && e < Math.max(R.w, R.h) * 0.6 && (!harrowOff || e < harrowOff.e)) harrowOff = { u, e, p }; continue; }
     if (!on) continue;

@@ -151,7 +151,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, a cave found, bored into and mined (*Hollow Ground*), their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
   Territories game that teaches the masts, supply lines (the rival starts with a chain of three to cut), the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
@@ -167,7 +167,7 @@ how goods move.
   mission before then loads at the matching level, `lv5`), and the list marks the first unfinished one **Next up**. A mission is plain data: `chapter`, `brief`, `intro`
   lines for the briefing card, the planet (`seed`, `size`, `rough`, `biome`, `shape`, `players`), the rival (`rival`
   level per difficulty, `style`, `rivalBonus`, `passive`), `limit` (minutes per difficulty), switches for what
-  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`), `pressOn` (the rival's trade convoys keep to
+  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`), `pressOn` (the rival's trade convoys keep to
   schedule whatever comes: Convoy's), `layout(m, W)` to edit the generated map
   (`placeField`, `placeFertile`, `mapTiles`, `mirrored`), `setup(S, diff)` and up to four `goals`. Built-in goal kinds
   count buildings, goods made, bots made or owned, road tiles, one-way tiles, lights, land, Outposts and the capture;
@@ -1309,6 +1309,35 @@ does where nothing grows (Oil Pumps for its Fuel in place of Bio Farms, the Refi
 (the usual `P.short` rule: short of stalks, Outposts toward them) to the Fiber it has none of; one that starts outside builds as on any surface map and expands toward the Ore and Crystal it lacks. The map picker's card
 is a schematic from the flags; the Custom Game, the Observer and a multiplayer lobby list it like any map. Measured (rival vs rival, Normal, Balanced both, 2 players, Medium seeds 11 to 18 and Large seeds 21 to 24, 45-minute cap): all 12 decided, 6 won by the colony that started inside and 6 by the one outside (Medium 3 against 5, Large 3 against 1), games 6 to 23 minutes (14.6 on average at Medium, 11.8 at Large); three- and four-player games (Small and Medium) all ended in 10 to 22 minutes; with the Murmur Active two Small/Medium games ended in 7 and 8 minutes. The first stock tried (150 Fiber inside, 90 Ore outside) gave 6 inside wins in 8; the numbers above came out of three sweeps of the same seeds. Without a fight, a rival outside runs its Ore stock down by minute 18 and has Outposts and Mines in the caves from minute 12; one inside runs out of Fiber by minute 12 to 15 and has Outposts on the surface by minute 9 to 12, but stays Fiber-bound (a long haul home).
 
+**Caves under the map** (Dec 2026, the owner's idea; `UG` in `js/defs.js`; the rules in `js/caves.js`, the looks and the view in `js/caves-ui.js`;
+How to play and the mission *Hollow Ground*). Under most planets lie caves, mined and built in as on the surface.
+- **Where.** `newGame({ caves: true })`, on by default in Custom Game (Advanced → Rules), Multiplayer and Observer (`UI.menu.caves`); offered on every map with
+  ground to dig in (`ugOffered`; `ugWhyNot` says why not: The Ring, the maps in space, the Hollow and Hollowgate). Never in Horde, the co-op scenarios, Contingency's battles, the Daily
+  and Weekly Planets (their setups don't ask for them, so no planet with times on it changes) or a hand-laid map. Only a game asked for with them has them, so older saves, replays and links play as before.
+- **The grid.** No second map: the grid grows by rows below the surface's own, `UG.gap` (40) of solid rock and then the caves' plan, as tall as the surface, where a
+  cave tile lies `S.ug.k` rows under the surface tile it is right below (`ugFold`, `ugFlat` give that back). So everything that walks, mines, builds, paves or fights works
+  there as it is, nothing but a tunnel joins the two, and at least 48 tiles lie between any tile of the one and any of the other: beyond every range. **`S.H` stays the surface's height**
+  and `mapRows()` counts all rows. What picks the nearest of several measures by `ugD`; what works over the whole map (weather, territories, land shares, wildlife) keeps to the surface.
+- **Made** by `ugMake`, after the map and from its own dice, so the surface is tile for tile what it is without them: `UG.share` caves a colony by Size (2, 2, 3, 3, 5, 6; twice that alone in a Colony game;
+  `UG.most` 16 in all), the same for every colony by the map's symmetry, the first within `UG.near` (24) tiles of the Command Base, in groups `UG.apart` (4 to 9) tiles from edge to edge, so one can be dug from
+  another. In each: Ore and Crystal `UG.rich` (2.5) times a field's, some Stone, Uranium in a Nuclear race, and with the Murmur on a nest in half of them (`UG.nest`), never in the one nearest home.
+- **Openings and knowing.** A natural opening (a tunnel of no one's, `nat: 1`, with no portals) is there on one cave a colony on Huge maps and up, below that in a third of the games; everyone sees it and may walk down.
+  The rest are sealed. `kn[p]` is what each colony knows of a cave: 1 a rough patch (**Survey**, V on the Tunneler: `UG.survey` 15 s, hollow ground within `UG.reach` 15 tiles, off by up to `UG.fuzz` 2), 2 its outline
+  (drilled within `UG.hear` 4 tiles, or its natural opening), 3 all of it: it broke in, has a robot inside, heard the drilling and then the way opened, or a robot or building of its own within `UG.see` 14 tiles
+  of an end saw traffic go in or out (`ugLearn`, `ugSees`). Below 3 what stands in it is hidden (`ugHides`), from a person and a rival alike.
+- **In and out.** A Bore whose last tile is in the patch goes for the nearest open floor by itself (`ugBoreFace`, `ugBrokeIn`); one can also start in a cave, for the surface or the next cave. A tunnel with an end in a cave
+  (`tunCave`) lets **anyone** through. A portal shot down seals that end. Road inside as in any tunnel; Lay road on a building down there plans its whole way home (`tunRoadWay`, in `roadSearch`); track, Rail Stations and trains work too, but no track
+  runs down a natural opening. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout.
+- **Rivals** dig, survey and settle none. One that knows of a foe's cave raids it where no gun reaches (`aiCaveSpots`), or, where guns cover all of it, sends a band big enough to beat them (`aiCaveForce`): half its army
+  at most, and not while the foe's army is more than a quarter bigger than its own.
+  Either at most once in `UG.raid` 240 s.
+- **Warnings** (`ugWarn`, at most one in `UG.warn` 60 s a cave, with Go): armed foes in a cave where you have a building, or by its way in (`UG.gate` 7 tiles) with no gun and nothing armed of yours there.
+- **The view.** U or SURFACE | CAVES by the minimap (`ugFlip`; `R.ug`): camera, minimap, clicks and planning go to the level under the same spot; the other level shows as faint outlines. Three looks by the biome above the middle of
+  each cave (`UG_BIOMES`, the one table; ART_GUIDE.md), drawing only: in no save, hash or order. Their own sounds (`caveSounds`, `caveMute` in `js/audio.js`): drips and echoes, no wind; nothing is heard out of a cave you don't know.
+- **Saves and hashes:** `S.ug` and the longer layers go in both, checked by `ugCheckSave`; a save holds the rows below as runs (`o.ugl`: `ugPack`, `ugUnpack`), as they are nearly all rock, so it is some 5% bigger, not twice the size. A game without caves hashes as before.
+- **Tests:** `node tools/caves-test.js` (the rules, a train, a Troop Carrier, the mission, saves), `node tools/caves-rivals-test.js` (who learns of a cave, raids, warnings), `node tools/caves-saves-test.js` (a save on every map type and with every victory), `node tools/caves-lockstep-test.js [minutes]` (two devices, one
+  reloading, and a replay), `node tools/caves-e2e.js [OUTDIR]` (the screen: the switch, Survey, Bore, planning from below, Observer, replays).
+
 **Challenge modifiers** (the setup's Challenge section, and the host's settings in multiplayer): switches mixed freely
 (`MODS`, `MOD_ORDER` in `js/defs.js`), remembered on the device with the other settings (`botfall.settings`, `mods`) and
 kept in the game's settings (`S.settings.mods`, cleaned by `modList`; newGame leaves out Rival head start in Colony), so
@@ -2021,7 +2050,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Warlord bench keeps it off for the turtler.
   - Saves: `checkSave` checks `S.tunnels`, `S.tunN`, `S.drills`, the robots' `tn*` and the tasks `bore` and `tunlay`, the
     portals' `tun` and `end`; `hashState` hashes them. Art (ART_GUIDE, the Tunneler): `renderer/tools/render_tunneler.sh`
-    then `install_tunneler.py`. Mission: Ground War's last goal. Tests: `node tools/tunneler-test.js` (the rules),
+    then `install_tunneler.py`. Missions: Ground War's last goal, and *Hollow Ground* for Survey and caves (Caves under the map). Tests: `node tools/tunneler-test.js` (the rules),
     `node tools/tunneler-breakthrough-test.js` (breaking through on enemy land under a Mortar Pit, orders after it, Lay
     road and rail and what goes through),
     `node tools/tunneler-ai-test.js` (the rival in whole games), `node tools/tunneler-e2e.js` (the interface).
@@ -7981,6 +8010,8 @@ js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
+js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
+js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
@@ -8022,6 +8053,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
+tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
@@ -8029,7 +8061,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set) and lore.js (the Lore guide's pictures). Copied without its folder, the page
+                          day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```

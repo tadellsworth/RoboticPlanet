@@ -4854,7 +4854,13 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .mm-under { position: absolute; left: 3px; top: 22px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
   color: #ffc58a; background: rgba(16, 10, 4, 0.8); border: 1px solid rgba(255, 154, 60, 0.5); border-radius: 3px; cursor: pointer; }
 .mm-under.on { color: #0b0c10; background: #ff9a3c; border-color: #ff9a3c; }
-body.photo .mm-under { display: none; }
+/* A map with caves: the tag is the switch between the levels, SURFACE | CAVES, the one you're on lit (js/caves-ui.js). */
+.mm-under.two { display: flex; padding: 0; overflow: hidden; border-color: rgba(255, 154, 60, 0.65); }
+.mm-under.two[hidden] { display: none; }
+.mm-under.two span { padding: 4px 8px; font-size: 11px; }
+.mm-under.two span + span { border-left: 1px solid rgba(255, 154, 60, 0.5); }
+.mm-under.two:not(.low) span:first-child, .mm-under.two.low span:last-child { color: #0b0c10; background: #ff9a3c; }
+body.photo .mm-under, body.photo .mm-under.two { display: none; }
 body.deck .mm-under { left: 9px; top: 42px; }
 @media (pointer: coarse) { .mm-under { top: calc(100% + 1px); left: 96px; height: 24px; padding: 0 9px; font-size: 11px; border-radius: 0 0 10px 10px; border-top: 0; } }
 body.deck .mm-routes { left: 9px; top: 23px; }
@@ -5393,6 +5399,8 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
   body.mm-world .mm-routes { left: 8px !important; }
   body.mm-world .mm-res { left: 66px !important; }
   body.mm-world .mm-under { left: 108px !important; }
+  body.mm-world .mm-under.two { top: 3px !important; bottom: auto !important; left: 3px !important; }
+  body.deck.mm-world .mm-under.two { top: 23px !important; left: 9px !important; }
   body.mm-world .mm-spots { left: auto; right: 6px; }
   body.mm-world .mm-spot { width: 18px; height: 18px; }
   body.mm-world .mm-green { right: 100px; }

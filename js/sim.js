@@ -125,7 +125,7 @@ function simStep(dt) {
   if (S.town && S.tick % 3 === 1) townTick(3 * dt); // (Passenger Town's sentries)
   if (S.walker) walkerTick(dt); // (the Walking Factory: it walks, its claim, its line)
   if (S.dam && S.tick % 3 === 2) damTick(3 * dt); // (The Dam: robots at the dams, Workers mending, the floods)
-  if (S.drills) tunTick(); // (the Tunneler's tunnels: the marks of drilling heard, TUNNEL)
+  if (S.drills || S.ug) tunTick(); // (the Tunneler's tunnels: the marks of drilling heard, TUNNEL)
   if (S.fld || S.tremors) t4Tick(); // (Terraforming stage 4: a Sluice's flood, the tremors felt)
   if (S.orb) orbTick(); // (Orbital platforms: the bridges' warnings and leaves, the control boxes)
   if (S.space) spaceTick(); // (space: towed asteroids, the drifting rocks mined in passing, the derelict modules' holds)
@@ -148,7 +148,7 @@ function checkMilestones() {
 
 /** Planted stalk groves and energy crops grow until they are ripe (grow = 1); Bloom veins cut down grow back (VEIN). */
 function growStalks(dt) {
-  const N = S.W * S.H, crop = CROP_GROW_TIME / modFuelRate(), t2 = !!(S.soil || S.wet || S.shift || rainHolds().length); // (Half Fuel: crops ripen slower) (t2: soil, water and an Engine's rain: cropRate)
+  const N = S.W * mapRows(), crop = CROP_GROW_TIME / modFuelRate(), t2 = !!(S.soil || S.wet || S.shift || rainHolds().length); // (Half Fuel: crops ripen slower) (t2: soil, water and an Engine's rain: cropRate)
   const dark = !!S.ecl && eclDark(); // (under the Ring's shadow, Bio Farms' crops stop growing: ECLIPSE)
   for (let t = 0; t < N; t++) {
     const r = S.res[t];
@@ -168,7 +168,7 @@ function nearestStoreTo(owner, x, y, except) {
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
     if (b === except || b.dead || b.owner !== owner || !storeAccepts(b) || evacuated(b) || shunned(b)) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, x, y);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -263,7 +263,7 @@ function storeFor(owner, g, x, y, except, from) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || b === except || !storeTakes(b, g)) continue;
     if (from && !roadLinked(b, from) && !(BDEFS[b.type].mast && airLines().has(b.id) && footNear(from, b))) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : 0);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : 0);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -1114,9 +1114,9 @@ function railPlan(p) {
     // to the Command Base by STATION_NEARER, and touching it or joined to it by road.
     for (const c of blds) {
       let best = null, bd = Infinity;
-      const toHub = dist(c.x, c.y, hub.x, hub.y);
+      const toHub = ugD(c.x, c.y, hub.x, hub.y);
       for (const s of fars) {
-        const d = dist(c.x, c.y, s.x, s.y);
+        const d = ugD(c.x, c.y, s.x, s.y);
         if (d > STATION_REACH || d > toHub - STATION_NEARER || d >= bd) continue;
         if (!touching(c).includes(s) && !roadLinked(c, s) && !((BDEFS[s.type].mast || BDEFS[s.type].magterm) && footNear(c, s))) continue;
         best = s; bd = d;
@@ -1477,7 +1477,7 @@ function chargerFor(u, maxWalk, workTrip, near) {
     if (near && dist2(b.x, b.y, near.x, near.y) > DEPOT_CREW.reach * DEPOT_CREW.reach) continue;
     if (u.failGoal === tIdx(b.x, b.y) && u.failUntil > S.time) continue;
     if (roadBound(u) && !botLinked(u, b)) continue;
-    const walk = (1.25 * dist(b.x + 0.5, b.y + 0.5, u.x, u.y)) / spd;
+    const walk = (1.25 * ugD(b.x + 0.5, b.y + 0.5, u.x, u.y)) / spd;
     if (walk > (maxWalk ?? Infinity)) continue;
     const wait = murmurCutOn(b) ? b.murCut - S.time : chargerDry(b) ? fuelEta(b) : 0; // (one the Murmur cut: dark till dawn)
     if (wait === Infinity) continue;
@@ -1515,7 +1515,7 @@ function fuelEta(b) {
   for (const v of S.bots) {
     const t = v.task;
     if (v.dead || !t || t.type !== 'haul' || t.dst !== b.id || !(t.good === 'fuel' || (t.mix && t.mix.fuel))) continue;
-    const src = getE(t.src), d = t.phase === 'toDst' || !src ? dist(v.x, v.y, b.x + 0.5, b.y + 0.5) : dist(v.x, v.y, src.x + 0.5, src.y + 0.5) + dist(src.x, src.y, b.x, b.y);
+    const src = getE(t.src), d = t.phase === 'toDst' || !src ? ugD(v.x, v.y, b.x + 0.5, b.y + 0.5) : ugD(v.x, v.y, src.x + 0.5, src.y + 0.5) + ugD(src.x, src.y, b.x, b.y);
     best = Math.min(best, (1.25 * d) / (BOTS[v.type].speed || WORKER_SPEED) + 2);
   }
   return best < Infinity ? best : 20;
@@ -1534,7 +1534,7 @@ function findFuel(u) {
     if (!(def.store || def.charger) || ((b.stock.fuel || 0) - (b.res.fuel || 0)) < 1) continue;
     if (u.failGoal === tIdx(b.x, b.y) && u.failUntil > S.time) continue;
     if (ship ? !shipAt(u, b) : roadBound(u) && !botLinked(u, b)) continue; // a ship fills up at a Port on its water
-    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) + (gunShy(u) && shunned(b) ? 1e6 : 0); // (under an enemy gun, or enemy warbots about: a last resort)
+    const d = ugD2(b.x + 0.5, b.y + 0.5, u.x, u.y) + (gunShy(u) && shunned(b) ? 1e6 : 0); // (under an enemy gun, or enemy warbots about: a last resort)
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -1825,7 +1825,7 @@ const HEAT = { n: 0, of: null, flow: null, jam: null };
 const HEAT_FADE = 0.9834714538216175; // (e^(-1/60), written out: Math.exp may differ by a bit between browsers)
 
 function countTraffic() {
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (TRAFFIC.n !== N) {
     TRAFFIC.occ = new Uint8Array(N * 4); TRAFFIC.head = new Int32Array(N).fill(-1); TRAFFIC.n = N;
     TRAFFIC.used = []; TRAFFIC.cells = [];
@@ -2088,14 +2088,14 @@ function removeLight(t) {
 /** Is a bot crossing junction t along the other axis (0 = east-west, 1 = north-south) right now? */
 function crossTraffic(t, axis) {
   const occ = TRAFFIC.occ;
-  if (!occ || occ.length !== S.W * S.H * 4) return false;
+  if (!occ || occ.length !== S.W * mapRows() * 4) return false;
   return axis === 0 ? occ[t * 4 + 1] + occ[t * 4 + 3] > 0 : occ[t * 4] + occ[t * 4 + 2] > 0;
 }
 
 /** How much oncoming traffic slows bot u on road tile `here`, heading for tile `next` (0 = free flow). */
 function trafficJam(u, here, next) {
   const d = heading(u.face), opp = (d + 2) & 3, occ = TRAFFIC.occ;
-  if (!occ || occ.length !== S.W * S.H * 4) return 0;
+  if (!occ || occ.length !== S.W * mapRows() * 4) return 0;
   let oncoming = occ[here * 4 + opp];
   if (next !== here && S.road[next]) oncoming += occ[next * 4 + opp];
   return TRAFFIC_ONCOMING * oncoming;
@@ -2141,7 +2141,7 @@ function railCrossClear(u, bt, vmax, on) {
  */
 function queueRoom(u) {
   const head = TRAFFIC.head, soldier = isArmy(u);
-  if (!head || head.length !== S.W * S.H || u.squeezeUntil > S.time) return Infinity;
+  if (!head || head.length !== S.W * mapRows() || u.squeezeUntil > S.time) return Infinity;
   let t0 = u.path[u.pi];
   let dx = (t0 % S.W) + 0.5 - u.x, dy = ((t0 / S.W) | 0) + 0.5 - u.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1e-3) {
@@ -2326,7 +2326,7 @@ function moveAlong(u, dt) {
     while (step > 0 && u.pi < u.path.length) {
       const t = u.path[u.pi], tx = (t % S.W) + 0.5, ty = ((t / S.W) | 0) + 0.5, dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy);
       // (through a tunnel: as long as the tunnel, out of sight and reach meanwhile: TUNNEL)
-      const tT = bt.rail && S.tunnels && u.pi > 0 ? tunRailPair(u.path[u.pi - 1], t) : null, tk = tT ? Math.min(1, dist(u.path[u.pi - 1] % S.W, (u.path[u.pi - 1] / S.W) | 0, t % S.W, (t / S.W) | 0) / tunLen(tT)) : 1;
+      const tT = bt.rail && S.tunnels && u.pi > 0 ? tunRailPair(u.path[u.pi - 1], t) : null, tk = tT ? Math.min(tunCave(tT) ? Infinity : 1, dist(u.path[u.pi - 1] % S.W, (u.path[u.pi - 1] / S.W) | 0, t % S.W, (t / S.W) | 0) / tunLen(tT)) : 1;
       if (d > 1e-4 && !tT) u.face = datan2(dy, dx);
       if (d <= step * tk) { u.x = tx; u.y = ty; step -= d / tk; u.pi++; } else { u.x += (dx / d) * step * tk; u.y += (dy / d) * step * tk; step = 0; }
     }
@@ -2339,7 +2339,7 @@ function moveAlong(u, dt) {
   // At a Port whose ferry line is the next leg: wait there for the Ferry (see ferryPassenger).
   const nxt = u.path[u.pi];
   if ((u.sapT || S.bAt[here]) && sapRide(u, here, nxt)) return !u.path; // (stage 4: down a sap and through, to come up at its far end)
-  if (S.tunnels && S.bAt[here] && tunRide(u, here, nxt)) return false; // (down a tunnel: it comes up at the far end, TUNNEL)
+  if (S.tunnels && (S.bAt[here] || S.ug) && tunRide(u, here, nxt)) return false; // (down a tunnel: it comes up at the far end, TUNNEL)
   if (nxt !== undefined && nxt !== here && S.bAt[here] && ferryLink(here) === nxt) {
     const at = getE(S.bAt[here]), to = getE(S.bAt[nxt]);
     if (at && to && at.owner === u.owner) {
@@ -2618,7 +2618,7 @@ function walkField(p, t, budget) {
   const M = budget.fields || (budget.fields = new Map());
   let f = M.get(t);
   if (!f) {
-    f = new Float32Array(S.W * S.H).fill(Infinity);
+    f = new Float32Array(S.W * mapRows()).fill(Infinity);
     walkTimes(t, p, WALK_JOB.cap, Infinity, (n, s) => { f[n] = s; });
     M.set(t, f);
   }
@@ -2629,7 +2629,7 @@ function walkPick(p, idle, ks, goal, budget) {
   const lineBest = (ok) => {
     let best = -1, bd = Infinity;
     const gx = (goal % S.W) + 0.5, gy = ((goal / S.W) | 0) + 0.5;
-    for (const k of ks) { const u = idle[k], d = dist2(u.x, u.y, gx, gy); if (ok(u, d) && d < bd) { bd = d; best = k; } }
+    for (const k of ks) { const u = idle[k], d = ugD2(u.x, u.y, gx, gy); if (ok(u, d) && d < bd) { bd = d; best = k; } }
     return best;
   };
   if (budget.tiles <= 0) return lineBest((u, d) => !((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)));
@@ -2909,7 +2909,7 @@ function dispatch(p) {
     for (let k = 0; k < braveIdle.length; k++) {
       const u = braveIdle[k];
       if (!BOTS[u.type].build || u.base || u.failUntil > S.time || botZone(u) !== z) continue;
-      const d = dist2(u.x, u.y, at.x + 0.5, at.y + 0.5);
+      const d = ugD2(u.x, u.y, at.x + 0.5, at.y + 0.5);
       if (d < bd) { bd = d; best = k; }
     }
     if (best < 0) continue;
@@ -2961,7 +2961,7 @@ function dispatch(p) {
       if (role === 'build' && u.failUntil > S.time) continue;
       // (Based at a Depot: only a job near it; one farther off only if urgent and no other Worker could ever do it, below.)
       if (!hauling && u.base && !baseLets(u, x + 0.5, y + 0.5)) { (farBased = farBased || []).push(k); continue; }
-      const d = dist2(u.x, u.y, x + 0.5, y + 0.5);
+      const d = ugD2(u.x, u.y, x + 0.5, y + 0.5);
       // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
       if (walkers) { walkers.push(k); continue; }
       // Only send a bot with enough charge (a truck, Fuel) for the trip there and back (unless there's nowhere to top up).
@@ -3104,7 +3104,7 @@ function dispatch(p) {
                 if (want === 'tanker' ? !bt.tanker : bt.tanker || (want === 'truck') !== !!bt.truck) continue;
               }
               if (roadBound(u) && !botNets(u).some((n) => (bt.truck ? netsT : nets).includes(n))) continue;
-              const d = dist2(u.x, u.y, l.x + 0.5, l.y + 0.5);
+              const d = ugD2(u.x, u.y, l.x + 0.5, l.y + 0.5);
               if ((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) continue;
               if (d < bd) { bd = d; chosen = k; }
             }
@@ -3380,7 +3380,7 @@ function dispatch(p) {
       // is running low on something. What a far station stocks automatically waits for the train. (A Trade
       // Terminal on the line gets its contract's lot the same way, a worthwhile load at a time.)
       if (trains && BDEFS[r.b.type].station && (!isLiquid(r.g) || tankLine(r.b))) {
-        const L = getE(P.lander), dh = (s) => (L ? dist2(s.x, s.y, L.x, L.y) : 0);
+        const L = getE(P.lander), dh = (s) => (L ? ugD2(s.x, s.y, L.x, L.y) : 0);
         // (What a station stocks automatically comes only from one nearer the Command Base: goods go out along the line, never
         // back in from a farther one. A station just built or moved has no stock list for a moment, so all it held counted
         // as spare and trains carried its Ammo and Warheads back up the line.)
@@ -3409,7 +3409,7 @@ function dispatch(p) {
           let ls = null, ld = Infinity;
           for (const s of blds) {
             if (s === r.b || !BDEFS[s.type].station || BDEFS[s.type].terminal || !s.built || !railLinked(s, r.b)) continue;
-            const m = Math.min(r.n, railHas(s, r.g), hold), d = dist2(s.x, s.y, r.b.x, r.b.y);
+            const m = Math.min(r.n, railHas(s, r.g), hold), d = ugD2(s.x, s.y, r.b.x, r.b.y);
             if (m < 1 || !(m >= Math.min(RAIL_MIN_LOAD, r.n) || low) || d >= ld || !take(s.x, s.y, 'rail', s, undefined, r.b, true, 'tank')) continue;
             ld = d; ls = s;
           }
@@ -3430,7 +3430,7 @@ function dispatch(p) {
         let rs = null, rd = Infinity, load = null;
         for (const s of isLiquid(r.g) ? [] : blds) {
           if (s === r.b || !BDEFS[s.type].station || BDEFS[s.type].terminal || !s.built || railHas(s, r.g) < 1 || !railLinked(s, r.b)) continue;
-          const d = dist2(s.x, s.y, r.b.x, r.b.y);
+          const d = ugD2(s.x, s.y, r.b.x, r.b.y);
           if (d >= rd) continue;
           const l = loadFrom(s);
           if (l && take(s.x, s.y, 'rail', s, undefined, r.b, true)) { rd = d; rs = s; load = l; }
@@ -3469,12 +3469,12 @@ function dispatch(p) {
       // A Port's supply orders come by ship from another Port on the same water the same way (Crude and
       // Fuel by Tanker Ship), SHIP_MIN_LOAD or more at a time.
       if (ships && BDEFS[r.b.type].port && r.n >= SHIP_MIN_LOAD) {
-        const L = getE(P.lander), dh = (s) => (L ? dist2(s.x, s.y, L.x, L.y) : 0);
+        const L = getE(P.lander), dh = (s) => (L ? ugD2(s.x, s.y, L.x, L.y) : 0);
         const portHas = (s) => (dh(s) < dh(r.b) ? supplyOf(s, r.g) : keepSupply(s, r.g));
         let ps = null, pd = Infinity;
         for (const s of blds) {
           if (s === r.b || !BDEFS[s.type].port || !s.built || portHas(s) < SHIP_MIN_LOAD || !seaLinked(s, r.b)) continue;
-          const d = dist2(s.x, s.y, r.b.x, r.b.y);
+          const d = ugD2(s.x, s.y, r.b.x, r.b.y);
           if (d < pd && take(s.x, s.y, 'sea', s, r.g, r.b, true)) { pd = d; ps = s; }
         }
         const su = ps && take(ps.x, ps.y, 'sea', ps, r.g, r.b);
@@ -3495,7 +3495,7 @@ function dispatch(p) {
         if (termMin && (sup(s, r.g) < termMin || !truckLinked(s, r.b))) continue;
         // (Not from a neighbour that feeds it this good by conveyor: that hands it over itself.)
         if (!r.keep && !s.paused && !s.cut && Math.abs(s.x - r.b.x) <= 1 && Math.abs(s.y - r.b.y) <= 1 && feedTargets(s).some((l) => l.c === r.b && l.goods.includes(r.g))) continue;
-        const d = dist2(s.x, s.y, r.b.x, r.b.y);
+        const d = ugD2(s.x, s.y, r.b.x, r.b.y);
         sources.push({src: s, d});
       }
       sources.sort((a, b) => a.d - b.d);
@@ -3659,7 +3659,7 @@ function dispatch(p) {
     if (!BDEFS[R.type].terminal || !R.built || !idle.length) continue;
     const hub = getE(P.lander);
     let home = null;
-    if (trains && hub) { let hd = Infinity; for (const s of blds) if (s !== R && BDEFS[s.type].station && !BDEFS[s.type].terminal && s.built && railLinked(R, s)) { const d = dist2(s.x, s.y, hub.x, hub.y); if (d < hd) { hd = d; home = s; } } }
+    if (trains && hub) { let hd = Infinity; for (const s of blds) if (s !== R && BDEFS[s.type].station && !BDEFS[s.type].terminal && s.built && railLinked(R, s)) { const d = ugD2(s.x, s.y, hub.x, hub.y); if (d < hd) { hd = d; home = s; } } }
     for (const g of GOODS) {
       if (!idle.length) break;
       const n = terminalSpare(R, g);
@@ -3740,9 +3740,9 @@ function dispatch(p) {
       if (t < 0) { none.push(z); k--; continue; }
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
-      let w = k, wd = Math.abs(u.x - ti) + Math.abs(u.y - tj);
+      let w = k, wd = ugMan(u.x, u.y, ti, tj);
       for (let m = 0; m < crew.length; m++) {
-        const v = crew[m], d = Math.abs(v.x - ti) + Math.abs(v.y - tj);
+        const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
         if (d < wd && botZone(v) === z && (!v.base || baseLets(v, ti, tj))) { wd = d; w = m; }
       }
       const v = crew.splice(w, 1)[0];
@@ -3792,7 +3792,7 @@ function findRepair(u) {
     if (!isArmy(u) && roadBound(u) && !botLinked(u, b)) continue;
     let inside = 0;
     for (const v of S.bots) if (!v.dead && (v.inside === b.id || (v.task && v.task.type === 'repair' && v.task.bld === b.id))) inside++;
-    const s = dist(b.x + 0.5, b.y + 0.5, u.x, u.y) + Math.max(0, inside - BDEFS[b.type].repair.slots) * 5;
+    const s = ugD(b.x + 0.5, b.y + 0.5, u.x, u.y) + Math.max(0, inside - BDEFS[b.type].repair.slots) * 5;
     if (s < bs) { bs = s; best = b; }
   }
   return best;
@@ -3992,7 +3992,7 @@ function paveMap(p, zone) {
   const mk = p + ':' + zone;
   let M = _paveM.maps.get(mk);
   if (M) return M;
-  const W = S.W, N = W * S.H, rn = roadNet(p);
+  const W = S.W, N = W * mapRows(), rn = roadNet(p);
   // Where it grows from: a Command Base on this ground, else (a foothold) its stores and garrisons there.
   const mine = S.buildings.filter((b) => !b.dead && b.owner === p && b.built);
   let roots = mine.filter((b) => b.type === 'lander' && S.zone[tIdx(b.x, b.y)] === zone);
@@ -4081,7 +4081,7 @@ function nextPaveTile(u, p, maxD) {
     if (crossTile(t)) continue; // (past a bridge or tunnel going up: that waits for it, rather than walk round to the far side)
     const i = t % W;
     for (const v of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
-      if (v < 0 || v >= W * S.H || !stepPlan(t, v)) continue;
+      if (v < 0 || v >= W * mapRows() || !stepPlan(t, v)) continue;
       const b = M.idx.get(v);
       if (b !== undefined) { if (!crossTile(v)) next[b] = 1; } // (a bridge or tunnel only from the road beside it)
       else if (S.road[v]) for (const c of tileNets(M.rn, v, false)) if (c >= 0 && !M.on.has(netGroup(c))) pend.add(c);
@@ -4092,7 +4092,7 @@ function nextPaveTile(u, p, maxD) {
       const t = M.tiles[k], i = t % W;
       if (next[k] || crossTile(t)) continue;
       for (const v of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
-        if (v < 0 || v >= W * S.H || !S.road[v] || !stepPlan(t, v)) continue;
+        if (v < 0 || v >= W * mapRows() || !S.road[v] || !stepPlan(t, v)) continue;
         if (tileNets(M.rn, v, false).some((c) => pend.has(c))) { next[k] = 1; break; }
       }
     }
@@ -4112,7 +4112,7 @@ function nextPaveTile(u, p, maxD) {
     if (skip[t] > S.time || paveHot(p, t)) continue; // (not where an enemy gun reaches, enemy warbots are about or, a rival AI's, its robots were just shot down)
     if (M.stand[k] < 0) continue; // (off this ground; a bridge or tunnel with nowhere on it to build from)
     const i = t % W, j = (t / W) | 0;
-    const d = Math.abs(i + 0.5 - ux) + Math.abs(j + 0.5 - uy);
+    const d = ugMan(i + 0.5, j + 0.5, ux, uy);
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
     // (A Paver's, never: see doStaff.)
@@ -4152,7 +4152,7 @@ function paveStand(t, zone) {
   const W = S.W, i = t % W;
   let best = -1;
   for (const v of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
-    if (v < 0 || v >= W * S.H || !walkable(v) || S.bAt[v] || S.zone[v] !== zone) continue;
+    if (v < 0 || v >= W * mapRows() || !walkable(v) || S.bAt[v] || S.zone[v] !== zone) continue;
     if (S.road[v]) return v;
     if (best < 0) best = v;
   }
@@ -4184,7 +4184,7 @@ function paveShort(u, t, stand) {
   if (back === Infinity) return false;
   const v = WORKER_SPEED * speedMul(u), i = t % W;
   let roadSide = false;
-  for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (n >= 0 && n < W * S.H && (S.road[n] || paveBusy(n))) roadSide = true;
+  for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (n >= 0 && n < W * mapRows() && (S.road[n] || paveBusy(n))) roadSide = true;
   let go = 0;
   if (u.path) for (let k = u.pi; k < u.path.length; k++) {
     const x = u.path[k];
@@ -4278,7 +4278,7 @@ function layRoad(t, by) {
 
 /** Why player p can't have tile t cleared ('' if it can): only resources, on its land or no-one's, off neutral sites. */
 function clearWhy(p, t) {
-  if (!(Number.isInteger(t) && t >= 0 && t < S.W * S.H)) return 'Outside the map.';
+  if (!(Number.isInteger(t) && t >= 0 && t < S.W * mapRows())) return 'Outside the map.';
   const r = S.res[t], i = t % S.W, j = (t / S.W) | 0;
   if (!r) return 'Nothing to clear here: Clear takes resources off the ground.';
   if (r === R_CROP) return 'A Bio Farm\'s crop: the farm harvests and replants it.';
@@ -4304,7 +4304,7 @@ function clrTiles() {
 }
 /** Mark tile t for owner p to clear (p < 0: drop its mark). */
 function setClr(t, p) {
-  if (p >= 0 && !S.clr) S.clr = new Uint8Array(S.W * S.H);
+  if (p >= 0 && !S.clr) S.clr = new Uint8Array(S.W * mapRows());
   if (!S.clr) return;
   const was = !!S.clr[t];
   S.clr[t] = p >= 0 ? p + 1 : 0;
@@ -4621,7 +4621,7 @@ function assignBuild(u, site, stands) {
  * its own tile. { at: Map(site id → tile), wait: Set(site id) }
  */
 function wallStands(p) {
-  const W = S.W, N = W * S.H, d = new Int32Array(N).fill(-1), q = [];
+  const W = S.W, N = W * mapRows(), d = new Int32Array(N).fill(-1), q = [];
   const site = (t) => { const b = S.bAt[t] && getE(S.bAt[t]); return !!b && b.owner === p && b.type === 'wall' && !b.built; };
   for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'lander') { const t = tIdx(b.x, b.y); d[t] = 0; q.push(t); }
   // Walking from home (through its own Gates and Outposts), and one step onto a Wall site: no further.
@@ -4805,7 +4805,7 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].airship) { updateAirship(u, dt); return; }
   if (BOTS[u.type].craft) { updateCraft(u, dt); return; } // (a spacecraft: Shuttle, Dropship, Gunship)
   if (BOTS[u.type].magpod) { if (recycling(u)) stopRecycle(u); updatePod(u, dt); return; }
-  if (BOTS[u.type].tunneler && (!u.task || u.task.type === 'bore' || u.task.type === 'park') && updateTunneler(u, dt)) return; // (the Tunneler: TUNNEL)
+  if (BOTS[u.type].tunneler && (!u.task || u.task.type === 'bore' || u.task.type === 'park' || u.task.type === 'survey') && updateTunneler(u, dt)) return; // (the Tunneler: TUNNEL)
   if (BOTS[u.type].air) { updatePlane(u, dt); return; }
   if (u.task && u.task.type === 'flee') { doFlee(u, dt); return; }
   if (BOTS[u.type].rail) {
@@ -4931,7 +4931,7 @@ function nearestReachableStore(u) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !storeAccepts(b) || evacuated(b) || (gunShy(u) && shunned(b))) continue;
     if (roadBound(u) && !botLinked(u, b)) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, u.x, u.y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -5475,7 +5475,7 @@ function tfDry0(t) {
 /** Is water tile t within TERRA.reach tiles (8-way steps) of the shore as the map was made? */
 function tfInReach(t) {
   const i = t % S.W, j = (t / S.W) | 0, R = TERRA.reach;
-  for (let y = Math.max(0, j - R); y <= Math.min(S.H - 1, j + R); y++) for (let x = Math.max(0, i - R); x <= Math.min(S.W - 1, i + R); x++) if (tfDry0(y * S.W + x)) return true;
+  for (let y = Math.max(0, j - R); y <= Math.min(mapRows() - 1, j + R); y++) for (let x = Math.max(0, i - R); x <= Math.min(S.W - 1, i + R); x++) if (tfDry0(y * S.W + x)) return true;
   return false;
 }
 function tfSides(t) {
@@ -5586,7 +5586,7 @@ function tfJob(owner, tool, t, target, plan) {
 function tfPlace(owner, tool, list, target) {
   const out = { placed: 0, why: '', stone: 0, fiber: 0, yieldN: 0, graders: 0 };
   if (!TF_TOOLS.includes(tool) || !Array.isArray(list)) { out.why = 'Unknown tool.'; return out; }
-  const plan = new Map(), N = S.W * S.H;
+  const plan = new Map(), N = S.W * mapRows();
   for (const t of list.slice(0, TERRA.most)) {
     if (!Number.isInteger(t) || t < 0 || t >= N || plan.has(t)) continue;
     const J = tfJob(owner, tool, t, target, plan);
@@ -5750,7 +5750,7 @@ function graderDispatch(p) {
     let best = null, bd = Infinity, steps = 0;
     for (const b of sites) {
       if (b.tf ? b.builder && tfGrader(b) : b.builder) continue;
-      const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
+      const d = ugD2(b.x + 0.5, b.y + 0.5, u.x, u.y);
       if (d >= bd || (!b.tf && d > GRADER_RAMP * GRADER_RAMP) || (!full && d > 36)) continue; // (low on charge: only what's right beside it)
       if (b.tf) { if (tfApproach(u, b) >= 0) { bd = d; best = b; } else b.tfNoAt = S.time; continue; } // (no free ground beside it on this Grader's side)
       const ra = rampApproach(u, b);
@@ -6004,7 +6004,7 @@ function completeEarthwork(b) {
  */
 const T2_LAYERS = ['soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift'];
 /** Layer k (one of T2_LAYERS), made if it isn't there. */
-function t2Layer(k) { const N = S.W * S.H; if (!S[k] || S[k].length !== N) S[k] = new Uint8Array(N); return S[k]; }
+function t2Layer(k) { const N = S.W * mapRows(); if (!S[k] || S[k].length !== N) S[k] = new Uint8Array(N); return S[k]; }
 
 /** Tile t's soil: 0 barren, 1 improving, 2 rich (a biome shifted ground counts as improving at least). */
 function soilLv(t) {
@@ -6099,7 +6099,7 @@ function updateComposter(b, dt) {
   if (b.cpT <= 0) {
     b.cpT = 0;
     const r2 = SOIL.reach * SOIL.reach + 0.3;
-    for (let j = Math.max(0, b.y - SOIL.reach); j <= Math.min(S.H - 1, b.y + SOIL.reach); j++) for (let i = Math.max(0, b.x - SOIL.reach); i <= Math.min(S.W - 1, b.x + SOIL.reach); i++) {
+    for (let j = Math.max(0, b.y - SOIL.reach); j <= Math.min(mapRows() - 1, b.y + SOIL.reach); j++) for (let i = Math.max(0, b.x - SOIL.reach); i <= Math.min(S.W - 1, b.x + SOIL.reach); i++) {
       const t = j * S.W + i;
       if (dist2(i, j, b.x, b.y) <= r2 && soilOpen(t, b.owner)) soilAdd(t, SOIL.gain);
     }
@@ -6115,7 +6115,7 @@ function updateComposter(b, dt) {
 function soilInReach(b) {
   const r2 = SOIL.reach * SOIL.reach + 0.3;
   let n = 0, rich = 0;
-  for (let j = Math.max(0, b.y - SOIL.reach); j <= Math.min(S.H - 1, b.y + SOIL.reach); j++) for (let i = Math.max(0, b.x - SOIL.reach); i <= Math.min(S.W - 1, b.x + SOIL.reach); i++) {
+  for (let j = Math.max(0, b.y - SOIL.reach); j <= Math.min(mapRows() - 1, b.y + SOIL.reach); j++) for (let i = Math.max(0, b.x - SOIL.reach); i <= Math.min(S.W - 1, b.x + SOIL.reach); i++) {
     const t = j * S.W + i;
     if (dist2(i, j, b.x, b.y) > r2 || !soilOpen(t, b.owner)) continue;
     n++; if (S.soil && S.soil[t] >= SOIL.rich) rich++;
@@ -6135,7 +6135,7 @@ function grovesOf(b) {
   if (!S.grove) return 0;
   let n = 0;
   const R0 = GROVE.reach, r2 = R0 * R0 + 0.3;
-  for (let j = Math.max(0, b.y - R0); j <= Math.min(S.H - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
+  for (let j = Math.max(0, b.y - R0); j <= Math.min(mapRows() - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
     const t = j * S.W + i;
     if (S.grove[t] && groveOwner(t) === b.owner && dist2(i, j, b.x, b.y) <= r2) n++;
   }
@@ -6145,7 +6145,7 @@ function grovesOf(b) {
 function groveNode(b, act) {
   const R0 = GROVE.reach, r2 = R0 * R0 + 0.3, zone = S.zone[tIdx(b.x, b.y)];
   let best = -1, bd = Infinity;
-  for (let j = Math.max(0, b.y - R0); j <= Math.min(S.H - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
+  for (let j = Math.max(0, b.y - R0); j <= Math.min(mapRows() - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
     const t = j * S.W + i, d = dist2(i, j, b.x, b.y);
     if (d > r2 || d >= bd || S.zone[t] !== zone || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue;
     if (act === 'gather' ? !(groveStage(t) === 3 && groveOwner(t) === b.owner && S.grvF[t] >= GROVE.fiberEvery && !S.resRes[t]) : !groveSpotOk(b, t)) continue;
@@ -6200,10 +6200,10 @@ function wpumpWater(b) { return tfSides(tIdx(b.x, b.y)).some((u) => S.terrain[u]
 function t2Water() {
   const pumps = S.buildings.filter((b) => !b.dead && b.built && BDEFS[b.type].wpump);
   if (!pumps.length && !S.wet) return;
-  const N = S.W * S.H, W = S.W, wet = new Uint8Array(N), seen = new Uint8Array(N);
+  const N = S.W * mapRows(), W = S.W, wet = new Uint8Array(N), seen = new Uint8Array(N);
   const mark = (t, r, v) => {
     const i = t % W, j = (t / W) | 0, r2 = r * r + 0.3;
-    for (let y = Math.max(0, j - r); y <= Math.min(S.H - 1, j + r); y++) for (let x = Math.max(0, i - r); x <= Math.min(W - 1, i + r); x++) {
+    for (let y = Math.max(0, j - r); y <= Math.min(mapRows() - 1, j + r); y++) for (let x = Math.max(0, i - r); x <= Math.min(W - 1, i + r); x++) {
       const u = y * W + x;
       if (S.terrain[u] === T_GROUND && !(S.lava && S.lava[u]) && dist2(x, y, i, j) <= r2 && wet[u] < v) wet[u] = v;
     }
@@ -6253,14 +6253,14 @@ function t2Score(t) {
   if (S.grove) {
     const i = t % S.W, j = (t / S.W) | 0;
     let c = 0;
-    for (let y = Math.max(0, j - 1); y <= Math.min(S.H - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(S.W - 1, i + 1); x++) if (S.grove[y * S.W + x] >= GROVE.young) c++;
+    for (let y = Math.max(0, j - 1); y <= Math.min(mapRows() - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(S.W - 1, i + 1); x++) if (S.grove[y * S.W + x] >= GROVE.young) c++;
     if (c >= SHIFT.cover) s++;
   }
   return s;
 }
 /** Every SHIFT.every s: tiles with enough soil, water and grove cover move toward their biome's next step (SHIFT). */
 function t2Shift() {
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   let tf = S.tform;
   for (let t = 0; t < N; t++) {
     if (S.terrain[t] !== T_GROUND) continue;
@@ -6492,7 +6492,7 @@ function bedsOf(b) {
   const out = [];
   if (!S.sbed) return out;
   const R0 = SEED.reach, r2 = R0 * R0 + 0.3;
-  for (let j = Math.max(0, b.y - R0); j <= Math.min(S.H - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
+  for (let j = Math.max(0, b.y - R0); j <= Math.min(mapRows() - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
     const t = j * S.W + i;
     if (S.sbed[t] && S.sbO[t] === b.owner + 1 && dist2(i, j, b.x, b.y) <= r2) out.push(t);
   }
@@ -6502,7 +6502,7 @@ function bedsOf(b) {
 function bedNext(b) {
   const R0 = SEED.reach, r2 = R0 * R0 + 0.3;
   let best = -1, bd = Infinity;
-  for (let j = Math.max(0, b.y - R0); j <= Math.min(S.H - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
+  for (let j = Math.max(0, b.y - R0); j <= Math.min(mapRows() - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
     const t = j * S.W + i, d = dist2(i, j, b.x, b.y);
     if ((i === b.x && j === b.y) || d > r2 || d >= bd || !bedSpotOk(b, t)) continue;
     bd = d; best = t;
@@ -6928,7 +6928,7 @@ function sluiceWater(b) {
 function sluiceFloodPlan(b) {
   const sd = sluiceSides(b.x, b.y, b.mdAxis);
   if (!sd) return [];
-  const lv = S.elev[tIdx(b.x, b.y)], W = S.W, N = W * S.H, most = Math.min(SLUICE.most, Math.ceil(sluiceWater(b) * SLUICE.perWater));
+  const lv = S.elev[tIdx(b.x, b.y)], W = S.W, N = W * mapRows(), most = Math.min(SLUICE.most, Math.ceil(sluiceWater(b) * SLUICE.perWater));
   const ok = (t) => S.terrain[t] === T_GROUND && !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]) && S.elev[t] <= lv && S.bAt[t] !== b.id;
   const out = [], dist = new Map();
   for (const t of sd[1]) if (ok(t) && !dist.has(t)) { dist.set(t, 1); out.push(t); }
@@ -7071,7 +7071,7 @@ function sapWhy(p, b, list) {
   let prev = tIdx(b.x, b.y);
   const seen = new Set();
   for (const t of list) {
-    if (!Number.isInteger(t) || t < 0 || t >= S.W * S.H || seen.has(t) || t === tIdx(b.x, b.y)) return 'That route doesn\'t hold together.';
+    if (!Number.isInteger(t) || t < 0 || t >= S.W * mapRows() || seen.has(t) || t === tIdx(b.x, b.y)) return 'That route doesn\'t hold together.';
     seen.add(t);
     const dx = Math.abs((t % S.W) - (prev % S.W)), dy = Math.abs(((t / S.W) | 0) - ((prev / S.W) | 0));
     if (dx + dy !== 1) return 'A sap runs a tile at a time, straight or round corners (no diagonals).';
@@ -7131,7 +7131,7 @@ function sapTremor(b, t) {
     const q = e.owner, P = S.players[q];
     if (!P || P.absent || (A.heard[q] ?? -1e9) > S.time - SAP.tremorEvery) continue;
     A.heard[q] = S.time;
-    const fx = clamp(i + Math.round((hash2(t, q, 6011) - 0.5) * 2 * SAP.tremorFuzz), 0, S.W - 1), fy = clamp(j + Math.round((hash2(t, q, 6013) - 0.5) * 2 * SAP.tremorFuzz), 0, S.H - 1);
+    const fx = clamp(i + Math.round((hash2(t, q, 6011) - 0.5) * 2 * SAP.tremorFuzz), 0, S.W - 1), fy = clamp(j + Math.round((hash2(t, q, 6013) - 0.5) * 2 * SAP.tremorFuzz), 0, mapRows() - 1);
     (S.tremors = S.tremors || []).push({ x: fx + 0.5, y: fy + 0.5, p: q, t: S.time });
     postMsg(q, `A tremor under your ${BDEFS[e.type].name}: something is digging down there. Guard the ground round it.`, fx, fy, 'warn');
     P.tremor = { x: fx, y: fy, t: S.time };
@@ -7220,32 +7220,41 @@ function tunEnd(T, k) { const e = tunPortal(k ? T.b : T.a); return e && e.built 
 /** Tiles of bore between the two portals. */
 function tunIn(T) { return Math.max(0, T.p.length - 2); }
 /** Is road (rail) laid all through tunnel T? */
-function tunRoad(T) { return !!T && T.rd >= tunIn(T); }
-function tunRail(T) { return !!T && T.rl >= tunIn(T); }
+function tunRoad(T) { return !!T && (T.nat ? !!(S.road[T.p[0]] && S.road[T.p[T.p.length - 1]]) : T.rd >= tunIn(T)); } // (a natural opening: with road up to it at both ends)
+function tunRail(T) { return !!T && !T.nat && T.rl >= tunIn(T); } // (no track runs down a natural opening)
+/** Does tunnel T lead to a cave (an end down in one: UG)? Anyone goes through it then, foes too. */
+function tunCave(T) { return !!S.ug && !!T && (T.p[0] >= S.H * S.W || T.p[T.p.length - 1] >= S.H * S.W); }
 /** Is tunnel T open for its owner's traffic: broken through, nothing caved in, a built portal at each end? */
-function tunOpen(T) { return !!T && T.op === 1 && !(T.cv && T.cv.length) && !!tunEnd(T, 0) && !!tunEnd(T, 1); }
+function tunOpen(T) { return !!T && T.op === 1 && (T.nat === 1 || (!(T.cv && T.cv.length) && !!tunEnd(T, 0) && !!tunEnd(T, 1))); }
+/** The length of one step of a tunnel, from tile a to tile b (a diagonal one 1.41; an end down in a cave counts as on the plan). */
+function tunStep(a, b) { const W = S.W, p = ugFold(a), q = ugFold(b); return Math.abs((q % W) - (p % W)) + Math.abs(((q / W) | 0) - ((p / W) | 0)) > 1 ? 1.4142 : 1; }
 const _tunLen = new WeakMap();
 /** How long tunnel T is from portal to portal, in tiles (a diagonal step 1.41). */
 function tunLen(T) {
   let L = _tunLen.get(T);
   if (L !== undefined && L.n === T.p.length) return L.v;
   let v = 0;
-  for (let k = 1; k < T.p.length; k++) v += Math.abs((T.p[k] % S.W) - (T.p[k - 1] % S.W)) + Math.abs(((T.p[k] / S.W) | 0) - ((T.p[k - 1] / S.W) | 0)) > 1 ? 1.4142 : 1;
+  for (let k = 1; k < T.p.length; k++) v += tunStep(T.p[k - 1], T.p[k]);
+  if (T.nat) v = UG.openLen; // (a natural opening: a short climb down)
   _tunLen.set(T, { n: T.p.length, v });
   return v;
 }
-/** The open tunnel whose portal stands on tile t (built, colony who's; anyone's if who is undefined), or null. */
+/** The open tunnel whose portal stands on tile t (built, colony who's; anyone's if who is undefined, or if it leads to a cave), or null. */
 function tunAt(t, who) {
-  if (!S.tunnels || !S.bAt[t]) return null;
+  if (!S.tunnels) return null;
+  if (!S.bAt[t]) return S.ug ? ugNatAt(t) : null; // (a natural opening down to a cave)
   const e = getE(S.bAt[t]);
-  if (!e || e.dead || !e.built || !BDEFS[e.type].portal || (who !== undefined && e.owner !== who)) return null;
+  if (!e || e.dead || !e.built || !BDEFS[e.type].portal) return null;
   const T = tunById(e.tun);
+  if (who !== undefined && e.owner !== who && !tunCave(T)) return null; // (one that leads to a cave lets anyone in, foes too: UG)
   return T && (T.a === e.id || T.b === e.id) && tunOpen(T) ? T : null;
 }
 /** The tile at tunnel T's other end from tile t. */
 function tunOther(T, t) { return T.p[0] === t ? T.p[T.p.length - 1] : T.p[0]; }
 /** The far end of the open tunnel whose portal stands on t (colony who's, or anyone's), or -1. */
 function tunLink(t, who) { const T = tunAt(t, who); return T ? tunOther(T, t) : -1; }
+/** For a road of `owner`'s on its way to or from a cave (roadSearch): the far end of its tunnel on tile t that has road, or has it being laid, or of a natural opening there; or -1. */
+function tunRoadWay(t, owner) { const T = tunAt(t); return T && tunCave(T) && (T.nat || (T.o === owner && (tunRoad(T) || T.lay === 'road'))) ? tunOther(T, t) : -1; }
 /** The far end of the open tunnel with rail laid through it whose portal stands on t, or -1 (railNbrs). */
 function tunRailLink(t) { const T = tunAt(t); return T && tunRail(T) ? tunOther(T, t) : -1; }
 /** Is a to b the link through a tunnel with rail (a train crossing it): that tunnel, or null. */
@@ -7260,16 +7269,17 @@ function tunIdxAt(T, f, k) {
   const L = tunLen(T), want = clamp(k ? 1 - f : f, 0, 1) * L;
   let s = 0;
   for (let i = 1; i < T.p.length; i++) {
-    const a = T.p[i - 1], b = T.p[i], d = Math.abs((b % S.W) - (a % S.W)) + Math.abs(((b / S.W) | 0) - ((a / S.W) | 0)) > 1 ? 1.4142 : 1;
+    const d = tunStep(T.p[i - 1], T.p[i]);
     if (s + d >= want) return i - 1 + (want - s) / d;
     s += d;
   }
   return T.p.length - 1;
 }
-/** The point (tile coordinates) at fractional index x along tunnel T. */
+/** The point (tile coordinates, on the plan of the surface) at fractional index x along tunnel T. */
 function tunPoint(T, x) {
   const i = clamp(Math.floor(x), 0, T.p.length - 1), j = Math.min(T.p.length - 1, i + 1), f = clamp(x - i, 0, 1), W = S.W;
-  return { x: (T.p[i] % W) + 0.5 + ((T.p[j] % W) - (T.p[i] % W)) * f, y: ((T.p[i] / W) | 0) + 0.5 + (((T.p[j] / W) | 0) - ((T.p[i] / W) | 0)) * f };
+  const a = ugFold(T.p[i]), b = ugFold(T.p[j]);
+  return { x: (a % W) + 0.5 + ((b % W) - (a % W)) * f, y: ((a / W) | 0) + 0.5 + (((b / W) | 0) - ((a / W) | 0)) * f };
 }
 /** Where robot u riding a tunnel is: an index along it. */
 function tunRiderIdx(u) {
@@ -7298,7 +7308,7 @@ function tunEndWhy(t) {
 function boreWhy(p, u, list) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (u.tnF) return 'It is already cutting a tunnel.';
-  if (!Array.isArray(list) || !list.length || !list.every((t) => Number.isInteger(t) && t >= 0 && t < S.W * S.H)) return 'Plan a route for it.';
+  if (!Array.isArray(list) || !list.length || !list.every((t, k) => Number.isInteger(t) && t >= 0 && t < S.W * (k === 0 || k === list.length - 1 ? mapRows() : S.H))) return 'Plan a route for it.'; // (its ends may be down in caves; in between it is a route on the plan)
   if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance) or was caved in (either end).';
   if (list.length < 3) return 'A tunnel runs at least one tile underground between its two portals.';
   if (list.length > TUNNEL.most) return `A route of ${TUNNEL.most} tiles at most at a time.`;
@@ -7308,7 +7318,7 @@ function boreWhy(p, u, list) {
     if (seen.has(t)) return 'The route can\'t cross itself.';
     seen.add(t);
     if (k > 0) {
-      const a = list[k - 1], dx = Math.abs((t % W) - (a % W)), dy = Math.abs(((t / W) | 0) - ((a / W) | 0));
+      const a = ugFold(list[k - 1]), f = ugFold(t), dx = Math.abs((f % W) - (a % W)), dy = Math.abs(((f / W) | 0) - ((a / W) | 0));
       if (Math.max(dx, dy) !== 1) return 'The route has to hold together a tile at a time.';
     }
     if (k > 0 && k < list.length - 1 && !tunUnder(t)) return 'A tunnel can\'t run under a chasm or lava.';
@@ -7317,7 +7327,9 @@ function boreWhy(p, u, list) {
   if (why) return 'Its entrance: ' + why;
   if (S.owner[s] >= 0 && S.owner[s] !== p) return 'Its entrance goes on your land or no-one\'s.';
   if (S.zone[s] !== botZone(u)) return 'Your Tunneler can\'t drive to that entrance.';
-  const ew = tunEndWhy(list[list.length - 1]);
+  const x = list[list.length - 1], cw = S.ug && ugRow((x / W) | 0) ? ugBoreWhy(p, x) : null; // (into a cave: one p knows of; '' for a patch only surveyed, whose floor nobody has seen)
+  if (cw) return cw;
+  const ew = cw === '' ? '' : tunEndWhy(x);
   if (ew) return 'Its exit: ' + ew;
   return '';
 }
@@ -7364,6 +7376,7 @@ function updateTunneler(u, dt) {
     if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; }
     return true;
   }
+  if (t.type === 'survey') { ugSurveyStep(u, t, dt); return true; } // (for caves under it: js/caves.js)
   if (t.type !== 'bore') return false;
   boreStep(u, t, dt);
   return true;
@@ -7393,6 +7406,7 @@ function boreStep(u, t, dt) {
     S.tunnels = S.tunnels || [];
     S.tunN = (S.tunN || 0) + 1;
     T = { id: S.tunN, o: u.owner, p: t.r.slice(), d: 1, acc: 0, fu: 0, a: 0, b: 0, op: 0, rd: 0, rl: 0, cv: null, u: u.id, sp: 0, h: {} };
+    if (S.ug) ugBoreAim(T); // (into a patch only surveyed: it breaks in where it first finds the cave under it)
     S.tunnels.push(T);
     t.tn = T.id; delete t.r; t.ph = 1; t.w = 0;
     if (S.players[u.owner].ai && typeof aiTunnelNote === 'function') aiTunnelNote(u.owner); // (what the rival bores it for: js/ai.js)
@@ -7425,10 +7439,11 @@ function boreStep(u, t, dt) {
   const cv = T.cv && T.cv.length ? T.cv : null;
   const k = cv ? (e ? cv.reduce((m, c) => Math.max(m, c[1]), -1) : cv.reduce((m, c) => Math.min(m, c[0]), Infinity)) : T.d;
   if (k >= T.p.length) { tunBoreDone(u, T, e); return; }
-  const face = T.p[k];
-  u.x = (face % S.W) + 0.5; u.y = ((face / S.W) | 0) + 0.5;
-  const prev = T.p[clamp(k + (e ? 1 : -1), 0, T.p.length - 1)];
-  u.face = datan2(((face / S.W) | 0) - ((prev / S.W) | 0), (face % S.W) - (prev % S.W));
+  if (S.ug && !T.op && !cv) ugBoreFace(u, T, k); // (near a cave, its outline shows; bound for one only surveyed, it turns in where the floor lies under it)
+  const face = T.p[k], fp = ugFold(face); // (fp: where it is on the plan: the exit may be down in a cave)
+  u.x = (fp % S.W) + 0.5; u.y = ((fp / S.W) | 0) + 0.5;
+  const prev = ugFold(T.p[clamp(k + (e ? 1 : -1), 0, T.p.length - 1)]);
+  u.face = datan2(((fp / S.W) | 0) - ((prev / S.W) | 0), (fp % S.W) - (prev % S.W));
   if (k === T.p.length - 1 && !T.op) { const why = tunEndWhy(face); if (why) { u.bStat = 'Waiting to break through: ' + why; return; } }
   if (!T.fu) {
     if (P && P.ai && typeof AI_TUNNEL !== 'undefined' && goodTotal(u.owner, 'fuel') <= AI_TUNNEL.keepFuel) { u.bStat = 'Waiting: its Fuel is kept for the chargers'; return; } // (the rival's choice: js/ai.js)
@@ -7437,7 +7452,7 @@ function boreStep(u, t, dt) {
   }
   T.acc += dt;
   u.working = 1;
-  const need = tunDigTime(face);
+  const need = tunDigTime(fp);
   u.bStat = `Cutting: tile ${k} of ${T.p.length - 1}, ${Math.max(0, Math.ceil(need - T.acc))} s to the next`;
   if (T.acc < need) return;
   T.acc = 0; T.fu = 0;
@@ -7450,7 +7465,7 @@ function boreStep(u, t, dt) {
   const a = tunEnd(T, e);
   T.sp = (T.sp || 0) + 1;
   if (a) a.stock.stone = Math.min(TUNNEL.spoilCap, (a.stock.stone || 0) + TUNNEL.stone);
-  tunHear(T, face);
+  tunHear(T, fp);
   if (T.d >= T.p.length && !(T.cv && T.cv.length)) tunBoreDone(u, T, e);
 }
 /** Tunneler u goes down tunnel T's entrance to the face. */
@@ -7469,16 +7484,17 @@ function tunSurfaceTunneler(u, T, k) {
 function tunBoreDone(u, T, e) {
   const P = S.players[u.owner];
   if (!T.op) {
-    const s = T.p[T.p.length - 1], foeLand = S.owner[s] >= 0 && foes(S.owner[s], T.o); // (whose land it was before the portal went up)
+    const s = T.p[T.p.length - 1], inCave = S.ug && ugRow((s / S.W) | 0), foeLand = !inCave && S.owner[s] >= 0 && foes(S.owner[s], T.o); // (whose land it was before the portal went up)
     const e = addBuilding(T.o, 'portal', s % S.W, (s / S.W) | 0, true);
     e.tun = T.id; e.end = 1;
     T.b = e.id; T.op = 1;
     addFx('dustcloud', e.x + 0.5, e.y + 0.5, { r: 1.3 });
     if (P && P.stats) P.stats.tunnels = (P.stats.tunnels || 0) + 1;
-    postMsg(T.o, `Your tunnel broke through: ${T.p.length - 2} tiles underground. Your robots can go through it now.`, e.x, e.y, 'good');
+    if (inCave) ugBrokeIn(T, e);
+    else postMsg(T.o, `Your tunnel broke through: ${T.p.length - 2} tiles underground. Your robots can go through it now.${tunCave(T) ? ' It leads up out of a cave, so anyone can: guard it.' : ''}`, e.x, e.y, 'good');
     for (const Q of S.players) {
       if (Q.absent || Q.id === T.o || !foes(Q.id, T.o) || isWild(Q.id)) continue;
-      if (S.buildings.some((o) => !o.dead && o.owner === Q.id && dist2(o.x, o.y, e.x, e.y) < 144)) postMsg(Q.id, 'An enemy tunnel broke out near your base! Shoot its portal down to seal it.', e.x, e.y, 'bad');
+      if (!inCave && S.buildings.some((o) => !o.dead && o.owner === Q.id && dist2(o.x, o.y, e.x, e.y) < 144)) postMsg(Q.id, 'An enemy tunnel broke out near your base! Shoot its portal down to seal it.', e.x, e.y, 'bad');
     }
     tunSurfaceTunneler(u, T, 1);
     u.task = null;
@@ -7500,8 +7516,8 @@ function tunBoreDone(u, T, e) {
  * the bore (the portal's own tile if there's none). A tile index.
  */
 function tunStand(T, k) {
-  const at = k ? T.p[T.p.length - 1] : T.p[0], in1 = k ? T.p[T.p.length - 2] : T.p[1];
-  const x = at % S.W, y = (at / S.W) | 0, ax = x + Math.sign(x - (in1 % S.W)) * 1.5, ay = y + Math.sign(y - ((in1 / S.W) | 0)) * 1.5;
+  const at = k ? T.p[T.p.length - 1] : T.p[0], in1 = ugFold(k ? T.p[T.p.length - 2] : T.p[1]);
+  const x = at % S.W, y = (at / S.W) | 0, ax = x + Math.sign(x - (in1 % S.W)) * 1.5, ay = y + Math.sign(ugFlat(y) - ((in1 / S.W) | 0)) * 1.5;
   let best = -1, bd = Infinity;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
     if ((!di && !dj) || !inMap(x + di, y + dj)) continue;
@@ -7543,7 +7559,7 @@ function tunHear(T, t) {
   const i = t % S.W, j = (t / S.W) | 0, r2 = TUNNEL.hear * TUNNEL.hear;
   const heard = new Set();
   for (const e of S.buildings) {
-    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner) || dist2(e.x, e.y, i, j) > r2) continue;
+    if (e.dead || e.owner < 0 || heard.has(e.owner) || !foes(e.owner, T.o) || isWild(e.owner) || dist2(e.x, ugFlat(e.y), i, j) > r2) continue; // (heard in a cave as above it)
     const q = e.owner, P = S.players[q];
     heard.add(q);
     if (!P || P.absent || (T.h[q] ?? -1e9) > S.time - TUNNEL.alertEvery) continue;
@@ -7559,6 +7575,7 @@ function tunHear(T, t) {
 }
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
+  if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
 }
 
@@ -7596,6 +7613,7 @@ function tunUnderTile(t, r) {
   if (!S.tunnels) return out;
   const i = t % S.W, j = (t / S.W) | 0;
   for (const T of S.tunnels) {
+    if (T.nat) continue; // (a natural opening: nothing shuts it)
     const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1; // (the bore cut so far, portals aside)
     let best = -1, bd = Infinity;
     for (let k = 1; k <= top; k++) {
@@ -7638,7 +7656,7 @@ function tunCaveIn(T, k, by, what) {
 /** A Missile or heavy bomb landed at (x, y) (colony `by`'s): a tunnel under it (TUNNEL.blast) caves in there. */
 function tunBlast(x, y, by, what) {
   if (!S.tunnels) return;
-  const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1));
+  const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, mapRows() - 1));
   for (const h of tunUnderTile(t, Math.floor(TUNNEL.blast))) {
     const tt = h.T.p[h.k];
     if (dist((tt % S.W) + 0.5, ((tt / S.W) | 0) + 0.5, x, y) <= TUNNEL.blast + 0.5) tunCaveIn(h.T, h.k, by, what);
@@ -7779,7 +7797,7 @@ function t4Tick() {
 function findFace(b, radius) {
   let best = -1, bd = Infinity;
   const r2 = radius * radius + 0.3, zone = S.zone[tIdx(b.x, b.y)];
-  for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
+  for (let j = Math.max(0, b.y - radius); j <= Math.min(mapRows() - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i, d = dist2(i, j, b.x, b.y);
       if (d > r2 || d >= bd || S.zone[t] !== zone || S.resRes[t] || (S.owner[t] >= 0 && S.owner[t] !== b.owner) || !rockFace(t) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue;
@@ -7812,7 +7830,7 @@ function findNode(b, type, radius) {
   const near = []; // [distance squared, tile] of the four nearest, nearest first
   const r2 = radius * radius + 0.3;
   const zone = S.zone[tIdx(b.x, b.y)];
-  for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
+  for (let j = Math.max(0, b.y - radius); j <= Math.min(mapRows() - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
       if (S.res[t] !== type || !S.amt[t] || S.resRes[t] || S.zone[t] !== zone) continue;
@@ -7855,7 +7873,7 @@ function nodeOpen(b, t) {
  */
 function canGather(b, n = 1, ripe = false) {
   const r = BDEFS[b.type].radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type);
-  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) {
+  for (let j = Math.max(0, b.y - r); j <= Math.min(mapRows() - 1, b.y + r); j++) {
     for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
       const t = j * S.W + i;
       if (!types.includes(S.res[t]) || !S.amt[t] || S.zone[t] !== zone || dist2(i, j, b.x, b.y) > r2) continue;
@@ -7870,7 +7888,7 @@ function findPlantSpot(b, radius) {
   let best = -1, bs = -Infinity;
   const r2 = radius * radius + 0.3;
   const zone = S.zone[tIdx(b.x, b.y)];
-  for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
+  for (let j = Math.max(0, b.y - radius); j <= Math.min(mapRows() - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
       const d = dist2(i, j, b.x, b.y);
@@ -7898,7 +7916,7 @@ function findCropSpot(b, radius) {
   let best = -1, bd = Infinity;
   const r2 = radius * radius + 0.3;
   const zone = S.zone[tIdx(b.x, b.y)];
-  for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
+  for (let j = Math.max(0, b.y - radius); j <= Math.min(mapRows() - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
       if (!cropSoil(t) || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.zone[t] !== zone || padAt(i + 0.5, j + 0.5)) continue; // (wet ground too: IRR)
@@ -7919,7 +7937,7 @@ const _pave = { seen: null, gen: 0, q: null };
 function findPaveSpot(b, x, y) {
   const nets = buildingNets(b);
   if (!nets.length) return -1;
-  const net = roadNet(b.owner), W = S.W, N = W * S.H;
+  const net = roadNet(b.owner), W = S.W, N = W * mapRows();
   if (!_pave.seen || _pave.seen.length !== N) { _pave.seen = new Uint32Array(N); _pave.q = new Int32Array(N); _pave.gen = 0; }
   const seen = _pave.seen, q = _pave.q, gen = ++_pave.gen;
   let head = 0, tail = 0;
@@ -7962,7 +7980,7 @@ function expressPay(b, t) {
  * its four neighbours are looked at. Not for a rival's lanes (it builds none).
  */
 function expressJoins(t) {
-  const W = S.W, N = W * S.H, i = t % W;
+  const W = S.W, N = W * mapRows(), i = t % W;
   for (const u of [t, i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
     if (u < 0 || u >= N || !S.road[u] || S.paveMark[u] !== 2 || S.over[u] || junPlanAt(u) || !isCrossing(u)) continue;
     const o = wayOwner(u);
@@ -8394,7 +8412,7 @@ function t5Blocked(t) {
  * rival's. The biggest of those (on a tie, the first round the square) is the one it fills.
  */
 function rsvBasin(owner, i, j) {
-  const F = BDEFS.reservoir.foot, W = S.W, N = W * S.H;
+  const F = BDEFS.reservoir.foot, W = S.W, N = W * mapRows();
   if (!inMap(i, j)) return { why: 'Outside the map.' };
   const P = S.elev[tIdx(i, j)], ring = [];
   for (let c = j - 1; c <= j + F; c++) for (let a = i - 1; a <= i + F; a++) {
@@ -8438,7 +8456,7 @@ function rsvBasin(owner, i, j) {
   for (const t of q) inB[t] = 1;
   for (const t of q) {
     const i0 = t % W, j0 = (t / W) | 0;
-    if (i0 === 0 || j0 === 0 || i0 === W - 1 || j0 === S.H - 1 || tfSides(t).some((u) => !inB[u])) { d[t] = 0; fr.push(t); }
+    if (i0 === 0 || j0 === 0 || i0 === W - 1 || j0 === mapRows() - 1 || tfSides(t).some((u) => !inB[u])) { d[t] = 0; fr.push(t); }
   }
   for (let h = 0; h < fr.length; h++) for (const u of tfSides(fr[h])) if (inB[u] && d[u] < 0) { d[u] = d[fr[h]] + 1; fr.push(u); }
   const ts = q.slice().sort((a, b) => d[b] - d[a] || a - b);
@@ -8561,10 +8579,10 @@ function rsvSoil(b) {
   const A = S.rsvBank;
   if (!A) return;
   const own = b.owner + 1, R = b.rv;
-  let i0 = S.W, i1 = 0, j0 = S.H, j1 = 0;
+  let i0 = S.W, i1 = 0, j0 = mapRows(), j1 = 0;
   for (const t of R.ts) { const i = t % S.W, j = (t / S.W) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
   const m = RSV.bank;
-  for (let j = Math.max(0, j0 - m); j <= Math.min(S.H - 1, j1 + m); j++) for (let i = Math.max(0, i0 - m); i <= Math.min(S.W - 1, i1 + m); i++) {
+  for (let j = Math.max(0, j0 - m); j <= Math.min(mapRows() - 1, j1 + m); j++) for (let i = Math.max(0, i0 - m); i <= Math.min(S.W - 1, i1 + m); i++) {
     const t = j * S.W + i;
     if (A[t] === own && soilOpen(t, b.owner)) soilAdd(t, RSV.soilGain);
   }
@@ -8572,7 +8590,7 @@ function rsvSoil(b) {
 
 /** The tiles of the hill Leveller b would cut if aimed at tile t0: { ts } or { why }. */
 function lvlHill(b, t0) {
-  if (!Number.isInteger(t0) || t0 < 0 || t0 >= S.W * S.H) return { why: 'Outside the map.' };
+  if (!Number.isInteger(t0) || t0 < 0 || t0 >= S.W * mapRows()) return { why: 'Outside the map.' };
   const base = S.elev[tIdx(b.x, b.y)], reach = (t) => footDist(b, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) <= LVL.reach;
   if (!reach(t0)) return { why: `Out of reach: the Leveller cuts ground within ${LVL.reach} tiles of it.` };
   if (S.terrain[t0] !== T_GROUND || S.elev[t0] <= base) return { why: 'Pick ground higher than the Leveller\'s own: a hill or mesa within reach.' };
@@ -8715,7 +8733,7 @@ function ridgeOk(b, t) {
  * shoulders rise only as far as the crest needs: the highest crest it can make, then the least earth that takes.
  */
 function ridgePlan(b, line) {
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (!Array.isArray(line) || line.length < 2) return { why: 'Drag a line of 2 tiles or more.' };
   if (line.length > LVL.ridgeMost) return { why: `A ridge is ${LVL.ridgeMost} tiles long at most.` };
   for (let k = 0; k < line.length; k++) {
@@ -8895,10 +8913,10 @@ function greenOpen(t) {
 function greenRain() {
   const L = S.buildings.length ? rainHolds() : [];
   if (!L.length) return null;
-  const M = new Uint8Array(S.W * S.H);
+  const M = new Uint8Array(S.W * mapRows());
   for (const h of L) {
     const r = Math.ceil(h.r);
-    for (let j = Math.max(0, Math.floor(h.y - r)); j <= Math.min(S.H - 1, Math.ceil(h.y + r)); j++) for (let i = Math.max(0, Math.floor(h.x - r)); i <= Math.min(S.W - 1, Math.ceil(h.x + r)); i++) if (dist2(i + 0.5, j + 0.5, h.x, h.y) <= h.r * h.r) M[j * S.W + i] = 1;
+    for (let j = Math.max(0, Math.floor(h.y - r)); j <= Math.min(mapRows() - 1, Math.ceil(h.y + r)); j++) for (let i = Math.max(0, Math.floor(h.x - r)); i <= Math.min(S.W - 1, Math.ceil(h.x + r)); i++) if (dist2(i + 0.5, j + 0.5, h.x, h.y) <= h.r * h.r) M[j * S.W + i] = 1;
   }
   return M;
 }
@@ -10003,13 +10021,13 @@ function goGarrison(u) {
     const cap = BDEFS[b.type].garrison;
     const n = b.garrison.length + b.garInc;
     if (n >= cap) continue;
-    const front = enemyL ? dist(b.x, b.y, enemyL.x, enemyL.y) : 0;
+    const front = enemyL ? ugD(b.x, b.y, enemyL.x, enemyL.y) : 0;
     const keep = keepAt(b);
     // The player's garrison priority: High ones fill first, Low ones only when the rest are full; and
     // every garrison fills up to its Keep before any goes past it.
     const pr = (b.gprio === 'high' ? -30 : b.gprio === 'low' ? 30 : 0) + (n < keep || (b.type === 'lander' && S.players[u.owner].homeCall > S.time) ? -60 : 0) + // (a rival AI's base under threat calls them all home)
       (!botArmed(u) && !(b.stock.ammo > 0) ? 25 : 0); // out of Ammo: go where it can reload
-    const s = (n / Math.min(cap, 10)) * 12 + front * 0.25 + dist(b.x, b.y, u.x, u.y) * 0.05 + pr;
+    const s = (n / Math.min(cap, 10)) * 12 + front * 0.25 + ugD(b.x, b.y, u.x, u.y) * 0.05 + pr;
     // A garrison set to keep none isn't stocked: only if nowhere else has room.
     if (keep === 0 && b.type !== 'lander') { if (s < ss) { ss = s; spare = b; } continue; }
     if (s < bs) { bs = s; best = b; }
@@ -10437,7 +10455,7 @@ function railAct(u, foe, power, bld) {
 function burntIn(cx, cy, radius) {
   let n = 0;
   const r2 = radius * radius + 0.3;
-  for (let j = Math.max(0, cy - radius); j <= Math.min(S.H - 1, cy + radius); j++) {
+  for (let j = Math.max(0, cy - radius); j <= Math.min(mapRows() - 1, cy + radius); j++) {
     for (let i = Math.max(0, cx - radius); i <= Math.min(S.W - 1, cx + radius); i++) if (burntSoil(j * S.W + i) && dist2(i, j, cx, cy) <= r2) n++;
   }
   return n;
@@ -10484,7 +10502,7 @@ function scorchSoil(t, by, quiet) {
  * with a crop on it) with no building on it, and not in the rain of a foe's powered Atmosphere Engine (atmosRainAt).
  */
 function scorchTileWhy(t, by) {
-  if (!(t >= 0 && t < S.W * S.H)) return 'Outside the map.';
+  if (!(t >= 0 && t < S.W * mapRows())) return 'Outside the map.';
   if (burntSoil(t)) return 'That soil is burned already.';
   if (!S.fert[t] || S.terrain[t] !== T_GROUND) return 'Pick fertile soil: the dark farmland Bio Farms grow crops on.';
   if (S.bAt[t]) return 'A building stands on it.';
@@ -10600,7 +10618,7 @@ function fuelPoint(u) {
     if (b.dead || !b.built || b.owner !== u.owner || !((b.stock[g] || 0) >= 1)) continue;
     const def = BDEFS[b.type];
     if (!(def.store || (def.charger && g === 'fuel')) || S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    const d = dist2(b.x, b.y, u.x, u.y);
+    const d = ugD2(b.x, b.y, u.x, u.y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -10815,8 +10833,9 @@ function hitBuilding(b, dmg, by, src) {
   if (S.time - b.lastAlert > 12) {
     b.lastAlert = S.time;
     // (who by name: "Warbots from VERMILION", or from a person, "Warbots from Alice")
-    postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}!`
-      : `Enemy warbots are attacking your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad');
+    const where = S.ug ? ugWhere(b) : ''; // (down in a cave, or on the way into one: js/caves.js)
+    postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}${where}!`
+      : `Enemy warbots are attacking your ${BDEFS[b.type].name}${where}!`, b.x, b.y, 'bad');
     if (isMe(b.owner)) sfx('alert');
   }
   // A computer rival has its say now and then, after the alert it goes with (see toast: a story line never hides one).
@@ -11282,7 +11301,7 @@ function gunReach(b) {
  * now, so a saved game plays on exactly as it would have.
  */
 function updateDanger(again) {
-  const W = S.W, H = S.H, N = W * H, n = S.players.length;
+  const W = S.W, H = mapRows(), N = W * H, n = S.players.length;
   if (DANGER.s !== S || DANGER.maps.length !== n || !DANGER.maps[0] || DANGER.maps[0].length !== N) DANGER.maps = S.players.map(() => new Uint8Array(N));
   DANGER.s = S; DANGER.t = S.time; DANGER.epoch = Math.floor(S.tick / 15);
   for (const m of DANGER.maps) m.fill(0);
@@ -11693,7 +11712,7 @@ function hideNear(u) {
  * can get (at least a tile further than it is). -1 if there's nowhere.
  */
 function escapeSpot(u) {
-  const W = S.W, N = W * S.H, start = tIdx(Math.floor(u.x), Math.floor(u.y)), m = dangerMap(u.owner);
+  const W = S.W, N = W * mapRows(), start = tIdx(Math.floor(u.x), Math.floor(u.y)), m = dangerMap(u.owner);
   const f = foeDistFn(u), fd = (t) => f((t % W) + 0.5, ((t / W) | 0) + 0.5);
   const road = roadBound(u) || !!BOTS[u.type].truck, seen = new Uint8Array(N), q = [start], d0 = fd(start) - 0.5;
   let best = -1, bestD = d0 + 1.5; // (if nowhere is that far clear: the furthest from them it can get, if that's a good way further)
@@ -11782,7 +11801,7 @@ function crateStore(u, g, l, n) {
     if (b.dead || b.owner !== u.owner || !storeTakes(b, g) || tankRoom(b) < n || evacuated(b) || shunned(b)) continue;
     if (nets && !buildingNets(b, !!bt.truck).some((k) => nets.indexOf(k) >= 0)) continue;
     if (u.type === 'worker' && S.zone[tIdx(b.x, b.y)] !== S.zone[tIdx(l.x, l.y)]) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, l.x + 0.5, l.y + 0.5);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, l.x + 0.5, l.y + 0.5);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -11971,7 +11990,7 @@ function lootHome(u) {
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].mil || S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    const d = dist2(b.x, b.y, u.x, u.y);
+    const d = ugD2(b.x, b.y, u.x, u.y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -12099,13 +12118,13 @@ function eliminate(old, by, how) {
   for (const t of planAll(old).slice()) dropWayPlan('plan', t, old);
   // (Down, its roads, track, pipes, lights and overpasses stay its own for when it's back; only its plans are dropped.)
   if (down) {
-    for (let t = 0; t < S.W * S.H; t++) { if (S.railPlan[t]) dropWayPlan('railPlan', t, old); if (S.pipePlan[t]) dropWayPlan('pipePlan', t, old); }
+    for (let t = 0; t < S.W * mapRows(); t++) { if (S.railPlan[t]) dropWayPlan('railPlan', t, old); if (S.pipePlan[t]) dropWayPlan('pipePlan', t, old); }
     for (const k in S.junPlan || {}) if (S.junPlan[k].owner === old) delete S.junPlan[k];
   } else {
     // Its roads, track and pipes are `by`'s too, with the lights and overpasses on them (so `by` can change
     // them, and its own raids and Missiles leave them be), not only those inside `by`'s new rings (computeTerritory);
     // what it had only planned is dropped.
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       if (S.railPlan[t]) dropWayPlan('railPlan', t, old);
       if (S.pipePlan[t]) dropWayPlan('pipePlan', t, old);
       if (S.wown[t] === old) S.wown[t] = by;
@@ -13254,7 +13273,7 @@ function rechargePoint(u, needAmmo) {
     if (needAmmo && !(def.mil && (b.stock.ammo || 0) > 0)) continue;
     if (!needAmmo && b.type === 'lander') continue; // it doesn't charge
     if (S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, u.x, u.y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -13516,11 +13535,12 @@ function wreckRoad(t, victim, why) {
 function rallySources(owner, i, j, rear, posted) {
   const zone = S.zone[tIdx(i, j)];
   const out = [];
+  if (S.ug && ugHides(owner, tIdx(i, j))) return out; // (into a cave it knows nothing of)
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || !b.built || !BDEFS[b.type].mil || spareFrom(b, rear, posted) < 1) continue;
     if (S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    if (secluded(b) && usesPosts(owner) && dist2(b.x, b.y, i, j) > SECLUDED_REACH * SECLUDED_REACH) continue; // a cut-off post keeps its warbots
-    out.push({ b, d: dist(b.x, b.y, i, j) });
+    if (secluded(b) && usesPosts(owner) && ugD2(b.x, b.y, i, j) > SECLUDED_REACH * SECLUDED_REACH) continue; // a cut-off post keeps its warbots
+    out.push({ b, d: ugD(b.x, b.y, i, j) });
   }
   out.sort((a, c) => a.d - c.d);
   return out.map((o) => o.b);
@@ -14308,7 +14328,7 @@ function agGunOff(u, r) { if (BOTS[u.type].gunship && u.task && u.task.rally ===
 function agGuns(g, r, us) {
   const gs = us.filter((u) => BOTS[u.type].gunship && !u.grpNew);
   gs.forEach((u, k) => {
-    const a = k * 2.399, rr = k ? 0.9 + 0.35 * Math.sqrt(k) : 0, x = clamp(r.x + dcos(a) * rr, 0.5, S.W - 0.5), y = clamp(r.y + dsin(a) * rr, 0.5, S.H - 0.5);
+    const a = k * 2.399, rr = k ? 0.9 + 0.35 * Math.sqrt(k) : 0, x = clamp(r.x + dcos(a) * rr, 0.5, S.W - 0.5), y = clamp(r.y + dsin(a) * rr, 0.5, mapRows() - 0.5);
     const t = u.task;
     if (t && t.rally === r.id && t.type === 'hold') { t.x = x; t.y = y; return; }
     if (t && (t.type === 'attack' || t.type === 'hunt') && t.rally === r.id && gunshipGoal(u)) return; // (after what came near the flag)
@@ -15143,7 +15163,7 @@ function cmdWayIn(g, us, from) {
   let win = null; const lead = us.find((u) => !u.inside) || us[0];
   // (the ground to keep off on the way: what the guns cover, and round the enemy army, so it doesn't run into it strung out)
   const m = dangerMap(g.owner).slice(), W = S.W, wide = CMD.wide;
-  for (const v of foesT) for (let j = Math.max(0, Math.floor(v.y - wide)); j <= Math.min(S.H - 1, Math.floor(v.y + wide)); j++) for (let i = Math.max(0, Math.floor(v.x - wide)); i <= Math.min(W - 1, Math.floor(v.x + wide)); i++) if (dist2(i + 0.5, j + 0.5, v.x, v.y) <= wide * wide) m[j * W + i] |= 1;
+  for (const v of foesT) for (let j = Math.max(0, Math.floor(v.y - wide)); j <= Math.min(mapRows() - 1, Math.floor(v.y + wide)); j++) for (let i = Math.max(0, Math.floor(v.x - wide)); i <= Math.min(W - 1, Math.floor(v.x + wide)); i++) if (dist2(i + 0.5, j + 0.5, v.x, v.y) <= wide * wide) m[j * W + i] |= 1;
   for (const c of opts.slice(0, CMD.tries)) {
     if (win && c.sc >= win.sc) break;
     const po = { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: m, ew: S.ewK && lead ? 3 : 0 };
@@ -15362,7 +15382,7 @@ function cmdPush(g, r, us) {
       const lat = (u) => (u.y - A.y) * dcos(d) - (u.x - A.x) * dsin(d);
       list.sort((p, q) => lat(q) - lat(p) || p.id - q.id).forEach((u, k) => {
         const R = Math.max(0.9, armyBldReach(u) - 0.3), a = d + Math.PI + clamp((k - (list.length - 1) / 2) * Math.min(0.45 / R, 2.8 / list.length), -1.4, 1.4);
-        u.task.cx = Math.round(clamp(A.x + dcos(a) * R, 0.5, S.W - 0.5) * 100) / 100; u.task.cy = Math.round(clamp(A.y + dsin(a) * R, 0.5, S.H - 0.5) * 100) / 100;
+        u.task.cx = Math.round(clamp(A.x + dcos(a) * R, 0.5, S.W - 0.5) * 100) / 100; u.task.cy = Math.round(clamp(A.y + dsin(a) * R, 0.5, mapRows() - 0.5) * 100) / 100;
       });
     }
     return [at.x, at.y];
@@ -15614,7 +15634,7 @@ function cmdPrey(g, us, from, but) {
     add(u.x, u.y, (u.trade ? 4 : (bt.parts || 1)) * 0.6, 1.5); // (it will have moved by then, but where one drives, more do)
   }
   const lanes = convoyLanes(g.owner), ways = o.co < 0 ? CMD.harass.rad : 0, ci = o.pts[0][0], cj = o.pts[0][1];
-  for (let j = ways ? Math.max(0, cj - ways) : 0; j < (ways ? Math.min(S.H, cj + ways + 1) : S.H); j++) for (let i = ways ? Math.max(0, ci - ways) : 0; i < (ways ? Math.min(W, ci + ways + 1) : W); i++) {
+  for (let j = ways ? Math.max(0, cj - ways) : 0; j < (ways ? Math.min(mapRows(), cj + ways + 1) : mapRows()); j++) for (let i = ways ? Math.max(0, ci - ways) : 0; i < (ways ? Math.min(W, ci + ways + 1) : W); i++) {
     const t = j * W + i;
     if ((S.road[t] || S.pipe[t] || S.rail[t]) && walkable(t) && cmdWayPrey(t, G, lanes)) add(i + 0.5, j + 0.5, S.pipe[t] ? 0.5 : S.road[t] && isJunction(t) ? 0.6 : 0.3, SABOTAGE_WORK / us.length);
   }
@@ -15648,7 +15668,7 @@ function cmdWary(g, from) {
   const m0 = dangerMap(g.owner), m = m0.slice(), R = CMD.harass.wide, W = S.W;
   for (const v of S.bots) {
     if (!cmdFoe(g.owner, v) || dist2(v.x, v.y, from[0] + 0.5, from[1] + 0.5) > 6400) continue;
-    for (let j = Math.max(0, Math.floor(v.y - R)); j <= Math.min(S.H - 1, Math.floor(v.y + R)); j++) for (let i = Math.max(0, Math.floor(v.x - R)); i <= Math.min(W - 1, Math.floor(v.x + R)); i++) {
+    for (let j = Math.max(0, Math.floor(v.y - R)); j <= Math.min(mapRows() - 1, Math.floor(v.y + R)); j++) for (let i = Math.max(0, Math.floor(v.x - R)); i <= Math.min(W - 1, Math.floor(v.x + R)); i++) {
       const d = dist2(i + 0.5, j + 0.5, v.x, v.y);
       if (d <= R * R && d < dist2(i, j, from[0], from[1])) m[j * W + i] |= 1; // (they'd be there first)
     }
@@ -17156,7 +17176,7 @@ function fleeFrom(u) {
 
 /** The nearest tile u can walk to that lies outside its owner's evacuation rings, or -1. */
 function safeSpot(u) {
-  const W = S.W, N = W * S.H, start = tIdx(Math.floor(u.x), Math.floor(u.y));
+  const W = S.W, N = W * mapRows(), start = tIdx(Math.floor(u.x), Math.floor(u.y));
   const seen = new Uint8Array(N), q = [start];
   seen[start] = 1;
   for (let h = 0; h < q.length && h < 6000; h++) {
@@ -17332,14 +17352,14 @@ function radWork(b) { return S.rads && S.rads.length && radAt(b.x + 0.5, b.y + 0
 
 /** The tiles in a radiation zone (1), worked out again whenever the zones change (S.radN). */
 function radMap() {
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (RADMAP.s === S && RADMAP.n === S.radN && RADMAP.m && RADMAP.m.length === N) return RADMAP.m;
   const m = RADMAP.m && RADMAP.m.length === N ? RADMAP.m : new Uint8Array(N);
   m.fill(0);
   for (const z of S.rads || []) {
     if (!(z.cr > 0)) continue;
     const R2 = z.cr * z.cr;
-    for (let j = Math.max(0, Math.floor(z.y - z.cr)); j <= Math.min(S.H - 1, Math.floor(z.y + z.cr)); j++)
+    for (let j = Math.max(0, Math.floor(z.y - z.cr)); j <= Math.min(mapRows() - 1, Math.floor(z.y + z.cr)); j++)
       for (let i = Math.max(0, Math.floor(z.x - z.cr)); i <= Math.min(S.W - 1, Math.floor(z.x + z.cr)); i++)
         if (dist2(i + 0.5, j + 0.5, z.x, z.y) <= R2) m[j * S.W + i] = 1;
   }
@@ -17399,10 +17419,11 @@ function ruinTidy() {
 function attackSources(owner, target, posted, all) {
   const out = [];
   const zone = S.zone[tIdx(target.x, target.y)];
+  if (S.ug && ugHides(owner, tIdx(target.x, target.y))) return out; // (in a cave it knows nothing of)
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || !b.built || !BDEFS[b.type].mil) continue;
     if (S.zone[tIdx(b.x, b.y)] !== zone) continue; // warbots there can't walk to the target
-    const d = dist(b.x, b.y, target.x, target.y);
+    const d = ugD(b.x, b.y, target.x, target.y);
     if (secluded(b) && usesPosts(owner) && d > SECLUDED_REACH) continue; // a cut-off post keeps its warbots
     if (d <= ATTACK_RANGE && spareArmed(b, posted, all) > 0) out.push({ b, d });
   }
@@ -18743,7 +18764,7 @@ function setTide(high, quiet) {
 
 /** The nearest tile to t (by steps over the map) that `ok` accepts, or -1. */
 function nearestTile(t, ok) {
-  const N = S.W * S.H, W = S.W, seen = new Uint8Array(N), q = [t];
+  const N = S.W * mapRows(), W = S.W, seen = new Uint8Array(N), q = [t];
   seen[t] = 1;
   for (let h = 0; h < q.length && h < 4000; h++) {
     const a = q[h];
@@ -18802,7 +18823,7 @@ function paintWhy(t, tool) {
 function paintTerrain(tool, list) {
   const out = { n: 0, why: '' };
   if (!PAINT.tools.includes(tool) || !Array.isArray(list)) { out.why = 'Unknown tool.'; return out; }
-  const N = S.W * S.H, done = new Set(), ground = [], rock = new Set(), i0 = (t) => t % S.W, j0 = (t) => (t / S.W) | 0;
+  const N = S.W * mapRows(), done = new Set(), ground = [], rock = new Set(), i0 = (t) => t % S.W, j0 = (t) => (t / S.W) | 0;
   const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
   for (const t of list.slice(0, PAINT.most)) {
     if (!Number.isInteger(t) || t < 0 || t >= N || done.has(t)) continue;
@@ -18964,7 +18985,7 @@ function updateQuake() {
 /** The earthquake: the fault opens into a chasm. Whatever stood on it falls in; bots on it scramble clear. */
 function openFault() {
   S.quake.done = true;
-  const N = S.W * S.H, lost = new Map(), fall = new Set();
+  const N = S.W * mapRows(), lost = new Map(), fall = new Set();
   for (let t = 0; t < N; t++) if (S.fault[t] && S.bAt[t]) fall.add(S.bAt[t]);
   for (const id of fall) {
     const b = getE(id);
@@ -19022,7 +19043,7 @@ function openFault() {
 const _dam = { of: null, ver: -1, at: null, chan: null };
 /** The dams' standing tiles indexed (at[t]: the dam's index + 1) and each one's river tiles (chan[k]: a Set). */
 function damIndex() {
-  const D = S.dam, N = S.W * S.H;
+  const D = S.dam, N = S.W * mapRows();
   if (_dam.of === D && _dam.ver === (D.ver || 0) && _dam.at && _dam.at.length === N) return _dam;
   const at = new Int32Array(N);
   D.d.forEach((d, k) => { for (const t of d.tiles) if (d.broke < 0 || !d.gap.includes(t)) at[t] = k + 1; });
@@ -20249,7 +20270,7 @@ function fsCrop(t) {
   const F = S.fs;
   if (!F || !(F.boost > S.time)) return 1;
   const R = FLOOD.farmR, x = t % S.W, y = (t / S.W) | 0;
-  for (let j = Math.max(0, y - R); j <= Math.min(S.H - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(S.W - 1, x + R); i++) {
+  for (let j = Math.max(0, y - R); j <= Math.min(mapRows() - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(S.W - 1, x + R); i++) {
     const u = j * S.W + i;
     if (S.terrain[u] === T_WATER && !(S.lava && S.lava[u])) return FLOOD.farm;
   }
@@ -20620,7 +20641,7 @@ function murmurStart(level) {
 
 /** The tunnel layer and the Murmur's state (S.tun, S.mur), made if missing (a save from before them). */
 function murmurLayer() {
-  if (!S.tun || S.tun.length !== S.W * S.H) S.tun = new Uint8Array(S.W * S.H);
+  if (!S.tun || S.tun.length !== S.W * mapRows()) S.tun = new Uint8Array(S.W * mapRows());
   if (!S.mur || typeof S.mur !== 'object') S.mur = {};
   const M = S.mur;
   M.nests = M.nests || []; M.shut = M.shut || []; M.ver = M.ver || 0;
@@ -22396,7 +22417,7 @@ function exitRoom(t) {
  * roads, fords and Ramps (canStep), not through buildings (but those a road runs through: passTile). 1 where they can.
  */
 function murmurReach() {
-  const W = S.W, N = W * S.H, seen = new Uint8Array(N), q = [];
+  const W = S.W, N = W * mapRows(), seen = new Uint8Array(N), q = [];
   for (const P of S.players) {
     const L = !P.absent && !P.out ? getE(P.lander) : null;
     if (!L) continue;
@@ -22473,7 +22494,7 @@ function murmurGunAt(x, y, pad = 0) { let n = 0; for (const g of murmurGuns()) i
 function murmurGunMap() {
   const ep = Math.floor(S.tick / 15);
   if (MUR_GUNS.ms === S && MUR_GUNS.ep === ep && MUR_GUNS.map) return MUR_GUNS.map;
-  const W = S.W, H = S.H, m = MUR_GUNS.map && MUR_GUNS.map.length === W * H ? MUR_GUNS.map.fill(0) : new Uint8Array(W * H);
+  const W = S.W, H = mapRows(), m = MUR_GUNS.map && MUR_GUNS.map.length === W * H ? MUR_GUNS.map.fill(0) : new Uint8Array(W * H);
   // (kept in the game, S.mgn, saved: a game loaded part way through the 15 ticks rebuilds the same ground from it)
   const kept = MUR_GUNS.ms !== S && S.mgn && S.mgn.ep === ep && Array.isArray(S.mgn.l) ? S.mgn.l : null;
   const list = kept ? kept.map((g) => ({ x: g[0], y: g[1], r: g[2] })) : murmurGuns();
@@ -23128,7 +23149,7 @@ function murmurScatter(u, t) {
   if (n < K.scatterN) return false;
   mx /= n; my /= n;
   const dx = u.x - mx, dy = u.y - my, d = Math.max(0.1, Math.sqrt(dx * dx + dy * dy));
-  const s = murmurStand(clamp(u.x + (dx / d) * 5, 0, S.W - 1), clamp(u.y + (dy / d) * 5, 0, S.H - 1));
+  const s = murmurStand(clamp(u.x + (dx / d) * 5, 0, S.W - 1), clamp(u.y + (dy / d) * 5, 0, mapRows() - 1));
   if (!s) return false;
   t.scat = S.time + K.scatterFor; t.scatCd = S.time + K.scatterCd; t.sx = s.x; t.sy = s.y;
   u.fight = 0; u.path = null;
@@ -23455,7 +23476,7 @@ function murmurThreat(u, t, dt) {
   if (mine < theirs * B.engage && !cornered && !form && (t.av || 0) >= B.avoidMost) return false;
   if (mine < theirs * B.engage && !cornered && !form) {
     const dx = u.x - v.x, dy = u.y - v.y, d = Math.max(0.1, Math.sqrt(dx * dx + dy * dy));
-    const s = murmurStand(clamp(u.x + (dx / d) * 5, 0, S.W - 1), clamp(u.y + (dy / d) * 5, 0, S.H - 1));
+    const s = murmurStand(clamp(u.x + (dx / d) * 5, 0, S.W - 1), clamp(u.y + (dy / d) * 5, 0, mapRows() - 1));
     if (s) {
       t.av = (t.av || 0) + 1; t.scat = S.time + B.avoidFor; t.scatCd = S.time + MURMUR.craft.scatterCd; t.sx = s.x; t.sy = s.y;
       u.fight = 0; u.path = null;
@@ -23709,7 +23730,7 @@ function spawnHarrow(x, y, p, o = {}) {
   if (!S.wildlife || !S.players[p]) return null;
   murmurLayer();
   const M = harrowState();
-  let i = clamp(Math.floor(x), 0, S.W - 1), j = clamp(Math.floor(y), 0, S.H - 1);
+  let i = clamp(Math.floor(x), 0, S.W - 1), j = clamp(Math.floor(y), 0, mapRows() - 1);
   if (!harrowGround(tIdx(i, j))) { // (the nearest open ground)
     let best = null, bd = Infinity;
     for (let r = 1; r <= 6 && !best; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
@@ -23802,7 +23823,7 @@ function harrowTarget(u) {
  * down as it comes to them). Tile indices from the tile after its own to the goal, or null.
  */
 function harrowPath(si, sj, gi, gj) {
-  const W = S.W, H = S.H, N = W * H, start = sj * W + si, goal = gj * W + gi;
+  const W = S.W, H = mapRows(), N = W * H, start = sj * W + si, goal = gj * W + gi;
   if (start === goal) return [];
   const g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N), heap = new MinHeap();
   const h = (i, j) => { const dx = Math.abs(i - gi), dy = Math.abs(j - gj); return Math.max(dx, dy) + 0.4142 * Math.min(dx, dy); };
@@ -24135,7 +24156,7 @@ function murmurPrey(x, y, r) {
   }
   if (best) return best;
   const R0 = Math.ceil(r), ci = Math.floor(x), cj = Math.floor(y);
-  for (let j = Math.max(0, cj - R0); j <= Math.min(S.H - 1, cj + R0); j++) for (let i = Math.max(0, ci - R0); i <= Math.min(S.W - 1, ci + R0); i++) {
+  for (let j = Math.max(0, cj - R0); j <= Math.min(mapRows() - 1, cj + R0); j++) for (let i = Math.max(0, ci - R0); i <= Math.min(S.W - 1, ci + R0); i++) {
     const t = j * S.W + i;
     if (!S.road[t] || wayOwner(t) < 0 || wayOwner(t) === wo || crossTile(t) || (S.mn && !mnDarkFor(i, j))) continue;
     const s = -dist(i, j, x, y) * 0.4;
@@ -24192,7 +24213,7 @@ function murmurPredig(b, tiles, exit) {
 
 /** A wrecked nest's network dies back from its tips, a few tiles a second, and goes in the end; its exits close at once (see clearNest). */
 function murmurDieback() {
-  const M = S.mur, W = S.W, N = W * S.H;
+  const M = S.mur, W = S.W, N = W * mapRows();
   if (!M.dying || !M.dying.length) return;
   const nb = (t, k) => { const i = t % W; let c = 0; if (i > 0 && S.tun[t - 1] === k) c++; if (i < W - 1 && S.tun[t + 1] === k) c++; if (t >= W && S.tun[t - W] === k) c++; if (t + W < N && S.tun[t + W] === k) c++; return c; };
   for (const d of M.dying) {
@@ -25235,7 +25256,7 @@ function packCrawler(b) {
 const PIPE_NET = { ver: -1, of: null, comp: null, n: 0, flow: [] };
 function pipeNet() {
   if (PIPE_NET.of === S && PIPE_NET.ver === S.pipeVer) return PIPE_NET;
-  const N = S.W * S.H, comp = new Int32Array(N).fill(-1), q = [];
+  const N = S.W * mapRows(), comp = new Int32Array(N).fill(-1), q = [];
   let n = 0;
   for (let s = 0; s < N; s++) {
     if (!S.pipe[s] || comp[s] >= 0) continue;
@@ -25487,7 +25508,7 @@ function blastPipes(x, y, r) {
  * Returns the tiles from start to goal, or null if there's no way.
  */
 function pipeRoute(owner, from, goal, maxLen) {
-  const N = S.W * S.H, W = S.W;
+  const N = S.W * mapRows(), W = S.W;
   if (pipeBlocked(owner, from)) return null;
   const best = new Float64Array(N * 4).fill(Infinity), prev = new Int32Array(N * 4).fill(-1);
   const heap = [];
@@ -25638,7 +25659,7 @@ function nearestStation(u) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].station || BDEFS[b.type].terminal) continue;
     if (onTrack(u) ? !trainAt(u, b) : !railPlatforms(b.x, b.y).length) continue;
-    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, u.x, u.y);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -26492,7 +26513,7 @@ function trainRideText(T) {
 function layerTrains(p) { return carsNow().layer[p] || []; }
 /** The tiles beside tile t, side to side, on the map. */
 function sideTiles(t) {
-  const W = S.W, i = t % W, N = W * S.H, out = [];
+  const W = S.W, i = t % W, N = W * mapRows(), out = [];
   for (const x of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (x >= 0 && x < N) out.push(x);
   return out;
 }
@@ -26756,7 +26777,7 @@ function stationSpot(owner, t) {
   if (nb.length === 1) order.push(2 * t - nb[0]); // (the end of the track: on in line)
   for (const x of sideTiles(t)) if (!order.includes(x)) order.push(x);
   for (const x of order) {
-    if (x < 0 || x >= W * S.H || S.rail[x] || Math.abs((x % W) - i) + Math.abs(((x / W) | 0) - j) !== 1) continue;
+    if (x < 0 || x >= W * mapRows() || S.rail[x] || Math.abs((x % W) - i) + Math.abs(((x / W) | 0) - j) !== 1) continue;
     if (canPlace(owner, 'station', x % W, (x / W) | 0).ok) return x;
   }
   return -1;
@@ -26900,7 +26921,7 @@ function assaultHome(u) {
 }
 /** Can train u's owner drop riders on track tile t: its own, on land it holds, or a foe's? '' or why not. */
 function assaultDropWhy(u, t) {
-  if (!(Number.isInteger(t) && t >= 0 && t < S.W * S.H) || !S.rail[t]) return 'Click a track tile for the drop.';
+  if (!(Number.isInteger(t) && t >= 0 && t < S.W * mapRows()) || !S.rail[t]) return 'Click a track tile for the drop.';
   const o = wayOwner(t);
   if (!(o === u.owner || S.owner[t] === u.owner || (o >= 0 && foes(o, u.owner)))) return 'That track is neither yours nor an enemy\'s.';
   if (!railRoute(u, t % S.W, (t / S.W) | 0, undefined, null)) return 'That track isn\'t joined to this train\'s line.';
@@ -27788,7 +27809,7 @@ function navalTrack(m) {
 /** A naval shell comes down (see navalShell): on its target if it's still there to hit, and a little on what's round it. */
 function navalImpact(m) {
   const P = m.nshell === 2 ? BDEFS.coastal.coast : DESTROYER.gun, e = getE(m.tgt);
-  const wet = S.terrain[tIdx(clamp(Math.floor(m.x1), 0, S.W - 1), clamp(Math.floor(m.y1), 0, S.H - 1))] === T_WATER;
+  const wet = S.terrain[tIdx(clamp(Math.floor(m.x1), 0, S.W - 1), clamp(Math.floor(m.y1), 0, mapRows() - 1))] === T_WATER;
   if (wet) addFx('splash', m.x1, m.y1, { r: m.nshell === 2 ? 0.7 : 0.5, life: 1.2, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   if (e && !e.dead && e.ent === 'b' && S.buildings.includes(e) && foes(e.owner, m.owner) && e.owner >= 0) {
     blastFx(m.x1, m.y1, 0.5, { small: true });
@@ -28198,7 +28219,7 @@ const RS = { of: null, tick: -1, trains: [], occ: new Map(), at: new Map(), segs
 function botTile(u) { return tIdx(Math.floor(u.x), Math.floor(u.y)); }
 
 /** Is track tile t marked red this step (a train on it or about to run over it)? */
-function railRed(t) { return !!(RS.of === S && RS.zone && RS.zone.length === S.W * S.H && RS.zone[t]); }
+function railRed(t) { return !!(RS.of === S && RS.zone && RS.zone.length === S.W * mapRows() && RS.zone[t]); }
 
 /**
  * Which way train u runs along the segment it is on, or will run on at path index k (`prev` the tile before path[0]):
@@ -28251,7 +28272,7 @@ function railState() {
  */
 function railScan() {
   RS.of = S; RS.tick = S.tick; RS.occ.clear(); RS.at.clear(); RS.segs.clear(); RS.trains.length = 0; RS.eta.clear();
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (!RS.zone || RS.zone.length !== N) { RS.zone = new Uint8Array(N); RS.used.length = 0; }
   for (const t of RS.used) RS.zone[t] = 0;
   RS.used.length = 0;
@@ -28542,7 +28563,7 @@ function trainAside(u) {
  */
 function trainRoadAhead(u, dt) {
   const head = TRAFFIC.head, W = S.W;
-  if (!head || head.length !== W * S.H || !u.path) return Infinity;
+  if (!head || head.length !== W * mapRows() || !u.path) return Infinity;
   const bt = trainBt(u), v = u.vel || 0, reach = (v * v) / (2 * (bt.brake || BOT_BRAKE)) + RAIL_SIG.reach + 1;
   const fx = dcos(u.face || 0), fy = dsin(u.face || 0);
   let lim = Infinity, limF = Infinity, d = 0, px = u.x, py = u.y, fr = null;
@@ -28666,7 +28687,7 @@ function railHit(u, v) {
 
 /** Put a Signal on track tile t, or take it down: '' or why not. Paid from storage (SIGNAL_COST), refunded when taken down. */
 function toggleSignal(owner, t) {
-  if (!(t >= 0 && t < S.W * S.H) || !S.rail[t]) return 'Signals go on track.';
+  if (!(t >= 0 && t < S.W * mapRows()) || !S.rail[t]) return 'Signals go on track.';
   if (!roadOwnedBy(owner, t)) return 'That track isn\'t yours: Signals go on your own track.';
   S.sig = S.sig || {};
   const i = t % S.W, j = (t / S.W) | 0;
@@ -31810,6 +31831,7 @@ function hashState() {
   // The Tunneler's tunnels (TUNNEL): each one's state, the robots and trains inside, the Tunneler at the face, the marks heard.
   if (S.tunnels) for (const T of S.tunnels) { int(T.id); int(T.o); int(T.p.length); int(T.d); num(T.acc); int(T.fu); int(T.a); int(T.b); int(T.op); int(T.rd); int(T.rl); int(T.lay === 'road' ? 1 : T.lay === 'rail' ? 2 : 0); int(T.cv ? T.cv.length : 0); int(T.sp || 0); }
   for (const u of S.bots) if (u.tnI || u.tnF || u.tnR) { int(u.id); int(u.tnI || 0); int(u.tnF || 0); int(u.tnR || 0); num(u.tnT || 0); }
+  if (S.ug) ugHash(int, num); // (the caves under the map: js/caves.js)
   if (S.drills) int(S.drills.length);
   for (const r of S.tremors || []) { num(r.x); num(r.y); int(r.p); num(r.t); }
   for (const t in S.green || {}) { int(+t); int(S.green[t]); } // (the land the Atmosphere Engines changed, and the calm of fallen ones)
@@ -33598,7 +33620,7 @@ function scarsOk(k) { return SCARS.levels.includes(k); }
 /** The scar layers and lists, made for a game that has scars and doesn't have them yet (a new game, a save from before). */
 function scarSetup() {
   if (!scarLevel()) { S.crater = null; S.ash = null; return; }
-  const N = S.W * S.H;
+  const N = S.W * mapRows();
   if (!S.crater || S.crater.length !== N) S.crater = new Uint8Array(N);
   if (!S.ash || S.ash.length !== N) S.ash = new Uint8Array(N);
   S.scrap = Array.isArray(S.scrap) ? S.scrap : [];
@@ -34835,7 +34857,7 @@ function sunderLand(w) {
       if (foes(e.owner, by)) hitByNow(e.owner, by);
       if (hurt[e.owner] !== undefined) hurt[e.owner]++;
     }
-    S.crk = S.crk || new Uint8Array(S.W * S.H);
+    S.crk = S.crk || new Uint8Array(S.W * mapRows());
     const R = Math.ceil(r);
     for (let j = Math.floor(y) - R; j <= Math.floor(y) + R; j++) for (let i = Math.floor(x) - R; i <= Math.floor(x) + R; i++) {
       if (!inMap(i, j) || dist2(i + 0.5, j + 0.5, x, y) > r * r) continue;
@@ -34872,7 +34894,7 @@ function sunderLand(w) {
     } else if (!deep && (hurt[p] || stunned[p])) {
       postMsg(p, `A Quake hit your colony: ${hurt[p]} building${hurt[p] === 1 ? '' : 's'} cracked (half speed until repaired to full), roads cracked until your Workers mend them.`, at[0], at[1], 'lost');
       if (isMe(p)) sfx('alert');
-    } else if (deep && S.owner[tIdx(Math.min(S.W - 1, Math.max(0, at[0])), Math.min(S.H - 1, Math.max(0, at[1])))] === p) {
+    } else if (deep && S.owner[tIdx(Math.min(S.W - 1, Math.max(0, at[0])), Math.min(mapRows() - 1, Math.max(0, at[1])))] === p) {
       postMsg(p, `${playerName(by, true)} struck the deep under your land: the Murmur's tunnels there caved in.`, at[0], at[1], 'info');
     }
   }
@@ -34886,7 +34908,7 @@ function sunderMendSpots(p) {
   for (const u of S.bots) if (!u.dead && u.task && u.task.type === 'mend') claimed.push(u.task.tile);
   const out = [];
   let n = 0;
-  for (let t = 0, N = S.W * S.H; t < N; t++) {
+  for (let t = 0, N = S.W * mapRows(); t < N; t++) {
     if (!S.crk[t]) continue;
     if (!S.road[t] && !(S.rail && S.rail[t])) { S.crk[t] = 0; continue; } // (the road is gone: nothing to mend)
     n++;
@@ -35672,7 +35694,7 @@ function stormBrokenFor(p) {
 const _town = { of: null, ver: -1, n: 0, at: null, near: null };
 /** The town's tiles, indexed: at[t] = the standing building's index + 1 (0: none); near[t] = 1 beside one. */
 function townIndex() {
-  const T = S.town, N = S.W * S.H;
+  const T = S.town, N = S.W * mapRows();
   if (_town.of === T && _town.ver === (T.ver || 0) && _town.n === N) return _town;
   const at = new Int32Array(N), near = new Uint8Array(N);
   T.r.forEach((r, k) => {
