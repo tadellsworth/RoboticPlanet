@@ -934,7 +934,7 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
  * How far the camera is tilted at zoom z (0 up close; up to NATFX.tilt.most zoomed right out). A pure function of the
  * zoom, so screenToWorld and worldToScreen agree with the frame drawn. None on Saver, nor behind the menu.
  */
-function natureTiltAt(z) {
+function natureTiltAt(z) { if (typeof ugOn === 'function' && ugOn()) return 0; /* (below ground: flat) */
   if (!S || !R.w || natSaver() || typeof UI === 'undefined' || !UI.inGame || R.void) return 0; // (The Ring: space, not a planet's surface: no tilt)
   const lo = minZoom(), hi = lo * NATFX.tilt.from;
   if (z >= hi) return 0;

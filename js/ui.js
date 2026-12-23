@@ -13259,7 +13259,7 @@ function expressFootLine() {
 function nightfallLine() {
   if (TOD.over != null) return; // (photo mode's time of day is only for the picture)
   if (S.mission || S.time < 30 || S.time > 720 || !todEnabled() || (S.lore && S.lore['n.night.' + ME] !== undefined)) return;
-  if (todNow().lights >= 0.9) narrate(ME, 'night');
+  if (todSky().lights >= 0.9) narrate(ME, 'night');
 }
 
 const COMMAND_RADIO_ENABLED = false;

@@ -89,7 +89,9 @@ function todMix(a, b, f) {
  * slider shows the light at another time instead (TOD.over, seconds into the cycle; null otherwise): for looks only,
  * the game's clock goes on as it was (see js/photo.js).
  */
-function todNow() {
+function todNow() { return typeof ugOn === 'function' && ugOn() ? ugTod() : todSky(); } // (the view below ground has no day: js/caves-ui.js)
+/** The time of day on the surface, whichever level is shown (the clock's). */
+function todSky() {
   // (Photo mode's slider shows another time of day, but not where it's always night: the Hollow has no daylight.)
   if (TOD.over != null && todForced() !== 'night') return todAt(TOD.over);
   const m = todMode();
@@ -102,7 +104,7 @@ function todNow() {
 /** Is the menu's demo held at daylight while it fast-forwards (TOD.dayHold, set in main.js; never in a game)? */
 function todHeld() { return !!TOD.dayHold && !(typeof UI !== 'undefined' && UI.inGame); }
 /** The name of the time of day now ('morning', 'day', 'evening' or 'night'). */
-function todName() { return todNow().name; }
+function todName() { return todSky().name; }
 
 /** Once a frame, before drawing: work out the light and make sure the sets in use are loading. */
 function todFrame() {
@@ -111,11 +113,13 @@ function todFrame() {
   TOD.active = st.a !== 'day' || st.b !== 'day';
   const over = TOD.over != null && todForced() !== 'night'; // (photo mode's time of day: its sets load whatever the setting)
   const m = todMode();
+  if (typeof ugOn === 'function' && ugOn()) { todLoadSet('night'); todLoadShared(); todWarm(); return; } // (below ground, whatever the setting: the night's art, lamps lit)
   if (!S || (!over && ((m === 'day' && !(S.ecl && S.ecl.t1 > 0)) || (todHeld() && m !== 'night')))) { for (const name in TOD.sets) todDropSet(name); return; } // (switched off, or held at day: nothing is kept)
   // The sets in use now and the next one coming (looked up a little ahead), and no others.
   const at = over ? TOD.over : S.time;
   const want = m === 'night' && !over ? new Set(['night']) : new Set([st.a, st.b, todAt(at + 45).a, todAt(at + 45).b]);
   if (S.ecl && S.ecl.t1 > 0) want.add('night'); // (the Ring's shadow coming: its night sprites loaded ahead, ECLIPSE)
+  if (S.ug && (R.ugAt || S.tunnels)) want.add('night'); // (caves to look into: ready for the switch)
   want.delete('day');
   for (const name of want) todLoadSet(name);
   for (const name in TOD.sets) if (!want.has(name)) todDropSet(name);
@@ -403,7 +407,7 @@ const _lamps = { S: null, t: -1, key: '', out: null };
 function streetLamps(v0, v1) {
   if (!S.road) return [];
   const i0 = Math.max(0, Math.floor(v0.x) - 2), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 2);
-  const j0 = Math.max(0, Math.floor(v0.y) - 2), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 2);
+  const j0 = Math.max(0, Math.floor(v0.y) - 2), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 2);
   const key = i0 + ',' + i1 + ',' + j0 + ',' + j1 + ',' + S.tick;
   if (_lamps.S === S && _lamps.t === R.time && _lamps.key === key) return _lamps.out;
   const out = [];

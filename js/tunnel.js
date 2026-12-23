@@ -29,6 +29,7 @@ const TUN_COL = { lamp: '#ff9a3c', face: '#ffb347', bore: '#d9d4c8', road: '#8d9
 function tunView() { return !!(R.under || R.mode === 'bore'); }
 /** Turn the Underground view on or off (U; no argument: the other way). */
 function tunToggleView(on) {
+  if (S && S.ug) { R.under = false; ugFlip(on); tunTag(); return; } // (a map with caves: the one switch between the levels)
   R.under = on === undefined ? !R.under : !!on;
   tunTag();
   if (typeof sfx === 'function') sfx('click');
@@ -38,6 +39,7 @@ function tunTag() {
   const el = typeof document !== 'undefined' && document.getElementById('mm-under');
   if (!el) return;
   const mine = !!S && !!S.players && ((S.tunnels && S.tunnels.some((T) => T.o === ME)) || S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].tunneler));
+  if (ugTag(el)) return;
   el.hidden = !(typeof UI !== 'undefined' && UI.inGame && (mine || R.under));
   el.classList.toggle('on', tunView());
   el.setAttribute('aria-pressed', tunView() ? 'true' : 'false');
@@ -219,12 +221,14 @@ function tunBind(b) {
 /** The way tunnel T's portal at end k faces (its mouth): 's', 'n', 'e' or 'w', away from the bore. */
 function tunFacing(T, k) {
   const a = k ? T.p[T.p.length - 1] : T.p[0], b = k ? T.p[T.p.length - 2] : T.p[1];
-  const dx = (b % S.W) - (a % S.W), dy = ((b / S.W) | 0) - ((a / S.W) | 0);
+  const dx = (b % S.W) - (a % S.W), dy = ugFlat((b / S.W) | 0) - ugFlat((a / S.W) | 0); // (a cave's portal: its way in the plan)
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'w' : 'e';
   return dy > 0 ? 'n' : 's';
 }
 /** The screen point of tile t's centre. */
-function tunPt(t, ox, oy, z) { return [ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z]; }
+function tunPt(t, ox, oy, z) { return [ox + ((t % S.W) + 0.5) * z, oy + (tunRow((t / S.W) | 0) + 0.5) * z]; }
+/** The row a tunnel's tile is drawn on in the view there is: a tunnel into a cave runs in the plan, whichever level is shown. */
+function tunRow(y) { return !S.ug ? y : R.ug ? (y < S.H ? y + S.ug.k : y) : y >= S.H ? y - S.ug.k : y; }
 /** Trace tunnel T's tiles from index a to b (inclusive) as one path on ctx. */
 function tunTrace(ctx, T, a, b, ox, oy, z) {
   ctx.beginPath();
@@ -233,7 +237,7 @@ function tunTrace(ctx, T, a, b, ox, oy, z) {
 /** Is tunnel T's bounding box in view? */
 function tunInView(T, v0, v1) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const t of T.p) { const i = t % S.W, j = (t / S.W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  for (const t of T.p) { const i = t % S.W, j = tunRow((t / S.W) | 0); if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
   return x1 >= v0.x - 2 && x0 <= v1.x + 2 && y1 >= v0.y - 2 && y0 <= v1.y + 2;
 }
 /** Where your robots and trains inside tunnel T are drawn: [x, y] in tiles, and the colour. */
@@ -241,13 +245,13 @@ function tunTraffic(T) {
   const out = [];
   for (const u of S.bots) {
     if (u.dead || u.owner !== T.o) continue;
-    if (u.tnI === T.id) { const p = tunPoint(T, tunRiderIdx(u)); out.push([p.x, p.y, BOTS[u.type].truck || BOTS[u.type].haul ? '#ffe9a6' : PLAYER_COLORS[u.owner]]); }
+    if (u.tnI === T.id) { const p = tunPoint(T, tunRiderIdx(u)); out.push([p.x, tunRow(p.y), BOTS[u.type].truck || BOTS[u.type].haul ? '#ffe9a6' : PLAYER_COLORS[u.owner]]); }
     else if (u.tnR === T.id && u.path && u.pi > 0) {
       // (a train: as far along the tunnel as it is across the link's straight line)
       const a = u.path[u.pi - 1], b = u.path[u.pi], ax = (a % S.W) + 0.5, ay = ((a / S.W) | 0) + 0.5, bx = (b % S.W) + 0.5, by = ((b / S.W) | 0) + 0.5;
       const d = Math.max(0.01, Math.hypot(bx - ax, by - ay)), f = clamp(Math.hypot(u.x - ax, u.y - ay) / d, 0, 1);
       const p = tunPoint(T, tunIdxAt(T, f, T.p[0] === a ? 0 : 1));
-      out.push([p.x, p.y, '#ffffff', 1]);
+      out.push([p.x, tunRow(p.y), '#ffffff', 1]);
     }
   }
   return out;
@@ -261,7 +265,7 @@ function tunCutter(T) { const u = T.u ? getE(T.u) : null; return u && !u.dead &&
  * heard (rings round the rough mark, for a while). Nothing of a rival's tunnels.
  */
 function tunMarks(ctx, ox, oy, z, v0, v1) {
-  if (tunView()) { tunDrills(ctx, ox, oy, z); return; }
+  if (tunView() || (typeof ugOn === 'function' && ugOn())) { tunDrills(ctx, ox, oy, z); return; } // (below ground: ugThrough draws them)
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const T of S.tunnels || []) {
@@ -493,6 +497,7 @@ function tunDrawSpoil(ctx, T, cx, cy, s) {
 /** The sealed ends of the tunnels in view (anyone's: a portal's ruin stands on the surface for all to see). */
 function tunSealedEnds(ctx, ox, oy, z, v0, v1) {
   for (const T of S.tunnels || []) for (const k of [0, 1]) {
+    if (T.nat) continue; // (a natural opening into a cave: js/caves-ui.js)
     if ((k && !T.op) || (!k && !T.op && T.d <= 1) || tunPortal(k ? T.b : T.a)) continue; // (an entrance still going up isn't sealed)
     const t = k ? T.p[T.p.length - 1] : T.p[0], i = t % S.W, j = (t / S.W) | 0;
     if (i < v0.x - 1 || i > v1.x + 1 || j < v0.y - 1 || j > v1.y + 1 || S.bAt[t]) continue;

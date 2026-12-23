@@ -855,7 +855,8 @@ function minZoom() { if (S.region) return Math.max(4.5, Math.min(R.w / (S.W + 2)
 function maxZoom() { return 80; }
 
 function clampCam() {
-  const c = R.cam;
+  const c = R.cam, up = typeof ugOn === 'function' && ugOn() ? S.ug.k : 0; // (below ground: the same room to move, over the caves' rows)
+  c.y -= up;
   c.z = clamp(c.z, minZoom(), maxZoom());
   const hw = R.w / 2 / c.z, hh = R.h / 2 / c.z;
   // The map may scroll a little past its edges so the edge tiles can be brought out from under
@@ -866,6 +867,7 @@ function clampCam() {
   const padB = Math.max(2.5, (R.h * (wide ? 0.08 : Math.max(0.4, (R.lift || 0) + 0.14))) / c.z);
   c.x = S.W / 2 <= hw ? S.W / 2 : clamp(c.x, hw - padX, S.W - hw + padX);
   c.y = S.H / 2 <= hh ? S.H / 2 + (S.region ? Math.min(hh - S.H / 2, 28 / c.z) : 0) : clamp(c.y, hh - padT, S.H - hh + padB);
+  c.y += up;
 }
 
 /** Desktop / widescreen layout (matches the CSS media query). */
@@ -874,15 +876,21 @@ function isWide() { return R.w >= 1000 && R.h >= 520; }
 /** Jump the camera to (x, y). A jump is the player's (a key, the minimap, a message's Go): it ends a Follow (js/ui.js). */
 function centerOn(x, y) { if (typeof followStop === 'function') followStop(); R.cam.x = x; R.cam.y = y; clampCam(); }
 /** A point of the flat frame being drawn (css px) on the map: what the drawing code culls by. */
-function viewToWorld(sx, sy) { return { x: (sx - R.w / 2) / R.cam.z + R.cam.x, y: (sy - R.h / 2) / R.cam.z + R.cam.y }; }
+function viewToWorld(sx, sy) {
+  const x = (sx - R.w / 2) / R.cam.z + R.cam.x, y = (sy - R.h / 2) / R.cam.z + R.cam.y;
+  // (Caves under the map: the other level's rows are never in the picture, however far out the view.)
+  return S && S.ug ? { x, y: R.ug ? Math.max(y, S.H + UG.gap / 2) : Math.min(y, S.H + UG.gap / 2) } : { x, y };
+}
+function viewToWorldRaw(sx, sy) { return { x: (sx - R.w / 2) / R.cam.z + R.cam.x, y: (sy - R.h / 2) / R.cam.z + R.cam.y }; }
 // (Screen points go through the planet view's tilt, zoomed far out: js/nature.js. Clicks, picking and sounds use these.)
-function screenToWorld(sx, sy) { if (typeof natureUnwarp === 'function') ({ x: sx, y: sy } = natureUnwarp(sx, sy)); return viewToWorld(sx, sy); }
+function screenToWorld(sx, sy) { if (typeof natureUnwarp === 'function') ({ x: sx, y: sy } = natureUnwarp(sx, sy)); return viewToWorldRaw(sx, sy); }
 function worldToScreen(wx, wy) { const x = (wx - R.cam.x) * R.cam.z + R.w / 2, y = (wy - R.cam.y) * R.cam.z + R.h / 2; return typeof natureWarpPt === 'function' ? natureWarpPt(x, y) : { x, y }; }
 
 /* ------------------------------------------------------------------ baked map */
 
 function bakeMap() {
   R.roadPc.clear();
+  R.ugS = R.ugBase = null; // (the caves under the map: js/caves-ui.js)
   // A completely flat map uses the mid-level colours.
   let maxElev = 0;
   for (let t = 0; t < S.W * S.H; t++) if (S.elev[t] > maxElev) maxElev = S.elev[t];
@@ -917,7 +925,7 @@ function bakeMap() {
   bakeGlow();
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
   if (!R.terr) R.terr = document.createElement('canvas');
-  R.terr.width = S.W; R.terr.height = S.H;
+  R.terr.width = S.W; R.terr.height = mapRows();
   R.terrCtx = R.terr.getContext('2d');
   R.terrVer = -1;
   S.dirtyTiles.length = 0;
@@ -975,6 +983,7 @@ function roadsRepaint(seen) {
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
   const i = t % S.W, j = (t / S.W) | 0;
+  if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const [k, ch] of R.hd.chunks) if (i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; }
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i - 1, j - 1, i + 1, j + 1); // (the plants' sunset silhouettes)
@@ -1148,7 +1157,7 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
   if (n < 0.02) return;
   const W = S.W, bed = S.sbed && typeof t3BedGlow === 'function', a = n * (0.8 + 0.2 * Math.sin(S.time * 0.9));
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1);
-  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
+  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 1);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
@@ -1180,7 +1189,7 @@ function drawPlantGlow(ctx, ox, oy, z, v0, v1) {
   if (n < 0.02) return;
   const d = R.dpr || 1, k = z / TP, prev = R.drawScale, q = [0, 0];
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1);
-  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
+  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 1);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
@@ -1293,7 +1302,7 @@ function drawPlants(ctx, i0, j0, i1, j1, glow) {
   R.drawScale = ctx.hdScale || 1;
   R.inMap = true;
   try {
-    for (let j = Math.max(0, j0); j <= Math.min(S.H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S.W - 1, i1); i++) {
+    for (let j = Math.max(0, j0); j <= Math.min(mapRows() - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S.W - 1, i1); i++) {
       const t = tIdx(i, j);
       if (!S.decor[t] || S.terrain[t] !== T_GROUND || S.road[t] || S.res[t] || S.plan[t] || S.bAt[t]) continue;
       if (S.ash && scarStump(t)) { if (!glow) drawStump(ctx, S.decor[t], i, j, i * TP, j * TP); } // (burned or shelled to a charred stump: War scars)
@@ -1337,12 +1346,16 @@ function hdBake(level, cx, cy) {
   ctx.noPlants = typeof natureLivePlants === 'function' && natureLivePlants(); // (drawn live, swaying: js/nature.js)
   ctx.setTransform(k, 0, 0, k, -cx * n, -cy * n);
   const i0 = cx * HD_CHUNK, j0 = cy * HD_CHUNK;
+  if (S.ug && j0 >= S.H + 16) { ugPaint(ctx, i0, j0, i0 + HD_CHUNK - 1, j0 + HD_CHUNK - 1); return { c, ctx, level, i0, j0, used: 0 }; } // (below ground: js/caves-ui.js)
   // One tile of margin, so plants and resources leaning over the chunk's edge aren't cut off.
-  for (let j = j0 - 1; j <= j0 + HD_CHUNK; j++) for (let i = i0 - 1; i <= i0 + HD_CHUNK; i++) if (inMap(i, j)) drawTile(i, j, ctx);
+  for (let j = j0 - 1; j <= j0 + HD_CHUNK; j++) for (let i = i0 - 1; i <= i0 + HD_CHUNK; i++) if (inMap(i, j) && j < S.H) drawTile(i, j, ctx);
   drawStalks(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   drawPlants(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   return { c, ctx, level, i0, j0, used: 0 };
 }
+
+/** A chunk below ground painted again (a changed tile in it). */
+function ugPaintChunk(ch) { ugPaint(ch.ctx, ch.i0, ch.j0, ch.i0 + HD_CHUNK - 1, ch.j0 + HD_CHUNK - 1); }
 
 /** Draw the baked ground: the whole-map bake, with sharp chunks over it when zoomed in. */
 /**
@@ -1377,12 +1390,13 @@ function drawOffMap(ctx, ox, oy, z) {
 function drawMapLayer(ctx, ox, oy, z) {
   ctx.imageSmoothingEnabled = true;
   const level = hdLevel(z);
-  if (!level) { ctx.drawImage(R.map, ox, oy, S.W * z, S.H * z); return; }
+  const under = typeof ugOn === 'function' && ugOn(), base = under ? ugBaseMap() : R.map, rows = under ? S.ug.rows : S.H; // (below ground: the caves' own bake)
+  if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
   hd.frame++;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
-  const nx = Math.ceil(S.W / C), ny = Math.ceil(S.H / C);
+  const nx = Math.ceil(S.W / C), ny = Math.ceil(rows / C);
   const cx0 = Math.floor(v0.x / C), cx1 = Math.floor(v1.x / C), cy0 = Math.floor(v0.y / C), cy1 = Math.floor(v1.y / C);
   const key = (lv, cx, cy) => (lv * 4096 + cy) * 4096 + cx;
   // Snap to whole device pixels so neighbouring chunks meet without a seam.
@@ -1411,10 +1425,10 @@ function drawMapLayer(ctx, ox, oy, z) {
   for (const [cx, cy, bare] of todo) {
     if (performance.now() - t0 > HD_BAKE_MS) {
       if (!bare) continue;
-      const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, S.H - j0);
+      const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, rows - j0);
       const x0 = edge(ox + i0 * z), y0 = edge(oy + j0 * z);
       const px = R.mapPx;
-      ctx.drawImage(R.map, i0 * px, j0 * px, w * px, h * px, x0, y0, edge(ox + (i0 + w) * z) - x0, edge(oy + (j0 + h) * z) - y0);
+      ctx.drawImage(base, i0 * px, (j0 - (under ? S.ug.k : 0)) * px, w * px, h * px, x0, y0, edge(ox + (i0 + w) * z) - x0, edge(oy + (j0 + h) * z) - y0);
       continue;
     }
     const ch = hdBake(level, cx, cy);
@@ -1492,11 +1506,11 @@ function paintTile(ctx, i, j, other, blend) {
   const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
   const n = fbm(i / 6, j / 6, 991, 3);
-  ctx.fillStyle = levelColor(S.elev[t], n);
-  ctx.fillRect(x, y, TP, TP);
+  if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
   let fertArt = false;
-  if (R.grave && (terr === T_GROUND || terr === T_ROCK)) { graveDeckPaint(ctx, i, j, x, y, t); } // (The Graveyard: a hulk's plating, its torn edges and wreckage: js/grave.js)
+  if (ctx.over) { /* (its floor is there already) */ }
+  else if (R.grave && (terr === T_GROUND || terr === T_ROCK)) { graveDeckPaint(ctx, i, j, x, y, t); } // (The Graveyard: a hulk's plating, its torn edges and wreckage: js/grave.js)
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
     drawTexture(ctx, tex.ground, i, j, x, y);
@@ -1581,10 +1595,10 @@ function paintTile(ctx, i, j, other, blend) {
   }
 
   // Fine grain stands in for detail the ground texture lacks (none needed with 512 px art).
-  if (terr === T_GROUND && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
+  if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) drawElevation(ctx, i, j, x, y, t, n);
+  if (terr === T_GROUND) { if (!ctx.over) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   shoreCorners(ctx, i, j, x, y);
@@ -10253,9 +10267,9 @@ function drawBotBadge(ctx, type, x, y, s) {
 function updateTerritoryLayer() {
   if (R.terrVer === S.territoryVer) return;
   R.terrVer = S.territoryVer;
-  const img = R.terrCtx.createImageData(S.W, S.H);
+  const rows = mapRows(), img = R.terrCtx.createImageData(S.W, rows);
   const cols = PLAYER_COLORS.map((c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * rows; t++) {
     const o = S.owner[t];
     if (o < 0) continue;
     img.data[t * 4] = cols[o][0]; img.data[t * 4 + 1] = cols[o][1]; img.data[t * 4 + 2] = cols[o][2];
@@ -10263,7 +10277,7 @@ function updateTerritoryLayer() {
   }
   R.terrCtx.putImageData(img, 0, 0);
   const segs = [];
-  for (let j = 0; j < S.H; j++) {
+  for (let j = 0; j < rows; j++) {
     for (let i = 0; i < S.W; i++) {
       const o = S.owner[j * S.W + i];
       if (o < 0) continue;
@@ -10271,7 +10285,7 @@ function updateTerritoryLayer() {
       const sp = R.void ? (u) => S.terrain[u] === T_CHASM : () => false, t0 = j * S.W + i;
       if (i + 1 >= S.W || (S.owner[t0 + 1] !== o && !sp(t0 + 1))) segs.push([o, i + 1, j, i + 1, j + 1]);
       if (i === 0 || (S.owner[t0 - 1] !== o && !sp(t0 - 1))) segs.push([o, i, j, i, j + 1]);
-      if (j + 1 >= S.H || (S.owner[t0 + S.W] !== o && !sp(t0 + S.W))) segs.push([o, i, j + 1, i + 1, j + 1]);
+      if (j + 1 >= rows || (S.owner[t0 + S.W] !== o && !sp(t0 + S.W))) segs.push([o, i, j + 1, i + 1, j + 1]);
       if (j === 0 || (S.owner[t0 - S.W] !== o && !sp(t0 - S.W))) segs.push([o, i, j, i + 1, j]);
     }
   }
@@ -10405,13 +10419,15 @@ function render(dtReal) {
   // (Not when the device is set to reduce motion.)
   if (!(LESS_MOTION && LESS_MOTION.matches)) { const a = fxShake(ox, oy, z); if (a > 0.2) { ox += (Math.random() - 0.5) * a; oy += (Math.random() - 0.5) * a; } }
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
-  const inView = (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
+  const ug = typeof ugOn === 'function' && ugOn(); // (the view below ground: js/caves-ui.js)
+  const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
-  if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  if (ug) ugOffMap(ctx, ox, oy, z);
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
-  drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
-  if (typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
-  if (!R.terrOff) ctx.drawImage(R.terr, ox, oy, S.W * z, S.H * z);
+  if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
+  if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
+  if (!R.terrOff) { if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); } ctx.drawImage(R.terr, ox, oy, S.W * z, mapRows() * z); if (ug) ctx.restore(); }
   drawPipes(ctx, ox, oy, z, inView); // (graded with the ground at dusk and night)
   if (S.tun) drawTunnels(ctx, ox, oy, z); // the Murmur's tunnels (graded with the ground too)
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, false); // (and a Sapper's fresh ridge, where the colony can see it)
@@ -10426,14 +10442,17 @@ function render(dtReal) {
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
-  if (S.caves) caveGrade(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
+  if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
+  if (ug) { ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
+  else if (S.caves) caveGrade(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
-  if (typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
+  if (!ug && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
+  if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) ugThrough(ctx, ox, oy, z, v0, v1); ugPatches(ctx, ox, oy, z, v0, v1); }
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
   drawLavaGlow(ctx, ox, oy, z, v0, v1);
   drawLavaLife(ctx, ox, oy, z, v0, v1); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
-  drawBiomeGlow(ctx, ox, oy, z);
+  if (!ug) drawBiomeGlow(ctx, ox, oy, z);
   drawResGlow(ctx, ox, oy, z, v0, v1);
   drawPlantGlow(ctx, ox, oy, z, v0, v1);
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
@@ -10447,17 +10466,18 @@ function render(dtReal) {
   if (S.tun) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, true);
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); }
-  if (typeof natureLight === 'function') natureLight(ctx, ox, oy, z, v0, v1); // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
+  if (!ug && typeof natureLight === 'function') natureLight(ctx, ox, oy, z, v0, v1); // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   drawRailPower(ctx, ox, oy, z, v0, v1); // (the track's power: its live rail, current, halo at night, trains' sparks)
-  drawStreetLights(ctx, ox, oy, z, v0, v1);
+  if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
   if (R.void) ctx.restore();
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
   // Territory borders
+  if (ug) { ctx.save(); ugClipFloor(ctx, ox, oy, z); }
   ctx.lineWidth = Math.max(1.5, z * 0.07);
   ctx.setLineDash([z * 0.28, z * 0.18]);
   for (let p = 0; p < S.players.length && !R.terrOff; p++) {
@@ -10479,6 +10499,7 @@ function render(dtReal) {
       ctx.restore();
     }
   }
+  if (ug) ctx.restore();
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   if (S.terr) drawTerrGround(ctx, ox, oy, z, v0, v1); // (Territories: js/territories-ui.js)
@@ -10864,8 +10885,8 @@ function render(dtReal) {
   drawAtmosStorms(ctx, ox, oy, z); // (their Storm Fronts: a dark cloud turning over the spot, rain under it, everyone sees it)
   drawSunderAir(ctx, ox, oy, z); // (the Sundering Ray: dust along its ripple, cracked buildings, stunned robots)
   drawAirLayer(ctx, ox, oy, z, inView);
-  if (typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
-  if (typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
+  if (!ug && typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
+  if (!ug && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
   if (typeof tunView === 'function' && tunView()) tunUnderView(ctx, ox, oy, z, v0, v1); // (the Underground view: the surface faded, your tunnels lit, js/tunnel.js)
   if (z >= 14 && R.clean < 2) for (const t of hangarTags) drawHangarTag(ctx, ox + (t.b.x + 0.5) * z, oy + (t.b.y + 0.08) * z, z, t.n);
 
@@ -10959,14 +10980,14 @@ function render(dtReal) {
   if (typeof drawWarAir === 'function') drawWarAir(ctx, ox, oy, z, v0, v1); // (smoke columns, ash and embers, firelight, a big blast's flash: js/warfx.js)
   if (typeof drawRadAir === 'function') drawRadAir(ctx, ox, oy, z, v0, v1); // (radiation: motes, robots sickening, a hot ruin's smoke and light column, the Geiger crackle: js/radfx.js)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (the sky's weather and planet events show on the surface only)
-  if (S.event) drawEvent(ctx, ox, oy, z);
+  if (S.event && !ug) drawEvent(ctx, ox, oy, z);
   if (typeof pevDraw === 'function') pevDraw(ctx, ox, oy, z, true); // (and from the sky: the Carrier pod falling, js/planetev.js)
-  drawWeather(ctx, ox, oy, z); // sandstorms, rain, snow (looks only; js/weather.js)
+  if (!ug) drawWeather(ctx, ox, oy, z); // sandstorms, rain, snow (looks only; js/weather.js)
   if (S.caves) ctx.restore();
   drawTremors(ctx, ox, oy, z); // (the Hollow: dust from the roof, and where rock is about to fall)
   if (S.allyShips && S.allyShips.length && typeof drawAllyShips === 'function') drawAllyShips(ctx, ox, oy, z); // (goods on a supply run from a computer ally: js/ally.js)
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoop === 'function') drawCoop(ctx, ox, oy, z); // (co-op: badges, pings, the partner's cursor: js/coop.js)
-  if (typeof natureView === 'function') natureView(ctx, ox, oy, z); // (zoomed far out: the camera's tilt and the depth haze: js/nature.js)
+  if (!ug && typeof natureView === 'function') natureView(ctx, ox, oy, z); // (zoomed far out: the camera's tilt and the depth haze: js/nature.js)
   if (S.town && typeof townHaze === 'function') { townHaze(ctx, ox, oy, z); townLabel(ctx, ox, oy, z); } // (the city map's haze and name: js/city.js)
   if (S.walker && typeof walkerMarks === 'function') walkerMarks(ctx, ox, oy, z); // (the Walking Factory's ring, claim and name: js/walker.js)
   if (S.landmarks && S.landmarks.length && typeof lmLabels === 'function') lmLabels(ctx, ox, oy, z, inView); // (the landmarks' names: js/landmarks.js)
@@ -14399,6 +14420,7 @@ function renderMinimap() {
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(k, 0, 0, k, 0, 0);
   const a = viewToWorld(0, 0), c = viewToWorld(R.w, R.h);
+  if (typeof ugOn === 'function' && ugOn()) { a.y -= S.ug.k; c.y -= S.ug.k; }
   const vx = clamp(a.x, 0, S.W) * sx, vy = clamp(a.y, 0, S.H) * sy, vw = (clamp(c.x, 0, S.W) - clamp(a.x, 0, S.W)) * sx, vh = (clamp(c.y, 0, S.H) - clamp(a.y, 0, S.H)) * sy;
   // the view: a soft dark edge so it shows on pale ground, a thin white frame, brighter corners
   ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.6; ctx.strokeRect(vx, vy, vw, vh);
@@ -14416,6 +14438,7 @@ function minimapOverlay(ctx, k) {
   ctx.setTransform(k, 0, 0, k, 0, 0); // (from the canvas itself, whatever the drawing resolution is now)
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = true;
+  if (typeof ugOn === 'function' && ugOn()) { ugMinimap(ctx, sx, sy); return; } // (below ground: js/caves-ui.js)
   ctx.drawImage(MM.base, 0, 0, MM.w, MM.h);
   ctx.imageSmoothingEnabled = false;
   // The Murmur's tunnels, violet threads (brighter at night).
