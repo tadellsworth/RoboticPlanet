@@ -22,6 +22,7 @@ const NEWS = [
     ['Every click counts', 'Cards, messages and panels that change during a battle no longer lose a click made at that moment.'],
     ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
     ['Warlords play to win', 'They run a stronger economy, grow while they are ahead, come at you in one big wave from your weak side, and in a Nuclear race they really build the bomb and fire it.'],
+    ['Fair turns in a free-for-all', 'With three or four colonies each rival below Sovereign takes its foes in turns, in a random order, you included. They no longer pick on the nearest or the weakest.'],
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
     ['Multiplayer that keeps going', 'A game no longer gets stuck when someone\'s connection drops for a moment.'],
   ] },
