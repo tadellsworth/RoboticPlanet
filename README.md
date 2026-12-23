@@ -7440,10 +7440,13 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`). What glows on the ground at night (the roads' soft light, street lamps, borders, tunnels, water, the glow map) is
-  drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
-  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings, the roads' kerb lines in `drawRoadGlow`) is drawn one by one, as bright as the
-  night is there (`skyWake`, `skyStateAt`: use them for any new glow with a thin line in it); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
+  over the view (`skyGround`; as plain colours where the light is one over the whole height of the view: `skyRuns`). What glows on the
+  ground at night goes straight on the screen, never by way of a smaller layer stretched over it, which blurs thin lines and small lamps: each thing
+  by itself as bright as the night is there (`skyWake`, `skyStateAt`: ore, plants, the Stalks' rings, the roads' kerb lines, street lamps,
+  borders, the light on the water; use them for any new glow), and the pictures of the whole map (the night glow map, the tunnels' veins) by
+  `skyLit`, which needs a layer, as sharp as the screen, only for the few tiles where the light changes. The long shadows are dimmed the same
+  way on their own layer (`skyCast`). Lava, rails, Viaducts and Maglev lines go a strip at a time along the line (`skyEach`: dear, so few
+  strips, and given a box only those across it). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
   When night reaches your base is the clock's second line (`nightLine`).

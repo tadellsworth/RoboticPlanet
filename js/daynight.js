@@ -445,12 +445,15 @@ function drawStreetLamp(ctx, e, ox, oy, z) {
 }
 
 function drawStreetLights(ctx, ox, oy, z, v0, v1) {
-  if (!TOD.active || !(TOD.state.lights > 0.01) || !S.road) return;
-  const on = TOD.state.lights, head = Math.max(1.2, z * 0.05);
+  const mix = typeof SKY !== 'undefined' && SKY.mixed; // (Moving night, with several lights in view: each lamp as the night is where it stands)
+  if (!S.road || !(mix ? SKY.pools > 0.01 : TOD.active && TOD.state.lights > 0.01)) return;
+  const all = TOD.state.lights, head = Math.max(1.2, z * 0.05);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const e of streetLamps(v0, v1)) {
     if (murmurDarkAt(e.i, e.j)) continue; // (the Murmur cut the lights here)
+    const on = mix ? skyStateAt(e.i + 0.5, e.j + 0.5).lights : all;
+    if (!(on > 0.01)) continue;
     const L = STREETLIGHT[e.kind], w = z * L.r * 2, pool = ART['streetlamp-' + e.kind + '-pool'];
     const x = ox + (e.i + 0.5) * z, y = oy + (e.j + 0.5) * z, dim = drunkLight(e.i + 0.5, e.j + 0.5);
     ctx.globalAlpha = on * L.a * dim;
@@ -525,7 +528,7 @@ function glowDisc(color) {
  * night glow map instead (roadGlowTile: the kerb's soft light in the owner's colour, the cat's-eyes); that map has only
  * GLOW_PX pixels a tile, so the kerb's own line and a tunnel's lamps are laid over it here from the art at the screen's
  * sharpness, and bridges' decks are drawn here whole. (Moving night, with several lights in view: each tile is lit as the
- * night is there, still straight on the screen: skyGlow's layer is half its size, and a thin line stretched from it blurs.)
+ * night is there, still straight on the screen: a thin line stretched from a smaller layer blurs.)
  */
 function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const mix = typeof SKY !== 'undefined' && SKY.mixed;
