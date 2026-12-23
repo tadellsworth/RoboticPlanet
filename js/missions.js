@@ -2019,10 +2019,10 @@ const MISSIONS = [
       'Under most planets lie <b>caves</b>, each with Ore and Crystal two and a half times as deep as a field\'s. Nearly all are sealed: nothing shows on the surface.',
       'The Tunneler\'s <b>Survey</b> (<kbd>V</kbd>) finds hollow ground within 15 tiles, as a rough patch. A <b>Bore</b> (<kbd>B</kbd>) that ends in the patch breaks in: when it is close, the cave\'s true outline shows.',
       '<b>SURFACE | CAVES</b> by the minimap (<kbd>U</kbd>) turns the view between the ground and what lies under it, over the same spot.',
-      'Down there you build, pave and mine as on the surface, but nothing grows and nothing flies. A road through the tunnel brings the goods up; so does <b>track</b>, with a Rail Station at each end.',
+      'Down there you build, pave and mine as on the surface, but nothing grows and nothing flies. A road through the tunnel brings the goods up. <b>Link by rail</b> has trains do it: tunnel, track and stations, all planned for you.',
       'A way in lets <b>anyone</b> in. No one else is on this planet; on others, guard your portals.',
     ],
-    mode: 'colony', seed: 30, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, limit: [0, 0, 35],
+    mode: 'colony', seed: 30, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, limit: [0, 0, 45],
     setup(S) {
       kit(S, KIT8, 5);
       const L = getE(S.players[0].lander);
@@ -2043,6 +2043,9 @@ const MISSIONS = [
       { kind: 'caveMine', n: 1, text: 'Build an Ore Mine down in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'mine' && ugRow(b.y)).length,
         hint: '<kbd>U</kbd> looks below. <b>Build</b> (<kbd>B</kbd>) → <b>Ore Mine</b> beside the Ore, then <b>Lay road</b> to the portal.',
         focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='mine'], #sh-layroad, #banner-ok" },
+      { kind: 'caveLink', n: 1, text: 'Link the cave to your base by rail', count: (P) => P.stats.hubs || 0,
+        hint: '<kbd>U</kbd>, click the cave\'s name → <b>Link by rail</b> (<kbd>L</kbd>): the plan shows. <b>Link</b> (<kbd>Enter</kbd>) has it all built.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: '#sh-linkrail, #banner-ok' },
     ],
   },
   // The Hollow (the Murmur's cavern lair: its own map). No raids yet: the Murmur's night system will bring them.

@@ -13,7 +13,7 @@
 // Run: node tools/caves-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'caves'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'caves', 'hubs'];
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const mk = () => { const c = { console, sfx: () => {} }; vm.createContext(c); script.runInContext(c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
@@ -273,9 +273,10 @@ const s9 = run(mk(), `${NEW}
   let pl = null, m = null; for (const t of spots) { pl = applyOrder(0, 'place', ['mine', ...XY(t)]); m = S.buildings.find((b) => !b.dead && b.type === 'mine' && ugRow(b.y)); if (m) break; }
   const rr = m && roadRouteTo(0, m), route = rr ? [rr.length, rr.filter((t) => ugRow((t / W) | 0)).length] : null, lr = m && applyOrder(0, 'layRoad', [m.id]); // (one click: road in the cave, and from the entrance home)
   step(300, () => m && m.built); step(2); mark();
-  return { at, r, lay, route, lr, linked: m && onHomeNet(m), m: !!m, built: m && m.built, cave: c.n, won: S.mission.result };
+  const base = tIdx(L.x + 3, L.y + 3), H = hubPlan(0, base, S.ug.k * W + c.y * W + c.x), had = { ...L.stock }, hl = applyOrder(0, 'hubLink', [base, S.ug.k * W + c.y * W + c.x]); step(1500, () => !S.hubs); step(2); mark(); // (Link by rail, with what is left of the kit)
+  return { at, r, lay, route, lr, hl, had, cost: H.cost, via: H.via, miss: H.miss, hubs: S.hubs && hubsOf(0), linked: m && onHomeNet(m), m: !!m, built: m && m.built, cave: c.n, won: S.mission.result };
 `);
-check('the mission Hollow Ground: found, bored into, paved and mined, each goal met in turn', s9.at.map((a) => a[1]).join(' ') === '0000 1000 1100 1110 1111', s9);
+check('the mission Hollow Ground: found, bored into, paved, mined and linked by rail, each goal met in turn', s9.at.map((a) => a[1]).join(' ') === '00000 10000 11000 11100 11110 11111', s9);
 check('Lay road on the mine lays all of its way home: in the cave, and from the tunnel\'s entrance to the base', s9.route && s9.route[1] >= 0 && s9.route[0] > s9.route[1] && s9.linked, s9);
 console.log('  goals met at', s9.at.map(([t, g]) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} ${g}`).join(', '), s9.won || '');
 

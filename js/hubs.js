@@ -41,6 +41,7 @@ const HUB = {
   far: 24,
   open: 2,      // a tile of track on the surface weighs this much against one down in a cave (it can be bombed)
   dig: 0.25,    // a second of digging, against a tile of track in a cave
+  land: 30,     // coming up in a territory its side doesn't hold, where no supply line runs through (Territories): as six tiles more to dig
   most: 6,      // links under way at once
   again: 300,   // ticks between two looks for a way when there was none
   tries: 4,     // tunnels tried before giving up on getting track to one
@@ -211,7 +212,7 @@ function hubBend(A, B) {
 }
 /**
  * The best way for p's trains between ends A and B, on different levels (`ban`: tunnel ends no track got to): a tunnel of its own there
- * already, a natural opening, or a new Bore, whichever is soonest done: { k: 'tunnel' | 'opening' | 'bore', T, x: [end at A, end at B], list, secs }, or null.
+ * already, a natural opening, or a new Bore (with supply lines on, one that comes up on a territory of its side's if it can), whichever is soonest done: { k: 'tunnel' | 'opening' | 'bore', T, x: [end at A, end at B], list, secs }, or null.
  */
 function hubCross(p, A, B, ban = []) {
   const la = A.c ? A.c.id : 0, lb = B.c ? B.c.id : 0;
@@ -232,10 +233,14 @@ function hubCross(p, A, B, ban = []) {
     take(hubFar(A.st, x[0]) + hubFar(B.st, x[1]) + secs * HUB.dig, { k: 'tunnel', T, x, list: [], secs });
   }
   const P = hubMouths(p, A, ban), Q = hubMouths(p, B, ban), W = S.W;
-  const q = Q.map((t) => { const f = ugFold(t); return [f % W, (f / W) | 0, hubFar(B.st, t), t]; });
+  // (Supply lines join the territories a tunnel's portals stand in: a way up on the station's own comes first, if its side holds that, else on any it
+  // holds, where there is one in reach.)
+  const mine = (m) => !!m && m.o >= 0 && teamOf(m.o) === teamOf(p), up = A.c ? B : A, own = S.terr && S.terr.sup && !up.c && up.st >= 0 ? ttyOf(up.st) : null;
+  const good = (t) => (mine(own) ? ttyOf(t) === own : mine(ttyOf(t))), pick = !!own && (A.c ? Q : P).some(good), off = (t) => (pick && t < W * S.H && !good(t) ? HUB.land : 0);
+  const q = Q.map((t) => { const f = ugFold(t); return [f % W, (f / W) | 0, hubFar(B.st, t) + off(t), t]; });
   let dug = false;
   for (const s of P) {
-    const f = ugFold(s), x = f % W, y = (f / W) | 0, ds = hubFar(A.st, s);
+    const f = ugFold(s), x = f % W, y = (f / W) | 0, ds = hubFar(A.st, s) + off(s);
     for (const [gx, gy, dt, t] of q) {
       const L = Math.max(Math.abs(gx - x), Math.abs(gy - y));
       if (L < 2 || (best && ds + dt + L * TUNNEL.soil * HUB.dig >= best.sc)) continue;
@@ -664,11 +669,11 @@ function hubWaitText(H) {
  */
 function hubsOf(p) {
   return (S.hubs || []).filter((H) => H.o === p).map((H) => {
-    const T = H.tn ? tunById(H.tn) : null, n = T && !T.nat ? T.p.length - 1 : 0, st = H.e.map((E) => (E.b ? getE(E.b) : null)), up = st.some((b) => !b || b.dead || !b.built), last = up ? 'Building its Rail Stations' : railLinked(st[0], st[1]) ? 'Building its Freight Train' : 'Laying its track';
+    const T = H.tn ? tunById(H.tn) : null, n = T && !T.nat ? T.p.length - 1 : 0, fallen = T && T.cv ? T.cv.reduce((s, c) => s + c[1] - c[0] + 1, 0) : 0, st = H.e.map((E) => (E.b ? getE(E.b) : null)), up = st.some((b) => !b || b.dead || !b.built), last = up ? 'Building its Rail Stations' : railLinked(st[0], st[1]) ? 'Building its Freight Train' : 'Laying its track';
     const text = H.k === 3 || (H.k === 2 && T) ? last
-      : !T || (T.d < 2 && !tunPortal(T.a)) ? 'The Tunneler is on its way' : !tunPortal(T.a) ? 'Putting a lost portal up again' : !T.op ? `Digging: ${T.d - 1} of ${n} tiles` : T.cv && T.cv.length ? 'Boring out a cave-in' : !tunOpen(T) ? 'Putting a lost portal up again'
-      : !tunRail(T) ? `Laying track in the tunnel: ${T.rl} of ${tunIn(T)} tiles` : last;
-    const frac = H.k >= 2 ? (H.tr ? 0.9 : 0.4) : !T ? 0 : !T.op ? 0.7 * (T.d - 1) / Math.max(1, n) : 0.7 + 0.25 * Math.min(1, T.rl / Math.max(1, tunIn(T)));
+      : !T || (T.d < 2 && !tunPortal(T.a)) ? 'The Tunneler is on its way' : !tunPortal(T.a) ? 'Putting a lost portal up again' : !T.op ? `Boring ${T.d - 1} of ${n} tiles` : T.cv && T.cv.length ? `Boring out a cave-in, ${fallen} tile${fallen === 1 ? '' : 's'} to go` : !tunOpen(T) ? 'Putting a lost portal up again'
+      : !tunRail(T) ? `Laying track in the tunnel, ${T.rl} of ${tunIn(T)} tiles` : last;
+    const frac = fallen ? 0.7 * (1 - fallen / Math.max(1, n)) : H.k >= 2 ? (H.tr ? 0.9 : 0.4) : !T ? 0 : !T.op ? 0.7 * (T.d - 1) / Math.max(1, n) : 0.7 + 0.25 * Math.min(1, T.rl / Math.max(1, tunIn(T)));
     return { id: H.id, ends: H.e.map((E) => ({ cave: E.c, st: E.t, id: E.b })), tun: H.tn, text, frac, wait: H.w ? hubWaitText(H) : '', fix: H.w === 1 ? hubFix(p) : H.w === 2 || H.w === 3 ? hubFix(p, true) : null, at: hubAt(H) };
   });
 }

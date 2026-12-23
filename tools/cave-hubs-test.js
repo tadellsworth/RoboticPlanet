@@ -288,6 +288,20 @@ if (want(7)) {
   check('a natural opening counts while I hold the ground at its foot, or have road or track through it; not else, and not with a rival there', q.none === 0 && q.mine === 1 && q.foe === 0 && q.half === 0 && q.road === 1 && q.noroad === 0 && q.rail[0] === 1, q);
 }
 
+/* ---- 7, on. A link planned in Territories comes up where its supply line runs */
+if (want(7)) {
+  const r = run(mk(), `
+    newGame({ shape: 0, seed: 17, size: 2, rough: 1, rich: 2, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true, victory: 'territories', supply: true, biome: 'desert' }); quiet();
+    const A = L(), M = S.terr.m, map = ttyMap(), C = S.ug.c[4], far = 2, F = M[far]; Object.assign(A.stock, { fuel: 300, cement: 900, alloy: 500, chip: 90 }); addBot(0, 'tunneler', A.x + 1, A.y + 2); C.kn[0] = 3; F.o = 0;
+    const P = hubPlan(0, near(), mid(C)), st = P.stations.find((t) => t >= S.W * S.H); addBuilding(0, 'station', ...XY(st), true);
+    let at = null; for (let y = F.y - 9; y < F.y + 9; y++) for (let x = F.x - 9; x < F.x + 9; x++) { const t = inMap(x, y) ? tIdx(x, y) : -1; if (t >= 0 && map[t] === far && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t]) { const d = dist2(x, y, F.x, F.y); if (!at || d < at[0]) at = [d, x, y]; } }
+    addBuilding(0, 'outpost', at[1], at[2], true); computeTerritory();
+    const sp = []; for (let t = 0; t < S.W * S.H; t++) if (map[t] === far && !S.bAt[t] && S.owner[t] === 0) sp.push([dist2(...XY(t), F.x, F.y), t]); sp.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const go = () => { let n = 0, own = 0; for (const [, t] of sp.slice(0, 24)) { const P = hubPlan(0, st, t); if (P.why) continue; n++; if (P.ends.every((q) => q >= S.W * S.H || map[q] === far)) own++; } return [n, own]; };
+    const held = go(); F.o = -1; const not = go(); return { held, not };`);
+  check('a link to land on a territory you hold comes up on that territory, so that its supply line runs', r.held[0] > 10 && r.held[1] === r.held[0], r);
+}
+
 /* ---- 8. Saves in the middle */
 if (want(8)) {
   const a = mk(), r = run(a, `

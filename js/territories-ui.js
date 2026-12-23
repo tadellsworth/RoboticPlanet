@@ -202,6 +202,15 @@ function supGround(ctx, ox, oy, z) {
   const o = supOpen();
   if (o) for (const m of supView().loss(o)) supHatch(ctx, m, ox, oy, z, z, '#ffd75e', 0.2 + 0.1 * Math.sin(R.time * 3), gap, w);
 }
+/** A supply way through the caves (supCaves: the ends of its tunnels, in order) as every tile of it: along each tunnel, straight across a cave's floor. */
+function supCaveLine(way) {
+  const out = [], end = (T) => T.p[T.p.length - 1];
+  way.forEach((t, k) => {
+    const T = k ? S.tunnels.find((q) => (q.p[0] === t && end(q) === way[k - 1]) || (end(q) === t && q.p[0] === way[k - 1])) : null;
+    if (T) out.push(...(T.p[0] === t ? T.p.slice().reverse() : T.p).slice(1)); else out.push(t);
+  });
+  return out;
+}
 /** The mast whose panel is open, or null. */
 function supOpen() { return typeof UI !== 'undefined' && UI.sheetKind === 'terr' ? S.terr.m[UI.sheetFor - 1] || null : null; }
 
@@ -221,7 +230,7 @@ function supLinesNow() {
     }
     if (m.uk === 4) { // (through the caves: by the ways down and up it takes, as they lie on the plan)
       const e = V.get(teamOf(m.o)).ug.find((e) => (e.i === m.id - 1 && e.j === q.id - 1) || (e.j === m.id - 1 && e.i === q.id - 1));
-      if (e) { const r = e.way.map((t) => xy(ugFold(t))); pts = e.i === m.id - 1 ? [at(m), ...r, at(q)] : [at(m), ...r.reverse(), at(q)]; }
+      if (e) { const r = supCaveLine(e.way).map((t) => xy(ugFold(t))); pts = e.i === m.id - 1 ? [at(m), ...r, at(q)] : [at(m), ...r.reverse(), at(q)]; }
     }
     out.push({ m, q, how: m.uk, ok, brk, pts });
   }
@@ -232,8 +241,8 @@ function supLinesNow() {
   return { out, blk };
 }
 /** Draw them: `P` a tile place to the screen, `w` the lines' width. Land a plain line, a sea lane dashes that run toward the far end, an Airship line dots, a way through caves short dashes; broken, grey-amber dashes with a gap. */
-function supDraw(ctx, P, w, mini) {
-  const { out, blk } = supLinesNow();
+function supDraw(ctx, P, w, mini, how) { // (`how`: only the lines of that kind: 4 below ground, js/hubs-ui.js)
+  const all = supLinesNow(), out = how ? all.out.filter((l) => l.how === how) : all.out, blk = how ? [] : all.blk;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const l of out) {
     const c = l.ok ? ttyCol(l.m.o) : '#ffb347', p = l.pts.map(P), path = () => { ctx.beginPath(); p.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); };
