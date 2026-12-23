@@ -60,12 +60,12 @@ const LONG = 240000, T0 = Date.now(), say = (...a) => console.log(((Date.now() -
     const look = (c, bare) => pg.evaluate(({ c, bare, cam }) => { document.body.classList.toggle('bare', bare); R.clean = bare ? 2 : 0; ugLevel(1); const A = DEEP_STUB.AT; R.cam.x = A.x0 + c.x; R.cam.y = A.y0 + c.y; R.cam.z = c.z; clampCam(); R.budget = 0; resizeRender(); render(0.03); }, { c, bare });
     const shot = async (name, clip) => { const f = path.join(out, (E.NAME || name) + '.png'); await pg.screenshot({ path: f, timeout: LONG, ...(clip ? { clip } : {}) }); say(f, bad ? `(${bad} page errors)` : ''); };
     // before it is open: what a Survey found, and the dig
-    const early = names.filter((n) => n === 'find' || n === 'dig');
+    const early = names.filter((n) => n === 'found' || n === 'find' || n === 'dig');
     if (early.length) {
       await pg.evaluate(() => { const A = S.ug.c[CAVE_A - 1]; document.body.classList.remove('bare'); R.clean = 0; ugLevel(1); R.cam.x = A.x + 4; R.cam.y = A.y + S.ug.k; R.cam.z = 44; clampCam(); R.budget = 0; resizeRender(); DEEP_STUB.heard(0); DEEP_STUB.stock = { fuel: 131, cement: 84 }; render(0.03); });
       await art(); await pg.evaluate(() => { bakeMap = window.__bake; bakeMap(); });
       for (const name of early) {
-        await pg.evaluate((name) => { if (name === 'dig') { DEEP_STUB.dig(0.4, TUNNELER); } selectBots([TUNNELER], false); openBotSheet(getE(TUNNELER)); }, name);
+        await pg.evaluate((name) => { if (name === 'dig') { DEEP_STUB.dig(0.4, TUNNELER); } if (name === 'found') return; selectBots([TUNNELER], false); openBotSheet(getE(TUNNELER)); }, name);
         await frames(14, 300); await shot(name); say(name, JSON.stringify(await pg.evaluate(() => document.getElementById('uc-card').innerText + ' || ' + document.getElementById('sh-uc').innerText)));
       }
       await pg.evaluate(() => { closeSheet(); selectBots([], false); const u = getE(TUNNELER); u.task = null; });

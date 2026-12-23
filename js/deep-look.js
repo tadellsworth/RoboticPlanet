@@ -79,7 +79,7 @@ const DK = {
     DK.of = null; DK.climb = []; for (const k of ['lines', 'dkm', 'shm', 'hazeM', 'baseM', 'topM', 'fullM']) DK[k] = null;
     const R = DK.roots = [], V = DK.veins = []; let i = 0;
     for (const q of D.veins) {
-      const main = q.of == null, p = DK.walk(q.p, 0.12, main ? 0.16 : 0.1, i + 1, main ? 1.12 : 1.35), n = main ? 3 : 2, L = p[p.length - 1][3]; V.push({ p, L, main, x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 });
+      const main = q.of == null, p = DK.walk(q.p, 0.12, main ? 0.16 : 0.1, i + 1, main ? 1.12 : 1.35), n = main ? 3 : 2, L = p[p.length - 1][3]; if (!main) for (const a of p) { const u = clamp((L - a[3]) / Math.min(3.2, L * 0.6), 0, 1); a[2] *= 0.14 + 0.86 * u * (2 - u); } /* (a branch thins out to a thread) */ V.push({ p, L, main, x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 });
       DK.feed(D, R, p, 2, i + 0.5, main ? 0.62 : 0.8, main ? 2.7 : 1.7);
       for (let k = n - 1; k >= 0; k--) { // braided
         const z = p.map((a, j) => { const b = p[Math.min(p.length - 1, j + 1)], c = p[Math.max(0, j - 1)], l = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1, o = (Math.sin(a[3] * 0.95 + (k * 6.2832) / n + i) * 0.40 + (DL.noise(a[3] * 2.1, i * 5 + k, 41) - 0.5) * 0.5) * a[2], f = 0.55 + 0.95 * DL.noise(a[3] * 1.3, i * 7 + k * 3, 40); return [a[0] - ((b[1] - c[1]) / l) * o, a[1] + ((b[0] - c[0]) / l) * o, a[2] * (k ? 0.52 : 0.68) * f, a[3]]; });
@@ -203,7 +203,8 @@ const DK = {
       X0 = Math.min(X0, x0); X1 = Math.max(X1, x1); Y0 = Math.min(Y0, y0); Y1 = Math.max(Y1, y1); const dx = bx - ax, dy = by - ay, ll = dx * dx + dy * dy, L = Math.sqrt(ll) || 1, fa = r.seed * 37, sc = Math.sin(a[3] * 1.15 + r.seed) * 0.32;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const qx = x + 0.5 - ax, qy = y + 0.5 - ay; let u = (qx * dx + qy * dy) / ll; if (u < u0 || u > u1) continue; u = u < 0 ? 0 : u > 1 ? 1 : u; const ex = qx - dx * u, ey = qy - dy * u, R = ra + (rb - ra) * u, d = Math.sqrt(ex * ex + ey * ey); if (d >= R + 0.5) continue; const cov = Math.min(1, R + 0.5 - d) * thin;
-        const c = ((-ex * dy + ey * dx) / L) / (R + 0.5), z = Math.sqrt(Math.max(0, 1 - (d / (R + 0.5)) ** 2)), s = a[3] + (b[3] - a[3]) * u, f1 = R < 2.2 ? 0 : at(c * 46 + fa + 512, s * 21 + fa), f2 = R < 2.2 ? 0 : at(c * 17 + fa + 512, s * 9 + fa * 2), wander = sc + f2 * 1.1, op = 0.26 + 0.55 * Math.max(0, 0.28 + 2.0 * at(77, s * 6 + fa)), cr = R < 2.2 ? 0.62 : Math.max(r.rank > 1 ? 0.34 * z : 0, 1 - Math.abs(c - wander) / op), hh = R * (z * 0.92 + 0.34 * f1 * z + 0.3 * f2 * z - (cr > 0 && R >= 2.2 ? 0.28 * Math.min(1, cr * 2) : 0)), i = y * W + x;
+        const c = ((-ex * dy + ey * dx) / L) / (R + 0.5), z = Math.sqrt(Math.max(0, 1 - (d / (R + 0.5)) ** 2)), s = a[3] + (b[3] - a[3]) * u, big = clamp((R - 1.5) / 1.5, 0, 1), /* (too thin to show any grain: one even glow, and no hard step between the two) */ f1 = big ? at(c * 46 + fa + 512, s * 21 + fa) : 0, f2 = big ? at(c * 17 + fa + 512, s * 9 + fa * 2) : 0, wander = sc + f2 * 1.1, op = 0.26 + 0.55 * Math.max(0, 0.28 + 2.0 * at(77, s * 6 + fa)), ow = Math.max(op, 1.2 / (R + 0.5)), /* (the thread of light in it: never under a pixel wide, or it would break up into dots) */
+          cr = 0.62 * (1 - big) + (big ? big * Math.max(r.rank > 1 ? 0.34 * z : 0, (1 - Math.abs(c - wander) / ow) * (0.5 + (0.5 * op) / ow)) : 0), hh = R * (z * 0.92 + (0.34 * f1 * z + 0.3 * f2 * z - (cr > 0 ? 0.28 * Math.min(1, cr * 2) : 0)) * big), i = y * W + x;
         if (cov > V[i]) V[i] = cov; if (hh > h[i]) { h[i] = Math.max(0.01, hh); G[i] = cr * r.g; B[i] = 1 + f1 * 1.5; }
       }
     }
@@ -585,15 +586,18 @@ const DL = {
     g.addColorStop(0, c(1)); g.addColorStop(0.35, c(0.8)); g.addColorStop(0.7, c(0.32)); g.addColorStop(1, c(0));
     b.fillStyle = g; b.beginPath(); b.moveTo(p[0] - D.x0, p[1] - D.y0); for (let q = 2; q < p.length; q += 2) b.lineTo(p[q] - D.x0, p[q + 1] - D.y0); b.closePath(); b.fill();
   },
+  /** A headlight's beam as a picture, pointing right, soft on every side: made once for each kind. */
+  beamOf(len, half, c, k) {
+    const T = DL.bm || (DL.bm = {}), K = [len, half, c, k].join(); if (T[K]) return T[K]; const w = 224, t = Math.tan(half), h = Math.ceil(w * t * 2), C = DK.canvas(w, h), x = C.getContext('2d'), I = x.createImageData(w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = (i + 0.5) / w, Y = ((j + 0.5) / h - 0.5) * 2 * t, d = Math.hypot(X, Y), a = Math.abs(Math.atan2(Y, X)) / half, u = clamp(1 - a, 0, 1), o = (j * w + i) * 4; I.data[o] = c[0] * 255; I.data[o + 1] = c[1] * 255; I.data[o + 2] = c[2] * 255; I.data[o + 3] = 255 * Math.min(1, k * 1.45 * u * u * (3 - 2 * u) * Math.max(0, 1 - d) ** 1.35); }
+    x.putImageData(I, 0, 0); return (T[K] = C);
+  },
   /** Light layer: a robot's headlights, `len` tiles long and `half` radians either side, as far as the walls let them. */
   cone(b, q, len, half, c, k) {
     const D = DL.D, W = S.W, n = 18, rock = (a, e) => { const t = ((e + D.y0) | 0) * W + ((a + D.x0) | 0); return S.cave[t] !== 1 || S.terrain[t] === T_ROCK; }, x = q.x + Math.cos(q.a) * 0.22, y = q.y + Math.sin(q.a) * 0.22;
-    for (const [w, s] of [[1, 0.45], [0.72, 0.5], [0.42, 0.5]]) {
-      const g = b.createRadialGradient(x, y, 0, x, y, len); [[0, 1], [0.3, 0.75], [0.65, 0.3], [1, 0]].forEach(([f, m]) => g.addColorStop(f, `rgba(${c.map((z) => Math.round(z * 255)).join(',')},${k * s * m})`));
-      b.fillStyle = g; b.beginPath(); b.moveTo(x, y);
-      for (let i = 0; i <= n; i++) { const a = q.a + (i / n - 0.5) * 2 * half * w; let d = 0.2; while (d < len && !rock(x + Math.cos(a) * d, y + Math.sin(a) * d)) d += 0.12; d = Math.min(len, d + 0.2); b.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
-      b.closePath(); b.fill();
-    }
+    b.save(); b.beginPath(); b.moveTo(x, y);
+    for (let i = 0; i <= n; i++) { const a = q.a + (i / n - 0.5) * 2.1 * half; let d = 0.2; while (d < len && !rock(x + Math.cos(a) * d, y + Math.sin(a) * d)) d += 0.12; d = Math.min(len, d + 0.2); b.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    b.closePath(); b.clip(); b.translate(x, y); b.rotate(q.a); const B = DL.beamOf(len, half, c, k), h = len * Math.tan(half); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'low'; b.drawImage(B, 0, -h, len, 2 * h); b.restore();
   },
   /** How lit point (x, y) of the floor is, [r, g, b], 0 to 1: for shading what stands there. */
   lightAt(x, y) {

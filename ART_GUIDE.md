@@ -2223,7 +2223,7 @@ one-file build `cave-deep.js`). Rendered standing pieces are lit from the top le
 
 | Piece | Size | What |
 |---|---|---|
-| `ground` | 512, seamless, 4 x 4 tiles | Black stone worn by water: broad slabs, polished tops, fine old cracks. In day values; the game lays the light over it |
+| `ground` | 512, seamless, 4 x 4 tiles | Black stone worn by water: broad slabs, polished tops, fine old cracks. In day values; the game lays the light over it, and in broad patches the same picture again, a little larger and turned over (`DK.turned`), so that its cracks don't come round every four tiles |
 | `mat` | 768, seamless, 6 x 6 tiles | The Bloom's finest roots grown into the stone, with their own alpha: shown only along the veins |
 | `rock` | 512, seamless, 4 x 4 tiles | The rock's top, folded black crag. It fades to nothing a few tiles in |
 | `wall` | 1024 x 384, seamless left to right, 8 x 3 tiles | A face: broken upright blocks and dark ledges. The cavern's far walls, the raised middle's step and the walls going down in a chasm |
