@@ -243,6 +243,9 @@ function cgmSheetAct(x, d) {
   if (x === 'cs' && CG.sheet === 'room') { const D = $('cgs-dos'); D.innerHTML = cgsDossier(+d.k); cgWire(D); D.querySelector('.cgs-mini.on').focus({ preventScroll: true }); return true; } // (another callsign's sealed orders: a look, not a pick)
   if (x === 'm-hold') { const A = CGP.back && CGP.back.ai; if (CGP.host && A) { const k = +d.k; CGP.back.ai = A.includes(k) ? A.filter((y) => y !== k) : [...A, k]; cgmSendSettings(); cgmRoomFresh(); } return true; }
   if (x === 'm-other') { cgmQuitRoom(); closeContingency(); openMulti(); return true; }
+  if (x === 'm-ask' || x === 'm-unask') { if (cgmOn()) cgmOffer(CGP.G, +d.r, d.kind, x === 'm-ask'); return true; }
+  if (x === 'm-deal') { CGP.deal = +d.r; cgSheet('deal'); return true; }
+  if (x === 'm-yes' || x === 'm-no') { if (cgmOn()) cgmAnswerTo(CGP.G, +d.r, d.kind, x === 'm-yes'); cgSheet(null); return true; }
   if (x === 'm-stay') { cgSheet(CGP.was === 'board' && cgmOn() && CGP.G.C.stage === 'battles' ? 'board' : null); return true; }
   if (x === 'm-leave' || x === 'm-quit') { cgmGone(x === 'm-quit'); return true; }
   if (x === 'm-room') { if (!relayUrl()) { CG.note = MP_ERRORS.norelay; cgSheet(CG.sheet); return true; } cgReadNew(); cgmOpenRoom(); return true; }
@@ -381,8 +384,9 @@ function cgmEvent(what, x) {
   if (!G) return;
   if (what === 'battle') { const P = G.C.play[x.b]; if (P && P.who.includes(G.me)) cgmFight(x.b); else if (CG.on) cgSync(); return; }
   if (!CG.on) { cgmMeanwhile(what, x); return; }
-  if (what === 'talk') { if (x.quit) { CGP.told = `${CONT_CS_NAMES[G.base.sides[x.s].cs]} is the computer's from here on: its commander has left for good.`; CGP.toldAt = performance.now(); } cgmSync(); return; }
-  if (what === 'reveal') { if (CG_DOCK[CG.sheet] || CG.sheet === 'offer') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
+  if (what === 'talk') { if (x.quit) { CGP.told = `${CONT_CS_NAMES[G.base.sides[x.s].cs]} is the computer's from here on: its commander has left for good.`; CGP.toldAt = performance.now(); } if (x.offer !== undefined || x.declined || x.quit || x.away) cgmDealt(x); else cgmSync(); return; }
+  if (what === 'deal') { cgmDealt(x, true); return; }
+  if (what === 'reveal') { if (CG_DOCK[CG.sheet] || CG.sheet === 'offer' || CG.sheet === 'deal') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
   if (what === 'joined') {
     let kept = null;
     try { kept = JSON.parse(localStorage.getItem(CGM_MINE) || 'null'); } catch (e) { kept = null; }
@@ -482,8 +486,8 @@ function cgmSync() {
   if (!on) return;
   const G = CGP.G, R = G.base, C = G.C, plan = C.stage === 'plan', ready = cgmReadyNow(G), out = !R.sides[G.me].alive;
   const T = R.mp.teams, order = [0, 1, 2, 3].sort((a, b) => (b === G.me) - (a === G.me) || (contAllies(R, G.me).includes(b) - contAllies(R, G.me).includes(a)) || a - b);
-  const html = order.map((s) => { const S = R.sides[s], w = cgmStatus(G, s), who = s === G.me ? 'You' : S.human ? esc(R.mp.names[s] || 'Player') : 'Computer', ally = s !== G.me && contAllies(R, G.me).includes(s); return `<li style="--k:${CONT_CS_COLORS[S.cs]}" class="${S.alive ? '' : 'out'}" title="${CONT_CS_NAMES[S.cs]}${ally ? T && contTeam(R, G.me).includes(s) ? ', your team' : ', your ally' : ''}"><i aria-hidden="true"></i><span><b>${who}${ally ? ' <em>ally</em>' : ''}<span class="vh">, ${CONT_CS_NAMES[S.cs]}</span></b><small class="${w.kind}">${w.text}</small></span></li>`; }).join('');
-  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  const html = order.map((s) => { const S = R.sides[s], w = cgmStatus(G, s), ask = C.asks.find((D) => D.from === s && D.to === G.me), who = s === G.me ? 'You' : S.human ? esc(R.mp.names[s] || 'Player') : 'Computer', ally = s !== G.me && contAllies(R, G.me).includes(s); return `<li style="--k:${CONT_CS_COLORS[S.cs]}" class="${S.alive ? '' : 'out'}" title="${CONT_CS_NAMES[S.cs]}${ally ? T && contTeam(R, G.me).includes(s) ? ', your team' : ', your ally' : ''}"><i aria-hidden="true"></i><span><b>${who}${ally ? ' <em>ally</em>' : ''}<span class="vh">, ${CONT_CS_NAMES[S.cs]}</span></b>${ask ? `<button type="button" class="cgm-ask" data-x="m-deal" data-r="${s}">Offers ${ask.kind === 'truce' ? 'a truce' : 'an alliance'}</button>` : `<small class="${w.kind}">${w.text}</small>`}</span></li>`; }).join('');
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; cgWire(el); }
   el.title = `Room ${NET.code}`;
   const b = $('cg-end'), mine = cgmMyChoices(G).length;
   b.disabled = !plan || out || C.stage === 'over';
@@ -500,6 +504,45 @@ function cgmSync() {
   if (CG.sheet === 'board') cgmBoardFresh();
   cgmClock();
 }
+/* ------------------------------------------------------------------ deals between people */
+
+/** The button for a deal with side r, another person's (on its territory's card, and in Spend): offer one, take the offer back, or answer theirs. */
+function cgmDealBtn(r) {
+  const G = CGP.G;
+  if (!cgmOn() || !G.base.sides[r].human || !G.base.sides[r].alive) return '';
+  const open = (a, b) => G.C.asks.find((D) => D.from === a && D.to === b), mine = open(G.me, r), kind = ['truce', 'alliance'].find((k) => !cgmDealWhy(G.base, G.me, r, k));
+  if (open(r, G.me)) return `<button type="button" class="btn small primary" data-x="m-deal" data-r="${r}">Answer their offer</button>`;
+  if (mine) return `<button type="button" class="btn small" data-x="m-unask" data-r="${r}" data-kind="${mine.kind}">Offered: take it back</button>`;
+  if (kind) return `<button type="button" class="btn small" data-x="m-ask" data-r="${r}" data-kind="${kind}">Offer ${kind === 'truce' ? 'a truce' : 'an alliance'}</button>`;
+  return contFriends(G.base, G.me, r) ? '' : '<small class="cgm-nobody">Away: nobody to answer an offer</small>';
+}
+/** Another person's offer (a cgSheet). */
+function cgmDealSheet() {
+  const G = CGP.G, D = G.C.asks.find((x) => x.to === G.me && x.from === CGP.deal) || G.C.asks.find((x) => x.to === G.me), R = G.run;
+  if (!D) return '<header class="cg-sh-head"><div><h2>That offer is gone</h2></div></header><div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-stay">Close</button></div>';
+  const S = R.sides[D.from], off = Object.entries(R.orders).filter(([id, P]) => P.length && contGroup(R, +id) && contGroup(R, +id).side === G.me && R.t[P[P.length - 1]].owner === D.from).map(([, P]) => esc(contName(P[P.length - 1])));
+  return `<header class="cg-sh-head"><div><p class="cg-lbl">On open channels</p><h2>${contSideName(R, D.from)} offers ${D.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
+    <p>${esc(cgWho(R, D.from))} offers ${cgOfferWhat(D.kind)}. It's in force as soon as you accept.${S.broke ? ` <b>${contSideName(R, D.from)} has broken ${S.broke === 1 ? 'a truce' : `${S.broke} truces`} before.</b>` : ''}</p>
+    ${off.length ? `<p>Your order${off.length > 1 ? 's' : ''} into ${off.join(' and ')} would be called off.</p>` : ''}
+    <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="m-yes" data-r="${D.from}" data-kind="${D.kind}">Accept</button><button type="button" class="btn big" data-x="m-no" data-r="${D.from}" data-kind="${D.kind}">Decline</button><button type="button" class="btn big ghost" data-x="m-stay">Later</button></div>`;
+}
+/** An offer made, taken back, declined or (deal) taken: say so to the two it's between, and draw it. */
+function cgmDealt(x, deal) {
+  const G = CGP.G, me = G.me, D = deal ? x : x.offer || x.declined, name = (s) => CONT_CS_NAMES[G.base.sides[s].cs], what = (k) => (k === 'truce' ? 'a truce' : 'an alliance');
+  let say = '';
+  if (deal && (x.from === me || x.to === me)) {
+    const o = x.from === me ? x.to : x.from;
+    say = `${x.kind === 'truce' ? `Truce with ${name(o)} for ${CONT.truceTurns} years` : `Allied with ${name(o)}`}.${x.off ? ` ${x.off === 1 ? 'An order of yours is' : `${x.off} orders of yours are`} called off.` : ''}`; sfx('complete');
+  } else if (x.offer && x.offer.to === me) { say = `${name(x.offer.from)} offers you ${what(x.offer.kind)}: answer it by their name, up there.`; sfx('alert'); }
+  else if (x.declined && x.declined.from === me) { say = `${name(x.declined.to)} says no to ${what(x.declined.kind)}.`; sfx('alert'); }
+  if (say) { CGP.told = say; CGP.toldAt = performance.now(); }
+  if (deal) { CG.run = G.run; if (CG.group && !contGroup(CG.run, CG.group)) CG.group = 0; cgmKeep(); }
+  const box = $('cg-sheet-box'), top = box.scrollTop, mine = !D || D.from === me || D.to === me;
+  if (CG.sheet === 'deal' && !G.C.asks.some((y) => y.to === me && y.from === CGP.deal)) cgSheet(null);
+  else if (CG.sheet === 'spend' && mine) { cgSheet('spend'); box.scrollTop = top; }
+  else cgSync();
+}
+
 function cgmNames(L) { const n = L.map((s) => CGP.G.base.mp.names[s] || 'Player'); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || ''; }
 
 /* ------------------------------------------------------------------ the year's battles */

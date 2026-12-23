@@ -24,6 +24,9 @@
  * Messages (t: 'cg', k: ...):
  *   ready { y, on }      I'm ready for year y (or not after all)
  *   acts  { y, acts }    what I did in year y, at the reveal
+ *   offer { to, kind, on } a 'truce' for side `to`, or an 'alliance' in the last year of one (on false: taken back)
+ *   answer { from, kind, yes } what I say to it. A yes is in force at once, on the campaign itself, so orders into each
+ *                        other's ground are called off
  *   word  { b, w }       about battle b: 'auto' or 'play'; 'go' (play it now, without waiting for an ally's answer); an
  *                        ally's 'join' or 'no'
  *   quit                 gives its vanguard up for good: a computer's from here on
@@ -103,12 +106,13 @@ function cgmDevice(o) {
 /** The people who are here to play: alive, and not covered by the computer. */
 function cgmLive(run) { return contPeople(run).filter((s) => run.sides[s].alive && !run.sides[s].away); }
 /** Where a year stands, for a campaign that has just moved on. */
-function cgmFresh(run) { return { y: run.turn, stage: run.phase === 'over' ? 'over' : run.phase === 'plan' ? 'plan' : 'battles', ready: [], acts: {}, word: {}, go: {}, play: {} }; }
+function cgmFresh(run) { return { y: run.turn, stage: run.phase === 'over' ? 'over' : run.phase === 'plan' ? 'plan' : 'battles', ready: [], acts: {}, asks: [], word: {}, go: {}, play: {} }; }
 
 /** Take this campaign (and where its year stands) as it is. */
 function cgmSet(G, run, C) {
   run.mp.me = G.me; run.mp.gid = G.gid; run.mp.cfg = { ...G.cfg };
-  G.base = run; G.C = C || cgmFresh(run); G.mine = []; G.since = G.now(); G.said.clear();
+  G.base = run; G.C = C || cgmFresh(run); if (!Array.isArray(G.C.asks)) G.C.asks = [];
+  G.mine = []; G.since = G.now(); G.said.clear();
   cgmView(G);
 }
 /** What this device shows: while planning, a copy of the campaign to try things on; else the campaign itself. */
@@ -156,10 +160,27 @@ function cgmDo(G, m) {
     case 'quit':
       if (!R.sides[s].human) return false;
       for (const X of new Set([R, G.run])) cgmGiveUp(X, s);
-      C.ready = C.ready.filter((x) => x !== s);
+      C.ready = C.ready.filter((x) => x !== s); C.asks = C.asks.filter((D) => D.from !== s && D.to !== s);
       cgmDeserted(G, s);
       G.on('talk', { s, quit: true });
       return true;
+    case 'offer': {
+      const D = { from: s, to: m.to, kind: m.kind };
+      if (C.stage !== 'plan' || cgmDealWhy(R, s, m.to, m.kind) || cgmAsked(C, D) === !!m.on) return false;
+      C.asks = C.asks.filter((x) => !(x.from === s && x.to === m.to));
+      if (m.on && cgmAsked(C, { from: m.to, to: s, kind: m.kind })) { cgmAgree(G, D); return false; } // (they had offered it already)
+      if (m.on) C.asks.push(D);
+      G.on('talk', { s, offer: m.on ? D : null });
+      return false;
+    }
+    case 'answer': {
+      const D = { from: m.from, to: s, kind: m.kind };
+      if (C.stage !== 'plan' || !cgmAsked(C, D)) return false;
+      if (m.yes && !cgmDealWhy(R, m.from, s, m.kind)) { cgmAgree(G, D); return false; }
+      C.asks = C.asks.filter((x) => !(x.from === m.from && x.to === s));
+      G.on('talk', { s, declined: D });
+      return false;
+    }
     case 'back': return cgmAway(G, s, false);
     case 'gone': return Number.isInteger(m.s) && m.s !== s && R.sides[m.s] && R.sides[m.s].human ? cgmAway(G, m.s, true) : false;
     case 'late': {
@@ -307,7 +328,7 @@ function cgmAway(G, s, away) {
   const S = G.base.sides[s];
   if (!!S.away === away) return false;
   for (const R of new Set([G.base, G.run])) { if (away) R.sides[s].away = 1; else delete R.sides[s].away; }
-  G.C.ready = G.C.ready.filter((x) => x !== s);
+  G.C.ready = G.C.ready.filter((x) => x !== s); G.C.asks = G.C.asks.filter((D) => D.from !== s && D.to !== s);
   if (G.C.stage === 'reveal' && !away) G.C.acts[s] = G.C.acts[s] || []; // (back too late for this year)
   G.on('talk', { s, away });
   return true;
@@ -388,6 +409,32 @@ function cgmTruce(run, s, r, pay, fickle) {
   run.truces.push({ a: s, b: r, left: CONT.truceTurns, fickle: !!fickle, since: run.turn });
   contLog(run, `Truce with ${contSideName(run, r)} for ${CONT.truceTurns} years${n ? ` (${n} Reserve paid)` : ''}.`, s);
 }
+
+/* ------------------------------------------------------------------ deals between people */
+
+/** Is this offer (from, to, kind) open? */
+function cgmAsked(C, D) { return C.asks.some((x) => x.from === D.from && x.to === D.to && x.kind === D.kind); }
+/** Why side a can't offer side b a truce, or an alliance in the last year of one ('' if it can): both are people's, and here. */
+function cgmDealWhy(run, a, b, kind) {
+  const A = run.sides[a], B = Number.isInteger(b) && run.sides[b], T = B && contTruce(run, a, b);
+  if (!A || !B || a === b || !A.human || !B.human || !A.alive || !B.alive) return 'no';
+  if (!contHere(run, a) || !contHere(run, b)) return 'away';
+  if (kind === 'truce') return contFriends(run, a, b) ? 'friends' : '';
+  if (kind !== 'alliance' || run.mp.teams || contAllies(run, a).length || contAllies(run, b).length) return 'no';
+  return T && !T.firm && T.left === 1 ? '' : 'early';
+}
+/** Both have said yes to D: it's in force, and each device's plans are made again on the campaign as it is now (an order into the other's ground no longer stands). */
+function cgmAgree(G, D) {
+  contAgree(G.base, D);
+  G.C.asks = G.C.asks.filter((x) => !(x.from === D.from && x.to === D.to) && !(x.from === D.to && x.to === D.from));
+  G.C.asks = G.C.asks.filter((x) => !cgmDealWhy(G.base, x.from, x.to, x.kind)); // (an ally's other offers of an alliance)
+  const were = Object.keys(G.run.orders).length;
+  G.run = cgmCopy(G.base); cgmReplay(G.run, G.me, G.mine);
+  G.on('deal', { ...D, off: Math.max(0, were - Object.keys(G.run.orders).length) });
+}
+/** Offer side `to` a truce or an alliance, or take the offer back; say yes or no to one of `from`'s. */
+function cgmOffer(G, to, kind, on) { if (!G.held && G.C.stage === 'plan') G.send({ k: 'offer', to, kind, on: !!on }); }
+function cgmAnswerTo(G, from, kind, yes) { if (!G.held && G.C.stage === 'plan') G.send({ k: 'answer', from, kind, yes: !!yes }); }
 
 /* ------------------------------------------------------------------ what this device's person does */
 

@@ -377,7 +377,11 @@ function contAnswer(run, k, yes) {
   const O = run.offers[k];
   if (!O || run.phase !== 'plan') return false;
   run.offers.splice(k, 1);
-  if (!yes) return true;
+  if (yes) contAgree(run, O);
+  return true;
+}
+/** Offer O (to, from, kind) is taken: the truce or the alliance is in force. */
+function contAgree(run, O) {
   if (O.kind === 'truce') { run.truces.push({ a: O.to, b: O.from, left: CONT.truceTurns, fickle: false, since: run.turn }); contDealLog(run, O.to, O.from, (n) => `Truce with ${n} for ${CONT.truceTurns} years.`); }
   if (O.kind === 'alliance' && !(run.mp ? contAllies(run, O.to).length || contAllies(run, O.from).length : run.alliance)) {
     run.truces = run.truces.filter((x) => !((x.a === O.to && x.b === O.from) || (x.a === O.from && x.b === O.to)));
@@ -385,7 +389,6 @@ function contAnswer(run, k, yes) {
     if (run.mp) run.pacts.push(A); else run.alliance = A;
     contDealLog(run, O.to, O.from, (n) => `Alliance with ${n}, for the run. Allied Uplinks count together.`);
   }
-  return true;
 }
 /** A deal between sides a and b, said to a and, if it's a person's too, to b: line(the other's name). */
 function contDealLog(run, a, b, line, big) {
@@ -595,9 +598,36 @@ function contOrderCost(run, s) {
   return c;
 }
 
+/**
+ * (With several people) Allies ordered onto the same ground don't fight each other for it: the stronger goes in, and the
+ * other's Command Groups stop next door, on ground of their own, from where they fight beside it (contHelpers). Whoever
+ * stands there already goes first; as strong as each other, the one that holds less. (The Hollow takes an assault each.)
+ */
+function contSideBySide(run) {
+  for (let t = 0; t < CONT_MAP.n; t++) {
+    if (t === CONT_MAP.hollow) continue;
+    const by = {}, at = {};
+    for (const g of run.groups) {
+      const P = run.orders[g.id], go = P && P.length ? P[P.length - 1] : g.at;
+      if (go !== t || run.t[t].owner === g.side || !contMayEnter(run, g.side, t)) continue;
+      (by[g.side] = by[g.side] || []).push(g);
+      if (go === g.at) at[g.side] = 1;
+    }
+    const sides = [0, 1, 2, 3].filter((s) => by[s]), might = (s) => by[s].reduce((n, g) => n + contWarbots(run, g), 0);
+    const first = (a, b) => (at[b] || 0) - (at[a] || 0) || might(b) - might(a) || contHeld(run, a).length - contHeld(run, b).length || a - b;
+    for (const s of sides) {
+      const lead = sides.filter((x) => x === s || contAllies(run, s).includes(x)).sort(first)[0];
+      if (lead === s || at[s]) continue;
+      for (const g of by[s]) { const P = run.orders[g.id].slice(0, -1); if (P.length) run.orders[g.id] = P; else delete run.orders[g.id]; }
+      contLog(run, `${contNameCap(t)}: ${contSideName(run, lead)} had orders for it too, and goes in. Our Command Group holds next door, to fight beside them.`, s, true, [lead], `${contNameCap(t)}: ${contSideName(run, s)} had orders for it too. Its Command Group holds next door, to fight beside us.`);
+    }
+  }
+}
+
 /** All orders revealed at once: every group moves, then each contested territory gets a battle. */
 function contMoves(run) {
   const from = {};
+  if (run.mp) contSideBySide(run);
   // pay for orbit, drop orders that no longer stand (a truce made since), then move
   for (let s = 0; s < 4; s++) {
     const c = contOrderCost(run, s);

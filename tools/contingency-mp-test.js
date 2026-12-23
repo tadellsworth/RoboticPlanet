@@ -7,8 +7,9 @@
 //          same whoever is host; the clock; a person dropped, back, gone; a page reloaded; everyone gone; a copy that differs.
 //  back:   brought back in another room, whoever has it: who's there and who isn't, a vanguard given up, one taken over; battles
 //          that were under way.
+//  deals:  truces and alliances between people, breaking one, the Truce Broker; allies ordered onto the same ground.
 //  play:   battles played: who may play what, one a year each, allies beside each other, how they come out, everyone in one gone.
-// Run: node tools/contingency-mp-test.js [rules|room|play|back]
+// Run: node tools/contingency-mp-test.js [rules|room|play|back|deals]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8');
@@ -102,7 +103,7 @@ if (want('rules')) {
   })()`, c);
 }
 
-for (const part of ['room', 'play', 'back'].filter(want)) {
+for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
   const c = mk([...RULES, 'contingency-battle', 'contingency-mp'], { part });
   vm.runInContext(`(() => {
     // The room: every message numbered and handed to every device in that order, the sender's too, as text (as it travels).
@@ -284,6 +285,77 @@ for (const part of ['room', 'play', 'back'].filter(want)) {
       ok(both >= 5 && !early, 'a battle between two people is auto-resolved only when both say so (' + both + ')', { both, early }); }
     { const all = Object.keys(CGM_ACTS).filter((k) => !did[k]); ok(!all.length && did.bcard && did.crew, 'every kind of thing a person can do was done somewhere above', { missing: all, did }); }
     ok(JSON.stringify(cgmCopy(room(2, { seed: 5 }).live()[0].base)).length < 60000, 'a campaign is small enough to send');
+    }
+
+    if (part === 'deals') {
+    // 18. a truce, offered and taken while everyone plans
+    const free = (run) => { for (let t = 0; t < CONT_MAP.n; t++) if (run.t[t].owner < 0 && !contIsArgos(t) && t !== CONT_MAP.hollow) { const N = CONT_MAP.links[t].filter((x) => x.kind !== 'orbit' && x.kind !== 'below' && !contIsArgos(x.to) && run.t[x.to].owner < 0 && x.to !== CONT_MAP.hollow).map((x) => x.to); if (N.length >= 3) return [t, ...N]; } return null; };
+    const both = (R, f) => { for (const d of R.dev) { f(d.G.base); if (d.G.run !== d.G.base) f(d.G.run); } };
+    { const R = room(3, { seed: 6000 }), [A, B, C] = R.dev.map((d) => d.G), F = free(A.base);
+      both(R, (run) => { run.t[F[0]].owner = 1; run.t[F[0]].fort = 0; const g = contGroups(run, 0)[0]; run.t[F[1]].owner = 0; g.at = F[1]; });
+      const g = contGroups(A.run, 0)[0];
+      ok(cgmAct(A, 'order', g.id, [F[0]]) && A.run.orders[g.id], 'an order into their ground');
+      cgmOffer(B, 0, 'alliance', true); R.deliver(); ok(!A.C.asks.length, 'no alliance before a truce', A.C.asks);
+      cgmOffer(A, 1, 'truce', true); R.deliver();
+      ok(R.same() && B.C.asks.length === 1 && !contTruce(B.base, 0, 1), 'offered: everyone has it, nothing is in force', B.C.asks);
+      const L = R.join(2); R.log.forEach((x) => cgmIn(L, JSON.parse(x))); R.tick(12); ok(!L.held && L.C.asks.length === 1, 'a page reloaded still has the offer', L.C && L.C.asks);
+      cgmOffer(A, 1, 'truce', false); R.deliver(); ok(!B.C.asks.length && R.same(), 'taken back');
+      cgmOffer(A, 1, 'truce', true); R.deliver(); cgmAnswerTo(B, 0, 'truce', false); R.deliver(); ok(!A.C.asks.length && !contTruce(A.base, 0, 1), 'declined');
+      cgmAnswerTo(L, 0, 'truce', true); cgmAnswerTo(B, 2, 'truce', true); R.deliver(); ok(!A.base.truces.length, 'nobody can say yes to what they were not offered');
+      cgmOffer(A, 1, 'truce', true); cgmOffer(B, 0, 'truce', true); R.deliver();
+      ok(R.same() && A.base.truces.length === 1 && contTruce(A.run, 0, 1).left === CONT.truceTurns && !A.C.asks.length, 'both offered at once: it is a deal', A.base.truces);
+      ok(!A.run.orders[g.id] && !contMayEnter(A.run, 0, F[0]) && A.mine.some((a) => a[0] === 'order'), 'the order into their ground is off, on the plan at once', A.run.orders);
+      for (const G of [A, B, L]) cgmReady(G, true); R.deliver(); R.tick(2);
+      ok(A.base.t[F[0]].owner !== 0 && contGroup(A.base, g.id).at === F[1], 'and at the reveal', [A.base.t[F[0]], A.base.year, A.base.phase, A.base.battles.map((b) => [b.at, b.sides]), F]);
+      const rep = A.base.reports[A.base.reports.length - 1]; if (A.base.phase === 'plan') ok(contReportOf(rep, 0).concat(contReportOf(rep, 1)).filter((x) => /Truce with/.test(x)).length === 2 && !contReportOf(rep, 2).some((x) => /Truce with/.test(x)), 'the report of the two says so, and nobody else\\'s', [0, 1, 2].map((s) => contReportOf(rep, s)));
+    }
+    // 19. five years kept: in the last one an alliance; only one at a time; its Uplinks count together
+    { const R = room(3, { seed: 6001 }), r = dice(9), [A, B, C] = R.dev.map((d) => d.G);
+      const quiet = () => { const y = A.base.turn; for (let k = 0; k < 40 && A.base.turn === y; k++) { for (const G of [A, B, C]) { cgmReady(G, true); fight(G, r); } R.deliver(); R.tick(1); } };
+      cgmOffer(A, 1, 'truce', true); R.deliver(); cgmAnswerTo(B, 0, 'truce', true); R.deliver();
+      let early = 0; for (let k = 0; k < 4; k++) { if (!cgmDealWhy(A.base, 0, 1, 'alliance')) early++; quiet(); }
+      ok(!early && contTruce(A.base, 0, 1).left === 1 && !cgmDealWhy(A.base, 1, 0, 'alliance') && cgmDealWhy(A.base, 0, 1, 'truce') === 'friends', 'an alliance can be offered in the truce\\'s last year', [early, A.base.truces]);
+      cgmOffer(B, 0, 'alliance', true); R.deliver(); cgmAnswerTo(A, 1, 'alliance', true); R.deliver();
+      ok(R.same() && contAllies(A.base, 0).join() === '1' && contAllies(B.run, 1).join() === '0' && !contTruce(A.base, 0, 1) && cgmDealWhy(A.base, 0, 2, 'alliance') === 'no', 'allied: the truce is over, and it is one alliance at a time', A.base.pacts);
+      quiet(); quiet(); ok(R.same() && contAllies(A.base, 1).join() === '0' && contValid(cgmCopy(A.base)), 'and it lasts'); }
+    // 20. a truce broken costs a star each, and opens the way; the Truce Broker's can't be, nor refused
+    { const R = room(2, { seed: 6002, k: 0 }), [A, B] = R.dev.map((d) => d.G), F = free(A.base);
+      both(R, (run) => { run.t[F[0]].owner = 1; run.t[F[0]].fort = 0; const g = contGroups(run, 0)[0]; run.t[F[1]].owner = 0; g.at = F[1]; g.stars = 3; run.t[F[2]].owner = 1; contGroups(run, 1)[0].at = F[2]; });
+      cgmOffer(A, 1, 'truce', true); R.deliver(); cgmAnswerTo(B, 0, 'truce', true); R.deliver();
+      const g = contGroups(A.run, 0)[0];
+      ok(!cgmAct(A, 'order', g.id, [F[0]]) && cgmAct(A, 'break', 1) && contGroup(A.run, g.id).stars === 2 && cgmAct(A, 'order', g.id, [F[0]]), 'broken: a star, and the way is open', A.run.orders);
+      ok(!cgmDealWhy(B.base, 1, 0, 'truce') === false && !!contTruce(B.base, 0, 1), 'nobody else knows yet');
+      for (const G of [A, B]) cgmReady(G, true); R.deliver(); R.tick(1);
+      ok(R.same() && A.base.t[F[0]].owner === 0 && A.base.sides[0].broke === 1, 'the year turns: it is broken and the ground taken', A.base.t[F[0]]); }
+    { const cs = Object.keys(CONT_FACTIONS).find((k) => Object.values(CONT_FACTIONS[k].orders).some((x) => x.includes('broker'))) | 0, R = room(2, { seed: 6003, k: cs }), [A, B] = R.dev.map((d) => d.G), F = free(A.base);
+      both(R, (run) => { run.t[F[0]].owner = 0; run.t[F[0]].fort = 1; run.t[F[1]].owner = 1; contGroups(run, 1)[0].at = F[1]; contFile(run, 0).p[2] = 'broker'; });
+      const has = contHas(A.run, 0, 'broker'), g = contGroups(B.run, 1)[0];
+      ok(has && cgmAct(B, 'order', g.id, [F[0]]) && cgmAct(A, 'call', 'broker', 1), 'the Truce Broker, on a person', [has, contOrderWhy(A.run, 0, 'broker')]);
+      for (const G of [A, B]) cgmReady(G, true); R.deliver(); R.tick(1);
+      const T = contTruce(A.base, 0, 1); ok(R.same() && T && T.firm && contGroup(A.base, g.id).at === F[1] && !contBreakTruce(cgmCopy(A.base), 1, 0), 'they can\\'t refuse it, their orders are off, and it can\\'t be broken', T); }
+    // 21. allies ordered onto the same ground: the stronger goes in, the other stops next door and fights beside it
+    { const run = (o) => { const x = contNewRun({ seed: 6100, people: [0, 1, 2].map((i) => ({ cs: i, name: 'P' + i, team: o.team[i] })) }), F = free(x); [0, 1].forEach((s) => { const g = contGroups(x, s)[0]; x.t[F[1 + s]].owner = s; g.at = F[1 + s]; g.stars = o.stars[s]; contOrder(x, g.id, [F[0]]); }); x.t[F[0]].murmur = o.murmur || 0; if (o.foe) { x.t[F[0]].owner = 2; x.t[F[0]].fort = 2; } return [x, F, [0, 1].map((s) => contGroups(x, s)[0])]; };
+      const [x, F, g] = run({ team: [1, 1, 2], stars: [2, 4] }); contMoves(x);
+      ok(x.t[F[0]].owner === 1 && !x.battles.length && g[0].at === F[1] && g[0].stars === 2 && g[1].at === F[0], 'empty ground: the stronger has it, the other is next door, no star lost', [x.t[F[0]], g, x.battles]);
+      const [y, E, h] = run({ team: [1, 1, 2], stars: [4, 2], foe: 1 }); contMoves(y); const b = y.battles.find((z) => z.at === E[0]);
+      ok(b && b.sides.join() === '2,0' && contHelpers(y, b, 0).some((z) => z.id === h[1].id), 'against someone: one of them goes in, the other beside it', b);
+      const [z, , ] = run({ team: [1, 2, 2], stars: [2, 4] }); contMoves(z); ok(z.battles.some((q) => q.sides.join() === '0,1'), 'not allied: they fight for it', z.battles);
+      const [w, W] = run({ team: [1, 1, 2], stars: [3, 3], murmur: 2 }); contMoves(w); ok(w.battles.length === 1 && w.battles[0].kind === 'murmur' && w.battles[0].sides.length === 2 && contHelpers(w, w.battles[0], w.battles[0].sides[0]).length >= 1, 'against the Murmur: together', [w.groups, W]);
+    }
+    // 22. whole campaigns with offers going back and forth: the same on every device, and no allies fight each other
+    { const seen = { truce: 0, alliance: 0, side: 0 }, bad = [];
+      for (let k = 0; k < 8; k++) {
+        const n = 2 + k % 3, R = room(n, { k, seed: 6200 + k * 3, teams: k % 4 === 3 ? [1, 1, 2, 2].slice(0, n) : null }), r = dice(k + 40), A = R.dev[0].G;
+        for (let y = 0; y < 13 && A.base.phase !== 'over'; y++) {
+          for (const { G } of R.dev) for (let t = 0; t < n; t++) if (t !== G.me && r() < 0.8) { const kind = ['alliance', 'truce'].find((x) => !cgmDealWhy(G.base, G.me, t, x)); if (kind) cgmOffer(G, t, kind, true); }
+          R.deliver(); for (const { G } of R.dev) for (const D of G.C.asks.filter((x) => x.to === G.me)) cgmAnswerTo(G, D.from, D.kind, r() < 0.8); R.deliver();
+          seen.truce += A.base.truces.filter((x) => x.since === A.base.turn && A.base.sides[x.a].human && A.base.sides[x.b].human).length; seen.alliance += A.base.pacts.filter((x) => x.since === A.base.turn && A.base.sides[x.a].human && A.base.sides[x.b].human).length;
+          year(R, r, () => {}); for (const { G } of R.dev) if (G.base.battles.some((b) => b.sides.some((s) => s !== CONT_MURMUR && contAllies(G.base, s).some((a) => b.sides.includes(a))))) bad.push([k, y, 'allies fight']);
+          if (!R.same()) { bad.push([k, y, 'differ']); break; }
+        }
+        if (!contValid(cgmCopy(A.base))) bad.push([k, 'invalid']);
+      }
+      ok(!bad.length && seen.truce > 5 && seen.alliance > 0, 'campaigns with offers going back and forth ' + JSON.stringify(seen), bad); }
     }
 
     if (part === 'back') {

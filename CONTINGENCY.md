@@ -390,6 +390,14 @@ callsign, one each. A team wins together: its Uplinks count as one to the end.
 **Deals.** People offer each other truces: five years, and breaking one costs what it always has. The Truce Broker
 works on people too: they can't refuse. Sealed orders stay secret until the year's report.
 
+Offers are open while everyone plans: the other person sees one by the name in the bar, at once, and a yes counts at
+once, so orders into each other's ground are called off. In the last year of a truce both have kept, either can offer an
+alliance in its place, for the run, on the terms a computer's alliance has. Not in *two against two* or *together*,
+where the teams are the alliances.
+
+**Allies ordered onto the same ground** don't fight each other for it (`contSideBySide`; solo runs are as they were):
+the stronger goes in, and the other's Command Group stops next door, no star lost, and fights beside it.
+
 **Stopping and coming back.** Every device keeps the campaign after every step, and the newest copy counts. **Anyone
 who was in it can bring it back (owner):** open it from Campaigns, share the room code, and everyone gets their own
 vanguard. **Someone missing for an evening (owner):** the computer holds their ground. It defends, attacks nobody,
@@ -419,7 +427,7 @@ doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
 shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back (**done**);
-(5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
+(5) truces, alliances and teams (**done**); (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
 when a whole campaign can be played.
 
 ## Decided Nov 21, and still open

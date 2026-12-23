@@ -12,10 +12,11 @@
 //  - three: a battle three people fight, one of them out of it early. murmur: a stand against the Murmur, two allies beside.
 //  - again: everyone stops; another day one of them brings the campaign back from Campaigns, one comes by the code before the
 //    start and one after it; one leaves for good. soon: back within minutes, in the same room.
-// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
+//  - deals: a truce offered, seen, taken; one declined; an alliance in its last year; the Spend sheet and the card say the same.
+// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|deals|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon', 'deals'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
@@ -327,7 +328,38 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await A.click('[data-x="m-room"]');
       check('a device with no free slot is told', await until(A, () => /won't be kept on this device/.test((document.querySelector('.cgm-rules') || {}).textContent || '')), await txt(A, '.cgm-rules'));
     };
-    await Promise.all([['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
+    /* deals between people */
+    const deals = async () => {
+      const [A, B] = await Promise.all(['Tess', 'Riley'].map((n) => device(n, false))), at = () => Promise.all([A, B].map((P) => P.evaluate(() => [CG.sheet, CGP.told, CGP.G.C.asks, CGP.G.base.truces, CGP.G.base.pacts])));
+      const planning = () => cgmOn() && CGP.G.C.stage === 'plan' && !CGA.show, bar = (P) => txt(P, '#cg-people'), foot = (P) => txt(P, '#cg-orders');
+      check('deals: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      for (const P of [A, B]) await lay(P, 'against');
+      // Riley has the ground Tess has ordered a group into
+      for (const P of [A, B]) await P.evaluate(() => { const t = LAID.O[0][1]; for (const R of new Set([CGP.G.base, CGP.G.run])) { R.t[t].owner = 1; R.t[t].fort = 1; } });
+      await A.evaluate(() => { const [g, t] = LAID.O[0]; cgDo('order', contGroups(CG.run, 0)[g] ? contGroups(CG.run, 0)[g].id : g, [t]); if (CG.sheet) cgSheet(null); CG.sel = t; cgSync(); });
+      const ordered = await A.evaluate(() => Object.keys(CG.run.orders).length);
+      check('their territory\'s card offers a truce', await until(A, () => /Offer a truce/.test((document.querySelector('.cg-truce') || {}).textContent || '')), await txt(A, '#cg-card'));
+      await A.click('.cg-truce [data-x="m-ask"]');
+      check('offered: it can be taken back', await until(A, () => /Offered: take it back/.test(document.querySelector('.cg-truce').textContent)), await txt(A, '.cg-truce'));
+      check('the other one sees it by the name, at once', await until(B, () => /Offers a truce/.test(document.getElementById('cg-people').textContent) && /COBALT offers you a truce/.test(document.getElementById('cg-orders').textContent)), [await bar(B), await foot(B)]);
+      await shot(B, 'offered'); await B.click('.cgm-ask');
+      check('it opens', await until(B, () => CG.sheet === 'deal' && /COBALT offers a truce.*Tess offers a truce for 5 years.*Accept.*Decline.*Later/.test(document.getElementById('cg-sheet-box').textContent.replace(/\s+/g, ' '))), await txt(B, '#cg-sheet-box'));
+      await shot(B, 'offer');
+      await B.click('[data-x="m-no"]');
+      check('declined: they hear it', await until(A, () => /VERMILION says no to a truce/.test(document.getElementById('cg-orders').textContent) && /Offer a truce/.test(document.querySelector('.cg-truce').textContent)), [await foot(A), await txt(A, '.cg-truce')]);
+      await A.evaluate(() => cgSheet('spend'));
+      await A.click('#cg-sheet-box [data-x="m-ask"]'); await until(B, () => !!document.querySelector('.cgm-ask')); await B.click('.cgm-ask'); await B.click('[data-x="m-yes"]');
+      check('taken: in force for both, and the order into their ground is called off', ordered === 1 && await until(A, () => contTruce(CG.run, 0, 1) && !Object.keys(CG.run.orders).length && /Truce with VERMILION for 5 years. An order of yours is called off/.test(document.getElementById('cg-orders').textContent)) && await until(B, () => !!contTruce(CG.run, 0, 1) && CG.sheet !== 'deal'), [ordered, await at(), await foot(A)]);
+      await shot(A, 'spend');
+      check('...and it says so in Spend and on the card', /truce, 5 years left/.test(await txt(A, '#cg-sheet-box')) && await A.evaluate(() => { cgSheet(null); return /Truce: 5 years left/.test(document.querySelector('.cg-truce').textContent); }), await txt(A, '.cg-truce'));
+      // its last year: an alliance
+      for (const P of [A, B]) await P.evaluate(() => { for (const R of new Set([CGP.G.base, CGP.G.run])) R.truces[0].left = 1; cgSync(); });
+      await A.click('.cg-truce [data-x="m-ask"]'); await until(B, () => /Offers an alliance/.test(document.getElementById('cg-people').textContent)); await B.click('.cgm-ask'); await shot(B, 'alliance'); await B.click('[data-x="m-yes"]');
+      check('an alliance in the truce\'s last year', await until(A, () => contAllies(CG.run, 0).join() === '1' && /Riley ally/.test(document.getElementById('cg-people').textContent)) && await until(B, () => contAllies(CG.run, 1).join() === '0'), await at());
+      for (const P of [A, B]) await P.evaluate(() => cgEndTurn());
+      check('the year turns, the same for both', await until(A, () => CGP.G.C.stage !== 'plan' || CGP.G.base.turn > 1) && (await wait(1500), await same(A, B)) && await A.evaluate(() => contAllies(CGP.G.base, 0).join() === '1'), await at());
+    };
+    await Promise.all([['deals', deals], ['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
   }
 
   /* two against two: four people, the host picks the pairs */
