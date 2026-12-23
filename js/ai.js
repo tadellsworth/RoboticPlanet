@@ -6213,8 +6213,8 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     // A weak field army says little about fixed defences. Use the smaller assault only when the base lacks heavy gun cover.
     const heavy = crushing && n < g && aiFire(aiGuards(eb.owner, eb.x, eb.y, 2, eb).filter((e) => aiDefReach(e.b)), 0) >= AI_HEAVY;
     const go = crushing && !heavy ? Math.max(finish || Math.max(8, enemyArmy * 2 + 2), Math.min(g, Math.ceil(whole * 0.6))) : Infinity;
-    const most = !wave || enemyArmy < 6 || n >= army * AI_WAVE.share || n >= g * AI_WAVE.sure; // (a wave: not with half of it still walking home from the last; it waits for them)
-    if (most && (n >= Math.max(4, g) || n >= go)) { tgt = eb; spot = by; size = n; storm = true; }
+    const most = !sharp || n >= army * AI_WAVE.share || n >= g * AI_WAVE.sure; // (a wave: not with half of it still walking home from the last; it waits for them)
+    if (most && (n >= Math.max(4, g) || (n >= go && !(sharp && n < g * AI_LOOK.look)))) { tgt = eb; spot = by; size = n; storm = true; }
     else if (crushing && !heavy && army >= enemyArmy * 3 + 4) { storm = true; hard = { b: eb, need: go - 2 }; } // (overwhelming: it masses for that, and marches on nothing else)
     else if (g <= army - 2 && S.time - (P.stormT || (P.stormT = S.time)) < 240) { storm = true; hard = { b: eb, need: g }; }
   }
@@ -6532,10 +6532,10 @@ function aiMarchLost(p, r) {
  * and lost 20 in fifteen seconds, and its lead with them. AI_LOOK.margin times what the base takes to set off (what it
  * loses 16 of 17 to is no fair estimate), AI_LOOK.look times it to go in.
  */
-const AI_LOOK = { margin: 1, look: 0, reach: 30 };
+const AI_LOOK = { margin: 1, look: 0.8, bat: 15, reach: 30 };
 function aiStormShort(p, eb, band) {
-  let hp = 0, sh = 0; for (const u of band) { hp += u.hp / u.maxHp; if (BOTS[u.type].shield) sh++; }
-  return hp < aiTakeNeed(eb, aiLevel(p), sh) * AI_LOOK.look;
+  let n = 0, sh = 0; for (const u of band) { if ((u.bat ?? 100) >= AI_LOOK.bat) n++; if (BOTS[u.type].shield) sh++; }
+  return n < aiTakeNeed(eb, aiLevel(p), sh) * AI_LOOK.look;
 }
 /** A storm that is too small by now (aiStormShort) goes for the fort in reach that costs it least and that it can take, as a march; with none, it goes home. */
 function aiStormTurn(p, r, band) {
@@ -6547,7 +6547,7 @@ function aiStormTurn(p, r, band) {
     const d = dist(b.x, b.y, at.x, at.y);
     if (d > AI_LOOK.reach) continue;
     const need = aiTakeNeed(b, lvl, sh), sc = need + d * 0.3;
-    if (need * AI_LOOK.look > band.length || sc >= bs) continue;
+    if (need > band.length || sc >= bs) continue;
     for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
       const i = b.x + di, j = b.y + dj;
       if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { best = b; bs = sc; spot = [i, j]; break; }
