@@ -2318,15 +2318,15 @@ const PAINT = { tools: ['rock', 'clear', 'raise', 'lower', 'ramp', 'unramp', 'un
 
 /**
  * The Accord's callsigns for the four colours (LORE.md): a colony is named by its callsign, with its colour beside it
- * where that helps find it on the map ("VERMILION (red)"). Any callsign can run any doctrine.
+ * where that helps find it on the map ("RUBICON (red)"). Any callsign can run any doctrine.
  */
-const CALLSIGNS = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'];
-/** Player p's callsign; with `colour`, its colour too: "VERMILION (red)". */
+const CALLSIGNS = ['COBALT', 'RUBICON', 'VIRIDIAN', 'TYRIAN'];
+/** Player p's callsign; with `colour`, its colour too: "RUBICON (red)". */
 function callsign(p, colour) {
   const c = CALLSIGNS[p] || 'UNKNOWN';
   return colour && RIVAL_NAMES[p] ? `${c} (${RIVAL_NAMES[p].toLowerCase()})` : c;
 }
-/** A colony as a name to stand in a sentence about it ("VERMILION's robots"): a person's name in multiplayer, else its callsign. */
+/** A colony as a name to stand in a sentence about it ("RUBICON's robots"): a person's name in multiplayer, else its callsign. */
 function colonyName(p) {
   const G = typeof S !== 'undefined' && S ? S : null;
   return G && G.players && G.players[p] && G.players[p].name ? G.players[p].name : callsign(p);
@@ -2334,7 +2334,7 @@ function colonyName(p) {
 
 /**
  * What to call player p: 'You' (whoever plays on this device), a person's name in multiplayer, else its callsign
- * ('VERMILION'; 'VERMILION (ally)' for your ally in a team game). The Murmur's slot is the Murmur (Colony: the second). In a
+ * ('RUBICON'; 'RUBICON (ally)' for your ally in a team game). The Murmur's slot is the Murmur (Colony: the second). In a
  * sentence (the = true) only 'you' and 'the Murmur' change: a callsign stands without "the".
  */
 function playerName(p, the) {

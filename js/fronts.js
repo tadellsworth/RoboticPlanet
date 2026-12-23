@@ -8,7 +8,7 @@
  *  - Units in or near your base (FRONT.home tiles of your Command Base) are Home.
  *  - Units far from every axis (a raid deep in a corner, a fight with the Murmur) that keep together (FRONT.clusterMin
  *    of them, within FRONT.clusterR of each other) make a front of their own. At most FRONT.max fronts, and Home.
- *  - Named by the compass from your Command Base and the rival faced: "East front (VERMILION)".
+ *  - Named by the compass from your Command Base and the rival faced: "East front (RUBICON)".
  *  - Stable: worked out again every FRONT.every seconds of game time, and a unit changes front only when it is clearly
  *    on another (FRONT.hyst tiles of slack). A front keeps its number and name while it lasts; two fronts whose armies
  *    meet (FRONT.mergeD) become one, and part of a merged front that breaks off far enough (FRONT.splitD) is its own again.
