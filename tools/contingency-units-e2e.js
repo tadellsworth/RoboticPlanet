@@ -45,11 +45,15 @@ function stage(unit) {
     await p.goto(URL); await p.waitForFunction(() => typeof contUnitBlock === 'function' && typeof S !== 'undefined' && !!S, null, { timeout: 20000 });
     await p.evaluate(stage, unit); const name = await p.evaluate((k) => BOTS[k].name, unit);
     await p.evaluate(() => openBuildingSheet(F)); await wait();
-    check(`${name}: its block on the Bot Foundry's panel, and "build it" beside the cards`, await txt('sh-cu-b') === 'Build it' && await txt('sh-cu') === '2 to build this battle' && await txt('cg-bar-unit') === `${name} build it`, [await txt('sh-cu-b'), await txt('sh-cu'), await txt('cg-bar-unit')]);
+    check(`${name}: its block on the Bot Foundry's panel, and "build it" beside the cards`, await txt('sh-cu-b') === 'Build it' && await txt('sh-cu') === '5 Alloy and 5 Chips. 2 to build this battle' && await txt('cg-bar-unit') === `${name} build it`, [await txt('sh-cu-b'), await txt('sh-cu'), await txt('cg-bar-unit')]);
     check('none of the four in the ordinary order list', await p.evaluate(() => !/Quartermaster|Crucible|Rainmaker|Landing Beacon/.test(document.getElementById('sh-orders').textContent)));
     await pic('foundry');
     await p.click('#sh-cu-b'); await wait();
     check('ordered: it says so, and can be cancelled', await p.evaluate((k) => F.orders && F.orders[k] === 1, unit) && await txt('sh-cu-b') === 'Cancel' && await txt('sh-cu') === 'Being built: part 1 of 5' && / being built$/.test(await txt('cg-bar-unit')), [await txt('sh-cu-b'), await txt('sh-cu'), await txt('cg-bar-unit')]);
+    await p.evaluate(() => { F.orders.warbot = 9; F.omode = undefined; F.rr = foundryList(F).indexOf('warbot'); }); await wait();
+    const waits = [await txt('sh-cu'), await txt('cg-bar-unit')]; await p.evaluate(() => { F.omode = 'first'; }); await wait();
+    check('behind warbots taking turns it is "ordered"; with Top of the list first it is built first', waits[0] === 'Ordered: its turn comes' && / ordered$/.test(waits[1]) && / being built$/.test(await txt('cg-bar-unit')), [waits, await txt('sh-cu'), await txt('cg-bar-unit')]);
+    await p.evaluate(() => { delete F.orders.warbot; F.omode = undefined; }); await wait();
     await p.click('#sh-cu-b'); await wait(); const off = await p.evaluate(() => !F.orders || !hasOrders(F)); await p.click('#sh-cu-b'); await wait();
     check('cancelled and ordered again', off && await txt('sh-cu-b') === 'Cancel');
     await p.evaluate(() => { for (let n = 0; n < 4; n++) put(0, 'warbot', at.cx - 3.5 + n * 0.9, at.cy - 1.2); spawnFromFoundry(F); contBattleCheck(); }); await wait();
@@ -57,6 +61,7 @@ function stage(unit) {
     await p.click('#cg-bar-unit button'); await wait();
     const panel = await p.evaluate(() => document.getElementById('sheet-body').innerText);
     check('its button opens it, selected, with its own rows', await p.evaluate(() => UI.sel.length === 1 && UI.sel[0] === contUnitLive(0).id) && /built this battle\s*1 of 2/i.test(panel) && /Waiting|Keeping behind 4/.test(panel), panel.slice(0, 500));
+    check('no rank on its panel, and the clock stands clear of the selection box', !/experience to/.test(panel) && await p.evaluate(() => document.getElementById('cg-bar').getBoundingClientRect().left >= document.getElementById('selbar').getBoundingClientRect().right));
     check('the selection bar says how it goes', /keeps behind your army by itself/.test(await p.evaluate(() => document.querySelector('.sel-mouse').textContent)));
     // at work, by day and by night
     for (const tod of ['day', 'night']) {

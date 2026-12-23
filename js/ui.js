@@ -12617,7 +12617,7 @@ function popKindList(k) {
 /** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
 /** An army robot's rank (VET) and how far it is to the next, for its panel. '' for any other robot. */
 function vetRows(u) {
-  if (!isArmy(u)) return '';
+  if (!isArmy(u) || BOTS[u.type].special) return ''; // (a special unit has no gun to earn a rank with)
   const r = u.vet || 0, top = VET.at.length - 1, xp = Math.floor(u.xp || 0);
   if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it mends itself between fights</span></div>`;
   const lo = VET.at[r], hi = VET.at[r + 1], pct = Math.round((100 * (xp - lo)) / (hi - lo));

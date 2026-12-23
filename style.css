@@ -3271,6 +3271,7 @@ body.replaying #watch-card { display: none !important; }
 /* A Contingency battle's corner (js/contingency-battle.js): the clock and the cards, above the bottom bar on the left; aiming a card at the middle of the view. */
 .cg-bar { position: fixed; z-index: 6; left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 76px); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px - var(--safe-l) - var(--safe-r)); pointer-events: none; }
 #btn-chat:not([hidden]) ~ .cg-bar, #btn-chat:not([hidden]) ~ * .cg-bar { left: calc(var(--safe-l) + 58px); max-width: calc(100vw - 66px - var(--safe-l) - var(--safe-r)); } /* (the Chat button has the corner) */
+@media (min-width: 1000px) { #selbar:not([hidden]):not(.touch) ~ .cg-bar { left: calc(var(--safe-l) + 384px); max-width: calc(100vw - 392px - var(--safe-l) - var(--safe-r)); } } /* (robots selected: beside their box, not under it) */
 .cg-bar > * { pointer-events: auto; }
 .cg-bar-time { padding: 5px 10px; border-radius: 10px; background: rgba(16, 19, 28, 0.86); border: 1px solid rgba(255, 196, 87, 0.5); color: #ffd9a8; font-weight: 800; font-variant-numeric: tabular-nums; }
 #cg-bar-cards { display: flex; flex-wrap: wrap; gap: 6px; }

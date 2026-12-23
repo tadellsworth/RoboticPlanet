@@ -70,11 +70,13 @@ unit but not overpowered".
 | VIRIDIAN | **Rainmaker** | A jet every 1.4 s, 4.5 tiles: up to 6 robots thrown 1.5 tiles back and down (1.7 s, and as long again too wet to shoot), or a gun silenced while it's soaked and 3 s after. No damage | A Bulwark always stands firm, and with its shield up so do the robots within 1.2 tiles of it; the Murmur's Brutes, Sappers and Harrows |
 | TYRIAN | **Landing Beacon** | The kit's waves land where it stands, and 4 more warbots at 20 s and each minute after, three times a battle; 10 s of warning, a column of light; never within 8 tiles of an enemy Command Base | Hunt it down (30 health): with it lost they land at the base |
 
-- **Two a battle, one at a time;** 5 rounds of parts each. The totals (warbots poured, calls made) are the battle's, not
-  the unit's.
+- **Two a battle, one at a time;** 5 rounds of parts each (5 Alloy, 5 Chips). On Top of the list first it is built before
+  the list. The totals (warbots poured, calls made) are the battle's, not the unit's.
 - **It looks after itself.** With no order it keeps behind the thickest band out on one; ordered with others, behind
   those; sent alone to open ground, it goes there and stays. Ordered into a garrison it waits outside until it's sent on; called
-  home with the whole army, it goes out with it again. Sent alone to attack, it drops the order. It takes and holds nothing (`botHolds`), and an Army Group's commander with nobody else left lets it go.
+  home with the whole army, it goes out with it again. Sent alone at an enemy, robot or building, the order
+  is refused, and one whose army is lost on the way drops it. It takes and holds nothing (`botHolds`), and an Army Group under a commander, or
+  on an Attack, Raid or Patrol, lets it go when nobody else is left. Hurt, it goes to a Repair Station only when sent.
 - **Everyone is told** when one comes out, with what to do about it.
 - **The computers** build theirs once a battle is 2:30 old and they have 5 warbots, and order up to 2 Bulwarks when
   the other side has a Rainmaker (`CONT_AI_UNIT`). In auto-resolve they count for nothing: every side has one.

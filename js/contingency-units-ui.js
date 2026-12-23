@@ -24,9 +24,11 @@ function spPicked(u) { return typeof UI !== 'undefined' && ((UI.selSet && UI.sel
 /** Special unit u at (x, y), z pixels a tile. */
 function drawSpecial(ctx, u, x, y, z) {
   const K = SP_LOOK[u.type], size = z * K.size, art = driveFrame(u), face = u.type === 'rainmaker' ? spAim(u) : u.face || 0, f0 = u.face;
-  u.face = face;
-  drawBotShadow(ctx, u, x, y, size * 0.44, size * 0.3);
-  if (art) { drawArt(ctx, art, x, y, size, face); drawDriveOverlays(ctx, u, x, y, size); } else spHull(ctx, u, x, y, size, K);
+  u.face = face; // (only while these are drawn, and put back whatever happens: it is part of the game)
+  try {
+    drawBotShadow(ctx, u, x, y, size * 0.44, size * 0.3);
+    if (art) { drawArt(ctx, art, x, y, size, face); drawDriveOverlays(ctx, u, x, y, size); } else spHull(ctx, u, x, y, size, K);
+  } finally { u.face = f0; }
   const c = Math.cos(face), s = Math.sin(face), gx = x + c * size * K.at, gy = y + s * size * K.at, night = TOD.active ? TOD.state.headlights : 0, q = u.sp || {};
   if (night > 0.02) spLamps(ctx, x, y, size, face, K, night);
   if (u.type === 'crucible') {
@@ -45,18 +47,21 @@ function drawSpecial(ctx, u, x, y, z) {
     fxGlow(ctx, gx, gy, size * (0.26 + 0.1 * p), K.glow, 0.3 + 0.35 * p + (on ? 0.25 : 0));
     fxGround(ctx, gx, gy, size * (1 + 0.2 * p), K.glow, 0.4 + 0.3 * p);
   } else fxGround(ctx, gx, gy, size * 0.75, u.type === 'rainmaker' ? PLAYER_COLORS[u.owner] : K.glow, 0.4);
-  u.face = f0;
 }
-/** Its headlights at dusk and night: two lamps and the ground lit ahead of each. */
+/**
+ * Its headlights at dusk and night: the same soft beams as the other robots' (the worker's picture, drawHeadlights), one from
+ * each of its two lamps: the picture's upper half is the left lamp's, its lower half the right's (SP_BEAM: where they shine from in it).
+ */
+const SP_BEAM = { x: 239 / 384, y: 175 / 384, size: 2.2 };
 function spLamps(ctx, x, y, size, a, K, night) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter';
-  for (const w of [-K.wide, K.wide]) {
-    const px = K.front * size, py = w * size, L = size * 0.95, g = ctx.createRadialGradient(px, py, 0, px, py, L);
-    g.addColorStop(0, 'rgba(235,240,255,0.42)'); g.addColorStop(0.35, 'rgba(235,240,255,0.14)'); g.addColorStop(1, 'rgba(235,240,255,0)');
-    ctx.globalAlpha = night; ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, L, -0.4, 0.4); ctx.closePath(); ctx.fill();
+  const img = TOD.shared['worker-headlights'];
+  if (img) {
+    const n = img.width, L = size * SP_BEAM.size;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= night;
+    ctx.drawImage(img, 0, 0, n, n / 2, K.front * size - SP_BEAM.x * L, -K.wide * size - SP_BEAM.y * L, L, L / 2);
+    ctx.drawImage(img, 0, n / 2, n, n / 2, K.front * size - SP_BEAM.x * L, K.wide * size - (0.5 - SP_BEAM.y) * L, L, L / 2);
+    ctx.restore();
   }
-  ctx.restore();
   const c = Math.cos(a), s = Math.sin(a);
   for (const w of [-K.wide, K.wide]) fxGlow(ctx, x + c * size * K.front - s * size * w, y + s * size * K.front + c * size * w, size * 0.05, '#f0f5ff', night * 0.9);
 }
@@ -245,7 +250,7 @@ function contUnitState() {
   else if (u && k === 'landbeacon') { const c = (S.contingency.calls || []).filter((q) => q[0] === ME).map((q) => q[1])[0]; say = c ? `landing in ${Math.max(0, Math.ceil(c - S.time))}s` : n[CSP.calls] >= X.calls ? 'no calls left' : `calls in ${fmtSecs(Math.max(0, Math.ceil((u.sp ? u.sp.at : 0) - S.time)))}`; }
   else if (u) say = 'in the field';
   else if (left <= 0) say = 'both lost';
-  else if (on) say = 'being built';
+  else if (on) say = nextBotKind(on) === k ? 'being built' : 'ordered';
   else say = F.length ? 'build it' : 'needs a Bot Foundry';
   return { k, u, on, F, left, say, n };
 }
@@ -273,14 +278,14 @@ function contUnitBlock(b) {
   const k = b.owner === ME ? contUnitOf(ME) : null;
   return k ? `<section><div class="section-label">${CONT_CS_NAMES[CONT_UNITS[k].cs]}'s own unit</div>
     <div class="cg-unit" style="--c:${CONT_CS_COLORS[CONT_UNITS[k].cs]}"><div><b>${BOTS[k].name}</b><small id="sh-cu"></small></div><button class="btn primary" id="sh-cu-b">Build it</button></div>
-    <p class="hint">${BOTS[k].desc.replace(/^[^.]*\. /, '')} Takes ${BOTS[k].parts} rounds of parts. ${CONT_UNIT.most} a battle, one at a time.</p></section>` : ''; // (a section: kept whole in a panel of several columns)
+    <p class="hint">${BOTS[k].desc.replace(/^[^.]*\. /, '')} ${CONT_UNIT.most} a battle, one at a time.</p></section>` : ''; // (a section: kept whole in a panel of several columns)
 }
 /** That block kept up to date (a few times a second), its button with it. */
 function contUnitBlockTick(b) {
   const btn = $('sh-cu-b'), q = btn && contUnitState();
   if (!q) return;
   const on = !!(b.orders && b.orders[q.k] > 0), else_ = !on && q.on, need = BOTS[q.k].parts, got = on && nextBotKind(b) === q.k ? Math.min(need, foundryParts(b, q.k)) : 0;
-  const text = on ? (nextBotKind(b) === q.k ? `Being built: part ${Math.min(need, got + 1)} of ${need}` : 'Ordered: its turn comes') : else_ ? 'Being built at another Bot Foundry' : q.u ? `${q.u.inside ? 'Being repaired' : 'In the field'}. ${q.left > 0 ? `${q.left} more this battle, once it's lost` : 'The last of the two'}` : q.left > 0 ? `${q.left} to build this battle` : 'Both are lost';
+  const text = on ? (nextBotKind(b) === q.k ? `Being built: part ${Math.min(need, got + 1)} of ${need}` : 'Ordered: its turn comes') : else_ ? 'Being built at another Bot Foundry' : q.u ? `${q.u.inside ? 'Being repaired' : 'In the field'}. ${q.left > 0 ? `${q.left} more this battle, once it's lost` : 'The last of the two'}` : q.left > 0 ? `${need} Alloy and ${need} Chips. ${q.left} to build this battle` : 'Both are lost';
   if ($('sh-cu').textContent !== text) $('sh-cu').textContent = text;
   const label = on ? 'Cancel' : q.u ? 'Show it' : 'Build it';
   if (btn.textContent !== label) btn.textContent = label;
@@ -293,7 +298,7 @@ function contUnitBlockTick(b) {
 }
 /** The selection bar's line about the mouse when only special units are selected; '' otherwise. */
 function contUnitHint(ids) {
-  return S.contingency && ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; }) ? 'It has no gun, and keeps behind your army by itself. Right-click open ground to place it there. Select it together with the army and it goes with them again. A Repair Station gets it fixed. Esc clears.' : '';
+  return S.contingency && ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; }) ? 'It has no gun, and keeps behind your army by itself. Right-click open ground to place it there. Select it together with the army and it goes with them again. Hurt, it waits for you: right-click a Repair Station. Esc clears.' : '';
 }
 /** What special unit u is about, for its panel; '' when an ordinary order says it (being repaired, recycled). */
 function contUnitDoing(u) {

@@ -56,6 +56,7 @@ function rules() {
   ok(one && one.type === 'crucible' && contSp(0)[CSP.built] === 1 && !one.grp && !one.post && !one.task && botBanned(0, 'crucible'), 'built: counted, in no group or garrison, and no second while it lives');
   ORDERS.foundryOrder(0, F.id, 'crucible', 1); contBattleCheck(); ok(!F.orders, 'an order while one lives is dropped');
   killBot(one); ok(!botBanned(0, 'crucible'), 'lost: one more can be built');
+  F.orders = { crucible: 1, warbot: 9 }; F.rr = foundryList(F).indexOf('warbot'); { const turns = nextBotKind(F); F.omode = 'first'; ok(turns === 'warbot' && nextBotKind(F) === 'crucible', 'ordered, it takes its turn with the rest; on Top of the list first it is first', [turns, nextBotKind(F)]); F.omode = undefined; }
   F.orders = { crucible: 1 }; spawnFromFoundry(F); killBot(contUnitLive(0)); ok(contSp(0)[CSP.built] === 2 && botBanned(0, 'crucible'), 'two a battle, no more');
 
   // COBALT: the Quartermaster
@@ -117,6 +118,39 @@ function rules() {
   // no gun, no hold on a place
   { battle(0); clear(); const B = L(1); put(0, 'quartermaster', B.x + 0.5, B.y + 3.5); const alone = siegeSide(B); put(0, 'warbot', B.x + 1.5, B.y + 3.5); ok(alone === -1 && siegeSide(B) === 0, 'a special unit alone takes no Command Base', [alone, siegeSide(B)]); }
 
+  // by itself: never sent at an enemy, and no fighter in anyone's count
+  { battle(0); clear(); o = open(); q = put(0, 'quartermaster', o.x - 3, o.y); const v = stay(put(1, 'warbot', o.x + 3, o.y)), D = addBuilding(1, 'depot', Math.floor(o.x) + 5, Math.floor(o.y) + 2, true); D.built = true; v.cd = 1e9; D.armor = D.maxArmor = 1e6;
+    const a = ORDERS.command(0, [q.id], { foe: v.id }), b = ORDERS.command(0, [q.id], { b: D.id }), s = ORDERS.command(0, [q.id], { foe: v.id, queue: 1 });
+    ok(/no gun/.test(a.why) && /no gun/.test(b.why) && /no gun/.test(s.why) && !q.task && !q.oq, 'sent alone at an enemy robot or building, it is refused', [a, b, s, q.task]);
+    ok(ORDERS.command(0, [q.id], { i: Math.floor(o.x) - 3, j: Math.floor(o.y) }).n === 1, 'sent alone to open ground, it goes');
+    for (const how of ['foe', 'b']) {
+      q.x = o.x - 3; q.y = o.y; q.path = null; const w2 = put(0, 'warbot', o.x - 3, o.y + 1); w2.cd = 1e9; const n = ORDERS.command(0, [q.id, w2.id], { [how]: how === 'foe' ? v.id : D.id }).n; play(0.5); const on = q.task && q.task.type; killBot(w2, true); play(8);
+      ok(n === 2 && on === (how === 'foe' ? 'hold' : 'attack') && !q.task && dist(q.x, q.y, v.x, v.y) > 4, `sent with a warbot after an enemy ${how === 'foe' ? 'robot' : 'building'}, it lets it go once that is lost`, [n, on, q.task, dist(q.x, q.y, v.x, v.y)]);
+    } }
+  { battle(3); clear(); o = open(); const e2 = put(0, 'landbeacon', o.x, o.y), w2 = put(0, 'warbot', o.x + 1, o.y); CMD_NEED = null; cmdNeed([e2, w2], 1.9, null, 0, 2); const short = CMD_NEED; CMD_NEED = null;
+    ok(cmdPow(e2) > 0 && cmdPow(e2) < cmdPow(w2) && short && short.n === 1, 'a commander counts it for less than a warbot', [cmdPow(e2), cmdPow(w2), short]);
+    ok(/no Troop Carrier/.test(orderBoardCarrier(0, [e2.id], { owner: 0, type: 'carrier', x: o.x, y: o.y })), 'told to board a Troop Carrier, it says it can\'t'); }
+  for (const [k, pts] of [['attack', 1], ['raid', 1], ['hold', 0]]) {
+    battle(1); clear(); o = open(); c = put(0, 'crucible', o.x - 4, o.y); const l = [0, 1, 2].map((n) => put(0, 'warbot', o.x - 4 + 0.4 * n, o.y + 1)), g = ORDERS.agNew(0, [c.id, ...l.map((v) => v.id)]), why = ORDERS.agOrder(0, g, k, pts ? [[Math.floor(o.x) + 5, Math.floor(o.y)]] : [], 6);
+    play(2); const on = c.grp === g; l.forEach((v) => killBot(v, true)); play(3);
+    ok(typeof g === 'number' && !why && on && (k === 'hold' ? c.grp === g : !c.grp), k === 'hold' ? 'alone in an Army Group that holds, it stays in it' : `the last of an Army Group on ${k === 'raid' ? 'a Raid' : 'an Attack'} leaves it, and isn't sent in alone`, [g, why, on, c.grp]);
+  }
+  { battle(1); clear(); o = open(); c = put(0, 'crucible', o.x - 5, o.y); const l = [0, 1, 2, 3, 4, 5].map((n) => put(0, 'skirmisher', o.x - 5 + 0.4 * n, o.y + 1)), D = [0, 1, 2].map((n) => { const b = addBuilding(1, 'depot', Math.floor(o.x) + 5, Math.floor(o.y) - 3 + 3 * n, true); b.built = true; return b; });
+    const g = ORDERS.cmdSet(0, 0, [c.id, ...l.map((v) => v.id)], 'harass', [[D[1].x, D[1].y]], 0, 2); let packs = 0, inOne = 0; for (let s = 0; s < 60; s++) { play(1); const G = agById(g); for (const p of (G && G.ord.pk) || []) { packs = Math.max(packs, p.us.length); if (p.us.includes(c.id)) inOne++; } }
+    ok(packs >= 3 && !inOne, 'a commander\'s raiders go out without it', [g, packs, inOne]); }
+
+  // on a Ropeway when its army and its target go: it rides on over the gorge (a warbot too)
+  for (const k of ['crucible', 'warbot']) {
+    battle(1); clear(); o = open(9); const X = Math.floor(o.x), Y = Math.floor(o.y);
+    for (let j = 0; j < S.H; j++) for (let i = X - 3; i <= X + 3; i++) if (inMap(i, j) && !S.bAt[tIdx(i, j)]) { const t = tIdx(i, j); S.terrain[t] = T_CHASM; S.road[t] = 0; S.ramp[t] = 0; }
+    S.netVer++; const A = addBuilding(0, 'ropeway', X - 4, Y, true); A.built = true; A.ropeTo = tIdx(X + 4, Y); S.owner[A.ropeTo] = -1; ropewayAcross(A);
+    const D = addBuilding(1, 'depot', X + 8, Y, true); D.built = true; D.armor = D.maxArmor = 1e6;
+    const u = put(0, k, X - 6.5, Y + 0.5), l = [0, 1, 2, 3].map((n) => put(0, 'warbot', X + 6.5, Y + 0.5 + n * 0.3)); for (const v of l) v.cd = 1e9;
+    orderAttack(0, [...l.map((v) => v.id), u.id], D); let on = false; for (let n = 0; n < 900 && !on; n++) { simStep(SIM_STEP); on = u.ride >= 0 && u.x > X - 1; }
+    for (const v of l) killBot(v, true); destroyBuilding(D, true); play(12);
+    ok(on && !(u.ride >= 0) && S.terrain[tIdx(Math.floor(u.x), Math.floor(u.y))] !== T_CHASM, `a ${BOTS[k].name} on a Ropeway whose order is gone rides on, and doesn't hang over the gorge`, [on, u.ride, u.x - X, u.y - Y]);
+  }
+
   // the jet and what's in the way
   { battle(2); clear(); o = open(); const i = Math.floor(o.x) + 1; for (let k = -6; k <= 6; k++) { const W = addBuilding(0, 'wall', i, Math.floor(o.y) + k, true); W.built = true; }
     r = stay(put(0, 'rainmaker', o.x - 3, o.y)); const v = stay(put(1, 'warbot', i - 0.2, o.y)); v.ammo = 0; v.cd = 1e9; play(3); ok(!v.dead && v.x < i, 'a robot isn\'t thrown into a Wall', v.x - i);
@@ -153,7 +187,9 @@ function rules() {
   { let x = ''; try { deserializeGame(old('contingency-battle-before-factions')); play(3); } catch (y) { x = String(y); } ok(!x && !contUnitOf(0) && keys.every((k) => botBanned(0, k)), 'a battle from before the factions loads, and has none', x); }
   { battle(0); const J = JSON.parse(serializeGame()); delete J.contingency.sp; delete J.contingency.calls; let x = ''; try { deserializeGame(JSON.stringify(J)); } catch (y) { x = String(y); } ok(!x && contMayBuild(0, 'quartermaster'), 'one from before the units loads, and can build its own', x);
     const no = (f) => { const Q = JSON.parse(JSON.stringify(J)); f(Q); try { deserializeGame(JSON.stringify(Q)); return false; } catch (y) { return true; } };
-    ok(no((Q) => { Q.contingency.sp = [[1, 2]]; }) && no((Q) => { Q.contingency.calls = [[0, 1, 'x', 2, 3]]; }) && no((Q) => { Q.bots[0].toss = [1, 2]; }) && no((Q) => { Q.bots[0].sp = { x: 'a' }; }), 'broken files are refused'); }
+    ok(no((Q) => { Q.contingency.sp = [[1, 2]]; }) && no((Q) => { Q.contingency.calls = [[0, 1, 'x', 2, 3]]; }) && no((Q) => { Q.bots[0].toss = [1, 2]; }) && no((Q) => { Q.bots[0].sp = { x: 'a' }; }), 'broken files are refused');
+    const sp = { x: 1, y: 1, no: 0, at: 0, gun: 0, gun2: 0, pour: 0, tile: -1 }, T = J.time;
+    ok(!no((Q) => { Q.contingency.calls = [[0, T + 5, 3.5, 3.5, 4]]; Q.bots[0].toss = [1, 1, 2, 1, T]; Q.bots[0].sp = sp; }) && no((Q) => { Q.contingency.calls = [[0, T + 5, 1e17, 1e17, 4]]; }) && no((Q) => { Q.contingency.calls = [[0, T + 5, -5, 3, 4]]; }) && no((Q) => { Q.bots[0].toss = [-50, -50, -50, -50, T]; }) && no((Q) => { Q.bots[0].toss = [1, 1, 2, 1, T + 1000]; }) && no((Q) => { Q.bots[0].sp = {}; }) && no((Q) => { Q.bots[0].sp = { ...sp, x: -3 }; }), 'and those with a landing or a throw off the map, a throw to come, or a unit\'s clocks missing'); }
 
   // nowhere else
   newGame({ mode: 'standard', seed: 5, rivals: 1 });

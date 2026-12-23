@@ -213,7 +213,7 @@ function idleArmy() {
   if (!S || !warOn() || UI.watch) return [];
   const out = [];
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || u.inside || u.dropping || !isArmy(u)) continue;
+    if (u.dead || u.owner !== ME || u.inside || u.dropping || !isArmy(u) || BOTS[u.type].special) continue; // (a callsign's special unit looks after itself)
     const t = u.task && u.task.type;
     if (t && t !== 'hold' && t !== 'stand') continue; // (holding where it was sent, a flag's or Hold's: idle)
     if (t === 'hold' && u.grp && u.task.rally === (agById(u.grp) || {}).flag) continue; // (an Army Group on its standing order isn't idle)
