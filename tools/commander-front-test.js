@@ -182,6 +182,8 @@ if (want(6)) {
   check('one disbanded, one taken over by hand (and given back)', tiles(r.gone) && r.gone.length === 2 && !!r.taken[0] && tiles(r.taken[1]) && r.taken[1].length === 1 && tiles(r.res) && r.res.length === 2, r);
   const f = run(mk(), `flat(); const O = addBuilding(0, 'outpost', 24, 44, true); O.stock.ammo = 900; ready(); const A = put(0, 8, 20, 44), B = put(0, 8, 28, 44), a = agById(ord('cmdSet', 0, ids(A), 'front', [[22, 38]], 0, 1)), n0 = cmdShow(a.ord.ln).open, b = agById(ord('cmdSet', 0, ids(B), 'front', [[27, 39]], 0, 1)); sec(25); return { lk: a.ord.lk === b.ord.lk, same: JSON.stringify(a.ord.ln) === JSON.stringify(b.ord.ln), n0, n1: cmdShow(a.ord.ln).open, r: [a.ord.rr, b.ord.rr] };`);
   check(`two armies on one front share it, and hold more of it (${f.n0.toFixed(0)} tiles, then ${f.n1.toFixed(0)})`, f.lk && f.same && f.n1 > f.n0 + 3 && Math.abs(f.r[0][1] - f.r[1][0]) < 1e-6, f);
+  const w = run(mk(), `flat(); const O = addBuilding(0, 'outpost', 24, 44, true); O.stock.ammo = 900; ready(); const A = put(0, 10, 20, 44), B = put(0, 10, 28, 44), a = agById(ord('cmdSet', 0, ids(A), 'front', [[20, 30]], 0, 1)), b = agById(ord('cmdSet', 0, ids(B), 'front', [[31, 29]], 0, 1)); sec(30); const x = (u) => u.x, L = [a, b].sort((p, q) => p.ord.rr[0] - q.ord.rr[0]).map((g) => agMembers(g).map(x)); return { lk: a.ord.lk === b.ord.lk, r: [a.ord.rr, b.ord.rr].sort((p, q) => p[0] - q[0]), x: [Math.max(...L[0]), Math.min(...L[1])] };`);
+  check('told to defend it from two places well in front of the border: still one front, nobody doubled', w.lk && w.r[0][0] === 0 && Math.abs(w.r[0][1] - w.r[1][0]) < 1e-6 && w.r[1][1] === 1 && w.x[0] < w.x[1] + 0.8, w);
 }
 
 // 7. Saves.

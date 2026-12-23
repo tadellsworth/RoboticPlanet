@@ -48,6 +48,8 @@ function bench() {
     const beside = (b) => agSpot(b.x, b.y, 1), a = beside(A), b = beside(B), P = findPath(a[0], a[1], b[0], b[1], undefined, { who: 0, noAir: true, noFerry: true, noRope: true });
     if (!P) return null;
     const zone = S.zone[tIdx(a[0], a[1])], spot = (x, y) => { const s = agSpot(clamp(Math.round(x), 1, W - 2), clamp(Math.round(y), 1, S.H - 2)); return s && S.zone[tIdx(s[0], s[1])] === zone ? s : null; };
+    // (a building stands where there is ground all round it, so it shuts nobody in)
+    const lot = (x, y) => { let o = null, bd = 36; for (let j = Math.floor(y) - 5; j <= y + 5; j++) for (let i = Math.floor(x) - 5; i <= x + 5; i++) { const d = dist2(i, j, x, y); if (d >= bd || i < 2 || j < 2 || i > W - 3 || j > S.H - 3 || S.zone[tIdx(i, j)] !== zone || S.bAt[tIdx(i, j)]) continue; let ok = true; for (let q = 0; q < 9 && ok; q++) { const t = tIdx(i + (q % 3) - 1, j + Math.floor(q / 3) - 1); ok = walkable(t) && S.elev[t] === S.elev[tIdx(i, j)] && !(S.ramp[t] === 1); } if (ok) { bd = d; o = [i, j]; } } return o; };
     for (let k = 0; k < 40; k++) {
       const f = 0.3 + 0.2 * rng(k * 5), c = Math.floor(P.length * f); if (c < 18 || c + 20 > P.length) continue;
       const at = (q) => { const t = P[clamp(q, 0, P.length - 1)]; return [t % W, (t / W) | 0]; }, m = at(c), p = at(c - 7), q = at(c + 7), l = Math.max(1, dist(p[0], p[1], q[0], q[1])), an = datan2(q[1] - p[1], q[0] - p[0]) + Math.PI / 2 + (rng(k * 5 + 1) - 0.5) * 0.5, h = 9 + 3 * rng(k * 5 + 2), sl = (rng(k * 5 + 3) - 0.5) * 6;
@@ -56,13 +58,16 @@ function bench() {
       if (!line[0] || !line[1] || dist(line[0][0], line[0][1], line[1][0], line[1][1]) < 14) continue;
       const F = cmdFit(0, line, 16); if (F.why || !F.parts.length) continue;
       const shut = 1 - F.open / F.all; if (kind === 'open' ? shut > 0.12 || F.gates.length : shut < 0.25 && !F.gates.length) continue;
-      const dep = spot(...at(c - 9)), out = spot(...at(c - 13)), rep = dep && spot(dep[0] + 2, dep[1] + 2); if (!dep || !out || !rep) continue;
-      const mines = [spot(dep[0] + dcos(an) * 5, dep[1] + dsin(an) * 5), spot(dep[0] - dcos(an) * 5, dep[1] - dsin(an) * 5)]; if (!mines[0] || !mines[1]) continue;
+      const dep = lot(...at(c - 9)), out = lot(...at(c - 13)), rep = dep && lot(dep[0] + 2, dep[1] + 2); if (!dep || !out || !rep) continue;
+      const mines = [lot(dep[0] + dcos(an) * 5, dep[1] + dsin(an) * 5), lot(dep[0] - dcos(an) * 5, dep[1] - dsin(an) * 5)]; if (!mines[0] || !mines[1]) continue;
+      if (new Set([dep, out, rep, ...mines].map(String)).size < 5) continue;
       // Where the waves start: 22 to 26 tiles from the Depot's side of the line by the way they walk, nearer the enemy's base than ours.
       const d = cmdFlood(cmdWays().m, [[tIdx(m[0], m[1]), 0]]), e = cmdFar(0), hm = cmdFar(0, true), all = [];
       for (let t = 0; t < d.length; t++) if (d[t] >= 110 && d[t] <= 135 && e[t] < hm[t] && d[t] < hm[t] - hm[tIdx(m[0], m[1])] + 40 && !S.bAt[t] && S.elev[t] >= 0) all.push(t);
       if (all.length < 12) continue;
       const from = [0, 1, 2, 3].map((w) => { const t = all[Math.floor(rng(900 + w) * all.length)]; return [t % W, (t / W) | 0]; });
+      // (a line that parts them from it: the Depot on one side of it, all the waves on the other, by the way they walk)
+      const G = cmdLay(0, cmdFitLine(0, line.map(agPt)), true), on = (p) => G.in[tIdx(p[0], p[1])] < G.out[tIdx(p[0], p[1])]; if (from.some((p) => on(p) === on(dep))) continue;
       return { kind, shape, seed, line, dep, out, rep, mines, from, fit: { all: F.all, open: F.open, gates: F.gates.length } };
     }
     return null;
@@ -72,7 +77,7 @@ function bench() {
   globalThis.play = (M, n, hard, trace) => {
     start(M.shape, M.seed);
     const put = (type, p, stock) => { const s = agSpot(p[0], p[1]) || p, b = addBuilding(0, type, s[0], s[1], true); Object.assign(b.stock, stock || {}); return b; };
-    const army = (p, list, x, y) => { const z = S.zone[tIdx(x, y)], out = []; let k = 0; for (const type of list) for (let q = 0; q < 80; q++, k++) { const a = k * 2.399, r = 0.6 + 0.42 * Math.sqrt(k), i = Math.floor(x + 0.5 + dcos(a) * r), j = Math.floor(y + 0.5 + dsin(a) * r); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { out.push(addBot(p, type, i, j)); k++; break; } } return out; };
+    const army = (p, list, x, y) => { const s0 = agSpot(x, y) || [x, y], z = S.zone[tIdx(s0[0], s0[1])], out = []; let k = 0; for (const type of list) for (let q = 0; q < 80; q++, k++) { const a = k * 2.399, r = 0.6 + 0.42 * Math.sqrt(k), i = Math.floor(x + 0.5 + dcos(a) * r), j = Math.floor(y + 0.5 + dsin(a) * r); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { out.push(addBot(p, type, i, j)); k++; break; } } return out; };
     const fill = (mix, want) => { const o = []; let v = 0; for (let k = 0; v < want - 0.5; k++) { const t = mix[(k * 5) % mix.length]; o.push(t); v += parts(t); } return o; };
     const dep = put('depot', M.dep, { cement: 20, fuel: 100, crystal: 100 }), O = put('outpost', M.out, { ammo: 400 }), all = [dep, O, put('repair', M.rep, { alloy: 200 }), ...M.mines.map((p) => put('mine', p))];
     computeZones(); computeTerritory();
@@ -92,7 +97,8 @@ function bench() {
     }
     const down = (b) => b.dead || b.owner !== 0; let lost = 0, kill = 0;
     for (const u of us) if (getE(u.id) === undefined || getE(u.id) === null || u.dead) lost += parts(u); for (const [id, v] of foe) { const u = getE(id); if (!u || u.dead) kill += v; }
-    return { held: down(dep) ? 0 : 1, whole: all.some(down) ? 0 : 1, lost, had, kill, came: [...foe.values()].reduce((a, v) => a + v, 0) };
+    const wiped = !us.some((u) => !u.dead); // (nobody left to hold it: the rest of them walk in)
+    return { held: wiped || down(dep) ? 0 : 1, whole: wiped || all.some(down) ? 0 : 1, lost, had, kill, came: [...foe.values()].reduce((a, v) => a + v, 0) };
   };
 }
 
