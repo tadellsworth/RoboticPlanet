@@ -13,10 +13,9 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 23 2026):**
-1. Caves under the map, the first version: being built (*Caves under the map*).
-2. Cave hubs: caves linked by rail into a supply network under the map (the same section, *After the first version*).
-3. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
-4. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+1. Cave hubs: caves linked by rail into a supply network under the map (*Caves under the map*, *Next*). The caves themselves are built.
+2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
+3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 Waiting: Global War for four players, until the owner has played the two-player one.
 
@@ -55,7 +54,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
-- Caves under every map, found and reached with the Tunneler: next after the Global War map (the owner, Dec 22 2026) (*Caves under the map*).
+- Caves under the map are in (Dec 23 2026): the hubs and the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -262,42 +261,34 @@ Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the 
 should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
 
-## Caves under the map (owner's idea, Dec 22 2026; to build after the Global War map)
+## Caves under the map (owner's idea, Dec 22 2026; the first version built Dec 23)
 
-**The owner's calls:** caves and hollow ground lie under each map; natural openings are rare; the Tunneler has a way of
-finding the sealed ones, so you can dig to them; you mine and build down there as on the surface; a switch between the
-view above and below ground. Rivals needn't dig or settle caves themselves for now, but they must know when you have a
-road or buildings in one, and attack it. Enemies come inside the caves and fight there: today only a tunnel's owner can
-go through it (`tunAt`, `findPath`), so a portal that leads to a cave has to let foes in too, and needs guarding.
+**Built** (README, *Caves under the map*; How to play, *Caves under the map*; the mission *Hollow Ground*), as extra rows below the surface's own in the
+same grid, and by the owner's calls: caves under each map, natural openings rare, the Tunneler finds the sealed ones, you mine and build there as on the
+surface, one switch between the views, and rivals that settle none but attack yours once they know of them, by the ways anyone can walk in.
 
-**Proposed (not yet the owner's calls):**
-- **Finding them:** the Tunneler's panel gets Survey: it stands still a few seconds and hollow ground within about 15
-  tiles shows as a rough patch on the Underground view; drilling near one draws its true outline. A Bore into it opens it.
-- **What's inside:** rich Ore, Crystal and Uranium, sometimes a Murmur nest. No farms, aircraft or missiles (`caveBan`).
-- **Shooting a cave's portal down** seals that end until it is rebuilt, as now.
-- **What rivals know:** nothing for free. They learn of a cave by seeing traffic at its portal or opening, hearing the
-  drilling, or having a robot inside; then it is a target like any outpost, weighed by what is known to be in it.
-- **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
-  caves already. A switch in Custom Game turns them off.
+**The looks: answered (the owner, Dec 23 2026).** All three stay, by biome: layered sandstone under the dry maps, pale limestone under the green and snowy
+ones, black stone and crystal under the Bloom, the volcanic lands and Argos (the table is in ART_GUIDE.md, Batch 73).
 
-**After the first version (the owner's picks, Dec 22 2026), in this order:**
-- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach. Rail Stations
-  and storage go in caves and trains run from cave to cave through tunnels with track; with supply lines on, a route
-  through the caves supplies the front it comes up at. The first version should leave room for it: caves placed so that two
-  or three lie within a sensible dig of each other.
+**Settled while building:**
+- What a colony knows of a cave it noticed itself: traffic in or out within a robot's or building's 14 tiles, the drilling, or a robot of its own inside. The same for people and rivals.
+- Natural openings show to everyone from the start; on maps smaller than Huge only about a third of the games have any.
+- None on the Graveyard and the Void Fleet (no ground), in Horde, the co-op scenarios or Contingency's battles. Three Mesas at Small with three colonies has too little room and gets none.
+- A cave's land is its own: holding it claims nothing above and counts for no share of the map or territory.
+
+**To look at after the owner has played it:** how rich the caves are (2.5 times a field) against the dig it takes; whether the first one lies near enough;
+whether the warnings come too often; a rival that would dig for a cave itself (today none does).
+
+**Next (the owner's picks, Dec 22 2026), in this order:**
+- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach; with supply lines on, a route through the caves supplies the front it comes up at.
+  - Works already (tested): Rail Stations, track and Freight Trains in a cave, down through a bored tunnel; tunnels from cave to cave; caves placed in groups of two or three, 4 to 9 tiles apart.
+  - *Track through a natural opening* doesn't: `tunRail` says no for one (`nat`). It needs an owner for the track in it (a tunnel's rail is its owner's, an opening is no one's: take the rail tile's owner at its ends), `tunRailLink`
+    and `tunRailPair` to answer for it when both ends carry track, `railBlocked` to allow track on the two tiles, and a call on whether a train there can be shot at the hole.
+  - *Supply lines through caves:* `supGraph` in `js/territories.js` skips tunnels into caves (`tunCave`), as a cave lies in no territory. What it takes: group a side's caves by its open tunnels, and link every
+    two territories that a way up from one group comes out in, at the length of the way; a portal lost cuts it, as a road's. The lines' drawing then needs a look for a stretch below ground, and natural openings a call: do they count, being anyone's?
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
-  is (LORE.md). Open: what guards it when the Murmur is off in the setup.
+  is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
-
-**How it could be built:** the grid holds one thing a tile and nearly all the code reads it that way, so not a second
-grid: the caves as extra rows below the surface's own (same columns, each cave tile lined up under its surface tile),
-solid rock between, joined only by tunnel links. Paths, building, mining, roads and fights then work as they are. U
-becomes the switch: camera, minimap and clicks go to the other level, the surface a faint outline, an alert jumps to its
-own level.
-
-**The hard parts:** everything that measures a straight line (ranges, hearing, Haulers' choice of job, alerts, claims,
-sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
-up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 

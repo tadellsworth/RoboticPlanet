@@ -12,6 +12,7 @@ const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
+    ['Caves under the map', 'Survey with a Tunneler to find them, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
     ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],

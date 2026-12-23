@@ -3,6 +3,7 @@
 //  1. The grid: the same surface with caves or without, the caves' rows below it, 48 tiles at least between the levels.
 //  2. Finding and opening one: a Survey shows a rough patch, a Bore into it shows the outline and breaks in at real floor.
 //  3. Working in it: a road through the tunnel and in the cave, an Ore Mine that digs and whose Ore is hauled out.
+//     Track goes in too, and a Freight Train runs from a station above to one in the cave.
 //  4. Fighting in it: robots of both sides walk in by the portals and fight there; none on the other level shoots or claims.
 //  5. A portal shot down seals the cave; a rival knows nothing of it but what it saw, heard or walked into.
 //  6. A natural opening: anyone walks down it.
@@ -113,6 +114,41 @@ const s3 = run(c2, `${NEW}
 check('road goes through the tunnel and in the cave, and a mine is built there', s3.lay === '' && s3.pl === true && s3.rd.why === '' && s3.built > 0 && s3.road, s3);
 check('the mine digs the cave\'s Ore, and Haulers fetch it out through the tunnel', s3.dug > 0 && s3.hauled > 0, s3);
 check('the ground it holds is the cave\'s, not the surface\'s above it', s3.own > 0 && s3.over === 0, s3);
+
+// ---- 3b. Track in it (on a copy of the game: what follows goes on without it)
+const c3 = mk();
+vm.runInContext(`globalThis.SAVED = ${JSON.stringify(vm.runInContext('serializeGame()', c2))}; globalThis.FX = ${JSON.stringify(vm.runInContext('FX', c2))};`, c3);
+const s3b = run(c3, `${NEW}
+  deserializeGame(SAVED); quiet();
+  const C = S.ug.c[FX.C - 1], T = S.tunnels.find((q) => q.id === FX.T), W = S.W, A = getE(T.a), B = getE(T.b), L = getE(S.players[0].lander);
+  Object.assign(L.stock, { cement: 300, alloy: 200, chip: 60, stone: 80 });
+  // A Rail Station near each portal, on that portal's level, and track from it to the portal.
+  const bare = (t) => !railBlocked(0, t) && !S.road[t] && !S.bAt[t];
+  const line = (from, to) => { const prev = new Map([[from, -1]]), q = [from]; for (let h = 0; h < q.length; h++) for (const d of [1, -1, W, -W]) { const u = q[h] + d; if (prev.has(u)) continue; if (to(u)) { const o = []; let x = q[h]; while (x !== from && x !== -1) { o.push(x); x = prev.get(x); } return [u, o]; } if (bare(u) && q.length < 4000) { prev.set(u, q[h]); q.push(u); } } return null; };
+  const put = (P) => {
+    const deep = ugRow(P.y), spots = [];
+    for (let y = P.y - 9; y <= P.y + 9; y++) for (let x = P.x - 9; x <= P.x + 9; x++) if (inMap(x, y) && ugRow(y) === deep && dist2(x, y, P.x, P.y) >= 9 && canPlace(0, 'station', x, y).ok) spots.push([dist2(x, y, P.x, P.y), x, y]);
+    spots.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y] of spots.slice(0, 60)) { const st = tIdx(x, y), r = line(tIdx(P.x, P.y), (u) => u === st); if (r && r[1].length > 1) return { x, y, way: r[1] }; }
+    return null;
+  };
+  const a = put(A), b = put(B);
+  if (!a || !b) return { a, b };
+  const pa = applyOrder(0, 'place', ['station', a.x, a.y]), pb = applyOrder(0, 'place', ['station', b.x, b.y]);
+  const lay = applyOrder(0, 'paths', [{ rail: [...a.way, ...b.way] }]);
+  const inside = applyOrder(0, 'tunLay', [T.a, 'rail']).why;
+  const at = (q) => getE(S.bAt[tIdx(q.x, q.y)]);
+  for (let k = 0; k < 6; k++) addBot(0, 'worker', L.x + 1, L.y + 2);
+  const roads = [a, b].map((q) => applyOrder(0, 'layRoad', [at(q).id]));
+  const done = step(1200, () => at(a) && at(a).built && at(b) && at(b).built && tunRail(T) && railLinked(at(a), at(b)));
+  const u = addBot(0, 'freight', a.x, a.y + 1); u.bat = 100; enterBuilding(u, at(a));
+  u.task = { type: 'home', bld: at(b).id };
+  const sent = goTo(u, b.x, b.y);
+  let hid = false;
+  const there = step(240, () => { if (u.tnR) hid = true; return u.inside === at(b).id; });
+  return { roads, pa: pa && (pa.reason || pa.ok), pb: pb && (pb.reason || pb.ok), lay, inside, done, rl: T.rl, rail: tunRail(T), stations: [at(a) && at(a).built, at(b) && at(b).built], sent, there, hid, u: [u.x, u.y, u.inside, u.dead], a: [a.x, a.y, a.way.length], b: [b.x, b.y, b.way.length] };
+`);
+check('a Rail Station and track go in the cave, and a Freight Train runs down to it through the tunnel', s3b.done && s3b.sent && s3b.there && s3b.hid, s3b);
 
 // ---- 4. Fighting in it
 const s4 = run(c2, `${NEW}
