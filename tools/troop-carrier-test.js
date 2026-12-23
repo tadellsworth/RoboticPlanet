@@ -361,7 +361,7 @@ if (on(10)) {
     for (const u of S.bots.slice()) if (BOTS[u.type].army && u.owner === p) killBot(u, true);
     return { no, near2, none: applyOrder(p, 'tcArmy', [cars[0].id]) };
   `);
-  check("fill: never an Army Group's (it says so); with none in the Barracks, those standing near it; with none at all, why not", /Army Group/.test(f4.no) && f4.near2 === 6 && /No warbots/.test(f4.none), f4);
+  check("fill: never robots of an army (it says so); with none in the Barracks, those standing near it; with none at all, why not", /all in armies/.test(f4.no) && f4.near2 === 6 && /No warbots/.test(f4.none), f4);
 }
 
 console.log(fails ? `${fails} check(s) failed` : 'troop carrier: all checks passed');

@@ -30,7 +30,7 @@ const out = new Function('assert', 'sfx', source + `
     newGame({ seed: 11, shape: at(name), mode: 'versus', players: 2, murmur: 'off' });
     assert.equal(S.settings.shape, at(now), 'a new game asked for ' + name + ' is played on ' + now);
   }
-  assert.ok(SHAPE_PRESETS.every((p, k) => p.removed || (shapeLive(k) && liveShape(k) === k)), 'every other map type is itself');
+  assert.ok(SHAPE_PRESETS.every((p, k) => p.removed || p.hidden || (shapeLive(k) && liveShape(k) === k)), 'every other map type is itself');
   assert.equal(liveShape(999), 0, 'an unknown map type is Standard');
 
   // 3) An old save on Fault line: made here on Rift's ground with a fault laid across the middle and the quake due soon.

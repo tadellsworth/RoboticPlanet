@@ -562,6 +562,7 @@ function ugMinimap(ctx, sx, sy) {
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && isArmy(u) && ugKnownAt(u.x | 0, u.y | 0)) { ctx.fillStyle = MM_WARBOT[u.owner] || '#fff'; ctx.fillRect(u.x - 0.6, u.y - 0.6, 1.2, 1.2); }
   ctx.restore();
   linkMiniMarks(ctx, sx, sy);
+  if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCmdMinimap(ctx, sx); ctx.restore(); } // (your commanders' orders down here: js/warmap.js)
   if (S.terr && supOn()) supDraw(ctx, (p) => [p[0] * sx, p[1] * sy], 1.3, true, 4); // (Territories: the supply lines that run through the caves)
   if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy);
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCoopMini(ctx, sx, sy); ctx.restore(); }

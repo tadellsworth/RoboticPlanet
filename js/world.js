@@ -66,6 +66,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).vfleet) return voidMap(seed, W, H, cfg); // (The Void Fleet: two home stations and open void, see voidMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caves) return cavesMap(seed, W, H, cfg); // (Hollowgate: caves and surface, see cavesMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Grey Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const N = W * H;
@@ -4428,6 +4429,7 @@ function newGame(opts) {
   // (Horde co-op side by side, horde.pair: two colonies, allies at the south end of Long Haul 2v2, the Maw at the north.)
   const pair = !!(horde && horde.pair);
   settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
+  if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Grey Sound: no events, missiles or megastructures down there)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
@@ -4444,6 +4446,7 @@ function newGame(opts) {
   if (SHAPE_PRESETS[settings.shape].caves) delete settings.biome2; // (Hollowgate: the surface's biome is one, the caves' look is the Hollow's)
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; if (worldLandingOk(opts.landing)) settings.landing = opts.landing; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
+  if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Grey Sound: its own sea bed)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -4508,6 +4511,7 @@ function newGame(opts) {
   if (m.caves) { S.cave = m.cave; S.caves = { south: m.caves.south, seats: m.caves.seats, entrances: m.caves.entrances, nests: m.caves.nests, nestsOut: m.caves.nestsOut, variant: m.caves.variant }; }
   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
+  if (m.ocean) oceanStart(m); // (The Grey Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
   // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
@@ -4519,7 +4523,7 @@ function newGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
     // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
     if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
     else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
@@ -4817,6 +4821,7 @@ function hollowOn() { return !!(S && S.hollow); }
 function spaceOff(type) {
   const def = BDEFS[type];
   if (!def || !S || !S.settings) return '';
+  if (S.ocean) return seaOff(type); // (The Grey Sound: what doesn't work under the sea: js/ocean.js)
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'Nothing flies on wings out in space: spacecraft fly from a Launch Pad.';
     if (def.flak) return 'No Flak Gun out in space: the Point-Defence Turret takes its place.';
@@ -4836,6 +4841,7 @@ function worldBan(type, t) {
   // (Space, phase 1: out in space nothing flies on wings and no Flak fires; the Launch Pad and Point-Defence are for space alone: spaceOff.)
   const sp = spaceOff(type);
   if (sp) return sp;
+  if (S && S.ocean) return t === undefined ? '' : seaSpotWhy(type, t);
   // (Terraforming stage 2: nothing to grow on the moon or under a cavern roof, and no water in the lava lakes.)
   if (BDEFS[type] && BDEFS[type].t2) {
     if (biome() === 'lunar') return 'Nothing grows on Argos: there is no air or water here for soil, groves or irrigation.';
@@ -5562,7 +5568,7 @@ function computeTerritory() {
       }
     }
   }
-  if (ringShape()) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land)
+  if (ringShape() || S.ocean) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land, nor a trench of The Grey Sound)
   S.territoryVer++;
   // Roads, track and pipe a rival left inside our military ring (an Outpost, Keep or the Command Base
   // took the ground) are ours now: we can use them, change them or rip them up, and the rival can't.
@@ -5819,6 +5825,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.terr && ttyClear(i, j)) return { ok: false, reason: 'A relay mast stands here: the ground right round it stays clear.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
+  if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
   if (S.space && spaceModAt(t)) return { ok: false, reason: 'A derelict module stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -6176,6 +6183,7 @@ function canRoad(owner, i, j, extra) {
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
+  if (S.ocean && seaKeepWhy(t)) return false; // (a natural bridge has its road; none through a hot vent or hiding kelp)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
   if (S.landmarks && typeof lmNoBuild === 'function' && lmNoBuild(t)) return false; // (a landmark's ground: js/landmarks.js)
@@ -6555,6 +6563,7 @@ function setPipe(t, v) {
 /** Why `owner` can't run pipe over tile t ('' if it can): its own ground, open or carrying a road or track. */
 function pipeBlocked(owner, t) {
   if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
+  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
   if (scorched(t)) return 'The ground there is still scorched.';
@@ -8089,6 +8098,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.space != null) spaceCheckSave(o, bad);
   if (o.grave != null) graveCheckSave(o, bad); // (The Graveyard: its hulks and the Arbiter)
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
+  if (o.ocean != null) oceanCheckSave(o, bad); // (The Grey Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }
   // Passenger Town (townSetup): its rectangle, its blocks' spans, signs and plazas, and its buildings.
@@ -8548,12 +8558,14 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       if (d.k === 'cmd') {
         const n = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi), P2 = (q) => q == null || pt(q), G1 = ownKey(CMD_GOALS, d.goal) ? CMD_GOALS[d.goal].pts : [9, 0];
         if (d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !CMD_GOALS[d.goal].phs.includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
-        if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way || [0]).length - 1)) || (d.ph === 'go' && !d.way)) bad();
+        if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way ? d.way.length : 48) - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
-        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
         if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
+        if (d.goal === 'adv' ? !cmdLineOk(d, o) || !cmdAdvOk(d, o, id) : d.goal !== 'line' && d.goal !== 'front' ? ['lk', 'ln', 'fit', 'rr', 'mb'].some((k) => d[k] != null) : !cmdLineOk(d, o)) bad();
+        if (d.goal !== 'adv' && ['dn', 'to', 'ra', 'lanes', 'lw', 'tm', 'as'].some((k) => d[k] != null)) bad(); // (its ways are Push to a line's alone) // (a line held: the ground it was fitted to, whose stretch is whose)
         if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
         if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
         for (const q of d.pk || []) if (!obj(q) || !ids(q.us, 400) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, 400) || !int(q.d8, 0, 7) ||
@@ -8566,6 +8578,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       const B = g.beh;
       if (B != null && (!obj(B) || !AGROUP.rets.includes(B.ret) || ![0, 1].includes(B.rel) || !AGROUP.stances.includes(B.st))) bad();
       if (g.hitT != null && !Number.isFinite(g.hitT)) bad();
+      if (g.dl != null && !(Array.isArray(g.dl) && g.dl.length === 2 && int(g.dl[0], 1, 1e6) && Number.isFinite(g.dl[1]))) bad();
       if (g.reinf != null && g.reinf !== 1) bad();
       if ((g.walk != null && g.walk !== 1) || (g.rideT != null && !Number.isFinite(g.rideT))) bad(); // (Troop Carriers: its "Ride carriers" off, when it next looks)
     }
@@ -9123,6 +9136,7 @@ function railBlocked(owner, t, resOk, extra) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
+  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';

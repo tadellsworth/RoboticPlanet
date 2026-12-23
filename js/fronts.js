@@ -9,32 +9,35 @@
  *  - Units far from every axis (a raid deep in a corner, a fight with the Murmur) that keep together (FRONT.clusterMin
  *    of them, within FRONT.clusterR of each other) make a front of their own. At most FRONT.max fronts, and Home.
  *  - Named by the compass from your Command Base and the rival faced: "East front (RUBICON)".
+ *  - Robots down in a cave (maps with caves: js/caves.js) are in a place of their own, "Cave 2", and on no front of the
+ *    surface over them. One riding a Troop Carrier or a train counts where that is (agWhere), one in a building at its door.
  *  - Stable: worked out again every FRONT.every seconds of game time, and a unit changes front only when it is clearly
  *    on another (FRONT.hyst tiles of slack). A front keeps its number and name while it lasts; two fronts whose armies
  *    meet (FRONT.mergeD) become one, and part of a merged front that breaks off far enough (FRONT.splitD) is its own again.
- *  - By hand (a front card's right-click): rename, pin (it stops moving and merging: the units in its circle are its
- *    own), merge two (they stay one till you split them).
+ *  - By hand (frontMenu: a click on its name, on an army's card or in the command view): rename, pin (it stops moving and
+ *    merging: the units in its circle are its own), merge two (they stay one till you split them).
+ *
+ * A front is a place, not an army: on screen it is only a name (on the armies' cards, js/armies.js, and in the command view).
  *
  * Fronts are an interface aid only, worked out on this device from the game (S) and kept out of it (FR): nothing here
  * changes the game, its saves or its hash, so multiplayer lockstep is untouched. The orders given through them (select,
  * then right-click; reinforcements, FRONT_REINF) are the usual ones, through act() and js/orders.js.
  *
- * Keys (js/ui.js): F selects the army on the front in view (the one with most units on screen, else the nearest);
- * F twice quickly every warbot (as before). F then 1–4 (within FRONT.chord s) jumps to front 1–4 and selects its army;
- * F then Shift+1–4 adds it to the selection. (F1–F4 stay the camera spots: js/qol.js.)
+ * Keys (js/ui.js): ; selects the robots on the front in view (the one with most on screen, else the nearest), twice quickly
+ * every warbot. (F did that till the armies took it; with no armies it still does.)
  */
 const FRONT = {
   every: 2.5, home: 12, homeFrac: 0.09, axis: 10, axisFrac: 0.3, hyst: 5, clusterR: 9, clusterMin: 3,
-  mergeD: 9, splitD: 24, max: 4, enemyR: 14, chord: 1.2, twice: 0.45,
-  colors: ['#ff8f5a', '#5ac8ff', '#c7f25a', '#e58cff'], homeColor: '#9dbccb',
+  mergeD: 9, splitD: 24, max: 4, enemyR: 14, twice: 0.45,
+  homeColor: '#9dbccb',
   dirs: ['East', 'South-east', 'South', 'South-west', 'West', 'North-west', 'North', 'North-east'],
 };
 /** Fronts, this device's: list (FR.list, each { id, n, rivals, kind, cx, cy, r, ids, dir, custom, pin, held, adopt }), unit → front id (of), home ids. */
-const FR = { list: [], of: new Map(), home: [], t: -1e9, nextId: 1, game: null, me: -1, keyAt: 0, chordAt: 0, reinf: { seen: null, on: true } };
+const FR = { list: [], of: new Map(), home: [], t: -1e9, nextId: 1, game: null, me: -1, keyAt: 0, reinf: { seen: null, on: true } };
 
 /** Reset when the game (or the player) changes. */
 function frontsReset() {
-  FR.list = []; FR.of = new Map(); FR.home = []; FR.t = -1e9; FR.nextId = 1; FR.game = S; FR.me = ME; FR.chordAt = 0; FR.keyAt = 0;
+  FR.list = []; FR.of = new Map(); FR.home = []; FR.t = -1e9; FR.nextId = 1; FR.game = S; FR.me = ME; FR.keyAt = 0;
   FR.reinf = { seen: null, on: true };
 }
 
@@ -76,11 +79,16 @@ function frontDir(x0, y0, x1, y1) {
   return FRONT.dirs[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
+/** A front's compass word: "North front", and "North front 2" for the second on that side; a cave's name for the robots down there: "Cave 2". */
+function frontWord(f) { return f.kind === 'cave' ? `Cave ${f.cave}` : `${f.dir} front${f.no > 1 ? ' ' + f.no : ''}`; }
+/** Front f in a sentence: "the North front (RUBICON)", "Cave 2"; and being there: "on the North front (RUBICON)", "in Cave 2". */
+function frontThe(f) { return f.kind === 'cave' && !f.custom ? frontName(f) : `the ${frontName(f)}`; }
+function frontOn(f) { return `${f.kind === 'cave' ? 'in' : 'on'} ${frontThe(f)}`; }
 /** A front's name: yours if you gave one, else its compass word and the rivals it faces. */
 function frontName(f) {
   if (f.custom) return f.custom;
   const who = f.rivals.length ? ` (${f.rivals.map((p) => playerName(p)).join(', ')})` : f.murmur ? ' (Murmur)' : '';
-  return `${f.dir} front${who}`;
+  return `${frontWord(f)}${who}`;
 }
 
 /** The lowest front number not taken (1..FRONT.max; past that, the next one up). */
@@ -96,15 +104,16 @@ function frontsCompute(me) {
   const rivals = frontRivals(me);
   const prevOf = FR.of, prev = new Map(FR.list.map((f) => [f.id, f]));
   const homeR = Math.max(FRONT.home, Math.min(S.W, S.H) * FRONT.homeFrac);
-  const units = [];
-  for (const u of S.bots) if (!u.dead && u.owner === me && isArmy(u)) units.push(u);
-  const home = [], axisOf = new Map(), loose = [], pinned = new Map();
+  const units = []; // ({ id, x, y }: where each really is)
+  for (const u of S.bots) if (!u.dead && u.owner === me && isArmy(u)) { const p = agWhere(u); units.push({ id: u.id, x: p[0], y: p[1] }); }
+  const home = [], axisOf = new Map(), loose = [], pinned = new Map(), caves = new Map();
   const pins = FR.list.filter((f) => f.pin);
   // 1. Pinned fronts, then Home, then each rival's axis, else loose.
   for (const u of units) {
     const was = prevOf.get(u.id);
     const pin = pins.find((f) => dist2(u.x, u.y, f.pin.x, f.pin.y) <= f.pin.r * f.pin.r);
     if (pin) { if (!pinned.has(pin.id)) pinned.set(pin.id, []); pinned.get(pin.id).push(u); continue; }
+    if (S.ug && ugRow(u.y)) { const c = frontCave(u.x, u.y); if (!caves.has(c)) caves.set(c, []); caves.get(c).push(u); continue; } // (down in a cave: no part of a front over it)
     const dh = base ? Math.hypot(u.x - base.x, u.y - base.y) : Infinity;
     if (dh <= homeR + (was === 0 ? FRONT.hyst : 0)) { home.push(u); continue; }
     let best = null;
@@ -213,10 +222,15 @@ function frontsCompute(me) {
     if (!a) break;
     mergeInto(a, b);
   }
-  // 7. The new state: empty fronts go (pinned ones stay), names, membership.
+  // 7. The new state: empty fronts go (pinned ones stay), names, membership; then the caves with robots of yours in them, a place each.
   FR.list = live.filter((g) => g.units.length || g.pin);
   for (const g of FR.list.slice().sort((a, b) => a.n - b.n)) if (g.n > FRONT.max) g.n = frontFreeN(FR.list.filter((q) => q.n <= FRONT.max));
   FR.list.sort((a, b) => a.n - b.n);
+  FR.list.forEach((g, k) => { g.no = 1 + FR.list.slice(0, k).filter((q) => !q.custom && q.dir === g.dir).length; }); // (two on the same side are told apart: frontWord)
+  for (const [c, us] of [...caves].sort((a, b) => a[0] - b[0])) {
+    const at = centre(us), was = [...prev.values()].find((f) => f.kind === 'cave' && f.cave === c);
+    FR.list.push({ rivals: [], kind: 'cave', cave: c, custom: '', pin: null, held: false, adopt: false, ...was, id: was ? was.id : FR.nextId++, n: 100 + c, no: 1, dir: '', cx: at.x, cy: at.y, units: us });
+  }
   FR.of = new Map();
   for (const u of home) FR.of.set(u.id, 0);
   FR.home = home.map((u) => u.id);
@@ -228,8 +242,13 @@ function frontsCompute(me) {
     if (g.kind === 'loose') g.murmur = frontFoes(me, g).wild > 0;
     delete g.units;
   }
-  for (const u of units) delete u.__fr;
   return FR.list;
+}
+/** The number of the cave (x, y) is in; between caves, in a tunnel, of the one nearest. */
+function frontCave(x, y) {
+  const c = ugCaveAt(tIdx(Math.floor(x), Math.floor(y))); if (c) return c.id;
+  let best = 0, bd = Infinity; for (const q of S.ug.c) { const d = dist2(q.x, q.y + S.ug.k, x, y); if (d < bd) { bd = d; best = q.id; } }
+  return best;
 }
 
 /** Enemies seen near front f (within FRONT.enemyR of its spread): { n (army units and creatures), wild (of them the Murmur's), hp }. */
@@ -284,16 +303,18 @@ function frontInView(x0, y0, x1, y1) {
   const count = new Map();
   for (const [id, fid] of FR.of) {
     const u = getE(id); if (!u || u.dead) continue;
-    if (u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1) count.set(fid, (count.get(fid) || 0) + 1);
+    const [x, y] = agWhere(u);
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) count.set(fid, (count.get(fid) || 0) + 1);
   }
   let best = null, bk = 0;
   for (const [fid, k] of count) if (k > bk) { bk = k; best = fid; }
   if (best !== null) return best;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   let bd = Infinity;
-  for (const f of FR.list) if (f.cx !== undefined) { const d = dist2(cx, cy, f.cx, f.cy); if (d < bd) { bd = d; best = f.id; } }
+  const far = (x, y) => dist2(cx, cy, x, y) + (ugSame(cy, y) ? 0 : 1e9); // (what is on the level in view comes first)
+  for (const f of FR.list) if (f.cx !== undefined) { const d = far(f.cx, f.cy); if (d < bd) { bd = d; best = f.id; } }
   const hb = frontBase(FR.me);
-  if (FR.home.length && hb && dist2(cx, cy, hb.x, hb.y) < bd) best = 0;
+  if (FR.home.length && hb && far(hb.x, hb.y) < bd) best = 0;
   return best;
 }
 
@@ -305,13 +326,13 @@ function frontByN(n) { return FR.list.find((f) => f.n === n) || null; }
 function frontRename(id, name) { const f = frontById(id); if (!f) return false; f.custom = typeof agCleanName === 'function' ? agCleanName(name) : String(name || '').slice(0, 16); return true; }
 /** Pin front `id` where it is (on), or let it move again. */
 function frontPin(id, on) {
-  const f = frontById(id); if (!f || f.cx === undefined) return false;
+  const f = frontById(id); if (!f || f.cx === undefined || f.kind === 'cave') return false;
   f.pin = on ? { x: f.cx, y: f.cy, r: Math.max(6, (f.r || 0) + 4) } : null;
   return true;
 }
 /** Merge front `b` into front `a` by hand: one front till it's split (frontSplit). */
 function frontMerge(aId, bId) {
-  const a = frontById(aId), b = frontById(bId); if (!a || !b || a === b) return false;
+  const a = frontById(aId), b = frontById(bId); if (!a || !b || a === b || a.kind === 'cave' || b.kind === 'cave') return false;
   for (const p of b.rivals) if (!a.rivals.includes(p)) a.rivals.push(p);
   if (b.kind === 'axis') a.kind = 'axis';
   a.held = true; a.adopt = true;
@@ -338,7 +359,7 @@ function frontReinfTarget(me) {
   if (marked) return marked;
   let best = null, bs = Infinity;
   for (const f of live) {
-    if (f.reinf === 'none' || frontCmdGroup(me, f.id)) continue; // (a commander's front has its own share: cmdTurn)
+    if (f.reinf === 'none' || f.kind === 'cave' || frontCmdGroup(me, f.id)) continue; // (a commander's front has its own share: cmdTurn; down into a cave they go only when told to)
     const own = frontStats(f.ids), foe = frontFoes(me, f);
     const ownHp = own.n * (own.hp / 100);
     const s = (ownHp + 1) / (foe.n + 1);
@@ -367,7 +388,6 @@ function frontNewRecruits(me) {
 
 /** Are fronts shown: a war game of yours (not watched), with a front out in the field. */
 function frontsOn() { return typeof UI !== 'undefined' && !!UI.inGame && !!S && warOn() && !UI.watch && FR.game === S && FR.list.length > 0; }
-function frontColor(f) { return f ? FRONT.colors[(f.n - 1) % FRONT.colors.length] : FRONT.homeColor; }
 
 /** Every few seconds of game time (the HUD's tick: refreshAgCards): the fronts again, then reinforcements. */
 function frontsTick() {
@@ -401,12 +421,11 @@ function frontView() {
   return [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
 }
 
-/** F: the army on the front in view (frontInView); pressed again quickly, every warbot. Then 1–4 picks a front (frontChord). */
+/** ; (and F with no armies): the robots on the front in view (frontInView); pressed again quickly, every warbot. */
 function frontKeyF(now) {
   if (now === undefined) now = performance.now() / 1000;
   const twice = now - FR.keyAt < FRONT.twice;
   FR.keyAt = twice ? 0 : now;
-  FR.chordAt = now;
   if (FR.game !== S) frontsTick();
   const all = () => {
     selectBots(armyIds(ME), false);
@@ -419,104 +438,51 @@ function frontKeyF(now) {
   if (!ids.length) { all(); return; }
   selectBots(ids, false);
   frontMark();
-  toast(`${f ? `${f.n} ${frontName(f)}` : 'Home'}: ${UI.sel.length} warbots selected. F again for every warbot, F then 1–${Math.min(FRONT.max, Math.max(1, FR.list.length))} for a front.`, 'info');
+  toast(`${f ? frontName(f) : 'Home'}: ${UI.sel.length} warbots selected. The same key again for every warbot.`, 'info');
 }
 
-/** Is the F-then-number chord open (a number now picks a front, not a control group)? */
-function frontChordOpen(now) { if (now === undefined) now = performance.now() / 1000; return FR.chordAt > 0 && now - FR.chordAt < FRONT.chord && FR.list.length > 0; }
-
-/** F then 1–4 (add: with Shift): the camera to front n, its army selected (or added to the selection). */
-function frontGo(n, add) {
-  FR.chordAt = 0; FR.keyAt = 0; // (F after this is a fresh F, not the second of two)
-  const f = frontByN(n);
-  if (!f) { sfx('error'); toast(FR.list.length ? `No front ${n}: your fronts are ${FR.list.map((q) => q.n).join(', ')}.` : 'No fronts yet: your army is all at home.', 'info'); return false; }
-  const ids = frontArmy(ME, f.id);
-  if (f.cx !== undefined) centerOn(f.cx, f.cy);
-  sfx('click');
-  if (ids.length) { selectBots(ids, !!add); frontMark(); }
-  toast(`${f.n} ${frontName(f)}: ${ids.length} warbots ${add ? 'added' : 'selected'}.`, 'info');
-  return true;
-}
-
-/** Remember that the selection is a front's army (UI.selFront), till it changes: its next order is counted (frontPicked). */
+/** Remember that the selection is an army or a place's robots (UI.selFront), till it changes: its next order is counted (frontPicked). */
 function frontMark() { UI.selFront = { n: UI.sel.length, a: UI.sel[0], z: UI.sel[UI.sel.length - 1] }; }
-/** Is the selection still the front's army picked by F, F then a number, or a card? */
+/** Is the selection still the army or the place's robots picked by a key or a card? */
 function frontPicked() { const m = UI.selFront; return !!m && m.n > 0 && UI.sel.length === m.n && UI.sel[0] === m.a && UI.sel[UI.sel.length - 1] === m.z; }
 
-/** A front card tapped: its army selected and the camera to it (0: Home's, at the base). */
-function frontCardTap(fid) {
-  const f = fid ? frontById(fid) : null;
-  if (fid && !f) return;
-  if (f) { frontGo(f.n, false); return; }
-  const ids = frontArmy(ME, 0), hb = frontBase(ME);
-  if (hb) centerOn(hb.x, hb.y);
-  sfx('click');
-  if (ids.length) { selectBots(ids, false); frontMark(); }
-  toast(`Home: ${ids.length} warbots selected.`, 'info');
-}
-
-/** The front cards' HTML (above the Army Groups' in #agcards: refreshAgCards), '' with no fronts. */
-function frontCardsHtml() {
-  if (!frontsOn()) return '';
-  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  let h = '<div class="fr-head">Fronts <span>F, then 1–4</span></div>';
-  for (const f of FR.list) {
-    const s = frontStats(f.ids), foe = frontFoes(ME, f), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad';
-    const name = esc(frontName(f)), gs = frontGroups(ME, f.id), cg = gs.find((g) => cmdOn(g));
-    const short = esc(f.custom || `${f.dir} front`), facing = f.custom ? '' : f.rivals.length ? f.rivals.map((p) => playerName(p)).join(', ') : f.murmur ? 'Murmur' : '';
-    const ammo = s.empty ? `${s.empty} out of Ammo` : s.low ? `${s.low} low on Ammo` : 'Ammo OK';
-    const enemy = foe.n ? `${foe.n} enemy near` : 'no enemy seen', enemyShort = foe.n ? `${foe.n} near` : 'quiet';
-    const tags = (f.pin ? '<i class="fr-tag" title="Pinned">PIN</i>' : '') + (f.reinf === 'here' ? '<i class="fr-tag" title="Reinforcements go here">+</i>' : f.reinf === 'none' ? '<i class="fr-tag" title="No reinforcements">–</i>' : '');
-    h += `<button class="agcard frcard" data-f="${f.id}" style="--agc:${frontColor(f)}" title="${name}: ${s.n} warbots, health ${s.hp}%, ${ammo}; ${enemy}. Click to select its army and go there (F then ${f.n}); right-click to rename, pin or merge it.${gs.length ? ` Army Groups: ${gs.map((g) => esc(g.name)).join(', ')}.` : ''}" aria-label="${name}, ${s.n} warbots, ${enemy}">` +
-      `<span class="ag-badge">${f.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${short}</b>${tags}<span class="ag-count">${s.n}</span></span>` +
-      `<span class="ag-doing fr-foe${foe.n > s.n ? ' warn' : ''}">${facing ? `${esc(facing)} · ` : ''}${enemyShort}${gs.length ? `${cg ? ' · commander' : ''} · ${gs.map((g) => `<i class="fr-grp" style="--gc:${AGROUP.colors[(g.n - 1) % AGROUP.colors.length]}">${g.n}</i>`).join('')}` : ''}</span>` +
-      `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${ammo}</span></span></span></button>`;
-  }
-  h += `<button class="agcard frcard reserve" data-f="0" title="Home: your army units in or near your base (${FR.home.length}). Click to select them and go there." aria-label="Home, ${FR.home.length}">` +
-    `<span class="ag-badge">H</span><span class="ag-main"><span class="ag-top"><b class="ag-name">Home</b><span class="ag-count">${FR.home.length}</span></span></span></button>`;
-  return h;
-}
-
-/** A front card's right-click: a small menu by it (rename, pin, merge, split, reinforcements). */
+/** A front's menu, by its name (on a card, in the command view): rename, pin, merge, split, where new robots go. */
 function frontMenu(fid, x, y) {
   const f = frontById(fid);
   frontMenuClose();
   if (!f) return;
   const m = document.createElement('div');
-  m.id = 'frmenu'; m.className = 'frmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Front');
-  const others = FR.list.filter((q) => q !== f);
-  const rf = f.reinf || 'auto', cg = frontCmdGroup(ME, f.id);
-  m.innerHTML = `<div class="fr-mh"><span class="ag-badge" style="--agc:${frontColor(f)}">${f.n}</span><b></b></div>` +
-    `<div class="ag-rename"><input id="fr-name" maxlength="16" placeholder="Name"><button class="btn small" data-a="name">Rename</button></div>` +
-    `<div class="ag-row"><button class="btn small" data-a="pin">${f.pin ? 'Unpin' : 'Pin here'}</button>${f.held ? '<button class="btn small" data-a="split">Let it split</button>' : ''}</div>` +
-    (others.length ? `<div class="fr-ml">Merge into</div><div class="ag-row">${others.map((q) => `<button class="btn small" data-a="merge" data-to="${q.id}">${q.n}</button>`).join('')}</div>` : '') +
-    `<div class="fr-ml">Commander</div><div class="ag-row">${cg ? '<button class="btn small" data-a="cmdpanel">Its panel</button><button class="btn small" data-a="cmdoff">Dismiss commander</button>' : '<button class="btn small" id="fr-cmd" data-a="cmd">Assign a commander</button>'}</div>` +
-    `<div class="fr-ml">New units from the Foundry</div><div class="ag-row">${[['auto', 'Auto'], ['here', 'Send here'], ['none', 'None']].map(([k, t]) => `<button class="btn small${rf === k ? ' on' : ''}" data-a="reinf" data-k="${k}">${t}</button>`).join('')}</div>`;
+  m.id = 'frmenu'; m.className = 'cmdmenu frmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Front');
+  const cave = f.kind === 'cave', others = cave ? [] : FR.list.filter((q) => q !== f && q.kind !== 'cave'), rf = f.reinf && !(cave && f.reinf === 'auto') ? f.reinf : cave ? 'none' : 'auto';
+  m.innerHTML = `<div class="cm-h"><span class="cm-t"><b></b><span>A place on the map, not an army</span></span><button class="cm-x" data-a="x" aria-label="Close">✕</button></div>` +
+    `<div class="fr-row"><input id="fr-name" maxlength="16" placeholder="A name of your own" aria-label="A name of your own"><button class="fr-b" data-a="name">Rename</button></div>` +
+    `<div class="fr-ml">New robots in no army</div><div class="fr-row"><span class="cm-st">${[['auto', 'If needed', 'New robots that no army takes go to the front that needs them most'], ['here', 'Send here', 'They all come here'], ['none', 'None here', 'They never come here']].filter((q) => !cave || q[0] !== 'auto').map(([k, t, tip]) => `<button class="${rf === k ? 'on' : ''}" data-a="reinf" data-k="${k}" title="${tip}">${t}</button>`).join('')}</span></div>` +
+    (others.length ? `<div class="fr-ml">Merge into</div><div class="fr-row">${others.map((q) => `<button class="fr-b" data-a="merge" data-to="${q.id}">${esc(q.custom || frontWord(q))}</button>`).join('')}</div>` : '') +
+    `<div class="cm-foot">${cave ? '' : `<button class="cm-q" data-a="pin" title="${f.pin ? 'It moves with the robots there again' : 'It stays where it is now and does not merge'}">${f.pin ? 'Unpin' : 'Pin here'}</button>`}${f.held ? '<button class="cm-q" data-a="split" title="It may come apart again when its robots part">Let it split</button>' : ''}</div>`;
   m.querySelector('b').textContent = frontName(f);
   m.querySelector('#fr-name').value = f.custom || '';
   document.body.appendChild(m);
-  const w = m.offsetWidth || 220, h = m.offsetHeight || 200;
+  const w = m.offsetWidth || 220, h = m.offsetHeight || 200, col = $('agcards') && $('agcards').getBoundingClientRect();
+  if (col && col.width && x > col.left) x = col.left + 4; // (beside the armies' column, not over it)
   m.style.left = Math.round(clamp(x - w - 12, 8, window.innerWidth - w - 8)) + 'px';
   m.style.top = Math.round(clamp(y - 20, 8, window.innerHeight - h - 8)) + 'px';
   m.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('button'); if (!b) return;
     const a = b.dataset.a;
-    if (a === 'name') { frontRename(f.id, $('fr-name').value); toast(`Front ${f.n}: ${frontName(f)}.`, 'info'); }
+    if (a === 'x') { sfx('click'); frontMenuClose(); return; }
+    if (a === 'name') { frontRename(f.id, $('fr-name').value); toast(`That place is ${frontThe(f)} now.`, 'info'); }
     else if (a === 'pin') { frontPin(f.id, !f.pin); toast(f.pin ? `${frontName(f)} is pinned: it stays here, and the units in its circle are its own.` : `${frontName(f)} moves with its army again.`, 'info'); }
     else if (a === 'split') { frontSplit(f.id); toast(`${frontName(f)} may come apart again when its armies part.`, 'info'); }
-    else if (a === 'merge') { const to = frontById(+b.dataset.to); if (to && frontMerge(to.id, f.id)) toast(`Merged into ${to.n} ${frontName(to)}: one front till you let it split.`, 'info'); }
+    else if (a === 'merge') { const to = frontById(+b.dataset.to); if (to && frontMerge(to.id, f.id)) toast(`Merged into the ${frontName(to)}: one front till you let it split.`, 'info'); }
     else if (a === 'reinf') {
       const k = b.dataset.k;
       if (k === 'here') for (const q of FR.list) if (q.reinf === 'here') q.reinf = 'auto';
       f.reinf = k;
-      toast(k === 'here' ? `New units from your Foundry go to ${frontName(f)}.` : k === 'none' ? `${frontName(f)} gets no new units.` : `${frontName(f)} gets new units when it needs them most.`, 'info');
+      toast(k === 'here' ? `New robots that no army takes go to ${frontThe(f)}.` : k === 'none' ? `${cap1(frontThe(f))} gets no new robots.` : `${cap1(frontThe(f))} gets new robots when it needs them most.`, 'info');
     }
-    else if (a === 'cmdoff' && cg) act('cmdDismiss', [cg.id], () => { toast(`The ${cg.name}'s commander is dismissed: it is an ordinary group again, on Hold at its home.`, 'info'); refreshAgCards(); });
     sfx('click');
     frontMenuClose();
     refreshAgCards();
-    if (a === 'cmd') openCmdSheet(f.id, 0);
-    else if (a === 'cmdpanel' && cg) openAgSheet(cg);
   });
   m.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fr-name') { e.preventDefault(); m.querySelector('[data-a="name"]').click(); } if (e.key === 'Escape') { e.preventDefault(); frontMenuClose(); } });
   setTimeout(() => document.addEventListener('pointerdown', frontMenuOutside, true), 0);
@@ -525,50 +491,62 @@ function frontMenu(fid, x, y) {
 function frontMenuOutside(e) { const m = $('frmenu'); if (m && !m.contains(e.target)) frontMenuClose(); }
 function frontMenuClose() { const m = $('frmenu'); if (m) m.remove(); document.removeEventListener('pointerdown', frontMenuOutside, true); }
 
-/** The minimap: each front's area, a soft ring in its colour with its number. */
+/** The minimap, with the command view on: each front's area, a pale ring. (A front is a place, not an army: no number, no colour of its own.) */
 function drawFrontsMinimap(ctx, sx, sy) {
-  if (!frontsOn()) return;
-  ctx.save();
+  if (!frontsOn() || !UI.cmdView) return;
+  ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = FRONT.homeColor; ctx.lineWidth = 1;
   for (const f of FR.list) {
-    if (f.cx === undefined) continue;
-    const x = f.cx * sx, y = f.cy * sy, r = Math.max(4, ((f.pin ? f.pin.r : f.r) + 3) * sx);
-    ctx.globalAlpha = 0.16; ctx.fillStyle = frontColor(f);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.85; ctx.strokeStyle = frontColor(f); ctx.lineWidth = 1; ctx.setLineDash(f.pin ? [] : [3, 2]);
-    ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = 1; ctx.font = "700 9px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(String(f.n), x, y); ctx.fillStyle = '#fff'; ctx.fillText(String(f.n), x, y);
+    if (f.cx === undefined || ugRow(f.cy)) continue; // (the minimap below ground is its own: js/caves-ui.js)
+    ctx.setLineDash(f.pin ? [] : [3, 2]);
+    ctx.beginPath(); ctx.arc(f.cx * sx, f.cy * sy, Math.max(4, ((f.pin ? f.pin.r : f.r) + 3) * sx), 0, Math.PI * 2); ctx.stroke();
   }
-  ctx.restore();
+  ctx.setLineDash([]); ctx.restore();
 }
 
-/** The command view (Tab): each front's area outlined and labelled, under the Army Groups' banners. */
+/** The middle of front f's name, bw wide: over its ring, or beside or under it where orders drawn, a panel or another name are in the way there (js/warmap.js); it stays where it is while it can. */
+const FRONT_NAME = [[0, -1], [0, 1], [-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8], [-1, 0], [1, 0]];
+function frontNameAt(f, x, y, r, bw) {
+  const at = (k) => { const [a, b] = FRONT_NAME[k]; return [clamp(x + a * (r + bw * 0.5), bw / 2 + 4, R.w - bw / 2 - 4), clamp(y + b * (r + 14), 14, R.h - 14)]; };
+  if (typeof wmUi !== 'function' || !WM.tab) return at(0);
+  if (!FR.nameAt || FR.nameOf !== S) { FR.nameAt = new Map(); FR.nameOf = S; }
+  let N = FR.nameAt.get(f.id); if (!N) FR.nameAt.set(f.id, (N = { k: 0, t: -1 }));
+  const m = R.mouse, [cx, cy] = at(N.k), held = m && Math.abs(m.x - cx) < bw / 2 + 3 && Math.abs(m.y - cy) < 14; // (not from under the mouse)
+  if (N.t !== WM.labAt && !held) { // (a new look at what lies where: a few times a second)
+    N.t = WM.labAt;
+    const ui = wmUi().concat(FR.tags.map((q) => [q.x, q.y, q.x + q.w, q.y + q.h])), cost = (k) => { const [a, b] = at(k), q = [a - bw / 2 - 4, b - 15, a + bw / 2 + 4, b + 15]; return (WM.on ? wmUnder(...q) / 90 : 0) + (ui.some((u) => u[0] < q[2] && u[2] > q[0] && u[1] < q[3] && u[3] > q[1]) ? 20 : 0); };
+    const c = cost(N.k); if (c >= 1) { let b = N.k, bc = c - 1; for (let k = 0; k < FRONT_NAME.length; k++) { const v = cost(k) + k * 0.1; if (v < bc) { bc = v; b = k; } } N.k = b; }
+  }
+  return at(N.k);
+}
+/** The command view (Tab): each front's area outlined, with its name on a small tag (a click there: its menu, frontTagAt), under the armies' banners. */
 function drawFrontsCmd(ctx, ox, oy, z) {
+  FR.tags = []; // (where the names are: a click on one opens its menu, and the armies' banners keep clear of them, js/render.js)
   if (!frontsOn()) return;
   ctx.save();
+  const c = FRONT.homeColor;
   for (const f of FR.list) {
-    if (f.cx === undefined) continue;
-    const c = frontColor(f), x = ox + f.cx * z, y = oy + f.cy * z, r = Math.max(18, ((f.pin ? f.pin.r : f.r) + 2.5) * z);
-    ctx.globalAlpha = 0.1; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.75; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.setLineDash(f.pin ? [] : [10, 7]); ctx.stroke(); ctx.setLineDash([]);
+    if (f.cx === undefined || ugRow(f.cy) !== ugOn()) continue; // (only those on the level in view)
+    const x = ox + f.cx * z, y = oy + f.cy * z, r = Math.max(18, ((f.pin ? f.pin.r : f.r) + 2.5) * z);
+    ctx.globalAlpha = 0.07; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash(f.pin ? [] : [10, 7]); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalAlpha = 1;
-    const s = frontStats(f.ids), label = `${frontName(f).toUpperCase()} · ${s.n}`;
-    ctx.font = "700 13px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(label).width, bw = tw + 34, ly = clamp(y - r - 14, 14, R.h - 14), lx = clamp(x, bw / 2 + 4, R.w - bw / 2 - 4);
-    ctx.fillStyle = 'rgba(6,12,19,0.85)'; ctx.fillRect(lx - bw / 2, ly - 11, bw, 22);
-    ctx.fillStyle = c; ctx.fillRect(lx - bw / 2, ly - 11, 20, 22);
-    ctx.fillStyle = '#0a0f15'; ctx.fillText(String(f.n), lx - bw / 2 + 10, ly + 0.5);
-    ctx.fillStyle = '#e6f5fb'; ctx.fillText(label, lx + 10, ly + 0.5);
+    const label = frontName(f);
+    ctx.font = "600 13px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const bw = ctx.measureText(label).width + 16, [lx, ly] = frontNameAt(f, x, y, r, bw);
+    ctx.fillStyle = 'rgba(12,17,30,0.8)'; ctx.fillRect(lx - bw / 2, ly - 11, bw, 22);
+    ctx.fillStyle = '#d5e2ea'; ctx.fillText(label, lx, ly + 0.5);
+    FR.tags.push({ id: f.id, x: lx - bw / 2, y: ly - 11, w: bw, h: 22 });
   }
   ctx.restore();
 }
+/** The front whose tag is at (x, y) on the screen in the command view, or 0. */
+function frontTagAt(x, y) { const t = (FR.tags || []).find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return t ? t.id : 0; }
 
-/* ------------------------------------------------------------------ Commanders: assigning one, its panel, its plan */
+/* ------------------------------------------------------------------ Commanders: whom one takes, its panel, its requests */
 /*
- * A commander runs an Army Group toward a goal you set (the rules: js/sim.js "Commanders"). Here: "Assign a commander" on
- * a front's right-click menu and in a group's panel, the picks on the map (UI.agPick with `cmd`: the same map mode as a
- * group's points), its part of the group's panel (style, share of new robots, a new goal, Dismiss), and its line or way
- * in on the map, the minimap and the command view. Everything goes through act('cmdSet' ...) and the rest (js/orders.js).
+ * A commander runs an army toward a goal you set (the rules: js/sim.js "Commanders"; giving one its goal: js/armies.js).
+ * Here: the robots of a place it would take, its part of the army's panel (goal, style, share of new robots, Dismiss), its
+ * requests, and its line or way in on the map, the minimap and the command view. All of it goes through act().
  */
 const CMD_STYLE_HOW = [
   'Careful: it attacks only with clearly the bigger force, and pulls back early.',
@@ -578,137 +556,61 @@ const CMD_STYLE_HOW = [
 /** The commander leading front fid's army (the group with most robots there), if any. */
 function frontCmdGroup(me, fid) { return frontGroups(me, fid).find((g) => cmdOn(g)) || null; }
 /**
- * What a commander for front fid would take: { ids (its army but for those stationed in a building: a Barracks, an Outpost,
- * a Keep), gid (the Army Group it goes on, 0 a new one), from (the groups that lose robots to it), posts (the stationed ones
- * it could take too, by the kind of building: { type: { n, at (how many buildings) } }; one stays in each: armyIds), also (the
- * kinds it does take) }. `also` unset: none of them, or all of them when the front has nobody else.
+ * The building army robot u is on guard at: the one it is in, or stationed in and out of for a moment. None for one standing
+ * at a flag or on a spot it was sent to: it is out in the open till told otherwise. (It only reads, unlike postOf: looking
+ * must change nothing in the game.)
+ */
+function cmdGuardOf(u) {
+  if (!u.inside && u.task && (u.task.type === 'hold' || u.task.type === 'stand')) return null;
+  const b = typeof u.post === 'number' && u.post ? getE(u.post) : null;
+  return b && !b.dead && b.owner === u.owner && BDEFS[b.type].mil ? b : null;
+}
+/**
+ * The robots in no army on front fid (0: home) that a new army or a commander there would take: { ids (all but those
+ * on guard in a building: a Barracks, an Outpost, a Keep), posts (the stationed ones it could take too, by the kind of
+ * building: { type: { n, at (how many buildings) } }; one stays in each: armyIds), also (the kinds it does take) }.
+ * `also` unset: none of them, or all of them when the place has nobody else.
  */
 function cmdFrontTakes(me, fid, also) {
   const last = new Set(); // (a building with nobody inside at the moment, its robots out on patrol: one of those stays its own)
-  const all = frontArmy(me, fid).map(getE).filter((u) => { const b = u && postOf(u); if (!b || (b.garrison || []).some((id) => id !== u.id) || last.has(b.id)) return !!u; last.add(b.id); return false; }), posts = {}, at = {};
-  for (const u of all) { const b = postOf(u); if (b) { (posts[b.type] = posts[b.type] || { n: 0, at: 0 }).n++; (at[b.type] = at[b.type] || new Set()).add(b.id); } }
+  const all = frontArmy(me, fid).map(getE).filter((u) => { if (!u || u.grp) return false; const b = cmdGuardOf(u); if (!b || (b.garrison || []).some((id) => id !== u.id) || last.has(b.id)) return true; last.add(b.id); return false; }), posts = {}, at = {};
+  for (const u of all) { const b = cmdGuardOf(u); if (b) { (posts[b.type] = posts[b.type] || { n: 0, at: 0 }).n++; (at[b.type] = at[b.type] || new Set()).add(b.id); } }
   for (const t in posts) posts[t].at = at[t].size;
-  also = also || (all.some((u) => !postOf(u)) ? [] : Object.keys(posts));
-  const ids = all.filter((u) => { const b = postOf(u); return !b || also.includes(b.type); }).map((u) => u.id);
-  let gid = 0; const from = [];
-  for (const g of frontGroups(me, fid)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (!gid && n * 2 >= ids.length && n) gid = g.id; }
-  for (const g of agList(me)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (n && g.id !== gid) from.push([g, n]); }
-  return { ids, gid, from, posts, also };
+  also = also || (all.some((u) => !cmdGuardOf(u)) ? [] : Object.keys(posts));
+  return { ids: all.filter((u) => { const b = cmdGuardOf(u); return !b || also.includes(b.type); }).map((u) => u.id), posts, also };
 }
 /** Where stationed robots are, in words: "the Barracks", "2 Outposts". */
 function cmdPostWord(t, k) { const n = BDEFS[t].name; return k > 1 ? `${k} ${n.endsWith('s') ? n : n + 's'}` : `the ${n}`; }
 
-/**
- * The "Assign a commander" panel: for a front's army (fid) or a group (gid). Whom it takes (`also`: the stationed ones picked
- * too, cmdFrontTakes), its style, then its goal, picked on the map.
- */
-function openCmdSheet(fid, gid, also) {
-  const f = fid ? frontById(fid) : null, T = f ? cmdFrontTakes(ME, fid, also) : { ids: [], gid, from: [] }, g = T.gid ? agById(T.gid) : null;
-  const kinds = f ? Object.keys(T.posts) : [];
-  if (f && !T.ids.length && !kinds.length) { sfx('error'); toast('That front has no robots to spare for a commander: the last one in each building stays there. Send some more to it first.', 'info'); return; }
-  if (!f && !g) return;
-  setMode('normal');
-  UI.cmdStyle = UI.cmdStyle ?? 1;
-  const n = f ? T.ids.length : agMembers(g).length, left = kinds.filter((t) => !T.also.includes(t)), full = f && !g && agMine().length >= AGROUP.max;
-  const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
-  const takes = f ? kv('It takes', n ? `${n} robot${n > 1 ? 's' : ''} on this front` : '<span class="err">nobody yet: pick some below</span>') + (n ? kv('Into', g ? `the ${g.name}` : 'a new Army Group') : '') + T.from.map(([q, k]) => kv(`Out of the ${q.name}`, `${k} of them`)).join('') +
-    (kinds.length ? `<div class="section-label">Stationed here <span class="label-note">click to take them too, or leave them</span></div><div class="ag-row" id="cmd-posts">${kinds.map((t) => `<button class="btn${T.also.includes(t) ? ' on' : ''}" data-t="${t}" aria-pressed="${T.also.includes(t)}">${T.posts[t].n} in ${cmdPostWord(t, T.posts[t].at)}</button>`).join('')}</div><p class="hint">${left.length ? `Left alone: those in ${left.map((t) => cmdPostWord(t, T.posts[t].at)).join(' and ')}. ` : ''}One robot always stays in each building, and new ones fill it up again.</p>` : '')
-    : kv('It takes over', `the ${g.name}: ${n} robot${n === 1 ? '' : 's'}`);
-  openSheet('cmdnew', g ? g.id : 0, `<div class="sheet-title"><div><h3>Assign a commander</h3><p class="sub" id="cmd-for"></p></div></div>
-    <p class="desc">A commander runs an army for you. Take it back at any time: <b>Dismiss commander</b> leaves an ordinary group on Hold.</p>
-    ${takes}
-    <div class="section-label">Style</div><div class="ag-row" id="cmd-styles">${CMD_STYLES.map((t, k) => `<button class="btn" id="cmd-st-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint" id="cmd-st-how"></p>
-    <div class="section-label">Goal <span class="label-note">you pick it on the map</span></div>
-    ${full ? `<p class="hint err">You have ${AGROUP.max} Army Groups already: disband one first.</p>` : `<div class="cmd-goals"><button class="btn primary" id="cmd-hold"><b>Hold a line</b><span>Draw 2 to 5 points. It spreads the army along it and meets what comes.</span></button><button class="btn primary" id="cmd-push"><b>Push</b><span>Pick an enemy building or a spot. It takes it, when and how it judges best.</span></button><button class="btn primary" id="cmd-harass"><b>Harass</b><span>Pick an enemy colony or an area. It raids what is weakly guarded there, and stays out of big fights.</span></button>${S.terr ? '<button class="btn primary" id="cmd-terr"><b>Take and keep territory</b><span>Pick one or more territories. It takes them one by one, leaves guards and takes back what it loses.</span></button>' : ''}</div>`}`);
-  $('cmd-for').textContent = f ? frontName(f) : `The ${g.name}`;
-  const paint = () => { for (const b of $('cmd-styles').children) b.classList.toggle('on', +b.dataset.v === UI.cmdStyle); $('cmd-st-how').textContent = CMD_STYLE_HOW[UI.cmdStyle]; };
-  for (const b of $('cmd-styles').children) b.onclick = () => { sfx('click'); UI.cmdStyle = +b.dataset.v; paint(); };
-  paint();
-  if (kinds.length) for (const b of $('cmd-posts').children) b.onclick = () => { sfx('click'); const t = b.dataset.t; openCmdSheet(fid, 0, T.also.includes(t) ? T.also.filter((q) => q !== t) : [...T.also, t]); };
-  if (full) return;
-  if (!n) { for (const b of document.querySelectorAll('#sheet .cmd-goals .btn')) b.disabled = true; return; }
-  $('cmd-hold').onclick = () => cmdStartPick(T.gid, T.ids, 'line', UI.cmdStyle);
-  $('cmd-push').onclick = () => cmdStartPick(T.gid, T.ids, 'push', UI.cmdStyle);
-  $('cmd-harass').onclick = () => cmdStartPick(T.gid, T.ids, 'harass', UI.cmdStyle);
-  if ($('cmd-terr')) $('cmd-terr').onclick = () => cmdStartPick(T.gid, T.ids, 'terr', UI.cmdStyle);
-}
-
-/** Picking a commander's goal on the map: goal 'line', 'push' or 'harass', for group gid (0: a new one) and robots `ids`; st its style (-1: as it is). */
-function cmdStartPick(gid, ids, goal, st) {
-  sfx('click');
-  setMode('agpick');
-  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0 };
-  closeSheet();
-  cmdPickBanner();
-}
-function cmdPickBanner(note) {
-  const P = UI.agPick, n = P.pts.length, one = P.cmd !== 'line' && P.cmd !== 'terr';
-  if (P.cmd === 'terr') { cmdTerrBanner(P, note); return; } // (js/territories-ui.js)
-  showBanner((note ? `<span class="err">${note}</span> ` : '') + (P.cmd === 'push' ? 'Click the enemy building the commander should take, or a spot on open ground.'
-    : P.cmd === 'harass' ? `Click any building of the enemy colony to harass, or open ground to raid only what is within ${CMD.harass.rad} tiles of it.`
-    : `Click ${n ? 'the next point' : 'the first point'} of the line to hold (${n} of 5).${n >= 2 ? ' <b>Done</b> when it is right.' : ' Two points at least.'}`), one ? null : 'Done', 'Cancel');
-  if (!one) $('banner-ok').disabled = n < 2;
-}
-/** A click on the map while picking a commander's goal (agPickTap). */
-function cmdPickTap(i, j, wx, wy) {
-  const P = UI.agPick, b = buildingAtTap(i, j, wx, wy);
-  if (P.cmd === 'terr') { cmdTerrTap(P, i, j); return; }
-  if (P.cmd !== 'line') {
-    if (b && b.owner >= 0 && !foes(b.owner, ME)) { sfx('error'); cmdPickBanner('That one is not an enemy\'s.'); return; }
-    let t = [i, j];
-    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner('Pick ground your robots can walk to.'); return; } }
-    cmdPickSend([b ? [b.x, b.y] : t], b ? b.id : 0);
-    return;
-  }
-  const t = inMap(i, j) && walkable(tIdx(i, j)) && !b ? [i, j] : agSpot(i, j);
-  if (!t) { sfx('error'); cmdPickBanner('Pick ground your robots can walk to.'); return; }
-  P.pts.push(t); sfx('click');
-  if (P.pts.length >= 5) { cmdPickSend(P.pts, 0); return; }
-  cmdPickBanner();
-}
-/** The goal picked: the order given, and the group's panel opened. */
-function cmdPickSend(pts, tb) {
-  const P = UI.agPick; if (!P) return;
-  act('cmdSet', [P.g, P.ids, P.cmd, pts.map((p) => p.slice()), tb, P.st], (r) => {
-    if (typeof r !== 'number') { sfx('error'); if (UI.agPick) { if (P.cmd === 'line') UI.agPick.pts = []; cmdPickBanner(r || 'That did not work.'); } else toast(r || 'That did not work.', 'warn'); return; }
-    const g = agById(r), b = tb ? getE(tb) : null;
-    sfx('order'); haptic('order');
-    toast(P.cmd === 'terr' ? `The ${g.name} has a commander: it takes ${pts.length > 1 ? `those ${pts.length} territories, one by one,` : 'that territory'} and guards what it holds.` : P.cmd === 'line' ? `The ${g.name} has a commander: it holds that line.` : P.cmd === 'harass' ? `The ${g.name} has a commander: it raids ${b ? `${playerName(b.owner)}'s colony` : 'the ground there'}, picking its own targets.` : `The ${g.name} has a commander: it goes for ${b ? `the ${BDEFS[b.type].name}` : 'that spot'} when it is ready.`, 'good');
-    setMode('normal');
-    refreshAgCards();
-    openAgSheet(g);
-  });
-}
-
 /** The commander's part of group g's panel (refreshAgSheet): its goal, style, share and Dismiss, or the button to assign one. */
 function cmdPanelHtml(g) {
-  if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">an AI helper that runs this group for you</span></div><div class="ag-row"><button class="btn" id="cmd-assign">Assign a commander</button></div>';
+  if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">a helper that runs this army for you</span></div><div class="ag-row"><button class="btn primary" id="cmd-assign">Assign a commander</button></div>';
   const o = g.ord, b = o.tb ? getE(o.tb) : null, left = 100 - cmdShares(ME);
-  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' ? `Hold the line (${o.pts.length} points)` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
+  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' || o.goal === 'front' || o.goal === 'adv' ? `${cmdGoalShort(o)}${o.fit ? `: ${cmdFitWords(o.goal === 'adv' && o.to ? o.to : o.fit)}` : ''}` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
   return `<div class="section-label">Commander</div><div class="kv"><span>Goal</span><span>${goal}</span></div>` + (o.goal === 'harass' ? `<div class="kv"><span>So far</span><span>${cmdTally(o) || 'nothing yet'}</span></div>` : '') + (o.rq ? cmdAskHtml(g) : '') +
-    `<div class="ag-row"><button class="btn small" id="cmd-new-line">New line to hold</button><button class="btn small" id="cmd-new-push">New push</button><button class="btn small" id="cmd-new-harass">New harass</button>${S.terr ? '<button class="btn small" id="cmd-new-terr">New territories</button>' : ''}<button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
+    `<div class="ag-row"><button class="btn small primary" id="cmd-new">New goal</button><button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
     `<div class="ag-row" id="cmd-gst"><span class="label-note">Style:</span>${CMD_STYLES.map((t, k) => `<button class="btn small${k === o.st ? ' on' : ''}" id="cmd-gst-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint">${CMD_STYLE_HOW[o.st]}</p>` +
     `<div class="ag-row"><span class="label-note">Share of new robots:</span><button class="btn small" id="cmd-sh-down" aria-label="Smaller share"${o.sh <= 0 ? ' disabled' : ''}>−</button><b class="ag-n" id="cmd-sh">${o.sh}%</b><button class="btn small" id="cmd-sh-up" aria-label="Bigger share"${left <= 0 ? ' disabled' : ''}>+</button></div>` +
-    `<p class="hint">Of every 10 new army robots (once your garrisons are full), ${o.sh / 10} come here${cmdShares(ME, g) ? `, ${cmdShares(ME, g) / 10} go to your other commanders` : ''} and ${left / 10} go ${agMine().some((q) => !cmdOn(q)) ? 'to your other groups, the Reserve and your fronts' : 'to the Reserve and your fronts'} as usual.</p>`;
+    `<p class="hint">Of every 10 new army robots (once your garrisons are full), ${o.sh / 10} come here${cmdShares(ME, g) ? `, ${cmdShares(ME, g) / 10} go to your other commanders` : ''} and ${left / 10} go ${agMine().some((q) => !cmdOn(q)) ? 'to your other armies, or to no army' : 'to no army'} as usual.</p>`;
 }
 function cmdPanelWire(g) {
   const on = (id, f) => { const el = $(id); if (el) el.onclick = () => { const q = agById(g.id); if (q && (id === 'cmd-assign' || cmdOn(q))) f(q, el); }; };
-  on('cmd-assign', (q) => { sfx('click'); openCmdSheet(0, q.id); });
-  on('cmd-new-line', (q) => cmdStartPick(q.id, [], 'line', q.ord.st));
-  on('cmd-new-push', (q) => cmdStartPick(q.id, [], 'push', q.ord.st));
-  on('cmd-new-harass', (q) => cmdStartPick(q.id, [], 'harass', q.ord.st));
-  on('cmd-new-terr', (q) => cmdStartPick(q.id, [], 'terr', q.ord.st));
+  for (const id of ['cmd-assign', 'cmd-new']) on(id, (q, el) => { sfx('click'); openCmdMenu({ gid: q.id }, el); }); // (js/armies.js)
   const ask = $('ag-cmd').querySelector('.cmd-ask'); if (ask) ask.onclick = cmdAskTap;
   for (let k = 0; k < 3; k++) on('cmd-gst-' + k, (q) => { sfx('click'); act('cmdStyle', [q.id, k], () => refreshAgSheet()); });
   on('cmd-sh-down', (q) => { sfx('click'); act('cmdShare', [q.id, q.ord.sh - 10], () => refreshAgSheet()); });
   on('cmd-sh-up', (q) => { sfx('click'); act('cmdShare', [q.id, q.ord.sh + 10], () => refreshAgSheet()); });
-  on('cmd-dismiss', (q) => act('cmdDismiss', [q.id], () => { sfx('order'); toast(`The ${q.name}'s commander is dismissed: it is an ordinary group again, on Hold at its home.`, 'info'); refreshAgSheet(); refreshAgCards(); }));
+  on('cmd-dismiss', (q) => act('cmdDismiss', [q.id], () => { sfx('order'); toast(`The ${q.name}'s commander is dismissed: the army stays, on Hold at its home.`, 'info'); refreshAgSheet(); refreshAgCards(); }));
 }
 
 /* A commander's request (sim.js cmdAsk): the same two buttons on its message, under its card and on its panel. */
 function cmdAskButtons(gid, rq, n) { return (n ? `<button class="btn small primary" data-ask="send" data-g="${gid}" data-rq="${rq}">Send</button>` : '') + `<button class="btn small" data-ask="ignore" data-g="${gid}" data-rq="${rq}">Ignore</button>`; }
 /** Group g's commander's open request, as a box with its buttons (its card's and its panel's). */
-function cmdAskHtml(g) { const w = cmdAskWords(g); return w ? `<div class="cmd-ask" style="--agc:${agColor(g)}"><span>${w.say[0].toUpperCase() + w.say.slice(1)} ${w.ask}</span><span class="cmd-ask-b">${cmdAskButtons(g.id, g.ord.rq.id, w.send)}</span></div>` : ''; }
+function cmdAskHtml(g) {
+  const w = cmdAskWords(g), q = g.ord.rq, L = w && !w.send && q.k !== 'ammo' && q.k !== 'mend' ? armyLoose().rows.find((r) => r.fid && r.fid === armyFront(g) && armyBeside(r.x, r.y) === g) : null;
+  if (L) w.ask = `It wants ${g.ord.rq.n} more. None can be spared, but ${robotsWord(L.ids.length)} in no army ${L.ids.length === 1 ? 'is' : 'are'} near: the button To ${g.n} gives it ${L.ids.length === 1 ? 'that one' : 'those'}.`; // (those holding a flag of yours: Send leaves them there)
+  return w ? `<div class="cmd-ask" style="--agc:${agColor(g)}"><span>${w.say[0].toUpperCase() + w.say.slice(1)} ${w.ask}</span><span class="cmd-ask-b">${cmdAskButtons(g.id, g.ord.rq.id, w.send)}</span></div>` : '';
+}
 /** What goes under a commander's card: what a Harass has had so far, and its request. */
 function cmdCardExtra(g) { const t = g.ord.goal === 'harass' ? cmdTally(g.ord) : ''; return (t ? `<div class="cmd-tally">${t} so far</div>` : '') + (g.ord.rq ? cmdAskHtml(g) : ''); }
 /** Send or Ignore tapped, wherever it was. */
@@ -732,61 +634,5 @@ function cmdAskTick() {
   }
 }
 
-/** A line under an arrow or a hold line: dark first, then the colour. */
-function cmdStroke(ctx, c, w) { ctx.strokeStyle = 'rgba(4,8,13,0.7)'; ctx.lineWidth = w + 3; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); }
-/**
- * Group g's commander's plan on a map drawn at ox, oy, z a tile: the line it holds (with teeth on the enemy's side), or
- * where the army gathers, its way in, and its target. `pick`: the points being picked. Fainter unless `full`.
- */
-function drawCmdPlan(ctx, g, pick, ox, oy, z, full) {
-  const o = pick ? null : g.ord, goal = pick ? pick.cmd : o.goal, c = g ? agColor(g) : '#ffcf4a', P = (p) => [ox + (p[0] + 0.5) * z, oy + (p[1] + 0.5) * z], w = Math.max(2, Math.min(5, z * 0.1)), small = z < 6;
-  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]); ctx.shadowBlur = 0;
-  ctx.globalAlpha = full ? 1 : 0.55;
-  if (goal === 'line') {
-    const ps = (pick ? pick.pts : o.pts).map(P);
-    if (ps.length > 1) {
-      ctx.beginPath(); ps.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); cmdStroke(ctx, c, w + 1);
-      if (!pick && !small) {
-        ctx.fillStyle = c;
-        for (const [ax, ay, bx, by, l, nx, ny] of cmdLegs(g).legs) for (let s = 0.7; s < l; s += 1.4) {
-          const x = ox + (ax + ((bx - ax) * s) / l) * z, y = oy + (ay + ((by - ay) * s) / l) * z, ux = (bx - ax) / l, uy = (by - ay) / l, q = Math.max(5, z * 0.3);
-          ctx.beginPath(); ctx.moveTo(x + ux * q * 0.6, y + uy * q * 0.6); ctx.lineTo(x - ux * q * 0.6, y - uy * q * 0.6); ctx.lineTo(x + nx * q, y + ny * q); ctx.closePath(); ctx.fill();
-        }
-      }
-    }
-    if (!small) for (const q of ps) { ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, z * 0.14), 0, Math.PI * 2); ctx.fillStyle = 'rgba(14,15,20,0.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); }
-  } else if (goal === 'harass') {
-    // (the ground it raids, and each pack's way to its spot; home again, dashed)
-    if (o) {
-      if (o.co < 0) { const C = P(o.pts[0]); ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.arc(C[0], C[1], CMD.harass.rad * z, 0, Math.PI * 2); cmdStroke(ctx, c, small ? 1 : 1.5); ctx.setLineDash([]); }
-      if (o.m && !small) { const M = P(o.m); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(M[0], M[1], Math.max(10, z * 1.6), 0, Math.PI * 2); cmdStroke(ctx, c, 1.5); ctx.setLineDash([]); }
-      for (const p of o.pk || []) {
-        const us = p.us.map(getE).filter((u) => u && !u.dead); if (!us.length) continue;
-        const mid = us.reduce((a, u) => [a[0] + u.x / us.length, a[1] + u.y / us.length], [0, 0]), T = P(p.ph === 'home' && o.m ? o.m : p.a), from = [ox + mid[0] * z, oy + mid[1] * z];
-        if (p.ph !== 'hit') { ctx.beginPath(); ctx.moveTo(from[0], from[1]); if (p.ph === 'go') for (const q of p.way.slice(p.wi)) { const X = P(q); ctx.lineTo(X[0], X[1]); } else ctx.lineTo(T[0], T[1]); if (p.ph === 'home') ctx.setLineDash([6, 6]); cmdStroke(ctx, c, Math.max(1.5, w * 0.7)); ctx.setLineDash([]); }
-        if (p.ph !== 'home') { const q = Math.max(small ? 3 : 7, z * 0.45); ctx.beginPath(); ctx.moveTo(T[0] - q, T[1] - q); ctx.lineTo(T[0] + q, T[1] + q); ctx.moveTo(T[0] + q, T[1] - q); ctx.lineTo(T[0] - q, T[1] + q); cmdStroke(ctx, c, small ? 1.5 : Math.max(2, w * 0.7)); }
-      }
-    }
-  } else if (goal === 'terr' && (pick || !['gather', 'go', 'strike', 'back'].includes(o.ph))) drawCmdTerr(ctx, pick ? pick.pts : o.pts, c, P, z, !!pick);
-  else if (o) {
-    if (goal === 'terr') drawCmdTerr(ctx, o.pts, c, P, z, false);
-    const b = o.tb ? getE(o.tb) : null, at = b && !b.dead ? [b.x, b.y] : o.pts[0], T = P(at), going = o.ph === 'go' || o.ph === 'strike';
-    if (o.m && !small && o.ph !== 'keep') { const M = P(o.m); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(M[0], M[1], Math.max(10, z * 1.6), 0, Math.PI * 2); cmdStroke(ctx, c, 1.5); ctx.setLineDash([]); if (full) { ctx.font = "700 11px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.fillStyle = '#fff'; const y = M[1] + Math.max(10, z * 1.6) + 12; ctx.strokeText('GATHERS HERE', M[0], y); ctx.fillText('GATHERS HERE', M[0], y); } }
-    if (o.way && o.way.length && o.ph !== 'keep' && o.ph !== 'back') {
-      const r = rallyById(g.flag), from = going && r ? [ox + r.x * z, oy + r.y * z] : o.m ? P(o.m) : null, X = o.sub && getE(o.sub) && !getE(o.sub).dead ? P([getE(o.sub).x, getE(o.sub).y]) : T;
-      const line = (from ? [from] : []).concat(o.ph === 'strike' ? [] : o.way.slice(going ? o.wi : 0).map(P));
-      line.push(X);
-      if (!going) ctx.setLineDash([10, 7]);
-      ctx.beginPath(); line.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); cmdStroke(ctx, c, w); ctx.setLineDash([]);
-      const e = line[line.length - 1], d = line[line.length - 2] || e, an = Math.atan2(e[1] - d[1], e[0] - d[0]), q = Math.max(7, Math.min(16, z * 0.45));
-      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] - Math.cos(an - 0.45) * q, e[1] - Math.sin(an - 0.45) * q); ctx.lineTo(e[0] - Math.cos(an + 0.45) * q, e[1] - Math.sin(an + 0.45) * q); ctx.closePath(); ctx.fill();
-    }
-    const q = Math.max(small ? 4 : 8, z * 0.55);
-    ctx.beginPath(); ctx.arc(T[0], T[1], q, 0, Math.PI * 2);
-    for (const [a, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(T[0] + a * q * 0.55, T[1] + s * q * 0.55); ctx.lineTo(T[0] + a * q * 1.45, T[1] + s * q * 1.45); }
-    cmdStroke(ctx, c, small ? 1 : Math.max(1.5, w * 0.6));
-  }
-  ctx.restore();
-}
-/** The minimap: each commander's line or way in. */
-function drawCmdMinimap(ctx, sx) { if (typeof UI !== 'undefined' && UI.inGame && S && S.agroups && !UI.watch) for (const g of agList(ME)) if (cmdOn(g) && !g.paused) drawCmdPlan(ctx, g, null, 0, 0, sx, true); }
+/** The minimap: each commander's order (js/warmap.js). */
+function drawCmdMinimap(ctx, sx) { if (typeof warmapMini === 'function') warmapMini(ctx, sx); }
