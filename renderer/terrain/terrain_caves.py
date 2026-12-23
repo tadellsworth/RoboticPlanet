@@ -1,13 +1,14 @@
-"""The caves under the map (js/caves-ui.js): floors, rock and natural openings, three looks to choose from.
+"""The caves under the map (js/caves-ui.js): floors, rock and natural openings, three looks, one for each kind of biome
+(UG_BIOMES there says which goes where).
 
 Written like the other biomes' terrain (512 seamless, one image per 4 x 4 map tiles), lit as a work lamp would show them;
 the game darkens them to the cave's own light and lights them again round lamps.
 
-  a  "Stillwater": pale limestone worn by water, flowstone terraces and small clear pools; the opening a round sinkhole
-  b  "Old strata": the land's own layered stone, dust and rubble on the floor; the opening a cleft with slabs fallen in
-  c  "Geode":      black basalt columns, crystal seams that glow; the opening a shaft with a crystal lip
+  a  limestone: pale stone worn by water, flowstone terraces and small clear pools; the opening a round sinkhole
+  b  sandstone: the land's own layered stone, dust and rubble on the floor; the opening a cleft with slabs fallen in
+  c  geode:     black basalt columns, crystal seams that glow; the opening a shaft with a crystal lip
 
-usage: python3 terrain/terrain_caves.py <a|b|c|all> <out folder>   (run from renderer/)
+usage: python3 terrain/terrain_caves.py <a|b|c|all> ../art/caves   (run from renderer/; art/caves/<look>-<piece>.webp)
 """
 import os
 import sys
@@ -35,7 +36,7 @@ def pebbles(img, rng, n, cols, r=(0.6, 2.2)):
         stamp(img, disc_patch(q, hexrgb(cols[k % len(cols)]) * rng.uniform(0.85, 1.1), hl=0.35, sh_op=0.4), x, y)
 
 
-# ------------------------------------------------------------------ a: Stillwater
+# ------------------------------------------------------------------ a: limestone
 
 def ground_a():
     rng = np.random.default_rng(11)
@@ -74,7 +75,7 @@ def rock_a():
     return col
 
 
-# ------------------------------------------------------------------ b: Old strata
+# ------------------------------------------------------------------ b: sandstone
 
 def ground_b():
     rng = np.random.default_rng(21)
@@ -119,7 +120,7 @@ def rock_b():
     return col
 
 
-# ------------------------------------------------------------------ c: Geode
+# ------------------------------------------------------------------ c: geode
 
 def ground_c():
     rng = np.random.default_rng(31)
@@ -208,8 +209,11 @@ def opening_a():
     dark = np.clip(smoothstep(0.22, 0.86, depth) * 0.985, 0, 1)
     col = lit(H, base, dark)
     col = over(col, hexrgb('#123640'), smoothstep(0.5, 0.95, depth) * 0.5)
-    a = smoothstep(R + 0.42 + 0.12 * np.maximum(-2, fbm(N, 4105, 4, 30, beta=1.6)), R + 0.1, rr)
-    return finish(col, a * smoothstep(1.85, 1.7, r))
+    a = smoothstep(R + 0.42 + 0.12 * np.maximum(-2, fbm(N, 4105, 4, 30, beta=1.6)), R + 0.1, rr) * smoothstep(1.85, 1.7, r)
+    # at night: what little light the wet stone gives back, up out of the hole on its ledges, and the lip catching it
+    well = smoothstep(0.02, 0.3, depth) * (0.3 + 0.7 * smoothstep(0.15, 0.9, depth))
+    glow = (lit(H, base, 0 * dark) * well[..., None] * 1.15 + 0.16 * well[..., None] + 0.55 * np.exp(-((rr - R) / 0.03) ** 2)[..., None]) * hexrgb('#9fd8dc')
+    return finish(col, a), np.clip(glow, 0, 1) * a[..., None]
 
 
 def opening_b():
@@ -238,7 +242,10 @@ def opening_b():
     col = lit(H, base, dark)
     d = np.maximum(np.abs(x) - w, np.maximum(top - y, y - bot))
     a = smoothstep(0.34 + 0.1 * np.maximum(-2, fbm(N, 4207, 4, 30, beta=1.6)), 0.02, d)
-    return finish(col, a)
+    # at night: a warm dimness out of the cleft, over its slabs and the beds behind, and its lip
+    well = hole * (0.22 + 0.78 * smoothstep(0.05, 0.75, t))
+    glow = (lit(H, base, 0 * dark) * well[..., None] * 1.3 + 0.1 * well[..., None] + 0.6 * (np.exp(-(d / 0.03) ** 2) * smoothstep(bot - 0.04, bot - 0.6, y))[..., None]) * hexrgb('#f0b070')
+    return finish(col, a), np.clip(glow, 0, 1) * a[..., None]
 
 
 def opening_c():
@@ -320,18 +327,18 @@ def main():
     which, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     for k in 'abc' if which == 'all' else which:
+        name = {'a': 'limestone', 'b': 'sandstone', 'c': 'geode'}[k]
+
+        def save(n, a, q=88):
+            Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA' if a.shape[2] == 4 else 'RGB').save(f'{out}/{name}-{n}.webp', quality=q, method=6)
         if k == 'c':
-            g, gg = ground_c(); r, rg = rock_c()
-            save_rgb(gg, f'{out}/cave-c-ground-glow.png'); save_rgb(rg, f'{out}/cave-c-rock-glow.png')
+            (g, gg), (r, rg) = ground_c(), rock_c()
+            save('ground-glow', gg, 82); save('rock-glow', rg, 82)
         else:
             g, r = (ground_a(), rock_a()) if k == 'a' else (ground_b(), rock_b())
-        Image.fromarray((foot(k) * 255 + 0.5).astype(np.uint8), 'RGBA').save(f'{out}/cave-{k}-foot.png')
-        o = {'a': opening_a, 'b': opening_b, 'c': opening_c}[k]()
-        if k == 'c':
-            o, og = o
-            save_rgb(og, f'{out}/cave-c-open-glow.png')
-        Image.fromarray((o * 255 + 0.5).astype(np.uint8), 'RGBA').save(f'{out}/cave-{k}-open.png')
-        save_rgb(g, f'{out}/cave-{k}-ground.png'); save_rgb(r, f'{out}/cave-{k}-rock.png')
+        o, og = {'a': opening_a, 'b': opening_b, 'c': opening_c}[k]()
+        save('open-glow', og, 82)
+        save('ground', g); save('rock', r); save('open', o); save('foot', foot(k))
 
 
 if __name__ == '__main__':

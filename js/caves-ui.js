@@ -415,7 +415,9 @@ function ugOpenLight(ctx, ox, oy, z, v0, v1) {
     const t = R.ug ? T.p[1] : T.p[0], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
     if (x < v0.x - 4 || x > v1.x + 4 || y < v0.y - 6 || y > v1.y + 6) continue;
     const glow = R.ug ? null : ugArt(ugLookOf(ugCaveAt(T.p[1])), 'open-glow');
-    if (glow) { const s = 3.7 * z; ctx.globalAlpha = 0.25 + 0.75 * (TOD.active ? TOD.state.lights || 0 : 0); ctx.drawImage(glow.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
+    if (glow) { // (crystal glows a little by day too; stone gives back a faint light by night, so the way in is found)
+      const s = 3.7 * z, night = S.mn && skyMoving() ? skyStateAt(x, y).lights : TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+      ctx.globalAlpha = ugLookOf(ugCaveAt(T.p[1])).key === 'geode' ? 0.25 + 0.75 * night : 0.55 * night; ctx.drawImage(glow.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s); }
     if (R.ug && beam && day.k > 0.03) { ctx.globalAlpha = 0.5 * day.k; const s = 2.5 * z; ctx.drawImage(beam.img, ox + x * z - s / 2, oy + y * z - s * 1.72, s, s * 2); }
   }
   ctx.restore();

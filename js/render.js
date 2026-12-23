@@ -3149,7 +3149,7 @@ function drawPaveMarks(ctx, ox, oy, z, inView) {
   ctx.lineWidth = Math.max(1.5, z * 0.05);
   R.sketch = art ? { set: new Set(planAll(ME)) } : null;
   try {
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       const mark = S.paveMark[t], worn = S.road[t] && S.pave[t] >= 2 && S.wear[t] >= REPAVE_AT;
       if (!mark && !worn) continue;
       if (!(S.road[t] ? wayOwner(t) === ME : planBy(t, ME))) continue;
@@ -3635,7 +3635,7 @@ function drawViaducts(ctx, ox, oy, z) {
 const PIPE_DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 function pipeSegments(has, inView, ox, oy, z, endsToo) {
   const segs = [], posts = [], caps = [];
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * mapRows(); t++) {
     const own = has(t);
     if (!own) continue;
     const i = t % S.W, j = (t / S.W) | 0;
@@ -3695,7 +3695,7 @@ function drawPipes(ctx, ox, oy, z, inView) {
   if (net.n && ART['pipe-straight']) {
     // The rendered tiles (renderer/b/pipe.js), then Crude pulsing along lines that are flowing.
     const has = (t) => S.pipe[t];
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       if (!S.pipe[t]) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
@@ -4135,7 +4135,7 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
   const ver = (S.roadVer || 0) + '/' + (S.railVer || 0);
   if (!R.xings || R.xings.ver !== ver || R.xings.of !== S) {
     const list = [];
-    for (let t = 0; t < S.W * S.H; t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); else if (pc.key === 'rail-curve') list.push([t, (pc.q & 1) ^ 1, 1]); } // (a curve: a road over track on a diagonal)
+    for (let t = 0; t < S.W * mapRows(); t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); else if (pc.key === 'rail-curve') list.push([t, (pc.q & 1) ^ 1, 1]); } // (a curve: a road over track on a diagonal)
     R.xings = { ver, of: S, list };
   }
   for (const [t, q, curve] of R.xings.list) {
@@ -4190,7 +4190,7 @@ function bridgeList() {
   const ver = (S.roadVer || 0) + '/' + (S.railVer || 0);
   if (R.bridges && R.bridges.ver === ver && R.bridges.of === S) return R.bridges.list;
   const list = [];
-  for (let t = 0; t < S.W * S.H; t++) if (onBridge(t)) list.push(t);
+  for (let t = 0; t < S.W * mapRows(); t++) if (onBridge(t)) list.push(t);
   R.bridges = { ver, of: S, list };
   return list;
 }
@@ -7053,7 +7053,7 @@ function tunnelPoint(t) {
  * tail0, tail1 (whether each end is a dead end, where it tapers) }.
  */
 function tunnelRuns() {
-  const W = S.W, H = S.H, N = W * H, tun = S.tun, runs = [], seen = new Set();
+  const W = S.W, H = mapRows(), N = W * H, tun = S.tun, runs = [], seen = new Set();
   const nbs = (t) => {
     const i = t % W, k = tun[t], out = [];
     if (t >= W && tun[t - W] === k) out.push(t - W);
@@ -7117,7 +7117,7 @@ function tunnelRun(tiles, tail0, tail1) {
 
 /** Bring the baked layers up to date: every block round a tile that has joined or left a network is drawn again. */
 function bakeTunnels(T) {
-  const W = S.W, H = S.H, N = W * H, p = TUN_PX, cx = T.c.getContext('2d'), gx = T.g.getContext('2d');
+  const W = S.W, H = mapRows(), N = W * H, p = TUN_PX, cx = T.c.getContext('2d'), gx = T.g.getContext('2d');
   T.ver = S.mur.ver; T.at = R.time;
   const dist = T.dist && T.dist.length === N ? T.dist : (T.dist = new Uint16Array(N));
   dist.fill(65535);
@@ -7345,7 +7345,8 @@ function paintRidgeVeins(g, runs, p) {
 function tunnelsLive(T, ox, oy, z) {
   if (!T.runs || z * (R.dpr || 1) < TUN_PX * 1.25) return null;
   const x0 = -ox / z - 1, x1 = (R.w - ox) / z + 1, y0 = -oy / z - 1, y1 = (R.h - oy) / z + 1;
-  return T.runs.filter((r) => r.x1 > x0 && r.x0 < x1 && r.y1 > y0 && r.y0 < y1);
+  const below = typeof ugOn === 'function' && ugOn(); // (in a cave: only one you know)
+  return T.runs.filter((r) => r.x1 > x0 && r.x0 < x1 && r.y1 > y0 && r.y0 < y1 && (!below || ugKnownAt(r.tiles[0] % S.W, (r.tiles[0] / S.W) | 0)));
 }
 
 /** The tunnels' ridges (with the ground: graded with it at dusk and night), and the faint veins by day; collapsed exits' scars. */
@@ -7370,7 +7371,7 @@ function drawTunnels(ctx, ox, oy, z) {
   // Their dead (Active), where they fell, until one of them drags it off or it sinks into the ground.
   for (const d of S.mur.dead || []) {
     const age = S.time - d.t, a = clamp((MURMUR.craft.bodyLast - age) / 3, 0, 1);
-    if (a > 0) drawMurmurBody(ctx, ox + d.x * z, oy + d.y * z, z, d.type, a, hash2(d.id, 3, 7) * Math.PI * 2);
+    if (a > 0 && (d.y < S.H || typeof ugKnownAt !== 'function' || ugKnownAt(d.x | 0, d.y | 0))) drawMurmurBody(ctx, ox + d.x * z, oy + d.y * z, z, d.type, a, hash2(d.id, 3, 7) * Math.PI * 2);
   }
   drawHarrowMarks(ctx, ox, oy, z);
 }
@@ -7640,7 +7641,7 @@ function drawTunnelGlow(ctx, ox, oy, z, v0, v1) {
     return;
   }
   ctx.drawImage(T.g, ox, oy, S.W * z, S.H * z);
-  const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1), j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
+  const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1), j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(mapRows() - 1, Math.ceil(v1.y) + 1);
   let drawn = z < 8 ? 300 : 0; // (zoomed right out, the glowing veins alone: the pulses would be specks)
   for (let j = j0; j <= j1 && drawn < 300; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i, d = T.dist[t];
@@ -7954,7 +7955,7 @@ function colonySees(x, y) {
   for (const b of S.buildings) if (!b.dead && ours(b.owner) && (b.x + 0.5 - x) ** 2 + (b.y + 0.5 - y) ** 2 < r2) return true;
   for (const b of S.bots) if (!b.dead && ours(b.owner) && (b.x - x) ** 2 + (b.y - y) ** 2 < r2) return true;
   if (S.road) {
-    const i0 = Math.max(0, Math.floor(x - SIGHT_R)), i1 = Math.min(S.W - 1, Math.ceil(x + SIGHT_R)), j0 = Math.max(0, Math.floor(y - SIGHT_R)), j1 = Math.min(S.H - 1, Math.ceil(y + SIGHT_R));
+    const i0 = Math.max(0, Math.floor(x - SIGHT_R)), i1 = Math.min(S.W - 1, Math.ceil(x + SIGHT_R)), j0 = Math.max(0, Math.floor(y - SIGHT_R)), j1 = Math.min(mapRows() - 1, Math.ceil(y + SIGHT_R));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const t = j * S.W + i; // (a lamp: every third tile of road on open ground, as streetLamps has them)
       if ((i + 2 * j) % 3 || !S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 >= r2) continue;
@@ -10316,7 +10317,7 @@ function updateTerritoryLayer() {
 /* ------------------------------------------------------------------ placement overlay */
 
 function refreshOverlay(type) {
-  const valid = new Uint8Array(S.W * S.H);
+  const valid = new Uint8Array(S.W * mapRows());
   // A Viaduct's near end is picked: light up the far ends it could reach instead.
   if (type === 'viaduct' && typeof UI !== 'undefined' && UI.ropeA) {
     const A = UI.ropeA;
@@ -10333,7 +10334,7 @@ function refreshOverlay(type) {
     R.overlay = { type, valid, at: R.time };
     return;
   }
-  for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
+  for (let j = 0; j < mapRows(); j++) for (let i = 0; i < S.W; i++) {
     const t = j * S.W + i;
     if ((S.owner[t] === ME || (S.owner[t] < 0 && inReach(ME, t))) && asMoving(typeof UI !== 'undefined' && R.mode === 'place' ? UI.moveFrom : 0, () => canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift && typeof UI !== 'undefined' ? liftDirOf(UI.liftDir) : undefined)).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
   }
@@ -10559,7 +10560,7 @@ function render(dtReal) {
   if (R.mode === 'place' && R.overlay) {
     if (R.time - R.overlay.at > 1.5) refreshOverlay(R.overlay.type);
     ctx.fillStyle = 'rgba(160,255,190,0.22)';
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       if (!R.overlay.valid[t]) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
@@ -10587,7 +10588,7 @@ function render(dtReal) {
       ctx.fillStyle = 'rgba(160,255,190,0.22)';
       ctx.strokeStyle = 'rgba(160,255,190,0.7)';
       ctx.lineWidth = 1.5;
-      for (let t = 0; t < S.W * S.H; t++) {
+      for (let t = 0; t < S.W * mapRows(); t++) {
         if (!R.overlay.valid[t]) continue;
         const i = t % S.W, j = (t / S.W) | 0;
         if (!inView(i, j, 1)) continue;
@@ -10601,11 +10602,11 @@ function render(dtReal) {
     // cost more than drawing the rest of the frame: the answers are kept, a thirtieth of them asked again each
     // frame (none is ever more than half a second old), and the outlines of each colour are stroked together.
     let C = R.roadable;
-    if (!C || C.of !== S || C.ok.length !== S.W * S.H) C = R.roadable = { of: S, ok: new Uint8Array(S.W * S.H), n: 0, at: 0 };
+    if (!C || C.of !== S || C.ok.length !== S.W * mapRows()) C = R.roadable = { of: S, ok: new Uint8Array(S.W * mapRows()), n: 0, at: 0 };
     if (R.time - C.at > 1) C.ok.fill(0);
     C.at = R.time; C.n = (C.n + 1) % 30;
     const outline = [[], [], []];
-    for (let t = 0; t < S.W * S.H; t++) {
+    for (let t = 0; t < S.W * mapRows(); t++) {
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
       if (lightsMode) {
@@ -11548,7 +11549,7 @@ function drawPlans(ctx, ox, oy, z, inView) {
       ctx.strokeStyle = o === ME ? 'rgba(255,170,90,0.95)' : 'rgba(255,120,120,0.5)';
       ctx.strokeRect(x + z * 0.12, y + z * 0.12, z * 0.76, z * 0.76);
       // Ghost track along the way the line runs: two rails over three sleepers.
-      const rl = (u) => u >= 0 && u < S.W * S.H && (S.rail[u] || S.railPlan[u]);
+      const rl = (u) => u >= 0 && u < S.W * mapRows() && (S.rail[u] || S.railPlan[u]);
       const horiz = rl(t - 1) || rl(t + 1) || !(rl(t - S.W) || rl(t + S.W));
       ctx.save(); ctx.setLineDash([]); ctx.strokeStyle = o === ME ? 'rgba(255,214,140,0.85)' : 'rgba(255,214,140,0.4)';
       ctx.lineWidth = Math.max(1, z * 0.05);
@@ -11839,7 +11840,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
 function drawTraffic(ctx, ox, oy, z, inView) {
   if (!HEAT.flow || HEAT.of !== S) return;
   const pulse = 0.5 + 0.5 * Math.sin(R.time * 6), D = S.tdel;
-  for (let t = 0; t < S.W * S.H; t++) {
+  for (let t = 0; t < S.W * mapRows(); t++) {
     if (!S.road[t]) continue;
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
@@ -11887,7 +11888,7 @@ function trafficWorst() {
   const D = S.tdel;
   if (!D) return C.list;
   const cand = [];
-  for (let t = 0; t < S.W * S.H; t++) if (D[t * 4] && S.road[t] && wayOwner(t) === ME) cand.push(t);
+  for (let t = 0; t < S.W * mapRows(); t++) if (D[t * 4] && S.road[t] && wayOwner(t) === ME) cand.push(t);
   cand.sort((x, y) => D[y * 4] - D[x * 4]);
   for (const t of cand.slice(0, 60)) {
     if (C.list.length >= TDELAY.labels) break;
@@ -11978,7 +11979,7 @@ const GFLOW_MIN = 0.5; // (less than this over a tile isn't drawn)
 
 function sampleGoodsFlow() {
   if (!S || !S.road || !S.bots) return;
-  const N = S.W * S.H, G = GOODS.length;
+  const N = S.W * mapRows(), G = GOODS.length;
   let F = R.gf;
   if (!F || F.of !== S || F.n !== N) {
     const gi = {};
@@ -11990,7 +11991,7 @@ function sampleGoodsFlow() {
   if (dt < 0) { F.t = F.fadeT = S.time; F.pos.clear(); return; } // (the game was put back: a multiplayer resync)
   if (dt === 0 || (R.time - F.at < 0.05 && dt < 0.5)) return; // (every few frames; nothing to do while paused)
   F.at = R.time; F.t = S.time; F.round++;
-  const W = S.W, H = S.H, acc = F.acc, tot = F.tot, gi = F.gi, rail = S.rail;
+  const W = S.W, H = mapRows(), acc = F.acc, tot = F.tot, gi = F.gi, rail = S.rail;
   for (const u of S.bots) {
     if (u.dead || u.owner !== ME || u.inside || !(u.carry || u.mix)) continue;
     const p = F.pos.get(u.id);
@@ -12650,7 +12651,7 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 1.5;
     const rad = def.radius, r2 = rad * rad + 0.3;
-    for (let j = Math.max(0, y - rad); j <= Math.min(S.H - 1, y + rad); j++) {
+    for (let j = Math.max(0, y - rad); j <= Math.min(mapRows() - 1, y + rad); j++) {
       for (let i = Math.max(0, x - rad); i <= Math.min(S.W - 1, x + rad); i++) {
         if (S.res[j * S.W + i] === gatherRes(type) && dist2(i, j, x, y) <= r2) {
           ctx.beginPath(); ctx.arc(ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * 0.42, 0, Math.PI * 2); ctx.stroke();

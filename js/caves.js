@@ -227,7 +227,7 @@ function ugOpenSpot(u, bases) {
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
     if (x + di < 1 || y + dj < 1 || x + di >= W - 1 || y + dj >= S.H - 1) return false;
     const a = tIdx(x + di, y + dj);
-    if (S.terrain[a] !== T_GROUND || S.elev[a] !== S.elev[t] || S.ramp[a] || S.bAt[a]) return false;
+    if (S.terrain[a] !== T_GROUND || S.elev[a] !== S.elev[t] || S.ramp[a] || S.bAt[a] || S.res[a]) return false;
     if (S.terrain[u + dj * W + di] === T_GROUND) n++;
   }
   return n >= 7;
@@ -248,7 +248,7 @@ function ugOpen(c, u) {
   S.tunnels.push({ id: S.tunN, o: -1, nat: 1, p: [t, u], d: 2, acc: 0, fu: 0, a: 0, b: 0, op: 1, rd: 0, rl: 0, cv: null, u: 0, sp: 0, h: {} });
   c.op = 1; c.nat = 1;
   for (const P of S.players) c.kn[P.id] = Math.max(c.kn[P.id], 2);
-  clearDecor(t);
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) clearDecor(t + b * S.W + a); // (it is that wide)
 }
 
 /* ------------------------------------------------------------------ looking them up */

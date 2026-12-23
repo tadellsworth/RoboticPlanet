@@ -620,8 +620,8 @@ const ART_MANIFEST = {
   // Caves under the map (js/caves-ui.js: UG_BIOMES says which look goes under which biome): each look's floor, rock, natural
   // opening from above and its foot inside, and what glows. Only the looks a map needs are loaded (ensureCaveArt).
   'cave-beam': 'caves/beam.webp', // the daylight's shaft down an opening
-  'cave-limestone-ground': 'caves/limestone-ground.webp', 'cave-limestone-rock': 'caves/limestone-rock.webp', 'cave-limestone-open': 'caves/limestone-open.webp', 'cave-limestone-foot': 'caves/limestone-foot.webp',
-  'cave-sandstone-ground': 'caves/sandstone-ground.webp', 'cave-sandstone-rock': 'caves/sandstone-rock.webp', 'cave-sandstone-open': 'caves/sandstone-open.webp', 'cave-sandstone-foot': 'caves/sandstone-foot.webp',
+  'cave-limestone-ground': 'caves/limestone-ground.webp', 'cave-limestone-rock': 'caves/limestone-rock.webp', 'cave-limestone-open': 'caves/limestone-open.webp', 'cave-limestone-foot': 'caves/limestone-foot.webp', 'cave-limestone-open-glow': 'caves/limestone-open-glow.webp',
+  'cave-sandstone-ground': 'caves/sandstone-ground.webp', 'cave-sandstone-rock': 'caves/sandstone-rock.webp', 'cave-sandstone-open': 'caves/sandstone-open.webp', 'cave-sandstone-foot': 'caves/sandstone-foot.webp', 'cave-sandstone-open-glow': 'caves/sandstone-open-glow.webp',
   'cave-geode-ground': 'caves/geode-ground.webp', 'cave-geode-rock': 'caves/geode-rock.webp', 'cave-geode-open': 'caves/geode-open.webp', 'cave-geode-foot': 'caves/geode-foot.webp', 'cave-geode-ground-glow': 'caves/geode-ground-glow.webp', 'cave-geode-rock-glow': 'caves/geode-rock-glow.webp', 'cave-geode-open-glow': 'caves/geode-open-glow.webp',
 
   // Batches 11–13 (Claude Design): the Lab, creature nests, Ropeway and Rail Station, on the shared pad.
