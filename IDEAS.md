@@ -602,6 +602,37 @@ the fortress (12 Long haul) and the 18 games; score fortress / 18: main 10.5 / 1
   Alloy a Missile costs more army than it is worth (as the Dec 6 `counter-1to4` try).
 - Not tried: rushing a fort inside the Mortar Pits' blind zone spread out (unit micro in the march code).
 
+## One wave, a second look, everyone storms: Dec 22-23 2026 (tried, not shipped)
+
+What a Warlord sends at the turtler's Command Base and when, with no commander (branch `claude/cool-goodall-o43o0f`).
+Main (715f4125) on the 24 games: **11.5** (11 wins, 12 losses, 1 draw).
+- *One wave* (96eed23e): with 1.25 times the turtler's army and 2 more, a march takes those walking between garrisons too.
+  Level with main over the first 15 minutes of 12 maps; from the start it also rushed at minute 3 to 4 with 9 to 11 and
+  lost them, so later ones do it from minute 7 on.
+- *A second look before going in* (448b87f4): a storm set off a third stronger than the count says, counted again at the
+  gate and turned to a weaker fort when short. Stopped at **1.5 of 6** (main 4 of 6 on those maps). It saved its robots,
+  led 40 to 18 at minute 14, and never spent the lead: the turtler masses from minute 12 and had 37 at minute 20.
+- *Everyone storms* (12817a07): when main would storm, every fit robot goes, off nests, crates and other flags too
+  (`aiEvery`); no nest, Trade Post or raid starts till it's over; no storm with a handful; it turns only under 0.8 of the
+  count. **12 of 24: 10 wins, 10 losses, 4 draws.** Fewer wins than main and three more draws, so not shipped. It lost
+  731 robots in its marches for 801 kills (main 837 for 776).
+
+**What it showed, for the next try:**
+- **Correction: a lead at minute 15 tells the winner only for main** (the section below). A version that holds its robots
+  back looks well ahead at minute 15 and loses (12.6 "estimated wins" of 18 to main's 8.7, then 1.5 of 6). Count games won
+  by then; for the rest, play them out.
+- **The count is good.** Every storm that took the base had at least as many robots as `aiTakeNeed` says at the gate (1.08
+  times and up), and none with fewer did (about 15 storms).
+- **The walk loses the lead.** Home to the enemy's base is 140 to 250 tiles, two and a half to five minutes; the turtler
+  builds about 3 robots a minute, so enough setting off is short on arrival. Long haul 17's storm got there with 26% of
+  its charge and fought on at half strength.
+- **Half its army is on side jobs** when it storms. Long haul 3, minute 13: 17 of 39 went in, killed 6 and had the base's
+  clock running, while 11 set off for a Murmur nest.
+- **After a won fight it goes back with too few:** Long haul 13, 21 robots to 5, sent 8 and lost them, twice.
+- *A rush at minute 5* (one game looked at): 12 robots, three minutes' walk, 14 waiting.
+- Its Bot Foundry waits for Alloy 34% of the time and for Chips 30%, works 27% (24 games on main). Of its Alloy in the
+  first ten minutes about 85% goes into robots and their Chips already.
+
 ## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
 
 The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
