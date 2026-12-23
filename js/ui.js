@@ -7895,7 +7895,7 @@ function segDist2(px, py, ax, ay, bx, by) {
 }
 
 function rallyAtTap(wx, wy) {
-  for (const r of S.rallies) if (r.owner === ME && dist2(r.x + 0.1, r.y - 0.35, wx, wy) < 0.45) return r;
+  for (const r of S.rallies) if (rallyDrawn(r) && dist2(r.x + 0.1, r.y - 0.35, wx, wy) < 0.45) return r; // (never a flag nobody can see)
   return null;
 }
 

@@ -54,7 +54,7 @@ function cmdFace(n, c) {
 /** The goals in the menu, in order: what each is called and does, its key goal and its picture. */
 const CMD_MENU = [
   { k: 'front', id: 'cmd-front', name: 'Defend a front', how: 'Holds your border, or a line you draw.', d: 'M12 2.8l7.8 2.7v5.7c0 4.7-3.1 8-7.8 10-4.7-2-7.8-5.3-7.8-10V5.5z' },
-  { k: 'adv', id: 'cmd-adv', name: 'Push to a line', how: 'Moves the front up to a line you draw.', d: 'M3 4.6h18M7.4 21v-9.4M3.8 14.8l3.6-3.6 3.6 3.6M16.6 21v-9.4M13 14.8l3.6-3.6 3.6 3.6' },
+  { k: 'adv', id: 'cmd-adv', name: 'Push to a line', how: 'Moves the army up to a line you draw.', d: 'M3 4.6h18M7.4 21v-9.4M3.8 14.8l3.6-3.6 3.6 3.6M16.6 21v-9.4M13 14.8l3.6-3.6 3.6 3.6' },
   { k: 'push', id: 'cmd-push', name: 'Push at a target', how: 'Takes an enemy building or a spot.', d: 'M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2M12 2v6M12 16v6M2 12h6M16 12h6' },
   { k: 'harass', id: 'cmd-harass', name: 'Harass', how: 'Quick raids on what is weakly guarded.', d: 'M13.4 2.6L5.2 13.6h5.6l-1.4 7.8 8.8-11.6h-5.8z' },
   { k: 'terr', id: 'cmd-terr', name: 'Take and keep territory', how: 'Takes the ones you pick, and guards them.', d: 'M6 21.4V3.4M6 4.4l12.4 3.4L6 12.6M3.4 21.4h5.2', when: () => !!S.terr },
@@ -90,7 +90,7 @@ function cmdHoldWords(F) {
 /** The goal of a commander's order o, short: "Push: Outpost". */
 function cmdGoalShort(o) {
   const b = o.tb ? getE(o.tb) : null;
-  if (o.goal === 'push') return b && !b.dead ? `Push: ${BDEFS[b.type].name}` : 'Push: a spot';
+  if (o.goal === 'push') return b && !b.dead ? (b.type === 'lander' ? 'Push: their base' : `Push: ${BDEFS[b.type].name}`) : 'Push: a spot';
   if (o.goal === 'harass') return o.co >= 0 ? `Harass ${playerName(o.co)}` : 'Harass an area';
   if (o.goal === 'terr') return o.pts.length > 1 ? `Keep ${o.pts.length} territories` : 'Keep a territory';
   return o.goal === 'line' ? 'Defend your line' : o.goal === 'adv' ? 'Push to a line' : 'Defend a front';
@@ -98,7 +98,8 @@ function cmdGoalShort(o) {
 /** The commander's words, short enough for a card (about 24 letters fit on it; the whole of them: agDoing, in its tip and its panel). */
 const CMD_BRIEF = { // (its label on the map says the same: js/warmap.js wmWords)
   gather: (o) => `Gathering: ${o.sa} of ${o.sb} here`, mend: (o) => `Mending: ${o.sa} of ${o.sb} ready`, more: (o) => `Needs more: ${o.sa} against ${o.sb}`,
-  gun: (o) => `Needs more: guns worth ${o.sb}`, storm: () => 'Waiting out a storm', round: (o) => (CMD_DIRS[o.sa] ? `Round by the ${CMD_DIRS[o.sa]}` : 'Round the far side'),
+  gun: (o) => { const n = cmdGunMore(o); return n < 0 ? 'Far too few for the guns' : n ? `Too few: needs ${n} more` : 'Mending first: guns there'; },
+  terr: (o) => (o.sb === 1 ? 'Holding it' : `Holding ${o.sa >= o.sb ? 'all' : `${o.sa} of`} ${o.sb}`), taking: (o) => { const m = S.terr && S.terr.m[o.sb - 1]; return `${fmtSecs(o.sa)} left: ${m ? ttyName(m) : 'the territory'}`; }, storm: () => 'Waiting out a storm', round: (o) => (CMD_DIRS[o.sa] ? `Round by the ${CMD_DIRS[o.sa]}` : 'Round the far side'),
   guns: (o) => `Knocking out guns: ${o.sa} left`, siege: () => 'Shelling the guns', back: (o) => `Falling back: ${o.sb} to ${o.sa}`, hurt: () => 'Falling back: losing there',
   dry: () => 'Falling back to reload', meet: (o) => `Attacked: ${o.sa} against ${o.sb}`, none: () => 'Waits for new robots', quiet: () => 'All guarded there: waiting', gone: () => 'Nothing left to raid there',
   nohold: () => 'No enemy can come there', noway: () => 'No way there on foot', keep: () => 'Taken: holding it',
@@ -187,15 +188,14 @@ function armyCardHtml(g, sel, whole) {
   // (Ammo only when it is the army's trouble: a robot or two short of it go and get some by themselves)
   const ammo = s.empty * 4 >= s.n && s.empty ? `<span class="ag-warn bad" title="${robotsWord(s.empty)} out of Ammo">${s.empty} no Ammo</span>` : (s.empty + s.low) * 2 >= s.n && s.low ? `<span class="ag-warn" title="${robotsWord(s.empty + s.low)} low on Ammo">${s.empty + s.low} low Ammo</span>` : '';
   const tip = `${name}: ${robotsWord(s.n)}${s.n ? `, health ${s.hp}%, ${agAmmoText(s)}` : ''}. ${doing}. Click to select it, again to go there (F steps through your armies, F then ${g.n} or Alt+${g.n} picks this one); right-click for all its settings; drag it onto the map to send it.`, at = fid > 0 ? esc(frontOn(frontById(fid))) : 'at your Command Base';
-  const goal = g.paused ? 'Your orders' : on ? esc(cmdGoalShort(g.ord)) : 'No commander';
   const cmdTip = on ? `${esc(cmdGoalShort(g.ord))} (${CMD_STYLES[g.ord.st]}): ${doing}. Click to change its goal.` : `Nobody runs the ${name} yet. Give it a commander: pick what it should do, then where.`;
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
     `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
-    `${add ? '' : ammo}${add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}<i class="ag-gap"></i>` +
+    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots an order of your own: the army\'s own waits. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}<i class="ag-gap"></i>` +
     `${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
-    `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on || g.paused ? `<b class="ag-goal">${on && !g.paused ? cmdGoalIcon(g.ord.goal) : ''}<span>${goal}</span></b>` : ''}<span class="ag-doing">${esc(armySay(g, s))}</span></span>` +
+    `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on && !g.paused ? `<b class="ag-goal">${cmdGoalIcon(g.ord.goal)}<span>${esc(cmdGoalShort(g.ord).replace(/^Push: (?=.{15})/, ''))}</span></b>` : ''}${g.paused && !on ? '' : `<span class="ag-doing">${esc(armySay(g, s))}</span>`}</span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots an order of your own. This puts them all back on the army\'s own.">Resume</button>' : ''}` +
-    `<button class="ag-cmdr" data-a="cmd" title="${cmdTip}" aria-label="${on ? 'Change its goal' : 'Assign a commander'}: the ${name}">${on ? 'Goal' : g.paused ? 'Commander' : '<i aria-hidden="true">+</i>Assign a commander'}</button></div>` +
+    `<button class="ag-cmdr" data-a="cmd" title="${cmdTip}" aria-label="${on ? 'Change its goal' : 'Assign a commander'}: the ${name}">${on ? 'Goal' : '<i aria-hidden="true">+</i>Assign a commander'}</button></div>` +
     `<span class="ag-hp ${hpc}"><i style="width:${s.n ? s.hp : 0}%"></i></span>${on ? cmdCardExtra(g) : ''}</div>`;
 }
 /** Nobody among these robots with a gun: a callsign's special unit alone (js/contingency-units.js), which leaves a commander's army it would be the whole of. */
@@ -204,11 +204,10 @@ function armyNoGun(ids) { return ids.length > 0 && ids.every((id) => { const u =
 function armyHeadHtml(gs, sel, whole) {
   const full = gs.length >= AGROUP.max;
   if (sel.length && !whole) {
-    return `<div class="ar-head pick"><b>${sel.length} selected</b>${full ? `<span class="ar-keys">${AGROUP.max} armies is the most</span>` : `<button data-a="selnew" class="hot" title="Make an army of the ${robotsWord(sel.length)} you have selected">New army</button>${armyNoGun(sel) ? '' : '<button data-a="selcmd" title="Make an army of them under a commander: pick what it should do, then where">Commander</button>'}`}</div>`;
+    return `<div class="ar-head pick"><b>${sel.length} selected</b>${full ? `<span class="ar-keys">${AGROUP.max} armies is the most</span>` : `<button data-a="selnew" class="hot" title="Make an army of the ${robotsWord(sel.length)} you have selected">New army</button>${armyNoGun(sel) ? '' : '<button data-a="selcmd" title="Make an army of them under a commander: pick what it should do, then where">Assign a commander</button>'}`}</div>`;
   }
   return `<div class="ar-head"><b>Armies</b>${gs.length ? '<span class="ar-keys"><kbd>F</kbd> next</span>' : ''}<i class="ag-gap"></i>${full ? '' : '<button data-a="new" title="A new army with nobody in it yet: new robots from your Bot Foundry fill it. (Select robots first, and it is made of them.)">New army</button>'}</div>`;
 }
-function cmdFaceMini() { return '<svg class="cmd-mini" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.6h7.2v3.6L8 10.6H4L2.4 8.2zM1.8 4.4Q2 1.4 6 1.4t4.2 3z" fill="currentColor"/></svg>'; }
 /** Robots in no army: a line a place (as many as there is room for, one at least), the rest in words. */
 function armyLooseHtml(gs, L) {
   const asks = gs.filter((g) => cmdOn(g) && g.ord.rq).length, most = clamp(Math.floor((AGK.room - 60 - gs.length * AG_TALL[AGK.tight ? 1 : 0] - asks * AG_TALL[2]) / 50), 1, 3), rows = L.rows.slice(0, most), rest = L.rows.slice(most).reduce((a, r) => a + r.ids.length, 0);
@@ -218,7 +217,7 @@ function armyLooseHtml(gs, L) {
     const n = r.ids.length, by = armyBeside(r.x, r.y), sel = UI.sel.length === n && r.ids.every((id) => UI.selSet && UI.selSet.has(id)), full = gs.length >= AGROUP.max, at = esc(armyPlace(r.fid));
     h += `<div class="ar-row${sel ? ' on' : ''}" data-f="${r.fid}"><button class="ar-where" data-a="lsel" title="${robotsWord(n)} in no army, ${r.fid ? esc(frontName(frontById(r.fid))) : 'at your Command Base'}. Click to select ${n === 1 ? 'it' : 'them'} and go there."><b>${n}</b><span>in no army<i>${r.fid ? at : 'at home'}</i></span></button>` +
       (r.fid ? `<button class="ar-dots" data-a="place" data-f="${r.fid}" aria-label="${at}: rename it, or where new robots go" title="${at}: rename it, or say where new robots go"><svg viewBox="0 0 14 4" aria-hidden="true"><path d="M1 .8h2.4v2.4H1zM5.8.8h2.4v2.4H5.8zM10.6.8H13v2.4h-2.4z" fill="currentColor"/></svg></button>` : '') +
-      `<span class="ar-btns">${full ? '' : `<button data-a="lnew" title="Make ${n === 1 ? 'it' : `these ${n}`} an army">New army</button><button data-a="lcmd" title="Make ${n === 1 ? 'it' : `these ${n}`} an army under a commander: pick what it should do, then where">${cmdFaceMini()}Commander</button>`}` +
+      `<span class="ar-btns">${full ? '' : `<button data-a="lnew" title="Make ${n === 1 ? 'it' : `these ${n}`} an army">New army</button><button data-a="lcmd" title="Make ${n === 1 ? 'it' : `these ${n}`} an army under a commander: pick what it should do, then where">Assign a commander</button>`}` +
       `${by ? `<button data-a="lgive" data-to="${by.n}" title="Put ${n === 1 ? 'it' : `these ${n}`} into the ${esc(by.name)}, the army nearest ${n === 1 ? 'it' : 'them'}">To<i class="ar-chip" style="--agc:${agColor(by)}">${by.n}</i></button>` : ''}</span></div>`;
   }
   const tail = rest ? `${rest} more elsewhere${L.stay ? ` · ${L.stay} on guard` : ''}` : L.stay ? `${L.stay}${rows.length ? ' more' : ''} on guard in buildings, in no army` : '';

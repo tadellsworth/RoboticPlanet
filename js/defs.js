@@ -1563,7 +1563,7 @@ const HUNT_CHAIN = 7; // (tiles round a hunted robot's death in which a person's
  * A group's target size runs 1 to `maxSize`; Patrol takes 2 to 3 points, Attack 1 to 5 waypoints.
  */
 const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10], rad: 6, maxSize: 40, nameMax: 16,
-  colors: ['#ffcf4a', '#4ad6ff', '#ff7ad9', '#9dff6a', '#ff9a4a', '#c8a8ff'],
+  colors: ['#ffcf4a', '#f2f6ff', '#ff7ad9', '#9dff6a', '#ff9a4a', '#c8a8ff'],
   // Stage 2. Raid (agRaid): the area's circle at first `raid.rad` tiles; at a target the group stays `strike` s at most
   // (a road: `road` s, `lane` s on a trade lane), and pulls out once it has lost `loss` of those it set off with, its
   // health is down to `hp` on average, half of it is out of Ammo, or the armed enemy robots within `foeNear` tiles of

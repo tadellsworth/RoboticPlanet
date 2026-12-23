@@ -68,7 +68,8 @@ function wmCol(hex) {
   let c = WM.col.get(hex);
   if (!c) {
     const q = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)), mix = (k, w) => q.map((v) => Math.round(v + (w - v) * k)).join(',');
-    c = { c: hex, rgb: q.join(','), hi: `rgb(${mix(0.72, 255)})`, pale: `rgb(${mix(0.3, 255)})`, dark: `rgb(${mix(0.55, 0)})` };
+    const bed = clamp((Math.min(...q) / 255 - 0.4) / 0.6, 0, 1); // (how near white it is: 0 for most, 0.4 for the lilac, 0.9 for the white: that much darker its bed and its edges, or it is lost on snow)
+    c = { bed, c: hex, rgb: q.join(','), hi: `rgb(${mix(0.72, 255)})`, pale: `rgb(${mix(0.3, 255)})`, dark: `rgb(${mix(0.55, 0)})` };
     WM.col.set(hex, c);
   }
   return c;
@@ -409,10 +410,10 @@ function wmHatchRing(x, y, r, gap) {
   e.arc(x, y, r, 0, Math.PI * 2);
   return { hatch: h, edge: e, box: [x - r, y - r, x + r, y + r] };
 }
-/** Colony p's land, hatched; territory m's ground, outlined. Kept while it stays the same. */
+/** Colony p's land, hatched (its border stays its own: `theirs`); territory m's ground, outlined. Kept while it stays the same. */
 function wmLand(p, gap) {
   const low = ugOn(), key = 'p' + p + ':' + gap + (low ? 'u' : ''), ver = S.territoryVer; let c = WM.own.get(key);
-  if (!c || c.of !== S || c.ver !== ver) { c = low ? wmHatch((t) => S.owner[t] === p && !ugHides(ME, t), gap, 0, S.ug.k, S.W, S.ug.rows) : wmHatch((t) => S.owner[t] === p, gap); c.of = S; c.ver = ver; WM.own.set(key, c); }
+  if (!c || c.of !== S || c.ver !== ver) { c = low ? wmHatch((t) => S.owner[t] === p && !ugHides(ME, t), gap, 0, S.ug.k, S.W, S.ug.rows) : wmHatch((t) => S.owner[t] === p, gap); c.of = S; c.ver = ver; c.theirs = 1; WM.own.set(key, c); }
   return c;
 }
 function wmTerr(m, gap) {
@@ -669,22 +670,22 @@ function wmDrawArrow(ctx, a, C, z, al, plan, live, beat, view) {
   if (!H || !wmSee(a.box, view)) return;
   if (!a.fill) { // (it fades in from its tail: out of nothing where it follows the army, lightly where it sets off from a line or a ring)
     const t = H.tail, tip = wmAt(H.K, H.L), r = Math.max(1, Math.hypot(tip[0] - t[0], tip[1] - t[1])), near = a.off ? 0.001 : clamp((H.held ? 1.8 : 2.8) / r, 0.1, 0.5), v0 = H.held ? 0.55 : 0, f = (k) => { const g = ctx.createRadialGradient(t[0], t[1], 0, t[0], t[1], r); for (const [q, v] of k) g.addColorStop(q, v); return g; }, c = (v) => `rgba(${C.rgb},${v})`, d = (v) => WM_DARK + v + ')';
-    a.fill = { dark: f([[0, d(0.85 * v0)], [near, d(0.85)], [1, d(0.9)]]), edge: f([[0, c(v0)], [near, c(1)], [1, c(1)]]), c: f([[0, c(0.62 * v0)], [near, c(0.66)], [1, c(1)]]), under: f([[0, d(0.2 * v0)], [near, d(0.2)], [1, d(0.24)]]) };
+    a.fill = { dark: f([[0, d(0.85 * v0)], [near, d(0.85)], [1, d(0.9)]]), edge: f([[0, c(v0)], [near, c(1)], [1, c(1)]]), c: f([[0, c(0.62 * v0)], [near, c(0.66)], [1, c(1)]]), under: f([[0, d((0.2 + 0.28 * C.bed) * v0)], [near, d(0.2 + 0.28 * C.bed)], [1, d(0.24 + 0.28 * C.bed)]]) };
   }
   const F = a.fill, A = a.cutA && a.cutA.length ? a.cutA : null, B = a.cutB && a.cutB.length ? a.cutB : null;
   ctx.lineJoin = 'round';
   if (B) wmClip(ctx, B);
-  ctx.globalAlpha = al * (0.75 + 0.25 * (1 - plan)); ctx.strokeStyle = F.dark; ctx.lineWidth = (plan > 0.5 ? 4 : 5.5) * px; ctx.setLineDash([]); ctx.stroke(H.body);
+  ctx.globalAlpha = al * (0.75 + 0.25 * (1 - plan)); ctx.strokeStyle = F.dark; ctx.lineWidth = ((plan > 0.5 ? 4 : 5.5) + 2.5 * C.bed) * px; ctx.setLineDash([]); ctx.stroke(H.body);
   if (B) ctx.restore();
   if (A) wmClip(ctx, A);
   ctx.globalAlpha = al * (1 - plan * 0.55); ctx.fillStyle = F.under; ctx.fill(H.body);
-  ctx.globalAlpha = al * (0.13 * plan + (0.52 + 0.1 * live * beat) * (1 - plan)); ctx.fillStyle = F.c; ctx.fill(H.body);
+  ctx.globalAlpha = al * (0.13 * plan + (0.52 + 0.1 * live * beat + 0.1 * C.bed) * (1 - plan)); ctx.fillStyle = F.c; ctx.fill(H.body);
   if (A) ctx.restore();
   if (B) wmClip(ctx, B);
   if (plan > 0.5) ctx.setLineDash([9 * px, 6 * px]);
   ctx.globalAlpha = al; ctx.strokeStyle = F.edge; ctx.lineWidth = clamp(z * 0.065, 2.2, 3.2) * px; ctx.stroke(H.body); ctx.setLineDash([]);
   if (live > 0.03) { // (the edge's glow)
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * live * (0.1 + 0.36 * beat); ctx.lineWidth = Math.max(7, w * z * 0.16) * px; ctx.stroke(H.body); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * live * (0.1 + 0.36 * beat) * (1 - 0.7 * C.bed); ctx.lineWidth = Math.max(7, w * z * 0.16) * px; ctx.stroke(H.body); ctx.globalCompositeOperation = 'source-over';
   }
   if (B) ctx.restore();
   if (plan < 0.9) { if (A) wmClip(ctx, A); wmChevrons(ctx, a, C, z, al * (1 - plan), live, view); if (A) ctx.restore(); }
@@ -732,11 +733,11 @@ function wmDrawFront(ctx, F, C, z, al, o, view) {
     ctx.setLineDash([Math.max(0.5, 12 * px), Math.max(0.36, 10 * px)]); ctx.globalAlpha = al; ctx.strokeStyle = C.pale; ctx.lineWidth = lw; ctx.stroke(F.open); ctx.setLineDash([]);
     return;
   }
-  ctx.globalAlpha = al * 0.9; ctx.strokeStyle = WM_DARK + '0.9)'; ctx.lineWidth = 3.4 * px; ctx.stroke(F.teeth); ctx.lineWidth = lw + 4 * px; ctx.stroke(F.open);
+  ctx.globalAlpha = al * 0.9; ctx.strokeStyle = WM_DARK + '0.9)'; ctx.lineWidth = (3.4 + 1.4 * C.bed) * px; ctx.stroke(F.teeth); ctx.lineWidth = lw + (4 + 1.4 * C.bed) * px; ctx.stroke(F.open);
   ctx.globalAlpha = al; ctx.strokeStyle = C.c; ctx.fillStyle = C.c; ctx.fill(F.teeth);
   if (o.quiet) ctx.setLineDash([12 * px, 8 * px]);
   ctx.lineWidth = lw; ctx.stroke(F.open); ctx.setLineDash([]);
-  if (o.live > 0.03) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * o.live * o.beat * 0.45; ctx.lineWidth = lw * 2; ctx.stroke(F.open); ctx.fill(F.teeth); ctx.globalCompositeOperation = 'source-over'; } // (pressing forward it glows with the pulse)
+  if (o.live > 0.03) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * o.live * o.beat * 0.45 * (1 - 0.7 * C.bed); ctx.lineWidth = lw * 2; ctx.stroke(F.open); ctx.fill(F.teeth); ctx.globalCompositeOperation = 'source-over'; } // (pressing forward it glows with the pulse)
   if (z > 15 && !o.quiet) { ctx.globalAlpha = al * 0.65; ctx.strokeStyle = C.hi; ctx.lineWidth = lw * 0.26; ctx.stroke(F.open); }
   // The ways through: a bead on the line at each (red: nobody there).
   for (const G of F.gates) {
@@ -781,12 +782,17 @@ function wmDrawFort(ctx, Q, C, z, al) {
   ctx.lineWidth = 3 * px; ctx.stroke(T); ctx.fillStyle = C.c; ctx.fill(T);
   ctx.beginPath(); ctx.arc(Q[0], Q[1], r, 0, Math.PI * 2); ctx.strokeStyle = C.c; ctx.lineWidth = 4 * px; ctx.stroke();
 }
-/** Land an order is about: hatched, its edge in the army's colour. */
+/** Land an order is about: hatched, its edge in the army's colour; a colony's own land (L.theirs) hatched lightly, its colour and its border left as they are. */
 function wmDrawLand(ctx, L, C, z, al, view) {
   if (!wmSee(L.box, view)) return;
   const px = 1 / z;
   ctx.lineCap = 'butt'; ctx.setLineDash([]);
-  if (!L.held) { ctx.globalAlpha = al * (L.now || !L.terr ? 0.34 : 0.2); ctx.strokeStyle = C.c; ctx.lineWidth = Math.max((L.now ? 3 : 2.2) * px, L.now ? 0.13 : 0.09); ctx.stroke(L.hatch); }
+  if (!L.held) {
+    const w = Math.max((L.now ? 3 : 2.2) * px, L.now ? 0.13 : 0.09);
+    ctx.globalAlpha = al * 0.16; ctx.strokeStyle = WM_DARK + '1)'; ctx.lineWidth = w + 2.6 * px; ctx.stroke(L.hatch); // (a dark edge under it, or it is lost on snow and sand)
+    ctx.globalAlpha = al * (L.theirs ? 0.3 : L.now || !L.terr ? 0.34 : 0.2); ctx.strokeStyle = C.c; ctx.lineWidth = w; ctx.stroke(L.hatch);
+  }
+  if (L.theirs) return;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.globalAlpha = al * 0.7; ctx.strokeStyle = WM_DARK + '0.85)'; ctx.lineWidth = (L.terr ? 6.5 : 5) * px; ctx.stroke(L.edge);
   ctx.globalAlpha = al * (L.terr ? 1 : 0.85); ctx.strokeStyle = C.c; if (!L.terr) ctx.setLineDash([10 * px, 7 * px]); ctx.lineWidth = (L.terr ? 3.4 : 2.2) * px; ctx.stroke(L.edge); ctx.setLineDash([]);
@@ -1223,7 +1229,7 @@ function warmapMini(ctx, k) {
     const A = WM.g.get(g.id); if (!A || !A.geo || !cmdOn(g)) continue;
     const G = A.geo, c = G.grey ? WARMAP.grey : agColor(g), w = A.sel ? 2.6 : 2;
     if (g.paused) ctx.globalAlpha = 0.5; else ctx.globalAlpha = 1;
-    for (const L of G.land) { ctx.save(); ctx.scale(k, k); ctx.strokeStyle = c; ctx.lineWidth = 1.3 / k; ctx.stroke(L.edge); ctx.restore(); }
+    for (const L of G.land) if (!L.theirs) { ctx.save(); ctx.scale(k, k); ctx.strokeStyle = c; ctx.lineWidth = 1.3 / k; ctx.stroke(L.edge); ctx.restore(); }
     for (const F of [G.front, G.dest]) if (F) {
       for (const p of F.parts) if (p.open) line(p.C, 0, p.C.len, w, c, F === G.dest ? [3, 2] : null);
       if (F.shut) { ctx.save(); ctx.scale(k, k); ctx.globalAlpha *= 0.75; ctx.strokeStyle = c; ctx.lineWidth = 1 / k; ctx.setLineDash([1.5 / k, 1.5 / k]); ctx.stroke(F.shut); ctx.restore(); }
