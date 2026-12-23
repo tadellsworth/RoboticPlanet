@@ -14,7 +14,9 @@ const script = new vm.Script(source, { filename: 'terrafall.js' });
 const minutes = Number(process.argv[2] || 50);
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
-const games = [['Long haul', 7, 3, 2], ['Standard', 11, 4, 2]];
+// (Dec 23 2026: seeds 8, 9 and 13, not 7 and 11: with its Barracks and Repair Station moving up, Standard 11 was over at 23
+// minutes, before AI_TUNNEL.from. These run past it, with the moves and without.)
+const games = [['Long haul', 8, 3, 2], ['Long haul', 9, 3, 2], ['Standard', 13, 4, 2]];
 const out = [];
 for (const [shape, seed, size, rough] of games) {
   const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, WeakMap, sfx: () => {} };

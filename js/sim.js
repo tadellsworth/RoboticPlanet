@@ -31715,6 +31715,7 @@ function hashState() {
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
   for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
+  for (const P of S.players) if (P.fieldF || P.mvT) { int(-120); int(P.id); int(P.fieldF ? P.fieldF.id : 0); num(P.fieldF ? P.fieldF.since : 0); num((P.mvT && P.mvT.barracks) || 0); num((P.mvT && P.mvT.repair) || 0); num(P.mendT || 0); const w = P.mendWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); int(w.back || 0); } const q = P.fieldQ; if (q) { int(q.q); int(q.n); num(q.t); } } // (its Barracks and field Repair Station following the front: aiMoveUp, aiMend)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)

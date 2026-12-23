@@ -681,7 +681,7 @@ function aiThink(p) {
   let sites = 0, megaSites = 0;
   for (const b of me) {
     if (!aiShut(b)) counts[b.type] = (counts[b.type] || 0) + 1;
-    if (!b.built && !BDEFS[b.type].prepaid) { if (BDEFS[b.type].mega) megaSites++; else sites++; }
+    if (!b.built && !BDEFS[b.type].prepaid && !b.moveFrom) { if (BDEFS[b.type].mega) megaSites++; else sites++; } // (a moved building's new site, aiMoveUp, costs nothing and holds no place)
   }
   // (Dec 10 2026: no longer 2 for colony 1 when the computer runs it: that held COBALT to half a Warlord's sites in
   // Observer mode and the bench's doctrine games, which colony 1 then always lost. The menu's backdrop is Colonist: 2.
@@ -940,7 +940,8 @@ function aiThink(p) {
   aiCarriers(p, lvl, me, counts); // (Troop Carriers: Commander and Warlord)
   aiAssault(p); // (an armored train's assault run beside a march: Commander and Warlord)
   aiMend(p, lvl, me, counts); // (a field Repair Station behind the front, and hurt warbots pulled out sooner: Warlord)
-  if (P.mendWant && S.time < P.mendWant.until && (counts.repair || 0) < P.mendWant.n) plan = [['repair', P.mendWant.n]].concat(plan);
+  if (aiSharp(p) && stationsOf(me).length >= AI_MEND.most) { counts.repair = Math.max(counts.repair || 0, AI_MEND.most); plan = plan.filter(([t]) => t !== 'repair'); } // (never a third, one an enemy gun reaches counted too)
+  if (P.mendWant && S.time < P.mendWant.until && (counts.repair || 0) < Math.min(P.mendWant.n, AI_MEND.most)) plan = [['repair', Math.min(P.mendWant.n, AI_MEND.most)]].concat(plan);
   const barWant = !!(P.barWant && S.time < P.barWant.until && (counts.barracks || 0) < P.barWant.n);
   if (barWant) plan = [['barracks', P.barWant.n]].concat(plan);
   // No Cement Works: Cement builds nearly everything (and every road), so one comes first, even
@@ -6321,18 +6322,25 @@ function aiEasyHome(P, r) {
  * (P.barWant: the front fort, for AI_BARRACKS.hold seconds), up to AI_BARRACKS.most, one site at a time. Its warbots
  * fill the garrisons nearest the front first (goGarrison), so the army gathers there, and a march draws on the
  * garrisons near its flag (aiSpare). With its front a Keep or the Command Base (room enough) it builds none.
+ * One the front has left behind is moved up instead (aiMoveUp), as the owner plays: when that room is wanted, or none
+ * stands within AI_BARRACKS.near tiles of the front fort. Another is built only when none is left behind.
  */
 const AI_BARRACKS = { every: 15, near: 12, over: 4, most: 2, hold: 120, back: 4 };
 function aiBarracks(p, lvl, me, counts) {
   const P = S.players[p];
-  if (S.time < (P.barT || 0)) return;
+  if (aiMoving(p, me, 'barracks') || S.time < (P.barT || 0)) return;
   P.barT = S.time + AI_BARRACKS.every;
   if (P.barWant && S.time >= P.barWant.until) P.barWant = null;
-  if (!warOn() || S.mode === 'colony' || (counts.barracks || 0) >= AI_BARRACKS.most || me.some((b) => b.type === 'barracks' && !b.built)) return;
-  const foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
+  const ups = aiMovesUp(p);
+  if (!warOn() || S.mode === 'colony' || (!ups && (counts.barracks || 0) >= AI_BARRACKS.most) || me.some((b) => b.type === 'barracks' && !b.built && !b.moveFrom)) return;
+  const foeL = ups ? aiFieldFoe(p) : getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
   if (!foeL || foeL.dead) return;
+  const F = ups ? aiFront(p, me, foeL) : null, bars = ups ? me.filter((b) => b.type === 'barracks' && b.built) : [];
   const army = aiArmyOf(p), massing = P.massFor && S.time <= P.massFor.until ? P.massFor.need : 0;
   const want = Math.max(massing, army >= lvl.threshold * 2 ? army : 0);
+  // The Barracks farthest from the front, left behind it.
+  const left = F && bars.filter((b) => dist(b.x, b.y, F.x, F.y) > AI_MOVE_UP.far).sort((a, b) => dist2(b.x, b.y, F.x, F.y) - dist2(a.x, a.y, F.x, F.y) || a.id - b.id)[0];
+  if (left && !bars.some((b) => dist2(b.x, b.y, F.x, F.y) <= AI_BARRACKS.near * AI_BARRACKS.near)) { aiMoveUp(p, lvl, left, F, F); return; }
   if (!want) return;
   const hz = homeZone(p);
   let front = null, fd = Infinity;
@@ -6346,36 +6354,130 @@ function aiBarracks(p, lvl, me, counts) {
   const R2 = AI_BARRACKS.near * AI_BARRACKS.near;
   for (const b of me) if (BDEFS[b.type].mil && !BDEFS[b.type].bunker && S.zone[tIdx(b.x, b.y)] === hz && dist2(b.x, b.y, front.x, front.y) <= R2) room += BDEFS[b.type].garrison;
   if (want <= room + AI_BARRACKS.over) return;
+  if (left) { aiMoveUp(p, lvl, left, F, F); return; }
+  if ((counts.barracks || 0) >= AI_BARRACKS.most) return;
   P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: (counts.barracks || 0) + 1, want, room };
 }
 
 /**
+ * Field buildings follow the front (the owner's way, Dec 22 2026: "I follow my front with my barracks and repair station,
+ * moving each time instead of building new"). The rival's front fort is its fort nearest the enemy Command Base out of
+ * reach of enemy guns, on its home ground (aiFront; P.fieldF: which, and since when). A Barracks (aiBarracks) or its field Repair Station (aiMend)
+ * more than AI_MOVE_UP.far tiles from it moves up behind it by the player's own Move (startMove: free, its Workers put the
+ * new one up, the old one works till then and its warbots go with it), one of a kind at a time, once every
+ * AI_MOVE_UP.every seconds at most. Only when that fort has been the front for AI_MOVE_UP.hold seconds; with no armed foe
+ * within AI_MOVE_UP.foe tiles of the building or the new spot, and neither building nor fort hit in the last
+ * AI_MOVE_UP.quiet; and at least AI_MOVE_UP.gain tiles nearer for it. Going forward takes an army of its attack
+ * threshold; falling back to a front nearer home doesn't. A move is called off (aiMoving) when a foe comes to its site,
+ * the front has gone elsewhere, or it isn't done in AI_MOVE_UP.wait seconds.
+ * aiMovesUp is a function of the player so that the Warlord bench can keep it off for its turtler.
+ */
+const AI_MOVE_UP = { far: 14, gain: 5, hold: 45, every: 90, wait: 240, quiet: 20, foe: 7, turn: 180 };
+function aiMovesUp(p) { return S.mode !== 'colony' && warOn() && S.difficulty !== 'easy' && !!S.players[p] && !!S.players[p].ai; }
+/**
+ * The Command Base of the foe rival p's field buildings face (P.fieldQ: q, that foe; n, another it is set on, since t). With
+ * two colonies there is only the one. With more, its rival (rivalOf) can change every minute or two, and buildings that
+ * went with it crossed the map and back: they turn to another foe only once it has been set on it for AI_MOVE_UP.turn
+ * seconds, or theirs is out.
+ */
+function aiFieldFoe(p) {
+  const P = S.players[p], q = rivalOf(p), at = (k) => { const L = S.players[k] && !S.players[k].out && foes(k, p) ? getE(S.players[k].lander) : null; return L && !L.dead ? L : null; };
+  if (nColonies() > 2) {
+    const F = P.fieldQ;
+    if (!F || !at(F.q)) P.fieldQ = { q, n: q, t: S.time };
+    else if (q === F.q || q !== F.n) { F.n = q; F.t = S.time; }
+    else if (S.time - F.t >= AI_MOVE_UP.turn) { F.q = q; F.t = S.time; }
+    return at(P.fieldQ.q);
+  }
+  return at(q);
+}
+/** Rival p's Repair Stations, one on the move counted once (not its new site). */
+function stationsOf(me) { return me.filter((b) => b.type === 'repair' && !b.dead && !(b.moveFrom && !b.built)); }
+/**
+ * Rival p's front fort for its field buildings: the nearest to its foe's Command Base foeL, on its home ground, out of
+ * reach of an enemy gun (its foremost Outpost often stands in one's, where no Worker builds; with none out of reach, the
+ * nearest). And since when it has been: P.fieldF.
+ */
+function aiFront(p, me, foeL) {
+  const P = S.players[p], hz = homeZone(p), T = S.terr ? ttyBuilt(p) : null; // (Territories: on ground it has built up, not one it only passes through)
+  let front = null, fd = Infinity, any = null, ad = Infinity;
+  for (const b of me) {
+    if (b.dead || !b.built || !landFort(BDEFS[b.type]) || S.zone[tIdx(b.x, b.y)] !== hz || (T && T[ttyMap()[tIdx(b.x, b.y)]] < 2)) continue;
+    const d = dist2(b.x, b.y, foeL.x, foeL.y);
+    if (d < ad || (d === ad && b.id < any.id)) { ad = d; any = b; }
+    if ((d < fd || (d === fd && b.id < front.id)) && !gunCovers(p, tIdx(b.x, b.y))) { fd = d; front = b; }
+  }
+  front = front || any;
+  if (front && (!P.fieldF || P.fieldF.id !== front.id)) P.fieldF = { id: front.id, since: S.time };
+  return front;
+}
+/** Is an armed foe of p's within AI_MOVE_UP.foe tiles of (x, y), or in reach of its guns? */
+function aiHotGround(p, x, y) { return gunCovers(p, tIdx(x, y)) || !!nearestEnemyBot(p, x + 0.5, y + 0.5, AI_MOVE_UP.foe, false, false, true, armedThreat); }
+/** Is one of rival p's `type` buildings on the move? One that has gone wrong (AI_MOVE_UP) is called off here, every think. */
+function aiMoving(p, me, type) {
+  const P = S.players[p], b = me.find((e) => e.type === type && !e.dead && e.moving);
+  if (!b) return false;
+  const s = getE(b.moving), foeL = aiFieldFoe(p), front = foeL && aiFront(p, me, foeL);
+  if (s && !s.dead && front && S.time - s.born <= AI_MOVE_UP.wait && dist(s.x, s.y, front.x, front.y) <= AI_MOVE_UP.far + 4 && !aiHotGround(p, s.x, s.y)) return true;
+  cancelMove(b);
+  (P.mvT = P.mvT || {})[type] = S.time + AI_MOVE_UP.every;
+  return true;
+}
+/** Move rival p's building b to a spot close by `at` (its front fort, or a Barracks there), if it's time and safe to (AI_MOVE_UP). */
+function aiMoveUp(p, lvl, b, front, at, back) {
+  const P = S.players[p], L = getE(P.lander), A = AI_MOVE_UP, T = P.mvT = P.mvT || {};
+  if (S.time < (T[b.type] || 0) || !P.fieldF || S.time - P.fieldF.since < A.hold || !movable(b)) return false;
+  if (S.time - (b.lastHit ?? -99) < A.quiet || S.time - (front.lastHit ?? -99) < A.quiet) return false;
+  const ahead = !L || dist2(at.x, at.y, L.x, L.y) > dist2(b.x, b.y, L.x, L.y);
+  if (ahead && aiArmyOf(p) < lvl.threshold) return false;
+  if (nearestEnemyBot(p, b.x + 0.5, b.y + 0.5, A.foe, false, false, true, armedThreat)) return false;
+  // The spot, as for a new one (aiSearchSpot, by its want).
+  const k = b.type === 'barracks' ? 'barWant' : 'mendWant', was = P[k];
+  P[k] = { x: at.x, y: at.y, until: S.time + 1, n: 0, back };
+  const spot = aiFindSpot(p, b.type, L);
+  P[k] = was;
+  T[b.type] = S.time + A.every / 3; // (no good spot: another look in a while)
+  if (!spot || dist(spot.x, spot.y, at.x, at.y) > AI_MEND.near || dist(spot.x, spot.y, at.x, at.y) > dist(b.x, b.y, at.x, at.y) - A.gain || aiHotGround(p, spot.x, spot.y)) return false;
+  const r = startMove(p, b, spot.x, spot.y);
+  if (!r.ok) return false;
+  r.building.prio = 'high';
+  T[b.type] = S.time + A.every;
+  return true;
+}
+
+/**
  * Field repairs (aiSharp; the owner's ask of Dec 10 2026, "pull back damaged units instead of fighting to the death"):
- * every AI_MEND.every seconds, with an army of its attack threshold or more, a Repair Station within AI_MEND.near tiles
- * of its front fort (as aiBarracks finds it), one site at a time and AI_MEND.most at most (P.mendWant: the plan puts one
- * up there, aiSearchSpot places it AI_MEND.back tiles behind the fort). And its hurt warbots pull out at AI_MEND.retreat
+ * two Repair Stations at most, the one at home (the first, by its Command Base, which stays) and a field one: every
+ * AI_MEND.every seconds, with an army of its attack threshold or more and none within AI_MEND.near tiles of its front
+ * (aiFront: the Barracks close behind the front fort, or the fort itself), it puts the field one up there (P.mendWant: the
+ * plan builds it, aiSearchSpot places it AI_MEND.back tiles behind the fort, AI_MEND.beside from the Barracks). From then
+ * on that one moves with the front, forward or back (aiMoveUp), and no third is ever built. With only one left and that
+ * one out in the field, it is the one that moves. And its hurt warbots pull out at AI_MEND.retreat
  * of their health (P.retreatAt, as a player's Army Group's Retreat when weak), not REPAIR_RETREAT, and go back in once
  * mended (resumeAfterRepair). A player can do both: build where they like, and set the level their group pulls out at.
  */
-const AI_MEND = { every: 20, near: 10, most: 3, hold: 120, back: 4, retreat: 0.5, far: 30 };
+const AI_MEND = { every: 20, near: 10, most: 2, hold: 120, back: 4, beside: 3, home: 14, retreat: 0.5, far: 30 };
 function aiMend(p, lvl, me, counts) {
   const P = S.players[p];
-  if (!aiSharp(p) || !warOn() || S.time < (P.mendT || 0)) return;
+  if (!aiSharp(p) || !warOn() || aiMoving(p, me, 'repair') || S.time < (P.mendT || 0)) return;
   P.mendT = S.time + AI_MEND.every;
   P.retreatAt = AI_MEND.retreat; P.retreatFar = AI_MEND.far;
   if (P.mendWant && S.time >= P.mendWant.until) P.mendWant = null;
-  if ((counts.repair || 0) >= AI_MEND.most || me.some((b) => b.type === 'repair' && !b.built) || aiArmyOf(p) < lvl.threshold) return;
-  const foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
-  if (!foeL || foeL.dead) return;
-  const hz = homeZone(p);
-  let front = null, fd = Infinity;
-  for (const b of me) {
-    if (!b.built || !landFort(BDEFS[b.type]) || S.zone[tIdx(b.x, b.y)] !== hz) continue;
-    const d = dist2(b.x, b.y, foeL.x, foeL.y);
-    if (d < fd || (d === fd && b.id < front.id)) { fd = d; front = b; }
-  }
-  if (!front || me.some((b) => b.type === 'repair' && dist2(b.x, b.y, front.x, front.y) <= AI_MEND.near * AI_MEND.near)) return;
-  P.mendWant = { x: front.x, y: front.y, until: S.time + AI_MEND.hold, n: (counts.repair || 0) + 1 };
+  if (me.some((b) => b.type === 'repair' && !b.built && !b.moveFrom)) return;
+  const foeL = aiFieldFoe(p), L = getE(P.lander);
+  if (!foeL || !L) return;
+  const front = aiFront(p, me, foeL);
+  if (!front) return;
+  // Beside the Barracks its warbots wait in at the front (or the site of one moving up), or the front fort.
+  let at = front, bd = (AI_BARRACKS.near + 2) ** 2;
+  for (const b of me) if (b.type === 'barracks' && !b.dead && !b.moving) { const d = dist2(b.x, b.y, front.x, front.y); if (d <= bd && (at === front || d < bd)) { bd = d; at = b; } }
+  const near = (b) => dist2(b.x, b.y, at.x, at.y) <= AI_MEND.near * AI_MEND.near || dist2(b.x, b.y, front.x, front.y) <= AI_MEND.near * AI_MEND.near;
+  const back = at === front ? AI_MEND.back : AI_MEND.beside, dL = (b) => dist2(b.x, b.y, L.x, L.y);
+  const st = stationsOf(me).sort((a, b) => dL(a) - dL(b) || a.id - b.id);
+  const field = st.length >= 2 ? st[st.length - 1] : st.length && dL(st[0]) > AI_MEND.home * AI_MEND.home ? st[0] : null;
+  if (field) { if (!near(field)) aiMoveUp(p, lvl, field, front, at, back); return; }
+  if (st.length >= AI_MEND.most || st.some(near) || aiArmyOf(p) < lvl.threshold) return;
+  P.mendWant = { x: at.x, y: at.y, until: S.time + AI_MEND.hold, n: (counts.repair || 0) + 1, back };
 }
 
 /**
@@ -7225,7 +7327,7 @@ function aiAffordable(p, type, except) {
 }
 
 /** Construction sites of p's that count against its limit: not a megastructure's (see megaSites in aiThink). */
-function aiSiteCount(p) { let n = 0; for (const b of S.buildings) if (!b.dead && b.owner === p && !b.built && !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork && !BDEFS[b.type].mega) n++; return n; }
+function aiSiteCount(p) { let n = 0; for (const b of S.buildings) if (!b.dead && b.owner === p && !b.built && !b.moveFrom && !BDEFS[b.type].prepaid && !BDEFS[b.type].ramp && !BDEFS[b.type].earthwork && !BDEFS[b.type].mega) n++; return n; }
 
 /** Square-window resource counts for every tile (summed-area table), for cheap Outpost scoring. */
 function resourceSums(type) {
@@ -7489,6 +7591,8 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
   // (and nowhere near a Murmur nest, aiNestClear tiles: its guards keep the workers off, and the site never rises)
   const nests = S.wildlife ? S.buildings.filter((b) => !b.dead && isNestB(b)) : [], nestClear2 = aiNestClear() ** 2;
   const defence = DEFENCE_TYPES.has(type);
+  // (Territories: a Barracks or field Repair Station only in one it has built up without them: aiMoveUp, ttyBuilt)
+  const fieldAt = type === 'barracks' ? P.barWant : type === 'repair' ? P.mendWant : null, builtUp = S.terr && fieldAt && S.time < fieldAt.until ? ttyBuilt(p) : null;
   const foeB = type === 'silo' && aiStyle(p).missiles ? S.buildings.filter((b) => !b.dead && b.built && b.owner === rivalOf(p)) : null;
   // An Ore Mine counts only the Ore none of our Mines already works (two side by side on a small patch both ran dry
   // inside a minute). Not the others: Stone and Fiber lie thick, and spreading Quarries out slowed whole colonies.
@@ -7549,6 +7653,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (near && !near[j * S.W + i]) continue; // (no road of ours could reach it for the Cement we have: see above)
       if (docks && !docks[j * S.W + i]) continue;
       if (S.terrain[j * S.W + i] !== T_GROUND || S.bAt[j * S.W + i] || S.ramp[j * S.W + i]) continue; // (canPlace's plainest refusals, for any building, before the dearer checks)
+      if (builtUp && builtUp[ttyMap()[j * S.W + i]] < 2) continue;
       // Out on no-one's ground (never for defences), a building keeps clear of a rival's land (their ring
       // could cut it off), an Outpost a little less so.
       let out = false;
@@ -7754,7 +7859,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       } else if (type === 'repair' && P.mendWant && S.time < P.mendWant.until) {
         // A field Repair Station (aiMend): close behind the front fort, on the side away from the enemy.
         const at = P.mendWant;
-        s = -Math.abs(dist(i, j, at.x, at.y) - AI_MEND.back) * 2 + clamp(dist(i, j, ex, ey) - dist(at.x, at.y, ex, ey), -4, 3) * 0.6;
+        s = -Math.abs(dist(i, j, at.x, at.y) - (at.back || AI_MEND.back)) * 2 + clamp(dist(i, j, ex, ey) - dist(at.x, at.y, ex, ey), -4, 3) * 0.6;
       } else if (type === 'charger') {
         // The first Fuel Station by the Command Base (on the home roads, so the Haulers can stock it at once: out by a
         // site no road reaches yet, the robots ran flat waiting for it). The rest spread out, near where bots work: by
