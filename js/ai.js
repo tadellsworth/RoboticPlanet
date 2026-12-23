@@ -1947,10 +1947,12 @@ function aiThink(p) {
   // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm; an Easy rival's finishing
   // band moves on from what it took, aiEasyRoll.)
   const march = P.march && rallyById(P.march);
-  if (march && P.easyFin === march.id) {
+  if (P.cut && (!march || P.cut.id !== march.id)) P.cut = null;
+  if (march && P.cut && aiCutOn(p, march)) { /* (home to charge) */ }
+  else if (march && P.easyFin === march.id) {
     if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
     else aiEasyRoll(p, lvl, enemy, march);
-  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (aiMarchOver(p, lander, march) || aiMarchLost(p, march))) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -6123,6 +6125,55 @@ function aiEvery(p, i, j) {
   return out.map((o) => o.u);
 }
 /**
+ * Cutting the enemy off (Dec 23 2026). A turtler's guns stand round its Command Base; its Mines don't: at minute 13 of the
+ * bench's games it had one to three, 10 to 20 tiles out, most under no gun, and every robot and gun of its takes Alloy
+ * from their Ore. With no storm to be had, a sharp rival with more army marches on a Mine (then a Crystal Tap) of its: at
+ * the tile by it the fewest guns reach, strong enough for those, for the foes near and for the enemy's army coming out,
+ * which it would rather meet there than under the guns. P.cut: { id (the march's flag), b (the Mine), t }. That one down,
+ * the band goes on to the next near (aiCutOn), or stays AI_CUT.stay s, and goes back to the camp to charge.
+ */
+const AI_CUT = { from: 330, few: 3, near: 14, lead: 1.2, plus: 2, least: 8, most: 30, stay: 25, bat: 45, next: 18, rich: 6 };
+function aiCutSpot(p, b, sh) {
+  const z = homeZone(p), eb = getE(S.players[b.owner].lander);
+  let best = null, bs = Infinity;
+  for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
+    if (di * di + dj * dj > RALLY_REACH2 - 1) continue;
+    const i = b.x + di, j = b.y + dj;
+    if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.bAt[tIdx(i, j)] || S.zone[tIdx(i, j)] !== z) continue;
+    const fire = aiFire(aiGuards(b.owner, i, j, 1, null).filter((e) => aiDefReach(e.b)), sh), sc = fire * 10 - (eb ? dist(i, j, eb.x, eb.y) : 0);
+    if (sc < bs) { bs = sc; best = { i, j, fire }; }
+  }
+  return best;
+}
+/** The enemy's Mine or Tap that n robots (sh Bulwarks) can cut, the one worth most for what it takes: { b, at, need }, or null. */
+function aiCutPick(p, enemy, n, sh, from, reach) {
+  const P = S.players[p], E = S.bots.filter((u) => !u.dead && u.owner === enemy && isArmy(u) && botArmed(u)), mines = S.buildings.filter((b) => !b.dead && b.owner === enemy && b.type === 'mine').length;
+  let best = null, bs = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== enemy || (b.type !== 'mine' && b.type !== 'tap') || aiBeaten(P, b, n) || (from && dist(b.x, b.y, from.x, from.y) > reach)) continue;
+    const at = aiCutSpot(p, b, sh);
+    if (!at) continue;
+    const near = E.filter((u) => { const h = u.inside ? getE(u.inside) : u; return dist2(h.x, h.y, b.x, b.y) <= AI_CUT.near * AI_CUT.near; }).length;
+    const need = Math.ceil(at.fire) + Math.max(AI_CUT.least, near * AI_CUT.lead + AI_CUT.plus, E.length * 0.9);
+    if (n < need) continue;
+    const sc = need + (from ? dist(b.x, b.y, from.x, from.y) * 0.3 : 0) - (b.type === 'mine' ? AI_CUT.rich * (mines <= AI_CUT.few ? 2 : 1) : 0);
+    if (sc < bs) { bs = sc; best = { b, at, need }; }
+  }
+  return best;
+}
+/** A cutting march each think: its Mine down, on to the next near while it can, or back to charge. True when it has been called home. */
+function aiCutOn(p, r) {
+  const P = S.players[p], C = P.cut, b = getE(C.b), us = rallyMembers(r.id).filter((u) => botArmed(u));
+  let bat = 0, sh = 0; for (const u of us) { bat += u.bat ?? 100; if (BOTS[u.type].shield) sh++; }
+  if (b && !b.dead && foes(b.owner, p)) return false;
+  if (!C.done) C.done = S.time;
+  const q = us.length && bat / us.length >= AI_CUT.bat ? aiCutPick(p, C.foe, us.length, sh, r, AI_CUT.next) : null;
+  if (q) { r.x = q.at.i + 0.5; r.y = q.at.j + 0.5; r.first = q.b.id; C.b = q.b.id; C.done = 0; P.lastMarch = S.time; P.siegeAt = { x: q.b.x, y: q.b.y, until: S.time + 90 }; return false; }
+  if (S.time - C.done < AI_CUT.stay) return false;
+  recallRally(r.id); P.march = 0; P.cut = null;
+  return true;
+}
+/**
  * The forward camp (Dec 23 2026): a sharp rival's army gathers under a flag beside the fort of its own nearest the
  * enemy's Command Base by the way there, not in its garrisons at home, and its marches and storms set off from there. From
  * home it's 140 to 250 tiles, two and a half to five minutes: the enemy built 3 robots a minute meanwhile, so what was
@@ -6131,7 +6182,7 @@ function aiEvery(p, i, j) {
  * P.camp: { id (the flag's), b (the fort's) }. No camp while its base is called home to, while it is starved, or where no
  * fort saves AI_CAMP.save tiles of the way; more foes near it than its own, and it falls back (AI_CAMP.rest s).
  */
-const AI_CAMP = { from: 270, every: 8, look: 45, clear: 30, save: 25, near: 9, bat: 85, foe: 12, rest: 60, tries: 4 };
+const AI_CAMP = { from: 270, every: 8, look: 45, clear: 30, save: 15, near: 9, bat: 85, foe: 12, rest: 60, tries: 4 };
 function aiCampAt(p, lander) {
   const e = rivalOf(p), eb = e >= 0 && getE(S.players[e].lander), z = homeZone(p);
   if (!eb || eb.dead) return null;
@@ -6309,7 +6360,14 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     else if (g <= army - 2 && S.time - (P.stormT || (P.stormT = S.time)) < 240) { storm = true; hard = { b: eb, need: g }; }
   }
   if (!storm || tgt) P.stormT = 0;
-  if (!storm) for (const b of S.buildings) {
+  // (No storm to be had: cut it off from its Ore and Crystal, out of its guns' reach: aiCutPick.)
+  let cut = null;
+  if (!tgt && sharp && S.time >= AI_CUT.from && S.victory !== 'uplinks' && army > enemyArmy) {
+    const L = eb || lander, sp = spare(p, { x: L.x, y: L.y }, wave ? 'storm' : 'flag', wave), n = Math.min(AI_CUT.most, sp.n);
+    cut = n >= AI_CUT.least ? aiCutPick(p, enemy, n, aiShieldsIn(sp, n), null, 0) : null;
+    if (cut) { tgt = cut.b; spot = cut.at; size = n; storm = false; }
+  }
+  if (!storm && !cut) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
     if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
@@ -6348,6 +6406,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     else if (sent) {
       P.march = rally.id; P.lastMarch = S.time; P.massFor = null; P.marchN = sent;
       if (storm) P.stormOn = { id: rally.id, base: tgt.id, foe: tgt.owner, n: sent, go: 0, all: wave ? 1 : 0 };
+      else if (cut) { rally.first = tgt.id; P.cut = { id: rally.id, b: tgt.id, foe: tgt.owner, t: S.time, done: 0 }; }
       else rally.first = aiFirstGun(tgt.owner, spot.i, spot.j) || (BDEFS[tgt.type].city || BDEFS[tgt.type].lift || BDEFS[tgt.type].gup || BDEFS[tgt.type].deepcore ? tgt.id : 0); // (at the gun covering the flag first: see holdRally; at Arrival City, then the City)
       if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (a Lift it marches on for its fall: wrecked, not seized; any other megastructure it seizes)
       (P.fights = P.fights || []).push({ x: tgt.x, y: tgt.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
@@ -6600,6 +6659,23 @@ function aiMarchTime(lander, flag, baseTime) {
 }
 
 /**
+ * Has march r had its time? 150 s from when it set off (more on the biggest maps, aiMarchTime; more to seize), to get
+ * there and fight. For a sharp rival (Dec 23 2026) the clock starts as the first of it gets to the flag, with AI_WALK_MAX s
+ * at most to get there: on Long haul the walk alone took longer, so its marches on anything far were called home 30 tiles
+ * short of it, never having met anyone. P.marchGot: { id, t }.
+ */
+const AI_WALK_MAX = 420;
+function aiMarchOver(p, lander, r) {
+  const P = S.players[p], stay = aiMarchTime(lander, r, 150) + (aiSeizing(p, r) ? AI_SEIZE.stay : 0);
+  if (!aiSharp(p)) return S.time - (P.lastMarch || 0) > stay;
+  if (!P.marchGot || P.marchGot.id !== r.id || P.marchGot.x !== r.x || P.marchGot.y !== r.y) {
+    if (!rallyMembers(r.id).some((u) => dist2(u.x, u.y, r.x, r.y) <= 64)) return S.time - (P.lastMarch || 0) > Math.max(stay, AI_WALK_MAX);
+    P.marchGot = { id: r.id, x: r.x, y: r.y, t: S.time };
+  }
+  return S.time - P.marchGot.t > stay * 0.6;
+}
+
+/**
  * A march that is losing (Commander and Warlord): under half of it left armed and as many enemy army round it as it has
  * left. It comes home to join what the Foundry has made since, rather than be shot down to the last (P.marchN: what set
  * off). (Marches used to stand at their flag for their full time whatever was left of them.)
@@ -6659,7 +6735,7 @@ function aiStormTurn(p, r, band) {
 function aiStorm(p) {
   const P = S.players[p], T = P.stormOn, eb = getE(T.base), r = rallyById(T.id);
   const band = r ? rallyMembers(r.id).filter((u) => botArmed(u)) : [];
-  if (!eb || eb.dead || eb.owner !== T.foe || !r || (band.length * 5 < T.n * 2 && !(eb.sg && eb.sgBy === p && band.length)) || (!T.go && S.time - (P.lastMarch || 0) > aiMarchTime(getE(P.lander), r, 300))) {
+  if (!eb || eb.dead || eb.owner !== T.foe || !r || (band.length * 5 < T.n * 2 && !(eb.sg && eb.sgBy === p && band.length)) || (!T.go && S.time - (P.lastMarch || 0) > Math.max(aiMarchTime(getE(P.lander), r, 300), aiSharp(p) ? AI_WALK_MAX : 0))) {
     if (r) recallRally(r.id);
     if (P.march === T.id) P.march = 0;
     P.stormOn = null;
