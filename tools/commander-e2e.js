@@ -1,8 +1,7 @@
-// Browser check for Commanders (js/sim.js "Commanders", js/fronts.js), on index.html loaded from file:// (no server), by
-// clicking as a person does: a front card's right-click menu assigns a commander (style, Hold a line, three clicks on the
-// map, Done); an Army Group's panel assigns another (Push, a click on an enemy Outpost); both work while the game runs;
-// the panel sets the style and the share and dismisses it; robots given an order pause it and Back to order brings them
-// back; then Harass (a click on a building of the colony), the card's count, and a request's Send. Screenshots go to outDir.
+// Browser check for Commanders (js/sim.js "Commanders", js/armies.js, js/fronts.js), on index.html loaded from file:// (no
+// server), by clicking as a person does: the robots of a front in no army get a commander (style, Defend a front, three clicks
+// on the map, Done); an army's card assigns another (Push at a target, a click on an enemy Outpost); both work while the game
+// runs; the panel sets the share and dismisses it; robots given an order pause it and Back to order brings them back; then Harass (a click on a building of the colony), the card's count, and a request's Send. Screenshots go to outDir.
 // Usage: node tools/commander-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -49,18 +48,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   });
   check('two fronts', setup.fronts.length === 2, setup);
   await page.evaluate(() => { UI.paused = false; }); // (a paused map takes no clicks)
-  // Hold, from the front's card.
+  // A line to defend, from the line of robots in no army on that front.
   const hf = await page.evaluate(() => FR.list.find((f) => f.ids.includes(E2E.h[0])).id);
-  await page.click(`#agcards .frcard[data-f="${hf}"]`, { button: 'right' });
-  await page.waitForSelector('#fr-cmd');
-  await page.screenshot({ path: `${out}/commander-1-front-menu.png` });
-  await page.click('#fr-cmd');
-  await page.waitForSelector('#cmd-hold');
+  await page.screenshot({ path: `${out}/commander-1-column.png` });
+  await page.click(`#agcards .ar-row[data-f="${hf}"] [data-a="lcmd"]`);
+  await page.waitForSelector('#cmd-front');
   await page.click('#cmd-st-0');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/commander-2-assign.png` });
-  check('the panel says what it takes', await page.evaluate(() => /takes12 robots on this frontIntoa new Army Group/.test(document.getElementById('sheet').textContent)), await page.evaluate(() => document.getElementById('sheet').textContent.slice(0, 500)));
-  await page.click('#cmd-hold');
+  check('the menu says whom it takes', await page.evaluate(() => /A commander for a new army\s*12 robots, .* front/.test(document.getElementById('cmdmenu').textContent)), await page.evaluate(() => document.getElementById('cmdmenu').textContent.slice(0, 500)));
+  await page.click('#cmd-front');
   // Three points across the way in, 7 tiles apart, the camera over them.
   const pts = await page.evaluate(() => {
     const { H, rv1 } = E2E, a = Math.atan2(rv1.y - H.y, rv1.x - H.x), c = [H.x + Math.cos(a) * 4, H.y + Math.sin(a) * 4];
@@ -72,13 +69,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.screenshot({ path: `${out}/commander-3-drawing.png` });
   await page.click('#banner-ok');
   await page.waitForTimeout(400);
-  const hold = await page.evaluate(() => { const g = agList(ME).find((q) => cmdOn(q)); return g && { ord: g.ord, n: agMembers(g).length, h: UI.sheetKind }; });
-  check('Hold: a commander on a new group of the front\'s 12, with the line and the style picked', !!hold && hold.n === 12 && hold.ord.goal === 'line' && hold.ord.pts.length === 3 && hold.ord.st === 0 && hold.h === 'agroup', hold);
-  // Push, from the group's own panel.
-  await page.evaluate(() => closeSheet());
-  await page.click('#agcards .agcard[data-g="1"]', { button: 'right' });
-  await page.waitForSelector('#cmd-assign');
-  await page.click('#cmd-assign');
+  const hold = await page.evaluate(() => { const g = agList(ME).find((q) => cmdOn(q)); return g && { ord: g.ord, n: agMembers(g).length, shut: document.getElementById('sheet').hidden }; });
+  check('Defend a front, three clicks: a commander on a new army of the front\'s 12, with the line and the style picked', !!hold && hold.n === 12 && hold.ord.goal === 'line' && hold.ord.pts.length === 3 && hold.ord.st === 0 && hold.shut, hold);
+  // Push, from the army's own card.
+  await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]');
   await page.waitForSelector('#cmd-push');
   await page.click('#cmd-st-1');
   await page.click('#cmd-push');
@@ -89,6 +83,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const push = await page.evaluate(() => { const g = agByN(1); return { ord: g.ord, say: agDoing(g), sh: [...document.querySelectorAll('#cmd-sh')].map((e) => e.textContent) }; });
   check('Push: the group has a commander after that Outpost', push.ord.k === 'cmd' && push.ord.goal === 'push' && push.ord.tb === await page.evaluate(() => E2E.E), push);
   check('shares: 50% for the first, half the rest for the second', push.ord.sh === 30 || push.ord.sh === 20, push);
+  await page.click('#agcards .agcard[data-g="1"]', { button: 'right' });
+  await page.waitForSelector('#cmd-sh-down');
   await page.click('#cmd-sh-down');
   check('a smaller share', (await page.evaluate(() => agByN(1).ord.sh)) === push.ord.sh - 10, null);
   await page.screenshot({ path: `${out}/commander-4-panel.png` });
@@ -111,7 +107,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.evaluate(() => { const b = getE(E2E.E); R.cam.z = 44; centerOn(b.x, b.y); FR.t = -1e9; refreshAgCards(); });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/commander-7-strike.png` });
-  check('the card says what it is doing', await page.evaluate(() => document.querySelector('#agcards .agcard[data-g="1"] .ag-doing').textContent === agDoing(agByN(1))), await page.evaluate(() => agDoing(agByN(1))));
+  check('the card says what it is doing', await page.evaluate(() => document.querySelector('#agcards .agcard[data-g="1"] .ag-doing').textContent === armySay(agByN(1), agStats(agByN(1)))), await page.evaluate(() => [agDoing(agByN(1)), document.querySelector('#agcards .agcard[data-g="1"]').textContent]));
   check('the Outpost is taken', await run(240, 'getE(E2E.E) && (getE(E2E.E).dead || getE(E2E.E).owner === ME)'), await page.evaluate(() => [agByN(1).ord, agDoing(agByN(1))]));
   // Hands on: an order of yours pauses it, Back to order brings them back, Dismiss leaves a group on Hold.
   await page.evaluate(() => { const g = agByN(1), u = agMembers(g)[0]; ORDERS.command(ME, [u.id], { i: Math.floor(u.x) + 1, j: Math.floor(u.y) }); });
@@ -147,7 +143,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.evaluate(() => { UI.paused = true; });
   const show = () => page.evaluate(() => { const g = agByN(1), q = (g.ord.pk || [])[0], us = q ? q.us.map((i) => S.bots.find((u) => u.id === i)).filter(Boolean) : agMembers(g); R.cam.z = 40; centerOn(us[0].x, us[0].y); FR.t = -1e9; refreshAgCards(); });
   await page.evaluate(() => closeSheet()); // (the wide panel covers the cards)
-  await run(150, "(agByN(1).ord.pk || []).some((p) => p.ph === 'hit') && (agByN(1).ord.bl || 0) > 0");
+  await run(300, "(agByN(1).ord.pk || []).some((p) => p.ph === 'hit') && (agByN(1).ord.bl || 0) > 0");
   await show(); await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/commander-10-raiding.png` });
   check('a mine is down, and the card counts it', await page.evaluate(() => agByN(1).ord.bl > 0 && /building/.test(document.querySelector('#agcards .cmd-tally').textContent)), await page.evaluate(() => [agByN(1).ord, agDoing(agByN(1))]));

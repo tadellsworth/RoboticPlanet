@@ -13034,7 +13034,7 @@ function drawAgPlans(ctx, ox, oy, z) {
   if (typeof UI === 'undefined' || R.clean || ((!S.agroups || !S.agroups.length) && !(UI.agPick && UI.agPick.cmd))) return;
   const show = new Map();
   if (UI.sheetKind === 'agroup') show.set(UI.sheetFor, null);
-  if (UI.agPick && UI.agPick.cmd) drawCmdPlan(ctx, agById(UI.agPick.g), UI.agPick, ox, oy, z, true); // (a commander's line being drawn)
+  if (UI.agPick && UI.agPick.cmd) drawCmdPick(ctx, UI.agPick, ox, oy, z); // (a commander's front or line being picked: js/armies.js)
   else if (UI.agPick && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
   if (UI.sel && UI.sel.length) for (const g of agList(ME)) { const ids = agMembers(g).map((u) => u.id); if (ids.length && ids.every((id) => UI.selSet && UI.selSet.has(id))) show.set(g.id, show.get(g.id) || null); }
   if (cmdViewOn()) for (const g of agList(ME)) if (!show.has(g.id)) show.set(g.id, null); // (the command view: every group's)

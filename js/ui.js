@@ -2822,13 +2822,13 @@ const SHEET_KEYS = {
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
-  'ag-resume': ['b', 'Back to order (Army Group)'],
-  'ag-order-hold': ['h', 'Hold (Army Group)'],
-  'ag-order-defend': ['g', 'Defend area (Army Group)'],
-  'ag-order-patrol': ['p', 'Patrol (Army Group)'],
-  'ag-order-attack': ['q', 'Attack (Army Group)'],
-  'ag-order-follow': ['f', 'Follow (Army Group)'],
-  'ag-order-raid': ['r', 'Raid (Army Group)'],
+  'ag-resume': ['b', 'Back to order (an army)'],
+  'ag-order-hold': ['h', 'Hold (an army)'],
+  'ag-order-defend': ['g', 'Defend area (an army)'],
+  'ag-order-patrol': ['p', 'Patrol (an army)'],
+  'ag-order-attack': ['q', 'Attack (an army)'],
+  'ag-order-follow': ['f', 'Follow (an army)'],
+  'ag-order-raid': ['r', 'Raid (an army)'],
   'ag-select': ['v', 'Select the group'],
   'ag-goto': ['c', 'Go to the group'],
   'sh-layroad': ['r', 'Lay road'],
@@ -3033,10 +3033,11 @@ const MAP_KEYS = [
   { keys: ['c'], group: 'army', label: 'Recall the selected warbots (none selected: all of them)', run: () => { if (warOn()) recallKey(); } },
   { keys: ['h', 'home'], group: 'camera', label: 'Go to your Command Base', run: () => { $('btn-home').click(); } },
   { keys: ['m'], group: 'camera', label: 'Toggle minimap', run: () => setMinimap(!MM.on) },
-  { keys: ['f'], group: 'selection', label: 'Select the army on the front in view (twice quickly: every warbot; with no fronts: every warbot; while following a unit: stop following)', run: () => {
+  { keys: ['f'], group: 'selection', label: 'Your next army: selected, the camera on it (again: the one after; with no armies, the robots on the front in view; while following a unit: stop following)', run: () => {
     if (FOLLOW.id) { followStop(); return; }
-    frontKeyF(); // (Fronts: js/fronts.js)
+    if (agMine().length && !UI.watch) armyKeyF(); else frontKeyF(); // (js/armies.js, js/fronts.js)
   } },
+  { keys: [';'], group: 'selection', label: 'Select the robots on the front in view, in an army or not (twice quickly: every warbot you have)', run: () => frontKeyF() }, // (F did this before the armies took it: js/fronts.js)
   { keys: ['i'], group: 'panels', label: 'Statistics: the Economy panel\'s History', run: () => { if (UI.sheetKind === 'econ' && UI.ecTab === 'hist') closeSheet(); else if ($('screen-stats').hidden) statsHere(); } },
   { keys: ['u'], group: 'camera', label: 'Toggle the Underground view: your tunnels lit, the surface faded', run: () => tunToggleView() },
   { keys: ['y'], group: 'panels', label: 'Toggle Economy: your goods, their chains and bottlenecks', run: () => {
@@ -3049,7 +3050,7 @@ const MAP_KEYS = [
   { keys: ['-', '_'], group: 'camera', label: 'Zoom out', run: () => zoomBy(0.8) },
   { keys: ['?'], group: 'panels', label: 'How to play', run: showHelp },
   { keys: [','], group: 'army', label: 'Pick idle warbots (again: the next group)', run: () => nextIdleArmy() },
-  { keys: ['tab'], group: 'army', label: 'Command view: your Army Groups from above (drag one to send it, tap it for its panel)', run: () => toggleCmdView() },
+  { keys: ['tab'], group: 'army', label: 'Command view: your armies from above (drag one to send it, tap it for its panel)', run: () => toggleCmdView() },
   { keys: ['.'], group: 'army', label: 'Ping under the pointer for your team (multiplayer; Alt+click too)', run: () => typeof coopPingHere === 'function' && !!coopPingHere(true) },
 ];
 const SHIFT_KEYS = {
@@ -3063,6 +3064,7 @@ const SHIFT_KEYS = {
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
+  z: { group: 'army', label: 'Give the selected army (or the selected robots) a commander, or a new goal: then 1–5 picks it', run: () => cmdMenuForSel(), when: () => warOn() && !UI.watch }, // (js/armies.js)
   h: { group: 'selection', label: 'Hold: the selected warbots stay where they stand and fire at anything in reach (any other order moves them on)', run: () => holdSelection() },
   x: { group: 'camera', label: 'Highlight a resource: step through Ore, Crystal, Stone, Fiber, Oil... on the map and minimap (Esc turns it off; FIND on the minimap for the list)', run: () => rhlCycle() }, // (js/reshl.js)
   j: { group: 'selection', label: 'Find your next Grader (even one resting in a building) and select it: right-click to move it or put it on a site', run: () => nextGrader() }, // (GRADER_HAND)
@@ -3143,9 +3145,9 @@ function renderKeys() {
       [['Shift + right-click'], 'Queue an order for the selected warbots: attack this, then that, then go there'],
       [['Ctrl/Cmd/Shift+1–9'], 'Save selected warbots or the open building'],
       [['1–9'], 'Recall a group or building; twice to center'],
-      [['F', '1–4'], 'Front 1–4: F, then its number, goes there and selects its army (Shift+1–4 adds it)'],
-      [['Alt/⌥+1–6'], 'Select Army Group 1–6; twice to go to it'],
-      [['Alt/⌥+Shift+1–6'], 'Open Army Group 1–6’s panel'],
+      [['F', '1–6'], 'Army 1–6: F, then its number, selects it and goes there (Shift+1–6 adds it to the selection)'],
+      [['Alt/⌥+1–6'], 'Select army 1–6; twice to go to it'],
+      [['Alt/⌥+Shift+1–6'], 'Open army 1–6’s panel'],
     ]),
     section('Game', [
       [['Space'], 'Pause or resume. Save from the pause menu.'],
@@ -3244,10 +3246,10 @@ function initKeyboard() {
       tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].click();
       return;
     }
-    // Fronts (js/fronts.js): F then 1–4 goes to front N and selects its army; with Shift, adds it to the selection.
-    if (digit && +digit[1] <= FRONT.max && !e.ctrlKey && !e.metaKey && !e.altKey && $('screen-pause').hidden && frontChordOpen()) {
+    // Armies (js/armies.js): F then 1–6 selects army N and goes there; with Shift, adds it to the selection.
+    if (digit && +digit[1] <= AGROUP.max && !e.ctrlKey && !e.metaKey && !e.altKey && $('screen-pause').hidden && armyChordOpen()) {
       e.preventDefault();
-      if (!e.repeat) frontGo(+digit[1], e.shiftKey);
+      if (!e.repeat) armyGo(+digit[1], e.shiftKey);
       return;
     }
     // Army Groups: Alt/Option + 1–6 selects group N (twice: goes to it); with Shift, its panel.
@@ -3368,6 +3370,7 @@ function selectBots(ids, add) {
   UI.sel = add ? [...new Set(UI.sel.concat(mine))] : mine;
   UI.undo = null; // (an order's Undo goes with the selection it was given to)
   refreshSelection();
+  if (UI.inGame && $('agcards')) refreshAgCards(); // (Add on the cards, New army: js/armies.js)
 }
 
 /** Is a finger, not a mouse, at work? The last pointer used on the map says; before any, the kind of screen. */
@@ -3384,7 +3387,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3736,6 +3739,7 @@ function onSelectBox(box, add, armed) {
  */
 function onMapCommand(i, j, wx, wy, done) {
   if (UI.inGame && R.mode === 'bore') { boreUndo(); return; } // (planning a Bore: right-click takes the last point back, js/tunnel.js)
+  if (UI.inGame && R.mode === 'agpick' && UI.agPick && UI.agPick.cmd) { cmdPickBack(); return; } // (picking a commander's goal: right-click takes the last point back, js/armies.js)
   if (UI.inGame && (R.mode === 'assault' || R.mode === 'deploy')) { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop or a station's spot: right-click cancels)
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
@@ -7829,6 +7833,7 @@ function onMapTap(i, j, wx, wy) {
 function onMapHover(i, j) {
   UI.hoverTile = inMap(i, j) ? tIdx(i, j) : -1;
   if (R.mode === 'bore') { boreHover(i, j); return; } // (js/tunnel.js)
+  if (R.mode === 'agpick') { cmdPickHover(i, j); return; } // (a commander's front or line under the mouse: js/armies.js)
   if (R.mode === 'road' && routeOn()) { routeHover(i, j); return; }
   if (R.mode === 'bpplace') { bpHover(i, j); return; }
   if (R.mode === 'aim' || R.mode === 'land' || R.mode === 'airdrop' || R.mode === 'strike' || R.mode === 'scorch' || R.mode === 'mastlink' || R.mode === 'mdaim' || R.mode === 'allyaim' || R.mode === 'focusaim') { R.aimHover = inMap(i, j) ? { i, j } : null; return; }
@@ -9391,7 +9396,7 @@ function sheetCols() {
  * over Build, "Make · Yours" over a factory of yours). Plain words for the interface (LORE.md's: Command, survey,
  * construction); none for a panel without a title.
  */
-const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
+const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
   move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
@@ -9407,7 +9412,7 @@ function sheetEyebrow(kind, id) {
     t = `Construction · sites ${siteCount(ME)}/${MAX_SITES}`;
   } else if (kind === 'agroup') {
     const gs = agMine(), k = gs.findIndex((g) => g.id === id);
-    if (k >= 0) t = `Army group · priority ${k + 1} of ${gs.length}`;
+    if (k >= 0) t = `Army · priority ${k + 1} of ${gs.length}`;
   } else if (kind === 'army' && UI.armyTab === 'air') t = SHEET_EYEBROW.air;
   if (!t) return;
   const e = document.createElement('span');
@@ -9944,7 +9949,7 @@ function openBuildingSheet(b) {
     if (def.gup && b.built) html += '<div class="section-label">Transmission</div><div id="sh-gup"></div>';
     if (def.mandate && b.built) html += '<div class="section-label">Command override</div><div id="sh-mnd"></div>';
     if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
-      <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an Army Group (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
+      <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an army (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
       ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
@@ -11638,7 +11643,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tcarmy">Fill with warbots</button><button class="btn" id="sh-tcwk">Take Workers aboard</button><button class="btn" id="sh-tcout" hidden>Let them out here</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
-      <p class="hint">It works on its own: your Army Groups take it for long marches, and Workers for far jobs (after the train), when riding is quicker (a group's panel can keep it walking). By hand, if you like: <b>Fill with warbots</b> takes them from its Barracks (out on the map, those near it), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. Your orders come first: <b>Home</b> or <b>Drive somewhere</b> takes it off a ride of its own, and whoever is aboard goes along. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
+      <p class="hint">It works on its own: your armies take it for long marches, and Workers for far jobs (after the train), when riding is quicker (an army's panel can keep it walking). By hand, if you like: <b>Fill with warbots</b> takes them from its Barracks (out on the map, those near it), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. Your orders come first: <b>Home</b> or <b>Drive somewhere</b> takes it off a ride of its own, and whoever is aboard goes along. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
@@ -12075,9 +12080,9 @@ function refreshArmyTab() {
     for (const [id, n] of atk) { const t = getE(id); h += `<div class="kv army-row"><span><b>${n}</b> attacking the ${BDEFS[t.type].name} ${where(t.x, t.y)}</span><span><button class="btn small ghost" data-act="showbld" data-id="${id}">Show</button><button class="btn small ghost" data-act="callback" data-id="${id}">Call back</button></span></div>`; }
   }
   const ags = agMine();
-  h += `<div class="section-label">Army Groups <span class="label-note">${ags.length} of ${AGROUP.max}</span></div>
-    <div class="army-cmds">${ags.length < AGROUP.max ? '<button class="btn" id="ar-agnew" data-act="agnew">New group</button>' : ''}${ags.map((g) => `<button class="btn small ghost ag-open" data-act="agopen" data-n="${g.n}"><span class="ag-badge" style="--agc:${agColor(g)}">${g.n}</span>${g.name}</button>`).join('')}</div>
-    <p class="hint">Standing armies with their own order (Hold, Defend area, Patrol, Attack, Follow) and size: new units from the Bot Foundry fill them, by priority; the rest stay in the Reserve${rallyPostOf(ME) ? ', at the rally point' : ''}. Select warbots, then <b>Army group</b> on the selection bar to make one of them.</p>`;
+  h += `<div class="section-label">Armies <span class="label-note">${ags.length} of ${AGROUP.max}</span></div>
+    <div class="army-cmds">${ags.length < AGROUP.max ? '<button class="btn" id="ar-agnew" data-act="agnew">New army</button>' : ''}${ags.map((g) => `<button class="btn small ghost ag-open" data-act="agopen" data-n="${g.n}"><span class="ag-badge" style="--agc:${agColor(g)}">${g.n}</span>${g.name}</button>`).join('')}</div>
+    <p class="hint">Each has a job of its own (a commander's goal, or an order you give it) and a size: new robots from the Bot Foundry fill them, by priority; the rest are in no army${rallyPostOf(ME) ? ' and wait at the rally point' : ''}. Their cards are at the top right: select robots, then <b>New army</b> there, or <b>Add</b> on a card. <kbd>F</kbd> steps through them.</p>`;
   h += `<div class="section-label">Every Outpost keeps</div><div class="seg" id="ar-keep">${[0, 1, 2, 5].map((v) => `<button data-act="keep" data-k="${v}" class="${v === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <p class="hint">Warbots each Outpost keeps at home, sent from your Command Base (and replaced if lost). Set one Outpost on its own in its panel.</p>`;
   $('ar-body').innerHTML = h;
@@ -13408,23 +13413,12 @@ function uiTick(dt) {
   if (S.winner >= 0 && !UI.overShown) showGameOver();
 }
 
-/* ------------------------------------------------------------------ Army Groups: the cards, the panel, the map picks */
-/*
- * The group cards (#agcards): a strip down the right edge, under the minimap (beside an open panel on a computer),
- * a card a group: its badge and name, how many against its target, their average health, Ammo and its order (on a
- * phone just the badge, the count, a health bar and an Ammo dot), then the Reserve (the army units in no group: at
- * the rally point or the Command Base). Each card is a <button>. Tap (click, Enter) selects the group; again (or
- * twice quickly) the camera goes to it. Right-click, a long press or Alt+Shift+its number opens its panel (openAgSheet).
- * Drag a card onto the map or the minimap: an Attack order to there. Alt+1–6 selects a group (twice: goes to it).
- */
-const AGK = { tapN: 0, tapAt: 0, press: null, noClick: 0 };
+/* ------------------------------------------------------------------ Army Groups: the panel, the map picks */
+/* (The cards at the top right, their commanders and the picks for a commander's goal: js/armies.js.) */
 
 function agMine() { return S && S.agroups ? agList(ME) : []; }
 function agByN(n) { return agMine().find((g) => g.n === n) || null; }
 function agColor(g) { return AGROUP.colors[(g.n - 1) % AGROUP.colors.length]; }
-/** The army units of yours in no group (the Reserve): all of them, garrisons too, but those posted at an Outpost. */
-function agReserve() { return S.bots.filter((u) => !u.dead && u.owner === ME && isArmy(u) && !u.grp && !postOf(u)); }
-
 /** Group g at a glance: { n, coming, hp (average health, %), empty, low } (out of Ammo, low on it). */
 function agStats(g) {
   const us = agMembers(g);
@@ -13439,117 +13433,6 @@ function agStats(g) {
 }
 function agAmmoText(s) { return s.empty ? `${s.empty} out of Ammo` : s.low ? `${s.low} low on Ammo` : 'Ammo OK'; }
 
-/** The strip of cards: made again when what it shows changes, placed under the minimap and clear of an open panel. */
-function refreshAgCards() {
-  let el = $('agcards');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'agcards'; el.className = 'agcards'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Army Groups');
-    document.body.appendChild(el);
-    initAgCards(el);
-  }
-  const gs = UI.inGame && S && warOn() && !UI.watch ? agMine() : [];
-  cmdAskTick(); // (requests that no longer stand: their messages go)
-  frontsTick(); // (Fronts, worked out every few seconds: js/fronts.js)
-  const fh = frontCardsHtml();
-  el.hidden = !gs.length && !fh;
-  const mc = $('mm-cmd');
-  const tv = UI.inGame && S && !!S.terr && !UI.watch; // (Territories: the command view shows them, groups or not)
-  if (mc) { mc.hidden = !gs.length && !fh && !tv; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
-  if (!gs.length && !fh && !tv && UI.cmdView) UI.cmdView = false;
-  if (!gs.length && !fh) { el.dataset.html = ''; return; }
-  const selAll = (ids) => ids.length && UI.selSet && ids.every((id) => UI.selSet.has(id));
-  let h = fh;
-  for (const g of gs) {
-    const s = agStats(g), ids = agMembers(g).map((u) => u.id), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad';
-    h += `<button class="agcard${selAll(ids) ? ' on' : ''}${g.paused ? ' paused' : ''}${cmdOn(g) ? ' cmdr' : ''}" data-g="${g.n}" style="--agc:${agColor(g)}" title="${g.name}: ${s.n} of ${g.size}${s.coming ? ` (${s.coming} coming)` : ''}, health ${s.hp}%, ${agAmmoText(s)}. ${agDoing(g)}. Tap to select, again to go to it; right-click or hold for its panel; drag onto the map to send it (Alt+${g.n})." aria-label="${g.name}, ${s.n} of ${g.size}, ${agDoing(g)}">` +
-      `<span class="ag-badge">${g.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${g.name}</b>${cmdOn(g) ? `<i class="fr-tag" title="Run by a commander (${CMD_STYLES[g.ord.st]}), who gets ${g.ord.sh}% of your new army robots">CMD</i>` : ''}<span class="ag-count">${cmdOn(g) ? s.n : `${s.n}/${g.size}`}</span></span>` +
-      `<span class="ag-doing">${agDoing(g).replace(/ \(point.*\)$/, '')}</span>` +
-      `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${agAmmoText(s)}</span></span></span></button>`;
-    if (cmdOn(g)) h += cmdCardExtra(g);
-  }
-  const rs = agReserve().length;
-  if (gs.length) h += `<button class="agcard reserve" data-g="0" title="The Reserve: your army units in no group (${rs}), at the rally point or the Command Base. New units come here when every group is full. Tap to select them, again to go to the rally point." aria-label="Reserve, ${rs}">` +
-    `<span class="ag-badge">R</span><span class="ag-main"><span class="ag-top"><b class="ag-name">Reserve</b><span class="ag-count">${rs}</span></span><span class="ag-doing">${rallyPostOf(ME) ? 'At the rally point' : 'At the Command Base'}</span></span></button>`;
-  if (el.dataset.html !== h) { el.dataset.html = h; el.innerHTML = h; }
-  // Under the minimap (or the top bar), down the right; beside an open panel that covers that edge; above a bottom panel.
-  const mm = $('minimap'), sh = $('sheet');
-  const mr = mm && !mm.hidden ? mm.getBoundingClientRect() : null, sr = sh && !sh.hidden ? sh.getBoundingClientRect() : null;
-  const top = $('topbar').getBoundingClientRect().bottom + 8;
-  const tab = mr && $('mm-hide') ? $('mm-hide').getBoundingClientRect() : null; // (on a touch screen its hide tab hangs under it)
-  let t = mr && mr.height ? Math.max(mr.bottom, tab && tab.height ? tab.bottom : 0) + 10 : top, right = mr && mr.width ? window.innerWidth - mr.right : 12, bottom = window.innerHeight - 8;
-  if (sr && sr.width) {
-    if (sr.left > window.innerWidth * 0.35 && sr.top < window.innerHeight * 0.5) { right = window.innerWidth - sr.left + 10; t = top; }
-    else bottom = Math.min(bottom, sr.top - 8);
-  }
-  const bb = $('bottombar'), br = bb && bb.getClientRects().length ? bb.getBoundingClientRect() : null;
-  if (br && br.right > window.innerWidth - right - 200 && br.top > t) bottom = Math.min(bottom, br.top - 8);
-  // An upright phone in the Command Deck look: a row of small cards (badge and count) across the top left, under the
-  // goal card and beside the minimap; out of sight while a panel reaches up over it.
-  const row = document.body.classList.contains('deck') && matchMedia('(max-width: 699px) and (min-height: 520px)').matches;
-  el.classList.toggle('row', row);
-  if (row) {
-    const rt = Math.round(top - 2), rr = mr && mr.width && mr.bottom > rt ? Math.round(window.innerWidth - mr.left + 6) : 6;
-    el.style.top = rt + 'px'; el.style.right = rr + 'px'; el.style.maxHeight = '';
-    el.style.visibility = sr && sr.width && sr.top < rt + 52 ? 'hidden' : '';
-    return;
-  }
-  el.style.visibility = '';
-  el.style.top = Math.round(t) + 'px';
-  el.style.right = Math.round(right) + 'px';
-  el.style.maxHeight = Math.max(52, Math.round(bottom - t)) + 'px';
-}
-
-/** The strip's pointer and key handling (made once). */
-function initAgCards(el) {
-  const cardAt = (e) => e.target && e.target.closest && e.target.closest('.agcard');
-  el.addEventListener('click', (e) => {
-    if (e.target.closest && e.target.closest('.cmd-ask')) { cmdAskTap(e); return; } // (a commander's request: Send, Ignore)
-    const c = cardAt(e); if (!c) return;
-    if (AGK.noClick > performance.now()) return;
-    if (c.dataset.f !== undefined) { frontCardTap(+c.dataset.f); return; } // (a front's card: js/fronts.js)
-    agCardTap(+c.dataset.g);
-  });
-  el.addEventListener('contextmenu', (e) => {
-    const c = cardAt(e); if (!c) return; e.preventDefault();
-    if (c.dataset.f !== undefined) { if (+c.dataset.f) { sfx('click'); frontMenu(+c.dataset.f, c.getBoundingClientRect().left, e.clientY); } return; }
-    agCardPanel(+c.dataset.g);
-  });
-  el.addEventListener('pointerdown', (e) => {
-    const c = cardAt(e); if (!c || c.dataset.f !== undefined || (e.button !== undefined && e.button > 0)) return;
-    const n = +c.dataset.g;
-    AGK.press = { n, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, long: false, ghost: null, c };
-    AGK.press.timer = setTimeout(() => { const p = AGK.press; if (p && !p.drag) { p.long = true; AGK.noClick = performance.now() + 600; haptic('order'); agCardPanel(p.n); } }, 550);
-  });
-  el.addEventListener('pointermove', (e) => {
-    const p = AGK.press; if (!p || p.id !== e.pointerId || p.n === 0) return;
-    if (!p.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12 && !p.long) {
-      p.drag = true; clearTimeout(p.timer);
-      try { p.c.setPointerCapture(e.pointerId); } catch (err) { /* (it's gone) */ }
-      const g = agByN(p.n);
-      p.ghost = document.createElement('div'); p.ghost.className = 'ag-ghost'; p.ghost.style.setProperty('--agc', g ? agColor(g) : '#fff');
-      p.ghost.textContent = g ? `${g.n} ${g.name}: drop to attack there` : '';
-      document.body.appendChild(p.ghost);
-    }
-    if (p.drag && p.ghost) { p.ghost.style.left = e.clientX + 'px'; p.ghost.style.top = e.clientY + 'px'; }
-  });
-  const end = (e) => {
-    const p = AGK.press; if (!p || p.id !== e.pointerId) return;
-    clearTimeout(p.timer); AGK.press = null;
-    if (!p.drag) return;
-    AGK.noClick = performance.now() + 400;
-    if (p.ghost) p.ghost.remove();
-    if (e.type === 'pointercancel') return;
-    const at = document.elementFromPoint(e.clientX, e.clientY), g = agByN(p.n);
-    if (!g || !at) return;
-    let w = null;
-    if (at.id === 'mm-canvas') { const r = at.getBoundingClientRect(); w = { x: ((e.clientX - r.left) / r.width) * S.W, y: ((e.clientY - r.top) / r.height) * S.H }; }
-    else if (at.id === 'game') w = screenToWorld(e.clientX, e.clientY);
-    if (w) agSendTo(g, Math.floor(w.x), Math.floor(w.y));
-  };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-}
-
 /**
  * The command view (Tab, or the minimap's Command button): the camera pulls out to the whole map and each group shows as
  * a banner (drawCommandView); again (or Esc) and the camera goes back. Zoomed far out the banners show anyway.
@@ -13557,14 +13440,14 @@ function initAgCards(el) {
 function toggleCmdView(on) {
   const want = on === undefined ? !UI.cmdView : !!on;
   if (want === !!UI.cmdView) return;
-  if (want && !agMine().length && !frontsOn() && !S.terr) { sfx('error'); toast('No Army Groups or fronts yet: send warbots out (a front appears where they fight), or select some and press Army group on the selection bar.', 'info'); return; }
+  if (want && !agMine().length && !frontsOn() && !S.terr) { sfx('error'); toast('No armies or fronts yet: send warbots out (a front appears where they fight), or select some and press New army at the top right.', 'info'); return; }
   sfx('click');
   UI.cmdView = want;
   if (want) {
     UI.cmdPrev = { x: R.cam.x, y: R.cam.y, z: R.cam.z };
     R.cam.z = minZoom();
     centerOn(S.W / 2, S.H / 2);
-    toast(onTouch() ? 'Command view: drag a group\'s banner onto the map to send it there, tap it for its panel.' : 'Command view: drag a group\'s banner onto the map to send it there, click it for its panel. Tab or Esc to go back.', 'info');
+    toast(onTouch() ? 'Command view: drag an army\'s banner onto the map to send it there, tap it for its panel.' : 'Command view: drag an army\'s banner onto the map to send it there, click it for its panel. Click a front\'s name to rename it. Tab or Esc to go back.', 'info');
   } else if (UI.cmdPrev) {
     R.cam.z = clamp(UI.cmdPrev.z, minZoom(), maxZoom());
     centerOn(UI.cmdPrev.x, UI.cmdPrev.y);
@@ -13578,6 +13461,8 @@ function toggleCmdView(on) {
 function cmdGrab(x, y) {
   if (typeof cmdViewOn !== 'function' || !cmdViewOn() || R.mode !== 'normal' || !UI.cmdIcons) return null;
   const slack = onTouch() ? 8 : 2;
+  const tag = frontTagAt(x, y);
+  if (tag && !onTouch()) { const t = () => {}; t.tap = () => { sfx('click'); frontMenu(tag, x + 8, y + 8); }; t.end = () => {}; return t; } // (a place's name: its menu)
   let hit = null;
   for (const ic of UI.cmdIcons) if (x >= ic.x - slack && x <= ic.x + ic.w + slack && y >= ic.y - slack && y <= ic.y + ic.h + slack) hit = ic;
   if (!hit) return null;
@@ -13594,45 +13479,25 @@ function cmdGrab(x, y) {
   return f;
 }
 
-/** A card tapped: its group selected, or (already selected, or a quick second tap) the camera to it. 0: the Reserve. */
-function agCardTap(n) {
-  const g = n ? agByN(n) : null;
-  if (n && !g) return;
-  const us = g ? agMembers(g) : agReserve(), ids = selectable(ME, us.map((u) => u.id)).map((u) => u.id);
-  const now = performance.now(), twice = AGK.tapN === n && now - AGK.tapAt < 450;
-  const same = ids.length && UI.sel.length === ids.length && ids.every((id) => UI.selSet && UI.selSet.has(id));
-  AGK.tapN = n; AGK.tapAt = now;
-  sfx('click');
-  if (same || twice || !ids.length) {
-    agCenter(g);
-    if (!ids.length) toast(g ? `The ${g.name} has no units yet: new ones from your Bot Foundry fill it (up to ${g.size}).` : 'No army units in the Reserve.', 'info');
-    return;
-  }
-  selectBots(ids, false);
-  if (g && g.paused) toast(`The ${g.name} is paused under your orders: open its panel (right-click or hold) for Back to order.`, 'info');
-}
-
-/** The camera to group g (null: the Reserve): the middle of its units out in the open, else its flag (the rally point or Base). */
+/** The camera to group g: the middle of its units out in the open, else its flag. */
 function agCenter(g) {
-  const us = g ? agMembers(g) : agReserve();
+  const us = agMembers(g);
   let x = 0, y = 0, k = 0;
   for (const u of us) if (!u.inside) { x += u.x; y += u.y; k++; }
   if (k) centerOn(x / k, y / k);
-  else if (g) { const r = rallyById(g.flag); if (r) centerOn(r.x, r.y); }
-  else { const b = rallyPostOf(ME) || getE(S.players[ME].lander); if (b) centerOn(b.x + 0.5, b.y + 0.5); }
+  else { const r = rallyById(g.flag); if (r) centerOn(r.x, r.y); }
 }
 
-/** A card's panel: the group's, or for the Reserve the Army panel. */
+/** A card's panel. */
 function agCardPanel(n) {
   sfx('click');
-  if (!n) { setMode('normal'); openArmySheet('army'); return; }
   const g = agByN(n); if (g) openAgSheet(g);
 }
 
 /** Alt+1–6: group n selected (twice: the camera to it); with Shift, its panel. */
 function agKey(n, panel) {
   const g = agByN(n);
-  if (!g) { toast(agMine().length ? `No group ${n}: your groups are ${agMine().map((q) => q.n).join(', ')}.` : 'No Army Groups yet: select warbots, then Army group on the selection bar (or New group in the Army panel).', 'info'); return; }
+  if (!g) { toast(agMine().length ? `No army ${n}: yours are ${armyList().map((q) => q.n).join(', ')}.` : 'No armies yet: select some robots, then New army at the top right.', 'info'); return; }
   if (panel) agCardPanel(n); else agCardTap(n);
 }
 
@@ -13657,15 +13522,17 @@ function agSendTo(g, i, j) {
   });
 }
 
-/** New group: of the selection's army units (or none, at the Command Base). Its panel opens. */
+/** A new army: of robots `ids` (or none: new ones from the Bot Foundry fill it). It is what is selected then, and its card lights up. */
 function agNewGroup(ids) {
   act('agNew', [ids || []], (r) => {
-    if (typeof r !== 'number') { sfx('error'); toast(r || 'No new group.', 'warn'); return; }
+    if (typeof r !== 'number') { sfx('error'); toast(r || 'No new army.', 'warn'); return; }
     sfx('order');
-    const g = agById(r);
-    toast(`New group: the ${g.name}${(ids || []).length ? '' : `, empty: new units from your Bot Foundry fill it (up to ${g.size})`}. Pick its order in its panel.`, 'good');
+    const g = agById(r), n = agMembers(g).length;
+    toast(n ? `${robotsWord(n)} are the ${g.name} now. Give it a commander on its card, or right-click the map to lead it yourself.`.replace('1 robot are', '1 robot is') : `A new army, the ${g.name}, with nobody in it yet: it waits for ${g.size} new robots from your Bot Foundry. Or select some and press Add on its card.`, 'good');
+    if (UI.sheetKind === 'agsel') closeSheet();
+    AGK.at = g.n; armyFlash(g.n);
+    selectBots(agMembers(g).map((u) => u.id), false); if (UI.sel.length) frontMark();
     refreshAgCards();
-    openAgSheet(g);
   });
 }
 
@@ -13674,16 +13541,16 @@ function openAgSelSheet() {
   const ids = agOrderable(ME, UI.sel).map((u) => u.id); // (army units, and Gunships: they keep over the group's flag)
   if (!ids.length) { sfx('error'); toast('Select warbots (or other army units, or Gunships) first.', 'info'); return; }
   const gs = agMine(), inG = ids.filter((id) => getE(id).grp).length;
-  let h = `<div class="sheet-title"><div><h3>Army group</h3></div></div><p class="desc">${ids.length} unit${ids.length > 1 ? 's' : ''} selected${inG ? `, ${inG} in a group` : ''}. A unit is in one group at a time.</p><div class="ag-list">`;
-  for (const g of gs) { const s = agStats(g); h += `<button class="btn ag-pickg" id="ag-add-${g.n}" data-g="${g.n}" style="--agc:${agColor(g)}"><span class="ag-badge">${g.n}</span>Add to the ${g.name} <span class="label-note">${s.n}/${g.size}</span></button>`; }
-  h += `</div><div class="army-cmds">${gs.length < AGROUP.max ? '<button class="btn primary" id="ag-new-sel">New group from these</button>' : `<span class="hint">${AGROUP.max} groups is the most: disband one for a new one.</span>`}${inG ? '<button class="btn ghost" id="ag-leave">Take them out of their groups</button>' : ''}</div>`;
+  let h = `<div class="sheet-title"><div><h3>Put them in an army</h3></div></div><p class="desc">${robotsWord(ids.length)} selected${inG ? `, ${inG} in an army` : ''}. A robot is in one army at a time.</p><div class="ag-list">`;
+  for (const g of gs) { const s = agStats(g); h += `<button class="btn ag-pickg" id="ag-add-${g.n}" data-g="${g.n}" style="--agc:${agColor(g)}"><span class="ag-badge">${g.n}</span>Add to the ${g.name} <span class="label-note">${robotsWord(s.n)}</span></button>`; }
+  h += `</div><div class="army-cmds">${gs.length < AGROUP.max ? '<button class="btn primary" id="ag-new-sel">New army of these</button>' : `<span class="hint">${AGROUP.max} armies is the most: disband one for a new one.</span>`}${inG ? '<button class="btn ghost" id="ag-leave">Take them out of their armies</button>' : ''}</div>`;
   openSheet('agsel', 0, h);
   for (const b of document.querySelectorAll('.ag-pickg')) b.onclick = () => {
     const g = agByN(+b.dataset.g); if (!g) return;
-    act('agAdd', [g.id, ids], (n) => { sfx('order'); toast(`${n} added to the ${g.name}${g.paused ? ' (paused: Back to order in its panel)' : ''}.`, 'info'); closeSheet(); refreshAgCards(); });
+    closeSheet(); armyAdd(g, ids);
   };
   if ($('ag-new-sel')) $('ag-new-sel').onclick = () => agNewGroup(ids);
-  if ($('ag-leave')) $('ag-leave').onclick = () => act('agLeave', [ids], (n) => { sfx('click'); toast(`${n} back in the Reserve.`, 'info'); closeSheet(); refreshAgCards(); });
+  if ($('ag-leave')) $('ag-leave').onclick = () => act('agLeave', [ids], (n) => { sfx('click'); toast(`${robotsWord(n)} out of their armies.`, 'info'); closeSheet(); refreshAgCards(); });
 }
 
 const AG_STANCE_NAMES = { agg: 'Aggressive', def: 'Defensive', hold: 'Hold fire' };
@@ -13704,8 +13571,8 @@ function openAgSheet(g) {
   openSheet('agroup', g.id, `<div class="sheet-title"><div><h3 class="ag-h"><span class="ag-badge" style="--agc:${agColor(g)}">${g.n}</span><span id="ag-title"></span></h3><p class="sub" id="ag-doing"></p></div></div>
     <div id="ag-dyn"></div>
     <div id="ag-cmd"></div>
-    <div class="ag-rename"><input id="ag-name-in" type="text" maxlength="${AGROUP.nameMax}" aria-label="Group name" autocomplete="off" spellcheck="false"><button class="btn" id="ag-name">Rename</button></div>
-    <div class="section-label">Target size and priority <span class="label-note">new units fill the groups in priority order</span></div>
+    <div class="ag-rename"><input id="ag-name-in" type="text" maxlength="${AGROUP.nameMax}" aria-label="The army's name" autocomplete="off" spellcheck="false"><button class="btn" id="ag-name">Rename</button></div>
+    <div class="section-label">Target size and priority <span class="label-note">new robots fill the armies in priority order</span></div>
     <div class="ag-row"><button class="btn" id="ag-size-down" aria-label="Smaller">−</button><b class="ag-n" id="ag-size"></b><button class="btn" id="ag-size-up" aria-label="Bigger">+</button></div>
     <div class="ag-row"><span id="ag-prio" class="ag-prio"></span><span class="ag-sep"></span><button class="btn" id="ag-up" aria-label="Higher priority">▲ Up</button><button class="btn" id="ag-down" aria-label="Lower priority">▼ Down</button></div>
     <div class="ag-row" id="ag-reinfs"><span class="label-note">Reinforce:</span><button class="btn small" id="ag-reinf-1" data-v="1">On</button><button class="btn small" id="ag-reinf-0" data-v="0">Off</button></div>
@@ -13733,7 +13600,7 @@ function openAgSheet(g) {
   $('ag-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, -1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-down').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, 1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers and trains with a Troop Car on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
-  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new Gunships${S.space ? '' : ' (on a space map)'} and new warbots before your other groups.` : `The ${q.name} no longer asks for reinforcements first.`, 'info'); refreshAgSheet(); }); };
+  for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new Gunships${S.space ? '' : ' (on a space map)'} and new warbots before your other armies.` : `The ${q.name} no longer asks for reinforcements first.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-orders').children) b.onclick = () => agOrderButton(G(), b.dataset.k);
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.onclick = () => {
     const q = G(); if (!q) return;
@@ -13759,7 +13626,7 @@ function openAgSheet(g) {
   $('ag-disband').onclick = () => {
     const q = G(); if (!q) return;
     if (!(UI.agDisbandArm && performance.now() - UI.agDisbandArm < 3000)) { sfx('click'); UI.agDisbandArm = performance.now(); refreshAgSheet(); return; }
-    act('agDisband', [q.id], () => { sfx('click'); toast(`The ${q.name} is disbanded: its units go back to the Reserve.`, 'info'); closeSheet(); refreshAgCards(); });
+    act('agDisband', [q.id], () => { sfx('click'); toast(`The ${q.name} is disbanded: its robots are in no army now.`, 'info'); closeSheet(); refreshAgCards(); });
   };
   refreshAgSheet();
 }
@@ -13780,7 +13647,7 @@ function refreshAgSheet() {
   $('ag-size-down').disabled = g.size <= 1;
   $('ag-size-up').disabled = g.size >= AGROUP.maxSize;
   const home = hb ? `${hb === L ? 'the Command Base' : `the ${BDEFS[hb.type].name}`}${L && hb !== L ? ` ${dirText(L, hb)} of the Command Base` : ''}` : g.home.x !== undefined ? `a spot${L ? ` ${dirText(L, { x: g.home.x, y: g.home.y })} of the Command Base` : ''}` : '';
-  const dyn = `<div class="kv"><span>Units</span><span><b>${s.n}</b> of ${g.size}${s.coming ? ` (${s.coming} on the way from the Reserve)` : ''}</span></div>` +
+  const dyn = `<div class="kv"><span>Robots</span><span><b>${s.n}</b> of ${g.size}${s.coming ? ` (${s.coming} on the way)` : ''}</span></div>` +
     `<div class="kv"><span>Health</span><span>${s.n ? `${s.hp}% on average` : '—'}</span></div>` +
     `<div class="kv"><span>Ammo</span><span class="${s.empty ? 'err' : ''}">${s.n ? agAmmoText(s) : '—'}</span></div>` +
     `<div class="kv"><span>Home</span><span>${home}</span></div>`;
@@ -13797,7 +13664,7 @@ function refreshAgSheet() {
   for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.walk ? 0 : 1));
   { const riding = agMembers(g).filter((u) => u.ferryWait && u.ferryWait.car).length, nc = S.bots.filter((u) => !u.dead && u.owner === g.owner && BOTS[u.type].troop).length;
     set('ag-ride-how', g.walk ? 'Off: it always walks, however far.' : riding ? `On: ${riding} of it riding Troop Carriers now.` : nc ? `On: on a long march (${TROOP.min} tiles or more) free Troop Carriers from your nearest Barracks drive it there when that is clearly quicker, and let it out short of any danger.` : 'On, but you have no Troop Carriers: order them in a Barracks\' vehicle bay.'); }
-  set('ag-reinf-how', g.reinf ? `On: new Gunships from your Launch Pads join this group while it is under its size (not your Flagship's wing), and new warbots fill it before your other groups.` : 'Off: new warbots fill your groups in priority order; new Gunships stay on their pad (or join your Flagship\'s wing).');
+  set('ag-reinf-how', g.reinf ? `On: new Gunships from your Launch Pads join this army while it is under its size (not your Flagship's wing), and new warbots fill it before your other armies.` : 'Off: new warbots fill your armies in priority order; new Gunships stay on their pad (or join your Flagship\'s wing).');
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.rel);
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === B.st);
   const noRep = !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].repair);
@@ -13810,7 +13677,7 @@ function refreshAgSheet() {
   let opt = '';
   if (UI.agOpt === 'follow') {
     const others = mine.filter((q) => q !== g);
-    opt = others.length ? `<div class="ag-list"><span class="label-note">Follow which group?</span>${others.map((q) => `<button class="btn ag-fol" id="ag-follow-${q.n}" data-g="${q.n}" style="--agc:${agColor(q)}"><span class="ag-badge">${q.n}</span>The ${q.name}</button>`).join('')}</div>` : '<p class="hint">Follow needs another group to follow: make one first.</p>';
+    opt = others.length ? `<div class="ag-list"><span class="label-note">Follow which army?</span>${others.map((q) => `<button class="btn ag-fol" id="ag-follow-${q.n}" data-g="${q.n}" style="--agc:${agColor(q)}"><span class="ag-badge">${q.n}</span>The ${q.name}</button>`).join('')}</div>` : '<p class="hint">Follow needs another army to follow: make one first.</p>';
   }
   const o = $('ag-opt');
   if (o.dataset.html !== opt) {
@@ -13822,8 +13689,8 @@ function refreshAgSheet() {
     defend: `Defend area: they take on any enemy robot inside a ${g.ord.r || UI.agRad}-tile circle (round home, or a spot you tap), then come back to its middle.`,
     patrol: 'Patrol: they walk a loop of 2 or 3 points you tap, fighting what they meet, pausing a few seconds at each.',
     attack: 'Attack: they fight their way along up to 5 waypoints you tap, clearing each before the next, and hold the last.',
-    follow: 'Follow: they shadow another of your groups, a couple of tiles behind it.',
-    cmd: 'Under a commander. Any of these orders dismisses it and gives the group that order instead.',
+    follow: 'Follow: they shadow another of your armies, a couple of tiles behind it.',
+    cmd: 'Under a commander. Any of these orders dismisses it and gives the army that order instead.',
     raid: `Raid: they go for the enemy's economy in a ${g.ord.r || UI.agRad}-tile circle you tap (Haulers, trucks, mines, factories, Depots, roads; never defences), round the guns both ways, and pull out when it turns costly. ${(g.ord.rep ?? 1) ? 'Then they mend and go again.' : 'Then they hold at home.'}`,
   }[g.ord.k] || '';
   set('ag-how', how + (g.paused ? ' Paused: some were given orders of yours. Back to order puts them all back on it.' : '') + (r && !s.n ? ' No units yet: new ones from the Bot Foundry fill it.' : ''));
@@ -13892,7 +13759,7 @@ function agPickTap(i, j, wx, wy) {
 
 /** Done (or the banner's main button): the order sent with the points picked. */
 function agPickDone() {
-  if (UI.agPick && UI.agPick.cmd) { if (UI.agPick.pts.length >= (UI.agPick.cmd === 'terr' ? 1 : 2)) cmdPickSend(UI.agPick.pts, 0); return; }
+  if (UI.agPick && UI.agPick.cmd) { cmdPickDone(); return; } // (js/armies.js)
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
   if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [], P.r], (why) => (why ? agPickBanner(`<span class="err">${why}</span>`) : agPickEnd(`The ${g.name} defends the area round its home.`))); return; }

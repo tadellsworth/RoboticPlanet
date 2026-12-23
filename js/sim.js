@@ -15919,7 +15919,7 @@ function cmdAskWords(g) {
   const L = cmdLend(g, q.n, q.k), from = new Map();
   if (!L.length) return { say, ask: q.k === 'gun' ? 'It needs Railgunners for them, and none can be spared: make some at your Bot Foundry. Bombs on the guns would help too.' : `None can be spared: make ${q.n} more at your Bot Foundry.`, send: 0 };
   for (const e of L) from.set(e.g, (from.get(e.g) || 0) + 1);
-  const src = [...from].map(([id, n]) => `${from.size > 1 ? n + ' ' : ''}from the ${id ? agById(id).name : 'Reserve'}`), types = new Set(L.map((e) => e.u.type)), one = types.size === 1 ? BOTS[L[0].u.type] : null;
+  const src = [...from].map(([id, n]) => `${from.size > 1 ? n + ' ' : ''}from ${id ? `the ${agById(id).name}` : 'those in no army'}`), types = new Set(L.map((e) => e.u.type)), one = types.size === 1 ? BOTS[L[0].u.type] : null;
   const what = one ? (L.length === 1 ? one.name : one.plural) : 'robots';
   return { say, ask: L.length < q.n ? `It wants ${q.n} more; ${L.length} can be spared, ${from.size > 1 || L.length === 1 ? src.join(' and ') : `all ${src[0]}`}. Send ${L.length === 1 ? 'it' : 'them'}?` : `Send ${L.length} ${what}${from.size > 1 ? ':' : ''} ${src.join(' and ')}?`, send: L.length };
 }
@@ -16692,7 +16692,7 @@ function orderCarrierArmy(owner, c) {
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';
   const { us, grp } = carrierArmy(c);
-  if (!us.length) return grp ? `The warbots in its Barracks are all in Army Groups, which have their own orders. To take them anyway, select them and right-click the Troop Carrier.`
+  if (!us.length) return grp ? `The warbots in its Barracks are all in armies, which have their own orders. To take them anyway, select them and right-click the Troop Carrier.`
     : `No warbots to take aboard: there are none free in its Barracks, or within ${TROOP.reach} tiles of it.`;
   return orderBoardCarrier(owner, us.slice(0, room).map((u) => u.id), c);
 }
@@ -24485,7 +24485,7 @@ function launchFromYard(b, kind) {
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner], r: 1.8 });
   if (BOTS[kind].airship) postMsg(b.owner, shipLine(u) ? 'An Airship rolled out of the hangar: it flies to its line.' : 'An Airship rolled out of the hangar. Link two Mooring Masts (a Mast\'s panel: Link) and it flies to the line.', b.x, b.y, 'good');
   else if (BOTS[kind].magpod) postMsg(b.owner, 'A Maglev Pod is on the line.', b.x, b.y, 'good');
-  else if (BOTS[kind].troop) postMsg(b.owner, 'A Troop Carrier is parked in the Barracks\' bay: your Army Groups take it on long marches.', b.x, b.y, 'good');
+  else if (BOTS[kind].troop) postMsg(b.owner, 'A Troop Carrier is parked in the Barracks\' bay: your armies take it on long marches.', b.x, b.y, 'good');
   else if (BOTS[kind].craft) postMsg(b.owner, joined ? `A ${BOTS[kind].name} lifted off the Launch Pad: it ${joined}.` : `A ${BOTS[kind].name} stands ready on the Launch Pad.`, b.x, b.y, 'good');
   else postMsg(b.owner, BOTS[kind].sea ? `A ${BOTS[kind].name} was launched at the Port.` : BOTS[kind].air ? `A ${BOTS[kind].name} rolled out of the hangar.` : `A ${BOTS[kind].name} rolled out of the rail yard.`, b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');

@@ -96,7 +96,7 @@ const controls = [
   ['hill', 2, ['Outpost (B 4 O)', 'Bunker (U)'], [".bcard[data-t='outpost']", ".bcard[data-t='bunker']"]],
   ['hill', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold', '#win-card']],
   ['masts', 1, ['Take it'], ['#sh-terr-send', '#win-card']],
-  ['masts', 2, ['Assign a commander', 'Take and keep territory', 'Done'], ['#cmd-assign', '#cmd-terr', '#cmd-new-terr', '#banner-ok']],
+  ['masts', 2, ['Assign a commander', 'Take and keep territory', 'Done'], ['#cmd-terr', '#banner-ok']],
   ['standing', 3, ['Raid (R)'], []],
   ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
   ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
@@ -115,9 +115,9 @@ const controls = [
   ['deepground', 3, ['Seed Mast (G)', 'Crystal Tap'], [".bcard[data-t='seedmast']", ".bcard[data-t='tap']"]],
   ['deepground', 4, ['Thermal Plant (T)'], [".bcard[data-t='thermal']"]],
   ['standing', 4, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
-  ['standing', 5, ['F', 'front card'], []],
-  ['standing', 6, ['Assign a commander', 'Hold a line', 'Done'], ['#cmd-assign', '#cmd-hold']],
-  ['standing', 7, ['New harass', 'Send'], ['#cmd-new-harass', '#cmd-harass']],
+  ['standing', 5, [';'], []],
+  ['standing', 6, ['Assign a commander', 'Defend a front', 'Done'], ['#cmd-front', '#banner-ok']],
+  ['standing', 7, ['Harass', 'Send'], ['#cmd-harass']],
   ['standing', 9, ['Build (B)', 'Defend (4)', 'Refit Works (E)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='works']"]],
   ['standing', 10, ['Refit Works', 'Refit', 'Warbots → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
   ['spacefall', 1, ['Move (3)', 'Launch Pad (L)', 'Lay road (R)'], [".bcard[data-t='launchpad']", '#sh-layroad']],
@@ -133,7 +133,7 @@ const controls = [
   ['voidfleet', 3, ['Attack: tap a target'], ['#cap-atk']],
   ['voidfleet', 4, [], ['#cap-atk']],
 ];
-const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/territories-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
+const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {
@@ -156,7 +156,7 @@ for (const [id, number, labels, selectors] of controls) {
   for (const selector of selectors) {
     assert.ok(actual.includes(selector), `${id} goal ${number} highlights ${selector}`);
     const targetId = selector.match(/^#([\w-]+)/)?.[1];
-    if (targetId) assert.ok(uiSource.includes(`id="${targetId}"`), `missing UI element ${targetId}`);
+    if (targetId) assert.ok(uiSource.includes(`id="${targetId}"`) || uiSource.includes(`id: '${targetId}'`), `missing UI element ${targetId}`); // (the commander's goals: a table, js/armies.js CMD_MENU)
   }
 }
 

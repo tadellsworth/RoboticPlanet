@@ -243,7 +243,7 @@ function help() {
     deserializeGame(S0); for (const u of S.bots) if (u.owner === 0 && isArmy(u) && u.grp !== id) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); sec(2); o.nobody = cmdAskWords(G()); o.none = ord('cmdSend', id, G().ord.rq.id);
     return o;`);
   check('short of robots, it asks after a while, not at once', !r.early && r.asks && r.one === 1, r);
-  check('it says what is wrong, how many and where from', /outnumbered 9 to 6|6 robots against 9/.test(r.w.say) && /Send \d+ .*from the Reserve/.test(r.w.ask) && r.w.send > 0, r.w);
+  check('it says what is wrong, how many and where from', /outnumbered 9 to 6|6 robots against 9/.test(r.w.say) && /Send \d+ .*from those in no army/.test(r.w.ask) && r.w.send > 0, r.w);
   check('spared: the Reserve first (all but the one the Base keeps), then half a quiet group; no garrison, no damaged robot, no fighting group, no other commander\'s', r.lend.res === 4 && r.lend.quiet === 3 && r.lend.first && !r.lend.no, r.lend);
   check('an old or wrong request, or another colony\'s hand, does nothing', r.wrong.every((x) => x === -1), r.wrong);
   check('Ignore: quiet about it for four minutes', r.ign[0] === true && r.ign[1] === false && r.again >= 239 && r.again < 300, [r.ign, r.again]);

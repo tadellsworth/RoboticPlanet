@@ -1,4 +1,4 @@
-// Browser check for a commander on a front whose robots are stationed in buildings (js/fronts.js cmdFrontTakes, openCmdSheet),
+// Browser check for a commander on a front whose robots are stationed in buildings (js/fronts.js cmdFrontTakes, js/armies.js openCmdMenu),
 // on index.html loaded from file:// (no server), by clicking as a person does: a front with only garrisons offers them all;
 // a kind of building can be left out and taken back in; one robot stays in each building; the commander's group walks out;
 // with robots out in the field too, the stationed ones are left alone unless picked. Screenshots go to outDir.
@@ -33,19 +33,19 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     return { fronts: FR.list.map((f) => [f.n, frontName(f), f.ids.length]) };
   });
   check('one front, of stationed robots only', setup.fronts.length === 1 && setup.fronts[0][2] >= 8, setup);
-  const open = async () => { await page.click('#agcards .frcard', { button: 'right' }); await page.waitForSelector('#fr-cmd'); await page.click('#fr-cmd'); await page.waitForSelector('#cmd-hold', { timeout: 5000 }); await page.waitForTimeout(250); };
-  const sheet = () => page.evaluate(() => ({ t: document.getElementById('sheet').textContent, posts: [...document.querySelectorAll('#cmd-posts .btn')].map((b) => [b.dataset.t, b.classList.contains('on'), b.textContent]), off: document.getElementById('cmd-hold').disabled }));
+  const open = async () => { await page.click('#agcards .ar-row:has(.ar-dots) [data-a="lcmd"]'); await page.waitForSelector('#cmd-front'); await page.waitForTimeout(250); };
+  const sheet = () => page.evaluate(() => ({ t: document.getElementById('cmdmenu').textContent, posts: [...document.querySelectorAll('#cmd-posts [data-t]')].map((b) => [b.dataset.t, b.classList.contains('on'), b.textContent]), off: document.getElementById('cmd-front').disabled }));
   await open();
   let s = await sheet();
-  check('it offers them all: 5 of 6 in the Barracks, 3 of 4 in the Outpost', /8 robots on this front/.test(s.t) && s.posts.length === 2 && s.posts.every((b) => b[1]) && /5 in the Barracks/.test(s.t) && /3 in the Outpost/.test(s.t) && !s.off, s);
+  check('it offers them all: 5 of 6 in the Barracks, 3 of 4 in the Outpost', /8 robots, .* front/.test(s.t) && s.posts.length === 2 && s.posts.every((b) => b[1]) && /5 in the Barracks/.test(s.t) && /3 in the Outpost/.test(s.t) && !s.off, s);
   await page.screenshot({ path: `${out}/commander-posts-1.png` });
   await page.click('#cmd-posts [data-t="outpost"]'); s = await sheet();
-  check('the Outpost left out', /5 robots on this front/.test(s.t) && /Left alone: those in the Outpost/.test(s.t), s);
+  check('the Outpost left out', /5 robots, .* front/.test(s.t) && s.posts.find((b) => b[0] === 'outpost')[1] === false, s);
   await page.click('#cmd-posts [data-t="barracks"]'); s = await sheet();
-  check('nobody picked: it says so, and the goals wait', /nobody yet/.test(s.t) && s.off, s);
+  check('nobody picked: it says so, and the goals wait', /Nobody yet/.test(s.t) && s.off, s);
   await page.click('#cmd-posts [data-t="barracks"]');
   // Hold a line by it, by clicks on the map.
-  await page.click('#cmd-hold');
+  await page.click('#cmd-front');
   const pts = await page.evaluate(() => { R.cam.z = 40; centerOn(E2E.x, E2E.y); return [[-4, 5], [4, 5]].map((d) => agSpot(Math.floor(E2E.x + d[0]), Math.floor(E2E.y + d[1]))); });
   await page.waitForTimeout(300);
   for (const p of pts) { const q = await page.evaluate(([i, j]) => { const a = worldToScreen(i + 0.5, j + 0.5), r = document.getElementById('game').getBoundingClientRect(); return [a.x + r.left, a.y + r.top]; }, p); await page.mouse.click(q[0], q[1]); await page.waitForTimeout(450); }
@@ -57,9 +57,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.evaluate(() => { const g = agList(ME).find((q) => cmdOn(q)); closeSheet(); act('cmdDismiss', [g.id]); agDisband(g); FR.t = -1e9; refreshAgCards(); });
   await page.waitForTimeout(400);
   await open(); s = await sheet();
-  check('those in the field only, unless picked', s.posts.length === 1 && s.posts[0][0] === 'outpost' && !s.posts[0][1] && /5 robots on this front/.test(s.t) && /Left alone: those in the Outpost/.test(s.t), s);
+  check('those in the field only, unless picked', s.posts.length === 1 && s.posts[0][0] === 'outpost' && !s.posts[0][1] && /5 robots, .* front/.test(s.t), s);
   await page.click('#cmd-posts [data-t="outpost"]'); s = await sheet();
-  check('picked: they come too', /8 robots on this front/.test(s.t), s);
+  check('picked: they come too', /8 robots, .* front/.test(s.t), s);
   await page.screenshot({ path: `${out}/commander-posts-2.png` });
   check('no page errors', !errors.length, errors);
   await browser.close();

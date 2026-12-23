@@ -1176,10 +1176,10 @@ draw on groups.
 
 ## Fronts (built Dec 17 2026: the owner's "theatre of war")
 
-Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), F for the front in view, F twice for every
-warbot, F then 1–4, front cards, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
-by front (Auto, Send here, None). Keys: F1–F4 were already the camera spots, so a front is **F then its number**.
-Open: should the owner want **F1–F4 for fronts** after all (camera spots would move); fronts kept in a **save** (they
+Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), a key for the front in view (; since Dec 23,
+F before), twice for every warbot, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
+by front (If needed, Send here, None here). Their cards and numbers went on Dec 23 2026 (the owner: "I am confused what I
+am seeing here"): the column shows armies only and a front is a name on them, F steps through the armies. Open: fronts kept in a **save** (they
 are this device's only, worked out again after a load; names given by hand are lost); a **target size per front** for
 reinforcements (now: the weakest one, or the one marked); fronts drawn as **areas** (a hull) rather than rings; a front
 for the **Murmur's nests** as its own anchor; a phone layout for the cards (hidden on the upright Command Deck row).
@@ -1815,7 +1815,8 @@ features lean that way.
 
 **Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** and **Push**, then
 **Requests** (it asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times raids by
-itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Kept for later:
+itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Dec 23: assigned from an
+army's card in three clicks, with **Defend a front** and **Push to a line** (README "Armies"). Kept for later:
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.

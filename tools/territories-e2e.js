@@ -85,8 +85,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#banner-ok'); await page.waitForTimeout(500);
   await run(4); await page.waitForTimeout(500);
   await shot('10-commander');
-  const cm = await page.evaluate(() => { const g = agById(UI.e2eG); return { goal: g && g.ord.goal, n: g && g.ord.pts.length, t: document.getElementById('sheet').textContent }; });
-  check('a commander takes the two territories picked', cm.goal === 'terr' && cm.n === 2 && /Take and keep/.test(cm.t), cm);
+  const cm = await page.evaluate(() => { const g = agById(UI.e2eG); return { goal: g && g.ord.goal, n: g && g.ord.pts.length, t: document.querySelector('#agcards .agcard.cmdr .ag-goal').textContent }; });
+  check('a commander takes the two territories picked', cm.goal === 'terr' && cm.n === 2 && /Keep 2 territories/.test(cm.t), cm);
   // The rival's clock (its masts handed to it, the time moved on), the warning and its Go.
   await page.evaluate(() => { closeSheet(); const need = ttyNeed(); let n = 0; for (const m of S.terr.m) if (m.o !== ME && n < need) { m.o = 1; n++; } S.time = Math.max(S.time, TERR.online); });
   await run(3, 'S.terr.lead === 1');

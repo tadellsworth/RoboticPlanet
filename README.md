@@ -4452,7 +4452,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   per-unit recall as Recall all; Army Group members pause their group, `agManual`); a single warbot's panel has **Call
   back this warbot** (C) while it's in the field. With nothing selected, C is Recall all.
 - **Army Groups** (`S.agroups`, the Army Groups section of `js/sim.js`; orders `agNew`, `agAdd`, `agLeave`, `agName`,
-  `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards and panel at the end of `js/ui.js`): up to
+  `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards in `js/armies.js`, panel at the end of `js/ui.js`; "armies" on screen): up to
   `AGROUP.max` (6) standing armies a person, each `{ id, owner, n (badge 1-6, colour AGROUP.colors), name, home ({ b } an
   Outpost, Keep or Command Base, or { x, y }), size (target, 1 to AGROUP.maxSize 40), ord { k, pts, r, g, at, t, done },
   paused, flag }`, a player's in priority order. A unit belongs to one (`u.grp`; army units only, `isArmy`). Each group
@@ -4476,7 +4476,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   as the group lacks, or `AGROUP.batchWait` (30) s (`agBatch`), then marches out (`u.grpGo` until within 4 tiles:
   `P.stats.agJoined`). In `hashState` (only when there are groups, or a unit has `u.grp`), saves and `checkSave`.
   Keys: Alt/⌥ + 1-6 selects a group (twice: the camera to it), with Shift its panel; Ctrl/⌘/Shift + 1-9 (and Alt + 7-9)
-  still save control groups. Cards (`#agcards`, `refreshAgCards`): tap selects, again jumps, right-click or a 550 ms hold
+  still save control groups. Cards (`#agcards`, `js/armies.js`, see Armies below): tap selects, again jumps, right-click or a 550 ms hold
   opens the panel (`openAgSheet`), a drag onto the map or minimap gives an Attack order to that tile (`agSendTo`); map
   picks for points and home (`R.mode` `agpick`, `agPickTap`, `agPickDone`); plans drawn by `drawAgPlans` in `js/render.js`.
 - **Army Groups, stage 2** (sim.js "Army Groups, stage 2"; orders `agOrder` with a Raid's `rep`, `agBeh`, `agRaidRep`;
@@ -4512,6 +4512,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `aiHomeGuard` brings the Command Base's home guard out under siege as a "Home Guard" group on Defend area (8 tiles;
   not a Salvager), broken up 30 s after. New state in `hashState`, saves and `checkSave` (`g.beh`, `g.hitT`, the
   raid's fields, `r.safe`). Tests: `army-groups2-test.js` (the test kit).
+- **Armies, the column at the top right** (`js/armies.js`, in `#agcards`, Dec 2026; the owner: "I want it to be simpler to see army
+  groups and assign commanders to them clearly"). On screen an Army Group is an **army**; a front is only a place. The
+  column (`refreshAgCards`, four times a second and on a new selection; never under a press, `pressIn`) is a heading, a card an
+  army (`armyCardHtml`) and the robots in no army (`armyLooseHtml`, one line a place from `armyLoose`: those stationed count
+  as on guard but for all past one in each building). Every robot is counted once. Buttons carry `data-a`, read in one
+  place (`armyColumnAct`): `sel`, `add` ("Add 12": `armyAdd`, orders `agAdd` and `agSize`; an empty army takes its home
+  where they stand, `armyHomeFor`), `cmd` (the goals), `back` (Resume), `place` (the front's menu, `frontMenu`), `new`, `selnew`, `selcmd`,
+  `lsel`, `lnew`, `lcmd`, `lgive`. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
+  lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`).
+  - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on a card's lower half, a goal (`CMD_MENU`; keys 1 to 5), then the map
+    (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
+    (`cmdPickHover`); one click and Done gives goal `front`, more clicks a `line` of your own; **Push to a line** is goal
+    `adv`; the banner puts what `cmdFit` found in words (`cmdFitWords`). Right-click takes a point back, Enter is Done. The style
+    (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
+  - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
+    with no armies F is `frontKeyF`, which is otherwise on **;**. Shift+Z: the goals for what is selected (`cmdMenuForSel`).
+  - Test: `army-cards-e2e.js`.
 - **Fronts** (`js/fronts.js`, the owner's "theatre of war", Dec 2026; numbers in `FRONT`): the army split on its own
   into fronts, worked out on this device every `FRONT.every` (2.5) s of game time (`frontsTick`, from `refreshAgCards`)
   and kept **out of S** (`FR`: no hash, save or lockstep impact). `frontsCompute(me)`: each rival still in (an enemy,
@@ -4526,26 +4543,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
   the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)"; loose: the compass alone,
-  "(Murmur)" with creatures near. By hand (a card's right-click, `frontMenu`): `frontRename`, `frontPin` (a circle:
-  units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Keys:** F
-  (`frontKeyF`, MAP_KEYS) selects the army of the front with most units in view (`frontInView`), else the nearest, as
-  `armyIds` (garrisons keep one); F twice within `FRONT.twice` s every warbot; F then 1–4 within `FRONT.chord` s
-  (`frontChordOpen`, ahead of the control groups in `initKeyboard`) goes to front N and selects it (`frontGo`; Shift
-  adds). F1–F4 stay camera spots. **Cards** (`frontCardsHtml`, above the group cards in `#agcards`): number, name,
-  rival, count, health, Ammo, enemy near (`frontFoes`: army units and creatures within `enemyR` of its spread), the
-  badges of the Army Groups on it (`frontGroups`: a group's majority front), then Home; click selects and goes there.
-  Drawn: `drawFrontsMinimap` (a tinted ring and number) and `drawFrontsCmd` in the command view, which now opens with
-  fronts alone (`cmdViewOn`). **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
+  "(Murmur)" with creatures near. By hand (a click on its name, `frontMenu`): `frontRename`, `frontPin` (a circle:
+  units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Key:** ;
+  (`frontKeyF`, MAP_KEYS; F too while there are no armies) selects the robots of the front with most units in view (`frontInView`), else
+  the nearest, as `armyIds` (garrisons keep one); twice within `FRONT.twice` s every warbot. **On screen** a front is a
+  name on the armies' cards and the line of robots in no army there (the column above), never a card; the name opens its menu.
+  Drawn in the command view, which opens with fronts alone (`cmdViewOn`): `drawFrontsCmd` (a ring and the name, a click on
+  it the menu: `frontTagAt`) and `drawFrontsMinimap`. **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
   (no group, no post, first seen near home: `frontNewRecruits`) gets a plain `command` order (through `act`) to the
   front marked "Send here", else the Auto front weakest against the enemy near it (`frontReinfTarget`: own health ÷
   enemies seen); "None" fronts get none; not in a Mission or for a computer-run colony unless marked; in shared co-op
   only the lowest seat still playing that colony sends them (its own fronts' choices count). FR is this device's: a
   resync snap or a rollback keeps it (`frontsKeep`), and a page rejoining from a snapshot drops the sender's control
   groups and number keys (`mpStartFrom`). An order given to
-  a front's army picked by F or a card carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
+  robots picked by army, by F or by front (`frontMark`) carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
-  cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
-  cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
+  cap, by hand, the hash untouched, its key once and twice, reinforcements in lockstep), `fronts-e2e.js` (the names
+  on the cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
 - **Territories** (a Victory, Dec 2026; rules, layout, computer play and save check in `js/territories.js`, its look in
   `js/territories-ui.js`; numbers in `TERR`; state in `S.terr`, which no other game has, so they hash as before).
   - *Layout* (`ttyPlace`, from `newGame`): 8, 10, 10, 12, 16 or 20 masts by map size, in sets by the map's symmetry
@@ -4668,9 +4682,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
     commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
     here** on it adds the recruits to the commander's group.
-  - *Interface* (end of `js/fronts.js`): Assign a commander (on a front: whom it takes, with the robots stationed in
-    a Barracks, Outpost or Keep offered by kind of building, one staying in each: `cmdFrontTakes`), the picks on the map, its
-    part of the group's panel, the line or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
+  - *Interface*: the goals' menu, the picks on the map and the cards are in `js/armies.js` (see Armies above), with the robots stationed
+    on a front offered by kind of building, one staying in each (`cmdFrontTakes`); its part of the army's panel, the requests, the
+    line or way in on the map, minimap and command view at the end of `js/fronts.js`. `CMD_SAYS` is what the panel says, `CMD_BRIEF` the card.
   - Tests: `commander-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
@@ -8470,6 +8484,8 @@ node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
 node tools/commander-e2e.js [OUTDIR]
+node tools/commander-posts-e2e.js [OUTDIR]
+node tools/army-cards-e2e.js [OUTDIR]
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
 node tools/harass-bench.js [seeds=6] [only=open,some,react,strong] [arms=raid,cmd,area] [style=1] [verbose]
@@ -8479,7 +8495,8 @@ node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own,ask,quiet] [min=3
 Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
 target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
 every phase and broken ones, requests and raids, and the hash twice over, in a replay and in the lockstep. The e2e clicks through assigning
-one in the browser. The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
+one in the browser, commander-posts-e2e taking robots out of buildings, and army-cards-e2e the armies' column (cards, Add, New
+army, a commander in three clicks, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
 from an undefended Outpost to a base with seven guns, and Hold against Defend area and Hold; the games run whole matches
 with a colony's army under two commanders (or two plain groups, or the computer's own generals); `ask` and `quiet` keep
 back what the commanders aren't given in the Reserve, and answer every request with Send, or with Ignore. The harass bench
