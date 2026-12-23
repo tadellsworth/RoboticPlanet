@@ -1,7 +1,8 @@
 // Contingency with several people on one globe (js/contingency.js: run.mp; CONTINGENCY.md, Multiplayer).
 //  rules:  any seat can be a person: campaigns for two to four people, alone, in teams and against the computer, played to
 //          their end; each person's report in their own words; a person away holds their ground and spends nothing; the
-//          same seed the same campaign; saves come back; broken ones are refused; solo runs carry none of it.
+//          same seed the same campaign; saves come back; broken ones are refused; solo runs carry none of it. Short campaigns:
+//          eleven turns to T+31, everything that goes by the date on its date, and their own words.
 //  room:   the shared year (js/contingency-mp.js), several devices side by side on a stand-in for the relay: whole campaigns
 //          with every device's copy the same after each step; nobody's orders sent before everyone's ready; the year the
 //          same whoever is host; the clock; a person dropped, back, gone; a page reloaded; everyone gone; a copy that differs.
@@ -33,9 +34,9 @@ if (want('rules')) {
       contAiPlan(run, s);
       for (let i = run.offers.length - 1; i >= 0; i--) if (run.offers[i].to === s) contAnswer(run, i, true);
     };
-    const game = (k, teams, each) => {
+    const game = (k, teams, each, more) => {
       const n = teams ? teams.length : 2 + k % 3;
-      const run = contNewRun({ seed: k * 31 + 7, people: [...Array(n)].map((_, i) => ({ cs: (i + k) % 4, name: 'P' + i, ...(teams ? { team: teams[i] } : {}) })) });
+      const run = contNewRun({ seed: k * 31 + 7, people: [...Array(n)].map((_, i) => ({ cs: (i + k) % 4, name: 'P' + i, ...(teams ? { team: teams[i] } : {}) })), ...more });
       let g = 0;
       if (each) each(run);
       while (run.phase !== 'over' && g++ < 60) { for (const s of contPeople(run)) if (contHere(run, s)) plays(run, s, k); contAutoTurn(run); if (each) each(run); }
@@ -95,6 +96,30 @@ if (want('rules')) {
       ok(!contTruce(run, 0, 1) && !contAllies(run, 0).length, 'two people start with no deal between them'); }
     { const run = contNewRun({ seed: 3, people: [{ cs: 0, name: 'A', team: 1 }, { cs: 1, name: 'B', team: 1 }] }), L = CONT_MAP.links.findIndex((x, i) => run.t[i].owner === 0);
       ok(contFriends(run, 0, 1) && contAllies(run, 1).includes(0) && L >= 0 && contTeam(run, 0).length === 2, 'a team stands together from the landing'); }
+    // short campaigns: three years a turn
+    { let off = 0, late = 0, invalid = 0, over = 0, long = 0, words = 0; const ends = {}, opened = new Set();
+      for (let k = 0; k < 40; k++) {
+        let turns = 0;
+        const run = game(k, k % 5 === 4 ? [1, 1, 2, 2] : null, (r) => {
+          turns++;
+          if (r.turn > 31 || (r.turn - 1) % 3) off++;
+          if (!contValid(r) || JSON.stringify(contLoad(contSave(r))) !== JSON.stringify(r)) invalid++;
+          for (let s = 0; s < 4; s++) contFile(r, s).p.forEach((p, i) => { if (p && contFile(r, s).early !== i && !(contFile(r, s).at[i] >= CONT_ORDER_AT[i])) late++; else if (p && contFile(r, s).early !== i) opened.add(i + ':' + contFile(r, s).at[i]); });
+          const R = r.reports[r.reports.length - 1];
+          if (R) for (const s of contPeople(r)) if (contReportOf(R, s).some((x) => /Year \\d+ of|[Tt]ransmitting: year|pays? double this year|ends next year/.test(x))) words++;
+        }, { short: true });
+        if (run.phase === 'over') over++; if (turns > 12) long++;
+        ends[run.over ? run.over.how : 'none'] = (ends[run.over ? run.over.how : 'none'] || 0) + 1;
+      }
+      ok(over === 40 && !off && !long && !invalid, 'forty short campaigns end by T+31, in eleven turns at most, three years a turn, and save and load', { over, off, long, invalid });
+      ok(!late && opened.has('0:7') && opened.has('1:13') && opened.has('2:19'), 'their sealed orders open on the first turn from their dates: T+7, T+13, T+19', [late, ...opened]);
+      ok(ends.window && ends.uplinks && !words, 'they end by the window and by the Uplinks, and their reports count turns, not years', { ends, words }); }
+    { const run = contNewRun({ seed: 9, people: [{ cs: 3, name: 'A' }, { cs: 1, name: 'B' }], short: true }), full = contNewRun({ seed: 9, people: [{ cs: 3, name: 'A' }, { cs: 1, name: 'B' }] });
+      contAgree(run, { kind: 'truce', from: 1, to: 0 }); const left = run.truces[0].left; contAutoTurn(run);
+      ok(left === 6 && run.turn === 4 && run.truces[0].left === 3 && !('short' in full.opts), 'a truce in one lasts six years, two turns', { left, turn: run.turn, now: run.truces });
+      contFile(run, 0).p[1] = 'codes'; const three = contUplinkYears(run, 0), mine = run.t.map((T, i) => i).filter((i) => run.t[i].uplink); mine.slice(0, 4).forEach((i) => { run.t[i].owner = 0; });
+      ok(contUplinkYears(run, 1) === 2 && three === 2 && contUplinkYears(run, 0) === 1 && contUplinkYears(full, 1) === 3, 'the Uplinks are held two turns to win; Pathfinder Codes make it one with four of them', [three, contUplinkYears(run, 0)]);
+      ok(contOrderDesc(run, 'regrowth').includes('One territory a turn') && contOrderDesc(full, 'regrowth').includes('One territory a year') && Object.keys(CONT_ORDERS).every((k) => !/(\\ba|each|this) year\\b/.test(contOrderDesc(run, k))) && contByTurn(run, 'A year. This year, each year; five years') === 'A turn. This turn, each turn; five years', 'an order says what it does by the turn there', contOrderDesc(run, 'regrowth')); }
     // the save check
     { const run = contNewRun({ seed: 3, people: [{ cs: 0, name: 'A' }, { cs: 1, name: 'B' }] }), break1 = (f) => { const r = JSON.parse(JSON.stringify(run)); f(r); return !contValid(r); };
       ok(contValid(JSON.parse(JSON.stringify(run))), 'a fresh one is sound');
@@ -110,7 +135,7 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
     const room = (n, o = {}) => {
       const R = { t: 0, seq: 0, line: [], log: [], dev: [], n };
       const people = [...Array(n)].map((_, i) => ({ cs: (i + (o.k || 0)) % 4, name: 'P' + i, ...(o.teams ? { team: o.teams[i] } : {}) }));
-      R.start = () => contNewRun({ seed: o.seed || 11, people });
+      R.start = () => contNewRun({ seed: o.seed || 11, people, short: !!o.short });
       R.say = (p) => (m) => { R.line.push(JSON.stringify({ t: 'cg', ...m, p })); };
       R.join = (p, x = {}) => { const ev = []; const G = cgmDevice({ me: p, gid: 'g', cfg: { clock: o.clock || 0, each: o.each || 'one' }, send: R.say(p), now: () => R.t, on: (w, y) => ev.push(w === 'battle' ? 'battle' + y.b : w), ...x }); G.ev = ev; R.dev[p] = { G, on: true, got: R.seq }; return G; };
       R.deliver = () => { let k = 0; while (R.line.length && k++ < 5000) { const m = JSON.parse(R.line.shift()); m.seq = ++R.seq; const text = JSON.stringify(m); R.log.push(text); for (const d of R.dev) if (d && d.on) { d.got = m.seq; cgmIn(d.G, JSON.parse(text)); } } };
@@ -168,7 +193,7 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
     // 1. whole campaigns: every device's the same after every year; nobody's plan is sent before the reveal
     { let years = 0, off = 0, over = 0, early = 0, spoke = 0, undone = 0, most = 0;
       for (let k = 0; k < 14; k++) {
-        const n = 2 + k % 3, R = room(n, { k, seed: 100 + k * 7, teams: k % 5 === 4 ? [1, 1, 2, 2].slice(0, n) : null }), r = dice(k * 977 + 3);
+        const n = 2 + k % 3, R = room(n, { k, seed: 100 + k * 7, teams: k % 5 === 4 ? [1, 1, 2, 2].slice(0, n) : null, short: k % 3 === 2 }), r = dice(k * 977 + 3);
         for (let y = 0; y < 45 && R.live()[0].base.phase !== 'over'; y++) {
           const at = R.log.length, mine = [];
           year(R, r, (G) => { mine[G.me] = [G.run.sides[G.me].reserve, G.run.sides[G.me].cards.length, G.mine.length]; most = Math.max(most, G.mine.length); });
@@ -179,7 +204,7 @@ for (const part of ['room', 'play', 'back', 'deals'].filter(want)) {
         }
         if (R.live().every((G) => G.base.phase === 'over')) over++;
       }
-      ok(over === 14 && !off, years + ' shared years of fourteen campaigns (two to four people), every device the same after each', { over, off });
+      ok(over === 14 && !off, years + ' shared years of fourteen campaigns (two to four people, four of them short), every device the same after each', { over, off });
       ok(spoke > 300 && !early, 'nobody\\'s orders leave their device before everyone is ready', { spoke, early });
     }
 

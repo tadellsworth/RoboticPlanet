@@ -406,8 +406,8 @@ function cgmTruce(run, s, r, pay, fickle) {
   const R = Number.isInteger(r) && run.sides[r], S = run.sides[s], n = Math.max(0, pay | 0);
   if (!R || r === s || R.human || !R.alive || contFriends(run, s, r) || S.reserve < n) return;
   S.reserve -= n; R.reserve += n;
-  run.truces.push({ a: s, b: r, left: CONT.truceTurns, fickle: !!fickle, since: run.turn });
-  contLog(run, `Truce with ${contSideName(run, r)} for ${CONT.truceTurns} years${n ? ` (${n} Reserve paid)` : ''}.`, s);
+  run.truces.push({ a: s, b: r, left: contPace(run).truce, fickle: !!fickle, since: run.turn });
+  contLog(run, `Truce with ${contSideName(run, r)} for ${contPace(run).truce} years${n ? ` (${n} Reserve paid)` : ''}.`, s);
 }
 
 /* ------------------------------------------------------------------ deals between people */
@@ -421,7 +421,7 @@ function cgmDealWhy(run, a, b, kind) {
   if (!contHere(run, a) || !contHere(run, b)) return 'away';
   if (kind === 'truce') return contFriends(run, a, b) ? 'friends' : '';
   if (kind !== 'alliance' || run.mp.teams || contAllies(run, a).length || contAllies(run, b).length) return 'no';
-  return T && !T.firm && T.left === 1 ? '' : 'early';
+  return T && !T.firm && T.left <= contPace(run).years ? '' : 'early';
 }
 /** Both have said yes to D: it's in force, and each device's plans are made again on the campaign as it is now (an order into the other's ground no longer stands). */
 function cgmAgree(G, D) {

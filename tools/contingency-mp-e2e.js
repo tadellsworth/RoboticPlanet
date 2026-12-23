@@ -326,7 +326,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const P of [A]) { await P.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-camps').click(); }); await P.click('[data-x="m-leave"]'); await until(P, () => CG.sheet === 'slots'); }
       await A.evaluate(() => { while (!contSlotsFull()) { contSlotNew(); contStore(contNewRun({ seed: 90 + contSlots().list.length })); } cgSheet('slots'); });
       await A.click('[data-x="m-room"]');
-      check('a device with no free slot is told', await until(A, () => /won't be kept on this device/.test((document.querySelector('.cgm-rules') || {}).textContent || '')), await txt(A, '.cgm-rules'));
+      check('a device with no free slot is told', await until(A, () => /won't be kept here/.test((document.querySelector('.cgm-rules') || {}).textContent || '')), await txt(A, '.cgm-rules'));
     };
     /* deals between people */
     const deals = async () => {
@@ -372,12 +372,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await until(A, () => NET.seats.length === 4);
     await A.click('[data-x="m-set"][data-k="pairs"]');
     check('two against two says who is with whom', await until(A, () => /You and Ann against Ben and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
+    await A.click('[data-x="m-set"][data-o="len"][data-k="short"]');
+    check('Length: a short campaign, with its orders\' dates', await until(A, () => /Three years a turn/.test(document.querySelector('.cgm-says').textContent) && /T\+7 · T\+13 · T\+19/.test(document.getElementById('cgs-dosb').textContent)), await txt(A, '.cgm-rules'));
+    await shot(A, 'room-short');
     await A.click('[data-x="m-mate"]');
     check('Swap teams gives the host another ally', await until(A, () => /You and Ben against Ann and Cy/.test(document.querySelector('.cgm-rules').textContent)), await txt(A, '.cgm-rules'));
     for (const b of bots) await b.say({ t: 'prefs', ready: true });
     await until(A, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
     await A.click('[data-x="m-start"]');
     check('the teams are the campaign\'s, your ally beside you', await until(A, () => cgmOn() && contAllies(CG.run, 0).join() === '2' && /You.*Ben ally.*Ann/.test(document.getElementById('cg-people').textContent.replace(/, [A-Z]+/g, ''))), [await txt(A, '#cg-people'), await A.evaluate(() => CG.run && CG.run.mp.teams)]);
+    check('a short campaign counts turns: four Command Groups to start with, the Uplinks for two turns', await A.evaluate(() => CG.run.opts.short && contGroups(CG.run, 0).length === 4 && /hold 3 for 2 turns/.test(document.getElementById('cg-upcount').textContent) && /\/ turn/.test(document.getElementById('cg-reserve-inc').textContent)), [await txt(A, '#cg-upcount'), await txt(A, '#cg-reserve-inc')]);
     await shot(A, 'pairs');
   }
 
