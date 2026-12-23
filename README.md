@@ -53,7 +53,7 @@ how goods move.
   art is the red team's recoloured at run time (`recolorArt`), and each AI fights its nearest rival (`rivalOf`).
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
-  with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
+  with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **2 vs 2** (under Players) puts the two western colonies
   against the two eastern ones; on **Long Haul 2v2** (made for it: picking it turns Teams on) the two southern colonies
   against the two northern ones (see Multiplayer).
   **Long haul 1 vs 2** (`v12` on Long haul, `vs12Map`): Long haul with three players (the Players choice reads **1 vs 2**)
@@ -3862,8 +3862,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   level, a way to it from the base carved open). The frontier riches peak there, so the rich deposits crowd the middle third
   of the length (on a Medium map about four times as many as in each end third). Its Trade Post: on the plaza, the same for both teams; its
   Uplinks: the middle and one for each colony, mirrored both ways; meteor showers fall mirrored both ways too.
-  **Teams: 2 vs 2** starts on when it's picked (`teamDefault`: in the map picker, a saved planet, or on loading
-  remembered settings), and can be turned off for a free-for-all of four.
+  Players goes to **2 vs 2** when it's picked (`teamDefault`: in the map picker, a saved planet, or on loading
+  remembered settings); 4 players there is a free-for-all of four.
 - **Three players, the same in every third:** the terrain is turned from player 0's third onto the others, and turned
   again after the specks and slopes are smoothed (a patch just under the 10-tile limit in one third could be just over
   it in another); the ramps are laid in player 0's third and turned onto the others (`turned`: the nearest tile at the
@@ -7748,15 +7748,21 @@ clouds' drift (`natureCloudTime`).
   button has a line under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
   landing sites in Global War (its map and facts in the planet's place: `drawStartMap`, `gwarFacts`). **Advanced** (`#m-adv-body`,
   by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
-  Rivals; The land, Building and research; Events, Night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
+  Rivals; The land, Building and research; Events, Murmur, night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
   buttons, without scrolling from 1366 by 768 up. `advTweaks` is the list of them: each one's row, its value in this game, its
   default (the mode's or the map type's own where it has one), why it doesn't apply now (it stays in sight, greyed, the reason in
   its row and in the bar; its stored value is kept), its name when changed and how to set it. A new tweak goes in the page's
   markup and in this list (and in `ADV_KEYS`, for Undo). `syncAdvanced` marks the changed ones, names them on the first screen
-  (`#m-adv-chg`: a click goes to the tweak), and keeps the one Reset (`resetAdvanced`; the button is Undo afterwards until
+  (`#m-adv-chg`: a click goes to the tweak; a Victory that the map or 2 vs 2 can't have is named there too, as "Capture, not
+  Territories", but doesn't count as changed), and keeps the one Reset (`resetAdvanced`; the button is Undo afterwards until
   Advanced is changed again, `UI.advUndo`; Time of day, Graphics and Weather, this device's own, go with it). What an option does is
-  told in Start's bar, wherever the mouse or the focus is (`syncTell`, `#m-tell`, from each option's `data-info`; three lines at most, so the
-  long version belongs in How to play); in Advanced the planet is drawn small beside it (`#m-mini`), as Terrain, Resources and Second biome change it.
+  told in Start's bar, wherever the mouse or the focus is, the buttons round the options too (`syncTell`, `#m-tell`, from each one's
+  `data-info`, which starts with its name and a colon; three lines at most, so the long version belongs in How to play; between two
+  options it waits a moment, then goes back to the one the keys are on or the game's own line); in Advanced the planet is drawn small beside it (`#m-mini`), as Terrain, Resources and Second biome change it.
+  A Random map type shows as three map types fanned out like cards (`drawRandomMaps`). `syncMenu` shows and hides the rows before it
+  draws their pictures: one out of sight is not drawn. Windows from 600 to 699 high (a laptop's 768 less the browser's bars) have
+  tighter rows of their own in `style.css`, very large ones bigger rows and a page that stops growing, and the Global War's map
+  gives way to the facts under it below 800.
   Esc and Back go from Advanced to the first screen, then to the main menu. Map type and Biome have card pickers (`openPicker`).
   The host's multiplayer settings are the same page (`UI.mpSetup`: Start is Done, People who join beside Players).
   `tools/custom-game-e2e.js` clicks through it and checks that a game starts with the same settings as before the two steps.
@@ -8160,7 +8166,7 @@ How it plays opens the whole of it) and taps
   person's colony; each other device asks for the game as a reloaded page does (`want`, a full snap) and takes its
   colony back once caught up (`rejoin`). Multiplayer games still never appear under Continue.
 
-**Teams (2 vs 2).** With four colonies in all (Crossroads, Four Isles, Twin Valleys or Long Haul 2v2), the host can set **Teams: 2 vs 2** in the settings: the
+**Teams (2 vs 2).** With four colonies in all (Crossroads, Four Isles, Twin Valleys or Long Haul 2v2), the host can pick **2 vs 2** under Players in the settings: the
 two western colonies (south-west and north-west) play the two eastern ones (on Long Haul 2v2, where picking the map turns
 Teams on, the two southern colonies play the two northern ones). The lobby shows the two teams, people
 first and then computer players, and the host taps a person to move them to the other team (never more than two a
@@ -8197,7 +8203,7 @@ ally against two computer rivals). Rules: `S.teams` (`[0, 0, 1, 1]`), with `foes
 
 **Co-op: one colony, two players** (shared control, no fixed roles: the owner's design, Nov 2026). Two people run one
 colony against the computer (Versus) or the planet alone (Colony), each on their own device. **Starting one:** Custom
-Game → pick Versus or Colony and the rest → **Host a co-op game** (`m-coophost`: opens Multiplayer and hosts at once
+Game → pick Versus or Colony and the rest → **Co-op**, beside Start (`m-coophost`: opens Multiplayer and hosts at once
 when the name is known); the partner joins with the room code or link as usual and is listed as *co-op: shares
 Tad's colony*. In the multiplayer settings **Co-op** (`UI.menu.coop`: Own colonies / Share my colony) says whether
 people who join share the host's colony, and the host taps a person in the lobby to move them across (`UI.mpCoopOf`;

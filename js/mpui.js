@@ -324,7 +324,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size);
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(!m.shapeRnd && SHAPE_PRESETS[m.shape || 0].hollow ? [] : [m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
   if (m.nuke) bits.push('Nuclear race');

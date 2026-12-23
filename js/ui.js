@@ -283,7 +283,7 @@ function initUI() {
   $('p-cursor').hidden = !CURSOR.ok;
   syncCursor();
   $('p-cursor').onclick = () => { setCursorOn(!CURSOR.on); syncCursor(); sfx('click'); };
-  // (Weather can be switched in Custom Game's Rules too: the switches are read again as Settings opens.)
+  // (Weather can be switched in Custom Game's Advanced too: the switches are read again as Settings opens.)
   UI.syncSwitches = () => { syncWx(); syncVoice(); syncScouts(); syncHaptics(); syncCursor(); };
   initFullscreen();
   syncVol();
@@ -422,7 +422,7 @@ function syncWakeLock() {
  * (botfall.settings: map type and biome as indices, shapeRnd / biomeRnd for Random).
  */
 
-/** What each rival difficulty plays like (the Match section's line). */
+/** What each rival difficulty plays like (the line in Start's bar). */
 const DIFF_INFO = {
   easy: 'Settler: a slow, forgiving rival that builds up and attacks late.',
   medium: 'Pioneer: between Settler and Colonist. It attacks later, with smaller armies, and raids less.',
@@ -431,7 +431,7 @@ const DIFF_INFO = {
   warlord: 'Warlord: the hardest fair rival. Much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
   sovereign: `Sovereign: the hardest, and given advantages: ${Math.round((SOVEREIGN.from - 1) * 100)}% more income, growing to ${Math.round((SOVEREIGN.to - 1) * 100)}%, a robot limit ${SOVEREIGN.bots} higher than yours, and a cheaper, faster-built, tougher army. It attacks in one big wave and shells your forts from out of range. For one who beats Warlords.`,
 };
-/** What each Horde level plays like (the Match section's line, Horde mode: the Waves row). */
+/** What each Horde level plays like (the same line, Horde mode: the Waves row). */
 const HORDE_DIFF_INFO = {
   easy: 'Settler waves: small and slow to grow, with long gaps between them. Brutes join at wave 4, the first young Harrow leads wave 5.',
   medium: 'Pioneer waves: a little bigger, the gaps a little shorter.',
@@ -628,7 +628,7 @@ const biomeName = (k) => (BIOMES[BIOME_ORDER[k]] || BIOMES[BIOME_ORDER[0]]).name
 function menuMurmur() { return (UI.menu.shapeRnd || murmurShape(UI.menu.shape || 0)) && (UI.menu.biomeRnd || murmurGround(BIOME_ORDER[UI.menu.biome || 0])); } // (nor a map type without room for nests: murmurShape)
 /** The Murmur as the menu has them: 'off', 'quiet' or 'active' (off on Argos, whatever the setting, which is kept for the next biome). */
 function menuMurmurLevel() { if (UI.menu.mode === 'horde') return 'active'; return menuMurmur() && murmurLevelOk(UI.menu.murmur) ? UI.menu.murmur : 'off'; }
-/** What each Murmur setting does (the Rules line). */
+/** What each Murmur setting does (Start's bar; Observer's Rules line). */
 const MURMUR_INFO = {
   off: 'The Murmur: off. No nests, no tunnels, no raids.',
   quiet: 'The Murmur: quiet. Fewer nests; by night their tunnels creep toward your power and a few small packs come up through the exits.',
@@ -744,20 +744,21 @@ function victorySay(v) {
     return [V.name, `Territories: ${n ? `Ithaca I has ${n}` : 'the planet is split into 8 to 20'}, each with a relay mast. Army robots beside a mast for ${TERR.take} seconds, with no enemy there, take it. From ${min(TERR.online)} minutes in, hold ${need} of them for ${min(TERR.hold)} minutes to win. Each must be joined to your Command Base by a chain of yours: its supply line.`,
       n ? `Win by holding ${need} of the ${n} territories for ${min(TERR.hold)} minutes, from ${min(TERR.online)} minutes in.` : brief(V.note)];
   }
+  if (v === 'capture' && (menuTeams() || menuVs12())) return [V.name, 'Capture: take both of their Command Bases to win. All that a captured colony built is yours, but its ally can win it back.', 'Win by capturing both of their Command Bases: march your warbots in and take them.'];
   return [V.name, V.info + (v === 'capture' && voidShape(m.shapeRnd ? 0 : m.shape || 0) ? ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.' : ''), brief(V.note)]; // (the Flagship victory, alongside Capture)
 }
 
 /** The setup in a line (and what isn't the default in a second one), under Play and in Start's bar. */
 function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
-  const otherBiome = chosenSecondBiome(m, menuSize());
+  const otherBiome = chosenSecondBiome(m, menuSize()), own = biomeForced(m.shapeRnd, menuShownShape()); // (own: the map's look, whatever the biome picked; The Hollow's goes by the map's name)
   if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Sovereign waves)
   const main = [gwarOn() ? 'Global War' : horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
-  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' ? [] : [own ? BIOMES.lunar.name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -944,7 +945,7 @@ function initMenu() {
   for (const btn of $('m-players').children) btn.onclick = pick(() => { UI.menu.players = +btn.dataset.v; UI.menu.teams = 0; });
   for (const btn of $('m-teams').children) btn.onclick = pick(() => { UI.menu.teams = +btn.dataset.v; if (UI.menu.teams) UI.menu.players = 4; });
   for (const btn of $('m-coop').children) btn.onclick = pick(() => { UI.menu.coop = +btn.dataset.v; UI.mpCoopOf = {}; });
-  // Custom Game's Host a co-op game: a multiplayer game with these settings, whoever joins sharing your colony.
+  // Co-op, by Start: hosts a multiplayer game with these settings, whoever joins sharing your colony.
   $('m-coophost').onclick = () => {
     sfx('click'); audioUnlock();
     if (UI.menu.mode !== 'horde') UI.menu.coop = 1; // (Horde: the partner gets a colony beside yours: mpCoopSeats)
@@ -1061,7 +1062,7 @@ function syncTell() {
   else {
     const i = t.indexOf(': ');
     if (i > 0 && i < 60) { name = t.slice(0, i); t = t[i + 2].toUpperCase() + t.slice(i + 3); }
-    for (let e = el; e && e !== $('m-body') && !why; e = e.parentElement) why = e.dataset.why || '';
+    for (let e = el; e && e !== $('m-more') && !why; e = e.parentElement) why = e.dataset.why || '';
     if (el && el.dataset.doc && UI.docPeek != null && docKeyOf(UI.docPeek) === el.dataset.doc) t += ` Tap ${docNameOf(UI.docPeek)} again to give it to every rival.`;
   }
   const html = `<div class="tn"><b>${esc(name).replace('Free-for-all', '<span>Free-for-all</span>')}</b>${why ? `<em>${esc(why)}</em>` : ''}</div><p>${esc(t).replace('Weak spot:', '<b>Weak spot:</b>')}</p>`;
@@ -1083,7 +1084,7 @@ function advTweaks() {
   const m = UI.menu, vs = m.mode === 'versus', horde = m.mode === 'horde', gwar = gwarOn(), mps = !!UI.mpSetup, rnd = m.shapeRnd, sh = m.shape || 0, SH = rnd ? {} : SHAPE_PRESETS[sh] || {}, cpus = menuCpuSlots();
   const own = (k, d) => (gwar && GWAR[k] !== undefined ? GWAR[k] : d), low = (n) => (/^(Great|Bloom|Ring|Carrier)/.test(n) ? n : n[0].toLowerCase() + n.slice(1));
   const sw = (id, k, name, d, why) => ({ row: id + '-row', v: m[k] ? 1 : 0, def: own(k, d), why, say: (v) => (v ? name : 'No ' + low(name)), put: (v) => { m[k] = v; } });
-  const on = `Not on ${SH.name}`, space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sky = horde ? 'Not in Horde' : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
+  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sky = horde ? 'Not in Horde' : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
   const ev = (id, k, name, no) => sw(id, k, name, 1, no || (m.events ? '' : 'Needs events on')); // (Planetary events' four)
   const mur = murmurLevelOk(SH.murmur) ? SH.murmur : 'active';
   return [
@@ -1133,20 +1134,22 @@ function syncAdvanced() {
   }
   if (UI.advUndo && UI.advUndo.now !== advSnap()) UI.advUndo = null;
   const undo = !!UI.advUndo, names = (l) => l.map((t) => t.say(t.v)).join(', '), looks = 'Time of day, Graphics and Weather too';
-  $('m-adv-sum').textContent = n ? `${n} changed` : gwarOn() ? 'Rules, events, challenges: as the Global War has them' : 'Rules, events, challenges and more: all as usual';
+  // (A Victory picked that this map, or 2 vs 2, can't have: the game is won by Capture, and that is said by name too.)
+  const m = UI.menu, lost = m.mode === 'versus' ? menuVictoryWhy(m.victory || 'capture') : '';
+  $('m-adv-sum').textContent = n ? `${n} changed` : undo || lost ? 'All as usual' : gwarOn() ? 'Rules, events, challenges: as the Global War has them' : 'Rules, events, challenges and more: all as usual'; // (short while the names stand beside it)
   $('m-adv-n').textContent = n ? `${n} changed` : off ? 'None changed for this game' : 'All at their defaults';
   const rs = $('m-adv-reset');
   rs.hidden = !off && !undo;
   rs.textContent = undo ? 'Undo' : 'Reset to defaults';
-  rs.title = undo ? `Put Advanced back as it was before the reset (${looks})` : `Put everything in Advanced back to its default (${looks})`;
+  rs.dataset.info = undo ? `Undo: puts Advanced back as it was before the reset, ${looks}.` : `Reset: puts everything in Advanced back to its default, ${looks}. The same button then undoes it.`;
   // (as many names as fit beside the button; the rest are counted, and named when pointed at)
-  const box = $('m-adv-chg'), most = innerWidth < 1440 ? 5 : 6, few = n > most ? most - 1 : n, rest = ch.slice(few);
+  const box = $('m-adv-chg'), most = (innerWidth < 1440 ? 5 : 6) - (lost ? 1 : 0), few = n > most ? most - 1 : n, rest = ch.slice(few);
   const chip = (cls, data, text, info) => `<button type="button" class="cu-chip${cls}" ${data} data-info="${esc(info)}">${esc(text)}</button>`;
-  const html = ch.slice(0, few).map((t) => chip('', `data-go="${t.row}"`, t.say(t.v), `${t.say(t.v)}: changed in Advanced. Click to go to it.`)).join('')
+  const html = (lost ? chip(' lost', 'data-go="m-victory-field"', `Capture, not ${victorySay(m.victory)[0]}`, `Won by Capture: ${lost} Click to pick another Victory.`) : '') + ch.slice(0, few).map((t) => chip('', `data-go="${t.row}"`, t.say(t.v), `${t.say(t.v)}: changed in Advanced. Click to go to it.`)).join('')
     + (rest.length ? chip(' more', `data-go="${rest[0].row}" title="${esc(names(rest))}"`, `+${rest.length} more`, `${rest.length} more: ${names(rest)}. Click to go to them in Advanced.`) : '')
     + (undo ? '<span class="cu-done">Advanced is back to its defaults.</span>' : '')
-    + (n || undo ? chip(' reset', `data-reset="1" title="${esc(rs.title)}"`, undo ? 'Undo' : 'Reset', undo ? `Undo: puts Advanced back as it was before the reset, ${looks}.` : `Reset: puts everything in Advanced back to its default, ${looks}. The same button then undoes it.`) : '');
-  box.hidden = !n && !undo;
+    + (n || undo || lost ? chip(' reset', 'data-reset="1"', undo ? 'Undo' : 'Reset', rs.dataset.info) : '');
+  box.hidden = !n && !undo && !lost;
   afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
 }
 /** Everything Advanced sets, as it is now (for Reset's Undo): the menu's, and this device's time of day, weather and graphics. */
@@ -1165,6 +1168,7 @@ function resetAdvanced() {
     UI.advUndo = null;
   } else {
     for (const t of advTweaks()) if (t.put) t.put(t.def);
+    UI.menu.upgrades = { versus: upgradesDefault('versus'), colony: upgradesDefault('colony') }; // (kept for each mode: both)
     UI.advUndo = { was, now: advSnap() };
   }
   syncMenu(); saveSettings(); sfx('click');
@@ -1178,8 +1182,8 @@ function showSetupView(v, go) {
   schedulePreview(true); drawStartMap(); // (the planet: large on the first screen, small beside Start's line in Advanced)
   if (!go) return;
   const el = go.matches('button') ? go : go.querySelector('input, select, [role="radio"][tabindex="0"]') || go;
-  el.focus();
   if (el !== go) { go.classList.remove('flash'); void go.offsetWidth; go.classList.add('flash'); }
+  el.focus();
 }
 function syncSetupView() {
   const adv = UI.setupView === 'adv';
@@ -1195,23 +1199,30 @@ function syncSetupView() {
 function showPlanets(open) { UI.planetsOpen = open; renderPlanets(); if (open) { const b = $('m-planets').querySelector('button'); if (b) b.focus(); } else $('m-saved').focus(); }
 
 function initSetup() {
-  const body = $('m-body');
-  const at = (e) => (e.target.closest ? e.target.closest('[data-info]') : null);
-  const tell = (k) => { if (k && k !== UI.tell) { UI.tell = k; syncTell(); } };
-  body.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') tell(at(e)); });
-  body.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { UI.tell = null; syncTell(); } });
-  body.addEventListener('focusin', (e) => tell(at(e)));
-  body.addEventListener('focusout', (e) => { if (!body.contains(e.relatedTarget) && !body.matches(':hover')) { UI.tell = null; syncTell(); } });
+  const setup = $('m-more'), body = $('m-body');
+  // What the line in Start's bar is about: the option under the mouse; with none there, the one the keys are on, or that a
+  // name on the first screen has just gone to; else the game's own line. Between two options it waits a moment, so as not to flicker.
+  const at = (t) => (t && t.closest && setup.contains(t) ? t.closest('[data-info]') : null);
+  const told = (t) => at(t) && (t.matches(':focus-visible') || t.closest('.flash')) ? at(t) : null;
+  const tell = (k) => { clearTimeout(UI.tellWait); UI.tellWait = 0; if (k !== UI.tell) { UI.tell = k; syncTell(); } };
+  setup.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (at(e.target)) tell(at(e.target));
+    else if (!UI.tellWait) UI.tellWait = setTimeout(() => tell(told(document.activeElement)), 200);
+  });
+  setup.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tell(told(document.activeElement)); });
+  setup.addEventListener('focusin', (e) => { if (told(e.target)) tell(told(e.target)); });
+  setup.addEventListener('focusout', (e) => { if (!setup.contains(e.relatedTarget) && !setup.matches(':hover')) tell(null); });
   // What is greyed takes no tap: it says why.
   body.addEventListener('click', (e) => {
     const na = e.target.closest('.na');
     if (!na) return;
     e.preventDefault(); e.stopPropagation();
-    UI.tell = null; tell(at(e) || na.querySelector('[data-info]')); sfx('error');
+    UI.tell = null; tell(at(e.target) || na.querySelector('[data-info]')); sfx('error');
   }, true);
-  body.addEventListener('click', (e) => { const k = at(e); if (k) { UI.tell = k; syncTell(); } });
+  body.addEventListener('click', (e) => { const k = at(e.target); if (k && k.getClientRects().length) tell(k); }); // (not a name that has just led to its tweak)
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); } });
-  $('m-adv-toggle').onclick = () => { sfx('click'); showSetupView('adv', $('m-victory-field').classList.contains('na') ? $('m-rough-row') : $('m-victory').querySelector('[tabindex="0"]')); };
+  $('m-adv-toggle').onclick = () => { sfx('click'); showSetupView('adv', $($('m-victory-field').classList.contains('na') ? 'm-rough' : 'm-victory').querySelector('[tabindex="0"]')); };
   $('m-adv-chg').onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -1328,8 +1339,8 @@ function syncMenu() {
   const cpus = menuCpuSlots();
   $('m-l-seats').textContent = teams && !mps ? 'Your ally and rivals' : 'Each rival';
   for (const lab of $('m-seats').children) {
-    const p = +lab.dataset.k + 1, v = menuSlotStyle(p), sel = lab.querySelector('select');
-    lab.classList.toggle('out', !cpus.includes(p)); // (a place nobody plays)
+    const p = +lab.dataset.k + 1, out = !cpus.includes(p), v = out ? Math.max(0, menuDocAll()) : menuSlotStyle(p), sel = lab.querySelector('select');
+    lab.classList.toggle('out', out); // (a place nobody plays: greyed, it shows the doctrine above; its own is kept)
     if (sel.value !== String(v)) sel.value = String(v);
     sel.setAttribute('aria-label', `${seatName(p)}: doctrine`);
     lab.dataset.doc = docKeyOf(v);
@@ -1368,17 +1379,17 @@ function syncMenu() {
     $('m-mod-' + k + '-row').classList.toggle('on', on);
     $('m-mod-' + k + '-row').classList.toggle('won', !!won[k]); // (won with it: its badge, metaModBadges in js/goals.js)
   }
-  syncPickRows();
-  // The Global War: its map, biomes and size are the planet's own, so those rows give way to its landing sites.
+  // The Global War: its map, biomes and size are the planet's own, so those rows give way to its landing sites. (Before the
+  // cards are drawn: one out of sight isn't, and kept Ithaca I's picture after the Global War.)
   for (const id of ['m-map-row', 'm-size-row']) $(id).hidden = gwar;
+  syncPickRows();
   $('m-pv').classList.toggle('world', gwar);
   offerBtn($('m-shape'), !horde); $('m-shape').dataset.why = horde ? 'Horde is played on Long haul' : '';
   $('m-who-row').hidden = [...$('m-who-row').children].every((f) => f.hidden);
   syncStarts();
   // Random can't be saved as a planet: pick a map type and biome first.
   const rnd = !!(m.shapeRnd || m.biomeRnd);
-  $('m-saveplanet').disabled = rnd;
-  $('m-saveplanet').title = rnd ? 'Pick a map type and biome (not Random) to save this planet' : 'Keep this planet (with its map settings) to play again';
+  offerBtn($('m-saveplanet'), !rnd, 'Not with a Random map or biome');
   const sum = menuSummary();
   $('m-more-sum').innerHTML = `<span class="sum-main">${sum.main}</span>` + (sum.extra ? `<span class="sum-extra"><span class="vh"> · </span>${sum.extra}</span>` : '');
   syncContinue(); // (the Continue card and Saved games: js/qol.js)
@@ -1393,7 +1404,7 @@ function syncMenu() {
 /** The Map type and Biome rows: the choice, with a thumbnail (redrawn as art arrives). */
 function syncPickRows() {
   const m = UI.menu;
-  shapePickRow($('m-shape'), m.shapeRnd, menuShownShape(), mpHordePair() ? 2 : menuPlayers());
+  shapePickRow($('m-shape'), m.shapeRnd, menuShownShape(), mpHordePair() ? 2 : m.mode === 'colony' ? 1 : menuPlayers());
   if (m.mode === 'horde') $('m-shape').querySelector('.m-pick-meta').textContent = 'The map of every Horde game';
   biomePickRow($('m-biome'), m.biomeRnd, m.biome || 0, biomeForced(m.shapeRnd, m.shape));
   syncSecondBiome('m', m, menuSize());
@@ -1419,14 +1430,14 @@ function syncSecondBiome(prefix, m, size) {
   if (sel.value) ensureBiomeArt(sel.value);
 }
 /**
- * A Map type row (.m-pick), shared by Custom Game and Observer mode: Random (rnd, for np players) or map type `shape`.
+ * A Map type row (.m-pick), shared by Custom Game and Observer mode: Random (rnd, for np players; 1: alone) or map type `shape`.
  * `when` says when Random picks ('when you land').
  */
 function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   const SH = SHAPE_PRESETS[shape], three = np > 2;
   row.querySelector('.m-pick-name').textContent = rnd ? 'Random' : SH.name;
   row.querySelector('.m-pick-meta').textContent = rnd ? (np === 4 ? 'Any for 4 players' : three ? 'Any for 3 players' : 'Any map type') : mapGroupName(SH.group);
-  row.dataset.info = rnd ? `Random map type: ${np === 4 ? 'one with room for four players' : three ? 'one with room for three players' : 'any made for two'}, picked ${when}.` : `${SH.name}: ${SH.blurb || ''}`;
+  row.dataset.info = rnd ? `Random map type: ${np === 4 ? 'one with room for four players' : three ? 'one with room for three players' : np === 1 ? 'one of them all' : 'any made for two'}, picked ${when}.` : `${SH.name}: ${SH.blurb || ''}`;
   row.setAttribute('aria-label', `Map type: ${rnd ? 'Random' : SH.name}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
@@ -1444,13 +1455,14 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   }
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', hollow = !!forced && !ring, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
-  const bk = BIOME_ORDER[biome];
-  row.querySelector('.m-pick-name').textContent = rnd ? 'Random' : biomeName(biome);
+  if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
+  const bk = hollow ? 'hollow' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow ? BIOMES.hollow.name : biomeName(biome);
+  row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
-  row.dataset.info = rnd ? `Random biome: any of them, picked ${when}.` : `${biomeName(biome)} (${((BIOMES[bk] && BIOMES[bk].kind) || '').toLowerCase()}): ${(BIOMES[bk] && BIOMES[bk].desc) || ''}`;
+  row.dataset.info = rnd ? `Random biome: any of them, picked ${when}.` : `${name} (${((BIOMES[bk] && BIOMES[bk].kind) || '').toLowerCase()}): ${(BIOMES[bk] && BIOMES[bk].desc) || ''}`;
   // (The Hollow has its own underground look: the Biome setting waits for another map.)
   if (hollow) {
-    row.querySelector('.m-pick-meta').textContent = 'Set by the map: The Hollow';
+    row.querySelector('.m-pick-meta').textContent = 'Set by the map';
     row.dataset.info = `The Hollow has its own look, whatever the biome: ${BIOMES.hollow.desc} (The biome you pick here is for other maps.)`;
   }
   // (The Ring is on Argos's ground, in space: its look and its rules.)
@@ -1458,7 +1470,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
     row.querySelector('.m-pick-meta').textContent = `Set by the map: ${mapName}`;
     row.dataset.info = `${mapName} has Argos's rules (no Murmur, no weather), whatever the biome: ${BIOMES.lunar.desc} (The biome you pick here is for other maps.)`;
   }
-  row.setAttribute('aria-label', `Biome: ${rnd ? 'Random' : biomeName(biome)}. Change`);
+  row.setAttribute('aria-label', `Biome: ${name}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'biome:' + (rnd ? 'rnd' : bk) + ':' + artCount(), (cv) => drawBiomeSwatch(cv, rnd ? null : bk));
 }
 
@@ -1594,9 +1606,9 @@ function resolveRandom() {
 
 /* ------------------------------------------------------------------ menu thumbnails */
 
-/** Size a canvas to its box at the screen's pixel density; returns its context (in CSS pixels) and size. */
+/** Size a canvas to its box at the screen's pixel density; returns its context (in CSS pixels) and size. (One not on the page: `box`, its size.) */
 function fitCanvas(cv) {
-  const w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const [bw, bh] = cv.box || [cv.clientWidth, cv.clientHeight], w = Math.max(1, bw), h = Math.max(1, bh), dpr = Math.min(3, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1611,6 +1623,22 @@ function drawThumbOnce(cv, key, draw) {
   if (cv._k === k) return;
   cv._k = k;
   draw(cv);
+}
+/** Random in the planet's place (small in Advanced): three map types fanned out like cards, the one on top not told yet. */
+function drawRandomMaps(cv, mini) {
+  const { ctx, w, h, dpr } = fitCanvas(cv), ch = Math.min(h * (mini ? 0.8 : 0.56), w * 0.5), cw = ch * 0.76, cy = h * (mini ? 0.5 : 0.46);
+  for (const [name, dx, dy, a] of [['Islands', -0.62, 0.05, -0.2], ['Rift', 0.62, 0.05, 0.2], ['Oases', 0, 0, 0]]) {
+    const face = document.createElement('canvas'), P = SHAPE_PRESETS.find((q) => q.name === name) || SHAPE_PRESETS[0];
+    face.box = [cw, ch]; drawShapeThumb(face, P);
+    ctx.save(); ctx.translate(w / 2 + dx * cw * (mini ? 0.5 : 1), cy + dy * ch); ctx.rotate(a);
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = ch * 0.09 * dpr; ctx.fillStyle = THUMB.space; ctx.fillRect(-cw / 2, -ch / 2, cw, ch); ctx.shadowBlur = 0;
+    ctx.drawImage(face, -cw / 2, -ch / 2, cw, ch);
+    ctx.fillStyle = dx ? 'rgba(7,11,20,0.5)' : 'rgba(14,20,36,0.8)'; ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+    ctx.strokeStyle = dx ? 'rgba(180,185,201,0.4)' : '#ff6b4a'; ctx.lineWidth = mini ? 1 : 1.5; ctx.strokeRect(-cw / 2, -ch / 2, cw, ch);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#fff1ec'; ctx.font = `700 ${Math.round(ch * 0.4)}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(255,107,74,0.8)'; ctx.shadowBlur = ch * 0.08 * dpr; ctx.fillText('?', w / 2, cy + ch * 0.02); ctx.shadowBlur = 0;
 }
 function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -2157,8 +2185,7 @@ function drawPreview() {
   PV.drawn = cv.id + ':' + key;
   $('m-pv').classList.remove('busy');
   $('m-pv-random').hidden = !UI.menu.shapeRnd;
-  if (UI.menu.shapeRnd && mini) { drawShapeThumb(cv, null); return; }
-  if (UI.menu.shapeRnd) { const { ctx, w, h } = fitCanvas(cv); ctx.fillStyle = THUMB.space; ctx.fillRect(0, 0, w, h); return; }
+  if (UI.menu.shapeRnd) { drawRandomMaps(cv, mini); return; }
   let m = PV.maps.get(key);
   if (!m && !PV.failed) {
     try {

@@ -755,7 +755,7 @@ function gpuReset() {
 const RENDER_BUDGET = 8.3e6;
 
 /*
- * Graphics (a device setting, in the pause menu and Custom Game's Rules; kept in localStorage, never in the game): how
+ * Graphics (a device setting, in the pause menu and Custom Game's Advanced; kept in localStorage, never in the game): how
  * much drawing the device is asked for. Auto is the game as it always was. For each step: dpr, the most device pixels
  * drawn to a CSS pixel; budget, the most pixels a frame (and how high watchFrameRate steps back up); fps, a cap on frames
  * a second (0: as many as the screen shows; see frame in main.js); fx and wx, how many sparks, embers, smoke puffs and

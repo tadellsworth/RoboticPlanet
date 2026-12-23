@@ -152,7 +152,7 @@ function syncStarts() {
     const v = +b.dataset.v;
     mark(b, v === m.start);
     if (v) b.lastChild.textContent = startSites(v).map((s) => s.replace(/^the /, '')).join(' – ');
-    b.dataset.info = v ? `${startSites(v).join(' against ').replace(/^the /, 'The ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
+    b.dataset.info = v ? `${WORLD_STARTS[v - 1].name}: ${startSites(v).join(' against ')}. ${WORLD_STARTS[v - 1].say}` : 'Random: one of the six pairs, and either end of it, picked as you land. Each game is a new planet, too.';
   }
   // (Which end: once a pair is picked. Random picks that too, the row staying so nothing moves under the mouse.)
   const sites = m.start ? startSites(m.start) : null;
@@ -162,7 +162,7 @@ function syncStarts() {
     mark(b, v === (sites ? m.end : 0));
     offerBtn(b, !!sites || !v, 'Pick a pair to choose');
     b.textContent = !v ? 'Either' : sites ? sites[k].replace(/^the /, 'The ') : k ? 'The other end' : 'One end';
-    b.dataset.info = !v ? 'Either: one end or the other, picked as you land.' : sites ? `You land at ${sites[k]}, the rival at ${sites[1 - k]}.` : 'You land at: with Random, the end is picked for you too. Pick a pair of landing sites to choose yours.';
+    b.dataset.info = !v ? 'Either: one end or the other, picked as you land.' : sites ? `${b.textContent}: you land at ${sites[k]}, the rival at ${sites[1 - k]}.` : 'You land at: with Random, the end is picked for you too. Pick a pair of landing sites to choose yours.';
   }
   liveHtml($('m-start-facts'), gwarFacts().map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join(''));
   drawStartMap();

@@ -40,7 +40,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await shot('switch');
   await setShape(idx.hollow);
   const r1 = await row();
-  check('the Caves switch is there and on, and greyed, off, with the reason on The Hollow', r0.shown && r0.on && !r0.na && !r0.why && r1.shown && r1.na && !r1.on && /The Hollow/.test(r1.why) && idx.why.every((v) => !v), { r0, r1, idx });
+  check('the Caves switch is there and on, and greyed, off, with the reason on The Hollow', r0.shown && r0.on && !r0.na && !r0.why && r1.shown && r1.na && !r1.on && r1.why === 'Not on this map' && !/The Rust/.test(r1.sum) && idx.why.every((v) => !v), { r0, r1, idx });
   await setShape(0);
   await page.evaluate(() => { UI.menu.size = 2; UI.menu.shapeRnd = false; syncMenu(); });
   await page.click('#m-caves-row');

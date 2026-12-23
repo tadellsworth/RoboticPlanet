@@ -5,7 +5,8 @@
 //  - what is set there is named on the first screen, and the settings that reach the game (startNewGame's) are what the
 //    same choices gave before there were two steps (WAS below, taken from that page).
 // Then: a name on the first screen goes to its tweak; Reset, and Undo; Esc and Back, a step at a time; Tab, arrows and
-// Enter; a click through a redraw under the press; the settings kept over a reload; START from both steps.
+// Enter; the bar's line for each button and between them; the map cards after the Global War; a Victory the map can't
+// have; small laptops' windows; a click through a redraw under the press; the settings kept over a reload; START from both steps.
 // Usage: node tools/custom-game-e2e.js [outDir]   (outDir: screenshots; about a minute)
 const path = require('node:path'), fs = require('node:fs');
 const { chromium } = require('playwright');
@@ -58,7 +59,7 @@ const GAMES = [
       // What the bar at the foot says about each thing in view: all of it fits (a tweak that is greyed, with its reason).
       window.cut = () => {
         const box = document.getElementById('m-tell'), bad = [];
-        for (const el of document.querySelectorAll('#m-body [data-info]')) {
+        for (const el of document.querySelectorAll('#m-more [data-info]')) {
           if (!el.getClientRects().length) continue;
           UI.tell = el; syncTell();
           const p = box.querySelector('p'), B = box.getBoundingClientRect(), q = p.getBoundingClientRect();
@@ -67,6 +68,17 @@ const GAMES = [
         UI.tell = null; syncTell();
         return bad;
       };
+      // A tweak whose parts stand out past its row, or a word cut short in it.
+      window.past = () => {
+        const bad = [];
+        for (const t of advTweaks()) {
+          const row = document.getElementById(t.row), q = row.getBoundingClientRect();
+          for (const k of row.querySelectorAll('input, select, button, .m-why, .m-rl, span')) { const r = k.getBoundingClientRect(); if (r.width && (r.right > q.right + 1 || r.left < q.left - 1 || (k.matches('button') && k.scrollWidth > k.clientWidth + 1))) { bad.push(`${t.row}: ${k.textContent || k.id}`); break; } }
+        }
+        return bad;
+      };
+      window.tall = () => { const B = document.getElementById('m-body'), V = document.getElementById('m-pv'); return B.scrollHeight - B.clientHeight > 1 || (V.clientHeight && V.scrollHeight - V.clientHeight > 1) ? [`${showing()}: more than fits at ${innerWidth} by ${innerHeight}`] : []; };
+      window.showing = () => (document.getElementById('m-first').getClientRects().length ? 'first' : 'advanced');
       window.control = (id, v, w) => {
         if (id === 'seat') { const s = document.querySelector(`#m-seats [data-k="${v - 1}"] select`); if (s.disabled || !s.getClientRects().length) return 'seat ' + v; s.value = String(w); s.dispatchEvent(new Event('change')); return ''; }
         const el = document.getElementById(id === 'm-start' ? 'm-start-list' : id);
@@ -78,6 +90,7 @@ const GAMES = [
     });
   };
   const get = (f, a) => p.evaluate(f, a), vis = (s) => p.isVisible(s), shot = async (n) => { if (out) { await p.mouse.move(4, 4); await p.waitForTimeout(500); await p.screenshot({ path: path.join(out, n + '.png') }); } };
+  const line = () => get(() => [...document.querySelectorAll('#m-tell > *')].map((e) => e.textContent).join(' '));
   const chips = () => get(() => (document.getElementById('m-adv-chg').hidden ? [] : [...document.querySelectorAll('#m-adv-chg button')].map((b) => b.textContent)));
   const focus = () => get(() => { const a = document.activeElement; return (a.id || (a.closest('[id]') || {}).id) + (a.dataset.v !== undefined ? ':' + a.dataset.v : ''); });
   const step = async () => (await vis('#m-first') ? 'first' : await vis('#m-adv-body') ? 'advanced' : await vis('#m-customise') ? 'home' : '?');
@@ -133,7 +146,7 @@ const GAMES = [
     cut.push(...await get(() => cut()));
     if (g.mode === 'versus') { // (and on a small laptop's screen, where everything is still in view at once)
       await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(150);
-      cut.push(...await get(() => { const B = document.getElementById('m-body'), over = () => (B.scrollHeight > B.clientHeight + 1 ? ['a scroll at 1366 by 768'] : []), l = cut().concat(over()); showSetupView('first'); l.push(...cut(), ...over()); showSetupView('adv'); return l; }));
+      cut.push(...await get(() => { const l = cut().concat(tall(), past()); showSetupView('first'); l.push(...cut(), ...tall()); showSetupView('adv'); return l; }));
       await p.setViewportSize({ width: 1600, height: 900 });
     }
     check(`${g.name}: what the bar says of each fits in it`, !cut.length, cut);
@@ -164,7 +177,7 @@ const GAMES = [
   check('Back returns to the first screen, the changed ones named, this device\'s looks too', await step() === 'first' && JSON.stringify(c) === JSON.stringify(['Domination', 'No caves', 'Fragile robots', 'Always night', 'High graphics', 'No weather', 'Reset']), c);
   await shot('changed');
   await p.click('#m-adv-chg button:nth-of-type(2)');
-  check('a name goes to its tweak in Advanced', await step() === 'advanced' && await focus() === 'm-caves' && await get(() => document.getElementById('m-caves-row').classList.contains('flash')), await focus());
+  check('a name goes to its tweak in Advanced, and the bar tells of it', (await line()).startsWith('Caves') && await step() === 'advanced' && await focus() === 'm-caves' && await get(() => document.getElementById('m-caves-row').classList.contains('flash')), await focus());
   await p.keyboard.press('Enter');
   const e1 = await get(() => UI.menu.caves); await p.keyboard.press('Space');
   check('Enter and Space switch it', e1 && !(await get(() => UI.menu.caves)), e1);
@@ -182,6 +195,32 @@ const GAMES = [
   await p.click('#m-adv-chg .reset');
   check('the first screen\'s own Reset and Undo do the same', !s && c.join() === 'Undo' && await get(() => advSnap()) === set, { s, c });
   await p.click('#m-adv-chg .reset');
+
+  // The bar: what each button does, the ones round the options too; between them, the game's own line again.
+  const said = {}; for (const s of ['#m-size [data-v="3"]', '#m-adv-toggle', '#m-reroll', '#m-saveplanet', '#m-coophost']) { await p.hover(s); said[s] = await line(); }
+  await p.hover('.m-head h2'); await p.waitForTimeout(500); said.gap = await line();
+  check('the bar says what each button does, and between them what the game is', /^Huge/.test(said['#m-size [data-v="3"]']) && /^Advanced/.test(said['#m-adv-toggle']) && /^New planet/.test(said['#m-reroll']) && /^Save/.test(said['#m-saveplanet']) && /^Co-op/i.test(said['#m-coophost']) && /^Versus/.test(said.gap), said);
+  // The map's and biome's cards are drawn anew after the Global War, whose own they were.
+  const cards = await get(() => { const l = ['m-shape', 'm-biome'], was = l.map((id) => document.querySelector(`#${id} canvas`).toDataURL()), bad = []; for (const m of ['versus', 'colony']) { control('m-mode', 'gwar'); control('m-mode', m); l.forEach((id, i) => { if (document.querySelector(`#${id} canvas`).toDataURL() !== was[i]) bad.push(`${id} in ${m}`); }); } control('m-mode', 'versus'); return bad; });
+  check('the Map and Biome cards show their own pictures after the Global War', !cards.length, cards);
+  // A Victory that the map can't have is said by name; Reset takes it back, and both modes' Upgrades.
+  s = await get(() => { UI.menu.victory = 'territories'; UI.menu.shapeRnd = false; UI.menu.shape = SHAPE_PRESETS.findIndex((q) => q.name === 'The Hollow'); UI.menu.upgrades = { versus: 'full', colony: 'off' }; syncMenu(); const say = document.querySelector('#m-adv-chg .lost'), o = { say: say && say.textContent, n: document.getElementById('m-adv-sum').textContent }; document.querySelector('#m-adv-chg .reset').click(); o.after = [UI.menu.victory, UI.menu.upgrades.versus, UI.menu.upgrades.colony, !!document.querySelector('#m-adv-chg .lost')]; return o; });
+  check('a Victory the map can\'t have is said beside Advanced; Reset sets it and both modes\' Upgrades back', s.say === 'Capture, not Territories' && s.n === '1 changed' && s.after.join() === 'capture,off,lab,false', s);
+  await get(() => { UI.menu = JSON.parse(window.fresh); UI.advUndo = null; syncMenu(); });
+  // Small laptops' windows, both steps, with as many names as there are and after Reset: no scroll, nothing cut or past its row.
+  const small = [];
+  for (const [w, h] of [[1366, 650], [1280, 720], [1536, 730]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150);
+    small.push(...await get(() => {
+      const l = [], both = () => { showSetupView('first'); const t = document.getElementById('m-adv-toggle'), g = t.querySelector('svg').getBoundingClientRect(); l.push(...tall()); if (g.width < 23 || document.getElementById('m-adv-sum').getClientRects().length > 1 || document.getElementById('m-adv-sum').offsetHeight > 22) l.push('the Advanced button, squeezed'); showSetupView('adv'); l.push(...tall(), ...past()); };
+      both(); for (const m of ['colony', 'gwar', 'horde', 'versus']) { control('m-mode', m); both(); showSetupView('first'); }
+      showSetupView('adv'); for (const c of [['m-victory', 'domination'], ['m-rough', 4], ['m-rich', 4], ['m-caves', false], ['m-nuke', false], ['m-events', true], ['m-mod-fuel', true], ['m-mod-fragile', true]]) l.push(...[control(...c)].filter(Boolean)); both();
+      showSetupView('first'); resetAdvanced(); both(); UI.advUndo = null; showSetupView('first'); syncMenu(); return l.map((x) => `${innerWidth}: ${x}`);
+    }));
+  }
+  await p.setViewportSize({ width: 1600, height: 900 });
+  check('small laptops\' windows: both steps without a scroll, nothing cut or past its row', !small.length, small);
+
   await p.keyboard.press('Escape');
   check('Esc on the first screen: the main menu', await step() === 'home', await step());
 

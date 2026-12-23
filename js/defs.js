@@ -3659,7 +3659,7 @@ const START_BOTS = { worker: 10, hauler: 5, tanker: 1, agribot: 1 };
 const START_WARBOTS = 4;
 
 /*
- * Challenge modifiers (Custom Game, the Challenge section; multiplayer too): switches mixed freely, kept in the
+ * Challenge modifiers (Custom Game, Challenge in Advanced; multiplayer too): switches mixed freely, kept in the
  * game's settings (S.settings.mods, a list of keys) so every device plays them alike, and remembered on the device
  * with the other new-game choices. modsSetup (js/sim.js) applies the ones that change the landing; the rest are
  * looked up as the game runs (modOn). `versus`: only with a rival (left out of a Colony game). `pace`: it changes how
