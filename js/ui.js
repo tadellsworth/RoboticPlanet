@@ -4446,7 +4446,7 @@ function startNewGame(again) {
   modsBriefing();
   if (S.wildlife && !S.horde) {
     // Pointed at the nest nearest home (J jumps there), the rest are violet on the minimap.
-    const L = getE(S.players[ME].lander), nests = S.buildings.filter((b) => !b.dead && isNestB(b));
+    const L = getE(S.players[ME].lander), nests = S.buildings.filter((b) => !b.dead && isNestB(b) && b.y < S.H); // (not one down in a cave: nobody knows of it)
     const near = L && nests.length ? nests.reduce((a, b) => (dist2(b.x, b.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? b : a)) : null;
     const where = `(violet on the minimap; the nearest is ${near ? dirText(L, near) : 'out there'}${near ? ': press J or tap here to look' : ''})`;
     const every = alwaysNightMap() ? 'every surge' : 'every night';

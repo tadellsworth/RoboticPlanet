@@ -1793,6 +1793,7 @@ function caveWall(t) { return !!(S && S.cave && S.cave[t] === 2); }
  *             (Uranium in a Nuclear race only, as on the surface)
  *   open      on Huge maps and bigger each share has one natural opening; on smaller ones one in `open` games has them.
  *             openLen: as long as a tunnel of that many tiles; openBase how far one keeps from a Command Base
+ *   nest      with the Murmur on, the chance that a nest is in one cave of each share (never the first one, nearest home)
  *   survey    seconds a Survey takes, `reach` how far it finds hollow ground (a rough patch, off by up to `fuzz` tiles);
  *             `hear`: a bore cut within this many tiles of a cave shows its true outline
  *   see       a colony with a building or robot within this many tiles of a way into a cave sees the traffic going in and out and
@@ -1802,7 +1803,7 @@ function caveWall(t) { return !!(S && S.cave && S.cave[t] === 2); }
  */
 const UG = { gap: 40, edge: 8, cross: 6, share: [2, 2, 3, 3, 5, 6], most: 16, r: [4.2, 6.8], least: 44, apart: [4, 9], base: 11, near: 24,
   rich: 2.5, ore: 0.13, crystal: 0.09, stone: 0.04, uranium: 0.025, open: 3, openLen: 4, openBase: 14,
-  survey: 15, reach: 15, fuzz: 2, hear: 4, see: 14, warn: 60, gate: 7, raid: 240 };
+  nest: 0.5, survey: 15, reach: 15, fuzz: 2, hear: 4, see: 14, warn: 60, gate: 7, raid: 240 };
 const LOOT_MAX = 500;     // most crates a wrecked or dismantled building spills of what was inside it
 const LOOT_TIME = 300;    // seconds a pile of crates on no-one's land lies before it rots away (on claimed land it stays)
 const LOOT_KEEP = 1e9;    // ...or never, for crates that were always there (the Hollow's side chambers): its `until`

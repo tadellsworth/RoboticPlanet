@@ -279,7 +279,7 @@ function goalAction(g) {
   if (b) return ['Show', show(b)];
   if (g.nest || g.post) {
     const L = getE(S.players[ME].lander);
-    const pool = g.nest ? S.buildings.filter((e) => !e.dead && isNestB(e)) : (S.posts || []);
+    const pool = g.nest ? S.buildings.filter((e) => !e.dead && isNestB(e) && e.y < S.H) : (S.posts || []);
     const near = L && pool.length ? pool.reduce((a, e) => (dist2(e.x, e.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? e : a)) : null;
     if (near && g.nest) return ['Show', show(near)];
     if (near) return ['Show', () => { closeSheet(); setMode('normal'); centerOn(near.x + 0.5, near.y + 0.5); openPostSheet(near); }];

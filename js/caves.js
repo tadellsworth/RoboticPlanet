@@ -184,6 +184,7 @@ function ugMake(seed) {
   }
   S.ug.c.forEach((c) => { c.n = ugTiles(c).length; });
 
+  const twin = (l, t) => (l.includes(t) ? t : l.map((u) => [dist2(u % W, (u / W) | 0, t % W, (t / W) | 0), u]).sort((p, q) => p[0] - q[0] || p[1] - q[1])[0][1]); // (of list l: tile t, or the nearest to it)
   // A natural opening on each share: rare, and none near a Command Base.
   if (S.settings.size >= 3 || rng() < 1 / UG.open) {
     const order = sets.map((s) => [rng(), s]).sort((a, b) => a[0] - b[0]);
@@ -191,11 +192,23 @@ function ugMake(seed) {
       const spots = s.caves.map((c) => ugTiles(c).filter((u) => ugOpenSpot(u, bases)));
       if (spots.some((l) => !l.length)) continue;
       const pick = spots[0][Math.floor(rng() * spots[0].length)], f = ugFold(pick), twins = F.copies(f % W, (f / W) | 0).map(([a, b]) => deep(a, b));
-      s.caves.forEach((c, m) => {
-        const u = spots[m].includes(twins[m]) ? twins[m] : spots[m].map((t) => [dist2(t % W, (t / W) | 0, twins[m] % W, (twins[m] / W) | 0), t]).sort((p, q) => p[0] - q[0] || p[1] - q[1])[0][1];
-        ugOpen(c, u);
-      });
+      s.caves.forEach((c, m) => ugOpen(c, twin(spots[m], twins[m])));
       break;
+    }
+  }
+  // Something lives in one of them, now and then (with the Murmur on): a nest, the same one on each share, not in the cave nearest home.
+  if (S.wildlife && S.mur && sets.length > 1 && rng() < UG.nest) {
+    const s = sets[1 + Math.floor(rng() * (sets.length - 1))], roomy = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !ugNatAt(u) && [u - 1, u + 1, u - W, u + W].every((v) => S.terrain[v] === T_GROUND && !S.res[v]);
+    const spots = s.caves.map((c) => ugTiles(c).filter(roomy));
+    if (spots.every((l) => l.length)) {
+      const f = ugFold(spots[0][Math.floor(rng() * spots[0].length)]), twins = F.copies(f % W, (f / W) | 0).map(([a, b]) => deep(a, b));
+      s.caves.forEach((c, m) => {
+        const u = twin(spots[m], twins[m]), b = addBuilding(wildOwner(), 'nest', u % W, (u / W) | 0, true);
+        b.level = 1;
+        for (const g in WILD.loot) b.stock[g] = WILD.loot[g];
+        for (let q = 0; q < WILD.guards + 1; q++) spawnCritter(b, 'scuttler');
+        murmurAdopt(b);
+      });
     }
   }
   computeZones();
@@ -375,13 +388,16 @@ function ugBrokeIn(T, e) {
     postMsg(P.id, `${playerName(T.o)} has bored a tunnel into your cave! Shoot its portal down to seal it, and guard what you have there.`, e.x, e.y, 'bad');
     if (isMe(P.id)) sfx('alert');
   }
-  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.`, e.x, e.y, 'good');
+  const nest = ugNest(c);
+  postMsg(T.o, `Your tunnel broke into a cave: ${c.n} tiles of floor${what.length ? `, with rich ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]}` : ''}. ${first ? 'Mine and build down there as on the surface. ' : ''}Its portals let anyone in: guard them.${nest ? ' Something is moving down there: the Murmur have a nest in it.' : ''}`, e.x, e.y, nest ? 'warn' : 'good');
 }
 
 /* ------------------------------------------------------------------ who knows what */
 
 /** Colony p finds out all about cave c: its own robots are inside, or it saw the traffic, or heard the drilling. */
 function ugLearn(p, c) { if (c.kn[p] < 3) c.kn[p] = 3; }
+/** The Murmur's nest in cave c, or null. */
+function ugNest(c) { return (S.wildlife && S.buildings.find((b) => b.type === 'nest' && b.y >= S.H && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c)) || null; }
 /** Has colony p a building in cave c? */
 function ugHolds(p, c) { for (const b of S.buildings) if (b.owner === p && b.y >= S.H && !b.dead && ugCaveAt(tIdx(b.x, b.y)) === c) return true; return false; }
 /**
