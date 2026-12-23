@@ -70,12 +70,14 @@ const BIOMES = {
   // The Hollow's own underground look: forced by its map type (SHAPE_PRESETS hollow), never offered by the biome picker
   // (it isn't in BIOME_ORDER). Its own art (art/biomes/hollow) loads only when it is played (LAZY_BIOMES in render.js).
   hollow: { name: 'The Hollow', kind: 'Underground caverns', region: 'the Hollow', plants: 0.1, desc: 'Caverns under the Bloom, always night: violet Bloom on the walls, black lakes, chasms, and daylight only down the breach shafts; now and then the ceiling trembles.' },
+  // The Grey Sound's sea bed (js/ocean.js): forced by its map type (SHAPE_PRESETS ocean), never offered by the biome picker.
+  seafloor: { name: 'The Grey Sound', kind: 'Ocean floor', region: 'the Grey Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: grey sand, kelp that glows, sea caves and hot vents, and trenches the Pathfinder never sounded.' },
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
- * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. None now.
+ * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. The ocean floor wears Argos's.
  */
-const BIOME_ART = {};
+const BIOME_ART = { seafloor: 'lunar' };
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -1337,9 +1339,14 @@ const SHAPE_PRESETS = [
   // everything on it). Two colonies, on different continents. Always its own size; every region keeps its own biome (biomeAt).
   { name: 'Ithaca I', group: 'water', blurb: 'The whole planet on one map: three continents, the Shoals and the ice at both poles, twenty-five named territories, every region its own ground. Your colony lands on one continent, your rival on another. Early version.', w: 1, h: 1, world: true, naval: true, minSize: PLANETARY_SIZE, noRandom: true,
     tip: 'Ithaca I: you hold one landing site on one continent, and your rival holds one across the sea. Settle your own continent first; its territories are named on the map. No bridge spans the deep water: build a Port on the shore, then a Ferry for robots and a Container Ship for goods. The continent between you is the one both of you want.' },
+  // The Grey Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
+  // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark. `hidden`:
+  // still being built, so offered nowhere yet (shapeLive); newGame plays it when a test asks for it by its index.
+  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor. Two deep trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with sea caves and hot vents. Natural stone bridges cross each trench, and they can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true, hidden: true,
+    tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
 ];
-/** Is map type k one the game offers (not a removed one: see `removed` above)? */
-function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
+/** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden`)? */
+function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
 /** Map type k as a new game plays it: a removed one becomes the map named in its `now`; anything unknown, Standard. */
 function liveShape(k) {
   const P = SHAPE_PRESETS[k];
@@ -1356,8 +1363,8 @@ function graveShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (type
 function voidShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.vfleet); }
 /** Is this game (or map type `shape`) out in space, The Ring or Orbital platforms? There spacecraft fly and nothing flies on wings (see SPACE). */
 function spaceMap(shape) { return ringShape(shape); }
-/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? */
-function voidTile(t) { return S.terrain[t] === T_CHASM && ringShape(); }
+/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? (Or a trench of The Grey Sound.) */
+function voidTile(t) { return S.terrain[t] === T_CHASM && (ringShape() || !!S.ocean); }
 /**
  * The Walking Factory (SHAPE_PRESETS walker: walkerSetup in world.js, the rules in sim.js, the look in js/walker.js).
  *   ring      its loop's radius about the middle of the map: a share of the way from the middle to a base (`min` tiles

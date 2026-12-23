@@ -302,7 +302,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; next: rules and layout written, waiting for the owner's yes, nothing built)
+## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it, Dec 23 2026: being built, hidden from the menu until it is finished)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
 units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. The caves are in, and the
@@ -331,7 +331,7 @@ owner moved it ahead of the air war (Dec 23 2026).
 - **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
   are to look at.
 
-**Proposed in full, waiting for the owner's yes (Dec 23 2026; nothing built).** The page with the labelled map:
+**The rules and the layout, as the owner said yes to them (Dec 23 2026).** The page with the labelled map:
 https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a first draft; their finds are worked in.
 - **The map, The Grey Sound** (the southern sea already in LORE.md): Medium 48x72 and Large 60x92, one half the other turned
   half a turn. A shelf at each end with a base; two trenches 6 to 7 tiles wide (about 10 at the ends) from edge to edge; the

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'lockstep', 'net'];
+const files = ['util', 'defs', 'ocean', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'lockstep', 'net'];
 const source = files.map((name) => readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')).join('\n');
 // Each client gets its own simulation globals, just as the browser tabs do.
 const createClient = new Function('assert', 'sfx', source + '\nreturn (code) => eval(code);');
@@ -64,7 +64,7 @@ const result = host(`
             assert.equal(S.hollow.nests.length, 18, label);
             assert.equal(S.posts.length, 0, label);
             assert.equal(S.victory, undefined, label);
-          } else if (sh.caves) { // (Hollowgate: the Pathfinder never mapped the caves, so no Trade Posts and no Uplinks; won by Capture)
+          } else if (sh.caves || sh.ocean) { // (Hollowgate and The Grey Sound: the Pathfinder never mapped the caves or the sea floor, so no Trade Posts and no Uplinks; won by Capture)
             assert.equal(S.posts.length, 0, label);
             assert.notEqual(S.victory, 'uplinks', label);
           } else {
