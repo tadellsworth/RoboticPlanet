@@ -50,7 +50,15 @@ how goods move.
   has as many). Capturing a Command Base hands over everything its owner built (`eliminate`); the last colony
   standing wins. Standard, Islands, Crater, Plateaus and Sky islands maps (`ffa: true` in `SHAPE_PRESETS`), and The Wheel and
   Three Mesas, which are made for three (`minPlayers: 3`); the green team's
-  art is the red team's recoloured at run time (`recolorArt`), and each AI fights its nearest rival (`rivalOf`).
+  art is the red team's recoloured at run time (`recolorArt`), and each AI takes its foes
+  in turns, a person no more and no less than the others (`rivalOf`, `rivalTurns`, `RIVAL_TURN`; the owner, Dec 23 2026: "it
+  should just be even or random"): about 8 minutes each, in an order drawn anew each round, whoever is nearest, weakest or
+  strongest. Its marches, storms, attacks, raids, landings, air bands, Missiles, bombers and Port shelling go for that one (`aiFaces`), but for
+  what stands within 12 tiles of its own Command Base or 8 of a fort of its own (`AI_FACE`), a fort taken from it in the
+  last 5 minutes, a fort that holds an Uplink (the Uplinks victory) and an enemy gun over its own buildings. A breakout for Ore or Crystal, a nuclear missile whose foe is out
+  of reach, the Lance and a strike on a Territories mast next door go where they always did. A march under way is seen
+  through first (3 minutes at most; a Settler's finishing march to its end), and a colony about to win draws everyone. Sovereign (the land leader), The Redoubt (`FORT_RIVAL`), teams and missions keep
+  their own rules. `node tools/rival-turns-test.js`.
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
@@ -3631,7 +3639,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   long, dear bridge (`bridgeMul`) or a ship; the AI bridges toward its rival (`aiBridge`) and makes beach landings
   (`aiNaval`: its landed warbots march on once the beach is clear, of what the warbots holding the flag would shoot
   (`RALLY_REACH2`, about 3 tiles, as in `holdRally`), idle ones across the water go after the nearest
-  enemy building there, and once a rival's army is nearly gone (the weakest one, in a free-for-all) it lands by that
+  enemy building there, and once a rival's army is nearly gone (in a free-for-all, the one whose turn it is) it lands by that
   rival's Command Base; warbots stranded across the water out of Ammo don't stop its Foundry, as unarmed ones at home
   do). Specks of land under 8 tiles go under.
   **Long Haul: Seas** (`seas`, two players, `minSize` Large: a smaller size asked for plays as Large, `shapeSize`; 1.05 ×
@@ -5652,7 +5660,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `AI_BARRACKS.near` (12) of it or its room is wanted, the station when it is more than `AI_MEND.near` (10) from both the
   fort and the Barracks by it. One of a kind at a time, `every` (90 s) at most; the fort has to have been the front for
   `hold` (45 s), neither it nor the building hit for `quiet` (20 s), no armed foe within `foe` (7) tiles of the building
-  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which can change every minute or two (in
+  or the new spot, and the spot `gain` (5) tiles nearer. Forward takes an army of its attack threshold; back doesn't. With three or more colonies the foe it faces is `aiFieldFoe`, not `rivalOf`, which changes with each turn, or every minute or two where foes don't take turns (in
   a 4-player game a Barracks crossed the map and came straight back): it turns to another only once the rival has been
   set on it for `turn` (180 s), or its own is out (`P.fieldQ`). Each
   think looks at a move under way and calls it off (`cancelMove`) when a foe or an enemy gun reaches the site, the front has
