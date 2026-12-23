@@ -777,6 +777,27 @@ most):
 - **Marches trade better than they did**: on the 24 new maps, 2.2 enemy warbots down for each one lost, to 1.5 for the rival
   before. Bands of 20 and more still only trade one for one.
 
+## Ports back sooner on sea maps, Dec 23 2026 (tried, not shipped), and what the sea games show
+
+On Islands seed 5 a Port shelled at minute 12 wasn't replaced in 18 minutes: a Port needs its whole price in store at once,
+and the Bot Foundry takes every bar of Alloy as it is made. So a Warlord started a Port or a Coastal Battery with its
+Cement in hand and its Alloy still to come, first in line for it (`aiStart`, `aiStarted`: High priority), and a lost Port
+no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Warlord against the bench's turtler, an hour:
+
+| | shipped | Ports sooner |
+|---|---|---|
+| Islands | 4 won, 4 lost, 4 drawn: 6 | 3, 5, 4: 5 |
+| Lakes | 10, 1, 1: 10.5 | 11, 1, 0: 11 |
+| Long Haul: Seas | 1, 0, 11: 6.5 | 1, 2, 9: 5.5 |
+| all | 15, 5, 16: **23** | 15, 8, 13: **21.5** |
+
+- It does what it was meant to: of the looks taken every 2 minutes after its first Port, 9 found it with none, from 51; and
+  24 Destroyers built, from 18. It doesn't win games: the same 15 won, and three draws became losses. (A first 7 maps: 5.5
+  against 5.)
+- **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
+  warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
+
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
 On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
