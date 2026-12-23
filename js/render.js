@@ -3137,29 +3137,44 @@ function drawArrowGlyph(ctx, cx, cy, s, a, color) {
   ctx.restore();
 }
 
-/** Roads marked for asphalt (amber) or as Express lanes (blue-white), and worn surfaces due for resurfacing (red outline). */
+/**
+ * Roads marked for asphalt (amber) or as Express lanes (blue-white), shown as one unbroken road rather than tile by tile:
+ * those still to pave as the asphalt they will be, see-through, under a wash of the colour and with their kerbs lit; those
+ * done the same, fainter, over their own asphalt. A worn surface due for resurfacing is washed and lit red. (Planned roads
+ * join on as the sketch of them does: drawPlans. Without the art, squares.)
+ */
 function drawPaveMarks(ctx, ox, oy, z, inView) {
-  const pulse = 0.75 + 0.25 * Math.sin(R.time * 3);
+  const pulse = 0.75 + 0.25 * Math.sin(R.time * 3), px = z * (R.dpr || 1), art = !!ART['asphalt-straight-0'];
+  ctx.save();
   ctx.lineWidth = Math.max(1.5, z * 0.05);
-  for (let t = 0; t < S.W * S.H; t++) {
-    if (!(S.road[t] ? wayOwner(t) === ME : planBy(t, ME))) continue;
-    const worn = S.road[t] && S.pave[t] >= 2 && S.wear[t] >= REPAVE_AT;
-    if (!S.paveMark[t] && !worn) continue;
-    const i = t % S.W, j = (t / S.W) | 0;
-    if (!inView(i, j, 1)) continue;
-    const x = ox + i * z, y = oy + j * z;
-    if (S.paveMark[t]) {
-      const done = S.pave[t] >= paveWant(t), xp = S.paveMark[t] === 2;
-      ctx.fillStyle = xp ? (done ? 'rgba(150,210,255,0.14)' : 'rgba(150,210,255,0.3)') : done ? 'rgba(255,196,70,0.16)' : 'rgba(255,196,70,0.34)';
-      ctx.fillRect(x + z * 0.08, y + z * 0.08, z * 0.84, z * 0.84);
-      ctx.strokeStyle = xp ? `rgba(150,210,255,${0.7 * pulse})` : `rgba(255,196,70,${0.7 * pulse})`;
-      ctx.strokeRect(x + z * 0.08, y + z * 0.08, z * 0.84, z * 0.84);
+  R.sketch = art ? { set: new Set(planAll(ME)) } : null;
+  try {
+    for (let t = 0; t < S.W * S.H; t++) {
+      const mark = S.paveMark[t], worn = S.road[t] && S.pave[t] >= 2 && S.wear[t] >= REPAVE_AT;
+      if (!mark && !worn) continue;
+      if (!(S.road[t] ? wayOwner(t) === ME : planBy(t, ME))) continue;
+      const i = t % S.W, j = (t / S.W) | 0;
+      if (!inView(i, j, 1)) continue;
+      const x = ox + i * z, y = oy + j * z, todo = mark && S.pave[t] < paveWant(t), xp = mark === 2;
+      const col = xp ? '#96d2ff' : '#ffc446', pc = art ? roadArt(t) : null;
+      if (!pc) {
+        ctx.fillStyle = col; ctx.strokeStyle = worn ? '#ff503c' : col;
+        if (mark) { ctx.globalAlpha = todo ? 0.34 : 0.16; ctx.fillRect(x, y, z, z); }
+        ctx.globalAlpha = 0.8 * pulse; ctx.strokeRect(x + z * 0.08, y + z * 0.08, z * 0.84, z * 0.84);
+        continue;
+      }
+      // (the asphalt it will be; a bridge's deck and a tunnel's roof keep their own look under the wash)
+      if (todo && !xp && !crossTile(t) && pc.key.startsWith('road-')) {
+        const k = pc.key.replace('road-', 'asphalt-'), k1 = S.road[t] >= 2 ? k.replace(/-(\d)$/, '-1w-$1') : k;
+        ctx.globalAlpha = 0.6; ctx.drawImage(artMip(ART[k1] || ART[k], px), x, y, z, z);
+      }
+      const c = worn ? '#ff503c' : col, wash = roadTint(pc.key, c, px), mk = pc.mask + '-strip', halo = roadTint(mk, c, px, 0.03), line = roadTint(mk, c, px);
+      if (wash) { ctx.globalAlpha = worn ? 0.26 + 0.14 * pulse : (todo || !line ? 0.2 : 0.08) + 0.08 * pulse; ctx.drawImage(wash, x, y, z, z); }
+      // (the lit kerbs: twice over, or they are lost by day)
+      ctx.globalAlpha = (todo || worn ? 1 : 0.7) * pulse;
+      for (let k = 0; k < 2; k++) { if (halo) ctx.drawImage(halo, x, y, z, z); if (line) ctx.drawImage(line, x, y, z, z); }
     }
-    if (worn) {
-      ctx.strokeStyle = `rgba(255,80,60,${0.9 * pulse})`;
-      ctx.strokeRect(x + z * 0.18, y + z * 0.18, z * 0.64, z * 0.64);
-    }
-  }
+  } finally { R.sketch = null; ctx.restore(); }
 }
 
 /** Worn asphalt: it fades grey, cracks, and finally breaks into potholes. */
@@ -10493,7 +10508,6 @@ function render(dtReal) {
       drawBiomeGlow(g, ox, oy, z);
       if (S.tun) drawTunnelGlow(g, ox, oy, z, a, b);
       nl(g, a, b);
-      drawRoadGlow(g, ox, oy, z, a, b);
       drawStreetLights(g, ox, oy, z, a, b);
       for (let p = 0; p < S.players.length && !R.terrOff; p++) borderGlow(g, ox, oy, z, a, b, p);
     } : nl, nl);
@@ -10501,7 +10515,7 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
-  if (!SKY.mixed) drawRoadGlow(ctx, ox, oy, z, v0, v1);
+  drawRoadGlow(ctx, ox, oy, z, v0, v1); // (thin lines: never on skyGlow's half-size layer)
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3); // (the track's power: its live rail, current, halo at night, trains' sparks)
   if (!SKY.mixed && !ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
   if (R.void) ctx.restore();

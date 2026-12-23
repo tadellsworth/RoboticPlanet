@@ -7201,7 +7201,7 @@ curve|tee|cross|end|dot|diag>-<q>`, `-1w` one-way, `xl-<piece>-<q>`; `roadPiece`
 `drawRoadArt`), a dead end's turning bulb, a road on a diagonal as true diagonal pieces (`roadBendAt`, as `railStair`).
 Each tile lays its `-verge` mask first, tinted for the biome (`ROAD_VERGE`: dust, ploughed snow, ash), and a road up a
 ramp is shaded toward its foot (`roadSloped`); wear, the one-way arrows, lights, congestion, paving marks and the overpass
-deck stay code. At night the kerb's top (`-strip`, Road's masks serve Asphalt) lights in the owner's colour, following
+deck stay code (the marks from the same pieces: `drawPaveMarks`). At night the kerb's top (`-strip`, Road's masks serve Asphalt) lights in the owner's colour, following
 bends, and the Express's cat's-eyes and studs (`-glow`) shine, both baked in the night glow map (`roadGlowTile`). The sign
 gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modelled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
 `install_roads.py`); the code drawing (`drawRoad`, `drawExpress`, `drawGantry`, `drawRoadGlow`) is the fallback.
@@ -7385,10 +7385,10 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`). What glows on the ground at night (roads, street lamps, borders, tunnels, water, the glow map) is
+  over the view (`skyGround`). What glows on the ground at night (the roads' soft light, street lamps, borders, tunnels, water, the glow map) is
   drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
-  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings) is drawn one by one, as bright as the night is there (`skyWake`:
-  use it for any new glow); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
+  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings, the roads' kerb lines in `drawRoadGlow`) is drawn one by one, as bright as the
+  night is there (`skyWake`, `skyStateAt`: use them for any new glow with a thin line in it); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
   When night reaches your base is the clock's second line (`nightLine`).
