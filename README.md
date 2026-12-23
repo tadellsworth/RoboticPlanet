@@ -7942,8 +7942,10 @@ tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, 
                            can't run, load or hang in a guest's page (`netTame` in js/net.js; needs no server)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
                           reloaded, leaving and coming back (room), two against two (pairs), brought back another day
-                          (again, soon, kept), offers (deals); battles played: against each other, alone,
+                          (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
                           beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
+tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
+                          Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
@@ -7996,8 +7998,14 @@ How it plays opens the whole of it) and taps
 - **Chat** (`js/polish3.js`): in the lobby (`mp-chat`, relay `chat` cap) and in the game (**Enter**, or the round Chat
   button `btn-chat` on touch; Enter sends, Esc closes, Tab or **All/Team** picks who reads it when you have a teammate
   and a human rival). Lines are plain text (escaped, control characters dropped, 140 characters) sent as `chat
-  {text, id, team?, to?}`; the last 40 are kept, the last 6 fade over the map. **Mute** (`terrafall.chatMute`) hides
-  the others' lines and counts them on the button. Never an order, never in the game.
+  {text, id, team?, to?}`; the last 40 are kept (another room starts afresh), the last 6 fade over the map. **Mute**
+  (`terrafall.chatMute`) hides the others' lines and counts them on the button. Never an order, never in the game.
+  `chatAt` says where it's open: `game`, `lobby`, and in a Contingency campaign with others its `room` and its `globe`
+  (`#cg-chat`, `syncCgChat`; a panel that stays open in the room and at the end, `chatSide`; on the globe `#cg-chat-b` in
+  the foot, or Enter). There a line goes to everyone in the campaign, whoever is in which battle, under their name and in
+  their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
+  says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
+  a battle begins, the rest of it would be the game's keys.
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
   (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
   teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or

@@ -398,6 +398,12 @@ where the teams are the alliances.
 **Allies ordered onto the same ground** don't fight each other for it (`contSideBySide`; solo runs are as they were):
 the stronger goes in, and the other's Command Group stops next door, no star lost, and fights beside it.
 
+**Talking (owner, Dec 23 2026).** One chat from the room to the end (js/polish3.js, `chatAt`): open at the right in the room,
+over the foot on the globe (Enter, or *Chat*), and the game's own in a battle, one you fight alone included. Everyone in
+the campaign hears a line, on the globe or in any battle. *Team* sends it to your allies only; when an alliance ends, the
+chat says so and goes back to everyone. The relay passes the lines on as in any match: they are no part of the campaign,
+aren't kept, and someone who joins later doesn't see what was said before.
+
 **Stopping and coming back.** Every device keeps the campaign after every step, and the newest copy counts. **Anyone
 who was in it can bring it back (owner):** open it from Campaigns, share the room code, and everyone gets their own
 vanguard. **Someone missing for an evening (owner):** the computer holds their ground. It defends, attacks nobody,

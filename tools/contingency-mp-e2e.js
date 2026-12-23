@@ -12,11 +12,12 @@
 //  - three: a battle three people fight, one of them out of it early. murmur: a stand against the Murmur, two allies beside.
 //  - again: everyone stops; another day one of them brings the campaign back from Campaigns, one comes by the code before the
 //    start and one after it; one leaves for good. soon: back within minutes, in the same room.
+//  - chat: in the room, on the globe and in a battle, whoever is where; to an ally alone; Mute; a half-typed line that goes along.
 //  - deals: a truce offered, seen, taken; one declined; an alliance in its last year; the Spend sheet and the card say the same.
-// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|deals|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
+// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|deals|chat|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon', 'deals'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon', 'deals', 'chat'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
@@ -93,7 +94,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       window.LAID = { O: O[G.me], foe, at: P[0] };
     }, kind);
     const go = (page) => page.evaluate(() => { if (CG.sheet) cgSheet(null); for (const [id, t] of LAID.O) cgDo('order', id, [t]); cgEndTurn(); return LAID.O.every(([id]) => CGP.G.mine.some((x) => x[0] === 'order' && x[1] === id)); });
-    const start = async (A, B, set, C) => {
+    const start = async (A, B, set, C, inRoom) => {
       const more = C ? [B, C] : [B];
       await A.evaluate(() => { openContingency(); cgSheet('slots'); }); await A.click('[data-x="m-room"]');
       await until(A, () => CG.sheet === 'room' && !!document.querySelector('.cgm-code b'));
@@ -103,7 +104,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         await until(A, (n) => NET.seats.filter((s) => s.on).length === n && NET.seats.every((s) => s.color >= 0), k + 2);
       }
       for (const s of set) await A.click(s);
-      for (const P of more) await P.click('[data-x="m-ready"]');
+      if (inRoom) await inRoom();
+      for (const P of more) if (await P.evaluate(() => !NET.seats.find((s) => s.seat === NET.seat).ready)) await P.click('[data-x="m-ready"]');
       await until(A, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
       await A.click('[data-x="m-start"]');
       const on = () => cgmOn() && CG.run && CGP.G.C.stage === 'plan' && !CGA.show;
@@ -113,6 +115,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const say = (page, w) => page.click(`[data-x="m-say"][data-w="${w}"]`), board = (page) => txt(page, '#cg-sheet-box');
     const playing = () => UI.inGame && MP.on && S.contingency && S.contingency.mp && !document.getElementById('screen-contingency').offsetParent;
     const where = (page) => page.evaluate(() => ({ game: UI.inGame, mp: MP.on, join: MPJ.on, tick: S && S.tick, cg: CG.on, sheet: CG.sheet, C: CGP.G && CGP.G.C, w: { ...CGW }, told: CGP.told }));
+    const clear = (page) => page.evaluate(() => { const [a, b] = ['btn-chat', 'cg-bar-time'].map((i) => document.getElementById(i).getBoundingClientRect()); return a.width > 0 && b.width > 0 && (a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top); });
     const reload = async (page) => { await open(page); await until(page, () => !document.getElementById('m-rejoin').hidden); await page.evaluate(() => document.getElementById('m-rejoin').click()); };
 
     /* against each other, one battle a year each */
@@ -147,6 +150,78 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('Riley\'s other battle was auto-resolved: one a year', await A.evaluate(() => { const R = CGP.G.base; return R.turn === 2 && R.mp.used.who.join() === '0,1'; }), await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.mp.used]));
     };
 
+    /* what they say to each other, all the way */
+    const chat = async () => {
+      const A = await device('Tess', false), B = await device('Riley', false), C = await device('Quinn', false);
+      const lines = (page, id = 'cg-chatlog') => page.evaluate((id) => { const e = document.getElementById(id); return e.offsetParent ? [...e.children].map((x) => x.textContent) : null; }, id);
+      const sees = (page, t, id = 'cg-chatlog') => until(page, ([t, id]) => { const e = document.getElementById(id); return !!e.offsetParent && e.textContent.includes(t); }, [t, id], 6000);
+      const colour = (page, who) => page.evaluate((who) => { const b = [...document.querySelectorAll('#cg-chatlog li b')].filter((x) => x.textContent.startsWith(who)).pop(); return b && b.style.color; }, who);
+      const ok = await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]'], C, async () => {
+        check('chat: the room has it, open beside the deck', await A.evaluate(() => document.getElementById('cg-chat').matches('.side.open') && !!document.getElementById('cg-chatin').offsetParent && document.getElementById('cg-chat-b').hidden) && /everyone in the room/.test(await txt(A, '#cg-chat')), await txt(A, '#cg-chat'));
+        await B.click('#cg-chatin'); await B.keyboard.type('Hello Tess'); await B.keyboard.press('Enter');
+        check('a line said in the room is there for all, in the callsign\'s colour', await sees(A, 'Riley: Hello Tess') && await sees(C, 'Riley: Hello Tess') && await sees(B, 'You: Hello Tess') && await colour(A, 'Riley') === await A.evaluate(() => { const d = document.createElement('i'); d.style.color = CONT_CS_COLORS[NET.seats.find((s) => s.name === 'Riley').color]; return d.style.color; }), [await lines(A), await colour(A, 'Riley')]);
+        await A.click('#cg-chatin'); await A.keyboard.type('I am still ty');
+        await B.evaluate(() => cgmSheetAct('m-ready', {})); await until(A, () => NET.seats.some((s) => s.ready)); await wait(200);
+        await A.keyboard.type('ping');
+        check('the room redrawn, what\'s being typed stays', await A.evaluate(() => document.activeElement.id === 'cg-chatin' && document.getElementById('cg-chatin').value === 'I am still typing'), await A.evaluate(() => [document.activeElement.id, document.getElementById('cg-chatin').value]));
+        await A.keyboard.press('Escape'); await A.keyboard.press('Escape');
+        check('Esc empties the line, and doesn\'t leave the room', await A.evaluate(() => CG.sheet === 'room' && NET.state === 'lobby' && !document.getElementById('cg-chatin').value));
+        await C.click('#cg-chat-mute'); await A.evaluate(() => chatSend('Can you hear me, Quinn?')); await sees(B, 'Can you hear me');
+        check('Mute hides the others\' lines, and counts them', await until(C, () => /1 so far/.test(document.getElementById('cg-chat').textContent)) && !(await lines(C)).join().includes('Can you hear me') && await txt(C, '#cg-chat-mute') === 'Unmute', await txt(C, '#cg-chat'));
+        await C.click('#cg-chat-mute');
+        await shot(A, 'chat-room');
+        await C.click('#cg-chatin'); await C.keyboard.type('Ready when y'); // (and the campaign starts)
+      });
+      check('chat: the campaign starts', ok);
+      check('a line half typed as the campaign starts is still there on the globe', await until(C, () => document.activeElement.id === 'cg-chatin' && document.getElementById('cg-chatin').value === 'Ready when y'), await C.evaluate(() => [document.activeElement.id, document.getElementById('cg-chatin').value]));
+      await C.keyboard.type('ou are'); await C.keyboard.press('Enter');
+      check('...and said from there', await sees(A, 'Quinn: Ready when you are') && await C.evaluate(() => !document.getElementById('cg-chatform').offsetParent), await lines(A));
+      for (const P of [A, B, C]) await P.evaluate(() => { CGP.G.base.mp.teams = [0, 1, 0, 1]; cgmView(CGP.G); CG.run = CGP.G.run; cgSync(); }); // (Tess and Quinn a team)
+      // Enter on the globe; Team
+      await A.mouse.click(720, 480); await A.keyboard.press('Enter');
+      check('Enter opens it on the globe, over the foot', await until(A, () => document.activeElement.id === 'cg-chatin' && document.getElementById('cg-chat').matches('.open:not(.side)')) && await A.evaluate(() => document.getElementById('cg-chat').getBoundingClientRect().bottom <= document.getElementById('cg-foot').getBoundingClientRect().top + 1), await A.evaluate(() => [document.activeElement.id, document.getElementById('cg-chat').className]));
+      await A.keyboard.press('Tab'); await A.keyboard.type('Only for you, Quinn');
+      check('Tab: to the ally only, by name', await txt(A, '#cg-chat-to') === 'Team' && /to Quinn only/.test(await txt(A, '#cg-chat')), await txt(A, '#cg-chat'));
+      await shot(A, 'chat-globe');
+      await A.keyboard.press('Enter');
+      check('a team\'s line reaches the ally', await sees(C, '[Team] Tess: Only for you, Quinn'), await lines(C));
+      await wait(300);
+      check('...and nobody else', !(await B.evaluate(() => P3.chat.map((l) => l.text).join())).includes('Only for you') && await B.evaluate(() => P3.missed | 0) === 0);
+      check('Escape or Enter on it didn\'t touch the turn', await A.evaluate(() => CG.on && !cgmReadyNow(CGP.G)));
+      // the Chat button; Ready clicked with the mouse doesn't take the next Enter
+      await B.click('#cg-chat-b'); check('the Chat button in the foot opens it', await until(B, () => document.activeElement.id === 'cg-chatin')); await B.keyboard.press('Escape');
+      check('...Esc closes it, and stays on the globe', await B.evaluate(() => CG.on && !document.getElementById('cg-chatform').offsetParent && !CG.sheet));
+      // a battle between Tess and Riley, Quinn on the globe
+      for (const P of [A, B, C]) await lay(P, 'against'); await C.evaluate(() => { LAID.O = []; });
+      await A.evaluate(() => { P3.team = false; });
+      for (const P of [A, B]) await go(P); await C.click('#cg-end'); await C.keyboard.press('Enter');
+      check('Enter after a click on Ready opens the chat, and Ready stands', await until(C, () => CGP.G.C.stage !== 'plan', null, 8000), await C.evaluate(() => [CGP.G.C.stage, document.activeElement.id]));
+      if (await C.evaluate(() => P3.chatOpen)) await C.keyboard.press('Escape');
+      await until(A, () => CG.sheet === 'board' && CGP.G.C.stage === 'battles'); await until(B, () => CG.sheet === 'board');
+      await A.keyboard.press('Enter').catch(() => 0); if (!await A.evaluate(() => P3.chatOpen)) await A.evaluate(() => chatOpen());
+      await until(A, () => document.activeElement.id === 'cg-chatin'); await A.keyboard.type('Good luck');
+      await until(B, () => !!document.querySelector('[data-x="m-say"][data-w="play"]')); await say(B, 'play'); // (one of them saying so is enough)
+      if (await until(A, () => !!document.querySelector('[data-x="m-say"][data-w="play"]'), null, 500)) await A.evaluate(() => document.querySelector('[data-x="m-say"][data-w="play"]').click());
+      if (await until(A, () => !!document.querySelector('[data-x="m-say"][data-w="go"]'), null, 1500)) await A.evaluate(() => document.querySelector('[data-x="m-say"][data-w="go"]').click()); // (Quinn's group happens to stand next door on this map: not waited for)
+      check('chat: the battle begins', await until(A, playing, null, 40000) && await until(B, playing, null, 40000), [await where(A), await where(B)]);
+      check('a line half typed on the globe goes into the battle', await until(A, () => document.activeElement.id === 'chat-in' && document.getElementById('chat-in').value === 'Good luck'), await A.evaluate(() => [document.activeElement.id, document.getElementById('chat-in').value, P3.at]));
+      await A.keyboard.press('Enter');
+      check('said in a battle: heard in it, and on the globe', await sees(B, 'Tess: Good luck', 'chat-log') && await sees(C, 'Tess: Good luck'), [await lines(B, 'chat-log'), await lines(C)]);
+      await C.evaluate(() => chatSend('I am watching the globe'));
+      check('said on the globe: heard in the battle', await sees(A, 'Quinn: I am watching the globe', 'chat-log') && await sees(B, 'Quinn: I am watching the globe', 'chat-log'), [await lines(A, 'chat-log'), await lines(B, 'chat-log')]);
+      await A.evaluate(() => { P3.team = true; chatSend('He is weak in the north'); });
+      check('to an ally on the globe, from a battle', await sees(C, '[Team] Tess: He is weak in the north'), await lines(C));
+      await wait(300); check('...unheard by the other side', !(await B.evaluate(() => P3.chat.map((l) => l.text).join())).includes('weak'));
+      await shot(A, 'chat-battle');
+      check('the Chat button and the battle\'s clock each have their place', await clear(A), await clear(A));
+      // no ally any more: a line meant for one goes to nobody unseen
+      await A.evaluate(() => { CGP.G.base.mp.teams = null; }); 
+      check('an alliance over is said, and Team is gone', await until(A, () => !P3.team && document.getElementById('chat-to').hidden && P3.chat.some((l) => l.sys && /no ally/.test(l.text))), await A.evaluate(() => [P3.team, P3.chat.slice(-2)]));
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('back on the globe, the lines are all there', await until(B, () => CG.on && !UI.inGame && !MP.on, null, 30000) && await B.evaluate(() => chatOpen()) && await sees(B, 'Hello Tess') && await sees(B, 'watching the globe'), await lines(B));
+      check('no person\'s chat was ever part of the campaign (nothing numbered)', !log.some((t) => /"t":"cg"/.test(t) && /Good luck|Hello Tess/.test(t)));
+    };
+
     /* one of them in a battle against the computer, on a device of their own */
     const alone = async () => {
       const A = await device('Tess', false), B = await device('Riley', false);
@@ -158,6 +233,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const mine = () => UI.inGame && !MP.on && S.contingency && S.contingency.mp === 1;
       check('alone: a battle against the computer is played on their own device', await until(B, mine), await where(B));
       check('...while the other sees it\'s under way, and can look round the globe', await until(A, () => /In battle/.test(document.getElementById('cg-people').textContent)) && await A.evaluate(() => CG.on && !UI.inGame), await txt(A, '#cg-people'));
+      await A.evaluate(() => chatSend('How is it going?'));
+      check('...and can talk to them', await until(B, () => /Tess: How is it going/.test(document.getElementById('chat-log').textContent) && !document.getElementById('btn-chat').hidden) && await clear(B) && await B.evaluate(() => chatSend('Well enough')) && await until(A, () => /Riley: Well enough/.test(document.getElementById('cg-chatlog').textContent)), await B.evaluate(() => [chatAt(), P3.chat.map((l) => l.text)]));
       await until(B, () => S.tick > 40, null, 30000); await B.evaluate(() => saveGame());
       await reload(B);
       check('reloaded, it carries on from the save', await until(B, mine, null, 20000) && await B.evaluate(() => S.tick >= 40), await where(B));
@@ -359,7 +436,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const P of [A, B]) await P.evaluate(() => cgEndTurn());
       check('the year turns, the same for both', await until(A, () => CGP.G.C.stage !== 'plan' || CGP.G.base.turn > 1) && (await wait(1500), await same(A, B)) && await A.evaluate(() => contAllies(CGP.G.base, 0).join() === '1'), await at());
     };
-    await Promise.all([['deals', deals], ['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
+    await Promise.all([['deals', deals], ['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside], ['chat', chat]].filter(([k]) => want(k)).map(([, f]) => f()));
   }
 
   /* two against two: four people, the host picks the pairs */
@@ -478,7 +555,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('Leave for now leaves; the computer holds the ground', await until(B, () => !CG.on && !CGP.G) && await until(A, () => /Riley.*Away: ground held/.test(document.getElementById('cg-people').textContent)), await txt(A, '#cg-people'));
   await year([A]);
   await B.evaluate(() => document.getElementById('m-rejoin').click());
-  check('back again, a year later', await until(B, () => cgmOn()) && await until(A, () => /Riley, VIRIDIANPlanning/.test(document.getElementById('cg-people').textContent)) && await same(), [await txt(A, '#cg-people'), await B.evaluate(() => [CG.sheet, NET.state])]);
+  check('back again, a year later', await until(B, () => cgmOn()) && await until(A, () => /Riley, VIRIDIANPlanning/.test(document.getElementById('cg-people').textContent)) && await same(), [await txt(A, '#cg-people'), await B.evaluate(() => [CG.sheet, NET.state, NET.code, netRejoinInfo(), CGP.note, [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id), ['mp-msg', 'mp-joinmsg', 'm-msg'].map((i) => (document.getElementById(i) || {}).textContent)])]);
 
   await done();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -389,7 +389,7 @@ function cgShow(B) {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); cgShowEnd(); });
   document.addEventListener('keydown', cgShowKey, true);
 }
-function cgShowKey(e) { if (!CGA.show) return; e.preventDefault(); e.stopImmediatePropagation(); cgShowEnd(); }
+function cgShowKey(e) { if (!CGA.show || (e.target && e.target.id === 'cg-chatin')) return; e.preventDefault(); /* (a word to the others being typed goes on: js/polish3.js) */ e.stopImmediatePropagation(); cgShowEnd(); }
 /** The show over, or skipped: everything where it belongs. */
 function cgShowEnd() {
   const X = CGA.show;
@@ -398,7 +398,7 @@ function cgShowEnd() {
   document.removeEventListener('keydown', cgShowKey, true);
   $('screen-contingency').classList.remove('cg-starting');
   cgsFlyEnd(); cgsLines(1);
-  if (CG.on && !CG.sheet) $('screen-contingency').focus({ preventScroll: true });
+  if (CG.on && !CG.sheet && document.activeElement !== $('cg-chatin')) $('screen-contingency').focus({ preventScroll: true });
 }
 /** How strongly the borders and markers show over the globe (0..1). */
 function cgsLines(a) { CGA.lines = a; CG.dirty = true; }

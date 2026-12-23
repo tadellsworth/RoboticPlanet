@@ -168,7 +168,7 @@ function cgmRoom() {
   }
   const set = cgmSet1(), back = set.resume, picks = cgmPicks(), none = !picks.has(NET.seat), mine = picks.get(NET.seat) ?? 0, host = CGP.host, side = (c) => back && back.sides.find((x) => x.cs === c), on = NET.seats.filter((s) => s.on), of = (c) => on.find((s) => picks.get(s.seat) === c), name = (s) => (s.seat === NET.seat ? 'You' : esc(s.name || 'Player'));
   CGN.cs = mine;
-  let h = `<div class="cgs-deck cgs-new cgm-room" id="cgs-deck">${cgsHead('Leave', 'Contingency · two to four people', 'Campaign room').replace('</header>', `<div class="cgm-code"><span class="cg-lbl">Room code</span><b>${esc(NET.code)}</b><button type="button" class="btn small" data-x="m-share">Share</button></div></header>`)}`;
+  let h = `<div class="cgs-deck cgs-new cgm-room" id="cgs-deck">${cgsHead('Leave', 'Contingency · two to four people', 'Campaign room').replace('</header>', `<div class="cgm-code"><span class="cg-lbl">Room code</span><b>${esc(NET.code)}</b><button type="button" class="btn small" data-x="m-share">Share</button>${netCan('chat') ? '<button type="button" class="btn small cgm-chat" data-x="m-chat">Chat</button>' : ''}</div></header>`)}`;
   h += '<section class="cgs-who"><div class="cgs-picks" role="radiogroup" aria-label="Your callsign">';
   CONT_CS_NAMES.forEach((c, k) => {
     const s = of(k), other = s && s.seat !== NET.seat, x = side(k), lost = back && !s && x.who !== null && !back.ai.includes(back.sides.indexOf(x)), tag = !s ? (lost ? `${esc(x.who)}: not here` : back && cgmMayTake(x) ? 'Anyone\'s' : 'Computer') : `${name(s)}${s.seat === NET.host ? ' · host' : netCan('prefs') ? s.ready ? ' · ready' : '' : ''}`;
@@ -253,6 +253,7 @@ function cgmSheetAct(x, d) {
   if (x === 'm-room') { if (!relayUrl()) { CG.note = MP_ERRORS.norelay; cgSheet(CG.sheet); return true; } cgReadNew(); cgmOpenRoom(); return true; }
   if (x === 'back' && CG.sheet === 'room') { cgmQuitRoom(); return true; }
   if (x === 'm-share') { cgmShare(); return true; }
+  if (x === 'm-chat') { if (P3.chatOpen) chatClose(); else chatOpen(); return true; } // (js/polish3.js; where the chat can't stay open beside the room)
   if (x === 'm-cs') { netLobbySend({ t: 'prefs', color: +d.k }); return true; }
   if (x === 'm-ready') { const me = NET.seats.find((s) => s.seat === NET.seat); netLobbySend({ t: 'prefs', ready: !(me && me.ready) }); return true; }
   if (x === 'm-set' || x === 'm-mate') {

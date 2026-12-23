@@ -2661,6 +2661,32 @@ body.replaying #watch-card { display: none !important; }
 .cg-people .go, .cgm-b .go, .cgm-who.go { color: var(--cg-good); } .cg-people .no, .cgm-b .no { color: var(--cg-warn); }
 .cg-people .out { opacity: 0.55; }
 .cg-phase.cgm-late { color: var(--cg-warn); }
+/* the chat with the others (js/polish3.js, syncCgChat): on the globe the last lines over the foot, fading, all of them and the
+   line to type in once open; in the room, and at the end, a panel at the right (.side) */
+.cg-chat { position: absolute; z-index: 7; left: var(--gx, 50%); bottom: calc(var(--cg-foot) + var(--safe-b)); transform: translateX(-50%); width: min(420px, calc(100% - 2 * var(--cg-in))); display: flex; flex-direction: column; pointer-events: none; font-size: 14px; }
+.cg-chat[hidden] { display: none; }
+.cg-chat > header, .cg-chat > form { display: none; }
+.cg-chat .chat-log { gap: 4px; max-height: 34vh; font-size: 14.5px; line-height: 1.4; }
+.cg-chat .chat-log li { align-self: flex-start; max-width: 100%; padding: 4px 10px; background: rgba(3, 8, 14, 0.86); border-left: 2px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--cg-ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; font-family: inherit !important; }
+.cg-chat .chat-log li.sys { color: var(--cg-mut); border-color: transparent; }
+.cg-chat.open { z-index: 10; pointer-events: auto; background: var(--cg-pan); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+.cg-chat.open > header { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px 0 14px; border-bottom: 1px solid color-mix(in srgb, var(--c) 16%, transparent); }
+.cg-chat > header b { font: 700 14px/1 var(--cg-disp); letter-spacing: 0.12em; color: #fff; }
+.cg-chat > header span { flex: 1; min-width: 0; font: 500 12px/1.2 var(--cg-mono); letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cg-chat > header button { flex: none; min-height: 32px; padding: 0 10px; background: none; border: 0; color: var(--c); font: 600 12px/1 var(--cg-disp); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.cg-chat > header button:hover { color: #fff; }
+.cg-chat.open .chat-log { min-height: 74px; padding: 10px 12px; overscroll-behavior: contain; }
+.cg-chat.open .chat-log li { padding: 0; background: none; border: 0; }
+.cg-chat.open .chat-log:empty::before { content: 'Nothing said yet.'; color: var(--cg-mut); }
+.cg-chat.open > form { display: flex; gap: 6px; align-items: stretch; padding: 0 8px 8px; }
+.cg-chat form input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); border-radius: 0; background: rgba(2, 6, 12, 0.8); color: #fff; font: 500 15px/1.2 inherit; font-family: inherit; }
+.cg-chat form input::placeholder { color: var(--cg-mut); }
+.cg-chat form .chat-to { border-radius: 0; font-family: var(--cg-disp); }
+#screen-contingency .cg-chat form .btn { min-height: 40px; padding: 0 14px; }
+.cg-chat.side { left: auto; transform: none; right: calc(var(--safe-r) + 20px); bottom: calc(var(--safe-b) + 18px); width: clamp(280px, 25vw, 400px); }
+.cg-chat.side .chat-log { min-height: 96px; max-height: min(30vh, 260px); }
+.cgs-tall .cg-chat { left: 50%; bottom: calc(var(--safe-b) + 108px); }
+.cgs-wide .cgm-chat { display: none !important; } #screen-contingency .cgm-code .cgm-chat { grid-column: 3; margin-left: -8px; }
 .cg-sheet-board .cg-sheet-box { padding-bottom: 0; }
 .cgm-b { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 15px; border-top: 1px solid rgba(147, 180, 196, 0.2); }
 .cg-sh-head + .cgm-b { border-top: 0; }
@@ -2695,6 +2721,10 @@ body.replaying #watch-card { display: none !important; }
 .cgm-rules .hint { margin: calc(var(--u) * -4) 0 0; } #screen-contingency .cgm-rules .cgm-says { grid-column: auto; align-self: end; margin: 0; } .cgm-rules .cgm-pairs { display: flex; justify-content: space-between; align-items: center; gap: 12px; } #screen-contingency .cg-sheet-box .cgm-rules .hint .btn { flex: none; min-height: 32px; margin: -4px 0; padding-block: 4px; }
 .cgs-wide .cgm-room .cgs-banner { grid-template: "e n" auto "e l" auto "p p" auto / calc(var(--u) * 104) 1fr; padding-bottom: calc(var(--u) * 13); } .cgs-wide .cgm-room .cgs-name { font-size: calc(var(--u) * 62); } .cgs-wide .cgm-room .cgs-emblem { width: calc(var(--u) * 104); height: calc(var(--u) * 104); }
 .cgs-wide .cgm-room .cgs-line { margin-bottom: calc(var(--u) * 8); font-size: max(13px, calc(var(--u) * 15.5)); } .cgs-wide .cgm-room .cgs-plates { margin-top: calc(var(--u) * 6); } .cgs-wide .cgm-room .cgs-banner .cgs-plate { min-height: 0; }
+/* (16:9 and wider: the rows closer; a laptop's short screen: the banner without its line too: everything the host picks fits) */
+@media (min-aspect-ratio: 17/10) { .cgs-wide .cgm-room .cgm-rules { row-gap: calc(var(--u) * 5); padding-block: calc(var(--u) * 9); } .cgs-wide .cgm-room .cgs-line { margin-bottom: calc(var(--u) * 4); } }
+@media (max-height: 800px) { .cgs-wide .cgm-room .cgs-line, .cgs-wide .cgm-room .cgm-rules > .hint:not(.cgm-says):not(.cgm-pairs) { display: none; } .cgs-wide .cgm-room .cgs-banner { grid-template: "e n" auto "p p" auto / calc(var(--u) * 72) 1fr; } .cgs-wide .cgm-room .cgs-emblem { width: calc(var(--u) * 68); height: calc(var(--u) * 68); } }
+@media (max-height: 700px) { .cgs-wide .cgm-room .cgs-pick img { display: none; } }
 .cgs-wide .cgm-room .cgs-pick img { width: calc(var(--u) * 50); height: calc(var(--u) * 50); }
 .cg-start.cgm-not { filter: saturate(0.35) brightness(0.7); }
 .cgm-wait { justify-content: flex-start !important; }
@@ -3107,6 +3137,8 @@ body.replaying #watch-card { display: none !important; }
 
 /* (a window too short for all of it: the deck scrolls, the start stays) */
 .cgs-new .cgs-go { position: sticky; bottom: calc(var(--u) * 14); z-index: 4; }
+/* (on a short screen the room's rows scroll under it) */
+.cgs-wide .cgm-room .cgs-go::before { content: ''; position: absolute; inset: calc(var(--u) * -10) 0 calc(var(--u) * -20); z-index: -1; background: linear-gradient(180deg, transparent, rgba(4, 8, 14, 0.96) calc(var(--u) * 10)); pointer-events: none; }
 
 /* Advanced: a drawer up over the deck, the start still in reach under it */
 .cgs-deck .cgs-adv { margin: 0; position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 3; max-height: calc(100vh - var(--u) * 80 - 150px); overflow: hidden auto; padding: calc(var(--u) * 18) calc(var(--u) * 22) calc(var(--u) * 20); background: #060e17; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-top: 3px solid var(--c); box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.55); animation: cgs-in-y 0.24s ease-out; }
@@ -3237,6 +3269,7 @@ body.replaying #watch-card { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .cg-setup *, .cg-setup *::before, .cg-setup *::after, #cg-wash, #cg-rim, #cg-wash i, #cg-rim i { animation: none !important; transition: none !important; } }
 /* A Contingency battle's corner (js/contingency-battle.js): the clock and the cards, above the bottom bar on the left; aiming a card at the middle of the view. */
 .cg-bar { position: fixed; z-index: 6; left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 76px); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px - var(--safe-l) - var(--safe-r)); pointer-events: none; }
+#btn-chat:not([hidden]) ~ .cg-bar, #btn-chat:not([hidden]) ~ * .cg-bar { left: calc(var(--safe-l) + 58px); max-width: calc(100vw - 66px - var(--safe-l) - var(--safe-r)); } /* (the Chat button has the corner) */
 .cg-bar > * { pointer-events: auto; }
 .cg-bar-time { padding: 5px 10px; border-radius: 10px; background: rgba(16, 19, 28, 0.86); border: 1px solid rgba(255, 196, 87, 0.5); color: #ffd9a8; font-weight: 800; font-variant-numeric: tabular-nums; }
 #cg-bar-cards { display: flex; flex-wrap: wrap; gap: 6px; }
