@@ -1920,14 +1920,15 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .lore-time .lt-now::before { background: var(--accent); border-color: #ffd9cc; box-shadow: 0 0 0 5px rgba(255, 107, 74, 0.22); animation: lorePulse 2.6s ease-in-out infinite; }
 @keyframes lorePulse { 50% { box-shadow: 0 0 0 9px rgba(255, 107, 74, 0.05); } }
 @media (prefers-reduced-motion: reduce) { .lore-time .lt-now::before { animation: none; } }
-/* Regions: survey shots from the game's own ground. */
-.lore-regions { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-@media (min-width: 700px) { .lore-regions { grid-template-columns: repeat(5, 1fr); } }
-.lore-regions li { overflow: hidden; padding-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+/* Regions: survey pictures from the game's own ground (tools/region-shots.js). Twelve cards, in full rows at one, two and three across. */
+.lore-regions { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 480px) { .lore-regions { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 700px) { .lore-regions { grid-template-columns: repeat(3, 1fr); } }
+.lore-regions li { overflow: hidden; padding-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
 .lore-regions img, .lr-void { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0a1225; }
-.lore-regions b { display: block; margin: 7px 10px 0; font-size: 14px; }
-.lore-regions small { display: block; margin: 0 10px; font-size: 12px; color: #ffb08f; }
-.lore-regions p { margin: 4px 10px 0; font-size: 12.5px; line-height: 1.4; color: #c9cfd8; }
+.lore-regions b { display: block; margin: 8px 12px 0; font-size: 15px; }
+.lore-regions small { display: block; margin: 0 12px; font-size: 12px; color: #ffb08f; }
+.lore-regions p { margin: 4px 12px 0; font-size: 13px; line-height: 1.4; color: #c9cfd8; }
 .lr-void { display: grid; place-items: center; background: repeating-linear-gradient(135deg, #0a0f1e 0 9px, #10172b 9px 18px); }
 .lr-void i { padding: 4px 8px; border: 1px dashed rgba(179, 107, 255, 0.5); border-radius: 6px; font: 700 10.5px var(--mono); font-style: normal; letter-spacing: 0.2em; color: #a993cf; }
 /* The four vanguards: Accord-issued emblems, one to four bars. */
