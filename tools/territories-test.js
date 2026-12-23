@@ -9,7 +9,7 @@
 //  7. Saves: mid-capture and mid-clock the game goes on the same; broken ones are refused; one without any loads.
 //  8. The commander goal "Take and keep territory".
 //  8b. Supply lines: the chain, a break, the warning, half-speed reload, no pay, it stops counting, linked again; the home
-//     territory lost; a sea lane, its blockade and its clearing; an Airship line; teams; switched off; saves; the rival.
+//     territory lost; a sea lane, its blockade and its clearing (and a sea storm over it); an Airship line; teams; switched off; saves; the rival.
 //  9. The same game twice, a replay of it, and two devices over the lockstep, one reloading, agree at every fingerprint.
 // Run: node tools/territories-test.js   (about two minutes)
 'use strict';
@@ -19,7 +19,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
-const script = new vm.Script(['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const script = new vm.Script(['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
 const mk = () => {
   const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
   vm.createContext(c);
@@ -157,7 +157,7 @@ function help() {
 
 { // 7b. The mission that teaches it (Survey Lines): the winning clock waits for its other goals.
   const r = run(mk(), `const k = MISSIONS.findIndex((m) => m.id === 'masts'), o = {}; newGame({ ...missionOptions(k, 0), humans: [0] }); o.start = [S.victory, S.terr.m.length, ttyNeed()];
-    S.time = TERR.online; S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0], TERR.hold - 1];
+    S.time = Math.max(TERR.online, NIGHT_TO + 10); /* (its night at the Command Base behind it: that goal is met) */ S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0], TERR.hold - 1];
     applyOrder(0, 'cmdSet', [0, ids(put(0, 4, S.terr.m.find((m) => m.h === 0))), 'terr', [[S.terr.m[2].x, S.terr.m[2].y]], 0, 1]); sec(4); finishMission(); o.end = [S.winner, S.endHow, S.mission.result]; return o;`);
   check('the mission: its clock waits a second short while a goal is open, then wins it', r.start.join() === 'territories,10,6' && r.wait[0] === -1 && r.wait[1] === r.wait[2] && r.end.join() === '0,territories,won', r);
 }
@@ -221,12 +221,14 @@ const LINE = `globalThis.line = (p = 0) => { const M = S.terr.m, L = supLand(), 
     addBuilding(0, 'port', at.b.x, at.b.y, true); const far = addBuilding(0, 'port', at.a.x, at.a.y, true); computeTerritory(); computeZones(); sec(2); o.sea = [supState(m), m.uk]; const l = supLanesOf(0)[0], t = l.r[l.r.length >> 1], x = t % S.W, y = (t / S.W) | 0;
     { const H = S.buildings.find((q) => q.type === 'port' && q !== far), F = addBot(0, 'ferry', H.x, H.y); F.inside = H.id; H.stock.cement = 12; const k0 = supplyOf(H, 'cement'); F.landing = { x: 0, y: 0, phase: 'gather', since: S.time, n: 0, found: true, loaded: false }; o.kit = [k0, supplyOf(H, 'cement')]; F.dead = true; S.bots = S.bots.filter((q) => q !== F); }
     const ship = (p, i, j) => { const u = addBot(p, 'destroyer', i, j); u.inside = 0; u.mag = 0; u.dryT = 1e9; u.task = { type: 'nhold', i: Math.floor(i), j: Math.floor(j) }; return u; }; sec(50); const d = ship(1, x, y); sec(5); o.soon = supState(m); S.msgs = []; sec(38); o.cut = [supState(m), m.wy[0], S.terr.sup.b.length, S.msgs.map((q) => q.text)];
-    const v = ship(0, d.x + 0.6, d.y); sec(2); o.met = [supState(m), S.terr.sup.b.length]; kill([v]); sec(12); o.again = [supState(m), S.terr.sup.b.length]; kill([d]); sec(2); o.sunk = supState(m); far.dead = true; S.buildings = S.buildings.filter((q) => q !== far); sec(3); o.port = [supState(m), m.wy && m.wy[0]]; return o;`);
+    const v = ship(0, d.x + 0.6, d.y); sec(2); o.met = [supState(m), S.terr.sup.b.length]; kill([v]); sec(12); o.again = [supState(m), S.terr.sup.b.length]; S.ls = { next: 1e9, n: 0, seq: 1, cov: [0, 0], last: [], list: [{ id: 1, k: 'sea', x: d.x, y: d.y, vx: 0, vy: 0, r: 5, t0: S.time - 20, t1: S.time + 20, told: [] }] }; sec(3); o.storm = [stormAt(tIdx(Math.floor(d.x), Math.floor(d.y))), supState(m), S.terr.sup.b.length]; sec(30); o.calm = [supState(m), S.terr.sup.b.length]; delete S.ls; kill([d]); sec(2); o.sunk = supState(m); far.dead = true; S.buildings = S.buildings.filter((q) => q !== far); sec(3); o.port = [supState(m), m.wy && m.wy[0]]; return o;`);
   check('a territory across the water has no line home: the warning, then out of supply', w && w.none[0] === 2 && w.none[1] === 6 && /no supply line to your Command Base/.test(w.none[2][0]), w);
   check('a Port at each end: a sea lane supplies it', w.sea.join() === '0,2', w);
   check('a Port loading a kit to found another holds on to it', w.kit.join() === '12,0', w.kit);
   check('an enemy Destroyer in the lane blocks it after 8 s; 30 s later it is out of supply, and says why', w.soon === 0 && w.cut[0] === 2 && w.cut[1] === 2 && w.cut[2] === 1 && w.cut[3].length === 2 && w.cut[3].every((t) => /an enemy Destroyer blocks the sea lane/i.test(t)), w);
   check('one of ours beside it, or sinking it, opens the lane at once; a Port lost closes it', w.met.join() === '0,0' && w.again.join() === '1,1' && w.sunk === 0 && w.port.join() === '1,3', w);
+
+  check('a sea storm over the Destroyer lifts the blockade (Local storms); when it is over, the lane is blocked again', w.storm.join() === 'sea,0,0' && w.calm.join() === '1,1', { storm: w.storm, calm: w.calm });
 
   const g = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(), e = c[4], h = c[0], L = getE(S.players[0].lander); ttyTaken(c[2], 1); c[3].o = -1; supNew(c[3]); sec(3); o.w = supState(e);
     const near = (m) => { for (let r = 2; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const x = m.x + di, y = m.y + dj; if (inMap(x, y) && ttyMap()[tIdx(x, y)] === m.id - 1 && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && !S.res[tIdx(x, y)]) return [x, y]; } return null; };

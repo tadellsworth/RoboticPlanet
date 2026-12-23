@@ -4567,6 +4567,7 @@ function newGame(opts) {
   if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
   if (S.terr && opts.supply) { settings.supply = true; S.terr.sup = { b: [] }; } // (Supply lines, the switch beside Victory: js/territories.js; set only when on, so older games and saves read as before)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
+  if ((opts.movingNight || opts.localStorms) && typeof skiesStart === 'function') skiesStart(opts); // (Moving night and Local storms: js/skies.js)
   if (opts.setup) opts.setup(S);
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
@@ -8112,6 +8113,7 @@ function checkSave(o) {
     for (const g in M.dem) if (!ownKey(TRADE_VALUE, g) || !fin(M.dem[g]) || M.dem[g] < 1 || M.dem[g] > TERMINAL.buyMax + 1e-9) bad();
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
+  if (o.mn != null || o.ls != null || (o.mur && o.mur.z != null)) { if (typeof skiesCheckSave !== 'function') bad(); skiesCheckSave(o, bad); } // (Moving night and Local storms: js/skies.js)
   if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad); } // (Territories: js/territories.js)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();

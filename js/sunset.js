@@ -208,6 +208,7 @@ function duskClock() {
   if (S.settings && S.settings.biome === 'hollow') return null;
   if (TOD.over != null && todForced() !== 'night') return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
   if (todMode() !== 'cycle' || todHeld()) return null;
+  if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   return ((S.time % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
 }
 
@@ -226,6 +227,19 @@ function duskStops(stops, h) {
 /** Is the device set to reduce motion? (Then nothing in the sunset drifts or twinkles.) */
 function duskStill() { return !!(typeof LESS_MOTION !== 'undefined' && LESS_MOTION && LESS_MOTION.matches); }
 
+/** How much of a dusk or dawn it is x seconds into the day: { env (0..1), h (0..1 how far it's gone), dawn }. */
+function duskEnv(x) {
+  const T = DUSK_TIMES;
+  let env = 0, h = 0, dawn = false;
+  const d = T.dusk;
+  if (x >= d[0] && x <= d[3]) { env = duskSmooth(d[0], d[1], x) * (1 - duskSmooth(d[2], d[3], x)); h = clamp((x - d[0]) / (d[2] - 20 - d[0]), 0, 1); }
+  else {
+    const w = T.dawn, xx = x < w[0] ? x + T.len : x, e3 = w[3] + T.len, e2 = w[2] + T.len, e1 = w[1];
+    if (xx >= w[0] && xx <= e3) { dawn = true; env = 0.62 * duskSmooth(w[0], e1, xx) * (1 - duskSmooth(e2, e3, xx)); h = clamp((xx - w[0]) / (e2 + 10 - w[0]), 0, 1); }
+  }
+  return { env, h, dawn };
+}
+
 /**
  * Once a frame (from duskGround): the sunset now, or null. { env (0..1 how much of it shows), h (0..1 how far it's
  * gone: golden to violet at dusk, violet to gold at dawn), dawn, B (the biome's touches), pal (its colours now), dir
@@ -236,14 +250,7 @@ function duskFrame(z) {
   DUSK.st = null;
   const x = duskClock();
   if (x == null) return null;
-  const T = DUSK_TIMES;
-  let env = 0, h = 0, dawn = false;
-  const d = T.dusk;
-  if (x >= d[0] && x <= d[3]) { env = duskSmooth(d[0], d[1], x) * (1 - duskSmooth(d[2], d[3], x)); h = clamp((x - d[0]) / (d[2] - 20 - d[0]), 0, 1); }
-  else {
-    const w = T.dawn, xx = x < w[0] ? x + T.len : x, e3 = w[3] + T.len, e2 = w[2] + T.len, e1 = w[1];
-    if (xx >= w[0] && xx <= e3) { dawn = true; env = 0.62 * duskSmooth(w[0], e1, xx) * (1 - duskSmooth(e2, e3, xx)); h = clamp((xx - w[0]) / (e2 + 10 - w[0]), 0, 1); }
-  }
+  const { env, h, dawn } = duskEnv(x);
   if (env < 0.005) return null;
   // The biome: the one under the middle of the view where a map has two, eased across as the camera crosses.
   const b1 = R.biome || 'desert', b2 = R.secondRegion ? R.secondRegion.biome : null;
@@ -269,6 +276,7 @@ function duskFrame(z) {
     const W = weatherAt(S.time);
     if (W) mute = 1 - 0.8 * ((typeof AMB !== 'undefined' && AMB.thick[W.kind]) || 0) * W.k;
   }
+  if (S.ls) mute *= 1 - 0.7 * stormHush(); // (a local storm where you're looking)
   // Zoomed far in the grade over the buildings and robots eases off, so they read clearly.
   const zf = 1 - 0.55 * duskSmooth(36, 80, z);
   return (DUSK.st = { env, h, dawn, B, pal, dir: dawn ? -1 : 1, mute, zf, k: B.k || 1, saver: typeof gfxStep === 'function' && gfxStep() === 'saver', lite: DUSK.lite });
@@ -340,9 +348,11 @@ function duskGround(ctx, ox, oy, z, v0, v1) {
   if (!D) return;
   const a = D.env * D.mute * D.k, P = D.pal;
   ctx.save();
-  if (D.B.terminator) { duskTerminator(ctx, ox, oy, z, D); ctx.restore(); return; }
+  const moving = typeof SKY !== 'undefined' && SKY.on; // (Moving night: the grade runs along the line, laid already by skyGround)
+  if (D.B.terminator) { if (!moving) duskTerminator(ctx, ox, oy, z, D); ctx.restore(); return; }
   const L = D.lite, full = L < 0.999 ? 1 - L : 0; // (the light grade's share, and the full grade's)
-  if (!D.saver && D.B.shimmer && !duskStill() && full) duskShimmer(ctx, D, full);
+  if (!D.saver && D.B.shimmer && !duskStill() && full && !moving) duskShimmer(ctx, D, full);
+  if (D.saver && moving) { ctx.restore(); return; }
   if (D.saver) {
     // Saver: just the colour grade, one flat pass.
     ctx.globalCompositeOperation = 'soft-light';
@@ -352,8 +362,8 @@ function duskGround(ctx, ox, oy, z, v0, v1) {
     ctx.restore();
     return;
   }
-  if (L > 0.001) duskLiteGround(ctx, D, a * L);
-  if (full) duskFullGround(ctx, D, a * full);
+  if (L > 0.001 && !moving) duskLiteGround(ctx, D, a * L);
+  if (full && !moving) duskFullGround(ctx, D, a * full);
   // Plants silhouetted against the low sun (the Shoals' palms, the Long Grass's acacias).
   if (D.B.sil && DUSK.sil && DUSK.sil.ready) {
     ctx.globalCompositeOperation = 'source-over';
@@ -602,11 +612,12 @@ function duskNightPath(ctx, D, off) {
  * the grade, lighter than on the ground, the glare off the sun's side, light shafts, the Ring, and the motes in the air.
  */
 function duskSky(ctx, ox, oy, z) {
-  const D = DUSK.st;
+  const D = DUSK.st, moving = typeof SKY !== 'undefined' && SKY.on;
+  if (moving) skyOver(ctx, z); // (Moving night: the grade along the line)
   if (!D) return;
   const a = D.env * D.mute * D.zf, P = D.pal;
   ctx.save();
-  const L = D.saver || D.B.terminator ? 0 : D.lite, full = L < 0.999 ? 1 - L : 0;
+  const L = D.saver || D.B.terminator || moving ? 0 : D.lite, full = L < 0.999 && !moving ? 1 - L : 0;
   // The grade: soft light, so the buildings and robots keep their contrast and their colours.
   if (full) {
     ctx.globalCompositeOperation = 'soft-light';
@@ -625,7 +636,7 @@ function duskSky(ctx, ox, oy, z) {
     ctx.globalAlpha = Math.min(1, a * 0.42 * D.k * L);
     duskPaint(ctx, 'skylite', g, ...duskSpan(D.dir, 0, 0.6));
   }
-  if (D.B.terminator && D.line != null) {
+  if (D.B.terminator && D.line != null && !moving) {
     // Argos: what stands on the night side of the terminator goes into its shadow too (a little: it has its own lights).
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = 0.45 * D.env / (D.dawn ? 0.62 : 1);
@@ -846,6 +857,7 @@ function duskCastShadows(ctx, ox, oy, z, items) {
   ctx.save();
   ctx.globalAlpha = Math.min(0.42, 0.46 * k) * (1 - 0.35 * duskSmooth(0.7, 1, D.h));
   ctx.imageSmoothingEnabled = true;
+  if (SKY.mixed) { skyCast(ctx, ox, oy, z, D, () => duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad)); ctx.restore(); return; } // (Moving night: each strip as dark as its own low sun)
   duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad);
   ctx.restore();
 }

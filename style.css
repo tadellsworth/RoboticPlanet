@@ -3353,6 +3353,27 @@ body.deck .event-card { border-radius: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.
   body.deck .res-chip, body.deck .goods.two-rows .res-chip { height: 31px; min-height: 0; }
 }
 
+/* (and the same steps wherever the readouts would lie over each other, whatever the width: fitTopbar in js/ui.js) */
+@media (min-width: 1000px) and (min-height: 520px) {
+  body.deck #topbar.fit1 .res-chip .rate { display: none; }
+  body.deck #topbar.fit1 .res-chip:has(.rate:not(:empty)) > span { transform: none; }
+  body.deck #topbar.fit1 > .callsign { display: none; }
+  body.deck #topbar.fit1 { grid-template-areas: "goods goods row" "obj obj obj"; }
+  body.deck #topbar.fit1 .res-chip, body.deck #topbar.fit1 .goods.two-rows .res-chip { padding: 0 3px 0 4px; gap: 3px; font-size: 14px; }
+  body.deck #topbar.fit1 #pop { gap: 8px; padding: 2px 8px; }
+  body.deck #topbar.fit1 #clock { padding: 2px 8px; }
+  body.deck #topbar.fit1 > .toprow { gap: 4px; padding-left: 6px; }
+  body.deck #topbar.fit2 #wallclock { display: none; }
+  body.deck #topbar.fit3 { grid-template-rows: 64px; }
+  body.deck #topbar.fit3 > .goods { display: grid; grid-template-columns: repeat(var(--goods-cols, 7), max-content); grid-auto-rows: 31px; height: 64px; row-gap: 2px; align-content: center; }
+  body.deck #topbar.fit3 .res-chip, body.deck #topbar.fit3 .goods.two-rows .res-chip { height: 31px; min-height: 0; }
+  body.deck #topbar.fit4 #season { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; padding: 2px 6px; font-size: 12px; }
+  body.deck #topbar.fit4 #pop .pn-free { display: none; }
+  body.deck #topbar.fit4 #pop .pn { min-width: 0; }
+  body.deck #topbar.fit4 .chip-btn:not(#pop):not(#clock):not(#wallclock) { min-width: 34px; padding: 0 4px; }
+  body.deck #topbar.fit4 .res-chip, body.deck #topbar.fit4 .goods.two-rows .res-chip { padding: 0 1px 0 4px; font-size: 13px; }
+}
+
 /* ---- the minimap ("Survey") ---- */
 /* (A panel docked on the right covers it on a wide screen: hidden then, so its label doesn't show through the glass.) */
 @media (min-width: 1000px) and (min-height: 520px) { body.deck.sheet-open .minimap, body.deck.sheet-open .mm-show { visibility: hidden; } }
@@ -4791,6 +4812,16 @@ body.deck .agcards.row :is(.frcard, .fr-head) { display: none; }
 body.deck #season { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
 .season-chip[hidden] { display: none; }
 @media (max-width: 720px) { .season-chip .ck-l { display: none; } }
+/* Moving night, the clock's second line (nightLine in js/skies-draw.js): when night reaches your base; amber in the minute before it. */
+body.deck #clock .ck-night { color: #b8c8ff; white-space: nowrap; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+body.deck #clock .ck-night.dark { color: #ffd166; }
+body.deck #clock .ck-night.soon { color: #ffb547; text-shadow: 0 0 8px rgba(255, 150, 71, 0.6); }
+
+/* Local storms (updateStormCard). */
+.event-card.storm-card { background: #1b222c; border-color: rgba(190, 210, 230, 0.4); color: #e8f0f8; }
+.storm-card .ev-deal { flex-wrap: nowrap; }
+.storm-card .btn { min-height: 0; flex: none; }
+.storm-card .st-row + .st-row { margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(190, 210, 230, 0.2); }
 
 /* Highlight a resource (js/reshl.js, Shift+X): the minimap's FIND tag (bottom left, over the camera spots' pips; lit in the picked kind's colour),
    the picker under the minimap, and the hover tag over a field on the minimap. */

@@ -126,6 +126,8 @@
       </button>
     </div>
     <div id="event-card" class="event-card" hidden></div>
+    <!-- Local storms: what is coming or blowing, how long, and Go (updateStormCard in js/skies-draw.js). -->
+    <div id="storm-card" class="event-card storm-card" hidden></div>
     <div id="nuke-card" class="event-card nuke" hidden></div>
     <!-- The Great Uplink win: a transmission under way, in the sender's colour, for every colony (updateGupCard). -->
     <div id="gup-card" class="event-card gup-card" role="status" hidden></div>
@@ -440,10 +442,10 @@
             <p class="m-info" id="m-mode-desc" aria-live="polite"></p>
           </section>
           <!-- The Global War (js/worldview.js): one press sets the match for Ithaca I, the whole planet; pressed again, back to what it was. -->
-          <button type="button" class="m-gwar" id="m-gwar" aria-pressed="false" data-info="Global War: one battle over the whole of Ithaca I. Sets the map, Territories, Supply lines, planetary events and the day and night; change any of it after. Up to 120 robots a colony there, instead of 90.">
+          <button type="button" class="m-gwar" id="m-gwar" aria-pressed="false" data-info="Global War: one battle over the whole of Ithaca I. Sets the map, Territories, Supply lines, planetary events, Moving night and Local storms; change any of it after. Up to 120 robots a colony there, instead of 90.">
             <canvas id="m-gwar-map" aria-hidden="true"></canvas>
             <span class="gw-text"><span class="gw-top"><b class="gw-name">Global War</b><span class="gw-tag">Early version</span></span>
-              <span class="gw-sub">All of Ithaca I as one battlefield: 25 territories, 120 robots a colony, by land, sea and air.</span></span>
+              <span class="gw-sub">All of Ithaca I as one battlefield: 25 territories, 120 robots a colony, night crossing from the east and storms by region.</span></span>
             <span class="gw-go" id="m-gwar-go">Set up</span>
           </button>
           <section class="m-sec m-list" id="m-sec-planet" aria-labelledby="m-h-planet">
@@ -490,6 +492,8 @@
               <label class="tchip" id="m-carrier-row" data-info="Carrier drop (with Planetary events, on maps you can walk): at about 18 minutes and then every 20 to 25, a pod from the Carriers in orbit comes down on open ground about as far from every Command Base, with 20 Alloy, 10 Chips and 20 Ammo. A 45-second warning shows where; the first colony to get a robot on it, with no armed enemy within 3 tiles, takes it all."><input type="checkbox" id="m-carrier" role="switch"><span>Carrier drop</span></label>
               <label class="tchip" id="m-eclipse-row" data-info="Ring eclipse (with Planetary events, on maps under the sky): from about 15 minutes, every 20 to 25, always at midday, the Ring passes in front of Corvane. After a 30-second warning it is night for a minute: the lights come on, the birds go quiet, Bio Farms stop growing, and with the Murmur on each colony gets a small pack out of its nearest nest."><input type="checkbox" id="m-eclipse" role="switch"><span>Ring eclipse</span></label>
               <label class="tchip" id="m-flood-row" data-info="Flood season (with Planetary events, on maps with rivers or lakes): from about 14 minutes, every 15 to 20, after a minute's warning the water rises for 90 seconds. Low ground up to 2 tiles from it floods, the same for every colony: robots wade at half speed, roads and track there close, fords can't be crossed and nothing is built there. After it, Bio Farms by the water grow a quarter faster for 5 minutes."><input type="checkbox" id="m-flood" role="switch"><span>Flood season</span></label>
+              <label class="tchip" id="m-moving-row" data-info="Moving night (Large maps and up): the 12-minute day stays, but every place has its own hour. Night comes in from the east and rolls west across the map, so your base, the front and a rival's can each be in another light. The Murmur come up only where it is dark, and guns reach one tile less into the dark unless a building lights the ground there."><input type="checkbox" id="m-moving" role="switch"><span>Moving night</span></label>
+              <label class="tchip" id="m-storms-row" data-info="Local storms (Large maps and up): instead of over the whole planet, storms hit one region at a time, forecast a minute ahead on the map. Dust storms on dry ground (robots slow, no Missiles), blizzards in the cold regions (aircraft stay down, robots slow off the roads), sea storms (ships at half speed). Greenreach, Blackwater, the Bloom, Steamwells and Argos have none on land."><input type="checkbox" id="m-storms" role="switch"><span>Local storms</span></label>
               <label class="tchip" id="m-weather-row" data-info="Weather: now and then a storm to suit the biome (looks only; kept on this device)."><input type="checkbox" id="m-weather" role="switch"><span>Weather</span></label>
               <label class="tchip" id="m-unlimited-row" data-info="Unlimited resources: for trying things out, 500 of everything and nothing waits on hauling. Rivals play as usual."><input type="checkbox" id="m-unlimited" role="switch"><span>Unlimited resources</span></label>
             </div>
@@ -975,6 +979,8 @@
               <label class="tchip" id="w-supply-row" hidden data-info="Supply lines: a territory pays and counts only while an unbroken chain of its colony's joins it to its Command Base."><input type="checkbox" id="w-supply" role="switch"><span>Supply lines</span></label>
               <label class="tchip" id="w-upwin-row" data-info="Great Uplink win: a second way to win. A Steward builds the Great Uplink and transmits from 25 minutes in; 8 minutes held makes contact. Every colony hunts a transmission. Needs Megastructures; not in the Hollow."><input type="checkbox" id="w-upwin" role="switch"><span>Great Uplink win</span></label>
               <label class="tchip" id="w-events-row" data-info="Planetary events: dust storms, Ringfall (meteor showers), solar flares and the Wren, a trader ship, every few minutes."><input type="checkbox" id="w-events" role="switch"><span>Planetary events</span></label>
+              <label class="tchip" id="w-moving-row" data-info="Moving night (Large maps and up): the 12-minute day stays, but every place has its own hour. Night comes in from the east and rolls west across the map, so your base, the front and a rival's can each be in another light. The Murmur come up only where it is dark, and guns reach one tile less into the dark unless a building lights the ground there."><input type="checkbox" id="w-moving" role="switch"><span>Moving night</span></label>
+              <label class="tchip" id="w-storms-row" data-info="Local storms (Large maps and up): instead of over the whole planet, storms hit one region at a time, forecast a minute ahead on the map. Dust storms on dry ground (robots slow, no Missiles), blizzards in the cold regions (aircraft stay down, robots slow off the roads), sea storms (ships at half speed). Greenreach, Blackwater, the Bloom, Steamwells and Argos have none on land."><input type="checkbox" id="w-storms" role="switch"><span>Local storms</span></label>
             </div>
             <div class="m-tod" id="w-murmur-row"><span class="m-rl" id="w-l-murmur">The Murmur</span>
               <div class="seg tod-seg" id="w-murmur" role="radiogroup" aria-labelledby="w-l-murmur"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="quiet">Quiet</button><button type="button" role="radio" data-v="active">Active</button></div></div>
@@ -1091,6 +1097,7 @@
             <a href="#hs-fallen" data-jump="hs-fallen">Fallen allies</a>
             <a href="#hs-murmur" data-jump="hs-murmur">The Murmur</a>
             <a href="#hs-forms" data-jump="hs-forms">The Murmur's forms</a>
+            <a href="#hs-skies" data-jump="hs-skies">Moving night and local storms</a>
             <a href="#hs-harrow" data-jump="hs-harrow">The Harrow</a>
             <a href="#hs-horde" data-jump="hs-horde">Horde mode</a>
           </div>
@@ -2084,7 +2091,7 @@
           <li><b>Supplied:</b> an unbroken chain of your territories (in Teams, your side's) leads back to your Command Base. Two are joined <b>over land</b> where robots can walk across their border (bridges, ramps and tunnels count); <b>by sea</b> when each has a <b>Port</b> of yours and a ship can sail between them; or <b>by air</b> when each has a <b>Mooring Mast</b> of one working Airship line. On land there is nothing to build: hold the ground between.</li>
           <li><b>Out of supply:</b> lose a link and everything beyond it that has no other way home gets a <b>30 second</b> warning. Then it <b>pays nothing</b> and your army robots there <b>reload at half speed</b> (their panel says so). After <b>2 more minutes</b> it <b>stops counting</b> toward winning. Nobody loses health for it. Link it again, by any way, and all of it is back at once.</li>
           <li><b>Your Command Base</b> always supplies the territories next to its own, even with an enemy holding the mast at home.</li>
-          <li><b>Blockade:</b> an enemy <b>Destroyer</b> within 2½ tiles of a sea lane for 8 seconds, with no Destroyer of yours within 4 tiles of it, blocks the lane. Sail one of yours beside it, sink it, or cover the water with a <b>Coastal Battery</b>. You can blockade theirs the same way: move a Destroyer into the lane and leave it there.</li>
+          <li><b>Blockade:</b> an enemy <b>Destroyer</b> within 2½ tiles of a sea lane for 8 seconds, with no Destroyer of yours within 4 tiles of it, blocks the lane. Sail one of yours beside it, sink it, or cover the water with a <b>Coastal Battery</b>. With Local storms, a sea storm over the ship lifts it for as long as it blows. You can blockade theirs the same way: move a Destroyer into the lane and leave it there.</li>
           <li><b>Seeing it:</b> zoomed out, in the command view (<kbd>Tab</kbd>) and on the minimap, lines join the supplied masts in their holder's colour: plain over land, dashes along a sea lane, dots for an Airship line. Ground out of supply is <b>striped</b>, with a broken link at its mast and on the line where the chain broke; a red sign marks a ship that blocks a lane. The card reads <b>7 held, 5 supplied</b>.</li>
           <li><b>Click a mast</b>: one of yours says whether it is supplied, through which, and, if not, <b>why</b> (<i>Quiet Common was lost</i>), with <b>Go</b> to the place. An enemy's says what you would do to them: <b>Taking this puts 3 of theirs out of supply</b>. Those masts also read <b>supplies 3 more</b> on the map: strike there.</li>
         </ul>
@@ -2097,13 +2104,14 @@
       </section>
       <section id="hs-globalwar">
         <h3>Global War</h3>
-        <p><b>Early version.</b> One battle for the whole of Ithaca I: your colony lands on one continent, a rival lands on another, and everything between is on one map, 200 by 100 tiles. Pick <b>Custom Game</b> → <b>Global War</b>: it sets the map (<b>Ithaca I</b>), <b>Victory: Territories</b> with Supply lines, <b>Planetary events</b> and the day and night cycle. Change any of it before you press <b>Start</b>; press the button again to go back to what you had. It works in Multiplayer too, one against one (<b>Change settings</b> in the lobby).</p>
+        <p><b>Early version.</b> One battle for the whole of Ithaca I: your colony lands on one continent, a rival lands on another, and everything between is on one map, 200 by 100 tiles. Pick <b>Custom Game</b> → <b>Global War</b>: it sets the map (<b>Ithaca I</b>), <b>Victory: Territories</b> with Supply lines, <b>Planetary events</b>, <b>Moving night</b> and <b>Local storms</b>. Change any of it before you press <b>Start</b>; press the button again to go back to what you had. It works in Multiplayer too, one against one (<b>Change settings</b> in the lobby).</p>
         <ul class="chain">
           <li><b>Winning:</b> hold <b>15 of the 25 territories</b> for <b>10 minutes</b>, from 10 minutes in, or capture the enemy Command Base. Your own continent has 8 of them, or 10 in the west: for the rest you go to the middle one or over a sea (see <a href="#hs-territories" data-jump="hs-territories">Territories</a>).</li>
           <li><b>Bigger armies:</b> up to <b>120 robots</b> a colony here, yours and the rival's, instead of 90. The top bar's count says how near you are.</li>
           <li><b>The planet:</b> the same continents, borders and names as Contingency's globe. In the west the Rust, Greenreach and Emberwood; in the middle the Long Grass and Blackwater; in the east the Cinderlands, Steamwells and the Bloom; the two islands of the Shoals in the Warm Sea; ice at both ends. The seed changes where you both land, the passes, the fords and the deposits, never the coasts.</li>
           <li><b>Mountains and rivers</b> run along most of the borders. A range is crossed by its passes, a river by its fords (slow to wade) or a bridge; in the Cinderlands the rivers are lava, with crusted crossings. Every border can be walked over somewhere: that is where to put your turrets.</li>
           <li><b>Every region keeps its own ground:</b> its plants, animals, weather and sounds, and its lakes: lava in the Cinderlands. Ore is richest in the Rust and the Cinderlands, Crystal in Steamwells and the Bloom, Stalks in Greenreach, Emberwood and Blackwater. Zoom out for the names; the landmarks stand where the atlas puts them.</li>
+          <li><b>Night and storms:</b> night comes in from the east and takes the whole 12-minute day to go round, so somewhere on the planet it is always dark: a little under a third of it at a time, with your base and your rival's in it at different times. A shade on the minimap shows where. Storms keep to their own ground: dust on the Rust, the Long Grass and the Cinderlands, blizzards on the ice and in Emberwood, sea storms between the continents, up to two at once. Hold a landing back until one has passed, or cross while it lifts a blockade (see <a href="#hs-skies" data-jump="hs-skies">Moving night and Local storms</a>).</li>
           <li><b>Crossing:</b> bridges reach over the channels round the Shoals' two islands, but nothing spans the open sea. Build a <b>Port</b> on your shore, then a <b>Ferry</b> for robots and a <b>Container Ship</b> for goods; <b>Destroyers</b> guard the way. One thin neck of land at Tallpine joins the west to the middle, and a sandbar to wade joins Lantern Reef to the Delta: a western colony can walk there, an eastern one sails, so an eastern one wants its Port early and a western one wants to hold that neck. The ice reaches both the west and the east: cold, long and hard to guard.</li>
           <li><b>A plan that works:</b> your own continent first, then a Port by the time it is yours, then the middle one, which both of you want. Give an army to a commander with <b>Take and keep territory</b> for the land you walk to, and see to the landings yourself.</li>
           <li><b>The map:</b> the minimap is a wide one here, its buttons under it. Zoom all the way out and the whole planet fits on the screen. East of the Bloom lies the Long Sea and then the Rust, as on a globe, but nothing sails or flies round the edge yet.</li>
@@ -2188,6 +2196,25 @@
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
 
+      <section id="hs-skies">
+        <h3>Moving night and local storms</h3>
+        <p>Two <b>Rules</b> in <b>Custom Game</b> (under <b>Advanced</b>), <b>Multiplayer</b> and <b>Observer</b>, off by default, offered on <b>Large</b> maps and up under the open sky (not in the Hollow or Hollowgate, nor out in space). Turn on either, or both; the <b>Global War</b> button turns on both.</p>
+        <p><b>Moving night.</b> The planet turns under its sun, and you can see it turn. Night comes in from the <b>east</b> and rolls west across the map, a day still 12 minutes long, so one colony works by lamplight while another has the sun. On a Planetary map, and on Ithaca I, some of the planet is always dark.</p>
+        <ul class="chain">
+          <li><b>When it reaches you:</b> under the clock, <b>Night in</b> counts down to dark at your Command Base, and <b>Dawn in</b> to the light. The clock, the sounds and the music follow the place you're looking at. On the minimap the night is a dark band, a warm line where it begins and a pale one where it ends.</li>
+          <li><b>The Murmur</b> come up only where it is dark, and go home as the light reaches them: the danger travels with the night. Nests in the east wake first. You're warned about a minute before it reaches yours.</li>
+          <li><b>Guns reach a tile less into the dark</b>, turrets and robots alike, every colony's and the Murmur's targets too, unless the ground there is <b>lit</b>: within 3 tiles of a building at work (not a Wall, a Gate or a bridge, and not one that is cut off). Select a gun at night and the part of its circle it can't see to is shaded blue. An attack at night gets a step closer; a lit base keeps its guns' full reach.</li>
+        </ul>
+        <p><b>Local storms.</b> The weather belongs to a place. About every three minutes a storm forms somewhere, drifts a little and dies within two minutes, <b>one at a time</b> (two at once on a Planetary map and Ithaca I). A card at the top says what is coming, where from your base and when, a <b>minute ahead</b>, with <b>Go</b>; its ground is ringed on the map and the minimap. They are never aimed: bases take turns, and none is hit twice running.</p>
+        <ul class="chain">
+          <li><b>Dust storm</b> (the Rust, the Long Grass, the Cinderlands): robots in it move at two-thirds speed, and no Missile flies from it or into it. The Lance of Corvane under it holds its shot.</li>
+          <li><b>Blizzard</b> (the Polar Caps, Emberwood): aircraft stay on the ground if their Airfield or where they're bound is under it. One already in the air goes on and comes in slowly; none is lost. Robots <b>off the roads</b> move at two-thirds speed.</li>
+          <li><b>Sea storm</b> (open water): ships in it make half speed, and a blockade lifts while the storm is over its Destroyer (Territories with Supply lines).</li>
+          <li>Robots caught in one carry on with what they were doing. Inside your Atmosphere Engine's calm nothing slows them. Rivals and commanders hold an attack back while a storm is over its target.</li>
+          <li>With Local storms on, Planetary events send no dust storm over the whole planet.</li>
+        </ul>
+        <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
+      </section>
       <section id="hs-harrow">
         <h3>The Harrow</h3>
         <p>The biggest of the Murmur: a badger-mole the size of a hill, bigger than your Command Base, its back a mantle of crystal plate and its throat lit violet. It's rare and late: it comes up out of a cave-in crater (which stays open as one of its nest's <b>tunnel exits</b>: packs come up through it on later nights, so collapse it with warbots like any other) and walks straight at a colony, its <b>Command Base</b> and whatever holds the most charge (Generators, Fuel Stations, Reactors, megastructures). A pack comes up with it, and Scuttlers ride on its back. A big warning, its own sound and a pulsing violet ring on the minimap say it's up; it's never hidden.</p>
@@ -3302,6 +3329,8 @@
 <script src="js/sim.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/territories.js"></script>
+<script src="js/skies.js"></script>
+<script src="js/skies-draw.js"></script>
 <script src="js/territories-ui.js"></script>
 <script src="js/missions.js"></script>
 <script src="js/orders.js"></script>

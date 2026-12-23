@@ -445,8 +445,13 @@ function drawRemains(ctx, ox, oy, z, inView) {
   // The game's rubble marks still being drawn (the remains take over as each fades).
   let alive = null;
   if (shown.some((e) => e.decal && now - e.t0 < e.life)) alive = new Set(S.decals || []);
-  const st = TOD.active ? TOD.state : null, ka = st ? st.a : 'day', kb = st && st.f > 0.002 && st.b !== st.a ? st.b : null;
-  const late = !!st && st.f >= 0.5, over = st ? (late ? 1 - st.f : st.f) : 0;
+  let ka, kb, late, over;
+  const light = () => {
+    const st = TOD.active ? TOD.state : null;
+    ka = st ? st.a : 'day'; kb = st && st.f > 0.002 && st.b !== st.a ? st.b : null;
+    late = !!st && st.f >= 0.5; over = st ? (late ? 1 - st.f : st.f) : 0;
+  };
+  light();
   const wind = ambWind(Math.floor(now / WEATHER.slot)).x > 0 ? 1 : -1;
   // The pictures' size: the zoom's (a step up), smaller when the view is crowded with them or they take a lot of memory.
   const most = shown.length > 120 || A.px > 12e6 ? 24 : shown.length > 50 ? 48 : 128;
@@ -455,6 +460,7 @@ function drawRemains(ctx, ox, oy, z, inView) {
   const dots = [], glows = [];
   ctx.save();
   for (const e of shown) {
+    if (SKY.mixed) { skyAt(e.x, e.y); light(); } // (Moving night: in the light there)
     const age = now - e.t0, T = AMB.ruin[e.k];
     const fade = e.w ? 1 : 1 - clamp((age - T[2] * slow) / ((T[3] - T[2]) * slow), 0, 1);
     const g = ambStep(clamp((age - T[0] * slow) / ((T[1] - T[0]) * slow), 0, 1), 0, 1);
@@ -515,6 +521,7 @@ function drawRemains(ctx, ox, oy, z, inView) {
     if (a.nodes) glows.push(x, y, z / a.res, al, a.nodes);
   }
   ctx.restore();
+  skyBack();
   if (!dots.length && !(glows.length && TOD.active && TOD.state.lights > 0.05)) return;
   // The specks (zoomed far out), and after dark the Bloom's nodules glowing.
   const tint = G.kind === 'green' ? G.dark : G.kind === 'bloom' ? G.ground : G.fill;
