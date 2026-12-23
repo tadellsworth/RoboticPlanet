@@ -79,7 +79,7 @@ function help() {
   const c = mk();
   const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), en = put(1, 5, T[0] + 8, T[1]), I = ids(us), far = [];
     const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1), noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
-      long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
+      long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]], [S.W - 3, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
     const n0 = S.agroups ? S.agroups.length : 0;
     const his = applyOrder(1, 'agNew', [ids(en)]), steal = ord('cmdSet', his, I, 'push', [T], 0, 1);
     S.players[1].human = false; const was = S.humans; const ai = applyOrder(7, 'cmdSet', [0, I, 'push', [T], 0, 1]);
@@ -128,12 +128,12 @@ function help() {
   const r = run(c, `field(); const a = datan2(T[1] - F[1], T[0] - F[0]), mx = F[0] + dcos(a) * 5, my = F[1] + dsin(a) * 5, sx = -dsin(a), sy = dcos(a);
     const P = [-6, 0, 6].map((d) => agSpot(Math.round(mx + sx * d), Math.round(my + sy * d))), us = put(0, 12, F[0], F[1]);
     const id = ord('cmdSet', 0, ids(us), 'line', P, 0, 1), g = agById(id); sec(25);
-    const off = () => { const G = cmdLegs(g); return us.filter((u) => !u.dead && !u.inside).map((u) => cmdOnLine(G, u.x, u.y).d); }, along = () => { const L = P[2][0] - P[0][0], M = P[2][1] - P[0][1], l = Math.sqrt(L * L + M * M), q = live(us).map((u) => ((u.x - P[0][0]) * L + (u.y - P[0][1]) * M) / l).sort((p, z) => p - z); return q[q.length - 1] - q[0]; };
-    const o = { doing: agDoing(g), off: Math.max(...off()), along: along() };
+    const off = () => us.filter((u) => !u.dead && !u.inside).map((u) => { let d = 1e9; for (const p of g.ord.fit.parts) for (let k = 0; k + 1 < p.pts.length; k++) d = Math.min(d, cmdSegDist2(u.x, u.y, p.pts[k][0] + 0.5, p.pts[k][1] + 0.5, p.pts[k + 1][0] + 0.5, p.pts[k + 1][1] + 0.5)); return Math.sqrt(d); }), along = () => { const L = P[2][0] - P[0][0], M = P[2][1] - P[0][1], l = Math.sqrt(L * L + M * M), q = live(us).map((u) => ((u.x - P[0][0]) * L + (u.y - P[0][1]) * M) / l).sort((p, z) => p - z); return q[q.length - 1] - q[0]; };
+    const o = { doing: agDoing(g), off: Math.max(...off()), most: off().sort((p, q) => p - q)[Math.floor(live(us).length * 0.8) - 1], along: along() }; // (a few stand farther back: long guns, and the reserve)
     const en = put(1, 5, P[2][0] + dcos(a) * 10, P[2][1] + dsin(a) * 10), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [P[2]], 8]);
     let met = '', out = 0; o.dead = sec(90, () => { if (/Meeting/.test(agDoing(g))) met = agDoing(g); out = Math.max(out, ...off()); return !live(en).length; });
     sec(40); o.met = met; o.out = out; o.after = agDoing(g); o.off2 = Math.max(...off()); o.left = live(us).length; o.along2 = along(); return o;`);
-  check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 2.6 && r.along > 8, r);
+  check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 6 && r.most < 2.6 && r.along > 8, r);
   check('an attack is met and beaten', r.dead && /^Meeting an attack: \d+ against \d+/.test(r.met), r);
   check('nobody chases far past the line; after it they go back to their places', r.out < 9 && r.after === 'Holding the line' && r.along2 > 7, r);
 }

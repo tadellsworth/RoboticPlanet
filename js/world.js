@@ -8467,6 +8467,8 @@ function checkSave(o) {
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
         if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
+        if (d.goal === 'adv' ? !cmdLineOk(d, o) || !cmdAdvOk(d, o, id) : d.goal !== 'line' && d.goal !== 'front' ? ['lk', 'ln', 'fit', 'rr', 'mb'].some((k) => d[k] != null) : !cmdLineOk(d, o)) bad();
+        if (d.goal !== 'adv' && ['dn', 'to', 'ra', 'lanes', 'lw', 'tm', 'as'].some((k) => d[k] != null)) bad(); // (its ways are Push to a line's alone) // (a line held: the ground it was fitted to, whose stretch is whose)
         if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
         if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
         for (const q of d.pk || []) if (!obj(q) || !ids(q.us, AGROUP.maxSize) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, AGROUP.maxSize) || !int(q.d8, 0, 7) ||

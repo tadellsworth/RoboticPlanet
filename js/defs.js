@@ -1583,9 +1583,27 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * On a new goal an army that stands together goes at once, with no trip to the muster, at `press.odds` times the odds and with health and Ammo
  * at `press.hp` and `press.ammo` on average. With one gun down it goes straight on to the next while health and Ammo are at `again` or better, else home to mend first.
  * After a beating it wants `more` times the odds (`moreMax` at most).
- * Hold: it sees attacks `see` tiles in front of the line and `behind` behind it, in bands of `band` tiles, sends `answer`
- * times their strength, and lets its robots go `leash` tiles from their places.
- * A line is `lineMax` tiles at most. Messages of one kind come `msg` s apart at least. A robot in an
+ * Hold: it takes attacks in bands of `band` tiles, sends `answer` times their strength, and lets its robots go `leash` tiles
+ * from their places. Beaten back, it weighs what is within `see` + 5 tiles of the line before it goes there again.
+ * A line is `lineMax` tiles of open ground at most, and `lineAll` drawn.
+ * hold (sim.js, "Lines that read the ground"; tiles unless said). Fitting: it runs at most `near` off the drawn line (past each point drawn within
+ * `pass`, its ends from within `slide[0]`); a step costs 1 a tile of open ground, `shut` (+ `shutOff` for running off the line) of closed, times
+ * 1 + `off` x (how far off / 3) squared; `room`: how much it likes the narrow on their side and the open on ours; `wall`, `bank`, `by`, `out`: times
+ * that along our own Walls, on Earth Banks, close in front of our buildings, with one of ours left outside; `pull`, `slide[1]`, `slide[2]`: a tile
+ * away from a drawn point, and for an end across the line and along it. Its ends run on to closed ground up to `ends` away. Closed scraps
+ * under `scrap` long are not counted as closed. An open part up to `gate` wide is a way in. How much a part needs watching: halved when the enemy
+ * has `farther` further to walk to it, `least` at the least, up by half for each attack that came there in the last `recall` s.
+ * Holding: a part wants `men[0]` + `men[1]` a tile (up to `men[2]` tiles) times that. Robots stand `ring` round a way in, `line` behind open ground, `gap` apart, long guns
+ * `rail` back. With `spareAt` robots or more, `spare` of them wait between two ways in. Attacks are seen `see` out by the way he walks, those who got past up to `chase` behind it (who only stands about there: `idle`); `home`: how much
+ * he is taken to mind the way on, to the middle of what we have close behind it, in choosing where to come over; `sure`: this near he is at it. The share `stay` of the robots, at most one a way
+ * in, never leaves the others. At a way in `doubt` nearer to him than the one he seems to make for, they wait and see, unless they could go there and be back before him. Those who can't get there
+ * behind the line in time go out at him together from `sally` away, once he is within `met` of it. One who is past the line, or goes round its end, is met on his way to what he comes for, by all together, if he is coming at all: walking there, or in a fight; within `head` of them they go at him. `edge`: how strong he counts at a way in we hold. They let him come within `door` of their places; once it has begun they all close with those within `join` of the line, and the badly hurt step back only while there are `steady` healthy ones there for each of his. At one
+ * wider than `narrow` they stand two deep round the bit he makes for.
+ * Sharing: shares are cut anew when an army has changed by `drift` of its size, moved up to `snap` of the whole to lie beside a way in. Two lines `same`
+ * apart are one, and so are two fronts when more than `over` of the one is held by the other. Moving: it looks every `look` s, `calm` s after the last fight at the soonest, and moves for `move` on average, never by more than `leap` at once.
+ * Defend a front: `front[0]` + `front[1]` a robot long, `front[2]` to `front[3]`; gaps in our land up to 2 x `close` wide are no border; the border within
+ * `border` of the place, going on till the enemy has `turn` further to walk to it; at most `tail` of closed ground at either end.
+ * Messages of one kind come `msg` s apart at least. A robot in an
  * attack turns on enemies within `reach.strike` tiles once its group is hit, `wait` tiles before that. step (cmdStepBack): one under `hp` health steps out of the front row till it has not been hit for
  * `quiet` s, `off` tiles back. A battered army (health and Ammo `press.hp2` and `ammo2` at least) goes at once too, but only
  * at something `press.easy` times weaker than it: no need to be whole for that.
@@ -1601,11 +1619,23 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * next one `next` s later at least, `ignore` s after Ignore for the same kind (`dull` s if there was nobody to send), `sent` s after Send. It asks for `most`
  * robots at most, and for more of any kind when it is down to under `few`. Lent: robots with health and Ammo at `hp` and
  * `ammo`, from groups not hit for `quiet` s and with no enemy within `near` tiles.
+ * adv (Push to a line, cmdAdv): `lanes` ways at most, one for every `party` robots (`least` on any), those that run closer than
+ * `merge` tiles as one, none longer than the best by over `detour`; steps of `stride` tiles, the first `far` to go in one if there is nobody.
+ * What is in the way: robots within `look` tiles of it on foot and `by` of its way, or `by2` of a robot of its own; under `few` of it, once the line is
+ * reached, they are left to the line. It closes up `off` tiles from them or `form` (for `join` s), goes in at the style's odds (against those there, and `help[1]` of those within `help[0]` tiles on foot of them), whatever its health at `easy`
+ * times that, by stopping short (`stand` tiles, without long guns and with them, for `bait` s, or till they are within `met`), and breaks off under
+ * `out` of their strength (by style; come upon on its way it gives way at once under `dare`), `back` tiles (by style) to a line `safe` from their guns; `cool` s before it tries there again. `fit`: the health and
+ * Ammo it wants on average before it goes on (waiting `rest` s for it at most); `there`: how many must be in them, or none nearer for `stuck` s, before the next step;
+ * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
   guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
-  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, behind: 8, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  lineAll: 120, hold: { near: 5.5, off: 0.7, shut: 0.07, shutOff: 0.05, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
+    see: 20, chase: 20, idle: 10, sally: 25, met: 1.5, head: 6, doubt: 3, ring: 1.15, line: 0.6, gap: 0.62, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, join: 1.6, steady: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
+  adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
+    level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
