@@ -16,7 +16,7 @@
  *   during one (metaDeeds); a few open a page of the Lore guide from the Records screen.
  * - Challenge modifiers (MODS): a game with some on still counts, and a record or achievement it sets notes them
  *   (`mods`; achievements in ACHIEVE_KEY's `_mods`). A win with one on earns its badge (R0.mods: how many wins, the
- *   hardest rival), shown on the Records screen and on the new-game screen's planet card. A modifier that changes the
+ *   hardest rival), shown on the Records screen and beside its name in Custom Game's Advanced. A modifier that changes the
  *   pace (MODS[k].pace) keeps the win out of the fastest wins.
  */
 
@@ -669,7 +669,7 @@ function renderRecords() {
     ? `<table class="rc-fast"><thead><tr><th>Map type</th>${diffs.map((d) => `<th>${DIFFICULTY[d].label}</th>`).join('')}</tr></thead><tbody>` +
       shapes.map((s) => `<tr><th>${esc(s.name)}</th>${diffs.map((d) => { const r = R0.fast[s.name][d], m = r && modList(r.mods).length ? metaModNames(r.mods) : ''; return `<td>${r ? fmtTime(r.t) : '–'}${m ? `<i class="rc-modmark" title="${esc('With ' + m)}" aria-label="${esc('with ' + m)}">◆</i>` : ''}</td>`; }).join('')}</tr>`).join('') + '</tbody></table>'
     : '<p class="hint">No wins yet. Win a Versus game against the computer and its time goes here, by map type and rival level.</p>';
-  // Challenge badges: one for each modifier won with (Custom Game's Challenge section).
+  // Challenge badges: one for each modifier won with (Challenge in Custom Game's Advanced).
   const B = metaModBadges(), nb = MOD_ORDER.filter((k) => B[k]).length;
   const badges = MOD_ORDER.map((k) => {
     const b = B[k], on = !!(b && b.n);
@@ -698,7 +698,7 @@ function renderRecords() {
     <h3>Fastest wins</h3>${fast}
     <h3>Horde</h3>${horde}
     <h3>Challenge badges <span class="rc-count">${nb} of ${MOD_ORDER.length}</span></h3>
-    <p class="hint">Win a Versus game against the computer with a challenge modifier on (Custom Game, Challenge) and it earns that one's badge.</p>
+    <p class="hint">Win a Versus game against the computer with a challenge modifier on (Custom Game, Advanced) and it earns that one's badge.</p>
     <div class="rc-badges">${badges}</div>
     <h3>Achievements <span class="rc-count">${got} of ${ACHIEVEMENTS.length}</span></h3><div class="rc-achs">${achs}</div>
     <div class="rc-foot"><button type="button" class="btn small ghost" id="rc-forget">Forget records and achievements</button></div>`;

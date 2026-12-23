@@ -1,6 +1,6 @@
 // Browser check for Moving night and Local storms (js/skies.js, js/skies-draw.js), on index.html loaded from file:// (no
-// server), by clicking as a person does: Custom game has the two switches on Large maps and up and not on Medium or in the
-// Hollow; the game has both; the line under the clock counts down to night and then to dawn; the clock is that of the
+// server), by clicking as a person does: Custom Game's Advanced has the two switches on Large maps and up, and greyed with the
+// reason on Medium and in the Hollow; the game has both; the line under the clock counts down to night and then to dawn; the clock is that of the
 // place in view; the minimap has a dark band; a storm's card warns, says when, and Go takes the view there; inside, the
 // picture changes; a turret in the dark says so in its panel; Observer has the switches too; a saved game keeps both.
 // Usage: node tools/moving-night-e2e.js [outDir] [width height]
@@ -21,13 +21,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 90000 });
   await page.waitForTimeout(1000);
   // The Custom screen.
-  const set = (o) => page.evaluate((q) => { Object.assign(UI.menu, q); syncMenu(); return ['m-moving-row', 'm-storms-row'].map((k) => !document.getElementById(k).hidden); }, o);
+  const set = (o) => page.evaluate((q) => { Object.assign(UI.menu, q); syncMenu(); return ['m-moving-row', 'm-storms-row'].map((k) => { const e = document.getElementById(k), why = e.querySelector('.m-why').textContent, na = e.classList.contains('na'); return na && why && !e.querySelector('input').checked && e.querySelector('input').getAttribute('aria-disabled') === 'true' ? false : !na && !why ? true : 'na: ' + na + ', ' + why; }); }, o); // (true: it can be switched; false: greyed, off, with a reason)
   const sizes = {};
   await page.evaluate(() => { Object.assign(UI.menu, { mode: 'versus', murmur: 'active', events: 0, players: 2, seed: 5, shape: 0, shapeRnd: 0, biome: 'desert', victory: 'capture', moving: 0, storms: 0 }); });
   for (const n of [0, 1, 2, 3, 5]) sizes[n] = await set({ size: { ...await page.evaluate(() => UI.menu.size), versus: n } });
-  check('the switches are there on Large maps and up only', JSON.stringify(sizes) === JSON.stringify({ 0: [false, false], 1: [false, false], 2: [true, true], 3: [true, true], 5: [true, true] }), sizes);
+  check('the switches are for Large maps and up only: greyed with the reason below that', JSON.stringify(sizes) === JSON.stringify({ 0: [false, false], 1: [false, false], 2: [true, true], 3: [true, true], 5: [true, true] }), sizes);
   const hollow = await page.evaluate(() => SHAPE_PRESETS.findIndex((s) => s.name === 'The Hollow'));
-  check('not underground', !(await set({ shape: hollow, size: { ...await page.evaluate(() => UI.menu.size), versus: 2 } }))[0]);
+  check('not underground', (await set({ shape: hollow, size: { ...await page.evaluate(() => UI.menu.size), versus: 2 } })).every((v) => v === false));
   await set({ shape: 0 });
   await page.click('#m-customise');
   await page.waitForTimeout(700);
