@@ -935,11 +935,15 @@ const ORDERS = {
   /** Group gid's Reinforce: on (1), new Gunships from your Launch Pads join it (and new warbots fill it before your other groups); off (0). */
   /** Army Group gid's "Ride carriers": on (the default), its long marches ride Troop Carriers when that's quicker; off, it always walks. */
   agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); for (const R of (S.trides || []).slice()) if (R.g === g.id && R.ph === 'meet') trideEnd(R); } return true; },
-  /** Troop Carrier cid drives to (i, j): loaded by hand, it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
+  /** Troop Carrier cid drives to (i, j), off any ride of its own: it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
   tcDrive(p, cid, i, j) { const c = ownU(p, cid, 'troop'); return c ? orderDrive(p, c, i | 0, j | 0) : 'That Troop Carrier is gone.'; },
   /** Troop Carrier cid takes your Workers near it aboard (TROOP.reach), to drive them somewhere by hand. How many, or why not. */
   tcWorkers(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierWorkers(p, c) : 'That Troop Carrier is gone.'; },
-  /** Troop Carrier cid goes home to its Barracks (anyone it carries by hand gets out first). '' or why not. */
+  /** Troop Carrier cid takes warbots from its Barracks aboard (else those near it), as many as fit. How many, or why not. */
+  tcArmy(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierArmy(p, c) : 'That Troop Carrier is gone.'; },
+  /** Troop Carrier cid lets everyone aboard out where it is, and goes home. '' or why not. */
+  tcOut(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierOut(p, c) : 'That Troop Carrier is gone.'; },
+  /** Troop Carrier cid goes home to its Barracks, with anyone aboard (an Army Group's get out where it is and walk on). '' or why not. */
   tcHome(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierHome(p, c) : 'That Troop Carrier is gone.'; },
   agReinf(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) g.reinf = 1; else delete g.reinf; return true; },
   /** A Raid's Repeat (1) or Once (0), the raid going on as it is. */

@@ -2825,7 +2825,9 @@ const SHEET_KEYS = {
   'sh-survey': ['v', 'Survey for hollow ground'],
   'sh-tcgo': ['g', 'Drive somewhere'],
   'sh-tchome': ['h', 'Home to its Barracks'],
+  'sh-tcarmy': ['q', 'Fill with warbots'],
   'sh-tcwk': ['e', 'Take Workers aboard'],
+  'sh-tcout': ['o', 'Let them out here'],
   'sh-deploy': ['e', 'Deploy here'],
   'sh-gate': ['g', 'Make a Gate'],
   'sh-move': ['m', 'Move or cancel move'],
@@ -3753,6 +3755,7 @@ function onMapCommand(i, j, wx, wy, done) {
   const fpick = !UI.sel.length && UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null;
   // Your Troop Carrier, its panel open: right-click ground to drive it there (anyone aboard gets out there).
   if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].troop) {
+    if (carrierHomeAt(fpick, i, j)) { carrierHomeAct(fpick); return; }
     act('tcDrive', [fpick.id, i, j], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
@@ -7490,6 +7493,7 @@ function onMapTap(i, j, wx, wy) {
   if (R.mode === 'tcgo') {
     const u = getE(UI.carrier);
     if (!u || u.dead) { setMode('normal'); return; }
+    if (carrierHomeAt(u, i, j)) { setMode('normal'); carrierHomeAct(u); return; }
     act('tcDrive', [u.id, i, j], (why) => {
       if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap somewhere else.`, null, 'Cancel'); return; }
       sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] }); setMode('normal');
@@ -9699,6 +9703,17 @@ function renderYard(b) {
   $('sh-yard-bar').firstElementChild.style.width = `${Math.round((b.yardFrac || 0) * 100)}%`;
 }
 
+/** Is (i, j) carrier c's own Barracks (a right-click there sends it home)? */
+function carrierHomeAt(c, i, j) { return !!c.home && inMap(i, j) && S.bAt[tIdx(i, j)] === c.home; }
+/** Send your Troop Carrier c home (its panel's button, or a right-click on its Barracks), and say what those aboard do. */
+function carrierHomeAct(c) {
+  const n = ferryAboard(c).length, R = c.trip ? rideById(c.trip) : null, g = R && R.g ? agById(R.g) : null;
+  act('tcHome', [c.id], (why) => {
+    if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(!n ? 'The Troop Carrier drives home to its Barracks.' : g ? `The Troop Carrier drives home. The ${g.name}'s robots get out here and walk on.` : `The Troop Carrier drives home with the ${n} aboard.`, 'info'); }
+    refreshSheet();
+  });
+}
+
 /** A Barracks' vehicle bay: each Troop Carrier based there, what it is doing, and Open (its panel). */
 function renderBay(b) {
   const el = $('sh-bay'), cs = bayOf(b);
@@ -11611,9 +11626,8 @@ function openBotSheet(u) {
       <p class="hint">Graders work on their own. To take one in hand, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and no job takes it. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it goes and works that one, and when it's done it's back on the automatic pick. It still goes to charge when it must, then back. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
-    ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
-      <button class="btn" id="sh-tcwk">Take Workers aboard</button>
-      <p class="hint">It works on its own: your Army Groups take it for long marches, and Workers for far jobs (after the train), when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier, or <b>Take Workers aboard</b> for your Workers within ${TROOP.reach} tiles of it (free ones first; ${BOTS.carrier.seats} aboard at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
+    ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tcarmy">Fill with warbots</button><button class="btn" id="sh-tcwk">Take Workers aboard</button><button class="btn" id="sh-tcout" hidden>Let them out here</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
+      <p class="hint">It works on its own: your Army Groups take it for long marches, and Workers for far jobs (after the train), when riding is quicker (a group's panel can keep it walking). By hand, if you like: <b>Fill with warbots</b> takes them from its Barracks (out on the map, those near it), <b>Take Workers aboard</b> your Workers within ${TROOP.reach} tiles of it (${BOTS.carrier.seats} aboard at most); or select robots and right-click the carrier. Then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. Your orders come first: <b>Home</b> or <b>Drive somewhere</b> takes it off a ride of its own, and whoever is aboard goes along. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
@@ -11691,7 +11705,9 @@ function openBotSheet(u) {
   if ($('sh-deploy')) $('sh-deploy').onclick = () => act('deploy', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else closeSheet(); });
   if ($('sh-tcgo')) $('sh-tcgo').onclick = () => { sfx('click'); UI.carrier = u.id; setMode('tcgo'); UI.carrier = u.id; showBanner('Tap where the <b>Troop Carrier</b> should drive: anyone aboard gets out there (short of any danger), and it waits.', null, 'Cancel'); };
   if ($('sh-tcwk')) $('sh-tcwk').onclick = () => act('tcWorkers', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} Worker${r === 1 ? '' : 's'} climbing aboard the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
-  if ($('sh-tchome')) $('sh-tchome').onclick = () => act('tcHome', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('The Troop Carrier drives home to its Barracks.', 'info'); } refreshSheet(); });
+  if ($('sh-tcarmy')) $('sh-tcarmy').onclick = () => act('tcArmy', [u.id], (r) => { if (typeof r === 'string') { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${r} warbot${r === 1 ? '' : 's'} climbing aboard the Troop Carrier: right-click (its panel open) where to take them.`, 'info'); } refreshSheet(); });
+  if ($('sh-tcout')) $('sh-tcout').onclick = () => act('tcOut', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else sfx('order'); refreshSheet(); });
+  if ($('sh-tchome')) $('sh-tchome').onclick = () => carrierHomeAct(u);
   if ($('sh-recycle')) $('sh-recycle').onclick = () => {
     const name = BOTS[u.type].name;
     if (recycling(u)) {
@@ -12671,7 +12687,11 @@ function refreshSheet() {
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
     unitMoveRows(u);
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && !u.inside && ['attack', 'defend', 'hold', 'loot'].includes(u.task.type));
-    if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
+    if ($('sh-tcn')) {
+      const n = ferryAboard(u).length, full = n >= BOTS[u.type].seats;
+      $('sh-tcn').textContent = `${n} of ${BOTS[u.type].seats}`;
+      if ($('sh-tcarmy')) { $('sh-tcarmy').hidden = full; $('sh-tcwk').hidden = full; $('sh-tcout').hidden = !n; $('sh-tchome').hidden = !!u.inside && u.inside === u.home; }
+    }
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-smast')) refreshShipMast(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
