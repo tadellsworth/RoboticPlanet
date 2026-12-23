@@ -413,7 +413,7 @@ const watchThes = (p, cap) => watchThe(p, cap) + '’s';
 /** Where a tile lies from player p's Command Base, as a compass point ('north-east'), or '' if right beside it. */
 function watchDir(p, x, y) {
   const L = S.players[p] && getE(S.players[p].lander), cx = L ? L.x : S.W / 2, cy = L ? L.y : S.H / 2;
-  const dx = x - cx, dy = y - cy;
+  const dx = x - cx, dy = ugFlat(y) - cy; // (in a cave: where it lies in the plan)
   if (dx * dx + dy * dy < 25) return '';
   const ns = dy < -Math.abs(dx) * 0.4 ? 'north' : dy > Math.abs(dx) * 0.4 ? 'south' : '';
   const ew = dx > Math.abs(dy) * 0.4 ? 'east' : dx < -Math.abs(dy) * 0.4 ? 'west' : '';

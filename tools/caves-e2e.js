@@ -64,7 +64,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const L = getE(S.players[ME].lander), side = L.x < c.x ? -1 : 1, ex = Math.max(3, Math.min(S.W - 4, c.x + side * (c.r + 6))), ey = c.y;
     for (let j = ey - 3; j <= ey + 3; j++) for (let i = ex - 3; i <= ex + 3; i++) if (inMap(i, j) && j < S.H) { const t = tIdx(i, j); if (S.bAt[t]) continue; S.res[t] = 0; S.amt[t] = 0; S.terrain[t] = T_GROUND; S.elev[t] = S.elev[tIdx(L.x, L.y)]; S.ramp[t] = 0; markDirty(i, j); }
     terrainChanged();
-    L.stock.fuel = 400; L.stock.cement = 200; L.stock.metal = 300;
+    L.stock.fuel = 400; L.stock.cement = 200; L.stock.alloy = 300;
     const u = addBot(ME, 'tunneler', ex + 0.5, ey + 1.5);
     window._T = u.id;
     centerOn(ex, ey); R.cam.z = 30;
