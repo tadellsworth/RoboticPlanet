@@ -31,7 +31,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   if (await page.evaluate(() => document.getElementById('m-adv-body').getClientRects().length === 0 || document.getElementById('m-caves-row').getClientRects().length === 0)) await page.click('#m-adv-toggle');
   await wait(300);
   const idx = await page.evaluate(() => ({ ring: SHAPE_PRESETS.findIndex((p) => p.name === 'The Ring'), hollow: SHAPE_PRESETS.findIndex((p) => p.hollow || p.name === 'The Hollow'), why: ['The Ring', 'The Hollow', 'Hollowgate'].map((n) => ugOffered(SHAPE_PRESETS.findIndex((p) => p.name === n))) }));
-  const row = () => page.evaluate(() => { const e = document.getElementById('m-caves-row'); return { shown: !e.hidden && e.getClientRects().length > 0, on: document.getElementById('m-caves').checked, sum: (document.getElementById('m-more-sum') || {}).textContent || '' }; });
+  const row = () => page.evaluate(() => { const e = document.getElementById('m-caves-row'); return { shown: !e.hidden && e.getClientRects().length > 0, na: e.classList.contains('na'), why: e.querySelector('.m-why').textContent, on: document.getElementById('m-caves').checked, sum: (document.getElementById('m-more-sum') || {}).textContent || '' }; });
   const setShape = (n) => page.evaluate((n) => { UI.menu.shapeRnd = false; UI.menu.shape = n; UI.menu.biome = 'desert'; syncMenu(); }, n);
   await setShape(0);
   const r0 = await row();
@@ -40,7 +40,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await shot('switch');
   await setShape(idx.hollow);
   const r1 = await row();
-  check('the Caves switch is there and on, and gone on The Hollow', r0.shown && r0.on && !r1.shown && idx.why.every((v) => !v), { r0, r1, idx });
+  check('the Caves switch is there and on, and greyed, off, with the reason on The Hollow', r0.shown && r0.on && !r0.na && !r0.why && r1.shown && r1.na && !r1.on && r1.why === 'Not on this map' && !/The Rust/.test(r1.sum) && idx.why.every((v) => !v), { r0, r1, idx });
   await setShape(0);
   await page.evaluate(() => { UI.menu.size = 2; UI.menu.shapeRnd = false; syncMenu(); });
   await page.click('#m-caves-row');

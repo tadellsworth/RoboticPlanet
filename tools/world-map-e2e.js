@@ -21,8 +21,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 90000 });
   await page.waitForTimeout(1000);
   const menu = () => page.evaluate(() => { const m = UI.menu, on = document.querySelector('#m-mode .on'); return { world: !!SHAPE_PRESETS[m.shape].world && !m.shapeRnd, shape: m.shape, victory: m.victory, events: +m.events, moving: +m.moving, storms: +m.storms, players: m.players, mode: m.mode, tod: todStored(), on: on && on.dataset.v, start: m.start, end: m.end }; });
-  const rows = () => page.evaluate(() => ['m-mode', 'm-start', 'm-shape', 'm-biome', 'm-size', 'm-rough', 'm-rich', 'm-players', 'm-victory'].filter((id) => { const el = document.querySelector(`[data-pop="${id}"]`) || document.getElementById(id); return el && el.getClientRects().length; }).join(' '));
-  const mode = async (v) => { await page.click('[data-pop="m-mode"]'); await page.click(`#m-mode [data-v="${v}"]`); await page.waitForTimeout(400); };
+  const rows = () => page.evaluate(() => { const seen = () => ['m-mode', 'm-start', 'm-end', 'm-shape', 'm-biome', 'm-size', 'm-rough', 'm-rich', 'm-players', 'm-victory'].filter((id) => { const el = document.getElementById(id); return [el, ...el.querySelectorAll('button')].some((q) => q.getClientRects().length); }).join(' '), a = seen(); showSetupView('adv'); const b = seen(); showSetupView('first'); return `${a} / ${b}`; }); // (the first screen's / Advanced's)
+  const mode = async (v) => { await page.click(`#m-mode [data-v="${v}"]`); await page.waitForTimeout(400); };
   await page.evaluate(() => { Object.assign(UI.menu, { shape: 3, shapeRnd: 0, victory: 'domination', events: 0, moving: 0, storms: 0, players: 2, mode: 'versus', seed: 6, diff: 'normal', start: 0, end: 0 }); syncMenu(); });
   await page.click('#m-customise');
   await page.waitForTimeout(500);
@@ -30,20 +30,18 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await mode('gwar');
   const b = await menu(), rb = await rows();
   check('Global War under Mode sets the planet, Territories, events, Moving night and Local storms', a.on === 'versus' && b.on === 'gwar' && b.world && b.victory === 'territories' && b.events === 1 && b.moving === 1 && b.storms === 1 && b.players === 2 && b.tod === 'cycle', { a, b });
-  check('its rows: landing sites instead of map type, biome and size', ra === 'm-mode m-shape m-biome m-size m-rough m-rich m-players m-victory' && rb === 'm-mode m-start m-rough m-rich m-victory', { ra, rb });
+  check('its rows: landing sites instead of map type, biome and size', ra === 'm-mode m-shape m-biome m-size m-players / m-rough m-rich m-victory' && rb === 'm-mode m-start m-end / m-rough m-rich m-victory', { ra, rb });
   await shot('1-custom');
   await page.evaluate(() => { UI.menu.events = 0; syncMenu(); saveSettings(); });
   check('a change after it keeps it', (await menu()).on === 'gwar' && (await menu()).events === 0, await menu());
   // The landing sites: Random at first; a pair, and which end of it; the planet's preview shows them.
-  await page.click('[data-pop="m-start"]'); await page.waitForTimeout(500);
-  const p0 = await page.evaluate(() => ({ on: document.querySelector('#m-start-list .on').dataset.v, n: document.querySelectorAll('#m-start-list button').length, end: document.getElementById('m-end-row').hidden, map: !!document.getElementById('m-start-map').dataset.key, pv: previewSettings().st.landing || 0, bare: previewSettings().bare }));
+  const p0 = await page.evaluate(() => ({ on: document.querySelector('#m-start-list .on').dataset.v, n: document.querySelectorAll('#m-start-list button').length, end: [...document.querySelectorAll('#m-end button')].map((q) => q.getAttribute('aria-disabled') === 'true').join() === 'false,true,true' && !!document.getElementById('m-end-why').textContent, map: !!document.getElementById('m-start-map').dataset.key, pv: previewSettings().st.landing || 0, bare: previewSettings().bare }));
   check('Random at first, six pairs to pick from, on a map', p0.on === '0' && p0.n === 7 && p0.end && p0.map && !p0.pv && p0.bare, p0);
   await page.click('#m-start-list [data-v="3"]'); await page.waitForTimeout(200);
   await page.click('#m-end [data-v="-1"]'); await page.waitForTimeout(700);
   await shot('1b-sites');
-  const p1 = await page.evaluate(() => ({ start: UI.menu.start, end: UI.menu.end, pv: previewSettings().st.landing, row: document.querySelector('[data-pop="m-start"]').innerText.replace(/\s+/g, ' ') }));
-  check('a pair picked, and the end', p1.start === 3 && p1.end === -1 && p1.pv === -3 && /neck of land/i.test(p1.row) && /Delta/.test(p1.row), p1);
-  await page.keyboard.press('Escape');
+  const p1 = await page.evaluate(() => ({ start: UI.menu.start, end: UI.menu.end, pv: previewSettings().st.landing, row: [document.getElementById('m-start-say'), document.querySelector('#m-end .on')].map((q) => q.innerText.replace(/\s+/g, ' ')).join(' / '), facts: document.getElementById('m-start-facts').innerText }));
+  check('a pair picked, and the end', p1.start === 3 && p1.end === -1 && p1.pv === -3 && /neck of land/i.test(p1.row) && /Delta/i.test(p1.row.split(' / ')[1]) && /15 of 25/.test(p1.facts), p1);
   // Another mode, and what was there is back; a reloaded page keeps it all; back to the Global War as it was left.
   await mode('versus');
   const c = await menu();
@@ -69,7 +67,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // The same screen for a multiplayer game: the map holds two (a third person is told so in the lobby: mpRoom), and the host's draw goes out with the settings.
   const mp = await page.evaluate(() => {
     UI.mpSetup = true; UI.menu.start = 0; syncMenu();
-    const vis = document.querySelector('[data-pop="m-start"]').getClientRects().length > 0, lob = mpMenuSettings(false), got = new Set();
+    const vis = document.getElementById('m-start-list').getClientRects().length > 0, lob = mpMenuSettings(false), got = new Set();
     for (let k = 0; k < 40; k++) got.add(mpMenuSettings(true, 2).landing);
     const st = mpMenuSettings(true, 2), r = { vis, room: mpRoom(st), world: !!SHAPE_PRESETS[st.shape].world, victory: st.victory, lob: lob.landing, n: got.size, ok: [...got].every(worldLandingOk), opts: mpGameOpts(st, [0, 1]).landing === st.landing, sum: lob.sum };
     UI.menu.start = 5; UI.menu.end = -1; r.fixed = mpMenuSettings(true, 2).landing; r.shown = mpMenuSettings(false).landing;
