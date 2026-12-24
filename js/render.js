@@ -4983,6 +4983,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
   if ((type === 'lance' || type === 'dome') && !artFor(type, owner)) { drawMegaPlain(ctx, type, cx, cy, s, owner, b); if (type === 'lance' && b) drawLanceCharge(ctx, b, cx, cy, s); return; } // (a Maglev pylon standing is drawn with its line, under the guideway: drawMaglevs)
+  if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)
   // A deployed Crawler is drawn as the vehicle (turned the way it parked, unfolding), not as a building image.
   let art = type === 'crawlerbase' ? null : artFor(type, owner), full = null, fade = 1;
@@ -13965,7 +13966,7 @@ function drawEffects(ctx, ox, oy, z) {
       if (xb < vx0 - m || xa > vx1 + m || yb < vy0 - m || ya > vy1 + m) continue;
     }
     if (f.type === 'laser' || f.type === 'pdtracer') continue; // (space: over everything, spaceDrawAir)
-    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall' || f.type === 'seabreak') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
+    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall' || f.type === 'seabreak' || f.type === 'torphit') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
     const k = f.t / f.life;
     const x = ox + f.x * z, y = oy + f.y * z;
     skyAt(f.x, f.y); // (Moving night: in the light there)
@@ -14324,7 +14325,7 @@ function buildingIcon(type, size, owner) {
     if (head) ctx.drawImage(artMip(head, size * 0.92), size * 0.04, size * 0.04, size * 0.92, size * 0.92);
     return c.toDataURL();
   }
-  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : size * 0.86, owner || 0,
+  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : (size * 0.86) / (type === 'subpen' ? 2 : 1), owner || 0,
     { built: true, garrison: [], stock: {}, aim: -Math.PI / 4 });
   return c.toDataURL();
 }
@@ -15788,6 +15789,7 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
     drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
   }
+  if (S.ocean && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Grey Sound: submarines and torpedoes: js/ocean-subs-ui.js)
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)
   drawFlakSearchlights(ctx, ox, oy, z, inView, 'lit');
   drawFlakTracers(ctx, ox, oy, z, inView);

@@ -18,6 +18,7 @@ function myPads() { return S.buildings.filter((b) => !b.dead && b.owner === ME &
 /** What craft u is doing, in words (lower case first). */
 function craftStatus(u) {
   if (BOTS[u.type].capital) return capStatus(u); // (a capital ship: js/fleet.js)
+  if (BOTS[u.type].sub) return subStatus(u); // (a submarine: js/ocean-subs-ui.js)
   const M = u.mission, F = u.sf, t = u.task;
   if (BOTS[u.type].gunship) {
     const g = typeof gunshipGoal === 'function' ? gunshipGoal(u) : null, what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '';
@@ -41,6 +42,7 @@ function craftStatus(u) {
 /** The extra rows on a craft's panel (its tank, what it seats or carries). */
 function craftRows(u) {
   if (BOTS[u.type].capital) return capRows(u);
+  if (BOTS[u.type].sub) return subRows(u);
   const P = craftPad(u), wf = u.wing ? wingOf(u) : null;
   return `<div class="kv"><span>Fuel</span><span>fills up on its Launch Pad, one Fuel ${SPACE.fill}% of the tank; it burns ${SPACE.burn}% a second in the air</span></div>` +
     (u.type === 'dropship' ? `<div class="kv"><span>Seats</span><span>${ferryAboard(u).length} of ${BOTS.dropship.seats} taken</span></div>` : '') +
@@ -52,6 +54,7 @@ function craftRows(u) {
 /** A craft's buttons on its panel (yours). */
 function craftButtons(u) {
   if (BOTS[u.type].capital) return capButtons(u);
+  if (BOTS[u.type].sub) return subButtons(u);
   if (u.type === 'shuttle') return `<div class="actions"><button class="btn primary" id="sh-sp-tow">${S.grave ? 'Tow salvage' : 'Tow an asteroid'}</button><button class="btn" id="sh-sp-post">Land a Drop Outpost</button></div><button class="btn" id="sh-sp-home">Call off</button><p class="hint">${S.grave ? '<b>Tow salvage</b>: tap salvage drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken down for ' + costText(DRIFT.salvage) + '.' : '<b>Tow an asteroid</b>: tap an Ore or Crystal rock drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken up into a field beside the pad to mine.'} <b>Land a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open ground on a deck or hulk nobody holds; it lands the kit there and it unfolds, claiming the land round it. Supplies: switch on <b>Supply by air</b> in a Depot\'s or Outpost\'s panel, and it keeps that place stocked by itself.</p>`;
   if (u.type === 'dropship') { const sel = fetchSel(); return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${BOTS.dropship.seats} Warbots</button><button class="btn" id="sh-sp-sq-k">Land ${BOTS.dropship.seats} Workers</button></div><button class="btn" id="sh-sp-fetch"${sel.length ? '' : ' disabled'}>Fetch the selected${sel.length ? ` (${Math.min(sel.length, BOTS.dropship.seats)})` : ''}</button><button class="btn" id="sh-sp-home">Call off</button><p class="hint">Then tap where: any flat, free ground, a deck behind a raised drawbridge or a rock no bridge reaches. They board at its pad (Warbots from your garrisons, idle Workers), it flies straight over the void, lands and they walk out down its ramp. With a mouse, select robots and the Dropship together and right-click where to land them. <b>Fetch the selected</b>: warbots you have selected out on ground no walk from its pad reaches (a band stranded on a far hulk); it flies out, lands beside them, they climb aboard, and it lands them where you tap, or tap its Launch Pad to bring them home.</p>`; }
   if (BOTS[u.type].gunship) {
@@ -69,6 +72,7 @@ function fetchSel() { return fetchable(ME, UI.sel || []).map((v) => v.id); }
 /** Wire a craft's buttons. */
 function bindCraftButtons(u) {
   if (BOTS[u.type].capital) { bindCapButtons(u); return; }
+  if (BOTS[u.type].sub) bindSubButtons(u); // (its Engines button; the rest are wired below, as a spacecraft's)
   if ($('sh-sp-tow')) $('sh-sp-tow').onclick = () => { sfx('click'); startSpaceMode('tow', u.id); };
   if ($('sh-sp-post')) $('sh-sp-post').onclick = () => { sfx('click'); startSpaceMode('post', u.id); };
   if ($('sh-sp-sq-w')) $('sh-sp-sq-w').onclick = () => { sfx('click'); startSpaceMode('squad', u.id, { sub: 'warbot' }); };
@@ -82,6 +86,7 @@ function bindCraftButtons(u) {
 
 /** A Launch Pad's own section on its panel: its craft. */
 function padSection(b) {
+  if (S.ocean) return subPenSection(); // (a Sub Pen: js/ocean-subs-ui.js)
   return '<div class="section-label">Spacecraft <span class="label-note">' + SPACE.holds + ' to a pad</span></div><div id="sh-pad"></div>' +
     `<p class="hint">Order craft in its yard below. Parked here they refuel from the pad's Fuel (it keeps ${SPACE.padFuel}: Tankers bring it) and mend. Shuttles fly goods to the places you switch to <b>Supply by air</b>; Dropships land squads; Gunships fight. Tap a craft's row to open its panel.</p>`;
 }
@@ -231,6 +236,7 @@ function openModSheet(m) {
 /* -- the Army panel's Space tab */
 
 function refreshSpaceTab() {
+  if (S.ocean) { refreshSubTab(); return; } // (the Subs tab: js/ocean-subs-ui.js)
   const pads = myPads(), craft = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].craft);
   const sig = JSON.stringify([pads.map((b) => [b.id, b.yard]), craft.map((u) => [u.id, craftStatus(u), BOTS[u.type].capital ? [Math.round(u.cs || 0), Math.round(u.hp)] : 0])]);
   if (sig === UI.armySig) return;
@@ -268,6 +274,7 @@ function spaceArmyButton(btn, what, e) {
     case 'sphome': if (e) act('craftHome', [e.id], () => { UI.armySig = ''; }); return true;
     case 'spsquad': if (e) startSpaceMode('squad', e.id, { sub: btn.dataset.k }); return true;
     case 'sptow': if (e) startSpaceMode('tow', e.id); return true;
+    case 'subquiet': if (e) subQuietAct([e.id], !e.quiet); UI.armySig = ''; return true; // (a submarine: js/ocean-subs-ui.js)
     case 'sppost': if (e) startSpaceMode('post', e.id); return true;
     case 'spselgun': { const ids = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].gunship).map((u) => u.id); closeSheet(); selectBots(ids, false); if (UI.sel.length) toast(`${UI.sel.length} Gunship${UI.sel.length > 1 ? 's' : ''} selected: ${onTouch() ? 'tap' : 'right-click'} an enemy to attack, open space to hold there.`, 'info'); return true; }
   }

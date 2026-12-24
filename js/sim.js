@@ -23,7 +23,7 @@ function simStep(dt) {
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
-  if (S.ocean && S.tick % 3 === 1) seaTick(); // (The Grey Sound: no foe under whole glass: js/ocean.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
@@ -9696,7 +9696,7 @@ function boostRival(p, kind) {
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
 function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
-function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : spaceMap() ? !!bt.air : !!bt.craft); }
+function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : spaceMap() ? !!(bt.air || bt.sub) : !!bt.craft); }
 
 /**
  * Stop (on) or allow again every rival making bots of `kind` for the rest of this game. Stopping it calls off
@@ -9856,6 +9856,8 @@ function focusWhy(b, t) {
     if (BDEFS[t.type].burrow || BDEFS[t.type].wild) return 'A Mortar Pit\'s shells can\'t reach down there.';
   } else {
     const bt = BOTS[t.type], flying = !!(bt.air && t.flight && planeAlt(t) >= 0.15);
+    if (def.torp && !subUp(t)) return 'A Torpedo Turret only hits submarines under way.';
+    if (def.torp && !subHeard(t, b.x + 0.5, b.y + 0.5)) return 'Its engines are off: the Torpedo Turret can\'t hear it.';
     if (def.flak && !bt.air) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
     if (def.flak && !flying) return 'A Flak Gun only hits aircraft in the air.';
     if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
@@ -11652,7 +11654,7 @@ function gunOver(p, x, y) {
  * Does robot u stay clear of enemy guns (anything but a fighter: warbots and aircraft go in)? Not a trade
  * convoy with its escort, nor a Road Train of a rival whose convoys press on (convoysPress).
  */
-function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
+function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.sub && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
 /** Has trade convoy u its escort with it (within 6 tiles)? Then it doesn't give way to enemy warbots: it holds while they fight (convoyHolds). */
 function escorted(u) {
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'escort' && v.task.bot === u.id && dist2(v.x, v.y, u.x, u.y) < 36) return true;
@@ -30388,7 +30390,7 @@ function airBaseNear(owner, x, y) {
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner !== owner || !(BDEFS[b.type].airfield || BDEFS[b.type].pad)) continue; // (space: a Launch Pad with a Shuttle)
-    if (!S.bots.some((u) => !u.dead && u.owner === owner && u.home === b.id && (u.type === 'cargoplane' || u.type === 'shuttle'))) continue;
+    if (!S.bots.some((u) => !u.dead && u.owner === owner && u.home === b.id && (u.type === 'cargoplane' || BOTS[u.type].supplies))) continue;
     const d = dist2(b.x, b.y, x, y);
     if (d < bd) { bd = d; best = b; }
   }
@@ -33433,6 +33435,7 @@ function hashState() {
     for (const u of S.bots) if (!u.dead && (BOTS[u.type].capital || u.wing)) { int(u.id); int(u.wing || 0); num(u.cs); num(u.csT); num(u.mag); int(u.rearm || 0); num(u.pdCd); num(u.batCd); num(u.yardT); obj(u.yard); obj(u.yardParts); str(u.task && u.task.type); num(u.task && u.task.x); num(u.task && u.task.y); num(u.sf && u.sf.face); } // (The Void Fleet: capital ships, Flagships' wings)
     if (S.vf) for (const P of S.players) int(P.flag || 0);
   }
+  if (S.ocean) seaHash(int, num, str); // (The Grey Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
   if (S.grave) { int(S.grave.owner); int(S.grave.jam); num(S.grave.held || 0); num(S.grave.acc || 0); int(S.grave.paid || 0); } // (The Graveyard: the Arbiter)
@@ -38175,7 +38178,7 @@ function craftSpeed(u) {
 
 /** Can a craft come down on tile t: flat, free ground (no building, slope, drawbridge, derelict or deposit in the way) where no craft has landed? */
 function craftLandable(t, self) {
-  if (t < 0 || S.terrain[t] !== T_GROUND || !walkable(t) || S.bAt[t] || S.ramp[t] || orbTile(t) || S.res[t] || spaceModAt(t) || (S.grave && graveCoreAt(t))) return false;
+  if (t < 0 || S.terrain[t] !== T_GROUND || !walkable(t) || S.bAt[t] || S.ramp[t] || orbTile(t) || S.res[t] || spaceModAt(t) || (S.grave && graveCoreAt(t)) || (S.ocean && seaNoLand(t))) return false; // (The Grey Sound: not in a cave nor under glass)
   if (S.tidal && S.tidal[t]) return false;
   const D = craftDownAt(t);
   return !D.some((v) => v !== self);
@@ -38246,7 +38249,7 @@ function craftHome(u) {
 function craftFly(u, dt) {
   const F = u.sf, bt = BOTS[u.type];
   if (F.ph === 'ground') { u.vel = 0; u.alt = 0; return null; }
-  u.bat = Math.max(0, (u.bat ?? 100) - SPACE.burn * dt * drainMul(u));
+  u.bat = Math.max(0, (u.bat ?? 100) - (bt.sub ? SUB.burn : SPACE.burn) * dt * drainMul(u));
   if (F.ph === 'up') {
     u.alt = Math.min(1, (u.alt || 0) + dt / SPACE.climb);
     if (u.alt >= 1) F.ph = 'go';
@@ -38334,6 +38337,7 @@ function updateCraft(u, dt) {
   if (u.bat === undefined) u.bat = 100;
   u.moved = 0;
   if (BOTS[u.type].capital) { updateCapital(u, dt); return; } // (a Flagship or Line Ship: The Void Fleet's capital ships)
+  if (BOTS[u.type].sub && subTick(u, dt)) return; // (a submarine: a Pike, or any with its engines off: js/ocean-subs.js)
   if (BOTS[u.type].gunship) { updateGunship(u, dt); return; }
   const M = u.mission;
   if (u.sf) {
@@ -38359,7 +38363,7 @@ function updateCraft(u, dt) {
   if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + SPACE.mend * dt);
   if (u.bat < 100 - SPACE.fill + 1 && S.tick % 15 === u.id % 15) fuelCraft(u, base, 100 - SPACE.fill + 1);
   if (!M) {
-    if (u.type !== 'shuttle' || S.tick % 30 !== u.id % 30) return;
+    if (!BOTS[u.type].supplies || S.tick % 30 !== u.id % 30) return;
     const run = airSupplyRun(u, base);
     if (!run) return;
     for (const g in run.load) { bump(base.stock, g, -run.load[g]); bump(run.c.inc, g, run.load[g]); }
@@ -38551,7 +38555,7 @@ function orderTow(owner, u, rid) {
 
 /** Why owner's Dropship u can't land a squad at (i, j) ('' if it can). */
 function squadBlocked(owner, u, i, j) {
-  if (!u || u.dead || u.owner !== owner || u.type !== 'dropship') return 'Pick one of your Dropships.';
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].lands) return 'Pick one of your Dropships.';
   const b = craftPad(u);
   if (!b || u.inside !== b.id) return 'The Dropship must be parked on its Launch Pad.';
   if (u.mission) return 'That Dropship is already on a flight.';
@@ -38617,7 +38621,7 @@ function fetchable(owner, ids) {
  * as for any squad, or with `home` brings them back to its pad. Returns '' or why not.
  */
 function orderFetch(owner, u, ids, i, j, home) {
-  if (!u || u.dead || u.owner !== owner || u.type !== 'dropship') return 'Pick one of your Dropships.';
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].lands) return 'Pick one of your Dropships.';
   const b = craftPad(u);
   if (!b || u.inside !== b.id) return 'The Dropship must be parked on its Launch Pad.';
   if (u.mission) return 'That Dropship is already on a flight.';
@@ -38685,6 +38689,7 @@ function fetchGround(u, dt) {
 
 /** Call craft u back to its pad (a Gunship off its orders, a Shuttle or Dropship before it takes off). */
 function recallCraft(u) {
+  if (u.quiet) u.quiet = 0; // (a submarine: engines on again)
   if (BOTS[u.type].gunship) { u.task = null; if (u.sf) craftHome(u); return true; }
   if (u.mission && u.mission.phase === 'load') { craftAbort(u); return true; }
   return false;
@@ -38821,6 +38826,7 @@ function orderGunships(owner, ids, kind, tid, x, y) {
   for (const id of ids) {
     const u = getE(id);
     if (!u || u.dead || u.owner !== owner || !BOTS[u.type].gunship) continue;
+    if (u.quiet) u.quiet = 0; // (a Pike: engines on again)
     if (kind === 'home') { u.task = null; if (u.sf) craftHome(u); n++; continue; }
     u.task = kind === 'hold' ? { type: 'hold', x: clamp(x, 0.5, S.W - 0.5), y: clamp(y, 0.5, S.H - 0.5) } : { type: kind, target: tid };
     n++;
@@ -38836,10 +38842,11 @@ function orderGunships(owner, ids, kind, tid, x, y) {
  */
 function spaceCommand(p, ids, s) {
   const us = ids.map(getE).filter((u) => u && !u.dead && u.owner === p);
-  const guns = us.filter((u) => BOTS[u.type].gunship), drops = us.filter((u) => u.type === 'dropship'), rest = us.filter((u) => !BOTS[u.type].craft), caps = us.filter((u) => BOTS[u.type].capital);
+  const guns = us.filter((u) => BOTS[u.type].gunship), drops = us.filter((u) => BOTS[u.type].lands), rest = us.filter((u) => !BOTS[u.type].craft), caps = us.filter((u) => BOTS[u.type].capital);
   if (!guns.length && !drops.length && !caps.length) return null;
   const out = { kind: 'craft', n: 0, guns: 0, squad: 0, caps: 0 };
   const b = s.b ? getE(s.b) : null, foe = !b && s.foe ? getE(s.foe) : null;
+  if (S.ocean && guns.length && !drops.length) { const e = b || foe, no = e && !e.dead && e.owner >= 0 && foes(e.owner, p) ? torpWhy(e) : ''; if (no) return rest.length ? null : Object.assign(out, { why: no }); } // (Pikes at what no torpedo can hurt: warbots picked with them go alone)
   const myF = !b && !foe && s.flag ? getE(s.flag) : null, own = myF && !myF.dead && myF.owner === p && myF.type === 'flagship' ? myF : null; // (your own Flagship clicked)
   if (own) {
     out.wing = wingJoin(p, guns.map((u) => u.id), own.id); out.guns = out.wing;
@@ -38894,6 +38901,7 @@ function craftNear(owner, x, y, range) {
 
 /** A Point-Defence Turret, each tick: enemy craft in reach first (Gunships first), else enemy robots close by, tracer bursts at them. */
 function updatePD(b, def, dt) {
+  if (def.torp) { torpTurret(b, def, dt); return; } // (The Grey Sound's Torpedo Turret: js/ocean-subs.js)
   if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
   const cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
   b.scanT = (b.scanT || 0) - dt;
@@ -38938,11 +38946,12 @@ function updatePD(b, def, dt) {
 function padKeep(b) {
   const w = Object.assign({}, airWant(b) || {});
   if (S.bots.some((u) => !u.dead && u.home === b.id && BOTS[u.type].craft)) w.fuel = (w.fuel || 0) + SPACE.padFuel;
-  return w;
+  return S.ocean ? subKeep(b, w) : w; // (and a Sub Pen the Ammo for its Pikes' torpedoes)
 }
 
 /** A Launch Pad's status line (its yard's own, when building). */
 function padStatus(b) {
+  if (S.ocean) return subPenSay(b);
   const cs = padCraft(b), here = cs.filter((u) => u.inside === b.id).length;
   return cs.length ? `Home to ${cs.length} spacecraft (${here} parked); ${b.stock.fuel || 0} Fuel for them` : 'No spacecraft yet: order one on its panel';
 }
@@ -39274,7 +39283,7 @@ function graveCheckSave(o, bad) {
 
 /** Why owner's Shuttle u can't land a Drop Outpost at (i, j) ('' if it can). */
 function shuttleOutpostBlocked(owner, u, i, j) {
-  if (!u || u.dead || u.owner !== owner || u.type !== 'shuttle') return 'Pick one of your Shuttles.';
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].supplies) return 'Pick one of your Shuttles.';
   const b = craftPad(u);
   if (!b || u.inside !== b.id) return 'The Shuttle must be parked on its Launch Pad.';
   if (u.mission) return 'That Shuttle is already on a job.';
@@ -39294,7 +39303,7 @@ function shuttleOutpostSpot(owner, i, j, not) {
     const x = i + di, y = j + dj;
     if (!inMap(x, y)) continue;
     const t = tIdx(x, y);
-    if (t === not || S.terrain[t] !== T_GROUND || orbTile(t) || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || (S.grave && graveCoreAt(t)) || (S.space && spaceModAt(t)) || postAt(t) || uplinkAt(t) || padAt(x + 0.5, y + 0.5)) continue;
+    if (t === not || S.terrain[t] !== T_GROUND || orbTile(t) || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || (S.grave && graveCoreAt(t)) || (S.space && spaceModAt(t)) || (S.ocean && seaNoLand(t)) || postAt(t) || uplinkAt(t) || padAt(x + 0.5, y + 0.5)) continue;
     if (S.owner[t] >= 0 && S.owner[t] !== owner) continue;
     if (ringOverRival(owner, x, y, BDEFS.dropost.terr)) continue;
     const d = di * di + dj * dj;

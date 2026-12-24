@@ -2715,8 +2715,8 @@ const PAN_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arr
 const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
-  move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
+  move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', subpen: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -3339,7 +3339,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3628,6 +3628,7 @@ function refreshSelection() {
   $('sel-scorch').hidden = !orderable(ME, UI.sel).some((u) => BOTS[u.type].flame); // (Torches selected: Scorch the earth)
   $('sel-hold').hidden = !selHoldable().length || !!UI.watch; // (army robots out on the map: Hold, Shift+H)
   $('sel-hold').classList.toggle('on', selHoldable().every((u) => u.task && u.task.type === 'stand'));
+  if (S.ocean) refreshSubSel(); // (submarines of yours: Engines off, js/ocean-subs-ui.js)
   $('sel-agroup').hidden = !agOrderable(ME, UI.sel).length || !!UI.watch; // (army units or Gunships selected: Army group)
   $('sel-box').classList.toggle('on', INPUT.boxArmed);
   // (Breach: under a finger, warbots selected and an earthwork of yours or an ally's standing: js/terraform4.js)
@@ -6825,7 +6826,7 @@ function mastLinkTap(i, j, wx, wy) {
 /** The "Supply by air" switch for one of your Depots, Outposts and the like, once you have an Airfield. */
 function airSupplySection(b) {
   if (!airSuppliable(b) || !b.built || b.owner !== ME || !S.buildings.some((o) => !o.dead && o.built && o.owner === ME && (BDEFS[o.type].airfield || BDEFS[o.type].pad))) return ''; // (out in space: a Launch Pad's Shuttles)
-  return '<div class="section-label">Supply by air</div><div class="seg" id="sh-airsup"><button data-v="1">On</button><button data-v="0">Off</button></div><p class="hint" id="sh-airsup-hint"></p>';
+  return `<div class="section-label">Supply by ${S.ocean ? 'sub' : 'air'}</div>` + '<div class="seg" id="sh-airsup"><button data-v="1">On</button><button data-v="0">Off</button></div><p class="hint" id="sh-airsup-hint"></p>';
 }
 
 /** Can't be switched on here: a road from home reaches it (Haulers supply it; see the airSupply order). */
@@ -6834,6 +6835,7 @@ function airSupplyRoad(b) { return !b.airSupply && onHomeNet(b); }
 function airSupplyHint(b) {
   const base = airBaseNear(b.owner, b.x, b.y);
   if (airSupplyRoad(b)) return 'A road from home reaches this place: Haulers supply it. Supply by air is for places no road reaches.';
+  if (S.ocean) return subSupplyHint(b, base); // (The Grey Sound: js/ocean-subs-ui.js)
   if (spaceMap()) return !b.airSupply ? `On: a Shuttle from your nearest Launch Pad keeps this place stocked (its supply orders, Ammo for its warbots), landing beside it, ${BOTS.shuttle.carry} goods a flight: for a place no road reaches. It switches off by itself once a road from home reaches it.` : !base ? 'Waiting for a Shuttle: none is based at a Launch Pad yet (order one in a pad\'s yard).' : `Supplied by Shuttle from the Launch Pad ${dirText(b, base)}, ${BOTS.shuttle.carry} goods a flight.` + (S.bots.some((u) => !u.dead && u.owner === b.owner && u.mission && u.mission.to === b.id) ? ' A Shuttle is on its way.' : '');
   if (!b.airSupply) return 'On: a Cargo Plane from your nearest Airfield keeps this place stocked by parachute (its supply orders, Ammo for its warbots), wherever it is. For a place no road reaches: it switches off by itself once a road from home reaches it.';
   if (!base) return 'Waiting for a Cargo Plane: none is based at an Airfield yet (order one in an Airfield\'s hangar).';
@@ -7094,6 +7096,7 @@ function strikePicked(t, deck) {
 }
 
 function showBanner(html, okLabel, cancelLabel) {
+  if (UI.inGame && S && S.ocean) html = seaWords(html);
   $('banner').hidden = false;
   $('banner-seg').hidden = true;
   $('banner-tool').hidden = true;
@@ -7836,7 +7839,7 @@ function onMapHover(i, j) {
  * Your Dropship parked on its Launch Pad: the one robot inside a building a click or a box picks (with the pad first
  * under a click), so robots and it can be selected together and right-clicked (spaceCommand). Others inside stay unpicked.
  */
-function parkedPick(u) { return u.owner === ME && u.type === 'dropship' && !!u.inside && !!craftPad(u) && u.inside === craftPad(u).id; }
+function parkedPick(u) { return u.owner === ME && BOTS[u.type].lands && !!u.inside && !!craftPad(u) && u.inside === craftPad(u).id; }
 
 /**
  * What a tap at (wx, wy) could open, top of the pile first: the rally flag there, the building, then robots
@@ -9403,7 +9406,7 @@ function sheetEyebrow(kind, id) {
   } else if (kind === 'agroup') {
     const gs = agMine(), k = gs.findIndex((g) => g.id === id);
     if (k >= 0) t = `Army · priority ${k + 1} of ${gs.length}`;
-  } else if (kind === 'army' && UI.armyTab === 'air') t = SHEET_EYEBROW.air;
+  } else if (kind === 'army' && UI.armyTab === 'air') t = S.ocean ? 'Command · Subs' : SHEET_EYEBROW.air;
   if (!t) return;
   const e = document.createElement('span');
   e.className = 'sh-eye'; e.setAttribute('aria-hidden', 'true');
@@ -9946,7 +9949,7 @@ function openBuildingSheet(b) {
     if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
       <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an army (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
-      ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
+      ${def.sea && def.pad ? `<p class="hint">${subYardText(def)}</p>` : def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
       '<div class="section-label">Market board <span class="label-note">one for every colony: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors.
@@ -11594,7 +11597,7 @@ function shieldRows(u) {
 }
 
 /** Does a robot's panel offer Recycle this unit (anything that walks or drives: not a plane, ship or train)? */
-function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital; }
+function recycleOffered(u) { const bt = BOTS[u.type]; return !!bt && !bt.air && !bt.sea && !bt.rail && !bt.magpod && !bt.wild && !bt.capital && !bt.sub; }
 
 /** The Recycle section of one of your robots' panels: Recycle this unit (or why not), or Keep this unit while it's on its way. */
 function refreshRecycle(u) {
@@ -12011,7 +12014,7 @@ function openArmySheet(tab) {
   if (UI.armyTab === 'air' && !myAirfields().length && !myPads().length && !myCapitals().length) UI.armyTab = 'army';
   UI.armyTab = UI.armyTab || 'army';
   UI.armyN = UI.armyN || 4;
-  const sky = spaceMap() ? 'Space' : 'Air'; // (out in space the Air tab is the Space tab: js/space-ui.js)
+  const sky = S.ocean ? 'Subs' : spaceMap() ? 'Space' : 'Air'; // (out in space the Air tab is the Space tab: js/space-ui.js)
   openSheet('army', 0, `<div class="sheet-title"><div><h3>${UI.armyTab === 'air' ? sky : 'Army'}</h3></div></div>
     <div class="seg" id="ar-tabs"><button id="ar-tab-army" data-t="army">Army</button><button id="ar-tab-air" data-t="air">${sky}</button></div>
     <div id="ar-body"></div>`);
@@ -12067,7 +12070,7 @@ function refreshArmySheet() {
   $('ar-tab-air').hidden = !air;
   $('ar-tabs').hidden = !air; // (just the Army until there's an Airfield)
   for (const btn of $('ar-tabs').children) btn.classList.toggle('on', btn.dataset.t === UI.armyTab);
-  if (UI.armyTab === 'air' && air) { if (spaceMap()) refreshSpaceTab(); else refreshAirTab(); } else refreshArmyTab();
+  if (UI.armyTab === 'air' && air) { if (spaceMap() || S.ocean) refreshSpaceTab(); else refreshAirTab(); } else refreshArmyTab();
   if (isWide()) foldLong($('ar-body'));
   markSheetKeys();
 }
@@ -12511,7 +12514,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval) && !((S.ocean || BOTS[k].sub) && botBanned(ME, k)))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -12734,6 +12737,7 @@ function refreshSheet() {
     }
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-smast')) refreshShipMast(u);
+    if ($('sh-sub-quiet')) refreshSubButton(u); // (a submarine: js/ocean-subs-ui.js)
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
     if ($('sh-tassault')) refreshTrainAssault(u);
@@ -13245,6 +13249,7 @@ function goToAlert(x, y) {
 function toast(text, kind, x, y, ask) {
   if (text == null || text === '') return; // (nothing to say: a message posted without its words)
   text = String(text);
+  if (UI.inGame && S && S.ocean) text = seaWords(text); // (The Grey Sound: its submarines take the spacecraft's orders)
   const box = $('toasts'), where = x !== undefined && (x || y);
   if (UI.inGame && S) {
     const last = UI.msgLog[UI.msgLog.length - 1];

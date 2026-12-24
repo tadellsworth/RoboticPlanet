@@ -5968,7 +5968,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
   for (const [a, c] of tiles) {
     const t = tIdx(a, c);
     if (a === i && c === j) continue;
-    const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
+    const why = S.ocean && (seaDome(t) || S.cave[t] || seaKeepWhy(t)) ? 'part of it would be under a dome, in a sea cave, or on a bridge, a vent or hiding kelp' : S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
@@ -7796,6 +7796,7 @@ function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefi
 /** A message for player `player`: shown on their device only (the others' messages aren't kept here). `ask`: a commander's request, with its own buttons (cmdAsk). */
 function postMsg(player, text, x, y, kind, ask) {
   if (player !== ME) return;
+  if (S.ocean) text = seaWords(text); // (The Grey Sound: its submarines are spacecraft to the shared code)
   S.msgs.push(ask ? { text, x, y, kind: kind || 'info', t: S.time, ask } : { text, x, y, kind: kind || 'info', t: S.time });
 }
 

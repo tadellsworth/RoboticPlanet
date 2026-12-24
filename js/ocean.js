@@ -188,6 +188,7 @@ function oceanOpts(o) {
 function oceanStart(m) {
   S.cave = m.cave;
   S.ocean = m.ocean;
+  S.sea = { tp: [] }; // (what changes: js/ocean-subs.js)
   for (const L of S.ocean.br) for (const t of L) setRoad(t % S.W, (t / S.W) | 0, true, -1);
 }
 
@@ -199,6 +200,7 @@ function oceanCheckSave(o, bad) {
   if (!Array.isArray(O.hide) || O.hide.length > 16 || !O.hide.every((l) => tiles(l, 4096))) bad();
   if (!tiles(O.vents, 64) || o.cave == null) bad();
   for (const b of o.buildings || []) if (b && !b.dead && b.gl == null && (b.type === 'lander' || (b.type === 'pdome' && b.built))) bad();
+  subCheckSave(o, bad); // (the submarines: js/ocean-subs.js)
 }
 
 /* ------------------------------------------------------------------ what is on a tile */
@@ -248,13 +250,14 @@ function seaOff(type) {
   return '';
 }
 /** Is robot type `kind` not on the ocean floor (spaceBotOff asks)? */
-function seaBotOff(kind) { const d = BOTS[kind]; return !!(d.air || d.sea || d.craft || d.grader || d.tunneler || d.magpod); }
+function seaBotOff(kind) { const d = BOTS[kind]; return !!(d.air || d.sea || (d.craft && !d.sub) || d.grader || d.tunneler || d.magpod); }
 
 /** Why a `type` can't stand on tile t of the ocean floor ('' if it can): worldBan asks. */
 function seaSpotWhy(type, t) {
   const d = BDEFS[type];
   if (S.cave[t] === 1) {
     if (type === 'grower' || d.farm) return 'Nothing grows in a sea cave: no light reaches the floor.';
+    if (d.pad) return 'No submarine gets in under the rock of a sea cave: build it in open water.';
     if (d.war && (d.gun || d.range || d.mortar || d.minigun || d.disrupt) && !d.barrier) return 'No guns in a sea cave: there is no line of fire from under the rock. A Wall or a Gate can shut its mouth.';
   }
   return '';
@@ -264,8 +267,8 @@ function seaSpotWhy(type, t) {
 
 /** What needs air: it stands under whole glass or on the floor of a sea cave, and stops when it floods. */
 const SEA_DRY = new Set(['kiln', 'smelter', 'fab', 'foundry', 'armory', 'tarworks', 'refinery', 'lab', 'works', 'generator']);
-/** What never stands under a dome: the glass would stop a gun's shots, and Walls, track and Viaducts would run through it. */
-function seaNoGlass(type) { const d = BDEFS[type]; return DEFENCE_TYPES.has(type) || !!d.station || !!d.viaduct; }
+/** What never stands under a dome: the glass would stop a gun's shots, Walls, track and Viaducts would run through it, and no submarine would get in. */
+function seaNoGlass(type) { const d = BDEFS[type]; return DEFENCE_TYPES.has(type) || !!d.station || !!d.viaduct || !!d.pad; }
 
 /** The ring of a building's glass (OCEAN.dome), or null for a building without. */
 function seaRing(b) { return b.type === 'lander' ? OCEAN.dome.lander : BDEFS[b.type].glass ? OCEAN.dome.pdome : null; }
@@ -289,8 +292,8 @@ function seaDome(t) {
 function seaGlass(t) { const b = seaDome(t); return b && b.gl && b.gl.up ? b : null; }
 /** The same, over building b. */
 function seaOver(b) { return seaGlass(tIdx(b.x, b.y)); }
-/** The whole glass robot u stands under, or null. (Its own side's: no one else gets in.) */
-function seaIn(u) { const i = Math.floor(u.x), j = Math.floor(u.y); return inMap(i, j) ? seaGlass(tIdx(i, j)) : null; }
+/** The whole glass robot u stands under, or null. (Its own side's: no one else gets in. A submarine under way is over it, not under it.) */
+function seaIn(u) { if (subUp(u)) return null; const i = Math.floor(u.x), j = Math.floor(u.y); return inMap(i, j) ? seaGlass(tIdx(i, j)) : null; }
 /** Can no one shoot at robot u where it is (it stands under whole glass)? Every gun and robot that picks a target asks. */
 function seaMiss(u) { return !!seaIn(u); }
 /** Does whole glass stand between two spots: one of them is under it and the other isn't? No shot gets through. */
@@ -407,7 +410,7 @@ function seaGone(b) {
 /** Is an enemy's robot (indoors or out) or building inside dome d's ring? Then the glass can't go up. */
 function seaFoeIn(d) {
   const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y); return inMap(i, j) && seaDome(tIdx(i, j)) === d; };
-  return S.bots.some((u) => !u.dead && foes(u.owner, d.owner) && at(u.x, u.y)) || S.buildings.some((b) => !b.dead && foes(b.owner, d.owner) && at(b.x, b.y));
+  return S.bots.some((u) => !u.dead && !subUp(u) && foes(u.owner, d.owner) && at(u.x, u.y)) || S.buildings.some((b) => !b.dead && foes(b.owner, d.owner) && at(b.x, b.y));
 }
 /** Why nothing can be done at construction site b for now ('' if it can): siteReady, doBuild and its status ask. */
 function seaHold(b) {
@@ -556,7 +559,7 @@ function seaPlaceWhy(owner, type, t) {
     if (S.cave[t] === 1 || seaGlass(t)) return '';
     return !R ? `The ${def.name} needs air: build it under a dome or in a sea cave.` : R.built ? 'The dome here is broken: raise it again first.' : 'Its dome has to be up first.';
   }
-  return R && seaNoGlass(type) ? `No ${def.name} under a dome: ${def.barrier || def.station || def.viaduct ? 'it would run through the glass' : 'the glass stops its shots'}. Build it outside.` : '';
+  return R && seaNoGlass(type) ? `No ${def.name} under a dome: ${def.barrier || def.station || def.viaduct ? 'it would run through the glass' : def.pad ? 'no submarine gets through the glass' : 'the glass stops its shots'}. Build it outside.` : '';
 }
 /** Why a Pressure Dome can't stand with its Airlock on tile t: its whole ring is open floor, clear of other domes and of what can't be under glass. */
 function seaRingWhy(owner, t) {
