@@ -13263,9 +13263,10 @@ function updateNukeCard() {
   if (!threats.length) { el.hidden = true; el.dataset.key = ''; return; }
   const m = threats.reduce((a, c) => (c.dur - c.t < a.dur - a.t ? c : a));
   const done = threats.every((n) => evacuating(ME, n)), mine = m.owner === ME;
-  const inRing = S.bots.filter((u) => !u.dead && u.owner === ME && !BOTS[u.type].rail && !(u.task && u.task.type === 'flee') &&
+  const rides = (u) => { const c = u.ferryWait && u.ferryWait.ferry ? getE(u.ferryWait.ferry) : null; return !!c && !!BOTS[c.type].craft; }; // (aboard a craft: counted with it)
+  const inRing = S.bots.filter((u) => !u.dead && u.owner === ME && !BOTS[u.type].rail && !rides(u) && !(u.task && u.task.type === 'flee') &&
     dist2(u.inside ? getE(u.inside).x + 0.5 : u.x, u.inside ? getE(u.inside).y + 0.5 : u.y, m.x1, m.y1) <= (NUKE.radius + EVAC_MARGIN) ** 2).length;
-  const fleeing = S.bots.filter((u) => !u.dead && u.owner === ME && u.task && u.task.type === 'flee').length;
+  const fleeing = S.bots.filter((u) => !u.dead && u.owner === ME && ((u.task && u.task.type === 'flee') || (BOTS[u.type].craft && inEvac(ME, u.x, u.y)))).length; // (a craft keeps its orders: evacCraft)
   const key = `${done}|${mine}|${threats.length}`;
   if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
