@@ -149,11 +149,11 @@ function titaniumSet(b) {
 /**
  * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
- * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium down there and no other water, so none of either.
+ * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
  */
 function seafloorSet() {
   const out = { ...biomeSet('seafloor'), ...depositSet('seafloor'), 'drifts-seafloor': 'biomes/seafloor/drifts.webp', 'bits-seafloor': 'biomes/seafloor/bits.webp' };
-  for (const k of Object.keys(out)) if (/^(water|uranium)-/.test(k)) delete out[k];
+  for (const k of Object.keys(out)) if (/^(water|uranium|titanium)-/.test(k)) delete out[k];
   // (three of each deposit: the first under the plain name, the others numbered)
   for (const k of RES_GLOWS.seafloor) for (const v of [1, 2, 3]) for (const g of ['', '-glow']) out[`${k}${v > 1 ? '-' + v : ''}${g}-seafloor`] = `biomes/seafloor/${k}-${v}${g}.webp`;
   return out;

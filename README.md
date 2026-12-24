@@ -195,11 +195,11 @@ how goods move.
   `ownTiles(test)`. Goals once met stay met (`M.got`) unless they say `hold`. **Capture lock:** while any goal other
   than capturing the rival Command Base is open, that base holds at 1 armor against you (`captureLocked`, applied in
   `hitBuilding`; its panel says to finish the other goals first), so winning too soon can't lose a mission.
-  **Held missions** (`MISSIONS_HELD`, right after `MISSIONS`): built, but nothing lists, counts or starts them. One is there now:
-  *Titanium* (take the spot from a rival Outpost, dig, a Plate Mill, Plate on six robots, a Machine Shop, three buildings with no
-  Worker), held until the owner has played Titanium and says yes. `showHeld('titanium')` puts it in the list for one page, after its
-  `after` (*Motor Pool*). To show it for good, move the entry up into `MISSIONS` there, and add its id to
-  `tools/mission-data-test.js` and its name to the guide's list. `tools/titanium-mission-test.js` plays it through.
+  **Held missions** (`MISSIONS_HELD`, right after `MISSIONS`): built, but nothing lists, counts or starts them. None is there now.
+  One names in `after` the mission it comes behind; `showHeld(id)` puts it in the list for one page. To show it for good, move the
+  entry up into `MISSIONS` there, and add its id to `tools/mission-data-test.js` and its name to the guide's list.
+  *Titanium* (after *Motor Pool*: take the spot from a rival Outpost, dig, a Plate Mill, Plate on six robots, a Machine Shop, three
+  buildings with no Worker) is played through by `tools/titanium-mission-test.js`.
 - **Contingency** (`js/contingency.js`, the engine; `js/contingency-ui.js`, the screens; `js/contingency-setup.js`, New campaign and the Campaigns screen; CONTINGENCY.md, the plan): a
   replayable campaign on the globe of Ithaca I, opened by the main menu's **Contingency** button (`openContingency`, the
   one way in, for the menu's Campaigns area to take over). One turn is one year on the Arrival clock, T+1 to T+31. The
@@ -6405,8 +6405,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   comes). `P.refitT`, `P.refitNeed`, `P.logiT` are hashed (`-80`) and checked. Bench: `tools/warlord-bench.js` takes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
-- **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; the owner has not played it yet, so it is
-  not in the update log). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
+- **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and

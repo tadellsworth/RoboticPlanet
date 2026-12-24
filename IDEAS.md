@@ -17,8 +17,7 @@ One line each; the section named holds the detail.
 2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
 3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
-Waiting: Global War for four players, until the owner has played the two-player one. Titanium (armor and Machine Parts), until he has
-played it with its switch on (*Titanium, Plate and Machine Parts*).
+Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
@@ -58,7 +57,7 @@ played it with its switch on (*Titanium, Plate and Machine Parts*).
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
-- Titanium, Plate and Machine Parts are built behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
+- Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
   runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
@@ -305,7 +304,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; built behind a switch, off until he has played it)
+## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
 
 **Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
 74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
@@ -327,7 +326,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - High on a far Plate Mill or Machine Shop brings it Haulers too, though its box holds only two batches of Titanium or one: without that,
   High changed nothing there. 40 tiles out, 10 minutes, one truck: 54 Plate for 45, 24 Machine Parts for 18; with three trucks no difference to speak of.
 
-**Before it can go live, in this order:**
+**It is live as an early version (the owner's word, Dec 24 2026: "put it on main and i will play it tonight"). Before it could be on by default, in this order:**
 1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
    were not meant to: they free places for warbots late in a game.
 2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
@@ -339,8 +338,8 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
-4. **The Mission** *Titanium* is written and waits in `MISSIONS_HELD` (`js/missions.js`): shown only on his yes. How to show it: README, *Held missions*.
-5. The line in the update log (`js/news.js`), on the day it goes live and not before.
+4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
+5. The Global War's spots, and co-op.
 
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of

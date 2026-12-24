@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// The mission "Titanium" (js/missions.js, MISSIONS_HELD: built, not shown until the owner says yes), headless:
-//  1. Nothing lists, counts or finds it till it is shown; shown, it comes right after Motor Pool, and the others keep their
-//     order. A save of it opens on a page that doesn't show it.
+// The mission "Titanium" (js/missions.js), headless:
+//  1. It is in the list once, right after Motor Pool, in the same chapter, and a save of it opens as it.
 //  2. Its land: two deposits of Titanium that no Ore is near, on the rival's land till its Outpost falls;
 //     both buildings open from the start.
 //  3. Played through at Settler, Colonist and Warlord by the hints' steps: the Outpost attacked with every warbot, two Mines
@@ -21,21 +20,18 @@ const run = (c, code) => JSON.parse(vm.runInContext(`(() => JSON.stringify((() =
 let fails = 0;
 const check = (ok, what, x) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : '  ' + JSON.stringify(x)}`); if (!ok) fails++; };
 
-// 1. Not shown, then shown.
+// 1. In the list.
 {
   const r = run(mk(), `
-    const ids = () => MISSIONS.map((m) => m.id), was = ids();
-    const none = showHeld('nothing of the kind'), same = ids().join() === was.join();
-    const k = showHeld('titanium'), again = showHeld('titanium'), now = ids();
+    const now = MISSIONS.map((m) => m.id), k = now.indexOf('titanium'), none = showHeld('nothing of the kind'), again = showHeld('titanium');
     newGame(missionOptions(k, 2));
     const save = serializeGame();
-    MISSIONS.splice(k, 1);
+    newGame(missionOptions(0, 2));
     deserializeGame(save);
-    return { was: was.includes('titanium'), none, same, k, again, before: now[k - 1], chapter: MISSIONS[k - 1].chapter === missionDef(S.mission).chapter, rest: now.filter((id) => id !== 'titanium').join() === was.join(), opens: missionDef(S.mission).id };
+    return { k, none, again, times: now.filter((id) => id === 'titanium').length, before: now[k - 1], chapter: MISSIONS[k - 1].chapter === MISSIONS[k].chapter, opens: missionDef(S.mission).id, on: advOn() };
   `);
-  check(!r.was && r.none === -1 && r.same, 'not among the Missions', r);
-  check(r.k > 0 && r.again === r.k && r.before === 'motorpool' && r.chapter && r.rest, 'shown: once, right after Motor Pool, the others as they were', r);
-  check(r.opens === 'titanium', 'a save of it opens where it is not shown', r);
+  check(r.k > 0 && r.times === 1 && r.before === 'motorpool' && r.chapter && r.none === -1 && r.again === r.k, 'among the Missions once, right after Motor Pool', r);
+  check(r.opens === 'titanium' && r.on, 'a save of it opens as it, with Titanium on', r);
 }
 
 // 2. Its land.
