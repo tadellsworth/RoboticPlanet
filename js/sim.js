@@ -39236,27 +39236,30 @@ function pdOver(p, x, y, fx, fy) {
   return S.buildings.some((b) => {
     if (b.dead || !b.built || !BDEFS[b.type].pd || !foes(b.owner, p)) return false;
     const d = dist2(b.x + 0.5, b.y + 0.5, x, y);
-    return d <= sq(BDEFS[b.type].range + 0.3) && (fx === undefined || d < dist2(b.x + 0.5, b.y + 0.5, fx, fy));
+    return d <= sq(BDEFS[b.type].range + auraRange(b) + 0.3) && (fx === undefined || d < dist2(b.x + 0.5, b.y + 0.5, fx, fy));
   });
 }
 /**
  * Where Gunships `ids` of player p hold when they are sent to (x, y): side by side, in a row across their course, five to a
- * row and the next one behind it, clear of any that hold there already. Unless (x, y) itself is, no spot is in reach of
- * enemy Point-Defence or on an asteroid's way. By id: [x, y]. Those sent there before (their order's `to`) keep the places
- * they have, while one of the row has the very spot. (Submarines find their own: pikeApart.)
+ * row and the next ones behind it (then before it), clear of any that hold there already. No spot is in reach of enemy
+ * Point-Defence unless (x, y) itself is, nor on an asteroid's way unless that is; with no room left, (x, y). By id: [x, y].
+ * Those sent there before (their order's `to`) keep the places they have, while those are clear and one of the row has the
+ * very spot. (Submarines find their own: pikeApart.)
  */
 function gunSpots(p, ids, x, y) {
   const mine = (u) => u && !u.dead && u.owner === p && BOTS[u.type].gunship && !BOTS[u.type].sub, us = [...new Set(ids)].map(getE).filter(mine), out = new Map();
   const has = (u) => u.task && u.task.type === 'hold' && u.task.to && u.task.to[0] === x && u.task.to[1] === y;
   const all = S.bots.filter((v) => mine(v) && v.task && v.task.type === 'hold'), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9);
   if (!us.length) return out;
-  if (us.every(has) && all.some((v) => near(v, x, y))) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
+  const lane = (i, j) => !!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6), pd0 = pdOver(p, x, y), lane0 = lane(x, y), risky = (i, j) => (!pd0 && pdOver(p, i, j)) || (!lane0 && lane(i, j));
+  const clear = (u) => !risky(u.task.x, u.task.y) && !all.some((v) => v !== u && near(v, u.task.x, u.task.y));
+  if (us.every(has) && all.some((v) => near(v, x, y)) && us.every(clear)) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
   const mx = us.reduce((q, u) => q + u.x, 0) / us.length, my = us.reduce((q, u) => q + u.y, 0) / us.length;
   const a = dist2(mx, my, x, y) > 4 ? datan2(y - my, x - mx) : us[0].face || 0, ca = dcos(a), sa = dsin(a);
-  const risky = (i, j) => pdOver(p, i, j) || (!!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6)), any = risky(x, y), at = [];
-  for (let r = 0; r < 12 && at.length < us.length; r++) for (const k of [0, 1, -1, 2, -2]) {
+  const at = [];
+  for (const r of [0, 1, 2, -1, 3, -2, 4, -3, -4]) for (const k of [0, 1, -1, 2, -2]) {
     const i = x - (ca * r + sa * k) * GUN_APART, j = y - (sa * r - ca * k) * GUN_APART;
-    if (at.length >= us.length || i < 0.5 || j < 0.5 || i > S.W - 0.5 || j > S.H - 0.5 || there.some((v) => near(v, i, j)) || (!any && risky(i, j))) continue;
+    if (at.length >= us.length || i < 0.5 || j < 0.5 || i > S.W - 0.5 || j > S.H - 0.5 || there.some((v) => near(v, i, j)) || risky(i, j)) continue;
     at.push([i, j, k, r]);
   }
   while (at.length < us.length) at.push([x, y, 0, 0]);
@@ -39286,7 +39289,9 @@ function gunApart(u, goal, dt) {
   const step = clamp(push * 2, -1, 1) * dt, sx = -dy / d * step, sy = dx / d * step;
   const into = (x, y, k) => pdOver(u.owner, x + sx * k, y + sy * k, x, y);
   if (goal && !pdOver(u.owner, c.x, c.y) && (into(u.x, u.y, 1) || into(F.tx, F.ty, Math.min(1, dist(F.tx, F.ty, c.x, c.y) / d)))) return; // (where it is, or where it is to stand)
-  u.x = clamp(u.x + sx, 0.5, S.W - 0.5); u.y = clamp(u.y + sy, 0.5, S.H - 0.5);
+  const off = (x, y) => x < 0.5 || y < 0.5 || x > S.W - 0.5 || y > S.H - 0.5;
+  if (off(u.x + sx, u.y + sy) || (goal && off(F.tx + sx, F.ty + sy))) return; // (the map's edge)
+  u.x += sx; u.y += sy;
   if (goal) { F.tx += sx; F.ty += sy; }
 }
 

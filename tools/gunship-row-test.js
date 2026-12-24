@@ -101,6 +101,23 @@ for (const n of [2, 4, 6]) {
   const r = run(`${SCENE(2)} const foe = addBot(1, 'gunship', E.x, E.y), w = addBot(0, 'warbot', L.x, L.y); const n = [[], [foe.id], [w.id], [999999], [ids[0], ids[0]], [ids[0], foe.id, 999999]].map((l) => orderGunships(0, l, 'hold', 0, at[0], at[1])); wait(1); return { n, foe: foe.task || null };`);
   check('An order with none of your Gunships in it (submarines only, say) does nothing and stops nothing', !r.threw && r.n.slice(0, 4).every((k) => !k) && r.n[5] === 1 && !r.foe, r);
 }
+{
+  // (turrets at places of the test's own: any others gone; the Gunships set off from their own base)
+  const FROM = `for (const b of S.buildings) if (!b.dead && b.owner !== 0 && BDEFS[b.type].pd) b.dead = true; const pdAt = (x, y) => { const b = addBuilding(1, 'pdturret', x, y, true); b.stock.ammo = 0; return b; };
+    gs.forEach((u, k) => { u.inside = 0; u.alt = 1; u.x = L.x + (k - 2) * 0.4; u.y = L.y - up * 2; u.task = null; u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; }); const hold = (i, j) => { applyOrder(0, 'command', [ids, { i, j }]); };
+    const near = (b) => Math.min(...gs.map((u) => dist(u.task.x, u.task.y, b.x + 0.5, b.y + 0.5))), far = (i, j) => Math.max(...gs.map((u) => dist(u.task.x, u.task.y, i + 0.5, j + 0.5)));`;
+  const r = run(`${SCENE(6, 'SH_RING')} ${FROM} const b = pdAt(22, 12); hold(22, 4); return { far: far(22, 4), near: near(b) };`);
+  check('With a turret behind the spot the rest line up before it: none is left on the far side', r.far < 5 && r.near > 7.3, r);
+  const g = run(`${SCENE(4, "SHAPE_PRESETS.findIndex((q) => q.name === 'The Graveyard')")} ${FROM} const b = pdAt(17, 12), c = pdAt(17, 18); hold(13, 25); return { near: Math.min(near(b), near(c)), lane: Math.min(...S.space.lanes.map((l) => laneDist(l, 13.5, 25.5))) };`);
+  check('A spot on an asteroid\'s way still keeps the row out of a turret\'s reach', g.lane < 1.6 && g.near > 7.3, g);
+  const k = run(`${SCENE(5)} ${FROM} S.space.lanes = []; const x = Math.floor(S.W / 2), y = Math.floor(S.H / 2), b = pdAt(x, y); addBuilding(1, 'keep', x, y - 3, true); hold(x + 9, y); const a = near(b); hold(x + 9, y + 1); return { a, b: near(b), reach: BDEFS.pdturret.range + auraRange(b) };`);
+  check('A turret by a Keep reaches further, and the row keeps clear of that too', k.reach > 7.5 && k.a > k.reach && k.b > k.reach, k);
+  const t = run(`${SCENE(5)} ${FROM} S.space.lanes = []; const x = Math.floor(S.W / 2), y = Math.floor(S.H / 2); hold(x, y); wait(30); const w = Math.max(...gs.map((u) => u.task.x)); const b = pdAt(x + 9, y), was = near(b); hold(x, y); return { was, now: near(b), spot: dist(x, y, b.x, b.y) };`);
+  check('A turret finished beside a row since: sent there again, they move out of its reach', t.was < 7.3 && t.now > 7.3, t);
+  const e = run(`${SCENE(12)} S.space.lanes = []; const T = addBuilding(1, 'depot', 1, 40, true); gs.forEach((u) => { u.inside = 0; u.alt = 1; u.x = T.x + 11; u.y = T.y + 4; u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; }); applyOrder(0, 'gunships', [ids, 'attack', T.id]);
+    const turn = gs.map(() => 0); let q = 0; until(() => { T.armor = 9999; q++; gs.forEach((u, k) => { u.bat = 100; if (q > 900) turn[k] += Math.abs(wrapAngle(u.face - u.was)); u.was = u.face; }); return false; }, 40); return { turn: Math.max(...turn), gap: gap(gs) };`);
+  check('Twelve round a target at the map\'s edge come to rest', e.turn < 0.5 && e.gap > 0.5, e);
+}
 // ---- 4. Their target gone, home again, a save, two runs
 {
   const r = run(`${SCENE(4)} const D = addBuilding(1, 'depot', E.x, E.y - up * 9, true), out = {}; applyOrder(0, 'command', [ids, { b: D.id, i: D.x, j: D.y }]); out.gone = until(() => D.dead, 60); wait(8); out.kind = gs.map((u) => u.task && u.task.type).join(); out.gap = gap(gs); out.still = drift(4); applyOrder(0, 'gunships', [ids, 'home', 0, 0, 0]); out.home = until(() => gs.every((u) => u.inside), 60); return out;`);
