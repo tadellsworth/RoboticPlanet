@@ -11,6 +11,8 @@
 //     in it, and to a Depot with a supply order; what a Barracks holds stays there.
 //  7. Saves in the middle of it all: loaded, the game goes on with the same fingerprint; broken ones are refused.
 //  8. Asking what the screen asks changes nothing in the game.
+//  9. Sent out of the Command Base (an attack, a flag, an army) robots put it on as they leave; not to guard an Outpost, nor in its
+//     defence. One that never stands still gets its own too. What the panels say of the bare ones.
 // Run: node tools/plate-test.js   (about a minute)
 'use strict';
 const fs = require('node:fs');
@@ -206,8 +208,8 @@ function help() {
   check('and one under a commander, both sides in Plate', cmd.st[0] >= 2 && cmd.same, cmd);
   const bad = run(mk(), `field(); const D = build('depot', F[0], F[1], { plate: 9 }), us = put(0, 3, F[0] + 6, F[1]), [w] = put(0, 1, F[0] + 6, F[1], 'worker'); army(us, F[0] + 6, F[1]); us[0].pl = 4; sec(20, () => trips(us) > 0);
     const load = (f) => { const o = JSON.parse(serializeGame()), G = o.S || o.game || o; f(G); try { deserializeGame(JSON.stringify(o)); return 'opened'; } catch (e) { return 'refused'; } }, B = (G, id) => G.bots.find((u) => u.id === id), on = us.find((u) => u.task && u.task.plate).id;
-    return { ok: load(() => {}), neg: load((G) => { B(G, us[0].id).pl = -1; }), txt: load((G) => { B(G, us[0].id).pl = 'x'; }), much: load((G) => { B(G, us[0].id).pl = 1e6; }), worker: load((G) => { B(G, w.id).pl = 6; }), trip: load((G) => { B(G, on).task.plate = 2; }), off: load((G) => { delete G.settings.advanced; }) };`);
-  check('a save with Plate that can\'t be is refused, a good one opens', bad.ok === 'opened' && ['neg', 'txt', 'much', 'worker', 'trip', 'off'].every((k) => bad[k] === 'refused'), bad);
+    return { ok: load(() => {}), neg: load((G) => { B(G, us[0].id).pl = -1; }), txt: load((G) => { B(G, us[0].id).pl = 'x'; }), much: load((G) => { B(G, us[0].id).pl = 1e6; }), more: load((G) => { B(G, us[0].id).pl = 99; }), stock: ['titanium', 'plate', 'mparts'].map((g) => [-5, 'x', 1e30].map((v) => load((G) => { G.buildings.find((b) => b.id === D.id).stock[g] = v; }))).flat().every((s) => s === 'refused') ? 'refused' : 'opened', worker: load((G) => { B(G, w.id).pl = 6; }), trip: load((G) => { B(G, on).task.plate = 2; }), off: load((G) => { delete G.settings.advanced; }) };`);
+  check('a save with Plate that can\'t be is refused, a good one opens', bad.ok === 'opened' && ['neg', 'txt', 'much', 'more', 'stock', 'worker', 'trip', 'off'].every((k) => bad[k] === 'refused'), bad);
 }
 
 // 8. The screen only reads.
@@ -217,6 +219,31 @@ function help() {
   const a = go(false), b = go(true);
   check('a screen that asks for all of it every step changes nothing in the game', b[1] > 1000 && JSON.stringify(a[0]) === JSON.stringify(b[0]), [a[1], b[1]]);
   console.log('  (it says: ' + JSON.stringify(b.slice(2)) + ')');
+}
+
+// 9. Sent out, and what is said of those who stay bare.
+{
+  // Twelve robots wait in the Command Base with Plate in it; `how` sends them. [in Plate of those sent, of how many, Plate left, in Plate at home]
+  const go = (how, more = '') => run(mk(), `field(${more ? more : ''}); L.stock.plate = 20; L.stock.ammo = 60; const us = put(0, 12, L.x + 1, L.y + 2); for (const u of us) { u.task = null; enterBuilding(u, L); } const foe = build('outpost', Math.round(L.x + (F[0] - L.x) * 0.62), Math.round(L.y + (F[1] - L.y) * 0.62), {}, 1), O = build('outpost', L.x + 4, L.y + 3, { ammo: 40 });
+    sec(15); const calm = worn(us); let r; ${how}; const out = us.filter((u) => !u.dead && u.inside !== L.id); return { calm, r: r && r.n !== undefined ? r.n : r, on: worn(out), out: out.length, left: L.stock.plate, home: worn(us.filter((u) => u.inside === L.id)) };`);
+  const atk = go("r = ord('sendAttack', foe.id, 8)"), flag = go("r = ord('rally', T[0], T[1], 6)"), sel = go("r = orderMove(0, ids(us.slice(0, 5)), T[0], T[1])"), hit = go("r = orderAttack(0, ids(us.slice(0, 5)), foe)");
+  check('waiting in the Command Base they stay bare: Plate is for those who go out', atk.calm === 0 && atk.home === 0 && atk.left === 20 - atk.on, atk);
+  check(`an attack from the Army panel, a flag, a move and an attack by hand: all who leave wear it (${[atk, flag, sel, hit].map((o) => `${o.on} of ${o.out}`).join(', ')})`, [atk, flag, sel, hit].every((o) => o.out >= 5 && o.on === o.out && o.left === 20 - o.on), [atk, flag, sel, hit]);
+  const arm = go("const g = army(us.slice(0, 7), T[0], T[1]); g.size = 7; sec(4); r = agMembers(g).length");
+  check(`robots taken into an army set out in it (${arm.on} of ${arm.out})`, arm.out === 7 && arm.on === 7, arm);
+  const post = go("r = ord('station', O.id, 4)"), def = go("r = sortieNow(L)"), off = go("r = ord('sendAttack', foe.id, 8)", '{ advanced: undefined }');
+  check('not those sent to guard an Outpost, nor those who come out to defend the Command Base, nor with the switch off', post.out === 4 && post.on === 0 && def.on === 0 && off.out >= 5 && off.on === 0 && off.left === 20, [post, def, off]);
+  const near = go("const [f] = put(1, 1, L.x + 6, L.y); f.ammo = 0; r = ord('sendAttack', foe.id, 8)");
+  check('and not with an enemy within 9 tiles', near.out >= 5 && near.on === 0, near);
+  // One whose place lies over a ledge walks to and fro for good.
+  const w = run(mk(), `field(); const D = build('depot', F[0], F[1], { plate: 20 }), us = put(0, 8, F[0] + 8, F[1]), g = army(us, F[0] + 8, F[1]), u = us[3]; sec(90, () => { if (u.task && u.task.type === 'hold') u.moved = 1; }); return [worn(us), u.pl || 0];`);
+  check('a robot that never stands still at its flag gets its own too', w[0] === 8 && w[1] === 6, w);
+  const s = run(mk(), `globalThis.goodTag = (g, t) => t; globalThis.ME = 0; field(); const B = build('barracks', F[0] - 3, F[1] - 3, {}), O = build('outpost', F[0], F[1], { ammo: 40 }), M = build('platemill', F[0] - 5, F[1], {}); L.stock.plate = 9;
+    const say = (b) => platePanel(b, true).join(' ').replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim(), o = { empty: say(B) };
+    const us = put(0, 9, F[0] + 9, F[1]); for (const u of us.slice(0, 3)) enterBuilding(u, L); for (const u of us.slice(3, 5)) enterBuilding(u, O); us[5].pl = 6; us[6].pl = 6; enterBuilding(us[5], B);
+    const g = army(us.slice(6), F[0] + 9, F[1]); return { ...o, full: say(B), mill: say(M), base: say(L), row: typeof plateArmyRow === 'function' ? plateArmyRow(g).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim() : '' };`);
+  check('an empty Barracks says nobody is in it, one whose robots all wear Plate says that', /no warbots in here/.test(s.empty) && /all here have theirs/.test(s.full), s);
+  check('the Mill says who waits at home and who stands guard, the Command Base when they put it on, an army\'s own panel how many wear it', /2 of 9/.test(s.mill) && /3 wait in the Command Base: they put Plate on as you send them out/.test(s.mill) && /2 stand guard/.test(s.mill) && /as you send them out/.test(s.base) && /Plate 1 of 3/.test(s.row), s);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');

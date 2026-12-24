@@ -4329,7 +4329,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #sheet:is(.cols2, .cols3) .sheet-flow > div, #sheet:is(.cols2, .cols3) .sheet-flow > div > div:has(> :nth-child(6)) { break-inside: auto; }
   #sheet:is(.cols2, .cols3) .sheet-flow > :is(.kv, .btn-row, .seg, .bar, .stepper, .sheet-title) { break-inside: avoid; }
   #sheet:is(.cols2, .cols3) .sheet-flow > :is(.sheet-title, .sh-eye) { column-span: all; }
-  #sheet:is(.cols2, .cols3) .sheet-flow .section-label { break-after: avoid; }
+  #sheet:is(.cols2, .cols3) .sheet-flow .section-label, #sheet:is(.cols2, .cols3) .sheet-flow > .btn:has(+ .hint) { break-after: avoid; } /* (a button and the words under it stay in one column) */
   #sheet:is(.cols2, .cols3) .sheet-flow :is(.order-row, .keep-cell, .tech, li, .kv, .btn-row, .seg, .gtag, .bar) { break-inside: avoid; }
   #sheet:is(.cols2, .cols3) .sheet-flow > :first-child { margin-top: 0; }
   /* The Foundry's bot orders start a column of their own (left at the foot of the column before, the first row or two were

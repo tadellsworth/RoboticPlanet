@@ -5,8 +5,8 @@
  * js/defs.js. Part of the simulation, but for the words at the end: they read the game and never change it.
  *
  * On a robot it is u.pl, the points of it left (none: no such field). A robot puts one on where Plate is kept (PLATE.at)
- * whenever it reloads there (plateOn, from reloadArmy); an army at rest sends its bare ones for it (plateStep), on the
- * trip that takes a Torch to its Fuel (task refill, with plate: 1). It takes damage in damageBot (plateHit): after a
+ * whenever it reloads there (plateOn, from reloadArmy), or as it is sent out of a building that keeps some (plateGo); an
+ * army at rest sends its bare ones for it (plateStep), on the trip that takes a Torch to its Fuel (task refill, with plate: 1). It takes damage in damageBot (plateHit): after a
  * Bulwark's shield, cover and the rest, before health and before anyone learns from it (VET). It is never mended.
  *
  * What the game calls (from js/world.js, js/ui.js and js/render.js; each only with the switch on, but for plateCheckSave):
@@ -16,10 +16,11 @@
  *   plateCheckSave(o, bad)   its fields in a save: bad() refuses it. Asked of every save, the switch on or off.
  *   platePanel(b, mine)      rows for a building's panel ([html], advPanel); plateButtons(b) html made once as it opens, plateBind(b) its clicks
  *   plateBotLine(u)          a row in a robot's panel (html)
- *   plateArmyLine(g)         a few words on an army's card (html)
+ *   plateArmyLine(g)         a few words on an army's card (html); plateArmyRow(g) a row in its own panel
  *   plateDraw(ctx, u, x, y, z)  on a robot on the map, over it, at screen point x, y, z px a tile
  *   millDraw(ctx, b, owner, x, y, z)  a Plate Mill's press at work, over its picture (at the end of this file)
- * and from js/sim.js: plateHit (damageBot), plateOn (reloadArmy), plateFetch (warbotAct, task refill), cmdOff there for the commanders.
+ * and from js/sim.js: plateHit (damageBot), plateOn (reloadArmy), plateFetch (warbotAct, task refill), plateGo (suitUp: an army, a flag, an attack,
+ * a landing), cmdOff there for the commanders; js/ai.js sends its raids and marches out by suitUp too.
  */
 
 /** The points of Plate a robot of this type puts on (0: it wears none). */
@@ -50,16 +51,22 @@ function plateCut(owner, x, y) {
 function plateCalm(u) { return S.time - (u.hurtT ?? -99) >= PLATE.calm; }
 
 /**
- * Robot u, at building b (or in it) to reload, puts on Plate if it has none and b holds some. In a building only a Barracks:
- * those on guard in a Command Base get none. Not near an enemy, just after a hit, or on ground out of supply.
+ * Robot u, at building b (or in it) to reload, puts on Plate if it has none and b holds some. In a building only a Barracks,
+ * or as it is sent out (`go`: plateGo): those on guard in a Command Base get none. Not near an enemy, just after a hit, or on
+ * ground out of supply.
  */
-function plateOn(u, b) {
+function plateOn(u, b, go) {
   if (!plateBare(u) || !((b.stock.plate || 0) - (b.res.plate || 0) >= 1) || !PLATE.at.includes(b.type) || b.owner !== u.owner || !b.built) return;
-  if (u.inside && (b.type !== 'barracks' || S.tick % 10 !== u.id % 10)) return; // (asked every step: a third of a second apart is enough)
+  if (u.inside && !go && (b.type !== 'barracks' || S.tick % 10 !== u.id % 10)) return; // (asked every step: a third of a second apart is enough)
   if (!plateCalm(u) || plateCut(u.owner, u.x, u.y) || plateFoe(u.owner, u.x, u.y)) return;
   bump(b.stock, 'plate', -1);
   usedGood(u.owner, 'plate', 1);
   u.pl = plateFull(u.type);
+}
+/** Robot u, still in building u.inside, is sent out of it (to an army, a flag, an attack or a landing, not to guard another building): it puts on Plate as it leaves, if some is kept there. */
+function plateGo(u) {
+  const b = u.inside ? getE(u.inside) : null;
+  if (b && !b.dead && b.stock) plateOn(u, b, true);
 }
 
 /* ------------------------------------------------------------------ an army's trips for it */
@@ -78,10 +85,13 @@ function plateShare(g) {
   return o.say === 'gather' ? PLATE.away / 2 : PLATE.away;
 }
 
-/** Can robot u, on flag r, go for Plate now: bare, standing at its place, nothing to fight, not on an attack? */
+/**
+ * Can robot u, on flag r, go for Plate now: bare, standing at its place, nothing to fight, not on an attack? One still walking is
+ * asked only every eighth time (once in 12 s): by then it stands, but for one that never does, its place out of reach over a ledge.
+ */
 function plateReady(u, r, stay) {
   const t = u.task, x = t.cx ?? r.x, y = t.cy ?? r.y;
-  return plateBare(u) && !u.inside && !u.moved && !u.fight && !t.target && !(u.march > S.time) && !(u.ride >= 0) && (!t.go || stay) && plateCalm(u) &&
+  return plateBare(u) && !u.inside && (!u.moved || (u.id + Math.floor(S.tick / 45)) % 8 === 0) && !u.fight && !t.target && !(u.march > S.time) && !(u.ride >= 0) && (!t.go || stay) && plateCalm(u) &&
     dist2(u.x, u.y, x, y) <= 36 && !plateFoe(u.owner, u.x, u.y);
 }
 
@@ -175,7 +185,7 @@ function plateHash(int, num, str) {
 function plateCheckSave(o, bad) {
   const on = o.mission ? !!o.mission.advanced : !!o.settings && o.settings.advanced === true;
   for (const u of o.bots) {
-    if (u.pl != null && !(on && PLATE.who.includes(u.type) && Number.isFinite(u.pl) && u.pl > 0 && u.pl <= 99)) bad();
+    if (u.pl != null && !(on && PLATE.who.includes(u.type) && Number.isFinite(u.pl) && u.pl > 0 && u.pl <= 2 * plateFull(u.type))) bad(); // (twice: the number may be lowered one day, and saves still open)
     if (u.task && u.task.plate != null && !(on && u.task.plate === 1 && u.task.type === 'refill')) bad();
   }
 }
@@ -192,18 +202,32 @@ function platePanel(b, mine) {
   if (!mine || !b.built || !warOn()) return [];
   const have = Math.floor(b.stock.plate || 0);
   if (b.type === 'platemill') {
-    const [on, of] = plateCount(S.bots.filter((u) => !u.dead && u.owner === b.owner)), out = [];
+    const us = S.bots.filter((u) => !u.dead && u.owner === b.owner && plateFull(u.type)), [on, of] = plateCount(us), out = [];
     if ((b.stock.titanium || 0) < BDEFS.platemill.inp.titanium && !(b.inc.titanium > 0) && b.staff && !b.paused) out.push('<p class="hint">Waiting for Titanium: an Ore Mine beside a Titanium spot digs it.</p>');
     out.push(`<div class="kv"><span>Warbots in Plate</span><span>${of ? `${on} of ${of}` : 'no warbots yet'}</span></div>`);
+    const why = plateWhy(us);
+    if (why) out.push(`<p class="hint">${why}</p>`);
     return out;
   }
   if (b.type === 'barracks') {
     const want = plateWant(b);
     if (!have && !want && !plateAny(b.owner)) return [];
-    return [`<div class="kv"><span>Plate for warbots</span><span>${want ? goodTag('plate', `${have}/${want}`, have < 1) : have ? goodTag('plate', `${have}`) : 'all here have theirs'}</span></div>`];
+    const none = !b.garrison.some((id) => { const u = getE(id); return u && plateFull(u.type); });
+    return [`<div class="kv"><span>Plate for warbots</span><span>${want ? goodTag('plate', `${have}/${want}`, have < 1) : have ? goodTag('plate', `${have}`) : none ? 'no warbots in here' : 'all here have theirs'}</span></div>`];
   }
-  if (have >= 1 && PLATE.at.includes(b.type)) return [`<p class="hint">Plate: armies resting within ${PLATE.far} tiles come and put it on.${b.type === 'lander' ? ' The guards in here get none.' : ''}</p>`];
+  if (have >= 1 && PLATE.at.includes(b.type)) return [`<p class="hint">Plate: armies resting within ${PLATE.far} tiles come and put it on.${b.type === 'lander' ? ' Those waiting in here put it on as you send them out.' : ''}</p>`];
   return [];
+}
+/** Why the bare ones of warbots us stay bare inside a building, for the Mill's panel: they wait in the Command Base, or stand guard where none is kept. */
+function plateWhy(us) {
+  let home = 0, post = 0;
+  for (const u of us) {
+    const h = plateBare(u) && u.inside ? getE(u.inside) : null;
+    if (!h || h.dead || !BDEFS[h.type].mil) continue;
+    if (h.type === 'lander') home++; else if (!PLATE.at.includes(h.type)) post++;
+  }
+  return [home ? `${home} wait${home === 1 ? 's' : ''} in the Command Base: ${home === 1 ? 'it puts' : 'they put'} Plate on as you send ${home === 1 ? 'it' : 'them'} out.` : '',
+    post ? `${post} stand${post === 1 ? 's' : ''} guard where none is kept (an Outpost, a Keep, a Bunker): ${post === 1 ? 'it gets' : 'they get'} none.` : ''].filter(Boolean).join(' ');
 }
 function plateButtons(b) { return ''; }
 function plateBind(b) {}
@@ -220,6 +244,12 @@ function plateArmyLine(g) {
   const [on, of] = plateCount(agMembers(g));
   if (!of || (!on && !(goodTotal(g.owner, 'plate') > 0))) return '';
   return `<span class="ag-plate${on < of ? '' : ' all'}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on} of ${of}</span>`;
+}
+
+/** The same as a row in army g's own panel ('' until there is any). */
+function plateArmyRow(g) {
+  const [on, of] = plateCount(agMembers(g));
+  return of && (on || goodTotal(g.owner, 'plate') > 0) ? `<div class="kv"><span>Plate</span><span><b>${on}</b> of ${of} wear it</span></div>` : '';
 }
 
 const PLATE_LOOK = { from: 24, full: 32, blue: '#4fa3ff' }; // (tile sizes in px: below the first a robot is too small to show it, from the second it's whole; its piece of the health bar)

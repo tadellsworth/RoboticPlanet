@@ -513,7 +513,7 @@ and switches for the **Nuclear race** (on by default), **Megastructures** (on by
 Shield Dome, Arrival City, the Orbital Lift, the Deep Core, the Atmosphere Engine and the Great Uplink; `S.settings.mega`, `megaOn`; missions keep their own, `mega` in a mission; a save from before it loads with them off), the **Great Uplink win** (beside Victory, off by default, Versus only: a second way to win alongside any Victory, teams too; greyed out without Megastructures or on the Hollow; `UI.menu.upwin`, `S.settings.upWin`, `gupWinOn`; carried in the lobby's and lockstep's settings and in Observer mode; a mission's `upWin`; a save from before it loads with it off), **Titanium** (off by default: a rare metal, armor and Machine Parts; see Titanium below), **Planetary events** (off by default), **The Murmur** (Off, Quiet or
 Active, Active by default, for Versus and Colony; shown Off and greyed on Lunar; a map type's `murmur` sets it when picked),
 **Day and night** (Always day isn't offered while the Murmur are on) and **Unlimited resources** (a testing switch: `unlimitedTopUp` keeps your Command Base at
-`UNLIMITED_STOCK` of every good and fills whatever your buildings are waiting for, once a second). Resources come in separate
+`UNLIMITED_STOCK` of every good (Titanium too with that on, not Plate or Machine Parts) and fills whatever your buildings are waiting for, once a second). Resources come in separate
 fields: your landing zone has a little of everything, and the rich fields beyond it are worth fighting for. None lie on a
 Trade Post's pad (where nothing is built): a deposit the map put there is moved just off it, the same kind and amount
 (`clearPadGround`; see the Trade Terminal row).
@@ -6320,8 +6320,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
     any shield and before health, and is gone. They put it on by themselves: an army at rest, or robots round
     a flag, send their bare ones to a Command Base, Depot or Barracks that holds some within 25 tiles (`plateStep`, `plateSend`), and those
-    inside a Barracks put it on there (it asks for up to 12). Not within 9 tiles of an enemy or 8 s of a hit; guards inside an Outpost,
-    Bunker, Keep or Command Base get none. At most half an army is away for it at once, a third while it holds a line, and a
+    inside a Barracks put it on there (it asks for up to 12). Those who wait in a Command Base put it on as they are sent out of it: an attack,
+    a flag, a move, an army, a landing, a rival's march or raid (`suitUp` in `js/sim.js`, called before the robot is out; not by those sent to guard
+    another building nor in a sortie to defend their own). Not within 9 tiles of an enemy or 8 s of a hit; on guard inside an Outpost,
+    Bunker, Keep or Command Base they wear none. At most half an army is away for it at once, a third while it holds a line, and a
     commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. River ice
     as it breaks, the edge of the Lance's beam and a nuclear blast go past it.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
@@ -6334,7 +6336,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first.
-  - **Rivals** (planned: Commander and up, from 12:00): their own spot, one Mill and Plate, a stock limit of 10; no Machine Parts yet.
+  - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 10:00, one Mill from 12:00 and Plate, a
+    stock limit of 10; no Machine Parts.
+  - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
+    conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
+    are laid by `newGame`), and says so.
   - **The look** (display only; ART_GUIDE Batches 74 to 76): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
     `drawMshopArm` in `js/render.js`), the Plate Mill its own, with a press that does (`MILL`, `millDraw` in `js/plate.js`; test:
     `tools/plate-mill-art-test.js`), and the three goods have their icons; the deposit has its own pictures in every land and in space (`ensureTiArt`). The rest of the art loads

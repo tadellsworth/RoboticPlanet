@@ -397,7 +397,15 @@ function tiSpots() {
   return out;
 }
 
-function tiStep(dt) {}
+/** The step the two factories open (ADV.at) in a free-play game: every person's colony is told, for nothing else would say so. */
+function tiStep(dt) {
+  if (S.tick !== Math.round(ADV.at / SIM_STEP) || S.mission) return;
+  for (const P of S.players) {
+    if (P.ai || P.out || isWild(P.id)) continue;
+    const L = getE(P.lander);
+    postMsg(P.id, `The ${BDEFS.platemill.name} and the ${BDEFS.machineshop.name} can be built now (Build, Make): Plate for your warbots, Machine Parts for your mines and factories. Both take Titanium.`, L ? L.x : 0, L ? L.y : 0, 'info');
+  }
+}
 
 /* ------------------------------------------------------------------ keeping it, digging it */
 
@@ -497,6 +505,16 @@ function tiReach(i, j) {
     if (S.res[t] === R_TITANIUM && S.amt[t] && S.zone[t] === zone && dist2(x, y, i, j) <= r2) { ts.push(t); n += S.amt[t]; }
   }
   return { ts, n };
+}
+/** Has Ore Mine b (or a site of one, or one to be placed: x, y, stock) any of good g to give, Ore or Titanium: some waiting in it, or a tile of it in reach? */
+function tiGives(b, g) {
+  if ((b.stock[g] || 0) >= 1) return true;
+  const r = BDEFS.mine.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)];
+  for (let y = Math.max(0, b.y - r); y <= Math.min(mapRows() - 1, b.y + r); y++) for (let x = Math.max(0, b.x - r); x <= Math.min(S.W - 1, b.x + r); x++) {
+    const t = y * S.W + x;
+    if (S.res[t] && S.amt[t] && S.zone[t] === zone && RES[S.res[t]] && RES[S.res[t]].good === g && dist2(x, y, b.x, b.y) <= r2) return true;
+  }
+  return false;
 }
 /** A standing Ore Mine or site other than `not` with one of tiles ts in its reach (whose is asked by the caller), or null. */
 function tiOther(ts, not) {

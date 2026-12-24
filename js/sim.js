@@ -646,6 +646,14 @@ function feedGoods(b) {
   if (def.explodes && def.inp && def.inp.crude) gs.push('crude'); // a Refinery passes Crude on from its intake
   return gs;
 }
+/**
+ * Does producer b make good g where it stands? Yes, but for an Ore Mine with Titanium on: it digs two goods and most have only
+ * one of them in reach (tiGives). One with neither left still counts for Ore: it ran dry.
+ */
+function mineHas(b, g) {
+  if (b.type !== 'mine' || !advOn() || typeof tiGives !== 'function' || tiGives(b, g)) return true;
+  return g !== 'titanium' && !tiGives(b, 'titanium');
+}
 /** How much of g building b can feed on right now (a Refinery keeps one Crude for itself). */
 function feedSupply(b, g) { const d = BDEFS[b.type]; return d.tank || d.out[g] ? supplyOf(b, g) : Math.max(0, (b.stock[g] || 0) - 1); }
 
@@ -662,7 +670,7 @@ function feedTargets(b) {
     // Into a Fuel Tank: the Crude a pump beside it pumps, the Fuel a Refinery beside it makes (only what it makes: a
     // Refinery's own Crude stays). Otherwise storage takes no part.
     const goods = BDEFS[c.type].tank ? (tank ? [] : gs.filter((g) => isLiquid(g) && BDEFS[b.type].out && BDEFS[b.type].out[g]))
-      : BDEFS[c.type].store ? [] : gs.filter((g) => usesGood(c, g));
+      : BDEFS[c.type].store ? [] : gs.filter((g) => usesGood(c, g) && mineHas(b, g));
     if (!goods.length) continue;
     out.push({ c, goods });
     if (out.length >= max) break;
@@ -759,9 +767,9 @@ function feedPreview(owner, type, x, y) {
     if (!c || c.dead || c.owner !== owner) continue;
     const cd = BDEFS[c.type];
     if (cd.barrier || (cd.store && !cd.tank) || (cd.tank && def.tank)) continue;
-    const toC = cd.tank ? madeLiquids(def, makes) : makes.filter((g) => typeUses(cd, g));
+    const toC = cd.tank ? madeLiquids(def, makes) : makes.filter((g) => typeUses(cd, g) && mineHas({ type, x, y, stock: {} }, g));
     if (toC.length) out.push({ a: [x, y], b: [i, j], goods: toC });
-    const fromC = def.tank ? madeLiquids(cd, feedGoods(c)) : feedGoods(c).filter((g) => typeUses(def, g));
+    const fromC = def.tank ? madeLiquids(cd, feedGoods(c)) : feedGoods(c).filter((g) => typeUses(def, g) && mineHas(c, g));
     if (fromC.length) out.push({ a: [i, j], b: [x, y], goods: fromC });
   }
   return out;
@@ -10376,6 +10384,8 @@ function reloadArmy(u, b) {
   }
   return reloadAmmo(u, b);
 }
+/** Robot u is sent out of its garrison to fight (an army, a flag, an attack, a landing; not to guard another building, nor in its own's defence): with Titanium on it puts on Plate kept there. Called before it is out. */
+function suitUp(u) { if (u.inside && advOn() && typeof plateGo === 'function') plateGo(u); }
 
 /* ------------------------------------------------------------------ the Skirmisher, the Arc Caster and the Railgunner */
 
@@ -13943,6 +13953,7 @@ function sendToRally(owner, i, j, count, rear, hurry, lead) {
       while (spareFrom(b, rear, posted) > 0 && sent < count) {
         const u = takeArmed(b, posted, lead);
         if (!u) break;
+        suitUp(u);
         u.inside = 0;
         u.task = { type: 'hold', rally: r.id, slot: slot++ };
         u.path = null;
@@ -14078,6 +14089,7 @@ function orderMove(owner, ids, i, j, result, follow = 0) {
   if (S.walker) walkerFlag(r);
   let slot = rallyMembers(r.id).length;
   for (const u of bots) {
+    suitUp(u);
     readyForOrder(u);
     u.task = { type: 'hold', rally: r.id, slot: slot++ };
     if (!follow && usesPosts(owner)) u.march = S.time + MARCH_MAX;
@@ -14127,7 +14139,7 @@ function orderAttack(owner, ids, target, result) {
     return armyOrderRoute(u, target.x, target.y, inReach);
   });
   if (result) result.blocked = armed.length - bots.length;
-  for (const u of bots) { readyForOrder(u); u.task = { type: 'attack', target: target.id }; }
+  for (const u of bots) { suitUp(u); readyForOrder(u); u.task = { type: 'attack', target: target.id }; }
   marchTogether(bots);
   if (bots.length) breachCheck(owner, bots, target.x, target.y, true);
   return bots.length;
@@ -14661,7 +14673,7 @@ function agFree(u) {
 function agJoin(g, r, us) {
   if (!us.length) return;
   let slot = rallyMembers(r.id).length;
-  for (const u of us) { readyForOrder(u); u.post = 0; u.task = { type: 'hold', rally: r.id, slot: slot++ }; }
+  for (const u of us) { suitUp(u); readyForOrder(u); u.post = 0; u.task = { type: 'hold', rally: r.id, slot: slot++ }; }
   marchTogether(us);
   paceSquad(us, Math.floor(r.x), Math.floor(r.y), usesPosts(g.owner));
 }
@@ -19083,6 +19095,7 @@ function sendAttack(owner, target, count, all, hurry, lead) {
       while (spareArmed(b, posted, all) > 0 && sent < count) {
         const u = takeArmed(b, posted, lead);
         if (!u) break;
+        suitUp(u);
         u.inside = 0;
         u.task = { type: 'attack', target: target.id };
         u.path = null;
@@ -25972,14 +25985,14 @@ function modNoBuild(type) {
 
 /**
  * Unlimited resources, a testing option: once a second, player p's Command Base is stocked with
- * UNLIMITED_STOCK of every good (but Titanium and what is made of it, ADV_GOODS), and each of p's
+ * UNLIMITED_STOCK of every good (Titanium too where it is in the game, but not Plate and Machine Parts: those are made), and each of p's
  * buildings gets whatever it is waiting for (a construction site its materials, a factory its inputs, a
  * charger its Fuel, a garrison its Ammo), so nothing waits on hauling. Rivals play as usual.
  */
 const UNLIMITED_STOCK = 500;
 function unlimitedTopUp(p) {
   const L = getE(S.players[p].lander);
-  if (L && !L.dead && L.owner === p) for (const g of BASE_GOODS) if ((L.stock[g] || 0) < UNLIMITED_STOCK) L.stock[g] = UNLIMITED_STOCK;
+  if (L && !L.dead && L.owner === p) for (const g of advOn() ? BASE_GOODS.concat('titanium') : BASE_GOODS) if ((L.stock[g] || 0) < UNLIMITED_STOCK) L.stock[g] = UNLIMITED_STOCK;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== p || b === L) continue;
     for (const [g, n] of needsOf(b)) if (n > 0) b.stock[g] = (b.stock[g] || 0) + Math.ceil(n);
@@ -28589,7 +28602,7 @@ function orderAssault(owner, u, i, j, ids, dry) {
   u.task = { type: 'assault', ph: us.length ? 'gather' : 'run', x: i, y: j, home: home.id, us: us.map((v) => v.id) };
   u.path = null; u.vel = 0;
   agManual(owner, us);
-  for (const v of us) { readyForOrder(v); v.asr = u.id; }
+  for (const v of us) { suitUp(v); readyForOrder(v); v.asr = u.id; }
   const P = S.players[owner];
   P.stats.assaults = (P.stats.assaults || 0) + 1;
   return '';
@@ -29267,6 +29280,7 @@ function orderLanding(owner, f, i, j, count, all) {
       while (spareFrom(b, rear, posted) > 0 && sent < count) {
         const u = takeArmed(b, posted);
         if (!u) break;
+        suitUp(u);
         u.inside = 0; u.path = null;
         u.task = { type: 'board', port: port.id, ferry: f.id };
         sent++;
@@ -30747,6 +30761,7 @@ function orderAirdrop(owner, u, kind, i, j, n) {
         while (spareFrom(b, rear, posted) > 0 && sent < n) {
           const v = takeArmed(b, posted);
           if (!v) break;
+          suitUp(v);
           v.inside = 0; v.path = null;
           v.task = { type: 'board', port: base.id, ferry: u.id };
           sent++;
@@ -38616,7 +38631,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
   const why = squadBlocked(owner, u, i, j);
   if (why) return why;
   const base = craftPad(u), seats = BOTS[u.type].seats, zone = S.zone[tIdx(base.x, base.y)];
-  const board = (v) => { cancelTask(v); exitBuilding(v); v.path = null; v.march = 0; v.task = { type: 'board', port: base.id, ferry: u.id }; };
+  const board = (v) => { suitUp(v); cancelTask(v); exitBuilding(v); v.path = null; v.march = 0; v.task = { type: 'board', port: base.id, ferry: u.id }; };
   let sent = 0, mk = kind || 'squad';
   u.aboard = [];
   if (Array.isArray(ids) && ids.length) {
@@ -38634,6 +38649,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
         while (spareFrom(g, rear, posted) > 0 && sent < n) {
           const v = takeArmed(g, posted);
           if (!v) break;
+          suitUp(v);
           v.inside = 0; v.path = null;
           v.task = { type: 'board', port: base.id, ferry: u.id };
           sent++;

@@ -189,6 +189,7 @@ function partsPlan(P) {
   }
   const first = (a, c) => word.get(a) - word.get(c) || line.get(a)[0] - line.get(c)[0] || line.get(a)[1] - line.get(c)[1] || a.id - c.id;
   const low = (b) => (partsLow(b) ? 0 : 1);
+  if (on.length > PARTS.most) for (const b of on.sort(first).splice(PARTS.most)) partsLeave(b); // (a save from before there were fewer places)
   on.sort((a, c) => low(a) - low(c) || first(a, c));
   cand.sort(first);
   let out = 0;

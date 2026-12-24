@@ -4792,7 +4792,8 @@ function aiUranium(p, me, lander, canBuild) {
  * Plate. Its site comes behind the Foundry for the first AI_TI.behind s, then goods go to it first; it rests with the
  * Ammo Plant while Alloy is spoken for (aiThink). Plate goes on in a Barracks (plate.js), so with AI_TI.plate in store and
  * no Barracks it asks for one by its front (P.barWant, as aiCarriers does); each Barracks keeps AI_TI.keep to spare (a
- * supply order), and robots in its other garrisons go for theirs (aiPlateUp).
+ * supply order), and robots in its other garrisons go for theirs (aiPlateUp); who marches out of its Command Base puts it on
+ * there, as a player's robots do (suitUp, js/sim.js).
  * A Mine that reaches Titanium and no Ore (aiTiMine) is no Ore Mine to anything that counts them, and an Ore Mine is
  * never put where it would reach Titanium if there is anywhere else (AI_TI.off): or it would run short of Ore.
  * No Machine Parts, and it sets out to take no one's Titanium.
@@ -6049,6 +6050,7 @@ function aiGroupRaid(p, t, stage, size, rear, lane, L) {
     while (spareFrom(b, rear, false) > 0 && us.length < size) {
       const u = takeArmed(b, false);
       if (!u) break;
+      suitUp(u);
       u.inside = 0; u.path = null; u.task = null;
       us.push(u);
     }
@@ -6119,6 +6121,7 @@ function aiRaidTorch(p, r, i, j) {
     if (k < 0) continue;
     const u = getE(b.garrison[k]), slot = rallyMembers(r.id).length;
     b.garrison.splice(k, 1);
+    suitUp(u);
     u.inside = 0; u.path = null;
     u.task = { type: 'hold', rally: r.id, slot };
     return;
@@ -7304,7 +7307,7 @@ function aiFollow(p, r) {
   if (go.length < AI_FOLLOW.least) return;
   let slot = rallyMembers(r.id).length;
   for (const [u, b] of go) {
-    if (b) { b.garrison.splice(b.garrison.indexOf(u.id), 1); u.inside = 0; u.path = null; } else readyForOrder(u);
+    if (b) { suitUp(u); b.garrison.splice(b.garrison.indexOf(u.id), 1); u.inside = 0; u.path = null; } else readyForOrder(u);
     u.post = 0; u.task = { type: 'hold', rally: r.id, slot: slot++ };
     (T.late = T.late || []).push(u.id);
   }

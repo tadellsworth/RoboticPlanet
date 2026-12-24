@@ -4391,6 +4391,7 @@ function advCheckSave(o, bad) {
   const st = o.settings, M = o.mission;
   if (st && st.advanced != null && typeof st.advanced !== 'boolean') bad();
   if (M && M.advanced != null && typeof M.advanced !== 'boolean') bad();
+  for (const b of o.buildings || []) if (b && b.stock && typeof b.stock === 'object') for (const g of ADV_GOODS) { const n = b.stock[g]; if (n != null && !(typeof n === 'number' && n >= 0 && n <= 1e6)) bad(); } // (saves from before Titanium have none of the three)
   if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
   if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
   if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);

@@ -130,7 +130,7 @@ function ecWork() {
       continue;
     }
     let s = null;
-    for (const g of madeGoods(b).concat(BDEFS[b.type].farm ? ['fuel'] : [])) if (gd[g]) { s = s || ecState(b); if (!gd[g].makers.includes(b)) gd[g].makers.push(b); }
+    for (const g of madeGoods(b).concat(BDEFS[b.type].farm ? ['fuel'] : [])) if (gd[g] && mineHas(b, g)) { s = s || ecState(b); if (!gd[g].makers.includes(b)) gd[g].makers.push(b); }
     for (const g of goods) if (ecUse(b.type, g)) { s = s || ecState(b); gd[g].users.push(b); if (s.k === 'wait' && s.g === g) gd[g].waitB.push(b); }
     if (s) st.set(b.id, s);
   }
@@ -204,7 +204,7 @@ function ecChain(d, g, seen) {
   const out = [`${goodN(g, 2)} ${D.have < 1 ? 'short' : 'low'}`];
   if (seen.size > 3) return out;
   const types = insMakers(g), mk = D.makers;
-  if (!mk.length) { const t = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0]; return out.concat(t ? [`no ${BDEFS[t].name}`] : []); }
+  if (!mk.length) { const t = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0]; return out.concat(t ? [`no ${insMakerName(t, g)}`] : []); }
   const by = (k) => mk.filter((b) => d.st.get(b.id)?.k === k);
   const pl = (bs, words) => `${bs.length === 1 && mk.length === 1 ? BDEFS[bs[0].type].name : ecPl(bs[0].type, bs.length)} ${words}`;
   const staff = by('staff'), road = by('road'), wait = by('wait'), full = by('full');
@@ -217,7 +217,7 @@ function ecChain(d, g, seen) {
     return out;
   }
   if (full.length) return out.concat([pl(full, 'full: Haulers behind')]);
-  if (by('work').length) return out.concat([`every ${BDEFS[mk[0].type].name} busy: build another`]);
+  if (by('work').length) return out.concat([`every ${insMakerName(mk[0].type, g)} busy: build another`]);
   return out;
 }
 
@@ -661,7 +661,7 @@ function refreshEconomy(now) {
   const pages = Math.max(1, Math.ceil(lines.length / page));
   EC.pg = Math.max(0, Math.min(pages - 1, EC.pg));
   const part = lines.slice(EC.pg * page, EC.pg * page + page);
-  const none = side === 'make' ? `Nothing of yours makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(BDEFS[MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0]].name)}` : ''}.` : `Nothing of yours uses ${G.name} yet.`;
+  const none = side === 'make' ? `Nothing of yours makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(insMakerName(MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0], g))}` : ''}.` : `Nothing of yours uses ${G.name} yet.`;
   set('ec-list', part.length ? part.join('') : `<p class="hint">${none}</p>`);
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);

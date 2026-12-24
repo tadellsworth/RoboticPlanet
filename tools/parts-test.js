@@ -364,6 +364,11 @@ const MOVE = `
   check(r.places === 0 && r.in === 0 && r.workers === 2, 'a computer\'s colony uses none', r);
   const o = field(false);
   const q = run(o, `const ks = [put('kiln', -1, 0), put('kiln', 1, 0)]; bot('worker', 4); bot('hauler', 3); give(12); go(60); const no = [applyOrder(0, 'selfRun', [ks[0].id, false]), applyOrder(0, 'selfRunAll', [false])]; return { no, left: L.stock.mparts, any: S.buildings.some((b) => Object.keys(b).some((k) => /^mp/.test(k))), P: Object.keys(P).filter((k) => /^mp[A-Z]/.test(k)) };`);
+  // A save with more of them than there are places (the number may be lowered one day): the last in line give theirs up.
+  const m = run(field(), `for (let k = 0; k < 15; k++) { const b = put('kiln', k % 2 ? 1 : -1, k >> 1); b.mpOn = S.time; b.mpT = 200; b.stock.mparts = 2; } const n = partsPlaces(0); go(3); return [n, partsPlaces(0), PARTS.most];`);
+  check(m[0] === 15 && m[1] === m[2], 'more places taken than there are (a save from when there were more): the last give theirs up', m);
+  const u = [true, false].map((on) => run(field(on), `unlimitedTopUp(0); return ['ore', 'titanium', 'plate', 'mparts'].map((g) => L.stock[g] || 0);`));
+  check(JSON.stringify(u) === '[[500,500,0,0],[500,0,0,0]]', 'Unlimited resources stock Titanium with it on, never Plate or Machine Parts, and nothing new with it off', u);
   check(q.left === 12 && !q.any && !q.P.length && q.no[0] === false && q.no[1] === false, 'with Titanium off nothing of it happens', q);
 }
 console.log(`${fails ? `${fails} FAILED` : 'All good'} (${Math.round((Date.now() - T0) / 1000)} s)`);

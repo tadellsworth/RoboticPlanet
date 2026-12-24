@@ -1338,7 +1338,7 @@ function syncMenu() {
   syncSizeChoices($('m-size'), dShape, players, m.shapeRnd);
   for (const b of $('m-size').children) { const off = b.disabled; offerBtn(b, !off, off && mapSizeForPlayers(+b.dataset.v, players) !== +b.dataset.v ? 'One or two colonies' : `Not on ${SH.name}`); if (off) b.dataset.info = `${b.textContent}: ${b.dataset.info}`; b.disabled = false; b.title = ''; }
   $('m-size-v').textContent = `${m.shapeRnd ? '~' : ''}${dims.W}×${dims.H}`;
-  $('m-pv-dims').textContent = m.shapeRnd ? 'Random map type' : `${dims.W}×${dims.H} tiles`;
+  $('m-pv-dims').textContent = m.shapeRnd ? 'Random map type' : `${dims.W}×${dims.H} tiles${menuTitan() ? ', Titanium not drawn' : ''}`; // (its spots are laid as the game starts: tiPlace)
   $('m-l-style').textContent = mps ? 'Computer doctrine' : 'Rival doctrine';
   // Each rival (Custom Game with three or four players): a doctrine for each computer player. (In multiplayer the host
   // sets them in the lobby, where it's clear which places the computer takes.)
@@ -4455,6 +4455,10 @@ function startNewGame(again) {
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
+  if (advOn() && !S.mission) { // (pointed at the deposit nearest home: J or a tap goes there)
+    const L = getE(S.players[ME].lander), near = L ? tiSpots().reduce((a, s) => (!a || dist2(s.x, s.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? s : a), null) : null;
+    if (near) postMsg(ME, `Titanium: a rare metal lies in a few rich spots, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Ore Mines dig it. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
+  }
   if (opts.weekly) weeklyBriefing(opts);
   $('br-title').textContent = opts.weekly ? 'The Weekly Planet' : 'Before you start';
   showBriefing(landingLog());
@@ -7163,7 +7167,8 @@ function enterPlaceMode(type, moveFrom) {
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
     const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
-    showBanner(`<span class="err">There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}</span>`, null, 'Close');
+    const shut = BDEFS[type].adv && !moveFrom ? advBlocked(type) : ''; // (not the spots: the hour)
+    showBanner(`<span class="err">${shut || `There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}`}</span>`, null, 'Close');
   }
 }
 
@@ -9920,8 +9925,9 @@ function advButtons(b) { return (typeof plateButtons === 'function' ? plateButto
 function advBind(b) { if (typeof plateBind === 'function') plateBind(b); if (typeof partsBind === 'function') partsBind(b); }
 /** A row in robot u's panel (html): plateBotLine. */
 function advBotLine(u) { return typeof plateBotLine === 'function' ? plateBotLine(u) : ''; }
-/** A few words on army g's card (html): plateArmyLine. */
+/** A few words on army g's card (html): plateArmyLine; a row in its own panel: plateArmyRow. */
 function advArmyLine(g) { return typeof plateArmyLine === 'function' ? plateArmyLine(g) : ''; }
+function advArmyRow(g) { return advOn() && typeof plateArmyRow === 'function' ? plateArmyRow(g) : ''; }
 
 function openBuildingSheet(b) {
   const def = BDEFS[b.type];
@@ -13732,7 +13738,7 @@ function refreshAgSheet() {
   const home = hb ? `${hb === L ? 'the Command Base' : `the ${BDEFS[hb.type].name}`}${L && hb !== L ? ` ${dirText(L, hb)} of the Command Base` : ''}` : g.home.x !== undefined ? `a spot${L ? ` ${dirText(L, { x: g.home.x, y: g.home.y })} of the Command Base` : ''}` : '';
   const dyn = `<div class="kv"><span>Robots</span><span><b>${s.n}</b> of ${g.size}${s.coming ? ` (${s.coming} on the way)` : ''}</span></div>` +
     `<div class="kv"><span>Health</span><span>${s.n ? `${s.hp}% on average` : '—'}</span></div>` +
-    `<div class="kv"><span>Ammo</span><span class="${s.empty ? 'err' : ''}">${s.n ? agAmmoText(s) : '—'}</span></div>` +
+    `<div class="kv"><span>Ammo</span><span class="${s.empty ? 'err' : ''}">${s.n ? agAmmoText(s) : '—'}</span></div>` + advArmyRow(g) +
     `<div class="kv"><span>Home</span><span>${home}</span></div>`;
   const d = $('ag-dyn'); if (d.dataset.html !== dyn) { d.dataset.html = dyn; d.innerHTML = dyn; }
   for (const b of $('ag-orders').children) b.classList.toggle('on', b.dataset.k === g.ord.k);

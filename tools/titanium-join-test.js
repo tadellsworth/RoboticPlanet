@@ -8,9 +8,13 @@
 //  4. A rival's border over the deposit stops the Mine, on Machine Parts too, and says so rather than "dismantle it"; gone, it digs on.
 //  5. A save made in the middle of it all (a drill at work, a Part half used, robots off for Plate, Titanium on the road, a
 //     building moving) loads in a fresh game to the same fingerprint, and both go on the same for four minutes.
+//  6. An Ore Mine digs two goods and has most often one of them in reach: only that is on its conveyors, and only the Mines at a
+//     deposit count where the game says why Titanium is short (js/insight.js, js/economy.js).
+//  7. A person's colony is told the moment the two factories open; nobody is with the switch off, nor a computer.
 // Usage: node tools/titanium-join-test.js
 'use strict';
-const { game, run } = require('./titanium-colony.js');
+const fs = require('fs'), path = require('path');
+const { game, run, vm } = require('./titanium-colony.js');
 const T0 = Date.now();
 let fails = 0;
 const check = (ok, what, x) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${x === undefined ? '' : `  (${typeof x === 'string' ? x : JSON.stringify(x)})`}`); if (!ok) fails++; };
@@ -114,6 +118,39 @@ console.log('5. saved in the middle of it all');
   check(first < 0 && new Set(q).size === q.length, 'loaded in a fresh game it is the same game, and stays so for four minutes', first < 0 ? `${q.length} fingerprints` : `differs from ${first * 10} s on`);
   const back = run(c, 'const a = JSON.parse(SAVE); let bad = 0; for (const v of [-1, "4", 1e12]) { const o2 = JSON.parse(SAVE); o2.buildings.find((b) => b.tiGot !== undefined).tiGot = v; try { deserializeGame(JSON.stringify(o2)); } catch (e) { bad++; } } return bad;');
   check(back === 3, 'a save with nonsense for a factory\'s share is refused', `${back} of 3`);
+}
+
+console.log('6. what a Mine has in reach');
+{
+  const e = game();
+  Object.assign(e, { window: e, document: { getElementById: () => null, createElement: () => ({}) }, setInterval: () => 0, setTimeout: () => 0 });
+  for (const f of ['workforce', 'insight', 'economy']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), e, { filename: f + '.js' });
+  const r = run(e, `tiGame(5, 1); globalThis.UI = { menu: {} }; ME = 0; const L = getE(S.players[0].lander), o = {};
+    const ore = []; for (let t = 0; t < S.W * S.H; t++) if (S.res[t] === R_ORE) ore.push([t % S.W, Math.floor(t / S.W)]);
+    ore.sort((a, b) => dist2(a[0], a[1], L.x, L.y) - dist2(b[0], b[1], L.x, L.y));
+    const by = (type, b) => { for (const [i, j] of FEED_NB) { const t = tIdx(b.x + i, b.y + j); if (inMap(b.x + i, b.y + j) && walkable(t) && !S.bAt[t] && !S.res[t] && !S.road[t]) { const q = addBuilding(0, type, b.x + i, b.y + j, true); computeZones(); return q; } } throw new Error('no room beside it'); };
+    const m1 = addBuilding(0, 'mine', ...ore.map(([x, y]) => [[x, y + 2], [x, y - 2], [x + 2, y], [x - 2, y]].find(([i, j]) => canPlace(0, 'mine', i, j).ok && FEED_NB.every(([a, b]) => walkable(tIdx(i + a, j + b)) && !S.bAt[tIdx(i + a, j + b)]))).find((q) => q), true), mill = by('platemill', m1), goods = (l) => l.map((q) => q.goods.join('+')).join(',');
+    o.none = [goods(feedTargets(m1)), feedersOf(mill).length, goods(feedPreview(0, 'platemill', mill.x, mill.y))];
+    const words = (g, b) => { const c = goodWhy(g, b, 0, new Set([g]), 'it'); return c ? c.text : ''; };
+    o.short = words('titanium', mill); o.chain = ecChain(ecWork(), 'titanium').join(' <- '); o.made0 = ecWork().gd.titanium.makers.length;
+    by('smelter', m1); o.ore = goods(feedTargets(m1)); // (Ore goes on as ever)
+    const sp = tiSpots().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], sx = Math.floor(sp.x), sy = Math.floor(sp.y);
+    for (let j = sy - 7; j <= sy + 7; j++) for (let i = sx - 7; i <= sx + 7; i++) if (inMap(i, j)) S.owner[tIdx(i, j)] = 0;
+    tiPut(0, 'outpost', sx, sy, 5); const m2 = tiPut(0, 'mine', sx, sy, 4), mill2 = by('platemill', m2);
+    o.some = [goods(feedTargets(m2)), feedersOf(mill2).length]; const D = ecWork(); o.made = [D.gd.titanium.makers.map((b) => b.id === m2.id), D.gd.ore.makers.map((b) => b.id === m1.id)];
+    for (let t = 0; t < S.W * S.H; t++) if (S.res[t] === R_ORE && dist2(t % S.W, Math.floor(t / S.W), m1.x, m1.y) < 40) S.amt[t] = 0; m1.stock.ore = 0;
+    o.dry = [goods(feedTargets(m1)), ecWork().gd.ore.makers.length]; return o;`);
+  check(JSON.stringify(r.none) === '["",0,""]', 'an Ore Mine with no Titanium in reach passes none to the Plate Mill beside it, nor says so when you place one', r.none);
+  check(r.ore === 'ore' && r.some[0] === 'titanium' && r.some[1] === 1, 'Ore to a Smelter, and Titanium from a Mine at the deposit, go by conveyor', [r.ore, r.some]);
+  check(/you have no Ore Mine beside Titanium/.test(r.short) && /no Ore Mine beside Titanium/.test(r.chain) && r.made0 === 0, 'short of it with only ordinary Mines, you are told to put one beside Titanium', [r.short, r.chain]);
+  check(JSON.stringify(r.made) === '[[true],[true]]' && r.dry[0] === 'ore' && r.dry[1] === 1, 'each Mine is counted for what it digs; one whose Ore ran out still for Ore', [r.made, r.dry]);
+}
+
+console.log('7. the factories open');
+{
+  const f = game(), go = (set, code) => run(f, `newGame({ seed: 5, size: 1, shape: 0, players: 2, difficulty: 'normal', humans: ${set}, mode: 'versus', murmur: 'off', caves: false, ${code} }); S.players[1].ai = null; ME = 0; S.time = ADV.at - 1; S.tick = Math.round(S.time * 30); S.msgs = []; tiGo(3); const m = S.msgs.filter((q) => /can be built now/.test(q.text)); return [m.length, m[0] ? m[0].text : ''];`);
+  const on = go('[0, 1]', 'advanced: true'), off = go('[0, 1]', '');
+  check(on[0] === 1 && /Plate Mill and the Machine Shop/.test(on[1]) && off[0] === 0, 'said once, at 12:00, and only with the switch on', [on, off]);
 }
 
 console.log(fails ? `${fails} FAILED (${Math.round((Date.now() - T0) / 1000)} s)` : `All passed (${Math.round((Date.now() - T0) / 1000)} s).`);

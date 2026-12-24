@@ -62,6 +62,8 @@ function insMakers(g) {
   }
   return out;
 }
+/** What to build for good g, in words, of a `type` that makes it: an Ore Mine for Titanium has to stand by some ("Ore Mine beside Titanium"). */
+function insMakerName(type, g) { return BDEFS[type].name + (g === 'titanium' ? ' beside Titanium' : ''); }
 /** Could you put up a `type` in this game (it's in the build menu)? */
 function insCanBuild(type) {
   const d = BDEFS[type];
@@ -223,11 +225,11 @@ function siteWhy(site, depth, seen) {
 function goodWhy(g, cons, depth, seen, who) {
   const have = goodTotal(ME, g);
   if (have >= 1 || (cons.inc?.[g] || 0) > 0) { const c = haulWhy(g, cons, have, who); return c && { ...c, have: true }; }
-  const types = insMakers(g), mine = insMine().filter((b) => types.includes(b.type));
+  const types = insMakers(g), mine = insMine().filter((b) => types.includes(b.type) && mineHas(b, g));
   const built = mine.filter((b) => b.built), sites = mine.filter((b) => !b.built);
   const main = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0];
   if (!main) return null;
-  const build = insCanBuild(main) ? main : null, pname = BDEFS[main].name;
+  const build = insCanBuild(main) ? main : null, pname = insMakerName(main, g);
   const full = siteCount(ME) >= MAX_SITES ? `, and you can't start one: all ${MAX_SITES} construction sites are taken` : '';
   if (!built.length) {
     if (sites.length) return siteWhy(sites[0], depth, seen);
