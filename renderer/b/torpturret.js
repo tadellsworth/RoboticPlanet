@@ -13,9 +13,9 @@
 //   ?part=all              both at once (for trying things)
 //   ?part=torpedo          one of its torpedoes alone, straight down, nose to the right, 7 units across
 //   ?set=1&part=head&rots=0,1,..  (look a) all the pieces the game draws a head from, those headings at once: for heading k
-//                          h<k>-0 and h<k>-1 by its lamps in each team's colour (…g: what glows), h<k>-off with them out, both
+//                          h<k>-0 and h<k>-1 by its lamps in each team's colour (…g: what glows), h<k>-off0 and -off1 with them out, both
 //                          tubes empty; n<k>-<tube><step> a torpedo's nose in its tube, step 0 deep in it, 2 loaded
-//   ?set=1&part=base       the same of the emplacement (b-0, b-1, b-off) and of the silt heaped round it (s-…), which lies under it
+//   ?set=1&part=base       the same of the emplacement (b-0, b-1, b-off0, b-off1) and of the silt heaped round it (s-…), which lies under it
 //   ?fire=1                one tube has just fired: it stands empty (tube 0 of a, 1 of b, 1 of c)
 //   ?el=                   the tubes' elevation in degrees (default 9 in the game's view, about 20 in the hero shot)
 //   ?view=hero             a 3/4 perspective shot on a modelled sea floor (2560 x 2248; also writes the depth and camera
@@ -140,9 +140,12 @@ function smart(o) {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,${o.stone ? '0.' : '.7'},sW);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (T ? `{ vec3 nO=normalize(vSN); ${bump} normal=normalize(normalMatrix*nO)${o.side === THREE.DoubleSide ? '*faceDirection' : ''}; }` : ''));
   };
+  m.userData.top = U.uTop.value;
   m.customProgramCacheKey = () => 'tt' + (o.tri ? 1 : o.cyl ? 2 : 0) + (o.stone ? 's' : '') + (o.side ?? 0);
   return m;
 }
+// a side's colour as a worn coat of paint, not as light (deeper, or the lamps bleach it): as the Sub Pen's (b/subpen.js)
+const coat = (hex) => { const c = lin(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); return c.setHSL(h.h > 0.5 && h.h < 0.56 ? 0.518 : h.h, min(h.s, 0.9), h.h > 0.4 && h.h < 0.6 ? 0.41 : 0.46, THREE.SRGBColorSpace); };
 const hexd = (x, z) => max(abs(z), abs(x * 0.8660254 + z * 0.5), abs(x * 0.8660254 - z * 0.5)), exp_ = Math.exp;
 const emit = (hex, k, glow = hex) => { const m = new THREE.MeshStandardMaterial({ color: '#0a0c0d', emissive: hex, emissiveIntensity: k, roughness: 0.4 }); m.envMapIntensity = 0; m.userData.glow = glow; return m; };
 
@@ -211,6 +214,7 @@ export default async function (L) {
   // ---- materials every look shares
   const emitK = HERO ? 1.7 : 1.25, mt = {
     steel: smart({ top: '#667076', metal: 0.6, rough: 0.46, env: 0.22, wear: 0.7, chalk: 0.1, foul: 0.22, rust: 0.3, silt: 0.12, seed: 3 }),
+    side: smart({ top: coat(TEAM), metal: 0.12, rough: 0.52, wear: 0.75, chalk: 0.16, foul: 0.12, rust: 0.24, silt: 0.24, streak: 0.4, chip: 0.5, seed: 71 }),
     gun: smart({ top: '#3e474c', metal: 0.5, rough: 0.5, env: 0.25, chalk: 0.2, foul: 0.18, rust: 0.4, silt: 0.2, seed: 8 }),
     rubber: smart({ top: '#1b2023', metal: 0, rough: 0.62, chalk: 0.12, foul: 0.2, rust: 0, silt: 0.25, chip: 0, seed: 5, wear: 0.15 }),
     black: new THREE.MeshStandardMaterial({ color: '#030405', roughness: 0.95 }),
@@ -305,7 +309,7 @@ export default async function (L) {
     for (let k = 0; k < 6; k++) { const a = W6(k) + PI / 6, n = [cos(a) * sn, sl * sn, sin(a) * sn], u = [-cos(a) * sl * sn, sn, -sin(a) * sl * sn], at = (y, out, t = 0) => [cos(a) * (ap - sl * y + out) - sin(a) * t, y, sin(a) * (ap - sl * y + out) + cos(a) * t];
       box(2.6, 0.32, 0.06, mt.rubber, at(0.5, -0.17), u, T3(a)); box(2.34, 0.15, 0.08, mt.strip, at(0.5, -0.12), u, T3(a), 0.03).castShadow = false; for (const t of [-0.8, 0, 0.8]) box(0.07, 0.34, 0.1, mt.gun, at(0.5, -0.06, t), u, T3(a), 0.015); for (const t of [-0.6, 0.6]) light(...at(0.5, 0.42, t), TEAM, 0.55, 2.4);
       const b = W6(k), Y = (y) => (ap - sl * y) / 0.866 + 0.17, bn = unit([cos(b), sl / 0.866, sin(b)]), bu = unit([-cos(b) * sl / 0.866, 1, -sin(b) * sl / 0.866]), bp = (y, t = 0, o = 0) => [cos(b) * (Y(y) + o) - sin(b) * t, y, sin(b) * (Y(y) + o) + cos(b) * t];
-      box(0.66, 1.0, 0.1, mt.gun, bp(0.5), bu, T3(b)); studs([[-0.24, 0.16], [0.24, 0.16], [-0.24, 0.84], [0.24, 0.84]].map(([t, y]) => [bp(y, t, 0.04), bn]), 0.055, 0.05, mt.steel);
+      box(0.66, 1.0, 0.1, V === 'a' ? mt.side : mt.gun, bp(0.5), bu, T3(b)); box(2.75, 0.07, 0.34, mt.side, at(1.0, -0.33), [0, 1, 0], T3(a), 0.03); studs([[-0.24, 0.16], [0.24, 0.16], [-0.24, 0.84], [0.24, 0.84]].map(([t, y]) => [bp(y, t, 0.04), bn]), 0.055, 0.05, mt.steel);
       { const r = Y(1.2) - 0.52; ringT(0.15, 0.04, mt.steel, [cos(b) * r, 1.28, sin(b) * r], T3(b)); } }
     pivotY = race(1.06, 2.5, { m: smart({ top: '#59666d', ...arm3(0.9), seed: 23, silt: 0.6 }) });
     // on the deck behind the ring: bottles of air, a valve chest, a junction box with a light, a hatch at the front
@@ -337,6 +341,7 @@ export default async function (L) {
         d = smin(d, max(rr - r - 0.07, a * rr - 0.52, abs(x + 1.36) - 0.5), 0.03);
         for (let q = 0; q < 5; q++) d = smax(d, -max(abs(x - 0.95 - q * 0.21) - 0.05, abs(a - 1.0) * r - 0.26, r - 0.1 - rr), 0.02);
         d = smax(d, (xs - X1) * cs, 0.045); return smax(d, -max(rr - rb, 1.2 - x), 0.035); }, pm, [X0 - 0.15, -1.15, z0 - 1.15], [X1 + 0.75, 1.15, z0 + 1.15], H * 0.72); lathe([[2.2, r - 0.02], [2.2, r + 0.08], [2.48, r + 0.08], [2.48, r - 0.02]], mt.band, [0, 0, z0], 'x', 64);
+      for (const [q0, q1, h] of [[-0.56, 0.56, 0.085], [X0 + 0.05, X0 + 0.29, 0.15]]) lathe([[q0, r - 0.02], [q0, r + h], [q1, r + h], [q1, r - 0.02]], mt.side, [0, 0, z0], 'x', 64); // (its side's paint)
       lathe([[1.22, 0], [1.22, rb]].reverse(), mt.black, [0, 0, z0], 'x', 28); if (empty) { lathe([[1.25, rb - 0.012], [X1 - 0.55, rb - 0.012]].reverse(), mt.black, [0, 0, z0], 'x', 36); for (const q of [1.7, 2.3, 2.9, 3.4]) lathe([[q, rb + 0.01], [q, rb - 0.05], [q + 0.1, rb - 0.05], [q + 0.1, rb + 0.01]], mt.gun, [0, 0, z0], 'x', 36); } else torpedo(X1 + 0.62, 0, z0, 0.64, 3.4);
       if (SET) { const g = new THREE.Group(), was = G; G.add(g); G = g; torpedo(X1 + 0.62, 0, z0, 0.64, 3.4); G = was; NOSES[i] = g; }
       mouth(X1 + 0.5, 0, z0);
@@ -550,19 +555,19 @@ export default async function (L) {
       const all = []; root.traverse((o) => { if (o.isMesh) { all.push(o); o.userData.m0 = o.material; o.userData.ro = o.renderOrder; o.userData.is = SILT.includes(o) ? 'silt' : NOSES.indexOf(o.parent) >= 0 ? 'nose' + NOSES.indexOf(o.parent) : 'body'; } });
       const f4 = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), sum = f4(), HEAD = PART === 'head', wipe = (t) => { re.setRenderTarget(t); re.setClearColor(0, 0); re.clear(); };
       const put = (from, to, k) => { bl.uniforms.t.value = from.texture; bl.uniforms.k.value.set(...k); re.setRenderTarget(to); re.autoClear = false; draw(qs, qc); re.autoClear = true; };
-      const colour = (c) => { for (const p of team) p.color.set(c); for (const m of TM) { m.emissive.set(c); m.userData.glow = c; } };
+      const colour = (c) => { mt.side.userData.top.copy(coat(c)); for (const p of team) p.color.set(c); for (const m of TM) { m.emissive.set(c); m.userData.glow = c; } };
       const lamps = (on, own) => { for (const l of RIG_extra) l.visible = on && (own || !l.userData.team); for (const [m, e, k] of save) { m.envMapIntensity = e; if (k !== undefined) m.emissiveIntensity = on ? k : 0; } for (const l of [key, dome, ...rims]) l.visible = false; };
       const W = water(cam), dark = () => { for (const l of RIG_extra) l.visible = false; for (const [m] of save) { m.envMapIntensity = 0; if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0; } key.visible = dome.visible = true; for (const r of rims) r.visible = true; };
-      const LAY = HEAD ? [['h'], ...[0, 1].flatMap((i) => [0, 1, 2].map((q) => ['n', i, q]))] : [['b'], ['s']], AC = LAY.map(() => [f4(), f4(), f4(), f4()]); // (water; by its lamps in team 0's, team 1's colour; with them out)
+      const LAY = HEAD ? [['h'], ...[0, 1].flatMap((i) => [0, 1, 2].map((q) => ['n', i, q]))] : [['b'], ['s']], AC = LAY.map(() => [f4(), f4(), f4(), f4(), f4(), f4()]); // (in each team's paint: 0, 1 by its lamps; 2, 3 with them out; 4, 5 by the water's light)
       const show = ([n, i, q]) => { for (const o of all) { const is = o.userData.is, m0 = o.userData.m0; o.visible = !(HEAD && is !== 'body' && !(n === 'n' && is === 'nose' + i)); o.material = n === 'h' ? m0 : n === 'n' ? (is === 'body' ? hold : m0) : n === 'b' ? (is === 'silt' ? (o === SILT[0] ? siltHold : none) : m0) : is === 'silt' ? m0 : none; o.renderOrder = o.material === hold || o.material === siltHold ? -9 : o.userData.ro; } if (n === 'n') { NOSES[i].position.x = [-0.72, -0.36, 0][q]; NOSES[i].updateMatrixWorld(true); } };
       const snap = (from, k, name) => { wipe(sum); for (const f of from) put(f, sum, [1, 1, 1, 1]); toCanvas(sum); L.extra[name] = re.domElement.toDataURL('image/png'); };
       const glow = (name) => { const T0 = re.toneMapping; re.toneMapping = THREE.NoToneMapping; for (const o of all) { const m = o.material; if (o.visible && m === o.userData.m0) o.material = m.transparent ? none : m.userData.glow ? new THREE.MeshBasicMaterial({ color: m.userData.glow }) : black; } re.setRenderTarget(null); re.setClearColor(0, 1); re.clear(); draw(sc, cam); L.extra[name] = re.domElement.toDataURL('image/png'); re.setClearColor(0, 0); re.toneMapping = T0; };
       for (const rot of (HEAD ? (Q.get('rots') || Q.get('rot') || '0').split(',').map(Number) : [-1])) {
         if (HEAD) { head.rotation.y = -rot * PI * 2 / num('n', 16); head.updateMatrixWorld(true); } const nm = HEAD ? String(rot).padStart(2, '0') : ''; for (const q of AC.flat()) wipe(q);
         re.shadowMap.autoUpdate = false; re.toneMapping = THREE.NoToneMapping;
-        LAY.forEach((l, a) => { show(l); for (const t of l[0] === 'n' ? [0] : [0, 1, 2]) { if (t < 2) colour(['#38d4ff', '#ff5a6e'][t]); lamps(t < 2, l[0] !== 'n'); re.setRenderTarget(rt); draw(sc, cam); put(rt, AC[a][t + 1], [1, 1, 1, 1]); } });
-        dark(); for (let i = 0; i < NS; i++) { W.sample(i); LAY.forEach((l, a) => { show(l); re.shadowMap.autoUpdate = false; re.shadowMap.needsUpdate = a === 0; re.setRenderTarget(rt); draw(sc, cam); put(rt, AC[a][0], [1 / NS, 1 / NS, 1 / NS, 0]); }); }
-        LAY.forEach((l, a) => { const n = l[0] + nm + (l[0] === 'n' ? '-' + l[1] + l[2] : ''); if (l[0] === 'n') return snap([AC[a][0], AC[a][1]], 1, n); for (const t of [0, 1, 2]) snap([AC[a][0], AC[a][t + 1]], 1, n + '-' + ['0', '1', 'off'][t]);
+        LAY.forEach((l, a) => { show(l); for (const t of l[0] === 'n' ? [0] : [0, 1, 2, 3]) { colour(['#38d4ff', '#ff5a6e'][t & 1]); lamps(t < 2, l[0] !== 'n'); re.setRenderTarget(rt); draw(sc, cam); put(rt, AC[a][t], [1, 1, 1, 1]); } });
+        dark(); for (let i = 0; i < NS; i++) { W.sample(i); LAY.forEach((l, a) => { show(l); for (const t of l[0] === 'n' ? [0] : [0, 1]) { mt.side.userData.top.copy(coat(['#38d4ff', '#ff5a6e'][t])); re.shadowMap.autoUpdate = false; re.shadowMap.needsUpdate = a === 0 && t === 0; re.setRenderTarget(rt); draw(sc, cam); put(rt, AC[a][4 + t], [1 / NS, 1 / NS, 1 / NS, 0]); } }); }
+        LAY.forEach((l, a) => { const n = l[0] + nm + (l[0] === 'n' ? '-' + l[1] + l[2] : ''); if (l[0] === 'n') return snap([AC[a][4], AC[a][0]], 1, n); ['0', '1', 'off0', 'off1'].forEach((tag, t) => snap([AC[a][4 + (t & 1)], AC[a][t]], 1, n + '-' + tag));
           if (l[0] !== 's') for (const t of [0, 1]) { colour(['#38d4ff', '#ff5a6e'][t]); show(l); glow(n + '-' + t + 'g'); } });
       }
       show(LAY[0]); lamps(true, true); colour(TEAM);

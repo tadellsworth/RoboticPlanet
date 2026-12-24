@@ -67,9 +67,9 @@ for src, n, box in (('smoker', 'vent', (52, 40, 460, 472)), ('lamp', 'cave-lamp'
     gl = g[..., :3]
     halo = 0.8 * nd.gaussian_filter(gl, (2.2, 2.2, 0)) + 0.9 * nd.gaussian_filter(gl, (9, 9, 0))
     if src == 'lamp':
-        a[..., :3] += halo * 0.5
-        a[..., 3] = np.maximum(a[..., 3], (halo * 0.5).max(-1)).clip(0, 1)
-        yy, xx = np.nonzero(a[..., 3] > 0.02)
+        halo = halo * 0.5 + 0.55 * nd.gaussian_filter(gl, (19, 19, 0))
+        a[..., :3] += halo * (1 - 0.6 * a[..., 3:])                                      # (a haze in the water, less of it over the lamp itself)
+        a[..., 3] = np.maximum(a[..., 3], halo.max(-1)).clip(0, 1)
         c = a.shape[1] // 2
         a = a[60:400, c - 170:c + 170]
         im = a

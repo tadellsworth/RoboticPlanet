@@ -25,6 +25,7 @@ const SEA_BED = {
   dome: [1, 0.66, 0.4], lamp: [1, 0.95, 0.82], sub: [0.92, 0.96, 0.84], street: [1, 0.72, 0.42], crystal: [0.5, 0.55, 1],
   fert: { m: 24, cut: 0.5, wob: 0.75, fade: 0.26, freq: 2.6 }, // the edge of the rich ooze (FERT_EDGE)
   shine: new Map(), flares: [], tex: {}, patches: null, buf: null, tod: null, made: { t: -1, n: 0 }, used: false,
+  bare: new Map(), shade: null, // the walls' pictures without their sun shadows, and the soft shade at their feet (seaBareWall, seaWallShade)
 };
 // How what stands in the open is lit where its own lamps don't reach.
 Object.assign(TOD_TIMES, { sea: { ...TOD_TIMES.night, mul: [0.32, 0.56, 0.62], add: [0.01, 0.03, 0.038] } });
@@ -77,14 +78,32 @@ function seaDeposit(k, i, j, glow) {
   if (on) {
     const of = glow ? g : a, q = Math.floor(hash2(i, j, 6142) * 8) % 8, id = n + (glow ? 'g' : '') + q;
     if (!of) return null;
-    if (!C[id] || C[id].of !== of) C[id] = { ...of, of, mips: null, scale: 1.08 + 0.05 * (q % 4), anchor: [0.5 + 0.05 * Math.cos(q * 2.4), 0.5 + 0.05 * Math.sin(q * 2.4)] };
+    if (!C[id] || C[id].of !== of) C[id] = { ...of, of, n, mips: null, scale: 1.08 + 0.05 * (q % 4), anchor: [0.5 + 0.05 * Math.cos(q * 2.4), 0.5 + 0.05 * Math.sin(q * 2.4)] };
     return C[id];
   }
-  if (glow || !g) return glow ? g || null : a;
-  if (C[k] && C[k].of === g) return C[k];
+  return glow || !g ? (glow ? g || null : a) : seaDepositWhole(n);
+}
+/** Deposit picture `n` with both its parts in one: as it looks where there's light, or as a sign. */
+function seaDepositWhole(n) {
+  const C = SEA_BED.whole || (SEA_BED.whole = {}), a = ART[n + '-seafloor'], g = ART[n + '-glow-seafloor'];
+  if (C[n] && C[n].of === g) return C[n];
   const s = g.img.width, c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = c.height = s; x.drawImage(a.img, 0, 0, s, s); x.globalCompositeOperation = 'lighter'; x.drawImage(g.img, 0, 0, s, s);
-  return (C[k] = { ...a, img: c, mips: null, of: g });
+  return (C[n] = { ...a, img: c, mips: null, of: g });
+}
+/** The deposit on tile (i, j) as it lies on a dome's floor about (cx, cy), `s` px to a tile, in the light of `name` (TOD_TIMES), with its shade on the plates. False: its pictures aren't in. */
+function seaDepositDry(ctx, type, i, j, cx, cy, s, name) {
+  const at = seaDeposit(RES[type].key, i, j, false);
+  if (!at || !at.n || !ART[at.n + '-glow-seafloor']) return false;
+  const w = s * at.scale, x = cx - at.anchor[0] * w, y = cy - at.anchor[1] * w;
+  ctx.drawImage(seaSit(), x, y + w * 0.24, w, w * 0.62);
+  ctx.drawImage(artMip(todGraded(seaDepositWhole(at.n), name), w * (R.drawScale || 1)), x, y, w, w);
+  if (name === 'drowned') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.35; ctx.drawImage(artMip(ART[at.n + '-glow-seafloor'], w * (R.drawScale || 1)), x, y, w, w); ctx.restore(); } // (some of its own light again, as out on the sea bed)
+  return true;
+}
+/** The soft shade under what lies on a dome's floor. */
+function seaSit() {
+  return seaTex('sit', 64, 64, (g, n) => { const q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); q.addColorStop(0, 'rgba(24,16,10,0.62)'); q.addColorStop(0.55, 'rgba(24,16,10,0.36)'); q.addColorStop(1, 'rgba(24,16,10,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); });
 }
 
 /* Oil seeps. The puddle is made as on land (js/seep.js), but in this light its black was a hole in the ground, like a
@@ -97,7 +116,7 @@ function seaMat() {
     const im = g.createImageData(n, n), d = im.data, W = (x, y, f, q) => { let a = 0, m = 0.5; for (let k = 0; k < 4; k++) { a += m * seaLoop(x * f, y * f, f, q + k); f *= 2; m *= 0.5; } return a / 0.94; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = i / n, y = j / n, a = W(x, y, 11, 1), b = W(x, y, 26, 11), c = W(x, y, 6, 21), o = (j * n + i) * 4, th = 1 - Math.min(1, Math.abs(a - 0.5) * 7), v = 0.55 + 0.75 * b;
-      const pale = clamp((c - 0.42) * 5, 0, 1), C = [lerp(206, 236, pale), lerp(116, 216, pale), lerp(48, 172, pale)];
+      const pale = clamp((c - 0.42) * 5, 0, 1), C = [lerp(150, 158, pale), lerp(80, 114, pale), lerp(34, 70, pale)];
       for (let k = 0; k < 3; k++) d[o + k] = clamp(C[k] * v, 0, 255);
       d[o + 3] = 255 * clamp(0.12 + 0.6 * th + (b - 0.5) * 2.4 + (c - 0.5) * 1.6, 0, 1);
     }
@@ -122,17 +141,28 @@ function seaFilm() {
     g.putImageData(im, 0, 0);
   });
 }
-/** Seep sp in the ground, in map pixels: the mats, the stain, the black pool (drawSeepPuddle calls this down here). `crust`: only the mats. */
-function seaSeepPuddle(ctx, sp, crust) {
-  const L = seepLook(), F = sp.F, P = SEA_BED.matP || (SEA_BED.matP = ctx.createPattern(seaMat(), 'repeat'));
-  P.setTransform(new DOMMatrix().scale(TP / 64));
-  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = ctx.fillStyle = P;
-  for (const [w, a] of [[0.66, 0.2], [0.44, 0.3], [0.24, 0.5]]) { ctx.globalAlpha = a; ctx.lineWidth = w * TP; ctx.stroke(sp.full); }
-  ctx.globalAlpha = 0.6; ctx.fill(sp.full); // (where the crude has gone, they have the bed)
-  ctx.globalAlpha = 1;
-  if (F > 0 && !crust) {
-    ctx.strokeStyle = 'rgba(16,12,8,0.3)'; for (const w of [0.2, 0.12, 0.06]) { ctx.lineWidth = w * TP; ctx.stroke(sp.wet); }
+/** The tiles a seep's pool keeps off (a road, a building or a deposit beside it, a field: planted or not), as [x, y] in its box: its outline is made again when they change (seepGeometry). */
+function seaSeepShut(sp) {
+  const out = [];
+  for (let j = 0; j < sp.H; j++) for (let i = 0; i < sp.W; i++) {
+    const a = i + sp.ox, b = j + sp.oy;
+    if (inMap(a, b) && (!seepCanCover(sp, tIdx(a, b)) || (S.fert && S.fert[tIdx(a, b)] && !sp.set.has(tIdx(a, b))))) out.push([i, j]);
+  }
+  return out;
+}
+/** The pool's field `a` at (x, y) (seepField), brought down to nothing toward those tiles, so that its edge bends round them as it does everywhere else. */
+function seaSeepHold(shut, a, x, y, nl) {
+  let d = 9; // (each a stone's shape, not a square's: its corners well rounded)
+  for (const [i, j] of shut) d = Math.min(d, Math.hypot(Math.max(i + 0.3 - x, 0, x - i - 0.7), Math.max(j + 0.3 - y, 0, y - j - 0.7)) - 0.3);
+  return d > 0.6 ? a : seepSmin(a, seepSstep(-0.03, 0.17, d) + 0.16 * nl, 0.4);
+}
+/** Seep sp in the ground, in map pixels: the mats, the stain, the black pool (drawSeepPuddle calls this down here). */
+function seaSeepPuddle(ctx, sp) {
+  const L = seepLook(), F = sp.F;
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(seaSeepBed(sp), (sp.ox - SEEP_PAD) * TP, (sp.oy - SEEP_PAD) * TP, (sp.W + 2 * SEEP_PAD) * TP, (sp.H + 2 * SEEP_PAD) * TP);
+  if (F > 0) {
+    ctx.strokeStyle = 'rgba(16,12,8,0.13)'; for (let w = 0.27; w > 0.02; w -= 0.04) { ctx.lineWidth = w * TP; ctx.stroke(sp.wet); }
     ctx.fillStyle = `rgb(${L.body.join(',')})`; ctx.fill(sp.wet);
   }
   ctx.restore();
@@ -144,19 +174,32 @@ function seaSeepGlow(ctx, sp) {
   ctx.restore();
 }
 const SEEP_PAD = 0.6; // (how far round a seep's own box, in tiles, that picture reaches: the mats fade out past it)
+/** A soft shape of seep sp in a picture of its box (64 px a tile): `path`, `w` tiles wider, blurred, at strength `a`; laid on as `how` says. (The shape itself is drawn far off to the left, only its blurred shadow falls in the picture.) */
+function seaSeepSoft(sp, x, path, w, blur, a, how = 'source-over', rgb = '0,0,0') {
+  const k = 64 / TP, far = 4096;
+  x.save(); x.setTransform(k, 0, 0, k, (SEEP_PAD - sp.ox) * 64 - far, (SEEP_PAD - sp.oy) * 64); x.lineJoin = x.lineCap = 'round'; x.globalCompositeOperation = how;
+  x.shadowColor = `rgba(${rgb},${a})`; x.shadowBlur = blur; x.shadowOffsetX = far; x.fillStyle = x.strokeStyle = '#000';
+  if (w >= 0) x.fill(path); if (w) { x.lineWidth = Math.abs(w) * TP; x.stroke(path); }
+  x.restore();
+}
+/** What lies under and round seep sp's pools: the bed dark with crude as far as they ever reached, and the mats on it, thinning out. 64 px a tile, made again when that changes. */
+function seaSeepBed(sp) {
+  if (sp.bed && sp.bed.of === sp.full) return sp.bed.c;
+  const c = sp.bed ? sp.bed.c : document.createElement('canvas'), g = c.getContext('2d');
+  c.width = Math.ceil((sp.W + 2 * SEEP_PAD) * 64); c.height = Math.ceil((sp.H + 2 * SEEP_PAD) * 64);
+  seaSeepSoft(sp, g, sp.full, 0.34, 28, 0.6); seaSeepSoft(sp, g, sp.full, 0.06, 10, 0.3); seaSeepSoft(sp, g, sp.full, 0, 16, 0.6, 'destination-out'); // (fewer where the crude itself lay)
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = g.createPattern(seaMat(), 'repeat'); g.fillRect(0, 0, c.width, c.height);
+  seaSeepSoft(sp, g, sp.full, 0.08, 22, 0.55, 'destination-over', '12,11,9');
+  sp.bed = { of: sp.full, c };
+  return c;
+}
 /** The mats in their own colours, to be added over seep sp close up, and the soft light along its pools' edges: 64 px a tile, made again when the pools change. */
 function seaSeepOver(sp) {
   if (sp.over && sp.over.of === sp.wet) return sp.over.c;
   const [c, m] = sp.over ? sp.over.cs : [0, 0].map(() => document.createElement('canvas')), g = c.getContext('2d'), q = m.getContext('2d'), k = 64 / TP, far = 4096, bx = (SEEP_PAD - sp.ox) * 64, by = (SEEP_PAD - sp.oy) * 64;
   c.width = m.width = Math.ceil((sp.W + 2 * SEEP_PAD) * 64); c.height = m.height = Math.ceil((sp.H + 2 * SEEP_PAD) * 64);
-  // (soft shapes: the shape itself is drawn far off to the left, only its blurred shadow falls in the picture)
-  const soft = (x, path, w, blur, a, cut) => {
-    x.save(); x.setTransform(k, 0, 0, k, bx - far, by); x.lineJoin = x.lineCap = 'round'; x.globalCompositeOperation = cut ? 'destination-out' : 'source-over';
-    x.shadowColor = `rgba(0,0,0,${a})`; x.shadowBlur = blur; x.shadowOffsetX = far; x.fillStyle = x.strokeStyle = '#000';
-    if (w >= 0) x.fill(path); if (w) { x.lineWidth = Math.abs(w) * TP; x.stroke(path); }
-    x.restore();
-  };
-  soft(g, sp.full, 0.24, 30, 0.75); soft(g, sp.full, 0.04, 9, 0.5);
+  const soft = (x, path, w, blur, a, cut) => seaSeepSoft(sp, x, path, w, blur, a, cut ? 'destination-out' : 'source-over');
+  soft(g, sp.full, 0.28, 30, 0.5); soft(g, sp.full, 0.04, 9, 0.3); soft(g, sp.full, 0, 16, 0.6, true);
   if (sp.F > 0) { soft(g, sp.wet, 0.05, 7, 1, true); soft(g, sp.wet, 0, 0, 1, true); } // (none on the pool, nor right at its edge: it is wet there)
   g.globalCompositeOperation = 'source-in';
   const P = g.createPattern(seaMat(), 'repeat'); g.fillStyle = P; g.fillRect(0, 0, c.width, c.height);
@@ -164,7 +207,7 @@ function seaSeepOver(sp) {
     soft(q, sp.wet, 0, 0, 1); 
     q.globalCompositeOperation = 'destination-out'; q.shadowColor = '#000'; q.shadowBlur = 5; q.shadowOffsetX = far - 1.6; q.shadowOffsetY = -4.2;
     q.setTransform(k, 0, 0, k, bx - far, by); q.fill(sp.wet); q.setTransform(1, 0, 0, 1, 0, 0); q.shadowColor = 'transparent';
-    q.globalCompositeOperation = 'source-in'; const w = q.createLinearGradient(0, 0, m.width, m.height); w.addColorStop(0, 'rgba(255,176,96,0.1)'); w.addColorStop(0.5, 'rgba(255,190,120,0.55)'); w.addColorStop(1, 'rgba(200,190,150,0.3)');
+    q.globalCompositeOperation = 'source-in'; const w = q.createLinearGradient(0, 0, m.width, m.height); w.addColorStop(0, 'rgba(255,176,96,0.08)'); w.addColorStop(0.5, 'rgba(236,160,92,0.3)'); w.addColorStop(1, 'rgba(190,170,130,0.18)');
     q.fillStyle = w; q.fillRect(0, 0, m.width, m.height);
     g.globalCompositeOperation = 'source-over'; g.drawImage(m, 0, 0);
   }
@@ -316,7 +359,7 @@ function seaVariant(art) {
   const night = todVariant(art, 'night');
   if (!night.relit) return todGraded(art, 'sea');
   if (M.t !== R.time) { M.t = R.time; M.n = 0; }
-  if (M.n++ > 5) return night; // (a few a frame: the night picture as it is till its turn comes)
+  if (M.n++ > 5 && !art.bare) return night; // (a few a frame: the night picture as it is till its turn comes)
   const img = art.img, w = img.width, h = img.height, T = TOD_TIMES.sea, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = w; c.height = h;
   g.drawImage(img, 0, 0);
@@ -329,12 +372,60 @@ function seaVariant(art) {
   return (cache.sea = { img: c, scale: art.scale, anchor: art.anchor, shadow: art.shadow, key: art.key, relit: true });
 }
 
+/** A Wall's or Gate's picture without the hard shadow the sun throws from it, painted into the picture half see-through: there's no sun down here (seaWallShade is what it stands in instead). Made once a picture. */
+function seaBareWall(art) {
+  if (!art || !art.img || !art.img.width) return art;
+  let e = SEA_BED.bare.get(art);
+  if (e) return e;
+  const w = art.img.width, h = art.img.height, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  c.width = w; c.height = h; g.drawImage(art.img, 0, 0);
+  try {
+    const d = g.getImageData(0, 0, w, h), p = d.data;
+    for (let k = 3; k < p.length; k += 4) if (p[k] < 255) p[k] = Math.max(0, (p[k] - 132) * 255 / 123);
+    g.putImageData(d, 0, 0);
+    e = { img: c, scale: art.scale, anchor: art.anchor, shadow: art.shadow, key: art.key, bare: true };
+  } catch (err) { e = art; } // (opened from a file, a page may not read its pictures: as they are)
+  SEA_BED.bare.set(art, e);
+  return e;
+}
+/** On the ground, under everything (drawSubFloor): the soft shade the Walls and Gates stand in. One small picture of them all, so it runs on without a seam from tile to tile; made again as one is built or lost, or a Gate turns. */
+function seaWallShade(ctx, ox, oy, z) {
+  const L = [];
+  let sig = 0;
+  for (const b of S.buildings) if (BDEFS[b.type].barrier && b.built && !b.dead) { const v = b.type === 'gate' && gateLane(b) === 'v' ? 1 : 0; L.push(b); sig = (Math.imul(sig, 31) + b.id * 2 + v) | 0; }
+  if (!L.length) return;
+  let c = SEA_BED.shade;
+  if (!c || c.of !== S || c.sig !== sig) {
+    const q = 20, x0 = Math.min(...L.map((b) => b.x)) - 1, y0 = Math.min(...L.map((b) => b.y)) - 1, w = Math.max(...L.map((b) => b.x)) + 2 - x0, h = Math.max(...L.map((b) => b.y)) + 2 - y0;
+    let [g, o] = [0, 1].map(() => { const k = document.createElement('canvas'); k.width = w * q; k.height = h * q; return k.getContext('2d'); });
+    g.fillStyle = 'rgb(2,8,11)'; g.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+    for (const b of L) { // (their feet: a run across the screen, a run down it, the post between)
+      const X = b.x + 0.5, Y = b.y + 0.5, across = (a, e) => g.fillRect(X + a, Y - 0.1, e - a, 0.31), down = (a, e) => g.fillRect(X - 0.22, Y + a, 0.46, e - a);
+      if (b.type === 'gate') { if (gateLane(b) === 'v') across(-0.52, 0.54); else down(-0.5, 0.52); continue; }
+      const to = (i, j) => { const n = barrierAt(b.x + i, b.y + j, b.owner); return !!n && (n.type !== 'gate' || (gateLane(n) === 'v') === (j === 0)); }, N = to(0, -1), E = to(1, 0), D = to(0, 1), W = to(-1, 0);
+      if (W || E) across(W ? -0.5 : -0.2, E ? 0.5 : 0.22);
+      if (N || D) down(N ? -0.5 : -0.16, D ? 0.5 : 0.22);
+      if (!(W && E) || N || D) g.fillRect(X - 0.23, Y - 0.16, 0.48, 0.38);
+    }
+    for (const [i, j] of [[1, 0], [0, 1]]) { // (blurred across, then down)
+      o.globalCompositeOperation = 'lighter';
+      for (let k = -4; k <= 4; k++) { o.globalAlpha = [70, 56, 28, 8, 1][Math.abs(k)] / 256; o.drawImage(g.canvas, i * k * 1.4, j * k * 1.4); }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w * q, h * q); [g, o] = [o, g];
+    }
+    c = SEA_BED.shade = Object.assign(g.canvas, { of: S, sig, at: [x0, y0, w, h] });
+  }
+  const [x, y, w, h] = c.at, a = ctx.globalAlpha;
+  ctx.globalAlpha = a * 0.62; ctx.drawImage(c, ox + (x + 0.05) * z, oy + (y + 0.07) * z, w * z, h * z); ctx.globalAlpha = a;
+}
+
 /** Another map is being drawn: let go of all the sea keeps: the sprites' pictures in its light, its own pictures and what's made from them, the last game's shapes, robots and fish. Each is made or loaded again as it's wanted. */
 function seaBedDrop() {
   if (!SEA_BED.used) return;
   if (SEA_BED.buf) SEA_BED.buf.width = SEA_BED.buf.height = 0;
-  Object.assign(SEA_BED, { used: false, patches: null, buf: null, tex: {}, flares: [], matP: null, crag: null, whole: null, scar: null });
-  SEA_BED.shine.clear();
+  Object.assign(SEA_BED, { used: false, patches: null, buf: null, tex: {}, flares: [], crag: null, whole: null, scar: null, shade: null });
+  for (const [art, e] of SEA_BED.bare) if (e !== art) { for (const v of [e.todv, e.graded]) for (const n in v || {}) todFree(v[n]); todFree(e); } // (seaBareWall's)
+  if (R.artSeen) R.artSeen = R.artSeen.filter((a) => !a.bare);
+  SEA_BED.shine.clear(); SEA_BED.bare.clear();
   for (const k of Object.getOwnPropertyNames(ART)) {
     const a = Object.getOwnPropertyDescriptor(ART, k).value;
     if (!a) continue;
@@ -347,7 +438,7 @@ function seaBedDrop() {
   clearTimeout(KELP.bye); KELP.pics.clear(); KELP.of = KELP.tmp = null;
   _suitArt.clear(); SUIT.toolArt = SUIT.burst = null; for (const k in SUIT_KINDS) SUIT_KINDS[k].shade = null;
   SUB_LOOK.tex = HIDE_LOOK.spot = null;
-  for (const k of ['suits', 'hideClumps', 'hideStir', 'seaFloors', 'seaThin', 'seaHB', 'squid']) R[k] = null;
+  for (const k of ['suits', 'hideClumps', 'hideStir', 'seaFloors', 'seaThin', 'seaHB', 'seaLB', 'squid']) R[k] = null;
   _seaArt.img.clear(); if (_seaArt.state === 'in') _seaArt.state = ''; // (on the next ocean map they're sent for as on the first: ensureSeaArt)
 }
 

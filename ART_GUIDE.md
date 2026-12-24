@@ -1706,7 +1706,7 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
-| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. Its header has the WebP line (quality 70, each under about 170 KB). The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn (last: Dec 23 2026). |
+| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`, `seafloor`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. Its header has the WebP line (quality 70, each under about 170 KB). The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn (last: Dec 23 2026). |
 | `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile. |
 | `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped round the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
 
@@ -4291,7 +4291,7 @@ branching root-vein across each tile (`#a066ee`) lit by a pulse running out from
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
 
-### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
 submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
@@ -4311,7 +4311,7 @@ Two neighboring pictures of the squid are blended, so it moves smoothly at any s
 squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
 `renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
 
-### The Grey Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **C, Lantern Kelp** (model `renderer/b/kelp.js`, `v=c`): tall ribbons of olive and
 gold-green leaves with glowing yellow lanterns. On this map only it takes the place of Lantern Cane as Fiber's Stalks. The hiding
@@ -4333,7 +4333,7 @@ in front of a robot once more over it, thinly.
 The hiding kelp stands two clumps a tile, one behind the robots there and one before them (`js/ocean-hide-ui.js`). In all about 363 KB.
 To make them again: `renderer/tools/render_kelp.sh ../art/sea` (about five minutes), which ends with `renderer/tools/install_kelp.py`.
 
-### The Grey Sound: fish and sharks (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: fish and sharks (installed, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: fish mostly **A, Silver and Blue**, with some **B, Lantern Dark** (model
 `renderer/b/sea_fish.js`, `v=a` and `v=b`), and the shark **B, Lantern Hunter** (model `renderer/b/sea_shark.js`, `v=b`), with its line of green
@@ -4354,7 +4354,7 @@ the pictures). They are lit once, in the deep's own light, never by the time of 
 `renderer/tools/render_life.sh ../art/sea` (about forty minutes: the shark takes over a minute a picture), which ends with
 `renderer/tools/install_life.py`.
 
-### The Grey Sound: the Airlock (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the Airlock (installed, Dec 24 2026)
 
 The small building in the middle of a built Pressure Dome, in the dome's own style (model `renderer/b/airlock.js`): a ring with eight
 buttresses and its team's strips, a round dogged hatch with its handwheel, the pump house, two air bottles and a lamp.
@@ -4367,7 +4367,7 @@ Places in `sea-art.js` are in tiles from the middle of its tile. `drawAirlock` (
 (green, amber, out) is drawn in code over the glass (`airlockLamp`), so that it shows at any zoom. About 60 KB. To make it again:
 `renderer/tools/render_airlock.sh ../art/sea` (half a minute).
 
-### The Grey Sound: the Barge and the Sledge (art in, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the Barge and the Sledge (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Cargo Sub **B, Barge** (model `renderer/b/cargosub.js`) and the Troop Sub
 **C, Sledge** (model `renderer/b/troopsub.js`; each model still holds the two looks not picked). Both point right, and are drawn
@@ -4401,17 +4401,18 @@ darkened, torn `-still` picture, made in code (`sunkPicture`), and lies on the f
 (`drawPenFloor`) go into the sea bed's one light like every other lamp there (`seaShine`, `js/ocean-bed-ui.js`), so they show the ground
 instead of lying over it; over a trench there is nothing for them to fall on.
 
-### The Grey Sound: the Slipway and the Twin Tube (art in, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the Slipway and the Twin Tube (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Sub Pen **A, Slipway** (model `renderer/b/subpen.js`) and the Torpedo
 Turret **A, Twin Tube** (model `renderer/b/torpturret.js`; each model still holds the two looks not picked). Both are seen from the
 buildings' camera, 57 degrees down, and drawn by `js/ocean-pen-ui.js`. `@0` and `@1` are the two teams (`#38d4ff`, `#ff5a6e`),
-`-off` the same with every lamp out, for both.
+`-off` the same with every lamp out, for both teams (but for `pen-under-off@…`, `torp-base-off@…` and
+`torp-head-off@…`, whose paint is their team's).
 
 | File (`art/sea/`) | Size | What |
 |---|---|---|
 | `pen-silt…` | 2.6 tiles across at 295 px | The sea bed heaped round the pen and its shadow, on the ground under everything else, in the teal of the map's own bed. |
-| `pen-under…` | 2.5 tiles across at 375 px | All of the pen that lies under the submarines in its berths. |
+| `pen-under…` | 2.5 tiles across at 375 px | All of the pen that lies under the submarines in its berths, with its team's paint. |
 | `pen-over…` | 1.3 tiles across | What stands over them: the control bell and the two service arms. |
 | `pen-hull…` | a sheet of 4, one under the other | The hull it is building, in the top berth: ribs; stringers, bulkheads and keel; tail and half the plates; plated. |
 | `pen-flash` | | What the welder's arc lights up round it, to be added. |
@@ -4427,6 +4428,11 @@ game's own bars and signs. A submarine lies on the middle line of its berth, .42
 once more, fading as it climbs, so nothing jumps. The hull shows the yard's work (`penHull`): each step is uncovered from
 stern to bow over the one before, and the welder flickers, in bursts, only while parts go in.
 
+**Whose pen it is** shows from far off by its paint, a worn coat of the team's colour: the deck at its head, a band along each
+outer deck, the copings along its berths and the caps of its buttresses (`M.side` in the model, on with `?set=1`; `?paint=0`
+leaves it off, as on the design page). It stays when the lamps go out. Everything else keeps its own steel, concrete and gold.
+The Torpedo Turret wears the same coat: a wide collar and a band on each tube, the plates at its base's corners, a kerb round its deck.
+
 **The Torpedo Turret:** its model tips its tubes up 9 degrees and the camera looks at a slant, so `torpHead` turns it a little
 further than its aim and the tubes, the lamp's beam and the torpedo's way are one line on the map. The heading nearest is turned
 the rest of the way, and where the next one takes over the two are dissolved for a seventh of a second. Its tubes fire in turn (`torpMouth` is
@@ -4436,11 +4442,12 @@ swings slowly from side to side.
 **States, for both:** switched off, no lamps (they fade, `penPic`); under half its strength, lamps that falter and air bubbling
 out of it; a turret without Ammo, dark, its lamp blinking amber; a pen without Fuel whose submarines are home, amber entry
 lamps. Building sites, the one you are placing and one that falls use the same pictures, lit. The light on the ground round them
-is paler than other buildings' (`penPool`). The shapes drawn in code (`seaDrawBuilding`) show only until the pictures are in.
+is paler than other buildings' (`penPool`). Until the pictures are in there is a soft shade where they go (`seaSoon`);
+the shapes drawn in code (`seaDrawBuilding`) are for a picture that can't be had (`seaPicLost`).
 To make them again: `renderer/tools/render_pen.sh ../art/sea` (about ten minutes) and `renderer/tools/render_torpturret.sh ../art/sea`
-(about seven).
+(about eight).
 
-### The Grey Sound: the Pressure Dome (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the Pressure Dome (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
 Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
@@ -4454,10 +4461,10 @@ Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
 
 What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a flooded factory is drawn dark and blue
 (`TOD_TIMES.drowned`), both in `seaLight`. The breaking (falling shards, then a wall of foam closing in) is drawn in code
-(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`); in the one-file build `dist/sea-art.js`. To make them again:
+(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`); in the one-file build `dist/sea-art.js`. To make them again:
 `renderer/tools/render_pdome.sh` (about three minutes).
 
-### The Grey Sound: the sea bed and its light (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the sea bed and its light (installed, Dec 24 2026)
 
 The map's own ground, plants and deposits, in the look of the sea floor under the owner's picks on the design page (the dome
 **A, Geodesic**, the robots **B, Dry Suit**, the submarine **B, Pike**; their sea bed is `renderer/post/ocean/sea.py`). A biome
@@ -4489,6 +4496,7 @@ beams' haze and the silt robots raise (`suitHaze`). **Nothing else lays light on
 twice and a big fight never washes out: something drawn that shines on it calls `seaShine` (kept till it's drawn again: a
 Pike's lamp) or `seaFlare` (one frame: a shot, a blast, a fire, the kelp's lanterns), and what stands there keeps its own colors. Buildings and robots in the open show their night picture where their own
 lamps shine and the sea's teal elsewhere (`seaVariant`, `TOD_TIMES.sea`); under glass and in a flooded dome `seaLight` decides.
+The walls' and gates' own pictures have a hard sun shadow painted in, which this map takes off (`seaBareWall`); they stand in one soft shade instead (`seaWallShade`).
 Pale specks sink through the water (`drawSeaSnow`; not on Saver, nor with reduced motion). On Saver the ground has one flat
 teal and no lamps. War's scars are the usual ones in grey. For other art on this map: paint it in plain grey daylight,
 keep glows cool, and add its lamps to `seaBedLamps`.
@@ -4496,7 +4504,7 @@ keep glows cool, and add its lamps to `seaBedLamps`.
 To make them again: `renderer/tools/render_seabed.sh` (about four minutes; the textures need SciPy), then
 `python3 renderer/tools/install_seabed.py`.
 
-### The Grey Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026; the map is still hidden)
+### The Grey Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026)
 
 | File (`art/sea/`) | Size | What |
 |---|---|---|
@@ -4506,7 +4514,8 @@ To make them again: `renderer/tools/render_seabed.sh` (about four minutes; the t
 | `cave-floor` | 512 px over 4 × 4 tiles, seamless | A cave's dry floor: worn tan flagstone. |
 | `bridge-5`, `bridge-3` | 576 and 384 × 768 px (8 tiles long, joins up top to bottom), alpha | The natural bridges, five and three tiles wide, half a tile more on each side for their broken flanks. |
 | `vent`, `vent-glow` | 272 × 288; 136 × 144 px, alpha | A hot vent's black chimneys, 2.25 tiles wide, and the light of their cracks alone, which beats. |
-| `cave-lamp`, `cave-drip-1`…`3` | 128 px; 160 × 112 px, alpha | The work lamp of the caves and bridges; stalagmites. |
+| `cave-lamp` | 160 × 160 px, alpha | The work lamp of the caves and the bridges' corners, 0.85 tile wide (`SEA_DEEP.lamp`): one caged jar of warm light on an orange post, on a square steel weight. One light, never a pair: two side by side looked like a moth's wings. |
+| `cave-drip-1`…`3` | 160 × 112 px, alpha | Stalagmites. |
 
 The rock, floor and bridges are in plain light: the sea's light, or a cave's, is laid over them in the game. The vent and the
 lamp are in the deep's own light and are never lit again.
@@ -4528,7 +4537,7 @@ in the dry caves all is as on land (`seaDryAt`). A new effect that burns or smok
 
 To make the art again: `sh renderer/tools/render_deep.sh` (about three minutes; needs SciPy). It also installs it.
 
-### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026; the map is still hidden)
+### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,
 `renderer/b/drykit.js` (pleated rubber skirts, bellows round every joint, orange sealing bands, strapped-on air bottles, clip-on lamps,

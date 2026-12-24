@@ -252,33 +252,46 @@ async function smoker() {
   shadowPlane(0.55);
 }
 
-// ===================================================================== a work lamp on three legs (1 tile = 10 units: the picture is one tile)
+// ===================================================================== a work lamp: one caged light on a post, on a square weight (1 tile = 8 units)
 async function lamp() {
-  slant(8.6, 1.9);
-  // (in the deep's own light, as the robots are, and warm where its lamps fall on itself: in plain daylight colours it came out a black cut-out)
+  slant(10, 1.7);
+  // (in the deep's own light, as the robots are, and warm where its light falls on itself: in plain daylight colours it came out a black cut-out)
   const sun = (hex, k, p, sh) => { const l = new THREE.DirectionalLight(hex, k); l.position.set(...p); if (sh) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0005; l.shadow.normalBias = 0.02; const c = l.shadow.camera; c.left = c.bottom = -7; c.right = c.top = 7; } L.getScene().add(l); };
   sun('#e2f1ef', 2.6, [-6, 15, 3], true); sun('#35b9c8', 1.8, [10, 4, 6]); sun('#8fe0e8', 1.2, [2, 6, -12]); L.getScene().add(new THREE.HemisphereLight('#8fc0c8', '#2a3a3c', 1.1));
-  const mt = (hex, rough = 0.5, metal = 0.35) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }), steel = mt('#8d9a9e', 0.42, 0.6), dark = mt('#3a4448', 0.6, 0.3), org = mt('#e08a24', 0.48, 0.1), orgD = mt('#a85e16', 0.6, 0.1), pale = mt('#d9dcd2', 0.55, 0.1);
-  const add = (g, m, p, parent, q) => { const o = new THREE.Mesh(g, m); o.position.set(...p); if (q) o.rotation.set(...q); o.castShadow = o.receiveShadow = true; (parent || L.getRoot()).add(o); return o; };
-  const rod = (a, b, r, m, parent) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 14), m); o.position.copy(A).lerp(B, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); o.castShadow = o.receiveShadow = true; (parent || L.getRoot()).add(o); return o; };
-  // three splayed legs on broad feet, so it doesn't sink; a brace between them; its battery slung low in the middle
-  for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.52, c = Math.cos(a), s = Math.sin(a); rod([c * 0.3, 2.35, s * 0.3], [c * 1.9, 0.2, s * 1.9], 0.13, steel); rod([c * 0.12, 1.25, s * 0.12], [c * 1.1, 1.2, s * 1.1], 0.07, steel); add(new THREE.CylinderGeometry(0.42, 0.5, 0.18, 22), dark, [c * 1.95, 0.1, s * 1.95]); add(new THREE.CylinderGeometry(0.16, 0.2, 0.2, 14), orgD, [c * 1.93, 0.26, s * 1.93]); }
-  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
-  add(new RoundedBoxGeometry(1.0, 1.15, 0.85, 4, 0.16), org, [0, 1.15, 0.1]); add(new RoundedBoxGeometry(1.06, 0.2, 0.9, 3, 0.06), dark, [0, 1.42, 0.1]); add(new THREE.BoxGeometry(0.5, 0.1, 0.03), pale, [0, 1.05, 0.54]);
-  rod([0, 1.7, 0], [0, 3.35, 0], 0.17, steel); add(new THREE.CylinderGeometry(0.3, 0.3, 0.42, 18), orgD, [0, 2.45, 0]);
-  rod([-1.25, 3.4, 0], [1.25, 3.4, 0], 0.13, steel); add(new THREE.SphereGeometry(0.26, 18, 12), dark, [0, 3.4, 0]);
-  // two round flood lamps, each in a ribbed pot, turned out and up a little, toward us
-  const lens = L.canvasTex(128, (g, n) => { const q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); q.addColorStop(0, '#ffffff'); q.addColorStop(0.45, '#fff0cf'); q.addColorStop(0.8, '#ffca80'); q.addColorStop(1, '#b06a28'); g.fillStyle = q; g.fillRect(0, 0, n, n); });
-  for (const s of [-1, 1]) {
-    const h = new THREE.Group(); h.position.set(s * 1.12, 3.5, 0.18); h.rotation.set(-0.12, s * 0.36, 0, 'YXZ'); L.getRoot().add(h);
-    const pot = (r0, r1, d, z, m) => { const g = new THREE.CylinderGeometry(r0, r1, d, 40); g.rotateX(Math.PI / 2); return add(g, m, [0, 0, z], h); };
-    pot(0.92, 0.72, 0.8, 0.1, org); pot(0.6, 0.4, 0.34, -0.42, orgD); for (let k = 0; k < 4; k++) pot(0.86 - k * 0.05, 0.86 - k * 0.05, 0.05, -0.02 - k * 0.12, orgD);
-    const rim = add(new THREE.TorusGeometry(0.9, 0.1, 12, 44), pale, [0, 0, 0.52], h); void rim;
-    const m = new THREE.MeshStandardMaterial({ color: '#ffe2b0', emissive: '#ffffff', emissiveMap: lens, emissiveIntensity: 1.5, roughness: 0.3 }); m.userData.glow = '#ffd9a0'; const f = add(new THREE.CircleGeometry(0.84, 40), m, [0, 0, 0.53], h); f.castShadow = false;
-    for (const a of [0, 1.05, 2.1]) add(new THREE.CylinderGeometry(0.028, 0.028, 1.7, 8), dark, [0, 0, 0.62], h, [0, 0, a]);
-    const p = new THREE.PointLight('#ffc070', 9, 6, 2); p.position.set(s * 1.5, 2.6, 1.9); L.getScene().add(p);
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'), { M } = L, v2 = (P) => P.map(([r, h]) => new THREE.Vector2(r, h));
+  // (old paint: stained, rust at the edges and in the scrapes, silt settled on what faces up)
+  const worn = (hex, metal, rust, silt) => { const t = L.canvasTex(256, (g, n) => {
+    g.fillStyle = hex; g.fillRect(0, 0, n, n); L.blotches(g, n, 34, 14, 60, 0.22); L.blotches(g, n, 12, 10, 44, silt, '196,200,178');
+    for (let k = 0; k < 90; k++) { const e = L.R(0, n), q = Math.abs(L.R(-6, 6)), [x, y] = [[e, q], [e, n - q], [q, e], [n - q, e]][k % 4], w = L.R(2, 12), u = L.R(1, 2.6); g.fillStyle = k % 3 ? `rgba(112,54,22,${L.R(0.3, 0.75) * rust})` : `rgba(190,202,202,${L.R(0.2, 0.5)})`; g.beginPath(); g.ellipse(x, y, k % 4 < 2 ? w : u, k % 4 < 2 ? u : w, 0, 0, 7); g.fill(); }
+    L.blotches(g, n, 7, 8, 24, 0.55 * rust, '120,58,24'); L.speckle(g, n, 1600, 0.2); }); return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.6, metalness: metal }); };
+  const steel = worn('#7b878d', 0.35, 0.8, 0.5), dark = worn('#4d585e', 0.35, 1, 0.4), org = worn('#ea7f18', 0.1, 1, 0.12), pale = M.plain('#c9d0cf', 0.4, 0.6), iron = M.plain('#2b3236', 0.5, 0.5);
+  const slab = (w, h, d, mat, x, y, z, r = 0.08, o = {}) => L.mesh(new RoundedBoxGeometry(w, h, d, 4, r), mat, x, y + h / 2, z, { dirt: 0.5, ...o });
+  const turned = (P, mat, y, o = {}) => L.mesh(new THREE.LatheGeometry(v2(P), 56), mat, 0, y, 0, { dirt: 0, ...o });
+  // the weight: a thick steel slab, a lighter plate bolted down on it with an orange edge
+  slab(2.7, 0.62, 2.7, dark, 0, 0, 0, 0.15); slab(2.14, 0.14, 2.14, org, 0, 0.56, 0, 0.05); slab(1.92, 0.16, 1.92, steel, 0, 0.6, 0, 0.05);
+  for (const x of [-0.7, 0.7]) for (const z of [-0.7, 0.7]) L.cyl(0.13, 0.12, pale, x, 0.75, z, { seg: 6, dirt: 0 });
+  // the post in its foot, a switch box strapped to it, and the cable from that up to the head
+  const Y = 4.25, G = Y + 0.72;                               // where the head begins, and its glass
+  turned([[0.58, 0], [0.58, 0.14], [0.4, 0.4], [0.3, 0.4]], dark, 0.75); L.cyl(0.27, Y - 0.7, org, 0, 0.8, 0, { dirt: 0.4 });
+  slab(0.62, 0.95, 0.5, dark, 0.3, 1.75, 0.3, 0.08); slab(0.34, 0.3, 0.06, pale, 0.3, 2.2, 0.55, 0.02);
+  L.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.42, 2.65, 0.25], [0.5, 3.1, 0.2], [0.36, 3.6, 0.12], [0.42, Y + 0.2, 0.05]].map((p) => new THREE.Vector3(...p))), 24, 0.06, 8), iron, 0, 0, 0, { dirt: 0 });
+  // the head's socket: a steel bowl with a turned lip that the jar sits down in
+  turned([[0.27, 0], [0.5, 0], [0.54, 0.08], [1.1, 0.4], [1.2, 0.5], [1.2, 0.74], [1.14, 0.8], [1.0, 0.8], [0.9, 0.7], [0, 0.7]], dark, Y, { cast: false }); L.hoop(1.2, 0.05, org, 0, Y + 0.62, 0, { cast: false });
+  // the light: a stout glass jar with a round top, pale where it faces us and amber toward its edge
+  const jar = new THREE.MeshStandardMaterial({ color: '#201408', emissive: '#ffffff', emissiveIntensity: 1, roughness: 0.25 }); jar.userData.glow = '#ffae58';
+  jar.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'float f = clamp(normal.z, 0.0, 1.0); totalEmissiveRadiance = mix(vec3(0.75, 0.2, 0.025), mix(vec3(1.5, 0.66, 0.15), vec3(2.3, 1.55, 0.66), smoothstep(0.6, 0.99, f)), smoothstep(0.05, 0.72, f));'); };
+  const r = 0.94, h = 1.05, d = 0.86, P = [[r, 0], [r, h]]; for (let k = 1; k <= 16; k++) { const a = (k / 16) * Math.PI / 2; P.push([r * Math.cos(a) + 1e-4, h + d * Math.sin(a)]); } turned(P, jar, G, { cast: false });
+  // its cage, close about it: three hoops of bar over the top, one ring round the middle, and the boss they meet in
+  // (where a bar goes over the far side it lies on the glass, or its hump stands up behind the jar like an ear)
+  const q = r + 0.06, near = (x, y, z) => mix(0.93, 1, sm(-0.1, 0.5, (y * 0.84 + z * 0.54) / Math.hypot(x, y, z))); for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI / 3 + Math.PI / 6 + 0.26, c = Math.cos(a), t0 = Math.sin(a), B = []; for (let i = 0; i < 5; i++) B.push([c * q, h * i / 5, t0 * q]);
+    for (let i = 0; i <= 20; i++) { const t = i / 20 * Math.PI, X = c * Math.cos(t), U = Math.sin(t), Z = t0 * Math.cos(t), n = near(X, U, Z); B.push([X * q * n, h + (d + 0.06) * U * n, Z * q * n]); } for (let i = 4; i >= 0; i--) B.push([-c * q * 0.93, h * i / 5, -t0 * q * 0.93]);
+    L.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(B.map((p) => new THREE.Vector3(...p))), 110, 0.065, 8), iron, 0, G, 0, { dirt: 0, cast: false });
   }
-  shadowPlane(0.45);
+  L.hoop(q, 0.07, iron, 0, G + 0.62, 0, { cast: false }); turned([[0.3, 0], [0.3, 0.1], [0.18, 0.2], [0, 0.2]], dark, G + h + d + 0.03, { cast: false });
+  for (const [x, y, z, k, e] of [[0, Y - 0.6, 1.5, 6, 6], [1.5, 2.3, 1.8, 4, 5], [-1.5, 2.3, 1.8, 4, 5]]) { const p = new THREE.PointLight('#ffb860', k, e, 2); p.position.set(x, y, z); L.getScene().add(p); }
+  // the dark where it meets the ground, all round it (post/ocean/deep_post.py lays the light's own haze about its head)
+  const am = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: L.canvasTex(128, (g, n) => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(n * 0.2, n * 0.2, n * 0.6, n * 0.6); }), transparent: true, depthWrite: false })); am.rotation.x = -Math.PI / 2; am.position.set(0.08, 0.01, 0.04); L.getRoot().add(am); shadowPlane(0.4);
 }
 
 // ===================================================================== what stands in a dry cave: stalagmites and fallen stone (1 tile = 10 units)

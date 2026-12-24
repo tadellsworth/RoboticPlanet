@@ -3075,6 +3075,21 @@ function dispatch(p) {
   // with every Hauler based out along the line, a Smelter beside the Command Base sat for good waiting for Ore the Base
   // had hundreds of, while the idle Freight Trucks there left the run to Haulers that could never come (Dec 10 2026).
   const haulerFree = (src, dst) => idle.some((v) => v.type === 'hauler' && baseLets(v, src.x + 0.5, src.y + 0.5) && baseLets(v, dst.x + 0.5, dst.y + 0.5));
+  // Haulers out on long runs to factories set to High (counted once a pass, when first asked): half of them go at most.
+  let longHighN = -1, haulerN = 0;
+  const longHighOk = () => {
+    if (longHighN < 0) {
+      longHighN = 0;
+      for (const u of S.bots) {
+        if (u.dead || u.owner !== p || u.type !== 'hauler') continue;
+        haulerN++;
+        if (!u.task || u.task.type !== 'haul') continue;
+        const a = getE(u.task.src), b = getE(u.task.dst);
+        if (a && b && b.built && b.prio === 'high' && BDEFS[b.type].inp && farApart(a, b)) longHighN++;
+      }
+    }
+    return longHighN < Math.max(1, haulerN >> 1);
+  };
   const takeHaul = (src, dst, g) => {
     const u = take(src.x, src.y, 'haul', src, g, dst);
     if (!u || u.type !== 'hauler' || farApart(src, dst) || dist2(u.x, u.y, src.x + 0.5, src.y + 0.5) <= HAUL_FAR * HAUL_FAR) return u;
@@ -3557,7 +3572,7 @@ function dispatch(p) {
         // Long runs go by Freight Truck (storage to storage by Road Train when the load is big), with a
         // full load: a far factory or garrison gets up to LONG_BUFFER. Haulers stay on the short local
         // runs; with trucks around they take a long one only when the building there is about to run
-        // dry. Supply orders wait for a truck when you have one.
+        // dry, or it is a factory set to High with under two batches held or coming (`urgent`). Supply orders wait for a truck when you have one.
         const have = sup(src, r.g), avail = Math.min(r.n, have);
         const long = farApart(src, r.b);
         const s2s = !!BDEFS[src.type].store && !!BDEFS[r.b.type].store;
@@ -3619,7 +3634,16 @@ function dispatch(p) {
         // route still takes them first, Haulers being kept off liquids there by take). Holding them back
         // stranded an Airfield 12 tiles out with 1 Fuel for good while the base had 80 (Nov 29 2026).
         if (!u && !trainWait && !(r.keep && long && vansOnRoute && !starving && !isLiquid(r.g))) {
-          if (!long || !vansOnRoute || starving || !byRoad || isLiquid(r.g)) u = takeHaul(src, r.b, r.g);
+          // (A factory set to High with under two batches of the good held or coming takes Haulers for a long run too: one
+          // Hauler on its way with 2 Ore kept all the others off a Smelter that stood waiting, Dec 24 2026. Not where the box
+          // holds under three batches: a Reactor's 3 Uranium is full after one Hauler, and the truck with 8 was never asked.)
+          const inpN = (BDEFS[r.b.type].inp || {})[r.g] || 0;
+          const urgent = long && vansOnRoute && !starving && r.b.prio === 'high' && !r.keep && r.b.built && inpN > 0 &&
+            (BDEFS[r.b.type].hopper || INPUT_CAP) >= 3 * inpN && held < 2 * inpN && longHighOk();
+          if (!long || !vansOnRoute || starving || urgent || !byRoad || isLiquid(r.g)) {
+            u = takeHaul(src, r.b, r.g);
+            if (u && urgent && u.type === 'hauler') longHighN++;
+          }
         }
         // Every Hauler busy: an idle Freight Truck takes a short run too, if it's a truckload.
         if (!u && !long && vansOnRoute && !isLiquid(r.g) && bulk >= TRUCK_MIN_LOAD && !haulerFree(src, r.b)) u = take(src.x, src.y, 'truck', src, r.g, r.b);
@@ -11687,10 +11711,10 @@ function gunOver(p, x, y) {
 }
 
 /**
- * Does robot u stay clear of enemy guns (anything but a fighter: warbots and aircraft go in)? Not a trade
+ * Does robot u stay clear of enemy guns (anything but a fighter: warbots, aircraft and craft go in)? Not a trade
  * convoy with its escort, nor a Road Train of a rival whose convoys press on (convoysPress).
  */
-function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.sub && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
+function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.craft && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
 /** Has trade convoy u its escort with it (within 6 tiles)? Then it doesn't give way to enemy warbots: it holds while they fight (convoyHolds). */
 function escorted(u) {
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'escort' && v.task.bot === u.id && dist2(v.x, v.y, u.x, u.y) < 36) return true;
@@ -18997,6 +19021,9 @@ function evacSweep(p) {
   let n = 0;
   for (const u of S.bots) {
     if (u.dead || u.owner !== p || BOTS[u.type].rail || BOTS[u.type].sea || BOTS[u.type].air || BOTS[u.type].crawler || u.dropping || (u.task && u.task.type === 'flee')) continue;
+    if (BOTS[u.type].craft) { n += evacCraft(u); continue; } // (it flies out, its orders kept)
+    const ride = u.ferryWait && u.ferryWait.ferry ? getE(u.ferryWait.ferry) : null;
+    if (ride && BOTS[ride.type].craft) continue; // (aboard a Dropship: it goes with it)
     const home = u.inside ? getE(u.inside) : null;
     const x = home ? home.x + 0.5 : u.x, y = home ? home.y + 0.5 : u.y;
     if (inEvac(p, x, y)) { fleeFrom(u); n++; continue; }
@@ -19048,6 +19075,97 @@ function doFlee(u, dt) {
   if (!evacZones(u.owner)) { u.task = null; u.path = null; return; } // all clear: back to work
   if (u.path) { if (moveAlong(u, dt)) { u.path = null; u.vel = 0; } }
   else { u.vel = 0; u.moved = 0; }
+}
+
+/** How far past the edge of a ring being cleared a craft keeps, tiles (evacAway). */
+const EVAC_CLEAR = 0.4;
+/**
+ * Craft u, if it is in a ring being cleared, gets under way: parked it lifts off, to come back to its pad after, down in
+ * the field it goes up again. evacAway flies it out. 1 if it was in one.
+ */
+function evacCraft(u) {
+  const b = u.inside ? getE(u.inside) : null, x = b ? bCentre(b).x : u.x, y = b ? bCentre(b).y : u.y, M = u.mission;
+  if (!inEvac(u.owner, x, y)) return 0;
+  if (!u.sf) {
+    if (M) craftAbort(u, M.kind === 'supply' ? '' : `The blast ring is being cleared: the ${BOTS[u.type].name}'s job is called off.`); // (still loading)
+    craftLaunch(u, x, y, true);
+    u.sf.pad = isPad(b) ? b.id : 0;
+  } else if (u.sf.ph === 'ground') {
+    if (!M) craftHome(u); // (its job is done)
+    else if (M.kind === 'fetch' && M.phase === 'pick') { fetchFlag(u); M.phase = 'out'; } // (it calls the rest again when it is back)
+    u.sf.ph = 'up'; u.ramp = 0;
+  }
+  return 1;
+}
+/**
+ * Where craft u flies instead of where it is bound (u.sf) while its owner clears a blast ring, or null when none is in its
+ * way: inside one, the spot outside that it reaches soonest (unless its own course takes it out as well); on a course into
+ * one, where it would go in (it waits there). Its order, its job and u.sf stand, and it takes them up again after the
+ * blast (evacAfter). (craftFly, capFly; reads only.)
+ */
+function evacAway(u) {
+  const Z = evacZones(u.owner), F = u.sf;
+  if (!Z || !F) return null;
+  const v = BOTS[u.type].speed, w = BOTS[u.type].capital ? CAPITAL.turn[u.type] : SPACE.turn;
+  const dx = F.tx - u.x, dy = F.ty - u.y, L = dhypot(dx, dy), secs = (x, y, d) => d / v + (dist(x, y, u.x, u.y) > 1.2 ? Math.abs(wrapAngle(datan2(y - u.y, x - u.x) - (u.face || 0))) / w : 0); // (a capital ship is slow to turn; close in it slides)
+  // Along its own course: how far until it is out of the rings it is in (`out`), and until it goes into another (`go`).
+  let left = Infinity, out = 0, go = Infinity, off = true;
+  for (const e of Z) {
+    const m = L < 0.01 ? 0 : ((e.x - u.x) * dx + (e.y - u.y) * dy) / L, D2 = dist2(e.x, e.y, u.x, u.y), h = sq(e.r + EVAC_CLEAR) - (D2 - m * m);
+    if (D2 < sq(e.r + EVAC_CLEAR)) { left = Math.min(left, e.until - 1 - S.time); out = Math.max(out, m + Math.sqrt(h)); if (m > 0) off = false; }
+    else if (m > 0 && h > 0) go = Math.min(go, Math.max(0, m - Math.sqrt(h)));
+  }
+  if (left === Infinity) return go < L ? { x: u.x + (dx / L) * go, y: u.y + (dy / L) * go } : null;
+  let best = null, bs = Infinity;
+  for (const e of Z) for (let k = 0; k < 24; k++) {
+    const a = (k + hash2(u.id, 3, 7)) * Math.PI / 12, x = e.x + dcos(a) * (e.r + EVAC_CLEAR), y = e.y + dsin(a) * (e.r + EVAC_CLEAR); // (each craft's own spots round it: they spread out)
+    if (x < 1 || y < 1 || x > S.W - 1 || y > S.H - 1 || Z.some((q) => q !== e && dist2(x, y, q.x, q.y) < sq(q.r + EVAC_CLEAR))) continue;
+    const s = secs(x, y, dist(x, y, u.x, u.y));
+    if (s < bs) { bs = s; best = { x, y }; }
+  }
+  const own = out < Math.min(L, go) ? secs(F.tx, F.ty, out) : Infinity;
+  return own < bs || (own < bs + 1.5 && own + 3 < left) || (off && own + 5 < left) ? null : best; // (`off`: straight away from the middle; the longer way only with time to spare)
+}
+/**
+ * After the blast at (cx, cy), for the craft of a player who cleared its ring: none comes down in the fallout. A Dropship's
+ * landing there, or its pick-up, moves to the nearest ground clear of it (with none near, the job is off and it brings its
+ * robots home); a craft whose pad went is off to another, or down on free ground (craftHome).
+ */
+function evacAfter(cx, cy) {
+  const hot = (x, y, k) => dist2(x, y, cx, cy) <= sq(RAD.nuke.r + k);
+  for (const u of S.bots) {
+    const F = u.sf, M = u.mission, Z = !u.dead && BOTS[u.type].craft && (F || M) ? evacZones(u.owner) : null;
+    if (!Z || !Z.some((e) => e.x === cx && e.y === cy)) continue;
+    if (M && BOTS[u.type].seats && M.phase !== 'back') {
+      const out = !!F && F.land && !F.pad && M.phase === 'out', name = BOTS[u.type].name;
+      let moved = null, lost = false;
+      // (i, j): where it is to land; `now`: it is flying there. Returns that tile, moved if need be.
+      const shift = (i, j, now) => {
+        const g = now ? tIdx(Math.floor(F.tx), Math.floor(F.ty)) : craftLandSpot(u, i, j, 3), x = g < 0 ? i : g % S.W, y = g < 0 ? j : (g / S.W) | 0;
+        if ((now && (F.ph === 'ground' || F.ph === 'down')) || !hot(x + 0.5, y + 0.5, 1)) return hot(i + 0.5, j + 0.5, 0) ? [x, y] : [i, j]; // (down, or landing, beside the fallout: its squad stays there)
+        const t = craftLandSpot(u, i, j, 10, 1);
+        if (t < 0) { lost = true; return [i, j]; }
+        moved = [t % S.W, (t / S.W) | 0];
+        if (now) { F.tx = moved[0] + 0.5; F.ty = moved[1] + 0.5; }
+        return moved;
+      };
+      if (M.kind === 'fetch' && M.phase !== 'pick') [M.px, M.py] = shift(M.px, M.py, out);
+      if (!lost && !M.home) {
+        const at = shift(M.x, M.y, out && M.kind !== 'fetch');
+        if (lost && M.kind === 'fetch') { lost = false; M.home = 1; } // (it brings them home instead)
+        else if (at[0] !== M.x || at[1] !== M.y) { M.x = at[0]; M.y = at[1]; if (M.kind !== 'fetch') M.flag = 0; }
+      }
+      if (lost) {
+        const why = `Fallout where the ${name} was to land, and nowhere clear of it close by: ${F ? 'it flies home' : 'the flight is called off'}.`;
+        if (F) { postMsg(u.owner, why, M.x, M.y, 'warn'); M.phase = 'back'; craftHome(u); } else craftAbort(u, why);
+        continue;
+      }
+      if (moved) postMsg(u.owner, `Fallout where the ${name} was to land: it will come down clear of it.`, moved[0], moved[1], 'warn');
+    }
+    if (!F || !F.land || (F.pad ? isPad(getE(F.pad)) : !hot(F.tx, F.ty, 0) || (M && M.phase === 'out'))) continue; // (goods or an Outpost kit still go down in it: a few seconds, then it is away)
+    craftHome(u);
+    if (F.ph === 'down' && F.pad) F.ph = 'up';
+  }
 }
 
 /**
@@ -19117,6 +19235,7 @@ function nukeImpact(m) {
   if (S.dam) damBlast(cx, cy, m.owner, 'nuke'); // (The Dam: a nuclear blast bursts a foe's dam outright)
   S.blasts = (S.blasts || []).filter((b) => b.until > S.time).concat([{ x: cx, y: cy, until: S.time + NUKE.scorch }]);
   computeTerritory();
+  if (S.evac) evacAfter(cx, cy);
   const theirs = lost.reduce((a, n, p) => a + (p === m.owner ? 0 : n), 0);
   for (const P of S.players) {
     const p = P.id;
@@ -21754,7 +21873,7 @@ function drizzleOk(t) {
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
-  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaDome(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
+  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
 
@@ -26214,7 +26333,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   if (n > VIA_MAX) return `Too far: a Viaduct spans up to ${VIA_MAX} tiles.`;
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
-  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? SEA_WALL : ''); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp, nor through a dome's wall)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
   // Sky islands: the canyon floor (and its low rises) is only reached by Ropeway.
@@ -33602,7 +33721,7 @@ function hashState() {
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.keepHl) { int(-76); int(b.keepHl); } // (Haulers based here: ORDERS.keepHl)
     if (b.keepTk || b.keepTn) { int(-75); int(b.keepTk || 0); int(b.keepTn || 0); } // (Freight Trucks, Tankers based here: ORDERS.keepHl with a kind)
-    if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
+    if (b.cap || b.keep || b.prio || b.aiHot || b.forGrove) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); if (b.forGrove) int(7); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
     if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); if (b.ln.x) { int(-87); for (const v of b.ln.x) int(v); } } // (a line's traffic: LINE; boxed goods)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)
     if (b.gl) { int(-101); num(b.gl.hp); int(b.gl.up); num(b.gl.fix); num(b.gl.hit); } // (a dome's glass: js/ocean.js)
@@ -38439,11 +38558,21 @@ function craftSpeed(u) {
 }
 
 /** Can a craft come down on tile t: flat, free ground (no building, slope, drawbridge, derelict or deposit in the way) where no craft has landed? */
-function craftLandable(t, self) {
+function craftLandable(t, self, bare) {
   if (t < 0 || S.terrain[t] !== T_GROUND || !walkable(t) || S.bAt[t] || S.ramp[t] || orbTile(t) || S.res[t] || spaceModAt(t) || (S.grave && graveCoreAt(t)) || (S.ocean && seaNoLand(t))) return false; // (The Grey Sound: not in a cave nor under glass)
   if (S.tidal && S.tidal[t]) return false;
+  if (bare) return true; // (`bare`: the ground alone, whoever is on it)
   const D = craftDownAt(t);
   return !D.some((v) => v !== self);
+}
+/**
+ * May craft u, with no pad to go to, come down at (x, y): free ground clear of the fallout, with no other craft down close by
+ * or bound for it? `mine`: it is on its way there itself, and gives way only to one down there, or (alike) with a lower id.
+ */
+function fieldFree(u, x, y, mine) {
+  const i = Math.floor(x), j = Math.floor(y), rank = (v) => (v.sf.ph === 'ground' ? 2 : v.sf.ph === 'down' ? 1 : 0);
+  if (!inMap(i, j) || !craftLandable(tIdx(i, j), u, mine) || radAt(x, y)) return false;
+  return !S.bots.some((v) => v !== u && !v.dead && v.sf && v.sf.land && !v.sf.pad && dist2(v.sf.tx, v.sf.ty, x, y) < 0.8 && (!mine || rank(v) > rank(u) || (rank(v) === rank(u) && v.id < u.id)));
 }
 /** The craft down (or coming down) on tile t, from a list made once a tick (a rival scans many tiles for a landing). */
 let _craftDown = { tick: -1, S: null, m: null };
@@ -38459,16 +38588,16 @@ function craftDownAt(t) {
  * Where craft u lands for (i, j): that tile if it can, else the nearest one it can within `r` tiles (on the same ground
  * as (i, j) when that is ground), with a walkable neighbour for a Dropship's ramp. A tile index, or -1.
  */
-function craftLandSpot(u, i, j, r) {
+function craftLandSpot(u, i, j, r, clear) {
   const z = inMap(i, j) && S.terrain[tIdx(i, j)] === T_GROUND ? S.zone[tIdx(i, j)] : -1;
   let best = -1, bd = Infinity;
   for (let y = j - r; y <= j + r; y++) for (let x = i - r; x <= i + r; x++) {
     if (!inMap(x, y)) continue;
     const t = tIdx(x, y);
-    if (!craftLandable(t, u) || (z >= 0 && S.zone[t] !== z)) continue;
+    if (!craftLandable(t, u) || (z >= 0 && S.zone[t] !== z && clear !== 2)) continue;
     if (BOTS[u.type].seats && rampTile(t) < 0) continue;
     const d = dist2(x, y, i, j);
-    if (d < bd) { bd = d; best = t; }
+    if (d < bd && !(clear && (radAt(x + 0.5, y + 0.5, 1) || !fieldFree(u, x + 0.5, y + 0.5)))) { bd = d; best = t; } // (`clear`: off the fallout, its ramp too, and where no other craft is bound; 2: on any ground, not only (i, j)'s own)
   }
   return best;
 }
@@ -38501,7 +38630,17 @@ function craftHome(u) {
   const p = b ? { x: b.x + 1, y: b.y + 1 } : null;
   if (!u.sf) u.sf = { ph: 'up', tx: u.x, ty: u.y, land: true };
   if (p) { u.sf.tx = p.x; u.sf.ty = p.y; u.sf.land = true; u.sf.pad = b.id; if (u.sf.ph === 'hold' || u.sf.ph === 'ground') u.sf.ph = u.sf.ph === 'ground' ? 'up' : 'go'; }
-  else { u.sf.tx = u.x; u.sf.ty = u.y; u.sf.land = true; u.sf.pad = 0; if (u.sf.ph !== 'ground') u.sf.ph = 'down'; }
+  else {
+    // No pad with room: down on free ground, ahead of it as it brakes or the nearest there is. On the ground already it stays there, out of the fallout.
+    const F = u.sf, down = F.ph === 'ground', v = u.vel || 0, s = v * v / (2 * BOTS[u.type].brake), x = u.x + dcos(u.face || 0) * s, y = u.y + dsin(u.face || 0) * s;
+    if (F.field && F.land && !F.pad && !down && fieldFree(u, F.tx, F.ty, 1)) return; // (on its way down)
+    F.land = true; F.pad = 0; F.field = 1; F.tx = x; F.ty = y;
+    if (down && !radAt(u.x, u.y)) return;
+    let t = -1;
+    if (!fieldFree(u, x, y)) { t = craftLandSpot(u, Math.floor(x), Math.floor(y), 10, 2); if (t < 0) t = craftLandSpot(u, Math.floor(x), Math.floor(y), 26, 2); }
+    if (t >= 0) { F.tx = (t % S.W) + 0.5; F.ty = ((t / S.W) | 0) + 0.5; }
+    if (!down || t >= 0) F.ph = t < 0 && s < 0.05 ? 'down' : (u.alt || 0) < 1 ? 'up' : 'go';
+  }
 }
 
 /**
@@ -38509,8 +38648,9 @@ function craftHome(u) {
  * land), 'down' on touching down, or null.
  */
 function craftFly(u, dt) {
-  const F = u.sf, bt = BOTS[u.type];
+  const F = u.sf, bt = BOTS[u.type], away = S.evac ? evacAway(u) : null; // (a blast ring being cleared: out of it, or up to its edge, before anything else)
   if (F.ph === 'ground') { u.vel = 0; u.alt = 0; return null; }
+  if (away && F.ph !== 'up') F.ph = (u.alt || 0) < 1 ? 'up' : 'go';
   u.bat = Math.max(0, (u.bat ?? 100) - (bt.sub ? SUB.burn : SPACE.burn) * dt * drainMul(u));
   if (F.ph === 'up') {
     u.alt = Math.min(1, (u.alt || 0) + dt / SPACE.climb);
@@ -38523,8 +38663,9 @@ function craftFly(u, dt) {
     if (u.alt <= 0) return 'down';
     return null;
   }
-  const tx = clamp(F.tx, 0.5, S.W - 0.5), ty = clamp(F.ty, 0.5, S.H - 0.5), dx = tx - u.x, dy = ty - u.y, d = dhypot(dx, dy);
-  const keep = F.face !== undefined ? (a) => { u.face = wrapAngle((u.face || 0) + clamp(wrapAngle(F.face - (u.face || 0)), -a * dt, a * dt)); } : null; // (in formation: it turns to the heading it holds there)
+  const tx = clamp(away ? away.x : F.tx, 0.5, S.W - 0.5), ty = clamp(away ? away.y : F.ty, 0.5, S.H - 0.5), dx = tx - u.x, dy = ty - u.y, d = dhypot(dx, dy);
+  if (away && d < 0.08) { u.vel = 0; return null; } // (there: it waits for the blast)
+  const keep = F.face !== undefined && !away ? (a) => { u.face = wrapAngle((u.face || 0) + clamp(wrapAngle(F.face - (u.face || 0)), -a * dt, a * dt)); } : null; // (in formation: it turns to the heading it holds there)
   if (F.ph === 'hold') {
     u.vel = 0;
     if (keep) keep(SPACE.turn * 0.4);
@@ -38547,7 +38688,7 @@ function craftFly(u, dt) {
   u.vel = aligned ? Math.min(vmax, stop, (u.vel || 0) + bt.accel * dt) : Math.max(0, (u.vel || 0) - bt.brake * dt);
   const step = Math.min(d, u.vel * dt);
   if (step > 0) { u.x += dcos(u.face) * step; u.y += dsin(u.face) * step; u.moved = 1; u.odo = ((u.odo || 0) + step) % 1000; }
-  if (d - step < 0.08) { u.x = tx; u.y = ty; u.vel = 0; F.ph = F.land ? 'down' : 'hold'; return 'over'; }
+  if (!away && d - step < 0.08) { u.x = tx; u.y = ty; u.vel = 0; F.ph = F.land ? 'down' : 'hold'; return 'over'; }
   return null;
 }
 
@@ -38598,6 +38739,7 @@ function craftLost(u) {
 function updateCraft(u, dt) {
   if (u.bat === undefined) u.bat = 100;
   u.moved = 0;
+  if (u.task && u.task.type === 'flee') u.task = null; // (an older save's: an evacuation leaves a craft its orders now, evacCraft)
   if (BOTS[u.type].capital) { updateCapital(u, dt); return; } // (a Flagship or Line Ship: The Void Fleet's capital ships)
   if (BOTS[u.type].sub && subTick(u, dt)) return; // (a submarine: a Pike, or any with its engines off: js/ocean-subs.js)
   if (BOTS[u.type].gunship) { updateGunship(u, dt); return; }
@@ -38906,6 +39048,13 @@ function orderFetch(owner, u, ids, i, j, home) {
   return '';
 }
 
+/** Dropship u's flag for the robots it fetches comes down: those not aboard stand down where they are. */
+function fetchFlag(u) {
+  const M = u.mission;
+  S.rallies = S.rallies.filter((q) => q.id !== M.flag);
+  for (const v of fetchable(u.owner, M.ids)) if (!u.aboard.includes(v.id) && v.task && v.task.rally === M.flag) v.task = null;
+  M.flag = 0;
+}
 /**
  * Dropship u on the ground beside the robots it was sent to fetch (craftGround): its ramp comes down, they come to it
  * under a flag at its foot and climb aboard as they reach it; once all are aboard (or SPACE.gather s have passed) it
@@ -38934,10 +39083,7 @@ function fetchGround(u, dt) {
   }
   const n = ferryAboard(u).length, waiting = fetchable(u.owner, M.ids).some((v) => botZone(v) === z && !u.aboard.includes(v.id));
   if (waiting && n < seats && S.time - M.t0 < SPACE.gather) return;
-  // Off: the ones that didn't make it stand down where they are.
-  S.rallies = S.rallies.filter((q) => q.id !== M.flag);
-  for (const v of fetchable(u.owner, M.ids)) if (!u.aboard.includes(v.id) && v.task && v.task.rally === M.flag) v.task = null;
-  M.flag = 0;
+  fetchFlag(u); // (off)
   if (!n) { u.mission = null; postMsg(u.owner, 'Nobody came aboard the Dropship: it flies home.', Math.floor(u.x), Math.floor(u.y), 'warn'); return; }
   M.n = n; M.since = S.time;
   const st = S.players[u.owner] && S.players[u.owner].stats;
@@ -38995,7 +39141,7 @@ function gunshipTarget(u, goal) {
 function updateGunship(u, dt) {
   u.cd = (u.cd || 0) - dt;
   const base = craftPad(u), t = u.task, wf = u.wing ? wingOf(u) : null;
-  if (u.wing && !wf) { u.wing = 0; if (u.sf) craftHome(u); } // (its Flagship is gone: off to a Launch Pad)
+  if (u.wing && !wf) { u.wing = 0; if (u.sf) { delete u.sf.face; craftHome(u); } } // (its Flagship is gone: off to a Launch Pad)
   if (!u.sf && wf) { exitBuilding(u); u.sf = { ph: 'up', tx: u.x, ty: u.y, land: false }; }
   if (!u.sf) {
     if (!base || u.inside !== base.id) {
@@ -39452,7 +39598,12 @@ function spaceTick() {
     if (!u || u.dead || !u.mission || u.mission.kind !== 'tow' || u.mission.rock !== r.id) { rockFree(r); continue; }
     // (on its cable, 1.3 tiles behind the Shuttle)
     r.x = u.x - dcos(u.face || 0) * 1.3; r.y = u.y - dsin(u.face || 0) * 1.3;
-    const b = craftPad(u);
+    let b = craftPad(u);
+    if (!b && u.mission.phase === 'tow') { // (its pad was lost: on to another with room, or it lets the rock go)
+      b = freePad(u);
+      if (!b) { rockFree(r); u.mission = null; craftHome(u); continue; }
+      u.home = b.id; u.sf.tx = b.x + 1; u.sf.ty = b.y + 1;
+    }
     if (b && u.mission.phase === 'tow' && dist2(u.x, u.y, b.x + 1, b.y + 1) < 0.5) { rockToField(r, b, u); u.mission = null; craftHome(u); }
   }
   if (S.tick % 30 === 23) { rockTick(); modTick(); }
@@ -39896,9 +40047,10 @@ function capShield(u, dt) {
  * nearly on its heading, easing in to stop over the spot; there it holds, turning to sf.face if it has one. 'over' on arriving.
  */
 function capFly(u, dt) {
-  const F = u.sf, bt = BOTS[u.type], w = CAPITAL.turn[u.type];
+  const F = u.sf, bt = BOTS[u.type], w = CAPITAL.turn[u.type], away = S.evac ? evacAway(u) : null; // (as craftFly's)
   u.alt = 1;
-  const tx = clamp(F.tx, 1, S.W - 1), ty = clamp(F.ty, 1, S.H - 1), dx = tx - u.x, dy = ty - u.y, d = dhypot(dx, dy);
+  if (away) F.ph = 'go';
+  const tx = clamp(away ? away.x : F.tx, 1, S.W - 1), ty = clamp(away ? away.y : F.ty, 1, S.H - 1), dx = tx - u.x, dy = ty - u.y, d = dhypot(dx, dy);
   const turnTo = (a) => { u.face = wrapAngle((u.face || 0) + clamp(wrapAngle(a - (u.face || 0)), -w * dt, w * dt)); };
   if (F.ph === 'hold') {
     u.vel = Math.max(0, (u.vel || 0) - bt.brake * dt);
@@ -39907,6 +40059,7 @@ function capFly(u, dt) {
     else if (F.face !== undefined) turnTo(F.face);
     return null;
   }
+  if (away && d < 0.12) { u.vel = 0; return null; }
   if (d < 0.12) { u.vel = 0; F.ph = 'hold'; return 'over'; }
   const vmax = bt.speed * evSpeed();
   if (d < 1.2) { // (close in: it eases straight onto the spot, turning to the heading it is to hold there, if it has one: an escort's, its Flagship's)
@@ -39914,7 +40067,7 @@ function capFly(u, dt) {
     const step = Math.min(d, Math.max(0.15, Math.min(vmax, u.vel || 0)) * dt);
     u.x += (dx / d) * step; u.y += (dy / d) * step; u.moved = 1;
     u.vel = Math.max(0.15, Math.min(vmax, Math.sqrt(2 * bt.brake * d)));
-    if (d - step < 0.12) { u.vel = 0; F.ph = 'hold'; return 'over'; }
+    if (!away && d - step < 0.12) { u.vel = 0; F.ph = 'hold'; return 'over'; }
     return null;
   }
   const want = datan2(dy, dx), err = wrapAngle(want - (u.face || 0));

@@ -19,10 +19,12 @@ function myPads() { return S.buildings.filter((b) => !b.dead && b.owner === ME &
 function craftStatus(u) {
   if (BOTS[u.type].capital) return capStatus(u); // (a capital ship: js/fleet.js)
   if (BOTS[u.type].sub) return subStatus(u); // (a submarine: js/ocean-subs-ui.js)
+  if (evacAway(u)) return 'keeping clear of the nuclear blast, then back to its orders';
   const M = u.mission, F = u.sf, t = u.task;
   if (BOTS[u.type].gunship) {
     const g = typeof gunshipGoal === 'function' ? gunshipGoal(u) : null, what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '';
     if (!F) return t ? 'taking off' : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'on its pad, refuelling and mending' : 'on guard on its pad: it takes off at enemy craft or warbots near it';
+    if (F.ph === 'ground') return 'down in the field: it flies to a Launch Pad with room once there is one';
     if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `up after ${what} near its pad` : `attacking ${what}`;
     if (t && t.type === 'hold') return 'holding its spot in the air, firing at anything in reach';
     return 'flying home';
@@ -120,6 +122,22 @@ function showSpaceBanner(problem) {
   const what = A.ids ? `${A.ids.length} robot${A.ids.length === 1 ? '' : 's'}` : `${BOTS.dropship.seats} ${BOTS[A.sub].plural}`;
   showBanner(err + (R.spaceAt ? `Land ${what} here?` : `Tap where the Dropship lands ${what}: flat, free ground anywhere.`), R.spaceAt ? 'Land' : null, 'Cancel');
 }
+/** Is a landing spot being picked (a Drop Outpost's or a squad's)? */
+function spaceLands() { return !!UI.spaceAct && (UI.spaceAct.kind === 'post' || UI.spaceAct.kind === 'squad'); }
+/** The landing spot under the pointer, and the one picked: a ring on the tile the outpost, or the craft, will really come down on (render.js). */
+function drawSpaceSpot(ctx, ox, oy, z) {
+  const A = UI.spaceAct, u = A && spaceLands() ? getE(A.uid) : null;
+  if (!u || u.dead) return;
+  for (const [s, picked] of [[R.aimHover, false], [R.spaceAt, true]]) {
+    if (!s || (!picked && R.spaceAt && s.i === R.spaceAt.i && s.j === R.spaceAt.j)) continue;
+    const ok = !(A.kind === 'post' ? shuttleOutpostBlocked(ME, u, s.i, s.j) : squadBlocked(ME, u, s.i, s.j)), t = !ok ? -1 : A.kind === 'post' ? shuttleOutpostSpot(ME, s.i, s.j) : craftLandSpot(u, s.i, s.j, 3);
+    const i = t < 0 ? s.i : t % S.W, j = t < 0 ? s.j : (t / S.W) | 0, x = ox + (i + 0.5) * z, y = oy + (j + 0.5) * z;
+    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)'; ctx.lineWidth = picked ? Math.max(2.5, z * 0.08) : 2;
+    if (ok && A.kind === 'post') { ctx.setLineDash([z * 0.3, z * 0.2]); ctx.beginPath(); ctx.arc(x, y, (BDEFS.dropost.terr + 0.5) * z, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); } // (the land it will claim)
+    ctx.beginPath(); ctx.arc(x, y, z * 0.62, 0, Math.PI * 2); if (picked && ok) { ctx.fillStyle = 'rgba(157,255,184,0.2)'; ctx.fill(); } ctx.stroke();
+    if (!ok) { ctx.beginPath(); ctx.moveTo(x - z * 0.3, y - z * 0.3); ctx.lineTo(x + z * 0.3, y + z * 0.3); ctx.moveTo(x + z * 0.3, y - z * 0.3); ctx.lineTo(x - z * 0.3, y + z * 0.3); ctx.stroke(); }
+  }
+}
 /** An enemy robot or craft near (wx, wy), the nearest (craft in the air a little higher up the screen). */
 function spaceFoeAt(wx, wy) {
   let best = null, bd = 0.7 * 0.7;
@@ -157,7 +175,7 @@ function spaceTap(i, j, wx, wy) {
     return;
   }
   if (A.kind === 'gun') {
-    const b = buildingAtTap(i, j, wx, wy), foe = !b || !foes(b.owner, ME) ? spaceFoeAt(wx, wy) : null;
+    const b = buildingAtTap(i, j, wx, wy) || seaGlassTap(i, j), foe = !b || !foes(b.owner, ME) ? spaceFoeAt(wx, wy) : null;
     const args = b && b.owner >= 0 && foes(b.owner, ME) ? ['attack', b.id, 0, 0] : foe ? ['hunt', foe.id, 0, 0] : b && b.owner === ME && BDEFS[b.type].pad ? ['home', 0, 0, 0] : inMap(i, j) ? ['hold', 0, i, j] : null;
     if (!args) { sfx('error'); showSpaceBanner('Outside the map.'); return; }
     const no = S.ocean && (args[0] === 'attack' ? torpWhy(b) : args[0] === 'hunt' ? torpWhy(foe) : '');
