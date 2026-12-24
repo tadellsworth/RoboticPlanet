@@ -307,8 +307,8 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; built behind a switch, off until he has played it)
 
-**Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, *Titanium, Plate
-and Machine Parts: art still wanted*). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
+**Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
+74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
 and far from the bases, becomes armor for warbots or lets mines and factories run with no Worker. There is never enough for both.
 
 **The owner's calls (Dec 23 2026):**
@@ -328,7 +328,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 **Before it can go live, in this order:**
 1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
    were not meant to: they free places for warbots late in a game.
-2. **The pictures**: his picks from A, B and C, the deposit first.
+2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
 3. **Balance runs**, each beside a fresh main on the same seeds. Every number is a first guess (`TITANIUM`, `PLATE`, `PARTS` in `js/defs.js`). What must hold:
    - Against the fort of the siege bench, 20 robots in Plate win 3 to 9 of 12, and 16 win 2 at most. If not: Plate 5 or 8 instead of 6.
    - 20 in Plate beat 20 bare in at least 9 of 12.

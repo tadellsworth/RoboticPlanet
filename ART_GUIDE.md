@@ -4225,6 +4225,38 @@ power, or with the store full; with less motion asked for, and further out than 
 and as for the other factories its building site, its damage and its ruin are the shared ones. Tests: `tools/plate-mill-art-test.js` (the press) and
 `tools/titanium-art-test.js` (the lists, the files and the bundle).
 
+### Batch 77: armor on robots, and a building that runs by itself (drawn in code)
+
+The owner's picks of Dec 24 2026, look B for the armor and look A for the building. Neither has a picture: both are drawn in code over the
+art as it is, in a game with **Titanium on** (README, *Titanium*), and only read the game.
+
+**Armor on a robot** is **a chest plate**: two pieces over the front deck in the side's own colour with a pale edge and a dark outline, the gun
+lying in the slot between them. `plateDraw` in `js/plate.js` draws it over the robot's art for each of the six that wear Plate (Warbot,
+Bulwark, Torch, Skirmisher, Arc Caster, Railgunner) while any is left (`u.pl`), from 24 px a tile and in full from 32. It must not read as a rank mark
+(chevrons, stars) or as a Bulwark's shield.
+- **Its shape** is `PLATE_AT`: for each robot the corners of the left half, in parts of the picture's width from its middle, front to the right; the
+  other half is its mirror image. **A robot whose picture changes at the front deck needs its corners measured again.**
+- **Its light**: the sun stays at the upper left whichever way the robot turns, and `plateInk` grades the colours for the hour. The pale edge
+  keeps most of its light after dark: it is what tells an armored robot from a bare one then, the plate being in the side's own colour.
+- **Kept as pictures** (`plateArt`): one for each kind, colour, 24 ways it turns, size and hour, made as it is first needed, 48 MB at most.
+- What is left of it is the short blue piece past the green of the health bar (`plateBar`).
+
+**A building that runs by itself** (`selfRun`) has **a steel cog lying on its roof**, flat like the roof, with a hub and a shadow. `partsDraw` in
+`js/parts.js` (`PARTS_COG`) draws it on each of the eleven that can, from 14 px a tile, never in photo mode.
+- **It turns while the building works**, slowly, and stands where it stopped while the building does, while the game is paused and with less motion
+  asked for. **In the last minute** of its last Machine Part (`partsLow`) it is gold, glows, and catches as it turns.
+- **Its place** is `PARTS_COG.at`: the middle of a flat, still piece of roof in parts of the picture (scale 1.4, anchor [0.5, 0.615]), with a third number where
+  that roof is small. **A building whose picture changes needs its place looked at again**; so does one that joins `PARTS.types`.
+
+`tools/titanium-art-test.js` checks that every robot that can wear Plate has its shape and every building that can run by itself its place, and
+when the two show.
+
+**Beside the pictures** of Batches 74 to 76 the three goods keep a flat colour each (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts
+`#e2b04a`): crates, charts and the guide use them.
+
+**Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
+in it (`partsCart`, in code now).
+
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo
@@ -4429,31 +4461,3 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.
-
-### Titanium, Plate and Machine Parts: art still wanted (Dec 24 2026)
-
-The Machine Shop, the three goods' icons (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed)),
-the Plate Mill (look B, [Batch 75](#batch-75-the-plate-mill-installed)) and the deposit (look B, [Batch 76](#batch-76-titanium-for-every-biome-installed)) are in.
-The rest of the Titanium switch (off unless a game turns it on: README, *Titanium*) has two stand-ins left. The owner picks from A, B
-and C, each shown in the real game at the size they play, by day and by night.
-
-**Standing in now** (take each out with its picture):
-- The three goods' flat colours in lists (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`) stay with their pictures:
-  crates, charts and the guide use them.
-- **Armor on a robot, and "runs by itself" on a building**: drawn in code by `js/plate.js` (`plateDraw`) and `js/parts.js` (`partsDraw`).
-
-**Wanted:**
-
-| What | A | B | C | How it goes in |
-| --- | --- | --- | --- | --- |
-| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | **Picked:** dark rock with bright silver plates sticking out | A cracked boulder, silver inside | In: [Batch 76](#batch-76-titanium-for-every-biome-installed) |
-| **Armor on robots** | Two pale shoulder plates | A chest plate in the side's colour | A thin bright rim all round | Drawn over each of the six that wear it (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner), only zoomed in |
-| **Runs by itself** | A small cog on the roof, turning | A steady lamp in the door | No Worker in the window, a slow wheel instead | Drawn on the building, amber in its last minute. Not a badge floating over it |
-
-**What each must do:**
-- **The deposit must never be taken for Stone or Ore**, in any land, by day or night. That is the one that matters most: pale rock lies
-  about everywhere. Try it in the Polar Caps' snow and on Argos's grey first. On the minimap it is
-  a silver dot in a dark ring (`MM_COLORS`, `minimapDetail`).
-- **Armor** shows at a glance who has any left. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
-
-**Smaller, no choice needed:** a Hauler's load of each of the three, and the drill cart that goes out from a Mine or a Quarry with nobody in it.

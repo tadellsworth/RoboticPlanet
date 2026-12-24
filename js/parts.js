@@ -433,26 +433,56 @@ function partsBind(b) {
   if ($('sh-mp')) $('sh-mp').onclick = () => act('selfRun', [b.id, !!b.mpOff], again);
 }
 
-/** A cog, its middle at (x, y), r px across the teeth, turned by a. */
-function partsCog(ctx, x, y, r, a, color) {
-  ctx.beginPath();
-  for (let k = 0; k < 8; k++) for (const [d, q] of [[-0.2, 0.7], [-0.13, 1], [0.13, 1], [0.2, 0.7]]) {
-    const w = a + ((k + d) / 8) * Math.PI * 2;
-    ctx.lineTo(x + dcos(w) * r * q, y + dsin(w) * r * q);
-  }
-  ctx.closePath();
-  ctx.moveTo(x + r * 0.3, y); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2, true);
-  ctx.fillStyle = color; ctx.fill();
+/*
+ * The mark of a building that runs by itself (ART_GUIDE Batch 77, look A): a steel cog lying on its roof, turning while the
+ * building works; gold, slower and catching while it is on its last Machine Part's last minute with no more on the way.
+ */
+const PARTS_COG = {
+  from: 14, r: 0.105, // (px a tile: any smaller and it isn't drawn; across its teeth, half, in tiles)
+  turn: 0.9, low: [0.35, 0.31, 2.6], // (how fast it turns, in radians a second; at the end so fast, give or take so much, so often)
+  // The middle of the roof it lies on, in parts of each building's picture (1.4 tiles wide, the tile's middle at 0.5, 0.615), and its size where that roof is small
+  at: {
+    harvester: [0.27, 0.405], quarry: [0.347, 0.235], mine: [0.7, 0.366], tap: [0.257, 0.685], pump: [0.333, 0.53], refinery: [0.617, 0.727],
+    smelter: [0.229, 0.327, 0.9], fab: [0.655, 0.517], kiln: [0.805, 0.36], tarworks: [0.3, 0.335], armory: [0.539, 0.358, 0.92],
+  },
+};
+const PARTS_TURN = new Map(); // (building id -> { a: how far its cog has turned, at: R.time it was last drawn }: looks only)
+/** How far building b's cog has turned by now. It stands where it stopped while the building does (or the game is paused), and with less motion asked for. */
+function partsTurn(b, low) {
+  if (PARTS_TURN.of !== S) { PARTS_TURN.clear(); PARTS_TURN.of = S; } // (ids start again with each game)
+  let c = PARTS_TURN.get(b.id);
+  if (!c) PARTS_TURN.set(b.id, (c = { a: b.id % 7, at: R.time }));
+  const dt = Math.min(0.25, Math.max(0, R.time - c.at)), [v, w, f] = PARTS_COG.low;
+  c.at = R.time;
+  if (b.working && !(UI.inGame && UI.paused) && !(LESS_MOTION && LESS_MOTION.matches)) c.a = (c.a + dt * (low ? v + w * dcos(R.time * f) : PARTS_COG.turn)) % (Math.PI * 2);
+  return c.a;
 }
-
-/** On the roof of a building that runs by itself: a small cog, turning while it works; amber in its last minute with no more on the way. */
+/** On a finished building b, over its picture: the cog on its roof, if it runs by itself. */
 function partsDraw(ctx, b, x, y, z) {
-  if (!(b.mpT > 0) || b.mpOn === undefined || R.clean >= 2 || z < 16 || !selfRun(b)) return;
-  const r = Math.max(3.5, z * 0.115), cx = x - z * 0.27, cy = y - z * 0.2, low = partsLow(b);
+  const at = PARTS_COG.at[b.type];
+  if (!at || R.clean >= 2 || z < PARTS_COG.from || !selfRun(b)) return;
+  const low = partsLow(b);
   ctx.save();
-  ctx.fillStyle = 'rgba(14,16,20,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill();
-  partsCog(ctx, cx, cy, r, b.working ? (R.time * 1.6 + b.id) % (Math.PI * 2) : b.id % 7, low ? '#ffb02e' : '#cfd8e2');
+  partsCog(ctx, x + (at[0] - 0.5) * z * 1.4, y + (at[1] - 0.615) * z * 1.4, Math.max(2.7, z * PARTS_COG.r * (at[2] || 1)), partsTurn(b, low), low, z);
   ctx.restore();
+}
+/** The cog lying flat, its middle at (x, y), r px from there to its teeth, turned by a; low: gold. */
+function partsCog(ctx, x, y, r, a, low, z) {
+  const flat = 0.76, th = r * 0.34, n = 8, night = fxNight(), P = [];
+  for (let k = 0; k < n; k++) for (const [q, f] of [[-0.3, 0.74], [-0.2, 1], [0.2, 1], [0.3, 0.74]]) { const w = a + ((k + q) / n) * Math.PI * 2; P.push([dcos(w) * r * f, dsin(w) * r * f * flat]); }
+  const cog = (dy) => { ctx.beginPath(); for (const [px, py] of P) ctx.lineTo(x + px, y + dy + py); ctx.closePath(); };
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(6,9,14,0.55)'; ctx.beginPath(); ctx.ellipse(x + r * 0.16, y + th * 0.45, r * 1.06, r * 1.04 * flat, 0, 0, Math.PI * 2); ctx.fill(); // (its shadow on the roof)
+  // its thickness: the same cog lower down, dark, then its top face
+  ctx.strokeStyle = '#0c1118'; ctx.lineWidth = Math.max(0.6, r * 0.07); ctx.fillStyle = low ? '#8a430a' : plateInk('#525d6e', 0.5);
+  cog(0); ctx.stroke(); ctx.fill(); cog(-th * 0.5); ctx.fill();
+  cog(-th); ctx.lineWidth = Math.max(0.5, r * 0.045); ctx.stroke();
+  const g = ctx.createLinearGradient(x - r * 0.7, y - th - r * 0.7, x + r * 0.7, y - th + r * 0.7);
+  g.addColorStop(0, low ? '#ffd584' : plateInk('#f1f5fa', 0.85)); g.addColorStop(1, low ? '#ff9a1f' : plateInk('#93a2b6', 0.72));
+  ctx.fillStyle = g; ctx.fill();
+  const hub = (f, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - th, r * f, r * f * flat, 0, 0, Math.PI * 2); ctx.fill(); }; // (its hub: a dark hole with a small light in it)
+  hub(0.4, '#10161f'); hub(0.2, low ? '#fff0cf' : '#eaf4ff');
+  if (low) { fxGlow(ctx, x, y - th, r * 2.2, '#ffa42e', 0.3 + 0.3 * night); fxGround(ctx, x, y, z * 0.4, '#ffa42e', 0.35); } else fxGlow(ctx, x, y - th, r * 0.8, '#eaf4ff', 0.1 + 0.35 * night);
 }
 
 /** Where building b's machine is on its way out or back: { x, y, a (its heading) } in tiles, or null while it is in. */

@@ -8683,6 +8683,7 @@ function drawBot(ctx, u, sx, sy, s) {
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.42, size * 0.3);
     drawArt(ctx, art, sx, sy + bob, size, u.face);
     if (art === own) drawDriveOverlays(ctx, u, sx, sy + bob, size);
+    if (u.pl > 0 && art === own && typeof plateDraw === 'function') plateDraw(ctx, u, sx, sy + bob, size, s); // (the Plate it wears: js/plate.js)
     // (a Bulwark's shield and a Torch's pilot flame light their way at night instead of headlights)
     // Sheltered by a Bulwark you have selected (one of the BULWARK.coverMax it covers: shieldCovers): a faint violet ring.
     if (u.owner === ME && !R.clean && UI.sel.length && UI.sel.length <= 40 && UI.sel.some((id) => { const w = getE(id); return w && w !== u && w.covIds && w.covIds.has(u.id); })) {
@@ -8787,6 +8788,7 @@ function botBars(ctx, u, sx, sy, s) {
     }
   }
   hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.2, sy - s * 0.36, s * 0.4, 3);
+  if (u.pl > 0 && typeof plateBar === 'function') plateBar(ctx, u, sx, sy, s); // (what is left of its Plate: js/plate.js)
   if (u.vet) vetChevrons(ctx, u.vet, sx - s * 0.2 - 2, sy - s * 0.36 + 1.5, s);
 }
 
@@ -11104,7 +11106,6 @@ function render(dtReal) {
         if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
         drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
         if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
-        if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
         if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
         if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
         if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);

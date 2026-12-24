@@ -6361,11 +6361,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
     conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
     are laid by `newGame`), and says so.
-  - **The look** (display only; ART_GUIDE Batches 74 to 76): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
+  - **The look** (display only; ART_GUIDE Batches 74 to 77): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
     `drawMshopArm` in `js/render.js`), the Plate Mill its own, with a press that does (`MILL`, `millDraw` in `js/plate.js`; test:
     `tools/plate-mill-art-test.js`), and the three goods have their icons; the deposit has its own pictures in every land and in space (`ensureTiArt`). The rest of the art loads
     only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
-    `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Test: `tools/titanium-art-test.js`.
+    `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
+    colour on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
+    gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
     measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".

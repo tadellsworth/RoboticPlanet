@@ -17,7 +17,8 @@
  *   platePanel(b, mine)      rows for a building's panel ([html], advPanel); plateButtons(b) html made once as it opens, plateBind(b) its clicks
  *   plateBotLine(u)          a row in a robot's panel (html)
  *   plateArmyLine(g)         a few words on an army's card (html); plateArmyRow(g) a row in its own panel
- *   plateDraw(ctx, u, x, y, z)  on a robot on the map, over it, at screen point x, y, z px a tile
+ *   plateDraw(ctx, u, x, y, size, z)  the armor on a robot, over its picture, its middle at screen point x, y (drawBot)
+ *   plateBar(ctx, u, x, y, z)  its piece of the robot's health bar (botBars)
  *   millDraw(ctx, b, owner, x, y, z)  a Plate Mill's press at work, over its picture (at the end of this file)
  * and from js/sim.js: plateHit (damageBot), plateOn (reloadArmy), plateFetch (warbotAct, task refill), plateGo (suitUp: an army, a flag, an attack,
  * a landing), cmdOff there for the commanders; js/ai.js sends its raids and marches out by suitUp too.
@@ -254,30 +255,27 @@ function plateArmyRow(g) {
 
 const PLATE_LOOK = { from: 24, full: 32, blue: '#4fa3ff' }; // (tile sizes in px: below the first a robot is too small to show it, from the second it's whole; its piece of the health bar)
 /*
- * Where the two shoulder plates sit on each robot, in parts of its picture (1 = the frame's width) from its middle, x
- * forwards; the near one only (y above the middle), the other is its mirror. sh: the plate, over the front of its track
- * or its front wheel. strip: the light strip that runs under it, laid on it again so none of the side's color is lost.
+ * The look (ART_GUIDE Batch 77, look B): a chest plate over the front deck, in the side's color with a pale edge. Where it lies
+ * on each robot, in parts of its picture (1 = the frame's width) from its middle, x forwards; the near half only (y above the
+ * middle), the other is its mirror. Where the two don't meet in the middle, the gun lies in the slot between them.
  */
 const PLATE_AT = {
-  warbot: { sh: [[-0.05, -0.15], [-0.07, -0.305], [0.19, -0.325], [0.295, -0.275], [0.295, -0.175], [0.235, -0.14]], strip: [-0.06, -0.2375, 0.19, -0.2375] },
-  bulwark: { sh: [[-0.06, -0.185], [-0.08, -0.335], [0.15, -0.355], [0.255, -0.305], [0.255, -0.205], [0.195, -0.17]], strip: [-0.07, -0.2575, 0.2, -0.2575] },
-  torch: { sh: [[-0.03, -0.145], [-0.05, -0.28], [0.2, -0.3], [0.3, -0.25], [0.3, -0.16], [0.24, -0.125]], strip: [-0.04, -0.2125, 0.2, -0.2125] },
-  skirmisher: { sh: [[0.065, -0.13], [0.05, -0.26], [0.22, -0.275], [0.315, -0.23], [0.315, -0.15], [0.265, -0.11]], strip: null },
-  arccaster: { sh: [[-0.03, -0.145], [-0.05, -0.29], [0.2, -0.31], [0.305, -0.26], [0.305, -0.165], [0.245, -0.125]], strip: [-0.04, -0.22, 0.2125, -0.22] },
-  railgunner: { sh: [[-0.13, -0.145], [-0.15, -0.29], [0.09, -0.31], [0.19, -0.26], [0.19, -0.165], [0.13, -0.125]], strip: [-0.14, -0.22, 0.1125, -0.22] },
+  warbot: [[0.065, -0.042], [0.04, -0.187], [0.18, -0.187], [0.315, -0.055], [0.315, -0.042]],
+  bulwark: [[0.055, -0.055], [0.03, -0.205], [0.2, -0.205], [0.26, -0.15], [0.26, -0.055]],
+  torch: [[0.035, -0.045], [0.01, -0.168], [0.2, -0.168], [0.305, -0.055], [0.305, -0.045]],
+  skirmisher: [[-0.15, 0], [-0.12, -0.1], [0.08, -0.115], [0.24, -0.09], [0.115, -0.045], [0.115, 0]],
+  arccaster: [[0.165, 0], [0.135, -0.1], [0.085, -0.168], [0.24, -0.168], [0.32, -0.095], [0.32, 0]],
+  railgunner: [[0.015, -0.05], [-0.01, -0.168], [0.13, -0.168], [0.205, -0.06], [0.205, -0.05]],
 };
 
-/** On robot u on the map: the shoulder plates once zoomed in, and a short blue piece past the green of its health bar. */
-function plateDraw(ctx, u, x, y, z) {
-  if (!(u.pl > 0) || u.toss) return;
-  if (z >= PLATE_LOOK.from && PLATE_AT[u.type]) {
-    const size = z * (u.type === 'bulwark' ? 0.68 : 0.6), w = size * 1.5, a = u.face || 0, art = plateArt(u.type, PLAYER_COLORS[u.owner] || '#8fd8ff', a, size);
-    ctx.save();
-    ctx.globalAlpha *= clamp((z - PLATE_LOOK.from) / (PLATE_LOOK.full - PLATE_LOOK.from), 0, 1);
-    ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(art, -w / 2, -w / 2, w, w);
-    ctx.restore();
-  }
-  plateBar(ctx, u, x, y, z);
+/** On robot u, over its picture (its middle at x, y, `size` px wide) and under its lamps, z px a tile: the chest plate, once zoomed in. */
+function plateDraw(ctx, u, x, y, size, z) {
+  if (!(u.pl > 0) || z < PLATE_LOOK.from || !PLATE_AT[u.type]) return;
+  const w = size * 1.5, a = u.face || 0, art = plateArt(u.type, PLAYER_COLORS[u.owner] || '#8fd8ff', a, w);
+  ctx.save();
+  ctx.globalAlpha *= clamp((z - PLATE_LOOK.from) / (PLATE_LOOK.full - PLATE_LOOK.from), 0, 1);
+  ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(art, -w / 2, -w / 2, w, w);
+  ctx.restore();
 }
 /** The health bar's blue piece (botBars, hpBar in js/render.js): with the bar whenever that shows, and an enemy's always (you see when to strike). */
 function plateBar(ctx, u, x, y, z) {
@@ -299,44 +297,59 @@ function plateInk(hex, keep) {
   const st = TOD.state, n = fxNight() * keep;
   return `rgb(${[1, 3, 5].map((i, j) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return Math.round(clamp(lerp(v * st.mul[j] + st.add[j], v, n), 0, 1) * 255); }).join(',')})`;
 }
-/** The two plates' picture, facing right: drawn once for each robot, side, size, hour and way the light falls (24 of them: it comes from the top left whichever way the robot faces), then kept. */
-function plateArt(type, col, a, size) {
-  const n = 24, k = ((Math.round((a / (Math.PI * 2)) * n) % n) + n) % n, px = Math.max(8, Math.ceil(size * 1.5 * (R.dpr || 1)));
-  const st = TOD.active ? TOD.state : null, key = `${type} ${col} ${k} ${px} ${st ? [...st.mul, ...st.add, fxNight()].map((v) => Math.round(v * 24)).join() : ''}`, M = R.plateArts || (R.plateArts = new Map());
+const PLATE_HOURS = new WeakMap(); // (the light (TOD.state) -> its name in plateArt)
+/** The light now, in a word: the same as long as the armor looks the same in it. */
+function plateHour() {
+  if (!TOD.active) return '';
+  const st = TOD.state;
+  let h = PLATE_HOURS.get(st);
+  if (!h) PLATE_HOURS.set(st, (h = [...st.mul, ...st.add, fxNight()].map((v) => Math.round(v * 24)).join()));
+  return h;
+}
+/**
+ * The chest plate's picture, facing right, for a robot whose picture with room round it is w px wide: drawn once for each robot,
+ * side, size, hour and way the light falls (24 of them: it comes from the top left whichever way the robot faces), then kept. The
+ * sizes go up in steps of an eighth, so zooming in doesn't draw it anew at every step.
+ */
+function plateArt(type, col, a, w) {
+  const n = 24, k = ((Math.round((a / (Math.PI * 2)) * n) % n) + n) % n, dpr = R.dpr || 1;
+  let px = 24;
+  while (px < w * dpr) px = Math.ceil(px * 1.125);
+  const key = `${type} ${col} ${k} ${px} ${plateHour()}`, M = R.plateArts || (R.plateArts = new Map());
   let c = M.get(key);
   if (c) return c;
-  if (M.size > 600) M.clear();
+  if ((M.px = (M.px || 0) + px * px) > 12e6) { M.clear(); M.px = px * px; } // (48 MB of them at most)
   c = document.createElement('canvas'); c.width = c.height = px;
   const g = c.getContext('2d'), q = -(k / n) * Math.PI * 2, L = [-0.6 * dcos(q) + 0.8 * dsin(q), -0.6 * dsin(q) - 0.8 * dcos(q)];
-  g.scale(px / (size * 1.5), px / (size * 1.5)); g.translate(size * 0.75, size * 0.75); g.lineJoin = 'round'; g.lineCap = 'butt';
-  for (const sd of [1, -1]) plateShoulder(g, PLATE_AT[type], size, sd, L, col);
+  g.scale(dpr, dpr); g.translate(px / dpr / 2, px / dpr / 2); g.lineJoin = 'round'; g.lineCap = 'butt';
+  for (const sd of [1, -1]) plateChest(g, PLATE_AT[type], px / dpr / 1.5, sd, L, col);
   M.set(key, c);
   return c;
 }
-/** One pale plate, in two laps, with the robot's own light strip still running along it. sd: 1 the near side, -1 its mirror; L: the way the light comes, in the robot's frame. */
-function plateShoulder(ctx, D, size, sd, L, col) {
-  const P = D.sh.map(([px, py]) => [px * size, py * size * sd]), n = P.length, d = Math.max(0.6, size * 0.024), edge = plateInk('#141a23', 0), lit = plateInk('#ffffff', 0.55);
+/**
+ * One half of the chest plate: its shadow on the hull, its face in the side's color (darker away from the light), a pale line inside its
+ * edge, white where the light falls on it, and a dark outline. sd: 1 the near half, -1 its mirror; L: the way the light comes, in the
+ * robot's frame.
+ */
+function plateChest(ctx, D, size, sd, L, col) {
+  const P = D.map(([px, py]) => [px * size, py * size * sd]), n = P.length, d = Math.max(0.6, size * 0.024);
   const path = (dx, dy) => { ctx.beginPath(); P.forEach(([px, py], i) => { if (i) ctx.lineTo(px + dx, py + dy); else ctx.moveTo(px + dx, py + dy); }); ctx.closePath(); };
-  path(-L[0] * d, -L[1] * d); ctx.fillStyle = 'rgba(6,9,14,0.7)'; ctx.fill(); // (its shadow on the hull)
+  path(-L[0] * d, -L[1] * d); ctx.fillStyle = 'rgba(6,9,14,0.7)'; ctx.fill();
   const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-  const r = (Math.abs(L[0]) * (x1 - x0) + Math.abs(L[1]) * (y1 - y0)) / 2, f = ctx.createLinearGradient(mx + L[0] * r, my + L[1] * r, mx - L[0] * r, my - L[1] * r), hi = plateInk('#e6ebf2', 0.4);
-  f.addColorStop(0, hi); f.addColorStop(0.35, hi); f.addColorStop(1, plateInk('#8f9db1', 0.4));
+  const r = (Math.abs(L[0]) * (x1 - x0) + Math.abs(L[1]) * (y1 - y0)) / 2, f = ctx.createLinearGradient(mx + L[0] * r, my + L[1] * r, mx - L[0] * r, my - L[1] * r), hi = plateInk(col, 0.7);
+  f.addColorStop(0, hi); f.addColorStop(0.35, hi); f.addColorStop(1, plateInk(mixColor(col, '#0b1018', 0.42), 0.64));
   path(0, 0); ctx.fillStyle = f; ctx.fill();
-  ctx.save(); ctx.clip(); ctx.beginPath(); ctx.strokeStyle = lit; ctx.lineWidth = Math.max(1.2, size * 0.066); // (a bright line along the edges the light falls on)
-  for (let i = 0; i < n; i++) {
-    const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.sqrt(ex * ex + ey * ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
-    if ((ey / l) * out * L[0] - (ex / l) * out * L[1] > 0.3) { ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
+  ctx.save(); ctx.clip(); ctx.lineWidth = Math.max(1.2, size * 0.058);
+  for (const [lit, ink] of [[false, plateInk('#a7b3c4', 0.6)], [true, plateInk('#ffffff', 0.7)]]) {
+    ctx.beginPath(); ctx.strokeStyle = ink;
+    for (let i = 0; i < n; i++) {
+      const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.sqrt(ex * ex + ey * ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
+      if (((ey / l) * out * L[0] - (ex / l) * out * L[1] > 0.3) === lit) { ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
+    }
+    ctx.stroke();
   }
-  ctx.stroke(); ctx.restore();
-  path(0, 0); ctx.lineWidth = Math.max(0.6, size * 0.022); ctx.strokeStyle = edge; ctx.stroke();
-  // the lap: a seam a third of the way along, dark with a bright lip
-  const a = [lerp(P[1][0], P[3][0], 0.3), lerp(P[1][1], P[2][1], 0.3)], b = [lerp(P[0][0], P[4][0], 0.3), lerp(P[0][1], P[5][1], 0.3)];
-  ctx.lineWidth = Math.max(0.6, size * 0.02); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-  ctx.strokeStyle = lit; ctx.lineWidth *= 0.6; ctx.beginPath(); ctx.moveTo(a[0] + size * 0.018, a[1] * 0.985); ctx.lineTo(b[0] + size * 0.018, b[1] * 1.015); ctx.stroke();
-  const q = D.strip;
-  if (!q) return;
-  ctx.beginPath(); ctx.moveTo(q[0] * size, q[1] * size * sd); ctx.lineTo(q[2] * size, q[3] * size * sd); // (the light strip: a dark groove, the side's light)
-  for (const [ink, w] of [['#0a0e14', 0.05], [col, 0.032], [mixColor(col, '#ffffff', 0.6), 0.0125]]) { ctx.strokeStyle = ink; ctx.lineWidth = size * w; ctx.stroke(); }
+  ctx.restore();
+  path(0, 0); ctx.lineWidth = Math.max(0.6, size * 0.022); ctx.strokeStyle = plateInk('#0c1118', 0); ctx.stroke();
 }
 
 /*
