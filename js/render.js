@@ -10361,7 +10361,7 @@ function refreshOverlay(type) {
 
 /** Night pools fade when their source is lost, disabled or in a Murmur blackout. */
 function buildingNightOn(b) {
-  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y)) return false;
+  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
   const def = BDEFS[b.type];
   if (def.mega && megaOut(b)) return false; // (a megastructure knocked out or offline: dark, but for its amber lamp)
   return !def.viaduct && !def.pylon && !def.ramp;
@@ -10528,6 +10528,7 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
+  if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
   if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
@@ -10832,6 +10833,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerBody === 'function') walkerBody(ctx, ox, oy, z); // (the Walking Factory's legs and deck, under the robots aboard: js/walker.js)
   for (const e of items) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
+    if (S.ocean && typeof seaLight === 'function') seaLight(e); // (The Grey Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'pillar') { drawPillar(ctx, ox + (e.x + 0.5) * z, oy + e.y * z, z, e.x, e.y); continue; }
@@ -10938,6 +10940,7 @@ function render(dtReal) {
     }
   }
 
+  if (S.ocean && typeof seaLight === 'function') seaLight(null);
   skyBack();
   if (S.rail) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
   skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4, SKY.mixed ? maglevBox() : undefined); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them

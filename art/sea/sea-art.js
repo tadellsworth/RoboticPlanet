@@ -1,0 +1,30 @@
+'use strict';
+/* The ocean floor's pictures (renderer/tools/sea_list.py writes this list; js/ocean-ui.js reads it). */
+window.SEA_ART = {
+  "dome-crack@0": [-49, -49, 49, 49],
+  "dome-crack@1": [-49, -49, 49, 49],
+  "dome-flood@0": [-49, -49, 49, 49],
+  "dome-flood@1": [-49, -49, 49, 49],
+  "dome-whole@0": [-49, -49, 49, 49],
+  "dome-whole@1": [-49, -49, 49, 49],
+  "gate-e@0": [28, -11.5, 45.5, 7.5],
+  "gate-e@1": [28, -11.5, 45.5, 7.5],
+  "gate-n@0": [-8, -48.5, 8, -27],
+  "gate-n@1": [-8, -48.5, 8, -27],
+  "gate-s@0": [-8, 26, 8, 47],
+  "gate-s@1": [-8, 26, 8, 47],
+  "gate-w@0": [-45.5, -11.5, -28, 7.5],
+  "gate-w@1": [-45.5, -11.5, -28, 7.5],
+  "gateoff-e@0": [28, -11.5, 45.5, 7.5],
+  "gateoff-e@1": [28, -11.5, 45.5, 7.5],
+  "gateoff-n@0": [-8, -48.5, 8, -27],
+  "gateoff-n@1": [-8, -48.5, 8, -27],
+  "gateoff-s@0": [-8, 26, 8, 47],
+  "gateoff-s@1": [-8, 26, 8, 47],
+  "gateoff-w@0": [-45.5, -11.5, -28, 7.5],
+  "gateoff-w@1": [-45.5, -11.5, -28, 7.5],
+  "glass-crack": [-34.5, -45, 34.5, 36.5],
+  "glass-flood": [-34.5, -45, 34.5, 36.5],
+  "glass-whole": [-34.5, -45, 34.5, 36.5],
+  "glass-worse": [-34.5, -45, 34.5, 36.5]
+};

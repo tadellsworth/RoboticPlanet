@@ -6,147 +6,191 @@
  */
 
 const SEA_LOOK = {
-  k: 0.55,         // how high a dome stands on screen, in radii of its foot (the camera looks down at it)
   glass: '150,214,226', rim: '206,240,244', warn: '255,176,84',
   over: 0.4,       // the glass stands this much (tiles) outside the last tile it covers
+  foot: 32.2,      // that glass in the pictures' own units, the middle of the floor at 0 (art/sea/sea-art.js)
 };
+// How what stands under whole glass is lit (its day picture, by warm lamps), and a flooded factory (the sea in it, its lamps out): seaLight.
+Object.assign(TOD_TIMES, {
+  dome: { ...TOD_TIMES.day, mul: [1.0, 0.93, 0.8], add: [0.03, 0.015, 0] },
+  drowned: { ...TOD_TIMES.night, mul: [0.26, 0.42, 0.48], add: [0.008, 0.03, 0.04] },
+});
 
-/** The glass of a dome in triangles, a geodesic ball cut at its foot: its edges as [[x, y, z], [x, y, z], n], in radii. Made once. */
-function seaStruts() {
-  if (R.seaStruts) return R.seaStruts;
-  // rings of points from the crown down to the foot, each joined to its neighbours and to the ring under it
-  const rings = [[[0, 0, 1]]], N = 5, out = [];
-  for (let k = 1; k <= N; k++) {
-    const a = (k / N) * Math.PI / 2, n = k * 5, row = [];
-    for (let q = 0; q < n; q++) { const b = (q / n) * Math.PI * 2 + (k % 2 ? 0 : Math.PI / n); row.push([Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)]); }
-    rings.push(row);
-  }
-  const near = (p, row, n) => row.map((q) => [q, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map((e) => e[0]);
-  for (let k = 1; k <= N; k++) {
-    const row = rings[k];
-    row.forEach((p, q) => { out.push([p, row[(q + 1) % row.length]]); for (const o of near(p, rings[k - 1], k === 1 ? 1 : 2)) out.push([p, o]); });
-  }
-  out.forEach((e, q) => e.push(hash2(q, 7, 4311)));
-  return (R.seaStruts = out);
+/* ------------------------------------------------------------------ the art */
+
+/*
+ * art/sea: the Pressure Dome in four states (renderer/tools/render_pdome.sh): dome-<whole|crack|flood>@<0|1> (its ring, and
+ * the floor inside), glass-<whole|crack|worse|flood> (the glass and its lattice, over what stands under it), gate-… and
+ * gateoff-<e|s|w|n>@<0|1> (its locks). sea-art.js (window.SEA_ART) lists them. In the one-file build it's a bundle beside
+ * the page (sea-art.js, with the pictures in it).
+ */
+const _seaArt = { state: '', img: new Map() };
+
+function ensureSeaArt() {
+  if (_seaArt.state || typeof document === 'undefined') return;
+  _seaArt.state = 'loading';
+  const go = () => {
+    if (!window.SEA_ART) { _seaArt.state = 'failed'; return; }
+    _seaArt.state = 'in';
+    for (const name in window.SEA_ART) if (name !== 'data') seaImg(name);
+  };
+  if (window.SEA_ART) { go(); return; }
+  const s = document.createElement('script');
+  s.src = window.SEA_BUNDLE ? 'sea-art.js' : 'art/sea/sea-art.js';
+  s.onload = go;
+  s.onerror = () => { _seaArt.state = 'failed'; }; // (no pictures: the dome's outline)
+  document.head.appendChild(s);
 }
 
-/** The cracks of a dome, by its building: broken lines over the glass from where it was hit, [[u, v] ...] in radii, the first ones first. */
-function seaCracks(id) {
-  const M = R.seaCracks && R.seaCracks.of === S ? R.seaCracks.m : (R.seaCracks = { of: S, m: new Map() }).m;
-  if (M.has(id)) return M.get(id);
-  const out = [];
-  for (let c = 0; c < 9; c++) {
-    let a = hash2(id, c, 4321) * Math.PI * 2, u = Math.cos(a) * 0.95, v = Math.sin(a) * 0.95, h = a + Math.PI + (hash2(id, c, 4322) - 0.5) * 1.2;
-    const line = [[u, v]];
-    for (let k = 0; k < 6; k++) {
-      h += (hash2(id * 9 + c, k, 4323) - 0.5) * 1.5;
-      const l = 0.07 + 0.1 * hash2(id * 9 + c, k, 4324);
-      u += Math.cos(h) * l; v += Math.sin(h) * l;
-      if (u * u + v * v > 0.94) break;
-      line.push([u, v]);
-    }
-    out.push(line);
+/** Picture `name` (art/sea/<name>.webp), loading it the first time; null till it's in. */
+function seaImg(name) {
+  let e = _seaArt.img.get(name);
+  if (!e) {
+    ensureSeaArt();
+    if (_seaArt.state !== 'in' || !window.SEA_ART[name]) return null;
+    e = { img: null };
+    _seaArt.img.set(name, e);
+    const d = window.SEA_ART.data;
+    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; });
   }
-  M.set(id, out);
-  return out;
+  return e.img;
 }
 
-/** A point of a dome's glass on screen: (u, v, w) in radii from the middle of its foot, w up. */
-function seaPt(cx, cy, P, u, v, w) { return [cx + u * P, cy + (v - w * SEA_LOOK.k) * P]; }
+/** Draw picture `name` of a dome about (cx, cy), `u` pixels to one of its units; only what's below `from` of its height if given (0 to 1). False: it isn't in yet. */
+function seaPic(ctx, name, cx, cy, u, from = 0) {
+  const img = seaImg(name);
+  if (!img) return false;
+  const [l, t, r, b] = window.SEA_ART[name], h = (b - t) * u, y = img.height * from;
+  ctx.drawImage(img, 0, y, img.width, img.height - y, cx + l * u, cy + t * u + h * from, (r - l) * u, h * (1 - from));
+  return true;
+}
 
-/** Every dome, over what stands under it: its glass and struts, its cracks, or the stubs of a broken one; and the shards of one that just broke. */
+/* ------------------------------------------------------------------ the domes */
+
+/** What dome b looks like: 'whole', 'crack' (half its strength left), 'worse' (a quarter) or 'flood' (broken). */
+function seaState(b) {
+  if (!b.gl.up) return 'flood';
+  const k = b.gl.hp / seaRing(b).hp;
+  return k > 0.5 ? 'whole' : k > 0.25 ? 'crack' : 'worse';
+}
+
+/** A dome's middle on screen and its unit there: [cx, cy, u]. */
+function seaMid(b, ox, oy, z) { return [ox + (b.x + 0.5) * z, oy + (b.y + 0.5) * z, ((seaRing(b).r + SEA_LOOK.over) / SEA_LOOK.foot) * z]; }
+
+/** The light things are drawn in (the frame's items, one after another; null at the end): warm under whole glass, a flooded factory the sea's. */
+function seaLight(e) {
+  if (R.seaTod) { TOD.state = R.seaTod; R.seaTod = null; }
+  if (!e || !TOD.active || (e.ent !== 'b' && e.ent !== 'u')) return;
+  const name = e.sunk ? 'drowned' : (e.ent === 'b' ? seaOver(e) || (e.gl && e.gl.up) : seaIn(e)) ? 'dome' : '';
+  if (!name) return;
+  R.seaTod = TOD.state;
+  TOD.state = todMix(name, name, 0);
+}
+
+/** The floor of every dome and the ring round it, on the ground: under the roads laid across it, and under what stands there. */
+function drawSeaFloor(ctx, ox, oy, z, inView) {
+  for (const b of S.buildings) {
+    if (b.dead || !b.gl || !inView(b.x, b.y, seaRing(b).r + 3)) continue;
+    const [cx, cy, u] = seaMid(b, ox, oy, z), st = seaState(b), c = seaFloor(b, st === 'worse' ? 'crack' : st);
+    if (c) { const f = window.SEA_ART['dome-whole@0']; ctx.drawImage(c, cx + f[0] * u, cy + f[1] * u, (f[2] - f[0]) * u, (f[3] - f[1]) * u); }
+    else { ctx.save(); ctx.strokeStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(2, z * 0.2); ctx.beginPath(); ctx.arc(cx, cy, 34 * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } // (its picture still on the way)
+  }
+}
+
+/** The floor of dome b in state `st` with the roads across it showing, as one picture: made again when they change. */
+function seaFloor(b, st) {
+  const name = `dome-${st}@${artTeam(b.owner) & 1}`, img = seaImg(name);
+  if (!img) return null;
+  const M = R.seaFloors && R.seaFloors.of === S ? R.seaFloors.m : (R.seaFloors = { of: S, m: new Map() }).m;
+  let e = M.get(b.id);
+  if (e && e.name === name && R.time - e.at < 0.3) return e.c;
+  const K = seaRing(b), r = K.r + 1.5, tiles = [], x0 = b.x + 0.5, y0 = b.y + 0.5;
+  for (let j = Math.floor(y0 - r); j <= y0 + r; j++) for (let i = Math.floor(x0 - r); i <= x0 + r; i++) if (inMap(i, j) && S.road[tIdx(i, j)] && dist2(i + 0.5, j + 0.5, x0, y0) <= r * r) tiles.push(tIdx(i, j));
+  const sig = name + tiles.map((t) => t + ':' + S.road[t]).join();
+  if (e && e.sig === sig) { e.at = R.time; return e.c; }
+  if (!e) M.set(b.id, (e = { c: document.createElement('canvas') }));
+  Object.assign(e, { name, sig, at: R.time });
+  const c = e.c, f = window.SEA_ART[name]; c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'), q = (c.width / (f[2] - f[0])) * (SEA_LOOK.foot / (K.r + SEA_LOOK.over)), px = R.mapPx, mx = -f[0] / (f[2] - f[0]) * c.width, my = -f[1] / (f[3] - f[1]) * c.height;
+  g.drawImage(img, 0, 0);
+  g.filter = st === 'flood' ? 'brightness(0.5) saturate(0.6)' : 'brightness(1.15) sepia(0.25)';
+  for (const t of tiles) { // (the ground as it's painted, by the dome's own light)
+    const i = t % S.W, j = (t / S.W) | 0;
+    g.drawImage(R.map, i * px, j * px, px, px, mx + (i - x0) * q, my + (j - y0) * q, q + 0.5, q + 0.5);
+  }
+  return c;
+}
+
+/** Every dome over what stands under it: its locks, its glass and lattice, whole, cracked or broken; and the shards of one that just broke. */
 function drawSeaDomes(ctx, ox, oy, z, inView) {
-  if (!S.ocean) return;
   for (const b of S.buildings) {
     if (b.dead || !b.gl) continue;
-    const K = seaRing(b), P = (K.r + SEA_LOOK.over) * z;
-    if (!inView(b.x, b.y, K.r + 2)) continue;
-    const cx = ox + (b.x + 0.5) * z, cy = oy + (b.y + 0.5) * z, L = SEA_LOOK;
+    const K = seaRing(b);
+    if (!inView(b.x, b.y, K.r + 3)) continue;
+    const [cx, cy, u] = seaMid(b, ox, oy, z), st = seaState(b), up = b.gl.up, pend = up ? 0 : seaPend(b), full = OCEAN.dome.raise.secs * FIX_RATE;
     ctx.save();
-    if (b.gl.up) seaGlassArt(ctx, b, cx, cy, P, z, b.gl.hp / K.hp);
-    else {
-      // the foot it stood on, broken: stubs of its struts round the ring
-      ctx.strokeStyle = `rgba(${L.glass},0.4)`; ctx.lineWidth = Math.max(1, z * 0.06);
-      ctx.setLineDash([z * 0.5, z * 0.35]); ctx.beginPath(); ctx.arc(cx, cy, P, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = `rgba(${L.rim},0.5)`; ctx.beginPath();
-      for (let q = 0; q < 25; q++) {
-        const a = (q / 25) * Math.PI * 2, h = 0.05 + 0.16 * hash2(b.id, q, 4331), k = 1 - h * 0.25, p = seaPt(cx, cy, P, Math.cos(a), Math.sin(a), 0), t = seaPt(cx, cy, P, Math.cos(a) * k, Math.sin(a) * k, h);
-        ctx.moveTo(p[0], p[1]); ctx.lineTo(t[0], t[1]);
-      }
-      ctx.stroke();
-      // being raised again: the glass filling in from the foot
-      const pend = seaPend(b), full = OCEAN.dome.raise.secs * FIX_RATE;
-      if (pend > 0 && R.clean < 2) {
-        const k = clamp(1 - pend / full, 0, 1), w = z * 2.4;
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx - w / 2 - 1, cy + P + z * 0.1, w + 2, Math.max(4, z * 0.14) + 2);
-        ctx.fillStyle = seaFoeIn(b) ? `rgb(${L.warn})` : `rgb(${L.glass})`; ctx.fillRect(cx - w / 2, cy + P + z * 0.1 + 1, w * k, Math.max(4, z * 0.14));
-      }
+    ctx.imageSmoothingEnabled = true;
+    for (const d of ['n', 'w', 'e', 's']) if (seaGateFree(b, d)) seaPic(ctx, `${up ? 'gate' : 'gateoff'}-${d}@${artTeam(b.owner) & 1}`, cx, cy, u);
+    if (up && b.gl.hit > 0 && S.time - b.gl.hit < 0.5) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6 * (1 - (S.time - b.gl.hit) / 0.5); seaPic(ctx, 'glass-' + st, cx, cy, u); ctx.restore(); } // (struck: it flashes)
+    ctx.globalAlpha = seaThin(b, (cx - ox) / z, (cy - oy) / z); // (thinner under your cursor, to see what stands inside)
+    seaPic(ctx, 'glass-' + st, cx, cy, u);
+    ctx.globalAlpha = 1;
+    if (pend > 0) seaPic(ctx, 'glass-whole', cx, cy, u, clamp(pend / full, 0, 1)); // (raised again: the glass going up from the foot)
+    if (R.clean < 2 && (pend > 0 || (up && b.gl.hp < K.hp - 0.5))) { // its strength, or how far it's raised, under its foot
+      const w = z * 2.4, h = Math.max(4, z * 0.14), y = cy + 40 * u, k = pend > 0 ? clamp(1 - pend / full, 0, 1) : b.gl.hp / K.hp;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = `rgb(${(pend > 0 ? seaFoeIn(b) : st !== 'whole') ? SEA_LOOK.warn : SEA_LOOK.glass})`; ctx.fillRect(cx - w / 2, y, w * k, h);
     }
     ctx.restore();
   }
   for (const f of S.fx) if (f.type === 'seabreak' && f.t >= 0) seaBreakFx(ctx, f, ox + f.x * z, oy + f.y * z, z);
 }
 
-/** The whole glass of dome b over (cx, cy), P pixels in radius, at `k` of its strength. */
-function seaGlassArt(ctx, b, cx, cy, P, z, k) {
-  const L = SEA_LOOK, top = P * Math.sqrt(1 + L.k * L.k), hit = b.gl.hit > 0 ? clamp(1 - (S.time - b.gl.hit) / 0.5, 0, 1) : 0, weak = k <= 0.5;
-  const col = weak ? L.warn : L.rim;
-  const shell = () => { ctx.beginPath(); ctx.ellipse(cx, cy, P, top, 0, Math.PI, Math.PI * 2); ctx.ellipse(cx, cy, P, P, 0, 0, Math.PI); ctx.closePath(); };
-  shell();
-  const g = ctx.createRadialGradient(cx, cy - P * 0.3, P * 0.2, cx, cy - P * 0.15, P * 1.2);
-  g.addColorStop(0, `rgba(${L.glass},${0.03 + 0.1 * hit})`); g.addColorStop(0.75, `rgba(${L.glass},${0.09 + 0.1 * hit})`); g.addColorStop(1, `rgba(${L.glass},${0.24 + 0.1 * hit})`);
-  ctx.fillStyle = g; ctx.fill();
-  // the struts: those of the far side faint, seen through the glass
-  if (z >= 5) {
-    const back = [], front = [];
-    for (const e of seaStruts()) ((e[0][1] + e[1][1]) / 2 < -0.15 ? back : front).push(e);
-    for (const [set, a] of [[back, 0.2], [front, 0.38]]) {
-      ctx.strokeStyle = `rgba(${L.rim},${a})`; ctx.lineWidth = Math.max(0.6, z * 0.045); ctx.beginPath();
-      for (const e of set) { const p = seaPt(cx, cy, P, ...e[0]), q = seaPt(cx, cy, P, ...e[1]); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-      ctx.stroke();
-    }
+/** How solid the glass of dome b (its middle x, y) is drawn: 1, and thinner while your cursor is over it or you're placing something under it. */
+function seaThin(b, x, y) {
+  const T = R.seaThin && R.seaThin.of === S ? R.seaThin.m : (R.seaThin = { of: S, m: new Map() }).m, m = R.mouse, w = m && UI.inGame ? screenToWorld(m.x, m.y) : null;
+  const to = w && b.gl.up && dist2(w.x, w.y, x, y) < seaRing(b).r ** 2 ? 0.38 : 1, k = T.has(b.id) ? T.get(b.id) : to, n = k + clamp(to - k, -4 * R.dt, 3 * R.dt);
+  T.set(b.id, n);
+  return n;
+}
+
+/** Is there room for the lock of dome b on side `d`: nothing built where it would stand? */
+function seaGateFree(b, d) {
+  const [di, dj] = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] }[d], r = seaRing(b).r, k = (r + SEA_LOOK.over) / SEA_LOOK.foot;
+  for (let q = Math.floor(29 * k + 0.5); q <= Math.floor(43 * k + 0.5); q++) {
+    const i = b.x + di * q, j = b.y + dj * q;
+    if (!inMap(i, j) || S.bAt[tIdx(i, j)] || !walkable(tIdx(i, j))) return false;
   }
-  // the cracks, from half its strength: more of them the weaker it gets
-  if (weak) {
-    const all = seaCracks(b.id), n = Math.max(2, Math.ceil(all.length * (1 - k * 2)));
-    for (const [w, c] of [[z * 0.11, 'rgba(10,30,36,0.45)'], [z * 0.05, 'rgba(240,253,255,0.9)']]) {
-      ctx.strokeStyle = c; ctx.lineWidth = Math.max(0.8, w); ctx.beginPath();
-      for (const line of all.slice(0, n)) line.forEach(([u, v], q) => { const p = seaPt(cx, cy, P, u, v, Math.sqrt(Math.max(0, 1 - u * u - v * v))); if (q) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); });
-      ctx.stroke();
-    }
-  }
-  // the rim of the shell and its foot, in its team's color, amber when it is cracked; a sheen on the side toward the light
-  shell(); ctx.strokeStyle = `rgba(${col},0.55)`; ctx.lineWidth = Math.max(1, z * 0.06); ctx.stroke();
-  ctx.strokeStyle = weak ? `rgba(${L.warn},0.9)` : PLAYER_COLORS[b.owner] || '#fff'; ctx.globalAlpha *= 0.75; ctx.lineWidth = Math.max(1.5, z * 0.1);
-  ctx.beginPath(); ctx.arc(cx, cy, P, 0, Math.PI); ctx.stroke(); ctx.globalAlpha /= 0.75;
-  ctx.strokeStyle = 'rgba(240,252,255,0.3)'; ctx.lineWidth = Math.max(1, z * 0.14); ctx.beginPath(); ctx.ellipse(cx, cy, P * 0.92, top * 0.92, 0, Math.PI * 1.1, Math.PI * 1.42); ctx.stroke();
-  if (b.gl.hp < seaRing(b).hp - 0.5 && R.clean < 2) { // (its strength, under its foot)
-    const w = z * 2.4, h = Math.max(4, z * 0.14), y = cy + P + z * 0.1;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx - w / 2 - 1, y, w + 2, h + 2);
-    ctx.fillStyle = `rgb(${weak ? L.warn : L.glass})`; ctx.fillRect(cx - w / 2, y + 1, w * k, h);
-  }
+  return true;
 }
 
 /** A dome breaking: its glass falling in, and a ring of white water closing over the floor. */
 function seaBreakFx(ctx, f, x, y, z) {
   const k = clamp(f.t / f.life, 0, 1), P = (f.r + SEA_LOOK.over) * z;
   ctx.save();
-  ctx.fillStyle = `rgba(200,236,242,${0.55 * (1 - k)})`;
-  for (const [a, b, n] of seaStruts()) {
+  for (let q = 0; q < 130; q++) { // (shards off the shell, each from its own place on it)
+    const n = hash2(q, 7, 4311), a = hash2(q, 8, 4311) * Math.PI * 2, r = Math.sqrt(hash2(q, 9, 4311));
     if (n < k * 0.7) continue;
-    const w = Math.max(0, (a[2] + b[2]) / 2 - k * k * 1.3), u = (a[0] + b[0]) / 2, v = (a[1] + b[1]) / 2, p = seaPt(x, y, P, u, v, w), s = P * 0.065 * (0.5 + n), t = n * 9 + k * 5;
-    ctx.beginPath(); ctx.moveTo(p[0] + Math.cos(t) * s, p[1] + Math.sin(t) * s * 0.7); ctx.lineTo(p[0] + Math.cos(t + 2.2) * s, p[1] + Math.sin(t + 2.2) * s * 0.7); ctx.lineTo(p[0] + Math.cos(t + 4) * s * 0.8, p[1] + Math.sin(t + 4) * s * 0.5); ctx.closePath(); ctx.fill();
+    const w = Math.max(0, Math.sqrt(1 - r * r) - k * k * 1.3), px = x + Math.cos(a) * r * P, py = y + (Math.sin(a) * r - w * 0.65) * P, s = P * 0.06 * (0.4 + n), t = n * 9 + k * 5;
+    ctx.fillStyle = `rgba(${n > 0.6 ? '226,248,252' : '150,200,210'},${0.75 * (1 - k)})`;
+    ctx.beginPath(); ctx.moveTo(px + Math.cos(t) * s, py + Math.sin(t) * s * 0.7); ctx.lineTo(px + Math.cos(t + 2.2) * s, py + Math.sin(t + 2.2) * s * 0.7); ctx.lineTo(px + Math.cos(t + 4) * s * 0.8, py + Math.sin(t + 4) * s * 0.5); ctx.fill();
   }
-  const r = P * (1 - 0.85 * Math.min(1, k * 1.3));
-  ctx.strokeStyle = `rgba(232,250,252,${0.7 * (1 - k)})`; ctx.lineWidth = Math.max(2, P * 0.16 * (1 - k)); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = `rgba(120,176,188,${0.3 * (1 - k)})`; ctx.beginPath(); ctx.arc(x, y, P, 0, Math.PI * 2); ctx.arc(x, y, r, 0, Math.PI * 2, true); ctx.fill();
+  // The sea coming in: a wall of foam closing on the middle, thrown up in it, and the water behind it.
+  const r = P * (1 - 0.95 * Math.min(1, k * 1.25)), w = P * 0.34, fade = Math.min(1, (1 - k) / 0.25, (r / P) * 2.5), g = ctx.createRadialGradient(x, y, Math.max(0, r - w * 0.25), x, y, r + w);
+  g.addColorStop(0, 'rgba(214,240,240,0)'); g.addColorStop(0.2, `rgba(224,246,246,${0.62 * fade})`); g.addColorStop(0.45, `rgba(150,200,204,${0.34 * fade})`); g.addColorStop(1, `rgba(84,140,152,${0.16 * fade})`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, P, 0, Math.PI * 2); ctx.fill();
+  for (let q = 0; q < 170; q++) {
+    const a = hash2(q, 3, 911) * Math.PI * 2, n = hash2(q, 4, 911), d = r + (n * n - 0.12) * w * 1.3, s = P * (0.012 + 0.04 * hash2(q, 5, 911)) * (1 + 0.4 * Math.sin(k * 20 + q));
+    if (d > P || d < 0) continue;
+    ctx.fillStyle = `rgba(238,252,252,${0.42 * fade * (1 - n * 0.7)})`;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d - s * 2 * Math.sin(Math.min(1, k * 2) * Math.PI), s, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
-/** Flooded factory b: dark water standing in it, bubbles rising from it, and a drop where a paused one shows its bars. */
+/** Flooded factory b (drawn dark: seaLight): bubbles rising from it, and a drop where a paused one shows its bars. */
 function drawSunk(ctx, b, cx, cy, z) {
   ctx.save();
-  ctx.fillStyle = 'rgba(16,58,72,0.5)'; roundRect(ctx, cx - z * 0.48, cy - z * 0.46, z * 0.96, z * 0.94, z * 0.12); ctx.fill();
   ctx.strokeStyle = 'rgba(190,230,238,0.65)'; ctx.lineWidth = Math.max(0.7, z * 0.025);
   for (let q = 0; q < 5; q++) {
     const n = hash2(b.id, q, 4341), k = (R.time * (0.35 + 0.25 * n) + n * 7) % 1, x = cx + (hash2(b.id, q, 4342) - 0.5) * z * 0.7 + Math.sin(R.time * 2 + q) * z * 0.03;

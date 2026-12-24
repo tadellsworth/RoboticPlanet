@@ -11,10 +11,12 @@
 //   with the lattice's own shadows in it.
 // view=hero: one perspective shot of the whole thing with the real buildings inside, on a modelled sea bed: 'hero', 'hglow'
 //   and 'hdepth' (the distance packed in RGB) for the water laid on afterwards.
+// game=ring | gate: the parts the game draws (tools/render_pdome.sh): the ring closed all round over a clear floor, with no
+//   gates, roads or things inside; or the four gates alone, each on its own bearing. hits=n: only the first n cracks.
 // Marks: gate0..3 (E, S, W, N), crack0.. (where the bubbles stream), crown, sill.
 const Q = new URLSearchParams(location.search);
 const PART = Q.get('part') || 'both', LOOK = Q.get('v') || 'a', STATE = Q.get('state') || 'whole', HERO = Q.get('view') === 'hero', SS = +(Q.get('ss') || 2);
-const GW = 1280, GH = HERO ? 1124 : 1120, PPU = 12.8;
+const GAME = Q.get('game') || '', HITS = +(Q.get('hits') || 9), GW = 1280, GH = HERO ? 1124 : 1120, PPU = 12.8;
 const CRACK = STATE === 'cracked', FLOOD = STATE === 'flooded';
 export const config = { pad: false, lights: false, w: GW * SS, h: GH * SS };
 const PI = Math.PI, cos = Math.cos, sin = Math.sin;
@@ -257,18 +259,22 @@ export default async function (L) {
         const st = LOOK === 'a' ? 5.2 : 6.4; g.strokeStyle = LOOK === 'a' ? 'rgba(40,34,28,0.5)' : 'rgba(60,66,70,0.45)'; g.lineWidth = LOOK === 'a' ? 3.5 : 3;
         for (let x = -FR; x < FR; x += st) for (let y = -FR; y < FR; y += st) { g.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,248,235'},${RR(0, 0.075)})`; g.fillRect(X(x), X(y), st * k, st * k); g.strokeRect(X(x), X(y), st * k, st * k); if (LOOK === 'c') { g.fillStyle = 'rgba(40,46,50,0.4)'; for (const [a, b] of [[0.4, 0.4], [st - 0.4, 0.4], [0.4, st - 0.4], [st - 0.4, st - 0.4]]) { g.beginPath(); g.arc(X(x + a), X(y + b), 3, 0, 7); g.fill(); } } }
       }
+      if (!GAME) {
       // the two crossing roads from the four gates, and the round road by the wall
       const road = (w, c) => { g.fillStyle = c; g.fillRect(X(-w / 2), 0, w * k, n); g.fillRect(0, X(-w / 2), n, w * k); };
       road(6.6, 'rgba(34,33,33,0.62)'); g.strokeStyle = 'rgba(30,29,29,0.5)'; g.lineWidth = 3.4 * k; arc(27.6);
       g.setLineDash([]); g.strokeStyle = 'rgba(224,190,96,0.75)'; g.lineWidth = 5; for (const s of [-3.0, 3.0]) { ln(s, -FR, s, -11); ln(s, 11, s, FR); ln(-FR, s, -11, s); ln(11, s, FR, s); }
       g.setLineDash([26, 26]); g.strokeStyle = 'rgba(240,236,220,0.6)'; g.lineWidth = 5; ln(0, -FR, 0, -10); ln(0, 10, 0, FR); ln(-FR, 0, -10, 0); ln(10, 0, FR, 0); g.setLineDash([]);
+      }
       // the hazard band at the wall's foot
       const hw = 1.0; for (let i = 0; i < 180; i++) { const a0 = i / 180 * 2 * PI, a1 = (i + 1) / 180 * 2 * PI; g.fillStyle = i % 2 ? 'rgba(205,160,40,0.85)' : 'rgba(26,25,23,0.85)'; g.beginPath(); g.arc(S / 2, S / 2, (FR - 0.4) * k, a0, a1); g.arc(S / 2, S / 2, (FR - 0.4 - hw) * k, a1 + 0.02, a0 + 0.02, true); g.fill(); }
+      if (!GAME) {
       // plots marked out on the floor (corner ticks)
       g.strokeStyle = 'rgba(240,236,220,0.55)'; g.lineWidth = 6; for (const [px, py] of [[-18.5, -9.5], [18.5, -9.5], [-18.5, 9.5], [18.5, 9.5]]) for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = px + sx * 6, y = py + sy * 6; ln(x, y, x - sx * 1.8, y); ln(x, y, x, y - sy * 1.8); }
+      }
       // tyre marks, oil
       for (let i = 0; i < 50; i++) { const x = RR(-20, 20), y = RR(-20, 20), r = RR(0.5, 2.2), gg = g.createRadialGradient(X(x), X(y), 0, X(x), X(y), r * k); gg.addColorStop(0, 'rgba(16,12,10,0.4)'); gg.addColorStop(1, 'rgba(16,12,10,0)'); g.fillStyle = gg; g.beginPath(); g.arc(X(x), X(y), r * k, 0, 7); g.fill(); }
-      g.strokeStyle = 'rgba(18,16,15,0.16)'; for (let i = 0; i < 26; i++) { g.lineWidth = RR(8, 14); const d = RR(-2.2, 2.2); if (i % 2) ln(d, -FR, d + RR(-0.5, 0.5), FR); else ln(-FR, d, FR, d + RR(-0.5, 0.5)); }
+      g.strokeStyle = 'rgba(18,16,15,0.16)'; for (let i = 0; i < (GAME ? 0 : 26); i++) { g.lineWidth = RR(8, 14); const d = RR(-2.2, 2.2); if (i % 2) ln(d, -FR, d + RR(-0.5, 0.5), FR); else ln(-FR, d, FR, d + RR(-0.5, 0.5)); }
       // darker toward the wall
       const v = g.createRadialGradient(S / 2, S / 2, S * 0.30, S / 2, S / 2, S * 0.5); v.addColorStop(0, 'rgba(10,8,6,0)'); v.addColorStop(1, 'rgba(10,8,6,0.45)'); g.fillStyle = v; g.fillRect(0, 0, n, n);
       if (FLOOD) { L.blotches(g, n, 260, 30, 220, 0.16, '96,100,84'); L.blotches(g, n, 80, 30, 160, 0.22, '20,26,24'); }
@@ -285,7 +291,7 @@ export default async function (L) {
   }
   const GATES = [0, PI / 2, PI, 3 * PI / 2];
   GATES.forEach((a, i) => { L.mark('gate' + i, cos(a) * 41, 1.5, sin(a) * 41); L.mark('gatein' + i, cos(a) * 24, 0.5, sin(a) * 24); });
-  const nearGate = (a, w) => GATES.some((g) => Math.abs(Math.atan2(sin(a - g), cos(a - g))) < w);
+  const nearGate = (a, w) => GAME !== 'ring' && GATES.some((g) => Math.abs(Math.atan2(sin(a - g), cos(a - g))) < w);
   const groundTint = (p) => { const t = clamp(p.y / 2.2, 0, 1), k = 0.5 + 0.5 * t; return [k, k * (0.96 + 0.04 * t), k * (0.9 + 0.1 * t)]; };
 
   // things that stand by the wall inside: air handlers, pumps, tanks, crates and the lamp standards of the round road
@@ -327,7 +333,7 @@ export default async function (L) {
     const edges = new Map(); for (const [a, b, c] of faces) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const kk = p < q ? p + '|' + q : q + '|' + p; edges.set(kk, [p, q]); }
     // what each pane is: glass, a steel panel, broken or gone
     const pane = { pos: [], nor: [], bar: [], ran: [] };
-    const impacts = CRACK ? [[-13.5, 14, 13.5, 9.6], [13, 17, 6, 8.4], [-3, 12, 26, 7.6], [25, 11, 13, 7.6], [-25, 12, -4, 7.4], [6, 17.5, -14, 6.6]] : [];
+    const impacts = CRACK ? [[-13.5, 14, 13.5, 9.6], [13, 17, 6, 8.4], [-3, 12, 26, 7.6], [25, 11, 13, 7.6], [-25, 12, -4, 7.4], [6, 17.5, -14, 6.6]].slice(0, HITS) : [];
     const tri2 = (P, n) => { // inner distances to the three edges
       const ab = P[1].clone().sub(P[0]).cross(P[2].clone().sub(P[0])).length() / 2; return [0, 1, 2].map((i) => 2 * ab / P[(i + 1) % 3].distanceTo(P[(i + 2) % 3])); };
     // glass triangles need the distance to the nearest edge: cut each about its middle into three, each with one edge at 0
@@ -398,7 +404,7 @@ export default async function (L) {
       L.box(0.7, 0.4, w + 0.5, T.concD, x1 + 0.1, 0, 0, { parent: g });
       if (big) { L.box(0.3, 0.34, 1.0, E.white, x1 + 0.08, 0.62, 0, { parent: g, ...nc }); }
     }
-    gatesA();
+    if (GAME !== 'ring') gatesA();
     // broken things on the floor
     if (FLOOD) debris(T.steel);
     impacts.length = 0;
@@ -631,8 +637,8 @@ export default async function (L) {
   }
 
   // ================================================================ build, light, shoot
-  await (LOOK === 'a' ? lookA() : LOOK === 'b' ? lookB() : lookC());
-  insides();
+  if (GAME === 'gate') { for (const o of [...U.children]) U.remove(o); gatesA(); } else await (LOOK === 'a' ? lookA() : LOOK === 'b' ? lookB() : lookC());
+  if (!GAME) insides();
   flushBolts();
   jets.forEach(([p, n], i) => { L.mark('crack' + i, p.x, p.y, p.z); L.mark('crackn' + i, p.x + n.x * 6, p.y + n.y * 6, p.z + n.z * 6); L.mark('crackf' + i, p.x * 0.72, 0, p.z * 0.72); });
 
