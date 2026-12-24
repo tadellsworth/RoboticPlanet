@@ -4791,17 +4791,18 @@ function aiUranium(p, me, lander, canBuild) {
  * own land, or else an Outpost by the spot first, or a Mine on no one's ground where none fits; never under an enemy gun
  * or farther than its Workers walk (aiNukeShy). A Mine lost there is tried once more after AI_TI.retry s, then no more.
  * One site at a time (P.ti.site), and none of its usual ones (a Warlord's are always taken).
- * Then one Plate Mill, in its plan like its Refit Works (aiMillWant), by a Smelter if there's room, stopping at PLATE.rival
- * Plate. Its site comes behind the Foundry for the first AI_TI.behind s, then goods go to it first; it rests with the
- * Ammo Plant while Alloy is spoken for (aiThink). Plate goes on in a Barracks (plate.js), so with AI_TI.plate in store and
- * no Barracks it asks for one by its front (P.barWant, as aiCarriers does); each Barracks keeps AI_TI.keep to spare (a
- * supply order), and robots in its other garrisons go for theirs (aiPlateUp); who marches out of its Command Base puts it on
- * there, as a player's robots do (suitUp, js/sim.js).
+ * Then one Plate Mill, in its plan like its Refit Works (aiMillWant), by a Smelter if there's room, stopping at
+ * PLATE.rival Plate. Its site comes behind the Foundry for the first AI_TI.behind s, then goods go to it first;
+ * it rests with the Ammo Plant while Alloy is spoken for (aiThink). Plate goes on in a Barracks (plate.js), so with
+ * AI_TI.plate in store and no Barracks it asks for one by its front (P.barWant, as aiCarriers does); each Barracks keeps
+ * AI_TI.keep to spare (a supply order), robots on the way to a post pass a store that is AI_TI.by tiles or less out of the
+ * way, and robots in its other garrisons go for theirs (aiPlateUp); who marches out of its Command Base puts it on there, as
+ * a player's robots do (suitUp, js/sim.js).
  * A Mine that reaches Titanium and no Ore (aiTiMine) is no Ore Mine to anything that counts them, and an Ore Mine is
  * never put where it would reach Titanium if there is anywhere else (AI_TI.off): or it would run short of Ore.
  * No Machine Parts, and it sets out to take no one's Titanium.
  */
-const AI_TI = { from: 600, smelters: 2, army: 12, every: 20, own: 0.15, score: 8, off: 20, retry: 300, tries: 2, plate: 8, behind: 60, fit: 5, away: 1 / 3, keep: 4 };
+const AI_TI = { from: 600, smelters: 2, army: 12, every: 20, own: 0.15, score: 8, off: 20, retry: 300, tries: 2, plate: 8, behind: 60, fit: 5, away: 1 / 3, by: 12, keep: 4 };
 function aiTiOn(p) { return advOn() && !S.mission && aiRides(p); }
 /** Is b an Ore Mine (or the site of one) that reaches Titanium and no Ore, or holds the last of it? Told by the ground, so one it took counts too. */
 function aiTiMine(b) {
@@ -4841,7 +4842,10 @@ function aiMillWant(p, me) {
   return me.some((b) => b.type === 'foundry' && b.built) && aiLabCalm(p); // (no saving up for it: put up when its Cement lies in store, aiThink)
 }
 /**
- * Its bare robots waiting in Outposts, Keeps or its Command Base go for Plate that lies in store, on the trip a player's
+ * Its bare robots on the way to a post, new from the Bot Foundry or home from a march, pass by Plate that lies in store:
+ * the Foundry stands by the Command Base and the posts at the front, so they walked past it and stood there bare while the
+ * Mill had stopped at its limit. Not to a post just hit, and nobody while it is called home.
+ * Those waiting in Outposts, Keeps or its Command Base go for it too, on the trip a player's
  * robots at rest make (plate.js: task refill, plate: 1), and back into a garrison. Every AI_TI.fit s; AI_TI.away of its
  * army at most at once and half of any garrison, never the last one there or its home guard, nobody while it is called
  * home. (Most of its robots wait in Outposts, not in a Barracks: measured Dec 24 2026 in four long games without this,
@@ -4856,6 +4860,22 @@ function aiPlateUp(p) {
   if (!at.length) return;
   let army = 0, off = 0;
   for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) { army++; if (u.task && u.task.plate) off++; }
+  // (No post is weaker for these, so they are not held to a share of the army.)
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== p || u.inside || u.grp || !u.task || u.task.type !== 'garrison' || !plateBare(u) || u.fight || u.trr || u.ride >= 0 || !agFree(u) || !plateCalm(u)) continue;
+    const g = getE(u.task.bld);
+    if (!g || g.type === 'lander' || S.time - (g.lastHit ?? -99) < PLATE.calm || (g.type === 'barracks' && (g.stock.plate || 0) >= 1)) continue; // (needed there now, or it puts Plate on there)
+    let s = null, d = AI_TI.by;
+    for (const q of at) {
+      const a = dist(u.x, u.y, q.b.x, q.b.y), e = a + dist(q.b.x, q.b.y, g.x, g.y) - dist(u.x, u.y, g.x, g.y);
+      if (q.n >= 1 && a <= PLATE.far && e <= d && q.z === S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]) { d = e; s = q; }
+    }
+    if (!s || plateFoe(p, u.x, u.y)) continue;
+    s.n--;
+    cancelTask(u);
+    u.resume = null; u.path = null;
+    u.task = { type: 'refill', bld: s.b.id, plate: 1 };
+  }
   let left = Math.floor(army * AI_TI.away) - off;
   for (const b of S.buildings) {
     if (left < 1) return;

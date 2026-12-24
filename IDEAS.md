@@ -343,6 +343,10 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
   Workers. That helps a person a little, late in a game.
+- **Rivals' Plate comes late.** In 16 games between computer sides (Commander and Warlord, 17 to 36 minutes long, Dec 24 2026) half the
+  sides made any, the first of it 15 to 29 minutes in. A third of their marches after 20:00 left before their side had one Plate; from 6
+  minutes after the first, 9 marches of 11 were half in it. Tried and left out: asking for the Mill as soon as the Mine is a site. The first
+  Plate came about a minute sooner (9 sides: 6 sooner, 2 the same, 1 later), but no more marches were half in it (6 of 23 against 7 of 24).
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.

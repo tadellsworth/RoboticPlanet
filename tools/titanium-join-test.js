@@ -11,6 +11,8 @@
 //  6. An Ore Mine digs two goods and has most often one of them in reach: only that is on its conveyors, and only the Mines at a
 //     deposit count where the game says why Titanium is short (js/insight.js, js/economy.js).
 //  7. A person's colony is told the moment the two factories open; nobody is with the switch off, nor a computer.
+//  8. A rival's robots on the way to a post pass its Plate first; not when it is far out of the way, when the post is under
+//     fire or when the army is called home. The last one in a post stays there.
 // Usage: node tools/titanium-join-test.js
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -151,6 +153,41 @@ console.log('7. the factories open');
   const f = game(), go = (set, code) => run(f, `newGame({ seed: 5, size: 1, shape: 0, players: 2, difficulty: 'normal', humans: ${set}, mode: 'versus', murmur: 'off', caves: false, ${code} }); S.players[1].ai = null; ME = 0; S.time = ADV.at - 1; S.tick = Math.round(S.time * 30); S.msgs = []; tiGo(3); const m = S.msgs.filter((q) => /can be built now/.test(q.text)); return [m.length, m[0] ? m[0].text : ''];`);
   const on = go('[0, 1]', 'advanced: true'), off = go('[0, 1]', '');
   check(on[0] === 1 && /Plate Mill and the Machine Shop/.test(on[1]) && off[0] === 0, 'said once, at 12:00, and only with the switch on', [on, off]);
+}
+
+console.log('8. a rival\'s robots pass its Plate on the way to a post');
+{
+  const c8 = game();
+  run(c8, `
+    /** A rival (it plans nothing itself here) with 8 Plate in its Command Base and an Outpost toward the foe: n robots on the way there, 'from' tiles out (or in it: 'in'), for s seconds. 'fire': the post is being shot at. 'home': the army is called home. */
+    globalThis.scene = (o) => {
+      newGame({ seed: 5, size: 1, shape: 0, players: 2, difficulty: 'hard', humans: [], mode: 'versus', murmur: 'off', wildlife: 'off', caves: false, nuke: false, mega: false, advanced: true });
+      S.time = ADV.at + 1; S.tick = Math.round(S.time * 30);
+      for (const Q of S.players) Q.aiT = 1e9;
+      const P = S.players[1], L = getE(P.lander), F = getE(S.players[0].lander), k = 1 / dist(L.x, L.y, F.x, F.y), at = (d) => [Math.round(L.x + (F.x - L.x) * k * d), Math.round(L.y + (F.y - L.y) * k * d)];
+      for (const u of S.bots) if (u.owner === 1 && isArmy(u)) u.dead = true;
+      const post = tiPut(1, 'outpost', ...at(14), 5);
+      L.stock.plate = 8; P.ti = { t: -1, look: S.time, id: 0, site: 0, n: 0, wait: 0, fit: 0 };
+      if (o.home) P.homeCall = S.time + 999;
+      const w = at(o.from), us = [];
+      for (let n = 0; n < o.n; n++) { const u = addBot(1, 'warbot', w[0] + 0.5, w[1] + 0.5); if (o.in) enterBuilding(u, post); else { u.task = { type: 'garrison', bld: post.id }; post.garInc++; } us.push(u); }
+      const first = new Map(); let went = new Set(), left = 0;
+      tiGo(o.s, () => {
+        if (o.fire) post.lastHit = S.time;
+        if (S.tick % 30 === 0) aiPlateUp(1);
+        for (const u of us) { if (u.task && u.task.plate && !first.has(u.id)) went.add(u.id); if (u.inside && !first.has(u.id)) first.set(u.id, u.pl > 0 ? 1 : 0); }
+        if (o.in && !post.garrison.length) left++;
+      });
+      return { n: us.length, arrived: first.size, plated: [...first.values()].reduce((a, b) => a + b, 0), went: went.size, left, garInc: S.buildings.filter((b) => b.owner === 1 && b.garInc > 0).length, inside: us.filter((u) => u.inside).length, d: Math.round(dist(L.x, L.y, post.x, post.y)) };
+    };`);
+  const on = (o) => run(c8, `return scene(${JSON.stringify(o)});`);
+  const a = on({ n: 6, from: 2, s: 60 });
+  check(a.arrived === 6 && a.plated === 6 && a.inside === 6 && a.garInc === 0, 'six new robots, Plate in the Command Base: each is plated by the time it is in a garrison, and no place is kept for one that isn\'t coming', a);
+  const far = on({ n: 4, from: 9, s: 40 }), fire = on({ n: 4, from: 2, fire: true, s: 40 }), home = on({ n: 4, from: 2, home: true, s: 40 });
+  check(far.went === 0 && far.arrived === 4, 'more than 12 tiles out of the way: they go straight to the post', far);
+  check(fire.went === 0 && home.went === 0, 'and so they do while the post is under fire, or the army is called home', [fire, home]);
+  const one = on({ n: 1, from: 14, in: true, s: 40 });
+  check(one.left === 0, 'the last one in a post stays', one);
 }
 
 console.log(fails ? `${fails} FAILED (${Math.round((Date.now() - T0) / 1000)} s)` : `All passed (${Math.round((Date.now() - T0) / 1000)} s).`);
