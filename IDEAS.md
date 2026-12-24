@@ -1000,6 +1000,26 @@ With the new economy the Warlord won 46 of 48 against the bench's turtler, so fo
 - *Robots on an errand (a crate, repairs, a garrison) turning away from a bigger band*: +0.8 +/- 1.2 on 6 saves, -0.3 +/- 0.2 on 7 more. Nothing.
 - *The band that answers a raid counting everyone near, walking together and coming home when outnumbered*: it hardly ever comes up.
 
+## A storm shelled while it forms up, Dec 24 2026 (tried, not shipped: 61 v 57.5 over 72 games)
+
+Both games the new Warlord lost to the plain turtler went the same way: its storm of 37 (and 19) stood at its flag waiting for four in
+five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 before it ever went in. The change, for Warlord and up:
+
+- *A look under fire:* a storm still forming up, with 3 of it (and one in 8) hit in the last 4 seconds, takes its last look right then with the
+  robots that stand together (within 12 tiles of its middle, that within 32 of the flag): enough, and it goes in; too few, and it turns away.
+- *A wider count:* what a Command Base takes counts the enemy's armed robots within 25 tiles of it, not 16 (`AI_ANSWER`). Not on sea maps.
+
+| | games | live | with it |
+|---|---|---|---|
+| turtler at 1.5 times | 48 | 37 won, 9 lost, 2 drawn: 38 | 40, 6, 2: 41 |
+| at 1.3 times | 24 | 19, 4, 1: 19.5 | 20, 4, 0: 20 |
+| all | 72 | **57.5** | **61** |
+
+- Ten games ended another way, seven better and three worse. The mark set before the first game was 4 points more, so it stays out; it may go in with a
+  bigger change, tested together. Robots lost a game at 1.5 times: 59.6, from 66.9; killed 55.8, from 61.3.
+- By minute 15 it leads by 3.4 +/- 1.7 robots more on 24 maps it wasn't shaped on, by minute 20 no clear gain is left (+2.1 +/- 2.6). Between two Warlords: +0.8 +/- 0.8.
+- Either half alone does nothing or harm. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
