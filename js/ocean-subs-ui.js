@@ -64,12 +64,14 @@ function subWrite(s) { return s >= 26; }
 
 /** Everything of the submarines over the map (drawAirLayer): the subs under way or set down, the torpedoes on their way, and their hits. */
 function seaDrawAir(ctx, ox, oy, z, inView) {
+  drawSquids(ctx, ox, oy, z, inView, false); refreshSquidAlarm(); // (js/ocean-squid-ui.js)
   for (const u of S.bots) {
     if (u.dead || !BOTS[u.type].sub || u.inside || !inView(u.x, u.y, 3)) continue;
     const want = u.face || 0, turn = 4 * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
     u.rface = u.rface === undefined ? want : u.rface + clamp(wrapAngle(want - u.rface), -turn, turn);
     drawSub(ctx, u, ox + u.x * z, oy + u.y * z, z);
   }
+  drawSquids(ctx, ox, oy, z, inView, true);
   for (const m of S.sea ? S.sea.tp : []) {
     const k = clamp(m.t / m.dur, 0, 1), x = m.x0 + (m.x1 - m.x0) * k, y = m.y0 + (m.y1 - m.y0) * k;
     if (!inView(x, y, 2)) continue;
@@ -127,8 +129,9 @@ function seaDrawBuilding(ctx, type, cx, cy, s, owner, b) {
 
 /** What a submarine is doing, in words (lower case first): craftStatus. */
 function subStatus(u) {
-  const M = u.mission, F = u.sf, t = u.task;
-  if (u.quiet) return S.time - u.quiet <= SUB.hush ? 'engines off: hanging still, guns lose it in a moment' : 'engines off: hanging still, and guns can\'t hear it';
+  const M = u.mission, F = u.sf, t = u.task, sq = squidStatus(u); // (js/ocean-squid-ui.js)
+  if (sq) return sq;
+  if (u.quiet) return S.time - u.quiet <= SUB.hush ? 'engines off: hanging still, guns lose it in a moment' : seaCurrent(u.x) ? 'engines off: going with the current, and guns can\'t hear it' : 'engines off: hanging still, and guns can\'t hear it';
   if (u.type === 'pike') {
     const g = gunshipGoal(u), what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '', n = u.torp ?? SUB.pike.tubes;
     if (!F) return n < SUB.pike.tubes ? `in its pen, loading torpedoes (${n} of ${SUB.pike.tubes})${t ? ', then off' : ''}` : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'in its pen, refuelling and mending' : t ? 'casting off' : 'on guard in its pen: it goes out after enemy submarines near it';

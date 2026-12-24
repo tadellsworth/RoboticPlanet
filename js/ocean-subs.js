@@ -30,7 +30,7 @@ const SUB = {
   turret: { dmg: 7, reload: 4.8, shots: 3, run: 7, turn: 4 },
 };
 
-/** The sea's own changing state (S.sea; S.ocean itself never changes): the torpedoes on their way. */
+/** The sea's own changing state (S.sea; S.ocean itself never changes): the torpedoes on their way (`tp`), and the squid (`sq`: js/ocean-squid.js). */
 function seaState() { return S.sea || (S.sea = { tp: [] }); }
 
 /* ------------------------------------------------------------------ where they go, and who hears them */
@@ -42,14 +42,14 @@ function subHeard(v, x, y) { return !v.quiet || S.time - v.quiet <= SUB.hush || 
 /** Is u under way (off the floor)? */
 function subUp(u) { const d = BOTS[u.type]; return !!d && !!d.sub && (u.alt || 0) > 0.3; }
 
-/** Turn the engines of player p's subs `ids` off (`off`), or on again. How many took it: only one under way can. */
+/** Turn the engines of player p's subs `ids` off (`off`), or on again. How many took it: only one under way can, and none the squid has. */
 function subQuiet(p, ids, off) {
   let n = 0;
   for (const id of ids) {
     const u = getE(id);
     if (!u || u.dead || u.owner !== p || !BOTS[u.type].sub || !u.sf) continue;
     if (!off) { if (u.quiet) { u.quiet = 0; n++; } continue; }
-    if (u.quiet || (u.sf.ph !== 'go' && u.sf.ph !== 'hold')) continue;
+    if (u.quiet || (u.sf.ph !== 'go' && u.sf.ph !== 'hold') || squidHas(u)) continue;
     u.quiet = S.time; n++;
   }
   return n;
@@ -57,10 +57,12 @@ function subQuiet(p, ids, off) {
 
 /** Each tick, for a submarine (updateCraft): true when that is all it does this tick. */
 function subTick(u, dt) {
-  if (u.quiet) { // (engines off: it runs on a little and hangs there)
+  if (squidHas(u)) return true; // (in the squid's arms: squidTick)
+  if (u.quiet) { // (engines off: it runs on a little and hangs there, or goes with a current)
     u.vel = Math.max(0, (u.vel || 0) - BOTS[u.type].brake * 0.6 * dt);
     const s = u.vel * dt;
     if (s > 0) { u.x = clamp(u.x + dcos(u.face || 0) * s, 0.5, S.W - 0.5); u.y = clamp(u.y + dsin(u.face || 0) * s, 0.5, S.H - 0.5); u.moved = 1; }
+    seaDrift(u, dt);
     return true;
   }
   if (!BOTS[u.type].gunship) return false;
@@ -113,6 +115,7 @@ function torpTick(dt) {
 function torpHit(m, e) {
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('shellhit', m.x1, m.y1);
+  if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
   if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) return;
   const P = SUB.pike;
   if (e.ent !== 'b' && BOTS[e.type].sub) { craftHit(e, m.k === 2 ? SUB.turret.dmg : P.sub, m.o, m.x0, m.y0); return; }
@@ -224,7 +227,7 @@ function pikeTick(u, dt) {
   if (ev === 'down') { const b = u.sf.pad ? getE(u.sf.pad) : null; if (b && !b.dead && b.owner === u.owner && BDEFS[b.type].pad) { parkCraft(u, b); u.ldT = 0; } else u.sf.ph = 'ground'; return; }
   // Fire: at what it was sent at and nothing else; holding a spot, at what is in reach; on its way anywhere, at subs alone.
   if ((u.alt || 0) < 0.9 || !warOn() || u.torp <= 0 || u.rl) return;
-  const tg = goal || (T && T.type !== 'hold' ? null : pikePick(u, !!T && u.sf.ph === 'hold'));
+  const tg = goal || squidFoe(u.owner, u.x, u.y, K.range) || (T && T.type !== 'hold' ? null : pikePick(u, !!T && u.sf.ph === 'hold')); // (a squid with a sub of its side before anything but its order)
   if (!tg) return;
   const a = torpAim(tg, u.x, u.y);
   if (a.d > K.range) return;
@@ -254,11 +257,12 @@ function torpMark(owner, x, y, range) {
 function torpTurret(b, def, dt) {
   const K = SUB.turret, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), f = focusTarget(b, range);
   const good = (v) => !!v && !v.dead && v.ent === 'u' && !!BOTS[v.type].sub && foes(v.owner, b.owner) && !v.inside && dist2(v.x, v.y, cx, cy) <= range * range && subHeard(v, cx, cy);
-  let tg = good(f) ? f : b.tgt ? getE(b.tgt) : null;
+  const sq = squidFoe(b.owner, cx, cy, range); // (a squid with a sub of its side comes first)
+  let tg = sq || (good(f) ? f : b.tgt ? getE(b.tgt) : null);
   b.scanT = (b.scanT || 0) - dt;
-  if (!good(tg)) tg = null;
+  if (!sq && !good(tg)) tg = null;
   if (!tg && b.scanT <= 0) { b.scanT = 0.25; tg = torpMark(b.owner, cx, cy, range); }
-  b.tgt = tg ? tg.id : 0;
+  b.tgt = tg && !sq ? tg.id : 0;
   b.cd = Math.max(0, (b.cd || 0) - dt);
   const n = (b.rounds || 0) + (b.stock.ammo || 0) * K.shots;
   if (!tg) { b.status = n > 0 ? `Listening for submarines (${Math.round(range)} tiles out; ${n} torpedo${n === 1 ? '' : 'es'})` : 'No Ammo: haulers bring it from storage'; return; }
@@ -267,7 +271,7 @@ function torpTurret(b, def, dt) {
   b.working = true;
   if (n <= 0) { b.status = 'Out of Ammo'; return; }
   if (Math.abs(off) > 0.3) { b.status = 'Turning to a submarine'; return; }
-  b.status = `Firing at an enemy ${BOTS[tg.type].name}`;
+  b.status = sq ? 'Firing at the giant squid' : `Firing at an enemy ${BOTS[tg.type].name}`;
   if (b.cd > 0) return;
   b.cd = K.reload * auraRate(b);
   if (!(b.rounds > 0)) { bump(b.stock, 'ammo', -1); usedGood(b.owner, 'ammo', 1); b.rounds = K.shots; }
@@ -312,6 +316,7 @@ function seaHash(int, num, str) {
     num(u.cd); int(u.home || 0); int(u.torp ?? -1); num(u.ldT || 0); num(u.quiet || 0); int(u.rl || 0);
     for (const id of u.aboard || []) int(id);
   }
+  squidHash(int, num, str);
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].torp) { num(b.aim); num(b.cd); int(b.rounds || 0); int(b.tgt || 0); }
 }
 
@@ -322,6 +327,7 @@ function subCheckSave(o, bad) {
     if (typeof o.sea !== 'object' || !Array.isArray(o.sea.tp) || o.sea.tp.length > 2000) bad();
     for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
   }
+  squidCheckSave(o, bad);
   for (const u of o.bots) {
     if (!u || !BOTS[u.type]) continue;
     if (u.torp != null && !(Number.isInteger(u.torp) && u.torp >= 0 && u.torp <= SUB.pike.tubes)) bad();

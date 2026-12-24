@@ -10529,6 +10529,7 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
+  if (S.ocean && typeof drawSeaCurrents === 'function') drawSeaCurrents(ctx, ox, oy, z, v0, v1); // (The Grey Sound's currents: js/ocean-squid-ui.js)
   if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)

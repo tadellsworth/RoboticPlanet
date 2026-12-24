@@ -23,7 +23,7 @@ function simStep(dt) {
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
-  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away

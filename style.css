@@ -343,6 +343,12 @@ kbd {
   padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.45);
 }
 #banner-text { font-size: 14px; margin-bottom: 8px; }
+/* The Grey Sound: a squid after one of your submarines (js/ocean-squid-ui.js) */
+#sea-alarm {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 92px); z-index: 7; width: min(94vw, 440px); font-size: 14px; line-height: 1.45;
+  background: rgba(38,14,16,0.94); border: 1px solid #e07a62; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+}
+#sea-alarm .actions { margin-top: 8px; }
 #banner-text .err { color: var(--danger); }
 #banner-text .keep-all { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 #banner-text .keep-all .seg button { padding: 4px 12px; }

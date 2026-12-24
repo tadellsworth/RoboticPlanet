@@ -8161,6 +8161,8 @@ js/ocean.js               The Grey Sound, the ocean floor map (being built, hidd
 js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
 js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rules (part of the simulation)
 js/ocean-subs-ui.js       ...and how they look, their panels and orders
+js/ocean-squid.js         ...its currents and giant squid: the rules (part of the simulation)
+js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap

@@ -21,7 +21,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
-const script = new vm.Script(['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const script = new vm.Script(['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
 const mk = () => {
   const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
   vm.createContext(c);
