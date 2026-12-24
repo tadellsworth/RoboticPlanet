@@ -10486,6 +10486,14 @@ function refreshRoadLink(b) {
     el.innerHTML = `<div class="road-warn paving"><b>Road being paved:</b> ${route.pending} tile${route.pending === 1 ? '' : 's'} to go. Free workers are on it; haulers start once it reaches storage.</div>`;
     return;
   }
+  if (route && !route.goods) { // (its road is there already, with nothing to lay: roadRouteTo)
+    // The game looks who is cut off about once a second (b.unlinked): for a moment after the last of its road is paved this says so first.
+    // Or, down in a cave, its road only comes to a Rail Station there that no track joins to home yet.
+    el.dataset.key = '';
+    el.innerHTML = onHomeNet(b) ? '<div class="kv"><span>Road</span><span class="ok">Linked to storage</span></div>'
+      : '<div class="road-warn"><b>No way to storage yet.</b> Its road comes to your Rail Station in this cave, but no track joins that station to your storage yet. Tap the station and choose <b>Link by rail</b>, or wait for the link if it is under way.</div>';
+    return;
+  }
   if (!route) {
     el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
     return;
@@ -12625,7 +12633,7 @@ function refreshPopSheet() {
     if (!k) { sfx('error'); toast('No spare Workers to recycle.', 'warn'); return; }
     sfx('order');
     toast(`${k} spare Worker${k === 1 ? ' is' : 's are'} on the way to the Bot Foundry to be taken apart: ${recycleText('worker')} back for each, and room under the robot limit.`, 'info');
-    refreshPopSheet();
+    refreshSheet(); // (whichever panel is open by the time the order comes back)
   });
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
   // (on press, not click: the list is rebuilt as the robots' doings change, and a click whose button was replaced between

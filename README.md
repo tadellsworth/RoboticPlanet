@@ -4111,8 +4111,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Chips used to move its buttons up to 120 px several times a minute. **The colony's shortage**
   (`insightColony`, once a second): the good gone longest without while something waits for it (`P.dry`, below), the
   Foundry's first; its counter in the top bar is ringed red (`.res-chip.starved`) and the Economy panel's
-  Bottlenecks lead with it. Display only: it never asks the danger map unless it is current (`insGuns`), so it
-  can't change when the simulation works it out.
+  Bottlenecks lead with it. Display only, the danger map too: it gets the
+  map the game last worked out (`dangerMap`), so a gun over the building is named for as long as it is there.
 - **The end announced (`overFlare(word, kick, tone, done)`, `js/ui.js`; `#o-flare` in `#screen-over`; the `.o-flare`
   rules at the end of `style.css`):** every end screen (`showGameOver`, `showMissionOver`, `showHordeOver`, `watchOver`)
   shows itself through it: the word (`#o-title`, VICTORY / DEFEAT / CONTACT, COMPLETE / FAILED, HELD / OVERRUN, GAME
@@ -8697,6 +8697,26 @@ them.
   marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
+- **A screen only reads**: each device draws when it can and asks the game's own functions as it does (is this Worker
+  free, does a gun reach here, what does a Roadworks need), so a question may never settle anything. A function that
+  keeps its answer, or tidies up as it goes, does so only while the game itself moves (`DANGER.on`: in `simStep`,
+  `applyOrder` and `newGame`; the rule is at `dangerMap` in `js/sim.js`); asked by the screen it gives what the game last
+  worked out, or works it out without keeping it (`postOf`, `ferryAboard`, `foundryParts`, `expressMarked`, `roadNet`,
+  `topPave`, `runwayEnds`, `supRoute`, `evacZones`; `scenGoals`, `cmdLend` and `roadCredit` never write). What is kept for
+  one tick (`buildZones`, `runwayMap`, `tickTotal`...) is let go each time the game begins to move or rests
+  (`tickForget`, by `gameMoves`): orders run between two steps, on the same tick, and one could meet an answer the screen,
+  the last step or the order before it had asked for, from before what that order changed. Until Dec 23 2026 a goal of a
+  co-op scenario met for half a second, or a garrison lost and retaken, could count on one device alone. A new helper that
+  both use follows it. A drawing that sets something of a robot's for a moment (its smoothed heading) puts it back in a
+  `finally`, so one that fails leaves nothing changed.
+- **A device that comes back has only the save**: it is sent the game at the start of a turn on a whole second, before
+  that turn's orders. So what the game keeps beside `S` for longer than a tick must be worked out from `S` alone at the
+  same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
+  turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
+  (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
+  Anything that decides whether roads or track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and
+  changed ground (`completeRamp`, `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`).
+  Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
@@ -8760,6 +8780,22 @@ Multiplayer when a line breaks: two to four devices, co-op and a Contingency bat
 made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
 rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+
+```bash
+node tools/screens-read-only-test.js        # a few minutes; --only versus,goals, --js DIR: another version of the game
+```
+
+A screen only reads: two copies of one game, the same steps and orders in both, and in one of them everything the screens
+ask is asked between the steps and between the orders (free Workers, guns in reach, what a building needs, where one may
+go, junctions, the Reserve, a request's card, the territories' supply, caves and their rail links). A Versus and a
+Territories game, a map with caves both sides link by rail, and a Contingency battle must stay alike to the end, `S`
+unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
+(a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
+drawn, a colony that falls while its commander asks for more, an old save's Foundry, a blast ring just clear, two orders in one
+turn), some of them also with a device that has just come back into the game. The Versus game and the caves are played again
+with one device that loads the game from its own save every 6 seconds, just before a turn's orders. It also checks that every answer kept for a tick
+is let go in `tickForget`, that a building's panel says at every moment when an enemy gun covers it, and that a drawing which
+changes a robot for a moment changes it back in a `finally`. A question a screen newly asks goes in its `askAll`.
 
 ```bash
 node tools/under-fire-test.js
