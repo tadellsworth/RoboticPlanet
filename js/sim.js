@@ -1293,7 +1293,7 @@ function stationStep(b, dt) {
     }
     // A factory: what it's short of, and its output back.
     for (const [g, n] of needsOf(c)) {
-      if (n < 1 || (isLiquid(g) && !(g === 'fuel' && BDEFS[c.type].burner && BDEFS[b.type].magterm) && !tankLine(b)) || supplyOf(b, g) < 1) continue; // (Fuel to a Generator beside a Maglev Terminal, or beside a station a Tank Car serves)
+      if (n < 1 || g === 'mparts' || (isLiquid(g) && !(g === 'fuel' && BDEFS[c.type].burner && BDEFS[b.type].magterm) && !tankLine(b)) || supplyOf(b, g) < 1) continue; // (Fuel to a Generator beside a Maglev Terminal, or beside a station a Tank Car serves)
       bump(b.stock, g, -1); bump(c.stock, g, 1); mark(c, g, false);
       c.fedT = S.time;
       break;
@@ -2883,7 +2883,7 @@ function dispatch(p) {
     }
   }
   // A finished building that wants a worker now (see 2, below). One sent off to help elsewhere waits until it can work.
-  const staffable = (b) => b.built && !b.paused && !b.cut && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !(BDEFS[b.type].works && !P.refit) && !benchHolds(b);
+  const staffable = (b) => b.built && !b.paused && !b.cut && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !noHand(b) && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !(BDEFS[b.type].works && !P.refit) && !benchHolds(b);
   // A worker that has sat for STALL_FREE seconds in a building that can't work, with nothing on the way to change that
   // (a Bot Foundry waiting for Chips nobody makes, a store full that nobody fetches from), goes where a worker is wanted
   // and nobody is free to go: a site or a repair waiting for a builder, or a building that could work with nobody to run
@@ -3418,7 +3418,7 @@ function dispatch(p) {
       // Storage touching a Rail Station: its conveyor swaps the goods across (see stationStep).
       if (r.keep && (BDEFS[r.b.type].station || BDEFS[r.b.type].magterm) && stationLinks(r.b).some((l) => l.store && keepSupply(l.c, r.g) >= 1)) { r.n = 0; continue; }
       // A factory touching a Rail Station with the good: the station's conveyor hands it over.
-      if (!r.keep && !isLiquid(r.g)) { const sb = stationBeside(r.b); if (sb && supplyOf(sb, r.g) >= 1 && stationLinks(sb).some((l) => l.c === r.b)) { r.n = 0; continue; } }
+      if (!r.keep && r.g !== 'mparts' && !isLiquid(r.g)) { const sb = stationBeside(r.b); if (sb && supplyOf(sb, r.g) >= 1 && stationLinks(sb).some((l) => l.c === r.b)) { r.n = 0; continue; } }
       // A Rail Station's stock (its supply orders, and what it keeps automatically) comes by Freight Train
       // from another station on its track: a station nearer the Command Base lends what it keeps, which is
       // how the home station feeds the line. One trip takes everything the station is short of that the
@@ -3555,7 +3555,7 @@ function dispatch(p) {
         const have = sup(src, r.g), avail = Math.min(r.n, have);
         const long = farApart(src, r.b);
         const s2s = !!BDEFS[src.type].store && !!BDEFS[r.b.type].store;
-        const bulk = Math.min(have, r.b.built && !r.rearm && !BDEFS[r.b.type].store ? Math.max(r.n, LONG_BUFFER) : r.n);
+        const bulk = Math.min(have, r.b.built && !r.rearm && r.g !== 'mparts' && !BDEFS[r.b.type].store ? Math.max(r.n, LONG_BUFFER) : r.n);
         let u = null;
         const byRoad = truckLinked(src, r.b), vansOnRoute = byRoad && fleetReaches(vanNets, src, r.b);
         const held = (r.b.built ? (r.b.stock[r.g] || 0) : 0) + (r.b.inc[r.g] || 0), starving = held <= 0 || r.grounded; // (a plane waiting for it: as good as dry)
@@ -3652,7 +3652,7 @@ function dispatch(p) {
       if (isLiquid(g)) { const ps = conv && tankLine(conv) ? conv : pipeStation(b); if (ps && storeTakes(ps, g)) continue; } // (a station's conveyor or hose takes Crude and Fuel on a line a Tank Car serves)
       // (What the factories it feeds by conveyor still need stays for the conveyor: see feedHold.)
       const has = supplyOf(b, g), avail = has >= 1 ? has - feedHold(b, g) : has;
-      if (avail >= 2 || (avail >= 1 && !b.staff)) {
+      if (avail >= 2 || (avail >= 1 && !b.staff && !noHand(b))) {
         let store = storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b);
         if (!store) continue;
         // A building a far Rail Station serves sends its output there when it's about as near: the train takes it home.
@@ -3668,10 +3668,10 @@ function dispatch(p) {
           if (b.piped && g === 'crude') continue; // a pipeline takes it
           if (b.pipedFuel && g === 'fuel') continue; // (Fuel too, to storage on its line)
           if (b.fuelLine && g === 'fuel' && avail < def.out[g] - 1) continue; // (piped to what burns it: a Tanker takes only a full output's surplus)
-          const full = avail >= def.out[g] - 1 || !b.staff;
+          const full = avail >= def.out[g] - 1 || (!b.staff && !noHand(b));
           if (avail >= TRUCK_MIN_LOAD || full || !tankerReach(b, store)) u = take(b.x, b.y, 'haul', b, g, store);
         } else if (fleetReaches(vanNets, b, store) && farApart(b, store)) {
-          const full = avail >= def.out[g] - 1 || !b.staff;
+          const full = avail >= def.out[g] - 1 || (!b.staff && !noHand(b));
           if (avail >= TRUCK_MIN_LOAD || full) u = take(b.x, b.y, 'truck', b, undefined, store);
           if (!u && full) u = take(b.x, b.y, 'haul', b, undefined, store);
         } else {
@@ -4814,6 +4814,7 @@ function callWorker(owner, b) {
   const cur = b.staff ? getE(b.staff) : null;
   if (cur && !cur.dead) return { why: 'It already has its worker.' };
   if (b.depleted) return { why: 'There\'s nothing left in its reach to gather: build one beside a fresh field.' };
+  if (noHand(b)) return { why: 'It runs by itself on Machine Parts: turn those off for it first, further down here.' };
   if (b.paused) return { why: 'It\'s paused: unpause it first.' };
   if (b.cut) return { why: 'It\'s cut off by a rival\'s border: take the land back first.' };
   if (atLimit(b)) return { why: 'Its store is full: haulers need a road to it, to take its goods to storage.' };
@@ -9218,6 +9219,7 @@ function updateBuilding(b, dt) {
     b.status = b.link ? 'Running: light bots ride across' : 'Waiting for the far end to be clear';
   }
   if ((def.gather || def.farm) && updateDepleted(b, def)) return;
+  if (def.gather && (b.mpT > 0 || b.mpDig) && typeof partsDig === 'function' && partsDig(b, dt)) return; // (dug by its own machine: js/parts.js)
   if (def.staff && !def.inp) {
     const op = getE(b.staff);
     const who = def.crew ? BOTS[def.crew].name : 'Worker';
@@ -9306,19 +9308,20 @@ function produce(b, def, dt) {
     }
     return;
   }
-  const op = getE(b.staff);
-  if (!op && !b.staffInc && atLimit(b)) {
+  const op = getE(b.staff), self = b.mpT > 0 && typeof partsHere === 'function' && partsHere(b); // (self: on Machine Parts, with nobody inside, js/parts.js)
+  if (!self && !op && !b.staffInc && atLimit(b)) {
     const g = limitGood(b);
     b.status = `Stopped: you have ${limitTotal(b.owner, g)} ${GOOD[g].name}${heldNote(b.owner, g)} (limit ${stockLimit(b)}); its worker is free for other jobs${b.wfBack ? ' (one comes back first once there\'s room: you keep it staffed)' : ''}`;
     return;
   }
-  if (!op || op.inside !== b.id) {
+  if (!self && (!op || op.inside !== b.id)) {
     noteStall(b, false);
     const charging = op && op.task && (op.task.phase === 'toCharge' || op.task.phase === 'charging');
     const why = !op && !b.staffInc && benchHolds(b) ? stallWhy(b) : '';
     b.status = why ? `${why} (its worker went to help elsewhere; one comes back once it can work)` : charging ? 'Worker is recharging' : b.staffInc || op ? 'Worker on the way' : 'Needs a worker';
     return;
   }
+  if (self && underGuns(b) && !braveB(b)) { b.status = PARTS_GUN; return; }
   noteStall(b, true); // (until it's found working, below)
   if (def.bots && nextBotKind(b) === 'off') { b.status = 'Idle: tap it to order bots'; return; }
   if (!b.timer && atLimit(b)) {
@@ -9326,6 +9329,7 @@ function produce(b, def, dt) {
     const g = limitGood(b);
     b.status = `Stopped: you have ${limitTotal(b.owner, g)} ${GOOD[g].name}${heldNote(b.owner, g)} (limit ${stockLimit(b)})`;
     // After a little while its worker goes off to other jobs; one comes back when it's needed.
+    if (self && !op) return;
     b.limitT = (b.limitT || 0) + dt;
     // (One the player keeps staffed, Keep staffed or a pinned row, lets it go too, as it can't work anyway, but gets a
     // Worker back first once it has room: b.wfBack, see dispatch.)
@@ -9333,7 +9337,7 @@ function produce(b, def, dt) {
     return;
   }
   b.limitT = 0;
-  dt *= batFactor(op);
+  if (!self) dt *= batFactor(op);
   for (const g in def.inp) {
     if ((b.stock[g] || 0) - (def.bots ? b.res[g] || 0 : 0) < def.inp[g]) { b.status = 'Waiting for ' + GOOD[g].name + (b.type === 'smelter' && g === 'ore' ? ': it smelts 8 Ore a minute, so two or three Ore Mines keep one busy' : ''); return; }
   }
@@ -9648,11 +9652,12 @@ function recycleBot(u, f) {
 
 /**
  * How many Workers player p's colony has a use for: one for each building that takes a Worker (sites too: they will
- * once they're up), and MIN_FREE_WORKERS + RECYCLE_KEEP free for building.
+ * once they're up; not one that runs on Machine Parts), and MIN_FREE_WORKERS + RECYCLE_KEEP free for building.
  */
 function workersWanted(p) {
   let n = MIN_FREE_WORKERS + RECYCLE_KEEP;
-  for (const b of S.buildings) if (!b.dead && b.owner === p && BDEFS[b.type].staff && !BDEFS[b.type].crew) n++;
+  for (const b of S.buildings) if (!b.dead && b.owner === p && BDEFS[b.type].staff && !BDEFS[b.type].crew && !(b.mpT > 0 && typeof partsMans === 'function' && partsMans(b))) n++;
+  if (advOn() && typeof partsReserve === 'function') n += partsReserve(p); // (and one kept for every PARTS.reserve buildings that run on Machine Parts, should those run out)
   for (const b of S.buildings) if (b.keepWk > 0 && !b.dead && b.owner === p && b.built) n += b.keepWk; // (Workers kept at Depots: crewDepots)
   return n;
 }
@@ -19429,6 +19434,7 @@ function unstaff(b) {
   b.staff = 0;
   b.staffInc = 0;
   b.stallSince = null;
+  if (b.mpDig) partsDigOff(b); // (its own machine's trip: js/parts.js)
 }
 
 /**
@@ -19515,6 +19521,9 @@ function wfRowOf(type) {
 /** Does the player keep building b's Worker in it whatever happens: Keep staffed on its panel, or its Workforce row pinned? */
 function wfHolds(b) { return !!b.keepStaff || (!!S.players[b.owner]?.wf && wfRow(b.owner, wfRowOf(b.type)).pin); }
 
+/** Does building b need nobody to run it: on Machine Parts, for a while yet (js/parts.js)? */
+function noHand(b) { return b.mpT > 0 && typeof partsMans === 'function' && (partsMans(b) || partsRests(b)); }
+
 /**
  * Does finished building b want a Worker now (dispatch's step 2): running, not paused or cut off, nobody in it or on
  * the way, room for what it makes, something left to work, not a Lab with nothing to research, not one whose Worker
@@ -19522,7 +19531,7 @@ function wfHolds(b) { return !!b.keepStaff || (!!S.players[b.owner]?.wf && wfRow
  */
 function wantsStaff(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.paused && !b.cut && def.staff && !def.crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(def.works && !S.players[b.owner].refit) && !(b.benched && stallWhy(b)));
+  return !!(b.built && !b.paused && !b.cut && def.staff && !def.crew && !b.staff && !b.staffInc && !noHand(b) && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(def.works && !S.players[b.owner].refit) && !(b.benched && stallWhy(b)));
 }
 
 /**
@@ -19532,6 +19541,7 @@ function wantsStaff(b) {
 function wfSetup(p) {
   const order = wfOrder(p), counts = wfCounts(p), rows = {}, at = {};
   for (const k of WF_KEYS) rows[k] = wfRow(p, k);
+  if (advOn() && typeof partsRows === 'function') { const self = partsRows(p); for (const k in self) rows[k].min = Math.max(0, rows[k].min - self[k]); } // (one that runs on Machine Parts counts as filled for "at least", and not for "at most")
   (order || WF_KEYS).forEach((k, i) => { at[k] = i; });
   return {
     order, counts, rows,
@@ -19686,7 +19696,7 @@ function wfRebalance(p, dry) {
   const P = S.players[p];
   const blds = S.buildings.filter((b) => !b.dead && b.owner === p);
   const order = wfOrder(p) || wfAutoOrder(p).order, idx = (k) => order.indexOf(k);
-  const counts = wfCounts(p);
+  const counts = wfCounts(p), self = advOn() && typeof partsRows === 'function' ? partsRows(p) : {}; // (self: those that run on Machine Parts, filled for "at least")
   const want = goodsWanted(p, blds);
   // The jobs waiting, and the top row any is in.
   let jobs = 0, top = Infinity;
@@ -19714,7 +19724,7 @@ function wfRebalance(p, dry) {
   let moved = 0;
   for (const { b, k, kind } of cands) {
     if (need <= 0) break;
-    if (counts[k] <= wfRow(p, k).min) continue;
+    if (counts[k] + (self[k] || 0) <= wfRow(p, k).min) continue;
     if (!dry) {
       unstaff(b);
       if (kind === 0) b.benched = 1; // (it can't work: nobody goes back to it until it can: benchHolds)
@@ -19834,7 +19844,7 @@ function undoSite(b) {
 
 /** Settings a building keeps when it moves. */
 const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'keepWk', 'keepHl', 'keepTk', 'keepTn', 'aiCrew', 'pmode', 'airSupply', 'yard', 'yardParts',
-  'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
+  'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot', 'mpT', 'mpOn', 'mpOff']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile, what is left of a Machine Part, its place and its switch)
 
 /**
  * What a megastructure carries to its new spot (MEGA_MOVE), on top of MOVE_KEEPS and its stock: what it has built up and
@@ -39106,7 +39116,7 @@ function rockTick() {
       const def = BDEFS[b.type];
       if (b.dead || !b.built || !def.gather || b.paused || RES[def.gather].good !== r.k || dist2(b.x + 0.5, b.y + 0.5, p.x, p.y) > R2) continue;
       const op = getE(b.staff);
-      if (!op || op.dead || (b.stock[r.k] || 0) >= def.out[r.k]) continue;
+      if (((!op || op.dead) && !noHand(b)) || (b.stock[r.k] || 0) >= def.out[r.k]) continue;
       b.drAcc = (b.drAcc || 0) + DRIFT.mine;
       while (b.drAcc >= 1 && r.amt >= 1 && (b.stock[r.k] || 0) < def.out[r.k]) {
         b.drAcc -= 1; r.amt -= 1;

@@ -7708,6 +7708,7 @@ function releaseBotsFrom(b, killInside) {
   b.staff = 0; b.staffInc = 0; b.builder = 0; b.garInc = 0;
   b.garrison.length = 0;
   b.inc = {}; b.res = {};
+  if ((b.mpDig || b.mpT > 0 || b.mpOn !== undefined || b.mpOff) && typeof partsGone === 'function') partsGone(b); // (Machine Parts: its machine's spot let go, js/parts.js)
 }
 
 /**
