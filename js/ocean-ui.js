@@ -56,12 +56,15 @@ function seaImg(name) {
   return e.img;
 }
 
+/** The copy of picture `name` to draw `px` wide: one of the size of a robot or a submarine doesn't shimmer when it's drawn small (artMip). */
+function seaMip(name, px) { const e = _seaArt.img.get(name); return e.img.width > 512 && !window.SEA_ART[name][4] ? e.img : artMip(e, px * (R.drawScale || 1)); }
+
 /** Draw picture `name` of a dome about (cx, cy), `u` pixels to one of its units; only what's below `from` of its height if given (0 to 1). False: it isn't in yet. */
 function seaPic(ctx, name, cx, cy, u, from = 0) {
   const img = seaImg(name);
   if (!img) return false;
-  const [l, t, r, b] = window.SEA_ART[name], h = (b - t) * u, y = img.height * from;
-  ctx.drawImage(img, 0, y, img.width, img.height - y, cx + l * u, cy + t * u + h * from, (r - l) * u, h * (1 - from));
+  const [l, t, r, b] = window.SEA_ART[name], h = (b - t) * u, pic = seaMip(name, (r - l) * u), y = pic.height * from;
+  ctx.drawImage(pic, 0, y, pic.width, pic.height - y, cx + l * u, cy + t * u + h * from, (r - l) * u, h * (1 - from));
   return true;
 }
 

@@ -66,6 +66,7 @@ function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
 
 function iconFor(type, owner) {
   const key = type + '@' + artTeam(owner || 0);
+  if (S && S.ocean && BDEFS[type] && BDEFS[type].sea && typeof penIcon === 'function') return penIcon(type, owner || 0) || buildingIcon(type, 96, owner || 0); // (The Grey Sound's: js/ocean-pen-ui.js)
   if (!UI.icons[key]) UI.icons[key] = buildingIcon(type, 96, owner || 0);
   return UI.icons[key];
 }
@@ -9747,7 +9748,7 @@ function renderYard(b) {
   if (el.dataset.k !== kinds.join()) {
     el.dataset.k = kinds.join();
     const big = BDEFS[b.type].barracks ? TROOP.bay : 5; // (a Barracks' bay holds 3: +3 fills it)
-    el.innerHTML = kinds.map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${BOTS[k].plural}<small id="sh-y-${k}"></small></span>
+    el.innerHTML = kinds.map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${S.ocean && BOTS[k].sub ? subPicture(k, b.owner) : ''}${BOTS[k].plural}<small id="sh-y-${k}"></small></span>
       <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="${big}">+${big}</button><button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
     for (const btn of el.querySelectorAll('button')) btn.onclick = () => { act('yard', [b.id, btn.dataset.k, +btn.dataset.d], () => renderYard(b)); sfx('click'); };
   }
@@ -11673,7 +11674,7 @@ function refreshRecycle(u) {
 function openBotSheet(u) {
   R.selected = 0; R.selTile = -1; UI.selBot = u.id;
   const html = `<div class="sheet-title"><div><h3>${BOTS[u.type].name}</h3>
-    <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div></div>
+    <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div>${S.ocean && BOTS[u.type].sub ? subPicture(u.type, u.owner, 'sub-pic big') : ''}</div>
     <p class="desc">${BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div><div id="sh-move"></div>
     ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel says what it is and what it's doing; <b>Follow</b> keeps the camera on it.</p>` : ''}

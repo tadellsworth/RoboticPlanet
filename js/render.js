@@ -10660,6 +10660,7 @@ function render(dtReal) {
   if (typeof drawRemains === 'function') drawRemains(ctx, ox, oy, z, inView); // (what fights leave behind, overgrowing: js/ambient.js)
   if (typeof drawRuinGround === 'function') drawRuinGround(ctx, ox, oy, z, inView); // (the soot and rubble round buildings' ruins: js/ruins.js)
   if (typeof drawWarGround === 'function') drawWarGround(ctx, ox, oy, z, v0, v1); // (shockwaves and fires creeping over scorched grass: js/warfx.js)
+  if (S.ocean && typeof drawSubFloor === 'function') drawSubFloor(ctx, ox, oy, z, inView); // (The Grey Sound's wrecks, and its Troop Subs' ramps under the robots walking off them: js/ocean-freight-ui.js)
   drawPostHold(ctx, ox, oy, z, inView);
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
   drawPlans(ctx, ox, oy, z, inView);
@@ -10807,6 +10808,7 @@ function render(dtReal) {
       }
       if (!buildingNightOn(e)) continue;
       const def = BDEFS[e.type], pc = bCentre(e);
+      if (S.ocean && def.sea && typeof penPool === 'function' && penPool(ctx, e, ox + pc.x * z, oy + pc.y * z, z, pool)) continue; // (The Grey Sound's pens and turrets: js/ocean-pen-ui.js)
       const size = def.foot ? def.foot * 1.05 : def.long ? 1.55 : e.type === 'lander' ? 1.7 : e.type === 'wall' ? 0.45 : e.type === 'gate' ? 0.8 : 1.2;
       // (a Leech drinking from it: its lights dim; so do a colony's while its Lance charges, flickering)
       let dim = S.wildlife ? drunkLight(pc.x, pc.y) : 1;

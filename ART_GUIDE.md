@@ -4311,6 +4311,81 @@ Two neighboring pictures of the squid are blended, so it moves smoothly at any s
 squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
 `renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
 
+### The Grey Sound: the Barge and the Sledge (art in, Dec 24 2026; the map is still hidden)
+
+The owner's picks on the ocean floor's design page: the Cargo Sub **B, Barge** (model `renderer/b/cargosub.js`) and the Troop Sub
+**C, Sledge** (model `renderer/b/troopsub.js`; each model still holds the two looks not picked). Both point right, and are drawn
+by `js/ocean-freight-ui.js`. Accent `#38d4ff` for team 0, `#ff5a6e` for team 1.
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `barge@<team>` | 1.67 tiles across at 336 px (the hull 1.6 tiles) | The hull with its lights on, its hold empty, the screws' blades left out. |
+| `barge-some@…`, `barge-full@…`, `barge-kit@…` | same | Only what lies in the hold, laid over the hull: the forward half full (up to 4 goods), all of it under its net, a folded Drop Outpost under straps. |
+| `barge-still@…`, `barge-off-some`, `-full`, `-kit` | same | Engines and lamps off, and what lies in the hold by no light (for both teams). |
+| `barge-screws@…` | a sheet of 4 | The blades of both screws, each picture a quarter of the way to the next blade. |
+| `sledge@<team>` | 2.1 tiles across at 400 px (the hull 1.62 tiles) | The hull with its lights on and its berths empty, without its ramp and its four thrusters. |
+| `sledge-stern@…` | a sheet of 13 | The ramp from closed to down, its angle in even steps, with the hull behind it. |
+| `sledge-port@…`, `sledge-star@…` | sheets of 21 | The two thrusters of each side, level to tipped straight up, in the same 13 steps; then their turning blades, 4 level and 4 tipped up. |
+| `sledge-crew@…`, `sledge-off-crew` | same as the hull | Six Dry Suit Warbots in the berths, lit and by no light; the game takes out the berths it needs. |
+| `sledge-still@…` | same | Engines and lamps off, whole. |
+| `barge-shade`, `sledge-shade` | | Their soft shadows. |
+| `icon-pike@…`, `icon-barge@…`, `icon-sledge@…` | 144 px wide | Small pictures for the Army panel, the Sub Pen's lists and a submarine's own panel. |
+
+The sheets are made at 0.8 of the hull's size, each picture a multiple of 4 pixels across: the game draws small ones from half and
+quarter size copies (`seaMip`), and so no picture bleeds into its neighbour. A sheet's entry in `sea-art.js` ends with its columns and its number of pictures. The ramp and the thrusters never jump from one
+picture to the next: the game dissolves between the two it is at (`seaSheet`), and the turning blades the same way
+(`seaBlades`). The Sledge turns as it sets down until its stern faces the tile the game lets its robots out on (`subHeading`);
+its open ramp is drawn on the floor, under the robots (`drawSubFloor`). Its berths show who is really aboard: a Warbot from
+`sledge-crew`, any other robot in its own picture, made small; the next one out rolls down the ramp to where the game sets it.
+In a Sub Pen's berth they are drawn a little smaller (`FREIGHT.dock`). A submarine that is lost, of any kind, sinks as a
+darkened, torn `-still` picture, made in code (`sunkPicture`), and lies on the floor for half a minute. To make the pictures again:
+`renderer/tools/render_subs.sh ../art/sea` (about forty minutes).
+
+**Their lamps on the floor.** Under water a lamp shows the ground, it doesn't lie over it: `subFloorLight` (`js/ocean-subs-ui.js`) makes
+what is there brighter (`color-dodge`), so its grain and its ripples show, with a little warm haze over it for the silt in the water. Each
+submarine's lamp and the soft glow of its team's lights (`subLampLight`) and a Torpedo Turret's beam are drawn that way by
+`drawSubFloor` and `drawPenFloor`, before the buildings and robots that stand in them; over a trench there is nothing for them to fall
+on. What `drawLightPool` lays over the ground looks like fog here. The colours are set for the map's teal bed.
+
+### The Grey Sound: the Slipway and the Twin Tube (art in, Dec 24 2026; the map is still hidden)
+
+The owner's picks on the ocean floor's design page: the Sub Pen **A, Slipway** (model `renderer/b/subpen.js`) and the Torpedo
+Turret **A, Twin Tube** (model `renderer/b/torpturret.js`; each model still holds the two looks not picked). Both are seen from the
+buildings' camera, 57 degrees down, and drawn by `js/ocean-pen-ui.js`. `@0` and `@1` are the two teams (`#38d4ff`, `#ff5a6e`),
+`-off` the same with every lamp out, for both.
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `pen-silt…` | 2.6 tiles across at 295 px | The sea bed heaped round the pen and its shadow, on the ground under everything else, in the teal of the map's own bed. |
+| `pen-under…` | 2.5 tiles across at 375 px | All of the pen that lies under the submarines in its berths. |
+| `pen-over…` | 1.3 tiles across | What stands over them: the control bell and the two service arms. |
+| `pen-hull…` | a sheet of 4, one under the other | The hull it is building, in the top berth: ribs; stringers, bulkheads and keel; tail and half the plates; plated. |
+| `pen-flash` | | What the welder's arc lights up round it, to be added. |
+| `torp-silt…`, `torp-base…` | 1.27 and 1.06 tiles across | The silt round the emplacement; the emplacement, its turntable empty. |
+| `torp-head…` | a sheet of 16, 148 by 128 px each | The head at sixteen headings (0 points right, then clockwise from above), both tubes empty. |
+| `torp-nose` | a sheet of 96, 36 px each | A torpedo's nose in its tube, about the tube's mouth: a row a heading, tube 0 deep in it, coming up, loaded, then tube 1. |
+| `torp-shade` | a sheet of 16 | The head's shadow, on the emplacement and the ground. |
+| `icon-pen@…`, `icon-torp@…` | 192 px square | The Build menu's cards and the panels. |
+
+**The Sub Pen, bottom to top:** silt (with the ground), `pen-under`, the hull being built or the submarines, `pen-over`; then the
+game's own bars and signs. A submarine lies on the middle line of its berth, .42 of a tile above or below the pen's middle
+(`subPlace`), the Barge at .8 and the Sledge at .68 of their size out at sea. On its way out or in `penOver` lays `pen-over` over it
+once more, fading as it climbs, so nothing jumps. The hull shows the yard's work (`penHull`): each step is uncovered from
+stern to bow over the one before, and the welder flickers, in bursts, only while parts go in.
+
+**The Torpedo Turret:** its model tips its tubes up 9 degrees and the camera looks at a slant, so `torpHead` turns it a little
+further than its aim and the tubes, the lamp's beam and the torpedo's way are one line on the map. The heading nearest is turned
+the rest of the way, and where the next one takes over the two are dissolved for a seventh of a second. Its tubes fire in turn (`torpMouth` is
+where each one's mouth is): the one that fired stands empty for 2 s, then its next torpedo comes up it. With nothing to do it
+swings slowly from side to side.
+
+**States, for both:** switched off, no lamps (they fade, `penPic`); under half its strength, lamps that falter and air bubbling
+out of it; a turret without Ammo, dark, its lamp blinking amber; a pen without Fuel whose submarines are home, amber entry
+lamps. Building sites, the one you are placing and one that falls use the same pictures, lit. The light on the ground round them
+is paler than other buildings' (`penPool`). The shapes drawn in code (`seaDrawBuilding`) show only until the pictures are in.
+To make them again: `renderer/tools/render_pen.sh ../art/sea` (about ten minutes) and `renderer/tools/render_torpturret.sh ../art/sea`
+(about seven).
+
 ### The Grey Sound: the Pressure Dome (installed, Dec 24 2026; the map is still hidden)
 
 The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
