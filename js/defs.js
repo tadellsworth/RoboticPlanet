@@ -1647,7 +1647,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, fell: 60, radii: [4,
  * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
  * drawn (a push along a path you drew, sim.js "The path you drew"): `most` points in the order, and a drag that gets less than `least` tiles away is a click; followed by points `step` tiles apart, each on open ground within `snap` tiles; one further on foot than
  * `bend` (times the straight way, and tiles more) is passed over for one of the next `ahead`, `look` tiles searched for each; it is joined where near, a tile further along it counting `join`;
- * a gun by the target is gone for from the last `guns` tiles of it; a stride of it is blocked when it is further on foot than `shut`; the next `legs` are looked at on the march.
+ * `far` tiles is as long as it may be drawn (robots run low on a longer march), and 1.25 times that as long as it may come to on foot; past `tired` you are told it is a long march; a stride of it is blocked when it is further on foot than `shut`; `legs` of them, from the one they are on, are looked at on the march.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
   guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14, at: 4.5, stay: 1,
@@ -1657,7 +1657,7 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
     level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
-  drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, ahead: 5, bend: [1.3, 3], join: 0.5, guns: 30, shut: [1.45, 2.5], legs: 4 },
+  drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, ahead: 5, bend: [1.3, 3], join: 0.5, far: 240, tired: 180, shut: [1.45, 2.5], legs: 4 },
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)

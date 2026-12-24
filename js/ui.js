@@ -4114,8 +4114,8 @@ function keyPan(dt) {
   let dx = 0, dy = 0;
   for (const k of R.keys) if (PAN_KEYS[k]) { dx += PAN_KEYS[k][0]; dy += PAN_KEYS[k][1]; }
   // Edge scrolling on a computer: the map moves when the mouse rests at the edge of the window.
-  const m = R.mouse, E = EDGE_SCROLL;
-  if (m && isWide() && !INPUT.gesture && document.hasFocus()) {
+  const m = R.mouse, E = EDGE_SCROLL, G = INPUT.gesture, draw = G && G.grab && G.grab.edge && G.moved ? G : null; // (draw: the way of a push being drawn goes on under it, js/armies.js cmdPathGrab)
+  if (m && isWide() && (!G || draw) && document.hasFocus()) {
     if (m.x <= E) dx -= 1; else if (m.x >= window.innerWidth - 1 - E) dx += 1;
     if (m.y <= E) dy -= 1; else if (m.y >= window.innerHeight - 1 - E) dy += 1;
   }
@@ -4125,6 +4125,7 @@ function keyPan(dt) {
   const sp = (Math.max(R.w, R.h) * 0.9 * dt * (keyed && R.panFast ? PAN_FAST : 1)) / R.cam.z; // (Shift held with a pan key: PAN_FAST times as fast)
   R.cam.x += dx * sp; R.cam.y += dy * sp;
   clampCam();
+  if (draw && m) { const w = screenToWorld(m.x, m.y), i = Math.floor(w.x), j = Math.floor(w.y); R.hover = inMap(i, j) ? tIdx(i, j) : -1; draw.grab(m.x, m.y); }
 }
 
 /* ------------------------------------------------------------------ camera Follow */

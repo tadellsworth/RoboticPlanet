@@ -4636,7 +4636,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
-    `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc drops it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
+    `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc ends the picking, the right button drops the drawing alone, and so does letting go over a panel or outside the window; at the window's edge `keyPan` moves the map on under it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
     the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
   - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
@@ -4834,11 +4834,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     order itself as it is given. While the army gathers, `cmdPush` looks again every `CMD.relook` s (`cmdMean`, `ord.wyT`), keeping to the side it meant
     unless another is better by `CMD.stay`. No way: no arrow, and the words say so.
   - **A path drawn for a push** (`ord.dr`: up to `CMD.drawn.most` tiles, only there when one was drawn, so other games and saves hash as before;
-    `cmdDrawnOk` checks it, in the order and in a save). `cmdWaySteps` then doesn't choose: `cmdDrawnSteps` fits the path to the ground (each stretch
-    searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster and
-    gives the way in strides (`cmdStrides`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    `cmdDrawnOk` checks it, in the order and in a save; drawn longer than `CMD.drawn.far` tiles (`cmdDrawnLen`) the order is refused, as robots run out of charge). `cmdWaySteps` then doesn't choose: `cmdDrawnSteps` fits the path to the ground (each stretch
+    searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster (on the march: between
+    the marker behind the army and the next one still on it, never where the path comes by again later) and
+    gives the way in strides (`cmdStrides`); its end must reach the target on foot. Where they form up, and from where a gun by the target is taken first
+    (`cmdDrawnStage`), is always on the last stretch, so the path is walked first; the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
     worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
-    they pick their own way. On the march `cmdPathShut` looks `CMD.drawn.legs` strides ahead each `CMD.relook` s; `cmdOnPath` tells the owner once: gone round, broken
+    they pick their own way. On the march `cmdPathShut` looks at `CMD.drawn.legs` strides, from marker to marker as they were planned (`ord.way[0]` is where they set off): never from the middle of the
+    robots, which can lie on top of a cliff they walk round. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone round (and whether they come back onto it), broken
     through (a wall with no way round it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
   - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so

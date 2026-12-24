@@ -597,20 +597,24 @@ function cmdPickTap(i, j, wx, wy, path) {
 /**
  * The mouse held on the map while a push's target is picked: a drag draws the way there, a plain click picks the target alone (js/input.js onGrab, through mapGrab).
  * It is the screen's alone till the button is let go: then it goes with the order, as few points as show its shape. A finger moves the map, as ever.
+ * At the edge of the window the map moves on under it (edge: js/ui.js keyPan); the right button drops the drawing, and the picking goes on (drop: js/input.js).
  */
 function cmdPathGrab(x, y, mouse) {
   const P = R.mode === 'agpick' ? UI.agPick : null;
   if (!mouse || !P || P.cmd !== 'push' || uiFrozen() || rtPointingNow()) return null;
   const at = (mx, my) => { const w = screenToWorld(mx, my); return [Math.floor(w.x), Math.floor(w.y), w.x, w.y]; }, s = at(x, y), mine = () => UI.agPick === P && R.mode === 'agpick'; // (Esc in the middle of it: the picking is off, and so is this)
   const add = (t) => { const l = P.path[P.path.length - 1]; if (!l || l[0] !== t[0] || l[1] !== t[1]) P.path.push([t[0], t[1]]); };
-  const off = () => { if (!mine() || !P.path) return; P.path = null; cmdPickBanner(); R.dirty = true; };
-  const f = (mx, my) => { if (!mine()) return; if (!P.path) { P.path = []; add(s); cmdPickBanner(); } add(at(mx, my)); R.dirty = true; };
-  f.tap = () => { if (mine()) onMapTap(s[0], s[1], s[2], s[3]); };
-  f.cancel = off;
+  let dead = false;
+  const off = (note) => { if (!mine() || !P.path) return; P.path = null; if (note) sfx('error'); cmdPickBanner(note); R.dirty = true; };
+  const f = (mx, my) => { if (dead || !mine()) return; if (!P.path) { P.path = []; add(s); cmdPickBanner(); } add(at(mx, my)); R.dirty = true; };
+  f.edge = true;
+  f.drop = () => { if (!dead) { dead = true; off(); } };
+  f.tap = () => { if (!dead && mine()) onMapTap(s[0], s[1], s[2], s[3]); };
+  f.cancel = () => off();
   f.end = (mx, my) => {
-    if (!mine()) return;
+    if (dead || !mine()) return;
     const L = P.path || [], t = at(mx, my), far = L.reduce((a, p) => Math.max(a, Math.hypot(p[0] - s[0], p[1] - s[1])), 0), el = document.elementFromPoint(mx, my);
-    if (el && el.id !== 'game') { off(); return; } // (let go over a panel: not on the map)
+    if (!el || el.id !== 'game') { off('Let go on the map itself, not over a panel or outside the window. Draw the path again.'); return; }
     const way = far < CMD.drawn.least ? null : cmdPathPts(L); // (a hand that slipped: a click)
     P.path = null; if (uiFrozen()) { off(); return; }
     cmdPickTap(t[0], t[1], t[2], t[3], way);
@@ -624,10 +628,11 @@ function cmdPathPts(L) {
   let q = P; for (let tol = 0.7; tol < 99; tol *= 1.3) { q = cmdThin(P, tol); if (q.length <= CMD.drawn.most) break; }
   return q;
 }
-/** How many enemy guns reach the way of order o, in words for its message, or ''. */
+/** How many enemy guns reach the way of order o, and whether it is a long one, in words for its message, or ''. */
 function cmdPathGuns(o) {
   const W = o.way || [], on = new Set(); W.forEach((p, k) => { const q = W[k + 1]; for (const f of q && ugSame(p[1], q[1]) ? [0, 0.5] : [0]) for (const b of cmdGunsAt(ME, p[0] + 0.5 + (q ? (q[0] - p[0]) * f : 0), p[1] + 0.5 + (q ? (q[1] - p[1]) * f : 0))) on.add(b.id); });
-  return on.size ? ` It leads past ${on.size === 1 ? 'an enemy gun' : `${on.size} enemy guns`}.` : '';
+  let far = 0; W.forEach((p, k) => { const q = k ? W[k - 1] : o.m; if (q && ugSame(q[1], p[1])) far += dist(q[0], q[1], p[0], p[1]); });
+  return (on.size ? ` It leads past ${on.size === 1 ? 'an enemy gun' : `${on.size} enemy guns`}.` : '') + (far > CMD.drawn.tired ? ` It is a long march, about ${Math.round(far / 10) * 10} tiles: they will be low on charge at the end of it.` : '');
 }
 /** Right-click while picking: the last point back; with none, the picking is off. */
 function cmdPickBack() { const P = UI.agPick; sfx('click'); if (!P.pts.length) { setMode('normal'); return; } P.pts.pop(); if (P.cmd !== 'terr') cmdPickFit(P); cmdPickBanner(); }

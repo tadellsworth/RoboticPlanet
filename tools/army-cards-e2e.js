@@ -239,6 +239,19 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const O = await page.evaluate(() => { const b = getE(E2E.O); return [b.x, b.y]; });
     await drag([P.via[0], O]); const p5 = await now();
     check('let go on a building of your own: not taken, and it says why', p5.mode === 'agpick' && !p5.path && /not an enemy's/.test(p5.text) && p5.ord === p0.ord, p5);
+    // (let go off the map, or the right button while drawing: nothing ordered, and it says why; the picking goes on)
+    const press = async () => { const q = await where(P.a[0], P.a[1]); await page.mouse.move(q[0], q[1]); await page.mouse.down(); await page.mouse.move(q[0] + 60, q[1] + 30, { steps: 6 }); await page.waitForTimeout(150); return (await now()).path; };
+    const n9 = await press(), pn = await page.evaluate(() => { const r = document.getElementById('banner').getBoundingClientRect(); return [r.left + 12, r.top + r.height / 2]; }); await page.mouse.move(pn[0], pn[1], { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(250); const p9 = await now();
+    check('let go over a panel: nothing ordered, and it says so; the picking goes on', n9 > 1 && p9.mode === 'agpick' && !p9.path && /Let go on the map itself/.test(p9.text) && p9.ord === p0.ord, [n9, p9]);
+    const n10 = await press(); await page.mouse.move(-60, 420, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(250); const p10 = await now();
+    check('let go outside the window: the same', n10 > 1 && p10.mode === 'agpick' && !p10.path && /outside the window/.test(p10.text) && p10.ord === p0.ord, [n10, p10]);
+    await look((P.a[0] + P.b[0]) / 2, (P.a[1] + P.b[1]) / 2, 24); await page.waitForTimeout(200);
+    const n11 = await press(); await page.mouse.down({ button: 'right' }); await page.waitForTimeout(100); const p11 = await now(); await page.mouse.up({ button: 'right' }); await page.mouse.move(800, 500, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(250); const p12 = await now();
+    check('the right button while drawing: that drawing is off, the picking goes on, and letting go does nothing', n11 > 1 && !p11.path && p11.mode === 'agpick' && !p12.path && p12.mode === 'agpick' && p12.ord === p0.ord, [n11, p11, p12]);
+    // (the mouse at the edge of the window: the map moves on under it, and the path with it)
+    await look(P.a[0], P.a[1], 60); await page.waitForTimeout(250); await press(); const c13 = await now(); const e13 = P.a[1] < 40 ? 898 : 1; await page.mouse.move(700, e13, { steps: 6 }); await page.waitForTimeout(900); const p13 = await now();
+    check('drawing, with the mouse at the edge of the window: the map moves on, and the path goes on under the mouse', Math.hypot(p13.cam[0] - c13.cam[0], p13.cam[1] - c13.cam[1]) > 2 && p13.path > c13.path + 3 && p13.mode === 'agpick' && p13.ord === p0.ord, [c13, p13]);
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(150); await look((P.a[0] + P.b[0]) / 2, (P.a[1] + P.b[1]) / 2, 24); await page.waitForTimeout(200); await pick();
     await drag(line); const p6 = await now(); await page.screenshot({ path: `${out}/army-cards-8-path-given.png` });
     const by = (L, p) => { let d = 1e9; for (let k = 1; k < L.length; k++) { const [ax, ay] = L[k - 1], dx = L[k][0] - ax, dy = L[k][1] - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / l)) : 0; d = Math.min(d, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)); } return d; };
     check('let go on the enemy Outpost: the push goes there by that way, in few points', p6.mode === 'normal' && p6.goal === 'push' && p6.tb === await page.evaluate(() => E2E.E) && Array.isArray(p6.dr) && p6.dr.length >= 3 && p6.dr.length <= 40 && p6.dr.every((p) => by(line, p) < 1.6) && line.every((p) => by(p6.dr, p) < 1.6) && p6.dw === 1 && p6.way.length > 1 && /along your path/.test(p6.toast), p6);

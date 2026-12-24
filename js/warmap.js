@@ -530,13 +530,13 @@ function wmMake(g, A, zz) {
   if (o.ph === 'keep' || (o.done && o.ph === 'strike')) { G.fort = [T.x, T.y, T.r + 1.6]; return G; }
   if (!o.done) G.aim = T; // (taken, or wrecked before they were there: nothing left to aim at)
   if (back) { home(); return G; }
-  const s = o.sub ? getE(o.sub) : null, way = o.way || [];
+  const s = o.sub ? getE(o.sub) : null, way = o.way || [], w1 = o.m && way.length > 1 && way[0][0] === o.m[0] && way[0][1] === o.m[1] ? way.slice(1) : way; // (along a drawn path the first marker is where it set off: cmdTakeWay)
   if (s && !s.dead) G.sub = [s.x + 0.5, s.y + 0.5];
   // From where it gathers; or, setting off from elsewhere, from where it stood.
   const going = o.ph === 'go' || o.ph === 'strike', far = o.m && A.k ? Math.hypot(A.wx - o.m[0] - 0.5, A.wy - o.m[1] - 0.5) : 99;
   let start = o.m || at;
-  if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(way).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
-  if (way.length && o.say !== 'noway') wmMain(G, start, start === at ? way.slice(o.wi || 0) : way, T, w, start === at ? null : o.m); // (no way there, or none picked yet: no arrow, the target says it)
+  if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(w1).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
+  if (way.length && o.say !== 'noway') wmMain(G, start, start === at ? way.slice(o.wi || 0) : w1, T, w, start === at ? null : o.m); // (no way there, or none picked yet: no arrow, the target says it)
   if (o.m) G.ring = [o.m[0] + 0.5, o.m[1] + 0.5, 1.7];
   return G;
 }
@@ -988,9 +988,10 @@ function wmPickMake(P, h, zz) {
     const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
     if (P.cmd === 'push') {
       G.aim = { x: c.x, y: c.y, r }; G.say = T ? `take the ${BDEFS[T.type].name}` : 'take this spot';
-      const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), dr = P.path && P.path.length > 1 ? cmdPathPts(P.path) : null, W0 = Q.k && t ? wmPlan(P, Q, T, t, dr) : null; // (as a click here takes it: js/armies.js cmdPickTap; or the way being drawn, let go here)
-      if (Q.k && t) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t, dr); }
-      if (dr && !W0 && Q.k && t) { const V = wmPathNow(P, Q, T, t, dr); if (V) wmMain(G, at, V, G.aim, w, null); else G.say += ': this path can\'t be walked'; }
+      const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), dr = P.path && P.path.length > 1 ? cmdPathPts(P.path) : null, long = !!dr && cmdDrawnLen(dr) > CMD.drawn.far, W0 = Q.k && t && !long ? wmPlan(P, Q, T, t, dr) : null; // (as a click here takes it: js/armies.js cmdPickTap; or the way being drawn, let go here)
+      if (long) { G.say += ': too long for one march'; wmMain(G, at, dr, G.aim, w, null); }
+      if (Q.k && t && !long) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t, dr); }
+      if (dr && !long && !W0 && Q.k && t) { const V = wmPathNow(P, Q, T, t, dr); if (V) wmMain(G, at, V, G.aim, w, null); else G.say += ': this path can\'t be walked'; }
       if (dr && W0 && W0.w && !W0.w.drawn) G.say += ': this path can\'t be walked, they pick their own';
       if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m); else G.say += ': no way there on foot'; }
     }
