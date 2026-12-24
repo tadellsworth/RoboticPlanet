@@ -4711,7 +4711,7 @@ function resArtScale(type, amt, grow, i, j) {
  * Argos (the lunar biome, and so every space map) draws the Desert's: its own grey-dusted set was lost on the grey
  * regolith (the owner, Dec 21 2026: "make the resources be normal colored"), so it isn't loaded (art-manifest.js).
  * Uranium's has a picture for each amount left (`amt`, 4 or more is the whole; without it, the whole), and one light for
- * every biome but the two whose caps glow (ART_GUIDE Batch 70). Titanium's (Batch 71) has one for each quarter left, dressed
+ * every biome but the two whose caps glow (ART_GUIDE Batch 70). Titanium's (Batch 76) has one for each quarter left, dressed
  * for every biome, Argos too (the space maps' silver-veined chunk).
  */
 function resArt(type, i, j, glow, amt) {
@@ -4841,7 +4841,7 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
     ctx.fillStyle = 'rgba(240,255,200,0.8)';
     ctx.beginPath(); ctx.arc(cx - 1 * u, cy - 4 * u, 1.2 * u, 0, Math.PI * 2); ctx.fill();
   } else if (type === R_TITANIUM) {
-    // Silver slabs standing out of a low dark rock, fewer as it is dug: the look its art keeps (ART_GUIDE Batch 71), drawn until that loads.
+    // Silver slabs standing out of a low dark rock, fewer as it is dug: the look its art keeps (ART_GUIDE Batch 76), drawn until that loads.
     const n = clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4);
     ctx.fillStyle = 'rgba(20,16,12,0.3)'; ctx.beginPath(); ctx.ellipse(cx + 1.5 * u, cy + 6 * u, 13 * u, 6 * u, 0, 0, Math.PI * 2); ctx.fill();
     for (const [x, y, w, h0, at] of [[6, 1, 5, 9, 4], [1, 0, 6, 13, 3], [-4, 1, 6, 11, 2], [-8, 4, 5, 8, 1], [2, 6, 5, 6, 2]]) {

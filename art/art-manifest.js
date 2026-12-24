@@ -125,7 +125,7 @@ function leftoverSet(b) {
  * Hollow Boulders) have their light at night in -glow images. The Desert's set is resources/<key>.webp: also what a
  * biome without its own version (or before it has loaded) draws. Uranium (Batch 70) has a picture for 4, 3, 2 and 1 left;
  * its light (uranium-<left>-glow) is the same everywhere but on the Bloom and in the Hollow, whose caps are lit too.
- * Titanium (Batch 71) has one for each quarter left, titanium-<4..1>, and its own -glow in every biome (the bare metal in
+ * Titanium (Batch 76) has one for each quarter left, titanium-<4..1>, and its own -glow in every biome (the bare metal in
  * the moonlight); these load only in a game with Titanium on (ensureTiArt in js/render.js).
  */
 const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'] };

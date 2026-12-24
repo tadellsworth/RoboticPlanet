@@ -1,4 +1,4 @@
-"""Writes the biomes' Boulder, Ore vein, Crystal cluster (ART_GUIDE Batch 64), Uranium (Batch 70) and Titanium (Batch 71) into the game's art folder as
+"""Writes the biomes' Boulder, Ore vein, Crystal cluster (ART_GUIDE Batch 64), Uranium (Batch 70) and Titanium (Batch 76) into the game's art folder as
 WebP, from the finished renders (tools/render_deposits.sh, tools/render_uranium.sh, tools/render_titanium.sh). Run from renderer/:
     python3 tools/install_deposits.py <finished dir> [<game>/art]
 

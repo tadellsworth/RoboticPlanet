@@ -7505,7 +7505,7 @@ every game and about 50 more with each biome, 80 with the Bloom or the Hollow): 
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
 at full size as it is dug, with one light at night (`uranium-<left>-glow`) for every biome but the Bloom and the Hollow;
 the drawing in code is still the fallback. Made by `renderer/tools/render_uranium.sh`.
-Titanium (ART_GUIDE Batch 71, the owner's pick B, about 860 KB, 145 of them loaded in a game with it) is bright silver
+Titanium (ART_GUIDE Batch 76, the owner's pick B, about 860 KB, 145 of them loaded in a game with it) is bright silver
 slabs on a low dark rock, dressed for each biome the same way, with a silver-veined chunk for Argos and the space maps.
 A picture for 4, 3, 2 and 1 quarters left (`titanium-<left>-<b>`), each with its light at night (`-glow`), and nothing
 of it loaded unless the game has Titanium on (`ensureTiArt`; `biome-titanium.js` in the one-file copy). On the minimap

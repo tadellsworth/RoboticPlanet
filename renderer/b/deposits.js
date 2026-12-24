@@ -1,4 +1,4 @@
-// Per-biome resource deposits: Boulder (Stone), Ore, Crystal, Uranium and Titanium, one look per biome (ART_GUIDE Batches 64, 70 and 71,
+// Per-biome resource deposits: Boulder (Stone), Ore, Crystal, Uranium and Titanium, one look per biome (ART_GUIDE Batches 64, 70 and 76,
 // installed: art/resources/ for the Desert, art/biomes/<b>/ for the rest; tools/render_deposits.sh, tools/install_deposits.py).
 // Framed like the Energy crop and the Uranium deposit (b/nature.js): orthographic, 70° down, light from the top-left,
 // on a transparent shadow catcher; one tile is 10 world units, the frame 10 units across (256 px after finishing with
@@ -327,7 +327,7 @@ export default async function (L) {
     for (const [x, z, r] of [[-3.15, 2.35, 0.36], [3.05, 2.65, 0.42]]) { const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1.1, 0.7, 1); dress(cg, dark, x, z, { y0: 0.2, displace: false, topK: 0.12, footK: 0.8 }); mesh(cg, cm, x, 0.12, z, { dirt: 0, ry: R(0, 6) }); foots.push([x, z, r]); }
     L.pointLight('#8cff3a', left.length * 0.9, 0, 1.75, 2.9, 5); // (their light on the rock)
   } else if (C === 'titanium') {
-    // Titanium (ART_GUIDE Batch 71, the owner's look B): bright silver slabs standing out of a low dark rock, all lying the same
+    // Titanium (ART_GUIDE Batch 76, the owner's look B): bright silver slabs standing out of a low dark rock, all lying the same
     // way like the leaves of a book. &n=4..1: the quarters left; a slab that is dug out leaves its broken foot. The slabs are
     // the same in every biome; on ice and pale ground they are a shade deeper (PALE_GROUND), or the silver is lost in it.
     const left = +(p.get('n') || 4), space = B === 'lunar';

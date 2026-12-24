@@ -841,7 +841,7 @@ Boulders, Ore veins, Crystal clusters and Uranium have a version for each biome
 ([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed),
 [Batch 70](#batch-70-uranium-for-every-biome-installed)) but Argos's, which draws the Desert's (and so
 every space map: they are Argos's ground); the other resources look the same on every world. Titanium has one for each
-biome too, Argos's among them ([Batch 71](#batch-71-titanium-for-every-biome-installed)).
+biome too, Argos's among them ([Batch 76](#batch-76-titanium-for-every-biome-installed)).
 
 Bridges, tunnels and overpasses are drawn by the game itself for now (they have to join up with each other on any
 side); ask Claude Code if you'd like those as art too. An overpass is drawn in two layers: its shadow on the
@@ -4113,7 +4113,7 @@ sulphur crust, pale sand and shells).
 - **Made by** `renderer/tools/render_uranium.sh` (`renderer/b/deposits.js`, `?c=uranium&n=<left>&bio=<b>`, finished by
   `renderer/post/uranium_post.py`), then `renderer/tools/install_deposits.py`.
 
-### Batch 71: Titanium for every biome (installed)
+### Batch 76: Titanium for every biome (installed)
 
 The owner's pick, option B of three (Dec 24 2026), for the Titanium switch (README, *Titanium*): a **low dark rock** with
 **bright silver slabs** standing out of it at a slant, faceted like the other deposits. The silver is plain and pale, not violet like
@@ -4351,7 +4351,7 @@ buildings together. Until he has picked, nothing below is settled.
 
 | What | A | B | C | How it goes in |
 | --- | --- | --- | --- | --- |
-| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | **Picked:** dark rock with bright silver plates sticking out | A cracked boulder, silver inside | In: [Batch 71](#batch-71-titanium-for-every-biome-installed) |
+| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | **Picked:** dark rock with bright silver plates sticking out | A cracked boulder, silver inside | In: [Batch 76](#batch-76-titanium-for-every-biome-installed) |
 | **Icon: Titanium** | Raw silver lump with a gold edge | Three rough plates | One crystal | 64×64, transparent, readable at 16 |
 | **Icon: Plate** | Curved shoulder plate, deep blue | Flat plate, four bolts | Two stacked plates | the same |
 | **Icon: Machine Parts** | Gear with a bolt | Gear and spring | A boxed cartridge | the same |

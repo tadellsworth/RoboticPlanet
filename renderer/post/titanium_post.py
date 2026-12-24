@@ -1,4 +1,4 @@
-"""Finish the Titanium deposit's renders (b/deposits.js, ART_GUIDE Batch 71): the day sprite at 256 px (one tile), and its light at
+"""Finish the Titanium deposit's renders (b/deposits.js, ART_GUIDE Batch 76): the day sprite at 256 px (one tile), and its light at
 night. Titanium doesn't glow: the night map is the bare metal's own picture, a little deeper (the glow pass is its mask), with a
 soft edge, at half strength, so the silver catches the moon. The Bloom's and the Hollow's caps keep their own light in it.
 
