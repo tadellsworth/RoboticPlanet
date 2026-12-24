@@ -139,7 +139,7 @@ function todSrc(name, key) {
 }
 
 function todKeySet() {
-  if (!TOD.keys) TOD.keys = new Set([...(typeof TOD_KEYS !== 'undefined' ? TOD_KEYS : []), ...(typeof MURMUR_TOD_KEYS !== 'undefined' ? MURMUR_TOD_KEYS : []), ...(typeof LANDMARK_TOD_KEYS !== 'undefined' ? LANDMARK_TOD_KEYS : []), ...(typeof SPACE_TOD_KEYS !== 'undefined' ? SPACE_TOD_KEYS : [])]);
+  if (!TOD.keys) TOD.keys = new Set([...(typeof TOD_KEYS !== 'undefined' ? TOD_KEYS : []), ...(typeof MURMUR_TOD_KEYS !== 'undefined' ? MURMUR_TOD_KEYS : []), ...(typeof LANDMARK_TOD_KEYS !== 'undefined' ? LANDMARK_TOD_KEYS : []), ...(typeof SPACE_TOD_KEYS !== 'undefined' ? SPACE_TOD_KEYS : []), ...(typeof ADV_TOD_KEYS !== 'undefined' ? ADV_TOD_KEYS : [])]);
   return TOD.keys;
 }
 
@@ -153,6 +153,7 @@ function todLoadSet(name) {
   todMurmurAdd(name, set); // (the Murmur's, in a game with them: from their own bundle)
   todLandmarkAdd(name, set); // (a Contingency battle's landmark's, likewise: js/landmarks.js)
   todSpaceAdd(name, set); // (a space map's, likewise: js/space.js)
+  todAdvAdd(name, set); // (Titanium's buildings', likewise: ensureAdvArt in js/render.js)
   if (typeof window !== 'undefined' && window.TOD_BUNDLE) {
     const go = () => { const d = window.TOD_DATA && window.TOD_DATA[name]; if (d) for (const key in d) todAdd(name, set, key, d[key]); };
     if (window.TOD_DATA && window.TOD_DATA[name]) { go(); return; }
@@ -203,6 +204,14 @@ function todSpaceAdd(name, set) {
   for (const key of SPACE_TOD_KEYS) { const src = d ? d[key] : todSrc(name, key); if (src) todAdd(name, set, key, src); }
 }
 function todSpaceIn() { for (const name in TOD.sets) todSpaceAdd(name, TOD.sets[name]); }
+/** Titanium's buildings' re-lit sprites (ADV_TOD_KEYS), likewise once they are wanted (ensureAdvArt: a game with Titanium on). */
+function todAdvAdd(name, set) {
+  if (typeof _advArt === 'undefined' || _advArt.state !== 'in' || set.adv || typeof ADV_TOD_KEYS === 'undefined') return;
+  set.adv = true;
+  const d = typeof window !== 'undefined' && window.ADV_BUNDLE ? window.ADV_DATA && window.ADV_DATA[name] : null;
+  for (const key of ADV_TOD_KEYS) { const src = d ? d[key] : todSrc(name, key); if (src) todAdd(name, set, key, src); }
+}
+function todAdvIn() { for (const name in TOD.sets) todAdvAdd(name, TOD.sets[name]); }
 /** The Murmur's art has come in: the sets already loaded take their re-lit sprites too. */
 function todMurmurIn() { for (const name in TOD.sets) todMurmurAdd(name, TOD.sets[name]); }
 

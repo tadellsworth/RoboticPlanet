@@ -45,7 +45,7 @@
  *              cliff  (the rock face below a higher level: a wide strip, about 128×48)
  *   Building:  ramp   (the Ramp's construction icon and site)
  *   Goods:     icon-fiber icon-stone icon-ore icon-crystal icon-alloy icon-chip icon-crude icon-fuel
- *              icon-cement icon-asphalt icon-ammo icon-warhead
+ *              icon-cement icon-asphalt icon-ammo icon-warhead icon-titanium icon-plate icon-mparts
  *              (small icons in the top bar and menus, 64x64)
  *   Turrets:   turret@0/@1 can be flat art (drawn gun-right; the game rotates it) or, with an
  *              anchor ('bottom' or [x, y]), a 3/4-view base only, plus head images turret-head-0@0 … turret-head-7@0
@@ -292,6 +292,9 @@ const ART_MANIFEST = {
   // The Refit Works (ART_GUIDE Batch 52, renderer/b/works.js): a refit hall with the gold Mk chevrons on its roof, a
   // hazard-striped gantry crane over a warbot hull on a cradle; the game adds the welding sparks (drawWorksMark).
   'works@0': B3D('buildings/refit-works@0.webp'), 'works@1': B3D('buildings/refit-works@1.webp'),
+  // Titanium's three goods in the top bar and on panels (the owner's looks B: three pale bars, a blue riveted plate, a cog and
+  // a spring). With the rest of Titanium's art these load only in a game with Titanium on (ADV_ART in js/render.js).
+  'icon-titanium': 'icons/titanium.svg', 'icon-plate': 'icons/plate.svg', 'icon-mparts': 'icons/mparts.svg',
   // The Plate Mill and the Machine Shop (Titanium): stand-ins until their own art is picked, the Ammo Plant's and the Refit
   // Works' pictures with a sign on them (drawAdvSign in js/render.js).
   'platemill@0': B3D('buildings/armory@0.webp'), 'platemill@1': B3D('buildings/armory@1.webp'),

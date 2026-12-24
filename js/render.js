@@ -212,6 +212,7 @@ function mixBiomeRGB(a, b, weight) {
 /** Switch the palette, textures and minimap colours to the current game's biome (at every bake). */
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
+  if (typeof advOn === 'function' && advOn()) ensureAdvArt(); // (Titanium)
   if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
@@ -372,12 +373,41 @@ function ensureMurmurArt() {
   done();
 }
 
+/*
+ * Titanium's art (the Plate Mill and the Machine Shop, the icons of Titanium, Plate and Machine Parts) loads only in a game
+ * with Titanium on (ensureAdvArt, from applyBiome), and its re-lit sets for the time of day with it (ADV_TOD_KEYS: see
+ * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
+ * (titanium-art.js: the day art and each time's set).
+ */
+const ADV_ART = /^(platemill|machineshop)(-|@)|^icon-(titanium|plate|mparts)$/;
+const _advArt = { state: '' };
+function advArtKey(key) { return ADV_ART.test(key); }
+function ensureAdvArt() {
+  if (_advArt.state || typeof ART_MANIFEST !== 'object') return;
+  _advArt.state = 'loading';
+  const keys = Object.keys(ART_MANIFEST).filter(advArtKey);
+  const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+  const done = () => { _advArt.state = 'in'; if (typeof todAdvIn === 'function') todAdvIn(); };
+  if (typeof window !== 'undefined' && window.ADV_BUNDLE) {
+    const go = () => { const d = window.ADV_DATA && window.ADV_DATA.day; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); done(); };
+    if (window.ADV_DATA) { go(); return; }
+    const sc = document.createElement('script');
+    sc.src = 'titanium-art.js';
+    sc.onload = go;
+    sc.onerror = () => { _advArt.state = 'failed'; }; // (no bundle: the two buildings and the icons are drawn plainly)
+    document.head.appendChild(sc);
+    return;
+  }
+  for (const k of keys) loadArtKey(k, entryOf(k));
+  done();
+}
+
 function loadArt(onChange) {
   if (typeof ART_MANIFEST !== 'object') return;
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
   // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureLandmarkArt and ensureSpaceArt)
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
