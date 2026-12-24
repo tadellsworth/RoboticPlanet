@@ -6,7 +6,7 @@
 //    same choices gave before there were two steps (WAS below, taken from that page).
 // Then: a name on the first screen goes to its tweak; Reset, and Undo; Esc and Back, a step at a time; Tab, arrows and
 // Enter; the bar's line for each button and between them; the map cards after the Global War; a Victory the map can't
-// have; small laptops' windows; a click through a redraw under the press; the settings kept over a reload; START from both steps.
+// have; Titanium; small laptops' windows; a click through a redraw under the press; the settings kept over a reload; START from both steps.
 // Usage: node tools/custom-game-e2e.js [outDir]   (outDir: screenshots; about a minute)
 const path = require('node:path'), fs = require('node:fs');
 const { chromium } = require('playwright');
@@ -141,7 +141,7 @@ const GAMES = [
       }
       return { bad, na, on, all: L.length };
     });
-    check(`${g.name}: all ${r.all} tweaks in view at once; ${r.on} take their clicks, ${r.na} are greyed and say why`, !r.bad.length && r.all === 29, r.bad);
+    check(`${g.name}: all ${r.all} tweaks in view at once; ${r.on} take their clicks, ${r.na} are greyed and say why`, !r.bad.length && r.all === 30, r.bad);
 
     cut.push(...await get(() => cut()));
     if (g.mode === 'versus') { // (and on a small laptop's screen, where everything is still in view at once)
@@ -166,6 +166,15 @@ const GAMES = [
     await shot(g.name.toLowerCase().replace(/ /g, '-'));
   }
 
+  // Titanium (js/titanium.js): off unless it is picked, and only then is the game told of it; where it can't be, greyed with why.
+  const ti = await get(() => {
+    UI.menu = JSON.parse(window.fresh); showSetupView('adv'); syncMenu();
+    const opts = () => { const was = newGame; let o = null; newGame = (x) => { o = x; throw new Error('stop'); }; try { startNewGame(); } catch (e) { if (e.message !== 'stop') throw e; } finally { newGame = was; } return 'advanced' in o ? o.advanced : 'none'; };
+    const row = document.getElementById('m-titan-row'), l = [opts(), press(row), opts(), advTweaks().filter((t) => t.say && t.v !== t.def).length];
+    for (const m of ['gwar', 'horde', 'colony']) { showSetupView('first'); control('m-mode', m); showSetupView('adv'); l.push(row.querySelector('.m-why').textContent, opts()); }
+    return l;
+  });
+  check('Titanium: off unless picked, and then in the game; not in the Global War or Horde, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, 'Not in the Global War yet', 'none', 'Not in Horde', 'none', '', true]), ti);
   // By hand, with the mouse and the keys: names, Reset and Undo, Esc and Back.
   await get(() => { UI.menu = JSON.parse(window.fresh); showSetupView('first'); syncMenu(); });
   await p.click('#m-adv-toggle');

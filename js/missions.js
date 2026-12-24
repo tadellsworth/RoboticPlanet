@@ -20,8 +20,8 @@
  * card], mode, seed, size, rough, rich, biome, shape, players, style (the rival's doctrine, a PERSONALITIES key, or 'random'),
  * victory (a way to win other than capture, a VICTORY key: 'uplinks' places the Uplinks, 'territories' the relay masts), rival: [Settler, Colonist,
  * Commander] (its level), rivalBonus (extra of every good in its Command Base), passive: [Settler, Colonist, Commander] (a rival that
- * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega (switch on what missions otherwise
- * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures), pressOn (the rival's
+ * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega/advanced (switch on what missions otherwise
+ * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures, Titanium's two buildings: its layout puts the Titanium there), pressOn (the rival's
  * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), caves (caves under the map: js/caves.js), murmur ('quiet' or
  * 'active': the Murmur, with their nests, tunnels and nights; the older wildlife: true is Active), layout(m, W) (edits the generated map), setup(S, diff) (after the landing; S.mission already exists), goals
  * (1 to 4, met in any order, shown one at a time as the next goal) }.
@@ -3477,6 +3477,7 @@ function missionOptions(k, diff) {
       }
       // What this mission switches on that missions otherwise leave out (see nukeOn, warOn, labOn, refitOn, updateEvents).
       S.mission = { k, id: def.id, diff, lv5: 1, limit: mLimit(def, diff) * 60, nuke: !!def.nuke, war: !!def.war, lab: !!def.lab, refit: !!def.refit, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, pressOn: !!def.pressOn, bold: !!def.bold };
+      if (def.advanced) S.mission.advanced = true; // (Titanium: advOn; written only when on, so the other missions' saves read as before)
       // The Murmur, only where the mission asks (its murmur: 'quiet' or 'active'; the older wildlife flag is Active). None on the moon.
       if (def.murmur || def.wildlife) murmurStart(def.murmur || 'active');
       // (A way to win other than capture: newGame sets one only outside missions. The Uplinks go where free play puts them.)

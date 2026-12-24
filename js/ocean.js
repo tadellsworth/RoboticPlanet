@@ -163,10 +163,10 @@ function oceanMap(seed, W, H, cfg) {
 
 /**
  * What a new game on The Grey Sound may ask for: no planetary events, moving night or storms (nothing of the sky gets down
- * there but the Ring's small pieces), no Murmur logged there, no missiles or megastructures, nothing under the sea bed, and Capture or Domination.
+ * there but the Ring's small pieces), no Murmur logged there, no missiles or megastructures, nothing under the sea bed, no Titanium, and Capture or Domination.
  */
 function oceanOpts(o) {
-  return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, nuke: false, mega: false, upWin: false, greenWin: false, caves: false,
+  return { ...o, events: false, movingNight: false, localStorms: false, murmur: 'off', wildlife: false, nuke: false, mega: false, upWin: false, greenWin: false, caves: false, advanced: false,
     victory: o.victory === 'domination' ? 'domination' : 'capture', mods: Array.isArray(o.mods) ? o.mods.filter((k) => k !== 'dust') : o.mods };
 }
 

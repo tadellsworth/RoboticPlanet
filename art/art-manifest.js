@@ -292,6 +292,10 @@ const ART_MANIFEST = {
   // The Refit Works (ART_GUIDE Batch 52, renderer/b/works.js): a refit hall with the gold Mk chevrons on its roof, a
   // hazard-striped gantry crane over a warbot hull on a cradle; the game adds the welding sparks (drawWorksMark).
   'works@0': B3D('buildings/refit-works@0.webp'), 'works@1': B3D('buildings/refit-works@1.webp'),
+  // The Plate Mill and the Machine Shop (Titanium): stand-ins until their own art is picked, the Ammo Plant's and the Refit
+  // Works' pictures with a sign on them (drawAdvSign in js/render.js).
+  'platemill@0': B3D('buildings/armory@0.webp'), 'platemill@1': B3D('buildings/armory@1.webp'),
+  'machineshop@0': B3D('buildings/refit-works@0.webp'), 'machineshop@1': B3D('buildings/refit-works@1.webp'),
 
   // Nuclear race: the Reactor and Nuclear Silo (team versions), the nuclear missile in flight (nose
   // right), the detonation (a 6×4 sheet of 24 frames, played once at 12 fps, ground zero at [0.5, 0.7])

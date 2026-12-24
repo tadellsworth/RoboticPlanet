@@ -599,6 +599,7 @@ const KEEP_MAX = 60;
 const TROOP = { bay: 3, min: 28, check: 4, board: 4, unload: 2, ratio: 0.8, gain: 12, wait: 20, short: 4, pad: 2, foe: 8, look: 12, again: 45,
   fuel: 4, mend: 0.4, go: 35, aiFar: 50, aiPer: 2, reach: 10 };
 const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 }, barracks: { ammo: 30 } };
+const ADV_KEEP = { barracks: { ammo: 30, plate: 12 } }; // (with Titanium on: a Barracks takes an order for Plate too, garrisonKeep)
 const CAP_STEPS = [5, 10, 20, 40, 80, 150];
 const LINE = { mins: 5 };
 const STARVE_ALERT = { after: 45, every: 300, gap: 30 };
@@ -1950,7 +1951,7 @@ const DEFAULT_RICH = 2;
 
 // Resource nodes that sit on ground tiles. Energy crops are planted by a Bio Farm on fertile soil;
 // oil seeps are pumped by an Oil Pump built on top of one.
-const R_NONE = 0, R_STALK = 1, R_BOULDER = 2, R_ORE = 3, R_CRYSTAL = 4, R_CROP = 5, R_OIL = 6, R_URANIUM = 7, R_VEIN = 8;
+const R_NONE = 0, R_STALK = 1, R_BOULDER = 2, R_ORE = 3, R_CRYSTAL = 4, R_CROP = 5, R_OIL = 6, R_URANIUM = 7, R_VEIN = 8, R_TITANIUM = 9;
 const SKY_RICH = [R_ORE, R_CRYSTAL, R_STALK, R_BOULDER]; // the deposits SKY_RES_MUL makes richer on Sky islands' mesas
 const RES = {
   [R_STALK]:   { key: 'stalk',   name: 'Stalk grove',     good: 'fiber',   amount: 3, harvest: 2.5 },
@@ -1962,6 +1963,8 @@ const RES = {
   [R_URANIUM]: { key: 'uranium', name: 'Uranium deposit', good: 'uranium', amount: 4, harvest: 5 },
   // (The Hollow only: the Bloom's veins on the cavern floors, cut for Fiber by a Harvester. See VEIN.)
   [R_VEIN]:    { key: 'vein',    name: 'Bloom vein',      good: 'fiber',   amount: 4, harvest: 3 },
+  // (Only with Titanium switched on: a few rich spots, dug slowly by an Ore Mine. Where they go: TITANIUM.)
+  [R_TITANIUM]: { key: 'titanium', name: 'Titanium deposit', good: 'titanium', amount: 240, harvest: 20 },
 };
 
 /**
@@ -1974,7 +1977,8 @@ const RICH_FROM = 10;
 const RICH_MARK = 1.4;
 const RICH_TYPES = [R_BOULDER, R_ORE, R_CRYSTAL, R_OIL];
 
-const GOODS = ['fiber', 'stone', 'ore', 'crystal', 'alloy', 'chip', 'crude', 'fuel', 'cement', 'asphalt', 'ammo', 'warhead', 'uranium', 'fissile'];
+const GOODS = ['fiber', 'stone', 'ore', 'crystal', 'alloy', 'chip', 'crude', 'fuel', 'cement', 'asphalt', 'ammo', 'warhead', 'uranium', 'fissile',
+  'titanium', 'plate', 'mparts']; // (these three last, always: they are only in games with Titanium on, ADV_GOODS)
 const GOOD = {
   fiber:   { name: 'Fiber',   color: '#3fd8a6', desc: 'Cut from stalk groves. Used for building and as smelter fuel.' },
   stone:   { name: 'Stone',   color: '#c9c1b4', desc: 'Broken from boulders. A Cement Works turns it into Cement (2 per Stone), and new Cement Works are built from it.' },
@@ -1990,6 +1994,9 @@ const GOOD = {
   warhead: { name: 'Missile', color: '#ffcf4a', desc: 'Built at a Missile Factory from Alloy, Chips and Fuel. Workers load them into Missile Silos, which fire them at rival buildings.' },
   uranium: { name: 'Uranium', color: '#9dff3a', desc: 'Scarce radioactive ore (Nuclear race only). Ore Mines dig it from the few deposits on the planet; a Nuclear Reactor enriches it.' },
   fissile: { name: 'Enriched Uranium', color: '#e6ff4a', desc: 'Made from 2 Uranium at a Nuclear Reactor. A Nuclear Silo needs 6 to build a nuclear missile.' },
+  titanium: { name: 'Titanium', color: '#dfe6f2', desc: 'A rare, light metal, dug by an Ore Mine from a few rich spots far from the bases. A Plate Mill makes armor of it, a Machine Shop Machine Parts.' },
+  plate:   { name: 'Plate',   color: '#6f9bff', desc: 'Armor for warbots, made at a Plate Mill from Alloy and Titanium. It takes the first 6 damage, then it is gone.' },
+  mparts:  { name: 'Machine Parts', color: '#e2b04a', desc: 'Made at a Machine Shop from Chips and Titanium. A mine or factory fitted with them runs without a Worker; one lasts 5 minutes.' },
 };
 /** A good's name for n of it: "5 Chips" (Chip is the one counted good; the rest read "5 Ore", "5 Alloy"). */
 function goodN(g, n) { return GOOD[g].name + (g === 'chip' && n !== 1 ? 's' : ''); }
@@ -1997,6 +2004,51 @@ function goodN(g, n) { return GOOD[g].name + (g === 'chip' && n !== 1 ? 's' : ''
 /** Goods that only matter when there is a rival (hidden in Colony mode), and in a Nuclear race. */
 const WAR_GOODS = ['ammo', 'warhead'];
 const NUKE_GOODS = ['uranium', 'fissile'];
+/**
+ * The goods of the Titanium switch (a game setting, off unless picked: advOn in js/world.js). With it off they are in no
+ * list, count or save: BASE_GOODS is then every good there is (liveGoods).
+ */
+const ADV_GOODS = ['titanium', 'plate', 'mparts'];
+const BASE_GOODS = GOODS.filter((g) => !ADV_GOODS.includes(g));
+const ADV_PEACE = GOODS.filter((g) => g !== 'plate'); // (Titanium on, but no warbots to wear any)
+/** The hour its two buildings open, in seconds of a free-play game (as Arrival City has one: advOpen). */
+const ADV = { at: 720 };
+/**
+ * Titanium on the map (tiPlace, js/titanium.js). Every side has its own spot, one tile, `own.share` of the way to the
+ * rival and at least `own.near` nearer to it than to anyone; and sets of middle spots, two tiles each, as near to one
+ * side as to another (`mid.even`: how far the two nearest walks may differ). `own.walk` and `mid.sets` go by map size
+ * (Small to Planetary); a set is one spot for each side. Spots keep `ore` tiles from any Ore, `oreTight` on crowded maps
+ * (a Mine in reach of both would dig only one of them). A Mine finds room within `mine` tiles, an Outpost within `post`.
+ * The Resources setting changes none of it, as for Uranium. `rest`: the Titanium in store at which Mines leave it and
+ * dig what Ore they reach.
+ */
+const TITANIUM = {
+  own: { tiles: 1, amount: 240, walk: [11, 15, 20, 25, 38, 55], share: 0.36, near: 0.25 },
+  mid: { tiles: 2, amount: 240, sets: [0, 1, 1, 2, 2, 3], even: 0.125, apart: 9 },
+  ore: 9, oreTight: 5, mine: 4, post: 6, rest: 40,
+};
+/**
+ * Plate, the armor (js/plate.js). On a robot it takes the first `hp` damage (Skirmisher: `hpOf`), then it's gone. `who`
+ * wears it; put on in `at` (a Command Base, a Depot, a Barracks), never within `foe` tiles of an enemy, within `calm` s
+ * of a hit, or more than `far` tiles away. A Barracks asks for one for each bare robot, `barracks` at most. `away`: the
+ * share of an army that may be off for it at once (its commander doesn't wait). `pow`: what a point of it counts for in
+ * weighing a fight, against a point of health. `rival`: a rival's stock limit at its Mill.
+ */
+const PLATE = {
+  hp: 6, hpOf: {}, who: ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'], at: ['lander', 'depot', 'barracks'],
+  foe: 9, calm: 8, far: 25, barracks: 12, away: 0.5, pow: 0.4, rival: 10,
+};
+/**
+ * Machine Parts (js/parts.js): a building of a kind in `types` fitted with them runs with no Worker. One lasts `life`
+ * seconds; a building keeps the one in use and `spare` more. At most `most` buildings of a colony at once; another one is
+ * taken on only with `start` in store, or `share` of the buildings running if that is more. `reserve`: a Worker kept back
+ * for every so many of them when robots are recycled. `say`: seconds between two warnings that they have run out. Never
+ * the Bot Foundry: with no Workers left, nobody could make one.
+ */
+const PARTS = {
+  life: 300, spare: 2, most: 12, start: 4, share: 0.5, reserve: 4, say: 180,
+  types: ['harvester', 'quarry', 'mine', 'tap', 'pump', 'refinery', 'smelter', 'fab', 'kiln', 'tarworks', 'armory'],
+};
 /**
  * The Nuclear race (an optional Versus setting): a little uranium is sprinkled over the planet,
  * URANIUM_DEPOSITS deposits on each side, out towards the middle. A Nuclear Reactor enriches it and a
@@ -2438,7 +2490,7 @@ const BDEFS = {
   },
   mine: {
     name: 'Ore Mine', desc: 'A worker digs Ore from nearby veins, two at a time.',
-    cost: { fiber: 2, cement: 2 }, staff: true, gather: R_ORE, radius: 4, dig: 2, out: { ore: 6, uranium: 3 }, armor: 8, buildTime: 10,
+    cost: { fiber: 2, cement: 2 }, staff: true, gather: R_ORE, radius: 4, dig: 2, out: { ore: 6, uranium: 3, titanium: 6 }, armor: 8, buildTime: 10,
   },
   tap: {
     name: 'Crystal Tap', desc: 'A worker extracts Crystal from nearby clusters.',
@@ -2661,6 +2713,17 @@ const BDEFS = {
     name: 'Refit Works', desc: 'Refits your colony, one refit at a time: each kind of fighting robot, and Workers, Haulers, trucks, trains, aircraft, ships and defences, has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot (or defence) of that kind you have, and every one built after, is refitted at once and wears a gold chevron for each tier. Two Works refit twice as fast. Only with Upgrades on Full.',
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, works: true, refit: true, armor: 12, buildTime: 14, war: true,
   },
+  // Titanium (a game setting: advOn): the Plate Mill's armor and the Machine Shop's Machine Parts. Both open ADV.at into a game.
+  platemill: {
+    name: 'Plate Mill', desc: 'Rolls Alloy and Titanium into Plate, armor for your warbots: 3 from 1 Alloy and 2 Titanium. Warbots put it on by themselves at a Command Base, Depot or Barracks. It takes the first 6 damage, then it is gone.',
+    cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, adv: true, inp: { alloy: 1, titanium: 2 }, make: { plate: 3 }, out: { plate: 6 },
+    work: 30, hopper: 4, armor: 10, buildTime: 24, war: true, limit: 20,
+  },
+  machineshop: {
+    name: 'Machine Shop', desc: 'Turns Chips and Titanium into Machine Parts: 6 from 1 Chip and 4 Titanium. Haulers take them to your mines and factories, up to 12 of them, which then run without a Worker. One lasts a building 5 minutes.',
+    cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, adv: true, inp: { chip: 1, titanium: 4 }, make: { mparts: 6 }, out: { mparts: 12 },
+    work: 120, hopper: 4, armor: 10, buildTime: 24, limit: 20,
+  },
   wall: {
     name: 'Wall', desc: 'A thick block of Cement that nothing gets past. Enemy warbots have to go round or shoot their way through, and a Wall takes far more punishment than any other building (a Missile knocks off 24: two break it). Your own bots can\'t cross it either: leave a Gate. Planned in Paths (Walls); paid straight from storage (as the goods come in), so no Hauler or road is needed.',
     cost: { cement: 5 }, barrier: true, prepaid: true, armor: 40, buildTime: 6, war: true,
@@ -2826,12 +2889,12 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
-  { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
+  { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
   { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
@@ -3792,7 +3855,7 @@ const WF_ROWS = [
   { k: 'cement', name: 'Cement Works', types: ['kiln'] },
   { k: 'oil', name: 'Oil and Fuel', types: ['pump', 'refinery'] },
   { k: 'asphalt', name: 'Asphalt Plants', types: ['tarworks'] },
-  { k: 'war', name: 'Ammo and Missiles', types: ['armory', 'munitions', 'reactor'] },
+  { k: 'war', name: 'Ammo and Missiles', types: ['armory', 'munitions', 'reactor', 'platemill'], adv: 'Ammo, Plate, Missiles' }, // (adv: its name with Titanium on; the Machine Shop is in Other buildings. No new row: a player's own order lists them all, and that is in old saves)
   { k: 'lab', name: 'Research Labs', types: ['lab'] },
   { k: 'other', name: 'Other buildings' },
   { k: 'pave', name: 'Paving and clearing', one: 'road' },
@@ -3898,6 +3961,8 @@ const FLAVOR = {
   ramp: 'Gradient: Accord passenger standard, one in twelve.',
   repair: 'Fitted out as a clinic. The beds were taken out to make room.',
   works: 'Contingency patterns on file. Refit authorized under Accord field rules.',
+  platemill: 'Built to roll wall panels for the passengers’ shelters. The warbots were measured instead.',
+  machineshop: 'The manual asks for one attendant, for safety. The attendant has been reassigned.',
   wall: 'Rated against dust storms. Tested against neighbours.',
   gate: 'Opens for friendly traffic. Friendly traffic is freight.',
   ropeway: 'Cabins rated for six passengers each. Carrying Ore.',

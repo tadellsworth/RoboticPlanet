@@ -26,6 +26,7 @@ function simStep(dt) {
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
+  if (advOn()) advStep(dt); // (Titanium: js/titanium.js, js/plate.js, js/parts.js)
   // Each player's bots are given work every 8 ticks, the players spread over those ticks.
   for (let p = 0, n = S.players.length; p < n; p++) if (S.tick % 8 === Math.floor((p * 8) / n) && !S.players[p].out && !isWild(p)) dispatch(p);
   // In Teams, give units and guns from both sides chances to act first. Change parity each second
@@ -453,6 +454,7 @@ function needsOf(b) {
     const want = b.type === 'lander' ? landerAmmoWant(b) : def.store ? def.ammoStock : Math.max(Math.min(def.ammoStock, 2 * (b.garrison.length + (b.garInc || 0))), garKeep(b, 'ammo'));
     out.push(['ammo', want - (b.stock.ammo || 0) - (b.inc.ammo || 0)]);
   }
+  if (b.built && advOn()) advNeeds(b, out); // (Titanium: the Plate a Barracks asks for, the Machine Parts of a building that runs on them)
   return out;
 }
 
@@ -640,7 +642,7 @@ function feedGoods(b) {
   if (!b || b.dead || !b.built) return [];
   if (def.tank) return ['crude', 'fuel']; // a Fuel Tank: the hub of an oil bloc
   if (def.store || !def.out) return [];
-  const gs = Object.keys(def.out).filter((g) => !NUKE_GOODS.includes(g) || nukeOn());
+  const gs = Object.keys(def.out).filter((g) => (!NUKE_GOODS.includes(g) || nukeOn()) && (!ADV_GOODS.includes(g) || advOn()));
   if (def.explodes && def.inp && def.inp.crude) gs.push('crude'); // a Refinery passes Crude on from its intake
   return gs;
 }
@@ -808,7 +810,7 @@ function backhaul(u, R) {
   const term = BDEFS[R.type].terminal;
   if (term && !BOTS[u.type].train) return false;
   let best = null, bs = term ? 0 : TRUCK_MIN_LOAD - 1;
-  for (const g of GOODS) {
+  for (const g of liveGoods()) {
     if (isLiquid(g) !== !!BOTS[u.type].tanker) continue; // a Tanker takes home Crude or Fuel, a truck anything else
     const spare = term ? terminalSpare(R, g) : keepSupply(R, g) - EXPORT_RESERVE;
     if (spare <= bs || !storeTakes(hub, g)) continue;
@@ -863,7 +865,7 @@ function trunkRuns(p, blds, take, canCarry, vans, trains, ships) {
     }
     const byRoad = truckLinked(R, hub);
     if (!home && !port && !byRoad) continue;
-    for (const g of GOODS) {
+    for (const g of liveGoods()) {
       const spare = keepSupply(R, g) - EXPORT_RESERVE;
       if (spare < TRUCK_MIN_LOAD || !storeTakes(hub, g)) continue;
       if (blds.some((c) => c !== R && !BDEFS[c.type].store && usesGood(c, g) && dist2(c.x, c.y, R.x, R.y) < dist2(c.x, c.y, hub.x, hub.y))) continue;
@@ -1213,7 +1215,7 @@ function magRelaySwap(child, mark) {
   if (!parent || parent.dead || parent.owner !== child.owner || !magPartner(parent) || !magPartner(child)) return;
   const keep = keepOf(child) || {};
   let sent = 0, returned = 0;
-  for (const g of GOODS) {
+  for (const g of liveGoods()) {
     if (sent < STATION_SWAP && (keep[g] || 0) > supplyOf(child, g) + (child.inc[g] || 0) && supplyOf(parent, g) >= 1 && storeTakes(child, g)) {
       bump(parent.stock, g, -1); bump(child.stock, g, 1); sent++; mark(parent, g, false);
     } else if (returned < STATION_SWAP && keepSupply(child, g) > EXPORT_RESERVE && storeTakes(parent, g)) {
@@ -1284,7 +1286,7 @@ function stationStep(b, dt) {
         while (moved < STATION_SWAP && keep[g] - supplyOf(b, g) - (b.inc[g] || 0) >= 1 && keepSupply(c, g) >= 1) { bump(c.stock, g, -1); bump(b.stock, g, 1); moved++; mark(c, g, false); }
       }
       // At the home station, what trains bring in beyond that goes into the store (a far station keeps it for the train home).
-      if (!farStation(b)) for (const g of GOODS) {
+      if (!farStation(b)) for (const g of liveGoods()) {
         while (moved < STATION_SWAP && supplyOf(b, g) - (keep[g] || 0) >= 1 && storeTakes(c, g)) { bump(b.stock, g, -1); bump(c.stock, g, 1); moved++; mark(c, g, true); }
       }
       continue;
@@ -1324,7 +1326,7 @@ function storeBeside(b, u) {
 function spareForHome(R, hub, room, liquid, one) {
   const p = R.owner, out = {};
   const cands = [];
-  for (const g of GOODS) {
+  for (const g of liveGoods()) {
     if (isLiquid(g) !== !!liquid) continue;
     const spare = keepSupply(R, g) - EXPORT_RESERVE;
     if (spare < 1 || !storeTakes(hub, g)) continue;
@@ -1647,7 +1649,7 @@ function workerBattery(u, dt) {
 /** Goods the player can see: everything in storage plus finished goods waiting in buildings. */
 function playerGoods(p) {
   const tot = {};
-  for (const g of GOODS) tot[g] = 0;
+  for (const g of liveGoods()) tot[g] = 0;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== p || !b.built) continue;
     const def = BDEFS[b.type];
@@ -3704,7 +3706,7 @@ function dispatch(p) {
     const hub = getE(P.lander);
     let home = null;
     if (trains && hub) { let hd = Infinity; for (const s of blds) if (s !== R && BDEFS[s.type].station && !BDEFS[s.type].terminal && s.built && railLinked(R, s)) { const d = ugD2(s.x, s.y, hub.x, hub.y); if (d < hd) { hd = d; home = s; } } }
-    for (const g of GOODS) {
+    for (const g of liveGoods()) {
       if (!idle.length) break;
       const n = terminalSpare(R, g);
       if (n < 1) continue;
@@ -3726,7 +3728,7 @@ function dispatch(p) {
   //    store holds past its cap (Hold at most, storeCap) on to other storage.
   for (const b of blds) {
     if (!storeAccepts(b) || (b.smode !== 'empty' && !b.reject && !b.cap)) continue;
-    for (const g of GOODS) {
+    for (const g of liveGoods()) {
       if (!idle.length) return;
       const all = !storeWants(b, g), n = all ? supplyOf(b, g) : Math.floor(supplyOf(b, g) - storeCap(b, g));
       if (all ? n <= 0 : !(n >= 1)) continue;
@@ -8129,7 +8131,7 @@ function goodRates(p) {
   const P = S.players[p], log = P.rateLog || [], out = {};
   const old = log[0];
   const mins = old ? Math.max(0.25, (S.time - old.t) / 60) : Math.max(0.25, S.time / 60);
-  for (const g of GOODS) {
+  for (const g of liveGoods()) {
     const made = ((P.made && P.made[g]) || 0) - ((old && old.made[g]) || 0);
     const used = ((P.used && P.used[g]) || 0) - ((old && old.used[g]) || 0);
     out[g] = { made: made / mins, used: used / mins };
@@ -8201,6 +8203,94 @@ function paverLay(u, b, t, dt) {
   paverNext(u, b, t);
 }
 
+/*
+ * A gatherer's digging (a Harvester, Quarry, Ore Mine or Crystal Tap), apart from who does it: its Worker (doStaff), or
+ * the building itself, run on Machine Parts (js/parts.js). `t` is the job: the Worker's task, or a plain object kept on
+ * the building; digPick writes in it what it chose (gtype: the resource, tide: Bloom tide, face: a rock face).
+ */
+
+/**
+ * The next tile gatherer b digs, or -1 with nothing to dig now: then b.status says why, and either t.wait is when to look
+ * again (s), or (a Quarry out of boulders) t.phase is 'dig', Stone out of the ground beside it, t.timer seconds of it.
+ */
+function digPick(b, t) {
+  const def = BDEFS[b.type];
+  // Ore Mines dig any uranium in reach first in a Nuclear race.
+  let full = false, node = -1;
+  t.tide = 0;
+  // (a Harvester: the Bloom tide in reach first, BLOOM_TIDE)
+  if (S.bt && S.bt.ps.length && RES[gatherRes(b.type)].good === 'fiber' && (b.stock.fiber || 0) < def.out.fiber) { node = tideNode(b, def.radius); if (node >= 0) { t.tide = 1; t.gtype = gatherRes(b.type); } }
+  if (node < 0) for (const ty of gatherTypes(b.type)) {
+    const g = RES[ty].good;
+    if ((b.stock[g] || 0) >= def.out[g]) { full = true; continue; }
+    node = findNode(b, ty, def.radius);
+    if (node >= 0) { t.gtype = ty; break; }
+  }
+  b.gFull = node < 0 && full ? 1 : 0; // (see stallWhy)
+  if (b.gFull) { b.status = 'Storage full, waiting for pickup'; noteStall(b, true); t.wait = 1; return -1; }
+  t.face = false;
+  if (def.bedrock) b.qRock = 0; // (a Quarry: 1 cutting a rock face, 2 digging, once its boulders are gone: drawn on the map, drawRockMark)
+  if (node < 0 && def.bedrock) {
+    // A Quarry out of boulders keeps going: Stone cut from a rock face in reach, or dug out of the ground,
+    // while the colony is short of it (it rests once there's plenty in storage).
+    const have = goodTotal(b.owner, 'stone');
+    b.rest = have >= def.bedrock.rest ? 1 : 0;
+    b.qRock = 1; // (out of boulders, resting or not: its mark shows on the map)
+    if (b.rest) { b.status = `Resting: you have ${have} Stone (it cuts more below ${def.bedrock.rest})`; noteStall(b, true); t.wait = 3; return -1; }
+    node = findFace(b, def.radius);
+    t.gtype = def.gather;
+    if (node < 0) { b.qRock = 2; b.status = 'No boulders left: digging Stone out of the ground (slow; it never runs out)'; t.phase = 'dig'; t.timer = def.bedrock.dig; return -1; }
+    t.face = true; b.qRock = 1;
+    b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
+  } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return -1; }
+  else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${RES[gr].name.toLowerCase()}s left in reach`; t.wait = 3; return -1; }
+  else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
+  return node;
+}
+
+/** Seconds of work at the tile digPick chose for gatherer b (at the usual pace, before what speeds or slows it). */
+function digTime(b, t) {
+  const def = BDEFS[b.type];
+  return t.tide ? BLOOM_TIDE.cut : t.face ? def.bedrock.face : RES[t.gtype || def.gather].harvest * (def.dig || 1);
+}
+
+/**
+ * Tile `node` is dug for gatherer b (digTime has passed): the deposit is that much smaller, and what came of it is
+ * { good, n }, counted as made and still to be carried in; null if there was nothing left on it.
+ */
+function digDone(b, t, node) {
+  const def = BDEFS[b.type], p = b.owner, ni = node % S.W, nj = (node / S.W) | 0;
+  if (t.face) {
+    // Cut from the rock face: Stone, and the face is still there for next time.
+    const good = RES[def.gather].good, n = boonYield(p, good, 1);
+    madeGood(p, good, n);
+    addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 });
+    t.face = false;
+    return { good, n };
+  }
+  if (t.tide) {
+    // (the Bloom tide: the tile cut away, BLOOM_TIDE.fiber Fiber for it)
+    t.tide = 0;
+    if (!tideClear(node, p)) return null;
+    madeGood(p, 'fiber', BLOOM_TIDE.fiber);
+    addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 });
+    return { good: 'fiber', n: BLOOM_TIDE.fiber };
+  }
+  const ty = t.gtype || def.gather;
+  if (S.res[node] !== ty || !(S.amt[node] > 0)) return null;
+  // An Ore Mine digs two before the walk back (def.dig): the walk is most of the trip.
+  const k = Math.min(def.dig || 1, S.amt[node]);
+  S.amt[node] -= k;
+  // A Bloom vein cut down to nothing grows back (VEIN.regrow); anything else is gone.
+  if (S.amt[node] === 0 && ty === R_VEIN) { S.amt[node] = veinFull(); S.grow[node] = 0; } else if (S.amt[node] === 0) S.res[node] = R_NONE;
+  // (Cutting the Bloom draws the Murmur: see veinLure. Only where they're in the game.)
+  if (ty === R_VEIN && wildOn()) b.veinT = S.time;
+  markDirty(ni, nj);
+  const good = RES[ty].good, n = boonYield(p, good, k);
+  madeGood(p, good, n);
+  return { good, n };
+}
+
 function doStaff(u, t, dt) {
   const b = getE(t.bld);
   if (!b || b.owner !== u.owner || !b.built) { cancelTask(u); return; }
@@ -8235,37 +8325,8 @@ function doStaff(u, t, dt) {
       }
       let node;
       if (def.gather) {
-        // Ore Mines dig any uranium in reach first in a Nuclear race.
-        let full = false;
-        node = -1;
-        t.tide = 0;
-        // (a Harvester: the Bloom tide in reach first, BLOOM_TIDE)
-        if (S.bt && S.bt.ps.length && RES[gatherRes(b.type)].good === 'fiber' && (b.stock.fiber || 0) < def.out.fiber) { node = tideNode(b, def.radius); if (node >= 0) { t.tide = 1; t.gtype = gatherRes(b.type); } }
-        if (node < 0) for (const ty of gatherTypes(b.type)) {
-          const g = RES[ty].good;
-          if ((b.stock[g] || 0) >= def.out[g]) { full = true; continue; }
-          node = findNode(b, ty, def.radius);
-          if (node >= 0) { t.gtype = ty; break; }
-        }
-        b.gFull = node < 0 && full ? 1 : 0; // (see stallWhy)
-        if (b.gFull) { b.status = 'Storage full, waiting for pickup'; noteStall(b, true); t.wait = 1; return; }
-        t.face = false;
-        if (def.bedrock) b.qRock = 0; // (a Quarry: 1 cutting a rock face, 2 digging, once its boulders are gone: drawn on the map, drawRockMark)
-        if (node < 0 && def.bedrock) {
-          // A Quarry out of boulders keeps going: Stone cut from a rock face in reach, or dug out of the ground,
-          // while the colony is short of it (it rests once there's plenty in storage).
-          const have = goodTotal(b.owner, 'stone');
-          b.rest = have >= def.bedrock.rest ? 1 : 0;
-          b.qRock = 1; // (out of boulders, resting or not: its mark shows on the map)
-          if (b.rest) { b.status = `Resting: you have ${have} Stone (it cuts more below ${def.bedrock.rest})`; noteStall(b, true); t.wait = 3; return; }
-          node = findFace(b, def.radius);
-          t.gtype = def.gather;
-          if (node < 0) { b.qRock = 2; b.status = 'No boulders left: digging Stone out of the ground (slow; it never runs out)'; t.phase = 'dig'; t.timer = def.bedrock.dig; return; }
-          t.face = true; b.qRock = 1;
-          b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
-        } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return; }
-        else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${RES[gr].name.toLowerCase()}s left in reach`; t.wait = 3; return; }
-        else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
+        node = digPick(b, t);
+        if (node < 0) return;
       } else if (def.farm) {
         // Harvest ripe crops first, then plant any empty fertile soil.
         if ((b.stock.fuel || 0) >= def.out.fuel) { b.status = 'Storage full, waiting for pickup'; t.wait = 1; return; }
@@ -8347,7 +8408,7 @@ function doStaff(u, t, dt) {
       if (moveAlong(u, dt)) {
         if (t.lay >= 0) { t.phase = 'work'; t.timer = layTime(t.lay) / PAVER_LAY; return; }
         t.phase = 'work';
-        t.timer = t.tide ? BLOOM_TIDE.cut : t.face ? def.bedrock.face : def.gather ? RES[t.gtype || def.gather].harvest * (def.dig || 1) : def.farm ? (t.act === 'harvest' ? RES[R_CROP].harvest : 2) : def.roadworks ? 2.5 : def.nursery ? (t.act === 'gather' ? GROVE.gatherTime : GROVE.plantTime) : 3;
+        t.timer = def.gather ? digTime(b, t) : def.farm ? (t.act === 'harvest' ? RES[R_CROP].harvest : 2) : def.roadworks ? 2.5 : def.nursery ? (t.act === 'gather' ? GROVE.gatherTime : GROVE.plantTime) : 3;
       }
       return;
     case 'work': {
@@ -8359,32 +8420,9 @@ function doStaff(u, t, dt) {
       const node = t.node, ni = node % S.W, nj = (node / S.W) | 0;
       S.resRes[node] = 0;
       t.node = -1;
-      if (def.gather && t.face) {
-        // Cut from the rock face: Stone, and the face is still there for next time.
-        u.carry = RES[def.gather].good;
-        u.carryN = boonYield(u.owner, u.carry, 1);
-        madeGood(u.owner, u.carry, u.carryN);
-        addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 });
-        t.face = false;
-      } else if (def.gather && t.tide) {
-        // (the Bloom tide: the tile cut away, BLOOM_TIDE.fiber Fiber for it)
-        t.tide = 0;
-        if (tideClear(node, u.owner)) { u.carry = 'fiber'; u.carryN = BLOOM_TIDE.fiber; madeGood(u.owner, 'fiber', BLOOM_TIDE.fiber); addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 }); }
-      } else if (def.gather) {
-        const ty = t.gtype || def.gather;
-        if (S.res[node] === ty && S.amt[node] > 0) {
-          // An Ore Mine's worker digs two before the walk back (def.dig): the walk is most of the trip.
-          const n = Math.min(def.dig || 1, S.amt[node]);
-          S.amt[node] -= n;
-          // A Bloom vein cut down to nothing grows back (VEIN.regrow); anything else is gone.
-          if (S.amt[node] === 0 && ty === R_VEIN) { S.amt[node] = veinFull(); S.grow[node] = 0; } else if (S.amt[node] === 0) S.res[node] = R_NONE;
-          // (Cutting the Bloom draws the Murmur: see veinLure. Only where they're in the game.)
-          if (ty === R_VEIN && wildOn()) b.veinT = S.time;
-          markDirty(ni, nj);
-          u.carry = RES[ty].good;
-          u.carryN = boonYield(u.owner, u.carry, n);
-          madeGood(u.owner, u.carry, u.carryN);
-        }
+      if (def.gather) {
+        const got = digDone(b, t, node);
+        if (got) { u.carry = got.good; u.carryN = got.n; }
       } else if (def.farm) {
         if (t.act === 'harvest' && S.res[node] === R_CROP && S.grow[node] >= 1) {
           S.res[node] = R_NONE;
@@ -19335,7 +19373,7 @@ function removeRoad(owner, i, j, held) {
  * The supply orders garrison b takes if it isn't storage (an Outpost, Bunker or Keep: GARRISON_KEEP), {good: most},
  * or null (storage takes any good, up to KEEP_MAX; anything else none).
  */
-function garrisonKeep(b) { return (b && !BDEFS[b.type].store && GARRISON_KEEP[b.type]) || null; }
+function garrisonKeep(b) { return (b && !BDEFS[b.type].store && ((advOn() && ADV_KEEP[b.type]) || GARRISON_KEEP[b.type])) || null; } // (ADV_KEEP: with Titanium on, a Barracks' Plate too)
 /** What garrison b's supply order asks it to hold of g (0 for storage: its orders are needsOf's store branch). */
 function garKeep(b, g) { return garrisonKeep(b) && b.keep ? b.keep[g] || 0 : 0; }
 
@@ -20005,7 +20043,7 @@ function recordHistory() {
     h.goods = h.goods || {};
     h.use = h.use || {};
     const n = H.t.length;
-    for (const g of GOODS) {
+    for (const g of liveGoods()) {
       const arr = h.goods[g] = h.goods[g] || [];
       while (arr.length < n - 1) arr.push(0);
       arr.push(goods[g]);
@@ -25901,14 +25939,14 @@ function modNoBuild(type) {
 
 /**
  * Unlimited resources, a testing option: once a second, player p's Command Base is stocked with
- * UNLIMITED_STOCK of every good, and each of p's buildings gets whatever it is waiting for (a
- * construction site its materials, a factory its inputs, a charger its Fuel, a garrison its Ammo),
- * so nothing waits on hauling. Rivals play as usual.
+ * UNLIMITED_STOCK of every good (but Titanium and what is made of it, ADV_GOODS), and each of p's
+ * buildings gets whatever it is waiting for (a construction site its materials, a factory its inputs, a
+ * charger its Fuel, a garrison its Ammo), so nothing waits on hauling. Rivals play as usual.
  */
 const UNLIMITED_STOCK = 500;
 function unlimitedTopUp(p) {
   const L = getE(S.players[p].lander);
-  if (L && !L.dead && L.owner === p) for (const g of GOODS) if ((L.stock[g] || 0) < UNLIMITED_STOCK) L.stock[g] = UNLIMITED_STOCK;
+  if (L && !L.dead && L.owner === p) for (const g of BASE_GOODS) if ((L.stock[g] || 0) < UNLIMITED_STOCK) L.stock[g] = UNLIMITED_STOCK;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== p || b === L) continue;
     for (const [g, n] of needsOf(b)) if (n > 0) b.stock[g] = (b.stock[g] || 0) + Math.ceil(n);
@@ -26318,7 +26356,7 @@ function terminalRun(b, u) {
 function convoyHome(u, b) {
   const p = u.owner, rail = !!BOTS[u.type].rail, load = {};
   let first = null, room = botCarry(u);
-  const order = b.route ? [b.route.get].concat(GOODS) : GOODS;
+  const all = liveGoods(), order = b.route ? [b.route.get].concat(all) : all;
   for (const g of order) {
     if (load[g] || isLiquid(g) || room < 1) continue;
     const n = Math.min(room, Math.floor(terminalSpare(b, g)));
@@ -33423,6 +33461,7 @@ function hashState() {
   if (S.tunnels) for (const T of S.tunnels) { int(T.id); int(T.o); int(T.p.length); int(T.d); num(T.acc); int(T.fu); int(T.a); int(T.b); int(T.op); int(T.rd); int(T.rl); int(T.lay === 'road' ? 1 : T.lay === 'rail' ? 2 : 0); int(T.cv ? T.cv.length : 0); int(T.sp || 0); }
   for (const u of S.bots) if (u.tnI || u.tnF || u.tnR) { int(u.id); int(u.tnI || 0); int(u.tnF || 0); int(u.tnR || 0); num(u.tnT || 0); }
   if (S.ug) ugHash(int, num); // (the caves under the map: js/caves.js)
+  if (advOn()) advHash(int, num, str); // (Titanium: js/titanium.js, js/plate.js, js/parts.js)
   if (S.drills) int(S.drills.length);
   for (const r of S.tremors || []) { num(r.x); num(r.y); int(r.p); num(r.t); }
   for (const t in S.green || {}) { int(+t); int(S.green[t]); } // (the land the Atmosphere Engines changed, and the calm of fallen ones)

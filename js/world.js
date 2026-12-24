@@ -4344,6 +4344,58 @@ function labOn() {
 /** Is the Refit Works in this game (the army's tiers: REFITS)? With the Upgrades setting on Full, or in a mission that teaches it (its own `refit` flag), and where there is an army. */
 function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings && S.settings.upgrades === 'full') && warOn(); }
 
+/**
+ * Is Titanium in this game (settings.advanced: the "Titanium" switch of Custom Game, off unless it was turned on; a save
+ * without it: off)? In a mission only one that teaches it (its own `advanced` flag). With it off there is no Titanium on
+ * the map, no Plate Mill or Machine Shop to build, and its goods are in no list (liveGoods): the game is exactly the one
+ * it was before.
+ */
+function advOn() { return !!S && (S.mission ? !!S.mission.advanced : !!S.settings && S.settings.advanced === true); }
+/** Why there is no Titanium on map type `shape` yet, in a few words ('' if there can be): the Global War's. */
+function advWhyNot(shape) { return (SHAPE_PRESETS[shape] || {}).world ? 'Not in the Global War yet' : ''; }
+/** Can the Plate Mill and the Machine Shop be built yet (ADV.at s into a free-play game; at once in a mission that teaches them)? */
+function advOpen() { return !!S && (!!S.mission || S.time >= ADV.at); }
+/** Why a Plate Mill or a Machine Shop can't be built now ('' if it can): the switch, then the hour. */
+function advBlocked(type) {
+  if (!advOn()) return S && S.mission ? `No ${BDEFS[type].name} in this mission.` : 'Titanium is off in this game (game setup).';
+  return advOpen() ? '' : `The ${BDEFS[type].name} opens ${Math.round(ADV.at / 60)} minutes into a game: in ${fmtSecs(Math.ceil(ADV.at - S.time))}.`;
+}
+/** Every good there is in this game: all of GOODS with Titanium on (no Plate in a mission without warbots), without its three (ADV_GOODS) with it off. */
+function liveGoods() { return !advOn() ? BASE_GOODS : warOn() ? GOODS : ADV_PEACE; }
+
+/*
+ * Where the three parts of the Titanium switch hang in the game: js/titanium.js (the land), js/plate.js (the armor) and
+ * js/parts.js (Machine Parts) each have their own functions of these, and nothing else calls them. All of it runs only
+ * with the switch on, but for the save check. (Many tests load a few files only: hence typeof.)
+ */
+/** Each step, before the robots are given work (simStep). */
+function advStep(dt) {
+  if (typeof tiStep === 'function') tiStep(dt);
+  if (typeof plateStep === 'function') plateStep(dt);
+  if (typeof partsStep === 'function') partsStep(dt);
+}
+/** What building b wants brought, added to `out` as needsOf has it ([good, n, supply order]). */
+function advNeeds(b, out) {
+  if (typeof plateNeeds === 'function') plateNeeds(b, out);
+  if (typeof partsNeeds === 'function') partsNeeds(b, out);
+}
+/** Their state in the game's fingerprint (hashState). */
+function advHash(int, num, str) {
+  int(-150);
+  if (typeof tiHash === 'function') tiHash(int, num, str);
+  if (typeof plateHash === 'function') plateHash(int, num, str);
+  if (typeof partsHash === 'function') partsHash(int, num, str);
+}
+/** Their fields in a save o (checkSaveIn): bad() refuses it. Asked of every save, with the switch on or off. */
+function advCheckSave(o, bad) {
+  const st = o.settings, M = o.mission;
+  if (st && st.advanced != null && typeof st.advanced !== 'boolean') bad();
+  if (M && M.advanced != null && typeof M.advanced !== 'boolean') bad();
+  if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
+  if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
+  if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
+}
+
 /** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
 function gatherTypes(type) {
   const g = gatherRes(type);
@@ -4440,6 +4492,9 @@ function newGame(opts) {
   if (opts.greenWin && opts.mode === 'colony' && !opts.mission) settings.greenWin = true; // (Terraforming stage 5: the Colony goal Made ready, GREEN.goal; set only when on, so older games and saves read as before)
   // The Great Uplink win (off unless the setup turned it on: gupWinOn), alongside any Victory. Not in Colony or the Hollow.
   if (opts.upWin && mode === 'versus' && !SHAPE_PRESETS[settings.shape].hollow && !SHAPE_PRESETS[settings.shape].caves) settings.upWin = true;
+  // Titanium (advOn): only when asked for, so older games, saves and replays read as before. Not in Horde, a co-op scenario,
+  // Contingency or the Global War (its landing sites are uneven: advWhyNot); a mission says for itself (S.mission.advanced).
+  if (opts.advanced === true && !horde && !opts.scen && !opts.contingency && !advWhyNot(settings.shape)) settings.advanced = true;
   settings.biome = biomeAllowed(opts.biome, settings.shape) && !(horde && !murmurGround(opts.biome)) ? opts.biome : 'desert'; // (Horde: never the silent moon)
   if (secondBiomeAllowed(opts.biome2, settings.biome, settings.size, settings.shape)) settings.biome2 = opts.biome2;
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
@@ -4612,6 +4667,7 @@ function newGame(opts) {
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
   if (S.vf && mode === 'versus' && !hand) vfSetup(); // (The Void Fleet: each colony's Flagship, parked off its station)
+  if (settings.advanced && !opts.layout && !S.mission && typeof tiPlace === 'function') tiPlace(seed); // (Titanium's spots: js/titanium.js; after all that stands on the map, before the plants)
   S.decor = makeDecor();
   if (S.orb || S.grave || S.vf) S.decor.fill(0); // (no plants on a station's decks, nor on a wreck's)
   if (S.orb) orbRoads(); // (and the lowered bridges carry roads)
@@ -5804,6 +5860,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const def = BDEFS[type];
   if (!def || !def.cost) return { ok: false, reason: 'Cannot build that.' };
   if (def.mega) { const why = megaBlocked(owner, type); if (why) return { ok: false, reason: why }; }
+  if (def.adv) { const why = advBlocked(type); if (why) return { ok: false, reason: why }; }
   if (S.scen && typeof scenBan === 'function') { const why = scenBan(owner, type, i, j); if (why) return { ok: false, reason: why }; } // (a co-op scenario's seat without a factory: js/scenarios.js)
   // A megastructure: its own tile's checks, then every tile of its square has to be open, level ground of yours.
   if (def.foot && axis !== '_') return footPlace(owner, type, i, j, skipBlockCheck, axis);
@@ -8434,6 +8491,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  advCheckSave(o, bad); // (Titanium: its switch, and what js/titanium.js, js/plate.js and js/parts.js keep)
   if (o.farWork !== undefined && o.farWork !== 1 && o.farWork !== 2) bad(); // (farWorks; a save from before has none)
   if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
   if (o.mission) {

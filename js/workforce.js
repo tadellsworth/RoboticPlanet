@@ -23,6 +23,8 @@ const WF_ACTS = [
   ['carrying', 'Carrying', '#6ec8ff'], ['paving', 'Paving', '#d8c48a'], ['charging', 'Charging', '#c79bff'], ['free', 'Free', '#ffe45a'],
 ];
 const WF_ACT = Object.fromEntries(WF_ACTS.map(([k, l, c]) => [k, { label: l, color: c }]));
+/** A row's name on the ladder (with Titanium on, one says Plate too: WF_ROWS). */
+function wfRowName(k) { const r = WF_ROW[k]; return r ? (advOn() && r.adv) || r.name : ''; }
 const WF_PAGE = 7; // (Workers listed at a time: the list never scrolls)
 
 /*
@@ -59,7 +61,7 @@ function wfMineLoad(i) {
   const ords = wfPresetOrders(ME, q.set);
   if (!ords.length) { sfx('click'); toast(`“${q.name}” is what you have now.`, 'info'); return; }
   let n = 0;
-  for (const [name, args] of ords) act(name, args, () => { if (++n === ords.length) { sfx('click'); toast(`“${q.name}” loaded: ${q.set.order ? `${WF_ROW[wfNormOrder(q.set.order)[0]].name} first` : 'Auto'}${Object.keys(q.set.rows || {}).length ? ', with its row settings' : ''}.`, 'info'); refreshWorkforce(true); } });
+  for (const [name, args] of ords) act(name, args, () => { if (++n === ords.length) { sfx('click'); toast(`“${q.name}” loaded: ${q.set.order ? `${wfRowName(wfNormOrder(q.set.order)[0])} first` : 'Auto'}${Object.keys(q.set.rows || {}).length ? ', with its row settings' : ''}.`, 'info'); refreshWorkforce(true); } });
 }
 /** Rename preset i (its name box: Enter or leaving it). */
 function wfMineName(i, v) {
@@ -191,7 +193,7 @@ function wfProblems(auto) {
     const idle = makers.filter((b) => wantsStaff(b));
     const kind = Object.keys(BDEFS).find((t) => BDEFS[t].staff && !BDEFS[t].crew && ((BDEFS[t].make && BDEFS[t].make[g]) || (BDEFS[t].gather && gatherTypes(t).some((ty) => RES[ty].good === g))));
     const kname = kind ? BDEFS[kind].name : '';
-    const plural = (n) => (n === 1 ? kname : WF_ROWS.find((r) => r.types && r.types.includes(kind))?.name || kname + 's');
+    const plural = (n) => (n === 1 ? kname : wfRowName(WF_ROWS.find((r) => r.types && r.types.includes(kind))?.k) || kname + 's');
     let s;
     if (!makers.length) s = kname ? `no ${kname} built` : 'nothing of yours makes it';
     else if (idle.length) s = `${idle.length} ${plural(idle.length)} unstaffed`;
@@ -304,7 +306,7 @@ function wfWire() {
   };
   $('wf-presets').onclick = (e) => {
     const b = e.target.closest('[data-preset]'); if (!b) return;
-    act('wfPreset', [b.dataset.preset], () => { sfx('click'); toast(`${WF_PRESETS[b.dataset.preset].name} order: ${WF_PRESETS[b.dataset.preset].order.slice(0, 3).map((k) => WF_ROW[k].name).join(', ')} first.`, 'info'); refreshWorkforce(true); });
+    act('wfPreset', [b.dataset.preset], () => { sfx('click'); toast(`${WF_PRESETS[b.dataset.preset].name} order: ${WF_PRESETS[b.dataset.preset].order.slice(0, 3).map((k) => wfRowName(k)).join(', ')} first.`, 'info'); refreshWorkforce(true); });
   };
   const mine = $('wf-mine');
   mine.onclick = (e) => {
@@ -374,7 +376,7 @@ function wfMove(k, d) {
   act('wfOrder', [order], () => {
     sfx('click');
     UI.wfSel = k;
-    if (was) toast(`Manual: your order decides now. ${WF_ROW[k].name} ${d < 0 ? 'up' : 'down'} to ${j + 1}. Back to Auto lets the game decide again.`, 'info');
+    if (was) toast(`Manual: your order decides now. ${wfRowName(k)} ${d < 0 ? 'up' : 'down'} to ${j + 1}. Back to Auto lets the game decide again.`, 'info');
     refreshWorkforce(true);
   });
 }
@@ -429,7 +431,7 @@ function refreshWorkforce(now) {
     el.classList.toggle('empty', !q.set);
     el.classList.toggle('on', cur);
     ld.disabled = !q.set;
-    ld.title = q.set ? `Load “${q.name}”: ${q.set.order ? wfNormOrder(q.set.order).slice(0, 3).map((k) => WF_ROW[k].name).join(', ') + ' first' : 'Auto'}${Object.keys(q.set.rows || {}).length ? ', with its row settings' : ''}` : 'Empty: Save puts your ladder and row settings here';
+    ld.title = q.set ? `Load “${q.name}”: ${q.set.order ? wfNormOrder(q.set.order).slice(0, 3).map((k) => wfRowName(k)).join(', ') + ' first' : 'Auto'}${Object.keys(q.set.rows || {}).length ? ', with its row settings' : ''}` : 'Empty: Save puts your ladder and row settings here';
     if (document.activeElement !== inp && inp.value !== q.name) inp.value = q.name;
   }
   const would = wfRebalance(ME, true);
@@ -450,12 +452,12 @@ function refreshWorkforce(now) {
     const r = wfRow(ME, k), tags = (r.min ? `<em>≥${r.min}</em>` : '') + (r.cap !== Infinity ? `<em>≤${r.cap}</em>` : '') + (r.pin ? '<em class="pin">Pin</em>' : '');
     const of = WF_ROW[k].types || k === 'other' ? `<small>/${mine.filter((b) => b.built && wfRowOf(b.type) === k).length}</small>` : '';
     return `<li class="wf-row${UI.wfSel === k ? ' sel' : ''}" data-k="${k}" draggable="true"><span class="wf-grip" aria-hidden="true">⋮⋮</span><span class="wf-i">${i + 1}</span>` +
-      `<span class="wf-name"><b>${WF_ROW[k].name}</b><small>${wfRowNote(k, auto, mine, manual)}</small></span><span class="wf-tags">${tags}</span>` +
+      `<span class="wf-name"><b>${wfRowName(k)}</b><small>${wfRowNote(k, auto, mine, manual)}</small></span><span class="wf-tags">${tags}</span>` +
       `<span class="wf-n" title="Workers on it${of ? ' / buildings' : ''}">${counts[k]}${of}</span>` +
-      `<button type="button" class="wf-mv" data-mv="-1" aria-label="Move ${WF_ROW[k].name} up"${i ? '' : ' disabled'}>▲</button><button type="button" class="wf-mv" data-mv="1" aria-label="Move ${WF_ROW[k].name} down"${i < order.length - 1 ? '' : ' disabled'}>▼</button></li>`;
+      `<button type="button" class="wf-mv" data-mv="-1" aria-label="Move ${wfRowName(k)} up"${i ? '' : ' disabled'}>▲</button><button type="button" class="wf-mv" data-mv="1" aria-label="Move ${wfRowName(k)} down"${i < order.length - 1 ? '' : ' disabled'}>▼</button></li>`;
   }).join(''));
   const k = UI.wfSel, r = wfRow(ME, k);
-  set('wf-edit', `<div class="wf-ed-name">${WF_ROW[k].name}<small>${counts[k]} Worker${counts[k] === 1 ? '' : 's'} on it now</small></div>
+  set('wf-edit', `<div class="wf-ed-name">${wfRowName(k)}<small>${counts[k]} Worker${counts[k] === 1 ? '' : 's'} on it now</small></div>
     <div class="wf-ed-row"><span>At least</span><button type="button" class="btn small" data-ed="min-" aria-label="Fewer"${r.min ? '' : ' disabled'}>−</button><b>${r.min}</b><button type="button" class="btn small" data-ed="min+" aria-label="More">+</button></div>
     <div class="wf-ed-row"><span>At most</span><button type="button" class="btn small" data-ed="cap-" aria-label="Fewer"${r.cap === 0 ? ' disabled' : ''}>−</button><b>${r.cap === Infinity ? 'any' : r.cap}</b><button type="button" class="btn small" data-ed="cap+" aria-label="More"${r.cap === Infinity ? ' disabled' : ''}>+</button></div>
     <button type="button" class="btn small${r.pin ? ' primary' : ''}" data-ed="pin" aria-pressed="${r.pin}">${r.pin ? 'Pinned' : 'Pin'}</button>

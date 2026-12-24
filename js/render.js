@@ -4816,6 +4816,18 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
     }
     ctx.fillStyle = 'rgba(240,255,200,0.8)';
     ctx.beginPath(); ctx.arc(cx - 1 * u, cy - 4 * u, 1.2 * u, 0, Math.PI * 2); ctx.fill();
+  } else if (type === R_TITANIUM) {
+    // (A stand-in until its art is picked: a pale outcrop with bright silver breaks, blue and gold in them.)
+    const f = 0.7 + 0.3 * Math.min(1, amt / RES[R_TITANIUM].amount);
+    ctx.fillStyle = 'rgba(20,16,12,0.3)';
+    ctx.beginPath(); ctx.ellipse(cx + 1.5 * u, cy + 5 * u, 13 * f * u, 6.5 * f * u, 0, 0, Math.PI * 2); ctx.fill();
+    for (const [x, y, w, hh, a, b] of [[-6, 4, 7, 12, '#aebccb', '#dfe6f2'], [5, 5, 7, 10, '#93a3b5', '#c9d5e4'], [0, 5, 8, 17, '#bccad9', '#f6faff']]) {
+      const x0 = cx + x * f * u, y0 = cy + y * f * u, ww = w * f * u, h0 = hh * f * u;
+      ctx.fillStyle = a; ctx.beginPath(); ctx.moveTo(x0 - ww, y0); ctx.lineTo(x0 - ww * 0.35, y0 - h0); ctx.lineTo(x0 + ww * 0.45, y0 - h0 * 0.82); ctx.lineTo(x0 + ww, y0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(x0 - ww * 0.35, y0 - h0); ctx.lineTo(x0 + ww * 0.45, y0 - h0 * 0.82); ctx.lineTo(x0 + ww * 0.1, y0 - h0 * 0.1); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#7fb4ff'; ctx.fillRect(cx - 3 * f * u, cy - 4 * f * u, 1.8 * u, 1.8 * u);
+    ctx.fillStyle = '#ffd98a'; ctx.fillRect(cx + 3 * f * u, cy - 1 * f * u, 1.8 * u, 1.8 * u);
   } else if (type === R_OIL) {
     // A dark glossy pool with an oily rainbow sheen; it shrinks as it is pumped dry.
     const f = 0.55 + 0.45 * Math.min(1, amt / RES[R_OIL].amount);
@@ -4910,6 +4922,22 @@ function drawWorksSparks(ctx, cx, cy, s, b) {
     if (ph > 0.7) continue;
     ctx.globalAlpha = 1 - ph / 0.7;
     ctx.fillRect(hx + Math.cos(a) * ph * 5 * u, hy + Math.sin(a) * ph * 3 * u + ph * ph * 5 * u, Math.max(1, 0.8 * u), Math.max(1, 0.8 * u));
+  }
+  ctx.restore();
+}
+
+/**
+ * The sign on a Plate Mill (a blue plate) and a Machine Shop (a brass gear), at the front right. For now: the two stand in the
+ * Ammo Plant's and the Refit Works' art until their own is picked, and go without the sign then.
+ */
+function drawAdvSign(ctx, type, cx, cy, s) {
+  const u = s / 32, x = cx + 10 * u, y = cy + 3 * u, plate = type === 'platemill';
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,14,18,0.92)'; ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = GOOD[plate ? 'plate' : 'mparts'].color;
+  if (plate) { ctx.beginPath(); ctx.moveTo(x - 3.6 * u, y - 3 * u); ctx.lineTo(x + 3.6 * u, y - 3 * u); ctx.lineTo(x + 3 * u, y + 1.4 * u); ctx.lineTo(x, y + 4 * u); ctx.lineTo(x - 3 * u, y + 1.4 * u); ctx.closePath(); ctx.fill(); } else {
+    ctx.beginPath(); ctx.arc(x, y, 2.4 * u, 0, Math.PI * 2); ctx.lineWidth = 1.6 * u; ctx.stroke();
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; ctx.fillRect(x + Math.cos(a) * 3.8 * u - 0.75 * u, y + Math.sin(a) * 3.8 * u - 0.75 * u, 1.5 * u, 1.5 * u); }
   }
   ctx.restore();
 }
@@ -5034,6 +5062,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
     if (type === 'works') drawWorksSparks(ctx, cx, cy, s, b);
+    if (BDEFS[type] && BDEFS[type].adv) drawAdvSign(ctx, type, cx, cy, s); // (the Plate Mill, the Machine Shop: stand-in art, told apart by a sign)
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');
@@ -5386,6 +5415,8 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       }
       break;
     }
+    case 'platemill':
+    case 'machineshop':
     case 'works':
     case 'repair': {
       hullBase(ctx, cx, cy, s, color);
@@ -5401,6 +5432,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       if (working && Math.sin(t * 13) > 0.3) { ctx.fillStyle = '#ffe9a8'; ctx.fillRect(cx + 2 * u, cy - 2 * u, 1.6 * u, 1.6 * u); }
       ctx.lineCap = 'butt';
       if (type === 'works') drawWorksMark(ctx, cx, cy, s, owner, b); // (the Refit Works without its art: the bay, marked)
+      if (BDEFS[type].adv) drawAdvSign(ctx, type, cx, cy, s);
       break;
     }
     case 'farm': {
@@ -10856,6 +10888,7 @@ function render(dtReal) {
       if (buildingNightOn(e)) drawStructureMarkers(ctx, e, cx, cy, z);
       if (e.built && (e.mDown || e.mOff) && BDEFS[e.type].mega && R.clean < 2) drawMegaDark(ctx, e, cx, cy, z); // (knocked out: its seize ring; offline: a dark veil)
       if (e.type === 'lander' && R.clean < 2 && fallenBaseOf(e) >= 0) drawFallenBase(ctx, e, cx, cy, z); // (a fallen ally's: its retake ring, FALLEN)
+      if (e.built && advOn() && typeof partsDraw === 'function') partsDraw(ctx, e, cx, cy, z); // (running on Machine Parts: js/parts.js)
       if (e.sg && e.built && R.clean < 2) drawSiegeRing(ctx, e, cx, cy, z); // (a Command Base or Keep beaten to 0: its capture clock, SIEGE)
       buildingSmoke(e);
       const def = BDEFS[e.type];
@@ -10927,6 +10960,7 @@ function render(dtReal) {
       if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
       drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
       if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
+      if (advOn() && typeof plateDraw === 'function') plateDraw(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (the Plate it wears: js/plate.js)
       if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
       if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
       if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
@@ -10942,6 +10976,7 @@ function render(dtReal) {
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
   drawFeeds(ctx, ox, oy, z, inView);
+  if (advOn() && typeof partsDrawOver === 'function') partsDrawOver(ctx, ox, oy, z, inView); // (js/parts.js)
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
   if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
@@ -14333,7 +14368,7 @@ const MM_VOID = [7, 10, 20]; // (space, on The Ring)
 const MM_COLORS = {
   ground: [169, 113, 74], water: [28, 75, 93], rock: [74, 51, 41], ramp: [235, 205, 150], chasm: [18, 12, 10],
   [R_STALK]: [47, 174, 134], [R_BOULDER]: [160, 154, 145], [R_ORE]: [235, 120, 50], [R_CRYSTAL]: [150, 105, 245],
-  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], fertile: [92, 98, 40], burnt: [38, 32, 29],
+  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], [R_TITANIUM]: [240, 246, 255], fertile: [92, 98, 40], burnt: [38, 32, 29],
 };
 
 function initMinimap(canvas) {

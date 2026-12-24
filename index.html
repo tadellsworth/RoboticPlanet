@@ -390,6 +390,7 @@
               <div class="cu-f" id="m-upg-row"><div class="cu-l"><span class="m-rl" id="m-l-upg">Upgrades</span></div><div class="seg" id="m-upg" role="radiogroup" aria-labelledby="m-l-upg"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="lab">Lab only</button><button type="button" role="radio" data-v="full">Full</button></div></div>
               <label class="tchip" id="m-nuke-row" data-info="Nuclear race: a few uranium deposits glow on the planet. Race for them and build the bomb."><input type="checkbox" id="m-nuke" role="switch"><span>Nuclear race</span></label>
               <label class="tchip" id="m-mega-row" data-info="Megastructures: huge late-game works, one of each per colony, such as the Lance of Corvane (a laser that fires across the whole map), the Shield Dome, Arrival City and the Orbital Lift."><input type="checkbox" id="m-mega" role="switch"><span>Megastructures</span></label>
+              <label class="tchip" id="m-titan-row" data-info="Titanium: a rare metal in a few rich spots far from the bases. A Plate Mill makes armor of it for your warbots, a Machine Shop makes Machine Parts, with which mines and factories run without a Worker. Both open 12 minutes in."><input type="checkbox" id="m-titan" role="switch"><span>Titanium</span></label>
             </section>
           </div>
           <div class="cu-panel cu-col">
@@ -903,6 +904,7 @@
               <label class="tchip" id="w-moving-row" data-info="Moving night (Large maps and up): the 12-minute day stays, but every place has its own hour. Night comes in from the east and rolls west across the map, so your base, the front and a rival's can each be in another light. The Murmur come up only where it is dark, and guns reach one tile less into the dark unless a building lights the ground there."><input type="checkbox" id="w-moving" role="switch"><span>Moving night</span></label>
               <label class="tchip" id="w-storms-row" data-info="Local storms (Large maps and up): instead of over the whole planet, storms hit one region at a time, forecast a minute ahead on the map. Dust storms on dry ground (robots slow, no Missiles), blizzards in the cold regions (aircraft stay down, robots slow off the roads), sea storms (ships at half speed). Greenreach, Blackwater, the Bloom, Steamwells and Argos have none on land."><input type="checkbox" id="w-storms" role="switch"><span>Local storms</span></label>
               <label class="tchip" id="w-caves-row" data-info="Caves: under the map lie caves, rich in Ore, Crystal and Uranium. A few have an opening of their own; the rest are sealed until a Tunneler finds them (Survey) and a Bore breaks in. U shows them. You mine and build down there as on the surface, and so can anyone who gets in."><input type="checkbox" id="w-caves" role="switch"><span>Caves</span></label>
+              <label class="tchip" id="w-titan-row" data-info="Titanium: a rare metal in a few rich spots far from the bases. A Plate Mill makes armor of it for your warbots, a Machine Shop makes Machine Parts, with which mines and factories run without a Worker. Both open 12 minutes in."><input type="checkbox" id="w-titan" role="switch"><span>Titanium</span><small class="m-why" id="w-titan-why"></small></label>
             </div>
             <div class="m-tod" id="w-murmur-row"><span class="m-rl" id="w-l-murmur">The Murmur</span>
               <div class="seg tod-seg" id="w-murmur" role="radiogroup" aria-labelledby="w-l-murmur"><button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="quiet">Quiet</button><button type="button" role="radio" data-v="active">Active</button></div></div>
@@ -972,6 +974,7 @@
             <a href="#hs-fuel" data-jump="hs-fuel">Fuel, Crude and pipes</a>
             <a href="#hs-trade" data-jump="hs-trade">Trade routes</a>
             <a href="#hs-upgrades" data-jump="hs-upgrades">Upgrades: Lab and Refit Works</a>
+            <a href="#hs-titanium" data-jump="hs-titanium">Titanium</a>
             <a href="#hs-colony" data-jump="hs-colony">Colony extras</a>
           </div>
           <div class="ht-group" data-icon="depot"><h4>Roads and freight</h4>
@@ -2259,6 +2262,22 @@
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
 
+      <section id="hs-titanium">
+        <h3>Titanium: Plate and Machine Parts</h3>
+        <p><b>Off unless you turn it on.</b> <b>Titanium</b> is a switch in <b>Custom Game</b> (<b>Advanced</b> → <b>Building and research</b>), <b>Multiplayer</b> (the host picks it for everyone) and <b>Observer</b>. With it off there is no Titanium on the planet and neither building on the Build menu. It isn't in Horde, co-op, Contingency or the Daily and Weekly Planets, nor in the Global War yet: there the switch is greyed out. A game saved without it stays without it.</p>
+        <p>With it on, a rare metal lies in a few rich spots, and two factories turn it into something. Both are on the <b>Make</b> tab, cost 8 Cement, 6 Alloy and 3 Chips, take one Worker and open <b>12 minutes</b> into a game. The top bar counts Titanium from the start, and what each factory makes once it stands.</p>
+        <!-- titanium 1 of 3: the land (js/titanium.js) -->
+        <p><b>Titanium</b> is dug by an <b>Ore Mine</b> within 4 tiles of it, slowly.</p>
+        <!-- titanium 1 of 3 ends -->
+        <!-- titanium 2 of 3: Plate (js/plate.js) -->
+        <p><b>The Plate Mill</b> (<kbd>P</kbd>) rolls 1 Alloy and 2 Titanium into 3 <b>Plate</b>, armor for warbots, in 30 seconds.</p>
+        <!-- titanium 2 of 3 ends -->
+        <!-- titanium 3 of 3: Machine Parts (js/parts.js) -->
+        <p><b>The Machine Shop</b> (<kbd>E</kbd>) makes 6 <b>Machine Parts</b> from 1 Chip and 4 Titanium, in 2 minutes.</p>
+        <!-- titanium 3 of 3 ends -->
+        <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
+      </section>
+
       <section id="hs-horde">
         <h3>Horde mode</h3>
         <p><b>Horde</b> (Custom Game, Mode: Horde; alone, or in co-op with friends: see below) is pure survival: no rival colony, only you and the Murmur. It is played on <b>Long haul</b> (the map type is locked; Large unless you pick another size). You land at one end; at the far end lies <b>the Maw</b>, a great Murmur mound ringed by four huge tunnel mouths (a violet ring on the minimap and the planet preview). It has no nests and no nightly tunnels: everything comes out of the Maw.</p>
@@ -2286,7 +2305,7 @@
       <section id="hs-maps">
         <h3>Maps, biomes and terrain</h3>
         <p><b>Custom</b> on the main menu opens <b>Custom Game</b>, in two steps. The first screen has what most people pick each time. On the left is a large live preview of the exact planet your settings make, with <b>New planet</b> and <b>Save</b> under it; beside it the <b>Mode</b> (Versus, Colony, Horde or Global War), the <b>Players</b> (2, 3 or 4, or <b>2 vs 2</b>: you and a computer ally against two rivals), how strong the <b>Rival</b> is, the <b>Map</b>, the <b>Biome</b> and the <b>Size</b>. Colony and Horde have a <b>Goal</b>, Horde its <b>Waves</b>, and Global War its <b>Landing sites</b>. The bar along the bottom says what the option under the mouse does (or the one the keyboard is on), beside <b>Co-op</b> (host the game with a friend) and <b>Start</b>.</p>
-        <p><b>Advanced</b>, the button under them, opens every other setting at once, in eight groups: <b>Victory</b>, <b>Rivals</b> (their doctrines), <b>The land</b> (Terrain, Resources, Unlimited resources, Second biome and Caves), <b>Building and research</b> (Upgrades, Nuclear race and Megastructures), <b>Events</b> (Planetary events and the four that come with them), <b>Murmur, night and storms</b> (The Murmur, Moving night and Local storms), <b>Challenge</b> and <b>Looks</b> (Time of day, Graphics and Weather, for this device only). You can start from there too.</p>
+        <p><b>Advanced</b>, the button under them, opens every other setting at once, in eight groups: <b>Victory</b>, <b>Rivals</b> (their doctrines), <b>The land</b> (Terrain, Resources, Unlimited resources, Second biome and Caves), <b>Building and research</b> (Upgrades, Nuclear race, Megastructures and Titanium), <b>Events</b> (Planetary events and the four that come with them), <b>Murmur, night and storms</b> (The Murmur, Moving night and Local storms), <b>Challenge</b> and <b>Looks</b> (Time of day, Graphics and Weather, for this device only). You can start from there too.</p>
         <ul class="chain">
           <li>A setting that doesn't apply to this game stays in sight, greyed, with the reason beside it. Your pick is kept for a game where it does. When it is the <b>Victory</b> you picked that this map or 2 vs 2 can't have, the first screen says so beside <b>Advanced</b> (<b>Capture, not Territories</b>, say): the game is then won by Capture.</li>
           <li>What you change there gets a mark, and the first screen lists it by name beside <b>Advanced</b>: click a name to go to it. <b>Reset to defaults</b> (or <b>Reset</b> beside the names) puts all of Advanced back; the same button then says <b>Undo</b>, until you change something.</li>
@@ -2327,7 +2346,7 @@
         <p><b>Biomes</b> are the regions of Ithaca I, each with its kind of ground under its name: <b>the Rust</b> (red desert), <b>Greenreach</b> (forest), <b>the Polar Caps</b> (polar snow), <b>Emberwood</b> (autumn forest), <b>the Long Grass</b> (savanna), <b>Blackwater</b> (swamp), <b>Cinderlands</b> (volcanic ashlands, where the water glows like lava), <b>the Bloom</b> (alien bloom), <b>Steamwells</b> (geothermal basin), <b>the Shoals</b> (tropical islands, naval maps only) and <b>Argos</b>, Ithaca I's moon. They change the scenery, weather and sounds only (plants never get in the way, and a road or building clears the plants on its tile), with one exception: no Murmur live on Argos. (The Ring is always on Argos's ground, whatever biome you pick.)</p>
         <p><b>Steamwells</b> has mineral-streaked lakes, sulfur-stained limestone shelves, steaming vents and geysers. Even dry map types have small decorative pools. The chosen map sets the water crossings. Bison herds graze between the springs, gulls cry over the water, and you hear each geyser as it goes off.</p>
         <p><b>The Shoals</b> (tropical islands) is offered after you pick a naval map. Coconut palms and coral sand frame turquoise reefs, with black-tipped gulls along the coast and small red crabs on the beaches. Dolphins arch out of open water and splash back in. Small waves drift across open water. On <b>Volcano</b> maps and in <b>Cinderlands</b>, the lava moves: the crater turns slowly, the rivers run down the flanks, lakes churn, cracks in the crust open on the glow beneath, and zoomed in, bubbles pop with a spark. Small steaming vents dot the banks, and where lava meets water a bank of steam hisses along the edge. Lava meets its banks in rounded shores, as water does. It is scenery only: vents never block anything. On the <b>Saver</b> graphics setting the lava is still.</p>
-        <p><b>The switches under Advanced</b>: <b>Nuclear race</b> (on by default), <b>Megastructures</b> (on by default: the Lance of Corvane, the Sundering Ray, the Shield Dome, Arrival City, the Orbital Lift, the Deep Core and the Atmosphere Engine), <b>The Murmur</b> (Off, Quiet or Active; never on Argos, the moon, or on the Sky islands and Four Isles maps, which have no room for their nests: see The Murmur), <b>Planetary events</b> (off by default; with them, <b>Bloom tide</b>, on by default, for the Bloom; <b>Carrier drop</b>, <b>Ring eclipse</b> and <b>Flood season</b>, on by default), <b>Caves</b>, <b>Moving night</b> and <b>Local storms</b> (see their own pages), <b>Weather</b>, <b>Time of day</b>, <b>Graphics</b>, and <b>Unlimited resources</b> (not in multiplayer), for trying things out: it keeps your Command Base stocked with 500 of every good and gives your sites, factories, chargers and garrisons whatever they're waiting for, while rivals play as usual.</p>
+        <p><b>The switches under Advanced</b>: <b>Nuclear race</b> (on by default), <b>Megastructures</b> (on by default: the Lance of Corvane, the Sundering Ray, the Shield Dome, Arrival City, the Orbital Lift, the Deep Core and the Atmosphere Engine), <b>The Murmur</b> (Off, Quiet or Active; never on Argos, the moon, or on the Sky islands and Four Isles maps, which have no room for their nests: see The Murmur), <b>Planetary events</b> (off by default; with them, <b>Bloom tide</b>, on by default, for the Bloom; <b>Carrier drop</b>, <b>Ring eclipse</b> and <b>Flood season</b>, on by default), <b>Caves</b>, <b>Moving night</b> and <b>Local storms</b> (see their own pages), <b>Titanium</b> (off by default: see <a href="#hs-titanium" data-jump="hs-titanium">Titanium</a>), <b>Weather</b>, <b>Time of day</b>, <b>Graphics</b>, and <b>Unlimited resources</b> (not in multiplayer), for trying things out: it keeps your Command Base stocked with 500 of every good and gives your sites, factories, chargers and garrisons whatever they're waiting for, while rivals play as usual.</p>
         <p><b>Challenge</b> in Advanced: modifiers that make a game harder, mixed as you like (in multiplayer too, set by the host). The ones on are named beside the Advanced button, and on the briefing card and the pause menu.</p>
         <ul class="chain">
           <li><b>Half Fuel</b>: Refineries refine and energy crops ripen at half speed, for every colony.</li>
@@ -3310,6 +3329,9 @@
 <script src="js/skies.js"></script>
 <script src="js/caves.js"></script>
 <script src="js/hubs.js"></script>
+<script src="js/titanium.js"></script>
+<script src="js/plate.js"></script>
+<script src="js/parts.js"></script>
 <script src="js/skies-draw.js"></script>
 <script src="js/territories-ui.js"></script>
 <script src="js/missions.js"></script>

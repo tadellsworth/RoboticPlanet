@@ -43,7 +43,7 @@ function ecFmt(v) { const a = Math.abs(v); return a >= 10 ? String(Math.round(a)
 function ecSigned(v) { return (v > 0.05 ? '+' : v < -0.05 ? '−' : '±') + ecFmt(Math.abs(v) < 0.05 ? 0 : v); }
 
 /** The goods in play (those the top bar shows). */
-function ecGoods() { return GOODS.filter((g) => UI.goodEls && UI.goodEls[g] ? !UI.goodEls[g].hidden : (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g))); }
+function ecGoods() { return liveGoods().filter((g) => !ADV_GOODS.includes(g) && UI.goodEls && UI.goodEls[g] ? !UI.goodEls[g].hidden : (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g))); }
 
 /** Does a building of type t use good g, and where does that take it ('make': into another good, or one of EC_SINKS)? */
 function ecUse(t, g) {
@@ -410,7 +410,7 @@ function ecAction(k, v) {
     act('foundryOrder', [f.id, 'hauler', 3], () => { sfx('order'); toast('3 Haulers ordered at the Bot Foundry: they join your roads as they\'re built.', 'good'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'prio') {
     const order = wfLadder(wfAutoOrder(ME)).filter((r) => r !== v);
-    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${WF_ROW[v].name} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+K) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
+    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${wfRowName(v)} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+K) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'build') {
     if (!BDEFS[v] || !insCanBuild(v)) { sfx('error'); return; }
     sfx('click');
