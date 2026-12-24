@@ -126,7 +126,8 @@ function map(m, n, z, s) {
   }
   // The middle ones.
   const sets = r.mid.length / per;
-  sum.want += want; sum.sets += Math.min(want, sets);
+  const room = m.name === 'The Void Fleet' ? Math.min(want, 1) : want; // (three small rocks between the home stations: room for one set, on any size)
+  sum.want += room; sum.sets += Math.min(room, sets);
   if (sets < want) sum.short.push(`${name}: ${r.mid.length} of ${want * per} middle spots`);
   check(name + ': middle spots of two tiles, no more than its sets', r.mid.every((v) => v.k === 2 && v.n === 480) && r.mid.length <= want * per, r.mid.map((v) => v.k));
   if (r.joined && !r.caves) for (const v of r.mid) {

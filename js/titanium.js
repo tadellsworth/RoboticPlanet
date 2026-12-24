@@ -243,7 +243,7 @@ function tiOwn(G, how, ore, taken) {
  * at a time what a map without room for them has: Ore nearer, or one spot for each team ('pair', two against two), or one alone in
  * the middle ('one': as far from every colony), or (a belt of crags, a sea) one on either side of the middle; the last of all only where no walk joins the homes.
  */
-const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 3], [0.35, 1], [TITANIUM.mid.even, 3, 'one'], [0.35, 3, 'pair'], [0.6, TITANIUM.oreTight], [1, 3], [1, 1], [9, 3]];
+const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 3], [0.35, 1], [TITANIUM.mid.even, 3, 'one'], [0.35, 3, 'pair'], [0.6, TITANIUM.oreTight], [1, 3], [1, 1], [9, 3], [9, 1]];
 
 /**
  * The middle spots, a set at a time: one for each side (The Redoubt: one for each colony at the foot of the hill), two
