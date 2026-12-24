@@ -4147,7 +4147,8 @@ The owner's picks of Dec 24 2026, look B for each. All of it loads only in a gam
 tin-roofed office at the back left, four machine cabinets along the back wall, and one big pale arm on a lit turntable, setting a brass
 gear on a round table. A belt with gears and closed boxes runs along the front, the power kit and a bin of gears before it. The
 team's colour is on the light strips, the turntable's ring and the arm's strip. Scene `renderer/b/machshop.js`, on the Refit Works' camera
-and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/tools/install_machshop.py` (WebP, quality 88).
+and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/tools/install_machshop.py` (WebP, quality 88), then
+`renderer/tools/machshop_swing.py` (the numbers that carry the arm from one pose to the next, `MSHOP.swing`).
 
 | Key (+ `tod/<time>/`) | File in `buildings/` | What |
 |---|---|---|
@@ -4158,7 +4159,8 @@ and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/too
 Drawn by `drawMshopArm` (`js/render.js`, `MSHOP`): the arm fits the gear for a few seconds, a weld's sparks at its claw
 (`mshopSparks`), turns to the belt, sets a part down and turns back, about seven seconds a round. At the table the whole
 picture is drawn; on its way, the shop without the arm and the arm's pose over it, its light strip drawn in the side's colour
-between the marks `strip0` and `strip1`. It stands where it stopped while the game is paused, without a Worker or goods, or with the
+between the marks `strip0` and `strip1`. Between two poses the nearer one is drawn moved the rest of the way, so the arm turns
+smoothly at any frame rate, and just off the table the whole picture fades into it, so its light doesn't jump after dark. It stands where it stopped while the game is paused, without a Worker or goods, or with the
 store full; with less motion asked for it rests at the table. There is no level 2, and as for the other factories its building
 site, its damage and its ruin are the shared ones.
 

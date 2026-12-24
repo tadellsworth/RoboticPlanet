@@ -51,14 +51,20 @@ const arm = run(mk(), `
   const b = { id: 7, built: true, working: false }, go = (s) => { const got = []; for (let k = 0; k < s * 60; k++) { R.time += 1 / 60; got.push(mshopPose(b)); } return got; };
   const idle = go(3); b.working = true;
   const work = go(30); let step = 0; for (let k = 1; k < work.length; k++) step = Math.max(step, Math.abs(work[k] - work[k - 1]));
-  while (go(1 / 60)[0] !== 5) { /* till it is on its way */ }
+  let on5 = 0; while (Math.abs((on5 = go(1 / 60)[0]) - 5) > 0.2) { /* till it is on its way */ }
   b.working = false; const stopped = go(5);
   b.working = true; UI.paused = true; const paused = go(5); UI.paused = false;
   const on = go(1);
-  return { idle: Math.max(...idle), seen: [...new Set(work)].length, max: Math.max(...work), step, stopped: [...new Set(stopped)], paused: [...new Set(paused)], on: [...new Set(on)].length, poses: MSHOP.poses, strip: MSHOP.strip.length, frames: Object.keys(ART_MANIFEST).filter((k) => /^machineshop-work-/.test(k)).length, tip: MSHOP.tip };
+  // where the light strip's ends are halfway between two poses, moved there from the one before and from the one after
+  const [P, Q] = MSHOP.swing, to = (k, r, x, y) => { const m = P.map((v, i) => r * (v + Q[i] * (k + r / 2))); return [x + m[0] + m[1] * x + m[2] * y, y + m[3] + m[4] * x + m[5] * y]; };
+  let gap = 0; for (let k = 1; k < MSHOP.poses - 1; k++) for (const e of [0, 2]) { const a = MSHOP.strip[k], c = MSHOP.strip[k + 1], p = to(k, 0.5, a[e], a[e + 1]), q = to(k + 1, -0.5, c[e], c[e + 1]); gap = Math.max(gap, Math.hypot(p[0] - q[0], p[1] - q[1])); }
+  const pics = [...new Set(work.filter((u) => u > 0).map(mshopFrame))].sort((x, y) => x - y);
+  return { idle: Math.max(...idle), least: Math.min(...work), pics, max: Math.max(...work), step: +step.toFixed(3), gap: +gap.toFixed(4), on5, stopped: [...new Set(stopped)], paused: [...new Set(paused)], on: [...new Set(on)].length, poses: MSHOP.poses, strip: MSHOP.strip.length, frames: Object.keys(ART_MANIFEST).filter((k) => /^machineshop-work-/.test(k)).length, tip: MSHOP.tip };
 `);
-check('The arm rests at the table till the shop works, then goes through every pose, one at a time', arm.idle === 0 && arm.seen === arm.poses && arm.max === arm.poses - 1 && arm.step === 1, arm);
-check('Out of goods or paused it stands where it was, and goes on from there', arm.stopped.join() === '5' && arm.paused.join() === '5' && arm.on > 1, arm);
+check('The arm rests at the table till the shop works, then turns to the belt and back by every picture', arm.idle === 0 && arm.least === 0 && arm.max === arm.poses - 1 && arm.pics.length === arm.poses - 1 && arm.pics[0] === 1, arm);
+check('It turns without a step: at 60 frames a second never more than a fifth of the way from one picture to the next', arm.step > 0.1 && arm.step <= 0.2, arm);
+check('Halfway between two pictures the one before and the one after put it in the same place (MSHOP.swing: within 0.01 tile)', arm.gap < 0.01, arm);
+check('Out of goods or paused it stands where it was, and goes on from there', arm.stopped.length === 1 && arm.stopped[0] === arm.on5 && arm.paused.length === 1 && arm.paused[0] === arm.on5 && arm.on > 1, arm);
 check('Each pose has its picture and the ends of its light strip', arm.frames === arm.poses - 1 && arm.strip === arm.poses && arm.tip.every((v) => v !== 0), arm);
 console.log(fails ? fails + ' FAILED' : 'all good');
 process.exit(fails ? 1 : 0);
