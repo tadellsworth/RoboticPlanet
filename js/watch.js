@@ -43,7 +43,7 @@ const WATCH = { setup: null };
 function syncWatchMore() {
   const b = $('w-more'), w = WATCH.setup;
   if (!b || !w) return;
-  const n = (w.mods || []).length, open = $('w-sec-challenge').classList.contains('open');
+  const n = watchMods(w).length, open = $('w-sec-challenge').classList.contains('open');
   b.textContent = `${open ? 'Fewer options ▾' : 'More options ▸'}${n ? ` (${n} challenge${n > 1 ? 's' : ''} on)` : ''}`;
 }
 
@@ -98,9 +98,13 @@ function watchCount(w, shape) {
 const watchSize = (w, n = watchCount(w)) => shapeSize(w.shapeRnd ? 0 : w.shape || 0, mapSizeForPlayers(w.size ?? DEFAULT_SIZE.versus, n)); // (a map type's smallest size: shapeSize)
 const watchTeams = (w, n = watchCount(w)) => !!w.teams && n === 4;
 /** The map type is the Hollow (no Uplinks there; it has its own look and Murmur). */
-/** Is Titanium on for this setup (never on the whole planet: advWhyNot, js/world.js)? */
+/** Is Titanium on for this setup (never on the whole planet, nor under the sea: advWhyNot, js/world.js)? */
 const watchTitan = (w) => !!w.titan && !(!w.shapeRnd && advWhyNot(w.shape || 0));
-const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, or Hollowgate's caves)
+const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, Hollowgate's caves, or The Grey Sound)
+/** The map type is The Grey Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
+const watchSea = (w) => !w.shapeRnd && !!SHAPE_PRESETS[w.shape].ocean;
+/** The challenge modifiers a game to observe will have (no dust storm under the sea). */
+const watchMods = (w) => (w.mods || []).filter((k) => k !== 'dust' || !watchSea(w));
 /** Can the setup have the Murmur? Not on Argos, nor a map type without room for nests (as menuMurmur). */
 const watchMurmurOk = (w) => (w.shapeRnd || murmurShape(w.shape)) && (w.biomeRnd || murmurGround(BIOME_ORDER[w.biome]));
 /** The Murmur as the setup has them ('off' where they can't be). */
@@ -130,21 +134,22 @@ function watchSummary(w) {
   if (watchUpWin(w)) main.push('Great Uplink win');
   const size = watchSize(w, n), otherBiome = chosenSecondBiome(w, size);
   if (otherBiome) main.push(BIOMES[otherBiome].name);
-  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow) ? [] : [['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
+  main.push(w.shapeRnd ? 'Random map' : SHAPE_PRESETS[w.shape].name, ...(!w.shapeRnd && (SHAPE_PRESETS[w.shape].world || SHAPE_PRESETS[w.shape].hollow) ? [] : [watchSea(w) ? BIOMES.seafloor.kind : ['ring', 'orbital', 'grave', 'vfleet'].includes(biomeForced(w.shapeRnd, w.shape)) ? 'Argos' : w.biomeRnd ? 'Random biome' : biomeName(w.biome)]), SIZE_PRESETS[size].name + ' size');
   const extra = [];
   if (w.seed !== null) extra.push(`Planet #${w.seed}`);
-  if (w.rough !== DEFAULT_ROUGH) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
+  if (w.rough !== DEFAULT_ROUGH && !watchSea(w)) extra.push(TERRAIN_PRESETS[w.rough].name + ' terrain');
   if (w.rich !== DEFAULT_RICH) extra.push(RESOURCE_PRESETS[w.rich].name + ' resources');
-  if (!w.nuke) extra.push('no Nuclear race');
-  if (!w.mega) extra.push('no Megastructures');
+  if (!w.nuke || watchSea(w)) extra.push('no Nuclear race');
+  if (!w.mega || watchSea(w)) extra.push('no Megastructures');
   extra.push(watchMurmur(w) === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[watchMurmur(w)]}`);
-  if (w.events) extra.push('Planetary events');
+  if (w.events && !watchSea(w)) extra.push('Planetary events');
   if (watchSkies(w) && w.moving) extra.push('Moving night');
   if (watchSkies(w) && w.storms) extra.push('Local storms');
   if (ugOffered(w.shapeRnd ? -1 : w.shape || 0) && !w.caves) extra.push('no caves');
   if (watchTitan(w)) extra.push('Titanium');
   if (w.upgrades !== 'off') extra.push(w.upgrades === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
-  if (w.mods.length) extra.push('Challenge: ' + w.mods.map((k) => MODS[k].name).join(', '));
+  const mods = watchMods(w);
+  if (mods.length) extra.push('Challenge: ' + mods.map((k) => MODS[k].name).join(', '));
   return { main: main.join(' · '), extra: extra.join(' · ') };
 }
 
@@ -170,7 +175,7 @@ function watchPickCtx() {
 function buildWatch() {
   const w = () => WATCH.setup, set = (fn) => () => { fn(); watchKeepSetup(); syncWatch(); sfx('click'); };
   segChoice($('w-size'), SIZE_PRESETS.map((p) => p.name), () => watchSize(w()), (v) => set(() => { w().size = v; watchMapChanged(w()); })());
-  segChoice($('w-rough'), TERRAIN_PRESETS.map((p) => p.name), () => w().rough, (v) => set(() => { w().rough = v; watchMapChanged(w()); })(), terrainInfo, true);
+  segChoice($('w-rough'), TERRAIN_PRESETS.map((p) => p.name), () => (watchSea(w()) ? 0 : w().rough), (v) => set(() => { w().rough = v; watchMapChanged(w()); })(), terrainInfo, true);
   segChoice($('w-rich'), RESOURCE_PRESETS.map((p) => p.name), () => w().rich, (v) => set(() => { w().rich = v; watchMapChanged(w()); })(), resourceInfo, true);
   for (const b of $('w-diff').children) { b.dataset.info = WATCH_DIFF_INFO[b.dataset.v]; b.onclick = set(() => { w().diff = b.dataset.v; }); }
   for (const b of $('w-victory').children) { b.dataset.info = VICTORY[b.dataset.v].info.replace('a rival\'s', 'another colony\'s'); b.onclick = set(() => { w().victory = b.dataset.v; }); }
@@ -258,7 +263,8 @@ function syncWatch() {
   const dShape = w.shapeRnd ? 0 : w.shape, dims = mapDims({ size: watchSize(w, n), shape: dShape, players: n });
   syncSizeChoices($('w-size'), dShape, n, w.shapeRnd);
   $('w-size-v').textContent = `${w.shapeRnd ? '~' : ''}${dims.W}×${dims.H}`;
-  $('w-rough-v').textContent = TERRAIN_PRESETS[w.rough].name;
+  $('w-rough-v').textContent = TERRAIN_PRESETS[watchSea(w) ? 0 : w.rough].name; // (the sea bed is flat, whatever is picked)
+  for (const b of $('w-rough').children) b.disabled = watchSea(w);
   $('w-rich-v').textContent = RESOURCE_PRESETS[w.rich].name;
   const saved = savedPlanets(), cur = w.seed === null || w.shapeRnd || w.biomeRnd ? -1 : saved.findIndex((q) => planetKey(q) === planetKey(watchPlanet(w)));
   if (w.seed !== null && cur < 0) w.seed = null; // (the saved planet is gone, or the settings moved off it)
@@ -267,15 +273,16 @@ function syncWatch() {
   $('w-planet').value = cur >= 0 ? String(cur) : '';
   // Rules: the Nuclear race, planetary events and the Murmur (none on Argos, or where the map has no room for nests).
   for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms', 'caves', 'titan']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
+  for (const k of ['nuke', 'mega', 'upwin', 'events', 'mod-dust']) $('w-' + k + '-row').hidden = watchSea(w);
   $('w-caves-row').hidden = !ugOffered(w.shapeRnd ? -1 : w.shape || 0); // (Caves: every map with ground to dig in)
-  const noTi = w.shapeRnd ? '' : advWhyNot(w.shape || 0); // (Titanium: greyed out in the Global War, and says why)
+  const noTi = w.shapeRnd ? '' : advWhyNot(w.shape || 0); // (Titanium: greyed out in the Global War and under the sea, and says why)
   $('w-titan-row').classList.toggle('na', !!noTi); $('w-titan').disabled = !!noTi; if (noTi) { $('w-titan').checked = false; $('w-titan-row').classList.remove('on'); }
   $('w-titan-why').textContent = noTi;
   $('w-moving-row').hidden = $('w-storms-row').hidden = !watchSkies(w); // (Moving night, Local storms: Large maps and up, under the sky)
   $('w-upwin-row').classList.toggle('na', !w.mega || watchHollow(w));
   const silent = !watchMurmurOk(w), mur = watchMurmur(w);
   $('w-murmur-row').classList.toggle('na', silent);
-  $('w-murmur-row').dataset.info = silent ? (!w.shapeRnd && !murmurShape(w.shape) ? `The Murmur: none on ${SHAPE_PRESETS[w.shape].name} (its land has no room for their nests: no tunnels, no raids).` : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : MURMUR_INFO[mur];
+  $('w-murmur-row').dataset.info = silent ? (!w.shapeRnd && !murmurShape(w.shape) ? noMurmurWhy(w.shape) : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : MURMUR_INFO[mur];
   for (const b of $('w-murmur').children) { mark(b, b.dataset.v === mur); b.dataset.info = silent ? $('w-murmur-row').dataset.info : MURMUR_INFO[b.dataset.v]; }
   for (const b of $('w-upg').children) { mark(b, b.dataset.v === w.upgrades); b.dataset.info = UPGRADE_INFO[b.dataset.v]; }
   // Challenge.
@@ -302,9 +309,9 @@ function syncWatchInfo() {
     : (vic === 'capture' ? 'Capture: take another colony\'s Command Base and all it built is theirs; the last colony standing wins.' : VICTORY[vic].info) + (watchVictoryWhy(w, w.victory) ? ` (${watchVictoryWhy(w, w.victory).replace(/\.$/, '')}: Capture.)` : ''));
   $('w-planet-info').textContent = line('w-sec-planet', w.seed !== null ? `Planet #${w.seed}, saved from a game of yours: every game here lands on it.` : $('w-shape').dataset.info);
   $('w-rules-info').textContent = line('w-sec-rules', $('w-murmur-row').dataset.info);
-  const names = w.mods.map((k) => MODS[k].name);
-  $('w-challenge-info').textContent = line('w-sec-challenge', w.mods.length === 1 ? MODS[w.mods[0]].desc
-    : w.mods.length ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}, for every colony.` : 'Challenge modifiers change the game for every colony: mix them as you like.');
+  const mods = watchMods(w), names = mods.map((k) => MODS[k].name);
+  $('w-challenge-info').textContent = line('w-sec-challenge', mods.length === 1 ? MODS[mods[0]].desc
+    : mods.length ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}, for every colony.` : 'Challenge modifiers change the game for every colony: mix them as you like.');
 }
 
 /* ------------------------------------------------------------------ starting and leaving */

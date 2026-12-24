@@ -20,7 +20,7 @@ const WORD = words.filter((a) => a !== 'long' && a !== 'rules').join(' ').toLowe
 const [PART, OF] = arg('part', '1/1').split('/').map(Number);
 const SEEDS = +arg('seeds', LONG ? 10 : WORD ? 3 : 1), SIZES = arg('sizes', '') ? arg('sizes', '').split(',').map(Number) : LONG || WORD ? [0, 1, 2, 3, 4, 5] : null;
 
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
   'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
 vm.createContext(c);

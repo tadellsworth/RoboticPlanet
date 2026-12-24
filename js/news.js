@@ -9,7 +9,11 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
+  { at: '2026-12-24', when: 'December 24', title: 'Steadier multiplayer', items: [
+    ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
+  ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
+    ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],
     ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.'],
     ['Orders drawn on the map', 'See each commander\'s front and arrows on the ground. Lines bend round lakes and cliffs, and Push to a line moves the whole front up. Shift+Q hides them.'],
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
@@ -41,6 +45,7 @@ const NEWS = [
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
     ['Multiplayer that keeps going', 'A game no longer gets stuck when a connection drops for a moment, and what you look at can\'t put it out of step with the others.'],
     ['The red colony is RUBICON', 'It was VERMILION until today, too easy to mix up with VIRIDIAN. Only the name has changed.'],
+    ['Warlords march as one', 'A Warlord\'s march now reaches you all together, not a few at a time, and it counts your guns again on the way in: too many, and it picks a weaker fort or goes home.'],
   ] },
   { at: '2026-12-22', when: 'December 22', title: 'Territories and commanders', items: [
     ['Territories', 'A new way to win: take territories, keep them joined to your base by supply lines, and hold 60% of the map for 10 minutes.'],

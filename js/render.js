@@ -5130,6 +5130,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if ((type === 'sluice' || type === 'saphead' || type === 'sapexit') && typeof t4DrawBuilding === 'function' && t4DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 4: js/terraform4.js)
   if (type === 'portal' && typeof tunDrawPortal === 'function' && tunDrawPortal(ctx, cx, cy, s, owner, b)) return; // (a tunnel's portal: js/tunnel.js)
   if ((type === 'reservoir' || type === 'leveller') && typeof t5DrawBuilding === 'function' && t5DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 5: the Reservoir, the Leveller: js/terraform5.js)
+  if (type === 'pdome' && typeof drawAirlock === 'function' && !artFor(type, owner)) { drawAirlock(ctx, cx, cy, s, owner); return; } // (a Pressure Dome's Airlock: js/ocean-ui.js)
   if (type === 'city') { drawCity(ctx, cx, cy, s, owner, b); return; }
   if (type === 'lift') { drawLift(ctx, cx, cy, s, owner, b); return; }
   if (type === 'gup') { drawGup(ctx, cx, cy, s, owner, b); return; }
@@ -5138,6 +5139,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
   if ((type === 'lance' || type === 'dome') && !artFor(type, owner)) { drawMegaPlain(ctx, type, cx, cy, s, owner, b); if (type === 'lance' && b) drawLanceCharge(ctx, b, cx, cy, s); return; } // (a Maglev pylon standing is drawn with its line, under the guideway: drawMaglevs)
+  if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)
   // A deployed Crawler is drawn as the vehicle (turned the way it parked, unfolding), not as a building image.
   let art = type === 'crawlerbase' ? null : artFor(type, owner), full = null, fade = 1;
@@ -6124,8 +6126,8 @@ function drawBarrier(ctx, type, cx, cy, s, owner, b) {
     if (c[3]) ctx.fillRect(x0, cy - h - st / 2, half, st);
     if (c[1]) ctx.fillRect(cx, cy - h - st / 2, half, st);
   }
-  // Cracks once it has taken a beating.
-  if (b && b.built && b.armor < armorMax(b) * 0.6) {
+  // Cracks once it has taken a beating. (An icon or a preview has no type of its own, nor any cracks.)
+  if (b && b.built && b.type && b.armor < armorMax(b) * 0.6) {
     ctx.strokeStyle = 'rgba(30,30,34,0.75)';
     ctx.lineWidth = Math.max(1, s * 0.03);
     ctx.beginPath();
@@ -8657,7 +8659,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].rail) {
     if (u.way) { ctx.save(); ctx.clip(linkHole(u, sx, sy, s)); drawFreightTrain(ctx, u, sx, sy, s, u, u.way); ctx.restore(); return; } // (in a tunnel: linkTrains)
     const g = railGlide(u, 0), ang = drawFreightTrain(ctx, u, sx, sy, s, g);
-    if (u.trade) { const f = u.face; u.face = ang; drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); u.face = f; }
+    if (u.trade) { const f = u.face; u.face = ang; try { drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); } finally { u.face = f; } } // (put back whatever happens: a robot's heading is part of the game)
     return;
   }
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
@@ -10528,7 +10530,7 @@ function refreshOverlay(type) {
 
 /** Night pools fade when their source is lost, disabled or in a Murmur blackout. */
 function buildingNightOn(b) {
-  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y)) return false;
+  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
   const def = BDEFS[b.type];
   if (def.mega && megaOut(b)) return false; // (a megastructure knocked out or offline: dark, but for its amber lamp)
   return !def.viaduct && !def.pylon && !def.ramp;
@@ -10695,6 +10697,8 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
+  if (S.ocean && typeof drawSeaCurrents === 'function') { drawSeaCurrents(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, false); } // (The Grey Sound's currents, js/ocean-squid-ui.js; its hiding kelp, js/ocean-hide-ui.js)
+  if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
   if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
@@ -10876,7 +10880,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1) && !(S.ocean && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
@@ -10999,6 +11003,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerBody === 'function') walkerBody(ctx, ox, oy, z); // (the Walking Factory's legs and deck, under the robots aboard: js/walker.js)
   for (const e of items) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
+    if (S.ocean && typeof seaLight === 'function') seaLight(e); // (The Grey Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'pillar') { drawPillar(ctx, ox + (e.x + 0.5) * z, oy + e.y * z, z, e.x, e.y); continue; }
@@ -11039,7 +11044,8 @@ function render(dtReal) {
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
       else if (mine && e.qRock) drawRockMark(ctx, cx, cy - z * 0.55, z, e.qRock); // (a Quarry out of boulders: cutting rock faces, or digging)
       if (e.cut && R.clean < 2) drawCutOff(ctx, cx, cy, z);
-      if (e.paused && R.clean < 2) {
+      if (e.sunk && typeof drawSunk === 'function') drawSunk(ctx, e, cx, cy, z); // (a flooded factory: js/ocean-ui.js)
+      else if (e.paused && R.clean < 2) {
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
         ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3, z * 0.16, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff';
@@ -11089,28 +11095,31 @@ function render(dtReal) {
         ctx.lineWidth = Math.max(1.5, z * 0.045);
         ctx.beginPath(); ctx.ellipse(ox + (e.x + jx) * z, oy + (e.y + jy) * z + z * 0.06, z * 0.3, z * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
       }
-      const face = e.face;
-      e.face = pose && pose.face !== undefined ? pose.face : e.rface; // draw with the smoothed heading
-      // Being taken apart at a Bot Foundry: it fades as the parts come off.
-      const ga = ctx.globalAlpha, apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
-      if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
-      drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
-      if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
-      if (advOn() && typeof plateDraw === 'function') plateDraw(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (the Plate it wears: js/plate.js)
-      if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
-      if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
-      if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
-      ctx.globalAlpha = ga;
-      e.face = face;
+      const face = e.face, ga = ctx.globalAlpha; // (both put back whatever happens in between: its heading is part of the game, and a multiplayer game's devices compare it)
+      try {
+        e.face = pose && pose.face !== undefined ? pose.face : e.rface; // draw with the smoothed heading
+        // Being taken apart at a Bot Foundry: it fades as the parts come off.
+        const apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
+        if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
+        if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
+        drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
+        if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
+        if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
+        if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
+        if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
+        if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
+      } finally { ctx.globalAlpha = ga; e.face = face; }
       if (pose) drawWorkOver(ctx, e, pose, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
     }
   }
 
+  if (S.ocean && typeof seaLight === 'function') seaLight(null);
   skyBack();
   if (S.rail) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
   skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4, SKY.mixed ? maglevBox() : undefined); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
+  if (S.ocean && typeof drawHideKelp === 'function') drawHideKelp(ctx, ox, oy, z, v0, v1, true); // (The Grey Sound: the kelp in front of the robots in it)
   drawFeeds(ctx, ox, oy, z, inView);
   if (advOn() && typeof partsDrawOver === 'function') partsDrawOver(ctx, ox, oy, z, inView); // (js/parts.js)
   drawSmoke(ctx, ox, oy, z, inView);
@@ -11118,6 +11127,7 @@ function render(dtReal) {
   if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
+  if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Grey Sound's glass domes: js/ocean-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
   drawGupSignals(ctx, ox, oy, z); // (the Great Uplinks: rim lights at night; transmitting, the dish's glow and its beam)
@@ -12780,6 +12790,7 @@ function drawBadge(ctx, b, x, y, z) {
 
 function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   const def = BDEFS[type];
+  if (def.glass && typeof seaRanges === 'function') { seaRanges(ctx, type, x, y, ox, oy, z); return; } // (the ring a Pressure Dome puts up: js/ocean-ui.js)
   if (def.t2 && typeof t2Ranges === 'function') { t2Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 2's reach rings: js/terraform2.js)
   if ((def.rsv || def.lvl) && typeof t5Ranges === 'function') { t5Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 5: the basin a Reservoir fills, a Leveller's reach: js/terraform5.js)
   if (def.t3 && typeof t3Ranges === 'function' && t3Ranges(ctx, type, x, y, ox, oy, z, owner)) return; // (stage 3's: a Seam Drill's survey, a Seed Mast's beds, a Thermal Plant's hot ground; js/terraform3.js)
@@ -14130,7 +14141,7 @@ function drawEffects(ctx, ox, oy, z) {
       if (xb < vx0 - m || xa > vx1 + m || yb < vy0 - m || ya > vy1 + m) continue;
     }
     if (f.type === 'laser' || f.type === 'pdtracer') continue; // (space: over everything, spaceDrawAir)
-    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
+    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall' || f.type === 'seabreak' || f.type === 'torphit') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
     const k = f.t / f.life;
     const x = ox + f.x * z, y = oy + f.y * z;
     skyAt(f.x, f.y); // (Moving night: in the light there)
@@ -14489,7 +14500,7 @@ function buildingIcon(type, size, owner) {
     if (head) ctx.drawImage(artMip(head, size * 0.92), size * 0.04, size * 0.04, size * 0.92, size * 0.92);
     return c.toDataURL();
   }
-  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : size * 0.86, owner || 0,
+  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : (size * 0.86) / (type === 'subpen' ? 2 : 1), owner || 0,
     { built: true, garrison: [], stock: {}, aim: -Math.PI / 4 });
   return c.toDataURL();
 }
@@ -14801,7 +14812,7 @@ function minimapOverlay(ctx, k) {
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   for (const u of S.bots) {
-    if (u.dead || u.inside || !isArmy(u)) continue;
+    if (u.dead || u.inside || !isArmy(u) || (S.ocean && seaUnseen(u))) continue;
     ctx.fillStyle = MM_WARBOT[u.owner] || MM_WARBOT[1];
     ctx.fillRect(u.x * sx - 1, u.y * sy - 1, 2, 2);
   }
@@ -15953,6 +15964,7 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
     drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
   }
+  if (S.ocean && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Grey Sound: submarines and torpedoes: js/ocean-subs-ui.js)
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)
   drawFlakSearchlights(ctx, ox, oy, z, inView, 'lit');
   drawFlakTracers(ctx, ox, oy, z, inView);
@@ -15979,7 +15991,7 @@ function drawFocusAim(ctx, ox, oy, z, inView) {
     for (const r of R2.min ? [R2.min, R2.max] : [R2.max]) { ctx.beginPath(); ctx.arc(cx, cy, r * z, 0, Math.PI * 2); ctx.stroke(); }
     ctx.setLineDash([]);
     const h = R.aimHover, pick = h ? focusFoeAt(sel, h.i, h.j) : null;
-    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME));
+    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME) && !(S.ocean && seaUnseen(u)));
     if (BDEFS[sel.type].mortar) cand.push(...S.buildings.filter((e) => !e.dead && e.owner >= 0 && foes(e.owner, ME)));
     for (const t of cand) {
       const p = at(t);
@@ -18628,7 +18640,7 @@ function drawSunderAir(ctx, ox, oy, z) {
       void x0; void y0; void sz;
     }
     for (const u of S.bots) {
-      if (u.dead || u.inside || !(u.stunT > S.time)) continue;
+      if (u.dead || u.inside || !(u.stunT > S.time) || (S.ocean && seaUnseen(u))) continue;
       const x = ox + u.x * z, y = oy + u.y * z - z * 0.55;
       for (let k = 0; k < 3; k++) { const a = R.time * 5 + k * 2.09; ctx.fillStyle = 'rgba(255,230,140,0.9)'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * z * 0.22, y + Math.sin(a) * z * 0.08, Math.max(1.2, z * 0.05), 0, Math.PI * 2); ctx.fill(); }
     }

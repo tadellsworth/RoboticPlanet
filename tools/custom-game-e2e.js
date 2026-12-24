@@ -172,9 +172,10 @@ const GAMES = [
     const opts = () => { const was = newGame; let o = null; newGame = (x) => { o = x; throw new Error('stop'); }; try { startNewGame(); } catch (e) { if (e.message !== 'stop') throw e; } finally { newGame = was; } return 'advanced' in o ? o.advanced : 'none'; };
     const row = document.getElementById('m-titan-row'), l = [opts(), press(row), opts(), advTweaks().filter((t) => t.say && t.v !== t.def).length];
     for (const m of ['gwar', 'horde', 'colony']) { showSetupView('first'); control('m-mode', m); showSetupView('adv'); l.push(row.querySelector('.m-why').textContent, opts()); }
+    UI.menu.mode = 'versus'; UI.menu.shape = SHAPE_PRESETS.findIndex((p) => p.ocean); syncMenu(); l.push(row.querySelector('.m-why').textContent, opts());
     return l;
   });
-  check('Titanium: off unless picked, and then in the game; not in the Global War or Horde, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, 'Not in the Global War yet', 'none', 'Not in Horde', 'none', '', true]), ti);
+  check('Titanium: off unless picked, and then in the game; not in the Global War, Horde or The Grey Sound, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, 'Not in the Global War yet', 'none', 'Not in Horde', 'none', '', true, 'Not on this map', 'none']), ti);
   // By hand, with the mouse and the keys: names, Reset and Undo, Esc and Back.
   await get(() => { UI.menu = JSON.parse(window.fresh); showSetupView('first'); syncMenu(); });
   await p.click('#m-adv-toggle');

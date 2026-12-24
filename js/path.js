@@ -100,6 +100,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const safe = (opts && opts.safe) || null, level = !!(opts && opts.level);
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
+  const sea = !!S.ocean && who !== undefined; // (The Grey Sound: a foe's whole dome is shut, js/ocean.js)
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = mapRows(), N = W * H, ov = anyOverpass();
   _pf.work = 0;
@@ -127,7 +128,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const clsOf = (t) => {
     let k = 3;
     if (!walkable(t)) k = 1;
-    else if (!bAt[t] && t !== goal && !(fld && fld[t] === 3) && !(ewo && ewK[t] && ewH[t])) k = roadOnly && !roadLike(t) ? 1 : 2;
+    else if (!bAt[t] && t !== goal && !(fld && fld[t] === 3) && !(ewo && ewK[t] && ewH[t]) && !(sea && seaGlass(t))) k = roadOnly && !roadLike(t) ? 1 : 2;
     cls[t] = gen4 + k;
     return k;
   };
@@ -212,6 +213,10 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
           if (!breach || d >= 4 || !breachable(nt, who)) continue;
           wall = BREACH_COST + Math.max(0, getE(bAt[nt]).armor) * BREACH_PER_ARMOR;
         }
+        if (sea) { // (in through a foe's whole glass: only by breaking it, from straight in front)
+          const g = seaShut(who, cur, nt);
+          if (g) { if (!breach || d >= 4) continue; wall += BREACH_COST + g.gl.hp * BREACH_PER_ARMOR; }
+        }
         if (roadOnly && !roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)) continue;
       }
       if (d >= 4) {
@@ -220,6 +225,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         const a = cur + dx, b = nt - dx;
         if (elev[nt] !== ec || elev[a] !== ec || elev[b] !== ec || terrain[a] !== T_GROUND || terrain[b] !== T_GROUND) continue;
         if ((bAt[a] && a !== goal) || (bAt[b] && b !== goal)) continue;
+        if (sea && (seaShut(who, cur, a) || seaShut(who, cur, b))) continue; // (nor past the edge of a foe's glass)
         if (ewo >= 2 && (t4Shut(a, true) || t4Shut(b, true))) continue; // (no slipping a heavy robot diagonally through a line of earthworks)
       } else {
         // (canStep: cliffs block; ramps connect levels)

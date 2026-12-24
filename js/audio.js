@@ -17,7 +17,9 @@
  * water, a volcano's rumble, the weather (rain and thunder, storms, embers), and near a nest or a tunnel exit (and at
  * night over their tunnels), the Murmur in the ground, and the Murmur themselves, each form with a voice of its own
  * (MURMUR_VOICES, murmurVoices); and at night (nightSounds) a cricket chorus, owls, night birds,
- * peepers and frogs, the leaves stirring and the dry wind.
+ * peepers and frogs, the leaves stirring and the dry wind. On the ocean floor (The Grey Sound) there is none of the open
+ * air: a low swell, bubbles, creaks and something calling far off (seaSounds), the submarines' engines (subHum), and all
+ * of it heard through water (AUDIO.waterLP).
  *
  * Music: a generative synthwave score that follows the game. A slow theme on the menu, a calm
  * groove while you build (three of them, taking turns every ten minutes of play: the original,
@@ -108,14 +110,20 @@ function buildAudioGraph(ac) {
   comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
   A.master.connect(comp).connect(ac.destination);
 
+  // What The Grey Sound is heard through: one lowpass over the effects and the land's sounds together, wide open on every
+  // other map (at half the sample rate it changes nothing). See SEA_HEARD.
+  A.waterLP = ac.createBiquadFilter();
+  A.waterLP.type = 'lowpass'; A.waterLP.Q.value = -6; A.waterLP.frequency.value = ac.sampleRate / 2;
+  A.waterLP.connect(A.master);
+
   A.fxBus = ac.createGain();
   A.fxBus.gain.value = A.fx;
-  A.fxBus.connect(A.master);
+  A.fxBus.connect(A.waterLP);
   // The land's own sounds (each biome's wind, bed and calls, water, crickets, the sea) go through a bus of their own,
   // set by the Ambience volume (NATURE_LEVEL at full), apart from the effects.
   A.natureBus = ac.createGain();
   A.natureBus.gain.value = A.amb * NATURE_LEVEL;
-  A.natureBus.connect(A.master);
+  A.natureBus.connect(A.waterLP);
   // The effects' own space, for explosions: a dark outdoor reverb (the blast rolling round the hills) and a
   // slapback echo off a far ridge. Explosions send to both (more of it the further off they are).
   A.fxVerbIn = ac.createGain();
@@ -257,6 +265,8 @@ const SFX_GAP = { survey: 0.8, breakin: 2, rumble: 2.5, eruption: 3, clank: 0.12
   sundercharge: 2, sunderthud: 0.12, sunderfire: 1, sunderquake: 0.8,
   deepstage: 3, atmosstage: 4, stormbolt: 1,
   harrow: 4, harrowslam: 1.5, harrowdown: 4,
+  torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
+  glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
 /* ------------------------------------------------------------------ explosions */
@@ -283,6 +293,9 @@ const BLAST_SIZE = {
   deepstage: 1.8, // (a Deep Core reaching a new depth: heard off screen, near by)
   atmosstage: 1.8, // (an Atmosphere Engine reaching a new stage: heard off screen, near by)
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
+  torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
+  glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
+  squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
 };
 
@@ -352,6 +365,24 @@ function grains(D, list, type, q) {
   src.connect(f).connect(g).connect(D);
   src.start(now + list[0].at, Math.random() * 1.5);
   src.stop(endAt + 0.05);
+}
+
+/**
+ * Bubbles going up, `n` of them over `span` seconds from `from` on: each a short note that climbs, `lo` to `hi` Hz (the big
+ * ones low), fewer and fainter toward the end. One oscillator and one gain however many there are.
+ */
+function bubbles(D, n, from, span, amp, lo, hi) {
+  const ac = AUDIO.ctx, o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + from;
+  g.gain.value = 0;
+  let t = t0;
+  for (let k = 0; k < n; k++) {
+    const f = lo * Math.pow(hi / lo, Math.random()), len = Math.max(0.03, Math.min(0.1, 16 / f)), v = amp * (0.4 + 0.6 * Math.random()) * (1 - (0.6 * k) / n);
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    t += Math.max(len + 0.005, (span / n) * (0.5 + 0.6 * Math.random() + (0.6 * k) / n));
+  }
+  o.connect(g).connect(D);
+  o.start(t0); o.stop(t + 0.02);
 }
 
 /**
@@ -604,6 +635,9 @@ function sfxReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.c
 /** As sfxReady, for the land's own sounds: the Ambience volume, not the Effects one. */
 function natureReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.ctx.state === 'running' && AUDIO.amb > 0; }
 
+/** What the shared code's sounds of the open air are on The Grey Sound ('': nothing; a submarine casting off is seaCraftSounds'). */
+const SEA_SFX = { takeoff: '', planefall: 'subsink', drizzle: 'seastone' };
+
 /**
  * Play a sound effect. dest: an optional node (a panner for a sound on the map), or the map position (dest = x,
  * then y) of an explosion or something coming down, heard from where it is (see blastWhere). dur: how long something
@@ -611,6 +645,7 @@ function natureReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDI
  */
 function sfx(name, dest, y, dur) {
   if (!sfxReady()) return;
+  if (typeof S !== 'undefined' && S && S.ocean && name in SEA_SFX && !(name = SEA_SFX[name])) return;
   const now = AUDIO.ctx.currentTime;
   if (now - (AUDIO.last[name] || -9) < (SFX_GAP[name] || 0.05)) return;
   const w = typeof dest === 'number' ? blastWhere(dest, y, BLAST_SIZE[name] || 1) : null;
@@ -1163,6 +1198,133 @@ function sfx(name, dest, y, dur) {
       o.start(t0); o.stop(t0 + 4.9);
       break;
     }
+    // The Grey Sound. A torpedo leaving its tube: a thud of air, the water rushing in after it, its screw whirring off.
+    case 'torpfire':
+      _tone(110, 0.32, 'sine', 0.13, 52, 0, D);
+      _noise(0.1, 0.16, { freq: 620, to: 180, attack: 0.002, dest: D });
+      _noise(1, 0.14, { type: 'bandpass', freq: 380, to: 1300, q: 0.8, attack: 0.07, delay: 0.04, dest: D });
+      _tone(150, 1.2, 'sawtooth', 0.022, 340, 0.08, D);
+      bubbles(D, 9, 0.12, 0.9, 0.035, 320, 900);
+      break;
+    // ...and going off: a hard, dull crack, the thump, the hole it blew in the water slamming shut a beat later, bubbles.
+    case 'torphit':
+      _noise(0.06, 0.26 * (1 - 0.5 * far), { freq: 2400, to: 700, attack: 0.001, dest: D });
+      _tone(104, 0.6, 'sine', 0.17, 36, 0, D); _tone(210, 0.3, 'triangle', 0.08, 84, 0, D);
+      _noise(1.4, 0.36, { freq: 800, to: 110, attack: 0.008, dest: D });
+      _tone(82, 0.5, 'sine', 0.1, 36, 0.26, D); _noise(0.5, 0.2, { freq: 480, to: 120, attack: 0.03, delay: 0.25, dest: D });
+      bubbles(D, 13, 0.3, 1.4, 0.05, 160, 640);
+      duckMusic(0.7, 0.5);
+      break;
+    // A submarine going down: its hull buckling in the dark, then giving way all at once (`dur`, game seconds on), and its air.
+    case 'subsink': {
+      const t = (dur || 1.2) / spd;
+      mvRough(D, { type: 'bandpass', freq: 560, to: 260, q: 8, dur: t + 0.3, rate: 30, rateTo: 12, wave: 'square', depth: 0.45, vol: 0.5, attack: 0.1 });
+      _tone(150, t + 0.5, 'triangle', 0.05, 52, 0, D);
+      _tone(92, 0.9, 'sine', 0.18, 34, t, D); _noise(1.1, 0.42, { freq: 1000, to: 120, attack: 0.004, delay: t, dest: D });
+      bubbles(D, 20, t + 0.15, 2, 0.055, 130, 560);
+      duckMusic(0.6, t + 0.8);
+      break;
+    }
+    // A submarine casting off, water driven out of its tanks (`dur` 1: from its pen, whose clamps let go first)...
+    case 'castoff':
+      if (dur) for (const dl of [0, 0.19]) { _tone(196, 0.22, 'triangle', 0.045, 180, dl, D); _noise(0.05, 0.06, { type: 'bandpass', freq: 1100, q: 2, attack: 0.002, delay: dl, dest: D }); }
+      _noise(1.7, 0.075, { type: 'bandpass', freq: 280, to: 760, q: 0.7, attack: 0.45, delay: 0.2, dest: D });
+      bubbles(D, 14, 0.35, 1.6, 0.03, 220, 700);
+      break;
+    // ...and coming in: a soft bump, the clamps closing on it (`dur` 1; 0: down on the sea floor), its tanks filling.
+    case 'dock':
+      _tone(84, 0.4, 'sine', 0.07, 52, 0, D); _noise(0.35, 0.09, { freq: 420, to: 130, attack: 0.02, dest: D });
+      if (dur) for (const dl of [0.34, 0.52]) { _tone(174, 0.26, 'triangle', 0.05, 166, dl, D); _tone(470, 0.16, 'sine', 0.018, null, dl, D); _noise(0.05, 0.06, { type: 'bandpass', freq: 1000, q: 2, attack: 0.002, delay: dl, dest: D }); }
+      _noise(1.2, 0.04, { type: 'bandpass', freq: 800, to: 340, q: 0.7, attack: 0.15, delay: dur ? 0.65 : 0.2, dest: D });
+      break;
+    // Its engines switched off, running down into the quiet; and on again: a contactor, and the motor winding up.
+    case 'engoff': case 'engon': {
+      const off = name === 'engoff', lp = AUDIO.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(D);
+      _noise(0.05, 0.08, { type: 'bandpass', freq: 800, q: 1.6, attack: 0.002, dest: D });
+      _tone(off ? 116 : 40, off ? 1.7 : 1.3, 'sawtooth', off ? 0.026 : 0.034, off ? 27 : 104, 0.03, lp); _tone(off ? 174 : 60, off ? 1.3 : 1.2, 'triangle', off ? 0.018 : 0.03, off ? 41 : 156, 0.03, lp);
+      if (!off) bubbles(D, 6, 0.35, 0.8, 0.022, 260, 640);
+      break;
+    }
+    // A shot on a dome's glass: thick glass knocked, ringing low.
+    case 'glasshit': {
+      const f = 500 + Math.random() * 130;
+      _noise(0.05, 0.12, { type: 'bandpass', freq: 1500, q: 1.2, attack: 0.001, dest: D }); _tone(118, 0.16, 'sine', 0.1, 72, 0, D);
+      _tone(f, 0.55, 'sine', 0.05, f * 0.985, 0, D); _tone(f * 2.32, 0.34, 'sine', 0.026, null, 0, D); _tone(f * 4.1, 0.16, 'sine', 0.012, null, 0, D);
+      break;
+    }
+    // The glass cracking (half its strength gone): a splitting crack, the splinters running through it, the frame groaning.
+    case 'glasscrack': {
+      const list = [];
+      _noise(0.06, 0.6, { type: 'highpass', freq: 900, attack: 0.001, dest: D }); _noise(0.28, 0.5, { type: 'bandpass', freq: 2200, to: 700, q: 0.9, attack: 0.002, dest: D });
+      _tone(96, 0.3, 'sine', 0.14, 50, 0, D);
+      for (let k = 0; k < 20; k++) list.push({ at: 0.07 + Math.pow(Math.random(), 1.5) * 1.2, len: 0.015 + Math.random() * 0.035, amp: 0.3 + Math.random() * 0.3, f: 1100 + Math.random() * 1700 });
+      grains(D, list, 'bandpass', 5);
+      for (const [f, dl] of [[1490, 0.02], [2130, 0.12], [1180, 0.3]]) _tone(f, 0.6, 'sine', 0.036, f * 0.97, dl, D);
+      mvRough(D, { type: 'bandpass', freq: 380, to: 250, q: 9, dur: 1.3, rate: 24, rateTo: 11, wave: 'square', depth: 0.45, vol: 0.4, attack: 0.25, delay: 0.15 });
+      break;
+    }
+    // A dome breaking, the biggest sound down there: the whole shell going at once, a boom, and then the sea coming in, a
+    // roar that swells, fills the ring and settles into bubbles.
+    case 'seabreak': {
+      const list = [];
+      _noise(0.16, 0.8 * (1 - 0.4 * far), { type: 'highpass', freq: 700, attack: 0.001, dest: D });
+      _tone(78, 1.5, 'sine', 0.26, 30, 0, D); _tone(156, 0.8, 'triangle', 0.14, 62, 0, D); _noise(1.2, 0.8, { freq: 1500, to: 140, attack: 0.004, dest: D });
+      for (let k = 0; k < 30; k++) list.push({ at: 0.06 + Math.pow(Math.random(), 1.4) * 1.9, len: 0.015 + Math.random() * 0.05, amp: 0.35 + Math.random() * 0.4, f: 900 + Math.random() * 1900 });
+      grains(D, list, 'bandpass', 4);
+      for (let k = 0; k < 6; k++) { const f = 900 + Math.random() * 1700; _tone(f, 0.5 + Math.random() * 0.5, 'sine', 0.024, f * 0.96, 0.03 + Math.random() * 0.5, D); }
+      _noise(5, 0.8, { freq: 760, to: 150, attack: 0.75, delay: 0.15, dest: D }); _noise(4.2, 0.6, { type: 'bandpass', freq: 1050, to: 280, q: 0.5, attack: 0.6, delay: 0.2, dest: D });
+      _tone(56, 3.8, 'sine', 0.1, 34, 0.35, D);
+      bubbles(D, 30, 1.6, 3.4, 0.06, 130, 600);
+      duckMusic(0.3, 3.2);
+      break;
+    }
+    // A dome going up: its panes closing one on the next, the seal pressed home, the water driven out, and the glass's own clear note.
+    case 'domeup':
+      _tone(98, 1.3, 'sine', 0.035, 196, 0, D);
+      for (let k = 0; k < 7; k++) { const f = 494 * Math.pow(1.122, k); _tone(f, 0.26, 'sine', 0.02, null, k * 0.14, D); _noise(0.03, 0.055, { type: 'bandpass', freq: 1300 + k * 110, q: 3, attack: 0.001, delay: k * 0.14, dest: D }); }
+      _tone(92, 0.4, 'sine', 0.08, 56, 1.05, D); _noise(1.1, 0.06, { type: 'bandpass', freq: 760, to: 300, q: 0.7, attack: 0.05, delay: 1.06, dest: D });
+      for (const f of [392, 587.3, 784]) _tone(f, 1.7, 'sine', 0.017, null, 1.12, D);
+      bubbles(D, 9, 1.2, 1, 0.025, 260, 760);
+      break;
+    // The giant squid coming up out of the trench, for `dur` game seconds: a groan like nothing else in the game, from the
+    // bottom of what can be heard, climbing and opening as it comes, and the water it pushes ahead of it.
+    case 'squidrise': case 'squidnear': {
+      const t = Math.max(1.6, (dur || 4) / spd), env = (v) => [[0.12 * t, v * 0.35], [0.7 * t, v], [0.9 * t, v * 0.8], [t, 0.0001]];
+      mvThroat(D, { f: 46, to: 118, dur: t, chest: 260, rattle: 11, sub: 0.16, env: env(0.32) });
+      mvThroat(D, { f: 92.5, to: 243, dur: t, chest: 520, rattle: 13.5, sub: 0.2, env: env(0.2) });
+      _noise(t, 0.24, { freq: 130, to: 480, attack: t * 0.8, dest: D });
+      duckMusic(0.35, t);
+      if (w) WORLD.groan = D; // (cut short when it stops rising: seaCraftSounds)
+      break;
+    }
+    // It takes hold: the blow of it, its arms slapping round the hull one after another, and the steel taking the strain.
+    case 'squidgrip': {
+      const list = [];
+      _tone(86, 0.7, 'sine', 0.18, 34, 0, D); _noise(0.3, 0.42, { freq: 1300, to: 190, attack: 0.003, dest: D });
+      for (let k = 0; k < 8; k++) list.push({ at: 0.14 + k * 0.1 + Math.random() * 0.04, len: 0.09, amp: 0.6 * (1 - k / 11), f: 260 + Math.random() * 420 });
+      grains(D, list, 'lowpass', 1.2);
+      mvRough(D, { type: 'bandpass', freq: 330, to: 540, q: 8, dur: 1.6, rate: 16, rateTo: 30, wave: 'square', depth: 0.45, vol: 0.55, attack: 0.3, delay: 0.35 });
+      mvThroat(D, { f: 104, to: 58, dur: 1.5, chest: 420, rattle: 15, sub: 0.2, vol: 0.32, attack: 0.08, delay: 0.1 });
+      bubbles(D, 14, 0.4, 1.5, 0.045, 180, 700);
+      duckMusic(0.45, 1.4);
+      break;
+    }
+    // While it holds on: the hull creaking.
+    case 'hullcreak': { const f = 340 + Math.random() * 260; mvRough(D, { type: 'bandpass', freq: f, to: f * (Math.random() < 0.5 ? 0.62 : 1.45), q: 9, dur: 0.7 + Math.random() * 0.7, rate: 20 + Math.random() * 10, rateTo: 10, wave: 'square', depth: 0.45, vol: 0.6, attack: 0.12 }); break; }
+    // It lets go and sinks away: the groan running back down, the water closing over it.
+    case 'squidsink':
+      mvThroat(D, { f: 112, to: 38, dur: 2.3, chest: 340, rattle: 12, sub: 0.18, env: [[0.15, 0.28], [1.1, 0.18], [2.3, 0.0001]] });
+      _noise(2.8, 0.28, { freq: 620, to: 120, attack: 0.35, dest: D });
+      bubbles(D, 16, 0.4, 2.1, 0.04, 150, 560);
+      break;
+    // A piece of the Ring that came down through the sea (the drizzle): the water parting, and a dull thud in the sand.
+    case 'seastone':
+      _noise(1.35, 0.035, { type: 'bandpass', freq: 800, to: 260, q: 1, attack: 0.6, dest: D });
+      _tone(84, 0.25, 'sine', 0.03, 52, 1.35, D); _noise(0.35, 0.05, { freq: 420, to: 130, attack: 0.01, delay: 1.35, dest: D });
+      bubbles(D, 5, 0.3, 1, 0.014, 300, 700);
+      break;
+    // The hiding kelp's lanterns flickering as something moves among them: a few glassy ticks, hardly there.
+    case 'lantern': { const f = 640 * [1, 1.189, 1.335, 1.587][Math.floor(Math.random() * 4)]; for (let k = 0; k < 3; k++) _tone(f * (1 + 0.012 * k), 0.1, 'sine', 0.018 - 0.004 * k, f * 1.05, k * (0.06 + Math.random() * 0.06), D); break; }
     // A nuclear detonation: the biggest blast there is, then the shockwave arriving a beat later (a second,
     // deeper whump), a roar that rolls on for seconds and the wind rushing back in (the music all but stops).
     case 'nuke':
@@ -1361,6 +1523,40 @@ function oilRoar(k, pan, n) {
   if (h.pn) h.pn.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan || 0)), t, 0.4);
 }
 
+/*
+ * Submarines under way on screen (The Grey Sound): the soft hum of their motors, and the screw's slow beat in it, faster
+ * and a little higher the faster the nearest one goes (v 0..1), panned to it (pan -1..1) and as loud as it is near the
+ * camera (k 0..1; 0 stops it: none on screen, or their engines are off). One voice for them all, as the trains', a little
+ * more with more of them (n). On the Effects volume.
+ */
+const SUBHUM = { o: null };
+function subHum(k, pan, v, n) {
+  const ac = AUDIO.ctx;
+  if (!ac || !sfxReady()) k = 0;
+  if (!k) {
+    if (SUBHUM.o) { const t = ac.currentTime, h = SUBHUM.o; SUBHUM.o = null; h.g.gain.setTargetAtTime(0.0001, t, 0.35); setTimeout(() => { try { for (const o of [h.a, h.b, h.l, h.w]) o.stop(); h.out.disconnect(); } catch (e) { /* gone */ } }, 2500); }
+    return;
+  }
+  if (!SUBHUM.o) {
+    const a = ac.createOscillator(), b = ac.createOscillator(), l = ac.createOscillator(), w = ac.createBufferSource(), lg = ac.createGain(), am = ac.createGain(), gb = ac.createGain(), gw = ac.createGain(), lp = ac.createBiquadFilter(), g = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    a.type = 'sawtooth'; b.type = 'triangle'; gb.gain.value = 0.7;
+    w.buffer = AUDIO.noise; w.loop = true; gw.gain.value = 0.45; // (the water along the hull)
+    lp.type = 'lowpass'; lp.frequency.value = 260;
+    am.gain.value = 0.8; lg.gain.value = 0.2; l.connect(lg).connect(am.gain); // (the screw's beat)
+    a.connect(lp); b.connect(gb).connect(lp); w.connect(gw).connect(lp);
+    g.gain.value = 0.0001;
+    lp.connect(am).connect(g);
+    if (pn) g.connect(pn).connect(AUDIO.fxBus); else g.connect(AUDIO.fxBus);
+    a.start(); b.start(); l.start(); w.start(0, Math.random() * 1.5);
+    SUBHUM.o = { a, b, l, w, lp, g, pn, out: pn || g };
+  }
+  const t = ac.currentTime, h = SUBHUM.o;
+  h.a.frequency.setTargetAtTime(50 + 22 * v, t, 0.5); h.b.frequency.setTargetAtTime(100.6 + 44 * v, t, 0.5);
+  h.l.frequency.setTargetAtTime(1.6 + 3.4 * v, t, 0.5); h.lp.frequency.setTargetAtTime(210 + 150 * v, t, 0.5);
+  h.g.gain.setTargetAtTime(0.014 * k * (0.6 + 0.4 * v) * Math.min(1.4, 1 + 0.15 * ((n || 1) - 1)), t, 0.4);
+  if (h.pn) h.pn.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan || 0)), t, 0.4);
+}
+
 /** Contact (the Great Uplink win): the music falls away to silence, and after it one answering tone (sfx 'gupanswer'). */
 function gupSilence() {
   duckMusic(0.0001, 14);
@@ -1497,6 +1693,9 @@ const WORK_SOUNDS = {
   refinery: ['pumpthump', 'furnace'], tap: ['pumpthump'], roadworks: ['clank'], generator: ['pumpthump'], repair: ['clank'],
 };
 
+/** How far down The Grey Sound's water dulls what is heard, in Hz: everything on the map and its interface (AUDIO.waterLP), and the music less. */
+const SEA_HEARD = { all: 3000, music: 6500 };
+
 /** Every frame: the music's mood, and the sounds of what's on screen (a few times a second). */
 function audioTick(dt) {
   const ac = AUDIO.ctx;
@@ -1506,8 +1705,14 @@ function audioTick(dt) {
   if (WORLD.mood <= 0) { WORLD.mood = 0.5; MUSIC.want = musicMood(); }
   const inGame = typeof UI !== 'undefined' && UI.inGame && S;
   // Paused: the music sounds far away.
-  const muffle = !!(inGame && UI.paused);
-  if (muffle !== WORLD.muffled) { WORLD.muffled = muffle; AUDIO.musicLP.frequency.setTargetAtTime(muffle ? 900 : 18000, ac.currentTime, 0.25); }
+  const muffle = !!(inGame && UI.paused), under = !!(inGame && S.ocean);
+  if (under !== !!WORLD.under) { // (The Grey Sound: through water, all of it; and not any more)
+    const f = AUDIO.waterLP.frequency, t = ac.currentTime;
+    WORLD.under = under; WORLD.muffled = null; WORLD.subs = WORLD.groan = null; // (nor is that game held on to)
+    f.cancelScheduledValues(t); f.setTargetAtTime(under ? SEA_HEARD.all : ac.sampleRate / 2, t, 0.3);
+    if (!under) f.setValueAtTime(ac.sampleRate / 2, t + 3);
+  }
+  if (muffle !== WORLD.muffled) { WORLD.muffled = muffle; AUDIO.musicLP.frequency.setTargetAtTime(muffle ? 900 : under ? SEA_HEARD.music : 18000, ac.currentTime, 0.25); }
   // A Sundering Ray winding up anywhere: a deep thud at every stroke of its rams, in time with them (sunderPhase).
   if (inGame && !UI.paused && S.winner < 0) {
     const was = WORLD.sray && WORLD.sray.of === S ? WORLD.sray : { of: S }, now = { of: S };
@@ -1580,6 +1785,17 @@ function audioTick(dt) {
       if (k > ok) { ok = k; op = (p.x / R.w) * 2 - 1; }
     }
     oilRoar(ok, op, on);
+    // Submarines under way on screen, their engines on (The Grey Sound): their hum, from the one nearest the middle.
+    let uk = 0, up = 0, uv = 0, un = 0;
+    if (live && S.ocean) for (const u of S.bots) {
+      if (u.dead || !BOTS[u.type].sub || u.inside || u.quiet || !subUp(u)) continue;
+      const p = worldToScreen(u.x, u.y);
+      if (p.x < -80 || p.y < -80 || p.x > R.w + 80 || p.y > R.h + 80) continue;
+      const k = (1 - 0.7 * Math.min(1, Math.hypot(p.x - R.w / 2, p.y - R.h / 2) / Math.max(R.w, R.h))) * zoomLoud();
+      un++;
+      if (k > uk) { uk = k; up = (p.x / R.w) * 2 - 1; uv = Math.min(1, (u.vel || 0) / BOTS[u.type].speed); }
+    }
+    subHum(uk, up, uv, un);
     // A Great Uplink transmitting on screen: its slow pulse, in time with the beam (gupPhase); in the last GUP.echo s, with
     // the Murmur in the game, the ground repeating it back. Jammed or without power, silence.
     if (live) {
@@ -1665,6 +1881,7 @@ function audioTick(dt) {
       continue;
     }
   }
+  if (S.ocean) seaCraftSounds(on);
   WORLD.fly = fly; WORLD.flyPan = fly ? Math.max(-0.8, Math.min(0.8, (flyX / fly / R.w) * 2 - 1)) : 0;
   // Trains under way on screen, Freight Trains and Streamliners apart: how many, how fast, and where (ambienceBeds).
   const panOf = (L) => { let x = 0; for (const u of L) x += worldToScreen(u.x, u.y).x; return L.length ? Math.max(-0.7, Math.min(0.7, (x / L.length / R.w) * 2 - 1)) : 0; };
@@ -1778,9 +1995,31 @@ function audioTick(dt) {
   }
 }
 
-function at(u, name, vol) {
+function at(u, name, vol, dur) {
   const v = mapVoice(u.x, u.y, vol);
-  if (v) sfx(name, v);
+  if (v) sfx(name, v, 0, dur);
+}
+
+/**
+ * The Grey Sound, with each look at the screen (audioTick; on(x, y): is that spot on it?): everyone's submarines there
+ * casting off, coming in and setting down, and their engines going off and on, told from how each was the last time;
+ * the hull creaking of one a squid has hold of; and a squid's groan breaking off when it sinks away before it got there.
+ */
+function seaCraftSounds(on) {
+  const M = WORLD.subs && WORLD.subs.of === S ? WORLD.subs.m : (WORLD.subs = { of: S, m: new Map() }).m;
+  for (const u of S.bots) {
+    if (u.dead || !BOTS[u.type].sub) continue;
+    const was = M.get(u.id), now = u.inside ? 'pen' : u.sf && u.sf.ph !== 'ground' ? (u.quiet ? 'off' : 'on') : 'floor';
+    if (was === now) continue;
+    M.set(u.id, now);
+    if (!was || !on(u.x, u.y)) continue;
+    if (now === 'pen' || now === 'floor') at(u, 'dock', 0.8, now === 'pen' ? 1 : 0);
+    else if (was === 'pen' || was === 'floor') at(u, 'castoff', 0.8, was === 'pen' ? 1 : 0);
+    else at(u, now === 'off' ? 'engoff' : 'engon', 0.8);
+  }
+  const Q = (S.sea && S.sea.sq) || [], g = WORLD.groan;
+  for (const q of Q) if (q.ph === 'hold' && Math.random() < 0.25 && on(q.x, q.y)) at(q, 'hullcreak', 0.9);
+  if (g && !Q.some((q) => q.ph === 'rise')) { WORLD.groan = null; g.gain.setTargetAtTime(0.0001, AUDIO.ctx.currentTime, 0.2); } // (it lost the sound of the sub: no more groan)
 }
 
 /*
@@ -1819,12 +2058,12 @@ function updateBeds(live, dt) {
   const below = typeof ugOn === 'function' && ugOn(); // (the view is in the caves: no wind, weather or creatures of the land, but the cave's own sounds)
   const b = below ? 'cave' : typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
-    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], cave: [130, 0.45, 0.005] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns)
+    autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006], cave: [130, 0.45, 0.005], seafloor: [95, 0.6, 0.036] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns; the sea floor: no wind, the sea's own low, slow swell)
   const wx = live && !below ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
   B.gust -= dt;
   if (B.gust <= 0) {
     // A new gust every few seconds: the wind swells, drops and changes pitch (higher in a sandstorm, blizzard or gale).
-    B.gust = 2 + Math.random() * 4;
+    B.gust = (2 + Math.random() * 4) * (b === 'seafloor' ? 3 : 1); // (the sea turns over slowly)
     B.bp.frequency.setTargetAtTime(wind[0] * (storm > 1 ? 1 + 0.5 * wk : 1) * (0.7 + Math.random() * 0.7), t, 1.2);
     B.bp.Q.value = wind[1];
   }
@@ -1836,6 +2075,7 @@ function updateBeds(live, dt) {
   natureBeds(live, dt, zl, b, sway, wx);
   nightSounds(live, dt, b, wx, zl);
   if (live && below) caveSounds(dt, zl);
+  if (live && b === 'seafloor') seaSounds(dt, zl);
   if (live && BIOME_CALLS[b]) {
     B.chirp -= dt;
     if (B.chirp <= 0) {
@@ -2145,6 +2385,34 @@ function caveSounds(dt, zl) {
     for (let k = 0; k < 4; k++) _tone(f * (1 + 0.01 * k), 0.09, 'sine', 0.035 * Math.pow(0.42, k), f * 1.7, k * 0.21, d);
   } else if (look === 'sandstone') _noise(1.4 + Math.random(), 0.012, { type: 'bandpass', freq: 3600, to: 1900, q: 0.9, attack: 0.25, dest: D() });
   else { const d = D(), f = 620 * [1, 1.125, 1.335, 1.5, 1.78][Math.floor(Math.random() * 5)]; _tone(f, 3.2, 'sine', 0.011, null, 0, d); _tone(f * 2.005, 2.4, 'sine', 0.006, null, 0.05, d); }
+}
+
+/**
+ * The sea floor (The Grey Sound), over the swell: every few seconds a few bubbles let go, or something creaks far off in the
+ * dark; and once in a minute or two, a long way away, something large calls. Quiet, all of it, and never the same twice.
+ */
+const SEA_AIR = { t: 3, call: 35 };
+function seaSounds(dt, zl) {
+  SEA_AIR.t -= dt; SEA_AIR.call -= dt;
+  if (!natureReady()) return;
+  const v = 0.6 + 0.4 * zl;
+  if (SEA_AIR.call <= 0) { SEA_AIR.call = 60 + Math.random() * 80; SEA_AIR.t = Math.max(SEA_AIR.t, 7); seaCall(aroundVoice(0.8, v, AUDIO.natureBus)); return; }
+  if (SEA_AIR.t > 0) return;
+  SEA_AIR.t = 3.5 + Math.random() * 8;
+  const D = aroundVoice(0.8, v, AUDIO.natureBus);
+  if (Math.random() < 0.68) { bubbles(D, 3 + Math.floor(Math.random() * 6), 0, 0.5 + Math.random() * 1.1, 0.045, 240, 820); return; }
+  const f = 190 + Math.random() * 160; // (a creak, and what comes back of it)
+  for (const [dl, k] of [[0, 1], [0.8, 0.35]]) mvRough(D, { type: 'bandpass', freq: f, to: f * (Math.random() < 0.5 ? 0.7 : 1.3), q: 10, dur: 1.5, rate: 13, rateTo: 7, depth: 0.4, vol: 0.6 * k, attack: 0.5, delay: dl });
+}
+/** Far off, something large: one long note bending down, or one that climbs and falls away, and its echoes. */
+function seaCall(D) {
+  const ac = AUDIO.ctx, f = 150 + Math.random() * 80, notes = Math.random() < 0.5 ? [[0, 2.4, 1, 1.5], [2.5, 1.9, 1.42, 0.84]] : [[0, 3.6, 1.4, 0.75]];
+  for (const [dl, k] of [[0, 1], [0.7, 0.4], [1.5, 0.18]]) for (const [at, len, a, b] of notes) {
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + dl + at;
+    o.frequency.setValueAtTime(f * a, t0); o.frequency.exponentialRampToValueAtTime(f * b, t0 + len);
+    mvEnv(g, t0, [[len * 0.35, 0.013 * k], [len * 0.7, 0.009 * k], [len, 0.0001]]);
+    o.connect(g).connect(D); o.start(t0); o.stop(t0 + len + 0.05);
+  }
 }
 
 /** Thunder: a crack, then a long roll, from somewhere off to one side. */
@@ -3010,7 +3278,7 @@ function musicMood() {
   let threat = 0, robots = 0, wild = 0, mine = null;
   for (const b of S.buildings) if (!b.dead && b.owner === ME && S.time - (b.lastHit ?? -99) < 8) threat += 2;
   for (const u of S.bots) {
-    if (u.dead || u.inside) continue;
+    if (u.dead || u.inside || (S.ocean && seaHid(u))) continue;
     if (BOTS[u.type] && BOTS[u.type].wild) {
       if (BOTS[u.type].behemoth && u.task && u.task.p === ME) { wild += MUSIC_MURMUR; continue; } // (a Harrow coming for you: Night Murmurs)
       if (S.owner[Math.floor(u.y) * S.W + Math.floor(u.x)] === ME) { wild++; continue; }

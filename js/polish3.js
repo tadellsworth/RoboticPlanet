@@ -61,10 +61,10 @@ function dailySetup(date) {
     events: r('events', 3) === 0, murmur: 'active', unlimited: false, victory: 'capture', teams: false, mods: [], scars: scarsPref(),
   };
 }
-/** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, the space maps). */
+/** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, The Grey Sound, the space maps). */
 function planetBiome(o) {
   const SH = SHAPE_PRESETS[liveShape(o.shape)];
-  if (SH.hollow || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world) return '';
+  if (SH.hollow || SH.ocean || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world) return '';
   return biomeAllowed(o.biome, liveShape(o.shape)) ? o.biome : 'desert';
 }
 /** The day's planet in a line: "Crater · Jungle · 2 rivals: the Warden and the Raider". */

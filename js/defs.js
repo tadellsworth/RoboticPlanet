@@ -87,7 +87,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -244,12 +244,19 @@ const BOTS = {
     desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), up to 10 of it Fuel and Crude (a small tank), and six Workers or Warbots who ride it like a ferry (a Hauler takes two seats). Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It can deploy a Mooring Mast where you tap (the Mast\'s cost, from storage), linked at once to a free Mast of yours, and then serves that line. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
   // Spacecraft (space maps only: The Ring and Orbital platforms, spaceMap; see SPACE): built at a Launch Pad and based there,
   // they lift off straight up, fly straight over the void and come straight down on any flat, free ground. No runway.
-  shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
+  shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, supplies: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
     desc: 'A frame tug with a tow claw, based at a Launch Pad: the space Cargo Plane. It keeps the places you switch to Supply by air stocked, 10 goods a flight, landing beside them on any deck or rock, bridged or not, and it tows a drifting Ore or Crystal asteroid back to its pad, where the rock is broken up into a field to mine. It burns Fuel in flight and fills up at its pad. A Docking Ring you hold makes your Shuttles faster.' },
-  dropship: { name: 'Dropship', plural: 'Dropships', speed: WORKER_SPEED * 2.6, hp: 28, craft: true, seats: 6, parts: 5, accel: 1.2, brake: 1.8,
+  dropship: { name: 'Dropship', plural: 'Dropships', speed: WORKER_SPEED * 2.6, hp: 28, craft: true, lands: true, seats: 6, parts: 5, accel: 1.2, brake: 1.8,
     desc: 'A clamshell troop lander, based at a Launch Pad. Pick up to 6 robots, then where to land: they board at its pad, it flies straight over the void, lands on any flat, free ground (a deck behind a raised drawbridge, a rock no bridge reaches, the enemy\'s land) and they walk out down its stern ramp. Then it flies home. Unarmed: Point-Defence brings it down.' },
   gunship: { name: 'Gunship', plural: 'Gunships', speed: WORKER_SPEED * 3.6, hp: 14, craft: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 2.2, brake: 2.8,
     desc: 'A Lancet dart with twin nose cannons, based at a Launch Pad. It hovers and shoots purple lasers at enemy robots, buildings and other spacecraft. Select it and give it orders like a warbot: tap an enemy to attack it, open space or ground to hold there, its pad to come home. Fragile and costly: a Point-Defence Turret shreds it. It flies home to refuel and mend when its tank or its hull runs low.' },
+  // Submarines (the ocean floor map alone: js/ocean-subs.js, SUB): spacecraft underneath, built at a Sub Pen and based there.
+  cargosub: { name: 'Cargo Sub', plural: 'Cargo Subs', speed: WORKER_SPEED * 1.6, hp: 18, craft: true, sub: true, supplies: true, carry: 10, parts: 4, accel: 0.9, brake: 1.3,
+    desc: 'A stubby work boat with a cargo hold, based at a Sub Pen. It keeps the places you switch to Supply by sub stocked, 10 goods a run, over trenches, Walls and rock, and it can set a Drop Outpost down on any open floor. It burns Fuel under way and fills up in its pen. With its engines off, guns lose it. Unarmed: Torpedo Turrets and Pikes sink it.' },
+  troopsub: { name: 'Troop Sub', plural: 'Troop Subs', speed: WORKER_SPEED * 1.3, hp: 28, craft: true, sub: true, lands: true, seats: 6, parts: 5, accel: 0.7, brake: 1.1,
+    desc: 'A broad, slow landing boat with a stern ramp, based at a Sub Pen. Pick up to 6 robots, then where to land: they board in its pen, it goes straight over the trenches, sets down on open floor (never in a sea cave or under a dome) and they walk out down its ramp. Then it heads home. Unarmed: Torpedo Turrets and Pikes sink it.' },
+  pike: { name: 'Pike', plural: 'Pikes', speed: WORKER_SPEED * 1.8, hp: 14, craft: true, sub: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 1.1, brake: 1.6,
+    desc: 'A narrow attack submarine with torpedo tubes in its nose, based at a Sub Pen. It carries six torpedoes: they crack domes, wreck buildings and sink other submarines, and barely scratch robots. Select it and give it orders like a warbot: an enemy to attack (it fires at nothing on the way), open floor to hold there and fire at what is in reach, its pen to come home. It heads home by itself to load, refuel and mend. Engines off, guns lose it. Two Torpedo Turrets that cover the same side stop three of them.' },
   // Capital ships (space expansion, phase 3: The Void Fleet; see CAPITAL): space craft, not aircraft, always at flying height,
   // with a shield on top of their hull. The Flagship is no one's to build: each colony on The Void Fleet starts with one.
   flagship: { name: 'Flagship', plural: 'Flagships', speed: WORKER_SPEED * 0.3, hp: 800, craft: true, capital: true, flagship: true, war: true, accel: 0.12, brake: 0.2,
@@ -308,7 +315,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Mortars, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -1139,7 +1146,7 @@ function airCrash(type) { return Object.prototype.hasOwnProperty.call(AIR_CRASH,
  * unless you take the land back.
  */
 const CIV_CLAIM = 2, BUILD_REACH = 10, CUT_CRUMBLE = 90;
-const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
+const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'torpturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
 const RUNWAY_LEN = 5, ROLL_ACCEL = 0.42, ROLL_BRAKE = 0.75, PLANE_TURN = 1.1, PLANE_CLIMB = 3;
 const AIR_EDGE = 1.5; // planes keep their turning spots this far inside the map's edge
 const SECLUDED_REACH = 16; // warbots at a cut-off post (a Drop Outpost) only go this far from it: for repairs, rally flags and attacks
@@ -1343,8 +1350,8 @@ const SHAPE_PRESETS = [
   // The Grey Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
   // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark. `hidden`:
   // still being built, so offered nowhere yet (shapeLive); newGame plays it when a test asks for it by its index.
-  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor. Two deep trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with sea caves and hot vents. Natural stone bridges cross each trench, and they can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true, hidden: true,
-    tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
+  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true, hidden: true,
+    tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden`)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
@@ -1646,6 +1653,9 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, fell: 60, radii: [4,
  * `out` of their strength (by style; come upon on its way it gives way at once under `dare`), `back` tiles (by style) to a line `safe` from their guns; `cool` s before it tries there again. `fit`: the health and
  * Ammo it wants on average before it goes on (waiting `rest` s for it at most); `there`: how many must be in them, or none nearer for `stuck` s, before the next step;
  * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
+ * drawn (a push along a path you drew, sim.js "The path you drew"): `most` points in the order, and a drag that gets less than `least` tiles away is a click; followed by points `step` tiles apart, each on open ground within `snap` tiles; one further on foot than
+ * `bend` (times the straight way, and tiles more) is passed over for one of the next `ahead`, `look` tiles searched for each; it is joined where near, a tile further along it counting `join`;
+ * `far` tiles is as long as it may be drawn (robots run low on a longer march), and 1.25 times that as long as it may come to on foot; past `tired` you are told it is a long march; a stride of it is blocked when it is further on foot than `shut`; `legs` of them, from the one they are on, are looked at on the march.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
   guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14, at: 4.5, stay: 1,
@@ -1655,6 +1665,7 @@ const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, {
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
   adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
     level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
+  drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, ahead: 5, bend: [1.3, 3], join: 0.5, far: 240, tired: 180, shut: [1.45, 2.5], legs: 4, in: 3.5 },
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
@@ -2677,7 +2688,7 @@ const BDEFS = {
   },
   thermal: {
     name: 'Thermal Plant', short: 'Thermal',
-    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, or a Steamwells vent. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
+    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent of The Grey Sound. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
     cost: { cement: 6, alloy: 3, chip: 1 }, t3: true, burner: { radius: THERMAL.radius, boost: 1 / 3, perFuel: 0, heat: true }, armor: 10, buildTime: 12,
   },
   // Terraforming, stage 4 (SLUICE, SAP): on the Terraform tab too, `t4`; the player's alone. A Sluice is two tiles (long).
@@ -2723,6 +2734,11 @@ const BDEFS = {
     name: 'Machine Shop', desc: 'Turns Chips and Titanium into Machine Parts: 6 from 1 Chip and 4 Titanium. Haulers take them to your mines and factories, up to 12 of them, which then run without a Worker. One lasts a building 5 minutes.',
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, adv: true, inp: { chip: 1, titanium: 4 }, make: { mparts: 6 }, out: { mparts: 12 },
     work: 120, hopper: 4, armor: 10, buildTime: 24, limit: 20,
+  },
+  // The Grey Sound's own (js/ocean.js, OCEAN.dome): `sea`, on the ocean floor alone (spaceOff); `glass`, it puts up a dome.
+  pdome: {
+    name: 'Pressure Dome', desc: 'An Airlock that raises a glass dome about 3 tiles out all round it. Factories under it work as they do on dry ground, and while the glass is whole no enemy robot gets in and no shot gets through, either way. Broken, it floods the factories under it until you raise it again. Paid straight from storage; it needs open floor, clear of other domes, bridges, cave mouths and hiding kelp.',
+    cost: { stone: 16 }, prepaid: true, sea: true, glass: true, armor: 14, buildTime: 25,
   },
   wall: {
     name: 'Wall', desc: 'A thick block of Cement that nothing gets past. Enemy warbots have to go round or shoot their way through, and a Wall takes far more punishment than any other building (a Missile knocks off 24: two break it). Your own bots can\'t cross it either: leave a Gate. Planned in Paths (Walls); paid straight from storage (as the goods come in), so no Hauler or road is needed.',
@@ -2885,18 +2901,28 @@ const BDEFS = {
     name: 'Point-Defence Turret', short: 'Point-Defence', desc: 'A twin rotary gun for space maps, in the Flak Gun\'s place. It hoses enemy spacecraft out to 7 tiles with tracer fire, Gunships first, and anything on the ground within 3 tiles. The main counter to Gunships: one shreds a Gunship in a few seconds. Fires Ammo (30 bursts each).',
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 18, buildTime: 10, war: true, pd: true, space: true,
   },
+  // The ocean floor map only (S.ocean; js/ocean-subs.js, SUB): the Sub Pen (2 by 2) builds and services submarines, and the
+  // Torpedo Turret answers them.
+  subpen: {
+    name: 'Sub Pen', short: 'Pen', desc: 'A 2 by 2 pen with two berths (the ocean floor only). Its yard builds Cargo Subs, Troop Subs and Pikes from Alloy and Chips (order them on its panel), and it is home to two of them. They sail straight over trenches, Walls and rock. In here they refuel (it keeps 8 Fuel: Tankers bring it), load torpedoes (an Ammo each: Haulers bring it) and mend. It is storage too, like a Depot: the goods a Cargo Sub takes out are loaded here. It stands in open water, never under a dome.',
+    cost: { cement: 8, alloy: 4, chip: 2 }, store: true, pad: true, foot: 2, armor: 16, buildTime: 14, yard: ['cargosub', 'troopsub', 'pike'], sea: true,
+  },
+  torpturret: {
+    name: 'Torpedo Turret', short: 'Torpedo', desc: 'A launcher that fires torpedoes at enemy submarines out to 7 tiles, Pikes first, and at a giant squid that has one of yours. It never fires at robots. Two that cover the same side stop three Pikes; one alone does not. It can\'t hear a submarine with its engines off unless it is right beside it. Each Ammo is three torpedoes. It stands in open water, never under a dome.',
+    cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 28, buildTime: 10, war: true, pd: true, torp: true, sea: true,
+  },
 };
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
-const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'platemill', 'machineshop', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
-  { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
-  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'platemill', 'machineshop', 'munitions', 'reactor', 'lab', 'generator'] },
+  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];

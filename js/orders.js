@@ -322,6 +322,9 @@ const ORDERS = {
   },
   demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' ? demolish(b) : null; },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
+  /** A dome's glass (The Grey Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
+  seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
+  seaMendAll(p, id) { const b = ownB(p, id); return b ? seaMendAll(p, b) : 'That building is gone.'; },
   /** Lay the shortest road from storage to building `id` (its panel's Lay road). */
   layRoad(p, id) {
     const b = ownB(p, id); if (!b) return { laid: 0, why: 'That building is gone.' };
@@ -336,7 +339,7 @@ const ORDERS = {
   yard(p, id, k, n) { const b = ownB(p, id); if (b && BDEFS[b.type].yard && BDEFS[b.type].yard.includes(k)) orderAtYard(b, k, n | 0); },
   /** The Bot Foundry's queue: d more of kind k (0 clears it). */
   foundryOrder(p, id, k, d) {
-    const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod) return;
+    const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod || (S.ocean && seaBotOff(k))) return;
     b.orders = b.orders || {};
     b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, 99);
     if (!hasOrders(b)) delete b.orders;
@@ -543,7 +546,7 @@ const ORDERS = {
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
     // (Naval maps: Destroyers in the selection take the order as warships do: navalCommand.)
     if (navalOk()) { const nv = navalCommand(p, ids, s); if (nv) { const rest = ids.filter((id) => !isWarship(getE(id))); if (!rest.length) return assigned(nv); ids = rest; } }
-    if (S.space || spaceMap()) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
+    if (S.space || spaceMap() || S.ocean) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
     // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
     // right-click. Anything a queue can't hold (an earthwork, a Ferry, a Troop Carrier...) is a plain right-click.
     const step = s.queue && !s.ew && !s.ferry && !s.carrier && !s.flag ? oqStep(p, s) : null;
@@ -651,11 +654,13 @@ const ORDERS = {
   fyard(p, uid, kind, d) { const u = ownU(p, uid, 'flagship'); if (!u || !CAPITAL.flagship.yard.includes(kind) || botBanned(p, kind)) return -1; const n = clamp(((u.yard && u.yard[kind]) || 0) + (d | 0), 0, 99); u.yard = u.yard || {}; u.yard[kind] = n; if (!n) delete u.yard[kind]; if (!Object.keys(u.yard).length) delete u.yard; return n; },
   /** Gunships `ids` join Flagship fid's wing (fid 0: they leave it for a Launch Pad). How many took it. */
   wing(p, ids, fid) { return wingJoin(p, ownIds(p, Array.isArray(ids) ? ids : []), fid | 0); },
-  gunships(p, ids, kind, tid, i, j) { if (!['attack', 'hunt', 'hold', 'home'].includes(kind)) return 0; const t = tid ? getE(tid) : null; if ((kind === 'attack' || kind === 'hunt') && (!t || t.dead || !foes(t.owner, p))) return 0; return orderGunships(p, ownIds(p, ids), kind, tid | 0, (+i || 0) + 0.5, (+j || 0) + 0.5); },
+  gunships(p, ids, kind, tid, i, j) { if (!['attack', 'hunt', 'hold', 'home'].includes(kind)) return 0; const t = tid ? getE(tid) : null; if ((kind === 'attack' || kind === 'hunt') && (!t || t.dead || !foes(t.owner, p) || (S.ocean && torpWhy(t)))) return 0; return orderGunships(p, ownIds(p, ids), kind, tid | 0, (+i || 0) + 0.5, (+j || 0) + 0.5); },
   /** Shuttle uid flies a Drop Outpost kit out and lands it at (i, j) (space maps). */
   outpost(p, uid, i, j) { const u = ownU(p, uid, 'craft'); return u ? orderShuttleOutpost(p, u, i | 0, j | 0) : 'That Shuttle is gone.'; },
   /** Craft uid back to its pad (a job not yet under way called off). */
   craftHome(p, uid) { const u = ownU(p, uid, 'craft'); return !!u && recallCraft(u); },
+  /** Submarines `ids` turn their engines off (`off`), or on again (The Grey Sound). How many did. */
+  subQuiet(p, ids, off) { return S.ocean ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
   /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
   navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
   sail(p, fid, i, j) { const f = ownU(p, fid, 'ferry'); return f ? orderSail(p, f, i, j) : 'That Ferry is gone.'; },
@@ -928,15 +933,16 @@ const ORDERS = {
    * the line drawn, then hold it: pts, 2 to 5 tiles), 'front'
    * (defend the front at that place on the border: pts: [the place]) or 'harass' (tb: any
    * building of the colony to raid, or pts: [the middle of the ground to raid], tb 0), st its style (0
-   * Careful, 1 Balanced, 2 Bold; -1 as it is). The group's id, or why not.
+   * Careful, 1 Balanced, 2 Bold; -1 as it is). path: the way drawn for a push, 1 to CMD.drawn.most tiles from the army to the target
+   * (left out: the commander picks its own). The group's id, or why not.
    */
-  cmdSet(p, gid, ids, goal, pts, tb, st) {
+  cmdSet(p, gid, ids, goal, pts, tb, st, path) {
     if (!human(p)) return 'Only a person\'s colony has commanders.';
     let g = gid ? agById(gid) : null;
     if (gid && (!g || g.owner !== p)) return 'That group is gone.';
     const us = agOrderable(p, ownIds(p, Array.isArray(ids) ? ids : [])), made = !g;
     if (!g) { if (!us.length) return 'There are no army robots to command.'; const id = agNew(p, us.map((u) => u.id)); if (typeof id !== 'number') return id; g = agById(id); }
-    const why = cmdSet(g, String(goal), pts, tb | 0, st | 0);
+    const why = cmdSet(g, String(goal), pts, tb | 0, st | 0, path);
     if (why) { if (made) agDisband(g); return why; }
     if (!made && us.length) agTake(g, us.filter((u) => u.grp !== g.id));
     cmdShowWay(g);
@@ -994,12 +1000,12 @@ function applyOrder(p, name, args, by) {
   if (S.players[p].out && name !== 'rivalDifficulty') return undefined;
   ORDER_BY = Number.isInteger(by) && by >= 0 ? by : -1;
   const on = DANGER.on;
-  DANGER.on = true; // (an order is the game moving: dangerMap in js/sim.js)
+  gameMoves(true); // (an order is the game moving: dangerMap in js/sim.js)
   try {
     return f(p, ...(Array.isArray(args) ? args : []));
   } catch (e) {
     // (a bad order is dropped, the same way on every device; the game goes on)
     if (typeof console !== 'undefined') console.warn(`Order ${name} failed:`, e && e.message);
     return undefined;
-  } finally { ORDER_BY = -1; DANGER.on = on; }
+  } finally { ORDER_BY = -1; gameMoves(on); }
 }

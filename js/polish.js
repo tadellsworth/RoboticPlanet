@@ -44,7 +44,7 @@ function reachHover() {
   const w = screenToWorld(R.mouse.x, R.mouse.y);
   let best = 0, bd = 0.2;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !unitReach(u)) continue;
+    if (u.dead || u.inside || !unitReach(u) || (S.ocean && seaUnseen(u))) continue;
     const d = dist2(u.x, u.y, w.x, w.y);
     if (d < bd) { bd = d; best = u.id; }
   }

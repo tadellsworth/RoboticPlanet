@@ -48,8 +48,6 @@ function insDur(sec) {
 }
 /** The good called `name` (as a status line has it), or null. */
 function insGood(name) { return GOODS.find((g) => GOOD[g].name === name) || null; }
-/** Is the danger map current (so asking it changes nothing the simulation would see: see dangerMap)? */
-function insGuns() { return typeof DANGER !== 'undefined' && DANGER.s === S && DANGER.epoch === Math.floor(S.tick / 15) && DANGER.maps.length === S.players.length; }
 /** Your buildings. */
 function insMine() { return S.buildings.filter((b) => !b.dead && b.owner === ME); }
 function insFoundry() { return S.buildings.find((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].bots) || null; }
@@ -116,13 +114,11 @@ function haulWhy(g, cons, have, who) {
     if (!sd.store && s.unlinked) return { text: `you have ${have} ${G}, but waiting at your ${sd.name}, which has no road to storage`, at: s.id };
     return { text: `you have ${have} ${G}, but in ${aOrAn(sd.name)} that no road joins to ${who}`, at: s.id };
   }
-  if (insGuns()) {
-    if (shunned(cons)) {
-      const gun = gunOver(ME, cons.x, cons.y);
-      return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are about ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id };
-    }
-    if (linked.every((s) => shunned(s))) return { text: `enemy guns or robots cover the storage holding your ${G}, so haulers keep clear`, at: linked[0].id };
+  if (shunned(cons)) {
+    const gun = gunOver(ME, cons.x, cons.y);
+    return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are about ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id };
   }
+  if (linked.every((s) => shunned(s))) return { text: `enemy guns or robots cover the storage holding your ${G}, so haulers keep clear`, at: linked[0].id };
   if (haulShy(cons)) return { text: `haulers turning back: Murmur near the road to ${who}. Send warbots to clear the road`, at: cons.id };
   if (linked.every(haulShy)) return { text: `haulers turning back: Murmur near the road to your ${BDEFS[linked[0].type].name} holding your ${G}. Send warbots to clear the road`, at: linked[0].id };
   const connected = carriers.filter((u) => linked.some((s) => !BOTS[u.type].roadOnly || haulRoadConnected(u, s, cons)));
@@ -135,7 +131,7 @@ function haulWhy(g, cons, have, who) {
 
 /** Deposits in gatherer b's reach: { all, own (on no rival's land), safe (and out of enemy guns' reach), ripe (and grown) }. */
 function insLeft(b) {
-  const def = BDEFS[b.type], r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type), guns = insGuns();
+  const def = BDEFS[b.type], r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type);
   const out = { all: 0, own: 0, safe: 0, ripe: 0 };
   for (let j = Math.max(0, b.y - r); j <= Math.min(mapRows() - 1, b.y + r); j++) {
     for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
@@ -144,7 +140,7 @@ function insLeft(b) {
       out.all++;
       if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue;
       out.own++;
-      if (guns && hotFor(b.owner, t)) continue;
+      if (hotFor(b.owner, t)) continue;
       out.safe++;
       if ((S.res[t] !== R_STALK && S.res[t] !== R_VEIN) || S.grow[t] >= 1) out.ripe++;
     }
@@ -166,10 +162,11 @@ function insLostRecently(types) {
 /** Why maker p (yours, built) isn't making anything: { text, at, build, ok, dry } or null (nothing wrong seen). */
 function makerWhy(p, depth, seen) {
   const def = BDEFS[p.type], name = `your ${def.name}`, st = p.status || '';
+  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
-  if (insGuns() && underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
-  if ((insGuns() && foesAt(p)) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
+  if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
+  if (foesAt(p) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
   if (p.depleted && advOn() && tiShut(p)) return { text: `the Titanium in reach of ${name} lies ${tiShut(p)}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
@@ -207,6 +204,7 @@ function siteWhy(site, depth, seen) {
   if (site.unlinked || /^No road/.test(st)) return { text: `${name} has no road to storage yet`, at: site.id, road: true };
   if (/^Waiting for a builder/.test(st)) { const w = workerWhy(); return { text: `${name} is waiting for a builder, and ${w.text}`, at: w.ok ? site.id : w.at || site.id, ok: w.ok }; }
   if (/^Under construction/.test(st)) return { text: `${name} is going up`, at: site.id, ok: true };
+  if (S.ocean && seaHold(site)) return { text: BDEFS[site.type].glass ? `${name} can't go up while an enemy stands where its glass goes` : `${name} is waiting for a whole dome over it`, at: site.id };
   const c = siteCost(site);
   for (const g in c) {
     if ((site.stock[g] || 0) + (site.inc[g] || 0) >= c[g] || goodTotal(ME, g) >= 1 || seen.has(g) || depth >= 3) continue;
@@ -268,7 +266,7 @@ function outWhy(b) {
     const capped = stores.find((s) => !storeTakes(s, g));
     if (stores.length && stores.every((s) => !storeTakes(s, g)) && capped) return { text: `Every storage this road reaches that takes ${GOOD[g].name} is at its cap (Hold at most): raise a cap, or build another Depot.`, at: capped.id };
   }
-  if (insGuns() && shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id }; }
+  if (shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id }; }
   if (haulShy(b)) return { text: 'Haulers turning back: Murmur near the road. Send warbots to clear the road; each turn-back in a row makes the next Hauler wait longer.', at: b.id };
   let n = 0, idle = 0;
   for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].haul && !BOTS[u.type].tanker && !BOTS[u.type].sea && !BOTS[u.type].rail) { n++; if (!u.carry && (!u.task || u.task.type === 'home')) idle++; }
@@ -562,7 +560,7 @@ function reportTip(won, moments) {
     cement: 'a second Quarry and Cement Works: nearly everything is built from Cement',
     fuel: 'Fuel to spare: Bio Farms on fertile soil, or an Oil Pump and a Refinery, so Fuel Stations never run dry',
   };
-  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
+  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${S.ocean ? seaDesc(SHORT_TIP[worst]) : SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
   if ((st.lostAboard || 0) >= 15) tips.push([30 + st.lostAboard / 2, `guarding your supply roads: raiders destroyed robots carrying ${st.lostAboard} goods. An Outpost or a turret where they cross, or Walls with a Gate.`]);
   if (war && hadDef && (st.lostBld || 0) >= 8) tips.push([20 + st.lostBld, `more defences where the attacks came from: you lost ${st.lostBld} buildings in all. A Keep toughens the Walls and guns round it.`]);
   if (won) tips.push([5, S.mission ? 'the next mission, or this one at a harder level.' : diffAtLeast('warlord') ? 'another map type or doctrine: every one plays differently.' : 'a harder rival: you won this one.']);

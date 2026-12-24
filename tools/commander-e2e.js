@@ -31,7 +31,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (let p = 1; p < 3; p++) { S.players[p].aiT = 1e9; S.players[p].ai = true; }
     const B = getE(S.players[0].lander), base = { x: B.x + 0.5, y: B.y + 0.5 }, z = S.zone[tIdx(B.x + 1, B.y)];
     const near = (x, y) => { for (let r = 0; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = Math.floor(x) + di, j = Math.floor(y) + dj; if (Math.max(Math.abs(di), Math.abs(dj)) === r && inMap(i, j) && i > 3 && j > 3 && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) return [i, j]; } return null; };
-    const put = (types, x, y, owner = 0) => types.map((t, k) => { const s = near(x + (k % 4) - 1.5, y + ((k / 4) | 0) - 1), u = addBot(owner, t, s[0] + 0.5, s[1] + 0.5); return u; });
+    const put = (types, x, y, owner = 0) => types.map((t, k) => { const s = near(x + (k % 4) - 1.5, y + ((k / 4) | 0) - 1), u = addBot(owner, t, s[0], s[1]); return u; });
     const rv = [1, 2].map((p) => frontBase(p)), at = (r, t) => ({ x: base.x + (r.x - base.x) * t, y: base.y + (r.y - base.y) * t });
     const A = at(rv[0], 0.42), H = at(rv[1], 0.45), T = at(rv[0], 0.75);
     const mix = ['bulwark', 'bulwark', 'railgunner', 'railgunner', 'arccaster', 'skirmisher', 'skirmisher', 'warbot', 'warbot', 'warbot', 'warbot', 'warbot', 'warbot', 'warbot'];
@@ -99,7 +99,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.keyboard.press('Tab');
   await page.evaluate(() => { UI.paused = true; }); // (stepped by hand from here)
   // Raiders at the line, and the camera there.
-  await page.evaluate(() => { const { H, rv1 } = E2E, a = Math.atan2(rv1.y - H.y, rv1.x - H.x); let k = 0; for (let q = 0; k < 7 && q < 80; q++) { const s = agSpot(Math.floor(H.x + Math.cos(a) * 15 + (q % 4)), Math.floor(H.y + Math.sin(a) * 15 + (q >> 2))); if (!s) continue; const u = addBot(2, 'warbot', s[0] + 0.5, s[1] + 0.5); u.task = { type: 'attack', target: S.players[0].lander }; k++; } });
+  await page.evaluate(() => { const { H, rv1 } = E2E, a = Math.atan2(rv1.y - H.y, rv1.x - H.x); let k = 0; for (let q = 0; k < 7 && q < 80; q++) { const s = agSpot(Math.floor(H.x + Math.cos(a) * 15 + (q % 4)), Math.floor(H.y + Math.sin(a) * 15 + (q >> 2))); if (!s) continue; const u = addBot(2, 'warbot', s[0], s[1]); u.task = { type: 'attack', target: S.players[0].lander }; k++; } });
   await run(60, "agList(ME).some((g) => cmdOn(g) && g.ord.goal === 'line' && g.ord.say === 'meet' && S.time - (g.hitT || -99) < 2)");
   await page.evaluate(() => { const g = agList(ME).find((q) => q.ord.goal === 'line'), r = rallyById(g.flag); R.cam.z = 44; centerOn(r.x, r.y); FR.t = -1e9; refreshAgCards(); });
   await page.waitForTimeout(500);
@@ -127,7 +127,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     S.bots = S.bots.filter((u) => { const out = u.owner === 1 && isArmy(u); if (out) { u.dead = true; const b = u.inside ? getE(u.inside) : null; if (b && b.garrison) b.garrison = b.garrison.filter((id) => id !== u.id); } return !out; }); // (what is left of its army: this is about the raid)
     for (let k = 0; k < 400 && M.length < 3; k++) { const a = k * 2.4, d = 9 + k * 0.05, s = agSpot(Math.floor(m.x + Math.cos(a) * d), Math.floor(m.y + Math.sin(a) * d)); if (!s || S.zone[tIdx(s[0], s[1])] !== z || M.some((b) => Math.hypot(b.x - s[0], b.y - s[1]) < 5) || cmdGunsAt(0, s[0], s[1], 3).length) continue; M.push(addBuilding(1, 'mine', s[0], s[1], true)); }
     for (let k = 0; k < 6; k++) { const s = agSpot(Math.floor(m.x) + k - 3, Math.floor(m.y) + 2); if (s) agAddTo(g, s); }
-    function agAddTo(q, s) { const u = addBot(0, k6(), s[0] + 0.5, s[1] + 0.5); ORDERS.agAdd(0, q.id, [u.id]); }
+    function agAddTo(q, s) { const u = addBot(0, k6(), s[0], s[1]); ORDERS.agAdd(0, q.id, [u.id]); }
     function k6() { return 'skirmisher'; }
     computeZones(); computeTerritory(); E2E.M = M.map((b) => b.id); E2E.C = C.id;
   });
@@ -151,8 +151,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // A request: a Push it is too weak for, robots in the Reserve; Send and Ignore on the message, the card and the panel.
   await page.evaluate(() => {
     const L = getE(S.players[0].lander); let n = 0;
-    for (let k = 0; k < 80 && n < 9; k++) { const s = agSpot(L.x + 4 + (k % 5), L.y + 4 + ((k / 5) | 0)); if (!s || S.bots.some((u) => Math.hypot(u.x - s[0] - 0.5, u.y - s[1] - 0.5) < 0.5)) continue; addBot(0, 'warbot', s[0] + 0.5, s[1] + 0.5); n++; }
-    const C = getE(E2E.C); for (let k = 0; k < 40; k++) { const s = agSpot(C.x + 3 + (k % 7), C.y + 3 + ((k / 7) | 0)); if (s) { const u = addBot(1, 'warbot', s[0] + 0.5, s[1] + 0.5); u.task = { type: 'stand', i: s[0], j: s[1], target: 0 }; } }
+    for (let k = 0; k < 80 && n < 9; k++) { const s = agSpot(L.x + 4 + (k % 5), L.y + 4 + ((k / 5) | 0)); if (!s || S.bots.some((u) => Math.hypot(u.x - s[0] - 0.5, u.y - s[1] - 0.5) < 0.5)) continue; addBot(0, 'warbot', s[0], s[1]); n++; }
+    const C = getE(E2E.C); for (let k = 0; k < 40; k++) { const s = agSpot(C.x + 3 + (k % 7), C.y + 3 + ((k / 7) | 0)); if (s) { const u = addBot(1, 'warbot', s[0], s[1]); u.task = { type: 'stand', i: s[0], j: s[1], target: 0 }; } }
     S.agroups.filter((g) => g.owner === 1).forEach((g) => { ORDERS.agDisband && ORDERS.agDisband(1, g.id); });
     ORDERS.cmdSet(0, agByN(1).id, [], 'push', [[C.x, C.y]], C.id, 1);
   });

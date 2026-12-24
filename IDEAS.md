@@ -345,6 +345,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   Workers. That helps a person a little, late in a game.
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
+- **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
 - **On for everyone?** On by default, off by default, or on only in Versus: his call once he has played it. With it off, nothing changes for anybody.
@@ -947,7 +948,62 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   against 5.)
 - **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
-  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
+
+## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
+
+Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
+over 97 fights, raids 34, while storms killed 27 more than they lost. When the first robot of a march was at its target, a third of the
+march was there and its middle robot 25 tiles behind; and in the 70 seconds from 25 tiles out to contact the enemy went from
+13 warbots' worth to 20 (`aiTakeNeed`) while the march stayed 14. So, for Warlord and up:
+
+- *Together:* a robot near the target waits up to 150 s for those from far off (`paceSquad`, timed by the slowest but 15%), the
+  head stands while the bulk is more than 5 tiles behind, nobody takes a Troop Carrier, and the march's clock counts from arrival.
+- *A second look:* once, 25 tiles out, it counts again what the target takes; under 0.9 of that it goes for a fort within 30
+  tiles it can take, or home. (Storms have had one since Dec 23.)
+
+| | games | before | with it |
+|---|---|---|---|
+| the first 24 maps | 24 | 15 | 19.5 |
+| the 24 newer ones | 24 | 19 | 20.5 |
+| all | 48 | 33 won, 13 lost, 2 drawn: **34** | 39, 7, 2: **40** |
+| robots lost, killed a game | | 52.5, 43.4 | 46.4, 47.9 |
+
+- 16 games ended another way, 11 for it and 5 against. Killed less lost: +10.5 a game, +/- 3.9. Points a game: +0.13, +/- 0.08, so
+  the wins alone could still be luck; the losses hardly. The 27 games both won took as long (mean minute 25.9, from 26.5).
+- **The first count was wrong.** It read 40 v 38, not shipped: the "before" games were from older versions of main, not from the one the
+  change was built on, and their games part from it by minute 10. Play the unchanged tree itself, every time main moves under the
+  bench: a set of games is only the "before" of the very commit it was played on.
+- *Together alone* is not enough: on 14 saves it took more forts (14 from 9) and lost as many robots as before (28.0, 26.8). With
+  the look it lost 21.4 there.
+- *Remembering a march that turned home* (the next one goes bigger for 5 minutes): no better, -4.1 +/- 3.3 a game on 14 saves.
+- Three bug checks found 18 faults in it, none of them in the numbers of a few games: a waiting robot stood under a Railgunner
+  without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
+  turned home. Anything that makes robots wait needs those cases tested first.
+
+## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
+
+With twice the enemy's army and no way to it on foot, a Warlord sent bigger loads at a beach near the Command Base, founded a
+new Port when it had none (12 Cement and 4 Alloy kept for the founding Ferry), and landed again until the base fell. Each
+version against the shipped rival, on the first of the same 36 sea maps:
+
+| version | games | shipped | new |
+|---|---|---|---|
+| the first | 20 | 8 won, 5 lost, 7 drawn: 11.5 | 11, 5, 4: 13 |
+| a bug check's 22 finds fixed | 6 | 1, 0, 5: 3.5 | 1, 0, 5: 3.5 |
+| Destroyers go before the Ferries, the beach out of a Coastal Battery's reach | 5 | 1, 0, 4: 3 | 2, 0, 3: 3.5 |
+| the founding Ferry's parts stay in the Port, and the Bot Foundry's rest for them ends | 8 | 1, 0, 7: 4.5 | 2, 2, 4: 4 |
+| more bugs fixed, ships kept wide of Coastal Batteries | 8 | 1, 0, 7: 4.5 | 2, 3, 3: 3.5 |
+
+(In the first three the bench's turtler had the change too.) 47 games in all: 27 against 27.5, level. It wins a few of the draws and loses others: what goes over the water is missing at home.
+- *The whole army in one wave of Ferries*: 8 saved positions it was far ahead in, played to the end: 8 draws.
+- **Why the landings fail** (two games logged, so examples and not a count). The first load takes a fort and waits minutes for the next. One
+  Destroyer sank three Ferries. The band gathered 14 tiles from the base in reach of its Mortar Pits (`aiBeach` takes "the
+  beach least under the guns" when there is none without), and the next load landed on the same spot. The one that did reach
+  the Command Base came with 20 at minute 45 and was down to 11 in seconds.
+- **For the next try:** something that hurts the base from the sea first (Destroyers in numbers, Missiles), then one landing.
+- *Standing still under Mortar Pit fire* looked like a big part of what it loses. On land it isn't: of 238 robots lost in 6
+  games, 16 had stood still and one of those died to a shell.
 
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 

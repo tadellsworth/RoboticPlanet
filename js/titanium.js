@@ -402,8 +402,7 @@ function tiStep(dt) {
   if (S.tick !== Math.round(ADV.at / SIM_STEP) || S.mission) return;
   for (const P of S.players) {
     if (P.ai || P.out || isWild(P.id)) continue;
-    const L = getE(P.lander);
-    postMsg(P.id, `The ${BDEFS.platemill.name} and the ${BDEFS.machineshop.name} can be built now (Build, Make): Plate for your warbots, Machine Parts for your mines and factories. Both take Titanium.`, L ? L.x : 0, L ? L.y : 0, 'info');
+    postMsg(P.id, `The ${BDEFS.platemill.name} and the ${BDEFS.machineshop.name} can be built now (Build, Make): Plate for your warbots, Machine Parts for your mines and factories. Both take Titanium.`, undefined, undefined, 'info');
   }
 }
 

@@ -4378,6 +4378,43 @@ branching root-vein across each tile (`#a066ee`) lit by a pulse running out from
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
 
+### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026; the map is still hidden)
+
+The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
+submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `squid-swim00`…`23` | up to 512 px, alpha | One stroke of its swimming, a loop. |
+| `squid-strike00`…`15` | same | Out of that loop's first picture: the arms flung open, then shut round a submarine lying across them. Played backwards when it lets go. |
+| `squid-hold00`…`15` | same | The squeezing, a loop, out of the strike's end. |
+| `over-strike…`, `over-hold…` | same | Only the arms that lie over the submarine's hull, drawn on top of it. |
+| `pike@0`, `pike@1` | 1.5 tiles across at 512 px | The hull with its lights on, the screw's blades left out. |
+| `pike-screw0`…`3@<team>` | | The seven blades, each picture a quarter of the way to the next blade. |
+| `pike-still@<team>` | | Engines and lamps off, only a faint team strip. |
+| `pike-shade`, `torpedo@<team>` | | Its soft shadow; a torpedo. |
+
+Two neighboring pictures of the squid are blended, so it moves smoothly at any speed. The places in `sea-art.js` are in the
+squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
+`renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
+
+### The Grey Sound: the Pressure Dome (installed, Dec 24 2026; the map is still hidden)
+
+The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
+Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `dome-whole@0` and `@1`, `dome-crack@…`, `dome-flood@…` | 1004×1004, alpha | The ring of buttresses in the team's color (its lamps amber and red once cracked, mostly out once flooded), the tiled floor inside, and the light it throws on the sea bed. Drawn on the ground; the roads across it are laid back over it (`seaFloor`). |
+| `glass-whole`, `glass-crack`, `glass-worse`, `glass-flood` | 707×835, alpha | The glass and its steel lattice: whole, a first star of cracks at half strength, many below a quarter, and bent struts with the panes gone. Drawn over what stands inside; thinner while your cursor is over it (`seaThin`). |
+| `gate-<e, s, w, n>@0` and `@1`, `gateoff-…` | about 180×200, alpha | The four locks, lit and dark. Each is left out where something is built in its place (`seaGateFree`). |
+| `sea-art.js` | | `window.SEA_ART`: each picture's place, in the model's units from the middle of the floor (the glass stands on 32.2). |
+
+What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a flooded factory is drawn dark and blue
+(`TOD_TIMES.drowned`), both in `seaLight`. The breaking (falling shards, then a wall of foam closing in) is drawn in code
+(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`); in the one-file build `dist/sea-art.js`. To make them again:
+`renderer/tools/render_pdome.sh` (about three minutes). Still wanted: the Airlock at a built dome's middle.
+
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 
 The first version draws the whole planet (js/worldmap.js, js/worldview.js) with the ten biomes' own art as it is: ground, crags, water, plants,

@@ -8,7 +8,7 @@
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
 // Scenarios: Standard; Standard at Sovereign (its income banked: P.boonAcc); Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
-// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); The Redoubt; High Relay (the peak's Uplink feeding); a setup with buildings
+// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); The Redoubt; High Relay (the peak's Uplink feeding); The Grey Sound (a flooded factory, submarines, warbots hidden in the kelp); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
 // (loadSaveText), the save slots, the autosave and Continue, and the multiplayer snapshot all go through serializeGame
@@ -21,7 +21,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const modules = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
 const script = new vm.Script(source, { filename: 'terrafall.js' });
 const mk = () => {
@@ -101,6 +101,15 @@ const SCENARIOS = [
     has: 'return S.scen && S.scen.dig && S.scen.dig.some((d) => d.w > 0 && d.w < SCEN_DIG.sec) ? "" : "no digging";' },
   { name: 'Co-op scenario: Two fronts (two rivals, the reserve)', start: `newGame({ scen: { id: 'fronts' }, humans: [0, 1], difficulty: 'normal' }); scenCallReserve(0, 'warbot');`, at: [2.29, 4.61], fork: 2.29, on: 1.5,
     has: 'return S.scen && S.players.length === 4 && S.scen.res.warbot >= 1 && S.scen.resT ? "" : "no reserve";' },
+  // (Its first minutes are quiet: colony 0 is given a Sub Pen, three submarines, a factory under glass that is then broken, and warbots in the
+  // dark kelp. Saves with the squid up are in ocean-test.js.)
+  { name: 'The Grey Sound (flooded, subs, hidden)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.ocean), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+      const L = getE(S.players[0].lander), near = (type, x, y) => { let b = -1, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const i = t % S.W, j = (t / S.W) | 0, d = dist2(i, j, x, y); if (d < bd && canPlace(0, type, i, j, true).ok) { bd = d; b = t; } } return addBuilding(0, type, b % S.W, (b / S.W) | 0, true); };
+      L.stock.fuel = 40; L.stock.ammo = 40; near('kiln', L.x, L.y); const pen = near('subpen', L.x, L.y + (L.y < S.H / 2 ? 7 : -7));
+      for (const k of ['pike', 'pike', 'troopsub']) { const u = addBot(0, k, pen.x + 1, pen.y + 1); u.bat = 100; }
+      const h = S.ocean.hide[0]; for (let k = 0; k < 3; k++) { const i = h[k] % S.W, j = (h[k] / S.W) | 0, u = addBot(0, 'warbot', i, j); u.bat = 100; u.task = { type: 'stand', i, j }; }
+      seaHurt(L, 500, 1);`,
+    at: [0.21, 1.93], fork: 0.21, on: 2, has: 'return S.tick > 999 ? "" : !S.buildings.some((b) => b.sunk) ? "nothing flooded" : !S.bots.some((u) => !u.dead && BOTS[u.type].sub) ? "no submarine" : S.bots.filter(seaHid).length < 3 ? "nobody hidden" : "";' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
       const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
       preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,

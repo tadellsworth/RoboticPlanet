@@ -2661,7 +2661,7 @@ const MISSIONS = [
       'Click a card to select its army, again to go there. <kbd>F</kbd> steps through them; <kbd>F</kbd> then <kbd>1</kbd>–<kbd>6</kbd> goes straight to one.',
       'A <b>commander</b> runs an army for you: <b>Assign a commander</b> on its card, pick a goal, then click on the map.',
       '<b>Defend a front</b> holds your border; <b>Push to a line</b> moves the army up to a line you draw. <b>Goal</b> on the card changes it.',
-      '<b>Push at a target</b> takes one building or spot; <b>Harass</b> raids a colony in small packs.',
+      '<b>Push at a target</b> takes one building or spot: click it, or hold and drag from the army to draw the way. <b>Harass</b> raids a colony in small packs.',
       'Short of robots, a commander asks: <b>Send</b> or <b>Ignore</b>, on its message and under its card.',
       'Orders without a commander are in the army\'s panel: right-click or hold its card.',
       'Orders: <b>Hold</b>, <b>Defend area</b>, <b>Patrol</b>, <b>Attack</b>, <b>Follow</b>, <b>Raid</b>. Your own order pauses it: <b>Resume</b> on its card.',
@@ -3480,6 +3480,8 @@ function missionDef(M) { return (M && (MISSIONS.find((m) => m.id === M.id) || MI
 /**
  * Every goal of the running mission, where it stands. A goal once met stays met (M.got), so one that can come
  * undone (a flag recalled, a building lost) still counts, unless the goal says `hold` (it must hold at the end).
+ * (The Goal card's asking notes one too, between the once-a-second checks: a mission is one device's game and is never
+ * recorded, so nothing can part from it. A co-op scenario's goals are only noted by the game: scenGoals.)
  */
 function missionStates(M) {
   const def = missionDef(M);

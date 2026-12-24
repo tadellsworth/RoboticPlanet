@@ -160,8 +160,8 @@ function hubEnd(p, t, first) {
 /** How far from station tile st to tile t, for weighing one tunnel against another: track on the surface weighs more (HUB.open). */
 function hubFar(st, t) { return st < 0 ? 6 : (Math.abs((st % S.W) - (t % S.W)) + Math.abs(((st / S.W) | 0) - ((t / S.W) | 0))) * (ugRow((t / S.W) | 0) ? 1 : HUB.open); }
 /**
- * The enemy guns p's robots keep clear of: [[id, owner, type, x, y, reach], ...], as the game last wrote them down (S.dng). Never dangerMap here:
- * that works the map out afresh when it is out of date, and a plan is also asked for by a screen, on one device only.
+ * The enemy guns p's robots keep clear of: [[id, owner, type, x, y, reach], ...], as the game last wrote them down (S.dng): the
+ * same for the game as for a screen that asks for a plan (dangerMap in js/sim.js).
  */
 function hubGuns(p) { return ((S.dng && S.dng.g) || []).filter((g) => foes(p, g[1])); }
 /** Tiles by end E where a new tunnel of p's could come out: open ground clear of its station, near it on the surface, anywhere in a cave. */

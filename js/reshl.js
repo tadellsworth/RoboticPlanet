@@ -331,13 +331,15 @@ function rhlPicker() {
   const rows = RHL_KINDS.filter((d) => tot[d.k].n > 0 || d.k === RHL.on).map((d) => {
     const v = tot[d.k], on = d.k === RHL.on;
     return `<button type="button" data-k="${d.k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i class="rhl-sw" style="background:${d.col}"></i>` +
-      `<span class="rhl-n">${d.name}${d.sub ? ` <small>${d.sub}</small>` : ''}</span><b>${d.fert ? `${v.n} tiles` : rhlNum(v.amt)}</b></button>`;
+      `<span class="rhl-n">${d.name}${d.sub ? ` <small>${S.ocean ? seaDesc(d.sub) : d.sub}</small>` : ''}</span><b>${d.fert ? `${v.n} tiles` : rhlNum(v.amt)}</b></button>`;
   }).join('') || '<p class="rhl-none">No deposits left on this map.</p>';
   const html = `<div class="rhl-head"><b>Highlight a resource</b><button type="button" class="rhl-x" data-act="close" aria-label="Close" title="Close (Esc)">×</button></div>` +
     `<div class="rhl-rows">${rows}</div>` +
     `<div class="rhl-foot">${RHL.on ? '<button type="button" class="btn small" data-act="off">Off</button> ' : ''}<kbd>Shift</kbd>+<kbd>X</kbd> next · <kbd>Esc</kbd> off · <span style="color:${RHL_FOE}">red</span>: a rival's land</div>`;
   liveHtml(el, html);
-  RHL.pickRect = el.getBoundingClientRect(); // (for the arrows: a field behind it gets one)
+  // For the arrows (a field behind it gets one): what it covers, and the army cards under it, which stand out a little to its left.
+  const q = el.getBoundingClientRect(), ag = document.getElementById('agcards'), a = ag && ag.getBoundingClientRect();
+  RHL.pickRect = { left: a && a.width && a.top < q.bottom && a.bottom > q.top ? Math.min(q.left, a.left) : q.left, top: q.top, right: q.right, bottom: q.bottom };
 }
 
 /** The minimap's hover tag (a mouse over a field: what it holds) and a click near a field centring on it. */

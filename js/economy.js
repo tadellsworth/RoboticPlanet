@@ -62,6 +62,7 @@ function ecUserTypes(g) { return Object.keys(BDEFS).filter((t) => ecUse(t, g)); 
  */
 function ecState(b) {
   const def = BDEFS[b.type], st = b.status || '';
+  if (b.sunk) return { k: 'off', s: 'Flooded' };
   if (b.paused) return { k: 'off', s: 'Paused' };
   if (b.cut) return { k: 'off', s: 'Cut off on a rival\'s ground' };
   if (b.unlinked && needsRoad(b)) return { k: 'road', s: 'No road to storage' };

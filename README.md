@@ -2600,7 +2600,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
     marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
     `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
-    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least; not a Warlord's or Sovereign's, whose robots arrive together on foot) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
   - *Workers* (Dec 7 2026, the owner's ask): `workerRide`, for a Worker setting off on a `RIDE_JOBS` job (a site, a
     building to staff or mend, back out to its far Depot) `TROOP.min` or more off, tries the train first
@@ -2633,7 +2633,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *The rival* (`aiRides`, `aiCarriers` in ai.js; Commander and Warlord; Settler to Colonist never): with its foe's
     Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
     and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each
-    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
+    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`; a Warlord's or Sovereign's walk, to arrive together).
 - **Train cars (Dec 4 2026; the owner's design of Dec 1; sim.js "Train cars"; `TRAIN_CARS` in `js/defs.js`;
   `tools/train-cars-test.js`):** a Freight Train takes a **Troop Car** and a **Tank Car**, one of each, fitted like armor:
   ordered on its panel (order `trainCar`, `orderTrainCar`: **Fit a Troop Car** `#sh-ttroop`, **P**, 6 Alloy 4 Chips; **Fit
@@ -2718,7 +2718,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     army robots sent to a garrison (`rideHome`: a group recalled, **Recall all**, **C** on selected warbots
     (`recallBots`), a rally flag called back, a right-click on a garrison or the Command Base (`orderStation`)), army
     robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
-    it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    it; not a Follow), a rival's marches (`sendToRally`; not a Warlord's or Sovereign's), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
     job still goes to the nearest Worker by walk), an **Agribot, Paver or Grader** setting off far for its job (`crewRide`,
     `CREW_RIDE`, the owner's ask of Dec 10 2026: a `staff` task going to or back to its building, a Paver's lay trip
@@ -4118,8 +4118,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Chips used to move its buttons up to 120 px several times a minute. **The colony's shortage**
   (`insightColony`, once a second): the good gone longest without while something waits for it (`P.dry`, below), the
   Foundry's first; its counter in the top bar is ringed red (`.res-chip.starved`) and the Economy panel's
-  Bottlenecks lead with it. Display only: it never asks the danger map unless it is current (`insGuns`), so it
-  can't change when the simulation works it out.
+  Bottlenecks lead with it. Display only, the danger map too: it gets the
+  map the game last worked out (`dangerMap`), so a gun over the building is named for as long as it is there.
 - **The end announced (`overFlare(word, kick, tone, done)`, `js/ui.js`; `#o-flare` in `#screen-over`; the `.o-flare`
   rules at the end of `style.css`):** every end screen (`showGameOver`, `showMissionOver`, `showHordeOver`, `watchOver`)
   shows itself through it: the word (`#o-title`, VICTORY / DEFEAT / CONTACT, COMPLETE / FAILED, HELD / OVERRUN, GAME
@@ -4643,7 +4643,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
-    `adv`; the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
+    `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc ends the picking, the right button drops the drawing alone, and so does letting go over a panel or outside the window; at the window's edge `keyPan` moves the map on under it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
     the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
   - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
@@ -4771,7 +4771,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
-  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `front` with the place on the border, `line` and `adv` with 2
+  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building and, as the last argument, the path drawn for it, `front` with the place on the border, `line` and `adv` with 2
   to 5 points, `harass` with a building of the colony or a spot, `terr` with a tile in each territory; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
   `cmdSend` and `cmdIgnore` (a request, by its id), `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
   computer rivals don't use them, and a game without one hashes as before.
@@ -4840,6 +4840,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     only reading, so `wmPlan` (`js/warmap.js`) runs it for the target under the mouse, `WARMAP.plan` ms a frame at most, and `cmdShowWay` for the
     order itself as it is given. While the army gathers, `cmdPush` looks again every `CMD.relook` s (`cmdMean`, `ord.wyT`), keeping to the side it meant
     unless another is better by `CMD.stay`. No way: no arrow, and the words say so.
+  - **A path drawn for a push** (`ord.dr`: up to `CMD.drawn.most` tiles, only there when one was drawn, so other games and saves hash as before;
+    `cmdDrawnOk` checks it, in the order and in a save; drawn longer than `CMD.drawn.far` tiles (`cmdDrawnLen`) the order is refused, as robots run out of charge). `cmdWaySteps` then doesn't choose: `cmdDrawnSteps` fits the path to the ground (each stretch
+    searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster (on the march: between
+    the marker behind the army and the next one still on it, never where the path comes by again later) and
+    gives the way in strides (`cmdStrides`); its end must reach the target on foot. Where they form up, and from where a gun by the target is taken first
+    (`cmdDrawnStage`), is always on the last stretch, so the path is walked first;
+    they go in from its side too (`cmdDrawnIn`, `cmdPathIn`), leave a gun a long way round from it, over a lake say, alone (`cmdOffPath`), and on it don't walk round the enemy's guns (`cmdOnDrawn`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
+    they pick their own way. On the march `cmdPathShut` looks at `CMD.drawn.legs` strides, from marker to marker as they were planned (`ord.way[0]` is where they set off): never from the middle of the
+    robots, which can lie on top of a cliff they walk round. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone round (and whether they come back onto it), broken
+    through (a wall with no way round it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
   - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
     (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
@@ -5774,6 +5785,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     their own (`aiFlagKept`), nor in an Uplinks game. *The weak side* (`AI_SIDE`, `aiSides`): it forms up on the side with
     the least fire on the lane in. *Sent after it* (`AI_FOLLOW`): those charged, built or mended since. *The last look*
     (`AI_LOOK`): it goes in only with 0.8 of what the base takes by then.
+  - *Marches that arrive together* (`rally.col`, `MARCH_COL` in `js/sim.js`, `AI_COL`, `aiColumn` in `js/ai.js`): a march's robots
+    set off timed so that its bulk is there at once (`paceSquad`: the near ones wait up to 150 s), all on foot (no Troop Car or
+    Troop Carrier), and its clock counts from when it should be there (`rally.eta`). Within 45 tiles of its flag its head stands
+    while the bulk is more than 5 tiles behind, 40 s in all, not in a fight or under a gun. One hit while it waits shoots back
+    and waits on; under 60% health, or in a gun's reach, it leaves its wait. *Counted again on the way* (`aiMarchLook`): once, 25 tiles
+    out with six in ten there, it counts what the target takes by now; under 0.9 of that it goes for a fort within 30 tiles that it can
+    take (`aiStormTurn`), or home. Not one sent to stop a win. (A storm has its last look instead.)
   - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
     gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
   - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,
@@ -6292,12 +6310,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
 - **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; the owner has not played it yet, so it is
-  not in the update log). A rare metal, Titanium, in a few rich spots on every map type; two factories on the Make tab turn it into
+  not in the update log). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
   Multiplayer (the host's, sent like the Great Uplink's); never in Horde, co-op, Contingency or the Daily and Weekly Planets, and
-  greyed for the Global War with the reason (`advWhyNot`).
+  greyed for the Global War and The Grey Sound with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
+  has the switches of the surface off).
   - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
     `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type. `tools/plate-test.js`
@@ -8228,6 +8247,14 @@ js/daynight.js            day and night: the clock, re-lit art sets, grading, he
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
 js/ocean.js               The Grey Sound, the ocean floor map (being built, hidden from the menu: IDEAS.md, War on the ocean floor; part of the simulation)
+js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
+js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rules (part of the simulation)
+js/ocean-subs-ui.js       ...and how they look, their panels and orders
+js/ocean-squid.js         ...its currents and giant squid: the rules (part of the simulation)
+js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
+js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
+js/ocean-hide-ui.js       ...and how it looks
+js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/titanium.js            Titanium, off unless a game turns it on: where it lies and what keeps it there (part of the simulation)
@@ -8735,6 +8762,26 @@ them.
   marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
+- **A screen only reads**: each device draws when it can and asks the game's own functions as it does (is this Worker
+  free, does a gun reach here, what does a Roadworks need), so a question may never settle anything. A function that
+  keeps its answer, or tidies up as it goes, does so only while the game itself moves (`DANGER.on`: in `simStep`,
+  `applyOrder` and `newGame`; the rule is at `dangerMap` in `js/sim.js`); asked by the screen it gives what the game last
+  worked out, or works it out without keeping it (`postOf`, `ferryAboard`, `foundryParts`, `expressMarked`, `roadNet`,
+  `topPave`, `runwayEnds`, `supRoute`, `evacZones`; `scenGoals`, `cmdLend` and `roadCredit` never write). What is kept for
+  one tick (`buildZones`, `runwayMap`, `tickTotal`...) is let go each time the game begins to move or rests
+  (`tickForget`, by `gameMoves`): orders run between two steps, on the same tick, and one could meet an answer the screen,
+  the last step or the order before it had asked for, from before what that order changed. Until Dec 23 2026 a goal of a
+  co-op scenario met for half a second, or a garrison lost and retaken, could count on one device alone. A new helper that
+  both use follows it. A drawing that sets something of a robot's for a moment (its smoothed heading) puts it back in a
+  `finally`, so one that fails leaves nothing changed.
+- **A device that comes back has only the save**: it is sent the game at the start of a turn on a whole second, before
+  that turn's orders. So what the game keeps beside `S` for longer than a tick must be worked out from `S` alone at the
+  same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
+  turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
+  (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
+  Anything that decides whether roads or track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and
+  changed ground (`completeRamp`, `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`).
+  Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
@@ -8798,6 +8845,22 @@ Multiplayer when a line breaks: two to four devices, co-op and a Contingency bat
 made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
 rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+
+```bash
+node tools/screens-read-only-test.js        # a few minutes; --only versus,goals, --js DIR: another version of the game
+```
+
+A screen only reads: two copies of one game, the same steps and orders in both, and in one of them everything the screens
+ask is asked between the steps and between the orders (free Workers, guns in reach, what a building needs, where one may
+go, junctions, the Reserve, a request's card, the territories' supply, caves and their rail links). A Versus and a
+Territories game, a map with caves both sides link by rail, and a Contingency battle must stay alike to the end, `S`
+unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
+(a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
+drawn, a colony that falls while its commander asks for more, an old save's Foundry, a blast ring just clear, two orders in one
+turn), some of them also with a device that has just come back into the game. The Versus game and the caves are played again
+with one device that loads the game from its own save every 6 seconds, just before a turn's orders. It also checks that every answer kept for a tick
+is let go in `tickForget`, that a building's panel says at every moment when an enemy gun covers it, and that a drawing which
+changes a robot for a moment changes it back in a `finally`. A question a screen newly asks goes in its `askAll`.
 
 ```bash
 node tools/under-fire-test.js
@@ -8872,11 +8935,11 @@ node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own,ask,quiet] [min=3
 
 Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
 target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
-every phase and broken ones, requests and raids, and the hash twice over, in a replay and in the lockstep. commander-front-test (three
+every phase and broken ones, requests and raids, a path drawn for a push (followed, used again, a spot on it closed, saves), and the hash twice over, in a replay and in the lockstep. commander-front-test (three
 minutes) and commander-adv-test (ten) do the same for lines: how they lie on painted ground and real maps, where robots stand, how attacks
 are met, several armies on one line, saves, and that a game without them plays as before there were any. The e2e clicks through assigning
 one in the browser, commander-posts-e2e taking robots out of buildings, and army-cards-e2e the armies' column (cards, Add, New
-army, a commander in three clicks, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
+army, a commander in three clicks, a push's way drawn with the mouse, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
 from an undefended Outpost to a base with seven guns, and Defend a front against Defend area and Hold. The two line benches hold the same line as drawn and as fitted to the ground against four waves,
 and take a line beyond a front the enemy holds by a push, by a line held there and by a plain Attack. The games run whole matches
 with a colony's army under two commanders (or two plain groups, or the computer's own generals); `ask` and `quiet` keep
