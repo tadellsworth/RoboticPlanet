@@ -27,7 +27,9 @@ function hideStir() {
   for (const [t, v] of H.m) { const n = v - dt * 0.9; if (n > 0) H.m.set(t, n); else H.m.delete(t); }
   if (!(typeof UI !== 'undefined' && UI.paused)) for (const u of S.bots) {
     if (u.khT === undefined || u.dead || !(u.moved || (u.vel || 0) > 0.02)) continue;
-    H.m.set(tIdx(Math.floor(u.x), Math.floor(u.y)), 1);
+    const t = tIdx(Math.floor(u.x), Math.floor(u.y));
+    if (!H.m.has(t) && sfxReady()) at(u, 'lantern', 1);
+    H.m.set(t, 1);
   }
   return H.m;
 }

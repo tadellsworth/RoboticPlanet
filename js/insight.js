@@ -555,7 +555,7 @@ function reportTip(won, moments) {
     cement: 'a second Quarry and Cement Works: nearly everything is built from Cement',
     fuel: 'Fuel to spare: Bio Farms on fertile soil, or an Oil Pump and a Refinery, so Fuel Stations never run dry',
   };
-  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
+  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${S.ocean ? seaDesc(SHORT_TIP[worst]) : SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
   if ((st.lostAboard || 0) >= 15) tips.push([30 + st.lostAboard / 2, `guarding your supply roads: raiders destroyed robots carrying ${st.lostAboard} goods. An Outpost or a turret where they cross, or Walls with a Gate.`]);
   if (war && hadDef && (st.lostBld || 0) >= 8) tips.push([20 + st.lostBld, `more defences where the attacks came from: you lost ${st.lostBld} buildings in all. A Keep toughens the Walls and guns round it.`]);
   if (won) tips.push([5, S.mission ? 'the next mission, or this one at a harder level.' : diffAtLeast('warlord') ? 'another map type or doctrine: every one plays differently.' : 'a harder rival: you won this one.']);
