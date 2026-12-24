@@ -74,6 +74,7 @@ function squidTick(dt) {
       q.ph = 'hold'; q.t = 0; q.hp = SQUID.hp; q.x = u.x; q.y = u.y; u.vel = 0;
       postMsg(u.owner, `The giant squid has your ${BOTS[u.type].name}! Torpedoes drive it off: Pikes and Torpedo Turrets near by.`, Math.floor(u.x), Math.floor(u.y), 'bad');
       if (isMe(u.owner)) sfx('alert');
+      sfx('squidgrip', q.x, q.y);
     } else if (!live) squidSink(q);
     else if (q.hp <= 0) { postMsg(u.owner, `The giant squid let go of your ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good'); squidSink(q); } else {
       u.x = q.x; u.y = q.y; u.vel = 0;
@@ -82,7 +83,7 @@ function squidTick(dt) {
         const n = ferryAboard(u).length;
         postMsg(u.owner, `The giant squid crushed your ${BOTS[u.type].name}${n ? `, and the ${n === 1 ? 'robot' : `${n} robots`} aboard` : ''}.`, Math.floor(u.x), Math.floor(u.y), 'bad');
         addFx('torphit', u.x, u.y, { life: 0.9, seed: 0.5 });
-        sfx('planefall', u.x, u.y, 1.2);
+        sfx('subsink', u.x, u.y, 1.2);
         killBot(u, true);
         squidSink(q);
       }
@@ -101,8 +102,9 @@ function squidCall(q, u, k) {
   q.ph = 'rise'; q.t = 0; q.tgt = u.id; q.hp = SQUID.hp; q.next = S.time + SQUID.rest; q.x = x; q.y = y;
   postMsg(u.owner, `A giant squid is rising under your ${BOTS[u.type].name}: turn its engines off, or turn back!`, Math.floor(u.x), Math.floor(u.y), 'bad');
   if (isMe(u.owner)) sfx('alert');
+  sfx(isMe(u.owner) ? 'squidrise' : 'squidnear', x, y, SQUID.warn);
 }
-function squidSink(q) { q.ph = 'sink'; q.t = 0; }
+function squidSink(q) { q.ph = 'sink'; q.t = 0; sfx('squidsink', q.x, q.y); }
 
 /** The squid that player p's Pike or turret at (x, y) should fire at: one that has a sub of its own side within `range`. As torpFire's target (its `id` is below 0), or null. */
 function squidFoe(p, x, y, range) {

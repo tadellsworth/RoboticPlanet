@@ -161,11 +161,11 @@ const COLONY_GOALS = [
     hint: 'An Outpost near a nest, filled with armed Warbots; then tap the nest and attack it.', nest: true,
     count: (P) => P.stats.captured || 0 },
 
-  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1,
+  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Grey Sound: seaOff)
     hint: 'Paths → Ropeways: a station by your roads, then a far end up to 14 tiles off, across cliffs, water or rock.', paths: 'ropeway',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far).length },
-  { id: 'viaduct', tier: 2, name: 'Level span', text: 'Span a valley with a Viaduct.', n: 1, when: () => metaCliffs(),
-    hint: 'Paths → Viaducts: tap one clifftop, then another up to 12 tiles across.', paths: 'viaduct',
+  { id: 'viaduct', tier: 2, name: 'Level span', get text() { return S && S.ocean ? 'Span a trench with a Viaduct.' : 'Span a valley with a Viaduct.'; }, n: 1, when: () => metaCliffs() || !!S.ocean,
+    get hint() { return S && S.ocean ? 'Paths → Viaducts: tap one edge of a trench, then the other, up to 12 tiles across.' : 'Paths → Viaducts: tap one clifftop, then another up to 12 tiles across.'; }, paths: 'viaduct',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'viaduct' && b.far).length },
   { id: 'port', tier: 2, name: 'Sea lanes', text: 'Build a Port and a Container Ship.', n: 2, when: () => navalMap(),
     hint: 'Build → Move → Port on a shore, then tap it → Shipyard: Container Ships +1.', at: ['port'], build: 'port',
@@ -183,7 +183,7 @@ const COLONY_GOALS = [
     hint: 'Build → Move → Mooring Mast, twice; tap one → Link, then the other; an Airfield\'s Hangar: Airships +1.', at: ['mast'], build: 'mast',
     count: () => (S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'mast' && b.shipGot > 0) ? 1 : 0) },
 
-  { id: 'maglev', tier: 3, name: 'Phase 2', text: 'Move goods by Maglev pod.', n: 1,
+  { id: 'maglev', tier: 3, name: 'Phase 2', text: 'Move goods by Maglev pod.', n: 1, when: () => !S.ocean, // (nor does this)
     hint: 'Build → Move → Maglev Terminal; Paths → Maglev: tap it, then the far end; order pods on a Terminal\'s panel; a Generator by each end.', at: ['magterm'], build: 'magterm',
     count: () => (S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'magterm' && b.magGot > 0) ? 1 : 0) },
   { id: 'trains3', tier: 3, name: 'Rolling stock', text: 'Have 3 Freight Trains running at once.', n: 3,

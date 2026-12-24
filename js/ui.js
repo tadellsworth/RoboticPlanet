@@ -222,16 +222,17 @@ function initUI() {
   const todLocked = (v, f) => (f === 'night' ? v !== 'night' : f === 'moving' ? v !== 'cycle' : f === 'murmur' && v === 'day');
   UI.syncTod = () => {
     const f = UI.inGame ? todForced() : '', now = todMode();
+    const nightWhy = `Always night here: this map lies ${UI.inGame && S && S.ocean ? 'under the sea' : 'underground'}.`;
     for (const b of $('p-daynight').children) {
       const v = b.dataset.v, locked = todLocked(v, f);
       b.classList.toggle('on', v === now);
       b.setAttribute('aria-checked', v === now ? 'true' : 'false');
       b.classList.toggle('na', locked);
       b.setAttribute('aria-disabled', locked ? 'true' : 'false');
-      b.title = locked ? (f === 'night' ? 'Always night here: this map lies underground.' : f === 'moving' ? 'This game has Moving night: every place has its own hour.' : 'No Always day in this game: the Murmur live by the night.') : TOD_INFO[v];
+      b.title = locked ? (f === 'night' ? nightWhy : f === 'moving' ? 'This game has Moving night: every place has its own hour.' : 'No Always day in this game: the Murmur live by the night.') : TOD_INFO[v];
     }
     $('p-daynight-note').hidden = !f;
-    $('p-daynight-note').textContent = f === 'night' ? 'Always night here: this map lies underground.' : f === 'murmur' ? 'No Always day in this game: the Murmur live by the night. Always night only changes the look: they still come out at the game clock\'s nightfall, after the dusk warning.' : '';
+    $('p-daynight-note').textContent = f === 'night' ? nightWhy : f === 'murmur' ? 'No Always day in this game: the Murmur live by the night. Always night only changes the look: they still come out at the game clock\'s nightfall, after the dusk warning.' : '';
   };
   UI.syncTod();
   for (const b of $('p-daynight').children) {
@@ -573,12 +574,12 @@ function saveSettings() {
 
 /** Can the Great Uplink win be on with the menu as it is (Megastructures on, not the Hollow)? */
 function menuUpWinOk() { const m = UI.menu; return !!m.mega && !(!m.shapeRnd && noSkyShape(m.shape)); }
-/** Does map type `shape` have no Uplinks and no Great Uplink win (the Hollow, which the Pathfinder never mapped, and Hollowgate's caves)? */
-function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves); }
+/** Does map type `shape` have no Uplinks and no Great Uplink win (the Hollow, which the Pathfinder never mapped, Hollowgate's caves, and The Grey Sound's sea floor)? */
+function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !!(P.hollow || P.caves || P.ocean); }
 /** Has map type `shape` no Uplinks: the Hollow, Hollowgate, and The Void Fleet (won by Capture or by the Flagship)? */
 function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0); }
 /** Why map type `shape` has no Uplinks: the sentence for the menus. */
-function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
+function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return 'No Uplinks on The Grey Sound: the Pathfinder never mapped the sea floor.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 /** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
@@ -628,6 +629,8 @@ const biomeName = (k) => (BIOMES[BIOME_ORDER[k]] || BIOMES[BIOME_ORDER[0]]).name
 function menuMurmur() { return (UI.menu.shapeRnd || murmurShape(UI.menu.shape || 0)) && (UI.menu.biomeRnd || murmurGround(BIOME_ORDER[UI.menu.biome || 0])); } // (nor a map type without room for nests: murmurShape)
 /** The Murmur as the menu has them: 'off', 'quiet' or 'active' (off on Argos, whatever the setting, which is kept for the next biome). */
 function menuMurmurLevel() { if (UI.menu.mode === 'horde') return 'active'; return menuMurmur() && murmurLevelOk(UI.menu.murmur) ? UI.menu.murmur : 'off'; }
+/** Why map type `shape` has no Murmur (murmurShape), for the menus. */
+function noMurmurWhy(shape) { const P = SHAPE_PRESETS[shape || 0]; return P.ocean ? `The Murmur: none on ${P.name}. None has been logged on the sea floor (no nests, no tunnels, no raids).` : `The Murmur: none on ${P.name} (its land has no room for their nests: no tunnels, no raids).`; }
 /** What each Murmur setting does (Start's bar; Observer's Rules line). */
 const MURMUR_INFO = {
   off: 'The Murmur: off. No nests, no tunnels, no raids.',
@@ -719,8 +722,10 @@ function resourceInfo(v) {
   return v === DEFAULT_RICH ? `${P.name} resources: enough stone, ore, crystal and stalks near home to get going; spread out for more.` : `${P.name} resources: ${pct(P.density / N.density)} as many fields as Normal, each holding ${pct(P.amount / N.amount)} as much.`;
 }
 
-/** The challenge modifiers the menu has on, as a new game takes them (none that need a rival in Colony). */
-function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? 'versus' : 'colony'); }
+/** Is the menu's map The Grey Sound (flat, always dark, no weather: oceanOpts, js/ocean.js)? */
+function menuSea() { return biomeForced(UI.menu.shapeRnd, menuShownShape()) === 'sea'; }
+/** The challenge modifiers the menu has on, as a new game takes them (none that need a rival in Colony, no dust storm under the sea). */
+function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? 'versus' : 'colony').filter((k) => k !== 'dust' || !menuSea()); }
 
 /** The Victory a new game will have: the one picked, but Capture where it can't be played (Teams takes Capture or Territories; a map type without Uplinks, or without room for territories). */
 function menuVictory(teams = menuTeams()) {
@@ -758,7 +763,7 @@ function menuSummary() {
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   if (gwarOn()) main.push(m.start ? WORLD_STARTS[m.start - 1].name : 'Random landing sites');
-  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' ? [] : [own ? BIOMES.lunar.name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
+  else main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [...(own === 'hollow' ? [] : [own === 'sea' ? BIOMES.seafloor.kind : own ? BIOMES.lunar.name : m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0)]), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -767,18 +772,18 @@ function menuSummary() {
     else if (all > 1) extra.push(`${docNameOf(all)} rival${n > 1 ? 's' : ''}`);
     else if (all < 0) extra.push((innerWidth < 600 ? '' : 'Doctrines: ') + slots.map((p) => docNameOf(menuSlotStyle(p))).join(', ')); // (a phone: the names alone, so they fit)
   }
-  if (m.rough !== DEFAULT_ROUGH) extra.push(TERRAIN_PRESETS[m.rough].name + ' terrain');
+  if (m.rough !== DEFAULT_ROUGH && own !== 'sea') extra.push(TERRAIN_PRESETS[m.rough].name + ' terrain');
   if (m.rich !== DEFAULT_RICH) extra.push(RESOURCE_PRESETS[m.rich].name + ' resources');
-  if (!m.nuke) extra.push('no Nuclear race');
-  if (!m.mega) extra.push('no Megastructures');
+  if (!m.nuke || own === 'sea') extra.push('no Nuclear race'); // (The Grey Sound: oceanOpts, js/ocean.js)
+  if (!m.mega || own === 'sea') extra.push('no Megastructures');
   extra.push(menuMurmurLevel() === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[menuMurmurLevel()]}`);
-  if (m.events) extra.push('Planetary events');
+  if (m.events && own !== 'sea') extra.push('Planetary events');
   if (menuSkies() && m.moving) extra.push('Moving night');
   if (menuSkies() && m.storms) extra.push('Local storms');
   if (menuCaves() && !m.caves) extra.push('no caves');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
-  if (menuTodMode() !== 'cycle') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
-  if (!weatherOn()) extra.push('no weather');
+  if (menuTodMode() !== 'cycle' && own !== 'sea') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
+  if (!weatherOn() && own !== 'sea') extra.push('no weather');
   if (m.unlimited) extra.push('Unlimited resources');
   const mods = menuMods();
   if (mods.length) extra.push('Challenge: ' + mods.map((k) => MODS[k].name).join(', '));
@@ -958,7 +963,7 @@ function initMenu() {
   for (const btn of $('m-victory').children) { btn.onclick = pick(() => { UI.menu.victory = btn.dataset.v; }); }
   const choice = (id, labels, get, set, info) => segChoice($(id), labels, get, (v) => pick(() => set(v))(), info);
   choice('m-size', SIZE_PRESETS.map((p) => p.name), menuSize, (v) => { UI.menu.size[UI.menu.mode] = v; });
-  choice('m-rough', TERRAIN_PRESETS.map((p) => p.name), () => UI.menu.rough, (v) => { UI.menu.rough = v; }, terrainInfo);
+  choice('m-rough', TERRAIN_PRESETS.map((p) => p.name), () => (menuSea() ? 0 : UI.menu.rough), (v) => { UI.menu.rough = v; }, terrainInfo);
   choice('m-rich', RESOURCE_PRESETS.map((p) => p.name), () => UI.menu.rich, (v) => { UI.menu.rich = v; }, resourceInfo);
   // Rival doctrine: 0 is Random (a different one for each computer player), then each one in PERSONALITY_ORDER. A chip
   // sets every computer player's; with three or four players each also has its own (Each rival, below). Start's bar says
@@ -1084,34 +1089,34 @@ function advTweaks() {
   const m = UI.menu, vs = m.mode === 'versus', horde = m.mode === 'horde', gwar = gwarOn(), mps = !!UI.mpSetup, rnd = m.shapeRnd, sh = m.shape || 0, SH = rnd ? {} : SHAPE_PRESETS[sh] || {}, cpus = menuCpuSlots();
   const own = (k, d) => (gwar && GWAR[k] !== undefined ? GWAR[k] : d), low = (n) => (/^(Great|Bloom|Ring|Carrier)/.test(n) ? n : n[0].toLowerCase() + n.slice(1));
   const sw = (id, k, name, d, why) => ({ row: id + '-row', v: m[k] ? 1 : 0, def: own(k, d), why, say: (v) => (v ? name : 'No ' + low(name)), put: (v) => { m[k] = v; } });
-  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sky = horde ? 'Not in Horde' : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
+  const on = 'Not on this map', space = !!(SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet), sea = !!SH.ocean, sky = horde ? 'Not in Horde' : sea ? on : menuSize() < 2 ? 'Large maps and up' : !menuSkies() ? on : '';
   const ev = (id, k, name, no) => sw(id, k, name, 1, no || (m.events ? '' : 'Needs events on')); // (Planetary events' four)
   const mur = murmurLevelOk(SH.murmur) ? SH.murmur : 'active';
   return [
     { row: 'm-victory-field', v: menuVictory(), raw: m.victory, def: own('victory', SH.victoryDefault || 'capture'), why: vs ? '' : 'Versus only', note: vs && menuTeams() ? 'Two ways in 2 vs 2' : '', say: (v) => victorySay(v)[0], put: (v) => { m.victory = v; } },
-    sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
+    sw('m-upwin', 'upwin', 'Great Uplink win', 0, !vs ? 'Versus only' : sea ? on : !m.mega ? 'Needs Megastructures' : menuUpWinOk() ? '' : on),
     { row: 'm-style-row', v: menuDocAll(), def: 1, why: vs ? '' : 'No rivals here', say: (v) => (v === -1 ? 'Mixed doctrines' : `${v ? docNameOf(v) : 'Random'} rival${cpus.length > 1 ? 's' : ''}`), put: (v) => { m.style = v; m.styles = [null, null, null, null]; } },
     { row: 'm-seats-row', why: !vs ? 'No rivals here' : mps ? 'Set in the lobby' : cpus.length < 2 ? '3 or 4 players' : '' }, // (part of the doctrines: no default of its own)
-    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
+    { row: 'm-rough-row', v: m.rough, def: DEFAULT_ROUGH, why: sea ? 'The sea bed is flat' : '', say: (v) => TERRAIN_PRESETS[v].name + ' terrain', put: (v) => { m.rough = v; } },
     { row: 'm-rich-row', v: m.rich, def: DEFAULT_RICH, why: '', say: (v) => RESOURCE_PRESETS[v].name + ' resources', put: (v) => { m.rich = v; } },
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
-    { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
+    { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
     sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
-    sw('m-nuke', 'nuke', 'Nuclear race', 1, ''),
-    sw('m-mega', 'mega', 'Megastructures', 1, ''),
-    sw('m-events', 'events', 'Planetary events', 0, ''),
-    ev('m-carrier', 'carrier', 'Carrier drop', space || SH.hollow ? on : ''),
+    sw('m-nuke', 'nuke', 'Nuclear race', 1, sea ? on : ''),
+    sw('m-mega', 'mega', 'Megastructures', 1, sea ? on : ''),
+    sw('m-events', 'events', 'Planetary events', 0, sea ? on : ''),
+    ev('m-carrier', 'carrier', 'Carrier drop', space || sea || SH.hollow ? on : ''),
     ev('m-eclipse', 'eclipse', 'Ring eclipse', !rnd && noSkiesWhy(sh) ? on : ''),
-    ev('m-flood', 'flood', 'Flood season', space || SH.hollow || SH.islands || SH.world ? on : ''),
-    ev('m-bloomtide', 'bloomtide', 'Bloom tide', gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
+    ev('m-flood', 'flood', 'Flood season', space || sea || SH.hollow || SH.islands || SH.world ? on : ''),
+    ev('m-bloomtide', 'bloomtide', 'Bloom tide', sea ? on : gwar || (!m.biomeRnd && BIOME_ORDER[m.biome || 0] !== 'alien') ? 'The Bloom only' : ''),
     { row: 'm-murmur-row', v: menuMurmurLevel(), raw: m.murmur, def: mur, why: horde ? 'Always Active in Horde' : menuMurmur() ? '' : !rnd && !murmurShape(sh) ? on : 'None on Argos', say: (v) => (v === 'off' ? 'No Murmur' : `${MURMUR_NAMES[v]} Murmur`), put: (v) => { m.murmur = v; } },
     sw('m-moving', 'moving', 'Moving night', 0, sky),
     sw('m-storms', 'storms', 'Local storms', 0, sky),
-    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
-    { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
+    ...MOD_ORDER.map((k) => ({ row: `m-mod-${k}-row`, v: m.mods.includes(k) ? 1 : 0, def: 0, why: MODS[k].versus && !vs ? 'Versus only' : sea && k === 'dust' ? on : '', say: () => MODS[k].name, put: (v) => { m.mods = modList(m.mods.filter((x) => x !== k).concat(v ? k : [])); } })),
+    { row: 'm-daynight-row', v: menuTodMode(), raw: todStored(), def: 'cycle', why: sea ? 'Always dark down here' : '', note: menuSkies() && m.moving ? 'Cycle, with Moving night' : menuMurmurLevel() !== 'off' ? 'No Day with the Murmur' : '', say: (v) => (v === 'day' ? 'Always day' : 'Always night'), put: (v) => { if (todStored() !== v) setTodMode(v); } },
     { row: 'm-gfx-row', v: gfxStep(), def: 'auto', why: '', say: (v) => `${v[0].toUpperCase()}${v.slice(1)} graphics`, put: (v) => { if (gfxStep() !== v) setGfxStep(v); } },
-    { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
+    { row: 'm-weather-row', v: weatherOn() ? 1 : 0, def: 1, why: sea ? on : '', say: () => 'No weather', put: (v) => { if (weatherOn() !== !!v) setWeatherOn(!!v); } },
   ];
 }
 
@@ -1273,7 +1278,8 @@ function syncMenu() {
   $('m-hgoal-field').hidden = !horde;
   // Colony's goal: Made ready (green GREEN.goal of the open land; the default) or Free play.
   $('m-cgoal-field').hidden = !colony || horde;
-  for (const btn of $('m-cgoal').children) mark(btn, btn.dataset.v === (m.cgoal === 'free' ? 'free' : 'ready'));
+  const noGreen = !m.shapeRnd && !!SHAPE_PRESETS[m.shape || 0].ocean; // (The Grey Sound: nothing to green, so Free play)
+  for (const btn of $('m-cgoal').children) { mark(btn, btn.dataset.v === (noGreen || m.cgoal === 'free' ? 'free' : 'ready')); offerBtn(btn, !(noGreen && btn.dataset.v === 'ready'), 'No land to green under the sea'); }
   for (const btn of $('m-hgoal').children) {
     const off = btn.dataset.v === 'fixed' && m.diff === 'warlord';
     mark(btn, btn.dataset.v === (m.diff === 'warlord' ? 'endless' : m.hgoal));
@@ -1354,7 +1360,7 @@ function syncMenu() {
   const lair = !m.shapeRnd && !!(SHAPE_PRESETS[m.shape || 0] || {}).hollow;
   const info = (v) => (lair && v === 'off' ? 'The Murmur: off. The Hollow is the Murmur\'s lair, and it plays best with them: with them off its nests stand empty and no surges come.' : MURMUR_INFO[v]);
   const noRoom = !m.shapeRnd && !murmurShape(m.shape || 0);
-  $('m-murmur-row').dataset.info = horde ? 'The Murmur: always Active in Horde (the waves are theirs). There are no nests or nightly tunnels: only the Maw.' : silent ? (noRoom ? `The Murmur: none on ${SHAPE_PRESETS[m.shape || 0].name} (its land has no room for their nests: no tunnels, no raids).` : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : info(mur);
+  $('m-murmur-row').dataset.info = horde ? 'The Murmur: always Active in Horde (the waves are theirs). There are no nests or nightly tunnels: only the Maw.' : silent ? (noRoom ? noMurmurWhy(m.shape) : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : info(mur);
   for (const btn of $('m-murmur').children) { mark(btn, btn.dataset.v === mur); btn.dataset.info = silent || horde ? $('m-murmur-row').dataset.info : info(btn.dataset.v); }
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
@@ -1365,7 +1371,7 @@ function syncMenu() {
   }
   // Time of day: with the Murmur on, Always day is off (they live by the night), and says so.
   for (const btn of $('m-daynight').children) {
-    mark(btn, btn.dataset.v === menuTodMode());
+    mark(btn, btn.dataset.v === (menuSea() ? 'night' : menuTodMode()));
     const moves = menuSkies() && !!m.moving, locked = moves ? btn.dataset.v !== 'cycle' : btn.dataset.v === 'day' && mur !== 'off';
     offerBtn(btn, !locked, moves ? 'Not with Moving night' : 'Not with the Murmur');
     btn.dataset.info = moves && locked ? 'Time of day: with Moving night on, the day-and-night cycle stays on: every place on the map has its own hour. Switch Moving night off to pick another.' : locked ? 'Time of day: the Murmur live by the night, so with them in the game the day-and-night cycle stays on. Set The Murmur to Off to have it always day.'
@@ -1441,8 +1447,10 @@ function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   row.setAttribute('aria-label', `Map type: ${rnd ? 'Random' : SH.name}. Change`);
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
-/** Does map type `shape` set its own look, whatever the biome picked? 'hollow' (The Hollow), 'ring' (The Ring: Argos's), 'orbital' (Orbital platforms: Argos's rules), or false. */
-function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : false) : false; }
+/** Does map type `shape` set its own look, whatever the biome picked? 'hollow' (The Hollow), 'ring' (The Ring: Argos's), 'orbital' (Orbital platforms: Argos's rules), 'sea' (The Grey Sound), or false. */
+function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.ocean ? 'sea' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : false) : false; }
+/** The biome map type `shape` is drawn and named as, whatever the biome picked (biomeForced): the Hollow's own, the sea floor, Argos for the space maps; '' where the biome picked shows. */
+function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : 'lunar'; }
 /** A Biome row (.m-pick), shared likewise: Random or BIOME_ORDER[biome] (`forced`: 'hollow' or 'ring', the map type sets its own look). */
 function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   if (forced === 'world') { // (Ithaca I: every region its own)
@@ -1453,10 +1461,11 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
     drawThumbOnce(row.querySelector('canvas'), 'biome:world:' + artCount(), drawGwarMap);
     return;
   }
-  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', hollow = !!forced && !ring, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
+  const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', hollow = !!forced && !ring && !sea, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
-  const bk = hollow ? 'hollow' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow ? BIOMES.hollow.name : biomeName(biome);
+  if (sea) rnd = false;
+  const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow || sea ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
   row.dataset.info = rnd ? `Random biome: any of them, picked ${when}.` : `${name} (${((BIOMES[bk] && BIOMES[bk].kind) || '').toLowerCase()}): ${(BIOMES[bk] && BIOMES[bk].desc) || ''}`;
@@ -1464,6 +1473,11 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   if (hollow) {
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
     row.dataset.info = `The Hollow has its own look, whatever the biome: ${BIOMES.hollow.desc} (The biome you pick here is for other maps.)`;
+  }
+  // (The Grey Sound likewise: the sea floor, and nothing else.)
+  if (sea) {
+    row.querySelector('.m-pick-meta').textContent = 'Set by the map: the sea floor';
+    row.dataset.info = `The Grey Sound has its own look, whatever the biome: ${BIOMES.seafloor.desc} (The biome you pick here is for other maps.)`;
   }
   // (The Ring is on Argos's ground, in space: its look and its rules.)
   if (ring) {
@@ -1648,6 +1662,11 @@ const THUMB = {
   res: ['#3fd8a6', '#ff8a3d', '#b98cff', '#c9c1b4'],
 };
 
+/** The Grey Sound's colours in the menus' pictures: the sea bed, its trenches, stone bridges, sea caves and hiding kelp. */
+const SEA_THUMB = { floor: '#4c626c', hi: '#5c747d', lo: '#41555f', trench: '#071722', rim: '#1d4556', stone: '#7b8d92', rock: '#24313a', cave: '#101b22', kelp: '#4fae86' };
+/** A colour's red, green and blue ('#rrggbb'). */
+const hexRGB = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+
 /**
  * A map type drawn as a little schematic from its flags (islands, rift, crater...), with the two bases
  * (yours cyan at the bottom, the rival's red at the top). Unknown flags get plain open ground; null is Random.
@@ -1802,6 +1821,29 @@ function drawShapeThumb(cv, P) {
       ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * r * 0.45), 0, 7); ctx.fillStyle = '#ffe2a0'; ctx.fill();
     }
     ctx.shadowBlur = 0;
+    crags = 0;
+  } else if (P.ocean) {
+    // The Grey Sound: the dark sea bed, a trench in front of each shelf with its two stone bridges, the sea cave in the
+    // middle and one behind each base, the hot vents beside the big one, the hiding kelp, and a glass dome over each base.
+    ctx.fillStyle = SEA_THUMB.floor; ctx.fillRect(x0, y0, mw, mh);
+    for (let k = 0; k < 5; k++) blob(0.1 + rnd() * 0.8, 0.52 + rnd() * 0.42, 0.1 + rnd() * 0.1, 0.03 + rnd() * 0.03, k % 2 ? SEA_THUMB.hi : SEA_THUMB.lo, null, true);
+    const O = OCEAN, two = (u, v, f) => { f(X(u), Y(v)); f(X(1 - u), Y(1 - v)); };
+    const cut = [[0, 0.1], [0.14, 0.095], [0.22, 0.06], [0.5, 0.055], [0.86, 0.06], [1, 0.095]].map(([u, t]) => [u, t * 0.8]);
+    for (const sy of [1, -1]) {
+      ctx.beginPath();
+      for (const [k, [u, t]] of cut.entries()) { const px = X(sy > 0 ? u : 1 - u), py = Y(0.5 + sy * (O.trench.v - 0.5 - t)); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+      for (const [u, t] of cut.slice().reverse()) ctx.lineTo(X(sy > 0 ? u : 1 - u), Y(0.5 + sy * (O.trench.v - 0.5 + t)));
+      ctx.closePath(); ctx.fillStyle = SEA_THUMB.trench; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rim; ctx.lineWidth = Math.max(1, U * 0.02); ctx.stroke();
+    }
+    for (const b of O.bridges) two(b.u, O.trench.v, (px, py) => { const bw = (b.w / 48) * mw, bh = 0.13 * mh; ctx.fillStyle = SEA_THUMB.stone; ctx.fillRect(px - bw / 2, py - bh / 2, bw, bh); });
+    for (const c of O.caves) two(c.u, c.v, (px, py) => {
+      const rx = Math.max(2, (c.rx / 48) * mw), ry = Math.max(1.5, (c.ry / 72) * mh);
+      ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, 7); ctx.fillStyle = SEA_THUMB.cave; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rock; ctx.lineWidth = Math.max(1.5, U * 0.04); ctx.stroke();
+    });
+    for (const [u, v] of O.vents) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, U * 0.03), 0, 7); ctx.fillStyle = THUMB.lava; ctx.fill(); });
+    for (const [u, v] of O.hide) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, U * 0.042), 0, 7); ctx.fillStyle = SEA_THUMB.kelp; ctx.fill(); });
+    for (const [u, v, k] of [[0.3, 0.8, 2], [0.66, 0.6, 1], [0.13, 0.575, 1], [0.72, 0.84, 1]]) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1, U * 0.026), 0, 7); ctx.fillStyle = THUMB.res[k]; ctx.fill(); });
+    two(0.5, 0.88, (px, py) => { ctx.beginPath(); ctx.arc(px, py, U * 0.13, 0, 7); ctx.fillStyle = 'rgba(150,215,235,0.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,235,248,0.85)'; ctx.lineWidth = Math.max(1, U * 0.014); ctx.stroke(); });
     crags = 0;
   } else if (P.islands || P.tidal) {
     ctx.fillStyle = THUMB.water; ctx.fillRect(x0, y0, mw, mh);
@@ -2032,7 +2074,7 @@ function drawShapeThumb(cv, P) {
   }
   for (let k = 0; k < crags; k++) blob(0.15 + rnd() * 0.7, 0.55 + rnd() * 0.2, 0.06, 0.035, THUMB.rock, THUMB.rockHi, true);
   // A few resource fields, and the bases.
-  if (!P.sky && !P.hollow && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
+  if (!P.sky && !P.hollow && !P.ocean && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
   const bs = Math.max(3, U * (marks ? 0.085 : 0.1));
   for (const [k, [u, v]] of (marks || [[0.5, 0.88], [0.5, 0.12]]).entries()) {
     ctx.fillStyle = marks ? PLAYER_COLORS[k] : k ? PLAYER_COLORS[1] : PLAYER_COLORS[ME]; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, bs * 0.18);
@@ -2080,6 +2122,7 @@ function drawBiomeSwatch(cv, b) {
     return;
   }
   swatchGround(ctx, w, h, b);
+  if (b === 'seafloor') { ctx.fillStyle = 'rgba(16,58,76,0.5)'; ctx.fillRect(0, 0, w, h); } // (under dark water)
   // Plants: a big one, a middling one and a small one, the way they'd stand on the ground.
   const s = Math.min(w * 0.62, h);
   const spots = b === 'springs' ? [[0.29, 0.47, 1.12, 1], [0.71, 0.58, 0.96, 2], [0.55, 0.36, 0.46, 4]]
@@ -2206,12 +2249,15 @@ function renderPreview(cv, m, p) {
   const W = m.W, H = m.H, pad = w < 150 ? 1 : 8, k = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
   const mw = W * k, mh = H * k, x0 = Math.round((w - mw) / 2), y0 = Math.round((h - mh) / 2);
   // Colours: the biome's minimap palette (render.js), the resources' as on the minimap.
-  const bio = (SHAPE_PRESETS[p.st.shape || 0] || {}).hollow ? 'hollow' : ringShape(p.st.shape || 0) ? 'lunar' : p.st.biome; // (the Hollow has its own look; The Ring is on Argos's ground)
+  const bio = mapLook(p.st.shape || 0) || p.st.biome; // (the Hollow has its own look; The Ring is on Argos's ground)
   const look = biomeLook(bio) || biomeLook('desert'), mm = (look && look.mm) || {};
   const C = { ground: mm.ground || [169, 113, 74], water: mm.water || [28, 75, 93], rock: mm.rock || [74, 51, 41], ramp: mm.ramp || [235, 205, 150],
     chasm: ringShape(p.st.shape || 0) ? [7, 10, 20] : [18, 12, 10], fertile: [92, 98, 40] }; // (space: The Ring, Orbital platforms, The Graveyard, The Void Fleet) // (space, on The Ring)
   if (!look || !look.mm) { const G = biomeGround(bio); const c = G && typeof avgColor === 'function' ? avgColor(G) : null; if (c) C.ground = c; }
-  const caveMask = m.cave || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
+  // (The Grey Sound: the sea bed under dark water, whatever art it wears; its bridges, vents, hiding kelp and cave floors marked.)
+  const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava])].map(([t, c]) => [t, hexRGB(c)])) : null;
+  if (sea) { C.ground = hexRGB(SEA_THUMB.hi); C.rock = hexRGB(SEA_THUMB.rock); C.chasm = hexRGB(SEA_THUMB.trench); C.fertile = [66, 92, 62]; C.cave = hexRGB(SEA_THUMB.cave); }
+  const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
   const other = caveMask ? biomeLook('hollow')?.mm : p.st.biome2 ? biomeLook(p.st.biome2)?.mm : null;
   const boundary = other && !caveMask ? biomeBoundary(m.terrain, W, H, p.seed) : 0;
   const reg = m.region ? BIOME_ORDER.map((b) => (biomeLook(b) || {}).mm || {}) : null, C0 = { ...C };
@@ -2237,6 +2283,7 @@ function renderPreview(cv, m, p) {
       const key = terr === T_GROUND && c === C.ground ? 'ground' : terr === T_WATER ? 'water' : terr === T_ROCK ? 'rock' : null;
       if (key && other[key]) c = mixBiomeRGB(c, other[key], caveMask ? (caveMask[t] ? 1 : 0) : biomeMixAt(i, j, W, H, p.seed, boundary));
     }
+    if (sea && terr === T_GROUND) { if (sea.has(t)) { c = sea.get(t); f = n; } else if (m.cave[t] === 1) c = C.cave; }
     const r = terr === T_GROUND && Rs[t] && !reg ? resCol(Rs[t]) : null; // (Ithaca I: too small to make out, and the regions show better)
     // Cliff edges: a dark lip where the ground drops to the tile below or beside, a light one where it rises.
     const below = j < H - 1 ? t + W : -1, right = i < W - 1 ? t + 1 : -1, above = j > 0 ? t - W : -1;
@@ -2559,7 +2606,7 @@ function renderBoost() {
   // Unit types every rival can be stopped making, for the rest of this game.
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
-      BANNABLE.map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
+      BANNABLE.filter((k) => !S.ocean || !spaceBotOff(k)).map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
       '</div><p class="hint">Tap one to stop every rival making it, and again to allow it. Ones they already have carry on; any they had queued are called off.</p></div>';
   }
   body.innerHTML = html;
@@ -2656,7 +2703,7 @@ function showGoodTip(g, el, ms) {
   let tip = $('good-tip');
   if (!tip) { tip = document.createElement('div'); tip.id = 'good-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
   clearTimeout(UI.tipTimer);
-  tip.innerHTML = `<b>${GOOD[g].name}</b> <em>${el.lastChild.textContent}</em><span>${GOOD[g].desc}</span>${UI.inGame ? goodRateTip(g) : ''}`;
+  tip.innerHTML = `<b>${GOOD[g].name}</b> <em>${el.lastChild.textContent}</em><span>${UI.inGame && S && S.ocean ? seaDesc(GOOD[g].desc) : GOOD[g].desc}</span>${UI.inGame ? goodRateTip(g) : ''}`;
   tip.hidden = false;
   tip.dataset.g = g;
   const r = el.getBoundingClientRect(), w = tip.offsetWidth;
@@ -2759,10 +2806,10 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
-  'sh-seaglass': ['g', 'Mend a dome\'s glass'],
-  'sh-searaise': ['g', 'Raise a broken dome'],
-  'sh-seadry': ['n', 'Mend the flooded factories'],
-  'sh-seafix': ['e', 'Mend a flooded factory'],
+  'sh-seaglass': ['g', 'The Grey Sound: Mend a dome\'s glass'],
+  'sh-searaise': ['g', 'The Grey Sound: Raise a broken dome'],
+  'sh-seadry': ['n', 'The Grey Sound: Mend the flooded factories'],
+  'sh-seafix': ['e', 'The Grey Sound: Mend a flooded factory'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (an army)'],
   'ag-order-hold': ['h', 'Hold (an army)'],
@@ -2947,6 +2994,7 @@ function openRoadDraw() {
  * two taps, like a building (enterPlaceMode), with the Paths tools still showing and a plan sketched kept for after.
  */
 function openPaths(v) {
+  if (S.ocean && SEA_NO_PATHS[v]) { sfx('error'); toast(SEA_NO_PATHS[v], 'warn'); return; } // (The Grey Sound)
   if (CROSSING_TOOLS.includes(v)) { enterPlaceMode(v); sfx('click'); return; }
   if (R.mode !== 'road') setMode('road');
   UI.roadMode = v;
@@ -3007,7 +3055,7 @@ const SHIFT_KEYS = {
   o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
-  g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
+  g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (S.ocean) { sfx('error'); toast('Nothing to green on The Grey Sound: nothing is terraformed under the sea.', 'info'); } else if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   z: { group: 'army', label: 'Give the selected army (or the selected robots) a commander, or a new goal: then 1–5 picks it', run: () => cmdMenuForSel(), when: () => warOn() && !UI.watch }, // (js/armies.js)
   h: { group: 'selection', label: 'Hold: the selected warbots stay where they stand and fire at anything in reach (any other order moves them on)', run: () => holdSelection() },
   x: { group: 'camera', label: 'Highlight a resource: step through Ore, Crystal, Stone, Fiber, Oil... on the map and minimap (Esc turns it off; FIND on the minimap for the list)', run: () => rhlCycle() }, // (js/reshl.js)
@@ -3068,7 +3116,7 @@ function renderKeys() {
   const tabs = Object.entries(BUILD_TAB_KEYS).map(([group, key]) => {
     const def = BUILD_GROUPS.find(({ key }) => key === group);
     const title = `${caps([key])} ${def ? def.name : 'Terraform'}`;
-    const rows = Object.entries(BUILD_KEYS[group] || {}).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name : TF_TOOLS_UI[type.slice(3)].name]);
+    const rows = Object.entries(BUILD_KEYS[group] || {}).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name + (BDEFS[type].space ? ' (space maps)' : BDEFS[type].sea ? ' (The Grey Sound)' : '') : TF_TOOLS_UI[type.slice(3)].name]);
     if (def?.roads) rows.unshift([['r'], 'Roads']);
     if (def?.walls) rows.unshift([['x'], 'Walls']);
     return sub(title, rows);
@@ -4019,7 +4067,7 @@ function updateMapTip() {
   } else if (inMap(i, j) && S.res[tIdx(i, j)]) {
     const t = tIdx(i, j);
     key = 'r' + t;
-    html = `<b>${richRes(t) ? 'Rich ' + RES[S.res[t]].name.toLowerCase() : RES[S.res[t]].name}</b><em>${S.amt[t]} ${GOOD[RES[S.res[t]].good].name} left</em>`;
+    html = `<b>${richRes(t) ? 'Rich ' + RES[S.res[t]].name.toLowerCase() : resName(S.res[t])}</b><em>${S.amt[t]} ${GOOD[RES[S.res[t]].good].name} left</em>`;
   }
   if (!html) { tip.hidden = true; UI.tipKey = ''; return; }
   if (UI.tipKey !== key + html) { UI.tipKey = key + html; tip.innerHTML = html; }
@@ -4316,9 +4364,9 @@ function gamePlanet() {
   return { seed: S.seed, shape: st.shape || 0, size: st.size, rough: st.rough, rich: st.rich, biome: Math.max(0, BIOME_ORDER.indexOf(st.biome)), biome2: st.biome2, players: st.players || 2, ...(st.landing ? { landing: st.landing } : {}) };
 }
 function planetLabel(p) {
-  const world = SHAPE_PRESETS[p.shape] && SHAPE_PRESETS[p.shape].world, bits = [SHAPE_PRESETS[p.shape] ? SHAPE_PRESETS[p.shape].name : 'Standard', ...(world ? [] : [SIZE_PRESETS[p.size] ? SIZE_PRESETS[p.size].name : '', biomeName(p.biome || 0)])];
+  const look = mapLook(p.shape), world = SHAPE_PRESETS[p.shape] && SHAPE_PRESETS[p.shape].world, bits = [SHAPE_PRESETS[p.shape] ? SHAPE_PRESETS[p.shape].name : 'Standard', ...(world ? [] : [SIZE_PRESETS[p.size] ? SIZE_PRESETS[p.size].name : '', look === 'hollow' ? '' : look === 'seafloor' ? BIOMES.seafloor.kind : look ? BIOMES[look].name : biomeName(p.biome || 0)])];
   if (p.biome2) bits.push(BIOMES[p.biome2].name);
-  if (p.rough !== DEFAULT_ROUGH && TERRAIN_PRESETS[p.rough]) bits.push(TERRAIN_PRESETS[p.rough].name + ' terrain');
+  if (p.rough !== DEFAULT_ROUGH && look !== 'seafloor' && TERRAIN_PRESETS[p.rough]) bits.push(TERRAIN_PRESETS[p.rough].name + ' terrain');
   if (p.rich !== DEFAULT_RICH && RESOURCE_PRESETS[p.rich]) bits.push(RESOURCE_PRESETS[p.rich].name + ' resources');
   if (p.landing) bits.push(landingName(p.landing));
   if (p.players > 2) bits.push(`${p.players} players`);
@@ -4422,7 +4470,7 @@ function startNewGame(again) {
   updateHUD();
   placeMinimap();
   postMsg(ME, S.horde ? hordeBriefing() : S.region ? worldBriefing() : opts.mode === 'colony'
-    ? (BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build, expand and make this moon home.`
+    ? (S.ocean ? 'Your bots have landed on the floor of the Grey Sound. Build, expand and make the sea bed home.' : BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build, expand and make this moon home.`
       : `Your bots have landed in ${regionName(S.settings.biome)}. Build, expand and make this planet home.`)
     : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast.`
       : `Your bots have landed. A rival colony, ${callsign(1, true)}, landed to the north. Build up fast.`, 0, 0, 'info');
@@ -4438,14 +4486,14 @@ function startNewGame(again) {
     postMsg(ME, S.mode === 'colony'
       ? `The Murmur live here (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. By day they keep to their nests; ${every} their tunnels spread toward your power and packs come up through the exits. Pulse Turrets (with Crystal) and warbots keep them off; collapse an exit with warbots; clear a nest to win the goods it hoards.`
       : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. They are nobody's side: ${every} their tunnels spread toward the colonies' power, and packs come up through the exits to raid all of you. Collapse an exit with warbots; destroy a nest by day and its tunnels die back.`, near ? near.x : 0, near ? near.y : 0, 'warn');
-  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome)) postMsg(ME, S.ocean ? 'The sea floor is silent ground: no Murmur live down here.' : 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
+  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome)) postMsg(ME, S.ocean ? 'No Murmur down here: none has ever been logged on the sea floor.' : 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
   else if (opts.murmur !== 'off' && !S.mission && !murmurShape(S.settings.shape)) postMsg(ME, `No Murmur on ${SHAPE_PRESETS[S.settings.shape].name}: its land has no room for their nests.`, 0, 0, 'info');
   if (S.posts && S.posts.length) {
     // Pointed at the post nearest home (J or a tap jumps there); the rest are gold on the minimap.
     const L = getE(S.players[ME].lander), near = L ? S.posts.reduce((a, p) => (dist2(p.x, p.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? p : a)) : null;
     postMsg(ME, `${S.posts.length} neutral Trade Posts (gold on the minimap${near ? ', nearest ' + dirText(L, near) : ''}): lay a road out and dock a Trade Terminal to trade.` + (S.mode !== 'colony' ? ` Hold the land round one to shut ${nColonies() > 2 ? 'the rivals' : 'your rival'} out.` : ''), near ? near.x : 0, near ? near.y : 0, 'info');
   }
-  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
+  if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves || S.ocean)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
   if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship, the Carrier's tender, holds station off your home station. Destroy the rival Flagship, or capture their Command Base, to win; lose your own Flagship and you lose. Its panel's Deck builds Gunships and Line Ships from your stores.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
   if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
   else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the planet's one Uplink stands on the peak in the middle (a ringed dot on the minimap). It is yours while it stands in your land: push an Outpost to the foot of your switchback road and up onto the top. ${uplinkRule()} Enemy warbots right beside it jam it.`, S.uplinks[0].x, S.uplinks[0].y, 'info');
@@ -5052,9 +5100,9 @@ function missionMeta(def, diff) {
   return `Versus · ${shape} · ${size} · ${terr} · ${rival}${more}${limit}`;
 }
 
-/** The region's picture for a biome (the Lore guide's; the Bloom's for the Hollow, which was never surveyed; 'colony': a colony at night, for About), or '' while there is none. */
+/** The region's picture for a biome (the Lore guide's; the Bloom's for the Hollow, which was never surveyed; Argos's for the sea floor, drawn with its art; 'colony': a colony at night, for About), or '' while there is none. */
 function regionPic(b) {
-  const near = { hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
+  const near = { hollow: 'alien', seafloor: 'lunar' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
   return !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
 }
 /** The same as a style attribute's --pic, for a card with the picture behind it. */
@@ -5142,8 +5190,8 @@ function renderMissions(msg) {
   }
   const k = UI.msSel, def = MISSIONS[k], diff = UI.msDiff ?? MISSION_DIFF_DEFAULT;
   UI.msChap = missionChapters().findIndex((h) => h.ks.includes(k)); // (All missions goes back to its chapter)
-  const land = SHAPE_PRESETS[def.shape || 0] || SHAPE_PRESETS[0], bio = BIOMES[land.hollow ? 'hollow' : def.biome];
-  body.innerHTML = `<div class="ms-brief"><aside class="ms-scan mp-pan"${regionVar(def.biome)}><canvas id="ms-map" role="img" aria-label="A map of the planet this mission lands on"></canvas>
+  const land = SHAPE_PRESETS[def.shape || 0] || SHAPE_PRESETS[0], look = mapLook(def.shape || 0) || def.biome, bio = BIOMES[look];
+  body.innerHTML = `<div class="ms-brief"><aside class="ms-scan mp-pan"${regionVar(look)}><canvas id="ms-map" role="img" aria-label="A map of the planet this mission lands on"></canvas>
       <div class="ms-land"><small>Landing scan</small><b>${bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
     <div class="ms-orders"><p class="ms-kick">Mission ${k + 1} of ${MISSIONS.length}${def.chapter ? ` · ${def.chapter}` : ''}</p>
     <h3 class="ms-title">${def.name}</h3>
@@ -5473,7 +5521,7 @@ function renderStats(into) {
     bots: { label: 'Workers and vehicles', sub: 'Every robot and vehicle that isn\'t a fighter: Workers, Haulers, trucks, trains, ships, planes.', fn: (h) => h.civ || [] },
   };
   const MIL = {
-    army: { label: 'Army', sub: 'Warbots and the other fighters: Bulwarks, Torches, Vulcan Bombers.', fn: (h) => h.war || [] },
+    army: { label: 'Army', sub: `Warbots and the other fighters: Bulwarks, Torches, ${S.ocean ? 'Pikes' : 'Vulcan Bombers'}.`, fn: (h) => h.war || [] },
     def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
   };
   const war = warOn();
@@ -7121,9 +7169,9 @@ function showBanner(html, okLabel, cancelLabel) {
 
 /** How it works, for the Viaducts and Ropeways tools in Paths. */
 const CROSSING_HOW = {
-  viaduct: () => `A Viaduct is a level bridge straight across a valley, canyon or water, from one clifftop to another ${VIA_MIN} to ${VIA_MAX} tiles away in the same row or column, no more than ${VIA_RISE} levels up or down, over ground lower than both ends${S.settings && SHAPE_PRESETS[S.settings.shape || 0].sky ? ' (on Sky islands, mesa top to mesa top)' : ''}. ` +
+  viaduct: () => `${S.ocean ? `A Viaduct is a level bridge straight across a trench, from one edge to the other, ${VIA_MIN} to ${VIA_MAX} tiles away in the same row or column` : `A Viaduct is a level bridge straight across a valley, canyon or water, from one clifftop to another ${VIA_MIN} to ${VIA_MAX} tiles away in the same row or column, no more than ${VIA_RISE} levels up or down, over ground lower than both ends`}${S.settings && SHAPE_PRESETS[S.settings.shape || 0].sky ? ' (on Sky islands, mesa top to mesa top)' : ''}. ` +
     `It costs ${costText(BDEFS.viaduct.cost)} for every tile it spans (the Alloy rounded up), paid straight from storage as the goods come in, so no Hauler or road is needed and it doesn't count against the site limit; a Worker builds it out from the near end. ` +
-    'Everything drives across, trucks and Road Trains included (and trains, with track laid onto both ends), while life below carries on underneath. It\'s open to both sides, so enemy bots can cross it too, and a Vulcan Bomber can bomb its deck: two bombs bring it down.',
+    `Everything drives across, trucks and Road Trains included (and trains, with track laid onto both ends)${S.ocean ? '. It\'s open to both sides, so enemy bots can cross it too.' : ', while life below carries on underneath. It\'s open to both sides, so enemy bots can cross it too, and a Vulcan Bomber can bomb its deck: two bombs bring it down.'}`,
   ropeway: () => `A Ropeway is a cable line with gondolas from a station by your roads straight across anything (cliffs, water, rock, down to a canyon floor) to a far end ${ROPE_MIN} to ${ROPE_MAX} tiles away on clear ground no rival holds. ` +
     `It's an ordinary site (${costText(BDEFS.ropeway.cost)}): Haulers bring the goods to the near station, so lay a road to it. Once it's built the cable goes across and the far station goes up. ` +
     'Haulers, Workers and warbots ride it as part of your road network; Freight Trucks, Road Trains and Crawlers are too heavy and keep to the roads.',
@@ -7162,10 +7210,10 @@ function enterPlaceMode(type, moveFrom) {
   const have = playerGoods(ME);
   showBanner(type === 'maglev' ? `Tap one of your finished <b>Maglev Terminals</b> (highlighted) for the line's near end. Then tap the far end, ${MAGLEV.min} to ${MAGLEV.max} tiles away. ${costInline(magLineCost(1), have)} a tile, paid from storage as the goods come in.`
     : type === 'ropeway' ? `Tap a highlighted spot for the Ropeway's <b>near station</b>, where your roads are. Then tap the far end. ${costInline(BDEFS.ropeway.cost, have)}`
-    : type === 'viaduct' ? `Tap a highlighted spot on a clifftop for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the valley. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
+    : type === 'viaduct' ? `Tap a highlighted spot ${S.ocean ? 'at the edge of a trench' : 'on a clifftop'} for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the ${S.ocean ? 'trench' : 'valley'}. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
     : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free, slowly (${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
     : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free (it takes its build time), and the old one keeps working until then.`
-    : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>.`, null, 'Cancel');
+    : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>${S.ocean ? seaCardNote(type) : ''}.`, null, 'Cancel');
   if (BDEFS[type] && BDEFS[type].long) mdTurnBanner();
   if (BDEFS[type] && BDEFS[type].lift) liftTurnBanner();
   if (type === 'maglev' && !R.overlay.valid.some((v) => v)) { showBanner(`<span class="err">No Maglev Terminal to start a line from: build one first (Build → Move → <b>Maglev Terminal</b>, <kbd>G</kbd>; ${costText(BDEFS.magterm.cost)}), finished, with a line to spare (a hub joins ${MAGLEV.hub}).</span>`, null, 'Close'); return; }
@@ -7370,8 +7418,8 @@ function viaductTap(i, j) {
     refreshOverlay('viaduct');
     sfx('click');
     const any = R.overlay.valid.some((v) => v);
-    showBanner(any ? `Now tap the <b>far end</b> (highlighted): a clifftop in the same row or column, ${VIA_MIN} to ${VIA_MAX} tiles away, across ground lower than both ends.`
-      : '<span class="err">No valley to span from here: a Viaduct needs a clifftop across lower ground, in a straight line.</span> Tap another near end.', null, 'Cancel');
+    showBanner(any ? `Now tap the <b>far end</b> (highlighted): ${S.ocean ? 'the other edge of the trench' : 'a clifftop'} in the same row or column, ${VIA_MIN} to ${VIA_MAX} tiles away${S.ocean ? '' : ', across ground lower than both ends'}.`
+      : `<span class="err">${S.ocean ? 'No trench to span from here: a Viaduct needs the edge of one, with the other edge across from it in a straight line.' : 'No valley to span from here: a Viaduct needs a clifftop across lower ground, in a straight line.'}</span> Tap another near end.`, null, 'Cancel');
     if (!any) { UI.ropeA = null; R.ghost = null; refreshOverlay('viaduct'); }
     return;
   }
@@ -7379,7 +7427,7 @@ function viaductTap(i, j) {
   if (R.ropeEnd && R.ropeEnd.i === i && R.ropeEnd.j === j && R.ropeEnd.ok) { confirmBanner(); return; }
   const why = viaductBlocked(ME, A.i, A.j, i, j);
   R.ropeEnd = { i, j, ok: !why };
-  if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap another far end.`, null, 'Cancel'); return; }
+  if (why) { sfx('error'); showBanner(`<span class="err">${S.ocean ? seaWhy(why) : why}</span> Tap another far end.`, null, 'Cancel'); return; }
   const n = Math.abs(i - A.i) + Math.abs(j - A.j) - 1, cost = viaductCost(A.i, A.j, i, j, ME);
   const rise = S.elev[tIdx(i, j)] - S.elev[tIdx(A.i, A.j)];
   showBanner(`A <b>Viaduct</b> spanning ${n} tile${n > 1 ? 's' : ''}${rise ? `, ${Math.abs(rise)} level${Math.abs(rise) > 1 ? 's' : ''} ${rise > 0 ? 'up' : 'down'} at the far end` : ''}? ${costInline(cost, playerGoods(ME))} (${canPay(ME, cost) ? 'paid now' : 'paid from storage as the goods come in'})`, 'Build', 'Cancel');
@@ -7538,7 +7586,7 @@ function onMapTap(i, j, wx, wy) {
       const def = BDEFS[type];
       if (def.gather) {
         const un = type === 'mine' && nukeOn() ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
-        extra = ` <span class="ok">${reachableRes(i, j, def.radius, gatherRes(type))} ${RES[gatherRes(type)].name.toLowerCase()}s${un ? ` and <b>${un} uranium deposit${un > 1 ? 's' : ''}</b>` : ''} in reach.</span>`;
+        extra = ` <span class="ok">${reachableRes(i, j, def.radius, gatherRes(type))} ${resPlural(gatherRes(type)).toLowerCase()}${un ? ` and <b>${un} uranium deposit${un > 1 ? 's' : ''}</b>` : ''} in reach.</span>`;
         if (def.bedrock) { const f = rockFacesIn(i, j, def.radius); extra += f ? ` <span class="ok">${f} rock face${f > 1 ? 's' : ''} to cut Stone from when they're gone.</span>` : ' With none left it digs Stone out of the ground, slowly.'; }
       }
       if (def.farm) extra = ` <span class="ok">${fertileIn(i, j, def.radius)} fertile tiles in reach.</span>`;
@@ -7555,7 +7603,7 @@ function onMapTap(i, j, wx, wy) {
       showBanner(`Place the <b>${def.name}</b> here?${extra}`, 'Build here', 'Cancel');
     } else {
       sfx('error');
-      showBanner(`<span class="err">${chk.reason}</span>`, null, 'Cancel');
+      showBanner(`<span class="err">${S.ocean ? seaWhy(chk.reason) : chk.reason}</span>`, null, 'Cancel');
     }
     return;
   }
@@ -7723,9 +7771,9 @@ function onMapTap(i, j, wx, wy) {
     else if (canRoad(ME, i, j) || draftBridge(t)) {
       draftOp(stroke, t, 'add');
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
-      else if (roadClears(t)) note = `Workers will clear the ${RES[S.res[t]].name.toLowerCase()} (${ROAD_CLEAR}× Cement).`;
+      else if (roadClears(t)) note = `Workers will clear the ${resName(S.res[t]).toLowerCase()} (${ROAD_CLEAR}× Cement).`;
       else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -8616,7 +8664,7 @@ function paintBanner(lead) {
     const n = UI.xpath ? UI.xpath.length : 0, bad = UI.xbad || new Map();
     // (What can't be laid, in red on the map: why, the commonest reason first.)
     const WHY = { cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
-      water: 'water or rock no bridge or tunnel reaches from here', ground: 'ground your bots can\'t reach yet', cliff: 'a cliff two levels high (no Ramp climbs that) or no room for a Ramp', edge: 'the edge of the map' };
+      water: S.ocean ? 'a trench or rock' : 'water or rock no bridge or tunnel reaches from here', ground: 'ground your bots can\'t reach yet', cliff: 'a cliff two levels high (no Ramp climbs that) or no room for a Ramp', edge: 'the edge of the map' };
     const tally = {};
     for (const w of bad.values()) tally[w] = (tally[w] || 0) + 1;
     const whys = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).map((w) => WHY[w] || w);
@@ -8652,7 +8700,7 @@ function paintBanner(lead) {
     showRoadBanner(lead + (cliffNote || (UI.paintRamp ? 'A <b>Ramp</b> is planned where the road climbs the cliff: workers cut it, paid from storage, and it carries the road up when it\'s done.'
       : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (more a tile out past ' + BRIDGE_NEAR + ' tiles from shore: a Port and ships are the way across wide water)' : ''}.` : '',
         UI.paintTunnel ? `The road goes through the rock as a <b>tunnel</b>: ${costText(crossPrice(T_ROCK))} a tile, dug in from the rock face.` : ''].filter(Boolean).join(' ')
-      : UI.paintCross ? 'A road stops at your border: only a bridge can reach out past it, over water.'
+      : UI.paintCross ? (S.ocean ? SEA_NO_ROAD : 'A road stops at your border: only a bridge can reach out past it, over water.')
         : UI.paintSkipped ? 'Dragging goes round resources: tap a boulder, grove, ore or crystal tile to clear it for a road.' : '')), true);
   }
 }
@@ -8918,6 +8966,7 @@ function pipeAllPumps() {
  * Bridges show the plan and what it costs, with Undo, Clear and Build.
  */
 function showRoadBanner(problem, info) {
+  if (S.ocean && problem) problem = seaWhy(problem);
   const mode = ['arrows', 'lights', 'bridge', 'ramp', 'pave', 'wall', 'rail', 'signal', 'pipe', 'express', 'clear'].includes(UI.roadMode) ? UI.roadMode : 'road';
   if (!UI.draft) draftReset();
   const have = playerGoods(ME);
@@ -9030,7 +9079,7 @@ function showRoadBanner(problem, info) {
     else if (mode === 'wall') how = 'Walls and Gates are paid straight from storage, no Hauler needed: what you have now goes in when you tap Build, the rest as the goods come in (oldest plans first), and free workers put each piece up as far as its goods go. Enemy warbots have to go round or shoot through; your bots pass your Gates.' + owedText;
     else if (mode === 'rail') how = 'Track you can pay for goes down when you tap Build; the rest goes down as the goods come in (oldest plans first). Where the track climbs a one-level cliff, a Ramp is planned for it (paid from storage, no road needed) and the track on it goes down once workers finish the Ramp. Rail Stations stand beside the track (build them first if you like, and drag from one to the other); Freight Trains run between stations on the same stretch of track.' + owedText;
     else how = `<b>Haulers only drive on roads</b>, so every building needs a road to storage. 1 Cement paves ${Math.round(1 / roadCost(ME).cement)} tiles (${ROAD_CLEAR}× through resources); you have ${have.cement || 0} Cement` +
-      (mode === 'bridge' ? ` and ${have.alloy || 0} Alloy. Workers build bridges and tunnels out from the shore or rock face, and they join land on any level.` : `. Drag a road out over water and it carries on as a bridge (${costText(crossPrice(T_WATER))} a tile), and through rock as a tunnel (${costText(crossPrice(T_ROCK))}).`) +
+      (mode === 'bridge' ? ` and ${have.alloy || 0} Alloy. Workers build bridges and tunnels out from the shore or rock face, and they join land on any level.` : S.ocean ? '. No road crosses a trench on its own: take it over a natural bridge, or build a <b>Viaduct</b>.' : `. Drag a road out over water and it carries on as a bridge (${costText(crossPrice(T_WATER))} a tile), and through rock as a tunnel (${costText(crossPrice(T_ROCK))}).`) +
       ` After you tap Build, free Workers pave the road a tile at a time${waiting ? ` (<b>${waiting}</b> tile${waiting === 1 ? '' : 's'} waiting now)` : ''}: no more than your <b>Road crew</b> at once (${roadCrew(ME) || 'no limit'}), so the rest stay free for building, and a Worker on the road leaves it for a construction site nearby that needs a builder. A Roadworks' two <b>Pavers</b> lay road too, twice as fast, before they lay asphalt, and don't count. A long road grows from both ends where its far end touches your roads or a finished building. Short of Cement or Alloy? Plan it anyway: tiles you can't pay for yet wait (an orange outline) and are paid from storage as the goods come in, oldest plans first.` + owedText;
   }
   // (The line is cut to three lines where the banner is docked across the bottom of a phone: what went wrong, or
@@ -9178,6 +9227,7 @@ function pathsSeg(mode) {
     btn.classList.toggle('on', btn.dataset.v === mode);
     if (btn.dataset.v === mode) name = btn.firstChild.textContent;
     if (btn.dataset.v === 'wall') btn.hidden = !warOn();
+    if (SEA_NO_PATHS[btn.dataset.v]) btn.hidden = !!S.ocean; // (not under the sea: js/ocean-ui.js)
     btn.onclick = () => { UI.toolPick = false; openPaths(btn.dataset.v); };
   }
   const tb = $('banner-tool');
@@ -9550,22 +9600,22 @@ function openBuildMenu() {
   if (!UI.buildTab) { try { UI.buildTab = localStorage.getItem('botfall.buildTab') || 'gather'; } catch (e) { UI.buildTab = 'gather'; } }
   const groups = BUILD_GROUPS.filter((g) => ordered.some((t) => groupOf(t) === g.key));
   // (An unknown tab, or an old saved "all" from when there was an All tab, opens on the first one.)
-  if (UI.buildTab !== 'terra' && !groups.some((g) => g.key === UI.buildTab)) UI.buildTab = groups.length ? groups[0].key : 'terra';
+  if ((UI.buildTab !== 'terra' || S.ocean) && !groups.some((g) => g.key === UI.buildTab)) UI.buildTab = groups.length ? groups[0].key : 'terra';
   const tabBtn = (g) => `<button data-g="${g.key}"><kbd>${BUILD_TAB_KEYS[g.key]}</kbd>${g.name}<span class="n">${ordered.filter((t) => groupOf(t) === g.key).length}</span></button>`;
   const tabs = `<div class="seg build-tabs" id="build-tabs">${groups.map(tabBtn).join('')}${tfTabButton()}</div>`; // (Terraform last: tools, not buildings, js/terraform.js)
   const kbd = (t) => { const k = buildKeyOf(t); return k ? `<kbd data-tab="${BUILD_TAB_KEYS[k.tab]}" data-key="${k.key.toUpperCase()}">${k.key.toUpperCase()}</kbd>` : ''; };
   // The cards in tab order: Roads and Blueprints lead Move, Walls lead Defend (the grid's CSS order puts the next step,
   // then Roads, Blueprints and Walls first).
-  const card = (t) => { const ban = worldBan(t); return `<button class="bcard${ban ? ' banned' : ''}" data-t="${t}" data-g="${groupOf(t)}" ${sites >= MAX_SITES || ban ? 'disabled' : ''}${ban ? ` title="${ban}"` : ` title="${BDEFS[t].name}"`}>
+  const card = (t) => { const ban = worldBan(t); return `<button class="bcard${ban ? ' banned' : ''}" data-t="${t}" data-g="${groupOf(t)}" ${sites >= MAX_SITES || ban ? 'disabled' : ''}${ban ? ` title="${ban}"` : ` title="${BDEFS[t].name}${S.ocean ? seaCardNote(t) : ''}"`}>
       ${kbd(t)}<img src="${iconFor(t)}" alt=""><div class="bname">${BDEFS[t].name}</div><div class="bcost">${costHTML(BDEFS[t].cost, have)}</div>
       <div class="bhave">${ownedText(t)}</div></button>`; };
   const roads = `<button class="bcard roads" id="build-roads" data-g="move"><kbd data-key="R">R</kbd><svg viewBox="0 0 24 24"><path d="M8 3L5 21M16 3l3 18M12 4v3M12 10.5v3M12 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <div class="bname">Roads</div><div class="bhave">Roads, bridges, ramps, Maglev lines, Viaducts and Ropeways</div></button>${bpOn() ? `<button class="bcard roads bp-card" id="build-bp" data-g="any"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7.5h4.5V13M4 15h5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <div class="bname">Roads</div><div class="bhave">${S.ocean ? 'Roads, railway, pipes and Viaducts' : 'Roads, bridges, ramps, Maglev lines, Viaducts and Ropeways'}</div></button>${bpOn() ? `<button class="bcard roads bp-card" id="build-bp" data-g="any"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7.5h4.5V13M4 15h5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <div class="bname">Blueprints</div><div class="bhave">${bpCardText()}</div></button>` : ''}`;
   const walls = warOn() ? `<button class="bcard walls" id="build-walls" data-g="defend"><kbd data-tab="${BUILD_TAB_KEYS.defend}" data-key="X">X</kbd><img src="${iconFor('wall')}" alt=""><div class="bname">Walls</div><div class="bcost">${costHTML(BDEFS.wall.cost, have)}</div>
       <div class="bhave">${wallCountText()}</div></button>` : '';
   const html = `<div class="sheet-title"><h3>Build</h3></div>
-    <p class="desc">Placing a site is free; haulers bring the materials by road, so lay a road to it. <span id="build-sites">${sites}/${MAX_SITES}</span> sites in progress.</p>
+    <p class="desc">Placing a site is free; haulers bring the materials by road, so lay a road to it.${S.ocean ? ' A Pressure Dome is paid for when you place it.' : ''} <span id="build-sites">${sites}/${MAX_SITES}</span> sites in progress.</p>
     ${tabs}
     <div class="build-grid">${nextBuilds().filter((t) => list.includes(t) && !worldBan(t)).map((t) => `<button class="bcard next" data-t="${t}" data-g="next" ${sites >= MAX_SITES ? 'disabled' : ''}>
       <img src="${iconFor(t)}" alt=""><div class="bname">${BDEFS[t].name}</div><div class="bcost">${costHTML(BDEFS[t].cost, have)}</div>
@@ -9578,6 +9628,7 @@ function openBuildMenu() {
   if ($('build-bp')) $('build-bp').onclick = () => { sfx('click'); openBlueprints(); };
   if ($('build-walls')) $('build-walls').onclick = () => openPaths('wall');
   tfBind($('sheet-body'));
+  if (S.ocean) seaTerraTab(); // (nothing terraforms under the sea: js/ocean-ui.js)
   const show = (g) => {
     UI.buildTab = g;
     try { localStorage.setItem('botfall.buildTab', g); } catch (e) { /* private mode: not remembered */ }
@@ -9799,7 +9850,7 @@ function ownedText(type) {
   if (worldBan(type)) return BDEFS[type].airfield || BDEFS[type].mast ? 'No aircraft underground' : BDEFS[type].terminal ? 'No Trade Posts down here' : (type === 'munitions' || BDEFS[type].missile || BDEFS[type].nukeSilo) ? 'No missiles underground' : BDEFS[type].mdriver || BDEFS[type].catcher ? 'Nothing flies underground' : 'Nothing grows down here'; // (the Hollow: see worldBan)
   const { built, sites } = ownedCount(type);
   if (type === 'ramp') return sites ? `${sites} being built` : '';
-  if (!built && !sites) return 'None yet';
+  if (!built && !sites) return S.ocean && SEA_DRY.has(type) ? 'Needs a dome or sea cave' : 'None yet';
   return `You have ${built}` + (sites ? ` · ${sites} being built` : '');
 }
 
@@ -9857,7 +9908,7 @@ function refreshDepotHaul(b) {
   const bits = [work && `${work} carrying`, here && `${here} free here`, charge && `${charge} charging`, ride && `${ride} riding out by train`, out && `${out} on the way`].filter(Boolean);
   $('sh-hl-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b, HAUL_BASE.reach), nm = BDEFS[b.type].name, share = n ? haulShares(b.owner).get(b) ?? n : 0; // (its share with too few to go round)
-  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car or Airship when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
+  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car${S.ocean ? '' : ' or Airship'} when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
     : (us.length < n && share < n ? `<b>${share ? 'Only ' + share + ' for now' : 'None for now'}:</b> with too few Haulers to go round, a few stay home and the bases nearest the Command Base get theirs first (make more at a Bot Foundry). `
       : us.length < n ? `<b>${n - us.length} more to come:</b> the next free Hauler whose roads reach here (or that can ride a Troop Car out) goes. ` : '') +
       (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run flat. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
@@ -9914,7 +9965,7 @@ function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
   R.selected = b.id; R.selTile = -1; UI.selBot = 0;
-  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : def.desc;
+  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
   if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first:</b> until then it holds at 1 armor.';
@@ -10053,7 +10104,7 @@ function openBuildingSheet(b) {
     if (b.type !== 'lander' && !(b.built && BDEFS[b.type].barrier)) {
       html += `<div class="section-label">Priority</div><div class="seg" id="sh-prio">
         <button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
-        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and Cargo Planes bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
+        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and ' + (S.ocean ? 'Cargo Subs' : 'Cargo Planes') + ' bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
     }
     html += airSupplySection(b);
     if (def.mil && b.built && warOn()) {
@@ -10091,7 +10142,7 @@ function openBuildingSheet(b) {
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
         <div id="sh-orders"></div>
-        <p class="hint">The Foundry only builds the bots you order, from the top of this list down. <b>Take turns</b>: one of each type you've ordered in turn. <b>Top of the list first</b>: every bot of the top type you've ordered, then the next. Move a type up or down with the arrows. Each bot uses 1 Alloy and 1 Chip a round, ${def.work} s each (a Freight Truck or Tanker takes ${BOTS.truck.parts} rounds, a Road Train ${BOTS.roadtrain.parts}, a Crawler ${BOTS.crawler.parts}). Freight Trains are built at a Rail Station's rail yard, planes in an Airfield's hangar${warOn() ? ', Troop Carriers in a Barracks\' vehicle bay' : ''}${navalOk() ? ', ships at a Port\'s shipyard' : ''}.
+        <p class="hint">The Foundry only builds the bots you order, from the top of this list down. <b>Take turns</b>: one of each type you've ordered in turn. <b>Top of the list first</b>: every bot of the top type you've ordered, then the next. Move a type up or down with the arrows. Each bot uses 1 Alloy and 1 Chip a round, ${def.work} s each (a Freight Truck or Tanker takes ${BOTS.truck.parts} rounds, a Road Train ${BOTS.roadtrain.parts}, a Crawler ${BOTS.crawler.parts}). Freight Trains are built at a Rail Station's rail yard, ${S.ocean ? 'submarines in a Sub Pen\'s yard' : 'planes in an Airfield\'s hangar'}${warOn() ? ', Troop Carriers in a Barracks\' vehicle bay' : ''}${navalOk() ? ', ships at a Port\'s shipyard' : ''}.
         <b>Haulers</b> carry two goods on the short runs. <b>Freight Trucks</b> carry eight on the long runs (12 tiles or more), from far mines and factories as well as storage. <b>Tankers</b> are the only vehicles that carry Crude and Fuel, ten at a time (they explode if they're destroyed full). <b>Road Trains</b> carry thirty between your Command Base and far Depots, best on asphalt. <b>Agribots</b> run Bio Farms and Grove Planters, and <b>Pavers</b> run the Roadworks (two each): they lay planned roads and asphalt.</p>`;
     }
     if (def.roadworks && b.built) {
@@ -10528,16 +10579,16 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Busy</span><span>${pct}% of the time</span></div>${sparkline(b.useHist)}`);
     }
     if ((def.gather || def.farm) && mine && b.depleted) {
-      parts.push(`<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${RES[gatherRes(b.type)].name.toLowerCase()}s`}.</p>`);
+      parts.push(`<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${resPlural(gatherRes(b.type)).toLowerCase()}`}.</p>`);
     }
     if (def.gather) {
       const gr = gatherRes(b.type), g = RES[gr].good;
-      parts.push(`<div class="kv"><span>${RES[gr].name}s in reach</span><span>${reachableRes(b.x, b.y, def.radius, gr)}</span></div>`);
+      parts.push(`<div class="kv"><span>${resPlural(gr)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, gr)}</span></div>`);
       if (b.type === 'mine' && nukeOn()) parts.push(`<div class="kv"><span>Uranium deposits in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_URANIUM)}</span></div>`);
       if (def.bedrock) parts.push(`<div class="kv"><span>Rock faces in reach</span><span>${rockFacesIn(b.x, b.y, def.radius)}</span></div>`);
       if (mine) parts.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag(g, `${b.stock[g] || 0}/${def.out[g]}`)}</span></div>`);
     }
-    if (def.plant) parts.push(`<div class="kv"><span>Stalk groves in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
+    if (def.plant) parts.push(`<div class="kv"><span>${resPlural(R_STALK)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
     if ((def.t4 || def.sapexit) && typeof t4Panel === 'function') parts.push(...t4Panel(b, mine)); // (Sluice, Sap Head, Sap Exit: js/terraform4.js)
@@ -10956,8 +11007,8 @@ function refreshBuildingSheet(b) {
     cell.querySelector('.n').textContent = k ? `${Math.min(have, k)}/${k}` : '–';
     cell.classList.toggle('on', k > 0);
     cell.classList.toggle('short', k > 0 && have < k);
-    $('sh-ammokeep-hint').textContent = !k ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with too little here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, Airfield or other storage takes it.`
-      : `${have < k ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, Airfield or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
+    $('sh-ammokeep-hint').textContent = !k ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with too little here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it.`
+      : `${have < k ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, ${S.ocean ? 'Sub Pen' : 'Airfield'} or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
   }
   if ($('sh-cap')) {
     let n = 0;
@@ -11160,7 +11211,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special && !botBanned(ME, k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (botBanned: no Grader or Tunneler on The Grey Sound)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -11315,7 +11366,7 @@ function botActivity(u) {
     if (def.roadworks && t.lay >= 0 && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying new road' : 'Heading out to lay new road';
     if (def.roadworks && (t.phase === 'toNode' || t.phase === 'work')) return t.phase === 'work' ? 'Laying asphalt' : 'Heading to a path to surface';
     if (t.phase === 'toNode') return def.plant ? 'Heading out to plant a grove' : `Heading out to gather ${def.gather ? GOOD[RES[t.gtype || def.gather].good].name : ''}`;
-    if (t.phase === 'work') return def.plant ? 'Planting a stalk grove' : `Harvesting ${def.gather ? RES[t.gtype || def.gather].name.toLowerCase() : ''}`;
+    if (t.phase === 'work') return def.plant ? `Planting ${S.ocean ? 'kelp' : 'a stalk grove'}` : `Harvesting ${def.gather ? resName(t.gtype || def.gather).toLowerCase() : ''}`;
     if (t.phase === 'back') return u.carry ? `Bringing ${GOOD[u.carry].name} back` : `Walking back to the ${nm(t.bld)}`;
     return `Working at the ${nm(t.bld)}`;
   }
@@ -11806,6 +11857,10 @@ function refreshMoveStepper(i, j) {
   return avail;
 }
 
+/** A deposit's name (and several of them) as this map has it: the stalks of The Grey Sound are Lantern Kelp. */
+function resName(r) { return S && S.ocean && r === R_STALK ? 'Lantern Kelp' : RES[r].name; }
+function resPlural(r) { return S && S.ocean && r === R_STALK ? 'Lantern Kelp' : RES[r].name + 's'; }
+
 function openResourceSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const type = S.res[t], info = RES[type];
@@ -11816,7 +11871,7 @@ function openResourceSheet(t) {
     : type === R_VEIN ? `The Bloom's violet veins, breaking through the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber; cut down, a vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them draws the Murmur.`
     : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out eventually, so expand to find more.'}`;
   const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base. The frontier pays.</p>' : '';
-  const html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + info.name.toLowerCase() : info.name}</h3></div></div>
+  const html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + info.name.toLowerCase() : resName(type)}</h3></div></div>
     <p class="desc">${desc}</p>${rich}
     <div id="sh-dyn"></div>${type === R_CROP ? napalmSection(t) : ''}`;
   openSheet('res', t, html);
@@ -12669,7 +12724,7 @@ function myGraders() { return S.bots.filter((u) => !u.dead && u.owner === ME && 
 function nextGrader(id) {
   if (!UI.inGame || uiFrozen()) return false;
   const list = myGraders();
-  if (!list.length) { sfx('error'); toast('You have no Graders: order one at the Bot Foundry.', 'info'); return true; }
+  if (!list.length) { sfx('error'); toast(S.ocean ? 'No Graders on The Grey Sound: nothing is terraformed under the sea.' : 'You have no Graders: order one at the Bot Foundry.', 'info'); return true; }
   let k = id ? list.findIndex((u) => u.id === id) : -1;
   if (k < 0) { const last = list.findIndex((u) => u.id === UI.grLast); k = (last + 1) % list.length; }
   const u = list[k], inB = u.inside ? getE(u.inside) : null;
@@ -12831,11 +12886,11 @@ function refreshSheet() {
 
 const OBJECTIVES = [
   { text: 'Robots run on batteries, and your Command Base can\'t charge them. Tap <b>Build</b> and place a <b>Fuel Station</b> beside the road ring round your base: it runs on the Fuel you landed with.', build: ['charger'], done: () => hasBuilt('charger') || hasAny('charger') },
-  { get text() { return hollowOn() ? 'Nothing grows in the Hollow. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
+  { get text() { return hollowOn() ? 'Nothing grows in the Hollow. Tap <b>Build</b> and place a <b>Harvester</b> beside the violet <b>Bloom veins</b>: it cuts Fiber from them.' : S.ocean ? 'Tap <b>Build</b> and place a <b>Harvester</b> beside the <b>Lantern Kelp</b>: it cuts Fiber from it.' : 'Tap <b>Build</b> and place a <b>Harvester</b> beside the teal stalk groves.'; },
     build: ['harvester'], done: () => hasBuilt('harvester') || hasAny('harvester') },
   { text: '<b>Haulers only drive on roads.</b> Tap <b>Paths</b>, sketch a road from the ring round your Command Base to the Harvester site and tap <b>Build</b> (or tap the site and choose <b>Lay road</b>). Free workers pave it.', done: () => hasBuilt('harvester') || S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'harvester' && !b.unlinked) },
   { text: 'Build a <b>Quarry</b> near the grey boulders to get Stone.', build: ['quarry'], done: () => hasBuilt('quarry') },
-  { text: 'Build a <b>Cement Works</b> near your Command Base: it bakes Stone into <b>Cement</b>, which nearly every building and every road is made of.', build: ['kiln'], done: () => hasBuilt('kiln') },
+  { get text() { return S.ocean ? 'Build a <b>Cement Works</b> under the glass dome round your Command Base: it bakes Stone into <b>Cement</b>, which nearly every building and every road is made of. Factories work only under whole glass or in a sea cave.' : 'Build a <b>Cement Works</b> near your Command Base: it bakes Stone into <b>Cement</b>, which nearly every building and every road is made of.'; }, build: ['kiln'], done: () => hasBuilt('kiln') },
   { text: 'Build an <b>Ore Mine</b> by the dark ore veins and a <b>Crystal Tap</b> by the violet crystals.', build: ['mine', 'tap'], done: () => hasBuilt('mine') && hasBuilt('tap') },
   { text: 'Build a <b>Smelter</b>: it turns Ore and Fiber into Alloy.', build: ['smelter'], done: () => hasBuilt('smelter') },
   { text: 'Build a <b>Chip Fab</b>: it turns Crystal and Alloy into Chips.', build: ['fab'], done: () => hasBuilt('fab') },
@@ -12981,7 +13036,7 @@ function updateHUD() {
   // With day and night on, the time of day leads (a sun, a half-lit disc at dawn and dusk, a moon).
   const tn = todName(), tod = todEnabled() ? `<span class="tod-mark" style="color:${{ morning: '#ffb38a', day: '#ffd166', evening: '#ff8a4a', night: '#b8c8ff' }[tn]}">${tn === 'night' ? '☾' : '☀'}</span> ` : '';
   const nl = typeof nightLine === 'function' ? nightLine() : null; // (Moving night: when it reaches your base; js/skies-draw.js. The sun or moon still says how light it is where you look.)
-  const ct = (nl ? nl.html : todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
+  const ct = (nl ? nl.html : todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' && !S.ocean ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   liveHtml($('clock'), ct);
   $('clock').title = (todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '') + (nl ? ' where you are looking. ' + nl.title : '');
   updateSeasonChip(); // (The Hard Crossing: the season)
@@ -13080,7 +13135,7 @@ function updateEventCard() {
  */
 function updateWinCard() {
   UI.winMini = '';
-  if (typeof t5MiniTag === 'function') t5MiniTag(); // (the minimap's GREEN tag: js/terraform5.js)
+  if (S.ocean) $('mm-green').hidden = true; else if (typeof t5MiniTag === 'function') t5MiniTag(); // (the minimap's GREEN tag: js/terraform5.js; nothing to green under the sea)
   if (typeof t5WinCard === 'function' && t5WinCard()) return; // (Colony, the Made ready goal: js/terraform5.js)
   $('win-card').classList.toggle('terr', !!S.terr);
   if (S.victory === 'uplinks') { updateUplinkCard(); return; }

@@ -316,24 +316,24 @@ function mpSummary(size = menuSize()) {
   if (mpScenOn()) return mpScenSettings().sum;
   if (UI.menu.mode === 'horde') return mpHordeSettings(false).sum;
   const m = UI.menu, bits = [];
-  if (m.mode === 'colony') bits.push('Colony, co-op', m.cgoal === 'free' ? 'Free play' : `Made ready (green ${Math.round(GREEN.goal * 100)}%)`);
+  if (m.mode === 'colony') bits.push('Colony, co-op', m.cgoal === 'free' || (!m.shapeRnd && SHAPE_PRESETS[m.shape || 0].ocean) ? 'Free play' : `Made ready (green ${Math.round(GREEN.goal * 100)}%)`);
   else if (mpCoopSeats().length) bits.push('Co-op');
   // (four colonies: as many as asked for, or as the map type is made for: Twin Valleys and Long Haul 2v2 take four)
   const colony = m.mode === 'colony', mode = colony ? 'colony' : 'versus';
   if (!colony && m.teams && Math.max(Math.round(m.players) || 2, m.shapeRnd ? 2 : minPlayers(m.shape || 0)) >= 4) bits.push('Teams, 2 vs 2');
-  const otherBiome = chosenSecondBiome(m, size);
+  const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(!m.shapeRnd && SHAPE_PRESETS[m.shape || 0].hollow ? [] : [m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(own === 'hollow' ? [] : [own ? own === 'seafloor' ? BIOMES[own].kind.toLowerCase() : BIOMES[own].name : m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
-  if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
-  if (m.nuke) bits.push('Nuclear race');
-  if (m.mega !== 0 && m.mega !== false) bits.push('Megastructures');
+  if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
+  if (m.nuke && !sea) bits.push('Nuclear race');
+  if (m.mega !== 0 && m.mega !== false && !sea) bits.push('Megastructures');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
-  if (m.events) bits.push('Planetary events');
+  if (m.events && !sea) bits.push('Planetary events');
   if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   bits.push(menuMurmurLevel() === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[menuMurmurLevel()]}`);
-  const mods = modList(m.mods, mode);
+  const mods = modList(m.mods, mode).filter((k) => k !== 'dust' || !sea);
   if (mods.length) bits.push('Challenge: ' + mods.map((k) => MODS[k].name).join(', '));
   return bits.join(' · ');
 }
@@ -377,22 +377,24 @@ function mpPlanet(st, places) {
   const pan = $('mp-planet'), known = !!(st && Number.isInteger(st.shape));
   pan.classList.toggle('bare', !known);
   $('mp-sum').hidden = known;
-  mpBackdrop(known && !st.biomeRnd && Object.hasOwn(BIOMES, st.biome) ? st.biome : '');
+  const own = known && !st.shapeRnd ? mapLook(st.shape) : ''; // (the map's look, whatever the biome picked)
+  mpBackdrop(known && (own || !st.biomeRnd) && Object.hasOwn(BIOMES, own || st.biome) ? own || st.biome : '');
   if (!known) return;
-  const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
+  const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
   $('mp-pl-seed').textContent = `Planet #${st.seed}`;
   $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
   const war = !!P.world && st.mode === 'versus' && !scen; // (the Global War: js/worldview.js)
-  $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
-  const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
-  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : ''].filter(Boolean);
+  $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', own === 'seafloor' ? B.kind : own ? B.name : st.biomeRnd ? 'Random region' : B.name, !own && !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
+  const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k] && (k !== 'dust' || own !== 'seafloor')).map((k) => MODS[k].name) : [];
+  const sea = own === 'seafloor'; // (The Grey Sound: none of these: oceanOpts, js/ocean.js)
+  const extra = [st.nuke && !sea ? 'Nuclear race' : '', st.mega && !scen && !sea ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events && !sea ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : war ? (st.coop || []).length ? 'Global War, co-op' : 'Global War' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
-    ['Victory', scen || st.mode === 'colony' ? '' : (VICTORY[st.victory] || VICTORY.capture).name],
+    ['Victory', scen || st.mode === 'colony' ? '' : (sea && st.victory !== 'domination' ? VICTORY.capture : VICTORY[st.victory] || VICTORY.capture).name],
     ['Landing', war ? landingName(st.landing) : ''],
-    ['Size', P.world ? '' : SIZE_PRESETS[st.size].name], ['Terrain', TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
-    ['The Murmur', MURMUR_NAMES[st.murmur] || ''], ['Upgrades', st.upgrades === 'off' ? 'Off' : st.upgrades === 'full' ? 'Lab and Refit Works' : 'Research Lab'],
+    ['Size', P.world ? '' : SIZE_PRESETS[st.size].name], ['Terrain', sea ? '' : TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
+    ['The Murmur', sea ? 'None here' : MURMUR_NAMES[st.murmur] || ''], ['Upgrades', st.upgrades === 'off' ? 'Off' : st.upgrades === 'full' ? 'Lab and Refit Works' : 'Research Lab'],
     ['Also on', extra.join(', ')], ['Challenge', mods.join(', ')],
   ].filter((f) => f[1]);
   const html = facts.map(([k, v]) => `<div${v.length > 18 ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
@@ -780,9 +782,9 @@ function mpLaunch(m) {
   for (let c = 0; c < 4; c++) el.style.setProperty('--mpb' + c, $('screen-mp').style.getPropertyValue('--mpb' + c));
   $('ml-l').innerHTML = rows[0].join(''); $('ml-r').innerHTML = rows[1].join('');
   $('ml-bg').style.backgroundImage = $('mp-bg').style.backgroundImage;
-  const P = SHAPE_PRESETS[s.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : s.biome] || {};
+  const P = SHAPE_PRESETS[s.shape] || {}, own = mapLook(s.shape), B = BIOMES[own || s.biome] || {};
   $('ml-map').textContent = def ? def.name : P.name || '';
-  $('ml-sub').textContent = [def ? P.name : '', B.name, `Planet #${s.seed}`].filter(Boolean).join(' · ');
+  $('ml-sub').textContent = [def ? P.name : '', own === 'seafloor' ? B.kind : B.name, `Planet #${s.seed}`].filter(Boolean).join(' · ');
   $('ml-eye').textContent = 'Landing sequence';
   el.classList.remove('go', 'out');
   if (document.activeElement) document.activeElement.blur(); // (no key presses the lobby's buttons under it)

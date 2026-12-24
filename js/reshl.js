@@ -326,7 +326,7 @@ function rhlPicker() {
   const rows = RHL_KINDS.filter((d) => tot[d.k].n > 0 || d.k === RHL.on).map((d) => {
     const v = tot[d.k], on = d.k === RHL.on;
     return `<button type="button" data-k="${d.k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i class="rhl-sw" style="background:${d.col}"></i>` +
-      `<span class="rhl-n">${d.name}${d.sub ? ` <small>${d.sub}</small>` : ''}</span><b>${d.fert ? `${v.n} tiles` : rhlNum(v.amt)}</b></button>`;
+      `<span class="rhl-n">${d.name}${d.sub ? ` <small>${S.ocean ? seaDesc(d.sub) : d.sub}</small>` : ''}</span><b>${d.fert ? `${v.n} tiles` : rhlNum(v.amt)}</b></button>`;
   }).join('') || '<p class="rhl-none">No deposits left on this map.</p>';
   const html = `<div class="rhl-head"><b>Highlight a resource</b><button type="button" class="rhl-x" data-act="close" aria-label="Close" title="Close (Esc)">×</button></div>` +
     `<div class="rhl-rows">${rows}</div>` +

@@ -95,7 +95,7 @@ function torpAim(e, x, y) {
 function torpFire(kind, owner, from, x, y, e) {
   const a = torpAim(e, x, y), run = kind === 2 ? SUB.turret.run : SUB.pike.run;
   seaState().tp.push({ k: kind, o: owner, from: from.id, tgt: e.id, t: 0, dur: Math.max(0.15, dist(x, y, a.x, a.y) / run), x0: x, y0: y, x1: a.x, y1: a.y });
-  if (isMe(owner) || isMe(e.owner)) sfx('mortar', x, y);
+  if (isMe(owner) || isMe(e.owner)) sfx('torpfire', x, y);
 }
 
 /** Each tick (simStep): the torpedoes run on, after what they were fired at, and go off when they get there. */
@@ -114,7 +114,7 @@ function torpTick(dt) {
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
-  sfx('shellhit', m.x1, m.y1);
+  sfx('torphit', m.x1, m.y1);
   if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
   if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) return;
   const P = SUB.pike;

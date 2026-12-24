@@ -234,6 +234,27 @@ function seaNoSpot(type) {
   return SEA_DRY.has(type) ? `There is no room for ${n} under whole glass or in a sea cave of yours: raise a broken dome again, or build a Pressure Dome.` : '';
 }
 
+/** What a building's card on the build menu adds to its name, held under the mouse: where on the sea floor it can stand. */
+function seaCardNote(type) { return SEA_DRY.has(type) ? ': it needs whole glass over it, or a sea cave' : seaNoGlass(type) ? ': in open water, never under a dome' : ''; }
+/** Refusals the shared code words for dry land (canPlace, railBlocked and pipeBlocked, js/world.js; viaductBlocked, js/sim.js; Route to, js/ui.js), as they are down here: how each starts, and what's said instead. */
+const SEA_WHY = [['A Thermal Plant goes right beside', 'A Thermal Plant goes right beside a hot vent.'], ['The far end needs clear, open ground', 'The far end needs clear, open ground on the other edge of the trench.'],
+  ['Too close: there has to be a valley', 'Too close: there has to be a trench between the ends.'], ['The ground between has to be lower', 'A Viaduct only spans a trench: there is open floor or rock between these ends.'], ['There is no valley here', 'There is no trench here to span.'],
+  ['Track can only bridge out', 'No track crosses a trench on its own: lay it over a Viaduct.'], ['Pipe can\'t cross open water', 'No pipe crosses a trench.'], ['No way to build a road there', 'No way to build a road there from your network: a trench or a rival\'s land is in the way. A natural bridge or a Viaduct crosses a trench.']];
+function seaWhy(s) { const w = SEA_WHY.find(([a]) => s.startsWith(a)); return w ? w[1] : s; }
+/** The Paths tools with no use down here, and why: the sea bed has no water to bridge, no cliffs and no rock to cut (openPaths, pathsSeg). */
+const SEA_NO_PATHS = { ropeway: seaOff('ropeway'), maglev: seaOff('magterm'), bridge: 'Nothing to bridge on The Grey Sound: a Viaduct crosses a trench.', ramp: 'No Ramps on The Grey Sound: the sea bed is flat.' };
+/** Why a road stops at a trench, or at the rock round a sea cave (the Roads tool, js/ui.js). */
+const SEA_NO_ROAD = 'No road crosses a trench, or the rock round a sea cave: take it over a natural bridge, or build a Viaduct.';
+/** A building's or a good's own words, with the plant that grows down here. */
+function seaDesc(s) { return s.replace(/new stalk groves/g, 'new Lantern Kelp').replace(/stalk groves/g, 'Lantern Kelp'); }
+/** The build menu's Terraform tab down here: the Thermal Plant alone is left on it, for the hot vents (openBuildMenu). */
+function seaTerraTab() {
+  for (const el of $('sheet-body').querySelectorAll('.bcard[data-g="terra"]')) if (el.dataset.t !== 'thermal') el.remove();
+  const n = $('build-tabs').querySelector('[data-g="terra"] .n'), note = $('sheet-body').querySelector('.tf-note');
+  if (n) n.textContent = '1';
+  if (note) note.innerHTML = `No terraforming under the sea. A <b>Thermal Plant</b> beside a hot vent speeds up every factory within ${THERMAL.radius} tiles, with no Fuel.`;
+}
+
 /** What a panel says of the glass over building b, and its buttons: { key, html }, for #sh-sea (refreshSea). `mine`: it's yours to order. */
 function seaPanel(b, mine) {
   const rows = [], red = (yes) => (yes ? '' : 'disabled');
