@@ -287,7 +287,7 @@ function armyColumnSee(el) {
 function armyColumnPlace(el) {
   const mm = $('minimap'), sh = $('sheet');
   const mr = mm && !mm.hidden ? mm.getBoundingClientRect() : null, sr = sh && !sh.hidden ? sh.getBoundingClientRect() : null;
-  const top = $('topbar').getBoundingClientRect().bottom + 8;
+  const top = barBottom() + 8;
   const tab = mr && $('mm-hide') ? $('mm-hide').getBoundingClientRect() : null; // (on a touch screen its hide tab hangs under it)
   let t = mr && mr.height ? Math.max(mr.bottom, tab && tab.height ? tab.bottom : 0) + 8 : top, right = mr && mr.width ? window.innerWidth - mr.right : 12, bottom = window.innerHeight - 6;
   if (sr && sr.width) {
@@ -568,9 +568,10 @@ function cmdPickHover(i, j) {
 function cmdPickTile(i, j) { return cmdPickNot(i, j) ? null : [i, j]; }
 /** Why no point of a line can be at (i, j), or ''. (With caves under the map a line is all on the surface or all in a cave you know.) */
 function cmdPickNot(i, j) {
-  if (!inMap(i, j) || cmdRock(j)) return 'That is off the map.';
+  if (!inMap(i, j) || (cmdRock(j) && ugTier(j) < 2)) return 'That is off the map.';
   const p = UI.agPick.pts[0]; if (!S.ug) return '';
-  return p && !ugSame(p[1], j) ? `Your line starts ${ugRow(p[1]) ? 'in a cave: the rest of it must be down there too' : 'on the surface: the rest of it must be up there too'}.` : ugHides(ME, tIdx(i, j)) ? 'You do not know that cave yet.' : '';
+  if (cmdOff(i, j)) return cmdBlack();
+  return p && !ugSame(p[1], j) ? `Your line starts ${ugTier(p[1]) === 2 ? `in ${ucThe()}: the rest of it must be down there too` : ugRow(p[1]) ? 'in a cave: the rest of it must be down there too' : 'on the surface: the rest of it must be up there too'}.` : ugHides(ME, tIdx(i, j)) ? 'You do not know that cave yet.' : '';
 }
 /** What the points clicked so far come to. */
 function cmdPickFit(P) { const n = P.pts.length; P.next = null; P.fit = n > 1 ? cmdFit(ME, P.pts, P.n, P.cmd === 'adv' ? 'adv' : 'line', P.g) : null; if (n === 1 && P.cmd === 'front') P.front = cmdFrontAt(ME, P.hit[0], P.hit[1], P.n, P.g); if (!n) P.front = null; R.dirty = true; }
@@ -581,7 +582,7 @@ function cmdPickTap(i, j, wx, wy, path) {
   if (!cmdPickLine(P)) {
     if (b && b.owner >= 0 && !foes(b.owner, ME)) { sfx('error'); cmdPickBanner('That one is not an enemy\'s.'); return; }
     let t = [i, j];
-    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner('Pick ground your robots can walk to.'); return; } }
+    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner(S.ug && inMap(i, j) && cmdOff(i, j) && !(cmdRock(j) && ugTier(j) < 2) ? cmdBlack() : 'Pick ground your robots can walk to.'); return; } }
     cmdPickSend([b ? [b.x, b.y] : t], b ? b.id : 0, path);
     return;
   }
@@ -624,14 +625,14 @@ function cmdPathGrab(x, y, mouse) {
 }
 /** The tiles the mouse went over as a path to give in an order: those of the map and of caves you know, as few as keep its shape (CMD.drawn.most at most); null: none. */
 function cmdPathPts(L) {
-  const P = L.filter((p) => inMap(p[0], p[1]) && !cmdRock(p[1]) && !(S.ug && ugHides(ME, tIdx(p[0], p[1])))); if (!P.length) return null;
+  const P = L.filter((p) => inMap(p[0], p[1]) && !cmdOff(p[0], p[1]) && !(S.ug && ugHides(ME, tIdx(p[0], p[1])))); if (!P.length) return null;
   let q = P; for (let tol = 0.7; tol < 99; tol *= 1.3) { q = cmdThin(P, tol); if (q.length <= CMD.drawn.most) break; }
   return q;
 }
 /** How many enemy guns reach the way of order o, and whether it is a long one, in words for its message, or ''. */
 function cmdPathGuns(o) {
   const W = o.way || [], on = new Set(); W.forEach((p, k) => { const q = W[k + 1]; for (const f of q && ugSame(p[1], q[1]) ? [0, 0.5] : [0]) for (const b of cmdGunsAt(ME, p[0] + 0.5 + (q ? (q[0] - p[0]) * f : 0), p[1] + 0.5 + (q ? (q[1] - p[1]) * f : 0))) on.add(b.id); });
-  let far = 0; W.forEach((p, k) => { const q = k ? W[k - 1] : o.m; if (q && ugSame(q[1], p[1])) far += dist(q[0], q[1], p[0], p[1]); });
+  let far = 0; W.forEach((p, k) => { const q = k ? W[k - 1] : o.m; if (q && ugSame(q[1], p[1])) far += dist(q[0], q[1], p[0], p[1]); else if (q && (ugTier(q[1]) === 2 || ugTier(p[1]) === 2)) far += cmdAway(q[0], q[1], p[0], p[1]); }); // (the long climb between the caves and the great cavern counts)
   return (on.size ? ` It leads past ${on.size === 1 ? 'an enemy gun' : `${on.size} enemy guns`}.` : '') + (far > CMD.drawn.tired ? ` It is a long march, about ${Math.round(far / 10) * 10} tiles: they will be low on charge at the end of it.` : '');
 }
 /** Right-click while picking: the last point back; with none, the picking is off. */

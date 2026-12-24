@@ -548,7 +548,7 @@ function ugUnderSurface(ctx, ox, oy, z, v0, v1) {
   const k = S.ug.k;
   ctx.save(); ctx.translate(ox, oy - k * z); ctx.scale(z, z);
   for (const q of ugShapes().list) {
-    if (q.x1 < v0.x || q.x0 > v1.x || q.y1 - k < v0.y || q.y0 - k > v1.y) continue;
+    if (q.c.deep || q.x1 < v0.x || q.x0 > v1.x || q.y1 - k < v0.y || q.y0 - k > v1.y) continue;
     ctx.fillStyle = 'rgba(8,8,10,0.72)'; ctx.fill(q.path, 'evenodd');
     ctx.strokeStyle = 'rgba(255,202,122,0.95)'; ctx.lineWidth = Math.max(0.06, 1.6 / z); ctx.stroke(q.path);
   }

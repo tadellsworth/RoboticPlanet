@@ -15234,7 +15234,7 @@ function cmdFoe(owner, v) {
 /** The enemy robots able to fight within r tiles of (x, y): { n, p (their strength) }. */
 function cmdFoesAt(owner, x, y, r) {
   let n = 0, p = 0;
-  for (const v of S.bots) if (cmdFoe(owner, v) && dist2(v.x, v.y, x, y) <= r * r) { n++; p += cmdPow(v); }
+  for (const v of S.bots) if (cmdFoe(owner, v) && dist2(v.x, v.y, x, y) <= r * r && ugSame(v.y, y)) { n++; p += cmdPow(v); }
   return { n, p };
 }
 /** The enemy guns whose reach (and `pad`) takes in (x, y): the danger map's list, as the player sees them ringed. */
@@ -15259,12 +15259,12 @@ function agWhere(u) {
   const w = u.ferryWait, c = w && w.ferry ? getE(w.ferry) : null; if (c && !c.dead && c.aboard && c.aboard.includes(u.id)) return [c.x, c.y];
   const b = u.inside ? getE(u.inside) : null; return b ? [b.x + 0.5, b.y + 0.5] : [u.x, u.y];
 }
-/** The middle of robots `us` (tiles), and the zone most of them walk in. (With some of them down in a cave and some up on the surface: the middle of those where the most are.) */
+/** The middle of robots `us` (tiles), and the zone most of them walk in. (With some of them on the surface, some in a cave and some in the great cavern: the middle of those where the most are.) */
 function cmdMiddle(us) {
-  let x = 0, y = 0, n = 0, low = 0; const zs = new Map(), at = us.map(agWhere);
-  if (S.ug) for (const p of at) if (ugRow(p[1])) low++;
-  const part = low > 0 && low < at.length, deep = low * 2 > at.length;
-  for (const [ux, uy] of at) { const z = S.zone[tIdx(Math.floor(ux), Math.floor(uy))]; zs.set(z, (zs.get(z) || 0) + 1); if (part && ugRow(uy) !== deep) continue; x += ux; y += uy; n++; }
+  let x = 0, y = 0, n = 0; const zs = new Map(), at = us.map(agWhere), on = [0, 0, 0];
+  if (S.ug) for (const p of at) on[ugTier(p[1])]++;
+  const lev = on[1] > on[0] ? (on[2] > on[1] ? 2 : 1) : on[2] > on[0] ? 2 : 0, part = !!S.ug && on[lev] < at.length;
+  for (const [ux, uy] of at) { const z = S.zone[tIdx(Math.floor(ux), Math.floor(uy))]; zs.set(z, (zs.get(z) || 0) + 1); if (part && ugTier(uy) !== lev) continue; x += ux; y += uy; n++; }
   let z = -1, k = 0; for (const [a, c] of zs) if (c > k) { k = c; z = a; }
   return { x: x / n, y: y / n, z };
 }
@@ -15354,18 +15354,18 @@ function cmdPhase(g, ph) { const o = g.ord; delete o.hot; if (o.ph) delete o.wyT
  */
 function cmdMuster(g, us, tx, ty) {
   const at = us.length ? cmdMiddle(us) : (() => { const h = agHomeXY(g) || [0, 0]; return { x: h[0], y: h[1], z: S.zone[tIdx(Math.floor(h[0]), Math.floor(h[1]))] }; })();
-  const cands = [];
+  const cands = [], far = ugTier(ty) === 2 || ugTier(at.y) === 2 ? cmdAway : dist; // (to the great cavern, or out of it: by the way down)
   const add = (x, y, pen) => {
     const s = cmdTile(g.owner, x, y, at.z, true, 3);
     if (!s) return;
-    const dT = dist(s[0], s[1], tx, ty);
+    const dT = far(s[0], s[1], tx, ty);
     if (dT < CMD.clear) pen += (CMD.clear - dT) * 3;
-    cands.push([dist(at.x, at.y, s[0], s[1]) + dT + pen + cmdGunsAt(g.owner, s[0] + 0.5, s[1] + 0.5, 3).length * 8 + cmdFoesAt(g.owner, s[0], s[1], 8).n * 2, s]);
+    cands.push([far(at.x, at.y, s[0], s[1]) + dT + pen + cmdGunsAt(g.owner, s[0] + 0.5, s[1] + 0.5, 3).length * 8 + cmdFoesAt(g.owner, s[0], s[1], 8).n * 2, s]);
   };
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner !== g.owner || !BDEFS[b.type].mil || BDEFS[b.type].bunker) continue;
-    const d = Math.max(1, dist(b.x, b.y, tx, ty));
-    add(b.x + ((tx - b.x) / d) * 3, b.y + ((ty - b.y) / d) * 3, (b.stock.ammo || 0) > 0 ? 0 : 6);
+    const [ax, ay] = cmdToward(b.x, b.y, tx, ty), d = Math.max(1, dist(b.x, b.y, ax, ay));
+    add(b.x + ((ax - b.x) / d) * 3, b.y + ((ay - b.y) / d) * 3, (b.stock.ammo || 0) > 0 ? 0 : 6);
   }
   add(at.x, at.y, 8);
   cands.sort((a, b) => a[0] - b[0] || a[1][1] - b[1][1] || a[1][0] - b[1][0]);
@@ -15397,7 +15397,7 @@ function* cmdWaySteps(g, us, from) {
   const goals = [{ x: T.x, y: T.y, b: null, own: 0, kt: fall(T.b) }];
   guns.map((q, k) => ({ q, k })).filter((e) => e.q.b !== T.b && dist2(e.q.b.x + 0.5, e.q.b.y + 0.5, T.x, T.y) <= sq(e.q.r + 1)).sort((p, q) => dist2(p.q.b.x, p.q.b.y, from[0], from[1]) - dist2(q.q.b.x, q.q.b.y, from[0], from[1]) || p.q.b.id - q.q.b.id)
     .slice(0, CMD.guns1).forEach((e) => goals.push({ x: e.q.b.x + 0.5, y: e.q.b.y + 0.5, b: e.q.b, own: pow[e.k], kt: fall(e.q.b), k: e.k }));
-  const a0 = datan2(fy - T.y, fx - T.x), LOSS = CMD.loss;
+  const came = cmdToward(T.x, T.y, fx, fy), a0 = datan2(came[1] - T.y, came[0] - T.x), LOSS = CMD.loss, away = ugTier(from[1]) !== ugTier(T.y) && (ugTier(from[1]) === 2 || ugTier(T.y) === 2) ? cmdAway : dist; // (into the great cavern: from the foot of the way down they come by)
   // Every way is weighed in Warbots likely to be lost on it: `loss` for each tile (about a second) under a gun, by its strength.
   let whole = Infinity, saves = null; // (the target's own best way, and what each gun does to it)
   const lead = us.find((u) => !u.inside) || us[0];
@@ -15425,7 +15425,7 @@ function* cmdWaySteps(g, us, from) {
     const stand = riskAt(G.x + ((x0 - G.x) * reach) / L, G.y + ((y0 - G.y) * reach) / L, G.b);
     let f = 0; for (const v of foesT) if (cmdSegDist2(v.x, v.y, x0, y0, G.x, G.y) <= 9) f += cmdPow(v);
     let bad = 0; if (!D) for (const q of o.bad || []) if (q[2] > S.time && dist2(q[0], q[1], x0, y0) <= 25) bad += CMD.badWay;
-    const walk = dist(from[0], from[1], best.s[0], best.s[1]);
+    const walk = away(from[0], from[1], best.s[0], best.s[1]);
     if (G.b) r += G.own * Math.max(1, guns[G.k].r - DANGER_PAD - reach); // (its own fire on the way in)
     const loss = (r + (stand + G.own) * G.kt + best.n * 6) * LOSS, stay = meant && (G.b ? G.b.id : 0) === (o.sub || 0) && Math.abs(wrapAngle(datan2(best.s[1] + 0.5 - G.y, best.s[0] + 0.5 - G.x) - datan2(meant[1] + 0.5 - G.y, meant[0] + 0.5 - G.x))) < 0.4 ? CMD.stay : 0, sc = loss + f * 0.1 + bad + walk * CMD.perTile - stay;
     if (!G.b && sc < whole) { whole = sc; const X = guns.map((q) => { let n = 0; for (let d = 0; d <= L - reach; d += 1) if (dist2(q.b.x + 0.5, q.b.y + 0.5, x0 + ((G.x - x0) * d) / L, y0 + ((G.y - y0) * d) / L) <= sq(q.r - DANGER_PAD + 0.3)) n++; return n; }); saves = guns.map((q, i) => pow[i] * (X[i] + (dist2(q.b.x + 0.5, q.b.y + 0.5, G.x + ((x0 - G.x) * reach) / L, G.y + ((y0 - G.y) * reach) / L) <= sq(q.r - DANGER_PAD + 0.3) ? G.kt : 0)) * LOSS); }
@@ -15440,14 +15440,14 @@ function* cmdWaySteps(g, us, from) {
     const q = D && !c.G.b ? D.slice(c.e + 1) : findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po);
     if (!q || (D && c.G.b && cmdWalkLen(q) > dist(c.s[0], c.s[1], c.G.x, c.G.y) * CMD.drawn.bend[0] + CMD.drawn.bend[1])) continue; // (a gun over the lake from the path drawn: they don't go back round it)
     let r2 = 0; for (const t of q) { const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (dist2(x, y, c.G.x, c.G.y) > reach * reach) r2 += riskAt(x, y, c.G.b); }
-    const far = dist(from[0], from[1], c.s[0], c.s[1]), in2 = c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour;
+    const far = away(from[0], from[1], c.s[0], c.s[1]), in2 = c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour;
     if (win && in2 - far * 0.3 * CMD.perTile >= win.sc) continue; // (worse already, however short the walk to it: no need to look for that)
     yield;
     let p = D ? D.slice(0, c.e + 1) : from[0] === c.s[0] && from[1] === c.s[1] ? [tIdx(from[0], from[1])] : findPath(from[0], from[1], c.s[0], c.s[1], undefined, { ...po, safe: m, maxExpanded: CMD.pathMax });
     let un = 0;
     if (!p) { p = findPath(from[0], from[1], c.s[0], c.s[1], undefined, po); if (p) for (const t of p) if (m[t] & 1) un++; }
     if (!p) continue;
-    const sc = in2 + (p.length - far) * CMD.perTile + un * 0.25;
+    const sc = in2 + (p.length + cmdWayDown(p) - far) * CMD.perTile + un * 0.25;
     if (!win || sc < win.sc - 1e-9) win = { sc, c, p };
   }
   if (!win) return null;
@@ -15467,14 +15467,35 @@ function* cmdWaySteps(g, us, from) {
  * nearest from where it gathers; on the march, where it is on it. It is followed past enemy guns and whatever else is there: the choice is the player's. All the
  * rest is the commander's as ever: when to go, what to shoot at first there, when to fall back; and the next try takes the path again.
  */
-/** How long path D is as drawn, in tiles (down into a cave, or up from it: nothing). */
-function cmdDrawnLen(D) { let d = 0; for (let k = 1; k < D.length; k++) if (ugSame(D[k - 1][1], D[k][1])) d += dist(D[k - 1][0], D[k - 1][1], D[k][0], D[k][1]); return d; }
+/** How long path D is as drawn, in tiles (down into a cave, or up from it: nothing; to the great cavern, or out of it: as long as the way there). */
+function cmdDrawnLen(D) { let d = 0; for (let k = 1; k < D.length; k++) if (ugSame(D[k - 1][1], D[k][1])) d += dist(D[k - 1][0], D[k - 1][1], D[k][0], D[k][1]); else if (ugTier(D[k - 1][1]) === 2 || ugTier(D[k][1]) === 2) d += cmdAway(D[k - 1][0], D[k - 1][1], D[k][0], D[k][1]); return d; }
 /** Is D a path as an order may give it: 1 to CMD.drawn.most tiles of the map? (How long it may be: cmdDrawnLen, CMD.drawn.far.) */
-function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdRock(p[1])); }
-/** How far apart tiles a and b are on the plan (a cave right under the ground above it). */
-function cmdPlanDist(a, b) { const W = S.W; return dist(a % W, ugFlat((a / W) | 0), b % W, ugFlat((b / W) | 0)); }
+function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdOff(p[0], p[1])); }
+/** How far apart tiles a and b are on the plan (a cave right under the ground above it; the great cavern by its ways down: cmdAway). */
+function cmdPlanDist(a, b) { const W = S.W, ay = (a / W) | 0, by = (b / W) | 0; return ugTier(ay) === 2 || ugTier(by) === 2 ? cmdAway(a % W, ay, b % W, by) : dist(a % W, ugFlat(ay), b % W, ugFlat(by)); }
+/**
+ * How far it is from (ax, ay) to (bx, by) when one of them is down in the great cavern (js/deep.js): as the crow flies there, and from another level
+ * to the nearest of its ways down, on the plan, along that (they are as long as a long tunnel) and on from its other end. With neither there: on the plan.
+ */
+function cmdAway(ax, ay, bx, by) {
+  const a = ugTier(ay) === 2, b = ugTier(by) === 2; if (a && b) return dist(ax, ay, bx, by);
+  const T = a !== b ? cmdWayBy(ax, ay, bx, by) : null; if (!T) return dist(ax, ugPlanY(ay), bx, ugPlanY(by));
+  const W = S.W, p = T.p[a ? 1 : 0], q = T.p[a ? 0 : 1];
+  return dist(ax, ugPlanY(ay), p % W, ugPlanY((p / W) | 0)) + tunLen(T) + dist(bx, ugPlanY(by), q % W, ugPlanY((q / W) | 0));
+}
+/** The way down to the great cavern by which it is the least far from (ax, ay) to (bx, by), one of them down there; null: neither is, or both. */
+function cmdWayBy(ax, ay, bx, by) {
+  const a = ugTier(ay) === 2, W = S.W; if (a === (ugTier(by) === 2)) return null;
+  let best = null, bd = Infinity;
+  for (const T of ucWays()) { const p = T.p[a ? 1 : 0], q = T.p[a ? 0 : 1], d = dist(ax, ugPlanY(ay), p % W, ugPlanY((p / W) | 0)) + tunLen(T) + dist(bx, ugPlanY(by), q % W, ugPlanY((q / W) | 0)); if (d < bd) { bd = d; best = T; } }
+  return best;
+}
+/** Where one at (ax, ay) goes for (bx, by) on its own level: there itself, or the near end of the way down to the great cavern (or up from it) that leads to it. */
+function cmdToward(ax, ay, bx, by) { const T = cmdWayBy(ax, ay, bx, by); if (!T) return [bx, by]; const t = T.p[ugTier(ay) === 2 ? 1 : 0]; return [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; }
+/** How much longer walk p (tiles) is than it has steps, for the ways to the great cavern it takes: one step, a long climb. */
+function cmdWayDown(p) { if (!S.uc || !S.uc.open) return 0; const y = S.W * ucTop(); let d = 0; for (let k = 1; k < p.length; k++) if (p[k] >= y !== p[k - 1] >= y) d += UC.len; return d; }
 /** How long the walk L (tiles) is, the steps across corners as long as they are. */
-function cmdWalkLen(L) { const W = S.W; let d = 0; for (let k = 1; k < L.length; k++) d += L[k] % W !== L[k - 1] % W && ((L[k] / W) | 0) !== ((L[k - 1] / W) | 0) ? Math.SQRT2 : 1; return d; }
+function cmdWalkLen(L) { const W = S.W; let d = 0; for (let k = 1; k < L.length; k++) d += L[k] % W !== L[k - 1] % W && ((L[k] / W) | 0) !== ((L[k - 1] / W) | 0) ? Math.SQRT2 : 1; return d + cmdWayDown(L); }
 /** The walk L (tiles) without its loops: where it comes back to a tile it was on, or to the next one, what lies between goes. */
 function cmdUnloop(L) {
   const W = S.W, last = new Map(), out = []; L.forEach((t, k) => last.set(t, k));
@@ -15507,7 +15528,7 @@ function* cmdDrawnSteps(g, from, T, z, m, po) {
   for (let k = 1; k < P.length;) {
     if (++looks % 6 === 0) yield;
     let p = go(at, P[k], K.look), n = k;
-    if (!p || p.length > cmdPlanDist(at, P[k]) * K.bend[0] + K.bend[1]) for (let i = k + 1; i < P.length && i <= k + K.ahead; i++) { const q = go(at, P[i], K.look); if (q && (!p || q.length < p.length)) { p = q; n = i; } }
+    if (!p || p.length + cmdWayDown(p) > cmdPlanDist(at, P[k]) * K.bend[0] + K.bend[1]) for (let i = k + 1; i < P.length && i <= k + K.ahead; i++) { const q = go(at, P[i], K.look); if (q && (!p || q.length + cmdWayDown(q) < p.length + cmdWayDown(p))) { p = q; n = i; } }
     if (!p) { yield; p = go(at, P[k]); }
     if (!p && k < P.length - 1) { yield; n = P.length - 1; p = go(at, P[n]); }
     if (!p) return null;
@@ -15515,10 +15536,10 @@ function* cmdDrawnSteps(g, from, T, z, m, po) {
     if (L.length > K.far * 4) return null; // (in and out of pockets all the way: dear to look for)
     at = P[n]; k = n + 1;
   }
-  L = cmdUnloop(L); if (L.length > K.far * 1.25) return null; // (further than robots walk on a charge)
+  L = cmdUnloop(L); if (L.length + cmdWayDown(L) > K.far * 1.25) return null; // (further than robots walk on a charge)
   // The last of it to the target must be on foot too: not from across a river, or from under a cliff.
   const z1 = L[L.length - 1], last = findPath(z1 % W, (z1 / W) | 0, Math.floor(T.x), Math.floor(T.y), undefined, free); if (!last) return null;
-  if (last.length > cmdPlanDist(z1, tIdx(Math.floor(T.x), Math.floor(T.y))) * K.bend[0] + K.bend[1] + 2) for (const t of last) if (walkable(t) && !S.bAt[t]) L.push(t);
+  if (last.length + cmdWayDown(last) > cmdPlanDist(z1, tIdx(Math.floor(T.x), Math.floor(T.y))) * K.bend[0] + K.bend[1] + 2) for (const t of last) if (walkable(t) && !S.bAt[t]) L.push(t);
   // Where the army comes onto it: near where it is, and near its beginning; on the march, where it is on it.
   const on = o.ph === 'go' || o.ph === 'strike'; let j = 0, bs = Infinity, lo = 0, hi = L.length - 1;
   if (on && o.dw === 1 && o.way) { // (between the marker behind it and the next one ahead that is still on it: not where the path comes by here again later)
@@ -15526,7 +15547,7 @@ function* cmdDrawnSteps(g, from, T, z, m, po) {
     if (a >= 0) lo = a;
     for (let m = o.wi; go1 && m < o.way.length; m++) { const k = by(o.way[m]); if (k >= lo) { hi = k; break; } }
   }
-  L.forEach((t, k) => { if (k < lo || k > hi) return; const s = cmdPlanDist(at0, t) + (ugSame(from[1], (t / W) | 0) ? 0 : UG.cross) + k * (on ? -0.05 : K.join); if (s < bs) { bs = s; j = k; } });
+  L.forEach((t, k) => { if (k < lo || k > hi) return; const s = cmdPlanDist(at0, t) + (ugSame(from[1], (t / W) | 0) || ugTier(from[1]) === 2 || ugTier((t / W) | 0) === 2 ? 0 : UG.cross) + k * (on ? -0.05 : K.join); if (s < bs) { bs = s; j = k; } });
   yield;
   const to = L[j], p = to === at0 ? [] : findPath(from[0], from[1], to % W, (to / W) | 0, undefined, { ...po, safe: m, maxExpanded: CMD.pathMax }) || findPath(from[0], from[1], to % W, (to / W) | 0, undefined, po);
   return p ? cmdUnloop([at0].concat(p, L.slice(j + 1))) : null;
@@ -15585,7 +15606,7 @@ function cmdStrideShut(g, a, b) {
   const W = S.W, Q = CMD.drawn.shut, ax = a % W, ay = (a / W) | 0, bx = b % W, by = (b / W) | 0, open = walkable(b) && (!S.bAt[b] || passTile(b, g.owner) || cmdFoeWall(g, b));
   const p = open && walkable(a) ? findPath(ax, ay, bx, by, undefined, { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, ew: S.ewK ? 3 : 0, maxExpanded: 800 }) : null, u = p ? p.find((t) => cmdFoeWall(g, t)) : undefined;
   if (u !== undefined) return { x: (u % W) + 0.5, y: ((u / W) | 0) + 0.5, wall: u, a, b };
-  if (p && p.length <= cmdPlanDist(a, b) * Q[0] + Q[1]) return null;
+  if (p && p.length + cmdWayDown(p) <= cmdPlanDist(a, b) * Q[0] + Q[1]) return null;
   return open && ugSame(ay, by) ? { x: (ax + bx) / 2 + 0.5, y: (ay + by) / 2 + 0.5, wall: -1, a, b } : { x: bx + 0.5, y: by + 0.5, wall: -1, a, b };
 }
 /**
@@ -15978,11 +15999,17 @@ function cmdLegs(g) {
  * front': the place on the border it keeps to).
  */
 const CUT_X = [1, 1, 0, -1, -1, -1, 0, 1], CUT_Y = [0, 1, 1, 1, 0, -1, -1, -1];
-let CMDW = { s: null, z: null, m: null, e: [], h: [], o: [], r: null, l: null };
-/** The rows of the level height y is on, from the first to past the last: the surface's, or the caves' below it (UG). */
-function cmdLevel(y) { return S.ug && y > S.H ? [S.ug.k, S.ug.rows] : [0, S.H]; }
-/** Is row j the rock between the surface and the caves under it: in the grid, but nowhere on the map? */
-function cmdRock(j) { return !!S.ug && j >= S.H && j < S.ug.k; }
+let CMDW = { s: null, z: null, m: null, e: [], h: [], u: [], o: [], r: null, l: null };
+/** The rows of the level height y is on, from the first to past the last: the surface's, the caves' below it (UG), or the great cavern's under those (js/deep.js). */
+function cmdLevel(y) { return !S.ug || y <= S.H ? [0, S.H] : !S.uc || !S.uc.open ? [S.ug.k, S.ug.rows] : ugTier(y) === 2 ? [S.uc.y0, S.ug.rows] : [S.ug.k, S.uc.y0 - UC.pad]; }
+/** Is row j the rock between the surface and the caves under it, or between those and the great cavern: in the grid, but nowhere on the map? */
+function cmdRock(j) { return !!S.ug && ((j >= S.H && j < S.ug.k) || (!!S.uc && !!S.uc.open && ugTier(j) === 2 && j < S.uc.y0)); }
+/** Is tile (i, j) nowhere anybody can be sent: that rock, or the black round the great cavern (its wall, a tile wide, still counts as in it)? */
+function cmdOff(i, j) {
+  if (cmdRock(j)) return true; if (ugTier(j) !== 2) return false;
+  for (let y = j - 1; y <= j + 1; y++) for (let x = i - 1; x <= i + 1; x++) if (inMap(x, y) && ucAt(tIdx(x, y))) return false;
+  return true;
+}
 /** The tile (x, y) is on; off the map, the nearest at its edge. */
 function cmdTileOf(x, y) { return tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, mapRows() - 1)); }
 /**
@@ -16000,7 +16027,7 @@ function cmdWays() {
     if (t + W < m.length && step(t, t + W)) { m[t] |= 2; m[t + W] |= 8; }
   }
   if (S.ug) for (const T of S.tunnels || []) if (tunCave(T) && tunOpen(T)) { const a = T.p[0], b = tunOther(T, a), d = Math.max(5, Math.round(tunLen(T) * 5)); if (a === b || !k[a] || !k[b]) continue; m[a] |= 64; m[b] |= 64; l.set(a, [b, d]); l.set(b, [a, d]); }
-  CMDW = { s: S, z: S.zone, m, e: [], h: [], o: [], r: new Uint8Array(m.length), l };
+  CMDW = { s: S, z: S.zone, m, e: [], h: [], u: [], o: [], r: new Uint8Array(m.length), l };
   return CMDW;
 }
 /**
@@ -16025,19 +16052,24 @@ function cmdFlood(m, src, lim = 60000, lab = null) {
   }
   return d;
 }
-/** Where owner's enemies come from: their Command Bases (`all`: and their Outposts, Keeps and Barracks; with nobody else there, the Murmur's nests), as tiles. */
-function cmdFrom(owner, all) {
-  const out = [];
+/** Where owner's enemies come from: their Command Bases (`all`: and their Outposts, Keeps and Barracks; with nobody else there, the Murmur's nests), as tiles. y: to a place at that height (in the great cavern: cmdMound). */
+function cmdFrom(owner, all, y) {
+  const out = y !== undefined && ugTier(y) === 2 ? cmdMound(owner) : []; if (out.length) return out;
   for (const Q of S.players) { if (Q.id === owner || Q.out || Q.absent || isWild(Q.id) || !foes(Q.id, owner)) continue; const b = getE(Q.lander); if (b && !b.dead) out.push(tIdx(b.x, b.y)); }
   if (all || !out.length) for (const b of S.buildings) if (!b.dead && b.built && b.owner >= 0 && !isWild(b.owner) && foes(b.owner, owner) && BDEFS[b.type].mil && !BDEFS[b.type].bunker) out.push(tIdx(b.x, b.y));
   if (!out.length) for (const b of S.buildings) if (!b.dead && isNestB(b)) out.push(tIdx(b.x, b.y));
   return [...new Set(out)];
 }
-/** How far every tile is, on foot, from owner's enemies' bases (`home`: from its own Command Base). */
-function cmdFar(owner, home) {
+/** Where they come from down in the great cavern (js/deep.js): the foot of the mound, where the Murmur come up, and what enemies hold down there. None of it: []. */
+function cmdMound(owner) {
+  const out = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && !isWild(b.owner) && foes(b.owner, owner) && ugTier(b.y) === 2 && BDEFS[b.type].mil && !BDEFS[b.type].bunker).map((b) => tIdx(b.x, b.y));
+  return wildOn() ? out.concat(ucFoot(0)) : out;
+}
+/** How far every tile is, on foot, from owner's enemies' bases (`home`: from its own Command Base). y: for a place at that height (cmdFrom). */
+function cmdFar(owner, home, y) {
   const C = cmdWays(), L = getE(S.players[owner].lander);
-  let src = home ? (L && !L.dead ? [tIdx(L.x, L.y)] : S.buildings.filter((b) => !b.dead && b.built && b.owner === owner && BDEFS[b.type].mil).map((b) => tIdx(b.x, b.y))) : cmdFrom(owner);
-  const k = src.join(), A = home ? C.h : C.e;
+  let src = home ? (L && !L.dead ? [tIdx(L.x, L.y)] : S.buildings.filter((b) => !b.dead && b.built && b.owner === owner && BDEFS[b.type].mil).map((b) => tIdx(b.x, b.y))) : cmdFrom(owner, false, y);
+  const k = src.join(), A = home ? C.h : y !== undefined && ugTier(y) === 2 ? C.u : C.e;
   if (!A[owner] || A[owner].k !== k) A[owner] = { k, d: cmdFlood(C.m, src.map((t) => [t, 0])) };
   return A[owner].d;
 }
@@ -16106,10 +16138,10 @@ function cmdRuns(st) {
  * nothing to hold there. hi: attacks that came ([x, y, when]). near: how far off the drawn line it may run. sure: the enemy is on P's left. land (a front's): none of it is left before the line if that can be helped.
  */
 function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
-  if (S.ug && P.length && P.some((p) => !ugSame(p[1], P[0][1]))) P = P.map((p) => [p[0], ugFlat(p[1]) + (ugRow(P[0][1]) ? S.ug.k : 0)]); // (a line is all on one level: the one it was begun on)
+  if (S.ug && P.length && P.some((p) => !ugSame(p[1], P[0][1]))) P = P.map((p) => { const [top, end] = cmdLevel(P[0][1]); return [p[0], ugTier(P[0][1]) === 2 || ugTier(p[1]) === 2 ? clamp(p[1], top, end) : ugFlat(p[1]) + (ugRow(P[0][1]) ? S.ug.k : 0)]; }); // (a line is all on one level: the one it was begun on)
   const H = CMD.hold, W = S.W, [H0, HH] = cmdLevel(P.length ? P[0][1] : 0), C = cmdWays(), m = C.m, in2 = (x, y) => x >= 0 && y >= H0 && x < W && y < HH, tile = (x, y) => (in2(x, y) ? ((y | 0) * W + (x | 0)) : -1);
   // The enemy's side of it: the one he gets to first on foot, before all, and the one farther from our base; as the crow flies where that says nothing.
-  const E = cmdFar(owner), Hm = cmdFar(owner, true), base = getE(S.players[owner].lander);
+  const E = cmdFar(owner, false, P.length ? P[0][1] : 0), Hm = cmdFar(owner, true), base = getE(S.players[owner].lander);
   let side = 0; const drawn = P;
   for (let k = 0; k + 1 < P.length && !sure; k++) {
     const dx = P[k + 1][0] - P[k][0], dy = P[k + 1][1] - P[k][1], l = Math.sqrt(dx * dx + dy * dy); if (l < 0.01) continue;
@@ -16238,7 +16270,7 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
     for (const s of st) if (s.open) { e = Math.min(e, E[s.e]); h = Math.min(h, E[s.h]); he = Math.min(he, Hm[s.e]); hh = Math.min(hh, Hm[s.h]); }
     for (const s of st) if (s.open && E[s.e] < 65535 && E[s.h] < 65535) v += s.l * (clamp(E[s.h] - E[s.e], -9, 9) + (Hm[s.e] < 65535 && Hm[s.h] < 65535 ? clamp(Hm[s.e] - Hm[s.h], -9, 9) * 0.5 : 0));
     if (Math.sign(h - e) !== Math.sign(v) || Math.sign(he - hh) !== Math.sign(v)) {
-      const was = cmdShut(m, st), F = cmdFlood(m, cmdFrom(owner).map((t) => [t, 0])), B = cmdFlood(m, base && !base.dead ? [[tIdx(base.x, base.y), 0]] : []); cmdOpen(m, was);
+      const was = cmdShut(m, st), F = cmdFlood(m, cmdFrom(owner, false, P[0][1]).map((t) => [t, 0])), B = cmdFlood(m, base && !base.dead ? [[tIdx(base.x, base.y), 0]] : []); cmdOpen(m, was);
       for (const s of st) if (s.open) w += s.l * (clamp(F[s.h] - F[s.e], -40, 40) + clamp(B[s.e] - B[s.h], -40, 40) * 0.5); if (w) v = w;
     }
     if (v < -0.01) { const L = cmdFitLine(owner, side < 0 ? drawn : drawn.slice().reverse(), hi, near, true); if (typeof L !== 'string') return L; }
@@ -16249,7 +16281,7 @@ function cmdFitLine(owner, P, hi, near = CMD.hold.near, sure, land) {
 /** The line along walk c (its steps st) with each open part weighed: { c, p: [[k0, k1, w, d], ...] } (cmdFitLine). */
 function cmdWeigh(owner, c, st, hi) {
   const H = CMD.hold, m = cmdWays().m, runs = cmdRuns(st), Hm = cmdFar(owner, true), was = cmdShut(m, st);
-  const E = cmdFlood(m, cmdFrom(owner, true).map((t) => [t, 0])); cmdOpen(m, was);
+  const E = cmdFlood(m, cmdFrom(owner, true, c[1]).map((t) => [t, 0])); cmdOpen(m, was);
   const parts = runs.map(([a, b]) => { let e = 65535, h = 65535, l = 0; for (let k = a; k < b; k++) { const s = st[k]; if (!s.open) continue; l += s.l; e = Math.min(e, E[s.e]); h = Math.min(h, Hm[s.h]); } return { a, b, e, h, l }; });
   let lo = 65535, hm = 65535; for (const p of parts) { lo = Math.min(lo, p.e); hm = Math.min(hm, p.h); }
   for (const p of parts) {
@@ -16685,7 +16717,7 @@ function cmdSigned(g, hi, N) {
   const x0 = Math.max(0, Math.min(...P.map((p) => p[0])) - R), y0 = Math.max(0, Math.min(...P.map((p) => p[1])) - R), x1 = Math.min(W - 1, Math.max(...P.map((p) => p[0])) + R), y1 = Math.min(mapRows() - 1, Math.max(...P.map((p) => p[1])) + R), land = front ? cmdLand(g.owner) : null;
   let h = 17; const add = (v) => { h = (Math.imul(h ^ v, 16777619) + 1) | 0; };
   for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const t = j * W + i; add(m[t] + (land ? land[t] * 16 : 0) + (S.bAt[t] ? 32 : 0)); }
-  for (const t of cmdFrom(g.owner)) add(t); for (const q of hi) add(q[0] * 512 + q[1]);
+  for (const t of cmdFrom(g.owner, false, P[0] ? P[0][1] : 0)) add(t); for (const q of hi) add(q[0] * 512 + q[1]);
   add(front ? N >> 2 : 0);
   return h || 1;
 }
@@ -16702,9 +16734,9 @@ function cmdLand(owner) {
   if (S.terr && typeof ttyMap === 'function') { const map = ttyMap(), M = S.terr.m.map((m) => m.o >= 0 && our[m.o]); for (let t = 0; t < up; t++) a[t] = M[map[t]] ? 1 : 0; for (let t = up; t < N; t++) { const p = S.owner[t]; a[t] = p >= 0 && our[p] ? 1 : 0; } } else for (let t = 0; t < N; t++) { const p = S.owner[t]; a[t] = p >= 0 && our[p] ? 1 : 0; }
   return a;
 }
-/** How far owner's enemies walk to every tile without setting foot on `land` (cmdLand; 65535: only over it, or not at all). */
-function cmdRoundUs(owner, land) {
-  const C = cmdWays(), W = S.W, src = cmdFrom(owner); let h = 17; for (let t = 0; t < land.length; t++) if (land[t]) h = (Math.imul(h ^ t, 16777619) + 1) | 0;
+/** How far owner's enemies walk to every tile without setting foot on `land` (cmdLand; 65535: only over it, or not at all). y: as in cmdFrom. */
+function cmdRoundUs(owner, land, y) {
+  const C = cmdWays(), W = S.W, src = cmdFrom(owner, false, y); let h = 17; for (let t = 0; t < land.length; t++) if (land[t]) h = (Math.imul(h ^ t, 16777619) + 1) | 0;
   const k = `${h}|${src}`, o = C.o[owner]; if (o && o.k === k) return o.d;
   const m = C.m.slice(); for (let t = 0; t < m.length; t++) if (land[t] && m[t]) { const v = m[t]; m[t] = 0; if (v & 1) m[t + 1] &= ~4; if (v & 2) m[t + W] &= ~8; if (v & 4) m[t - 1] &= ~1; if (v & 8) m[t - W] &= ~2; }
   const d = cmdFlood(m, src.map((t) => [t, 0])); C.o[owner] = { k, d };
@@ -16735,7 +16767,7 @@ function cmdTrim(L, keep) {
  * there, and it is the best line between the base and the enemy near that place) }, or null.
  */
 function cmdFrontLine(owner, x, y, n, hi) {
-  const H = CMD.hold, W = S.W, [H0, HH] = cmdLevel(y), E = cmdFar(owner), Hm = cmdFar(owner, true), land = cmdLand(owner), O = cmdRoundUs(owner, land), R = 34, most = clamp(H.front[0] + H.front[1] * n, H.front[2], H.front[3]);
+  const H = CMD.hold, W = S.W, [H0, HH] = cmdLevel(y), E = cmdFar(owner, false, y), Hm = cmdFar(owner, true), land = cmdLand(owner), O = cmdRoundUs(owner, land, y), R = 34, most = clamp(H.front[0] + H.front[1] * n, H.front[2], H.front[3]);
   const x0 = Math.max(0, Math.floor(x) - R), y0 = Math.max(H0, Math.floor(y) - R), x1 = Math.min(W, Math.floor(x) + R), y1 = Math.min(HH, Math.floor(y) + R), w = x1 - x0, h = y1 - y0;
   // Narrow gaps between two of our own pieces of land are no border: grown by CMD.hold.close tiles and drawn in again.
   let a = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) a[j * w + i] = land[(j + y0) * W + i + x0];
@@ -16793,7 +16825,7 @@ function cmdTheirs(owner, x, y) { const p = S.owner[tIdx(x | 0, y | 0)]; return 
  * army defends already, the front they would share, `with` (its id).
  */
 function cmdFrontAt(owner, x, y, n, gid) {
-  if (!S || !S.players[owner] || !inMap(x | 0, y | 0) || cmdRock(y | 0)) return null;
+  if (!S || !S.players[owner] || !inMap(x | 0, y | 0) || cmdOff(x | 0, y | 0)) return null;
   const P = [agPt([x | 0, y | 0])], men = Math.max(1, n | 0), F = cmdFrontLine(owner, P[0][0], P[0][1], men); if (!F || (!F.edge && cmdTheirs(owner, x, y))) return null;
   const by = gid === undefined ? null : cmdSharer(owner, gid, 'front', P, F);
   return by ? { ...cmdShow(cmdShared(by[0], by[1], P, men, gid).L), why: '', with: by[0].id } : { ...cmdShow(F.L), why: '' };
@@ -16820,10 +16852,10 @@ function cmdLine(g, r, us) {
     return M;
   }
   // The attacks coming: enemy robots within CMD.hold.see tiles of the line by the way they walk (CMD.hold.chase of it on our side: those who slipped through), by where they will come over.
-  // (Not those down in a cave under a line on the surface, or up above one in a cave: they count, and are met, when they have come up, or down.)
-  const seen = [], far = [], W = S.W, deep = cmdLevel(G.st[0].y0)[0] > 0;
+  // (Not those down in a cave under a line on the surface, or up above one in a cave: they count, and are met, when they have come up, or down. The same in the great cavern.)
+  const seen = [], far = [], W = S.W, lev = ugTier(cmdLevel(G.st[0].y0)[0]);
   for (const v of S.bots) {
-    if (!cmdFoe(g.owner, v) || ugRow(v.y) !== deep) continue;
+    if (!cmdFoe(g.owner, v) || ugTier(v.y) !== lev) continue;
     const t = cmdTileOf(v.x, v.y), a = G.out[t], b = G.in[t], past = b < a;
     const round = !past && a > H.met * 5 && cmdRound(G, t); // (his way is round the end of it)
     if (past ? b > H.chase * 5 : a > H.see * 5 && !(round && G.way[t] <= H.see * 5)) continue;
@@ -16853,7 +16885,7 @@ function cmdLine(g, r, us) {
   const hot = bands.some((b) => !b.other && b.d <= CMD.leash + 1);
   if (hot && K.fall > 0 && all < ownP * K.fall) {
     if (o.goal === 'adv') return cmdAdvBack(g, r, us, 'back', on.length, foeN);
-    const l = getE(S.players[g.owner].lander), hx = l && !l.dead ? l.x - F[0] : ms.nx, hy = l && !l.dead ? l.y - F[1] : ms.ny, hl = Math.max(1, Math.sqrt(hx * hx + hy * hy));
+    const l = getE(S.players[g.owner].lander), lh = l && !l.dead ? cmdToward(F[0], F[1], l.x, l.y) : null, hx = lh ? lh[0] - F[0] : ms.nx, hy = lh ? lh[1] - F[1] : ms.ny, hl = Math.max(1, Math.sqrt(hx * hx + hy * hy));
     o.m = cmdMuster(g, us, F[0] - (hx / hl) * 20, F[1] - (hy / hl) * 20);
     if (o.m) { for (const u of on) { u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; delete u.task.gt; } cmdPhase(g, 'back'); cmdSay(o, 'back', on.length, foeN); cmdTell(g, 'back', `the line is outnumbered ${foeN} to ${on.length}. They fall back to regroup.`, F[0], F[1], 'warn'); return agPt(o.m); }
   }
@@ -16948,11 +16980,13 @@ function cmdNote(g, s) {
  * kx (its ways cut down to this many: it could do nothing in parts), more (how much more it wants than its style says, after a repulse), wS (since when it has waited here), pb and pt (how near its robots have come to their places on average, and when that last got less).
  */
 
+/** How long the leg of a way from (ax, ay) to (bx, by) is: down to a cave, or up from it, a short climb (ugD); down to the great cavern as long as the way there. */
+function cmdLeg(ax, ay, bx, by) { return !ugSame(ay, by) && (ugTier(ay) === 2 || ugTier(by) === 2) ? cmdAway(ax, ay, bx, by) : ugD(ax, ay, bx, by); }
 /** How long way l is (tiles). */
-function cmdWayLen(l) { let d = 0; for (let k = 1; k < l.length; k++) d += ugD(l[k - 1][0], l[k - 1][1], l[k][0], l[k][1]); return d; } // (ugD: down to a cave, or up from it, is a short climb)
+function cmdWayLen(l) { let d = 0; for (let k = 1; k < l.length; k++) d += cmdLeg(l[k - 1][0], l[k - 1][1], l[k][0], l[k][1]); return d; }
 /** The place `rem` tiles before the end of way l, and which way it goes there: [x, y, fx, fy]. */
 function cmdWayAt(l, rem) {
-  const at = (v) => { for (let k = l.length - 1; k > 0; k--) { const d = ugD(l[k][0], l[k][1], l[k - 1][0], l[k - 1][1]); if (v <= d && d > 0) return !ugSame(l[k][1], l[k - 1][1]) ? agPt(v * 2 <= d ? l[k] : l[k - 1]) : [l[k][0] + ((l[k - 1][0] - l[k][0]) * v) / d + 0.5, l[k][1] + ((l[k - 1][1] - l[k][1]) * v) / d + 0.5]; v -= d; } return agPt(l[0]); };
+  const at = (v) => { for (let k = l.length - 1; k > 0; k--) { const d = cmdLeg(l[k][0], l[k][1], l[k - 1][0], l[k - 1][1]); if (v <= d && d > 0) return !ugSame(l[k][1], l[k - 1][1]) ? agPt(v * 2 <= d ? l[k] : l[k - 1]) : [l[k][0] + ((l[k - 1][0] - l[k][0]) * v) / d + 0.5, l[k][1] + ((l[k - 1][1] - l[k][1]) * v) / d + 0.5]; v -= d; } return agPt(l[0]); };
   const p = at(rem), near = (q) => (ugSame(q[1], p[1]) ? q : p), a = near(at(rem + 2.5)), b = near(at(Math.max(0, rem - 2.5))), dx = b[0] - a[0], dy = b[1] - a[1], d = Math.sqrt(dx * dx + dy * dy);
   return d > 0.01 ? [p[0], p[1], dx / d, dy / d] : [p[0], p[1], 1, 0];
 }
@@ -16960,7 +16994,7 @@ function cmdWayAt(l, rem) {
 function cmdWayNear(l, x, y) {
   let v = 0, best = [0, dist(x, y, l[l.length - 1][0] + 0.5, l[l.length - 1][1] + 0.5)];
   for (let k = l.length - 1; k > 0; k--) {
-    const ax = l[k][0] + 0.5, ay = l[k][1] + 0.5, bx = l[k - 1][0] + 0.5, by = l[k - 1][1] + 0.5, d = ugD(ax, ay, bx, by); if (!d) continue;
+    const ax = l[k][0] + 0.5, ay = l[k][1] + 0.5, bx = l[k - 1][0] + 0.5, by = l[k - 1][1] + 0.5, d = cmdLeg(ax, ay, bx, by); if (!d) continue;
     if (!ugSame(ay, by)) { v += d; continue; }
     const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (d * d), 0, 1), q = dist(x, y, ax + (bx - ax) * t, ay + (by - ay) * t);
     if (q < best[1] - 1e-9) best = [v + t * d, q]; v += d;
@@ -17966,6 +18000,8 @@ function cmdFire(u, foe, power) {
 
 /* The orders */
 
+/** Why nobody can be sent there: in the black round the great cavern (cmdOff). */
+function cmdBlack() { return `That is solid rock. Pick ground in ${ucThe()}.`; }
 /**
  * Put a commander on group g: goal 'push' (pts: [the spot], tb: the building to take, 0 none), 'line' (Defend a line: pts 2 to 5
  * tiles), 'front' (Defend a front: pts [a tile near the border there]) or 'harass' (pts: [the spot], tb: any building of the colony to raid, 0 for the area round the spot), style st; dr: the path drawn for a push ("The path you drew"), if there is one. A commander already on it takes the new goal and keeps its share. '' or why not.
@@ -17979,6 +18015,7 @@ function cmdSet(g, goal, pts, tb, st, dr) {
   if (b && (b.dead || b.ent !== 'b' || !foes(b.owner, g.owner))) b = null;
   if (b && G.one) pts = [[b.x, b.y]];
   if (pts.some((p) => cmdRock(p[1]))) return 'That is off the map.';
+  if (pts.some((p) => cmdOff(p[0], p[1]))) return cmdBlack();
   const why = G.check(g, pts, b);
   if (why) return why;
   if (dr != null && (goal !== 'push' || !cmdDrawnOk(dr))) return 'That is no path to follow.';

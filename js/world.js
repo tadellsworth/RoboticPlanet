@@ -20,8 +20,10 @@ function inMap(i, j) { return i >= 0 && j >= 0 && i < S.W && j < (S.ug ? S.ug.ro
 function mapRows() { return S.ug ? S.ug.rows : S.H; }
 /** Is row (or height) y down in the caves' rows? */
 function ugRow(y) { return !!S.ug && y >= S.H; }
-/** Are heights y1 and y2 on the same level (both on the surface, or both underground)? */
-function ugSame(y1, y2) { return !S.ug || (y1 >= S.H) === (y2 >= S.H); }
+/** Which level height y is on: 0 the surface, 1 the caves under it, 2 the great cavern under those (js/deep.js), once somebody has dug down to it. */
+function ugTier(y) { return !S.ug || y < S.H ? 0 : S.uc && S.uc.open && ucRow(y) ? 2 : 1; }
+/** Are heights y1 and y2 on the same level? */
+function ugSame(y1, y2) { return !S.ug || ugTier(y1) === ugTier(y2); }
 /** Height y as it lies on the plan of the surface (a cave's, the surface's right above it; in the great cavern under them, js/deep.js: the map's last row). */
 function ugFlat(y) { return S.ug && y >= S.H ? Math.min(y - S.ug.k, S.H - 1) : y; }
 /** The same, but down in the great cavern as many rows south of the map as it lies: for how far away it is. */

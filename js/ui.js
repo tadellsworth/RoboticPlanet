@@ -4278,6 +4278,11 @@ function setMinimap(on) {
   placeMinimap();
 }
 
+/** Where the top bar ends. On a wide screen without the cards hanging under it at the left (a storm, the Underway): what goes elsewhere, down the right or in the middle, does not move for them. */
+function barBottom() {
+  const row = isWide() ? document.querySelector('#topbar .objrow') : null, b = row ? Math.max(document.querySelector('#topbar .toprow').getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
+  return b || $('topbar').getBoundingClientRect().bottom;
+}
 /**
  * Messages: near the top of the screen. On a wide screen they sit in the top row's gap, beside the goal card and short
  * of the minimap (and of a panel docked on the right), just under the goods; where that gap is too narrow, and on a
@@ -6970,7 +6975,7 @@ function startAim(silo, mode) {
   // lie across the bottom). Under a finger it never zooms out further than AIM_TILE px a tile: at the 9 px a
   // tile it took to fit the ring on a phone a fingertip covered twenty tiles. The ring then runs off the screen:
   // move the map to the target, tap to drop the crosshair, drag the crosshair to adjust, and Fire.
-  const top = $('topbar').getBoundingClientRect().bottom + 8, bn = $('banner').getBoundingClientRect(), bb = $('bottombar').getBoundingClientRect();
+  const top = barBottom() + 8, bn = $('banner').getBoundingClientRect(), bb = $('bottombar').getBoundingClientRect();
   const bottom = Math.min(bn.height && bn.top > R.h / 2 ? bn.top : R.h, bb.height && bb.width > R.w / 2 ? bb.top : R.h) - 8;
   const avail = Math.max(120, Math.min(R.w - 16, bottom - top));
   R.cam.z = clamp(avail / (2 * range + 2), Math.max(minZoom(), onTouch() ? AIM_TILE : 0), maxZoom());

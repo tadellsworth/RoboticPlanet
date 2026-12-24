@@ -9,6 +9,9 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
+  { at: '2026-12-24', when: 'December 24', title: 'The Underway', items: [
+    ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
+  ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],
     ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.'],
@@ -19,7 +22,6 @@ const NEWS = [
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
     ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Caves linked by rail', 'Click a cave\'s name, Link by rail, then another cave: the tunnel, the track, the stations and the train are planned and built for you, out of reach of any bomb.'],
-    ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
     ['The four special units, tidied', 'Contingency\'s own units show their price, and wait for the army instead of driving at the enemy unarmed. No robot gets stuck over a gorge on a Ropeway any more.'],
     ['What happened to Earth', 'The war ravaged it. Whether Earth survived, or anyone on it, is not on file: see The Arrival clock in the Lore guide.'],
     ['Why Earth\'s animals are here', 'The Lore guide has a new page, The garden: what covered Ithaca I before, who burned it back, and where the deer and the bison came from.'],

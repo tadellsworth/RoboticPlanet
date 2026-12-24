@@ -303,6 +303,7 @@ function ucMinimap(ctx) {
   for (const q of (S.uc && S.uc.rocks) || []) { ctx.strokeStyle = '#ffb347'; ctx.lineWidth = u * 1.4; ctx.beginPath(); ctx.arc(q.x + 0.5, q.y + 0.5, Math.max(1.6, u * 3), 0, 7); ctx.stroke(); }
   ctx.restore();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(-M.x * M.s, -M.y * M.s); drawCmdMinimap(ctx, M.s); if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, M.s, M.s); ctx.restore(); } // (your commanders' orders down here, and what your partner points at)
 }
 /** Its floor, lakes and chasms as a small sharp picture (12 pixels a tile), made once a cavern. */
 function ucxPlan() {

@@ -7,6 +7,8 @@
 //   hum      drills at work: how many, how long; Stop drills and Start drills on the card and on the cavern's own panel (a click on its name); a press that a redraw falls into; then
 //            too many for too long: loud, the silence, they come up at the mound, a save loaded in the middle of it, they are gone; Mend all, Start all
 //   off      with the Murmur off: the strain, the roof groans, the rings, rock falls, it settles
+//   army     an army and its commander: sent there from the cave above in three clicks, its arrow on both sides of the way, black ground refused, its card and F, a path drawn there and
+//            one from the cave down the way, a line defended, the minimap; nothing drawn on the black; cards, switch and name side by side on three screens; and only looked at
 //   read     looking changes nothing: every card, panel, picture and sound of it asked for over and over, and the game's hash and all that a save holds are the same
 //   small    the smallest map, and a colony of two on the largest: the view reaches every edge of the cavern; a new game knows nothing of it
 //   mission  What Lies Under, from the menu to its last goal: Survey, Dig on, an Outpost, four Crystal Taps, two turrets, roads, warbots sent down, a waking lived through
@@ -228,6 +230,110 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const r1 = await page.evaluate(() => ({ rocks: S.uc.rocks.length, hurt: ucDrills(ME).filter((b) => b.armor < BDEFS.tap.armor).length, up: ucDrills(ME).length }));
       check('it falls: drills are hurt, none is wrecked, and the rock settles', !r1.rocks && r1.up === 6 && await says('uc-card', 'The rock has settled'), { r1, t: await text('uc-card') });
       await shot('fallen');
+    }
+
+    /* ---------------------------------------------------------------- army */
+    if (want('army')) {
+      await page.setViewportSize({ width: 1600, height: 900 });
+      console.log('army: game', JSON.stringify(await begin()));
+      const G = await page.evaluate(() => {
+        for (const b of S.bots) if (b.owner === ME && isArmy(b)) killBot(b, true); S.bots = S.bots.filter((b) => !b.dead); // (only the robots of this part in the armies' column)
+        UCSET.open(window._T); const p = UCSET.post(4); for (const b of S.bots) if (b.owner === ME && isArmy(b)) killBot(b, true); S.bots = S.bots.filter((b) => !b.dead); ucCave().kn[ME] = 3;
+        const A = UCSET.at(), W = S.W, XY = (t) => [t % W, (t / W) | 0], c = S.ug.c[window._c - 1], z = (t) => S.zone[t];
+        const put = (n, x, y) => { const l = []; for (let q = 0; q < 900 && l.length < n; q++) { const a = q * 2.399, r = 0.8 + 0.42 * Math.sqrt(q), i = Math.floor(x + Math.cos(a) * r), j = Math.floor(y + Math.sin(a) * r); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && z(tIdx(i, j)) === z(tIdx(Math.floor(x), Math.floor(y)))) { const u = addBot(ME, ['warbot', 'warbot', 'bulwark', 'railgunner'][l.length % 4], i, j); u.ammo = 10; l.push(u.id); } } return l; };
+        const down = XY(A.from), up = put(12, ...XY(ugTiles(c).filter((t) => walkable(t) && !S.bAt[t] && z(t) === z(A.from) && dist2(t % W, (t / W) | 0, ...down) < 400).sort((a, b) => dist2(b % W, (b / W) | 0, ...down) - dist2(a % W, (a / W) | 0, ...down))[0])); const w = findPath(...XY(A.end), ...XY(ucFoot(0)[0]), undefined, { who: ME, noAir: true, noFerry: true, noRope: true }) || [];
+        const far = XY(w[Math.min(w.length - 8, 16)]), free = (x, y) => { for (let r = 0; r < 6; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const t = tIdx(x + a, y + b); if (Math.max(Math.abs(a), Math.abs(b)) === r && ucAt(t) && walkable(t) && !S.bAt[t] && !S.road[t] && !S.res[t]) return [x + a, y + b]; } return [x, y]; };
+        window._put = put; window._up = up; selectBots(up, false); R.cam.z = 30; centerOn(...XY(A.from)); FR.t = -1e9; refreshAgCards();
+        return { from: XY(A.from), end: XY(A.end), way: w.map(XY), T: free(...far), post: [S.uc.x0 + p.mid[0], S.uc.y0 + p.mid[1]], x0: S.uc.x0, y0: S.uc.y0 };
+      });
+      const card = (n) => page.evaluate((n) => { const e = document.querySelector(`#agcards .agcard[data-g="${n}"]`); return e ? e.innerText.replace(/\s*\n\s*/g, ' | ') : ''; }, n);
+      const at = () => page.evaluate(() => { const g = agByN(1), us = g ? agMembers(g) : []; return { tier: [0, 1, 2].map((t) => us.filter((u) => ugTier(u.y) === t).length), ph: g && cmdOn(g) ? g.ord.ph : '', goal: g && cmdOn(g) ? g.ord.goal : '', dr: g && g.ord.dr, dw: g && g.ord.dw, T: g && g.ord.pts, dlAt: dlAt(), ug: R.ug, sel: UI.sel.length, seen: us.filter((u) => { const p = worldToScreen(u.x, u.y); return ugSame(u.y, R.cam.y) && p.x > 0 && p.y > 0 && p.x < R.w && p.y < R.h; }).length }; });
+      const see = async (x, y, z) => { await page.evaluate(([x, y, z]) => { R.cam.z = z; centerOn(x, y); }, [x, y, z]); await wait(500); };
+      const where = (i, j) => page.evaluate(([x, y]) => { const q = worldToScreen(x + 0.5, y + 0.5); return [q.x, q.y]; }, [i, j]);
+      const drag = async (list) => { let q = await where(...list[0]); await page.mouse.move(...q); await page.mouse.down(); for (const p of list.slice(1)) { q = await where(...p); await page.mouse.move(q[0], q[1], { steps: 14 }); } await wait(500); };
+      // What the orders put on the canvas, on ground of theirs (alone, on a clear canvas): pixels on the floor, and pixels on the black round it, more than a tile from any of it.
+      const ink = () => page.evaluate(() => {
+        const c = document.createElement('canvas'); c.width = R.w; c.height = R.h; const x = c.getContext('2d', { willReadFrequently: true }), z = R.cam.z; warmapGround(x, R.w / 2 - R.cam.x * z, R.h / 2 - R.cam.y * z, z);
+        const d = x.getImageData(0, 0, R.w, R.h).data, o = { floor: 0, black: 0, rock: 0, cave: 0, at: [] }, near = (i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inMap(i + a, j + b) && ucAt(tIdx(i + a, j + b))) return true; return false; };
+        for (let q = 0; q < R.h; q += 2) for (let p = 0; p < R.w; p += 2) { if (d[(q * R.w + p) * 4 + 3] < 12) continue; const w = viewToWorldRaw(p, q), i = Math.floor(w.x), j = Math.floor(w.y), t = ugTier(j); if (t === 2 || j >= S.uc.y0 - UC.pad) { if (near(i, j)) o.floor++; else { o.black++; if (o.at.length < 3) o.at.push([i, j]); } } else if (t === 1) { if (inMap(i, j) && S.cave[tIdx(i, j)] === 1) o.cave++; else o.rock++; } else o.rock++; }
+        return o;
+      });
+      const levs = () => page.evaluate(() => { const g = agByN(1), A = g && WM.g.get(g.id); return A && A.geo ? A.geo.arrows.filter((a) => a.C.len > 0.3).map((a) => { const y = []; for (let k = 0; k < a.C.n; k++) y.push(ugTier(a.C.y[k])); return [a.lev, [...new Set(y)].join('')]; }) : null; });
+
+      // A commander for the robots in the cave, sent to a spot in the cavern with three clicks.
+      await page.click('.ar-head [data-a="selcmd"]'); await page.click('#cmd-push'); await see(...G.T, 26);
+      const p0 = await where(...G.T); await page.mouse.move(...p0); await wait(1500); const i0 = await ink();
+      check('while the target is picked: the way to it is drawn from the way\'s foot, on the floor of the cavern alone', i0.floor > 300 && i0.black === 0, i0); await shot('army-pick');
+      await page.mouse.click(...p0); await wait(700); await page.evaluate(() => { FR.t = -1e9; refreshAgCards(); }); await wait(300); const s0 = await at();
+      check('Push at a spot down there, from the cave above: ordered in three clicks', s0.goal === 'push' && s0.T[0][0] === G.T[0] && s0.T[0][1] === G.T[1] && s0.tier[1] === 12, s0);
+      check('its card says where they are and what for', /^1 \| 1st \| Cave \d+ \| 12 \|/.test(await card(1)) && /Push/.test(await card(1)), await card(1));
+      await wait(700); const l0 = await levs(); check('the arrow has a part on each side of the way, each on its own level', !!l0 && l0.some((a) => a[0] === 1 && a[1] === '1') && l0.some((a) => a[0] === 2 && a[1] === '2') && l0.every((a) => a[1] === String(a[0])), l0);
+      const i1 = await ink(); check('its order over the cavern: on the floor alone', i1.floor > 300 && i1.black === 0, i1); await shot('army-push');
+      await see((G.from[0] + G.end[0]) / 2, (G.from[1] + G.end[1]) / 2, 9); const i2 = await ink(); check('with caves and cavern both in the picture: on the floor of both, nothing on the rock and the black', i2.floor > 20 && i2.black === 0, i2); await shot('army-both');
+
+      // Black ground is refused in words.
+      await page.evaluate(() => { selectBots([], false); refreshAgCards(); }); await see(...G.T, 26);
+      const black = await page.evaluate(() => { for (let j = S.uc.y0 + 6; j < S.ug.rows - 8; j++) for (let i = 1; i < S.W - 1; i++) if (cmdOff(i, j) && [[-5, 0], [5, 0], [0, -5], [0, 5], [4, 4], [-4, -4]].every(([a, b]) => !inMap(i + a, j + b) || cmdOff(i + a, j + b))) return [i, j]; return null; });
+      if (black) {
+        await see(black[0] + 12, black[1], 22); await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]'); await page.click('#cmd-push'); const b = await where(...black); await page.mouse.move(...b); await wait(300); await page.mouse.click(...b); await wait(400); const w = await text('banner');
+        check('a click on the black is refused, and says why', /solid rock/i.test(w), { w, black }); await page.keyboard.press('Escape'); await wait(200);
+      } else console.log('  (no black ground wide enough to click here)');
+
+      // Down they go; the card and F take the view to them.
+      const went = await run(420, 'agByN(1).ord.ph === "keep" && agMembers(agByN(1)).every((u) => ugTier(u.y) === 2)'), s1 = await at();
+      check('they walk down the way, all of them, and keep the place', went && s1.tier[2] === 12 && s1.ph === 'keep', { s1, late: await page.evaluate(() => agMembers(agByN(1)).filter((u) => ugTier(u.y) < 2).map((u) => [u.type, u.x, u.y, u.task, u.bStat, Math.round(u.bat), u.ammo, u.hold, (u.path || []).length])) }); await page.evaluate(() => { FR.t = -1e9; refreshAgCards(); }); await wait(700);
+      check('the card names the place', (await card(1)).split(' | ')[2] === NAME, await card(1));
+      await page.evaluate(() => { const L = getE(S.players[ME].lander); selectBots([], false); R.cam.z = 26; centerOn(L.x, L.y); }); await wait(300); const v0 = await at(); await page.keyboard.press('f'); await wait(500); const v1 = await at();
+      check('F, from the surface: the army selected and the view on it in the cavern', !v0.ug && v1.dlAt && v1.sel === s1.tier[2] && v1.seen >= 9, { v0, v1 });
+      await page.evaluate(() => { const L = getE(S.players[ME].lander); selectBots([], false); AGK.at = 0; centerOn(L.x, L.y); }); await wait(300); const cc = async () => { const b = await page.evaluate(() => { const r = document.querySelector('#agcards .agcard[data-g="1"]').getBoundingClientRect(); return [r.left + 90, r.top + 12]; }); await page.mouse.click(...b); await wait(900); return at(); }, v2a = await cc(), v2 = await cc();
+      check('a click on its card selects it, one more (with it selected) takes the view to it', v2a.sel === s1.tier[2] && v2.dlAt && v2.seen >= 9, { v2a, v2 }); await page.evaluate(() => armyFlash && refreshAgCards()); await shot('army-there');
+
+      // A path drawn down there with the mouse, and one from a cave down the way.
+      const mid = G.way[Math.min(G.way.length - 1, 5)]; await page.evaluate(() => selectBots([], false)); await see((G.T[0] + G.end[0]) / 2, (G.T[1] + G.end[1]) / 2, 20);
+      await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]'); await page.click('#cmd-push'); await drag([G.T, mid, G.end]); const i3 = await ink(); await shot('army-drawing'); await page.mouse.up(); await wait(500); const s2 = await at();
+      check('a path drawn in the cavern is taken, and drawn on the floor alone', s2.goal === 'push' && !!s2.dr && s2.dw === 1 && i3.floor > 100 && i3.black === 0, { s2, i3 });
+      await page.evaluate(([x, y]) => { selectBots(window._put(10, x, y), false); refreshAgCards(); }, G.from); await see(G.from[0] + 24, G.from[1] + 8, 14);
+      // (from the robots over the way's top, then held at the foot of the window: the map moves on under the mouse, as for any path, till the way's foot is there)
+      await page.click('.ar-head [data-a="selcmd"]'); await page.click('#cmd-push'); let m0 = await where(...G.from); await page.mouse.move(...m0); await page.mouse.down(); await page.mouse.move(m0[0] + 10, m0[1] + 40, { steps: 6 }); await page.mouse.move(m0[0], 898, { steps: 6 });
+      const low = await until((e) => worldToScreen(e[0], e[1]).y < 640, G.end, 90000); for (const p of [G.end, mid, G.T]) { m0 = await where(...p); await page.mouse.move(m0[0], m0[1], { steps: 14 }); } await wait(500); await shot('army-drawing-down'); await page.mouse.up(); await wait(600);
+      const s3 = await page.evaluate(() => { const g = agByN(2); return g ? { goal: g.ord.goal, dr: g.ord.dr, dw: g.ord.dw, way: (g.ord.way || []).map((p) => ugTier(p[1])) } : null; });
+      check('a path drawn from the cave to the way and on from its foot is taken as drawn', !!s3 && !!s3.dr && s3.dw === 1 && s3.way.includes(1) && s3.way.includes(2), { s3, low, banner: await text('banner') });
+      const came = await run(420, 'agMembers(agByN(2)).every((u) => ugTier(u.y) === 2)'); check('and they go down by it', came, await page.evaluate(() => agMembers(agByN(2)).map((u) => [Math.round(u.x), Math.round(u.y)])));
+
+      // A line to defend, two clicks across the floor; the other army sent to raid; the orders of both on the floor and on the minimap.
+      const ln = await page.evaluate(([x, y]) => { const M = ucLay().mound, gx = S.uc.x0 + M.cx, gy = S.uc.y0 + M.cy, dx = gx - x, dy = gy - y, l = Math.hypot(dx, dy); const p = (s) => { let r = s; for (; Math.abs(r) > 1; r -= Math.sign(s)) { const i = Math.round(x - (dy / l) * r), j = Math.round(y + (dx / l) * r); if (inMap(i, j) && ucAt(tIdx(i, j))) return [i, j]; } return [x, y]; }; return [p(-6), p(6)]; }, G.T);
+      await page.evaluate(() => selectBots([], false)); await see(...G.T, 24); await page.click('#agcards .agcard[data-g="2"] [data-a="cmd"]'); await page.click('#cmd-front'); for (const p of ln) { const q = await where(...p); await page.mouse.move(...q); await wait(500); await page.mouse.click(...q); await wait(300); } const i4 = await ink(); await page.keyboard.press('Enter'); await wait(800);
+      const s4 = await page.evaluate(() => { const g = agByN(2), st = cmdOn(g) && g.ord.ln ? cmdSteps(cmdWays().m, g.ord.ln.c) : [], m = st[st.length >> 1], M = ucLay().mound; return { goal: g.ord.goal, faces: m ? m.nx * (S.uc.x0 + M.cx - m.x0) + m.ny * (S.uc.y0 + M.cy - m.y0) < 0 : null, side: WM.g.get(g.id) && WM.g.get(g.id).geo.front ? wmSide(g.ord.fit.parts) : 0 }; });
+      check('Defend a line there in a few clicks, facing the mound; as it is drawn, on the floor alone', s4.goal === 'line' && s4.faces === true && i4.floor > 200 && i4.black === 0, { s4, i4, ln });
+      await run(25); await see(G.T[0], G.T[1], 24); await shot('army-line'); const i5 = await ink(); check('both orders over the cavern: on the floor alone', i5.floor > 300 && i5.black === 0, i5);
+      const mm = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = MM.w; c.height = MM.h; const x = c.getContext('2d'), M = ucxMini(); x.translate(-M.x * M.s, -M.y * M.s); drawCmdMinimap(x, M.s); const d = x.getImageData(0, 0, MM.w, MM.h).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 40) n++; return { n, calls: (() => { let q = 0; const f = drawCmdMinimap; drawCmdMinimap = (...a) => { q++; return f(...a); }; const g = document.createElement('canvas').getContext('2d'); ucMinimap(g); drawCmdMinimap = f; return q; })() }; });
+      check('the minimap over the cavern shows the orders too', mm.n > 20 && mm.calls === 1, mm);
+
+      // Everything at once on three screens: nothing over anything else, nothing jumps while time runs.
+      await page.evaluate(([x, y]) => { window._put(5, x, y); refreshAgCards(); }, G.post); await page.evaluate(() => { UI.sheet = null; closeSheet(); });
+      const boxes = () => page.evaluate(() => { const o = {}, add = (n, e) => { if (!e || e.hidden) return; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== 'hidden') o[n] = [r.left, r.top, r.right, r.bottom].map(Math.round); }; for (const n of ['callsign', 'goods', 'agcards', 'uc-card', 'minimap', 'mm-under', 'mm-orders', 'goal', 'objective', 'bottombar', 'btn-msgs']) add(n, document.getElementById(n)); add('toprow', document.querySelector('#topbar .toprow')); const t = (R.linkHit || []).find((h) => h.c && h.c.deep); if (t) o.name = [t.x, t.y, t.x + t.w, t.y + t.h].map(Math.round); return o; });
+      const over = (o) => { const l = [], k = Object.keys(o), inside = (a, b) => /^mm-/.test(a) && b === 'minimap'; for (let a = 0; a < k.length; a++) for (let b = a + 1; b < k.length; b++) { if (inside(k[a], k[b]) || inside(k[b], k[a])) continue; const p = o[k[a]], q = o[k[b]], w = Math.min(p[2], q[2]) - Math.max(p[0], q[0]), h = Math.min(p[3], q[3]) - Math.max(p[1], q[1]); if (w > 1 && h > 1) l.push([k[a], k[b], w, h]); } return l; };
+      for (const [w, h] of [[1366, 768], [1600, 900], [2560, 1440]]) {
+        await page.setViewportSize({ width: w, height: h }); await page.evaluate(([x, y]) => { R.cam.z = 26; centerOn(x, y); FR.t = -1e9; refreshAgCards(); }, G.T); await wait(2500);
+        const seen = [], places = [[G.T, 26], [[G.x0 + 3, G.y0 + 3], 22], [G.end, 30], [[G.x0 + (await page.evaluate(() => DL.D.w)) - 3, G.T[1]], 24]];
+        for (const [p, z] of places) { await see(...p, z); await wait(1300); const o = await boxes(); seen.push({ at: p, over: over(o), has: Object.keys(o).length, name: !!o.name, card: !!o['uc-card'], cards: !!o.agcards }); }
+        check(`${w} x ${h}: the armies' cards, the cavern's card, the minimap with its switch and the name on the map, none over another, wherever you look`, seen.every((q) => !q.over.length && q.card && q.cards) && seen.some((q) => q.name), seen);
+        await see(...G.T, 26); await wait(1300); const a = await boxes(), jump = []; // (the bar itself is as wide as its clock and its counts: as ever)
+        for (let k = 0; k < 6; k++) { await run(1); await wait(350); const b = await boxes(); for (const n of Object.keys(a)) if (!['btn-msgs', 'callsign', 'goods', 'toprow'].includes(n) && (!b[n] || [0, 1].some((q) => Math.abs(a[n][q] - b[n][q]) > 1))) jump.push([n, a[n], b[n]]); }
+        check(`${w} x ${h}: nothing jumps while time runs`, !jump.length, jump.slice(0, 4)); const labs = await page.evaluate(() => agList(ME).map((g) => { const A = WM.g.get(g.id), L = A && (cmdViewOn() ? A.ban : A.lab), t = L && L.to, r = L && L.r; if (!t || !r) return null; const p = worldToScreen(t[0], t[1]); return { n: g.n, floor: ucAt(tIdx(Math.floor(t[0]), Math.floor(t[1]))), off: Math.round(Math.hypot(Math.max(r[0] - p.x, 0, p.x - r[2]), Math.max(r[1] - p.y, 0, p.y - r[3]))) }; }));
+        check(`${w} x ${h}: each order's label is by its own drawing on the floor (or has a line to it), not by a part that lies on the black`, labs.length === 2 && labs.every((q) => q && q.floor && q.off < 260), labs); await shot(`army-${w}`);
+      }
+      await page.setViewportSize({ width: 1600, height: 900 }); await wait(600);
+
+      // Looking at all of it, and pointing with every order in hand, changes nothing in the game.
+      const same = await page.evaluate(([T, end, from]) => {
+        const c = document.createElement('canvas').getContext('2d'), h0 = hashState(), s0 = serializeGame(), was = [R.cam.x, R.cam.y, R.cam.z], o = { n: 0 }, g = agByN(1);
+        for (const z of [9, 24, 40]) for (const p of [T, end, from]) { R.cam.z = z; centerOn(...p); for (let k = 0; k < 4; k++) { WM.lookAt = -1; warmapGround(c, R.w / 2 - R.cam.x * z, R.h / 2 - R.cam.y * z, z); warmapTop(c, z); drawFrontsCmd(c, R.w / 2 - R.cam.x * z, R.h / 2 - R.cam.y * z, z); wmBanners(c, R.w / 2 - R.cam.x * z, R.h / 2 - R.cam.y * z, z); ucMinimap(c); frontsCompute(ME); refreshAgCards(); frontFoes(ME, FR.list[0] || {}); o.n++; } }
+        for (const cmd of ['push', 'front', 'adv', 'harass']) { UI.agPick = { cmd, g: g.id, ids: [], n: agMembers(g).length, st: 1, pts: [] }; R.mode = 'agpick'; for (const p of [T, end, from]) { R.hover = tIdx(...p); cmdPickHover(p[0], p[1]); for (let k = 0; k < 3; k++) { R.time += 0.2; warmapGround(c, R.w / 2 - R.cam.x * 24, R.h / 2 - R.cam.y * 24, 24); warmapTop(c, 24); } o.n++; } } setMode('normal');
+        [R.cam.x, R.cam.y, R.cam.z] = was; o.hash = hashState() === h0; o.save = serializeGame() === s0; return o;
+      }, [G.T, G.end, G.from]);
+      check('drawing orders, cards, banners and what the mouse points at changes nothing in the game nor in a save', same.hash && same.save && same.n > 40, same);
+      await page.setViewportSize({ width: 1440, height: 900 });
     }
 
     /* ---------------------------------------------------------------- ground */
