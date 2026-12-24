@@ -8566,6 +8566,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
         if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way ? d.way.length : 48) - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
         if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if ((d.dr != null && !(d.goal === 'push' && Array.isArray(d.dr) && d.dr.length && d.dr.length <= CMD.drawn.most && d.dr.every(pt))) || (d.dw != null && !(d.dr != null && int(d.dw, 1, 2))) || !n(d.dT, -1e9, 1e9)) bad(); // (Push: the path drawn for it)
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
         if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
