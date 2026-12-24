@@ -7,6 +7,8 @@
 //  6. Push to a line there: from the cave, and from the way's foot.
 //  7. Saved halfway down with such orders, the game loads and goes on the same.
 //  8. Games with caves where nobody has gone down: every answer of the changed rules is the old one.
+//  9. On the largest map, two armies of 30 there, one on a line, one pushing by a drawn path, and the Murmur up: no step of the walk or the fight takes 33 ms, and
+//     the one in which a whole army looks for its way at once no longer than the same order takes on the surface.
 // Run: node tools/deep-commander-test.js [section,section...]
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -18,7 +20,7 @@ const STUBS = `
   function toast() {} function centerOn() {}
 `;
 const script = new vm.Script(FILES.map(js).join('\n') + STUBS + js('fronts') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
-const mk = () => { const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } }; vm.createContext(c); script.runInContext(c); return c; };
+const mk = () => { const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 }, cpu: () => { const u = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (u.user + u.system) / 1000; } }; vm.createContext(c); script.runInContext(c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + JSON.stringify(x).slice(0, 1500))); if (!ok) fails++; };
@@ -150,6 +152,25 @@ if (want(8)) {
     for (let q = 0; q < 4000; q++) { const a = rnd(N), b = rnd(N), ay = (a / W) | 0, by = (b / W) | 0; if (cmdPlanDist(a, b) !== dist(a % W, flat(ay), b % W, flat(by))) o.bad.push(['dist', a, b]); if (ugSame(ay, by) !== (ay >= S.H) === (by >= S.H)) { if ((ay >= S.H) === (by >= S.H) !== ugSame(ay, by)) o.bad.push(['same', ay, by]); } if (cmdRock(ay) !== (ay >= S.H && ay < S.ug.k)) o.bad.push(['rock', ay]); if (cmdOff(a % W, ay) !== cmdRock(ay)) o.bad.push(['off', a]); if (cmdLevel(ay).join() !== (ay <= S.H ? [0, S.H] : [S.ug.k, S.ug.rows]).join()) o.bad.push(['level', ay]); }
     o.bad = o.bad.slice(0, 5); o.uc = !!S.uc; return o;`);
   check('a game with caves where nobody has gone down: levels, distances and rock as they were', r.bad.length === 0 && !r.uc, r);
+}
+
+// 9. What it costs.
+if (want(9)) {
+  const T9 = `// (each stretch three times over from a copy, a step's shortest time counted: the game does the same every time, a hiccup of the computer's doesn't)
+    const go = (n) => { const l = []; for (let k = 0; k < n; k++) { const t = cpu(); simStep(SIM_STEP); l.push(cpu() - t); } return l; };
+    const t = (secs) => { const n = secs * 30, J = serializeGame(), x = go(n), h = hashState(); for (let r = 0; r < 2; r++) { deserializeGame(J); const y = go(n); if (hashState() !== h) throw new Error('not the same game'); for (let k = 0; k < n; k++) x[k] = Math.min(x[k], y[k]); } const at = x.indexOf(Math.max(...x)); x.sort((q, w) => q - w); return { mean: +(x.reduce((s, v) => s + v, 0) / n).toFixed(2), p99: +x[Math.floor(n * 0.99)].toFixed(1), worst: +x[n - 1].toFixed(1), at }; };`;
+  const r = run(mk(), `deep('active', { size: 6, seed: 3 }); dig(); const o = { map: S.W + 'x' + S.H, rows: S.ug.rows }, P = road(), m = XY(P[P.length >> 1]), dx = G.x - m[0], dy = G.y - m[1], l = Math.hypot(dx, dy), p = (s) => [Math.round(m[0] - (dy / l) * s), Math.round(m[1] + (dx / l) * s)];
+    supply(B[0] + 2, B[1]); const a = put(0, 30, B[0], B[1], MIX), b = put(0, 30, ...XY(O[1]), MIX), T = XY(P[Math.floor(P.length * 0.8)]), path = findPath(...XY(O[1]), ...A, undefined, { who: 0 }), dr = [XY(path[path.length >> 1]), A, B, m, T].filter((q) => !cmdOff(...q)); sec(3);
+    ${T9}
+    o.before = t(10); { const c0 = cpu(); o.ids = [give('line', a, [p(-9), p(9)])]; const c1 = cpu(); o.ids.push(give('push', b, [T], 1, 0, dr)); o.orders = [c1 - c0, cpu() - c1].map((v) => +v.toFixed(1)); }
+    o.set = t(20); o.walk = t(40); const J = S; for (const t of ugTiles(ucCave()).filter((q) => S.res[q] === R_CRYSTAL && !S.bAt[q]).sort((x, y) => dist2(...XY(x), ...B) - dist2(...XY(y), ...B)).slice(0, 4)) addBuilding(0, 'tap', ...XY(t), true); ready();
+    S.uc.by[0] = 99; S.uc.stir = S.uc.least = 100; S.uc.ph = 'loud'; o.hush = sec(5, () => S.uc.ph === 'hush'); delete S.uc.least; o.wake = sec(60, () => S.uc.ph === 'wake'); o.fight = t(30); o.foes = S.bots.filter((u) => u.deep && !u.dead).length; o.armies = S.agroups.map((g) => [g.ord.goal, g.ord.ph, agMembers(g).length]); return o;`);
+  // (the same two orders on the surface of that map, for scale)
+  const up = run(mk(), `deep('active', { size: 6, seed: 3 }); const e = getE(S.players[1].lander), w = (f) => [Math.round(L.x + (e.x - L.x) * f), Math.round(L.y + (e.y - L.y) * f)], dl = dist(L.x, L.y, e.x, e.y), m = w(0.3), p = (s) => [Math.round(m[0] - ((e.y - L.y) / dl) * s), Math.round(m[1] + ((e.x - L.x) / dl) * s)], o = {};
+    const a = put(0, 30, L.x + 4, L.y + 4, MIX), b = put(0, 30, L.x - 4, L.y - 4, MIX); sec(3); ${T9} t(5); o.ids = [give('line', a, [p(-9), p(9)]), give('push', b, [w(0.5)], 1, 0, [w(0.2), m, w(0.5)])]; o.set = t(20); return o;`);
+  console.log('  ' + JSON.stringify(r)); console.log('  on the surface ' + JSON.stringify(up));
+  check('two armies of 30 with commanders in the Underway of the largest map, and the Murmur up: no step of the walk or the fight takes 33 ms', r.wake === true && r.ids.every((q) => typeof q === 'number') && [r.walk, r.fight].every((q) => q.worst < 33), r);
+  check('the step in which they all look for their way takes no longer than on the surface', up.ids.every((q) => typeof q === 'number') && r.set.worst <= Math.max(33, up.set.worst), [r.set, up.set]);
 }
 
 console.log(fails ? `${fails} FAILED` : 'All passed');
