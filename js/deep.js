@@ -379,8 +379,8 @@ function ucDrills(p) { return ucHeld(p).filter((b) => b.built && UC.drills.inclu
 function ucBroken(b) { return b.armor <= 1 && b.built && !b.dead && UC.drills.includes(b.type) && ucRow(b.y); }
 /** Is b a gun down there beaten to its last armor? It is silent until it is mended. */
 function ucMute(b) { return b.armor <= 1 && !!b.built && !b.dead && ucRow(b.y) && ucGun(b); }
-/** Is drill b at work: a Worker at it, not broken, and somewhere to put what it brings? */
-function ucWorks(b) { return !!b.staff && !b.paused && !b.cut && !b.depleted && !b.gFull && !b.rest && b.armor > 1; }
+/** Is drill b at work: a Worker at it, or Machine Parts in his place (js/parts.js), not broken, and somewhere to put what it brings? */
+function ucWorks(b) { return (!!b.staff || (b.mpT > 0 && typeof selfRun === 'function' && selfRun(b))) && !b.paused && !b.cut && !b.depleted && !b.gFull && !b.rest && b.armor > 1; }
 /** What colony p has down there that wants mending: { l: its buildings, those that matter most first, cost: Cement for all of it, broken: how many are down to their last armor, still: its drills among those }. */
 function ucHurt(p) {
   const R = { l: [], cost: 0, broken: 0, still: 0 }, rank = (b) => (UC.drills.includes(b.type) ? 0 : ucGun(b) ? 1 : 2);

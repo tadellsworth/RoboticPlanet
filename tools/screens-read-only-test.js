@@ -101,7 +101,7 @@ globalThis.askDeep = (me, n) => {
   for (const T of w) { if (n % 3 === 0) ucRoadPlan(me, T.id); hubLevel(T.p[1]); }
   const L = getE(S.players[me].lander); if (L && n % 5 === 0) hubPlan(me, tIdx(L.x + 3, L.y + 3), t); // Link by rail to it: where its station would go
   for (const type of ['tap', 'outpost', 'turret', 'minelayer']) if (BDEFS[type]) canPlace(me, type, x, y);
-  cmdOff(x, y); cmdAway(x, y, 5, 5); cmdLevel(y); rallySources(me, x, y);
+  cmdNowhere(x, y); cmdAway(x, y, 5, 5); cmdLevel(y); rallySources(me, x, y);
   if (n % 2) cmdFrontAt(me, x, y, 8, g ? g.id : 0); else cmdFit(me, [[x, y], [clamp(x + (n % 9) - 4, 1, W - 2), clamp(y + 6, 1, mapRows() - 2)]], 8, n % 4 ? 'adv' : 'line', g ? g.id : 0);
   if (g && w.length && n % 4 === 1) { const us = agMembers(g), T = w[n % w.length], dr = [[T.p[0] % W, (T.p[0] / W) | 0], [T.p[1] % W, (T.p[1] / W) | 0], [x, y]]; cmdDrawnOk(dr); cmdDrawnLen(dr); if (us.length) { const q = cmdPushSteps({ id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[x, y]], tb: 0, st: n % 3, ph: '', ...(n % 3 ? { dr } : {}) } }, us, g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree)); for (let k = 0; k < 40 && !q.next().done; k++); } }
 };

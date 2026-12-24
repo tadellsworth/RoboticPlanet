@@ -258,6 +258,18 @@ const ORDERS = {
     if (on) b.keepStaff = 1; else delete b.keepStaff;
     return !!on;
   },
+  /** Machine Parts at one of p's mines or factories (b.mpOff: js/parts.js): on, as they come, it runs by itself while there are any; off, its Worker runs it. */
+  selfRun(p, id, on) {
+    const b = ownB(p, id); if (!b || !advOn() || !partsKind(b)) return false;
+    if (on) delete b.mpOff; else b.mpOff = 1;
+    return !!on;
+  },
+  /** Run buildings on Machine Parts, for all of p's colony (P.mpOff). */
+  selfRunAll(p, on) {
+    const P = S.players[p]; if (!P || !advOn()) return false;
+    if (on) delete P.mpOff; else P.mpOff = 1;
+    return !!on;
+  },
   /* ---------------------------------------------------------------- the Workforce panel (WF_ROWS: see wfOrder) */
   /** The Workforce ladder's order: a list of rows (Manual), or null (Back to Auto). */
   wfOrder(p, list) {

@@ -199,6 +199,7 @@ const MM_DESERT = {};
 function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[biome] || BIOME_LOOK.desert;
   ensureBiomeArt(biome);
+  if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
@@ -225,6 +226,7 @@ function mixBiomeRGB(a, b, weight) {
 /** Switch the palette, textures and minimap colours to the current game's biome (at every bake). */
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
+  if (typeof advOn === 'function' && advOn()) ensureAdvArt(); // (Titanium)
   if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, chasm: MM_COLORS.chasm, fertile: MM_COLORS.fertile, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
@@ -325,7 +327,7 @@ function bakedArtPending() { return artBakedLeft; }
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|uranium-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -336,6 +338,7 @@ function bakedArt(key) {
  */
 const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'seafloor'];
 function lazyBiomeOf(key) {
+  if (TI_ART.test(key)) return 'titanium'; // (with no biome's set: ensureTiArt)
   for (const b of LAZY_BIOMES) if (key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) return b;
   return null;
 }
@@ -356,6 +359,27 @@ function ensureBiomeArt(b) {
     return;
   }
   for (const k of keys) loadArtKey(k, entryOf(k));
+}
+
+/*
+ * The Titanium deposit's pictures (titanium-<4..1>, their light at night, each biome's own) load only in a game with Titanium
+ * on, from biomeRegion: the Desert's, which every biome draws until its own are in, and biome b's. In a single-file copy
+ * they're a bundle beside the page (biome-titanium.js).
+ */
+const TI_ART = /^titanium-\d/;
+const _tiArt = {};
+function ensureTiArt(b) {
+  if (_tiArt[b] || typeof ART_MANIFEST !== 'object') return;
+  const keys = Object.keys(ART_MANIFEST).filter((k) => TI_ART.test(k) && !_tiArt[k] && (k.endsWith('-' + b) || !LAZY_BIOMES.some((o) => k.endsWith('-' + o))));
+  _tiArt[b] = 1;
+  const go = (D) => { for (const k of keys) { const src = D ? D[k] : ART_MANIFEST[k]; if (src && !_tiArt[k]) { _tiArt[k] = 1; loadArtKey(k, { src }); } } };
+  if (typeof window === 'undefined' || !window.BIOME_BUNDLE) { go(); return; }
+  const have = () => window.BIOME_DATA && window.BIOME_DATA.titanium;
+  if (have()) { go(have()); return; }
+  const s = document.createElement('script');
+  s.src = 'biome-titanium.js';
+  s.onload = () => go(have() || {}); // (no bundle: drawn in code)
+  document.head.appendChild(s);
 }
 
 /*
@@ -386,12 +410,41 @@ function ensureMurmurArt() {
   done();
 }
 
+/*
+ * Titanium's art (the Plate Mill and the Machine Shop, the icons of Titanium, Plate and Machine Parts) loads only in a game
+ * with Titanium on (ensureAdvArt, from applyBiome), and its re-lit sets for the time of day with it (ADV_TOD_KEYS: see
+ * todAdvAdd), so a game without it fetches nothing more. In a single-file copy it's a bundle beside the page
+ * (titanium-art.js: the day art and each time's set).
+ */
+const ADV_ART = /^(platemill|machineshop)(-|@)|^icon-(titanium|plate|mparts)$/;
+const _advArt = { state: '' };
+function advArtKey(key) { return ADV_ART.test(key); }
+function ensureAdvArt() {
+  if (_advArt.state || typeof ART_MANIFEST !== 'object') return;
+  _advArt.state = 'loading';
+  const keys = Object.keys(ART_MANIFEST).filter(advArtKey);
+  const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+  const done = () => { _advArt.state = 'in'; if (typeof todAdvIn === 'function') todAdvIn(); };
+  if (typeof window !== 'undefined' && window.ADV_BUNDLE) {
+    const go = () => { const d = window.ADV_DATA && window.ADV_DATA.day; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); done(); };
+    if (window.ADV_DATA) { go(); return; }
+    const sc = document.createElement('script');
+    sc.src = 'titanium-art.js';
+    sc.onload = go;
+    sc.onerror = () => { _advArt.state = 'failed'; }; // (no bundle: the two buildings and the icons are drawn plainly)
+    document.head.appendChild(sc);
+    return;
+  }
+  for (const k of keys) loadArtKey(k, entryOf(k));
+  done();
+}
+
 function loadArt(onChange) {
   if (typeof ART_MANIFEST !== 'object') return;
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
   // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureLandmarkArt and ensureSpaceArt)
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
@@ -1158,7 +1211,7 @@ function glowOcc(G, i0, j0, i1, j1) {
 }
 
 /**
- * A resource's light at night, from its art's glow image where it has one: ore veins, crystals, uranium, the Alien and
+ * A resource's light at night, from its art's glow image where it has one: ore veins, crystals, uranium, titanium, the Alien and
  * Hollow Boulders' caps, an energy crop's pods, the Hollow's Bloom veins. Null where it has none. (A Stalk's rings are
  * drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
  */
@@ -4727,30 +4780,31 @@ function drawBurnt(ctx, i, j, x, y) {
 /** Working loops played slower than 8 frames a second: the Tree Nursery's pivot boom sweeps round in 4 s. */
 const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in turn, a little slower)
 
-/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards instead, resArt). */
+/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards and Titanium slabs instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
-  if (type === R_URANIUM) return 1;
+  if (type === R_URANIUM || type === R_TITANIUM) return 1;
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
   return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
 }
 
 /**
- * A Boulder's, Ore vein's, Crystal cluster's or Uranium deposit's art (or, with glow, its light at night) for the biome at tile i, j (each
+ * A Boulder's, Ore vein's, Crystal cluster's, Uranium or Titanium deposit's art (or, with glow, its light at night) for the biome at tile i, j (each
  * region its own on a two-biome map; without a tile, the map's): the biome's own (ART_GUIDE Batch 64, loaded with the
  * biome), else the Desert's, which is also every biome's while its own is on its way. A glow goes with the sprite drawn.
  * Argos (the lunar biome, and so every space map) draws the Desert's: its own grey-dusted set was lost on the grey
  * regolith (the owner, Dec 21 2026: "make the resources be normal colored"), so it isn't loaded (art-manifest.js).
  * Uranium's has a picture for each amount left (`amt`, 4 or more is the whole; without it, the whole), and one light for
- * every biome but the two whose caps glow (ART_GUIDE Batch 70).
+ * every biome but the two whose caps glow (ART_GUIDE Batch 70). Titanium's (Batch 76) has one for each quarter left, dressed
+ * for every biome, Argos too (the space maps' silver-veined chunk).
  */
 function resArt(type, i, j, glow, amt) {
-  const u = type === R_URANIUM, k = u ? 'uranium-' + clamp(amt == null ? 4 : Math.ceil(amt), 1, 4) : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   if (b === 'seafloor' && ART[k + '-seafloor']) return seaDeposit(k, i, j, glow); // (three of each down there: js/ocean-bed-ui.js)
   const own = ART[`${k}-${b}`];
   return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
 }
 /** Is this a resource whose art is dressed for each biome (resArt)? */
-function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type === R_CRYSTAL || type === R_URANIUM; }
+function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type === R_CRYSTAL || type === R_URANIUM || type === R_TITANIUM; }
 
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
@@ -4871,6 +4925,16 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
     }
     ctx.fillStyle = 'rgba(240,255,200,0.8)';
     ctx.beginPath(); ctx.arc(cx - 1 * u, cy - 4 * u, 1.2 * u, 0, Math.PI * 2); ctx.fill();
+  } else if (type === R_TITANIUM) {
+    // Silver slabs standing out of a low dark rock, fewer as it is dug: the look its art keeps (ART_GUIDE Batch 76), drawn until that loads.
+    const n = clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4);
+    ctx.fillStyle = 'rgba(20,16,12,0.3)'; ctx.beginPath(); ctx.ellipse(cx + 1.5 * u, cy + 6 * u, 13 * u, 6 * u, 0, 0, Math.PI * 2); ctx.fill();
+    for (const [x, y, w, h0, at] of [[6, 1, 5, 9, 4], [1, 0, 6, 13, 3], [-4, 1, 6, 11, 2], [-8, 4, 5, 8, 1], [2, 6, 5, 6, 2]]) {
+      const x0 = cx + x * u, y0 = cy + y * u, hh = (n >= at ? h0 : 3) * u, w0 = w * u;
+      ctx.beginPath(); ctx.moveTo(x0 - w0, y0); ctx.lineTo(x0 - w0 * 0.1, y0 - hh); ctx.lineTo(x0 + w0 * 0.8, y0 - hh * 0.55); ctx.lineTo(x0 + w0 * 0.3, y0 + 2 * u); ctx.closePath();
+      ctx.fillStyle = '#dfe7f2'; ctx.fill(); ctx.strokeStyle = '#6d82a6'; ctx.lineWidth = u; ctx.stroke();
+    }
+    ctx.fillStyle = '#2e2b2c'; ctx.beginPath(); ctx.moveTo(cx - 11 * u, cy + 3 * u); ctx.lineTo(cx - 3 * u, cy + 2 * u); ctx.lineTo(cx + 2 * u, cy + 5 * u); ctx.lineTo(cx + 9 * u, cy + 3 * u); ctx.lineTo(cx + 11 * u, cy + 7 * u); ctx.lineTo(cx + 2 * u, cy + 10 * u); ctx.lineTo(cx - 9 * u, cy + 8 * u); ctx.closePath(); ctx.fill();
   } else if (type === R_OIL) {
     // A dark glossy pool with an oily rainbow sheen; it shrinks as it is pumped dry.
     const f = 0.55 + 0.45 * Math.min(1, amt / RES[R_OIL].amount);
@@ -4965,6 +5029,100 @@ function drawWorksSparks(ctx, cx, cy, s, b) {
     if (ph > 0.7) continue;
     ctx.globalAlpha = 1 - ph / 0.7;
     ctx.fillRect(hx + Math.cos(a) * ph * 5 * u, hy + Math.sin(a) * ph * 3 * u + ph * ph * 5 * u, Math.max(1, 0.8 * u), Math.max(1, 0.8 * u));
+  }
+  ctx.restore();
+}
+
+/**
+ * The Machine Shop's arm (ART_GUIDE Batch 74, renderer/b/machshop.js). At rest it stands over the gear on the table, as the
+ * whole picture (machineshop@T) has it. While the shop works it fits the gear there, a few sparks flying, then turns to the
+ * belt along the front, sets a part down and turns back: the shop without its arm (machineshop-base@T) with the arm's pose
+ * over it (machineshop-work-1…11, one set for every team, from the table to the belt; pose 0 is the whole picture). Between
+ * two poses the nearer one is drawn moved the rest of the way (MSHOP.swing), so it turns without a step at any frame rate.
+ * Its light strip is drawn here in the side's color. Paused, out of goods, without a Worker or with less motion asked for, it
+ * stands still, and it goes on from where it stopped.
+ */
+const MSHOP = {
+  poses: 12, work: 3.4, turn: 1.5, set: 0.9, // (s: fitting the gear, the turn there or back, setting the part down)
+  fade: 0.8, // (how far off the table the whole picture has faded into the arm's own, poses)
+  tip: [0.1777, -0.0328], // (the claw at the gear, tiles from the tile's center on screen)
+  // How the arm's picture moves from pose p - ½ to p + ½: a point (x, y) of it, tiles from the tile's center, by (a + b·x + c·y,
+  // d + e·x + f·y), each of a … f being the first row's number + p × the second's (renderer/tools/machshop_swing.py).
+  swing: [[-0.00615, -0.01873, -0.02633, 0.00792, 0.04859, -0.00453], [-0.00131, -0.00319, -0.00203, 0.0012, 0.00491, 0.00074]],
+  strip: [[], [-0.0902, -0.2995, -0.0209, -0.2748], [-0.0913, -0.2947, -0.0244, -0.2657], [-0.093, -0.2895, -0.029, -0.2562], [-0.0952, -0.2838, -0.0344, -0.2464], [-0.098, -0.2773, -0.0409, -0.2362], [-0.1012, -0.2703, -0.0483, -0.2254], [-0.105, -0.2625, -0.0564, -0.2142], [-0.1093, -0.2541, -0.0654, -0.2029], [-0.114, -0.2454, -0.0752, -0.1914], [-0.1191, -0.2366, -0.0855, -0.18], [-0.1246, -0.2278, -0.0965, -0.1691]], // (the light strip's two ends in each pose: x0, y0, x1, y1)
+};
+/** Does the game stand still on screen (paused, or a replay stopped or at its end)? Then what works in a building stands with it. */
+function gameStands() { return typeof UI !== 'undefined' && !!UI.inGame && (!!UI.paused || (typeof RP !== 'undefined' && RP.on && (!RP.playing || RP.end))); }
+const MSHOP_ARM = new Map(); // (building id -> { t: how far through its round, at: R.time it was last drawn }: looks only)
+/** Where the arm of Machine Shop b is now: 0 (over the gear) to MSHOP.poses - 1 (over the belt), between two poses on its way. */
+function mshopPose(b) {
+  if (!b || !b.id || !b.built || (LESS_MOTION && LESS_MOTION.matches)) return 0;
+  if (MSHOP_ARM.of !== S) { MSHOP_ARM.clear(); MSHOP_ARM.of = S; } // (ids start again with each game)
+  let a = MSHOP_ARM.get(b.id);
+  if (!a) { if (!b.working) return 0; MSHOP_ARM.set(b.id, (a = { t: (b.id * 0.77) % MSHOP.work, at: R.time })); }
+  const still = !b.working || gameStands(), round = MSHOP.work + MSHOP.set + 2 * MSHOP.turn;
+  if (!still) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
+  a.at = R.time;
+  const t = a.t - MSHOP.work, k = t <= 0 ? 0 : t < MSHOP.turn ? t / MSHOP.turn : t < MSHOP.turn + MSHOP.set ? 1 : 1 - (t - MSHOP.turn - MSHOP.set) / MSHOP.turn;
+  return k * k * (3 - 2 * k) * (MSHOP.poses - 1);
+}
+/** The picture for an arm at u (over 0): the nearest pose's. */
+function mshopFrame(u) { return clamp(Math.round(u), 1, MSHOP.poses - 1); }
+/** The claw's weld at (hx, hy): a soft flickering light, and a few hot streaks that fly off it and fall. */
+function mshopSparks(ctx, hx, hy, s) {
+  const t = R.time, f = 0.6 + 0.4 * Math.sin(t * 23) * Math.sin(t * 7.3), r = s * (0.13 + 0.04 * f), c = s * 0.045;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.6 * f; ctx.drawImage(glowDisc('#ffb866'), hx - r, hy - r, r * 2, r * 2);
+  ctx.globalAlpha = f; ctx.drawImage(glowDisc('#fff6e0'), hx - c, hy - c, c * 2, c * 2);
+  ctx.globalAlpha = 1; ctx.lineCap = 'round';
+  for (let k = 0; k < 6; k++) {
+    const q = t * 2.2 + k * 0.17, ph = q % 1, n = Math.floor(q), a = -Math.PI * (0.05 + 0.9 * hash2(k, n, 9)), v = s * (0.12 + 0.12 * hash2(k, n, 4));
+    if (ph > 0.8) continue;
+    const X = (p) => hx + Math.cos(a) * p * v, Y = (p) => hy + Math.sin(a) * p * v * 0.6 + p * p * s * 0.16, p0 = Math.max(0, ph - 0.12);
+    workSpark(ctx, X(p0), Y(p0), X(ph), Y(ph), ph / 0.8, s, true);
+  }
+  ctx.restore();
+}
+/** The arm at u over the shop without it (u > 0: see mshopPose), and the sparks at the gear while it works there (u = 0). */
+function drawMshopArm(ctx, cx, cy, s, b, owner, u) {
+  if (u > 0) {
+    const k = mshopFrame(u), r = u - k, ga = ctx.globalAlpha;
+    ctx.save();
+    if (r) { // (between two poses: the nearer one, moved on or back)
+      const [P, Q] = MSHOP.swing, m = (i) => r * (P[i] + Q[i] * (k + r / 2));
+      ctx.translate(cx, cy); ctx.transform(1 + m(1), m(4), m(2), 1 + m(5), m(0) * s, m(3) * s); ctx.translate(-cx, -cy);
+    }
+    drawArt(ctx, ART['machineshop-work-' + k], cx, cy, s);
+    // (its light strip, and the light that throws on the arm: more of it after dark)
+    const [x0, y0, x1, y1] = MSHOP.strip[k], col = PLAYER_COLORS[owner] || '#ffffff', dark = TOD.active && TOD.state ? TOD.state.lights : 0;
+    const len = Math.hypot(x1 - x0, y1 - y0) * s, glow = glowDisc(col);
+    ctx.translate(cx + (x0 + x1) / 2 * s, cy + (y0 + y1) / 2 * s);
+    ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.3 + 0.1 * dark; ctx.drawImage(glow, -len * 0.9, -s * 0.05, len * 1.8, s * 0.1);
+    if (dark > 0.05) { ctx.globalAlpha = 0.55 * dark; ctx.drawImage(glow, -s * 0.28, -s * 0.1, s * 0.56, s * 0.2); }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.95; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, s * 0.016); ctx.strokeStyle = '#eefcff';
+    ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
+    ctx.restore();
+    // (just off the table, or nearly back: the whole picture fades out or in over it, so the light on the arm doesn't jump)
+    if (u < MSHOP.fade) { ctx.globalAlpha = ga * (1 - u / MSHOP.fade); drawArt(ctx, artFor('machineshop', owner), cx, cy, s); ctx.globalAlpha = ga; }
+  } else if (b && b.id && b.built && b.working && !R.inMap && !(LESS_MOTION && LESS_MOTION.matches) && !gameStands()) {
+    const a = MSHOP_ARM.get(b.id);
+    if (a && a.t < MSHOP.work && a.t % 1.7 < 1.05) mshopSparks(ctx, cx + MSHOP.tip[0] * s, cy + MSHOP.tip[1] * s, s); // (in two bursts)
+  }
+}
+
+/** The sign on a Plate Mill (a blue plate) and a Machine Shop (a brass gear) drawn without their art, at the front right. */
+function drawAdvSign(ctx, type, cx, cy, s) {
+  const u = s / 32, x = cx + 10 * u, y = cy + 3 * u, plate = type === 'platemill';
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,14,18,0.92)'; ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = GOOD[plate ? 'plate' : 'mparts'].color;
+  if (plate) { ctx.beginPath(); ctx.moveTo(x - 3.6 * u, y - 3 * u); ctx.lineTo(x + 3.6 * u, y - 3 * u); ctx.lineTo(x + 3 * u, y + 1.4 * u); ctx.lineTo(x, y + 4 * u); ctx.lineTo(x - 3 * u, y + 1.4 * u); ctx.closePath(); ctx.fill(); } else {
+    ctx.beginPath(); ctx.arc(x, y, 2.4 * u, 0, Math.PI * 2); ctx.lineWidth = 1.6 * u; ctx.stroke();
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; ctx.fillRect(x + Math.cos(a) * 3.8 * u - 0.75 * u, y + Math.sin(a) * 3.8 * u - 0.75 * u, 1.5 * u, 1.5 * u); }
   }
   ctx.restore();
 }
@@ -5067,6 +5225,13 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     const [ax, ay] = viaductDir(b);
     art = ART['viaduct-abut-' + (ax > 0 ? 'e' : ax < 0 ? 'w' : ay > 0 ? 's' : 'n')] || art;
   }
+  // The Machine Shop's arm away from the table: the shop without it, the arm drawn over it (drawMshopArm).
+  let arm = 0;
+  if (art && type === 'machineshop' && b && s >= 14) {
+    arm = mshopPose(b);
+    const base = arm > 0 && ART['machineshop-work-' + mshopFrame(arm)] ? artFor('machineshop-base', owner) : null;
+    if (base) art = base; else arm = 0;
+  }
   // A building whose loop moves a part away from where its image shows it (the Oil Pump's beam) is drawn
   // without that part ('<type>-base') while the loop plays.
   if (art && b && b.built && working && artFor(type + '-base', owner) && ART[type + '-work-0']) art = artFor(type + '-base', owner);
@@ -5092,6 +5257,8 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
     if (type === 'works') drawWorksSparks(ctx, cx, cy, s, b);
+    if (type === 'machineshop') drawMshopArm(ctx, cx, cy, s, b, owner, arm);
+    if (type === 'platemill') millDraw(ctx, b, owner, cx, cy, s); // (its press at work: js/plate.js)
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');
@@ -5444,6 +5611,8 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       }
       break;
     }
+    case 'platemill':
+    case 'machineshop':
     case 'works':
     case 'repair': {
       hullBase(ctx, cx, cy, s, color);
@@ -5459,6 +5628,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       if (working && Math.sin(t * 13) > 0.3) { ctx.fillStyle = '#ffe9a8'; ctx.fillRect(cx + 2 * u, cy - 2 * u, 1.6 * u, 1.6 * u); }
       ctx.lineCap = 'butt';
       if (type === 'works') drawWorksMark(ctx, cx, cy, s, owner, b); // (the Refit Works without its art: the bay, marked)
+      if (BDEFS[type].adv) drawAdvSign(ctx, type, cx, cy, s);
       break;
     }
     case 'farm': {
@@ -8592,6 +8762,7 @@ function drawBot(ctx, u, sx, sy, s) {
         drawArmyLights(ctx, u, sx, sy + bob, s, size);
       } else drawHeadlights(ctx, art === own && TOD_VEHICLES.includes(u.type) ? u.type : 'worker', sx, sy + bob, size * (art.scale || 1), u.face);
     }
+    if (u.pl > 0 && art === own && typeof plateDraw === 'function') plateDraw(ctx, u, sx, sy + bob, size, s); // (the Plate it wears, over the glow of its lamps: js/plate.js)
   } else if (!isArmy(u)) {
     const r = s * 0.16;
     ctx.fillStyle = 'rgba(20,10,5,0.3)';
@@ -8683,6 +8854,7 @@ function botBars(ctx, u, sx, sy, s) {
     }
   }
   hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.2, sy - s * 0.36, s * 0.4, 3);
+  if (u.pl > 0 && typeof plateBar === 'function') plateBar(ctx, u, sx, sy, s); // (what is left of its Plate: js/plate.js)
   if (u.vet) vetChevrons(ctx, u.vet, sx - s * 0.2 - 2, sy - s * 0.36 + 1.5, s);
 }
 
@@ -8912,12 +9084,12 @@ function harvestKind(u) {
   if (def.plant) return 'sow';
   if (!def.gather) return null;
   const r = S.res[t.node];
-  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r === R_BOULDER ? 'break' : null;
+  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE || r === R_TITANIUM ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r === R_BOULDER ? 'break' : null;
 }
 
 /** How a Worker clearing resource r off the ground works it (as harvestKind; an oil seep is capped with the hammer). */
 function clearKind(r) {
-  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r ? 'break' : null;
+  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE || r === R_TITANIUM ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r ? 'break' : null;
 }
 
 /** How long that job takes, as js/sim.js times it (the staff task going from 'toNode' to 'work'). */
@@ -9318,7 +9490,7 @@ function drawHarvest(ctx, u, pose, sx, sy, z) {
       const ang = hash2(k, born, u.id) * TAU, d = (0.12 + 0.2 * hash2(born, k, u.id)) * ph;
       const x = x0 + Math.cos(ang) * d * z, y = y0 + Math.sin(ang) * d * z + ph * ph * z * 0.1, sz = Math.max(1.2, z * 0.028 * (1 - ph * 0.4));
       if (U) { harvGlow(ctx, x, y, z * 0.06, [120, 255, 100], 0.9 * (1 - ph) * glow); ctx.fillStyle = `rgba(200,255,180,${1 - ph})`; }
-      else ctx.fillStyle = `rgba(${ORE_BITS[(k + born) % 3]},${1 - ph * ph})`;
+      else ctx.fillStyle = `rgba(${(S.res[u.task && u.task.node] === R_TITANIUM ? TI_BITS : ORE_BITS)[(k + born) % 3]},${1 - ph * ph})`;
       ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
     });
     if (a.on) harvBits(4, 4, u.id, 37, (k, ph, born) => {
@@ -10982,6 +11154,7 @@ function render(dtReal) {
       if (buildingNightOn(e)) drawStructureMarkers(ctx, e, cx, cy, z);
       if (e.built && (e.mDown || e.mOff) && BDEFS[e.type].mega && R.clean < 2) drawMegaDark(ctx, e, cx, cy, z); // (knocked out: its seize ring; offline: a dark veil)
       if (e.type === 'lander' && R.clean < 2 && fallenBaseOf(e) >= 0) drawFallenBase(ctx, e, cx, cy, z); // (a fallen ally's: its retake ring, FALLEN)
+      const aside = e.built && advOn() && typeof partsDraw === 'function' ? partsDraw(ctx, e, cx, cy, z) * z : 0; // (running on Machine Parts: js/parts.js; the marks at its upper right step so far down, clear of its cog)
       if (e.sg && e.built && R.clean < 2) drawSiegeRing(ctx, e, cx, cy, z); // (a Command Base or Keep beaten to 0: its capture clock, SIEGE)
       buildingSmoke(e);
       const def = BDEFS[e.type];
@@ -10990,7 +11163,7 @@ function render(dtReal) {
       const mine = e.owner === ME && !R.clean;
       if (mine) drawBadge(ctx, e, cx - z * 0.32, cy - z * 0.32, z);
       if (mine && e.type === 'wall' && gateWaitSet().has(e.id)) drawGateWait(ctx, cx, cy, z); // (waiting for its goods to become a Gate: ORDERS.gate)
-      if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32, z); // (Work under fire: braveB)
+      if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32 + aside, z); // (Work under fire: braveB)
       if (mine && S.players[ME].rallyPost === e.id) drawRallyMark(ctx, cx + z * 0.34, cy - z * 0.5, z);
       if (mine && e.unlinked) drawNoRoad(ctx, cx + z * 0.32, cy + z * 0.3, z);
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
@@ -10999,10 +11172,10 @@ function render(dtReal) {
       if (e.sunk && typeof drawSunk === 'function') drawSunk(ctx, e, cx, cy, z); // (a flooded factory: js/ocean-ui.js)
       else if (e.paused && R.clean < 2) {
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3, z * 0.16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3 + aside, z * 0.16, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff';
-        ctx.fillRect(cx + z * 0.25, cy - z * 0.38, z * 0.035, z * 0.16);
-        ctx.fillRect(cx + z * 0.32, cy - z * 0.38, z * 0.035, z * 0.16);
+        ctx.fillRect(cx + z * 0.25, cy - z * 0.38 + aside, z * 0.035, z * 0.16);
+        ctx.fillRect(cx + z * 0.32, cy - z * 0.38 + aside, z * 0.035, z * 0.16);
       }
     } else {
       // Bots swing round to a new heading instead of snapping to it (long trucks turn slower). (The Murmur: murmurGait, below.)
@@ -11086,6 +11259,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 1); // (the lantern fish low in the kelp)
   if (S.ocean && typeof drawKelp === 'function') { drawKelpOver(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, true); } // (The Grey Sound: the kelp in front of the robots in it)
   drawFeeds(ctx, ox, oy, z, inView);
+  if (advOn() && typeof partsDrawOver === 'function') partsDrawOver(ctx, ox, oy, z, inView); // (js/parts.js)
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
   if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
@@ -11612,7 +11786,7 @@ function drawSpaceRingfall(ctx, ox, oy, z, E, now) {
 }
 
 /** Is resource r one whose loss the Clear tool warns about in red (Ore, Crystal, an oil seep, Uranium)? */
-function clearPrecious(r) { return r === R_ORE || r === R_CRYSTAL || r === R_OIL || r === R_URANIUM; }
+function clearPrecious(r) { return r === R_ORE || r === R_CRYSTAL || r === R_OIL || r === R_URANIUM || r === R_TITANIUM; }
 
 /**
  * Ground marked to clear (Paths → Clear), waiting for a Worker: a dashed outline with a small cross in the corner (amber
@@ -12821,7 +12995,8 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     const rad = def.radius, r2 = rad * rad + 0.3;
     for (let j = Math.max(0, y - rad); j <= Math.min(mapRows() - 1, y + rad); j++) {
       for (let i = Math.max(0, x - rad); i <= Math.min(S.W - 1, x + rad); i++) {
-        if (S.res[j * S.W + i] === gatherRes(type) && dist2(i, j, x, y) <= r2) {
+        const r0 = S.res[j * S.W + i];
+        if ((r0 === gatherRes(type) || (r0 === R_TITANIUM && type === 'mine')) && dist2(i, j, x, y) <= r2) {
           ctx.beginPath(); ctx.arc(ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * 0.42, 0, Math.PI * 2); ctx.stroke();
         }
       }
@@ -14483,7 +14658,7 @@ const MM_VOID = [7, 10, 20]; // (space, on The Ring)
 const MM_COLORS = {
   ground: [169, 113, 74], water: [28, 75, 93], rock: [74, 51, 41], ramp: [235, 205, 150], chasm: [18, 12, 10],
   [R_STALK]: [47, 174, 134], [R_BOULDER]: [160, 154, 145], [R_ORE]: [235, 120, 50], [R_CRYSTAL]: [150, 105, 245],
-  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], fertile: [92, 98, 40], burnt: [38, 32, 29],
+  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], [R_TITANIUM]: [205, 222, 246], fertile: [92, 98, 40], burnt: [38, 32, 29],
 };
 
 function initMinimap(canvas) {
@@ -14617,8 +14792,8 @@ function minimapDetail(team) {
   for (let t = 0; t < W * H; t++) {
     const r = S.res[t];
     if (!r || r === R_OIL || !MM_COLORS[r]) continue;
-    const c = r === R_STALK && S.ocean ? KELP.mini : MM_COLORS[r], i = t % W, j = (t / W) | 0, rad = Math.max(0.8, K * 0.32);
-    g.fillStyle = 'rgba(10,10,12,0.55)'; g.beginPath(); g.arc((i + 0.5) * K + 0.3, (j + 0.5) * K + 0.4, rad + 0.5, 0, Math.PI * 2); g.fill();
+    const c = r === R_STALK && S.ocean ? KELP.mini : MM_COLORS[r], i = t % W, j = (t / W) | 0, ti = r === R_TITANIUM, rad = ti ? Math.max(1.6, K * 0.5) : Math.max(0.8, K * 0.32); // (Titanium: one tile, so a larger dot, silver in a ring of its dark rock)
+    g.fillStyle = ti ? '#12141a' : 'rgba(10,10,12,0.55)'; g.beginPath(); g.arc((i + 0.5) * K + (ti ? 0 : 0.3), (j + 0.5) * K + (ti ? 0 : 0.4), rad + (ti ? Math.max(1.1, K * 0.3) : 0.5), 0, Math.PI * 2); g.fill();
     g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.beginPath(); g.arc((i + 0.5) * K, (j + 0.5) * K, rad, 0, Math.PI * 2); g.fill();
   }
 }

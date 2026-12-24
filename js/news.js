@@ -13,6 +13,7 @@ const NEWS = [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
   ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
+    ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.'],
     ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.'],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.'],

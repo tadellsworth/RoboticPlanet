@@ -192,7 +192,7 @@ function armyCardHtml(g, sel, whole) {
   const cmdTip = on ? `${esc(cmdGoalShort(g.ord))} (${CMD_STYLES[g.ord.st]}): ${doing}. Click to change its goal.` : `Nobody runs the ${name} yet. Give it a commander: pick what it should do, then where.`;
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
     `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
-    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots an order of your own: the army\'s own waits. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}<i class="ag-gap"></i>` +
+    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots an order of your own: the army\'s own waits. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${advOn() ? advArmyLine(g) : ''}<i class="ag-gap"></i>` +
     `${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
     `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on && !g.paused ? `<b class="ag-goal">${cmdGoalIcon(g.ord.goal)}<span>${esc(cmdGoalShort(g.ord).replace(/^Push: (?=.{15})/, ''))}</span></b>` : ''}${g.paused && !on ? '' : `<span class="ag-doing">${esc(armySay(g, s))}</span>`}</span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots an order of your own. This puts them all back on the army\'s own.">Resume</button>' : ''}` +
@@ -570,7 +570,7 @@ function cmdPickTile(i, j) { return cmdPickNot(i, j) ? null : [i, j]; }
 function cmdPickNot(i, j) {
   if (!inMap(i, j) || (cmdRock(j) && ugTier(j) < 2)) return 'That is off the map.';
   const p = UI.agPick.pts[0]; if (!S.ug) return '';
-  if (cmdOff(i, j)) return cmdBlack();
+  if (cmdNowhere(i, j)) return cmdBlack();
   return p && !ugSame(p[1], j) ? `Your line starts ${ugTier(p[1]) === 2 ? `in ${ucThe()}: the rest of it must be down there too` : ugRow(p[1]) ? 'in a cave: the rest of it must be down there too' : 'on the surface: the rest of it must be up there too'}.` : ugHides(ME, tIdx(i, j)) ? 'You do not know that cave yet.' : '';
 }
 /** What the points clicked so far come to. */
@@ -582,7 +582,7 @@ function cmdPickTap(i, j, wx, wy, path) {
   if (!cmdPickLine(P)) {
     if (b && b.owner >= 0 && !foes(b.owner, ME)) { sfx('error'); cmdPickBanner('That one is not an enemy\'s.'); return; }
     let t = [i, j];
-    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner(S.ug && inMap(i, j) && cmdOff(i, j) && !(cmdRock(j) && ugTier(j) < 2) ? cmdBlack() : 'Pick ground your robots can walk to.'); return; } }
+    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner(S.ug && inMap(i, j) && cmdNowhere(i, j) && !(cmdRock(j) && ugTier(j) < 2) ? cmdBlack() : 'Pick ground your robots can walk to.'); return; } }
     cmdPickSend([b ? [b.x, b.y] : t], b ? b.id : 0, path);
     return;
   }
@@ -625,7 +625,7 @@ function cmdPathGrab(x, y, mouse) {
 }
 /** The tiles the mouse went over as a path to give in an order: those of the map and of caves you know, as few as keep its shape (CMD.drawn.most at most); null: none. */
 function cmdPathPts(L) {
-  const P = L.filter((p) => inMap(p[0], p[1]) && !cmdOff(p[0], p[1]) && !(S.ug && ugHides(ME, tIdx(p[0], p[1])))); if (!P.length) return null;
+  const P = L.filter((p) => inMap(p[0], p[1]) && !cmdNowhere(p[0], p[1]) && !(S.ug && ugHides(ME, tIdx(p[0], p[1])))); if (!P.length) return null;
   let q = P; for (let tol = 0.7; tol < 99; tol *= 1.3) { q = cmdThin(P, tol); if (q.length <= CMD.drawn.most) break; }
   return q;
 }

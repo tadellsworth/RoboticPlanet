@@ -299,7 +299,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
       // Black ground is refused in words.
       await page.evaluate(() => { selectBots([], false); refreshAgCards(); }); await see(...G.T, 26);
-      const black = await page.evaluate(() => { for (let j = S.uc.y0 + 6; j < S.ug.rows - 8; j++) for (let i = 1; i < S.W - 1; i++) if (cmdOff(i, j) && [[-5, 0], [5, 0], [0, -5], [0, 5], [4, 4], [-4, -4]].every(([a, b]) => !inMap(i + a, j + b) || cmdOff(i + a, j + b))) return [i, j]; return null; });
+      const black = await page.evaluate(() => { for (let j = S.uc.y0 + 6; j < S.ug.rows - 8; j++) for (let i = 1; i < S.W - 1; i++) if (cmdNowhere(i, j) && [[-5, 0], [5, 0], [0, -5], [0, 5], [4, 4], [-4, -4]].every(([a, b]) => !inMap(i + a, j + b) || cmdNowhere(i + a, j + b))) return [i, j]; return null; });
       if (black) {
         await see(black[0] + 12, black[1], 22); await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]'); await page.click('#cmd-push'); const b = await where(...black); await page.mouse.move(...b); await wait(300); await page.mouse.click(...b); await wait(400); const w = await text('banner');
         check('a click on the black is refused, and says why', /solid rock/i.test(w), { w, black }); await page.keyboard.press('Escape'); await wait(200);

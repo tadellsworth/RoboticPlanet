@@ -25,12 +25,14 @@
 //     by allies, is saved and hashed, is the same on two devices, is filled in an older save that has none, and costs next to nothing.
 // 16. What two more testers found wrong: road down to a base below is finished; the only Tanker, low on battery, still fetches Fuel; robots cut off below
 //     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands.
-// Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 split it)
+// 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
+//     the same after a save.
+// Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
 // The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.6.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep'];
+const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'titanium', 'plate', 'parts'];
 const load = (dir) => new vm.Script(CORE.filter((f) => fs.existsSync(path.join(dir, f + '.js'))).map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const JS = process.env.DEEP_JS || path.join(__dirname, '..', 'js'), script = load(JS);
 const mk = (s = script) => { const c = { console, sfx: () => {}, performance, cpu: () => { const u = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (u.user + u.system) / 1000; } }; vm.createContext(c); s.runInContext(c); vm.runInContext(NEW, c); return c; };
@@ -645,6 +647,26 @@ if (want(16)) {
     check('track drawn over a chasm goes over it and on, the same', !r.none && r.rail.every((x) => x === ''), r.rail);
     check('a road drawn over a chasm ends on the far side and goes on there, and Workers lay all of it', !r.none && r.alone === false && r.far === false && r.why.every((x) => x === '') && r.done && r.zone, r);
   }
+}
+
+/* ---- 17. With Titanium on */
+if (want(17)) {
+  const r = run(mk(), `
+    const o = {}, play = (parts) => {
+      mkGame({ seed: 12, size: 3, murmur: 'active', advanced: true }); quiet(); open(0); const B = base(0, 6), T = B.taps; o.on = advOn(); let bad = 0;
+      const fit = () => { for (const b of T) { b.stock.crystal = 0; if (b.gFull) b.gFull = 0; if (parts && !b.mpT) { unstaff(b); b.mpOn = S.time; b.mpT = 300; b.stock.mparts = 2; } const u = getE(b.staff); if (u) u.bat = 100; } };
+      step(30, () => { fit(); }); S.uc.stir = 10; const at = []; step(60, () => { fit(); at.push(ucDrills(0).filter(ucWorks).length); }); return { T, stir: Math.round((S.uc.stir - 10) * 10) / 10, work: Math.min(...at), staff: T.filter((b) => b.staff || b.staffInc).length };
+    };
+    const a = play(false); o.men = [a.stir, a.work, a.staff]; const b = play(true); o.parts = [b.stir, b.work, b.staff]; o.runs = b.T.every(selfRun);
+    const t = b.T[0]; t.armor = 1; const m0 = t.mpT, c0 = t.stock.crystal; step(20); o.broken = [ucBroken(t), m0 - t.mpT, !!t.mpDig, (t.stock.crystal || 0) - c0, ucWorks(t), b.T[1].mpT < m0 - 15];
+    const h = hashState(), J = serializeGame(); deserializeGame(J); o.save = hashState() === h; step(5); const h1 = hashState(); deserializeGame(J); step(5); o.on2 = hashState() === h1;
+    const t2 = getE(t.id); t2.armor = armorMax(t2); step(30); o.mended = [t2.mpT < m0 - 10, ucWorks(t2)];
+    return o;
+  `);
+  console.log('  ' + JSON.stringify(r));
+  check('Titanium: drills on Machine Parts, with nobody in them, are heard like those with a Worker', r.on && r.runs && r.men[1] === 6 && r.parts[1] === 6 && r.parts[2] === 0 && r.men[0] > 3 && Math.abs(r.parts[0] - r.men[0]) < 0.3, r);
+  check('a broken one stands still, and its Part is not used up; mended, it goes on by itself', r.broken[0] && r.broken[1] === 0 && !r.broken[2] && r.broken[3] === 0 && !r.broken[4] && r.broken[5] && r.mended.every((x) => x), r);
+  check('a save in the middle of it goes on as the same game', r.save && r.on2, r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');

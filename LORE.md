@@ -365,6 +365,9 @@ Every system keeps working exactly as it does now; the lore only explains it.
 | Bot Foundry | Builds robots and vehicles from Alloy and Chips. The colonies were designed to grow themselves. |
 | Bio Farms, oil wells, refineries | Two fuel paths: VIRIDIAN's farm designs and the older drilling kit. |
 | Uranium and nuclear missiles | Enrichment was meant for the colonists' reactors. The contingency orders added the warheads, the same kind the Sponsors were aiming at each other back home. |
+| Titanium | Reserved under the Accord for the arks: hull repairs, after the crossing. The reservation has never been cancelled. |
+| Plate Mill and Plate | A rolling mill for the passengers' shelters: wall panels, to passenger standard. The contingency orders kept the thickness and changed the shape. Now the warbots wear them. |
+| Machine Shop and Machine Parts | Spares and controls for the day the colonists took over the machines and wanted an evening off. Fitted, a mine or a factory runs with nobody in it. |
 | Workers, Agribots, Pavers | Construction and farming crews, built to get land ready for people. |
 | Freight Trucks, Road Trains, Freight Trains | Heavy freight stock from the Accord's later phases. |
 | Warbots | Colony security, meant to protect settlers. |
@@ -404,6 +407,14 @@ Short lines for tooltips, loading screens and event banners. Same voice througho
 - **Research Lab:** "Open questions: 1. The Murmur. 2. Everything else."
 - **Trade Post:** "Accord rates honored. Ledger open to the holder of record."
 - **Uplink:** "Transmitting. No response. Transmitting."
+- **Plate Mill:** "Built to roll wall panels for the passengers' shelters. The warbots were measured instead."
+- **Machine Shop:** "The manual asks for one attendant, for safety. The attendant has been reassigned."
+
+### Goods
+
+- **Titanium:** "Reserved on the survey for the arks' hull repairs. No hull has asked."
+- **Plate:** "Stops the first six points of any disagreement."
+- **Machine Parts:** "Fitted, it runs without a hand on it. The staffing form still wants a name."
 
 ### Events
 
@@ -556,3 +567,12 @@ over a road base; freight only (Haulers are not certified for it), and in the Ho
 light, which the Murmur cut as they cut the roads'. Flavour: the lane, "Arterial, built to the standard. Speed limit
 posted. Nobody reads it"; the Roadworks laying one, "Arterial online. Passenger standard, freight only"; a gantry,
 should one be drawn, "Destinations left blank. The towns were to be named on arrival."
+
+Titanium (the names are the owner's decision, Dec 23 2026; built, and off unless a game turns it on): the survey marked a
+few rich outcrops, each a long way from anywhere, and the Accord reserved them. The entry reads "arks, hull repair", with a
+quantity and no date. Every vanguard carries the same list, and for sixty-six years every vanguard left them alone. The
+contingency orders do not mention hulls. With the reserve Command Bases running low, that has been read as permission. A
+**Plate Mill** rolls the Titanium with Alloy into **Plate**, the panel meant for the shelters' walls; six points of it go
+on a warbot. A **Machine Shop** works it with Chips into **Machine Parts**, and what is fitted with them needs no Worker.
+The Accord's staffing form has a line for the attendant's name and will not close without one, so the vanguards enter the
+machine's number. The outcrops are still listed as reserved. The diggings are taken off the quantity.

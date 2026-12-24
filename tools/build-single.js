@@ -18,7 +18,7 @@ const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 // The newer biomes' art goes in a bundle of its own beside the page (dist/biome-<b>.js, loaded when that
 // biome is wanted: see ensureBiomeArt), so the page stays small; its manifest entries stay, without the data.
 const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'seafloor']; // (as js/render.js: every biome but the Desert)
-const lazyBiomeOf = (key) => LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
+const lazyBiomeOf = (key) => (/^titanium-\d/.test(key) ? 'titanium' : null) || LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
 // The Murmur's art goes in a bundle of its own too (dist/murmur.js: the day art and each time of day's re-lit set,
 // loaded in a game with the Murmur: see ensureMurmurArt), its manifest entries likewise left without the data.
 const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/.test(key); // (as js/render.js: MURMUR_ART)
@@ -27,6 +27,9 @@ const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART
 // The space art likewise (dist/space-art.js: the craft, the Launch Pad, Point-Defence, the drifting rocks and the derelict
 // modules, and each time of day's re-lit set: loaded on a space map, ensureSpaceArt in js/space.js).
 const spaceArtKey = (key) => /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post)$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/.test(key); // (as js/space.js: SPACE_ART)
+// Titanium's art likewise (dist/titanium-art.js: the Plate Mill, the Machine Shop, the three goods' icons, and each time of
+// day's re-lit set: loaded in a game with Titanium on, ensureAdvArt in js/render.js).
+const advArtKey = (key) => /^(platemill|machineshop)(-|@)|^icon-(titanium|plate|mparts)$/.test(key); // (as js/render.js: ADV_ART)
 // Caves under the map (dist/cave-<look>.js: ensureCaveArt in js/caves-ui.js, the looks a map needs).
 const CAVE_LOOKS = ['limestone', 'sandstone', 'geode', 'deep'], caveData = {};
 const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + '-')) || null;
@@ -35,7 +38,7 @@ const caveLookOf = (key) => CAVE_LOOKS.find((l) => key.startsWith('cave-' + l + 
 // the page starts (see loadArt), so the page holds the code alone and can't fill up again as art is added.
 const ART_GROUPS = ['buildings', 'bots', 'effects', 'other'];
 const artGroupOf = (src) => { const d = src.split('/')[0]; return ART_GROUPS.includes(d) ? d : 'other'; };
-const inlined = {}, biomeData = {}, murmurData = { day: {}, morning: {}, evening: {}, night: {} }, lmData = { day: {}, morning: {}, evening: {}, night: {} }, spaceData = { day: {}, morning: {}, evening: {}, night: {} }, artData = {};
+const inlined = {}, biomeData = {}, murmurData = { day: {}, morning: {}, evening: {}, night: {} }, lmData = { day: {}, morning: {}, evening: {}, night: {} }, spaceData = { day: {}, morning: {}, evening: {}, night: {} }, advData = { day: {}, morning: {}, evening: {}, night: {} }, artData = {};
 for (const key of Object.keys(manifest)) {
   const entry = typeof manifest[key] === 'string' ? { src: manifest[key] } : { ...manifest[key] };
   const file = path.join(root, 'art', entry.src);
@@ -43,7 +46,7 @@ for (const key of Object.keys(manifest)) {
   const data = `data:${mime[path.extname(file).toLowerCase()] || 'image/png'};base64,${fs.readFileSync(file).toString('base64')}`;
   const lb = lazyBiomeOf(key);
   const cl = caveLookOf(key);
-  if (cl) { (caveData[cl] = caveData[cl] || {})[key] = data; entry.src = ''; } else if (lb) { (biomeData[lb] = biomeData[lb] || {})[key] = data; entry.src = ''; } else if (lmArtKey(key)) { lmData.day[key] = data; entry.src = ''; } else if (spaceArtKey(key)) { spaceData.day[key] = data; entry.src = ''; } else if (murmurArtKey(key)) { murmurData.day[key] = data; entry.src = ''; } else { (artData[artGroupOf(entry.src)] = artData[artGroupOf(entry.src)] || {})[key] = data; entry.src = ''; }
+  if (cl) { (caveData[cl] = caveData[cl] || {})[key] = data; entry.src = ''; } else if (lb) { (biomeData[lb] = biomeData[lb] || {})[key] = data; entry.src = ''; } else if (lmArtKey(key)) { lmData.day[key] = data; entry.src = ''; } else if (spaceArtKey(key)) { spaceData.day[key] = data; entry.src = ''; } else if (advArtKey(key)) { advData.day[key] = data; entry.src = ''; } else if (murmurArtKey(key)) { murmurData.day[key] = data; entry.src = ''; } else { (artData[artGroupOf(entry.src)] = artData[artGroupOf(entry.src)] || {})[key] = data; entry.src = ''; }
   inlined[key] = entry;
 }
 let biomeBytes = 0, artBytes = 0;
@@ -53,7 +56,7 @@ for (const g of ART_GROUPS) {
   fs.writeFileSync(path.join(root, 'dist', `art-${g}.js`), js);
   artBytes += js.length;
 }
-for (const b of LAZY_BIOMES) {
+for (const b of [...LAZY_BIOMES, 'titanium']) { // (titanium: the deposit's pictures on every biome, loaded only in a game with Titanium on: ensureTiArt)
   const js = `window.BIOME_DATA = window.BIOME_DATA || {};\nwindow.BIOME_DATA[${JSON.stringify(b)}] = ${JSON.stringify(biomeData[b] || {})};\n`;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(root, 'dist', `biome-${b}.js`), js);
@@ -69,7 +72,7 @@ const code = scripts.map((src) => (src === 'art/art-manifest.js'
 
 // Day and night: each time's re-lit sprites go in a bundle beside the page (dist/tod-<time>.js, loaded
 // when that time comes round); the headlights and light pool are small enough to go inline.
-const [todKeys, murmurTodKeys, lmTodKeys, spaceTodKeys] = (() => { const sb = {}; vm.runInNewContext(read('art/tod/tod-keys.js').replace('const TOD_KEYS', 'this.TOD_KEYS').replace('const MURMUR_TOD_KEYS', 'this.MURMUR_TOD_KEYS').replace('const LANDMARK_TOD_KEYS', 'this.LANDMARK_TOD_KEYS').replace('const SPACE_TOD_KEYS', 'this.SPACE_TOD_KEYS'), sb); return [sb.TOD_KEYS || [], sb.MURMUR_TOD_KEYS || [], sb.LANDMARK_TOD_KEYS || [], sb.SPACE_TOD_KEYS || []]; })();
+const [todKeys, murmurTodKeys, lmTodKeys, spaceTodKeys, advTodKeys] = (() => { const sb = {}; vm.runInNewContext(read('art/tod/tod-keys.js').replace('const TOD_KEYS', 'this.TOD_KEYS').replace('const MURMUR_TOD_KEYS', 'this.MURMUR_TOD_KEYS').replace('const LANDMARK_TOD_KEYS', 'this.LANDMARK_TOD_KEYS').replace('const SPACE_TOD_KEYS', 'this.SPACE_TOD_KEYS').replace('const ADV_TOD_KEYS', 'this.ADV_TOD_KEYS'), sb); return [sb.TOD_KEYS || [], sb.MURMUR_TOD_KEYS || [], sb.LANDMARK_TOD_KEYS || [], sb.SPACE_TOD_KEYS || [], sb.ADV_TOD_KEYS || []]; })();
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 let todBytes = 0;
 for (const t of ['morning', 'evening', 'night']) {
@@ -92,6 +95,11 @@ for (const t of ['morning', 'evening', 'night']) {
     const file = src && path.join(root, 'art/tod', t, src.replace(/\.(png|webp)$/, '.webp'));
     if (file && fs.existsSync(file)) spaceData[t][key] = `data:image/webp;base64,${fs.readFileSync(file).toString('base64')}`;
   }
+  for (const key of advTodKeys) {
+    const e = manifest[key], src = e && (typeof e === 'string' ? e : e.src);
+    const file = src && path.join(root, 'art/tod', t, src.replace(/\.(png|webp)$/, '.webp'));
+    if (file && fs.existsSync(file)) advData[t][key] = `data:image/webp;base64,${fs.readFileSync(file).toString('base64')}`;
+  }
   for (const key of murmurTodKeys) {
     const e = manifest[key], src = e && (typeof e === 'string' ? e : e.src);
     const file = src && path.join(root, 'art/tod', t, src.replace(/\.(png|webp)$/, '.webp'));
@@ -104,6 +112,8 @@ const lmJs = `window.LANDMARK_DATA = ${JSON.stringify(lmData)};\n`;
 fs.writeFileSync(path.join(root, 'dist', 'landmarks.js'), lmJs);
 const spaceJs = `window.SPACE_DATA = ${JSON.stringify(spaceData)};\n`;
 fs.writeFileSync(path.join(root, 'dist', 'space-art.js'), spaceJs);
+const advJs = `window.ADV_DATA = ${JSON.stringify(advData)};\n`;
+fs.writeFileSync(path.join(root, 'dist', 'titanium-art.js'), advJs);
 const todShared = {};
 for (const f of fs.readdirSync(path.join(root, 'art/tod/shared'))) {
   if (f.endsWith('.webp') && f !== 'light-pool.webp') todShared[f.replace('.webp', '')] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/tod/shared', f)).toString('base64')}`;
@@ -226,9 +236,9 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.CAVE_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.ADV_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.SEA_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
 fs.writeFileSync(out, html);
-console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB)`);
+console.log(`wrote ${path.relative(root, out)} (${Math.round(html.length / 1024)} KB, ${Object.keys(inlined).length} custom art files, ${loreN} Lore pictures) and dist/lore.js (${Math.round(loreBytes / 1024)} KB) and dist/tod-{morning,evening,night}.js (${Math.round(todBytes / 1024)} KB) and dist/art-{buildings,bots,effects,other}.js (${Math.round(artBytes / 1024)} KB) and dist/biome-*.js (${Math.round(biomeBytes / 1024)} KB) and dist/murmur.js (${Math.round(murmurJs.length / 1024)} KB) and dist/landmarks.js (${Math.round(lmJs.length / 1024)} KB) and dist/space-art.js (${Math.round(spaceJs.length / 1024)} KB) and dist/titanium-art.js (${Math.round(advJs.length / 1024)} KB) and dist/town.js (${Math.round(townBytes / 1024)} KB) and dist/walker-art.js (${Math.round(walkerBytes / 1024)} KB) and dist/orbital-art.js (${Math.round(orbitalBytes / 1024)} KB) and dist/ring-art.js (${Math.round(ringBytes / 1024)} KB) and dist/sea-art.js (${Math.round(seaBytes / 1024)} KB) and dist/globe{,-hd}.js (${Math.round(globeBytes / 1024)} KB) and dist/menu-colony.js (${Math.round(colonyJs.length / 1024)} KB)`);

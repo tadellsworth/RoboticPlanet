@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, titan: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -110,7 +110,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'titan', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades', 'start', 'end', 'gwarBack', 'gwarSet']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -546,7 +546,7 @@ function checkMenuSettings() {
   // is how an earlier build kept them, for players 1 to 3.)
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
-  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'titan', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
   m.eclipse = m.eclipse === 0 ? 0 : 1; // (the Ring eclipse: the same)
@@ -569,7 +569,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, titan: m.titan, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades, start: m.start, end: m.end, gwarBack: m.gwarBack, gwarSet: m.gwarSet }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -642,6 +642,10 @@ const MURMUR_INFO = {
 function menuSkies() { const m = UI.menu; return m.mode !== 'horde' && skiesOffered(m.shapeRnd ? -1 : m.shape || 0, menuSize()); }
 /** Are caves on offer with it (ugOffered, js/caves.js)? */
 function menuCaves() { const m = UI.menu; return m.mode !== 'horde' && ugOffered(m.shapeRnd ? -1 : m.shape || 0); }
+/** Why the game the menu would start can't have Titanium (advOn, js/world.js), in a few words; '' if it can. */
+function menuTitanWhy() { const m = UI.menu; return m.mode === 'horde' ? 'Not in Horde' : (!m.shapeRnd && advWhyNot(m.shape || 0)) || (UI.mpSetup && (m.mode === 'colony' || m.coop) ? 'Not in co-op yet' : ''); }
+/** Is Titanium on for it (off unless picked)? */
+function menuTitan() { return !!UI.menu.titan && !menuTitanWhy(); }
 /** The time of day as the menu shows it: always day isn't on offer with the Murmur in the game (they live by the night). */
 function menuTodMode() { const m = UI.menu.moving && menuSkies() ? 'cycle' : todStored(); return m === 'day' && menuMurmurLevel() !== 'off' ? 'cycle' : m; }
 const mapGroupName = (g) => { const G = MAP_GROUPS.find((x) => x.key === g); return G ? G.name : ''; };
@@ -782,6 +786,7 @@ function menuSummary() {
   if (menuSkies() && m.moving) extra.push('Moving night');
   if (menuSkies() && m.storms) extra.push('Local storms');
   if (menuCaves() && !m.caves) extra.push('no caves');
+  if (menuTitan()) extra.push('Titanium');
   if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle' && own !== 'sea') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn() && own !== 'sea') extra.push('no weather');
@@ -987,7 +992,7 @@ function initMenu() {
   for (const btn of $('m-murmur').children) btn.onclick = pick(() => { UI.menu.murmur = btn.dataset.v; });
   // Upgrades: Off, Lab only or Full, kept for each mode (menuUpgrades).
   for (const btn of $('m-upg').children) btn.onclick = pick(() => { UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; });
-  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-upwin', 'upwin'], ['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-titan', 'titan'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -1103,6 +1108,7 @@ function advTweaks() {
     sw('m-unlimited', 'unlimited', 'Unlimited resources', 0, mps ? 'Solo games only' : ''),
     { row: 'm-biome2-row', v: chosenSecondBiome(m, menuSize()), raw: m.biome2 || null, def: null, why: secondBiomeChoices(m, menuSize()).length ? '' : sea ? on : gwar ? 'Every biome is here' : rnd || m.biomeRnd ? 'Not with Random' : menuSize() < IMMENSE_SIZE ? 'Immense maps and up' : biomeForced(rnd, sh) ? on : 'Not on Argos', say: (v) => `${BIOMES[v].name} too`, put: (v) => { m.biome2 = v; } },
     sw('m-caves', 'caves', 'Caves', 1, horde ? 'Not in Horde' : menuCaves() ? '' : on),
+    sw('m-titan', 'titan', 'Titanium', 0, menuTitanWhy()),
     { row: 'm-upg-row', v: menuUpgrades(), def: upgradesDefault(vs ? 'versus' : 'colony'), why: '', say: (v) => ({ off: 'No upgrades', lab: 'Upgrades: Lab only', full: 'Full upgrades' }[v]), put: (v) => { m.upgrades[vs ? 'versus' : 'colony'] = v; } },
     sw('m-nuke', 'nuke', 'Nuclear race', 1, sea ? on : ''),
     sw('m-mega', 'mega', 'Megastructures', 1, sea ? on : ''),
@@ -1159,7 +1165,7 @@ function syncAdvanced() {
   afterPress(box, () => liveHtml(box, html)); // (not under a press: js/ui.js pressIn)
 }
 /** Everything Advanced sets, as it is now (for Reset's Undo): the menu's, and this device's time of day, weather and graphics. */
-const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
+const ADV_KEYS = ['victory', 'upwin', 'style', 'styles', 'rough', 'rich', 'unlimited', 'biome2', 'caves', 'titan', 'upgrades', 'nuke', 'mega', 'events', 'carrier', 'eclipse', 'flood', 'bloomtide', 'murmur', 'moving', 'storms', 'mods'];
 function advSnap() { return JSON.stringify([ADV_KEYS.map((k) => UI.menu[k] ?? null), todStored(), weatherOn(), gfxStep()]); }
 /** All of Advanced back to its defaults (what doesn't apply just now too); the same button again: as it was before. */
 function resetAdvanced() {
@@ -1339,7 +1345,7 @@ function syncMenu() {
   syncSizeChoices($('m-size'), dShape, players, m.shapeRnd);
   for (const b of $('m-size').children) { const off = b.disabled; offerBtn(b, !off, off && mapSizeForPlayers(+b.dataset.v, players) !== +b.dataset.v ? 'One or two colonies' : `Not on ${SH.name}`); if (off) b.dataset.info = `${b.textContent}: ${b.dataset.info}`; b.disabled = false; b.title = ''; }
   $('m-size-v').textContent = `${m.shapeRnd ? '~' : ''}${dims.W}×${dims.H}`;
-  $('m-pv-dims').textContent = m.shapeRnd ? 'Random map type' : `${dims.W}×${dims.H} tiles`;
+  $('m-pv-dims').textContent = m.shapeRnd ? 'Random map type' : `${dims.W}×${dims.H} tiles${menuTitan() ? ', Titanium not drawn' : ''}`; // (its spots are laid as the game starts: tiPlace)
   $('m-l-style').textContent = mps ? 'Computer doctrine' : 'Rival doctrine';
   // Each rival (Custom Game with three or four players): a doctrine for each computer player. (In multiplayer the host
   // sets them in the lobby, where it's clear which places the computer takes.)
@@ -1366,7 +1372,7 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-carrier', m.carrier], ['m-eclipse', m.eclipse], ['m-flood', m.flood], ['m-moving', m.moving], ['m-storms', m.storms], ['m-caves', m.caves], ['m-titan', m.titan], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
@@ -2743,7 +2749,7 @@ const PAN_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arr
  */
 const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
-  make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
+  make: { pdome: 'p', kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g', platemill: 'p', machineshop: 'e' }, // (the Pressure Dome: P, on The Grey Sound alone; with Titanium on, never there, the Plate Mill, P, and the Machine Shop, E for machinE)
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', subpen: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
   defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', torpturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
@@ -3099,7 +3105,7 @@ function renderKeys() {
   const tabs = Object.entries(BUILD_TAB_KEYS).map(([group, key]) => {
     const def = BUILD_GROUPS.find(({ key }) => key === group);
     const title = `${caps([key])} ${def ? def.name : 'Terraform'}`;
-    const rows = Object.entries(BUILD_KEYS[group] || {}).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name + (BDEFS[type].space ? ' (space maps)' : BDEFS[type].sea ? ' (The Grey Sound)' : '') : TF_TOOLS_UI[type.slice(3)].name]);
+    const rows = Object.entries(BUILD_KEYS[group] || {}).filter(([type]) => !(BDEFS[type] && BDEFS[type].adv && !advOn())).map(([type, letter]) => [[letter], BDEFS[type] ? BDEFS[type].name + (BDEFS[type].space ? ' (space maps)' : BDEFS[type].sea ? ' (The Grey Sound)' : '') : TF_TOOLS_UI[type.slice(3)].name]);
     if (def?.roads) rows.unshift([['r'], 'Roads']);
     if (def?.walls) rows.unshift([['x'], 'Walls']);
     return sub(title, rows);
@@ -4453,6 +4459,7 @@ function startNewGame(again) {
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
     landing: gwarOn() ? gwarLanding() : undefined, // (the Global War's landing sites: js/worldview.js)
+    ...(menuTitan() ? { advanced: true } : {}), // (Titanium: written only when it's on)
   };
   newGame(opts);
   if (opts.weekly) S.weekly = opts.weekly; // (the Weekly Planet: which week's game this is, kept in its save; read by js/weekly.js alone)
@@ -4496,6 +4503,10 @@ function startNewGame(again) {
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
+  if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home lies)
+    const L = getE(S.players[ME].lander), near = L ? tiSpots().reduce((a, s) => (!a || dist2(s.x, s.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? s : a), null) : null;
+    if (near) postMsg(ME, `Titanium: a rare metal lies in a few rich spots, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Ore Mines dig it. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
+  }
   if (opts.weekly) weeklyBriefing(opts);
   $('br-title').textContent = opts.weekly ? 'The Weekly Planet' : 'Before you start';
   showBriefing(landingLog());
@@ -4641,13 +4652,8 @@ function enterGame(unsaved) {
   $('toasts').innerHTML = '';
   const colony = S.mode === 'colony';
   $('btn-attack').hidden = !warOn();
-  for (const g of WAR_GOODS) UI.goodEls[g].hidden = !warOn() || !seaGood(g);
-  for (const g of NUKE_GOODS) UI.goodEls[g].hidden = !nukeOn();
-  // More than seven goods don't fit one row on a phone: split them over two (widescreen: one row).
-  const nGoods = GOODS.length - WAR_GOODS.filter((g) => !warOn() || !seaGood(g)).length - (nukeOn() ? 0 : NUKE_GOODS.length);
-  $('goods').style.setProperty('--goods-cols', nGoods > 7 ? Math.ceil(nGoods / 2) : nGoods);
-  $('goods').style.setProperty('--goods-n', nGoods); // (a phone on its side has them in one row)
-  $('goods').classList.toggle('two-rows', nGoods > 7);
+  UI.goodSeen = {};
+  syncGoodChips();
   $('bottombar').classList.toggle('three', !warOn());
   closeSheet();
   setMode('normal');
@@ -5501,7 +5507,7 @@ function renderStats(into) {
     ['Bots lost', st.lost]];
   const players = versus ? S.players.filter((P) => !P.absent).map((P) => P.id) : [0]; // (not the Murmur's slot)
   const ser = (fn) => players.map((p) => ({ name: playerName(p), color: CHART.series[p], values: fn(H.p[p] || {}) }));
-  const goodsList = GOODS.filter((g) => seaGood(g) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)));
+  const goodsList = liveGoods().filter((g) => seaGood(g) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)));
   if (!goodsList.includes(UI.stats.good)) UI.stats.good = 'alloy';
   const use = usageByType(ME);
   const rows = Object.keys(use).map((k) => ({ key: k, label: BDEFS[k].name, note: use[k].n > 1 ? '×' + use[k].n : '', value: Math.round((use[k].use / use[k].up) * 100) }))
@@ -6551,7 +6557,7 @@ function renderMdSection(b) {
       <button class="btn" data-d="-${M.reserveStep}" aria-label="Keep less ${GOOD[g].name} at home">−${M.reserveStep}</button><button class="btn" data-d="${M.reserveStep}" aria-label="Keep more ${GOOD[g].name} at home">+${M.reserveStep}</button><button class="btn ghost" data-x="1" aria-label="Stop sending ${GOOD[g].name}">✕</button></div>`).join('')}</div>`
         : '<p class="hint"><b>Nothing on the list yet:</b> add a good below. It sends just these, instead of what the other end needs.</p>';
       if (gs.length < M.goods) {
-        const opts = GOODS.filter((g) => g !== 'crude' && !(list && list[g] !== undefined) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)));
+        const opts = liveGoods().filter((g) => g !== 'crude' && !(list && list[g] !== undefined) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)));
         h += `<div class="goodlist" id="sh-mdadd">${opts.map((g) => `<button class="gtag toggle" data-g="${g}"><i class="gi ${g}"></i><span>${GOOD[g].name}</span></button>`).join('')}</div>`;
       }
     }
@@ -7214,8 +7220,9 @@ function enterPlaceMode(type, moveFrom) {
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
     const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
+    const shut = BDEFS[type].adv && !moveFrom ? advBlocked(type) : ''; // (not the spots: the hour)
     const sea = S.ocean ? seaNoSpot(type) : ''; // (The Grey Sound: a factory needs a whole dome: js/ocean-ui.js)
-    showBanner(`<span class="err">${sea || `There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}`}</span>`, null, 'Close');
+    showBanner(`<span class="err">${shut || sea || `There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}`}</span>`, null, 'Close');
   }
 }
 
@@ -7581,6 +7588,7 @@ function onMapTap(i, j, wx, wy) {
       if (def.gather) {
         const un = type === 'mine' && nukeOn() ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
         extra = ` <span class="ok">${reachableRes(i, j, def.radius, gatherRes(type))} ${resPlural(gatherRes(type)).toLowerCase()}${un ? ` and <b>${un} uranium deposit${un > 1 ? 's' : ''}</b>` : ''} in reach.</span>`;
+        if (type === 'mine' && advOn()) extra += tiPlaceText(i, j);
         if (def.bedrock) { const f = rockFacesIn(i, j, def.radius); extra += f ? ` <span class="ok">${f} rock face${f > 1 ? 's' : ''} to cut Stone from when they're gone.</span>` : ' With none left it digs Stone out of the ground, slowly.'; }
       }
       if (def.farm) extra = ` <span class="ok">${fertileIn(i, j, def.radius)} fertile tiles in reach.</span>`;
@@ -7767,7 +7775,7 @@ function onMapTap(i, j, wx, wy) {
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
       else if (roadClears(t)) note = `Workers will clear the ${resName(S.res[t]).toLowerCase()} (${ROAD_CLEAR}× Cement).`;
       else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.ocean ? seaKeepWhy(t) || (crossTile(t) ? SEA_NO_ROAD : 'Your bots can\'t reach there yet.') : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -8291,6 +8299,7 @@ function xlWhy(t, v, from) {
   if (canRoad(ME, i, j, back)) return '';
   if (from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t)) return '';
   if (S.owner[t] >= 0 && S.owner[t] !== ME) return 'rival';
+  if (S.res[t] === R_TITANIUM) return 'titanium';
   return crossTile(t) ? 'water' : 'ground';
 }
 /** What a lane tile costs the route: along a lane of yours that way next to nothing, your roads little, new ground 1, resources and bridges dear. */
@@ -8661,7 +8670,7 @@ function paintBanner(lead) {
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0, bad = UI.xbad || new Map();
     // (What can't be laid, in red on the map: why, the commonest reason first.)
-    const WHY = { cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
+    const WHY = { titanium: 'a Titanium deposit (too rare to pave over)', cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
       water: S.ocean ? 'a trench or rock' : 'water or rock no bridge or tunnel reaches from here', ground: 'ground your bots can\'t reach yet', cliff: 'a cliff two levels high (no Ramp climbs that) or no room for a Ramp', edge: 'the edge of the map' };
     const tally = {};
     for (const w of bad.values()) tally[w] = (tally[w] || 0) + 1;
@@ -9595,7 +9604,7 @@ function costInline(cost, have) {
 function openBuildMenu() {
   const have = playerGoods(ME);
   const sites = siteCount(ME);
-  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].refit && !refitOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
+  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].refit && !refitOn()) && !(BDEFS[t].adv && !advOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
   const groupOf = (t) => (BUILD_GROUPS.find((g) => g.types.includes(t)) || BUILD_GROUPS[0]).key;
   const ordered = BUILD_GROUPS.flatMap((g) => g.types).filter((t) => list.includes(t));
   if (!UI.buildTab) { try { UI.buildTab = localStorage.getItem('botfall.buildTab') || 'gather'; } catch (e) { UI.buildTab = 'gather'; } }
@@ -9841,6 +9850,7 @@ function garrisonMix(b) {
 function ownedText(type) {
   if (BDEFS[type].city && worldBan(type)) return 'Not on the moon';
   if (BDEFS[type].city && !cityOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(CITY.at / 60)}:00`;
+  if (BDEFS[type].adv && !advOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(ADV.at / 60)}:00`;
   if (BDEFS[type].lift && worldBan(type)) return 'No sky down here';
   if (BDEFS[type].deepcore && !deepOpen() && !ownedCount(type).sites) return `Opens at ${Math.round(DEEP.at / 60)}:00`;
   if ((BDEFS[type].rsv || BDEFS[type].lvl) && worldBan(type)) return biome() === 'lunar' ? 'Not on the moon' : 'Not down here';
@@ -9962,6 +9972,27 @@ function refreshYardSection(b) {
   hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${fr}. Its crane lifts each box on or off in ${C.lift} s, against ${C.loose} s a good by hand: turnaround ${yardFaster()} faster. Boxes reaching an end with no yard are unpacked by hand. Haulers and Tankers don't use it.`;
 }
 
+/*
+ * Titanium in the panels (advOn): js/titanium.js, js/plate.js and js/parts.js each add their own through these, and the
+ * panels call nothing else of theirs. (typeof: a part may have none of them.)
+ */
+/** Rows for building b's panel, made again at every refresh ([html]): tiPanel, platePanel, partsPanel. No buttons here. */
+function advPanel(b, mine) {
+  const out = [];
+  if (typeof tiPanel === 'function') out.push(...tiPanel(b, mine));
+  if (typeof platePanel === 'function') out.push(...platePanel(b, mine));
+  if (typeof partsPanel === 'function') out.push(...partsPanel(b, mine));
+  return out;
+}
+/** Buttons and what else of your own building b's panel is made once, as it opens (html); advBind gives them their clicks. */
+function advButtons(b) { return (typeof plateButtons === 'function' ? plateButtons(b) : '') + (typeof partsButtons === 'function' ? partsButtons(b) : ''); }
+function advBind(b) { if (typeof plateBind === 'function') plateBind(b); if (typeof partsBind === 'function') partsBind(b); }
+/** A row in robot u's panel (html): plateBotLine. */
+function advBotLine(u) { return typeof plateBotLine === 'function' ? plateBotLine(u) : ''; }
+/** A few words on army g's card (html): plateArmyLine; a row in its own panel: plateArmyRow. */
+function advArmyLine(g) { return typeof plateArmyLine === 'function' ? plateArmyLine(g) : ''; }
+function advArmyRow(g) { return advOn() && typeof plateArmyRow === 'function' ? plateArmyRow(g) : ''; }
+
 function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
@@ -10050,12 +10081,12 @@ function openBuildingSheet(b) {
         <button data-v="normal">Normal</button><button data-v="fill">Fill first</button><button data-v="empty">Empty out</button></div>
         <p class="hint" id="sh-smode-hint"></p>
         <div class="section-label">Goods kept here <span class="label-note">tap to switch off</span></div>
-        <div class="goodlist" id="sh-accept">${(def.tank ? ['crude', 'fuel'] : GOODS.filter((g) => seaGood(g) && (nukeOn() || !NUKE_GOODS.includes(g)))).map((g) => `<button class="gtag toggle" data-g="${g}"><i class="gi ${g}"></i><span>${GOOD[g].name}</span> <b>0</b></button>`).join('')}</div>`;
+        <div class="goodlist" id="sh-accept">${(def.tank ? ['crude', 'fuel'] : liveGoods().filter((g) => seaGood(g) && (nukeOn() || !NUKE_GOODS.includes(g)))).map((g) => `<button class="gtag toggle" data-g="${g}"><i class="gi ${g}"></i><span>${GOOD[g].name}</span> <b>0</b></button>`).join('')}</div>`;
       if (b.type !== 'lander' && !def.mdriver) {
         // The goods a front line runs on, plus any already ordered; the rest behind "More goods". (A Fuel Tank: a minimum
         // of Fuel and Crude to keep in it, the owner's ask, Nov 21 2026.)
-        const main = def.tank ? ['fuel', 'crude'] : ['cement', 'fiber', 'stone', 'alloy', 'fuel'].concat(warOn() ? ['ammo'] : []);
-        const goods = def.tank ? main : main.concat(GOODS.filter((g) => !main.includes(g))).filter((g) => seaGood(g) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)) && (UI.keepAll || main.includes(g) || (b.keep && b.keep[g])));
+        const main = def.tank ? ['fuel', 'crude'] : ['cement', 'fiber', 'stone', 'alloy', 'fuel'].concat(warOn() ? ['ammo'] : [], warOn() && advOn() && b.type === 'depot' ? ['plate'] : []); // (Plate: robots put it on at a Depot, js/plate.js)
+        const goods = def.tank ? main : main.concat(liveGoods().filter((g) => !main.includes(g))).filter((g) => seaGood(g) && (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)) && (UI.keepAll || main.includes(g) || (b.keep && b.keep[g])));
         html += `<div class="section-label">${def.tank ? 'Keep at least' : 'Supply orders'} <span class="label-note">${def.tank ? 'Tankers top it up' : 'stock it from home'}</span></div>
           <div class="keep-list" id="sh-keep">${goods.map((g) => `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">–</b>
             <button class="btn" data-d="-5" aria-label="Less ${GOOD[g].name}">−5</button><button class="btn" data-d="5" aria-label="More ${GOOD[g].name}">+5</button></div>`).join('')}</div>
@@ -10085,7 +10116,7 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-keep-hint"></p>`;
     }
     // Call a worker: one of yours with a building that needs a worker and has none (a mine no one comes to).
-    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.sunk) {
+    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.sunk && !noHand(b)) {
       html += `<button class="btn" id="sh-callw">Call a worker</button><p class="hint" id="sh-callw-hint">Send the nearest worker here now, even one busy elsewhere, so this keeps working.</p>`;
     }
     // Keep staffed (the Workforce panel's pin, for one building): its worker is never moved off by the game.
@@ -10107,6 +10138,7 @@ function openBuildingSheet(b) {
         <button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
         <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and ' + (S.ocean ? 'Cargo Subs' : 'Cargo Planes') + ' bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
     }
+    if (advOn()) html += advButtons(b); // (Titanium's parts: advButtons)
     html += airSupplySection(b);
     if (def.mil && b.built && warOn()) {
       html += `<div class="section-label">Warbots</div>
@@ -10222,6 +10254,7 @@ function openBuildingSheet(b) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
     if ($('sh-prio')) for (const btn of $('sh-prio').children) btn.onclick = () => set('prio', btn.dataset.v);
+    if (advOn()) advBind(b);
     if ($('sh-uf')) $('sh-uf').onclick = () => act('uf', [b.id, !b.uf], () => { sfx('click'); if (!b.dead) openBuildingSheet(b); });
     if ($('sh-keepstaff')) $('sh-keepstaff').onclick = () => act('keepStaff', [b.id, !b.keepStaff], () => { sfx('click'); if (!b.dead) openBuildingSheet(b); });
     if ($('sh-wk-minus')) $('sh-wk-minus').onclick = () => set('keepWk', Math.max(0, (b.keepWk || 0) - 1));
@@ -10530,7 +10563,7 @@ function refreshBuildingSheet(b) {
   if (mine && def.works && $('sh-refit')) refreshRefit();
   if ($('sh-upgall') && !$('sh-upgall').onclick) $('sh-upgall').onclick = () => { sfx('click'); openUpgrades(); };
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
-  const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && foesAt(b); // (a staffed building says so itself)
+  const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && !noHand(b) && foesAt(b); // (a staffed building says so itself, and one on Machine Parts)
   const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
   if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers come and keep at it though enemies are about. They can be destroyed doing it.' : 'On: when enemies come, Workers and Haulers keep building, repairing, running and supplying this instead of keeping clear (they can be destroyed doing it).')
     : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so this is worked under fire already.' : 'Workers and Haulers keep clear of enemies. Turn this on to have them build, repair, run and supply this anyway, under attack (they can be destroyed doing it).';
@@ -10558,7 +10591,8 @@ function refreshBuildingSheet(b) {
         const crew = S.bots.filter((u) => !u.dead && u.task && u.task.type === 'staff' && u.task.bld === b.id);
         const out = crew.filter((u) => u.task.phase !== 'go' && u.inside !== b.id).length, coming = crew.filter((u) => u.task.phase === 'go').length;
         parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} out working` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
-      } else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
+      } else if (noHand(b) && !b.sunk) parts.push(partsRow(b)); // (it runs by itself: js/parts.js)
+      else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.sunk ? 'Flooded' : b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
     }
     if (def.roadworks) {
       // Everything on the road network joined to the Roadworks is in reach (or just the marked roads).
@@ -10579,7 +10613,7 @@ function refreshBuildingSheet(b) {
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
     if (mine && b.loot && !def.store) {
-      const sal = Object.keys(b.loot).map((g) => [g, Math.floor(Math.min(b.loot[g], b.stock[g] || 0))]).filter(([g, n]) => n >= 1 && GOOD[g]);
+      const sal = Object.keys(b.loot).map((g) => [g, Math.floor(Math.min(b.loot[g], b.stock[g] || 0))]).filter(([g, n]) => n >= 1 && GOOD[g] && g !== 'mparts'); // (not the Machine Parts it has no use for, on their way back: js/parts.js)
       if (sal.length) parts.push(`<div class="kv"><span>Salvage</span><span>${sal.map(([g, n]) => goodTag(g, `${n} ${goodN(g, n)}`)).join(' ')}</span></div>` +
         `<p class="hint">Crates your warbots carried here. ${b.unlinked ? '<span class="err">No road joins it to storage:</span> lay one and haulers take them on.' : 'Haulers take them on to storage.'}</p>`);
     }
@@ -10588,7 +10622,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Busy</span><span>${pct}% of the time</span></div>${sparkline(b.useHist)}`);
     }
     if ((def.gather || def.farm) && mine && b.depleted) {
-      parts.push(`<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${resPlural(gatherRes(b.type)).toLowerCase()}`}.</p>`);
+      const shut = advOn() ? tiShut(b) : '';
+      parts.push(shut ? `<p class="desc err"><b>The Titanium in reach lies ${shut}.</b> Nothing of yours digs there. Drive them off and this Mine digs on.</p>` : `<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${resPlural(gatherRes(b.type)).toLowerCase()}`}.</p>`);
     }
     if (def.gather) {
       const gr = gatherRes(b.type), g = RES[gr].good;
@@ -10597,6 +10632,7 @@ function refreshBuildingSheet(b) {
       if (def.bedrock) parts.push(`<div class="kv"><span>Rock faces in reach</span><span>${rockFacesIn(b.x, b.y, def.radius)}</span></div>`);
       if (mine) parts.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag(g, `${b.stock[g] || 0}/${def.out[g]}`)}</span></div>`);
     }
+    if (advOn()) parts.push(...advPanel(b, mine)); // (Titanium's parts: advPanel)
     if (def.plant) parts.push(`<div class="kv"><span>${resPlural(R_STALK)} in reach</span><span>${reachableRes(b.x, b.y, def.radius, R_STALK)}</span></div>`);
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
@@ -11002,7 +11038,7 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
-    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''}${garrisonKeep(b).plate ? ' and Plate' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
@@ -11332,6 +11368,7 @@ function botActivity(u) {
       if (t.type === 'hold') return t.phase === 'recharge' ? 'Battery empty: going to recharge' : t.target ? `Attacking the rival ${nm(t.target)}` : u.grp && agById(u.grp) && agById(u.grp).flag === t.rally ? `The ${agById(u.grp).name}: ${agDoing(agById(u.grp)).replace(/^Paused: under your orders$/, 'holding (paused)')}` : 'Holding the rally point';
       if (t.type === 'repair') return u.retreat ? 'Badly hurt: pulling out of the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
       if (t.type === 'topup') return 'Recharging its battery';
+      if (t.type === 'refill' && t.plate) return `Going to put on Plate at the ${nm(t.bld)}, then back`; // (js/plate.js)
       if (t.type === 'refill') return `Tank empty: going to refill it with Fuel at the ${nm(t.bld)}` + (u.resume ? ', then back to it' : '');
       if (t.type === 'loot' && t.scrap) return t.phase === 'home' ? 'Carrying salvaged Alloy home from the wrecks' : t.left !== undefined ? 'Cutting an Alloy out of the wrecks' : 'Going to salvage the wrecks';
       if (t.type === 'loot') return t.phase === 'home' ? 'Carrying a crate of loot home' : 'Going to pick up loot';
@@ -11877,6 +11914,7 @@ function openResourceSheet(t) {
   const desc = type === R_URANIUM ? 'Scarce and radioactive. An Ore Mine within 4 tiles digs it (before any ore); a Nuclear Reactor enriches it, and 12 Uranium make one nuclear missile. There are only a few deposits on the planet: whoever holds them wins the race.'
     : type === R_CROP ? 'Planted by a Bio Farm on fertile soil. Once ripe, its worker harvests it into Fuel and plants a new one.'
     : type === R_OIL ? 'Build an Oil Pump right on top of the seep to pump Crude (it also draws from seep tiles next to it). A Refinery turns Crude into Fuel.'
+    : type === R_TITANIUM ? tiText(t)
     : type === R_VEIN ? `The Bloom's violet veins, breaking through the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber; cut down, a vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them draws the Murmur.`
     : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out eventually, so expand to find more.'}`;
   const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base. The frontier pays.</p>' : '';
@@ -12609,14 +12647,15 @@ function refreshPopSheet() {
   // Spare Workers: those past one for each building that takes a Worker and a few free for building (workersWanted),
   // offered for recycling at a Bot Foundry while there are any.
   const want = workersWanted(ME), sp = spareBots(ME, 'worker', want), nw = (n.worker && n.worker.total) || 0, away = (n.worker && n.worker.recycling) || 0;
-  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free, can = sp.list.length;
+  const self = advOn() ? partsRunning(ME) : 0, back = self ? partsReserve(ME) : 0; // (buildings on Machine Parts take none, but one Worker is kept for every few of them)
+  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free - back, can = sp.list.length, kept = self ? `, ${back} ${back === 1 ? 'is' : 'are'} kept back for the ${self} that run${self === 1 ? 's' : ''} on Machine Parts` : '';
   const why = !sp.over ? '' : !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].bots) ? 'Spare Workers are taken apart at a Bot Foundry: build one first.'
     : !can ? 'None of them can get to a Bot Foundry from where they are.' : can < sp.over ? `${sp.over - can} of them can't get to a Bot Foundry from where they are.` : '';
   const spare = `<div class="section-label">Spare Workers</div>` + (sp.over
-    ? `<p class="hint">${nw - away} Workers: ${takes} building${takes === 1 ? ' takes' : 's take'} one and ${free} stay free for building, so <b>${sp.over}</b> ${sp.over === 1 ? 'is' : 'are'} spare.` +
+    ? `<p class="hint">${nw - away} Workers: ${takes} building${takes === 1 ? ' takes' : 's take'} one${kept}${kept ? ',' : ''} and ${free} stay free for building, so <b>${sp.over}</b> ${sp.over === 1 ? 'is' : 'are'} spare.` +
       ` Each fills a place under the robot limit: recycled at a Bot Foundry, it gives back ${recycleText('worker')} and its place.${away ? ` (${away} already on the way.)` : ''}${why ? ` <span class="err">${why}</span>` : ''}</p>` +
       `<button class="btn danger" id="pop-recycle"${can ? '' : ' disabled'}>Recycle ${can || sp.over} spare Worker${(can || sp.over) === 1 ? '' : 's'}</button>`
-    : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
+    : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker${kept}${kept ? ',' : ''} and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
@@ -12794,6 +12833,7 @@ function refreshSheet() {
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
       (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (S.terr ? supBotRow(u) : '') + // (Supply lines: js/territories-ui.js)
+      (advOn() ? advBotLine(u) : '') + // (Titanium: the Plate on it)
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
       (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +
@@ -12889,7 +12929,7 @@ function refreshSheet() {
     const r = S.res[t];
     const grow = (r === R_STALK || r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? `<div class="kv"><span>${r === R_CROP ? 'Ripening' : r === R_VEIN ? 'Growing back' : 'Growing'}</span><span>${Math.round(S.grow[t] * 100)}%</span></div>` : '';
     $('sh-dyn').innerHTML = r === R_CROP ? (grow || '<div class="kv"><span>Ripe</span><span>Ready to harvest</span></div>')
-      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
+      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : r === R_TITANIUM ? 'Titanium left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
     refreshNapalmSection(t);
   } else if (UI.sheetKind === 'soil') refreshNapalmSection(UI.sheetFor);
 }
@@ -12987,7 +13027,8 @@ function objectiveText() {
  * The top bar's readouts never lie over each other: where the goods don't fit beside the counts and the clock (all fourteen
  * of them, stocks of four digits, the season's chip), the bar tightens a step at a time, as it does on a narrower screen:
  * 1 without the rates and the callsign, 2 without your local time, 3 the goods in two rows, 4 the season under its time and
- * without the count of free Workers (style.css, #topbar.fit1 to fit4).
+ * without the count of free Workers (style.css, #topbar.fit1 to fit4); and with Titanium's three goods more, 5 the goods
+ * in three rows (fit5: a 1024 wide screen, late in a game).
  * It holds still: measured only when something in it gets longer or the screen changes, and it never loosens in between.
  */
 function fitTopbar() {
@@ -13005,16 +13046,37 @@ function fitTopbar() {
     for (const g of GOODS) { const e = UI.goodEls[g]; if (!e.hidden) r = Math.max(r, e.getBoundingClientRect().right); }
     return r > row.getBoundingClientRect().left - 2 && Math.abs(row.getBoundingClientRect().top - $('goods').getBoundingClientRect().top) < 30; // (on a phone they are rows of their own)
   };
-  for (let k = from; k <= 4; k++) {
-    for (let q = 1; q <= 4; q++) bar.classList.toggle('fit' + q, q <= k);
+  for (let k = from, most = advOn() ? 5 : 4; k <= most; k++) {
+    for (let q = 1; q <= 5; q++) bar.classList.toggle('fit' + q, q <= k);
     UI.barFit.at = k;
     if (!over()) break;
   }
 }
 
+/**
+ * Which goods have a counter in the top bar: the war's and the Nuclear race's in games with those; Titanium with it on
+ * (advOn); Plate and Machine Parts once their factory stands, or some is in store (then they stay: UI.goodSeen). As the
+ * game starts, and with Titanium on at every update (updateHUD).
+ */
+function syncGoodChips(goods) {
+  const shown = (g) => {
+    if (!ADV_GOODS.includes(g)) return !(WAR_GOODS.includes(g) && (!warOn() || !seaGood(g))) && !(NUKE_GOODS.includes(g) && !nukeOn());
+    if (!liveGoods().includes(g)) return false;
+    return g === 'titanium' || !!UI.goodSeen[g] || (UI.goodSeen[g] = (goods && goods[g] > 0) || S.buildings.some((b) => !b.dead && b.built && b.owner === ME && BDEFS[b.type].adv && BDEFS[b.type].make[g]));
+  };
+  let n = 0, moved = false;
+  for (const g of GOODS) { const el = UI.goodEls[g], on = shown(g); if (on) n++; if (el.hidden === on) { el.hidden = !on; moved = true; } }
+  if (goods && !moved) return;
+  // More than seven goods don't fit one row on a phone: split them over two (widescreen: one row).
+  $('goods').style.setProperty('--goods-cols', n > 7 ? Math.ceil(n / 2) : n);
+  $('goods').style.setProperty('--goods-n', n); // (a phone on its side has them in one row)
+  $('goods').classList.toggle('two-rows', n > 7);
+}
+
 function updateHUD() {
-  const goods = playerGoods(ME);
-  for (const g of GOODS) {
+  const goods = playerGoods(ME), all = liveGoods();
+  if (advOn()) syncGoodChips(goods);
+  for (const g of all) {
     const el = UI.goodEls[g];
     const v = goods[g];
     if (UI.lastGoods[g] !== undefined && v > UI.lastGoods[g]) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -13023,7 +13085,7 @@ function updateHUD() {
   }
   // A good the colony has gone without for a while, something waiting for it, is ringed (js/insight.js: insightColony).
   const short = insightColony();
-  for (const g of GOODS) {
+  for (const g of all) {
     const on = !!short && short.starved.includes(g), el = UI.goodEls[g];
     if (el.classList.contains('starved') === on) continue;
     el.classList.toggle('starved', on);
@@ -13768,7 +13830,7 @@ function refreshAgSheet() {
   const home = hb ? `${hb === L ? 'the Command Base' : `the ${BDEFS[hb.type].name}`}${L && hb !== L ? ` ${dirText(L, hb)} of the Command Base` : ''}` : g.home.x !== undefined ? `a spot${L ? ` ${dirText(L, { x: g.home.x, y: g.home.y })} of the Command Base` : ''}` : '';
   const dyn = `<div class="kv"><span>Robots</span><span><b>${s.n}</b> of ${g.size}${s.coming ? ` (${s.coming} on the way)` : ''}</span></div>` +
     `<div class="kv"><span>Health</span><span>${s.n ? `${s.hp}% on average` : '—'}</span></div>` +
-    `<div class="kv"><span>Ammo</span><span class="${s.empty ? 'err' : ''}">${s.n ? agAmmoText(s) : '—'}</span></div>` +
+    `<div class="kv"><span>Ammo</span><span class="${s.empty ? 'err' : ''}">${s.n ? agAmmoText(s) : '—'}</span></div>` + advArmyRow(g) +
     `<div class="kv"><span>Home</span><span>${home}</span></div>`;
   const d = $('ag-dyn'); if (d.dataset.html !== dyn) { d.dataset.html = dyn; d.innerHTML = dyn; }
   for (const b of $('ag-orders').children) b.classList.toggle('on', b.dataset.k === g.ord.k);
