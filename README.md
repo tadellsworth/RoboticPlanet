@@ -4407,6 +4407,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   they ask the dear questions of it, `canRoad` asks whose ground it is first, and `buildZones` keeps its key as a
   number: the same costs and ways in half the time. And `aiSearchSpot` asks whether a building may stand on a spot, and its Workers walk
   there (`fits`), of the best-scored spots only, best first, not of every tile in reach: the same spot, half the time in all.
+  *Armies sent a long way* (Dec 24 2026; 60 robots ordered across a Planetary map took 330 ms in the order and 120 to 220
+  in the next step). In the order, what one robot finds out is kept for the rest (`armyOrderRoute`'s `known`: ways found,
+  and ground closed off; each robot's yes or no is the same as with a search of its own). A commander works out first how
+  little each way in could come to (`leastSteps`, js/path.js: the fewest tiles any way there has) and looks for the walks
+  that could win (`cmdWaySteps`, the same way in as trying them all), and a drawn path's short looks ahead leave out points too far
+  round to be reached by one (`CMD.drawn.walk`). And the setting off is spread, on maps of `ROUTE_WORK.from` (9000) tiles
+  or more (Immense, Planetary): once the ways looked for in a step come to `ROUTE_WORK.step` (40000) tiles, an army robot
+  bound for over `ROUTE_WORK.far` (30) tiles off looks for its own the step after (`travel`, `routeFull`), and so does a commander's
+  next plan (`agTick`); each has one step in `ROUTE_WORK.wait` (60) in which it looks whatever the others have. The last
+  of 60 is off 5 steps, a sixth of a second, later, and the order and the longest step after it come to 56 and 27 ms. A Warlord's squad of 15 setting off across Long haul: 42,000 tiles a step
+  for five steps, not 210,000 in one. Tests: `node tools/army-far-order-test.js`.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that
