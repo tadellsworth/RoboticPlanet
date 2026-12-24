@@ -4138,6 +4138,39 @@ and the splashes stay in code.
 
 While a piece is missing the code draws a stand-in (`drawDestroyer`'s grey hull and turret, `drawCoastalHead`).
 
+### Batch 74: the Machine Shop, and the icons of Titanium, Plate and Machine Parts (installed)
+
+The owner's picks of Dec 24 2026, look B for each. All of it loads only in a game with **Titanium on** (`ADV_ART` and
+`ensureAdvArt` in `js/render.js`; the one-file build's bundle `titanium-art.js`).
+
+**The Machine Shop** (Build, Make, `E`) is the one with the robot arm: a roofless bay in the green of old lathes, a small
+tin-roofed office at the back left, four machine cabinets along the back wall, and one big pale arm on a lit turntable, setting a brass
+gear on a round table. A belt with gears and closed boxes runs along the front, the power kit and a bin of gears before it. The
+team's colour is on the light strips, the turntable's ring and the arm's strip. Scene `renderer/b/machshop.js`, on the Refit Works' camera
+and pad (512 px, `B3D`); `renderer/tools/render_machshop.sh`, then `renderer/tools/install_machshop.py` (WebP, quality 88).
+
+| Key (+ `tod/<time>/`) | File in `buildings/` | What |
+|---|---|---|
+| `machineshop@0`, `@1` | `machine-shop@T` | The whole shop, the arm at rest over the gear. Also the picture in the Build menu and on its panel |
+| `machineshop-base@0`, `@1` | `machine-shop-base@T` | The same without its arm |
+| `machineshop-work-1` … `-11` | `machine-shop-work-K`, 390×390 | The arm alone with its shadow, from the table round to the belt, one set for every team; cropped to one square, so the manifest gives it a scale and an anchor of its own |
+
+Drawn by `drawMshopArm` (`js/render.js`, `MSHOP`): the arm fits the gear for a few seconds, a weld's sparks at its claw
+(`mshopSparks`), turns to the belt, sets a part down and turns back, about seven seconds a round. At the table the whole
+picture is drawn; on its way, the shop without the arm and the arm's pose over it, its light strip drawn in the side's colour
+between the marks `strip0` and `strip1`. It stands where it stopped while the game is paused, without a Worker or goods, or with the
+store full; with less motion asked for it rests at the table. There is no level 2, and as for the other factories its building
+site, its damage and its ruin are the shared ones.
+
+**The icons** are SVG, sharp at any size: `icon-titanium` (three pale bars), `icon-plate` (a blue riveted plate), `icon-mparts` (a
+cog and a spring) in `art/icons/`. They show wherever a good's icon does (`.gi.<good>`, `applyGoodIcons`). Until they have loaded, the old
+shapes in `style.css` stand in.
+
+**The Plate Mill goes in the same way:** its keys (`platemill@T`, `platemill-base@T`, `platemill-work-K`) already count as
+Titanium's art. Give it its own files in `art/art-manifest.js`, list the re-lit ones in `ADV_TOD_KEYS` (`art/tod/tod-keys.js`), and take out its
+`drawAdvSign` line in `drawBuilding`. Frames named `platemill-work-0` … `-7` play by themselves over the base while it works.
+`tools/titanium-art-test.js` checks the lists, the files and the bundle.
+
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo
@@ -4308,18 +4341,17 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 
 ### Titanium, Plate and Machine Parts: art still wanted (Dec 24 2026)
 
-The three goods and two buildings of the Titanium switch (off unless a game turns it on: README, *Titanium*) play on stand-ins. The
-owner picks from A, B and C, each shown in the real game at the size he plays, by day and by night; the deposit first, the two
-buildings together. Until he has picked, nothing below is settled.
+The Machine Shop and the three goods' icons are in (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed)).
+The rest of the Titanium switch (off unless a game turns it on: README, *Titanium*) plays on stand-ins. The owner picks from A, B
+and C, each shown in the real game at the size he plays, by day and by night.
 
 **Standing in now** (take each out with its picture):
 - **The deposit**: drawn in code (`drawResource`, `R_TITANIUM`): a pale outcrop with silver breaks, a fleck of blue and one of gold.
   It has no `depositSet` keys, no lands of its own and no space version.
-- **The Plate Mill and the Machine Shop**: `platemill@0/@1` and `machineshop@0/@1` point at the Ammo Plant's and the Refit Works' files
-  in `art/art-manifest.js`, with a small round sign at the front right (`drawAdvSign`: a blue plate, a brass gear). The sign goes when
-  they have their own art.
-- **The three goods' icons**: shapes in CSS (`.gi.titanium`, `.gi.plate`, `.gi.mparts` in `style.css`) and flat colours in lists
-  (`i.g.*`): Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`. The colours stay with the pictures: crates, charts and the guide use them.
+- **The Plate Mill**: `platemill@0/@1` point at the Ammo Plant's files in `art/art-manifest.js`, with a small round sign at the front
+  right (`drawAdvSign`: a blue plate). The sign goes when it has its own art.
+- The three goods' flat colours in lists (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`) stay with their pictures:
+  crates, charts and the guide use them.
 - **Armor on a robot, and "runs by itself" on a building**: drawn in code by `js/plate.js` (`plateDraw`) and `js/parts.js` (`partsDraw`).
 
 **Wanted:**
@@ -4327,11 +4359,7 @@ buildings together. Until he has picked, nothing below is settled.
 | What | A | B | C | How it goes in |
 | --- | --- | --- | --- | --- |
 | **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | Dark rock with bright silver plates sticking out | A cracked boulder, silver inside | Rendered as Batch 70 was: 256×256, four stages by what is left, a base set and the ten lands. In space a silver-veined chunk |
-| **Icon: Titanium** | Raw silver lump with a gold edge | Three rough plates | One crystal | 64×64, transparent, readable at 16 |
-| **Icon: Plate** | Curved shoulder plate, deep blue | Flat plate, four bolts | Two stacked plates | the same |
-| **Icon: Machine Parts** | Gear with a bolt | Gear and spring | A boxed cartridge | the same |
 | **Plate Mill** | Long hall with a roller line | Big press over a pit | Low shed, plates stacked outside | One tile, both team versions, four times of day, as Batch 52's Refit Works |
-| **Machine Shop** | Saw-tooth roof, a lathe behind glass | Open bay with a robot arm | Small round works, a gear for a sign | the same |
 | **Armor on robots** | Two pale shoulder plates | A chest plate in the side's colour | A thin bright rim all round | Drawn over each of the six that wear it (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner), only zoomed in |
 | **Runs by itself** | A small cog on the roof, turning | A steady lamp in the door | No Worker in the window, a slow wheel instead | Drawn on the building, amber in its last minute. Not a badge floating over it |
 
@@ -4339,8 +4367,7 @@ buildings together. Until he has picked, nothing below is settled.
 - **The deposit must never be taken for Stone or Ore**, in any land, by day or night. That is the one that matters most: pale rock lies
   about everywhere. Try it in the Polar Caps' snow and on Argos's grey first. On the minimap it is
   near white (`MM_COLORS`) and should stay the brightest deposit there.
-- **The Titanium icon** must not be taken for Stone's or Alloy's in the top bar, where all three are pale (`#c9c1b4`, `#8ec3e6`, `#dfe6f2`).
-- **The Mill and the Shop** stand among an Ammo Plant and a Refit Works: a different outline from both at the usual zoom.
+- **The Mill** stands among an Ammo Plant, a Refit Works and a Machine Shop: a different outline from all three at the usual zoom.
 - **Armor** shows at a glance who has any left. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
 
 **Smaller, no choice needed:** a Hauler's load of each of the three, and the drill cart that goes out from a Mine or a Quarry with nobody in it.
