@@ -328,6 +328,7 @@ function subPenSay(b) {
 }
 
 const SEA_WORDS = [
+  ['open ground on a deck or hulk nobody holds', 'open floor nobody holds'], ['flat, free ground anywhere', 'open floor, not in a sea cave or under a dome'],
   ['Point-Defence Turret', 'Torpedo Turret'], ['Launch Pad', 'Sub Pen'], ['Dropship', 'Troop Sub'], ['Shuttle', 'Cargo Sub'], ['Gunship', 'Pike'],
   ['(no building, slope, bridge or deposit)', '(not in a cave or under glass; no building, bridge or deposit)'], ['(no building, road, deposit or slope)', '(not in a cave or under glass; no building, road or deposit)'],
   ['Land it on a deck or a hulk: open, flat ground.', 'Set it down on the open sea floor.'], ['The pad is full: it is home to', 'The pen is full: it is home to'], ['its pad', 'its pen'],

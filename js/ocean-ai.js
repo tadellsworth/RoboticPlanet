@@ -71,14 +71,15 @@ function seaLost(p) { return S.buildings.filter((b) => !b.dead && b.sunk && b.ow
  * glass (P.noSpot: aiFindSpot), or the second dome. Paid straight from storage, it takes no place among its sites.
  */
 function seaNewDome(p, me, lander, have) {
-  const P = S.players[p], mine = me.filter((b) => BDEFS[b.type].glass && !b.dead), lost = seaLost(p).length > 0;
+  const P = S.players[p], mine = me.filter((b) => BDEFS[b.type].glass && !b.dead), lost = seaLost(p).length > 0, tried = P.seaFor ? getE(P.seaFor) : null;
+  if (lost && tried && !tried.dead && tried.gl && tried.gl.up) { for (const b of seaLost(p)) demolish(b); P.seaFor = 0; return; } // (a dome went up for them and doesn't reach them: they make way, and the plan builds new ones under glass)
   if (mine.length >= AI_SEA.dome.most || mine.some((b) => !b.built)) return;
   const full = Object.keys(P.noSpot || {}).some((t) => SEA_DRY.has(t) && S.time < P.noSpot[t].until);
   if (!lost && !full && (mine.length || S.difficulty === 'easy' || S.time < AI_SEA.dome.at)) return;
   P.seaDome = S.time + 10; // (Stone saved for it: seaAi)
   if ((have.stone || 0) < BDEFS.pdome.cost.stone + (lost || S.time < AI_SEA.keep.from ? 0 : OCEAN.dome.raise.cost.stone)) return;
   const q = aiFindSpot(p, 'pdome', lander), r = q && placeSite(p, 'pdome', q.x, q.y);
-  if (r && r.ok) { r.building.prio = 'high'; r.building.sitePrio = 1; }
+  if (r && r.ok) { r.building.prio = 'high'; r.building.sitePrio = 1; P.seaFor = lost ? r.building.id : 0; }
 }
 
 /** Rival p's build plan with what this map asks for put first (aiThink). */

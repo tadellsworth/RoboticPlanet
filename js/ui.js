@@ -6838,7 +6838,7 @@ function airSupplyRoad(b) { return !b.airSupply && onHomeNet(b); }
 
 function airSupplyHint(b) {
   const base = airBaseNear(b.owner, b.x, b.y);
-  if (airSupplyRoad(b)) return 'A road from home reaches this place: Haulers supply it. Supply by air is for places no road reaches.';
+  if (airSupplyRoad(b)) return `A road from home reaches this place: Haulers supply it. Supply by ${S.ocean ? 'sub' : 'air'} is for places no road reaches.`;
   if (S.ocean) return subSupplyHint(b, base); // (The Grey Sound: js/ocean-subs-ui.js)
   if (spaceMap()) return !b.airSupply ? `On: a Shuttle from your nearest Launch Pad keeps this place stocked (its supply orders, Ammo for its warbots), landing beside it, ${BOTS.shuttle.carry} goods a flight: for a place no road reaches. It switches off by itself once a road from home reaches it.` : !base ? 'Waiting for a Shuttle: none is based at a Launch Pad yet (order one in a pad\'s yard).' : `Supplied by Shuttle from the Launch Pad ${dirText(b, base)}, ${BOTS.shuttle.carry} goods a flight.` + (S.bots.some((u) => !u.dead && u.owner === b.owner && u.mission && u.mission.to === b.id) ? ' A Shuttle is on its way.' : '');
   if (!b.airSupply) return 'On: a Cargo Plane from your nearest Airfield keeps this place stocked by parachute (its supply orders, Ammo for its warbots), wherever it is. For a place no road reaches: it switches off by itself once a road from home reaches it.';
@@ -9712,7 +9712,7 @@ function renderYard(b) {
     el.querySelector(`.order-row[data-k="${k}"]`).classList.toggle('next', k === now);
   }
   if ($('sh-bay')) renderBay(b);
-  $('sh-yard-status').textContent = b.yardStatus || (now ? '' : 'Nothing ordered');
+  $('sh-yard-status').textContent = (S.ocean ? seaWords(b.yardStatus) : b.yardStatus) || (now ? '' : 'Nothing ordered');
   $('sh-yard-bar').hidden = !now;
   $('sh-yard-bar').firstElementChild.style.width = `${Math.round((b.yardFrac || 0) * 100)}%`;
 }

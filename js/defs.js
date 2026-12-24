@@ -256,7 +256,7 @@ const BOTS = {
   troopsub: { name: 'Troop Sub', plural: 'Troop Subs', speed: WORKER_SPEED * 1.3, hp: 28, craft: true, sub: true, lands: true, seats: 6, parts: 5, accel: 0.7, brake: 1.1,
     desc: 'A broad, slow landing boat with a stern ramp, based at a Sub Pen. Pick up to 6 robots, then where to land: they board in its pen, it goes straight over the trenches, sets down on open floor (never in a sea cave or under a dome) and they walk out down its ramp. Then it heads home. Unarmed: Torpedo Turrets and Pikes sink it.' },
   pike: { name: 'Pike', plural: 'Pikes', speed: WORKER_SPEED * 1.8, hp: 14, craft: true, sub: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 1.1, brake: 1.6,
-    desc: 'A narrow attack submarine with torpedo tubes in its nose, based at a Sub Pen. It carries six torpedoes: they crack domes, wreck buildings and sink other submarines, and barely scratch robots. Select it and give it orders like a warbot: an enemy to attack (it fires at nothing else), open floor to hold there, its pen to come home. It heads home by itself to load, refuel and mend. Engines off, guns lose it. Two Torpedo Turrets that cover the same side stop three of them.' },
+    desc: 'A narrow attack submarine with torpedo tubes in its nose, based at a Sub Pen. It carries six torpedoes: they crack domes, wreck buildings and sink other submarines, and barely scratch robots. Select it and give it orders like a warbot: an enemy to attack (it fires at nothing on the way), open floor to hold there and fire at what is in reach, its pen to come home. It heads home by itself to load, refuel and mend. Engines off, guns lose it. Two Torpedo Turrets that cover the same side stop three of them.' },
   // Capital ships (space expansion, phase 3: The Void Fleet; see CAPITAL): space craft, not aircraft, always at flying height,
   // with a shield on top of their hull. The Flagship is no one's to build: each colony on The Void Fleet starts with one.
   flagship: { name: 'Flagship', plural: 'Flagships', speed: WORKER_SPEED * 0.3, hp: 800, craft: true, capital: true, flagship: true, war: true, accel: 0.12, brake: 0.2,
@@ -2841,7 +2841,7 @@ const BDEFS = {
     cost: { cement: 8, alloy: 4, chip: 2 }, store: true, pad: true, foot: 2, armor: 16, buildTime: 14, yard: ['cargosub', 'troopsub', 'pike'], sea: true,
   },
   torpturret: {
-    name: 'Torpedo Turret', short: 'Torpedo', desc: 'A launcher that fires torpedoes at enemy submarines out to 7 tiles, Pikes first, and at nothing else. Two that cover the same side stop three Pikes; one alone does not. It can\'t hear a submarine with its engines off unless it is right beside it. Each Ammo is three torpedoes. It stands in open water, never under a dome.',
+    name: 'Torpedo Turret', short: 'Torpedo', desc: 'A launcher that fires torpedoes at enemy submarines out to 7 tiles, Pikes first, and at a giant squid that has one of yours. It never fires at robots. Two that cover the same side stop three Pikes; one alone does not. It can\'t hear a submarine with its engines off unless it is right beside it. Each Ammo is three torpedoes. It stands in open water, never under a dome.',
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 28, buildTime: 10, war: true, pd: true, torp: true, sea: true,
   },
 };

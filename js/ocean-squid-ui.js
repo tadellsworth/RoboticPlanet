@@ -154,7 +154,7 @@ function refreshSquidAlarm() {
   if (!q) return;
   const name = BOTS[u.type].name;
   $('sea-alarm-text').innerHTML = q.ph === 'rise' ? `<b>A giant squid is rising under your ${name}.</b> Engines off, or turn back: <b>${left} s</b>`
-    : `<b>The giant squid has your ${name}: ${left} s left.</b> ${Math.ceil(Math.max(0, q.hp) / SUB.pike.sub)} torpedoes drive it off: Pikes sent there, or a Torpedo Turret in reach.`;
+    : `<b>The giant squid has your ${name}: ${left} s left.</b> ${Math.ceil(Math.max(0, q.hp) / SUB.pike.sub)} torpedoes from Pikes drive it off, or ${Math.ceil(Math.max(0, q.hp) / SUB.turret.dmg)} from Torpedo Turrets in reach. One turret alone is slow: send Pikes too.`;
   if (!fresh) return;
   $('sea-alarm-off').hidden = q.ph !== 'rise';
   $('sea-alarm-off').onclick = () => subQuietAct([u.id], true);

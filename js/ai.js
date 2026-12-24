@@ -860,7 +860,7 @@ function aiThink(p) {
     const have = playerGoods(p);
     for (const b of me) {
       if (b.built || b.dead || S.time - b.born < 120 || (needArmory && b.type === 'armory')) continue;
-      if ((b.type === 'silo' || b.type === 'lab' || b.type === 'works' || b.type === 'munitions' || b.type === 'keep' || b.type === 'terminal' || b.type === 'airfield' || b.type === 'launchpad' || b.type === 'mdriver' || b.type === 'catcher') && S.time - b.born < 420) continue; // saved up for: give it time
+      if ((b.type === 'silo' || b.type === 'lab' || b.type === 'works' || b.type === 'munitions' || b.type === 'keep' || b.type === 'terminal' || b.type === 'airfield' || b.type === 'launchpad' || b.type === 'subpen' || b.type === 'torpturret' || b.type === 'mdriver' || b.type === 'catcher') && S.time - b.born < 420) continue; // saved up for: give it time
       if (BDEFS[b.type].mega) continue; // (a megastructure is saved up for as long as it takes: see aiMega)
       if (BDEFS[b.type].nukeSilo && S.time - b.born < AI_NUKE.site && aiSharp(p) && aiNukeFly(p)) continue; // (AI_NUKE)
       if ((b.type === 'refinery' || b.type === 'pump') && (P.fuelAhead || P.fuelShort) && S.time - b.born < 420 && aiSharp(p)) continue; // (AI_FUEL_AHEAD)
