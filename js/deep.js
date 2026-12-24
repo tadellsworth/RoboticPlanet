@@ -24,6 +24,8 @@
  *   root      the vein of the layout they come along, foe the colony they come for, up: how many of each are still to come
  *   wakes     how often they were roused
  *   rocks     with the Murmur off: where rock is about to fall ({ x, y, at })
+ *   seen      [colony]: what it has seen of the ground, one bit for each block of UC.block by UC.block tiles, row by row, in whole numbers of 32 bits (ucSight).
+ *             Only the small map and lists of deposits go by it: no rule does. A save from before there was one has none until its first half second
  */
 const UC = {
   name: 'The Underway', // (the owner's name for it, Dec 23 2026: it stands here and nowhere else)
@@ -37,6 +39,8 @@ const UC = {
   waves: [[30, 14, 3, 0], [60, 22, 5, 2], [90, 32, 10, 4]], quiet: 0.6, rise: 8,
   mute: 6,     // seconds their charge crawls over a gun battered down to its last armor (it is silent until it is mended: ucMute)
   drills: ['tap', 'mine', 'quarry'],
+  // What a colony has seen of it (S.uc.seen): how many tiles a robot, a building or the foot of its way down sees, a good way past its lamps, in blocks of so many tiles a side.
+  sight: 9.2, block: 2,
 };
 /** Its name in the middle of a sentence. */
 function ucThe() { return UC.name.replace(/^The /, 'the '); }
@@ -665,6 +669,7 @@ function ucTick() {
     else if (q.digs.length) ucWarm();
   }
   if (!q.open) return;
+  q.seen = ucSight(q.seen);
   // --- The hum.
   const work = ucDrills().filter(ucWorks), off = !wildOn(), T = S.time;
   if (q.ph === 'calm' || q.ph === 'loud') {
@@ -720,6 +725,28 @@ function ucTick() {
     return;
   }
   q.ph = 'calm'; q.phT = 0; // (rested)
+}
+/** The blocks its layout is seen in: so many across and down, their bits in n whole numbers. */
+function ucBlocks(W, H) { const z = ucSize(W, H), w = Math.ceil(z.w / UC.block), h = Math.ceil(z.h / UC.block); return { w, h, n: Math.ceil((w * h) / 32) }; }
+/**
+ * What every colony has seen (S.uc.seen: `B`, or none so far) with what is in sight now added to it: all within UC.sight tiles of each of its robots, its
+ * buildings that stand, and the foot of its way down. Whole numbers and order-free, so every device has the same. Allies' share is added in reading (ucSaw).
+ */
+function ucSight(B) {
+  const q = S.uc, z = UC.block, K = ucBlocks(S.W, S.H), w = K.w, h = K.h, r = Math.floor(UC.sight / z), done = new Set(), out = B || S.players.map(() => new Array(K.n).fill(0)), half = [];
+  for (let k = 0; k <= r; k++) half.push(Math.floor(Math.sqrt(sq(UC.sight / z) - k * k))); // (how far to either side it sees, k rows of blocks up or down)
+  const eye = (p, x, y) => {
+    const a = Math.floor((x - q.x0) / z), b = Math.floor((y - q.y0) / z), k = (b * w + a) * 64 + p, l = out[p];
+    if (!l || a < 0 || a >= w || done.has(k)) return; done.add(k); // (many stand close together: each block is looked from once)
+    for (let j = b < r ? 0 : b - r; j <= b + r && j < h; j++) {
+      const s = half[j < b ? b - j : j - b], lo = j * w + (a < s ? 0 : a - s), n = j * w + (a + s < w ? a + s : w - 1) - lo + 1, m = (1 << n) - 1, o = lo & 31;
+      l[lo >> 5] |= m << o; if (o + n > 32) l[(lo >> 5) + 1] |= m >>> (32 - o);
+    }
+  };
+  for (const u of S.bots) if (!u.dead && !u.inside && u.y >= q.y0 && u.owner >= 0 && !isWild(u.owner)) eye(u.owner, u.x, u.y);
+  for (const b of S.buildings) if (!b.dead && b.built && b.y >= q.y0 && b.owner >= 0 && !isWild(b.owner)) eye(b.owner, b.x, b.y);
+  for (const T of ucWays()) eye(T.by, T.p[1] % S.W, (T.p[1] / S.W) | 0);
+  return out;
 }
 /** Over: the meter is empty, and stands still for UC.rest seconds. */
 function ucRest() { const q = S.uc; q.ph = 'rest'; q.phT = S.time + UC.rest; q.stir = 0; delete q.least; q.by.fill(0); q.root = -1; q.foe = -1; q.up = null; }
@@ -891,6 +918,14 @@ function ucView(p) {
   const l = ucDrills(), own = l.filter((b) => b.owner === p), H = ucHurt(p), n = l.filter(ucWorks).length, per = n * UC.add - UC.fall;
   return { known: 1, off: !wildOn(), stir: q.stir, drills: n, mine: own.length, free: UC.free, eta: per > 0 && (q.ph === 'calm' || q.ph === 'loud') ? Math.ceil(((100 - q.stir) / per) * 60) : -1, stopped: own.length > 0 && own.every((b) => b.paused), ph: q.ph, left: q.phT ? Math.max(0, q.phT - S.time) : 0, root: q.root, dir: q.root >= 0 ? ucDir(q.root) : '', foe: q.foe, ways: q.nw, there: ucThere(p), held: ucHeld(p).length, rest: own.some((b) => b.paused), broken: H.broken, still: H.still, mend: H.cost };
 }
+let _ucSeen = { of: null, at: -1, l: null };
+/** Has colony p, or an ally of its, seen tile t of the cavern? (Any tile that isn't the cavern's: yes.) */
+function ucSaw(p, t) {
+  const q = S.uc, x = t % S.W, y = (t / S.W) | 0; if (!q || !q.open || y < q.y0) return true;
+  if (!q.seen && (_ucSeen.of !== q || _ucSeen.at !== S.tick)) _ucSeen = { of: q, at: S.tick, l: ucSight() }; // (an older save, its first half second: as it will be; for the screen alone, a rule asks for q.seen itself)
+  const K = ucBlocks(S.W, S.H), a = Math.floor((x - q.x0) / UC.block), n = Math.floor((y - q.y0) / UC.block) * K.w + a; if (a < 0 || a >= K.w) return false;
+  return (q.seen || _ucSeen.l).some((l, o) => ((l[n >> 5] >> (n & 31)) & 1) === 1 && !foes(p, o));
+}
 /** How loud colony p hears the hum, 0 to 1: faint through a cave's floor, 0 in the silence before they come. */
 function ucHum(p) {
   if (!S || !S.ug || !wildOn()) return 0;
@@ -909,6 +944,7 @@ function ucHash(int, num) {
   for (const v of q.heard) int(v);
   for (const v of q.by) num(v);
   for (const v of q.up || []) int(v);
+  for (const l of q.seen || []) for (const v of l) int(v);
   for (const r of q.rocks) { int(r.x); int(r.y); num(r.at); }
   for (const d of q.digs) { int(d.id); int(d.o); int(d.u); int(d.f); num(d.w); int(d.pd); int(['dig', 'wait', 'stop'].indexOf(d.st)); }
   for (const u of S.bots) if (u.deep && !u.dead && u.task) { int(u.id); int(u.task.k || 0); int(u.task.b || 0); }
@@ -925,6 +961,7 @@ function ucCheckSave(o) {
   if (!['calm', 'loud', 'hush', 'wake', 'rest'].includes(q.ph) || !fin(q.phT) || !(fin(q.stir) && q.stir >= 0 && q.stir <= 100) || (q.least != null && !(fin(q.least) && q.least > 0 && q.least <= 100)) || !int(q.root, -1, 7) || !int(q.foe, -1, np - 1) || !int(q.wakes, 0, 1e6) || !int(q.nw, 0, 64) || !int(q.due, 0, 1e6)) return false;
   if ((q.ph === 'hush' || q.ph === 'wake') && !(q.root >= 0 || (q.ph === 'hush' && Array.isArray(q.rocks) && q.rocks.length))) return false;
   if (q.up != null && !(Array.isArray(q.up) && q.up.length === 3 && q.up.every((v) => int(v, 0, 1000)))) return false;
+  if (q.seen != null && !(q.open && Array.isArray(q.seen) && q.seen.length === np && q.seen.every((l) => Array.isArray(l) && l.length === ucBlocks(W, o.H).n && l.every((v) => int(v, -2147483648, 2147483647))))) return false;
   if (!Array.isArray(q.rocks) || q.rocks.length > 500 || !q.rocks.every((r) => r && int(r.x, 1, W - 2) && int(r.y, q.y0, G.rows - 2) && fin(r.at))) return false;
   if (!Array.isArray(q.digs) || q.digs.length > np || !q.digs.every((d) => d && int(d.id, 1, 1e6) && int(d.o, 0, np - 1) && Number.isSafeInteger(d.u) && int(d.f, W * o.H, W * (q.open ? top : G.rows) - 1) && fin(d.w) && d.w >= 0 && d.w <= UC.digSecs && int(d.pd, 0, UC.digSecs / UC.digStep) && ['dig', 'wait', 'stop'].includes(d.st) && typeof d.why === 'string')) return false;
   if (new Set(q.digs.map((d) => d.o)).size !== q.digs.length) return false;

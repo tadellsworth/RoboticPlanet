@@ -9,7 +9,8 @@
  *                  broke, with Mend all; and, once you have been in and have nothing there yet, what to do next.
  *   ucPanel(u)     on a Tunneler's panel (#sh-uc): what it may do about it, there. True while it is digging down.
  *   ucxSheet(c)     the cavern's own panel (a click on its name; js/hubs-ui.js opens it).
- *   ucMinimap(ctx) the minimap while the view is over the cavern; ucxMini(), ucxMiniAt(x, y): its scale, and the place under a click on it.
+ *   ucMinimap(ctx) the minimap while the view is over the cavern: the ground you and your allies have seen (ucxSaw), and on it, seen or not, what stands and walks
+ *                  there; ucxMini(), ucxMiniAt(x, y): its scale, and the place under a click on it.
  *   ucxTag(el)      the row under the SURFACE / CAVES switch by the minimap, below ground, once you know the cavern: down to it, up to the caves.
  *   ucxWaySheet(T)  the panel of a way down (a click on either end of it, or on its name): where it leads, the road through it, Lay road.
  *   ucxGo(x, y)     look at it.
@@ -32,6 +33,8 @@ function ucxNow() {
   const Q = UI.ucQ; if (Q && Q.of === S && Q.at === S.time && Q.me === ME && Q.n === S.buildings.length && performance.now() - Q.on < 300) return Q.v; // (paused, the time stands still, but drills are stopped and started all the same)
   const v = ucView(ME) || { known: 0 }; if (v.known) v.busy = ucDrills(ME).filter(ucWorks).length; /* (v.mine: yours, at work or not) */ UI.ucQ = { of: S, at: S.time, on: performance.now(), me: ME, n: S.buildings.length, v }; return v;
 }
+/** Have you, or an ally, seen tile t of the cavern (ucSaw)? Someone who only watches, and everyone once the game is over, sees all of it. */
+function ucxSaw(t) { return !!UI.watch || S.winner >= 0 || ucSaw(ME, t); }
 /** Have you a way of your own down to it? (Each colony may dig one.) */
 function ucxWay() { return !!(S && S.tunnels && S.tunnels.some((T) => T.deep && T.by === ME)); }
 /** Have you heard it (a Survey of yours), and not dug down to it yourself? */
@@ -227,7 +230,7 @@ function ucPanel(u) {
 function ucxSheet(c) {
   const v = ucxNow(), kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, k = ugView(c), res = {}, mine = {}; let h = '';
   if (v.known) { const w = ucxWords(v); h += `<div class="uc-box ${w.tone}">${w.head !== UCX_NAME() ? `<b>${esc(w.head)}</b>` : ''}${ucxMeter(v)}<div class="lk-foot"><span class="ev-desc">${esc(w.text)}</span>${ucxDrillBtn(v)}</div></div>`; }
-  if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t]) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits', Object.keys(res).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') || 'nothing left to mine'); }
+  if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t] && ucxSaw(t)) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits seen', Object.keys(res).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') || 'none so far'); }
   else h += kv('Known', 'its outline: no robot of yours has been in yet');
   const n = v.ways ?? dlWays().length; h += kv('Ways down', n ? `${n === 1 ? 'one' : n}, open to anyone` : 'none');
   if (!S.watch) {
@@ -282,28 +285,72 @@ function ucxWayTags(ctx, z, v0, v1) {
 /* ------------------------------------------------------------------ the minimap over it */
 
 /** The minimap's scale over the cavern, and the grid tile at its top left corner: { s, x, y }. */
-function ucxMini() { const D = DL.D, top = MM.h * 0.25, s = Math.min(MM.w / (D.w + 3), (MM.h - top) / (D.h + 3)); return { s, x: D.x0 + D.w / 2 - MM.w / s / 2, y: D.y0 + D.h / 2 - (top + MM.h) / 2 / s }; } // (below the switch between the levels, which is two rows high here)
+function ucxMini() { const D = DL.D, tall = MM.h > 200 && MM.w < 200, top = tall ? 64 : MM.h * 0.25, end = MM.h - (tall ? 42 : 0), s = Math.min(MM.w / (D.w + 3), (end - top) / (D.h + 3)); return { s, x: D.x0 + D.w / 2 - MM.w / s / 2, y: D.y0 + D.h / 2 - (top + end) / 2 / s }; } // (below the switch between the levels, which is two rows high here; and, with the height for it, above FIND and the view buttons: the first bit you see of it is often in that corner)
 /** The place under (fx, fy) of the minimap (0 to 1 across and down). */
 function ucxMiniAt(fx, fy) { const M = ucxMini(), D = DL.D; return { x: clamp(M.x + (fx * MM.w) / M.s, D.x0, D.x0 + D.w), y: clamp(M.y + (fy * MM.h) / M.s, D.y0, D.y0 + D.h) }; }
 function ucMinimap(ctx) {
-  const D = DL.D, M = ucxMini(), v = ucxNow(), u = 1 / M.s;
+  const D = DL.D, M = ucxMini(), v = ucxNow(), u = 1 / M.s, all = !!UI.watch || S.winner >= 0, col = (o) => PLAYER_COLORS[o] || '#fff';
   ctx.fillStyle = '#040308'; ctx.fillRect(0, 0, MM.w, MM.h);
+  const G = ucxGround(M, v, all, MM.canvas.width / MM.w); if (G) ctx.drawImage(G, 0, 0, MM.w, MM.h);
   ctx.save(); ctx.scale(M.s, M.s); ctx.translate(-M.x, -M.y);
-  const P = ucxPlan(); if (P) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = 1; ctx.drawImage(P, D.x0, D.y0, D.w, D.h); }
-  const dead = !v.off && (v.ph === 'hush' || v.ph === 'wake'), line = (q, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); q.p.forEach((p, k) => (k ? ctx.lineTo(D.x0 + p[0], D.y0 + p[1]) : ctx.moveTo(D.x0 + p[0], D.y0 + p[1]))); ctx.stroke(); };
   ctx.lineCap = ctx.lineJoin = 'round';
-  D.veins.forEach((q, n) => { const hot = dead && n === v.root; ctx.globalAlpha = dead && !hot ? 0.22 : 1; const w = q.of == null ? 1 : 0.6; line(q, hot ? 'rgba(196,130,255,0.55)' : 'rgba(110,52,210,0.4)', Math.max(w * 1.6, u * (hot ? 5 : 2.6))); line(q, hot ? '#f0dcff' : '#a56bff', Math.max(w * 0.5, u * (hot ? 1.9 : 0.9))); });
-  ctx.globalAlpha = 1; const m = D.mound; ctx.fillStyle = '#6f6184'; ctx.strokeStyle = '#1a1426'; ctx.lineWidth = u; ctx.beginPath(); ctx.ellipse(D.x0 + m.cx, D.y0 + m.cy, m.w / 2, m.h / 2, 0, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#948ba6'; for (const p of D.pillars) { ctx.beginPath(); ctx.arc(D.x0 + p.x, D.y0 + p.y, Math.max(0.42, u * 1.1), 0, 7); ctx.fill(); }
-  if (ugView(D.c) >= 3) for (const f of D.fields) for (const [x, y] of f.tiles) { const t = (y + D.y0) * S.W + x + D.x0; if (S.res[t]) { const c = MM_COLORS[S.res[t]]; if (c) { ctx.fillStyle = `rgb(${c.join(',')})`; ctx.fillRect(x + D.x0 + 0.08, y + D.y0 + 0.08, 0.84, 0.84); } } }
-  ctx.fillStyle = 'rgba(214,206,190,0.8)'; for (let y = D.y0; y < D.y0 + D.h; y++) for (let x = D.x0; x < D.x0 + D.w; x++) { const t = y * S.W + x; if (S.road[t] && S.cave[t] === 1) ctx.fillRect(x + 0.2, y + 0.2, 0.6, 0.6); }
+  if (ucxDead(v) && D.veins[v.root]) ucxVein(ctx, D.veins[v.root], u, true); // (the root they come along, over ground nobody has seen too: the warning names it)
+  for (const [o, p] of ucxLand()) if (all || !foes(o, ME)) { ctx.strokeStyle = col(o); ctx.lineWidth = u * 1.1; ctx.stroke(p); } // (your border, and your allies')
   for (const T of S.tunnels || []) if (T.deep) { const e = dlEnds(T).b; ctx.fillStyle = '#ffca7a'; ctx.strokeStyle = '#1a1206'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc((e % S.W) + 0.5, ((e / S.W) | 0) + 0.5, Math.max(0.9, u * 2.6), 0, 7); ctx.fill(); ctx.stroke(); }
-  const b0 = Math.max(1.3, u * 3); for (const b of S.buildings) if (!b.dead && b.y >= D.y0 && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x + 0.5 - b0 / 2 - u * 0.6, b.y + 0.5 - b0 / 2 - u * 0.6, b0 + u * 1.2, b0 + u * 1.2); ctx.fillStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.fillRect(b.x + 0.5 - b0 / 2, b.y + 0.5 - b0 / 2, b0, b0); }
+  const b0 = Math.max(1.3, u * 3); for (const b of S.buildings) if (!b.dead && b.y >= D.y0 && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x + 0.5 - b0 / 2 - u * 0.6, b.y + 0.5 - b0 / 2 - u * 0.6, b0 + u * 1.2, b0 + u * 1.2); ctx.fillStyle = col(b.owner); ctx.fillRect(b.x + 0.5 - b0 / 2, b.y + 0.5 - b0 / 2, b0, b0); }
   const r0 = Math.max(1, u * 2.2); for (const q of S.bots) if (!q.dead && !q.inside && q.y >= D.y0 && ugKnownAt(q.x | 0, q.y | 0) && (isArmy(q) || isWildBot(q))) { ctx.fillStyle = isWildBot(q) ? '#ff5fd0' : MM_WARBOT[q.owner] || '#fff'; ctx.fillRect(q.x - r0 / 2, q.y - r0 / 2, r0, r0); }
   for (const q of (S.uc && S.uc.rocks) || []) { ctx.strokeStyle = '#ffb347'; ctx.lineWidth = u * 1.4; ctx.beginPath(); ctx.arc(q.x + 0.5, q.y + 0.5, Math.max(1.6, u * 3), 0, 7); ctx.stroke(); }
   ctx.restore();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(-M.x * M.s, -M.y * M.s); drawCmdMinimap(ctx, M.s); if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, M.s, M.s); ctx.restore(); } // (your commanders' orders down here, and what your partner points at)
+  if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, M.s, M.s);
+}
+/** Are the Murmur roused (v: ucxNow): the roots dark but the one they take? */
+function ucxDead(v) { return !v.off && (v.ph === 'hush' || v.ph === 'wake'); }
+/** Vein q on the small map (u: tiles a pixel), a soft line and a bright one in it; `hot`: the root they come along. */
+function ucxVein(ctx, q, u, hot) {
+  const D = DL.D, w = q.of == null ? 1 : 0.6, line = (c, l) => { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.beginPath(); q.p.forEach((p, k) => (k ? ctx.lineTo(D.x0 + p[0], D.y0 + p[1]) : ctx.moveTo(D.x0 + p[0], D.y0 + p[1]))); ctx.stroke(); };
+  line(hot ? 'rgba(196,130,255,0.55)' : 'rgba(110,52,210,0.4)', Math.max(w * 1.6, u * (hot ? 5 : 2.6))); line(hot ? '#f0dcff' : '#a56bff', Math.max(w * 0.5, u * (hot ? 1.9 : 0.9)));
+}
+/**
+ * The ground on the small map, cut to what has been seen (`all`: all of it): floor, lakes, chasms, roots, the mound, pillars, deposits, roads. As big as the
+ * minimap in the screen's own pixels (k to each of its units), and drawn again only when something in it has changed.
+ */
+function ucxGround(M, v, all, k) {
+  const D = DL.D, P = ucxPlan(), dead = ucxDead(v), W = S.W, know = ugView(D.c) >= 3, w = Math.round(MM.w * k), h = Math.round(MM.h * k); if (!P) return null;
+  const F = all ? null : ucxFog(), res = []; if (know) for (const f of D.fields) for (const [x, y] of f.tiles) { const t = (y + D.y0) * W + x + D.x0; if (S.res[t] && (all || ucSaw(ME, t))) res.push(t); }
+  const key = [w, h, M.s, dead, know, F ? F.key : 'all', S.roadVer, res.length].join(), Q = D.mini || (D.mini = { c: document.createElement('canvas'), key: '' }); if (Q.key === key) return Q.c;
+  Q.key = key; Q.c.width = w; Q.c.height = h; const ctx = Q.c.getContext('2d'), u = 1 / M.s;
+  ctx.setTransform(k * M.s, 0, 0, k * M.s, -k * M.s * M.x, -k * M.s * M.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(P, D.x0, D.y0, D.w, D.h);
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = dead ? 0.22 : 1; for (const q of D.veins) ucxVein(ctx, q, u, false); ctx.globalAlpha = 1;
+  const m = D.mound; ctx.fillStyle = '#6f6184'; ctx.strokeStyle = '#1a1426'; ctx.lineWidth = u; ctx.beginPath(); ctx.ellipse(D.x0 + m.cx, D.y0 + m.cy, m.w / 2, m.h / 2, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#948ba6'; for (const p of D.pillars) { ctx.beginPath(); ctx.arc(D.x0 + p.x, D.y0 + p.y, Math.max(0.42, u * 1.1), 0, 7); ctx.fill(); }
+  for (const r of new Set(res.map((t) => S.res[t]))) if (MM_COLORS[r]) { ctx.fillStyle = `rgb(${MM_COLORS[r].join(',')})`; ctx.fill(ugPathOf(ugTrace(new Set(res.filter((t) => S.res[t] === r)), W, 0))); } // (each field one patch, with no steps to its edge)
+  ctx.strokeStyle = 'rgba(214,206,190,0.8)'; ctx.lineWidth = 0.6; ctx.beginPath(); const road = (t) => S.road[t] && S.cave[t] === 1;
+  for (let y = D.y0; y < D.y0 + D.h; y++) for (let x = D.x0; x < D.x0 + D.w; x++) { const t = y * W + x; if (road(t)) for (const d of [0, 1, W]) if (road(t + d)) { ctx.moveTo(x + 0.5, y + 0.5); ctx.lineTo(((t + d) % W) + (d ? 0.5 : 0.51), (((t + d) / W) | 0) + 0.5); } }
+  ctx.stroke();
+  if (F) { ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(F.c, F.x, F.y, F.w, F.h); }
+  return Q.c;
+}
+/**
+ * What you and your allies have seen as a soft mask, and the ground tiles it lies on: { c, x, y, w, h, key }. The blocks (UC.block tiles) are spread into
+ * each other, so that its edge runs in a curve and fades over some three tiles, with none of their corners.
+ */
+function ucxFog() {
+  const D = DL.D, n = 4, K = ucBlocks(S.W, S.H), at = []; for (let b = 0; b < K.h; b++) for (let a = 0; a < K.w; a++) at.push(ucSaw(ME, (D.y0 + b * UC.block) * S.W + D.x0 + a * UC.block) ? 1 : 0);
+  const key = at.join(''), Q = D.fog; if (Q && Q.key === key) return Q;
+  const w = K.w * n, h = K.h * n, c = Q ? Q.c : document.createElement('canvas'), r = 2.6 * n, g = [], x = c.getContext('2d'); let sum = 0; c.width = w; c.height = h;
+  for (let d = -Math.floor(r); d <= r; d++) { const f = Math.exp(-0.5 * sq(d / (0.95 * n))); g.push([d, f]); sum += f; }
+  const pass = (from, W, H, dx, dy) => { const out = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0; for (const [d, f] of g) s += f * from[clamp(j + d * dy, 0, H - 1) * W + clamp(i + d * dx, 0, W - 1)]; out[j * W + i] = s / sum; } return out; };
+  const raw = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) raw[j * w + i] = at[Math.floor(j / n) * K.w + Math.floor(i / n)];
+  const soft = pass(pass(raw, w, h, 1, 0), w, h, 0, 1), I = x.createImageData(w, h); for (let t = 0; t < soft.length; t++) I.data[t * 4 + 3] = 255 * smoothstep01(clamp((soft[t] - 0.14) / 0.66, 0, 1));
+  x.putImageData(I, 0, 0); return (D.fog = { c, key, x: D.x0, y: D.y0, w: K.w * UC.block, h: K.h * UC.block });
+}
+/** The borders of the land colonies hold down there: [colony, its line], the tiles' steps worn off it. */
+function ucxLand() {
+  const D = DL.D, Q = D.land; if (Q && Q.at === S.territoryVer) return Q.l; const by = new Map();
+  for (let t = D.y0 * S.W; t < S.W * S.ug.rows; t++) if (S.owner[t] >= 0 && S.cave[t] === 1) { const s = by.get(S.owner[t]); if (s) s.add(t); else by.set(S.owner[t], new Set([t])); }
+  D.land = { at: S.territoryVer, l: [...by].map(([o, s]) => [o, ugPathOf(ugTrace(s, S.W, 0))]) }; return D.land.l;
 }
 /** Its floor, lakes and chasms as a small sharp picture (12 pixels a tile), made once a cavern. */
 function ucxPlan() {

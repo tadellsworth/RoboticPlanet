@@ -99,7 +99,7 @@ function hubSpot(p, t, c, not) {
   if (!c) {
     for (let j = y - 8; j <= y + 8; j++) for (let i = x - 8; i <= x + 8; i++) if (inMap(i, j) && !ugRow(j)) { const u = tIdx(i, j); if (hubBare(p, u) && S.zone[u] === S.zone[t]) list.push([dist2(i, j, x, y), u]); }
   } else {
-    const M = hubMakers(p, c), known = ugKnows(p, c) >= 3, R = !M.length && known ? ugTiles(c).filter((u) => S.res[u]) : [];
+    const M = hubMakers(p, c), known = ugKnows(p, c) >= 3, R = !M.length && known ? ugTiles(c).filter((u) => S.res[u] && (!c.deep || !S.uc.seen || ucSaw(p, u))) : [];
     for (const u of ugTiles(c)) {
       if (!hubBare(p, u)) continue;
       const i = u % W, j = (u / W) | 0;

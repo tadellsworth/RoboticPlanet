@@ -37,7 +37,7 @@ const HELP = `
     return ['command', [army, { i: cx, j: cy }]];
   };
   // Everything the screen may ask, for both colonies.
-  var look = () => { let n = 0; for (const p of [0, 1]) { ucView(p); ucHum(p); ucDigOf(p); for (const u of S.bots) if (!u.dead && u.type === 'tunneler') { ucDigPlan(u.owner, u.id); ucDigPlan(1 - u.owner, u.id); n++; } } ucLay(); ucCave(); if (S.uc && S.uc.open) { for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t += 13) { ucAt(t); ucHard(t); ucKeep(t); canPlace(0, 'tap', ...XY(t)); } ucWays(); } return n; };
+  var look = () => { let n = 0; for (const p of [0, 1]) { ucView(p); ucHum(p); ucDigOf(p); for (const u of S.bots) if (!u.dead && u.type === 'tunneler') { ucDigPlan(u.owner, u.id); ucDigPlan(1 - u.owner, u.id); n++; } } ucLay(); ucCave(); if (S.uc && S.uc.open) { for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t += 13) { ucAt(t); ucHard(t); ucKeep(t); ucSaw(0, t); ucSaw(1, t); canPlace(0, 'tap', ...XY(t)); } ucWays(); } return n; };
   var told = {};
 `;
 function device() {
