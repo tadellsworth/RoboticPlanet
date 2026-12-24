@@ -85,6 +85,15 @@ for (const n of [2, 4, 6]) {
     for (let k = 0; k < 40; k++) { pd.stock.ammo = 4; wait(0.5); for (const u of gs) low = Math.min(low, u.dead ? 0 : dist(u.x, u.y, pd.x + 0.5, pd.y + 0.5)); } return { low: +low.toFixed(1), gap: gap(gs) };`.replace('n / 2', `${n} / 2`));
   const g4 = g(4), g6 = g(6);
   check('Spreading out round a target takes none into the reach of a turret beside it', g4.low > 7 && g6.low > 7 && g4.gap > 0.4, [g4, g6]);
+  // (and flying in from the side, where the way in only just touches its reach)
+  const e = run(`${SCENE(3)} const T = addBuilding(1, 'depot', Math.floor(S.W / 2), Math.floor(S.H / 2), true), pd = addBuilding(1, 'pdturret', T.x + 9, T.y, true), hp = T.armor = 9999; let low = 99;
+    gs.forEach((u) => { u.inside = 0; u.alt = 1; u.face = Math.PI / 3 - Math.PI; u.x = T.x + 0.5 + dcos(Math.PI / 3) * 11; u.y = T.y + 0.5 + dsin(Math.PI / 3) * 11; u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; });
+    applyOrder(0, 'gunships', [ids, 'attack', T.id]); for (let k = 0; k < 40; k++) { pd.stock.ammo = 8; T.armor = 9999; wait(0.5); for (const u of gs) low = Math.min(low, u.dead ? 0 : dist(u.x, u.y, pd.x + 0.5, pd.y + 0.5)); } return { low: +low.toFixed(1), gap: gap(gs) };`);
+  check('Nor when the way in just touches its reach', e.low > 7 && e.gap > 0.4, e);
+  const l = run(`${SCENE(5)} applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); until(ok, 40); wait(1); const left = gs.slice().sort((u, v) => dist2(v.x, v.y, at[0] + 0.5, at[1] + 0.5) - dist2(u.x, u.y, at[0] + 0.5, at[1] + 0.5))[0];
+    const was = dist(left.x, left.y, at[0] + 0.5, at[1] + 0.5); applyOrder(0, 'command', [[left.id], { i: at[0], j: at[1] }]); wait(4); const still = dist(left.x, left.y, at[0] + 0.5, at[1] + 0.5);
+    applyOrder(0, 'gunships', [ids.filter((id) => id !== left.id), 'home']); wait(4); applyOrder(0, 'command', [[left.id], { i: at[0], j: at[1] }]); wait(8); return { was, still, now: dist(left.x, left.y, at[0] + 0.5, at[1] + 0.5) };`);
+  check('One of a row sent there again keeps its place; when the others have left it takes the very spot', l.was > 2.5 && Math.abs(l.still - l.was) < 0.05 && l.now < 0.2, l);
   const v = run(`${SCENE(4)} nuke(L.x + 14, L.y + up * 20); S.missiles[0].t = NUKE.flight - 5; wait(0.5); applyOrder(0, 'evac', []); applyOrder(1, 'evac', []); blast(); wait(25); applyOrder(0, 'command', [ids, { b: E.id, i: E.x, j: E.y }]); until(ok, 40); wait(5); return { evac: !!S.evac, gap: gap(gs) };`);
   check('And after an evacuation, by anyone, they still spread out', v.evac && v.gap > 1.2, v);
 }

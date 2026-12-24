@@ -39231,25 +39231,31 @@ function laserHit(b, dmg, by) {
 
 /** How far apart Gunships sent to one place keep, tiles (gunSpots, gunApart). */
 const GUN_APART = 1.4;
-/** Is (x, y) in reach of Point-Defence of an enemy of player p's? */
-function pdOver(p, x, y) { return S.buildings.some((b) => !b.dead && b.built && BDEFS[b.type].pd && foes(b.owner, p) && dist2(b.x + 0.5, b.y + 0.5, x, y) <= sq(BDEFS[b.type].range + 0.3)); }
+/** Is (x, y) in reach of Point-Defence of an enemy of player p's (and, with fx and fy, nearer to it than (fx, fy) is)? */
+function pdOver(p, x, y, fx, fy) {
+  return S.buildings.some((b) => {
+    if (b.dead || !b.built || !BDEFS[b.type].pd || !foes(b.owner, p)) return false;
+    const d = dist2(b.x + 0.5, b.y + 0.5, x, y);
+    return d <= sq(BDEFS[b.type].range + 0.3) && (fx === undefined || d < dist2(b.x + 0.5, b.y + 0.5, fx, fy));
+  });
+}
 /**
  * Where Gunships `ids` of player p hold when they are sent to (x, y): side by side, in a row across their course, five to a
  * row and the next one behind it, clear of any that hold there already. Unless (x, y) itself is, no spot is in reach of
  * enemy Point-Defence or on an asteroid's way. By id: [x, y]. Those sent there before (their order's `to`) keep the places
- * they have. (Submarines find their own: pikeApart.)
+ * they have, while one of the row has the very spot. (Submarines find their own: pikeApart.)
  */
 function gunSpots(p, ids, x, y) {
   const mine = (u) => u && !u.dead && u.owner === p && BOTS[u.type].gunship && !BOTS[u.type].sub, us = [...new Set(ids)].map(getE).filter(mine), out = new Map();
   const has = (u) => u.task && u.task.type === 'hold' && u.task.to && u.task.to[0] === x && u.task.to[1] === y;
-  if (us.every(has)) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
+  const all = S.bots.filter((v) => mine(v) && v.task && v.task.type === 'hold'), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9);
+  if (us.every(has) && all.some((v) => near(v, x, y))) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
   const mx = us.reduce((q, u) => q + u.x, 0) / us.length, my = us.reduce((q, u) => q + u.y, 0) / us.length;
   const a = dist2(mx, my, x, y) > 4 ? datan2(y - my, x - mx) : us[0].face || 0, ca = dcos(a), sa = dsin(a);
-  const there = S.bots.filter((v) => mine(v) && !us.includes(v) && v.task && v.task.type === 'hold');
   const risky = (i, j) => pdOver(p, i, j) || (!!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6)), any = risky(x, y), at = [];
   for (let r = 0; r < 12 && at.length < us.length; r++) for (const k of [0, 1, -1, 2, -2]) {
     const i = x - (ca * r + sa * k) * GUN_APART, j = y - (sa * r - ca * k) * GUN_APART;
-    if (at.length >= us.length || i < 0.5 || j < 0.5 || i > S.W - 0.5 || j > S.H - 0.5 || there.some((v) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9)) || (!any && risky(i, j))) continue;
+    if (at.length >= us.length || i < 0.5 || j < 0.5 || i > S.W - 0.5 || j > S.H - 0.5 || there.some((v) => near(v, i, j)) || (!any && risky(i, j))) continue;
     at.push([i, j, k, r]);
   }
   while (at.length < us.length) at.push([x, y, 0, 0]);
@@ -39261,8 +39267,8 @@ function gunSpots(p, ids, x, y) {
 }
 /**
  * Gunship u, on an order, with others of its side as good as on top of it: they slide apart, across their course or round
- * their target (`goal`), so that several sent together fly and fire side by side; none so far round it that it comes in
- * reach of Point-Defence it was clear of.
+ * their target (`goal`), so that several sent together fly and fire side by side; none nearer to enemy
+ * Point-Defence that reaches it, unless that covers the target too.
  */
 function gunApart(u, goal, dt) {
   const F = u.sf;
@@ -39277,8 +39283,8 @@ function gunApart(u, goal, dt) {
   }
   if (Math.abs(push) < 0.03) return;
   const step = clamp(push * 2, -1, 1) * dt, sx = -dy / d * step, sy = dx / d * step;
-  const into = (x, y, k) => pdOver(u.owner, x + sx * k, y + sy * k) && !pdOver(u.owner, x, y);
-  if (goal && (into(u.x, u.y, 1) || into(F.tx, F.ty, Math.min(1, dist(F.tx, F.ty, c.x, c.y) / d)))) return; // (where it is, or where it is to stand)
+  const into = (x, y, k) => pdOver(u.owner, x + sx * k, y + sy * k, x, y);
+  if (goal && !pdOver(u.owner, c.x, c.y) && (into(u.x, u.y, 1) || into(F.tx, F.ty, Math.min(1, dist(F.tx, F.ty, c.x, c.y) / d)))) return; // (where it is, or where it is to stand)
   u.x = clamp(u.x + sx, 0.5, S.W - 0.5); u.y = clamp(u.y + sy, 0.5, S.H - 0.5);
   if (goal) { F.tx += sx; F.ty += sy; }
 }
