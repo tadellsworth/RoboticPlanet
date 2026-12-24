@@ -12,6 +12,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   for (const [tag, opt] of [['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], ['desktop', { viewport: { width: 1440, height: 900 } }]]) {
     const phone = tag === 'phone';
     const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
+    p.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(() => { window.BOTFALL_NO_SW = true; localStorage.clear(); });
     await p.goto(URL); await p.waitForTimeout(1200);

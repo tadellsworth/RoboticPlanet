@@ -10,7 +10,7 @@
  * in storage (then why it isn't arriving: no road, no Hauler, enemy guns, every Hauler busy)? Is there a building that
  * makes it, staffed, with its own inputs (asked again, a link further down), out of enemy guns' reach, and for a
  * gatherer with deposits left in reach? If there's none, is one being built, and could one be started (the site
- * limit)? Are any workers free? Worked out for the open panel only, once a second (WHY).
+ * limit)? Are any workers free? Worked out for the open panel only, twice a second (WHY).
  *
  * The colony's shortage (insightColony): the good the colony has gone longest without while something waited for it
  * (P.dry, kept by the simulation: see logTick in js/sim.js), with its cause. Its chip in the goods bar is ringed and
@@ -20,7 +20,7 @@
  * where goods were lost (P.stats), and one tip for next time, chosen from what happened.
  */
 
-const WHY = { s: null, t: -1, id: 0, res: null };
+const WHY = { s: null, t: -1, ep: -1, id: 0, res: null }; // (ep: the danger map it was worked out from, DANGER.epoch)
 const INSIGHT = { s: null, t: -1, res: null };
 /** The building that usually makes each good: the one to suggest when there's none. */
 const MAIN_MAKER = { fiber: 'harvester', stone: 'quarry', ore: 'mine', crystal: 'tap', alloy: 'smelter', chip: 'fab', cement: 'kiln', fuel: 'farm',
@@ -116,7 +116,7 @@ function haulWhy(g, cons, have, who) {
   }
   if (shunned(cons)) {
     const gun = gunOver(ME, cons.x, cons.y);
-    return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are about ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id };
+    return { text: gun ? `an enemy ${BDEFS[gun.type].name} covers ${who}, so haulers keep clear` : `enemy robots are about ${who}, so haulers keep clear`, at: gun ? gun.id : cons.id, now: !!gun };
   }
   if (linked.every((s) => shunned(s))) return { text: `enemy guns or robots cover the storage holding your ${G}, so haulers keep clear`, at: linked[0].id };
   if (haulShy(cons)) return { text: `haulers turning back: Murmur near the road to ${who}. Send warbots to clear the road`, at: cons.id };
@@ -165,11 +165,13 @@ function makerWhy(p, depth, seen) {
   if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
-  if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
+  if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id, now: true }; }
   if (foesAt(p) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
   if (p.depleted && advOn() && tiShut(p)) return { text: `the Titanium in reach of ${name} lies ${tiShut(p)}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
+    // (one it may go to after all, the gun gone or the border moved: it says none is left until its worker looks again, 3 s at most)
+    if (canGather(p, 1, true)) return { text: `${name} goes back to the ${res} in reach in a moment`, at: p.id, ok: true };
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };
     return { at: p.id, dry: true, text: !L.all ? `${name} ran dry${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} lie on a rival's land`
       : `enemy guns cover the ${res} in reach of ${name}` };
@@ -266,7 +268,7 @@ function outWhy(b) {
     const capped = stores.find((s) => !storeTakes(s, g));
     if (stores.length && stores.every((s) => !storeTakes(s, g)) && capped) return { text: `Every storage this road reaches that takes ${GOOD[g].name} is at its cap (Hold at most): raise a cap, or build another Depot.`, at: capped.id };
   }
-  if (shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id }; }
+  if (shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id, now: !!gun }; }
   if (haulShy(b)) return { text: 'Haulers turning back: Murmur near the road. Send warbots to clear the road; each turn-back in a row makes the next Hauler wait longer.', at: b.id };
   let n = 0, idle = 0;
   for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].haul && !BOTS[u.type].tanker && !BOTS[u.type].sea && !BOTS[u.type].rail) { n++; if (!u.carry && (!u.task || u.task.type === 'home')) idle++; }
@@ -278,11 +280,12 @@ function outWhy(b) {
 
 /**
  * "Why idle?" for production building b (yours): { text (a sentence or two), at, build, road, ok } or null when it is
- * working or its status already says why (paused, at its stock limit, nothing ordered). Once a second for the open panel.
+ * working or its status already says why (paused, at its stock limit, nothing ordered). For the open
+ * panel: each time the danger map is new (every half second), so an enemy gun is named, and let go, as it comes and goes.
  */
 function whyIdle(b) {
-  if (WHY.s === S && WHY.id === b.id && Math.abs(S.time - WHY.t) < 1) return WHY.res;
-  WHY.s = S; WHY.id = b.id; WHY.t = S.time;
+  if (WHY.s === S && WHY.id === b.id && WHY.ep === DANGER.epoch && Math.abs(S.time - WHY.t) < 1) return WHY.res;
+  WHY.s = S; WHY.id = b.id; WHY.t = S.time; WHY.ep = DANGER.epoch;
   return (WHY.res = whyNow(b));
 }
 
@@ -410,7 +413,7 @@ function whyWire(el) {
 }
 
 /** The "Why idle?" box in production building b's panel (see whyIdle): rewritten only when it changes. */
-const WHY_DELAY = 3; // seconds of game time a building waits before its panel says why (refreshWhy)
+const WHY_DELAY = 3; // seconds of game time a building waits before its panel says why (refreshWhy; an enemy gun over it is named at once)
 function refreshWhy(b) {
   const el = $('sh-why');
   if (!el) return;
@@ -422,7 +425,7 @@ function refreshWhy(b) {
   if (el._since === undefined) el._since = r ? -Infinity : null;
   if (!r) el._since = null;
   else if (el._since === null) el._since = S.time;
-  if (r && S.time - el._since < WHY_DELAY) r = null;
+  if (r && !r.now && S.time - el._since < WHY_DELAY) r = null; // (now: an enemy gun covers it, which is no short wait: at once)
   const short = !BDEFS[b.type].inp || BDEFS[b.type].pump; // (a building that uses goods up: Why short?, whyShort)
   const html = r ? `<div class="why-box${r.ok ? ' calm' : r.soft ? ' soft' : ''}"><b>${r.ok ? (short ? 'Waiting for now:' : 'Idle for now:') : short ? 'Why short?' : 'Why idle?'}</b> ${insEsc(r.text)}${r.ok ? '' : whyButtons(r, b.id)}</div>` : '';
   if (!liveHtml(el, html)) return;

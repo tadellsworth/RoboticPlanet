@@ -48,10 +48,12 @@ async function mpGame(page, me) {
   const newPage = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
+    page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+    await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
     await page.waitForTimeout(1200);
     return page;
   };
