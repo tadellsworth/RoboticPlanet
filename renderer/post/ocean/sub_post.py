@@ -58,12 +58,12 @@ if 'spot' in cam and f('beam',1)>0:
     beam=march(fb,c0-15,c0+13,72)
     scat+=beam[...,None]*np.array([.62,.90,.95],'float32')*.24*f('beam',1)
 wash=np.zeros((h2,w2),'float32'); 
-props=[np.array(q) for q in cam['props']] if f('wash',1)>0 else []
-for px,py,pz,pr in props:
+props=[np.array(q if len(q)>4 else [*q,1.]) for q in cam['props']] if f('wash',1)>0 else []
+for px,py,pz,pr,pk in props: # (pk: how hard this one pushes; a small one is a short wash)
     def fw(p):
         s=px-.3-p[...,0]; r=np.hypot(p[...,1]-py-.012*s*s*.25,p[...,2]-pz); R=pr*(.92+.10*np.maximum(s,0)); e=r/R
         nn=noise(p*np.array([.55,1,1],'float32')+[pz*3,0,0],.9)*.6+noise(p*np.array([.8,1.6,1.6],'float32')+3,2.2)*.4
-        return (s>0)*np.exp(-(e*1.05)**3)*np.clip((nn-.32)*2.6,0,1.6)*np.exp(-np.maximum(s,0)*.13)*sstep(0,.8,s)
+        return (s>0)*np.exp(-(e*1.05)**3)*np.clip((nn-.32)*2.6,0,1.6)*np.exp(-np.maximum(s,0)*(f('fade',.13) if pk>=.5 else .6))*sstep(0,.8,s)*pk
     wash+=march(fw,c0-14,c0+22,72)
 if len(props):
     scat+=wash[...,None]*(np.array([.10,.22,.26],'float32')*.42+teamL*.10)
@@ -95,12 +95,13 @@ def dots(p,r,c,al,ring=True):
         if R<2.2*S*1.6 or not ring: m=np.exp(-e*e*1.3)
         else: m=np.exp(-((e-.86)/.17)**2)*(.55+.45*np.clip(-(X*.5+Y)/R,-1,1))+.13*(e<1)+1.5*np.exp(-(((X/R+.32)**2+(Y/R+.38)**2)/.025))+.4*np.exp(-(((X/R-.3)**2+(Y/R-.4)**2)/.05))
         layer[y0:y1,x0:x1]+=m[...,None]*cc*aa
-for pi,(px,py,pz,pr) in enumerate(props):
-    cb=np.array([.30,.62,.70]); N=int(2600*f('bub',1)/len(props)**.5); s=rng.exponential(3.6,N); bl=rng.integers(0,7,N); th=bl*2*np.pi/7+s*2.1*(1 if pi else -1); sp=.02+.055*s
+for pi,(px,py,pz,pr,pk) in enumerate(props):
+    SL=1 if pk>=.5 else .3
+    cb=np.array([.30,.62,.70]); N=int(2600*pk*f('bub',1)/len(props)**.5); s=rng.exponential(3.6*SL,N); bl=rng.integers(0,7,N); th=bl*2*np.pi/7+s*2.1*(1 if pi else -1); sp=.02+.055*s
     rr=pr*(.97+.06*s); p=np.stack([px-.25-s,py+np.cos(th)*rr+rng.normal(0,1,N)*sp+.010*s*s,pz+np.sin(th)*rr+rng.normal(0,1,N)*sp],1)
     lit=np.exp(-s*.16); col=(cb[None]*.75+teamL[None]*.45)*lit[:,None]; dots(p,rng.uniform(.008,.024,N),col,rng.uniform(.25,.95,N)*.75)
-    N=int(1500*f('bub',1)/len(props)**.5); s=rng.exponential(4.2,N); R=pr*np.sqrt(rng.random(N))*(.8+.09*s); th=rng.random(N)*6.28; p=np.stack([px-.3-s,py+np.cos(th)*R+.014*s*s,pz+np.sin(th)*R],1); lit=np.exp(-s*.13); dots(p,.008+.034*rng.random(N)**3,(cb[None]*.8+teamL[None]*.3)*lit[:,None],rng.uniform(.2,.9,N)*.7)
-    N=int(130*f('bub',1)/len(props)**.5); s=rng.random(N)*11+.4; R=pr*(.3+.75*rng.random(N))*(1+.07*s); th=rng.random(N)*6.28; p=np.stack([px-.3-s,py+np.cos(th)*R+.03*s*s*rng.random(N),pz+np.sin(th)*R],1); dots(p,.035+.075*rng.random(N)**2,np.tile(cb*.95,(N,1))*np.exp(-s*.07)[:,None],rng.uniform(.4,1,N)*.85)
+    N=int(1500*pk*f('bub',1)/len(props)**.5); s=rng.exponential(4.2*SL,N); R=pr*np.sqrt(rng.random(N))*(.8+.09*s); th=rng.random(N)*6.28; p=np.stack([px-.3-s,py+np.cos(th)*R+.014*s*s,pz+np.sin(th)*R],1); lit=np.exp(-s*.13); dots(p,.008+.034*rng.random(N)**3,(cb[None]*.8+teamL[None]*.3)*lit[:,None],rng.uniform(.2,.9,N)*.7)
+    N=int(130*pk*f('bub',1)/len(props)**.5); s=rng.random(N)*11*SL+.4; R=pr*(.3+.75*rng.random(N))*(1+.07*s); th=rng.random(N)*6.28; p=np.stack([px-.3-s,py+np.cos(th)*R+.03*s*s*rng.random(N),pz+np.sin(th)*R],1); dots(p,.035+.075*rng.random(N)**2,np.tile(cb*.95,(N,1))*np.exp(-s*.07)[:,None],rng.uniform(.4,1,N)*.85)
 # marine snow: lit where the beam passes, a trace everywhere, near flakes soft
 N=int(2200*f('snow',1)); t=rng.uniform(c0-16,c0+22,N); ux=rng.random(N); vy=rng.random(N); fr=rays(256,256); rdx=fr[(vy*255.9).astype(int),(ux*255.9).astype(int)]+rng.normal(0,.001,(N,3)); p=eye+rdx*t[:,None]
 al=np.full(N,.05)

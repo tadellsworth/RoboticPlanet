@@ -44,6 +44,14 @@ function trenchAt(x, y) {
 }
 /** The squid that is after submarine u ('rise') or has it ('hold'), or null. */
 function squidOn(u) { const Q = S.sea && S.sea.sq; return (Q && Q.find((q) => q.tgt === u.id && (q.ph === 'rise' || q.ph === 'hold'))) || null; }
+/** Would submarine u, a squid rising under it, get away by turning back now? It is steered home in a copy, to where it would be when the squid is up. (The card offers Turn back while it works; after that only its engines off save it.) */
+function squidTurn(u) {
+  const q = squidOn(u), P = craftPad(u);
+  if (!q || q.ph !== 'rise' || u.quiet || !u.sf || !P || (u.sf.land && u.sf.pad === P.id)) return false;
+  const v = Object.assign({}, u, { sf: { ph: 'go', tx: P.x + 1, ty: P.y + 1, land: true } });
+  for (let t = q.t + 0.2; t < SQUID.warn && v.sf.ph === 'go'; t += 0.05) craftFly(v, 0.05);
+  return !trenchAt(v.x, v.y);
+}
 /** Has a squid got submarine u? */
 function squidHas(u) { const q = squidOn(u); return !!q && q.ph === 'hold'; }
 
@@ -70,7 +78,7 @@ function squidTick(dt) {
     if (q.ph === 'sink') { if (q.t >= SQUID.sink) { q.ph = ''; q.tgt = 0; } } else if (q.ph === 'rise') {
       const lost = !live || u.quiet;
       if (!lost && q.t < SQUID.warn) continue;
-      if (lost || trenchAt(u.x, u.y) !== Q.indexOf(q) + 1) { if (live) postMsg(u.owner, u.quiet ? 'The giant squid lost the sound of it and sank away.' : 'The giant squid came up too late and sank away.', Math.floor(u.x), Math.floor(u.y), 'info'); squidSink(q); continue; }
+      if (lost || trenchAt(u.x, u.y) !== Q.indexOf(q) + 1) { if (live) postMsg(u.owner, u.quiet ? 'The giant squid lost the sound of it and sank away. Press Engines on to sail on.' : 'The giant squid came up too late and sank away.', Math.floor(u.x), Math.floor(u.y), 'info'); squidSink(q); continue; }
       q.ph = 'hold'; q.t = 0; q.hp = SQUID.hp; q.x = u.x; q.y = u.y; u.vel = 0;
       postMsg(u.owner, `The giant squid has your ${BOTS[u.type].name}! Torpedoes drive it off: Pikes and Torpedo Turrets near by.`, Math.floor(u.x), Math.floor(u.y), 'bad');
       if (isMe(u.owner)) sfx('alert');
@@ -100,7 +108,7 @@ function squidCall(q, u, k) {
   let x = u.x, y = u.y;
   for (let l = Math.min(d, v * SQUID.warn); l > 0 && d > 0.1; l -= 0.5) if (trenchAt(u.x + (dx / d) * l, u.y + (dy / d) * l) === k) { x += (dx / d) * l; y += (dy / d) * l; break; }
   q.ph = 'rise'; q.t = 0; q.tgt = u.id; q.hp = SQUID.hp; q.next = S.time + SQUID.rest; q.x = x; q.y = y;
-  postMsg(u.owner, `A giant squid is rising under your ${BOTS[u.type].name}: turn its engines off, or turn back!`, Math.floor(u.x), Math.floor(u.y), 'bad');
+  postMsg(u.owner, `A giant squid is rising under your ${BOTS[u.type].name}: turn its engines off, or turn back at once!`, Math.floor(u.x), Math.floor(u.y), 'bad');
   if (isMe(u.owner)) sfx('alert');
   sfx(isMe(u.owner) ? 'squidrise' : 'squidnear', x, y, SQUID.warn);
 }

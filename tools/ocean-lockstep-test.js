@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+// The Grey Sound over the lockstep (js/ocean*.js), headless, on the harness of tools/workforce-lockstep-test.js: two devices (each a whole game: js/sim.js and
+// the rest, with js/lockstep.js) play one Versus game on the ocean floor through a stand-in for the relay (every message to
+// every device, numbered, in one order). Rivals play it for a while first (domes, pens and an army), then each device's
+// person takes a colony and gives the sea's own orders in turn: a flooded dome raised and mended, a Pressure Dome placed,
+// Pikes sent at glass, engines off and on, a squad landed and called back, robots hidden in the kelp, a Drop Outpost. The
+// squid comes at every crossing. Halfway the second device reloads: a fresh one asks for the game, takes the host's
+// snapshot and plays on. Every whole second the two games' fingerprints (hashState) must match, and neither device may see
+// a mismatch (MP.desyncs).
+// Usage: node tools/ocean-lockstep-test.js [minutes]
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
+const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') + `
+;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID };`;
+const minutes = +(process.argv[2] || 6);
+
+function device(send) {
+  const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
+  ctx.sfx = () => {};
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const api = ctx.__api;
+  api.SQUID.odds = 1; // (every crossing calls it, on every device alike)
+  api.SQUID.rest = 40;
+  api.send = send;
+  return api;
+}
+
+const pre = device(() => {});
+pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => p.ocean) });
+while (pre.getS().time < 540 && pre.getS().winner < 0) pre.simStep(1 / 30);
+for (const P of pre.getS().players) { P.ai = false; delete P.triage; }
+while (pre.getS().time < 545 && pre.getS().winner < 0) pre.simStep(1 / 30);
+if (pre.getS().winner >= 0) { console.log('the game was over before the people took their colonies: pick another seed\nocean lockstep: FAILED'); process.exit(1); }
+// Each person gets goods, a Sub Pen with one of each submarine about, and a Command Base dome broken with what is under it flooded.
+/** The spot nearest (x, y) that takes one of `type`, or null. */
+function spot(d, p, type, x, y) {
+  const S = d.getS();
+  let best = null, bd = Infinity;
+  for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) { const q = (i - x) ** 2 + (j - y) ** 2; if (q < bd && d.canPlace(p, type, i, j).ok) { bd = q; best = [i, j]; } }
+  return best;
+}
+for (const p of [0, 1]) {
+  const S = pre.getS(), L = pre.getE(S.players[p].lander);
+  Object.assign(L.stock, { stone: 80, cement: 80, alloy: 80, chip: 80, fuel: 60, ammo: 40 });
+  for (const kinds of [['pike', 'pike'], ['troopsub', 'cargosub']]) {
+    const at = spot(pre, p, 'subpen', L.x, L.y + (L.y < S.H / 2 ? 7 : -7));
+    if (!at) continue;
+    const pen = pre.addBuilding(p, 'subpen', at[0], at[1], true);
+    pen.stock.fuel = 20; pen.stock.ammo = 24;
+    for (const k of kinds) { const u = pre.addBot(p, k, pen.x + 0.5, pen.y + 0.5); u.home = pen.id; u.gas = 100; if (k === 'pike') u.torp = 6; pre.enterBuilding(u, pen); }
+  }
+  for (let k = 0; k < 6; k++) { const u = pre.addBot(p, 'warbot', L.x + 0.5, L.y + 0.5); u.bat = 100; }
+  pre.seaBreak(L, 0);
+}
+const snap = pre.serializeGame();
+
+const log = [], devs = [];
+let seq = 0;
+const send = (msg) => { log.push({ ...JSON.parse(JSON.stringify(msg)), seq: ++seq }); };
+const deliver = () => { while (log.length) { const m = log.shift(); for (const d of devs) if (d.live) d.mpIn(JSON.parse(JSON.stringify(m))); } };
+for (const k of [0, 1]) {
+  const d = device(send);
+  d.deserializeGame(snap);
+  d.mpStart({ me: k, humans: [0, 1], send });
+  d.live = true;
+  devs.push(d);
+}
+console.log(`map ${devs[0].getS().W}x${devs[0].getS().H}, from ${(devs[0].getS().time / 60).toFixed(1)} min`);
+
+const mineOf = (d, col, type) => d.getS().bots.filter((u) => !u.dead && u.owner === col && u.type === type);
+const lander = (d, col) => d.getE(d.getS().players[col].lander);
+const arms = (d, col, n) => mineOf(d, col, 'warbot').filter((u) => !u.carrier).slice(0, n).map((u) => u.id);
+/** Open ground across the trenches, in front of the other base. */
+function landing(d, col) { const S = d.getS(), L = lander(d, 1 - col), s = L.y < S.H / 2 ? 1 : -1; for (let r = 7; r < 20; r++) for (let x = -6; x <= 6; x++) { const i = L.x + x, j = L.y + s * r; if (i > 1 && j > 1 && i < S.W - 2 && j < S.H - 2 && d.walkable(d.tIdx(i, j)) && !S.bAt[d.tIdx(i, j)] && !S.road[d.tIdx(i, j)]) return [i, j]; } return [L.x, L.y + s * 8]; }
+const kelp = (d, col) => { const S = d.getS(), L = lander(d, col), l = S.ocean.hide.slice().sort((a, b) => Math.abs(((a[0] / S.W) | 0) - L.y) - Math.abs(((b[0] / S.W) | 0) - L.y))[0], t = l[l.length >> 1]; return { i: t % S.W, j: (t / S.W) | 0 }; };
+const changes = [
+  (d, col) => ['seaGlass', [lander(d, col).id, true]],
+  (d, col) => ['command', [arms(d, col, 4), kelp(d, col)]],
+  (d, col) => ['gunships', [mineOf(d, col, 'pike').map((u) => u.id), 'attack', d.getS().players[1 - col].lander, 0, 0]],
+  (d, col) => { const u = mineOf(d, col, 'troopsub')[0], [i, j] = landing(d, col); return u ? ['squad', [u.id, i, j, arms(d, col, 9).slice(4), null, 6]] : null; },
+  (d, col) => ['subQuiet', [[...mineOf(d, col, 'pike'), ...mineOf(d, col, 'troopsub')].map((u) => u.id), true]],
+  (d, col) => ['subQuiet', [[...mineOf(d, col, 'pike'), ...mineOf(d, col, 'troopsub')].map((u) => u.id), false]],
+  (d, col) => { const L = lander(d, col), at = spot(d, col, 'pdome', L.x, L.y); return at ? ['place', ['pdome', at[0], at[1]]] : null; },
+  (d, col) => ['seaMendAll', [lander(d, col).id]],
+  (d, col) => { const b = d.getS().buildings.find((e) => !e.dead && e.owner === col && e.type === 'subpen'); return b ? ['yard', [b.id, 'cargosub', 1]] : null; },
+  (d, col) => { const b = d.getS().buildings.find((e) => !e.dead && e.owner === col && e.type === 'subpen'), us = [...mineOf(d, col, 'pike'), ...mineOf(d, col, 'troopsub')].map((u) => u.id); return b && us.length ? ['command', [us, { b: b.id }]] : null; },
+  (d, col) => { const L = lander(d, col); return ['seaGlass', [L.id, false]]; },
+];
+const prints = [new Map(), new Map()], seen = { squid: 0, hidden: 0, raised: 0, torp: 0, quiet: 0 };
+let checks = 0, bad = 0, reloaded = -1, orders = 0, rejoined = false;
+const t0 = devs[0].getS().tick, ticks = minutes * 60 * 30, turn = [0, 0];
+for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step++) {
+  for (const d of devs) if (d.live) d.mpFrame(1 / 30 / 0.85);
+  deliver();
+  if (step % 450 === 60) for (let k = 0; k < devs.length; k++) {
+    const d = devs[k];
+    if (!d.live || !d.MP.on || d.MP.paused || d.fresh && !rejoined || d.getS().winner >= 0) continue;
+    const o = changes[turn[k]++ % changes.length](d, d.getME());
+    if (o) { d.MP.order(o[0], o[1]); orders++; }
+  }
+  // Halfway: the second device reloads (a fresh page asks for the game).
+  if (reloaded < 0 && devs[0].getS().tick - t0 > ticks / 2) {
+    reloaded = devs[0].getS().tick;
+    devs[1].live = false;
+    const d = device(send);
+    d.mpJoin({ me: 1, send, speed: 1 });
+    d.live = true; d.fresh = true;
+    devs[1] = d; prints[1] = new Map();
+    console.log(`  t=${(devs[0].getS().time / 60).toFixed(2)}m: device 2 reloads`);
+  }
+  if (devs[1].fresh && devs[1].MP.on && !rejoined && !devs[1].MP.ctl.get(1).slice(-1)[0].ai) { rejoined = true; console.log(`  t=${(devs[0].getS().time / 60).toFixed(2)}m: device 2 is back`); }
+  const S0 = devs[0].getS();
+  if (S0.tick % 15 === 0) {
+    if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
+    if (S0.bots.some((u) => !u.dead && devs[0].seaHid(u))) seen.hidden++;
+    if (S0.bots.some((u) => !u.dead && u.quiet && u.sf)) seen.quiet++;
+    if (S0.sea.tp.length) seen.torp++;
+    if ([0, 1].some((p) => { const L = lander(devs[0], p); return L && L.gl && L.gl.up; })) seen.raised++;
+  }
+  for (let k = 0; k < devs.length; k++) {
+    const d = devs[k];
+    if (!d.live || !d.MP.on) continue;
+    const t = d.getS().tick;
+    if (k === 1 && d.fresh && t <= d.MP.snapTurn * 3) continue;
+    if (t % 30 === 0 && !prints[k].has(t)) prints[k].set(t, d.hashState());
+  }
+}
+for (const [t, h] of prints[1]) {
+  if (!prints[0].has(t)) continue;
+  checks++;
+  if (prints[0].get(t) !== h) { bad++; if (bad < 4) console.log(`  MISMATCH at tick ${t}: ${prints[0].get(t)} vs ${h}`); }
+}
+const S = devs[0].getS(), desyncs = devs.map((d) => d.MP.desyncs);
+console.log(`  ran to ${(S.time / 60).toFixed(1)}m, ${orders} orders; seen (half seconds): ${JSON.stringify(seen)}; submarines left ${S.bots.filter((u) => !u.dead && devs[0].BOTS[u.type].sub).length}`);
+console.log(`  fingerprints compared ${checks}, differing ${bad}; desyncs seen by the devices ${desyncs.join('/')}`);
+const all = Object.entries(seen).filter(([, n]) => !n).map(([k]) => k);
+if (all.length) console.log(`  never happened, so not tested: ${all.join(', ')}`);
+const ok = !all.length && bad === 0 && desyncs.every((x) => x === 0) && rejoined && checks > 60;
+console.log(ok ? 'ocean lockstep: OK' : 'ocean lockstep: FAILED');
+if (!ok) process.exitCode = 1;

@@ -205,7 +205,7 @@ function duskWatch(ms) {
 /** Seconds into the day of the light as shown, or null where the light doesn't change (Always day or night, the Hollow). */
 function duskClock() {
   if (typeof S === 'undefined' || !S || typeof TOD === 'undefined') return null;
-  if (S.settings && S.settings.biome === 'hollow') return null;
+  if (S.settings && (S.settings.biome === 'hollow' || S.ocean)) return null;
   if (TOD.over != null && todForced() !== 'night') return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
   if (todMode() !== 'cycle' || todHeld()) return null;
   if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)

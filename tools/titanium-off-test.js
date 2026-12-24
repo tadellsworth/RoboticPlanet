@@ -10,7 +10,7 @@
 //                                                       and three games of a minute and a half)
 //      node tools/titanium-off-test.js long [part=1/3] (10 minutes on each map and one whole game: a few hours; in parts)
 //      node tools/titanium-off-test.js "Lakes" min=10  (one map type, or whichever have the word in their name)
-//      base=db851db2 (default) is the commit compared with. Once a newer main is merged in, name that one: its own changes
+//      base=4ae612f6 (default) is the commit compared with. Once a newer main is merged in, name that one: its own changes
 //      would differ too.
 'use strict';
 const fs = require('node:fs');
@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2), arg = (k, d) => { const a = args.find((x) => x.startsWith(k + '=')); return a ? a.slice(k.length + 1) : d; };
 const words = args.filter((a) => !a.includes('='));
 const LONG = words.includes('long'), WORD = words.filter((a) => a !== 'long').join(' ').toLowerCase();
-const BASE = arg('base', 'db851db2'), [PART, OF] = arg('part', '1/1').split('/').map(Number);
+const BASE = arg('base', '4ae612f6'), [PART, OF] = arg('part', '1/1').split('/').map(Number);
 const MIN = +arg('min', LONG || WORD ? 10 : 1 / 15);
 
 const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',

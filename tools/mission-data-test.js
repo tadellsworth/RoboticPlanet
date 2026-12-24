@@ -75,7 +75,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready spacefall graveyard bughunt groundwar hollowground hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy sealanes siege voidfleet chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy sealanes siege voidfleet greysound chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 // Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
@@ -149,8 +149,18 @@ const controls = [
   ['voidfleet', 2, ['Deck', 'Gunships', '+1', "Join the Flagship's wing"], ["[data-fy='gunship'][data-d='1']", '#sh-sp-wing']],
   ['voidfleet', 3, ['Attack: tap a target'], ['#cap-atk']],
   ['voidfleet', 4, [], ['#cap-atk']],
+  ['underglass', 1, ['Make (2)', 'Pressure Dome (P)'], ["#build-tabs [data-g='make']", ".bcard[data-t='pdome']"]],
+  ['underglass', 2, ['Smelter (M)', 'Chip Fab (F)', 'Lay road (R)'], [".bcard[data-t='smelter']", ".bcard[data-t='fab']", '#sh-layroad']],
+  ['underglass', 3, ['Move (3)', 'Sub Pen (L)', 'Lay road (R)'], ["#build-tabs [data-g='move']", ".bcard[data-t='subpen']", '#sh-layroad']],
+  ['underglass', 4, ['Yard', 'Cargo Subs +1', 'Set down a Drop Outpost'], ["#sh-yard .order-row[data-k='cargosub'] [data-d='1']", '#sh-sp-post']],
+  ['underglass', 5, ['Supply orders', 'Cement +5', 'Supply by sub On'], ["#sh-keep .keep-cell[data-g='cement'] [data-d='5']", "#sh-airsup [data-v='1']"]],
+  ['greysound', 1, ['Raise the dome'], ['#sh-searaise']],
+  ['greysound', 2, ['Mend the factories'], ['#sh-seadry', '#sh-seafix']],
+  ['greysound', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold']],
+  ['greysound', 4, ['Yard', 'Pikes +1', 'Attack: tap a target'], ["#sh-yard .order-row[data-k='pike'] [data-d='1']", '#sh-sp-gun']],
+  ['greysound', 5, ['Army (Q)', 'Select all warbots (F)', 'right-click'], ['#btn-attack', '#ar-select']],
 ];
-const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
+const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/armies.js') + read('js/territories-ui.js') + read('js/tunnel.js') + read('js/hubs-ui.js') + read('js/ocean-ui.js') + read('js/ocean-subs-ui.js') + read('js/ocean-squid-ui.js') + read('js/ocean-hide-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {

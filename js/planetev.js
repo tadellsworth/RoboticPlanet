@@ -18,10 +18,13 @@ function pevDraw(ctx, ox, oy, z, sky) {
  * CARRIER_DROP.fall s, the pod streaking down out of the sky with a burning trail; down, a squat gunmetal drop
  * capsule on a scorched patch, its beacon blinking, fins splayed, an amber band round its middle.
  */
-function pevPod(ctx, ox, oy, z, p, sky) {
+function pevPod(ctx, ox, oy, z, p, sky, lit) {
+  const sea = S.ocean && typeof seaPod === 'function';
+  if (sea && !sky && !lit) return; // (The Grey Sound: over the dark ground, not graded with it: seaLitter, js/ocean-robots-ui.js)
   const x = ox + (p.x + 0.5) * z, y = oy + (p.y + 0.5) * z, now = S.time, left = p.at - now, F = CARRIER_DROP.fall, amber = CARRIER_DROP.color;
   if (x < -z * 12 || y < -z * 12 || x > R.w + z * 12 || y > R.h + z * 12) return;
   if (sky && (p.down || left > F || left <= 0)) return;
+  if (sea && (sky || p.down) && seaPod(ctx, p, x, y, z, sky ? left / F : -1)) return;
   ctx.save();
   if (sky) {
     // Falling: from high up to the north-west, a burning streak with the pod at its head.

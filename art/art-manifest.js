@@ -91,7 +91,7 @@ function B3D(src, scale) { return { src, scale: scale || 1.4, anchor: [0.5, 0.61
 
 // Biomes whose ground, water or plants glow at night: which pieces have glow art (see bakeGlow).
 const BIOME_GLOWS = { volcanic: { plants: [1, 2, 3], ground: true, water: true }, alien: { plants: [1, 2, 3, 4, 5, 6], ground: true, water: true },
-  hollow: { plants: [1, 2, 3, 4, 5, 6], ground: true, water: true } };
+  hollow: { plants: [1, 2, 3, 4, 5, 6], ground: true, water: true }, seafloor: { plants: [1, 2, 3, 4, 5, 6] } };
 
 /** A biome's six decorative plants (shadows baked in, centred) and, except the desert, its ground, water, rock, cliff and fertile soil, plus any glow art. */
 function biomeSet(b) {
@@ -128,7 +128,7 @@ function leftoverSet(b) {
  * Titanium (Batch 76) has one for each quarter left, titanium-<4..1>, and its own -glow in every biome (the bare metal in
  * the moonlight); these load only in a game with Titanium on (ensureTiArt in js/render.js).
  */
-const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'] };
+const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'], seafloor: ['boulder', 'ore', 'crystal'] };
 function depositSet(b) {
   const out = {};
   for (const k of ['boulder', 'ore', 'crystal']) out[`${k}-${b}`] = `biomes/${b}/${k}.webp`;
@@ -143,6 +143,19 @@ function depositSet(b) {
 function titaniumSet(b) {
   const out = {}, dir = b ? `biomes/${b}` : 'resources', end = b ? '-' + b : '';
   for (let n = 1; n <= 4; n++) for (const g of ['', '-glow']) out[`titanium-${n}${g}${end}`] = `${dir}/titanium-${n}${g}.webp`;
+  return out;
+}
+
+/**
+ * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
+ * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
+ * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium down there and no other water, so none of either.
+ */
+function seafloorSet() {
+  const out = { ...biomeSet('seafloor'), ...depositSet('seafloor'), 'drifts-seafloor': 'biomes/seafloor/drifts.webp', 'bits-seafloor': 'biomes/seafloor/bits.webp' };
+  for (const k of Object.keys(out)) if (/^(water|uranium)-/.test(k)) delete out[k];
+  // (three of each deposit: the first under the plain name, the others numbered)
+  for (const k of RES_GLOWS.seafloor) for (const v of [1, 2, 3]) for (const g of ['', '-glow']) out[`${k}${v > 1 ? '-' + v : ''}${g}-seafloor`] = `biomes/seafloor/${k}-${v}${g}.webp`;
   return out;
 }
 
@@ -613,6 +626,7 @@ const ART_MANIFEST = {
   // pieces (pillars, the Deep's mound) are night renders, drawn as they are; the rest are lit like the ground and
   // graded with it, their light in -glow images.
   ...biomeSet('hollow'),
+  ...seafloorSet(),
   ...Object.assign({}, ...['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(leftoverSet)),
   'wall-hollow': 'biomes/hollow/wall.webp', // the cave wall's face over a floor tile under rock (128 x 64, four tiles across)
   // Hollowgate's cave mouths (js/mouths.js, renderer/b/cavemouth.js; ART_GUIDE Batch 41): a wall section's layers in the

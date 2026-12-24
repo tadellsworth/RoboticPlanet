@@ -1,6 +1,8 @@
 // Headless check (the owner's ask, Dec 9 2026): a cut-off base served by an Airship line counts as connected. A Mooring
 // Mast whose far Mast is joined to home by road, with an Airship on the line, is not "No road to storage", nor is a
 // building joined to it by road out there; with no Airship on the line, both are. Same game twice: same hash.
+// Also (Dec 24 2026): an Ammo Plant with a stock limit, supplied by air from an Airfield that holds Ammo itself. Each asked
+// the other what it has to keep, round and round, and the game stopped ("Maximum call stack size exceeded").
 // Run: node tools/air-supplied-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -41,6 +43,25 @@ const scene = (ship) => `
 {
   const r = run(mk(), scene(false));
   check(`no Airship on the line: the far Mast and the building by it have no road to storage`, r.far === true && r.farm === true, r);
+}
+{
+  const game = `
+    newGame({ seed: 5, mode: 'colony', size: 3, rough: 0, events: false, murmur: 'off' });
+    for (const P of S.players) P.aiT = 1e9;
+    const L = getE(S.players[0].lander), lx = Math.floor(L.x), ly = Math.floor(L.y);
+    for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) { const t = tIdx(i, j); if (S.bAt[t]) continue; S.terrain[t] = T_GROUND; S.elev[t] = 0; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; S.owner[t] = 0; }
+    computeZones && computeZones();
+    const field = addBuilding(0, 'airfield', lx + 8, ly + 6, true), fy = ly + 40 < S.H - 4 ? ly + 40 : ly - 40;
+    const plane = addBot(0, 'cargoplane', field.x, field.y); plane.home = field.id;
+    const works = addBuilding(0, 'armory', lx, fy, true);
+    field.stock.ammo = 12; field.stock.fuel = 40; works.limit = 24; works.airSupply = true;
+    airChanged && airChanged();
+    let err = '', most = 0;
+    try { for (let k = 0; k < 120; k++) { simStep(SIM_STEP); most = Math.max(most, limitTotal(0, 'ammo')); } } catch (e) { err = String(e.message || e); }
+    return { base: !!airBaseNear(0, works.x, works.y), sup: !!works.airSupply, err, most, have: tickTotal(0, 'ammo'), h: err ? 0 : hashState() };`;
+  const r = run(mk(), game), r2 = run(mk(), game);
+  check('a factory with a stock limit, supplied by air from an Airfield that holds the same good: the game goes on', !r.err && r.base && r.sup, r);
+  check('and it comes out the same twice', r.h === r2.h, { a: r.h, b: r2.h });
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
