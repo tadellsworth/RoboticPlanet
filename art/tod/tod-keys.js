@@ -68,4 +68,6 @@ SPACE_TOD_KEYS.push('rock-plain', 'rock-ore', 'rock-crystal', 'rock-ore-tow', 'r
 // The Void Fleet (renderer/tools/install_capital.py): the capital ships.
 for (const t of [0, 1]) SPACE_TOD_KEYS.push(...['flagship', 'flagship-launch', 'line', 'line-fireL', 'line-fireR'].map((k) => `${k}@${t}`));
 SPACE_TOD_KEYS.push('grave-salvage-0', 'grave-salvage-1', 'grave-salvage-0-tow', 'grave-salvage-1-tow', 'grave-junk', 'grave-arb', 'grave-arb@0', 'grave-arb@1');
+// Titanium's buildings (loaded with the rest of its art, only in a game with Titanium on: see ensureAdvArt and todAdvAdd).
+const ADV_TOD_KEYS = [];
 const LANDMARK_TOD_KEYS = ["lm-hull", "lm-spire", "lm-pillar-1", "lm-pillar-2", "lm-pillar-3", "lm-falls", "lm-geyser", "lm-house-1", "lm-house-2", "lm-house-3", "lm-sign", "lm-shaft", "lm-wreck-kestrel", "lm-wreck-survey", "lm-wreck-halvard", "lm-pt-welcome", "lm-pt-home", "lm-pt-flats", "lm-pt-school", "lm-pt-stele", "lm-pt-tram", "lm-pt-shade-n", "lm-pt-shade-s"]; // (the atlas landmarks: js/landmarks.js, loaded with them: ensureLandmarkArt)
