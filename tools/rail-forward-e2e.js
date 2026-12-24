@@ -13,12 +13,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
+  // The game played on until f(x) holds, or for so many seconds of its own time: on a loaded machine the page runs it at a tenth of the pace, and a wait by the clock on the wall ends too soon.
+  const play = (secs, f, x) => page.evaluate(async ([n, f, x]) => { const g = new Function('return ' + f)(); for (let k = 0; k < n * 30; k++) { if (k % 30 === 0) { if (g(x)) return true; await new Promise((r) => setTimeout(r, 0)); } simStep(SIM_STEP); } return !!g(x); }, [secs, String(f), x]);
   await page.click('#m-new');
   await page.waitForTimeout(800);
   await page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); });
@@ -49,13 +53,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('panel: a fitted Track Layer: Fit a Track Layer hidden, Lay track and Deploy station live', p0.fit && p0.fit.hidden && p0.lay && !p0.lay.hidden && p0.dep && !p0.dep.hidden && /Paths/.test(p0.hint), p0);
   check(`panel: ${setup.n} tiles planned on from its line are left for it`, setup.n === 6, setup);
   await page.screenshot({ path: `${out}/rail-forward-1-panel.png` });
-  // (Wait on the state, not a fixed delay: the order goes through the lockstep queue and the panel refreshes on its tick.)
-  const laying = () => page.waitForFunction(() => { const T = getE(window._T); return T.task && T.task.type === 'lay' && document.getElementById('sh-tlay').textContent === 'Stop laying'; }, null, { timeout: 5000 }).then(() => true, () => false);
+  // (The game stands still for it, taking orders: on a loaded machine the six tiles were laid before the button was read.)
+  await page.evaluate(() => { UI.paused = UI.plan = true; });
+  const laying = () => page.waitForFunction(() => { const T = getE(window._T); return T.task && T.task.type === 'lay' && document.getElementById('sh-tlay').textContent === 'Stop laying'; }, null, { timeout: 30000 }).then(() => true, () => false);
   await page.keyboard.press('g');
   if (!(await laying())) { const T0 = await page.evaluate(() => getE(window._T).task?.type); if (T0 !== 'lay') { await page.keyboard.press('g'); await laying(); } }
   const p1 = await page.evaluate(() => { const T = getE(window._T); return { task: T.task && T.task.type, label: document.getElementById('sh-tlay').textContent, why: layWhy(ME, T), msgs: (S.msgs || []).slice(-2) }; });
   check(`G: Lay track sets it off (${p1.task}), the button reads "${p1.label}"`, p1.task === 'lay' && p1.label === 'Stop laying', p1);
-  await page.waitForFunction((x) => S.rail[tIdx(x + 12, getE(window._st).y)], setup.x, { timeout: 90000 }).catch(() => {});
+  await page.evaluate(() => { UI.paused = UI.plan = false; });
+  await play(180, (x) => S.rail[tIdx(x + 12, getE(window._st).y)], setup.x);
   const laid = await page.evaluate((x) => { let n = 0; const y = getE(window._st).y; for (let k = 7; k <= 12; k++) if (S.rail[tIdx(x + k, y)]) n++; return n; }, setup.x);
   check(`it lays the planned track (${laid} of 6)`, laid === 6, laid);
   await page.screenshot({ path: `${out}/rail-forward-2-laid.png` });
@@ -67,7 +73,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check(`H: Deploy station picks a spot on the map (mode ${mode})`, mode === 'deploy', mode);
   const why = await page.evaluate((x) => { const y = getE(window._st).y; deployPickAt(x + 12, y); return new Promise((r) => setTimeout(() => r({ mode: R.mode, task: getE(window._T).task, banner: (document.getElementById('banner') || {}).textContent, dry: deployWhy(ME, getE(window._T), x + 12, y) }), 500)); }, setup.x);
   check('a click on the end of the track: the train goes to put up a station', why.mode === 'normal' && why.task && why.task.ph === 'build', why);
-  await page.waitForFunction((x) => { const s = getE(S.bAt[tIdx(x + 13, getE(window._st).y)]); return s && s.built; }, setup.x, { timeout: 90000 }).catch(() => {});
+  await play(240, (x) => { const s = getE(S.bAt[tIdx(x + 13, getE(window._st).y)]); return s && s.built; }, setup.x);
   const st = await page.evaluate((x) => { const s = getE(S.bAt[tIdx(x + 13, getE(window._st).y)]); return s ? { type: s.type, built: s.built, id: s.id } : null; }, setup.x);
   check('the station is put up at the end of the line', st && st.type === 'station' && st.built, st);
   if (st) {
@@ -78,7 +84,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const hl = await page.evaluate((id) => ({ keep: getE(id).keepHl, n: document.getElementById('sh-hl-n').textContent, hint: document.getElementById('sh-hl-hint').textContent }), st.id);
     check(`its panel: Haulers based here + keeps ${hl.keep}`, hl.keep === 1 && hl.n === '1', hl);
     await page.click('#sh-tk-plus');
-    await page.waitForFunction((id) => getE(id).keepTk === 1 && document.getElementById('sh-tk-n').textContent === '1', st.id, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction((id) => getE(id).keepTk === 1 && document.getElementById('sh-tk-n').textContent === '1', st.id, { timeout: 30000 }).catch(() => {});
     const tk = await page.evaluate((id) => ({ keep: getE(id).keepTk, n: document.getElementById('sh-tk-n').textContent, tn: !!document.getElementById('sh-tn-plus'), hint: document.getElementById('sh-van-hint').textContent }), st.id);
     check(`its panel: Freight Trucks based here + keeps ${tk.keep}; Tankers based here there too`, tk.keep === 1 && tk.n === '1' && tk.tn && /20 tiles/.test(tk.hint), tk);
     await page.screenshot({ path: `${out}/rail-forward-3-station.png` });

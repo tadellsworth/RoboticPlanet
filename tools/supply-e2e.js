@@ -16,7 +16,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const errors = [];
   for (const night of [0, 1]) {
     const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage(), D = night ? 'night' : 'day';
-    page.setDefaultTimeout(90000); // (a loaded machine is slow to open the page)
+    page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     const shot = (n) => page.screenshot({ path: `${out}/supply-${W}-${D}-${n}.png` });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });

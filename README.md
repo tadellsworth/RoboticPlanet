@@ -8233,7 +8233,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   at most `RUINFX.smokeMost` ruins smoking in view: 12/36/48/64 by Graphics step) and embers after dark for
   `RUINFX.embers` (900 s). Zoomed far out, the ruin alone. `tools/ruins-test.js` checks the rules headless (made, saved,
   loaded in step, a bad save refused, cleared); `tools/ruins-e2e.js` checks it in the browser (a base
-  destroyed, save and load, building over, salvage, Off) and times a field of 320 ruins in view.
+  destroyed, save and load, building over, salvage, Off) and counts what a field of 320 ruins in view costs (calls, and the page's own processor time).
 - **Saves and lockstep.** `crater` and `ash` are saved sparse (`SPARSE_LAYERS`: tile and value pairs), the lists as they
   are; `checkSave` checks them all; `hashState` takes the blast count (`S.scarN`), every pile and the count of bones.
   `scarLevel()` is 0 for Off (no layers: `S.crater` and `S.ash` are null).

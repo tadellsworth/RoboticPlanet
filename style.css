@@ -4276,9 +4276,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu #m-more .cu-tiles button, #screen-menu #m-more .cu-tiles button:last-child { min-height: 104px; } #screen-menu .cu-first .cu-tt b, #screen-menu .cu-first .m-pick-name { font-size: 19px; } #screen-menu .cu-first :is(.cu-tt small, .m-pick-meta) { font-size: 14.5px; }
   #screen-menu #m-more .m-pick { min-height: 100px; } #screen-menu .m-pick-thumb { width: 80px; height: 80px; } #screen-menu #m-adv-toggle { min-height: 84px; }
 }
+@media (min-width: 900px) and (max-width: 1159px) { #screen-menu #m-more .cu-tiles { gap: 7px; } #screen-menu #m-more .cu-tiles button, #screen-menu #m-more .cu-tiles button:last-child { gap: 8px; padding: 0 4px 0 9px; } #screen-menu .cu-tt b { font-size: 13px; letter-spacing: 0.03em; } } /* ("Global War" on one line) */
 /* smaller than a desktop: Advanced in two columns, then all of it in one; the screen scrolls, Start stays docked */
 @media (max-width: 1159px), (max-height: 599px) {
-  #screen-menu .cu-tiles small { white-space: normal; } #screen-menu #m-more #m-players button { letter-spacing: 0.02em; }
+  #screen-menu .cu-tiles .cu-tt *, #screen-menu .cu-subs button::after { white-space: normal; } #screen-menu #m-more :is(#m-players, #m-diff) button { letter-spacing: 0.02em; }
   #screen-menu .cu-adv { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; gap: 14px; min-height: 0; }
   #screen-menu .cu-col { grid-row: auto; display: block; }
   #screen-menu .cu-first { height: auto; }
