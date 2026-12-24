@@ -10380,7 +10380,7 @@ function armyPick(u, foe) {
     let sc;
     if (bt.flank) { if (!SKIRM.hunt.includes(v.type)) continue; sc = -d2; }
     else if (bt.railgun) sc = (BOTS[v.type].shield ? 100 : 0) + v.hp - d2 * 0.05 - (d2 < RAIL.min * RAIL.min ? 200 : 0);
-    else { sc = BOTS[v.type].shield ? 0.5 : 0; for (const o of S.bots) if (o !== v && !o.dead && !o.inside && o.owner === v.owner && dist2(o.x, o.y, v.x, v.y) <= ARC.jump * ARC.jump) sc++; sc -= d2 * 0.01; }
+    else { sc = BOTS[v.type].shield ? 0.5 : 0; for (const o of S.bots) if (o !== v && !o.dead && !o.inside && o.owner === v.owner && dist2(o.x, o.y, v.x, v.y) <= sq(arcJump())) sc++; sc -= d2 * 0.01; }
     if (sc > bs) { bs = sc; best = v; }
   }
   return best;
@@ -10441,9 +10441,11 @@ function arcHit(v, sx, sy, dmg) {
   damageBot(v, dmg);
 }
 
+/** How far (tiles) an Arc Caster's bolt jumps on from a robot it hit: further through sea water (The Grey Sound). */
+function arcJump() { return S.ocean ? OCEAN.arc : ARC.jump; }
 /**
  * An Arc Caster's bolt at robot `foe` (`bld`: at a building instead): ARC.dmg to it, then on to the nearest enemy robot
- * within ARC.jump of the last one hit, up to ARC.jumps times, ARC.fall weaker each jump. One bolt from its capacitors.
+ * within arcJump() of the last one hit, up to ARC.jumps times, ARC.fall weaker each jump. One bolt from its capacitors.
  * The bolt's path is drawn from 'arc' (its points, a seed for its branches).
  */
 function arcFire(u, foe, power, bld) {
@@ -10464,7 +10466,7 @@ function arcFire(u, foe, power, bld) {
       hit.add(cur.id); pts.push([cur.x, cur.y]);
       arcHit(cur, sx, sy, dmg);
       sx = cur.x; sy = cur.y; dmg *= ARC.fall;
-      let next = null, nd = ARC.jump * ARC.jump;
+      let next = null, nd = sq(arcJump());
       for (const v of S.bots) {
         if (v.dead || v.inside || v.dropping || v.under || hit.has(v.id) || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea || (S.ocean && seaIn(v))) continue;
         const d = dist2(v.x, v.y, sx, sy);

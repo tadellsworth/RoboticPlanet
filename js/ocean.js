@@ -53,6 +53,7 @@ const OCEAN = {
   dome: { lander: { r: 4, hp: 160 }, pdome: { r: 3.2, hp: 120 }, raise: { cost: { stone: 8 }, secs: 15 }, mend: 10, pace: 4, dry: 10, gap: 1 },
   // A current down each side of the map, `w` tiles wide: up the left edge, down the right, `run` tiles a second (js/ocean-squid.js).
   current: { w: 3, run: 1.5 },
+  arc: 2.6,             // an Arc Caster's bolt jumps this far (tiles) from robot to robot through sea water (ARC.jump on land)
   // The deposits. `home`: tiles off a Command Base [good, dx, dy, radius, how full, at least this many]; `fields`: [good, u, v, radius, at least].
   home: [['ore', -5, -5, 1.6, 0.9, 5], ['crystal', 5, -5, 1.6, 0.9, 5], ['stalk', -7, -1, 2.2, 0.85, 9], ['stone', 7, 0, 1.8, 0.9, 7],
     ['stalk', -5, 5, 1.4, 0.8, 4], ['stone', 3, 6, 1.2, 0.8, 4], ['soil', 0, -7, 1.8, 0.85, 7]],
