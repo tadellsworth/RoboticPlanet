@@ -1,0 +1,91 @@
+// Browser check for what Titanium (js/titanium.js, js/plate.js; the Titanium switch, advOn) says on the screen, on index.html
+// from file://. Custom Game: the planet's preview says it doesn't draw Titanium, and The Grey Sound says it has none. The
+// briefing card says which way the nearest deposit lies. Picking the Plate Mill too early says when it opens; at 12:00 a message
+// does. FIND: a deposit behind the open list has an arrow beside the list, clear of the army cards. A button on a panel in two
+// columns stays with the words under it. An army's own panel counts its Plate. No page errors, no failed frames.
+// Usage: node tools/titanium-e2e.js [outDir]        (outDir: screenshots)
+'use strict';
+const path = require('node:path');
+const { chromium } = require('playwright');
+const out = process.argv[2] || '', url = process.env.PAGE || 'file://' + path.join(__dirname, '..', 'index.html');
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+(async () => {
+  const browser = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await (await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(90000);
+  const errors = [], shot = (f) => (out ? page.screenshot({ path: path.join(out, f) }) : null);
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && /frame failed|Uncaught/.test(m.text())) errors.push(m.text().slice(0, 300)); }); // (the game catches a failed frame and only says so there)
+  await page.addInitScript(() => { window.BOTFALL_NO_SW = true; window.BOTFALL_BRIEF = true; try { localStorage.setItem('botfall.tutAsked', '1'); } catch (e) { /* */ } });
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'));
+  await page.waitForTimeout(1000);
+
+  // Custom Game
+  await page.click('#m-customise'); await page.waitForTimeout(700);
+  const dims = await page.evaluate(() => {
+    UI.menu.mode = 'versus'; UI.menu.shape = 0; UI.menu.shapeRnd = false; UI.menu.titan = 0; syncMenu();
+    const say = () => document.getElementById('m-pv-dims').textContent, l = [say()];
+    UI.menu.titan = 1; syncMenu(); l.push(say());
+    UI.menu.shape = SHAPE_PRESETS.findIndex((p) => p.ocean); syncMenu(); l.push(say(), menuTitanWhy());
+    UI.menu.shape = 0; UI.menu.seed = 31; syncMenu(); return l;
+  });
+  check("the preview says it doesn't draw Titanium, only with the switch on; none on The Grey Sound", !/Titanium/.test(dims[0]) && /, Titanium not drawn$/.test(dims[1]) && !/Titanium/.test(dims[2]) && dims[3] === 'Not on this map', dims);
+  await shot('titanium-setup.png');
+
+  // The start
+  await page.evaluate(() => { startNewGame(); }); await page.waitForFunction(() => UI.inGame && S && S.settings.advanced === true); await page.waitForTimeout(1200);
+  const start = await page.evaluate(() => {
+    const L = getE(S.players[0].lander), s = tiSpots().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], li = [...document.querySelectorAll('#br-list li')].map((l) => l.textContent).filter((t) => /^Titanium:/.test(t));
+    if (UI.briefing) closeBriefing();
+    return [li, dirText(L, s)];
+  });
+  check(`the briefing card says where the nearest deposit lies (${start[1]})`, start[0].length === 1 && start[0][0].includes('the nearest ' + start[1]), start);
+  const early = await page.evaluate(() => { S.players[1].ai = null; enterPlaceMode('platemill'); const t = document.getElementById('banner-text').innerText; return t; });
+  check('the Plate Mill picked too early: when it opens', /^The Plate Mill opens 12 minutes into a game/.test(early), early);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { S.time = ADV.at - 1; S.tick = Math.round(S.time * 30); UI.paused = false; for (let k = 0; k < 60; k++) simStep(SIM_STEP); });
+  await page.waitForTimeout(900);
+  check('a message at 12:00', await page.evaluate(() => [...document.querySelectorAll('.toast')].some((e) => e.getClientRects().length && /Plate Mill and the Machine Shop can be built now/.test(e.textContent))));
+
+  // FIND, with an army on the cards
+  const army = await page.evaluate(() => {
+    UI.paused = true; const L = getE(S.players[0].lander), us = [];
+    for (let k = 0; k < 6; k++) us.push(addBot(0, 'warbot', L.x + 0.5, L.y + 3.5));
+    const g = agById(agNew(0, us.map((u) => u.id))); for (const u of us.slice(0, 4)) u.pl = plateFull(u.type);
+    return g.id;
+  });
+  await page.click('#mm-res'); await page.waitForTimeout(500); await page.click("#rhl-pick [data-k='titanium']"); await page.waitForTimeout(700);
+  const find = await page.evaluate(async () => {
+    const q = document.getElementById('rhl-pick').getBoundingClientRect(), cards = document.getElementById('agcards').getBoundingClientRect(), s = tiSpots().sort((a, b) => b.y - a.y)[0], p = worldToScreen(s.x, s.y), z = R.cam.z;
+    R.cam.x += (p.x - (q.left + q.right) / 2) / z; R.cam.y += (p.y - (q.top + q.bottom) / 2) / z; // (that deposit right behind the list)
+    await new Promise((r) => setTimeout(r, 900));
+    const at = worldToScreen(s.x, s.y);
+    return { behind: at.x > q.left && at.x < q.right && at.y > q.top && at.y < q.bottom, edge: Math.min(q.left, cards.width && cards.top < q.bottom && cards.bottom > q.top ? cards.left : Infinity), y: at.y, arrows: RHL.arrows.map((a) => [Math.round(a.x), Math.round(a.y), a.F.x === s.x && a.F.y === s.y]), list: [q.left, q.top, q.right, q.bottom] };
+  });
+  const mine = find.arrows.find((a) => a[2]), under = find.arrows.filter((a) => a[0] + 16 > find.edge && a[1] > find.list[1] && a[1] < find.list[3]);
+  check('FIND: a deposit behind the open list has an arrow beside it, and no arrow lies under the list or the army cards', find.behind && !!mine && mine[0] + 16 <= find.edge && Math.abs(mine[1] - find.y) < 3 && !under.length, find);
+  await shot('titanium-find.png');
+  await page.evaluate(() => { rhlSet(RHL.on, true); rhlPickOpen(false); });
+
+  // Panels
+  const row = await page.evaluate((id) => { openAgSheet(agById(id)); return [...document.querySelectorAll('#sheet .kv')].map((e) => e.textContent).filter((t) => /Plate/.test(t)); }, army);
+  check("an army's own panel says how many of it wear Plate", row.length === 1 && /4 of 6 wear it/.test(row[0]), row);
+  const split = await page.evaluate(async () => {
+    const L = getE(S.players[0].lander), s = [...Array(400).keys()].map((k) => [L.x - 10 + (k % 20), L.y - 10 + ((k / 20) | 0)]).find(([i, j]) => canPlace(0, 'platemill', i, j, true).ok), b = addBuilding(0, 'platemill', s[0], s[1], true);
+    openBuildingSheet(b); await new Promise((r) => setTimeout(r, 800));
+    const flow = document.querySelector('#sheet .sheet-flow'), sp = document.createElement('div'), bad = []; flow.prepend(sp); let n = 0;
+    for (let h = 0; h < 700; h += 6) { // (whatever stands above it: every height the columns can break at)
+      sp.style.height = h + 'px';
+      for (const e of flow.querySelectorAll(':scope > .btn')) { const w = e.nextElementSibling; if (!w || !w.matches('.hint')) continue; n++; if (Math.abs(e.getBoundingClientRect().x - w.getBoundingClientRect().x) > 40) bad.push(h + ' ' + e.innerText); }
+    }
+    sp.remove(); return { cols: getComputedStyle(flow).columnCount, n, bad: bad.length, first: bad[0] };
+  });
+  check(`a button on a panel in two columns stays with the words under it (${split.n} looks)`, split.cols === '2' && split.n > 100 && !split.bad, split);
+  await shot('titanium-panel.png');
+  check('no page errors, no failed frames', !errors.length, errors.slice(0, 5));
+  console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+  await browser.close();
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

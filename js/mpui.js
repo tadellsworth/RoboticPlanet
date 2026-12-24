@@ -223,6 +223,7 @@ function mpMenuSettings(final, people) {
     greenWin: colony && m.cgoal !== 'free', // (co-op Colony's Goal, Made ready or Free play: the host's pick, the same game on every device)
     // (The Global War's landing sites: drawn here, once, as the host starts, so every device gets the same. Until then the pair picked, 0: Random; ends: whether it's known who gets which.)
     ...(gwarOn() ? { landing: final ? gwarLanding() : gwarShown(), ends: final || !!m.end } : {}),
+    ...(!colony && menuTitan() && !mpCoopSeats().length ? { advanced: true } : {}), // (Titanium: sent only when it's on; not in co-op, where people share a colony)
     sum: mpSummary(size),
   };
 }
@@ -329,6 +330,7 @@ function mpSummary(size = menuSize()) {
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');
   if (m.mega !== 0 && m.mega !== false && !sea) bits.push('Megastructures');
+  if (!colony && menuTitan() && !mpCoopSeats().length) bits.push('Titanium');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
   if (m.events && !sea) bits.push('Planetary events');
   if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
@@ -388,7 +390,7 @@ function mpPlanet(st, places) {
   $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', own === 'seafloor' ? B.kind : own ? B.name : st.biomeRnd ? 'Random region' : B.name, !own && !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k] && (k !== 'dust' || own !== 'seafloor')).map((k) => MODS[k].name) : [];
   const sea = own === 'seafloor'; // (The Grey Sound: none of these: oceanOpts, js/ocean.js)
-  const extra = [st.nuke && !sea ? 'Nuclear race' : '', st.mega && !scen && !sea ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events && !sea ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : ''].filter(Boolean);
+  const extra = [st.nuke && !sea ? 'Nuclear race' : '', st.mega && !scen && !sea ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events && !sea ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : '', st.advanced === true && !scen && !sea ? 'Titanium' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : war ? (st.coop || []).length ? 'Global War, co-op' : 'Global War' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
@@ -751,6 +753,7 @@ function mpGameOpts(s, humans) {
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,
     scen: s.scen && typeof s.scen === 'object' && typeof s.scen.id === 'string' ? { id: s.scen.id } : undefined, // (a co-op scenario: js/scenarios.js)
+    ...(s.advanced === true ? { advanced: true } : {}), // (Titanium: a host from before it sent none, and had none)
   };
 }
 

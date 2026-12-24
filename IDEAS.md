@@ -57,6 +57,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
+- Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
+  runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
@@ -301,6 +303,67 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 - **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
+
+## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
+
+**Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
+74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
+and far from the bases, becomes armor for warbots or lets mines and factories run with no Worker. There is never enough for both.
+
+**The owner's calls (Dec 23 2026):**
+- The metal is **Titanium** (Nickel was the first idea), an ordinary deposit on every map type, not a crater that comes down.
+- **Without Titanium there is no armor**: no recipe for Plate from home goods alone.
+- **Machine Parts are in.** Fittings and a Fitting Shop, which finished Outposts, are out: something for the economy instead.
+- The five names: Titanium, Plate, Plate Mill, Machine Parts, Machine Shop (LORE.md has them).
+- A big war machine at the top comes last, if the rest is fun.
+
+**Settled while planning, his to change:**
+- A side's own spot is one deposit and so one Mine: enough for Plate or for Machine Parts, not both. A spot in the middle has two: the prize.
+- At most 12 buildings run on Machine Parts. The Bot Foundry never does: with no Workers left nothing could make one.
+- Warbots on guard in forts wear no Plate, so it helps whoever attacks. A commander never waits for it.
+- None of the three goods is for sale or a gift, and the Resources setting doesn't touch the deposits.
+- The switch is called Titanium. In the code it is `advanced`, for Advanced is already a page of Custom Game.
+- High on a far Plate Mill or Machine Shop brings it Haulers too, though its box holds only two batches of Titanium or one: without that,
+  High changed nothing there. 40 tiles out, 10 minutes, one truck: 54 Plate for 45, 24 Machine Parts for 18; with three trucks no difference to speak of.
+
+**It is live as an early version (the owner's word, Dec 24 2026: "put it on main and i will play it tonight"). Before it could be on by default, in this order:**
+1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
+   were not meant to: they free places for warbots late in a game.
+2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
+3. **Balance runs**, each beside a fresh main on the same seeds. Every number is a first guess (`TITANIUM`, `PLATE`, `PARTS` in `js/defs.js`). What must hold:
+   - Against the fort of the siege bench, 20 robots in Plate win 3 to 9 of 12, and 16 win 2 at most. If not: Plate 5 or 8 instead of 6.
+   - 20 in Plate beat 20 bare in at least 9 of 12.
+   - **The choice**, at the robot limit: 25 in Plate against 31 bare (the places Machine Parts free), each side wins 35 to 65 in 100. If Machine
+     Parts win more: 10 buildings at most, then 8. If Plate wins more: 3 Titanium a batch.
+   - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
+   - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
+   - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
+4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
+5. The Global War's spots, and co-op.
+
+**Open:**
+- **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
+  Workers. That helps a person a little, late in a game.
+- **Rivals' Plate comes late.** In 16 games between computer sides (Commander and Warlord, 17 to 36 minutes long, Dec 24 2026) half the
+  sides made any, the first of it 15 to 29 minutes in. A third of their marches after 20:00 left before their side had one Plate; from 6
+  minutes after the first, 9 marches of 11 were half in it. Tried and left out: asking for the Mill as soon as the Mine is a site. The first
+  Plate came about a minute sooner (9 sides: 6 sooner, 2 the same, 1 later), but no more marches were half in it (6 of 23 against 7 of 24).
+- **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
+  even walks, one near each landing.
+- **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
+- **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
+- **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
+- **On for everyone?** On by default, off by default, or on only in Versus: his call once he has played it. With it off, nothing changes for anybody.
+
+**The last step: the Stevedore, a giant walking war robot** (the name is not approved yet; it needs a plan of its own, after the balance runs).
+- **What it is:** a dock machine that unloads ships, taller than anything else that walks, given a heavy gun. Its line: "Rated to unload an ark in
+  one shift. No ark has docked."
+- **What it takes:** Alloy, Plate and Machine Parts, so it needs both factories. Built in the Bot Foundry in four rounds; about the metal of seven Warbots
+  in one place under the robot limit.
+- **What it does** (first guesses): about 90 health and a heavy gun, worth about five Warbots, and it carries some 16 Plate to the front and hands
+  them out. One to an army, three to a colony.
+- **What to watch:** it is the dearest in art of all of this (a walker with its legs, its wreck and its night lights, for every colour). Bench it as
+  Contingency's special units were. It must not make the Bulwark pointless, and a rival has to have an answer to it: Railgunners, Missiles, a Lance.
 
 ## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it; built Dec 23-24 2026)
 
