@@ -2605,6 +2605,6 @@ The great cavern far under the caves, built as the owner picked and named it (lo
 - **To tune by playing:** how long the dig is (`UC.digSecs`, 12 minutes), how much is down there (`UC.crystal`, `UC.uranium`), how fast drilling wakes them (`UC.add`, `UC.fall`), how many come (`UC.waves`). The fights were measured with
   robots put in place by a test, not by people.
 - **Rivals** never dig down or settle there, by plan. Should a rival that raids it often keep the way in for itself?
-- **The minimap** shows the whole cavern, with its fields and lakes, from the first look on, as it does an ordinary cave. Should it only show what your robots have been near?
+- **The minimap** shows only the ground a colony or its allies have seen, and black for the rest: decided by the owner on Dec 24 2026, "so there's something to explore" (the main view hides nothing). `UC.sight`, 9 tiles, is how far they see: to tune by playing.
 - **To check on real machines:** how smooth the view of it is on the owner's graphics card (so far it was only drawn without one), and its hum with someone's ears.
 - Left out by plan: anything to win or attack at the mound, salvage from the robot parts, more than one cavern a map.

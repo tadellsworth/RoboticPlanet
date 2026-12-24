@@ -8,6 +8,8 @@
 //            too many for too long: loud, the silence, they come up at the mound, a save loaded in the middle of it, they are gone; Mend all, Start all
 //   off      with the Murmur off: the strain, the roof groans, the rings, rock falls, it settles
 //   read     looking changes nothing: every card, panel, picture and sound of it asked for over and over, and the game's hash and all that a save holds are the same
+//   seen     the minimap: only the ground your robots have seen, black for the rest, its edge soft; a click in the dark goes there all the same; FIND and the panel's Deposits go by it;
+//            a warbot that walks across uncovers it, for good; a save, one from before there was any of this, a finished game and an Observer
 //   small    the smallest map, and a colony of two on the largest: the view reaches every edge of the cavern; a new game knows nothing of it
 //   mission  What Lies Under, from the menu to its last goal: Survey, Dig on, an Outpost, four Crystal Taps, two turrets, roads, warbots sent down, a waking lived through
 // Time is run forward by the rules' own steps (simStep); what takes an hour (the dig's 12 minutes, the hum) is set most of the way first. Pictures at 1440 x 900 go to outDir.
@@ -280,7 +282,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const r = await page.evaluate(() => {
         const bad = [], T = getE(window._T), look = {
           card: () => { UI.ucQ = null; ucCard(); }, words: () => ucxWords(ucView(ME)), panel: () => { openBotSheet(T); ucPanel(T); closeSheet(); }, sheet: () => { openCaveSheet(ucCave()); refreshSheet(); closeSheet(); },
-          plan: () => [ucDigPlan(ME, T.id), ucDigPlan(1, T.id), ucDigOf(ME), ucDigOf(1)], view: () => [ucView(0), ucView(1), ucHum(0), ucHum(1), ucLay(), ucCave(), ucxNear()], way: () => { const T = S.tunnels.find((t) => t.deep); for (const up of [true, false]) { ucxWaySheet(T, up); refreshSheet(); closeSheet(); } UI.ucRoad = null; ucxNext(); ucRoadPlan(ME, T.id); ucRoadPlan(1, T.id); ucxNest(getE(window._T)); ucHurt(ME); ucxTag(document.getElementById('mm-under')); }, mini: () => renderMinimap(), hum: () => updateHUD(),
+          plan: () => [ucDigPlan(ME, T.id), ucDigPlan(1, T.id), ucDigOf(ME), ucDigOf(1)], view: () => [ucView(0), ucView(1), ucHum(0), ucHum(1), ucLay(), ucCave(), ucxNear()], way: () => { const T = S.tunnels.find((t) => t.deep); for (const up of [true, false]) { ucxWaySheet(T, up); refreshSheet(); closeSheet(); } UI.ucRoad = null; ucxNext(); ucRoadPlan(ME, T.id); ucRoadPlan(1, T.id); ucxNest(getE(window._T)); ucHurt(ME); ucxTag(document.getElementById('mm-under')); }, mini: () => { ucxGo(); MM.overAt = -1e9; renderMinimap(); for (const k of ['crystal', 'crystal']) { rhlSet(k, true); MM.overAt = -1e9; renderMinimap(); } }, hum: () => updateHUD(),
           draw: () => { for (const [x, y, z] of [[20, 20, 12], [40, 20, 30], [20, 30, 60]]) { R.cam.x = S.uc.x0 + x; R.cam.y = S.uc.y0 + y; R.cam.z = z; clampCam(); render(0.03); } }, caves: () => { DL.back = null; ucxGo(); ugFlip(false); render(0.03); ugFlip(true); render(0.03); },
           rail: () => { hubPlan(ME, linkCaveTile(ucCave(), -1), linkCaveTile(S.ug.c[window._c - 1], -1)); }, place: () => { const p = window._post.mid; for (const t of ['tap', 'turret', 'outpost', 'wall', 'road']) if (BDEFS[t]) canPlace(ME, t, S.uc.x0 + p[0] + 1, S.uc.y0 + p[1] + 1); },
         };
@@ -293,6 +295,46 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         return { bad, n: Object.keys(look).length };
       });
       check(`looking changes nothing in the game (${r.n} ways to look, in four moments of the hum)`, !r.bad.length, r.bad);
+    }
+
+    /* ---------------------------------------------------------------- seen */
+    if (want('seen')) {
+      await begin({ seed: 5, size: 3, players: 2 }); await page.evaluate(() => { UCSET.open(window._T); UI.ucBeen = S.ug; getE(window._T).task = null; }); await until(() => dlKnown()); await page.evaluate(() => { window._fr0 = DP.frame; ucxGo(); }); await painted();
+      // The minimap under the view's frame, drawn now: how bright it is in the middle of tiles seen for 2 tiles round (floor), and of tiles with nothing seen within 3 (all of them; what stands or walks there left out).
+      const map = () => page.evaluate(() => {
+        MM.overAt = -1e9; renderMinimap(); const M = ucxMini(), k = MM.canvas.width / MM.w, D = DL.D, d = MM.over.getContext('2d').getImageData(0, 0, MM.over.width, MM.over.height), o = { lit: 0, litN: 0, dark: 0, darkN: 0, hot: 0, seen: 0, key: '' };
+        const at = (x, y) => { const q = (Math.floor((y + 0.5 - M.y) * M.s * k) * d.width + Math.floor((x + 0.5 - M.x) * M.s * k)) * 4; return Math.max(d.data[q], d.data[q + 1], d.data[q + 2]); }, saw = (x, y) => x >= D.x0 && x < D.x0 + D.w && y >= D.y0 && y < D.y0 + D.h && ucxSaw(y * S.W + x);
+        const round = (x, y, r, f) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (!f(saw(x + a, y + b))) return false; return true; }, own = (x, y) => S.owner[y * S.W + x] >= 0 || S.bots.some((u) => dist2(u.x, u.y, x, y) < 16) || S.buildings.some((b) => dist2(b.x, b.y, x, y) < 16) || S.tunnels.some((T) => T.deep && dist2(T.p[1] % S.W, (T.p[1] / S.W) | 0, x, y) < 16);
+        for (let y = D.y0; y < D.y0 + D.h; y++) for (let x = D.x0; x < D.x0 + D.w; x++) { const t = y * S.W + x; if (S.cave[t] !== 1) continue; if (saw(x, y)) { o.seen++; o.key += t + ','; } if (S.terrain[t] === T_GROUND && round(x, y, 2, (v) => v)) { o.litN++; if (at(x, y) > 40) o.lit++; } else if (round(x, y, 3, (v) => !v) && !own(x, y)) { o.darkN++; if (at(x, y) <= 9) o.dark++; else o.hot++; } }
+        const G = DL.D.mini.c, g = G.getContext('2d').getImageData(0, 0, G.width, G.height), lv = new Set(); let step = 0; for (let j = 0; j < g.height; j++) for (let i = 0; i + 1 < g.width; i++) { const a = g.data[(j * g.width + i) * 4 + 3], b = g.data[(j * g.width + i + 1) * 4 + 3]; if (a > 12 && a < 243) lv.add(a); }
+        const F = DL.D.fog; if (F) { const f = F.c.getContext('2d').getImageData(0, 0, F.c.width, F.c.height).data; for (let t = 3; t < f.length - 4; t += 4) if ((t + 1) / 4 % F.c.width) step = Math.max(step, Math.abs(f[t] - f[t + 4])); } o.soft = lv.size; o.step = step; return o;
+      });
+      const a0 = await map(); await shot('seen-first'); const key0 = a0.key; delete a0.key; console.log('  just through', JSON.stringify(a0));
+      check('just through: the minimap shows the ground by the way down and nothing else', a0.seen > 40 && a0.seen < 300 && a0.litN > 5 && a0.lit === a0.litN && a0.darkN > 1000 && a0.dark === a0.darkN, a0);
+      check('its edge is soft, no steps', a0.soft > 20 && a0.step < 90, a0);
+      const box = () => page.evaluate(() => { const r = document.getElementById('mm-canvas').getBoundingClientRect(), D = DL.D, M = ucxMini(); return { x: r.left, y: r.top, w: r.width, h: r.height, X: M.x, Y: M.y, s: M.s * (r.width / MM.w), x0: D.x0, y0: D.y0, mx: D.mound.cx, my: D.mound.cy, W: D.w }; }), press = async (x, y) => { const b = await box(); await tap(b.x + (x - b.X) * b.s, b.y + (y - b.Y) * b.s); return page.evaluate(() => [dlAt(), R.cam.x, R.cam.y]); }, b0 = await box();
+      const far = await page.evaluate(() => { const l = []; for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t++) if (S.res[t] === R_CRYSTAL && !ucSaw(ME, t)) l.push(t); return { n: l.length, x: (l[0] % S.W) + 0.5, y: ((l[0] / S.W) | 0) + 0.5, sees: ucSaw(ME, tIdx(Math.floor(S.uc.x0 + ucLay().mound.cx), Math.floor(S.uc.y0 + ucLay().mound.cy))) }; });
+      const c1 = await press(b0.x0 + b0.mx, b0.y0 + b0.my); check('a click where it is black goes there all the same', !far.sees && c1[0] && Math.abs(c1[1] - b0.x0 - b0.mx) < 5 && Math.abs(c1[2] - b0.y0 - b0.my) < 5, { far, c1 });
+      // FIND, by its button; the cavern's own panel.
+      await page.click('#mm-res'); await wait(300); await page.click('#rhl-pick [data-k="crystal"]'); await wait(400);
+      const f1 = await page.evaluate(() => { const D = rhlData(), low = D.fields.filter((F) => F.y0 >= S.uc.y0), all = [], sum = (l) => l.reduce((s, t) => s + S.amt[t], 0); for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t++) if (S.res[t] === R_CRYSTAL) all.push(t); return { shown: low.reduce((s, F) => s + F.amt, 0), seen: sum(all.filter((t) => ucSaw(ME, t))), all: sum(all), dark: low.some((F) => F.tiles.some((t) => !ucSaw(ME, t))), n: low.length }; });
+      check('FIND lights up only the Crystal that was seen', f1.shown === f1.seen && f1.shown < f1.all && !f1.dark, f1); await shot('seen-find');
+      const c2 = await press(far.x, far.y); check('with FIND on, a click on the minimap still goes to the place under it', c2[0] && Math.abs(c2[1] - far.x) < 6 && Math.abs(c2[2] - far.y) < 6, { far, c2 });
+      await page.evaluate(() => { rhlSet(RHL.on, true); rhlPickOpen(false); openCaveSheet(ucCave()); }); const p1 = await text('sh-cave'); check('its panel counts the deposits that were seen', new RegExp(`Deposits seen ${f1.seen ? f1.seen + ' Crystal' : 'none so far'}`, 'i').test(p1), { p1, f1 }); await page.evaluate(() => closeSheet());
+      // The root they come along shows over the dark as well.
+      const h = await page.evaluate(() => { const q = S.uc, o = [q.ph, q.root, q.phT, q.foe]; UCSET.phase('hush'); return o; }), a1 = await map(); await shot('seen-silence'); await page.evaluate(([ph, root, phT, foe]) => { Object.assign(S.uc, { ph, root, phT, foe }); UI.ucQ = null; }, h);
+      check('in the silence the root they take shows over the dark too, and no more than that', a1.hot > 3 && a1.hot < 200 && a1.lit > 0, { ...a1, key: 0 });
+      // A warbot walks across; then it is gone.
+      await page.evaluate(() => { const e = UCSET.at().end, W = S.W, z = S.zone[e], l = [], d = (t) => dist2(t % W, (t / W) | 0, e % W, (e / W) | 0); for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (t !== e && ucAt(t) && S.zone[t] === z && walkable(t) && !S.bAt[t]) l.push(t); l.sort((a, b) => d(a) - d(b)); const u = addBot(ME, 'warbot', l[4] % W, (l[4] / W) | 0), g = l[l.length - 1]; window._w = u.id; window._g = g; applyOrder(ME, 'command', [[u.id], { i: g % W, j: (g / W) | 0 }]); });
+      const there = await run(240, '(() => { const u = getE(_w); return dist2(u.x, u.y, _g % S.W, (_g / S.W) | 0) < 6; })()', true), a2 = await map(); await shot('seen-crossed'); await page.evaluate(() => { damageBot(getE(_w), 9999, null); }); await run(3); const a3 = await map(), k3 = a3.key;
+      check('a warbot that walks across uncovers its way, and it stays when the warbot is gone', there && a2.seen > 4 * a0.seen && a2.lit === a2.litN && a2.dark === a2.darkN && a3.key === a2.key && key0.split(',').every((t) => k3.includes(t)), { there, a0, a2: { ...a2, key: 0 }, a3: a3.seen });
+      // Saved and loaded, looked at before a step is made; the same save as if from before there was any of this.
+      const back = async (old) => { const r = await page.evaluate((old) => { const s = serializeGame(), h = hashState(), o = JSON.parse(s); if (old) delete o.uc.seen; deserializeGame(JSON.stringify(o)); enterGame(true); UI.paused = true; UI.plan = true; return { same: h === hashState(), has: !!S.uc.seen }; }, old); await until(() => dlKnown() && DL.D.floor); await page.evaluate(() => { if (!R.ug) ugFlip(true); DL.back = null; ucxGo(S.uc.x0 + 20, S.uc.y0 + 20); }); await until(() => dlAt() && ucxPlan()); return { ...r, m: await map() }; };
+      const s1 = await back(false), s2 = await back(true); await run(1); const s3 = await map();
+      check('a save loaded shows the same ground', s1.same && s1.m.key === k3 && s1.m.lit === s1.m.litN, { s1: { ...s1, m: s1.m.seen }, was: a3.seen });
+      check('one from before there was any of this shows what is in sight, at once and after', !s2.has && s2.m.seen >= a0.seen && s2.m.seen < a3.seen && s2.m.lit === s2.m.litN && s3.key === s2.m.key, { s2: { ...s2, m: { ...s2.m, key: 0 } }, s3: s3.seen });
+      const all = await page.evaluate(() => { const t = []; for (let k = S.uc.y0 * S.W; k < S.ug.rows * S.W; k++) if (S.cave[k] === 1) t.push(k); const n = () => t.filter((k) => ucxSaw(k)).length, o = { of: t.length, me: n() }, w = [UI.watch, S.winner]; UI.watch = {}; o.watch = n(); UI.watch = w[0]; S.winner = 0; o.over = n(); MM.overAt = -1e9; renderMinimap(); o.fog = /all/.test(DL.D.mini.key); S.winner = w[1]; return o; });
+      check('an Observer, and everyone once the game is over, sees all of it', all.me < all.of && all.watch === all.of && all.over === all.of && all.fog, all);
     }
 
     /* ---------------------------------------------------------------- small */

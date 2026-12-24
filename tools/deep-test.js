@@ -21,8 +21,10 @@
 // 13. The mission that teaches it (What Lies Under) can be played through with a player's orders.
 // 14. What two testers found wrong: two digs on one tile, Bores and earthworks at a way down, a dig carried to another cave, broken drills and guns, road
 //     from the way's foot, who is warned.
-// Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5.
+// 15. What each colony has seen of the ground (S.uc.seen, for the small map): it grows as a robot walks and stays when it has gone, is a colony's own and shared
+//     by allies, is saved and hashed, is the same on two devices, is filled in an older save that has none, and costs next to nothing.
+// Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15 split it)
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -368,7 +370,7 @@ if (want(10)) {
   if (part(10, 11)) {
   const s = vm.runInContext(`(() => { mkGame(); quiet(); const u = open(0); base(0, 6, { warbot: 2 }); step(5); S.uc.heard[1] = 1; const v = hear(1, 0); give(1, { fuel: 60, cement: 40 }); applyOrder(1, 'ucDig', [v.id]); step(3); wakeNow(0); step(30); return serializeGame(); })()`, A);
   B.SAVE = s; const good = run(B, 'return deserializeGame(SAVE) !== false;');
-  const breaks = ['o.uc = null', 'delete o.uc', 'delete o.ug; delete o.caves', 'o.uc.v = 9', 'o.uc.x0++', 'o.uc.y0 += 3', 'o.uc.open = 0', 'o.uc.cid = 1', 'o.uc.stir = "x"', 'o.uc.stir = 1e9', 'o.uc.least = "x"', 'o.uc.least = 500', 'o.uc.ph = "on"', 'o.uc.heard = [1]', 'o.uc.by = null', 'o.uc.root = 99', 'o.uc.foe = 77', 'o.uc.up = [1, 2]', 'o.uc.rocks = [{ x: 1e6, y: 3, at: 1 }]', 'o.uc.digs = 3', 'o.uc.digs[0].f = 5', 'o.uc.digs[0].o = 9', 'o.uc.digs.push({ ...o.uc.digs[0] })', 'o.tunnels.find((T) => T.deep).len = 3', 'o.tunnels.find((T) => T.deep).p[1] = 40', 'delete o.tunnels.find((T) => T.deep).deep', 'o.bots.find((u) => u.deep).task.k = "a"', 'o.bots.find((u) => u.deep).deep = 7', 'o.ug.c[o.ug.c.length - 1].deep = 0', 'o.ug.rows += 5', 'o.uc.n = 40'];
+  const breaks = ['o.uc = null', 'delete o.uc', 'delete o.ug; delete o.caves', 'o.uc.v = 9', 'o.uc.x0++', 'o.uc.y0 += 3', 'o.uc.open = 0', 'o.uc.cid = 1', 'o.uc.stir = "x"', 'o.uc.stir = 1e9', 'o.uc.least = "x"', 'o.uc.least = 500', 'o.uc.seen = 3', 'o.uc.seen.pop()', 'o.uc.seen[0].pop()', 'o.uc.seen[1] = null', 'o.uc.seen[0][2] = 0.5', 'o.uc.seen[0][2] = 2 ** 32', 'o.uc.ph = "on"', 'o.uc.heard = [1]', 'o.uc.by = null', 'o.uc.root = 99', 'o.uc.foe = 77', 'o.uc.up = [1, 2]', 'o.uc.rocks = [{ x: 1e6, y: 3, at: 1 }]', 'o.uc.digs = 3', 'o.uc.digs[0].f = 5', 'o.uc.digs[0].o = 9', 'o.uc.digs.push({ ...o.uc.digs[0] })', 'o.tunnels.find((T) => T.deep).len = 3', 'o.tunnels.find((T) => T.deep).p[1] = 40', 'delete o.tunnels.find((T) => T.deep).deep', 'o.bots.find((u) => u.deep).task.k = "a"', 'o.bots.find((u) => u.deep).deep = 7', 'o.ug.c[o.ug.c.length - 1].deep = 0', 'o.ug.rows += 5', 'o.uc.n = 40'];
   const r = run(B, `const l = [];
     for (const code of ${JSON.stringify(breaks)}) { let o; try { o = JSON.parse(SAVE); } catch (e) { return ['not JSON']; } try { new Function('o', code)(o); } catch (e) { l.push(['could not break', code, e.message]); continue; } let ok = false; try { ok = deserializeGame(JSON.stringify(o)) !== false; if (ok) { step(1); } } catch (e) { ok = /unsupported|save/i.test(e.message) ? false : 'threw ' + e.message; } if (ok) l.push([code, ok]); }
     return l;`);
@@ -509,6 +511,59 @@ if (want(14)) {
       mkGame({ humans: [0, 1], size: 3 }); quiet(); open(0); open(1, 1); const w = [0, 1, 2].map((k) => put(0, 'warbot', floor(0, ...XY(way(0).p[1]))[k + 2])); const X = base(1, 6); step(5); S.uc.by[1] = 99; S.uc.stir = 99.95; step(5, () => S.uc.ph === 'hush'); o.hush = said(0, /The hum in .* has stopped/); step(30, () => S.uc.ph === 'wake'); o.up = said(0, /They are coming up in/); o.there = ucView(0).there; o.none = MSGS.filter((m) => m[0] === 0 && /They are|The hum/.test(m[1])).map((m) => m[1].slice(0, 60)); return o;`);
     check('Lay road from the way\'s foot runs to your own roads, through your tunnel and the cave; laid, there is none left', r.P[0] === '' && r.P[1] > 3 && r.R.why === '' && r.R.laid === r.P[1] && r.Q[0] === 0 && r.Q[1] > 0 && r.way.every((x) => x) && r.Z.join() === ',0,0' && /tunnel into the cave/.test(r.V), r);
     check('a colony with only robots down there is warned like the others, and told where', r.hush === 1 && r.up === 1 && r.there, r);
+  }
+}
+
+/* ---- 15. What has been seen of it */
+if (want(15)) {
+  const HELP = `
+    // The cavern's floor tiles colony p has seen: how many, and all of them.
+    var ground = () => { const l = []; for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t++) if (S.cave[t] === 1) l.push(t); return l; };
+    var saw = (p) => ground().filter((t) => ucSaw(p, t)), near = (x, y, r) => ground().filter((t) => dist2(...XY(t), x, y) <= r * r), bits = () => JSON.stringify(S.uc.seen);
+    var walk = (u, t, secs) => { applyOrder(u.owner, 'command', [[u.id], { i: t % S.W, j: (t / S.W) | 0 }]); return step(secs || 120, () => dist2(u.x, u.y, ...XY(t)) < 9); };
+  `;
+  const c = mk(); vm.runInContext(HELP, c);
+  if (part(15, 1)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 3, humans: [0, 1], murmur: 'off' }); quiet(); const u = open(0); step(0.5); const e = way(0).p[1], [ex, ey] = XY(e), all = ground().length; o.all = all; o.first = saw(0).length; o.other = saw(1).length;
+      o.near = near(ex, ey, 7).every((t) => ucSaw(0, t)); o.far = saw(0).every((t) => dist2(...XY(t), ex, ey) <= 13 * 13); o.res = ground().some((t) => S.res[t] && !ucSaw(0, t)); o.top = ucSaw(1, tIdx(3, 3)); // (a tile of the surface is nobody's secret)
+      const far = floor(0, ex, ey).pop(), w = put(0, 'warbot', floor(0, ex, ey)[3]); let n = saw(0).length, back = 0; const was = new Set(saw(0)); o.there = walk(w, far, 200) || [w.x, w.y, XY(far)]; step(1); o.walked = saw(0).length; o.kept = [...was].every((t) => ucSaw(0, t)); o.at = near(w.x, w.y, 7).every((t) => ucSaw(0, t));
+      const full = new Set(saw(0)); damageBot(w, 9999, null); step(2); o.dead = w.dead; o.stays = saw(0).length === full.size; o.mine = saw(1).length;
+      // Something planned out there shows nothing until it stands; then it does.
+      const dark = floor(0, ...XY(far)).filter((t) => !ucSaw(0, t)), spot = dark[dark.length >> 1]; o.dark = dark.length; if (spot !== undefined) { const b = bld(0, 'outpost', spot, false); step(1); o.site = ucSaw(0, spot); b.built = true; step(1); o.stands = ucSaw(0, spot); }
+      return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check('through the way down a colony sees the ground round its foot, and only that; the other colony nothing', r.near && r.far && r.first > 60 && r.first < r.all / 3 && r.other === 0 && r.res && r.top, r);
+    check('it grows as a robot walks, and stays when the robot is gone; it is that colony\'s own', r.there === true && r.walked > r.first + 150 && r.kept && r.at && r.dead && r.stays && r.mine === 0, r);
+    check('a building sees once it stands, not while it is only planned', r.dark > 0 && r.site === false && r.stands === true, r);
+  }
+  if (part(15, 2)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 3, players: 4, teams: true, humans: [0, 1, 2, 3], murmur: 'off' }); quiet(); o.teams = S.teams.join(''); open(0); step(1); const e = way(0).p[1];
+      o.own = saw(0).length; o.ally = saw(1).length === o.own; o.foes = [saw(2).length, saw(3).length]; o.bits = S.uc.seen.map((l) => l.some((v) => v)).join();
+      const w = put(1, 'warbot', floor(0, ...XY(e)).pop()); step(1); o.more = saw(0).length > o.own && saw(0).length === saw(1).length; o.both = S.uc.seen.map((l) => l.some((v) => v)).join(); return o;`);
+    check('allies share what they see, both ways; the other side sees nothing of it', r.teams === '0011' && r.own > 40 && r.ally && r.foes.join() === '0,0' && r.bits === 'true,false,false,false' && r.more && r.both === 'true,true,false,false', r);
+  }
+  if (part(15, 3)) {
+    // A walk across, saved in the middle: the copy goes on alike. The same without the bits (a save from before there were any): filled from where things stand, alike on two devices.
+    const A = mk(), B = mk(), D = mk(); for (const x of [A, B, D]) vm.runInContext(HELP, x);
+    const s = vm.runInContext(`(() => { mkGame({ size: 3, humans: [0, 1] }); quiet(); open(0); open(1, 1); base(0, 2, { turret: 1 }); const e = way(0).p[1]; for (const k of [3, 5]) { const w = put(0, 'warbot', floor(0, ...XY(e))[k]); applyOrder(0, 'command', [[w.id], (([i, j]) => ({ i, j }))(XY(floor(0, ...XY(e)).slice(-40)[k]))]); } step(40); return serializeGame(); })()`, A);
+    const go = 'const l = []; for (let k = 0; k < 20; k++) { step(1); l.push([hashState(), bits()]); } return l;', at = run(A, 'return [hashState(), bits(), saw(0).length];');
+    B.SAVE = s; const l = run(B, 'const ok = deserializeGame(SAVE) !== false; return [ok, hashState(), bits()];'), a = run(A, go), b = run(B, go);
+    check('saved and loaded it is the same, and goes on the same', l[0] && l[1] === at[0] && l[2] === at[1] && a.join() === b.join() && a[0][1] !== a[19][1], [l, at, a.findIndex((v, k) => v.join() !== b[k].join())]);
+    const h = run(B, `deserializeGame(SAVE); const x = hashState(); S.uc.seen[0][0] = S.uc.seen[0][0] ^ 1; return [x, hashState()];`); check('it is in the fingerprint', h[0] !== h[1], h);
+    const old = JSON.parse(s); delete old.uc.seen; const O = JSON.stringify(old), first = `const ok = deserializeGame(SAVE) !== false; return [ok, hashState(), !!S.uc.seen, saw(0).length, saw(1).length, !!S.uc.seen];`;
+    B.SAVE = D.SAVE = O; const p = run(B, first), q = run(D, first), pg = run(B, go), qg = run(D, go), n = run(B, 'return [saw(0).length, S.uc.seen.length - S.players.length];');
+    check('a save from before loads, shows at once what is in sight now, and fills it alike on two devices', p[0] && !p[2] && p[3] > 100 && p[4] > 40 && p[3] < at[2] && !p[5] && p.join() === q.join() && pg.join() === qg.join() && n[0] >= p[3] && n[1] === 0, [p, q, at[2], n]);
+  }
+  if (part(15, 4)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 6, seed: 3, murmur: 'off' }); quiet(); open(0); base(0, 8, { turret: 6 }); step(1); const F = floor(0, 0, 0); for (let k = 0; k < 90; k++) put(k % 2, k % 3 ? 'warbot' : 'worker', F[Math.floor((k + 0.5) * F.length / 90)]); step(1); const L = ucLay(); o.of = [L.w, L.h, S.bots.filter((u) => !u.dead && ucRow(u.y)).length, S.bots.length, S.buildings.length];
+      // (the shortest of many goes: a hiccup of the computer's isn't its cost)
+      const time = (f) => { let m = 1e9; for (let r = 0; r < 60; r++) { const a = performance.now(); for (let k = 0; k < 20; k++) f(); m = Math.min(m, (performance.now() - a) / 20); } return +m.toFixed(4); };
+      o.ms = time(() => ucSight(S.uc.seen)); o.size = JSON.stringify(S.uc.seen).length; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check('it takes under 0.2 ms a step, on the largest cavern with 90 robots down there', r.of[0] === 80 && r.of[2] >= 90 && r.ms > 0 && r.ms < 0.2, r);
   }
 }
 

@@ -2086,7 +2086,7 @@ const MISSIONS = [
     brief: 'A low hum comes up through the floor of the cave you opened. Someone sank a shaft here once, and stopped short. Finish it, take the richest Crystal on the planet, and be ready for what your drilling wakes.',
     intro: [
       'Far under the caves lies one more, bigger than any of them. A <b>Survey</b> made down in a cave hears it, and the Tunneler\'s <b>Dig down</b> gets there: 12 minutes from a fresh start. This shaft is nearly through.',
-      'A tile of Crystal there holds eight times as much as on the surface. The way down can\'t be shut again; <b>road</b> over both its ends lets Haulers through.',
+      'A tile of Crystal there holds eight times as much as on the surface. The way down can\'t be shut again; <b>road</b> over both its ends lets Haulers through. The minimap fills in as your robots see the ground.',
       'The more drills work, the louder the hum. <b>Two</b> can work in peace. At its loudest it <b>stops dead</b>: 25 seconds later the Murmur come up at the mound, and the one root still lit is the way they take.',
       'They beat drills and guns down until they break. <b>Mend all</b>, on the card, and they go on by themselves. <b>Stop drills</b> lets the hum sink again.',
       'Turrets by the drills and warbots beside them hold the first waves. Later ones are bigger.',
