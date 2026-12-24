@@ -39,7 +39,14 @@ const js = (f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), script = ne
 
 /* What the screens ask, for the person at colony `me` (and of the others, where a panel of theirs asks). Each with who asks it. */
 const SCREEN = `
+// What the colonies have seen of the Underway (S.uc.seen, for the minimap) is the game's to write: while a screen asks, every write to it is counted (SEENW).
+globalThis.SEENW = 0;
 globalThis.askAll = (me, n) => {
+  const q = S.uc && S.uc.open ? S.uc : null, was = q && q.seen, trap = { set: () => { SEENW++; return true; }, deleteProperty: () => { SEENW++; return true; } }, held = was && new Proxy(was.map((l) => new Proxy(l, trap)), trap);
+  if (was) q.seen = held;
+  try { askEach(me, n); } finally { if (q && q.seen !== held) SEENW++; if (was) q.seen = was; else if (q) delete q.seen; }
+};
+globalThis.askEach = (me, n) => {
   const L = getE(S.players[me].lander), W = S.W, mine = S.buildings.filter((b) => !b.dead && b.owner === me), us = S.bots.filter((u) => !u.dead && u.owner === me);
   const some = (list, k) => list.filter((x, i) => (i + n) % k === 0);
   for (const u of us) if (BOTS[u.type].worker || u.type === 'worker') isIdleWorker(u);                          // the count of free Workers (updateHUD)
@@ -127,12 +134,11 @@ globalThis.bare = (i, j) => { const t = tIdx(i, j); return S.terrain[t] === T_GR
 `;
 /*
  * The minimap over the Underway as a page draws it, for the person at colony `me`: its ground cut to what they have seen, what stands and walks there, the armies' orders, FIND (each kind in turn, the
- * field under the mouse, its picker's counts), a click on it, the cavern's panel. MAPN: how often it was drawn, how many tiles were shown and how many weren't, the fields FIND lit, the orders on it, and
- * the times S.uc.seen was another one after it than before (bad).
+ * field under the mouse, its picker's counts), a click on it, the cavern's panel. MAPN: how often it was drawn, how many tiles were shown and how many weren't, the fields FIND lit, the orders on it.
  */
 const MAP_FILES = ['caves-ui', 'hubs-ui', 'deep-look', 'deep-ui', 'reshl', 'fronts', 'armies', 'warmap'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 const MAP_PAGE = `
-globalThis.MAPN = { maps: 0, seen: 0, dark: 0, finds: 0, orders: 0, sheets: 0, ink: 0, bad: 0 };
+globalThis.MAPN = { maps: 0, seen: 0, dark: 0, finds: 0, orders: 0, sheets: 0, ink: 0 };
 globalThis.PEN = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'createImageData' ? (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : ['fill', 'stroke', 'fillRect', 'drawImage'].includes(k) ? () => { MAPN.ink++; } : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => PEN }), getElementById: () => null, querySelector: () => null };
 globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} arc() {} ellipse() {} closePath() {} addPath() {} rect() {} };
@@ -142,14 +148,14 @@ var MM_WARBOT = ['#fff', '#fff', '#fff', '#fff'], LESS_MOTION = null;
 globalThis.renderBiomeAt = () => 'desert'; globalThis.ugArt = () => null; globalThis.HTML = {}; globalThis.esc = String; globalThis.agColor = () => '#fff'; globalThis.$ = (id) => ({ id }); globalThis.liveHtml = (el, h) => { HTML[el.id] = h; return false; }; globalThis.dpReset = () => {};
 globalThis.askMap = (me, n) => {
   if (!S.uc || !S.uc.open || ugKnows(me, ucCave()) < 2) return;
-  const was = JSON.stringify(S.uc.seen ?? null), had = 'seen' in S.uc, W = S.W; ME = me; UI.ucQ = null; R.time += 0.4; RHL.data = null;
+  const W = S.W; ME = me; UI.ucQ = null; R.time += 0.4; RHL.data = null;
   if (!DL.D || DL.D.of !== S.ug || !DL.D.c) { dlSet(ucLay(), S.uc.x0, S.uc.y0, ucCave()); for (const q of dlShape(DL.D)); }
   R.cam.x = S.uc.x0 + 20; R.cam.y = S.uc.y0 + 20; if (!dlAt()) throw new Error('the view is not over the cavern');
   RHL.on = ['', 'crystal', 'uranium'][n % 3]; wmTick(24); ucMinimap(PEN); MAPN.maps++; MAPN.orders += agList(me).filter((g) => WM.g.get(g.id) && WM.g.get(g.id).geo).length;
   for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (S.cave[t] === 1) MAPN[ucxSaw(t) ? 'seen' : 'dark']++;
   if (RHL.on) { const D = rhlData(); for (const F of D.fields) { MAPN.finds++; rhlMiniField(F.x, F.y); } rhlTotals(); } RHL.on = ''; ucxMiniAt((n % 7) / 7, (n % 5) / 5);
   ucxSheet(ucCave()); if (/Deposits seen/.test(HTML['sh-cave'])) MAPN.sheets++;
-  ME = 0; if (JSON.stringify(S.uc.seen ?? null) !== was || 'seen' in S.uc !== had) MAPN.bad++;
+  ME = 0;
 };
 `;
 const mapScript = MAP_FILES.length === 8 && fs.existsSync(path.join(JS, 'render.js')) ? new vm.Script(MAP_PAGE + (/^const MM_COLORS = \{[\s\S]*?^\};$/m.exec(js('render')) || [''])[0] + MAP_FILES.map(js).join('\n'), { filename: 'terrafall-page.js' }) : null;
@@ -277,6 +283,7 @@ for (const back of [false, true]) part(back ? 'back' : 'deep', () => {
   if (back) { check('  and the Underway, one device coming back every 6 s: alike to the end', !why, why); return; }
   check(`The Underway, dug to, held and fought for under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[3]} robots down there)`, !why && ['both', 'hush', 'wake', 'push', 'push along a path', 'ucRoad'].every((g) => end[1].split(', ').includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+  check('  and none writes to what the colonies have seen of it', run(A, 'return SEENW;') === 0 && run(B, 'return SEENW;') === 0, `${run(A, 'return SEENW;')} writes`);
 });
 // The same again with its minimap on the screen all the time. First as an older save gives it: nothing noted of what was seen, and a look before the first step must not note it.
 part('deepmap', () => {
@@ -284,13 +291,13 @@ part('deepmap', () => {
   const keep = [A, B]; A = mk(true); B = mk(true);
   try {
     const no = both(DEEP); if (no) { check('The Underway\'s minimap: set up', false, no); return; }
-    both('delete S.uc.seen; return 0;'); const first = run(A, 'for (let n = 0; n < 6; n++) { askAll(0, n); askAll(1, n); } return [!("seen" in S.uc), MAPN.maps, MAPN.seen];');
+    both('delete S.uc.seen; return 0;'); const first = run(A, 'for (let n = 0; n < 6; n++) { askAll(0, n); askAll(1, n); } return [SEENW === 0 && !("seen" in S.uc), MAPN.maps, MAPN.seen];');
     check('The Underway from a save that says nothing of what was seen: the minimap shows what is in sight, and the look notes nothing', first[0] && first[1] > 0 && first[2] > 0 && !alike(), first);
     const count = 'return S.uc.seen.slice(0, 2).map((l) => l.reduce((n, v) => { for (; v; v &= v - 1) n++; return n; }, 0));', at0 = (run(A, 'simStep(SIM_STEP); while (!S.uc.seen) simStep(SIM_STEP); return S.tick;'), run(B, 'simStep(SIM_STEP); while (!S.uc.seen) simStep(SIM_STEP); return S.tick;'), run(A, count));
     const why = playOn(+arg('secs', 150), DEEP_ORDERS), M = run(A, 'return MAPN;'), at1 = run(A, count), at2 = run(B, count);
     check(`its minimap, FIND and panel drawn ${M.maps} times (${M.finds} fields lit, ${M.orders} orders of armies on it): alike to the end, what each colony has seen (${at0.join(' and ')} blocks, then ${at1.join(' and ')}) too`, !why && at1.join() === at2.join() && at1.every((v, k) => v > at0[k]) && M.maps > 500 && M.finds > 100 && M.orders > 100 && M.sheets > 100 && M.dark > 0 && M.ink > 1000, why || { M, at0, at1, at2 });
-    check('  and none of these looks wrote to what has been seen', !M.bad && run(B, 'return MAPN.maps;') === 0, M);
-    const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length && run(B, 'return MAPN.maps;') > 0, 'they change S.' + w.join(', S.'));
+    const n0 = run(B, 'return MAPN.maps;'), w = changed(); check('  and the questions by themselves change nothing in the game', !w.length && n0 === 0 && run(B, 'return MAPN.maps;') > 0, 'they change S.' + w.join(', S.'));
+    check('  and no look at it writes to what has been seen', run(A, 'return SEENW;') === 0 && run(B, 'return SEENW;') === 0, `${run(A, 'return SEENW;')} writes`);
   } finally { [A, B] = keep; }
 });
 // Two people's armies with commanders between their bases: lines held and pushed to, fronts, attacks, raids, requests answered, armies disbanded and joined.
