@@ -4396,10 +4396,11 @@ function advCheckSave(o, bad) {
   if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
 }
 
-/** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
+/** The resources a building of `type` gathers: its own, plus for Ore Mines uranium in a Nuclear race and Titanium where it is in the game (those first). */
 function gatherTypes(type) {
   const g = gatherRes(type);
   if (!g) return [];
+  if (type === 'mine' && advOn()) return nukeOn() ? [R_URANIUM, R_TITANIUM, g] : [R_TITANIUM, g];
   return type === 'mine' && nukeOn() ? [R_URANIUM, g] : [g];
 }
 
@@ -5911,7 +5912,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.seedmast && S.buildings.some((e) => !e.dead && e.owner === owner && BDEFS[e.type].seedmast && dist2(e.x, e.y, i, j) < SEED.apart * SEED.apart)) return { ok: false, reason: `Too close to your other Seed Mast: keep them ${SEED.apart} tiles apart, so each has its own beds.` };
   if (def.pump) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
-  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
+  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: S.res[t] === R_TITANIUM ? TI_BUILD : 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (S.ug && ugNatAt(t)) return { ok: false, reason: 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
@@ -6247,6 +6248,7 @@ function canRoad(owner, i, j, extra) {
   if (S.town && townRuinAt(t)) return false; // (Passenger Town's buildings: no road or tunnel through one, strip it)
   if (S.dam && typeof damAt === 'function' && damAt(t)) return false; // (The Dam: no road or tunnel through a dam)
   if (S.ewK && S.ewK[t]) return false; // (stage 4: an earthwork stands here)
+  if (S.res[t] === R_TITANIUM) return false; // (too rare to pave over: TI_KEEP)
   if (S.owner[t] === owner) return true;
   // No-one's ground your bots can reach: roads can run anywhere out there (a rival's ground is theirs).
   if (S.owner[t] < 0 && !crossTile(t) && reachZone(owner, t)) return true;
@@ -6292,7 +6294,7 @@ function roadTileMul(t, owner) {
 }
 
 /** Does a road laid on tile t clear a resource off it? Not an oil seep: the oil is underground, and stays there under the road (or track). */
-function roadClears(t) { return !!S.res[t] && S.res[t] !== R_OIL; }
+function roadClears(t) { return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_TITANIUM; } // (nor Titanium: no road goes there, canRoad)
 
 /** Is this a naval map (Islands, Lakes): Ports and ships, and long bridges cost more? */
 /** Can Ports and ships be used here: a naval map, or a map with a Reservoir's lake on it (S.rsvLake; rivals keep to navalMap)? */
@@ -9205,6 +9207,7 @@ function railBlocked(owner, t, resOk, extra) {
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
+  if (S.res[t] === R_TITANIUM) return TI_KEEP;
   if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)
   if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();
   if (scorched(t)) return 'This ground is still scorched.';
@@ -9216,11 +9219,11 @@ function railBlocked(owner, t, resOk, extra) {
 
 /**
  * Can `owner`'s planned track go over the resource on tile t, Workers clearing it first (as Paths → Clear does), the
- * track going down once it's gone? Not a Bio Farm's crop nor a Seed Mast's bed (clearWhy). Players' drags only: the
+ * track going down once it's gone? Not a Bio Farm's crop, a Seed Mast's bed nor Titanium (clearWhy). Players' drags only: the
  * rival plans its track round resources.
  */
 function railClearable(owner, t) {
-  return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_CROP && !(S.sbed && S.sbed[t]);
+  return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_CROP && S.res[t] !== R_TITANIUM && !(S.sbed && S.sbed[t]);
 }
 
 /** Lay (on) or take up (off) the track on tile t. */
