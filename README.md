@@ -8738,7 +8738,7 @@ rollback and a resync, and the relay restarted: each game must go on, every colo
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
 
 ```bash
-node tools/screens-read-only-test.js        # two or three minutes; --only versus,goals, --js DIR: another version of the game
+node tools/screens-read-only-test.js        # a few minutes; --only versus,goals, --js DIR: another version of the game
 ```
 
 A screen only reads: two copies of one game, the same steps and orders in both, and in one of them everything the screens

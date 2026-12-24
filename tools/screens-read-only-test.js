@@ -12,7 +12,7 @@
 // of dangerous ground (S.dng) must stay alike to the end. And the questions by themselves, asked at last in B, must leave S as it was.
 //  1. A Versus game with the computer playing, and orders of many sorts in both.
 //  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
-//     a Contingency battle between two people.
+//     two people's armies under commanders; a Contingency battle between two people.
 //  3. The moments where the screen used to settle something: a goal of a co-op scenario met for less than a second; a
 //     garrison lost and taken back; a road marked as an Express lane; roads turned one-way beside a junction; an Airfield
 //     drawn before it has its runway; a colony that falls while its commander's request is up; an old save's Foundry; a
@@ -21,8 +21,8 @@
 //     (TICK_KEPT), that a panel says at every moment when an enemy gun covers its building, and that a new game that
 //     fails lets go of the switch.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
-//   (two or three minutes; --js DIR: the js/ in DIR, another version of the game)
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
+//   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
@@ -54,6 +54,7 @@ globalThis.askAll = (me, n) => {
   if (L) { rallySources(me, L.x + (n % 11) - 5, L.y + 4); const foe = S.buildings[n % S.buildings.length]; if (foe && !foe.dead && foes(me, foe.owner)) attackSources(me, foe); } // a flag or a target held over the map
   for (const T of S.tunnels || []) for (const t of [T.p[0], T.p[T.p.length - 1]]) { tunAt(t); tunAt(t, me); tunOpen(T); tunRail(T); boreResumable(me, t); } // tunnels, a portal's panel
   if (S.ug) askCaves(me, n);
+  if (L && (S.agroups || []).length) askArmies(me, n);
   if (S.contingency && typeof contUnitOf === 'function') for (const k of CONT_UNIT_KEYS) { botBanned(me, k); contUnitWhy(me, k); const u = contUnitLive(me, k); if (u) contUnitBand(u); contSpSee(me); } // a callsign's own unit: its button, its block on a Foundry's panel, its own panel
   if (S.scen) scenGoals();                                                                                      // the Goal card
   if (S.terr) {                                                                                                 // the territories' names, a mast's panel
@@ -71,6 +72,16 @@ globalThis.askCaves = (me, n) => {
   for (const u of S.bots) if (!u.dead && u.owner === me && BOTS[u.type].tunneler && L) { hubOfBot(u); boreWhy(me, u, [tIdx(L.x + 3, L.y + 3), t - S.ug.k * W, t]); }
   for (const type of ['mine', 'depot', 'station']) canPlace(me, type, C.x + (n % 5) - 2, C.y + S.ug.k + (n % 3) - 1);
   if (n % 3 === 0 && L) { const st = sts.length ? sts[n % sts.length] : null; hubEnd(me, from, true); hubPlan(me, st ? tIdx(st.x, st.y) : from + 3 * W + 3, t); if (st) hubPlan(me, tIdx(st.x, st.y), from + 3 * W + 3); }
+};
+// The armies' cards, their orders drawn on the map, and an order being given: a line or a front under the mouse, the way a push would take, worked out over many frames (js/armies.js, js/warmap.js wmPlan)
+globalThis.PUSH = [null, null];
+globalThis.askArmies = (me, n) => {
+  const L = getE(S.players[me].lander), F = getE(S.players[1 - me].lander), gs = agList(me), cx = clamp((L.x + F.x) / 2 + (n % 9) - 4, 6, S.W - 7) | 0, cy = clamp((L.y + F.y) / 2 + (n % 7) - 3, 6, S.H - 7) | 0, g = gs.length ? gs[n % gs.length] : null;
+  for (const q of gs) { cmdMiddle(agMembers(q)); agHomeXY(q); if (cmdOn(q)) { cmdMates(q, true); cmdGunMore(q.ord); } }
+  if (n % 2) cmdFit(me, [[cx - 5, cy], [cx + 5, cy + (n % 5) - 2]], 8, n % 4 > 1 ? 'adv' : 'line', g ? g.id : 0); else cmdFrontAt(me, n % 4 ? cx : L.x + (n % 9) - 4, n % 4 ? cy : L.y + (n % 7) - 3, 8, g ? g.id : 0);
+  cmdWays();
+  if (g && !PUSH[me]) { const us = agMembers(g).filter((u) => !u.grpNew && !BOTS[u.type].gunship); if (us.length) PUSH[me] = cmdPushSteps({ id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[F.x, F.y]], tb: n % 2 ? F.id : 0, st: n % 3, ph: '' } }, us, g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree)); }
+  if (PUSH[me] && PUSH[me].next().done) PUSH[me] = null;
 };
 // S as text, but for what only screens read (messages, effects, tiles to redraw)
 globalThis.stateText = () => JSON.stringify(S, (k, v) => (k === 'msgs' || k === 'fx' || k === 'dirtyTiles' ? undefined : ArrayBuffer.isView(v) ? Array.from(v).join() : v instanceof Map || v instanceof Set ? undefined : v));
@@ -144,7 +155,8 @@ const CAVE_ORDERS = (s, asks) => `{
     if (${s} % 30 === 2) { const G = { fuel: 300, cement: 500, alloy: 300, chip: 60 }; for (const g in G) L.stock[g] = Math.max(L.stock[g] || 0, G[g]); }
     const known = S.ug.c.filter((c) => ugKnows(p, c) > 0), C = pick(known), mid = (C.y + S.ug.k) * W + C.x, sts = S.buildings.filter((b) => hubStationOf(p, b)), st = sts.length && rnd() < 0.5 ? pick(sts) : null, T = S.bots.find((u) => !u.dead && u.owner === p && u.type === 'tunneler'), car = S.bots.find((u) => !u.dead && u.owner === p && BOTS[u.type].troop);
     const spot = ugTiles(C)[(rnd() * ugTiles(C).length) | 0], mine = (S.hubs || []).filter((h) => h.o === p), e = pick(S.tunnels && S.tunnels.length ? S.tunnels : [{ p: [0] }]).p[0];
-    const o = pick([['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['hubLink', [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid]], ['place', [pick(['mine', 'depot', 'station', 'turret']), spot % W, (spot / W) | 0]], ['survey', [T ? T.id : 0]], ['bore', [T ? T.id : 0, [e]]], ['tcArmy', [car ? car.id : 0]], ['tcOut', [car ? car.id : 0]], ...(rnd() < 0.15 && mine.length ? [['hubOff', [mine[0].id]]] : [])]);
+    const link = [st ? tIdx(st.x, st.y) : tIdx(L.x + 3, L.y + 3), mid], busy = ${s} > 6 && rnd() < 0.9; // (its Tunneler is mostly left to what it digs)
+    const o = pick([['hubLink', mine.length > 2 ? [0, 0] : link], ['hubLink', mine.length > 1 ? [0, 0] : link], ['place', [pick(['mine', 'depot', 'station', 'turret']), spot % W, (spot / W) | 0]], ['survey', [T && !busy ? T.id : 0]], ['bore', [T && !busy ? T.id : 0, [e]]], ['tcArmy', [car ? car.id : 0]], ['tcOut', [car ? car.id : 0]], ...(rnd() < 0.15 && mine.length ? [['hubOff', [mine[0].id]]] : [])]);
     applyOrder(p, o[0], o[1]);
     ${asks ? 'askAll(p, k * 3);' : ''}
   } }
@@ -155,6 +167,25 @@ part('caves', () => {
       for (const c of S.ug.c.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 4)) c.kn[p] = Math.max(c.kn[p], 2); }`);
   const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS), end = run(A, 'return [Math.round(S.time), S.ug.c.length, S.ug.c.filter((c) => c.op).length, (S.tunnels || []).filter((T) => !T.nat && T.op).length, S.buildings.filter((b) => !b.dead && b.type === "station").length, S.players.reduce((n, P) => n + (P.stats.hubs || 0), 0)];');
   check(`Caves under the map, links by rail ordered by both: alike to the end (${end[0]} s; ${end[2]} of ${end[1]} caves open, ${end[3]} tunnels, ${end[4]} Rail Stations, ${end[5]} links built)`, !why && end[3] > 0, why || end);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+// Two people's armies with commanders between their bases: lines held and pushed to, fronts, attacks, raids, requests answered, armies disbanded and joined.
+const ARMY_ORDERS = (s, asks) => `{
+  let q = ${s * 4649 + 11}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0], C = [0, 1].map((p) => getE(S.players[p].lander));
+  for (let k = 0; k < 4; k++) {
+    const p = k % 2, L = C[p], F = C[1 - p]; if (!L || !F || S.winner >= 0) continue;
+    if (${s} % 30 === 2) for (let n = 0; n < 5; n++) addBot(p, n ? 'warbot' : 'railgunner', L.x + 2, L.y + 2);
+    const gs = agList(p), g = gs.length ? pick(gs) : null, f = 0.35 + rnd() * 0.3, x = clamp(L.x + (F.x - L.x) * f + rnd() * 12 - 6, 3, S.W - 4) | 0, y = clamp(L.y + (F.y - L.y) * f + rnd() * 8 - 4, 3, S.H - 4) | 0, line = [[clamp(x - 6, 2, S.W - 3), y], [clamp(x + 6, 2, S.W - 3), clamp(y + ((rnd() * 6) | 0) - 3, 2, S.H - 3)]], to = pick(S.buildings.filter((b) => !b.dead && b.owner === 1 - p));
+    const ids = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp && rnd() < 0.7).map((u) => u.id), gid = g && (gs.length > 2 || rnd() < 0.5) ? g.id : 0, set = (goal, pts, tb) => ['cmdSet', [gid, gid ? [] : ids, goal, pts, tb || 0, (rnd() * 3) | 0]];
+    const o = pick([set('line', line), set('line', line), set('adv', line), set('adv', line), set('front', [[x, y]]), set('front', [[x, y]]), set('push', [[to.x, to.y]], to.id), set('harass', [[to.x, to.y]], to.id), ['cmdStyle', [g ? g.id : 0, (rnd() * 3) | 0]], ['cmdSend', [g ? g.id : 0, g && g.ord.rq ? g.ord.rq.id : 0]], ['agOrder', [g ? g.id : 0, 'defend', [[x, y]], 6]], ...(rnd() < 0.2 ? [['agDisband', [g ? g.id : 0]]] : [])]);
+    const r = applyOrder(p, o[0], o[1]); if (o[0] === 'cmdSet' && typeof r === 'number') (globalThis.TOOK = globalThis.TOOK || {})[o[1][2]] = 1;
+    ${asks ? 'askAll(p, k * 5 + ' + s + ');' : ''}
+  } }`;
+part('armies', () => {
+  both(`newGame({ shape: 0, size: 1, seed: 311, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'off' });
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander), F = getE(S.players[1 - p].lander); Object.assign(L.stock, { ammo: 200, alloy: 200, fuel: 100 }); for (let k = 0; k < 26; k++) addBot(p, k % 6 === 5 ? 'railgunner' : k % 6 === 4 ? 'bulwark' : 'warbot', L.x + Math.sign(F.x - L.x) * 3, L.y + Math.sign(F.y - L.y) * 3); }`);
+  const why = playOn(+arg('secs', 150), ARMY_ORDERS), end = run(A, 'return [Math.round(S.time), Object.keys(globalThis.TOOK || {}).sort().join(), S.agroups.length, S.bots.filter((u) => !u.dead && isArmy(u)).length, S.agroups.filter((g) => cmdOn(g) && g.ord.ln).length];');
+  check(`Two people's armies under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[4]} on a line, ${end[3]} robots)`, !why && ['adv', 'front', 'harass', 'line', 'push'].every((g) => end[1].includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
 part('battle', () => {
