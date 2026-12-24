@@ -1038,6 +1038,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
   it takes the nearest enemy building within 6 tiles or holds where it is. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
+  Enemy warbots under it send no craft home and cancel none of its orders (`gunShy`: only what walks or drives gives way).
   Parked with no order, it is **on guard**: an enemy craft or armed robot within `SPACE.guard` (8) tiles of its pad and it goes up after it.
   It can join an **Army Group** (`agUnit`, `agGuns`: see The Void Fleet below), and one built on a Flagship's deck flies as its wing.
 - **Point-Defence Turret** (`BDEFS.pdturret`: `pd`, 7 tiles, Ammo; `updatePD`; in `DEFENCE_TYPES`, aimable like the other guns: `canFocus`):
@@ -2336,7 +2337,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   preview are drawn as the road or track they will be, bends and junctions and all, see-through with lit edges (cyan and
   amber for a sketch, amber or orange for a plan, red for a rival's), not as squares. `R.sketch` names the tiles to count
   as laid while they are drawn; nothing in `S` changes. **Robots on bends** (`roadGlide`): a robot is drawn round the
-  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre.
+  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre. Joining
+  a road's lane, leaving it, stopping, or stepping up to a job, it slides over in `SLIDE_SECS` (0.35) s (`slideOver`).
   **Paving order** (`paveMap`, `nextPaveTile`): a planned road grows out from the network its workers belong to (home's,
   the roads joined to a Command Base on their ground; or, for workers posted on a foothold, the roads joined to its
   stores and garrisons), one joined tile after another, so each stretch is usable as soon as it's down. A tile joins
@@ -3545,7 +3547,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   patrol and home. Its task (`nmove`, `nhold`, `nattack`, `escort`, `patrol`, `nhome` with the order to `re`sume) is
   run by `updateDestroyer` / `navalOrder`, routing by `seaRoute` to a water tile picked by `navalSpot` (within gun range of
   a target, at its charge's side) no oftener than `DESTROYER.repath`. Its main gun (`destroyerGun`, `DESTROYER.gun`:
-  7 tiles, a shell every 2.4 s, 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
+  7 tiles, a shell every 2.4 s (heard as `shot`; a Coastal Battery's as `mortar`), 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
   `shellBuilding`) turns (`u.aim`) and picks targets with `navalPick` (warships, ships, armed robots, robots, then
   buildings, Coastal Batteries first); a magazine of `mag` 30 shells, refilled at a Port (`perAmmo` 5 an Ammo; a Port keeps
   `portAmmo` 4 Ammo and `PORT_FUEL` Fuel once its owner has Destroyers, held for them as an Airfield's for its planes:
@@ -8779,7 +8781,7 @@ them.
 - **The same game everywhere**: no `Math.random` or clocks in the game; exact maths for angles and distances
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone: `tools/lint.js` turns down
   `Math.sin`, `cos`, `tan`, `atan2`, `hypot`, `pow`, `exp` and `log` in the simulation files, a drawing-only line
-  marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
+  marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open; it also names any `sfx('…')` with no sound in js/audio.js); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
 - **A screen only reads**: each device draws when it can and asks the game's own functions as it does (is this Worker

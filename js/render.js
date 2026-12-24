@@ -17,6 +17,7 @@ const R = {
   roadPc: new Map(), // (the road piece painted on each road tile of the map: roadsRepaint)
   bend: new WeakMap(), // (robots in the turns of a road: how far off their place they're drawn, along its curve: roadGlide)
   shoulder: new WeakMap(), // (bots on an Express lane's service path: where they're drawn off the lane's middle, eased: drawUnits)
+  slide: new WeakMap(), // (robots on their way over to another place off their spot: slideOver)
   canvas: null, ctx: null, dpr: 1, w: 0, h: 0,
   cam: { x: 20, y: 48, z: 34 },
   map: null, mapCtx: null,
@@ -9736,6 +9737,26 @@ function roadGlide(u, dt) {
   return { dx: r.x, dy: r.y, h };
 }
 
+/** Game seconds a robot takes to move over (slideOver). */
+const SLIDE_SECS = 0.35;
+/**
+ * Where robot u is drawn off its place in the game, { x, y }: (x, y), but when that changes at a stroke (it joins a road's
+ * lane or an Express lane's service path, leaves it or stops on it, starts a job or ends one: `key` says which it's at) it
+ * slides over from where it was drawn last. Drawing only. R.slide keeps, for each robot: its key, where it's drawn (x, y),
+ * how far off it was at the change (cx, cy), how much of the way over it is (t, 1: there) and when it was last drawn (at):
+ * one not lately in view starts there.
+ */
+function slideOver(u, key, x, y, dt) {
+  let r = R.slide.get(u);
+  if (!r) R.slide.set(u, r = { key, x, y, cx: 0, cy: 0, t: 1, at: R.time });
+  if (R.time - r.at > 0.3) { r.key = key; r.t = 1; }
+  if (r.key !== key) { r.key = key; r.cx = r.x - x; r.cy = r.y - y; r.t = 0; }
+  if (r.at !== R.time) r.t = Math.min(1, r.t + dt / SLIDE_SECS); // (once a frame)
+  const k = 1 - r.t * r.t * (3 - 2 * r.t);
+  r.at = R.time; r.x = x + r.cx * k; r.y = y + r.cy * k;
+  return r;
+}
+
 /**
  * A Road Train: the Freight Truck's tractor unit with two trailers behind it, each trailer following
  * the road the cab took (a trail of the cab's recent positions, kept by the renderer). The load is
@@ -10980,8 +11001,10 @@ function render(dtReal) {
       }
       if (bend) { jx += bend.dx; jy += bend.dy; }
       // Along an Express lane's service path (onShoulder): on the walkway at its outer edge, eased over as it steps on.
+      let side = 0; // (8: on it)
       if (!onRail && !BOTS[e.type].wild) {
         const ht = tIdx(Math.floor(e.x), Math.floor(e.y)), sh = rt && e.path && onShoulder(BOTS[e.type], ht) ? ROAD_SIDES[laneShoulder(ht)] : null;
+        if (sh) side = 8;
         const want = sh ? [sh[0] * SHOULDER_OFFSET, sh[1] * SHOULDER_OFFSET] : [0, 0], k = Math.min(1, (R.dt || 0) * 6 * ((typeof UI !== 'undefined' && UI.speed) || 1));
         let o = R.shoulder.get(e);
         if (!o) { if (!sh) o = null; else { o = [want[0], want[1]]; R.shoulder.set(e, o); } }
@@ -10994,6 +11017,10 @@ function render(dtReal) {
         jx += pose.dx; jy += pose.dy;
         if (S.ocean && typeof suitWork === 'function') suitWork(e); // (at work under water: js/ocean-robots-ui.js)
         drawWorkUnder(ctx, e, pose, ox, oy, z);
+      }
+      if (!onRail && !B0.wild && !B0.sea && !B0.air) { // (into a lane, out of it, over to its work: never at a jump)
+        const o = slideOver(e, (rt && e.path ? (rt === 1 ? 2 : 1) : 0) + (pose ? 4 : 0) + side, jx, jy, (R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1));
+        jx = o.x; jy = o.y;
       }
       if (e.owner === ME && !R.clean && S.groups && z >= 18) { const g = groupOf(e.id); if (g) drawGroupTag(ctx, ox + (e.x + jx) * z + z * 0.28, oy + (e.y + jy) * z - z * 0.34, z, g); }
       // (its Army Group's badge, on the other side: its number in the group's colour)
