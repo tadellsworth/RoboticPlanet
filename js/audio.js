@@ -1704,6 +1704,7 @@ const WORK_SOUNDS = {
   smelter: ['clank', 'furnace', 'press', 'clank', 'machine'], foundry: ['clank', 'ratchet', 'machine', 'press', 'clank', 'furnace', 'ratchet'],
   kiln: ['furnace', 'clank'], tarworks: ['furnace'], munitions: ['clank', 'beeps', 'machine'],
   fab: ['beeps', 'machine'], lab: ['beeps'], armory: ['clank', 'machine', 'ratchet'], mine: ['drill'], quarry: ['drill', 'chop'], harvester: ['chop'], pump: ['pumpthump'],
+  platemill: ['press', 'clank', 'machine'], machineshop: ['machine', 'ratchet', 'press'],
   refinery: ['pumpthump', 'furnace'], tap: ['pumpthump'], roadworks: ['clank'], generator: ['pumpthump'], repair: ['clank'],
 };
 

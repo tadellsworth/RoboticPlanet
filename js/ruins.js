@@ -26,7 +26,7 @@ const RUINFX = {
   own: { lander: 'ruin-lander', keep: 'ruin-keep', foundry: 'ruin-foundry', pump: 'oilwell-ruin', refinery: 'refinery-ruin', fueltank: 'fueltank-ruin' },
   fam: {
     'ruin-tower': ['turret', 'disruptor', 'flak', 'pdturret', 'mast', 'seedmast'],
-    'ruin-fort': ['outpost', 'bunker', 'barracks', 'dropost', 'silo', 'nukesilo', 'mortar', 'minigun', 'armory', 'munitions', 'works', 'repair'],
+    'ruin-fort': ['outpost', 'bunker', 'barracks', 'dropost', 'silo', 'nukesilo', 'mortar', 'minigun', 'armory', 'munitions', 'works', 'platemill', 'machineshop', 'repair'],
     'ruin-depot': ['depot', 'port', 'airfield', 'station', 'magterm', 'mdriver', 'catcher', 'terminal', 'launchpad', 'lab', 'portal'],
     'ruin-plant': ['fab', 'kiln', 'tarworks', 'roadworks', 'composter', 'nursery', 'wpump', 'farm', 'generator', 'charger', 'grower'],
   },

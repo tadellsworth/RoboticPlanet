@@ -15,13 +15,13 @@ const PAINT_LABEL = {
   raise: ['Raise', 'The ground a level up'], lower: ['Lower', 'The ground a level down'],
   ramp: ['Add Ramp', 'A Ramp where the ground beside it is a level up or down'], unramp: ['Delete Ramp', 'The Ramp goes: a cliff edge again'],
   ore: ['Ore', 'An Ore vein'], crystal: ['Crystal', 'A Crystal cluster'], boulder: ['Stone', 'A Boulder (Stone)'], stalk: ['Fiber', 'A Stalk grove (Fiber)'],
-  oil: ['Oil', 'An oil seep (an Oil Pump goes on it)'], uranium: ['Uranium', 'A Uranium deposit'], unres: ['Remove deposit', 'Takes away the deposit'],
+  oil: ['Oil', 'An oil seep (an Oil Pump goes on it)'], uranium: ['Uranium', 'A Uranium deposit'], titanium: ['Titanium', 'A Titanium deposit'], unres: ['Remove deposit', 'Takes away the deposit'],
 };
 const PAINT_COL = { rock: '#c9b8a6', clear: '#8fe08a', raise: '#ffc457', lower: '#5fb8ff', ramp: '#ffe08a', unramp: '#ff8a6a', unres: '#ff8a6a' };
 
-/** The tools this map offers: Uranium only in a Nuclear race game (or where the map has some). */
+/** The tools this map offers: Uranium only in a Nuclear race game (or where the map has some), Titanium only with it switched on. */
 function paintTools() {
-  return PAINT.tools.filter((k) => k !== 'uranium' || (S.settings && S.settings.nuke) || S.res.includes(R_URANIUM));
+  return PAINT.tools.filter((k) => (k !== 'titanium' || advOn()) && (k !== 'uranium' || (S.settings && S.settings.nuke) || S.res.includes(R_URANIUM)));
 }
 
 function openPaint() {

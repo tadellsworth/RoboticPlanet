@@ -10,6 +10,7 @@
  */
 const NEWS = [
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
+    ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.'],
     ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.'],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.'],
@@ -17,6 +18,7 @@ const NEWS = [
     ['Robots glide onto roads', 'They ease into a road\'s lane and out of it instead of hopping sideways.'],
     ['Naval guns you can hear', 'Destroyers and Coastal Batteries were silent when they fired. Now each has a sound of its own.'],
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
+    ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
     ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
     ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],

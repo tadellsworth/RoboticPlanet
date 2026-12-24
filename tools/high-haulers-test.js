@@ -4,16 +4,17 @@
 //  2. Three far Smelters on High make more, and the factories beside the Command Base keep three quarters of what they made
 //     (half the Haulers go at most: without that limit they made half).
 //  3. A Reactor's box holds 3 Uranium, full after one Hauler: that far, on High, its Uranium still comes by the truckload.
+//  4. Titanium on: a Plate Mill's box of 4 Titanium and a Machine Shop's take two Haulers, so that far, on High, they make more.
 // Run: node tools/high-haulers-test.js
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
+const source = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'missions', 'orders'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 
 // A flat strip of the colony's own land with one straight road, everything in store at the Command Base.
-const play = (plants, minutes = 8) => {
+const play = (plants, minutes = 8, titanium = false) => {
   const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
   vm.createContext(c);
   vm.runInContext(source, c);
@@ -36,6 +37,7 @@ const play = (plants, minutes = 8) => {
     for (let j = L0.y - 42; j <= L0.y + 1; j++) setRoad(L0.x + 1, j, true, 0);
     S.roadVer = (S.roadVer || 0) + 1; computeZones();
     L0.stock = { ore: 300, fiber: 300, alloy: 300, chip: 100, cement: 200, stone: 200, fuel: 100, uranium: 60, crystal: 100 };
+    if (${titanium}) { S.settings.advanced = true; S.players[0].mpOff = 1; L0.stock.titanium = 300; } // (every building keeps its Worker)
     const chargers = [1, -20, -38].map((j) => addBuilding(0, 'charger', L0.x + 2, L0.y + j, true));
     const bot = (type, x, y) => { const u = addBot(0, type, x, y); u.x = x + 0.5; u.y = y + 0.5; u.bat = 100; return u; };
     bot('worker', L0.x, L0.y - 1);
@@ -73,6 +75,8 @@ check('three far Smelters on High make more Alloy', total(h3, 0, 3) > 1.05 * tot
 check('the factories by the Command Base keep three quarters of their output', total(h3, 3) >= 0.75 * total(n3, 3), { n3, h3 });
 const reactor = play([['reactor', -40, 'high'], ['smelter', -36, ''], ['smelter', -34, '']]);
 check('a far Reactor on High still gets its Uranium by the truckload', reactor.big >= 2 && reactor.made[0] > 0, reactor);
-console.log(JSON.stringify({ normal, high, n3, h3, reactor }));
+const ti = (type, prio) => play([[type, -40, prio], ...far], 10, true).made[0], plate = ['', 'high'].map((h) => ti('platemill', h)), parts = ['', 'high'].map((h) => ti('machineshop', h));
+check('a far Plate Mill and a far Machine Shop on High make more', plate[0] > 0 && plate[1] > plate[0] && parts[0] > 0 && parts[1] > parts[0], { plate, parts });
+console.log(JSON.stringify({ normal, high, n3, h3, reactor, plate, parts }));
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
