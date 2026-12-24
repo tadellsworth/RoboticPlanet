@@ -12,7 +12,7 @@
 // of dangerous ground (S.dng) must stay alike to the end. And the questions by themselves, asked at last in B, must leave S as it was.
 //  1. A Versus game with the computer playing, and orders of many sorts in both.
 //  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
-//     two people's armies under commanders; a Contingency battle between two people.
+//     two people's armies under commanders; the ocean floor's domes; a Contingency battle between two people.
 //  3. The moments where the screen used to settle something: a goal of a co-op scenario met for less than a second; a
 //     garrison lost and taken back; a road marked as an Express lane; roads turned one-way beside a junction; an Airfield
 //     drawn before it has its runway; a colony that falls while its commander's request is up; an old save's Foundry; a
@@ -21,13 +21,13 @@
 //     (TICK_KEPT), that a panel says at every moment when an enemy gun covers its building, and that a new game that
 //     fails lets go of the switch.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,ocean,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
 //   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean);
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 const script = new vm.Script(FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 
 /* What the screens ask, for the person at colony `me` (and of the others, where a panel of theirs asks). Each with who asks it. */
@@ -55,6 +55,7 @@ globalThis.askAll = (me, n) => {
   for (const T of S.tunnels || []) for (const t of [T.p[0], T.p[T.p.length - 1]]) { tunAt(t); tunAt(t, me); tunOpen(T); tunRail(T); boreResumable(me, t); } // tunnels, a portal's panel
   if (S.ug) askCaves(me, n);
   if (L && (S.agroups || []).length) askArmies(me, n);
+  if (S.ocean) { for (const b of some(S.buildings, 3)) if (!b.dead) { seaHold(b); seaOver(b); seaPend(b); if (b.gl) { seaMendCost(b); seaFlooded(b); seaFoeIn(b); } } if (L) for (const [k, type] of ['pdome', 'smelter'].entries()) canPlace(me, type, L.x + ((n * 3 + k) % 21) - 10, L.y + ((n * 5 + k) % 21) - 10); } // a dome's glass drawn, its panel, a flooded factory's (js/ocean-ui.js)
   if (S.contingency && typeof contUnitOf === 'function') for (const k of CONT_UNIT_KEYS) { botBanned(me, k); contUnitWhy(me, k); const u = contUnitLive(me, k); if (u) contUnitBand(u); contSpSee(me); } // a callsign's own unit: its button, its block on a Foundry's panel, its own panel
   if (S.scen) scenGoals();                                                                                      // the Goal card
   if (S.terr) {                                                                                                 // the territories' names, a mast's panel
@@ -186,6 +187,28 @@ part('armies', () => {
     for (const p of [0, 1]) { const L = getE(S.players[p].lander), F = getE(S.players[1 - p].lander); Object.assign(L.stock, { ammo: 200, alloy: 200, fuel: 100 }); for (let k = 0; k < 26; k++) addBot(p, k % 6 === 5 ? 'railgunner' : k % 6 === 4 ? 'bulwark' : 'warbot', L.x + Math.sign(F.x - L.x) * 3, L.y + Math.sign(F.y - L.y) * 3); }`);
   const why = playOn(+arg('secs', 150), ARMY_ORDERS), end = run(A, 'return [Math.round(S.time), Object.keys(globalThis.TOOK || {}).sort().join(), S.agroups.length, S.bots.filter((u) => !u.dead && isArmy(u)).length, S.agroups.filter((g) => cmdOn(g) && g.ord.ln).length];');
   check(`Two people's armies under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[4]} on a line, ${end[3]} robots)`, !why && ['adv', 'front', 'harass', 'line', 'push'].every((g) => end[1].includes(g)), why || end);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+// The ocean floor (a map still hidden): domes and a factory under each, armies who break the glass; mended, raised again, the flooded factories mended, one taken down.
+const SEA_ORDERS = (s, asks) => `{
+  let q = ${s * 3571 + 23}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0];
+  for (let k = 0; k < 4; k++) {
+    const p = k % 2, L = getE(S.players[p].lander); if (!L || S.winner >= 0) continue;
+    if (${s} % 15 === 2) { Object.assign(L.stock, { stone: 120, cement: 120, alloy: 60 }); for (let n = 0; n < 4; n++) addBot(p, 'warbot', L.x + 1, L.y + 2); }
+    const G = S.buildings.filter((b) => !b.dead && b.gl), mine = G.filter((b) => b.owner === p), foe = G.filter((b) => b.owner !== p), d = mine.length ? pick(mine) : L, e = foe.length ? pick(foe) : L, sunk = S.buildings.filter((b) => !b.dead && b.sunk && b.owner === p), army = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && rnd() < 0.6).map((u) => u.id), i = d.x + ((rnd() * 9) | 0) - 4, j = d.y + ((rnd() * 9) | 0) - 4;
+    const o = pick([['command', [army, { i: e.x, j: e.y }]], ['command', [army, { i: e.x, j: e.y }]], ['command', [army, { i, j }]], ['seaGlass', [d.id, false]], ['seaGlass', [d.id, true]], ['seaMendAll', [d.id]], ['repair', [sunk.length ? sunk[0].id : d.id]], ['place', [pick(['smelter', 'kiln', 'depot']), i, j]], ['place', ['pdome', L.x + ((rnd() * 25) | 0) - 12, L.y + ((rnd() * 25) | 0) - 12]], ...(rnd() < 0.1 && d !== L ? [['demolish', [d.id]]] : [])]);
+    applyOrder(p, o[0], o[1]);
+    ${asks ? 'askAll(p, k + ' + s + ');' : ''}
+    globalThis.SEEN = globalThis.SEEN || {}; if (S.buildings.some((b) => !b.dead && b.sunk)) SEEN.flood = 1; if (G.some((b) => !b.gl.up)) SEEN.broken = 1; if (SEEN.broken && G.length && G.every((b) => b.gl.up)) SEEN.whole = 1;
+  } }`;
+part('ocean', () => {
+  const has = both(`const k = SHAPE_PRESETS.findIndex((s) => s.ocean); if (k < 0) return 'no such map'; newGame({ shape: k, seed: 11, size: 1, rich: 2, mode: 'versus', players: 2, victory: 'capture', difficulty: 'normal', upgrades: 'full', humans: [0, 1] });
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander), F = getE(S.players[1 - p].lander); L.stock.stone = 200; const put = (type, ok) => { let b = -1, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const d = dist2(t % S.W, (t / S.W) | 0, L.x, L.y); if (d < bd && ok(t) && canPlace(p, type, t % S.W, (t / S.W) | 0, true).ok) { bd = d; b = t; } } return b < 0 ? null : addBuilding(p, type, b % S.W, (b / S.W) | 0, true); };
+      const D = put('pdome', () => true); if (!D) return 'no dome'; if (!D.gl) seaUp(D); if (!put('smelter', (t) => seaDome(t) === D) || !put('kiln', (t) => seaDome(t) === L)) return 'no factory';
+      const t = nearestTile(tIdx(D.x, D.y), (u) => walkable(u) && !S.bAt[u] && !seaDome(u)); for (let k = 0; k < 14; k++) addBot(1 - p, 'warbot', (t % S.W) + 0.2 + (k % 4) * 0.2, ((t / S.W) | 0) + 0.2 + ((k / 4) | 0) * 0.2); } return '';`);
+  if (has) { check('The ocean floor: set up', false, has); return; }
+  const why = playOn(+arg('secs', 150), SEA_ORDERS), end = run(A, 'return [Math.round(S.time), S.buildings.filter((b) => !b.dead && b.gl).length, Object.keys(globalThis.SEEN || {}).join()];');
+  check(`The ocean floor, domes broken, flooded and mended: alike to the end (${end[0]} s, ${end[1]} domes; seen: ${end[2]})`, !why && end[2].includes('flood') && end[2].includes('broken'), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
 part('battle', () => {
