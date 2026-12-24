@@ -890,7 +890,31 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   against 5.)
 - **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
-  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
+
+## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
+
+With twice the enemy's army and no way to it on foot, a Warlord sent bigger loads at a beach near the Command Base, founded a
+new Port when it had none (12 Cement and 4 Alloy kept for the founding Ferry), and landed again until the base fell. Each
+version against the shipped rival, on the first of the same 36 sea maps:
+
+| version | games | shipped | new |
+|---|---|---|---|
+| the first | 20 | 8 won, 5 lost, 7 drawn: 11.5 | 11, 5, 4: 13 |
+| a bug check's 22 finds fixed | 6 | 1, 0, 5: 3.5 | 1, 0, 5: 3.5 |
+| Destroyers go before the Ferries, the beach out of a Coastal Battery's reach | 5 | 1, 0, 4: 3 | 2, 0, 3: 3.5 |
+| the founding Ferry's parts stay in the Port, and the Bot Foundry's rest for them ends | 8 | 1, 0, 7: 4.5 | 2, 2, 4: 4 |
+| more bugs fixed, ships kept wide of Coastal Batteries | 8 | 1, 0, 7: 4.5 | 2, 3, 3: 3.5 |
+
+(In the first three the bench's turtler had the change too.) 47 games in all: 27 against 27.5, level. It wins a few of the draws and loses others: what goes over the water is missing at home.
+- *The whole army in one wave of Ferries*: 8 saved positions it was far ahead in, played to the end: 8 draws.
+- **Why the landings fail** (two games logged, so examples and not a count). The first load takes a fort and waits minutes for the next. One
+  Destroyer sank three Ferries. The band gathered 14 tiles from the base in reach of its Mortar Pits (`aiBeach` takes "the
+  beach least under the guns" when there is none without), and the next load landed on the same spot. The one that did reach
+  the Command Base came with 20 at minute 45 and was down to 11 in seconds.
+- **For the next try:** something that hurts the base from the sea first (Destroyers in numbers, Missiles), then one landing.
+- *Standing still under Mortar Pit fire* looked like a big part of what it loses. On land it isn't: of 238 robots lost in 6
+  games, 16 had stood still and one of those died to a shell.
 
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
