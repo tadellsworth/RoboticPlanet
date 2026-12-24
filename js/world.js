@@ -8271,7 +8271,8 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const k of ['keepTk', 'keepTn']) if (b[k] != null && !(Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= HAUL_BASE.vans && haulHome(b))) bad(); // (Freight Trucks, Tankers based here)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
-    if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)
+    if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority: a fort under attack, aiLogistics, or a Smelter short of what lies ready)
+    if (b.forGrove != null && b.forGrove !== true) bad(); // (a rival's Bio Farm resting while a Grove Planter has its Agribot)
     if (b.cap != null && !(obj(b.cap) && Object.keys(b.cap).every((g) => ownKey(GOOD, g) && CAP_STEPS.includes(b.cap[g])))) bad();
     const ints = (a) => Array.isArray(a) && a.length === LINE.mins && a.every((v) => Number.isInteger(v) && v >= 0);
     if (b.ln != null && !(obj(b.ln) && Number.isInteger(b.ln.m) && Number.isInteger(b.ln.t0) && ints(b.ln.g) && ints(b.ln.w) && ints(b.ln.q) && (b.ln.x == null || ints(b.ln.x)))) bad();

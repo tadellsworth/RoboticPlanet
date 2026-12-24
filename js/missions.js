@@ -1029,7 +1029,7 @@ const MISSIONS = [
       'Haulers take runs under 12 tiles; <b>Freight Trucks</b> carry 8 goods on the long ones.',
       'Trucks burn Fuel and fill up at any store. A far store sends its spare goods home.',
       '<b>Supply orders</b> keep a Depot stocked from home, for building far out.',
-      '<b>High</b> priority gets a building its goods first; <b>Hold at most</b> caps a good in one store.',
+      '<b>High</b> priority gets a building its goods first, and brings a far factory Haulers as well as trucks; <b>Hold at most</b> caps a good in one store.',
       '<b>Keep N Workers here</b> bases Workers at a far Depot: they build and work round it, not from home.',
     ],
     mode: 'colony', seed: 9401, size: 1, rough: 1, rich: 3, biome: 'autumn', shape: 1, limit: [0, 0, 30],

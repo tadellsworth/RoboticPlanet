@@ -892,6 +892,45 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
   seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
 
+## Ore to the Smelters, Dec 24 2026 (shipped: 46 v 40 over 48 games)
+
+From minute 15 a Warlord's Smelters waited for Ore about half the time while a third of its Mines stood full. Why:
+
+- With any Freight Truck on the route, Haulers took a long run only to a building with nothing held or coming. One Hauler on its
+  way with 2 Ore kept all the others off a Smelter that stood waiting, and rivals have two to four trucks (the bench's turtler 5 or 6).
+- Those trucks carried about 3 Ore a trip, not 8. The Mines are 16 to 37 tiles from a Smelter; on the owner's saves 10 to 13.
+- Two colonies put seven and nine Mines round one Uranium vein each and dug no Ore for 25 minutes with 2,100 on the map.
+- Bio Farms sat on Agribots with Fuel to spare while Grove Planters stood empty, so Fiber ran short.
+
+What went in, for Warlord and up unless it says otherwise (README, *Ore to the Smelters* and *Agribots where they're needed*):
+a waiting Smelter served first, a new Ore Mine before the old ones are dug out, no ordinary Mines at Uranium, one farm at a
+time lending its Agribot; and **for every colony, a person's too**, a far factory set to High calls Haulers as soon as it runs low.
+
+| | games | before | with it |
+|---|---|---|---|
+| the first 24 maps | 24 | 19.5 | 23 |
+| the 24 newer ones | 24 | 20.5 | 23 |
+| all | 48 | 39 won, 7 lost, 2 drawn: **40** | 46, 2, 0: **46** |
+| Alloy a minute, minutes 10 to 20 | 31 | 11.9 | 14.7 |
+| minutes 20 to 30 | 17 | 8.4 | 11.5 |
+| minutes 30 to 40 | 8 | 5.8 | 11.3 |
+
+- **The first version didn't pass: 20.5 v 19.5 on the first 24 maps.** A bug check found eleven faults in it, among them: a gun
+  over a Grove Planter shut every Bio Farm; a farm's Agribot was lent and not given back; Smelters stayed on High when the level
+  dropped; Mine sites piled up while enemies stood near; the search for a spot took up to 244 ms. Fixing those and adding the
+  Haulers' rule is the version above.
+- *The Haulers' rule, three ways* (12 saved games, 6 minutes on, 8.9 Alloy a minute without it): never held back +1.4 +/- 0.5; held
+  back once two batches are there or coming +1.4 +/- 0.3; the same, and trucks wait for 4 goods, +1.3 +/- 0.4. Only for factories
+  set to High it gave most of that and leaves a player's Haulers alone until they ask, so that one went in.
+- **Its two faults, found by a second bug check:** three far Smelters on High took all of a small fleet and the factories at home made
+  half (now half the Haulers go at most); and a Reactor's box of 3 was full after one Hauler, so the truck with 8 was never
+  asked and it made 5 to 20% less (now only where the box holds three batches). `tools/high-haulers-test.js` has both.
+- *More Freight Trucks* didn't work: at its civilian limit it scraps or cancels as many as it orders (+0.2 trucks, Alloy level).
+  *A Smelter beside a far Mine* doesn't pay on paper: 2 Ore less to carry, 2 Fiber out and 3 Alloy back.
+- **Next: Chips.** Before this the Bot Foundry waited for Alloy a third of the time or more; now a quarter, and for Chips as long.
+  Its Chip Fabs work about 5% of the time: 27% waiting for Crystal that lies ready 22 tiles off, 27% with no Worker, 15% resting
+  because there were 8 Chips.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed

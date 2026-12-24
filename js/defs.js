@@ -322,8 +322,9 @@ const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight'
  * - Freight Trucks (8 goods) do the long runs, from any building: a far mine's output to storage,
  *   storage to a far factory (which gets a bigger buffer, up to LONG_BUFFER of each input), and
  *   storage to storage (a Depot's supply orders, emptying a store). With trucks around, Haulers take a
- *   long run only when the building at the far end is about to run dry; a far producer waits for a
- *   truck until its output is nearly full.
+ *   long run only when the building at the far end is about to run dry, or is a factory set to High with
+ *   under two batches of the good held or coming (`urgent` in dispatch: half the Haulers at most); a far
+ *   producer waits for a truck until its output is nearly full.
  * - Trunk runs: a store TRUCK_MIN_DIST or more from the Command Base sends home the goods nothing near
  *   it uses, keeping EXPORT_RESERVE of each, by Road Train or Freight Truck only (never by Hauler).
  * - Road Trains (30 goods) only do storage-to-storage runs at least TRUCK_MIN_DIST long (supply

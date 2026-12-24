@@ -2834,8 +2834,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `js/defs.js` and `dispatch` in `js/sim.js`): **Haulers** (2) do runs under `TRUCK_MIN_DIST` (12) tiles. **Freight
   Trucks** (8; 2 Alloy and 2 Chips at the Foundry) do the long runs from any building, with a full load (a far
   factory gets up to `LONG_BUFFER` of each input), and storage to storage. With trucks around, Haulers take a long run
-  only when the far building is about to run dry, and a far producer waits for a truck until its output is nearly
-  full. Only what a truck can carry waits for one: a long supply run of Fuel or Crude (an Airfield's, a Fuel Tank's)
+  only when the far building is about to run dry, or is a factory set to High with under two batches of a good held or
+  coming (`urgent` in `dispatch`: half the Haulers at most, and not where the box holds under three batches, a Reactor's
+  Uranium or a Missile Factory's Alloy), and a far producer waits for a truck until its output is nearly full. Only what a truck can carry waits for one: a long supply run of Fuel or Crude (an Airfield's, a Fuel Tank's)
   goes by Hauler, one at a time, when no Tanker can make it (with one there Haulers stay off liquids: `take`); holding
   them back stranded an Airfield 12 tiles out at 1 Fuel for good while the Command Base had 80 (Nov 29 2026,
   `tools/bomber-supply-test.js`). A truck takes a supply order only for `TRUCK_KEEP_LOAD` (4) goods or more (or half the order, if smaller),
@@ -5785,6 +5786,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     and waits on; under 60% health, or in a gun's reach, it leaves its wait. *Counted again on the way* (`aiMarchLook`): once, 25 tiles
     out with six in ten there, it counts what the target takes by now; under 0.9 of that it goes for a fort within 30 tiles that it can
     take (`aiStormTurn`), or home. Not one sent to stop a win. (A storm has its last look instead.)
+  - *Ore to the Smelters* (`smeltFirst`, `oreThin`, `aiOreAt`, `aiUranShut`; from minute 15, Dec 24 2026; on 48 maps
+    46 wins and 2 losses, from 39, 7 and 2 draws: IDEAS.md): a Smelter short
+    of Ore or Fiber that lies ready somewhere is served first (its own High, `b.aiHot`, which also calls Haulers for the
+    long run) until two batches are there or coming. With fewer than two Mines that have 40 Ore left, a Mine on Ore goes up
+    before anything else. Uranium no longer draws its ordinary Mines (`aiUranium` still digs what a missile takes), and a Mine
+    with no Ore left and only Uranium it can't reach is taken down.
+  - *Agribots where they're needed* (`fuelRich`, `mayLend`, `agriSpare`): with 30 Fuel or more and two Fuel makers at work,
+    one Bio Farm lends its Agribot to an empty Grove Planter (Fiber for the Smelters) until Fuel is under 15 or there is
+    an Agribot to spare. Farms with no soil left ask for none, and one it lacks is made even at its civilian limit.
   - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
     gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
   - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,

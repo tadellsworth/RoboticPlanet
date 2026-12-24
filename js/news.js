@@ -10,6 +10,8 @@
  */
 const NEWS = [
   { at: '2026-12-24', when: 'December 24', title: 'Steadier multiplayer', items: [
+    ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.'],
+    ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.'],
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
