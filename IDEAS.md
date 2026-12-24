@@ -1376,9 +1376,19 @@ across here waits for the destroyer and coastal guns (see *Logistics plan*), whi
 
 ## Freezes: what is left (Dec 22 2026)
 
-- The simulation (README, *No long steps*; `node tools/step-time.js`): on a Planetary map the longest steps are now a
-  Warlord's march setting off (its squad's own ways, whether walls bar them, a ride by Troop Carrier: `sendToRally`), a
-  building spot looked for with ways to price in the same think, and several robots of a fight planning a way at once.
+- The simulation (README, *No long steps*; `node tools/step-time.js`; measured again Dec 24 2026, times on a busy
+  machine). On Planetary (Long haul seed 7, two Warlords, 32 minutes) the five longest steps
+  (160 to 178 ms) were a squad of up to 15 robots each looking for its own way across the map, 210,000 tiles in one step:
+  spread now (`ROUTE_GO`). What is
+  left there, and all of it late on Immense (four Warlords at minute 43), is the rival's think, 40 to 80 ms of one step: one
+  spot looked for for one building (`aiSearchSpot`, half of it `roadReach`) and the cheapest road with Ramps to each cut-off
+  site (`aiRoads`, `aiRampCut`, `pathRoute`: 12 ms a search).
+  *Not done, js/ai.js, and each lets a rival decide later, so it needs the Warlord bench:* (1) one think makes one spot
+  search with a map of road costs of its own: `aiFindSpot` counts them for the think (as `P.routeCache.w` does for ways),
+  and past the first says "next think" the way `AI_LATER` does, without writing `P.noSpot`; (2) `aiRoads` does not start
+  its Ramp searches in a think that has made such a spot search; (3) `aiMoveUp` and `aiMend` hand `aiFindSpot` the plan's
+  `spotMemo`, so that they share its road costs while nothing
+  has been put down or paved since (this one plays the same game).
 - The interface: baking a Planetary map (`bakeMap`) takes a second or more at once, on entering a game and again as
   late art comes in (`js/main.js` spaces those out). *Not tried:* baking it in strips over several frames.
 - *Tried and dropped:* the route budget (`ROUTE_WORK`) on every size of map. It only bit a few times a game on the

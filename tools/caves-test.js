@@ -283,5 +283,28 @@ check('the mission Hollow Ground: found, bored into, paved, mined and linked by 
 check('Lay road on the mine lays all of its way home: in the cave, and from the tunnel\'s entrance to the base', s9.route && s9.route[1] >= 0 && s9.route[0] > s9.route[1] && s9.linked, s9);
 console.log('  goals met at', s9.at.map(([t, g]) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} ${g}`).join(', '), s9.won || '');
 
+// ---- 10. A Worker paving in a cave reckons its way back to a charger above as it is, not by the grid (paveShort)
+const s10 = run(mk(), `${NEW}
+  mkGame(true, { size: 4 }); quiet();
+  const T = S.tunnels.find((q) => q.nat), [a, b] = T.p, [x, y] = XY(a), c = ugCaveAt(b), L = getE(S.players[0].lander);
+  S.bots = S.bots.filter((u) => u.owner !== 0 || u.type !== 'worker');
+  L.stock = { cement: 60, stone: 60 };
+  // The Fuel Station by the opening on the surface; nothing to charge at down there.
+  let at = null;
+  for (let r = 2; r < 7 && !at; r++) for (let j = y - r; j <= y + r && !at; j++) for (let i = x - r; i <= x + r && !at; i++) { const t = tIdx(i, j); if (inMap(i, j) && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t] && !S.ramp[t] && S.zone[t] === S.zone[a]) at = [i, j]; }
+  const fs = addBuilding(0, 'charger', at[0], at[1], true); fs.stock = { fuel: 6 }; fs.energy = 100;
+  const spots = ugTiles(c).filter((t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.road[t] && t !== b && S.zone[t] === S.zone[b]).sort((p, q) => dist2(...XY(q), ...XY(b)) - dist2(...XY(p), ...XY(b)));
+  const t = spots[0], [i, j] = XY(t), u = addBot(0, 'worker', i, j);
+  computeZones(); S.players[0].canCharge = true;
+  const short = [];
+  for (const bat of [30, 40, 50, 60, 70, 80]) { u.bat = bat; u.path = null; if (paveShort(u, t, t)) short.push(bat); }
+  // What it takes, played: the paving, and the walk up to the Fuel Station.
+  u.bat = 94; const from = u.bat; setPlan(t, 0); u.task = { type: 'pave', tile: t, phase: 'work', prog: 0 }; S.paveRes[t] = u.id;
+  let low = 100; const paved = step(60, () => !!S.road[t]); cancelTask(u); goCharge(u);
+  const back = step(120, () => { low = Math.min(low, u.bat); return u.inside === fs.id; });
+  return { short, used: from - low, paved, back, d: dist(at[0], at[1], i, j), ug: ugD(at[0], at[1], i, j) };
+`);
+check('paving in a cave with 40 left, a Fuel Station right above: near enough to walk back, so it paves and does not go to charge first', !s10.short.includes(40) && s10.back && 40 - s10.used > 12, s10);
+
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exitCode = fails ? 1 : 0;
