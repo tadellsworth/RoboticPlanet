@@ -81,6 +81,7 @@ const MP = {
   vote: null,       // the vote under way: { id, p, who, yes: [], time, ago, at, ok, sent }
   rollData: null,   // (the host) the restore point asked for, sent once everyone agrees
   rolls: 0,         // rollbacks taken
+  broke: null,      // the game (S) that threw while it was run here, and so stands still (mpNet)
   onPoint: null,    // (the screens' hook: the start of a whole-second turn, where the host keeps a restore point)
   onVote: null,     // (the screens' hook: a vote asked, cast, refused, timed out, or the game gone back)
 };
@@ -477,6 +478,20 @@ function mpSendSnapshot(turn, to, full, hash) {
   MP.snaps++;
 }
 
+/**
+ * A step of the game (or the start of a turn), with a net under it. One that throws is half done, and does so on every device
+ * alike: going on from there would be guesswork. So each stops at that tick, says so (mpBroken: js/mpui.js) and keeps listening:
+ * the host's restore point (mpRollAsk) puts another game in S on every device, and that one runs.
+ */
+function mpNet(f, dt) {
+  try { return f(dt); } catch (e) {
+    MP.broke = S;
+    throw e; // (js/main.js notes it, as any other error in a frame)
+  }
+}
+/** Has the game stopped for good, here ('here': the others play on) or on every device ('all')? '' if it runs. */
+function mpBroken() { return !MP.on || !S || MP.broke !== S ? '' : mpBehind() > LS.DELAY_MAX ? 'here' : 'all'; }
+
 /** Is there room for an order of player p's that costs `w` (ORDER_WORK in js/orders.js)? Then it's theirs to work off. */
 function mpAfford(p, w) {
   const at = (S.spent && S.spent[p]) || 0;
@@ -615,10 +630,12 @@ function mpFrame(dt) {
   const t0 = mpNow();
   let n = 0;
   for (;;) {
+    if (MP.broke === S) { MP.acc = 0; return; } // (stopped: mpNet)
+    MP.broke = null;
     if (fast ? n >= LS.CATCH_STEPS || (n && mpNow() - t0 > LS.CATCH_MS) || mpBehind() <= 2 : MP.acc < SIM_STEP || n >= LS.MAX_STEPS) break;
     if (S.tick % LS.TURN === 0 && MP.begun !== S.tick / LS.TURN) {
       if (MP.turn !== S.tick / LS.TURN) MP.turn = S.tick / LS.TURN; // (in step with the game's own clock)
-      if (!mpBeginTurn()) {
+      if (!mpNet(mpBeginTurn)) {
         MP.waitFor = mpMissing(MP.turn);
         MP.stalled += dt;
         MP.acc = Math.min(MP.acc, SIM_STEP * LS.TURN);
@@ -632,7 +649,7 @@ function mpFrame(dt) {
         return;
       }
     }
-    simStep(SIM_STEP);
+    mpNet(simStep, SIM_STEP);
     if (!fast) MP.acc -= SIM_STEP;
     n++;
   }

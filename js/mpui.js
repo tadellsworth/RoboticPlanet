@@ -126,7 +126,8 @@ function initMulti() {
   $('btn-ping').onclick = () => { if (typeof coopPingHere === 'function') coopPingHere(false); }; // (co-op: the middle of the view)
   $('mp-banner-btn').onclick = () => {
     sfx('click');
-    if (MP.on && MP.paused) mpPause(false);
+    if (mpBroken()) mpBrokenBack();
+    else if (MP.on && MP.paused) mpPause(false);
     else if (UI.bannerLend) act('lend', UI.bannerLend.slice()); // (a fallen teammate: let them help command, or take it back: FALLEN)
   };
 
@@ -954,6 +955,17 @@ function fallenTick() {
   document.body.classList.toggle('fallen', !!(P && P.out && P.down && S.winner < 0 && !UI.watch));
 }
 
+/** The game stopped on an error (mpBroken in js/lockstep.js): the banner's words, and the host's button. */
+function mpBrokenSay() {
+  if (mpBroken() === 'here') return ['An error stopped the game on this device; the others play on. Reload the page and choose Rejoin to go on with them.', ''];
+  const said = 'An error stopped the game for everyone.', back = mpBrokenPoint();
+  if (!mpIsHost()) return [`${said} ${mpWho(mpHost())} (host) can take everyone back to a restore point.`, ''];
+  return back ? [`${said} Go back to your last restore point (${mprAgo(back)}) and play on from there; older ones are in the menu.`, MP.vote ? '' : 'Ask to go back'] : [`${said} There is no restore point to go back to.`, ''];
+}
+/** The host's latest restore point of this game, if there is one. */
+function mpBrokenPoint() { return S.contingency ? null : MPR.points.find((e) => e.time <= S.time + 1e-6) || null; }
+function mpBrokenBack() { const e = mpIsHost() && mpBrokenPoint(); if (e) mpRollAsk(e.json, e.time); }
+
 /** The banner's line about a fallen ally (FALLEN) for this device, and the survivor's button: [text, button, lend args]. */
 function fallenBanner() {
   const P = S.players[ME];
@@ -1002,6 +1014,7 @@ function mpBannerTick() {
     text = `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (carrying on without them in ${left} s)` : ` (the computer takes over in ${left} s)`) : '…');
     wait = true;
   }
+  if (mpBroken()) { [text, btn] = mpBrokenSay(); wait = false; UI.bannerLend = null; }
   el.hidden = !text;
   if (!text) return;
   $('mp-banner-text').textContent = text;
