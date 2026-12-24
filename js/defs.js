@@ -372,6 +372,10 @@ const FEED_TIME = 2, FEED_BOOST = 0.1, FEED_MAX = 2, FEED_MAX_TANK = 4; // (a Fu
 const FEED_NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const TRUCK_MIN_DIST = 12;
 const HAUL_LOOK = 4; // on Ithaca I: at most so many carriers' ways to a pickup are looked for, the nearest first (dispatch's take)
+// The charge (a truck's Fuel) an idle carrier needs for a pickup: BATTERY.low and half a point a tile of the way there, but one
+// at `full` or more goes whatever that comes to, up to `far` tiles. One too low for every job that waits goes to fill up
+// after `wait` s of being asked and nobody else to go (dispatch's take, carrierWaits).
+const CARRY_FILL = { full: 90, far: 200, wait: 8, gap: 3 };
 const HAUL_FAR = 12, HAUL_NEAR = 6; // a short Hauler run waits for a Hauler finishing within HAUL_NEAR of the pickup rather than send one from over HAUL_FAR away
 const TRUCK_MIN_LOAD = 3;
 const TRUCK_KEEP_LOAD = 4;     // a truck fills a supply order with at least this many (half a load; or half the order), unless the store has run dry

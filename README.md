@@ -4544,7 +4544,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Trucks burn Fuel** (`TRUCK_BURN`): Freight Trucks, Road Trains and Tankers have a fuel tank instead of a battery,
   draining as they drive (a full tank lasts about 4 minutes of driving, a Road Train's under 3); low, they fill up at the
   nearest storage or Fuel Station holding Fuel (one Fuel fills the tank). With no Fuel anywhere they crawl at half
-  speed. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
+  speed. **Too low for the jobs that wait** (Dec 24 2026, `CARRY_FILL`): an idle carrier of any kind (Hauler, truck,
+  Container Ship; never a train) is given a pickup only with `BATTERY.low` + half a point a tile of the way there
+  (`carrierNeed`; one at `full`, 90, or more goes whatever that comes to, up to `far`, 200 tiles). One with less used to
+  stand there for good: it goes to fill up of itself only below 45 (a Hauler only beside a charger), so a colony's only
+  Tanker, left with 46 at a site 50 tiles out, never came back to the Command Base full of Fuel. Now the nearest one too
+  low for a job that nobody else can do goes to charge or fill up once the job has waited `wait` (8) s for it
+  (`carrierWaits`; parked where there is Fuel, on the spot), one carrier for each job (`task.job`), and does the job
+  after. With nowhere to fill up it goes as it is, as before. `node tools/carrier-fill-test.js`. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
   factory, Refinery, Oil Pump and Foundry within 4 tiles work a third faster. Selected (or while you place one) it
   shows its reach as an amber ring, with corner brackets and a lightning badge on every building it powers
   (`drawRanges`, `drawBoosted`).
