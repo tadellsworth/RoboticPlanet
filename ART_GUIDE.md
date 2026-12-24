@@ -4160,9 +4160,10 @@ Drawn by `drawMshopArm` (`js/render.js`, `MSHOP`): the arm fits the gear for a f
 (`mshopSparks`), turns to the belt, sets a part down and turns back, about seven seconds a round. At the table the whole
 picture is drawn; on its way, the shop without the arm and the arm's pose over it, its light strip drawn in the side's colour
 between the marks `strip0` and `strip1`. Between two poses the nearer one is drawn moved the rest of the way, so the arm turns
-smoothly at any frame rate, and just off the table the whole picture fades into it, so its light doesn't jump after dark. It stands where it stopped while the game is paused, without a Worker or goods, or with the
-store full; with less motion asked for it rests at the table. There is no level 2, and as for the other factories its building
-site, its damage and its ruin are the shared ones.
+smoothly at any frame rate, and just off the table the whole picture fades into it, so its light doesn't jump after dark. It
+stands where it stopped while the game is paused, without a Worker or goods, or with the store full; with less motion asked for
+it rests at the table. There is no level 2, and as for the other factories its building site, its damage and its ruin are the
+shared ones.
 
 **The icons** are SVG, sharp at any size: `icon-titanium` (three pale bars), `icon-plate` (a blue riveted plate), `icon-mparts` (a
 cog and a spring) in `art/icons/`. They show wherever a good's icon does (`.gi.<good>`, `applyGoodIcons`). Until they have loaded, the old
