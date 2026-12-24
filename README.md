@@ -8778,15 +8778,20 @@ them.
   can hold anything, so before one is carried out it is held against its line there: one word an argument (`prio: 'id
   low|normal|high'`, `place: 'building n n axis?'`), the words in `ORDER_KINDS` and `ORDER_TABLES`; the two that go by
   the game as it stands are in `ORDER_STATE`. One that doesn't fit does nothing, the same on every page. That a thing is
-  the sender's, and possible now, stays with each order. A new order needs a line in `ORDER_ARGS` (without one it is
-  refused) and its honest arguments in `tools/orders-fuzz-test.js`.
+  the sender's, and possible now, stays with each order. An order gets as many arguments as its line has words
+  (`orderArgs`): how long a list a function can be handed differs between browsers, so what came after could part two
+  pages. A new order needs a line in `ORDER_ARGS` (without one it is refused) and its honest arguments in
+  `tools/orders-fuzz-test.js`. An army's name is part of the game: `agCleanName` tells letters by their place in Unicode,
+  not by `\p{L}`, which goes by the browser's age.
 - **What one player's orders may cost** (`ORDER_WORK`, `orderCost`): every page carries out everyone's orders, so a
   page that sent thousands of heavy ones a turn would make all the others stutter. An order costs a point, one more for
   each robot in it (or ten tiles), and some a fixed sum; a point is about the work of sending one robot across a big
   map. A player may be 900 points behind and works off 25 a turn (`S.spent`, in the save and so the same for a device
   that comes back); an order past that isn't carried out, on any page. An honest page never sends one: it holds its
   orders back for the next turns by the same count (`mpPace`; of the clicks that wait to send the same robots somewhere
-  only the last goes). All of 120 robots sent somewhere is 121 points.
+  only the last goes). All of 120 robots sent somewhere is 121 points. What stays behind costs too: a person's colony has
+  at most `MAX_PARTS` (600) Walls, Gates, Ramps, Viaducts and Earthworks waiting to be built at once in multiplayer
+  (`partsLeft`; the other sites have `MAX_SITES`), for every page works on everyone's sites at every step.
 - **A step that fails** (`mpNet` in `js/lockstep.js`): a step of the game that throws is half done, on every device alike.
   Each stops at that tick, a banner says so (`mpBrokenSay` in `js/mpui.js`), and the host's has **Ask to go back**, to the
   last restore point: once all agree the game goes on from there. If only one device stopped, the others drop it and play
@@ -8828,13 +8833,13 @@ them.
   both use follows it. A drawing that sets something of a robot's for a moment (its smoothed heading) puts it back in a
   `finally`, so one that fails leaves nothing changed.
 - **A device that comes back has only the save**: it is sent the game at the start of a turn on a whole second, before
-  that turn's orders. So what the game keeps beside `S` for longer than a tick must be worked out from `S` alone at the
-  same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
-  turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
-  (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
-  Anything that decides whether roads or track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and
-  changed ground (`completeRamp`, `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`).
-  Test: `tools/screens-read-only-test.js`.
+  that turn's orders; in a paused game, as it stands, in the middle of a second maybe. So what the game keeps beside `S`
+  for longer than a tick must be worked out from `S` alone at the same step on every device, or be saved. The road
+  networks and their junctions are worked out again when a road is turned one-way too (`roadTurned`), whether a colony
+  has Express lanes marked is looked up as the second begins and saved (`expressMarked`, `S.xm`), and the ways of the
+  sea lanes in Territories are found again when the water changes (`supRoute`). Anything that decides whether roads or
+  track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and changed ground (`completeRamp`,
+  `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`). Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
@@ -8908,7 +8913,10 @@ honest page sends it, then with each of its values replaced by wrong ones (anoth
 there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War, caves, a
 sea map, The Void Fleet and a Contingency battle nothing may throw, the copies must stay alike, the game must save and load to the
 same fingerprint, and nobody's things change but the sender's; and no honest order is refused. Then a Bot Foundry told to
-build a robot there is none of, a factory supplied by air with what its Airfield keeps, and a flood of heavy orders.
+build a robot there is none of, a factory supplied by air with what its Airfield, Launch Pad or Sub Pen keeps, a flood of
+heavy orders, what isn't an order at all (a name that is an object, 200,000 arguments), robots posted at a number nothing
+has had yet, army names, the whole map asked for as building sites, and a device that comes back into a game paused in the
+second an Express lane was marked in.
 `--js DIR` plays another version of the game, `--slow` finds the order that spoils a save.
 
 ```bash

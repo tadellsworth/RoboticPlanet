@@ -353,8 +353,8 @@ function limitTotal(p, g) {
     let h = 0, part = false;
     for (const b of S.buildings) {
       if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].store || !(b.stock[g] > 0)) continue;
-      // (asked by a factory supplied by air, to tell what its Airfield is to keep for it: without what that Airfield keeps, or it'd go round and round)
-      const ask = airAsk && BDEFS[b.type].airfield;
+      // (asked by a factory supplied by air, to tell what its Airfield, Launch Pad or Sub Pen is to keep for it: without what those keep, or it'd go round and round)
+      const ask = airAsk && (BDEFS[b.type].airfield || BDEFS[b.type].pad);
       if (ask) part = true;
       h += Math.min(b.stock[g], ammoHeld(b, g) + (ask ? 0 : planeHeld(b, g)));
     }
@@ -5675,7 +5675,9 @@ function tfPlace(owner, tool, list, target) {
     if (J.why) { if (!out.why && !J.same) out.why = J.why; continue; } // (a Flatten's tiles already at its level: nothing to do)
     plan.set(t, J);
   }
+  let left = partsLeft(owner);
   for (const [t, J] of plan) {
+    if (--left < 0) { out.why = PARTS_WHY; break; }
     const b = addBuilding(owner, 'earthwork', t % S.W, (t / S.W) | 0, false);
     b.tf = { k: J.k, to: J.to, n: J.n };
     // (Break Ramp: off the building layer, so the Ramp stays open till it's dug out; on a foe's, a sortie: rampBreakJob)
@@ -13266,7 +13268,7 @@ function usesPosts(owner) { const P = S.players[owner]; return !!P && !P.ai; }
 function postOf(u) {
   if (!u.post) return null;
   const g = getE(u.post);
-  if (!g || g.dead || g.owner !== u.owner || !BDEFS[g.type].mil) { if (DANGER.on) u.post = 0; return null; }
+  if (!g || g.dead || g.ent !== 'b' || g.owner !== u.owner || !BDEFS[g.type].mil) { if (DANGER.on) u.post = 0; return null; }
   return g;
 }
 
@@ -14600,8 +14602,14 @@ function agById(id) { for (const g of S.agroups || []) if (g.id === id) return g
 function agMembers(g) { return S.bots.filter((u) => !u.dead && u.grp === g.id && u.owner === g.owner); }
 /** "1st", "2nd"... the default name of the group with badge n. */
 function agOrdinal(n) { return n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'); }
-/** A name as a group may have one: letters, digits, spaces and a little punctuation, AGROUP.nameMax at most ('' if none left). */
-function agCleanName(s) { return String(s || '').replace(/[^\p{L}\p{N} '.\-#&+!?]/gu, '').replace(/\s+/g, ' ').trim().slice(0, AGROUP.nameMax); }
+/**
+ * A name as a group may have one: letters, digits, spaces and a little punctuation, AGROUP.nameMax at most ('' if none
+ * left). Cut to length it is cleaned at the end again (a space there, or half a letter of two parts). The letters go by
+ * their place in Unicode, not by \p{L}: which are letters differs with a browser's age, and the name is part of the game
+ * (hashState), so two pages would part over one that only the newer of them knows.
+ */
+const AG_NAME_NOT = /[^0-9A-Za-z\u00aa\u00b2\u00b3\u00b5\u00b9\u00ba\u00bc-\u00be\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u0370-\u061b\u061d-\u115e\u1161-\u17b3\u17b6-\u180a\u1810-\u1fff\u2070-\u209c\u2102-\u218b\u2460-\u249b\u24ea-\u24ff\u2776-\u2793\u2c00-\u2dff\u3005-\u3007\u3021-\u3029\u3031-\u303c\u3041-\u32ff\u3400-\u4dbf\u4e00-\ud7ff\uf900-\ufdff\ufe70-\ufefc\uff10-\uff19\uff21-\uff3a\uff41-\uff5a\uff66-\uffdc\u{10000}-\u{1ccff}\u{1d400}-\u{1d7ff}\u{1df00}-\u{1efff}\u{1fbf0}-\u{1fbf9}\u{20000}-\u{3ffff} '.\-#&+!?]/gu;
+function agCleanName(s) { return String(s || '').replace(AG_NAME_NOT, '').replace(/\s+/g, ' ').trim().slice(0, AGROUP.nameMax).replace(/[\ud800-\udbff]$/, '').trim(); }
 function agPt(p) { return [p[0] + 0.5, p[1] + 0.5]; }
 
 /** The walkable, open tile nearest (i, j) within 4 (its ring order fixed, so every device picks the same), or null. */

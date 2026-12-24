@@ -8106,6 +8106,7 @@ function commitDraft() {
 
 /** What the plan made in Paths came to (ORDERS.paths' counts): the messages, and back to the map if it all went down. */
 function draftDone(r) {
+  if (!r) { sfx('error'); toast('That plan is too big for one go: nothing of it was planned.', 'warn'); return; } // (ORDER_TILES)
   const { removed, laid, ramps, walls, gates, why, wallWhy, rampWhy, rails, railsUp, railWhy, pipes, pipesUp, lanes } = r;
   const wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites;
   // Built: Paths closes, straight back to the map (unless something went wrong, to fix it).

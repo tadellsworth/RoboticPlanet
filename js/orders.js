@@ -1065,12 +1065,17 @@ const ORDER_LOOKS = Object.fromEntries(Object.entries(ORDER_ARGS).map(([name, li
 const ORDER_STATE = {
   // (the Terrain painter is for a game of your own: js/painter.js)
   paint: () => typeof MP === 'undefined' || !MP.on,
-  // (back to a spot on the map, posted at a garrison)
-  undoCommand: (l) => l.every(([, k, a, b, post]) => (k !== 'stand' || inMap(a, b)) && (typeof post !== 'number' || (getE(post) || { ent: 'b' }).ent === 'b')),
+  // (back to a spot on the map, posted at a garrison: one that may have fallen since, but no robot, nor a number nothing has had
+  // yet: the next robot built would get it)
+  undoCommand: (l) => l.every(([, k, a, b, post]) => (k !== 'stand' || inMap(a, b)) && (typeof post !== 'number' || (post < S.nextId && (getE(post) || { ent: 'b' }).ent === 'b'))),
 };
-/** Does order `name` hold what it may (ORDER_ARGS)? */
+/** What order `name` is given of `args`: as many as its line has words. The rest nobody reads, and 200,000 of them would be more than a page can hand over (how many that is, each browser decides for itself). */
+function orderArgs(name, args) { return Array.isArray(args) && ownKey(ORDER_LOOKS, name) ? args.slice(0, ORDER_LOOKS[name].length) : []; }
+/** Does order `name` hold what it may (ORDER_ARGS)? Never throws: a look that did would be a no. */
 function orderFits(p, name, args) {
-  return ownKey(ORDER_LOOKS, name) && ORDER_LOOKS[name].every((ok, k) => ok(args[k])) && (!ownKey(ORDER_STATE, name) || ORDER_STATE[name](...args));
+  try {
+    return ownKey(ORDER_LOOKS, name) && ORDER_LOOKS[name].every((ok, k) => ok(args[k])) && (!ownKey(ORDER_STATE, name) || ORDER_STATE[name](...orderArgs(name, args)));
+  } catch (e) { return false; }
 }
 
 /**
@@ -1088,7 +1093,7 @@ const ORDER_WORK = { room: 900, turn: 25, tiles: ['paths', 'terraform', 'sap', '
 function orderLoad(v) { return Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0; }
 /** What order `name` costs, by what it holds alone: the same on every page, its sender's too. */
 function orderCost(name, args) {
-  const n = (Array.isArray(args) ? args : []).reduce((a, v) => a + orderLoad(v), 0), w = ORDER_WORK;
+  const n = orderArgs(name, args).reduce((a, v) => a + orderLoad(v), 0), w = ORDER_WORK;
   return Math.min(w.room, (ownKey(w.heavy, name) ? w.heavy[name] : 1) + (w.tiles.includes(name) ? Math.ceil(n / 10) : n));
 }
 
@@ -1100,12 +1105,12 @@ let ORDER_BY = -1;
 
 /** Run order `name` for player p (args: a list). What it gives back, or undefined if there's no such order. */
 function applyOrder(p, name, args, by) {
-  const f = Object.prototype.hasOwnProperty.call(ORDERS, name) ? ORDERS[name] : null;
+  const f = ownKey(ORDERS, name) ? ORDERS[name] : null; // (a name is a text: an object's would be asked for its own, and could throw)
   if (!f || !S || !S.players[p]) return undefined;
   // A colony out of the game, or down (its base fallen: FALLEN), gives no orders: its people watch. (One a standing
   // teammate lets help command gives orders to that teammate's colony instead: mpOrderCol in js/lockstep.js.)
   if (S.players[p].out && name !== 'rivalDifficulty') return undefined;
-  args = Array.isArray(args) ? args : [];
+  args = orderArgs(name, args);
   if (!orderFits(p, name, args)) return undefined;
   ORDER_BY = Number.isInteger(by) && by >= 0 ? by : -1;
   const on = DANGER.on;

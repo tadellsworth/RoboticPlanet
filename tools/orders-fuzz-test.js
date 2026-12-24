@@ -13,10 +13,15 @@
 //  3. After each order everybody else's things are as they were (their buildings, robots, colony), and the ground too.
 //  4. An honest order is never refused by the checks (ORDER_ARGS), and every order there is has its line in them.
 //  5. The Bot Foundry given a robot kind that doesn't exist (`fmode`), which stopped every page: it goes on building.
-//  6. A factory supplied by air from an Airfield that holds the same good (`air`), which did too: found by this test.
+//  6. A factory supplied by air from an Airfield, Launch Pad or Sub Pen that holds the same good (`air`), which did too.
 //  7. The room a turn has (orderCost): nobody's flood of heavy orders is carried out whole, an honest page's turn is (`flood`).
+//  8. Orders that aren't even orders (`odd`): a name that is an object, 200,000 arguments. Every page goes on, and alike.
+//  9. Robots posted at a number nothing has had yet (`post`), which the next robot built gets.
+// 10. Army names (`names`): each one a game can hold loads again, and is the same in every browser.
+// 11. The whole map asked for as building sites (`sites`): MAX_PARTS at once, and no slower for it.
+// 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,battle,fmode,air,flood] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,battle,fmode,air,flood,odd,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -97,7 +102,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
 const WRONG = [
   ['another\\'s building', (p) => { const l = S.buildings.filter((b) => !b.dead && b.owner >= 0 && b.owner !== p); return l.length ? pick(l).id : 0; }], ['another\\'s robot', (p) => { const l = S.bots.filter((u) => !u.dead && u.owner >= 0 && u.owner !== p); return l.length ? pick(l).id : 0; }],
   ['a building of its own', (p) => { const l = S.buildings.filter((b) => !b.dead && b.owner === p); return l.length ? pick(l).id : 0; }], ['a robot of its own', (p) => { const l = S.bots.filter((u) => !u.dead && u.owner === p); return l.length ? pick(l).id : 0; }], ['a dead one', () => DEAD], ['an id not there', () => 99999999],
-  ['0', () => 0], ['-1', () => -1], ['a fraction', () => 7.5], ['NaN', () => NaN], ['Infinity', () => Infinity], ['a huge number', () => 1e300], ['2^31', () => 2147483648], ['no text', () => ''], ['a word', () => 'x'], ['a number as text', () => '7'], ['__proto__', () => '__proto__'], ['constructor', () => 'constructor'], ['length', () => 'length'], ['markup', () => '<b>"'], ['a long text', () => 'abc '.repeat(5000)],
+  ['an id nothing has yet', () => S.nextId + 2], ['0', () => 0], ['-1', () => -1], ['a fraction', () => 7.5], ['NaN', () => NaN], ['Infinity', () => Infinity], ['a huge number', () => 1e300], ['2^31', () => 2147483648], ['no text', () => ''], ['a word', () => 'x'], ['a number as text', () => '7'], ['__proto__', () => '__proto__'], ['constructor', () => 'constructor'], ['length', () => 'length'], ['markup', () => '<b>"'], ['a long text', () => 'abc '.repeat(5000)],
   ['an empty list', () => []], ['a list in a list', () => [[]]], ['a list of nothings', () => [null, null, null]], ['a long list', (p) => { const id = WRONG[2][1](p); return Array.from({ length: 4000 }, (e, k) => (k & 1 ? k : id)); }], ['an object', () => ({ i: 'x', length: 9 })], ['an object with a __proto__', () => JSON.parse('{"__proto__":{"i":3,"queue":1},"b":{},"i":[4],"j":null}')], ['null', () => null], ['nothing', () => undefined], ['true', () => true], ['false', () => false],
 ];
 /* Everything in the honest arguments a wrong value can go in place of: the arguments, and what is in their lists and objects (the first two of a list). */
@@ -217,6 +222,8 @@ if (sentAll) {
   // Every order has its line in the checks, and none refuses what an honest page sends.
   const lines = run(mk(0), "return typeof ORDER_ARGS === 'undefined' ? null : [Object.keys(ORDERS).filter((n) => !ownKey(ORDER_ARGS, n)), Object.keys(ORDER_ARGS).filter((n) => !ownKey(ORDERS, n))];");
   check('every order has its line in ORDER_ARGS, and no line is of an order there isn\'t', !!lines && !lines[0].length && !lines[1].length, lines ? lines.join(' / ') : 'no ORDER_ARGS');
+  const more = lines ? run(mk(0), 'return Object.keys(ORDERS).filter((n) => ORDERS[n].length - 1 > ORDER_ARGS[n].split(" ").filter(Boolean).length);') : [];
+  check('no order reads an argument its line has no word for (it wouldn\'t get it: orderArgs)', !more.length, more.join(', '));
   check('no order an honest page sends is refused', !refused.size, [...refused].slice(0, 12));
 }
 
@@ -236,15 +243,138 @@ if (!ONLY.length || ONLY.includes('fmode')) {
   check('a robot kind that doesn\'t exist, for the Bot Foundry (and every other panel word that doesn\'t): the game goes on', !why, why);
 }
 
-/* An Ammo Plant off the roads, supplied by air from an Airfield that holds Ammo itself: what each has to keep asked for the other's, round and round. */
+const said = (e) => `${e.message} ${(e.stack || '').split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}`;
+const PLAIN = `newGame({ shape: 0, size: 1, seed: 8, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off' });`;
+
+/* A factory off the roads, supplied by air from a place that holds its good itself: what each has to keep asked for the other's, round and round. */
 if (!ONLY.length || ONLY.includes('air')) {
+  const from = [['an Airfield', PLAIN, 'airfield', 'cargoplane', 'armory', 'ammo'], ['a Launch Pad', GAMES.void[0], 'launchpad', 'shuttle', 'armory', 'ammo'], ['a Launch Pad (Fuel)', GAMES.void[0], 'launchpad', 'shuttle', 'refinery', 'fuel'],
+    ['a Sub Pen', `newGame({ seed: 5, mode: 'versus', shape: SHAPE_PRESETS.findIndex((s) => s.ocean), size: 1, players: 2, humans: [0, 1] });`, 'subpen', 'cargosub', 'armory', 'ammo']];
+  const bad = [];
+  for (const [name, start, pad, craft, plant, good] of from) {
+    let why = '';
+    try {
+      why = run(mk(0), `${start} ${JOIN} const L = getE(S.players[1].lander), A = preBuild(1, '${pad}', L.x, L.y, { reach: 30 }), M = preBuild(1, '${plant}', L.x + 3, L.y, { reach: 34 }); A.stock.fuel = 20; A.stock.${good} = 12;
+        const u = addBot(1, '${craft}', A.x, A.y); u.home = A.id; enterBuilding(u, A); applyOrder(1, 'airSupply', [M.id, true], 1); step(300); return M.airSupply && airBaseNear(1, M.x, M.y) === A && stockLimit(M) < Infinity ? '' : 'it is not supplied by air';`);
+    } catch (e) { why = said(e); }
+    if (why) bad.push(`${name}: ${why}`);
+  }
+  check('a factory with a stock limit, supplied by air from an Airfield, Launch Pad or Sub Pen that holds the same good: the game goes on', !bad.length, bad);
+}
+
+/* Two pages and a stand-in for the relay: `code` runs on both once the game is laid out. What is put in `extra` (JSON text) goes along in page 1's next packet, whatever it is. */
+const duo = (start, code = '') => {
+  const D = [mk(0), mk(1)], wire = [], extra = []; let seq = 0;
+  for (const [k, d] of D.entries()) { d(`${start} ${code} ME = ${k};`); d(`return (send) => mpStart({ me: ${k}, humans: [0, 1], send });`)((m) => wire.push(JSON.stringify(m))); }
+  const go = (frames) => {
+    for (let f = 0; f < frames; f++) {
+      for (const d of D) d('mpFrame(1 / 30);');
+      while (wire.length) {
+        let text = wire.shift().slice(0, -1) + `,"seq":${++seq}}`;
+        if (extra.length && text.startsWith('{"t":"turn","p":1,')) text = text.replace(/"o":\[(?=(.)?)/, (m, next) => m + extra.shift() + (next === ']' ? '' : ','));
+        for (const d of D) d('return (t) => mpIn(JSON.parse(t));')(text);
+      }
+    }
+  };
+  const both = (c) => D.map((d) => run(d, c));
+  /** '' if both play on, alike (`ticks` on from `from`) */
+  const alike = (from, ticks) => { const [a, b] = both('return [S.tick, hashState() >>> 0, MP.desyncs, typeof mpBroken === "function" ? mpBroken() : ""];'); return a[0] < from + ticks ? `stopped at tick ${a[0]}` : a.join() !== b.join() ? `the pages differ: ${a} / ${b}` : a[2] || a[3] ? `out of step: ${a}` : ''; };
+  return { D, go, both, alike, wire, extra };
+};
+
+/* Orders that are no orders at all, as they come over the wire (JSON). */
+if (!ONLY.length || ONLY.includes('odd')) {
+  const bad = [], many = '0' + ',0'.repeat(2e5 - 1), us = 'S.bots.filter((u) => !u.dead && u.owner === 1 && isArmy(u)).map((u) => u.id)', L = 'getE(S.players[1].lander)';
+  const odd = [['a name that is an object', '[{"toString":1},[],1]'], ['a name that is a list', '[["stand"],[[]],1]'], ['a name that is nothing', '[null,[],1]'], ['a name that is a number', '[7,[],1]'], ['a name every object has', '["hasOwnProperty",["x"],1]'], ['no order', '7'], ['nothing', 'null'], ['an empty one', '[]'],
+    ['arguments that are none', '["stand",{"length":1e9},1]'], ['a list in a list, 5,000 deep', `["stand",[${'['.repeat(5000)}${']'.repeat(5000)}],1]`], ['200,000 arguments for undoCommand', `["undoCommand",[[],${many}],1]`], ['200,000 for paint', `["paint",["x",[],${many}],1]`], ['200,000 for command', null]];
+  for (const [what, order] of odd) {
+    let why = '';
+    try {
+      const P = duo(PLAIN, `for (let k = 0; k < 3; k++) addBot(1, 'warbot', ${L}.x + 1, ${L}.y + 2).bat = 100;`);
+      P.go(40); const at = run(P.D[0], 'return S.tick;');
+      P.extra.push(order || `["command",[${JSON.stringify(run(P.D[1], `return ${us};`))},${JSON.stringify(run(P.D[1], `return { i: ${L}.x + 4, j: ${L}.y + 4 };`))},${many}],1]`); P.go(60);
+      why = P.extra.length ? 'not sent' : P.alike(at, 45);
+      if (!why && !order && !run(P.D[0], 'return S.bots.some((u) => !u.dead && u.owner === 1 && u.task && u.task.type === "hold");')) why = 'not carried out, though it is an order for all its length';
+      P.go(30); why = why || P.alike(at, 75);
+    } catch (e) { why = said(e); }
+    if (why) bad.push(`${what}: ${why}`);
+  }
+  check(`what isn't an order at all (${odd.length} kinds): both pages play on, alike`, !bad.length, bad);
+}
+
+/* Robots told they were posted at a number nothing has yet: the next robots out of the Foundry get it. */
+if (!ONLY.length || ONLY.includes('post')) {
   let why = '';
   try {
-    why = run(mk(0), `newGame({ shape: 0, size: 2, seed: 8, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off' }); ${JOIN}
-      const L = getE(S.players[1].lander), A = preBuild(1, 'airfield', L.x, L.y, { reach: 20 }), M = preBuild(1, 'armory', L.x + 3, L.y, { reach: 30 }); A.stock.ammo = 12; A.stock.fuel = 20; const u = addBot(1, 'cargoplane', A.x, A.y); u.home = A.id; enterBuilding(u, A);
-      applyOrder(1, 'airSupply', [M.id, true], 1); step(300); return M.airSupply && airBaseNear(1, M.x, M.y) === A && stockLimit(M) < Infinity ? '' : 'it is not supplied by air';`);
-  } catch (e) { why = `${e.message} ${(e.stack || '').split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')}`; }
-  check('a factory with a stock limit, supplied by air from an Airfield that holds the same good: the game goes on', !why, why);
+    why = run(mk(0), `${PLAIN} ${JOIN} for (const P of S.players) P.aiT = 1e9; const L = getE(S.players[1].lander), F = preBuild(1, 'foundry', L.x, L.y, { reach: 20 }), O = preBuild(1, 'outpost', L.x, L.y, { reach: 20 }); for (let k = 0; k < 6; k++) addBot(1, 'warbot', L.x + 1, L.y + 2).bat = 100;
+      const on = (n) => { for (let k = 0; k < n; k++) { for (const g in BDEFS.foundry.inp) F.stock[g] = 6; simStep(SIM_STEP); } }; on(30);
+      const us = S.bots.filter((u) => !u.dead && u.owner === 1 && isArmy(u)).map((u) => u.id); let t = null; for (let r = 4; r < 9 && !t; r++) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (!t && inMap(L.x + a * r, L.y + b * r) && walkable(tIdx(L.x + a * r, L.y + b * r))) t = [L.x + a * r, L.y + b * r];
+      applyOrder(1, 'command', [us, { i: t[0], j: t[1] }], 1); on(150); const next = S.nextId;
+      applyOrder(1, 'undoCommand', [us.map((id, k) => [id, 'stand', ...t, S.nextId + k])], 1); applyOrder(1, 'foundryOrder', [F.id, 'warbot', 9], 1); on(1200); applyOrder(1, 'recallBots', [us], 1); on(300);
+      if (S.nextId < next + 3) return 'nothing was built';
+      // (an honest undo: back to the garrison they were posted at, though it has fallen since)
+      applyOrder(1, 'command', [us, { i: t[0], j: t[1] }], 1); on(60); const id = O.id; destroyBuilding(O); on(30); return applyOrder(1, 'undoCommand', [us.map((u) => [u, 'stand', ...t, id])], 1) === us.length ? (on(120), WARN.join()) : 'an honest undo was refused';`);
+  } catch (e) { why = said(e); }
+  check('robots posted at a number nothing has had yet, and more robots built: the game goes on; an honest undo after the garrison fell is carried out', !why, why);
+}
+
+/* The names an army may be given: a game with any of them loads. */
+if (!ONLY.length || ONLY.includes('names')) {
+  let why = '';
+  // (what comes of it, where it matters: '1st' is what an army is called with nothing left of its name)
+  const names = [['Red Lances', 'Red Lances'], ['Northern Lances II', 'Northern Lances'], ['L\u00e9gion \u2161'], ['\u5317\u8ecd'], ['\u0421\u0435\u0432\u0435\u0440'], ['<b>x</b>', 'bxb'], ['   ', '1st'], ['\u202e\u0000\n', '1st'], ['a' + '\u{20BB7}'.repeat(8), 'a' + '\u{20BB7}'.repeat(7)],
+    [' '.repeat(16) + 'x', 'x'], ['abc '.repeat(9), 'abc abc abc abc'], ['\ud842', '1st'], ['\udfb7x', 'x'], ['\u{1F600}'.repeat(9), '1st'], ["O'Neil & co. #1!", "O'Neil & co. #1!"], ['x'.repeat(15) + '\u3000yz', 'x'.repeat(15) + 'y']];
+  try {
+    why = run(mk(0), `${PLAIN} ${JOIN} step(30); const id = applyOrder(1, 'agNew', [S.bots.filter((u) => u.owner === 1 && isArmy(u)).map((u) => u.id)], 1), out = [];
+      for (const [s, want] of ${JSON.stringify(names)}) {
+        const got = applyOrder(1, 'agName', [id, s], 1), again = agCleanName(got);
+        if (got !== (want || s)) out.push(say(s) + ' became ' + say(got)); if (again !== got) out.push(say(got) + ' cleaned again is ' + say(again));
+        try { checkSave(JSON.parse(serializeGame())); } catch (e) { out.push('with ' + say(got) + ': ' + e.message); }
+      }
+      if ((agCleanName.toString() + (typeof AG_NAME_NOT === 'undefined' ? '' : AG_NAME_NOT.source)).includes(String.fromCharCode(92) + 'p{')) out.push('the browser is asked what a letter is, and they differ');
+      return out.join('; ');`);
+  } catch (e) { why = said(e); }
+  check('army names: cut to length and cleaned once and for all, the same in every browser, and a game with any of them loads', !why, why);
+}
+
+/* The whole map asked for as Earthworks, Walls and Ramps: MAX_PARTS at once, all one after another as they are built, and only in multiplayer. */
+if (!ONLY.length || ONLY.includes('sites')) {
+  let why = '';
+  try {
+    const r = run(mk(0), `newGame({ shape: 0, size: 2, seed: 8, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off' }); for (const P of S.players) P.ai = false; step(3); const T = []; for (let t = 0; t < S.W * S.H; t++) T.push(t); const n0 = S.buildings.length, out = [], open = () => S.buildings.filter((b) => !b.dead && b.owner === 1 && !b.built).length;
+      const L = getE(S.players[1].lander); T.sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y));
+      const flood = (f) => { let told = ''; for (let k = 0; k < T.length; k += 48) { const r = f(T.slice(k, k + 48)), w = (r && (r.why || r.wallWhy)) || ''; if (/multiplayer/.test(w)) told = w; } return [open(), told]; }, clear = () => { for (const b of S.buildings) if (!b.dead && b.owner === 1 && !b.built) destroyBuilding(b); step(30); };
+      const kinds = [(l) => applyOrder(1, 'terraform', ['raise', l, 1], 1), (l) => applyOrder(1, 'paths', [{ walls: l.map((t) => [t, 'wall']) }], 1), (l) => { for (const t of l) { const r = applyOrder(1, 'place', ['wall', t % S.W, (t / S.W) | 0], 1); if (!r.ok && /multiplayer/.test(r.reason)) return { why: r.reason }; } }];
+      out.push(flood(kinds[0])); clear(); ${JOIN} for (const f of kinds) { out.push(flood(f)); clear(); } return [out, typeof MAX_PARTS === 'undefined' ? 0 : MAX_PARTS];`);
+    const [[alone, ...rest], most] = r;
+    if (alone[0] <= most || !most) why = `in a game of your own: ${alone[0]}`; // (no limit there)
+    else if (rest.some(([n, w]) => n > most || n < most - 60 || !w)) why = 'sites, and what was said of the limit: ' + JSON.stringify(rest);
+  } catch (e) { why = said(e); }
+  check('the whole map asked for as Earthworks or Walls: only so many wait to be built at once in multiplayer, and the order says so', !why, why);
+}
+
+/* Page 1 marks an Express lane; the game is paused in the same second, and page 1 loads again and asks for the game. */
+if (!ONLY.length || ONLY.includes('pause')) {
+  const bad = [];
+  for (const at of [609, 615, 621, 627]) {
+    let why = '';
+    try {
+      const { D, go, wire } = duo(PLAIN, `{ const L = getE(S.players[1].lander); L.stock.alloy = 50; L.stock.cement = 90; L.stock.asphalt = 0; preBuild(1, 'roadworks', L.x, L.y, { road: true }); for (let n = 0; n < 4; n++) { const u = addBot(1, 'hauler', L.x + 1, L.y + 1); u.bat = 100; u.home = L.id; enterBuilding(u, L); } }`), A = D[0], tick = () => run(A, 'return S.tick;');
+      let sent = false; for (let k = 0; k < 900 && tick() < at; k++) {
+        if (!sent && run(D[1], 'return S.tick + 3 * (MP.d + 1);') >= at - 3) { sent = true; D[1](`const l = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === 1) l.push([t, 2]); MP.order('paths', [{ express: l.slice(0, 6) }]);`); }
+        go(1);
+      }
+      wire.length = 0; A(`mpIn({ t: 'pause', on: true, p: 0, seq: 1e6 }); mpIn({ t: 'want', p: 1, seq: 1e6 + 1 });`);
+      const snap = wire.map((t) => JSON.parse(t)).find((m) => m.t === 'snap'), n = run(A, 'let n = 0; for (let t = 0; t < S.W * S.H; t++) if (S.paveMark[t] === 2) n++; return n;');
+      if (!snap || !snap.paused) why = 'the game was not sent'; else if (n !== 6) why = `${n} tiles marked`;
+      else {
+        const B = mk(1); B('return (t) => { deserializeGame(t); ME = 1; };')(snap.data);
+        for (let k = 0; k < 60 && !why; k++) { const [a, b] = [A, B].map((d) => run(d, 'simStep(SIM_STEP); return hashState() >>> 0;')); if (a !== b) why = `parted ${k + 1} steps after`; }
+      }
+    } catch (e) { why = said(e); }
+    if (why) bad.push(`at tick ${at}: ${why}`);
+  }
+  check('an Express lane marked in the second the game is paused in: a device that comes back then plays on as the others do', !bad.length, bad);
 }
 
 /* What a turn has room for: two pages and a stand-in for the relay. One floods; the other is honest, and has given a lot of orders at once (in a pause, say). */
@@ -272,8 +402,11 @@ if (!ONLY.length || ONLY.includes('flood')) {
     }
     const [a, b] = D.map((d) => run(d, `const at = S.tick; return { t: at, did: WARN.did, most: WARN.most, back: WARN.back, click: [WARN.click, WARN.at, WARN.done], des: MP.desyncs, room: ORDER_WORK, cost: orderCost('command', [${army}(1), {}]) };`));
     LOG('flood', JSON.stringify([{ ...a, back: a.back.length }, b]));
+    // (the game's state still in the browser's quick form, with everything worked off: deleting a thing from it makes every step slower)
+    D[0]('for (let k = 0; k < 40; k++) if (S.spent) mpWorkOff();'); require('v8').setFlagsFromString('--allow-natives-syntax'); const quick = new Function('o', 'return %HasFastProperties(o);')(D[0]('return S;'));
     const can = (a.room.room + a.room.turn * (a.t / 3)) / a.cost + 1; // (all there was room for till now)
-    if (a.did[1] !== b.did[1] || a.did[0] !== b.did[0] || a.des || b.des) why = 'the pages differ: ' + JSON.stringify([a.did, b.did, a.des, b.des]);
+    if (!quick) why = 'the game\'s state is in the slow form (something was deleted from S)';
+    else if (a.did[1] !== b.did[1] || a.did[0] !== b.did[0] || a.des || b.des) why = 'the pages differ: ' + JSON.stringify([a.did, b.did, a.des, b.des]);
     else if (a.did[1] > can) why = `the flood's orders carried out: ${a.did[1]}, room for ${can | 0}`;
     else if (!a.click[2] || a.click[2] - a.click[1] > 45) why = 'the last of a hundred clicks (how many, given at, carried out at): ' + a.click;
     else if (a.back.length !== 300 || a.back.some((n, k) => n !== k)) why = `the honest page's orders answered: ${a.back.length} of 300`;

@@ -502,7 +502,7 @@ function mpAfford(p, w) {
 /** The end of a turn: everyone has worked off a little. */
 function mpWorkOff() {
   for (const p in S.spent) if ((S.spent[p] -= ORDER_WORK.turn) <= 0) delete S.spent[p];
-  if (!Object.keys(S.spent).length) delete S.spent;
+  if (!Object.keys(S.spent).length) S.spent = undefined; // (not deleted: the browser keeps an object that has lost a property in a slower form, and every step reads S; a save leaves it out)
 }
 /** At turn T, my packet for turn `upto` about to go: the orders of mine there'll be no room for by then, taken out of MP.q (they go with the next ones). */
 function mpPace(T, upto) {
