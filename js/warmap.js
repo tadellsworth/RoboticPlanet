@@ -569,7 +569,7 @@ function wmLook() {
       const w = agWhere(u), v = u.inside ? { id: u.id, x: w[0], y: w[1] } : u; // (riding a Troop Carrier: where that is)
       q.on.push(v); if (u.task && u.task.go) q.go.push(v); if (u.fight) q.fight.push(v);
       if (ran) { const p = q.A.was.get(u.id); if (p) { if ((v.x - p[0]) * (v.x - p[0]) + (v.y - p[1]) * (v.y - p[1]) > 0.002) q.mv++; p[0] = v.x; p[1] = v.y; } else q.A.was.set(u.id, [v.x, v.y]); }
-    } else if (u.owner !== ME && foe.length < 300 && cmdFoe(ME, u) && !(S.ug && ugRow(u.y) && ugHides(ME, tIdx(Math.floor(u.x), Math.floor(u.y))))) foe.push(u); // (none in a cave you don't know)
+    } else if (u.owner !== ME && foe.length < 300 && cmdFoe(ME, u) && !(S.ocean && seaUnseen(u)) && !(S.ug && ugRow(u.y) && ugHides(ME, tIdx(Math.floor(u.x), Math.floor(u.y))))) foe.push(u); // (none in a cave you don't know)
   }
   const on = WM.on2; on.length = 0; for (const u of foe) on.push(u.x, u.y);
   for (const q of by.values()) {

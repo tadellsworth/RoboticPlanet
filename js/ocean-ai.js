@@ -23,7 +23,7 @@ const AI_SEA = {
   turret: { most: 4, off: 1.7 },    // (`off`: how far outside the glass one stands)
   // Raids: the first at `from` s, `gap` s between them; they wait `ready` s for one another to load, and `gather` s to meet `back`
   // tiles further out than where they fire from. `army`: no Pike is ordered with fewer robots that fight. `clear`: tiles kept off a turret's reach. `until`: a raid is over by then.
-  raid: { from: { normal: 900, hard: 780, warlord: 660, sovereign: 600 }, gap: { normal: 120, hard: 90, warlord: 60, sovereign: 60 }, ready: 60, gather: 25, army: 8, back: [6, 4, 2.5], clear: 0.6, until: 150 },
+  raid: { from: { normal: 900, hard: 780, warlord: 660, sovereign: 600 }, gap: { normal: 120, hard: 90, warlord: 60, sovereign: 60 }, ready: 60, gather: 25, army: 8, rest: 150, behind: 4, back: [6, 4, 2.5], clear: 0.6, until: 150 },
 };
 /** What a raid is worth on each kind of building outside a dome (the rest: 2). A dome: `dome`, and `dry` for each factory under it. */
 const AI_SEA_VALUE = { dome: 6, dry: 2.5, subpen: 8, torpturret: 5, mine: 5, tap: 5, pump: 4, charger: 4, harvester: 4, farm: 4, quarry: 3, depot: 3, outpost: 3 };
@@ -173,6 +173,16 @@ function seaRaid(p, me, L) {
   const P = S.players[p], A = AI_SEA.raid, lv = S.difficulty, want = AI_SEA.pikes[lv];
   if (aiCraftCount(p, me, 'pike') < want && S.time - (P.seaPikeT ?? -999) >= 15 && aiArmyOf(p) >= A.army) { P.seaPikeT = S.time; aiOrderCraft(p, me, 'pike'); }
   for (const b of me) if (b.type === 'subpen' && b.built) { if (b.yard && b.yard.pike > 0) b.prio = 'high'; else if (b.prio === 'high') delete b.prio; } // (its Foundry takes every bit of Alloy first otherwise, and the first Pike took ten minutes)
+  // While a Sub Pen, or the Pike in its yard, waits for Alloy or Chips, the Bot Foundry rests (P.navRest: aiThink): A.rest s at most
+  // for each, and not while the enemy has the bigger army or is at the door.
+  const pen = me.find((b) => b.type === 'subpen' && (!b.built || (b.yard && b.yard.pike > 0))), army = aiArmyOf(p);
+  if (!pen) P.seaWait = 0;
+  else {
+    const K = pen.built ? BOTS.pike.round || {} : BDEFS.subpen.cost, got = (g) => (pen.stock[g] || 0) - (pen.built ? pen.res[g] || 0 : 0) + (pen.inc[g] || 0);
+    if (P.seaWaitOf !== pen.id * 2 + (pen.built ? 1 : 0)) { P.seaWaitOf = pen.id * 2 + (pen.built ? 1 : 0); P.seaWait = 0; }
+    if (['alloy', 'chip'].some((g) => got(g) < (K[g] || 0)) && (P.seaWait || 0) < A.rest && army >= A.army && army >= aiArmyOf(rivalOf(p)) - A.behind && !(P.homeCall > S.time)) { P.navRest = S.time; P.seaWait = (P.seaWait || 0) + Math.min(5, S.time - (P.seaWaitAt ?? S.time)); }
+    P.seaWaitAt = S.time;
+  }
   const R = P.seaRaid;
   if (R) {
     const us = R.ids.map(getE).filter((u) => u && !u.dead && u.owner === p && !u.rl && u.sf), T = getE(R.tgt);

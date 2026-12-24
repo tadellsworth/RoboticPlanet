@@ -4438,7 +4438,7 @@ function startNewGame(again) {
     postMsg(ME, S.mode === 'colony'
       ? `The Murmur live here (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. By day they keep to their nests; ${every} their tunnels spread toward your power and packs come up through the exits. Pulse Turrets (with Crystal) and warbots keep them off; collapse an exit with warbots; clear a nest to win the goods it hoards.`
       : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. They are nobody's side: ${every} their tunnels spread toward the colonies' power, and packs come up through the exits to raid all of you. Collapse an exit with warbots; destroy a nest by day and its tunnels die back.`, near ? near.x : 0, near ? near.y : 0, 'warn');
-  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome)) postMsg(ME, 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
+  } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome)) postMsg(ME, S.ocean ? 'The sea floor is silent ground: no Murmur live down here.' : 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
   else if (opts.murmur !== 'off' && !S.mission && !murmurShape(S.settings.shape)) postMsg(ME, `No Murmur on ${SHAPE_PRESETS[S.settings.shape].name}: its land has no room for their nests.`, 0, 0, 'info');
   if (S.posts && S.posts.length) {
     // Pointed at the post nearest home (J or a tap jumps there); the rest are gold on the minimap.

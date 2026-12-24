@@ -2,10 +2,17 @@
 /*
  * The Grey Sound's currents and giant squid on screen (their rules: js/ocean-squid.js), and the squid's alarm: a card with
  * what is happening to the submarine, the seconds left, and the one button that helps. Looks and orders only: nothing here
- * is part of the simulation. The squid is drawn in code until its art is in.
+ * is part of the simulation. The squid's pictures (art/sea, squid-…: renderer/tools/render_squid.sh) are three moves that run into
+ * each other: swimming, the strike (out of the swimming: its arms flung open, then shut round the sub) and the squeeze.
  */
 
-const SQUID_LOOK = { skin: '#a53a30', dark: '#5d1c1b', lit: '#e07a62', eye: '#f7e9b8', len: 2.6, wide: 1.05, streak: '168,214,226' };
+const SQUID_LOOK = {
+  units: 10,                          // the pictures' units to a tile: about 5.6 tiles from the tip of its fins to its feeding arms
+  frames: { swim: 24, strike: 16, hold: 16 },
+  beat: 2.5, snap: 1.25, squeeze: 2,  // seconds: one stroke of its arms, the strike, one squeeze
+  let: 1,                             // and for its arms to come off what it had
+  lit: '#e07a62', deep: '5,15,28', streak: '168,214,226',
+};
 
 /** The currents down both sides of the map: streaks of silt running with the water, on the floor (under everything). v0, v1: the tiles in view (renderWorld). */
 function drawSeaCurrents(ctx, ox, oy, z, v0, v1) {
@@ -32,45 +39,94 @@ function drawSeaCurrents(ctx, ox, oy, z, v0, v1) {
   ctx.restore();
 }
 
-/** The squid, `over` false what is under the submarines (its body coming up out of the trench), true what is over the one it has (its arms). */
+/** Where squid q is in its moves: [which, frame (with its fraction)], by how long it has been at what it does (`t`). st: what it was at before. */
+function squidPose(q, st, t) {
+  const L = SQUID_LOOK, F = L.frames, w0 = SQUID.warn - L.snap;
+  if (q.ph === 'rise') {
+    if (t < w0) return ['swim', (((t - w0) / L.beat) * F.swim) % F.swim + F.swim];
+    // flung open, held open a moment, then shut at once
+    const k = clamp((t - w0) / L.snap, 0, 1), o = Math.min(1, k / 0.5), e = 1 - (1 - o) * (1 - o), c = clamp((k - 0.68) / 0.32, 0, 1);
+    return ['strike', F.strike * (0.5 * e + 0.06 * clamp((k - 0.5) / 0.18, 0, 1) + 0.44 * c * c)];
+  }
+  if (q.ph === 'hold') return ['hold', (t / L.squeeze) * F.hold];
+  // going down again: its arms off the sub the way they came, then away
+  const k = st.from - (t / L.let) * F.strike;
+  return k > 0 ? ['strike', k] : ['swim', ((t - (Math.max(0, st.from) / F.strike) * L.let) / L.beat) * F.swim + st.stroke];
+}
+
+/** Its picture for `pose`, on a canvas of its own of `n` pixels a side: two frames, one fading into the next. pre: 'squid-', or 'over-' for the arms that lie over the sub. */
+function squidPicture(c, pose, pre, n) {
+  const [move, at] = pose, N = SQUID_LOOK.frames[move], a = Math.floor(at), m = at - a, g = c.getContext('2d'), u = n / 60;
+  if (c.width !== n) c.width = c.height = n; else { g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, n, n); }
+  g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'lighter';
+  const name = (k) => { // (the strike's end is the squeeze's start, and the swimming comes round)
+    if (move === 'strike' && k >= N) return `${pre}hold00`;
+    return `${pre}${move}${String(((k % N) + N) % N).padStart(2, '0')}`;
+  };
+  let ok = false;
+  for (const [k, w] of [[a, 1 - m], [a + 1, m]]) {
+    const f = name(k), img = w > 0.004 && window.SEA_ART && window.SEA_ART[f] ? seaImg(f) : null;
+    if (!img) continue;
+    const b = window.SEA_ART[f];
+    g.globalAlpha = w; g.drawImage(img, (b[0] + 33) * u, (b[1] + 30) * u, (b[2] - b[0]) * u, (b[3] - b[1]) * u); ok = true;
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  return ok;
+}
+
+/** The squid, `over` false what is under the submarines (it, coming up out of the trench), true what is over the one it has (the arms round its hull). */
 function drawSquids(ctx, ox, oy, z, inView, over) {
   const Q = S.sea && S.sea.sq;
   if (!Q) return;
-  for (const q of Q) {
-    if (!q.ph || !inView(q.x, q.y, 5)) continue;
-    const L = SQUID_LOOK, T = R.time || 0, up = q.ph === 'rise' ? clamp(q.t / SQUID.warn, 0, 1) : q.ph === 'hold' ? 1 : clamp(1 - q.t / SQUID.sink, 0, 1);
-    if (over && q.ph !== 'hold') continue;
-    const s = z * (0.55 + 0.45 * up), len = L.len * s, w = L.wide * s, shake = q.ph === 'hold' ? Math.sin(T * 9) * 0.03 * z : 0;
+  const L = SQUID_LOOK, M = R.squid && R.squid.of === S ? R.squid.m : (R.squid = { of: S, m: [] }).m, speed = (typeof UI !== 'undefined' && UI.speed) || 1;
+  if (!over && S.time > SQUID.first - 60 && !R.squid.asked && window.SEA_ART) { R.squid.asked = true; for (const n in window.SEA_ART) if (/^(squid|over)-/.test(n)) seaImg(n); } // (its frames, in good time)
+  Q.forEach((q, n) => {
+    const st = M[n] || (M[n] = { ph: '', t: 0, from: 0, stroke: 0, a: 0, pose: ['swim', 0], hit: -9, hp: 0, x: 0, y: 0, dx: 0, dy: 0, c: [document.createElement('canvas'), document.createElement('canvas')] });
+    if (!q.ph) { st.ph = ''; return; }
+    const u = q.ph === 'sink' ? null : getE(q.tgt);
+    if (!over) { // (once a frame)
+      if (st.ph !== q.ph) {
+        if (q.ph === 'sink') { const [m, k] = st.pose; st.from = m === 'hold' ? L.frames.strike : m === 'strike' ? k : 0; st.stroke = m === 'swim' ? k : 0; }
+        if (!st.ph && u) st.a = (u.face || 0) + (u.id & 1 ? 1 : -1) * Math.PI / 2;
+        if (st.ph) { st.dx = st.x - q.x; st.dy = st.y - q.y; } // (it meant to be where the sub is: it slides there)
+        st.ph = q.ph; st.t = q.t; st.hp = q.hp;
+      }
+      st.t = clamp(st.t + (R.dt || 0) * speed, q.t, q.t + 0.12); // (between the ticks)
+      if (u) { // across the hull it means to take: from whichever side it is on already
+        const h = u.rface ?? u.face ?? 0, d1 = wrapAngle(h + Math.PI / 2 - st.a), d2 = wrapAngle(h - Math.PI / 2 - st.a), d = Math.abs(d1) < Math.abs(d2) ? d1 : d2;
+        st.a += clamp(d, -2.5 * (R.dt || 0) * speed, 2.5 * (R.dt || 0) * speed);
+      }
+      if (q.hp < st.hp - 0.01) { st.hit = R.time; } st.hp = q.hp;
+      const f = Math.exp(-7 * (R.dt || 0) * speed); st.dx *= f; st.dy *= f; st.x = q.x + st.dx; st.y = q.y + st.dy;
+      st.pose = squidPose(q, st, st.t);
+    }
+    if (!inView(q.x, q.y, 6) || (over && st.pose[0] === 'swim')) return;
+    const T = R.time || 0, t = st.t, up = q.ph === 'rise' ? clamp(t / (SQUID.warn - 0.6), 0, 1) : q.ph === 'hold' ? 1 : clamp(1 - (t - (st.from / L.frames.strike) * L.let * 0.6) / (SQUID.sink - (st.from / L.frames.strike) * L.let * 0.6), 0, 1), e = up * up * (3 - 2 * up);
+    const hurt = clamp(1 - (T - st.hit) / 0.35, 0, 1), size = 6 * z * (0.62 + 0.38 * e), px = clamp(Math.ceil((size * R.dpr) / 32) * 32, 96, 640), c = st.c[over ? 1 : 0];
+    if (!squidPicture(c, st.pose, over ? 'over-' : 'squid-', px)) return;
+    if (e < 0.995 || hurt > 0) { // the dark it comes up through; a torpedo's flash on it
+      const g = c.getContext('2d'); g.globalCompositeOperation = 'source-atop';
+      if (e < 0.995) { g.fillStyle = `rgba(${L.deep},${0.88 * (1 - e)})`; g.fillRect(0, 0, px, px); }
+      if (hurt > 0) { g.fillStyle = `rgba(255,232,206,${0.5 * hurt * hurt})`; g.fillRect(0, 0, px, px); }
+      g.globalCompositeOperation = 'source-over';
+    }
+    const grip = q.ph === 'hold' ? 1 : 0, jolt = hurt * 0.07 * Math.sin(T * 60), back = (1 - e) * 1.5; // (it comes at the sub from behind its own arms, and sinks back)
+    const sway = grip ? Math.sin(st.t * 2.1) * 0.03 : 0, x = ox + (st.x + jolt - Math.cos(st.a) * back) * z, y = oy + (st.y - 0.35 * (u && q.ph === 'hold' ? u.alt || 0 : e) - Math.sin(st.a) * back) * z;
     ctx.save();
-    ctx.translate(ox + q.x * z + shake, oy + (q.y + (1 - up) * 0.6) * z);
-    ctx.globalAlpha *= over ? 1 : 0.15 + 0.85 * up * up;
-    const deep = 1 - up, mix = (a) => (deep > 0.5 ? L.dark : a);
-    if (!over) {
-      // the mantle behind the sub, its fins at the tip, then the head with its eyes
-      ctx.fillStyle = `rgba(0,0,0,${0.35 * up})`; ctx.beginPath(); ctx.ellipse(s * 0.3, len * 0.66, w * 0.75, len * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = mix(L.dark); ctx.beginPath(); ctx.moveTo(0, len * 1.12); ctx.quadraticCurveTo(-w * 1.25, len * 0.95, -w * 0.35, len * 0.72); ctx.lineTo(w * 0.35, len * 0.72); ctx.quadraticCurveTo(w * 1.25, len * 0.95, 0, len * 1.12); ctx.fill();
-      const g = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0); g.addColorStop(0, mix(L.dark)); g.addColorStop(0.45, mix(L.skin)); g.addColorStop(0.62, mix(L.lit)); g.addColorStop(1, mix(L.dark));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, len * 1.1); ctx.bezierCurveTo(-w * 0.62, len * 0.85, -w * 0.62, len * 0.35, -w * 0.32, len * 0.24); ctx.lineTo(w * 0.32, len * 0.24); ctx.bezierCurveTo(w * 0.62, len * 0.35, w * 0.62, len * 0.85, 0, len * 1.1); ctx.fill();
-      ctx.fillStyle = mix(L.skin); ctx.beginPath(); ctx.ellipse(0, len * 0.2, w * 0.36, len * 0.1, 0, 0, Math.PI * 2); ctx.fill();
-      for (const v of [-1, 1]) { ctx.fillStyle = L.eye; ctx.beginPath(); ctx.arc(v * w * 0.3, len * 0.19, w * 0.11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#0c0a0a'; ctx.beginPath(); ctx.arc(v * w * 0.3, len * 0.19, w * 0.055, 0, Math.PI * 2); ctx.fill(); }
-    }
-    // the arms: behind the sub on the way up, over it once they have it
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let a = 0; a < 8; a++) {
-      if ((a % 2 === 0) !== over && q.ph === 'hold') continue;
-      const v = (a - 3.5) / 3.5, sway = Math.sin(T * 1.7 + a * 1.3) * 0.12, grip = q.ph === 'hold' ? 1 : up * 0.35;
-      const x1 = v * w * 0.9 + sway * s, y1 = -len * 0.08, x2 = v * w * (1.25 - 1.5 * grip) + sway * s, y2 = -len * (0.3 - 0.06 * grip), x3 = -v * w * 0.5 * grip + v * w * 1.3 * (1 - grip) + sway * s * 2, y3 = -len * (0.42 - 0.2 * grip);
-      ctx.strokeStyle = L.dark; ctx.lineWidth = s * 0.17; ctx.beginPath(); ctx.moveTo(v * w * 0.24, len * 0.14); ctx.bezierCurveTo(x1, y1, x2, y2, x3, y3); ctx.stroke();
-      ctx.strokeStyle = mix(L.skin); ctx.lineWidth = s * 0.11; ctx.stroke();
-      if (up > 0.5) { ctx.strokeStyle = L.lit; ctx.lineWidth = s * 0.03; ctx.stroke(); }
-    }
+    ctx.globalAlpha *= clamp(e * 2.4, 0, 1);
+    ctx.translate(x, y); ctx.rotate(st.a + sway);
+    if (over) { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = z * 0.1 * R.dpr; ctx.shadowOffsetY = z * 0.05 * R.dpr; } // (its arms' shadow on the hull)
+    ctx.drawImage(c, -size * 0.55, -size * 0.5, size, size);
     ctx.restore();
-    if (over && !R.clean) { // how much it still takes to drive it off
-      const bw = z * 1.3, bh = Math.max(3, z * 0.09), x = ox + q.x * z - bw / 2, y = oy + (q.y - 1.35) * z;
-      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y - 1, bw + 2, bh + 2);
-      ctx.fillStyle = L.lit; ctx.fillRect(x, y, bw * clamp(q.hp / SQUID.hp, 0, 1), bh);
+    if (over && grip) { // air squeezed out of the hull
+      for (let k = 0; k < 9; k++) { const f = (st.t * 0.7 + k * 0.37) % 1, h = hash2(k, Math.floor(st.t * 0.7 + k * 0.37), 77), g = hash2(k, 3, 78); ctx.fillStyle = `rgba(214,240,246,${0.55 * (1 - f)})`; ctx.beginPath(); ctx.arc(x + (h - 0.5) * z * 1.1 + Math.sin(f * 7 + k) * z * 0.06, y + (g - 0.5) * z * 0.6 - f * z * 1.1, z * (0.02 + 0.035 * h) * (0.6 + f), 0, Math.PI * 2); ctx.fill(); }
+      if (!R.clean) { // how much it still takes to drive it off
+        const bw = z * 1.3, bh = Math.max(3, z * 0.09), bx = ox + q.x * z - bw / 2, by = oy + (q.y - 1.5) * z;
+        ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = L.lit; ctx.fillRect(bx, by, bw * clamp(q.hp / SQUID.hp, 0, 1), bh);
+      }
     }
-  }
+  });
 }
 
 /** What a squid is doing to submarine u, in words, or '' (subStatus). */
