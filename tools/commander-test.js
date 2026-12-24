@@ -101,7 +101,7 @@ function help() {
 {
   const c = mk();
   const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), en = put(1, 5, T[0] + 8, T[1]), I = ids(us), far = [];
-    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1), noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
+    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1) === undefined && 'does nothing (ORDER_ARGS)', noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
       long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]], [S.W - 3, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
     const n0 = S.agroups ? S.agroups.length : 0;
     const his = applyOrder(1, 'agNew', [ids(en)]), steal = ord('cmdSet', his, I, 'push', [T], 0, 1);
