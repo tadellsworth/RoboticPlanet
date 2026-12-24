@@ -30,7 +30,8 @@
  * on screen the button that opens them lights up, and for a panel button a ring pulses on the building to tap: `at`,
  * a building type, or the one the hint names), focus(S) (a specific target or { e, ui } for a goal with stages), text (its own objective text, "{n}" for the number, or [one, many] to
  * pick by the number), hold (it must still hold at the end: a goal once met otherwise stays met), wait (for a `built`
- * goal: the hint while its site goes up, else a stock one says to wait, or to Lay road to a site with none) }.
+ * goal: the hint while its site goes up, else a stock one says to wait, or to Lay road to a site with none), now(S) (another
+ * hint for the stage the goal is at, or '' for its own) }.
  * Goal kinds the game counts by itself:
  *   built     have `n` finished buildings of `type`
  *   made      produce `n` of `good` over the mission (not starting stock or goods a setup adds)
@@ -264,6 +265,48 @@ function voidFoothold(S, L) {
     if (d < bd) { bd = d; best = { i, j }; }
   }
   S.space.mods = best ? [{ id: 1, k: 'solar', x: best.i, y: best.j, st: modShore(best.i, best.j), owner: -1, jam: 0, done: 0, tw: 1 }] : [];
+}
+
+/**
+ * The Grey Sound: a Pressure Dome of `owner`'s, up, on open floor by its Command Base (the spot with the most free tiles
+ * under it; `front`: on the side toward the other colony), with the factories `types` finished under it and joined to its
+ * roads. Returns the dome (its Airlock), or null.
+ */
+function seaWorks(S, owner, types, front) {
+  const L = getE(S.players[owner].lander), had = L.stock.stone, to = owner ? 1 : -1; // (player 0's base is at the bottom of the map)
+  L.stock.stone = BDEFS.pdome.cost.stone; // (canPlace asks for the Stone: this one is free)
+  let best = null, bs = -Infinity;
+  for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) {
+    const d = dist(i, j, L.x, L.y);
+    if (d > 13 || !canPlace(owner, 'pdome', i, j).ok) continue;
+    let open = 0;
+    seaDisc(tIdx(i, j), OCEAN.dome.pdome.r, (t) => { if (!S.bAt[t] && !S.res[t] && !S.road[t] && !S.fert[t]) open++; });
+    const s = open - d + (front ? (j - L.y) * to : 0);
+    if (s > bs) { bs = s; best = [i, j]; }
+  }
+  L.stock.stone = had;
+  if (!best) return null;
+  const D = addBuilding(owner, 'pdome', best[0], best[1], true);
+  seaUp(D);
+  computeTerritory();
+  for (const type of types) preBuild(owner, type, D.x + (D.x < L.x ? 1 : -1), D.y, { road: true, reach: 3 });
+  computeTerritory();
+  return D;
+}
+/** For the ocean missions' goals: player 0's factories that need air, finished and not flooded, under a Pressure Dome's whole glass or in a sea cave. */
+function seaMade(S) { return S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && !b.sunk && SEA_DRY.has(b.type) && (S.cave[tIdx(b.x, b.y)] === 1 || (seaOver(b) || b).type === 'pdome')).length; }
+/** ...and its Drop Outposts past the trench in front of its base. */
+function seaPosts(S) { return S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && b.type === 'dropost' && b.y < OCEAN.trench.v * (S.H - 1)); }
+/** ...and a robot of player 0's of this type, or null: one in its pen first. */
+function seaSub(S, type) { const L = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === type); return L.find((u) => u.inside) || L[0] || null; }
+/** ...and the button that opens submarine u in its pen's list, with those of its own panel after it. */
+function seaOpen(u, ui) { return { e: u, ui: `button[data-bot="${u.id}"], ${ui}` }; }
+/** Factory sites of player 0's going up, enough for goal g with those done, or null. */
+function seaRising(S, g) { const L = S.buildings.filter((b) => !b.dead && b.owner === 0 && !b.built && SEA_DRY.has(b.type) && !siteNeedsRoad(b)); return L.length && seaMade(S) + L.length >= goalNeed(g, S.mission.diff) ? L : null; }
+/** Player 0's Pikes against the rival's weakest whole dome: { P: the Pikes, D: that dome, ok: have they torpedoes enough for its glass between them? } */
+function seaVolley(S) {
+  const P = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'pike'), D = S.buildings.reduce((a, b) => (!b.dead && b.owner === 1 && b.gl && b.gl.up && (!a || b.gl.hp < a.gl.hp) ? b : a), null);
+  return { P, D, ok: !!D && P.reduce((n, u) => n + (u.torp || 0), 0) * SUB.pike.dome >= D.gl.hp };
 }
 
 /** The same feature at (x, y) and at its mirror image, so both sides stay fair in Versus. */
@@ -1807,6 +1850,53 @@ const MISSIONS = [
     ],
   },
 
+  // The Grey Sound (js/ocean.js), in peace: a Pressure Dome and what needs one, a Sub Pen, a Cargo Sub over the trench. (No squid: it asks warOn, off in a mission in peace.)
+  {
+    id: 'underglass', name: 'Under Glass', chapter: 'Sea and Sky',
+    brief: 'The Grey Sound is the floor of the southern sea, and it is always dark. Raise a dome, put factories under it, and send a submarine over the trench.',
+    intro: [
+      'Your Command Base came down with a glass <b>dome</b> of its own, and your first factories stand under it.',
+      '<b>Factories need air</b>: Cement Works, Smelters, Chip Fabs, the Bot Foundry and the rest work under whole glass or in a sea cave. Mines, Quarries, Crystal Taps, Harvesters and Bio Farms work in the open.',
+      'A <b>Pressure Dome</b> puts up more glass, for 16 Stone from storage. It needs open floor all round it, clear of bridges, cave mouths and hiding kelp, with its middle 10 tiles or more from your Command Base.',
+      'A trench lies in front of your base. Two natural bridges cross it, and a <b>submarine</b> goes straight over. A <b>Sub Pen</b> builds submarines and is home to two.',
+      'A <b>Cargo Sub</b> sets down a Drop Outpost on open floor nobody holds, then brings it what you order: <b>Supply by sub</b>. It burns Fuel: Tankers bring the pen its Fuel.',
+    ],
+    mode: 'colony', seed: 5531, size: 1, rough: 1, rich: 3, biome: 'seafloor', shape: SHAPE_PRESETS.findIndex((s) => s.ocean), limit: [0, 0, 30],
+    setup(S) {
+      kit(S, KIT8, 4);
+      const L = getE(S.players[0].lander);
+      L.stock.stone += 20; L.stock.cement += 30; L.stock.alloy += 24; L.stock.chip += 12; L.stock.fuel += 16; L.stock.fiber += 10;
+      enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the pen's Fuel)
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'built', type: 'pdome', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Pressure Dome</b> (<kbd>P</kbd>), 16 Stone, on open floor beside your base.',
+        wait: 'A Worker is raising your <b>Pressure Dome</b>. <b>1×</b> (<kbd>]</kbd>) speeds time up.',
+        ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='pdome']" },
+      { kind: 'underGlass', n: [1, 2, 2], text: ['Build a factory under it, or in a sea cave', 'Build {n} factories under it, or in a sea cave'], at: 'pdome',
+        count: (P, S) => seaMade(S),
+        focus(S) { const b = S.buildings.find((e) => !e.dead && e.owner === 0 && !e.built && SEA_DRY.has(e.type) && siteNeedsRoad(e)), up = b ? null : seaRising(S, this); return b ? { e: b, ui: '#sh-layroad' } : up ? { e: up[0], ui: '' } : null; },
+        now(S) { return seaRising(S, this) ? 'It\'s going up: Haulers bring the materials, then Workers build it. Tap it to see how; <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''; },
+        hint: '<b>Make</b> (<kbd>2</kbd>) → <b>Smelter</b> (<kbd>M</kbd>) or <b>Chip Fab</b> (<kbd>F</kbd>), inside the new glass. Tap its site → <b>Lay road</b> (<kbd>R</kbd>).',
+        ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='smelter'], .bcard[data-t='fab'], #sh-layroad" },
+      { kind: 'built', type: 'subpen', n: 1,
+        hint: '<b>Move</b> (<kbd>3</kbd>) → <b>Sub Pen</b> (<kbd>L</kbd>) on 2 by 2 open floor, outside the glass. Tap its site → <b>Lay road</b> (<kbd>R</kbd>).',
+        ui: "#btn-build, #build-tabs [data-g='move'], .bcard[data-t='subpen'], #sh-layroad" },
+      { kind: 'subPost', n: 1, text: 'Set down a Drop Outpost past the trench', at: 'subpen',
+        count: (P, S) => seaPosts(S).length,
+        focus: (S) => { const u = seaSub(S, 'cargosub'); return !u ? null : UI.spaceAct && R.spaceAt ? { e: u, ui: '#banner-ok' } : seaOpen(u, '#sh-sp-post'); }, // (a spot picked: its Land button)
+        hint: '<b>Sub Pen</b> → <b>Yard</b>: Cargo Subs <b>+1</b>. <b>Open</b> it → <b>Set down a Drop Outpost</b>: tap past the trench twice.',
+        ui: "#sh-yard .order-row[data-k='cargosub'] [data-d='1'], #sh-sp-post" },
+      { kind: 'subRun', n: [5, 5, 5, 10, 10], text: 'Stock that Outpost with {n} Cement', at: 'dropost',
+        count: (P, S) => Math.max(0, ...seaPosts(S).map((b) => b.stock.cement || 0)),
+        focus: (S) => { const b = seaPosts(S)[0]; return b ? { e: b, ui: b.airSupply ? "#sh-keep .keep-cell[data-g='cement'] [data-d='5']" : "#sh-airsup [data-v='1'], #sh-keep .keep-cell[data-g='cement'] [data-d='5']" } : null; },
+        hint: 'Drop Outpost, past the trench → <b>Supply orders</b>: Cement <b>+5</b>. With <b>Supply by sub</b> <b>On</b>, a Cargo Sub brings it.',
+        now(S) { return goalNeed(this, S.mission.diff) > 5 ? this.hint.replace('+5</b>', '+5</b> twice') : ''; },
+        ui: "#sh-keep .keep-cell[data-g='cement'] [data-d='5'], #sh-airsup [data-v='1']" },
+    ],
+  },
+
   // Chapter 6, Into the Void (space expansion, phase 1): one mission out on the Orbital platforms. The Launch Pad, a Shuttle run to a
   // deck no bridge reaches, a Dropship landing past a raised drawbridge, and a derelict module taken (voidFoothold).
   {
@@ -2998,6 +3088,60 @@ const MISSIONS = [
       { kind: 'flagkill', text: 'Destroy the rival Flagship', count: (P, S) => (S.winner === 0 && S.endHow === 'flagship' ? 1 : 0),
         hint: 'Its shield recharges after 6 s quiet and its battery fires back: send every Line Ship at once.',
         ui: '#cap-atk' },
+    ],
+  },
+  // The Grey Sound (js/ocean.js) at war, after The Void Fleet: a broken dome raised and its factories mended, warbots hidden
+  // in the kelp, Pikes against a dome, and a Command Base under glass, against a rival that only defends itself. (No goal is
+  // the squid's: it comes by chance.)
+  {
+    id: 'greysound', name: 'The Grey Sound', chapter: 'War',
+    brief: 'A rival colony holds the far shelf of the Grey Sound, and your outer dome is broken and flooded. Raise its glass, then break theirs.',
+    intro: [
+      '<b>Versus</b>: this rival only defends itself, but its army grows: order warbots from the start. Red is theirs, blue is yours. Whole glass keeps enemy robots out and stops every shot, in or out.',
+      'Your <b>Pressure Dome</b> is broken, and the Ammo Plant and Smelter under it are flooded. Raise the glass for 8 Stone, then Workers mend the factories free.',
+      'Robots that stand still in <b>hiding kelp</b>, the dark patches, can\'t be seen or aimed at. They hold their fire until an enemy is right beside them.',
+      'A <b>Pike</b> is an attack submarine: six torpedoes, 12 off a dome\'s glass each. Eight warbots or three Torches can shoot through a Command Base\'s glass too, if nobody stops them.',
+      'A <b>giant squid</b> may rise under a submarine. Turn the submarine\'s <b>Engines off</b> and the squid sinks away. Torpedoes from Pikes or Torpedo Turrets near by drive off one that has hold.',
+    ],
+    mode: 'versus', seed: 5541, size: 1, rough: 1, rich: 3, biome: 'seafloor', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.ocean),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45], // (no level that builds Pikes, AI_SEA.pikes: those raid, passive or not)
+    setup(S, diff) {
+      kit(S, [...KIT8, 'subpen'], 4);
+      const L = getE(S.players[0].lander), pen = S.buildings.find((b) => b.owner === 0 && b.type === 'subpen');
+      L.stock.stone += 20; L.stock.cement += 20; L.stock.alloy += mPick([44, 36, 30], diff); L.stock.chip += mPick([36, 30, 26], diff); L.stock.fuel += 20; L.stock.ammo = (L.stock.ammo || 0) + 30;
+      if (pen) pen.stock.fuel = SPACE.padFuel;
+      enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the pen's Fuel)
+      for (let k = 0; k < mPick([8, 6, 4], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+      // Your outer dome, broken before you took over, with what stood under it flooded. And theirs, whole, on the side toward you.
+      const D = seaWorks(S, 0, ['armory', 'smelter']);
+      if (D) { D.gl.hp = 0; D.gl.up = 0; seaFloodAll(D); }
+      seaWorks(S, 1, ['smelter', 'kiln'], true);
+    },
+    goals: [
+      { kind: 'raise', n: 1, text: 'Raise your broken dome', at: 'pdome',
+        count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'pdome' && b.gl && b.gl.up).length,
+        hint: 'Tap the <b>Airlock</b> in the middle of your broken dome → <b>Raise the dome</b>: 8 Stone, then a Worker\'s 15 s.',
+        ui: '#sh-searaise' },
+      { kind: 'mended', n: 2, text: 'Get {n} factories under it working again', at: 'pdome',
+        count: (P, S) => seaMade(S),
+        hint: 'Tap the Airlock → <b>Mend the factories</b>, once the glass is up. It\'s free: 10 s of a Worker each.',
+        ui: '#sh-seadry, #sh-seafix' },
+      { kind: 'hide', n: [2, 3, 4], text: 'Hide {n} warbots in the kelp',
+        count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u) && seaHid(u)).length,
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>): tap the middle of the dark kelp north-east of your base. Tap again to send more.',
+        ui: '#btn-attack, #ar-hold' },
+      { kind: 'glass', n: 1, text: 'Break the glass of a rival dome', at: 'subpen',
+        count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 1 && b.gl && !b.gl.up).length,
+        // (The Pikes' torpedoes against the glass: one alone can't break it whole. Those on their way: the dome they go for.)
+        focus: (S) => { const { P, D, ok } = seaVolley(S), u = ok && P.find((v) => !v.task && v.torp > 0); return u ? seaOpen(u, '#sh-sp-gun') : ok ? { e: D, ui: '#sh-sp-gun' } : P.length > 1 ? { e: P[0], ui: `button[data-bot="${P[0].id}"]` } : null; },
+        now: (S) => { const { P, ok } = seaVolley(S); return P.length > 1 && !ok ? 'Your Pikes are loading: six torpedoes each. Send them together once they have them, or 20 warbots at the dome.' : ''; },
+        hint: '<b>Sub Pen</b> → <b>Yard</b>: Pikes <b>+1</b> twice. <b>Open</b> each → <b>Attack: tap a target</b>, a rival dome. Or send 20 warbots.',
+        ui: "#sh-yard .order-row[data-k='pike'] [data-d='1'], #sh-sp-gun" },
+      { kind: 'capture',
+        // (Select all, not All → Attack: that one takes warbots from your garrisons alone, and leaves the ones in the kelp.)
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), right-click the Command Base. Bring 20 or more, and the Pikes.',
+        ui: '#btn-attack, #ar-select' },
     ],
   },
   {

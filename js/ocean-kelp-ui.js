@@ -26,7 +26,7 @@ const KELP = {
   over: 0.3,              // how solid the fronds in front of a robot in it are
   mini: [226, 206, 84],   // its dots on the minimap
   bits: ['150,166,70', '92,116,52', '236,214,96'], // what flies off as it's cut (REED_BITS is the cane's)
-  pics: new Map(), left: 0, at0: -1, swept: 0, of: null, since: 0, asked: false,
+  pics: new Map(), left: 0, at0: -1, swept: 0, of: null, asked: false,
 };
 
 /** Does nothing move (reduced motion, or Graphics on Saver)? */
@@ -85,7 +85,7 @@ function kelpTick() {
   if (KELP.at0 === R.time) return;
   KELP.at0 = R.time; KELP.left = KELP.make;
   const now = performance.now();
-  if (KELP.of !== S) { KELP.of = S; KELP.since = now; KELP.asked = false; }
+  if (KELP.of !== S) { KELP.of = S; KELP.asked = false; }
   if (!KELP.asked) { seaImg('kelp-0-3'); if (window.SEA_ART) { KELP.asked = true; for (const n in window.SEA_ART) if (n.startsWith('kelp-')) seaImg(n); } }
   if (now - KELP.swept < 1000) return;
   KELP.swept = now;
@@ -168,7 +168,7 @@ function drawKelp(ctx, ox, oy, z, v0, v1) {
   ctx.globalCompositeOperation = 'source-over';
   kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k) => {
     ctx.globalAlpha = reedUnder(t) ? 0.4 : 1;
-    if (!kelpPut(ctx, name, cx, cy, z, sw, false, k) && performance.now() - KELP.since > 3000) { const V = reedVariant(i, j); drawArt(ctx, reedArt(V.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + V.dx) * z, oy + (j + 0.5 + V.dy) * z, z); } // (its picture is lost: the cane)
+    if (!kelpPut(ctx, name, cx, cy, z, sw, false, k) && seaPicLost(name)) { const V = reedVariant(i, j); drawArt(ctx, reedArt(V.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + V.dx) * z, oy + (j + 0.5 + V.dy) * z, z); } // (its picture is lost: the cane)
   });
   ctx.globalCompositeOperation = 'screen';
   kelpEach(ox, oy, z, v0, v1, (i, j, t, name, cx, cy, sw, k) => {

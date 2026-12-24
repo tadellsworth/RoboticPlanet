@@ -82,7 +82,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, next: the map and rules are written and wait for the owner's yes (*War on the ocean floor*).
+- War on the ocean floor: The Grey Sound, built Dec 23-24 2026. Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -302,11 +302,30 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it, Dec 23 2026: being built, hidden from the menu until it is finished)
+## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it; built Dec 23-24 2026)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
 units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. The caves are in, and the
 owner moved it ahead of the air war (Dec 23 2026).
+
+**Built:** the map, the domes and the flood, sea caves, submarines, the Torpedo Turret, currents, the squid, hiding kelp, hot vents
+and rivals that play it, with two missions (Under Glass, The Grey Sound). The rules as they are now: README, *The Grey Sound*, and How
+to play. Where the game differs from the plan below:
+- A Torpedo Turret has armor 28 and does 7 damage every 4.8 s, three torpedoes to an Ammo: two that cover the same side stop three
+  Pikes, and one doesn't (`tools/ocean-test.js subs`).
+- Mortar shells do reach into a sea cave. Torpedoes don't.
+- A Thermal Plant by a vent makes factories within 3 tiles work a third faster, as everywhere.
+- The squid comes in Colony free play too (the plan had none in a peaceful game); not in the mission Under Glass.
+- Each trench's squid keeps its own 4 minutes, so the two can come closer together than that. Only the submarine's own side fires at one.
+
+**Still an idea:**
+- Rivals that put factories in the sea caves. (From Commander up they do hide a party in the kelp.)
+- Vents that erupt.
+- More players: a bigger map for four.
+- Random, the Daily and Weekly Planets and Contingency, once rivals play it well enough.
+- The caves under the map (*Caves under the map*): left out here by the owner's call, "no level below on this map".
+- Hiding, tidied: a hidden robot's battery still drains on enemy land, it still counts for who holds a base, and robots under a
+  Commander don't hold their fire.
 
 **The owner's calls (Dec 23 2026):**
 - **Production buildings stand under a dome or in a sea cave**, never on the open floor.
@@ -323,8 +342,9 @@ owner moved it ahead of the air war (Dec 23 2026).
 - **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
   waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow; the kelp
   **C, Lantern Kelp**; the sharks **B, Lantern Hunter**; the giant squid **A, Red Giant**; the fish
-  **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix. Nothing is installed;
-  the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
+  **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix; and, picked on Dec 24,
+  the Sub Pen **A, Slipway**, the Torpedo Turret **A, Twin Tube**, the Cargo Sub **B, Barge** and the Troop Sub **C, Sledge**. All are in
+  the game (ART_GUIDE.md, The Grey Sound); the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
   `sea_fish.js`, `sea_shark.js` and `sea_squid.js`, with the sea laid over them by `renderer/post/ocean/`
   (`renderer/tools/render_ocean.sh`).
 - **Animals live down there:** fish, a few sharks, and a giant squid or two.
@@ -377,7 +397,7 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   win. Blind to hidden robots. No ambushes of their own and no factories in caves at first.
 - **Where it is played:** a rival, two online, Colony, Observer; Capture or Domination. Not in Random, the Daily or Weekly Planet or
   Contingency until rivals play it well. Two new missions.
-- **Lore for the owner's yes:** "The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too.
+- **Lore, with the owner's yes** (now in LORE.md, *The garden now*): "The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too.
   The Pathfinder let Earth's fish and kelp go in every sea it charted, but it never sounded the trenches. What went down there has
   had seventy years in the dark. The kelp has learned to glow, and some of the animals have grown very large. No vanguard has them
   on file, so no order says to spare them."
@@ -387,11 +407,9 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   trench centre v .668, half-width .044 of the height, .072 at the ends (u under .15 or over .89); bridges u .27 (5) and .80 (3);
   big cave (.5, .5), 5.2 by 2.8 tiles; home cave (.825, .915), 2.5 by 1.9; vent (.375, .565); hiding kelp (.66, .755) and
   (.205, .485).
-- **How:** new files `js/ocean.js`, `js/ocean-ui.js`, `js/ocean-ai.js`; checks that do nothing on other maps, about 80 lines in
-  js/sim.js, 70 in js/ai.js, 20 in js/world.js, 5 in js/path.js and 40 in the drawing, menu and order files. A flooded factory is the
-  game's own Pause, locked. The glass is one round Wall to route-finding. Order: map; domes and flooding; subs and the turret;
-  currents, vents, squid; hiding; rivals; looks and sound (the Sub Pen and torpedo turret picked from three each); missions and docs.
-  Hidden from the menu until finished; the map goes at the end of the presets, so old saves stay as they are.
+- **How:** files of its own (`js/ocean*.js`), and checks in the shared ones that do nothing on other maps. A flooded factory is the
+  game's own Pause, locked. The glass is one round Wall to route-finding. The map goes at the end of the presets, so old saves stay as
+  they are.
 - **The animals to look at:** fish scatter from guns and engines and gather round lamps, sharks circle the wrecks. The silver shoals
   and big blue fish swim anywhere; the lantern fish keep to the dark along the trenches. The game never reads them.
 

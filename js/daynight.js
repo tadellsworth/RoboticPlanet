@@ -423,7 +423,7 @@ function streetLamps(v0, v1) {
     const rem = (i0 + 2 * j) % 3; // lamps where (i + 2j) is a multiple of 3: every third tile, any way a road runs
     for (let i = rem ? i0 + 3 - rem : i0; i <= i1; i += 3) {
       const t = tIdx(i, j);
-      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ocean && seaBridge(t))) continue; // (a natural bridge has lamps of its own: js/ocean-deep-ui.js)
+      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ocean && seaLampless(t))) continue; // (a natural bridge has lamps of its own, and none stand under a cave's rock: js/ocean-deep-ui.js)
       if (S.pave[t] === 3) {
         // An Express lane: the lamp stands on the median barrier between a pair (carried by the lane whose partner lies
         // south or east of it), on a lone lane's shoulder.
@@ -546,7 +546,7 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const paths = {}, lanes = [], art = !!ART['road-straight-0'], kerbs = [], bores = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i;
-    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j) || (S.ocean && seaBridge(t))) continue; // (where the Murmur put the lights out: dark)
+    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j) || (S.ocean && !art && seaBridge(t))) continue; // (where the Murmur put the lights out: dark)
     const on = mix ? skyStateAt(i + 0.5, j + 0.5).lights : all; // (how lit the road is here)
     if (!(on > 0.01)) continue;
     if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push([t, on]); continue; } // (a tunnel's roof has no kerbs: its lamps, below)
@@ -565,12 +565,16 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  for (const [t, on] of kerbs) {
-    const pc = roadArt(t), o = pc ? wayOwner(t) : -1, line = pc && roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', z * (R.dpr || 1));
+  if (S.ocean) { for (const k of kerbs) k.push(seaRoofAt(k[0])); kerbs.sort((a, b) => (a[2] ? a[2].i0 * W + a[2].j0 + 1 : 0) - (b[2] ? b[2].i0 * W + b[2].j0 + 1 : 0)); } // (The Grey Sound: those by a cave's mouth last, cave by cave, under its rock: js/ocean-deep-ui.js)
+  let under = null;
+  for (const [t, on, rock] of kerbs) {
+    if (rock && rock !== under) { if (under) ctx.restore(); ctx.save(); seaUnderRock(ctx, rock, ox, oy, z); under = rock; }
+    const pc = roadArt(t), o = pc ? wayOwner(pc.nb.from ?? t) : -1, line = pc && roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', z * (R.dpr || 1));
     if (!line) continue;
     ctx.globalAlpha = on * ((S.pave[t] || 1) >= 2 ? 0.85 : 0.7);
-    ctx.drawImage(line, ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z);
+    ctx.drawImage(S.ocean ? seaRunOut(line, pc) : line, ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z); // (seaRunOut: worn away into the stone of a bridge)
   }
+  if (under) ctx.restore();
   // (a tunnel's lamps the same: sharp here over their soft light in the glow map)
   for (const [t, on] of bores) { ctx.globalAlpha = on * 0.75; roadTunnelGlow(ctx, t % W, (t / W) | 0, t, { x: ox + (t % W) * z, y: oy + ((t / W) | 0) * z, z }); }
   for (const key in paths) {

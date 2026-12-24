@@ -21750,7 +21750,7 @@ function drizzleOk(t) {
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
-  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaDome(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
+  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
 
@@ -26210,7 +26210,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   if (n > VIA_MAX) return `Too far: a Viaduct spans up to ${VIA_MAX} tiles.`;
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
-  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? SEA_WALL : ''); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp, nor through a dome's wall)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
   // Sky islands: the canyon floor (and its low rises) is only reached by Ropeway.

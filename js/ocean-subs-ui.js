@@ -127,7 +127,7 @@ function drawPike(ctx, u, sx, sy, y, s, alt) {
 function drawSub(ctx, u, sx, sy, s) {
   const K = SUB_LOOK, alt = u.alt || 0, f = u.rface ?? u.face ?? 0, L = s * K.len[u.type] * (1 + 0.05 * alt), W = s * K.wide[u.type] * (1 + 0.05 * alt), still = !!u.quiet;
   const bob = alt > 0.05 ? Math.sin((R.time || 0) * 1.3 + u.id) * 0.03 * s * alt : 0, y = sy - alt * s * 0.35 + bob, col = PLAYER_COLORS[u.owner] || '#fff';
-  if (!(u.type === 'pike' ? drawPike(ctx, u, sx, sy, y, s, alt) : drawFreight(ctx, u, sx, sy, y, s, alt))) drawSubPlain(ctx, u, sx, sy, y, s, L, W, f, alt, still, col);
+  if (!(u.type === 'pike' ? drawPike(ctx, u, sx, sy, y, s, alt) : drawFreight(ctx, u, sx, sy, y, s, alt))) { if (seaPicLost(...subPics(u.type, artTeam(u.owner) & 1))) drawSubPlain(ctx, u, sx, sy, y, s, L, W, f, alt, still, col); else seaSoon(ctx, sx, y, L, W, f); }
   if (R.clean) return;
   const bh = Math.max(2, s * 0.05), ext = L * 0.52 * Math.abs(Math.sin(f)) + (W * 0.5 + s * 0.07) * Math.abs(Math.cos(f)), held = squidOn(u); // (clear of it, whichever way it points)
   if (u.hp < u.maxHp) hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.4, y - ext - bh - 2, s * 0.8, bh);
@@ -142,7 +142,9 @@ function drawSub(ctx, u, sx, sy, s) {
     ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.beginPath(); ctx.ellipse(sx, y, L * 0.6, L * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
   }
 }
-/** A submarine whose pictures aren't in, in code: its middle at (sx, y), L long and W wide. */
+/** The pictures a submarine of `type` of team t can't do without. */
+function subPics(type, t) { return type === 'pike' ? [`pike@${t}`, `pike-still@${t}`, 'pike-shade', ...[0, 1, 2, 3].map((k) => `pike-screw${k}@${t}`)] : freightPics(type, t); }
+/** A submarine whose pictures are lost, in code: its middle at (sx, y), L long and W wide. */
 function drawSubPlain(ctx, u, sx, sy, y, s, L, W, f, alt, still, col) {
   const K = SUB_LOOK;
   ctx.save(); // its shadow on the floor
@@ -202,7 +204,7 @@ function seaDrawAir(ctx, ox, oy, z, inView) {
     const off = m.k === 2 && typeof torpOff === 'function' ? torpOff(m) : [0, 0]; // (a turret's leaves from its tube)
     ctx.save(); ctx.translate(sx + off[0] * z, sy + off[1] * z); ctx.rotate(Math.atan2(m.y1 - m.y0, m.x1 - m.x0));
     ctx.save(); ctx.translate(-z * 0.17, 0); ctx.save(); ctx.globalAlpha *= 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(subWash(), -z * 0.9, -z * 0.07, z * 0.9, z * 0.14); ctx.restore(); subStream(ctx, (m.o + 1) * 31 + (Math.round(m.x0 * 7) & 63), 34, z * 0.95, z * 0.02, 1, z); ctx.restore();
-    if (!seaPic(ctx, `torpedo@${artTeam(m.o) & 1}`, 0, 0, z)) { ctx.fillStyle = '#cfdadf'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.18, z * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (!seaPic(ctx, `torpedo@${artTeam(m.o) & 1}`, 0, 0, z) && seaPicLost(`torpedo@${artTeam(m.o) & 1}`)) { ctx.fillStyle = '#cfdadf'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.18, z * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
   for (const f of S.fx) if (f.type === 'torphit' && f.t >= 0 && f.t < f.life && inView(f.x, f.y, 2)) { // a hit: a blast as any other down here, and its bubbles going up
@@ -214,6 +216,7 @@ function seaDrawAir(ctx, ox, oy, z, inView) {
 /** A Sub Pen (with the subs in it) or a Torpedo Turret, from above. False: drawn the usual way. */
 function seaDrawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (typeof penDraw === 'function' && penDraw(ctx, type, cx, cy, s, owner, b)) return true; // (in their own pictures: js/ocean-pen-ui.js)
+  if ((type === 'torpturret' || type === 'subpen') && !seaPicLost(...penNeeds(type, artTeam(owner) & 1))) { const w = s * (type === 'subpen' ? 2.1 : 0.95); seaSoon(ctx, cx, cy, w, w * 0.9); return true; } // (on their way)
   const col = PLAYER_COLORS[owner] || '#fff';
   if (type === 'torpturret') {
     const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4;
@@ -274,18 +277,26 @@ function subStatus(u) {
 /** The extra rows on a submarine's panel: craftRows. */
 function subRows(u) {
   const P = craftPad(u), K = SUB.pike;
-  return `<div class="kv"><span>Fuel</span><span>fills up in its pen, one Fuel ${SPACE.fill}% of the tank; it burns ${SUB.burn}% a second under way, nothing with its engines off</span></div>` +
+  return `<div class="kv"><span>Fuel use</span><span>${SUB.burn}% of the tank a second under way, nothing with its engines off; it fills up in its pen, one Fuel ${SPACE.fill}%</span></div>` +
     (u.type === 'troopsub' ? `<div class="kv"><span>Seats</span><span>${ferryAboard(u).length} of ${BOTS.troopsub.seats} taken</span></div>` : '') +
     (u.type === 'cargosub' ? `<div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS.cargosub.carry} goods</span></div>` : '') +
     (u.type === 'pike' ? `<div class="kv"><span>Torpedoes</span><span class="${u.torp > 0 || u.torp === undefined ? 'ok' : 'bad'}">${u.torp ?? K.tubes} of ${K.tubes}</span></div><div class="kv"><span>Each does</span><span>${K.dome} to a dome's glass, ${K.sub} to a submarine or a building, ${K.bot} to a robot; one every ${K.reload} s, out to ${K.range} tiles</span></div>` : '') +
     `<div class="kv"><span>Base</span><span>${P ? 'the Sub Pen ' + dirText(getE(S.players[u.owner].lander) || P, P) + ' from the Command Base' : 'no Sub Pen'}</span></div>`;
 }
 
+// What a right-click does with nothing but submarines selected (refreshSelection), and what a rival building's panel says of torpedoes.
+const SEA_CARGO_SAYS = 'Cargo Subs work by themselves, between your Sub Pens and the places on Supply by sub. To set down a Drop Outpost, open one\'s panel.';
+function seaSelHint(ids) {
+  const us = ids.map(getE), all = (k) => us.length > 0 && us.every((u) => u && BOTS[u.type].sub && (!k || u.type === k));
+  return !all() ? '' : (all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Select the robots to carry as well (Shift-click or a box), then right-click where to land them.'
+    : 'Right-click a rival building, dome or submarine and Pikes attack it; open floor or a trench, and they hold there.') + ' Right-click a Sub Pen of yours to send them home to load and mend. Esc clears.';
+}
+const SEA_PIKE_HINT = 'Select a <b>Pike</b> and right-click this. While a dome\'s glass is whole over a building, the glass takes the hits: break it first. Command Bases and Keeps can\'t be taken by torpedoes: robots have to.';
 /** Can sub u's engines be turned off now (it is under way), or on again? */
 function subQuietable(u) { return !!(u.sf && (u.quiet || u.sf.ph === 'go' || u.sf.ph === 'hold')); }
 /** A submarine's buttons on its panel (yours): craftButtons. bindCraftButtons wires those a spacecraft has too, bindSubButtons the rest. */
 function subButtons(u) {
-  const q = `<button class="btn" id="sh-sub-quiet"${subQuietable(u) ? '' : ' disabled'}>${u.quiet ? 'Engines on' : 'Engines off'}</button>`;
+  const q = `<button class="btn" id="sh-sub-quiet"${subQuietable(u) ? '' : ' disabled title="Once it is under way"'}>${u.quiet ? 'Engines on' : 'Engines off'}</button>`;
   const qHint = `<b>Engines off</b>: under way, it hangs still and burns no Fuel, and after ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire till they are on again; any order starts them.`;
   if (u.type === 'cargosub') return `<div class="actions"><button class="btn primary" id="sh-sp-post">Set down a Drop Outpost</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint"><b>Set down a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open floor nobody holds. It also keeps places you switch to <b>Supply by sub</b> stocked by itself. ${qHint}</p>`;
   if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${seats} Warbots</button><button class="btn" id="sh-sp-sq-k">Land ${seats} Workers</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }

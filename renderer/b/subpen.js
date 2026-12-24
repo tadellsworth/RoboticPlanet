@@ -17,7 +17,8 @@
 //                    ?part=build the hull being built in four steps instead ('h1*' its ribs, 'h2*' stringers, bulkheads and the
 //                    plates of its keel, 'h3*' as far as it gets in the hero shot, 'h4*' plated all over) and 'w*', what a welder's flash at the service arm lights up
 //   ?lamps=0         all its lamps out
-//   ?s= render scale  ?n= light samples  ?accent= the team
+//   ?s= render scale  ?n= light samples  ?accent= the team  ?paint=0|1  (look a) its side's colour painted on its decks' edges, its
+//                    copings and its buttresses' caps, and wider team lights: on with ?set=1, so whose it is shows from far off
 // Out: linear light in 16 bits (hi/lo), alpha (alp), what glows by itself (glo); hero also aux (who is who, depth) and info
 // (camera, lamps): post/ocean/pen_*.py turn them into the pictures. Marks: berth0, berth1, lamp0.., spark, bell.
 // Everything is built from chamfered solids gathered into one mesh a material; the paint is worked out in the model's own
@@ -27,7 +28,7 @@ import * as THREE from 'three';
 const Q = new URLSearchParams(location.search), HREF = location.href;
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const V = Q.get('v') || 'a', HERO = Q.get('view') === 'hero', SC = num('s', 1), NS = num('n', HERO ? 18 : 16), PART = Q.get('part') || 'both', SET = num('set', 0) > 0, LAMPS = num('lamps', 1), BUILD = num('build', 0) > 0 || (SET && PART === 'build');
-const TEAM = Q.get('accent') || '#38d4ff', W28 = 28;
+const TEAM = Q.get('accent') || '#38d4ff', W28 = 28, PAINT = num('paint', SET ? 1 : 0) > 0;
 export const config = { pad: false, lights: false, ...(HERO ? { w: Math.round(2560 * SC), h: Math.round(2248 * SC) } : { size: Math.round(1792 * SC) }) };
 const { abs, min, max, sqrt, hypot, sin, cos, PI, pow, atan2, exp, floor, sign, round } = Math, TAU = PI * 2, RAD = PI / 180;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t;
@@ -176,6 +177,9 @@ export default async function (L) {
     rock: skin({ kind: 1, c: '#5b5c57', c2: '#454b49', rough: 0.95, metal: 0, env: 0.05, wear: 0, rust: 0.12, algae: 0.6, silt: 0.9, streak: 0.4, seed: 53, barn: 0.6 }),
     corA: skin({ kind: 5, c: '#6e3a30', c2: '#8a5040', rough: 0.85, metal: 0, env: 0.05, wear: 0, rust: 0, algae: 0.1, silt: 0.15, streak: 0, seed: 61 }), corB: skin({ kind: 5, c: '#6f6240', c2: '#8a7a52', rough: 0.85, metal: 0, env: 0.05, wear: 0, rust: 0, algae: 0.1, silt: 0.2, streak: 0, seed: 62 }), corC: skin({ kind: 5, c: '#6d7a70', c2: '#949a88', rough: 0.85, metal: 0, env: 0.05, wear: 0, rust: 0, algae: 0.15, silt: 0.2, streak: 0, seed: 63 }), corD: skin({ kind: 5, c: '#4f4668', c2: '#6d5a80', rough: 0.85, metal: 0, env: 0.05, wear: 0, rust: 0, algae: 0.1, silt: 0.15, streak: 0, seed: 64 }),
   };
+  // its side's paint: the team's colour as a worn coat of paint, not as light (deeper, or the lamps bleach it)
+  const coat = (v) => { const c = lin(TEAM), h = {}; c.getHSL(h, THREE.SRGBColorSpace); return '#' + c.setHSL(h.h > 0.5 && h.h < 0.56 ? 0.518 : h.h, min(h.s, 0.9), (h.h > 0.4 && h.h < 0.6 ? 0.46 : 0.47) * v, THREE.SRGBColorSpace).getHexString(); };
+  M.side = skin({ c: coat(1), c2: coat(0.74), metal: 0.12, rough: 0.52, pw: 1.7, ph: 1.35, st: 0.5, rv: 0.14, rs: 0.4, sw: 0.06, wear: 0.8, bare: '#6b777c', rust: 0.4, algae: 0.16, silt: 0.34, streak: 0.7, chip: 0.85, seed: 71 });
   const E = { team: emit(TEAM, HERO ? 1.9 : 1.5), teamS: emit(TEAM, HERO ? 2.6 : 2.2), white: emit('#e6f6ff', 5), whiteS: emit('#d5efff', 2.4), warm: emit('#ffc27a', HERO ? 2.6 : 2.3), warmS: emit('#ffb765', 1.5), amber: emit('#ffa630', 3), red: emit('#ff3a24', 3), green: emit('#7dffa8', 2.4) };
   const WARM = '#ffb468', COLD = '#cfeeff';
 
@@ -243,20 +247,20 @@ export default async function (L) {
       slab(M.conc, [[7.55, s * (ZB + HW)], [8.6, s * (ZB + HW)], [9.35, s * (ZB + HW + 0.55)], [9.55, s * 8.55], [9.2, s * 9.3], [8.4, s * 9.85], [7.55, s * 10.0]], BOT, D, 0.1);
       slab(M.gun, [[7.9, s * (ZB + HW - 0.05)], [8.66, s * (ZB + HW - 0.05)], [9.5, s * (ZB + HW + 0.5)], [9.7, s * 8.55], [9.32, s * 9.42], [8.45, s * 10.0], [7.9, s * 10.05]], 0.75, D + 0.1, 0.07);
       slab(M.haz, [[8.3, s * (ZB + HW + 0.12)], [8.62, s * (ZB + HW + 0.12)], [9.33, s * (ZB + HW + 0.62)], [9.5, s * 8.55], [9.18, s * 9.28], [8.4, s * 9.8], [8.3, s * 9.8]], D + 0.05, D + 0.14, 0.02); };
-    sideP(-1); sideP(1);
+    sideP(-1); sideP(1); if (PAINT) for (const s of [-1, 1]) box(M.side, 14.7, 0.07, 1.25, 0.05, D - 0.03, s * 9.07, { c: 0.02 }); // (a painted band along each outer deck)
     const CZ = ZB - HW; slab(M.conc, [[-9.5, -CZ], [7.9, -CZ], [9.3, -CZ * 0.62], [9.9, 0], [9.3, CZ * 0.62], [7.9, CZ], [-9.5, CZ]], BOT, D, 0.1); slab(M.gun, [[7.3, -CZ - 0.06], [7.96, -CZ - 0.06], [9.42, -CZ * 0.62], [10.05, 0], [9.42, CZ * 0.62], [7.96, CZ + 0.06], [7.3, CZ + 0.06]], 0.75, D + 0.1, 0.07); slab(M.haz, [[7.7, -CZ + 0.12], [7.9, -CZ + 0.12], [9.24, -CZ * 0.56], [9.82, 0], [9.24, CZ * 0.56], [7.9, CZ - 0.12], [7.7, CZ - 0.12]], D + 0.05, D + 0.14, 0.02);
     // the head wall across the west end, higher, its corners cut
-    slab(M.conc, [[-10.5, -8.6], [-9.2, -10.3], [-7.35, -10.3], [-7.35, 10.3], [-9.2, 10.3], [-10.5, 8.6]], BOT, D + 0.75, 0.12); slab(M.deck, [[-10.2, -8.45], [-9.05, -9.95], [-7.6, -9.95], [-7.6, 9.95], [-9.05, 9.95], [-10.2, 8.45]], D + 0.72, D + 0.84, 0.04);
+    slab(M.conc, [[-10.5, -8.6], [-9.2, -10.3], [-7.35, -10.3], [-7.35, 10.3], [-9.2, 10.3], [-10.5, 8.6]], BOT, D + 0.75, 0.12); slab(PAINT ? M.side : M.deck, [[-10.2, -8.45], [-9.05, -9.95], [-7.6, -9.95], [-7.6, 9.95], [-9.05, 9.95], [-10.2, 8.45]], D + 0.72, D + 0.84, 0.04);
     for (const s of [-1, 1]) { box(M.gun, 0.3, 0.5, 2 * HW + 0.1, -7.3, D + 0.36, s * ZB); strip([-7.12, D + 0.62, s * ZB - 1.9], [-7.12, D + 0.62, s * ZB + 1.9], 0.14, { up: [1, 0.25, 0], k: 1.2 }); }
     // ---- buttresses along the outer walls, team light set in dark panels between them (the dome's ring, answered)
-    for (const s of [-1, 1]) for (const x of [-8.3, -4.45, -0.6, 3.25, 7.1]) { prism(M.conc, [[9.4, -0.2], [11.45, -0.2], [11.4, -0.1], [10.75, 1.0], [10.05, D + 0.3], [9.4, D + 0.3]].map(([z, y]) => [s * z, y]), 'zy', x - 0.52, x + 0.52, 0.09); prism(M.gun, [[9.3, D - 0.5], [10.32, D - 0.5], [10.16, D + 0.42], [9.3, D + 0.42]].map(([z, y]) => [s * z, y]), 'zy', x - 0.6, x + 0.6, 0.06); beam(M.gunP, [x, -0.1, s * 11.42], [x, 1.02, s * 10.8], 0.42, 0.1, { up: [0, 0.5, s] }); }
-    for (const s of [-1, 1]) for (const x of [-6.37, -2.52, 1.33, 5.18]) { const y = 0.82, z = s * 9.98; beam(M.gunP, [x - 1.25, y, z], [x + 1.25, y, z], 0.62, 0.16, { up: [0, 0.25, s] }); beam(E.team, [x - 1.02, y, z + s * 0.09], [x + 1.02, y, z + s * 0.09], 0.24, 0.08, { up: [0, 0.25, s], c: 0 }); light(x, y + 0.1, z + s * 0.8, TEAM, 1.0, 4.4); }
+    for (const s of [-1, 1]) for (const x of [-8.3, -4.45, -0.6, 3.25, 7.1]) { prism(M.conc, [[9.4, -0.2], [11.45, -0.2], [11.4, -0.1], [10.75, 1.0], [10.05, D + 0.3], [9.4, D + 0.3]].map(([z, y]) => [s * z, y]), 'zy', x - 0.52, x + 0.52, 0.09); prism(PAINT ? M.side : M.gun, [[9.3, D - 0.5], [10.32, D - 0.5], [10.16, D + 0.42], [9.3, D + 0.42]].map(([z, y]) => [s * z, y]), 'zy', x - 0.6, x + 0.6, 0.06); beam(M.gunP, [x, -0.1, s * 11.42], [x, 1.02, s * 10.8], 0.42, 0.1, { up: [0, 0.5, s] }); }
+    for (const s of [-1, 1]) for (const x of [-6.37, -2.52, 1.33, 5.18]) { const y = 0.82, z = s * 9.98; beam(M.gunP, [x - 1.25, y, z], [x + 1.25, y, z], 0.62, 0.16, { up: [0, 0.25, s] }); beam(E.team, [x - 1.02, y, z + s * 0.09], [x + 1.02, y, z + s * 0.09], PAINT ? 0.42 : 0.24, 0.08, { up: [0, 0.25, s], c: 0 }); light(x, y + 0.1, z + s * 0.8, TEAM, 1.0, 4.4); }
     for (const z of [-7.4, -3.2, 3.2, 7.4]) prism(M.conc, [[-10.2, BOT], [-11.6, BOT], [-11.45, 0.0], [-10.7, 1.4], [-10.35, D + 0.9], [-9.9, D + 0.9]], 'xy', z - 0.5, z + 0.5, 0.09);
     // ---- the slots: a floor with a keel track and rails, copings, fenders, lamps under the edge
     for (const s of [-1, 1]) { const zb = s * ZB; box(M.concS, 18.6, 1.0, 2 * HW + 0.2, 1.75, FL - 1.0, zb, { c: 0.02 }); if (HERO) prism(M.concS, [[11.05, FL - 0.02], [13.2, FL - 0.75], [11.05, -1.7]], 'xy', zb - HW + 0.1, zb + HW - 0.1, 0.05);
       box(M.haz, 0.5, 0.05, 2 * HW - 0.1, 10.75, FL, zb, { c: 0.01 }); for (const e of [-0.78, 0.78]) { box(M.steelP, 17.6, 0.14, 0.2, 1.6, FL, zb + e); box(M.gunP, 17.8, 0.05, 0.5, 1.6, FL, zb + e, { c: 0.01 }); } box(M.grate, 17.2, 0.04, 0.72, 1.5, FL, zb, { c: 0 }); for (const e of [-1.95, 1.95]) box(M.black, 17.4, 0.03, 0.3, 1.6, FL, zb + e, { c: 0 });
       for (const e of [-1, 1]) { const zw = zb + e * HW; // copings: a steel lip, its top striped in runs
-        box(M.gun, 15.0, 0.26, 0.56, 0.2, D - 0.14, zw + e * 0.18); for (let i = 0; i < 4; i++) box(M.haz, 1.5, 0.03, 0.34, -5.4 + i * 3.9, D + 0.115, zw + e * 0.16, { c: 0 });
+        box(PAINT ? M.side : M.gun, 15.0, 0.26, 0.56, 0.2, D - 0.14, zw + e * 0.18); for (let i = 0; i < 4; i++) box(M.haz, 1.5, 0.03, 0.34, -5.4 + i * 3.9, D + 0.115, zw + e * 0.16, { c: 0 });
         for (let i = 0; i < 6; i++) guide(-6.4 + i * 2.62, D + 0.12, zw + e * 0.2, E.teamS, 0.55);
         for (let i = 0; i < 7; i++) { const x = -6.1 + i * 2.18; box(M.gunP, 0.66, 1.35, 0.1, x, 0.02, zw - e * 0.04); lathe(M.rubber, [[0, 0], [0.2, 0], [0.25, 0.06], [0.25, 1.24], [0.2, 1.3], [0, 1.3]], [x, 0.05, zw - e * 0.2], 'y', 14); }
         for (let i = 0; i < 6; i++) { const x = -5.0 + i * 2.18; box(M.gunP, 0.86, 0.26, 0.12, x, 0.92, zw - e * 0.05); box(E.whiteS, 0.62, 0.12, 0.05, x, 0.98, zw - e * 0.12, { c: 0 }); if (i % 2 === 0) light(x + 1.1, 0.75, zw - e * 0.65, COLD, 3.0, 4.4); } }

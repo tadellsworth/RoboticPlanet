@@ -3,7 +3,7 @@
  * The Grey Sound's Sub Pen (the Slipway) and Torpedo Turret (the Twin Tube) in their own pictures (renderer/tools/
  * render_pen.sh and render_torpturret.sh, art/sea/pen-…, torp-…): the pen in layers, with the submarines lying between them
  * and the hull its yard is building, and the turret's head, turned to sixteen headings, on its emplacement. seaDrawBuilding
- * (js/ocean-subs-ui.js) asks here first and draws them in code while a picture isn't in.
+ * (js/ocean-subs-ui.js) asks here first; while a picture isn't in there's a soft shade, and they're drawn in code only if one is lost.
  * Looks only: nothing here is part of the simulation, and nothing is written to a building. What a picture needs to
  * remember (its lamps fading, which tube fires next, how far a torpedo is up its tube) is kept beside it, in _pens.
  */
@@ -25,8 +25,10 @@ const _pens = new WeakMap(); // building -> what its picture remembers
 
 /** Are all of these pictures in? (The first time asks for them; every one is asked for, not only up to the first missing.) */
 function penPics(names) { let ok = true; for (const n of names) if (!seaImg(n)) ok = false; return ok; }
-function penIn(t) { return penPics([`pen-silt@${t}`, `pen-under@${t}`, `pen-over@${t}`]); }
-function torpIn(t) { return penPics([`torp-silt@${t}`, `torp-base@${t}`, `torp-head@${t}`, 'torp-nose', 'torp-shade']); }
+/** What a pen, or a turret, of team t can't be drawn without. */
+function penNeeds(type, t) { return type === 'subpen' ? [`pen-silt@${t}`, `pen-under@${t}`, `pen-over@${t}`] : [`torp-silt@${t}`, `torp-base@${t}`, `torp-head@${t}`, 'torp-nose', 'torp-shade']; }
+function penIn(t) { return penPics(penNeeds('subpen', t)); }
+function torpIn(t) { return penPics(penNeeds('torpturret', t)); }
 
 /** What the picture of Sub Pen or Torpedo Turret b remembers, brought up to this frame: its lamps go out and come on over a moment. */
 function penState(b, want) {
@@ -48,10 +50,10 @@ function penFlicker(b) {
   const T = R.time || 0, h = hash2(Math.floor(T * 14), b.id, 6401), slow = hash2(Math.floor(T * 0.9), b.id, 6402);
   return slow < 0.75 - k * 0.9 ? (h < 0.45 ? 0.15 : 0.75) : 0.9 + 0.1 * h;
 }
-/** Picture `name` for team t, lit so much (0..1): the one with its lamps out under it while they fade. */
+/** Picture `name` for team t, lit so much (0..1): the one with its lamps out under it while they fade (the team's own where its paint shows). */
 function penPic(ctx, name, t, cx, cy, s, lit) {
-  const a = ctx.globalAlpha, off = lit < 0.995 && !!seaImg(name + '-off');
-  if (off) seaPic(ctx, name + '-off', cx, cy, s);
+  const dark = window.SEA_ART && window.SEA_ART[`${name}-off@${t}`] ? `${name}-off@${t}` : name + '-off', a = ctx.globalAlpha, off = lit < 0.995 && !!seaImg(dark);
+  if (off) seaPic(ctx, dark, cx, cy, s);
   if (off && lit < 0.01) return;
   if (off) ctx.globalAlpha = a * lit;
   seaPic(ctx, `${name}@${t}`, cx, cy, s); ctx.globalAlpha = a;
@@ -216,8 +218,8 @@ function drawTorp(ctx, cx, cy, s, t, b, aim) {
   const head = (k, alpha) => {
     const q = wrap(k), turn = (w - k) * step;
     ctx.save(); ctx.translate(x, y + pivot * s); ctx.scale(1, K.sin); ctx.rotate(turn); ctx.scale(1, 1 / K.sin); ctx.translate(0, -pivot * s);
-    const off = lit < 0.995 && !!seaImg('torp-head-off');
-    if (off) { ctx.globalAlpha = a * alpha; seaSheet(ctx, 'torp-head-off', s, [q]); }
+    const off = lit < 0.995 && !!seaImg(`torp-head-off@${t}`);
+    if (off) { ctx.globalAlpha = a * alpha; seaSheet(ctx, `torp-head-off@${t}`, s, [q]); }
     if (!off || lit > 0.01) { ctx.globalAlpha = a * alpha * (off ? lit : 1); seaSheet(ctx, `torp-head@${t}`, s, [q]); }
     ctx.globalAlpha = a * alpha;
     for (const i of [0, 1]) {

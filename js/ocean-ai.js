@@ -77,7 +77,7 @@ function seaAi(p, me, lander, lvl) {
   }
   seaSquidAi(p);
   if (AI_SEA.pikes[S.difficulty] && warOn()) seaRaid(p, me, lander);
-  if (AI_SEA.hide.from[S.difficulty] && warOn() && !P.passive) seaAmbush(p, lander);
+  if ((AI_SEA.hide.from[S.difficulty] || (P.seaHide && P.seaHide.on)) && warOn() && !P.passive) seaAmbush(p, lander);
 }
 
 /** Rival p's submarines and the squid: engines off while one rises under them, on again once it has sunk away. */
@@ -116,7 +116,7 @@ function seaPlan(p, me, counts, plan) {
     let foe = 0, pen = 0;
     for (const u of S.bots) if (!u.dead && u.type === 'pike' && foes(u.owner, p)) foe++;
     for (const b of S.buildings) if (!b.dead && b.built && b.type === 'subpen' && foes(b.owner, p)) pen = 1;
-    const tn = Math.min(AI_SEA.turret.most, Math.max(pen, foe));
+    const tn = Math.min(S.mission ? 1 : AI_SEA.turret.most, Math.max(pen, foe)); // (a mission's rival: one, so the two Pikes its hint asks for stay enough)
     if (k('torpturret') < tn && k('smelter')) front.push(['torpturret', tn]);
     // A Sub Pen for its Pikes.
     const pikes = AI_SEA.pikes[S.difficulty] || 0;
@@ -318,7 +318,9 @@ function seaAmbush(p, L) {
   const P = S.players[p], A = AI_SEA.hide, lv = S.difficulty, vs = seaFoeBots(p), Q = seaLairs();
   const H = P.seaHide || (P.seaHide = { seen: Q.map(() => 0), no: Q.map(() => 0), next: A.from[lv], last: -1, on: null });
   Q.forEach((q, k) => { let n = 0; for (const u of vs) if (dist2(u.x, u.y, q.x, q.y) <= A.see * A.see && !seaIn(u)) n++; H.seen[k] = H.seen[k] * A.fade + n; });
+  if (H.on && !A.from[lv]) { if (rallyById(H.on.r)) recallRally(H.on.r); H.on = null; H.next = S.time + A.idle; } // (its level was lowered to one that lays none: they go home)
   if (H.on) { seaLie(p, H, vs, Q[H.on.k]); return; }
+  if (!A.from[lv]) return;
   if (S.time < H.next) return;
   H.next = S.time + A.look;
   const army = aiArmyOf(p), theirs = aiArmyOf(rivalOf(p));

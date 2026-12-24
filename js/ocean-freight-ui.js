@@ -9,9 +9,9 @@
 
 /** Where things are on each hull (bow along +x, tiles from its middle), and how it's drawn. */
 const FREIGHT = {
-  cargosub: { pic: 'barge', lamp: 0.75, dock: 0.8, turn: 9, // (dock: its size down in a Sub Pen's berth, seaDrawBuilding; turn: how fast its screws go at full speed)
+  cargosub: { pic: 'barge', all: [], lamp: 0.75, dock: 0.8, turn: 9, // (dock: its size down in a Sub Pen's berth, seaDrawBuilding; turn: how fast its screws go at full speed)
     screws: [[-0.76, -0.276, 0.16, 110, 0.95], [-0.76, 0.276, 0.16, 110, 0.95]] }, // (x, y, how wide its wash is, its bubbles, how far they trail)
-  troopsub: { pic: 'sledge', lamp: 0.68, dock: 0.68, turn: 8,
+  troopsub: { pic: 'sledge', all: [], lamp: 0.68, dock: 0.68, turn: 8,
     screws: [[0.24, -0.508, 0.12, 26, 0.42], [0.24, 0.508, 0.12, 26, 0.42], [-0.71, -0.508, 0.15, 60, 0.85], [-0.71, 0.508, 0.15, 60, 0.85]],
     pods: [[0.33, -0.508], [0.33, 0.508], [-0.61, -0.508], [-0.61, 0.508]],
     berths: [-0.379, -0.074, 0.231], lane: 0.124, // (its berths' middles, the stern pair first, and how far off the middle line)
@@ -75,14 +75,13 @@ function seaPart(ctx, name, u, l, t, r, b) {
   if (X1 > X && Y1 > Y) ctx.drawImage(img, (X - q[0]) * kx, (Y - q[1]) * ky, (X1 - X) * kx, (Y1 - Y) * ky, X * u, Y * u, (X1 - X) * u, (Y1 - Y) * u);
 }
 
-/** Are all the pictures of a Cargo Sub or a Troop Sub of team t in? (The first time asks for them.) */
-function freightIn(type, t) {
+/** The pictures of a Cargo Sub or a Troop Sub of team t. */
+function freightPics(type, t) {
   const p = FREIGHT[type].pic, all = type === 'cargosub' ? ['@', '-still@', '-some@', '-full@', '-kit@', '-screws@'] : ['@', '-still@', '-crew@', '-stern@', '-port@', '-star@'];
-  let ok = !!seaImg(p + '-shade');
-  for (const n of all) if (!seaImg(p + n + t)) ok = false;
-  for (const n of type === 'cargosub' ? ['some', 'full', 'kit'] : ['crew']) if (!seaImg(`${p}-off-${n}`)) ok = false;
-  return ok;
+  return FREIGHT[type].all[t] || (FREIGHT[type].all[t] = [p + '-shade', ...all.map((n) => p + n + t), ...(type === 'cargosub' ? ['some', 'full', 'kit'] : ['crew']).map((n) => `${p}-off-${n}`)]);
 }
+/** Are they all in? (The first time asks for them.) */
+function freightIn(type, t) { let ok = true; for (const n of freightPics(type, t)) if (!seaImg(n)) ok = false; return ok; }
 
 /* ------------------------------------------------------------------ the two of them */
 
@@ -157,6 +156,7 @@ function sledgeStep(st) { const k = smoothstep01(clamp(st.ramp, 0, 1)) * FREIGHT
 
 /** On the floor, under the robots and buildings (render: before them): wrecks that lie there, where the submarines' lamps fall, and the ramps that are down, which the robots walk off. */
 function drawSubFloor(ctx, ox, oy, z, inView) {
+  seaWallShade(ctx, ox, oy, z); // (what the walls stand in: js/ocean-bed-ui.js)
   if (typeof drawPenFloor === 'function') drawPenFloor(ctx, ox, oy, z, inView); // (the silt round the pens and turrets: js/ocean-pen-ui.js)
   if (R.subs && R.subs.of === S) for (const w of R.subs.wrecks) if (w.t >= FREIGHT.sink && !w.deep && inView(w.u.x, w.u.y, 3)) drawSubWreck(ctx, w, ox, oy, z);
   for (const u of S.bots) {

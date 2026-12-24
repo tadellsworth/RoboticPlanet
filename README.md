@@ -446,7 +446,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -495,7 +495,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound has a sea bed of its own). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1288,6 +1288,86 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   Ship's Attack and Escort), the Army panel's Space tab (`capArmyRows`), tapping anywhere on a hull (`capAtTap`), a bar on the minimap
   (`fleetMinimap`). Art: ART_GUIDE.md, Batch 45, in the lazy space-art bundle (`SPACE_ART`, `spaceArtKey`).
 
+**The Grey Sound** (`SHAPE_PRESETS` `ocean`, the last entry, under Heights and depths, two players; flat, `noMurmur`, `alwaysNight`, `noRandom`;
+the owner's idea and rules, Dec 23 2026: IDEAS.md, War on the ocean floor) is war on the ocean floor: the southern sea's bed, always dark, with
+factories under glass and submarines in place of planes. Its rules are files of their own (`js/ocean*.js`, below); every other file asks `S.ocean`
+first, so no other map runs any of it. `S.ocean` (the bridges, vents and hiding kelp, lists of tiles) never changes in a game; what does is `S.sea`
+(torpedoes, the squid), a dome's `b.gl` and a flooded factory's `b.sunk`. `oceanOpts` (from `newGame`) turns off planetary events, Moving night, Local
+storms, the Murmur, the nuclear race, megastructures, the Great Uplink win, Made ready and caves under the map, plays any Victory but Domination as
+Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor`, not in the picker), with its own sea bed, light and plants.
+- **The map** (`oceanMap`, `OCEAN`): 1.2 × 1.3 the size's tiles (48 × 72 at Medium, 60 × 92 at Large; Small plays as Medium, `minSize`), every tile
+  laid with its twin half a turn round. A shelf at each end with a base .14 of the height from the edge; two **trenches** from edge to edge
+  (`T_CHASM`, void as on The Ring: `voidTile`), 5 to 8 tiles wide and 10 to 12 at the ends; the **Middle Ground** between them. Over each trench two
+  **natural bridges**, 5 and 3 tiles wide: ground with no one's road on it from the start, which nothing breaks, takes up, builds on or plans on
+  (`seaKeepWhy`). A Viaduct spans a trench at the usual price. Deposits hold 1.25 times other maps' (`rich`): on Medium about 1,040 to 1,490 Ore on
+  the Middle Ground against 240 to 360 on each shelf, 410 to 610 Crystal against 130 to 180 (ten seeds; about the same at Large, a smaller gap on
+  bigger maps); Stalk only on the shelves up to Large, on some bigger maps in the middle too (`more`).
+- **Sea caves** (`S.cave` 1 the floor, 2 the rock, without `S.caves`): the big one in the middle (52 floor tiles at Medium, a mouth 3 or 4 wide toward each
+  colony) and one on each shelf (17 tiles, about 13 tiles from the base at Medium, further on bigger maps, one mouth 2 wide). All are past `BUILD_REACH`
+  at the start: a road or a building toward one comes first. A factory runs on a cave floor with no dome and never floods. No torpedo and no submarine
+  gets in; robots do, and Mortar shells. No guns, Bunkers, Keeps, Sub Pens, Grove Planters or Bio Farms inside (`seaSpotWhy`); a Wall or a Gate can shut
+  a mouth, and nothing else is built in one (`seaMouth`).
+- **What isn't there** (`seaOff`, `seaBotOff`: the build menu leaves them out): everything that flies, floats, tunnels or shapes the land, Missiles and
+  the nuclear race, megastructures, Trade Posts and Uplinks, Ropeways, Maglev, Mass Drivers, Catchers. Of the Terraform tab only the Thermal Plant
+  is left. Weather is off; the Ring drizzle still falls, never on a dome, a cave, a bridge, a vent or hiding kelp.
+- **Domes** (`OCEAN.dome`, `b.gl = { hp, up, fix, hit }`): a Command Base lands with one (glass 4 tiles out, strength 160); a **Pressure Dome**
+  (`BDEFS.pdome`: 16 Stone, `prepaid`, 25 s; the building is its one-tile Airlock, armor 14) puts one up 3.2 tiles out, strength 120. Its whole ring
+  must be open floor on the owner's or no one's land, `clear` (1) tile clear of bridges, caves and hiding kelp (`seaRingWhy`). Past the ring the dome's
+  **wall** takes `wall` (1.5) tiles more (`seaWall`), as it is drawn: only roads and pipes run through it, no building, track, Drop Outpost or submarine,
+  and two domes share no more than `lap` (0.4) of it: 9 tiles between two Pressure Domes' middles, 10 beside a Command Base. Whole
+  glass (`seaGlass`) lets its owner's robots through and no one else's (`seaShut`; `seaTick` puts out any that is caught inside) and stops every
+  shot in or out (`seaTakes`, `seaApart`, `seaMiss`, `seaPent`). One attack breaks 160 with 8 Warbots, 3 Torches or 3 Pikes, 120 with 6, 2 or 2;
+  a Torch does 1.6 times as much to it, as to Walls. Mended for a Cement each `mend` (10) of strength, `pace` (4) a second.
+- **The flood** (`seaBreak`, `seaFloodAll`, `seaFlood`): what needs air (`SEA_DRY`: Cement Works, Smelter, Chip Fab, Bot Foundry, Ammo Plant, Asphalt
+  Plant, Refinery, Research Lab, Refit Works, Generator) stops, loses half its armor and lets its Worker go; its goods stay. Torpedoes can't finish one
+  off (`torpWhy`), robots inside can. The Command Base carries on. Order `seaGlass` [id, raise] raises the glass again (8 Stone, 15 s, not with an enemy
+  inside the ring: `seaFoeIn`) or mends it; `seaMendAll` has Workers mend every flooded factory under it, free, `dry` (10) s each. With the Airlock
+  destroyed it takes a new Pressure Dome. Dismantling one floods what is under it and gives nothing back (`seaGone`, `seaTearSay`).
+  Guns, Bunkers, Keeps, Walls, Gates, Sub Pens, Rail Stations, track and Viaducts never stand under glass (`seaNoGlass`); roads and pipes pass.
+- **Submarines** (js/ocean-subs.js, `SUB`; `BOTS` `sub`) are spacecraft underneath (`craft`: `craftFly`, the same jobs and orders), and `seaWords` turns
+  the shared messages' words into theirs. A **Sub Pen** (`BDEFS.subpen`: 2 by 2, 8 Cement, 4 Alloy, 2 Chips; `store`, `pad`) builds them and is home to
+  two. **Cargo Sub** (4 rounds of 1 Alloy and 1 Chip, hull 18): 10 goods a run to places on Supply by sub (`airSupply`), or a Drop Outpost. **Troop
+  Sub** (5 rounds, hull 28): lands or fetches 6 robots on open floor (`seaNoLand`; fetches army robots over `SUB_FAR` (15) tiles from its pen). **Pike**
+  (6 rounds of 2 and 2, hull 14): a Gunship's orders and six torpedoes (`u.torp`), range 4.5, one every 2.1 s, 12 off glass, 9 off a submarine or a
+  building, 5 off a robot; an Ammo each and 20 s to load all six in its pen. Under way a tank burns 0.8 % a second. Only torpedoes reach one then; on
+  the floor any gun or robot can shoot it. One of the owner's Sub Pens clicked with submarines selected sends those under way home (`subsHome`).
+- **Torpedo Turret** (`BDEFS.torpturret`: 4 Cement, 3 Alloy, armor 28, range 7; `torpTurret`): 7 damage every 4.8 s, three torpedoes an Ammo, Pikes first,
+  never at robots. Two that cover the same side stop three Pikes; one doesn't.
+- **Engines off** (`u.quiet`, order `subQuiet` [ids, off]): a submarine under way hangs still, burns nothing and can't fire; `hush` (5) s later no gun or
+  enemy submarine hears it but within `near` (2) tiles (`subHeard`). A person still sees it. The **currents** (`OCEAN.current`, `seaDrift`), 3 tiles wide,
+  up the left edge and down the right, carry one like that 1.5 tiles a second: about 35 s from level with one base to level with the other at Medium.
+- **The giant squid** (js/ocean-squid.js, `SQUID`; `S.sea.sq`), one to a trench: a submarine setting out over it with its engines on calls it once in
+  `odds` (15) crossings, rolled from the seed, never in the first 8 minutes nor twice within 4 minutes in the same trench (`rest`). It rises for `warn`
+  (4) s, starting 2 s before the submarine is over the trench; engines off, or gone by the end (a sub that turns back within a second or two is:
+  `squidTurn` says while the card offers it), it sinks away. Its card then offers Engines on. Then it crushes the hull a point a second (a Pike 14 s, a Cargo Sub 18, a Troop Sub 28) until 30 damage of torpedoes from its own side's Torpedo
+  Turrets and Pikes (`squidFoe`; not one on an attack or going home to load) drives it off. It can't be killed, and never touches a robot on a bridge.
+  It asks `warOn`: it comes in Colony free play, not in the mission Under Glass.
+- **Hiding kelp** (js/ocean-hide.js, `HIDE`; `u.kh`, `u.khT`): four patches no one can cut. A robot that stands still in one for half a second isn't
+  drawn for its enemy (`seaUnseen`) or picked by anything (`seaMiss`), and holds its fire (`seaLurk`) until an enemy is within 1.2 tiles or it is ordered
+  to attack. Moving shows the lanterns flicker (`hideStir`); firing shows it for 3 s. Splash still hurts. Known limits: enemy land still drains its
+  battery, it still counts for who holds a base, and robots under a Commander don't hold their fire.
+- **Hot vents:** two, by the big cave. A Thermal Plant right beside one runs (`seaVent`, asked by `thermalHotTile`); the factories it powers still need
+  glass or a cave.
+- **The rival** (js/ocean-ai.js, `AI_SEA`): broken glass raised first, then the factories mended; from minute 5 it keeps 8 Stone, its Cement Works resting
+  for it. Up to four Torpedo Turrets round its domes once an enemy has a Sub Pen or a Pike. Pioneer and up: a Pressure Dome from 10 minutes. Colonist and
+  up: a Sub Pen (8 minutes; Sovereign 5), 2 to 4 Pikes, and raids from 15 minutes (Sovereign 10) that gather off the side with the fewest turrets and
+  go in together (`seaRaid`). It cuts its engines when a squid rises. Settler and Pioneer build no Pikes. It knows nothing of a hidden robot's place
+  (`seaHid`; `aiCounterRaid` counts only the robots it can see). Commander and up now and then hide a party (`AI_SEA.hide`, `seaAmbush`): from minute 8
+  (Warlord 7, Sovereign 6), with 10 fighting robots or more and an army near its enemy's size, 2 to 5 Warbots or Skirmishers stand on a flag in the
+  hiding kelp most enemy robots pass (`seaLairPick`; never the one at the enemy base's door: not half as far again from its own base as from theirs).
+  They spring on an enemy within 3.5 tiles unless more fighting robots than their own are within 11, so a long column passes; robots under whole glass
+  don't count, and one driving fast is left alone unless its way comes within 2.2 (`seaCatch`). They go home after it, when no one comes for 3.5
+  minutes, when only one is left, or when the base or the army needs them. An army more than 5 behind its enemy's sends none. It uses no caves.
+- **Where it is played:** Versus, two people online, Colony (Free play), Observer. Not in Random (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
+  Under Glass (Sea and Sky) and The Grey Sound (War) teach it.
+- **State, saves and tests.** `oceanCheckSave`, `seaCheckB`, `subCheckSave`, `squidCheckSave` and `hideCheckSave` check a save; `seaHash`, `squidHash`
+  and `hideHash` are in `hashState` on this map alone. `node tools/ocean-test.js [part] [share]` (see Testing); `map-audit` and `map-symmetry`.
+- **The look and panels** (display only): js/ocean-ui.js the glass, the flood and a dome's panel (`seaPanel`), js/ocean-subs-ui.js the submarines and
+  the Army panel's Subs tab (`refreshSubTab`), js/ocean-squid-ui.js the currents, the squid and its alarm card (`#sea-alarm`), js/ocean-hide-ui.js the
+  kelp. Art: `art/sea`, loaded for this map alone (`ensureSeaArt`), in the owner's picks: the Geodesic dome, Dry Suit robots, the Pike, the Barge
+  (Cargo Sub) and the Sledge (Troop Sub), the Slipway (Sub Pen), the Twin Tube (Torpedo Turret), Lantern Kelp, the Red Giant squid, silver shoals with
+  some lantern fish, and two lantern sharks (animals are only drawn: no rule knows of them). ART_GUIDE.md, The Grey Sound.
+
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
 the size's (49 × 84 at Medium; an odd width, so there is a middle column to mirror about, and 1.45 times wider for four colonies), mirrored west to east
@@ -1463,7 +1543,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get round it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
 | Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defences, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
 | Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner or Arc Caster, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
-| Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit, up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
+| Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit (2.6 on The Grey Sound: `arcJump`), up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
 | Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defences). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
 | Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base, and **Hold at most** caps on goods so it doesn't hoard them; its panel shows its line traffic |
 | Maglev Terminal | 8 Cement, 6 Alloy, 3 Chips, one tile: storage at the end of a **Maglev line**, or a hub of up to three (Paths → Maglev: see Maglev lines below); its Pod bay builds Maglev Pods; a Generator within 4 tiles powers it |
@@ -1500,6 +1580,9 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Research Lab | Researches colony-wide upgrades with Chips, Crystal and Alloy (Colony) |
 | Ropeway | Placed in Paths: two stations joined by a cable straight across cliffs, water or rock; light bots ride it |
 | Viaduct | Placed in Paths: a level bridge straight across a valley between two clifftops; every bot crosses it |
+| Pressure Dome | The Grey Sound only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) round a one-tile Airlock, for factories to stand under |
+| Sub Pen | The Grey Sound only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
+| Torpedo Turret | The Grey Sound only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
 
 **Aiming a defence** (focus fire: the `focus` order, `ORDERS.focus` in `js/orders.js`; `focusWhy`, `setFocus`,
 `updateFocus`, `focusTarget` in `js/sim.js`). A Pulse Turret, Minigun Nest, Mortar Pit, Flak Gun, Bunker or Keep
@@ -7287,7 +7370,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   nest or tunnel exit, now and then (more at night), a low sound in the ground (`groundMurmur`), and at night (while
   they're up: `murmurNight`) over their tunnels too, more often the more of them are on screen (`WORLD.tun`); on an
   always-night map it goes silent in the lull before a surge (`murmurLull`). Argos is near-silent: only the
-  faintest rumble for a wind, no calls, and its frozen pools make no water sounds; the Cinderlands' lakes sound like the
+  faintest rumble for a wind, no calls, and its frozen pools make no water sounds; The Grey Sound has no wind, weather or wildlife calls but
+  a low swell, bubbles, creaks and a far call (`seaSounds`) and the submarines' hum (`subHum`), all of it heard through one lowpass
+  (`AUDIO.waterLP`, `SEA_HEARD`); the Cinderlands' lakes sound like the
   lava they look like. The mix, measured against the build music at the default volumes (a tap on the music bus and one
   on these voices): a calm wild scene sits about 18 to 22 dB under the music, a storm about 11 to 14 dB under, an
   eruption about 16 dB under, and a town about 25 dB under (the land fades there); thunder and surf peak at least 8 dB
@@ -8175,7 +8260,7 @@ js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
-js/ocean.js               The Grey Sound, the ocean floor map (being built, hidden from the menu: IDEAS.md, War on the ocean floor; part of the simulation)
+js/ocean.js               The Grey Sound, the ocean floor map: the map, its domes and the flood (part of the simulation)
 js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
 js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rules (part of the simulation)
 js/ocean-subs-ui.js       ...and how they look, their panels and orders
@@ -8241,7 +8326,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
-tools/ocean-test.js       The Grey Sound (js/ocean.js): the map, what works on the sea floor, saves
+tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, rivals, saves (one part at a time if you like)
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
@@ -9122,6 +9207,18 @@ level every 4 s and one `terrainChanged` a batch of 4, 2 Stone a level from stor
 and a route across it going round; left out on a road, resources, water, a rival's land and a building; refused too long,
 broken, out of reach or by a rival; waiting for Stone without burning Fuel; a save mid-raise passing `checkSave`, in the
 hash, playing on the same; the same ridge twice the same.
+
+```bash
+node tools/ocean-test.js [map|domes|subs|squid|hide|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
+node tools/ocean-lockstep-test.js [game minutes]   # the same map on two devices at once (6 by default; 4 take about a minute)
+```
+
+The Grey Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
+what breaks the glass and what it stops, the flood, raising and mending, where things go, taking one down (domes); what Pikes and
+Torpedo Turrets do, the pen, orders, engines off, squads, Drop Outposts and supplies (subs); the currents, how often the squid comes,
+its warning, what it does and what drives it off (squid); nothing picking a hidden robot, when it shows and when it fires (hide); a
+rival raising and mending its domes, keeping Stone, its turrets, raids, the squid and the kelp (rivals). Saves in each. With no part
+named, all of them.
 
 ```bash
 node tools/smoke-test.js http://localhost:8000/ .
