@@ -350,11 +350,15 @@ function limitTotal(p, g) {
   if (g !== 'ammo' && g !== 'fuel') return n;
   const m = _totals.by[p], k = 'held:' + g;
   if (m[k] === undefined) {
-    let h = 0;
+    let h = 0, part = false;
     for (const b of S.buildings) {
       if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].store || !(b.stock[g] > 0)) continue;
-      h += Math.min(b.stock[g], ammoHeld(b, g) + planeHeld(b, g));
+      // (asked by a factory supplied by air, to tell what its Airfield is to keep for it: without what that Airfield keeps, or it'd go round and round)
+      const ask = airAsk && BDEFS[b.type].airfield;
+      if (ask) part = true;
+      h += Math.min(b.stock[g], ammoHeld(b, g) + (ask ? 0 : planeHeld(b, g)));
     }
+    if (part) return n - h;
     m[k] = h;
   }
   return n - m[k];
@@ -7007,7 +7011,7 @@ function sluiceCan(b) {
 }
 /** Colony p opens (on) or shuts Sluice b (ORDERS.sluice). '' or why not. */
 function sluiceOrder(p, b, on) {
-  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].sluice) return 'That isn\'t your Sluice.';
+  if (!b || b.dead || b.ent !== 'b' || b.owner !== p || !BDEFS[b.type].sluice) return 'That isn\'t your Sluice.';
   if (on) {
     const why = sluiceCan(b);
     if (why) return why;
@@ -7119,7 +7123,7 @@ function updateSluice(b) {
 
 /** Why colony p can't plan sap route `list` (tiles, from beside the Sap Head out) for Sap Head b ('' if it can). */
 function sapWhy(p, b, list) {
-  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].saphead) return 'That isn\'t your Sap Head.';
+  if (!b || b.dead || b.ent !== 'b' || b.owner !== p || !BDEFS[b.type].saphead) return 'That isn\'t your Sap Head.';
   if (!b.built) return 'Build the Sap Head first.';
   if (!Array.isArray(list) || !list.length) return 'Plan a route out from it.';
   if (list.length > SAP.most) return `A sap runs ${SAP.most} tiles at most.`;
@@ -30638,6 +30642,7 @@ function takeUpRail(owner, t) {
  */
 
 let AIRW = null; // per tick: what each Airfield should keep for the places it supplies by air
+let airAsk = false; // (being worked out just now: limitTotal)
 
 /** Owner's built Airfield nearest (x, y) with a Cargo Plane based there, or null. */
 function airBaseNear(owner, x, y) {
@@ -30667,14 +30672,17 @@ function planeReach(u) { return Math.floor(((88 / PLANE_BURN) * BOTS[u.type].spe
 function airWant(b) {
   if (!AIRW || AIRW.S !== S || AIRW.tick !== S.tick) {
     const m = new Map();
-    for (const c of S.buildings) {
-      if (c.dead || !c.airSupply || !airSuppliable(c)) continue;
-      const base = airBaseNear(c.owner, c.x, c.y);
-      if (!base) continue;
-      let w = m.get(base.id);
-      if (!w) m.set(base.id, (w = {}));
-      for (const [g, n] of airNeeds(c)) if (n >= 1) w[g] = Math.min(AIR_KEEP, (w[g] || 0) + Math.ceil(n));
-    }
+    airAsk = true;
+    try {
+      for (const c of S.buildings) {
+        if (c.dead || !c.airSupply || !airSuppliable(c)) continue;
+        const base = airBaseNear(c.owner, c.x, c.y);
+        if (!base) continue;
+        let w = m.get(base.id);
+        if (!w) m.set(base.id, (w = {}));
+        for (const [g, n] of airNeeds(c)) if (n >= 1) w[g] = Math.min(AIR_KEEP, (w[g] || 0) + Math.ceil(n));
+      }
+    } finally { airAsk = false; }
     AIRW = { S, tick: S.tick, m };
   }
   return AIRW.m.get(b.id) || null;
