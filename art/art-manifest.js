@@ -125,6 +125,8 @@ function leftoverSet(b) {
  * Hollow Boulders) have their light at night in -glow images. The Desert's set is resources/<key>.webp: also what a
  * biome without its own version (or before it has loaded) draws. Uranium (Batch 70) has a picture for 4, 3, 2 and 1 left;
  * its light (uranium-<left>-glow) is the same everywhere but on the Bloom and in the Hollow, whose caps are lit too.
+ * Titanium (Batch 76) has one for each quarter left, titanium-<4..1>, and its own -glow in every biome (the bare metal in
+ * the moonlight); these load only in a game with Titanium on (ensureTiArt in js/render.js).
  */
 const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'] };
 function depositSet(b) {
@@ -135,6 +137,12 @@ function depositSet(b) {
     out[`uranium-${n}-${b}`] = `biomes/${b}/uranium-${n}.webp`;
     if (RES_GLOWS[b]) out[`uranium-${n}-glow-${b}`] = `biomes/${b}/uranium-${n}-glow.webp`;
   }
+  return { ...out, ...titaniumSet(b) };
+}
+/** Titanium's pictures on biome b ('' for the Desert's, every other's until its own are in). */
+function titaniumSet(b) {
+  const out = {}, dir = b ? `biomes/${b}` : 'resources', end = b ? '-' + b : '';
+  for (let n = 1; n <= 4; n++) for (const g of ['', '-glow']) out[`titanium-${n}${g}${end}`] = `${dir}/titanium-${n}${g}.webp`;
   return out;
 }
 
@@ -233,6 +241,7 @@ const ART_MANIFEST = {
   crystal: 'resources/crystal.webp', 'crystal-glow': 'resources/crystal-glow.webp',
   // Uranium (Batch 70), by how much is left: the drawing in code's low dark rock and fan of lime shards, in the others' finish
   ...Object.assign({}, ...[1, 2, 3, 4].map((n) => ({ [`uranium-${n}`]: `resources/uranium-${n}.webp`, [`uranium-${n}-glow`]: `resources/uranium-${n}-glow.webp` }))),
+  ...titaniumSet(''), ...titaniumSet('lunar'), // (lunar: a silver-veined chunk, for Argos and the maps out in space; the ten other biomes' are in depositSet)
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
   ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),

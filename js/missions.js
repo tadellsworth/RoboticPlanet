@@ -3326,7 +3326,7 @@ const MISSIONS_HELD = [
     id: 'titanium', name: 'Titanium', chapter: 'War', after: 'motorpool',
     brief: 'The survey kept a little Titanium back for the arks. A rival Outpost stands on it. Take the spot, put Plate on your warbots and let the factories run themselves.',
     intro: [
-      '<b>Titanium</b> is rare: a few rich spots, near-white on the minimap, far from any Command Base. It is never for sale.',
+      '<b>Titanium</b> is rare: silver slabs on dark rock, in a few rich spots far from any Command Base (on the minimap, a silver dot in a dark ring). It is never for sale.',
       'An <b>Ore Mine</b> within 4 tiles digs it, slowly, one Mine to a deposit. On enemy land the Mine stops, so hold the spot.',
       'A <b>Plate Mill</b> makes <b>Plate</b> from Alloy and Titanium: armor that takes the first 6 damage a warbot gets, then is gone.',
       'Warbots resting out in the open within 25 tiles of your Command Base, a Depot or a Barracks go and put Plate on by themselves. Guards inside a fort get none.',
@@ -3358,7 +3358,7 @@ const MISSIONS_HELD = [
     goals: [
       { kind: 'tiland', n: 1, text: 'Take the Titanium',
         count: (P, S) => { for (let t = 0, N = S.W * S.H; t < N; t++) if (S.res[t] === R_TITANIUM && S.owner[t] === 0) return 1; return 0; },
-        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Attack</b> (<kbd>Q</kbd>), then the red Outpost by the pale rock. Its land comes with it.',
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Attack</b> (<kbd>Q</kbd>), then the red Outpost by the silver slabs. Its land comes with it.',
         ui: '#btn-attack, #ar-nall, #ar-attack' },
       { kind: 'made', good: 'titanium', n: [6, 8, 10], text: 'Dig {n} Titanium',
         hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Ore Mine</b> (<kbd>R</kbd>) within 4 tiles of it, one for each deposit. <b>Lay road</b>.',

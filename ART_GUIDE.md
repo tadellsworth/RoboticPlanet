@@ -840,7 +840,8 @@ detail), with the same seamless-tile prompt as above: *"rust-ochre sandy ground"
 Boulders, Ore veins, Crystal clusters and Uranium have a version for each biome
 ([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed),
 [Batch 70](#batch-70-uranium-for-every-biome-installed)) but Argos's, which draws the Desert's (and so
-every space map: they are Argos's ground); the other resources look the same on every world.
+every space map: they are Argos's ground); the other resources look the same on every world. Titanium has one for each
+biome too, Argos's among them ([Batch 76](#batch-76-titanium-for-every-biome-installed)).
 
 Bridges, tunnels and overpasses are drawn by the game itself for now (they have to join up with each other on any
 side); ask Claude Code if you'd like those as art too. An overpass is drawn in two layers: its shadow on the
@@ -4112,6 +4113,32 @@ sulphur crust, pale sand and shells).
 - **Made by** `renderer/tools/render_uranium.sh` (`renderer/b/deposits.js`, `?c=uranium&n=<left>&bio=<b>`, finished by
   `renderer/post/uranium_post.py`), then `renderer/tools/install_deposits.py`.
 
+### Batch 76: Titanium for every biome (installed)
+
+The owner's pick, option B of three (Dec 24 2026), for the Titanium switch (README, *Titanium*): a **low dark rock** with
+**bright silver slabs** standing out of it at a slant, faceted like the other deposits. The silver is plain and pale, not violet like
+Crystal's or brown like Stone's, and it is the brightest deposit by day. The rock stays dark in every biome, which only dusts its
+shoulder and its foot, as Batches 64 and 70 do.
+
+- **Pale ground**: where the ground is so light that silver would be lost on it, the rock is darker and the slabs a shade deeper
+  (`PALE_GROUND` in the scene). So on the Polar Caps' snow (darkest), the Shoals' sand and the Steamwells' crust. The Cinderlands'
+  ash is kept off the rock, which would be as grey as the ground. The Long Grass and Argos, pale too, were tried in the game and
+  need no change of the silver.
+- **Files** (256×256, one tile; 96 files, about 860 KB, of which a game loads its land's 8 and the Desert's 8, about 145 KB):
+  `resources/titanium-<left>.webp` (the Desert's, and the fallback) and `biomes/<b>/titanium-<left>.webp`, for 4, 3, 2 and 1
+  quarters left of its 240: a slab or two fewer each time, a stump where each stood. Every one has its own `-glow`, the bare metal
+  in the moonlight: a soft white, never a lamp. Keys `titanium-<left>`, `titanium-<left>-glow`, and with `-<b>` (`titaniumSet` in
+  `art/art-manifest.js`).
+- **Argos and the space maps** have a set of their own, `biomes/lunar/`: the same slabs on a chunk of rock with silver veins across it
+  and no dust. (The other deposits draw the Desert's there.) The Grey Sound has no Titanium.
+- **In the game** (`resArt`): picked by the tile's own region and by what is left, at full size, as Uranium is. The pictures load only
+  in a game with Titanium on (`ensureTiArt`; in the one-file copy they are a bundle beside it, `biome-titanium.js`). Without them, a
+  drawing in code of the same look (`drawResource`).
+- **On the minimap and in FIND**: silver (`#cddef6`), a dot in a solid ring as dark as its rock (`minimapDetail`), so it shows on snow
+  and isn't a robot's dot or Stone's.
+- **Made by** `renderer/tools/render_titanium.sh` (`renderer/b/deposits.js`, `?c=titanium&n=<left>&bio=<b>`, finished by
+  `renderer/post/titanium_post.py`), then `renderer/tools/install_deposits.py`.
+
 ### Batch 69: the naval war, the Destroyer and the Coastal Battery (installed)
 
 The owner's picks from three options each (Dec 21 2026): the Destroyer **A "Shard"** (sleek and faceted: a knife bow,
@@ -4365,14 +4392,12 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 
 ### Titanium, Plate and Machine Parts: art still wanted (Dec 24 2026)
 
-The Machine Shop, the three goods' icons (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed))
-and the Plate Mill (look B, [Batch 75](#batch-75-the-plate-mill-installed)) are in.
-The rest of the Titanium switch (off unless a game turns it on: README, *Titanium*) plays on stand-ins. The owner picks from A, B
-and C, each shown in the real game at the size he plays, by day and by night.
+The Machine Shop, the three goods' icons (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed)),
+the Plate Mill (look B, [Batch 75](#batch-75-the-plate-mill-installed)) and the deposit (look B, [Batch 76](#batch-76-titanium-for-every-biome-installed)) are in.
+The rest of the Titanium switch (off unless a game turns it on: README, *Titanium*) has two stand-ins left. The owner picks from A, B
+and C, each shown in the real game at the size they play, by day and by night.
 
 **Standing in now** (take each out with its picture):
-- **The deposit**: drawn in code (`drawResource`, `R_TITANIUM`): a pale outcrop with silver breaks, a fleck of blue and one of gold.
-  It has no `depositSet` keys, no lands of its own and no space version.
 - The three goods' flat colours in lists (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`) stay with their pictures:
   crates, charts and the guide use them.
 - **Armor on a robot, and "runs by itself" on a building**: drawn in code by `js/plate.js` (`plateDraw`) and `js/parts.js` (`partsDraw`).
@@ -4381,14 +4406,14 @@ and C, each shown in the real game at the size he plays, by day and by night.
 
 | What | A | B | C | How it goes in |
 | --- | --- | --- | --- | --- |
-| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | Dark rock with bright silver plates sticking out | A cracked boulder, silver inside | Rendered as Batch 70 was: 256×256, four stages by what is left, a base set and the ten lands. In space a silver-veined chunk |
+| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | **Picked:** dark rock with bright silver plates sticking out | A cracked boulder, silver inside | In: [Batch 76](#batch-76-titanium-for-every-biome-installed) |
 | **Armor on robots** | Two pale shoulder plates | A chest plate in the side's colour | A thin bright rim all round | Drawn over each of the six that wear it (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner), only zoomed in |
 | **Runs by itself** | A small cog on the roof, turning | A steady lamp in the door | No Worker in the window, a slow wheel instead | Drawn on the building, amber in its last minute. Not a badge floating over it |
 
 **What each must do:**
 - **The deposit must never be taken for Stone or Ore**, in any land, by day or night. That is the one that matters most: pale rock lies
   about everywhere. Try it in the Polar Caps' snow and on Argos's grey first. On the minimap it is
-  near white (`MM_COLORS`) and should stay the brightest deposit there.
+  a silver dot in a dark ring (`MM_COLORS`, `minimapDetail`).
 - **Armor** shows at a glance who has any left. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
 
 **Smaller, no choice needed:** a Hauler's load of each of the three, and the drill cart that goes out from a Mine or a Quarry with nobody in it.
