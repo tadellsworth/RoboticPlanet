@@ -4329,6 +4329,7 @@ function clearWhy(p, t) {
   if (!r) return 'Nothing to clear here: Clear takes resources off the ground.';
   if (r === R_CROP) return 'A Bio Farm\'s crop: the farm harvests and replants it.';
   if (S.sbed && S.sbed[t]) return 'A Seed Mast\'s Crystal bed: it is tended, not cleared.';
+  if (r === R_TITANIUM) return TI_KEEP;
   if (S.owner[t] >= 0 && S.owner[t] !== p) return 'A rival holds that ground: clear your own land or no-one\'s.';
   if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
   if (uplinkAt(t) || orbTile(t) || (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.dam && typeof damAt === 'function' && damAt(t)) ||
@@ -5550,7 +5551,7 @@ function tfWhere(owner, t, plan, ewOk) {
   if (S.road[t] || planBy(t, owner)) return 'A road runs here (a ramp too): take it up first.'; // (another colony's plan is no road: PLAN_X)
   if ((S.rail && S.rail[t]) || (S.railPlan && wayPlanBy('railPlan', t, owner))) return 'Railway track runs here.';
   if ((S.pipe && S.pipe[t]) || (S.pipePlan && wayPlanBy('pipePlan', t, owner))) return 'A pipe runs here.';
-  if (S.res[t]) return 'Resources lie here: gather them first.';
+  if (S.res[t]) return S.res[t] === R_TITANIUM ? TI_KEEP : 'Resources lie here: gather them first.';
   if (S.ramp[t]) return 'A slope: it stays as it is.';
   if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t])) return 'This ground can\'t be worked.';
   if (S.terrain[t] === T_ROCK || S.terrain[t] === T_CHASM) return 'Rock and chasms can\'t be worked (a Quarry cuts rock).';
@@ -8222,6 +8223,7 @@ function digPick(b, t) {
   if (S.bt && S.bt.ps.length && RES[gatherRes(b.type)].good === 'fiber' && (b.stock.fiber || 0) < def.out.fiber) { node = tideNode(b, def.radius); if (node >= 0) { t.tide = 1; t.gtype = gatherRes(b.type); } }
   if (node < 0) for (const ty of gatherTypes(b.type)) {
     const g = RES[ty].good;
+    if (ty === R_TITANIUM) { b.rest = 0; if (tiRest(b)) continue; } // (plenty of it in store: Ore, if any, till it's wanted)
     if ((b.stock[g] || 0) >= def.out[g]) { full = true; continue; }
     node = findNode(b, ty, def.radius);
     if (node >= 0) { t.gtype = ty; break; }
@@ -8243,7 +8245,8 @@ function digPick(b, t) {
     t.face = true; b.qRock = 1;
     b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
   } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return -1; }
-  else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${RES[gr].name.toLowerCase()}s left in reach`; t.wait = 3; return -1; }
+  else if (node < 0 && advOn() && tiWait(b)) { t.wait = 3; return -1; } // (resting, or the Titanium in reach is another Mine's just now: b.status says)
+  else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[gr].name.toLowerCase() + 's'} left in reach`; t.wait = 3; return -1; }
   else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
   return node;
 }
@@ -8525,6 +8528,7 @@ function t5Blocked(t) {
   if (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t]))) return 'railway track';
   if (S.pipe && (S.pipe[t] || (S.pipePlan && S.pipePlan[t]))) return 'a pipe';
   if (S.ramp[t]) return 'a ramp';
+  if (S.res[t] === R_TITANIUM) return 'a Titanium deposit';
   if (S.ewK && S.ewK[t]) return 'an earthwork';
   if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t)) return 'neutral ground';
   if (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) return 'a landmark';
@@ -9030,9 +9034,9 @@ function ridgeEnd(b) {
 function greenWanted() {
   return S.mode === 'colony' || !!(S.soil || S.grove || S.wet || S.shift || S.rsvBank || (S.green && Object.keys(S.green).length) || (S.tfTiles && Object.keys(S.tfTiles).length));
 }
-/** The deposits that leave a tile out of the open land (dug, not grown): Ore, Crystal, Stone, Oil, Uranium. */
+/** The deposits that leave a tile out of the open land (dug, not grown): Ore, Crystal, Stone, Oil, Uranium, Titanium. */
 const GREEN_DEPOSIT = new Uint8Array(16);
-for (const r of [R_BOULDER, R_ORE, R_CRYSTAL, R_OIL, R_URANIUM]) GREEN_DEPOSIT[r] = 1;
+for (const r of [R_BOULDER, R_ORE, R_CRYSTAL, R_OIL, R_URANIUM, R_TITANIUM]) GREEN_DEPOSIT[r] = 1;
 /** Is tile t open land, for the meter: ground with nothing built or laid on it and no deposit on it? */
 function greenOpen(t) {
   return S.terrain[t] === T_GROUND && !S.bAt[t] && !S.road[t] && !S.ramp[t] && !(S.rail && S.rail[t]) && !(S.lava && S.lava[t]) && !(S.tidal && S.tidal[t]) && !GREEN_DEPOSIT[S.res[t]];
@@ -9247,7 +9251,7 @@ function updateDepleted(b, def) {
     if (b.depleted && !b.dryMsg && S.time - b.born > 20) {
       b.dryMsg = 1;
       postMsg(b.owner, def.gather
-        ? `Your ${def.name} has no ${RES[def.gather].name.toLowerCase()}s left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
+        ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
         : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and nothing grows there again. Dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
     }
@@ -9255,7 +9259,7 @@ function updateDepleted(b, def) {
     if (b.depleted !== !!b.dryAt) b.dryAt = b.depleted ? S.time : 0; // (when it ran dry: "Why idle?", js/insight.js)
   }
   if (!b.depleted) return false;
-  b.status = def.gather ? `No ${RES[def.gather].name.toLowerCase()}s left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
+  b.status = def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
   if (b.staff || b.staffInc) unstaff(b);
   return true;
 }
@@ -19335,7 +19339,7 @@ function refundRoad(owner, cost, i, j, mul) {
 function buildRoad(owner, i, j, queue) {
   const t = tIdx(i, j);
   if (S.road[t] || planBy(t, owner)) return ''; // (another colony's plan here is no road: both may plan it, PLAN_X)
-  if (!canRoad(owner, i, j)) return S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
+  if (!canRoad(owner, i, j)) return S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
   // Planned from Paths: it joins the queue and is paid for as the goods come in (settlePlans).
   if (queue) { addWayPlan('plan', t, owner, 1); queuePlan('r', t, owner); return ''; }
   const cost = roadTileCost(t, owner), c = CROSS[S.terrain[t]];
@@ -19441,6 +19445,7 @@ function stallWhy(b) {
   const def = BDEFS[b.type];
   if (def.crew) return '';
   if (def.gather) {
+    if (b.type === 'mine' && b.rest && advOn() && tiRest(b) && !reachableRes(b.x, b.y, def.radius, def.gather)) return `Resting: you have plenty of Titanium (it digs more below ${TITANIUM.rest})`;
     // (b.rest, b.gFull: what its worker last found, inside; see doStaff. Full of one good, with none of the other in reach.)
     if (def.bedrock && b.rest && tickTotal(b.owner, 'stone') >= def.bedrock.rest) return `Resting: you have plenty of Stone (it cuts more below ${def.bedrock.rest})`;
     if (!b.gFull) return '';
@@ -20426,9 +20431,9 @@ function paintWhy(t, tool) {
 }
 function paintTerrain(tool, list) {
   const out = { n: 0, why: '' };
-  if (!PAINT.tools.includes(tool) || !Array.isArray(list)) { out.why = 'Unknown tool.'; return out; }
+  if (!PAINT.tools.includes(tool) || !Array.isArray(list) || (tool === 'titanium' && !advOn())) { out.why = 'Unknown tool.'; return out; }
   const N = S.W * mapRows(), done = new Set(), ground = [], rock = new Set(), i0 = (t) => t % S.W, j0 = (t) => (t / S.W) | 0;
-  const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
+  const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM || r === R_TITANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
   for (const t of list.slice(0, PAINT.most)) {
     if (!Number.isInteger(t) || t < 0 || t >= N || done.has(t)) continue;
     done.add(t);
@@ -32006,6 +32011,7 @@ function magSpotWhy(owner, t, own) {
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'a rival holds the ground where a pylon must go';
   if (S.ramp[t]) return 'a slope is where a pylon must go';
   if (S.res[t] === R_OIL && !b) return 'an oil seep is where a pylon must go';
+  if (S.res[t] === R_TITANIUM) return 'Titanium, too rare to pave over, is where a pylon must go';
   if (S.res[t] && !b && S.resRes && S.resRes[t]) return 'a robot is working the resources where a pylon must go'; // (other resource nodes go: a pylon's foot clears them, see magClearSpot)
   if (typeof runwayAt === 'function' && runwayAt(t)) return 'an Airfield\'s runway is where a pylon must go';
   if (typeof postAt === 'function' && postAt(t)) return 'a Trade Post is where a pylon must go';
@@ -32065,7 +32071,7 @@ function magLayout(spots) { return spots.map((sp) => sp.kind === 'skip' ? -1 : s
 
 /** A pylon stands on tile t: the resource node there (a boulder, a grove, never an oil seep) is cleared under its foot. */
 function magClearSpot(t) {
-  if (!S.res[t] || S.res[t] === R_OIL) return;
+  if (!S.res[t] || S.res[t] === R_OIL || S.res[t] === R_TITANIUM) return;
   S.res[t] = R_NONE; S.amt[t] = 0; if (S.grow) S.grow[t] = 0;
   markDirty(t % S.W, (t / S.W) | 0);
 }

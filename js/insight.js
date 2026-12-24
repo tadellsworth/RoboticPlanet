@@ -174,6 +174,7 @@ function makerWhy(p, depth, seen) {
     return { at: p.id, dry: true, text: !L.all ? `${name} ran dry${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} lie on a rival's land`
       : `enemy guns cover the ${res} in reach of ${name}` };
   }
+  if (/^Another Mine is digging/.test(st)) return { text: `another Mine is digging the Titanium by ${name}`, at: p.id };
   if (def.farm && /^No fertile/.test(st)) return { text: `${name} has no fertile soil left in reach`, at: p.id, dry: true };
   if (def.farm && /ripening/.test(st)) return { text: `${name}'s crops are still ripening`, at: p.id, ok: true };
   if (def.pump && pumpDry(p)) return { text: `${name}'s oil seep has run dry`, at: p.id, dry: true };

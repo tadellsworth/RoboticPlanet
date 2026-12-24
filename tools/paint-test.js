@@ -68,10 +68,14 @@ while (a.getS().time < 60) a.simStep(1 / 30);
   check('never below level 0', S.elev[mid] === 0);
   for (let k = 0; k < 9; k++) a.applyOrder(0, 'paint', ['raise', [mid]]);
   check('never above TERRA.top', S.elev[mid] === a.TERRA.top);
+  r = a.applyOrder(0, 'paint', ['titanium', [tiles[0]]]);
+  check('deposit: no Titanium in a game with Titanium off', r.n === 0 && !S.res[tiles[0]], r);
   for (const k of Object.keys(a.PAINT_RES)) {
+    if (k === 'titanium') S.settings.advanced = true; // (its own switch in Custom Game)
     r = a.applyOrder(0, 'paint', [k, [tiles[0]]]);
     check(`deposit: ${k}`, r.n === 1 && S.res[tiles[0]] === a.PAINT_RES[k] && S.amt[tiles[0]] > 0, r);
   }
+  delete S.settings.advanced;
   r = a.applyOrder(0, 'paint', ['unres', [tiles[0]]]);
   check('Remove deposit', r.n === 1 && !S.res[tiles[0]] && !S.amt[tiles[0]]);
   const L = a.getE(S.players[0].lander), lt = a.tIdx(L.x, L.y), was = [S.terrain[lt], S.elev[lt]];

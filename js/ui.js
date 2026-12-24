@@ -7529,6 +7529,7 @@ function onMapTap(i, j, wx, wy) {
       if (def.gather) {
         const un = type === 'mine' && nukeOn() ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
         extra = ` <span class="ok">${reachableRes(i, j, def.radius, gatherRes(type))} ${RES[gatherRes(type)].name.toLowerCase()}s${un ? ` and <b>${un} uranium deposit${un > 1 ? 's' : ''}</b>` : ''} in reach.</span>`;
+        if (type === 'mine' && advOn()) extra += tiPlaceText(i, j);
         if (def.bedrock) { const f = rockFacesIn(i, j, def.radius); extra += f ? ` <span class="ok">${f} rock face${f > 1 ? 's' : ''} to cut Stone from when they're gone.</span>` : ' With none left it digs Stone out of the ground, slowly.'; }
       }
       if (def.farm) extra = ` <span class="ok">${fertileIn(i, j, def.radius)} fertile tiles in reach.</span>`;
@@ -7715,7 +7716,7 @@ function onMapTap(i, j, wx, wy) {
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t, ME))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
       else if (roadClears(t)) note = `Workers will clear the ${RES[S.res[t]].name.toLowerCase()} (${ROAD_CLEAR}× Cement).`;
       else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+    } else { sfx('error'); showRoadBanner(S.res[t] === R_TITANIUM ? TI_KEEP : S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -8238,6 +8239,7 @@ function xlWhy(t, v, from) {
   if (canRoad(ME, i, j, back)) return '';
   if (from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t)) return '';
   if (S.owner[t] >= 0 && S.owner[t] !== ME) return 'rival';
+  if (S.res[t] === R_TITANIUM) return 'titanium';
   return crossTile(t) ? 'water' : 'ground';
 }
 /** What a lane tile costs the route: along a lane of yours that way next to nothing, your roads little, new ground 1, resources and bridges dear. */
@@ -8605,7 +8607,7 @@ function paintBanner(lead) {
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0, bad = UI.xbad || new Map();
     // (What can't be laid, in red on the map: why, the commonest reason first.)
-    const WHY = { cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
+    const WHY = { titanium: 'a Titanium deposit (too rare to pave over)', cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
       water: 'water or rock no bridge or tunnel reaches from here', ground: 'ground your bots can\'t reach yet', cliff: 'a cliff two levels high (no Ramp climbs that) or no room for a Ramp', edge: 'the edge of the map' };
     const tally = {};
     for (const w of bad.values()) tally[w] = (tally[w] || 0) + 1;
@@ -12831,7 +12833,7 @@ function refreshSheet() {
     const r = S.res[t];
     const grow = (r === R_STALK || r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? `<div class="kv"><span>${r === R_CROP ? 'Ripening' : r === R_VEIN ? 'Growing back' : 'Growing'}</span><span>${Math.round(S.grow[t] * 100)}%</span></div>` : '';
     $('sh-dyn').innerHTML = r === R_CROP ? (grow || '<div class="kv"><span>Ripe</span><span>Ready to harvest</span></div>')
-      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
+      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : r === R_TITANIUM ? 'Titanium left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
     refreshNapalmSection(t);
   } else if (UI.sheetKind === 'soil') refreshNapalmSection(UI.sheetFor);
 }
