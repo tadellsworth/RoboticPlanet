@@ -10015,7 +10015,7 @@ function openBuildingSheet(b) {
       if (b.type !== 'lander' && !def.mdriver) {
         // The goods a front line runs on, plus any already ordered; the rest behind "More goods". (A Fuel Tank: a minimum
         // of Fuel and Crude to keep in it, the owner's ask, Nov 21 2026.)
-        const main = def.tank ? ['fuel', 'crude'] : ['cement', 'fiber', 'stone', 'alloy', 'fuel'].concat(warOn() ? ['ammo'] : []);
+        const main = def.tank ? ['fuel', 'crude'] : ['cement', 'fiber', 'stone', 'alloy', 'fuel'].concat(warOn() ? ['ammo'] : [], warOn() && advOn() && b.type === 'depot' ? ['plate'] : []); // (Plate: robots put it on at a Depot, js/plate.js)
         const goods = def.tank ? main : main.concat(liveGoods().filter((g) => !main.includes(g))).filter((g) => (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g)) && (UI.keepAll || main.includes(g) || (b.keep && b.keep[g])));
         html += `<div class="section-label">${def.tank ? 'Keep at least' : 'Supply orders'} <span class="label-note">${def.tank ? 'Tankers top it up' : 'stock it from home'}</span></div>
           <div class="keep-list" id="sh-keep">${goods.map((g) => `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">–</b>
@@ -10953,7 +10953,7 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
-    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''}${garrisonKeep(b).plate ? ' and Plate' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
@@ -11282,6 +11282,7 @@ function botActivity(u) {
       if (t.type === 'hold') return t.phase === 'recharge' ? 'Battery empty: going to recharge' : t.target ? `Attacking the rival ${nm(t.target)}` : u.grp && agById(u.grp) && agById(u.grp).flag === t.rally ? `The ${agById(u.grp).name}: ${agDoing(agById(u.grp)).replace(/^Paused: under your orders$/, 'holding (paused)')}` : 'Holding the rally point';
       if (t.type === 'repair') return u.retreat ? 'Badly hurt: pulling out of the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
       if (t.type === 'topup') return 'Recharging its battery';
+      if (t.type === 'refill' && t.plate) return `Going to put on Plate at the ${nm(t.bld)}, then back`; // (js/plate.js)
       if (t.type === 'refill') return `Tank empty: going to refill it with Fuel at the ${nm(t.bld)}` + (u.resume ? ', then back to it' : '');
       if (t.type === 'loot' && t.scrap) return t.phase === 'home' ? 'Carrying salvaged Alloy home from the wrecks' : t.left !== undefined ? 'Cutting an Alloy out of the wrecks' : 'Going to salvage the wrecks';
       if (t.type === 'loot') return t.phase === 'home' ? 'Carrying a crate of loot home' : 'Going to pick up loot';

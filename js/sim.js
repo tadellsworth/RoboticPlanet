@@ -10352,9 +10352,10 @@ function torchFire(u, tx, ty, power, bld) {
 
 /**
  * Reload army robot u from building b: a warbot's Ammo, a Torch's tank from the Fuel kept there (one Fuel fills
- * TORCH.perFuel seconds of fire). A Bulwark needs neither. True if it got any.
+ * TORCH.perFuel seconds of fire). A Bulwark needs neither. True if it got any. (With Titanium on it puts on Plate there too: plateOn.)
  */
 function reloadArmy(u, b) {
+  if (advOn() && typeof plateOn === 'function') plateOn(u, b);
   const bt = BOTS[u.type], tk = botTank(u.type, u.owner);
   if (bt.shield) return false;
   if (tk) {
@@ -10942,6 +10943,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
+  if (u.pl > 0 && typeof plateHit === 'function') dmg = plateHit(u, dmg); // (its Plate takes the first of it, and nobody learns from shooting that off: js/plate.js)
   const by = XPBY && XPBY !== u && !nat && foes(u.owner, XPBY.owner) ? XPBY : null; // (an army robot's shot: its experience, VET)
   if (by) vetGain(by, Math.min(dmg, Math.max(0, u.hp)) + (u.hp > 0 && u.hp - dmg <= 0 ? (isArmy(u) ? VET.kill : VET.killOther) : 0));
   u.hp -= dmg;
@@ -12952,6 +12954,7 @@ function warbotAct(u, dt) {
   if (t.type === 'escort') { doEscort(u, t, dt); return; }
   if (t.type === 'ewshoot') { ewShoot(u, t, dt, power); return; } // (shooting an earthwork tile: stage 4)
   if (t.type === 'refill') {
+    if (t.plate && typeof plateFetch === 'function') { plateFetch(u, t, dt); return; } // (gone for Plate: js/plate.js)
     // A Torch going to fill its tank where Fuel is kept, then back to what it was doing (or a garrison).
     const c = getE(t.bld), g = (botTank(u.type, u.owner) || { good: 'fuel' }).good;
     if (!c || c.dead || c.owner !== u.owner || !((c.stock[g] || 0) >= 1)) { u.task = null; return; }
@@ -14960,7 +14963,7 @@ function agHoldFire(g, u) {
 /** Is group g's unit u off restocking (Ammo on its flag's recharge run, or a tank being filled to come back)? */
 function agAwayReload(g, u) {
   const t = u.task;
-  return !!t && ((t.type === 'hold' && t.rally === g.flag && t.phase === 'recharge' && t.forAmmo) || (t.type === 'refill' && u.resume && u.resume.type === 'hold' && u.resume.rally === g.flag));
+  return !!t && ((t.type === 'hold' && t.rally === g.flag && t.phase === 'recharge' && t.forAmmo) || (t.type === 'refill' && !t.plate && u.resume && u.resume.type === 'hold' && u.resume.rally === g.flag));
 }
 /** Reload rotation: may another of group g's units go to restock now (fewer than a third of it away)? Always, with it off. */
 function agReloadOk(g) {
@@ -15198,7 +15201,7 @@ function cmdOn(g) { return !!g && g.ord.k === 'cmd'; }
 function cmdPow(u) {
   const bt = BOTS[u.type], h = 0.35 + 0.65 * clamp(u.hp / (u.maxHp || bt.hp), 0, 1);
   if (bt.wild) return h * Math.sqrt((bt.bite || 1) * bt.hp) / 4;
-  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botHolds(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0));
+  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botHolds(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0)) * (u.pl > 0 ? 1 + (PLATE.pow * u.pl) / (u.maxHp || bt.hp) : 1); // (the Plate on it, his too)
 }
 /** Enemy gun b's strength, in Warbots (0: it can't fire on robots now). */
 function cmdGunPow(b) {
@@ -15491,9 +15494,20 @@ function cmdPlaces(us, x, y, dir, wide = 0) {
   by.flank.forEach((u, k) => { const L = k < by.flank.length / 2, q = L ? k : by.flank.length - 1 - k; set(u, 0.3 + q * 0.7, (L ? -1 : 1) * (half + 0.3)); });
 }
 
+/**
+ * How many of robots us are off to put on Plate (plateStep in js/plate.js sends them; never quite all, when no others are
+ * left): their commander counts without them, it doesn't wait for Plate. 0 with Titanium off.
+ */
+function cmdOff(us) {
+  if (!advOn()) return 0;
+  let n = 0;
+  for (const u of us) if (u.task && u.task.plate) n++;
+  return Math.min(n, Math.max(0, us.length - 1));
+}
+
 /** Robots of g's low on health or Ammo go to be mended and to reload, `cap` of them away at once at most. */
 function cmdCare(g, r, us, cap, hp, ammo) {
-  let away = us.filter((u) => agAwayReload(g, u) || (u.task && u.task.type === 'repair')).length;
+  let away = us.filter((u) => agAwayReload(g, u) || (u.task && (u.task.type === 'repair' || u.task.plate))).length;
   const on = agOnFlag(us, r).filter((u) => !u.fight && !(S.time - (u.hurtT ?? -99) < 3));
   for (const u of on.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id - b.id)) {
     if (away >= cap) return;
@@ -15578,8 +15592,8 @@ function cmdPush(g, r, us) {
     cmdFormUp(g, r, on, M[0], M[1], dirT);
     cmdCare(g, r, us, us.length, K.mend, 0.75);
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length; // (those already marching up are in us)
-    const all = us.length + (wait < CMD.recruit ? coming : 0);
-    if (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type)) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
+    const all = us.length - cmdOff(us) + (wait < CMD.recruit ? coming : 0); // (those off for Plate come after: cmdOff)
+    if (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2) { if (S.time - (o.wyT ?? -99) >= CMD.relook) cmdMean(g, cmdWayIn(g, cmdArmed(us), o.m)); cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type) && !u.task.plate) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
     if ((o.lookT || 0) > S.time) return M;
     if (S.ls && (stormHolds(T.x, T.y) || stormHolds(M[0], M[1]))) { cmdSay(o, 'storm'); o.lookT = S.time + 2; return M; } // (Local storms: it waits for one to blow over)
     o.lookT = S.time + CMD.look;
@@ -15683,7 +15697,7 @@ function cmdRing(go, A, d) {
 /** A new goal, and the army stands together, fit, and well stronger than what is there: it goes at once from where it is, no trip to the muster first. { here (those that go), mine (their strength), w (the way) }, or null. (on: those on its flag. Nothing is changed.) */
 function* cmdPressSteps(g, us, on, K) {
   const at = cmdMiddle(us), Q = CMD.press, here = on.filter((u) => botArmed(u) && dist2(u.x, u.y, at.x, at.y) <= 49);
-  if (here.length < 3 || here.length < us.length * 0.8) return null;
+  if (here.length < 3 || here.length < (us.length - cmdOff(us)) * 0.8) return null;
   let hp = 0, am = 0; for (const u of here) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
   // (battered or low on Ammo, it still goes when next to nothing is there: `easy` times the odds)
   const fit = hp >= here.length * Q.hp && am >= here.length * Q.ammo, odds = fit ? Q.odds : Q.easy;
@@ -16605,7 +16619,7 @@ function cmdLine(g, r, us) {
     if (S.time - o.t > 4) cmdCare(g, r, us, us.length, K.mend, 0.75);
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25), f = cmdFoesAt(g.owner, F[0], F[1], CMD.see + 5), mine = cmdStrength(here);
     if (here.length >= on.length * 0.7) for (const u of on) u.march = 0;
-    if (S.time - o.t > 10 && here.length >= us.length * 0.8 && mine >= f.p * K.odds) { cmdPhase(g, 'line'); o.mb = ''; cmdDeal(g, true); return F; }
+    if (S.time - o.t > 10 && here.length >= (us.length - cmdOff(us)) * 0.8 && mine >= f.p * K.odds) { cmdPhase(g, 'line'); o.mb = ''; cmdDeal(g, true); return F; }
     if (f.n) cmdNeed(us, f.p * K.odds, f, 0, 'line');
     if (S.time - o.t > 10) cmdSay(o, here.length < us.length * 0.8 || !f.n ? 'mend' : 'more', here.length, here.length < us.length * 0.8 || !f.n ? us.length : f.n);
     return M;
@@ -16969,8 +16983,8 @@ function cmdAdv(g, r, us) {
   if (all) {
     stand(); if (o.ph === 'back' && at >= on.length * 0.7) for (const u of on) u.march = 0;
     if (S.time - o.t > (o.ph === 'back' ? 4 : 0)) cmdCare(g, r, us, quiet ? us.length : Math.ceil(us.length / 3), K.mend, 0.75);
-    const wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length, want = us.length + (wait < CMD.recruit ? coming : 0), here = armed.filter((u) => u.task.cx !== undefined && (cmdAtPlace(u, 3) || dist2(u.x, u.y, flag[0], flag[1]) <= 25)).length;
-    if (here < want * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < (o.ph === 'back' ? 6 : 2)) { if (o.ph !== 'back' || wait > 8) cmdSay(o, us.length > on.length ? 'mend' : 'gather', here, want); return flag; }
+    const wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length, want = us.length - cmdOff(us) + (wait < CMD.recruit ? coming : 0), here = armed.filter((u) => u.task.cx !== undefined && (cmdAtPlace(u, 3) || dist2(u.x, u.y, flag[0], flag[1]) <= 25)).length;
+    if (here < want * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < (o.ph === 'back' ? 6 : 2)) { if (o.ph !== 'back' || wait > 8) cmdSay(o, us.length - cmdOff(us) > on.length ? 'mend' : 'gather', here, want); return flag; }
     if (S.ls && stormHolds(flag[0], flag[1])) { cmdSay(o, 'storm'); return flag; }
     for (const u of on) u.march = 0;
     if (o.ph === 'gather') cmdTell(g, 'go', `${on.length} robots set off for the line.`, flag[0], flag[1]);
@@ -16986,7 +17000,7 @@ function cmdAdv(g, r, us) {
     }
   }
   stand();
-  const fit = (hp >= A.fit[0] && am >= A.fit[1] && on.length >= us.length * 0.65) || (S.time - (o.wS ?? S.time) > A.rest && hp >= 0.45 && am >= 0.3 && on.length >= us.length * 0.5);
+  const some = us.length - cmdOff(us), fit = (hp >= A.fit[0] && am >= A.fit[1] && on.length >= some * 0.65) || (S.time - (o.wS ?? S.time) > A.rest && hp >= 0.45 && am >= 0.3 && on.length >= some * 0.5);
   if (o.wS === undefined) o.wS = S.time;
   if (o.more > 1 && S.time - (o.lt || 0) > A.cool) { o.lt = S.time; o.more = Math.max(1, Math.round((o.more / 1.1) * 100) / 100); }
   // Something in the way: at it, if it is strong enough; else here it stands. (On the line, a few of them who keep off are no matter: they are met as on any line held.)
@@ -17344,7 +17358,7 @@ function cmdHarass(g, r, us) {
   if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nobody left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
   else if ((o.lookT || 0) <= S.time && ready.length >= H.min && o.pk.filter((p) => p.ph !== 'home').length < H.packs) {
     // (the fast ones first; slow ones only where there are too few of those: they couldn't get away)
-    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id) && !BOTS[u.type].special), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
+    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id) && !BOTS[u.type].special && !(u.task && u.task.plate)), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
     const from = quick >= H.min ? fast : ready, wait = S.time - (o.lt || o.t), all = quick >= H.min ? quick : home.length;
     from.sort((a, b) => BOTS[b.type].speed - BOTS[a.type].speed || a.id - b.id);
     // (a full pack, or the few there are once the rest have had time to mend)

@@ -50,7 +50,7 @@ function ecUse(t, g) {
   const d = BDEFS[t];
   if (d.inp && d.inp[g]) return d.bots ? 'bots' : d.make ? 'make' : 'upkeep';
   if ((d.charger && d.charger.fuel && g === 'fuel') || (d.fuelCap && g === 'fuel') || (d.repair && g === 'alloy') || (d.roadworks && g === 'asphalt')) return 'upkeep';
-  if (d.ammo === g || (d.ammoStock && g === 'ammo') || (d.nukeSilo && NUKE.parts[g]) || (d.missile && g === 'warhead')) return 'guns';
+  if (d.ammo === g || (d.ammoStock && g === 'ammo') || (d.barracks && g === 'plate') || (d.nukeSilo && NUKE.parts[g]) || (d.missile && g === 'warhead')) return 'guns';
   return '';
 }
 /** The building types that use good g. */
