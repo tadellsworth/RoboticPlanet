@@ -4291,7 +4291,7 @@ function paveShort(u, t, stand) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].charger || S.zone[tIdx(b.x, b.y)] !== zone) continue;
     if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
-    back = Math.min(back, dist(b.x + 0.5, b.y + 0.5, sx, sy));
+    back = Math.min(back, ugD(b.x + 0.5, b.y + 0.5, sx, sy)); // (from a cave to one above: as on the plan and UG.cross more, not by the grid, where the levels lie 48 rows and more apart)
   }
   if (back === Infinity) return false;
   const v = WORKER_SPEED * speedMul(u), i = t % W;
