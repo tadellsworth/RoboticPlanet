@@ -3,7 +3,8 @@
  * The Grey Sound's submarines on screen (their rules: js/ocean-subs.js): how the subs, their pen, the Torpedo Turret and
  * torpedoes look, and their panels. The orders are the spacecraft's own (js/space-ui.js: the same pick-a-spot mode and the
  * same buttons), with the sea's words; Engines off is theirs alone (ORDERS.subQuiet).
- * Looks and panels only: nothing here is part of the simulation. Everything is drawn in code until its art is in.
+ * Looks and panels only: nothing here is part of the simulation. The Pike and its torpedoes are pictures
+ * (renderer/tools/render_pike.sh, art/sea/pike…); the rest is drawn in code until its art is in.
  */
 
 const SUB_LOOK = {
@@ -11,10 +12,125 @@ const SUB_LOOK = {
   hull: { cargosub: '#8a7a52', troopsub: '#65717a', pike: '#46545e' }, bubble: 'rgba(206,238,245,', lamp: '255,236,190',
 };
 
+/** A picture made once in code and kept, n by m: draw(g, n, m) paints it. */
+function subTex(key, n, m, draw) {
+  const T = SUB_LOOK.tex || (SUB_LOOK.tex = {});
+  if (!T[key]) { const c = T[key] = document.createElement('canvas'); c.width = n; c.height = m; draw(c.getContext('2d'), n, m); }
+  return T[key];
+}
+/** The light of a lamp under water: a cone from the left edge's middle to the right, thinning out through the silt. */
+function subBeam() {
+  return subTex('beam', 192, 128, (g, n, m) => {
+    const im = g.createImageData(n, m), d = im.data;
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const x = i / n, y = (j + 0.5) / m * 2 - 1, w = 0.05 + 0.8 * x, e = y / w, silt = 0.82 + 0.18 * hash2(i >> 2, j >> 2, 5521) - 0.09;
+      const a = (Math.exp(-e * e * e * e) * 0.5 + Math.exp(-e * e * 4.8) * 0.5) * Math.exp(-x * 2.6) * (1 - smoothstep01(clamp((x - 0.55) / 0.45, 0, 1))) * Math.min(1, x * 12) * silt, o = (j * n + i) * 4;
+      d[o] = 206; d[o + 1] = 240; d[o + 2] = 246; d[o + 3] = 255 * a;
+    }
+    g.putImageData(im, 0, 0);
+  });
+}
+/** The pale churned water behind a screw: from the right edge's middle to the left. */
+function subWash() {
+  return subTex('wash', 160, 64, (g, n, m) => {
+    const im = g.createImageData(n, m), d = im.data;
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const x = 1 - i / n, y = (j + 0.5) / m * 2 - 1, e = y / (0.42 + 0.5 * x), a = Math.exp(-e * e * 1.6) * Math.exp(-x * 2.4) * (1 - x) * (0.7 + 0.6 * (hash2(i >> 3, j >> 2, 5522) - 0.5)), o = (j * n + i) * 4;
+      d[o] = 120; d[o + 1] = 186; d[o + 2] = 204; d[o + 3] = 255 * clamp(a, 0, 1);
+    }
+    g.putImageData(im, 0, 0);
+  });
+}
+/** One bubble, close to: a thin bright skin and a glint. */
+function subBubble() {
+  return subTex('bubble', 24, 24, (g) => {
+    g.fillStyle = 'rgba(140,210,228,0.2)'; g.strokeStyle = 'rgba(200,238,247,0.95)'; g.lineWidth = 2.4; g.beginPath(); g.arc(12, 12, 9.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(244,254,255,0.95)'; g.beginPath(); g.arc(8.6, 8.2, 2.2, 0, Math.PI * 2); g.fill();
+  });
+}
+/**
+ * Bubbles streaming back from (0, 0) along -x (the context stands there, turned its way), `len` long and `w` wide each side
+ * at the start, `n` of them, at speed `v` (0..1); seeded by `id`. In screen pixels, `s` a tile.
+ */
+function subStream(ctx, id, n, len, w, v, s) {
+  const T = (R.time || 0), a0 = ctx.globalAlpha, b = subBubble();
+  ctx.fillStyle = 'rgb(200,236,245)';
+  for (let q = 0; q < n; q++) {
+    const h = hash2(q, id, 6101), run = T * (0.75 + 0.5 * h) + q * 0.618, k = run - Math.floor(run), e = hash2(q, Math.floor(run) + id, 6102) * 2 - 1, big = q % 9 === 0;
+    const x = -len * k * (0.7 + 0.6 * h), y = (Math.abs(e) > 0.45 ? Math.sign(e) * (0.7 + 0.3 * Math.abs(e)) : e) * (w + len * 0.1 * k) + Math.sin(T * 5 + q * 2.1) * s * 0.008, r = s * (big ? 0.012 + 0.012 * h : 0.0035 + 0.005 * h * h + 0.002);
+    const a = a0 * v * (1 - k) * (0.45 + 0.55 * h) * Math.min(1, k * 14);
+    if (a < 0.02) continue;
+    ctx.globalAlpha = a;
+    if (big) ctx.drawImage(b, x - r, y - r, r * 2, r * 2); else ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = a0;
+}
+
+/**
+ * A Pike in its own pictures (bow along +x, tiles from its middle: window.SEA_ART), at (sx, sy) on the floor and y on screen.
+ * False till they're in. Its screw turns with its speed and its lights go out with the engines, over a moment.
+ */
+function drawPike(ctx, u, sx, sy, y, s, alt) {
+  const t = artTeam(u.owner) & 1, hull = seaImg(`pike@${t}`), dark = seaImg(`pike-still@${t}`), shade = seaImg('pike-shade'), f = u.rface ?? u.face ?? 0;
+  if (!hull || !dark || !shade) return false;
+  for (let k = 0; k < 4; k++) if (!seaImg(`pike-screw${k}@${t}`)) return false;
+  const g = s * (1 + 0.05 * alt), dt = Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1), want = u.quiet || alt < 0.02 ? 0 : 1, go = clamp((u.vel || 0) / 2, 0, 1);
+  u.rlit = u.rlit === undefined ? want : u.rlit + clamp(want - u.rlit, -dt * 1.6, dt * 1.6);
+  u.rgo = u.rgo === undefined ? go : u.rgo + (go * want - u.rgo) * Math.min(1, dt * 3);
+  u.rturn = ((u.rturn || 0) + dt * (0.6 * u.rlit + 9 * u.rgo)) % 4; // (in quarters of the way to the next blade)
+  const lit = u.rlit;
+  ctx.save(); // its shadow on the floor
+  ctx.globalAlpha *= 0.75 - 0.3 * alt; ctx.translate(sx + s * 0.18 * alt, sy + s * (0.03 + 0.3 * alt)); ctx.rotate(f);
+  seaPic(ctx, 'pike-shade', 0, 0, g); ctx.restore();
+  if (lit > 0.01 && alt > 0.05) { // its lamp: the pool on the floor ahead, and the beam through the water
+    const c = Math.cos(f), n = Math.sin(f);
+    if (typeof drawLightPool === 'function') { const i = tIdx(clamp(Math.floor(u.x + c * 1.3), 0, S.W - 1), clamp(Math.floor(u.y + n * 1.3), 0, S.H - 1)), floor = S.terrain[i] === T_CHASM ? 0 : 1; // (over a trench there's nothing for it to fall on)
+      u.rpool = u.rpool === undefined ? floor : u.rpool + clamp(floor - u.rpool, -dt * 2.5, dt * 2.5);
+      if (u.rpool > 0.02) { ctx.save(); ctx.globalAlpha *= 0.6 * lit * alt * u.rpool; drawLightPool(ctx, sx + c * s * 1.35, sy + n * s * 1.35, s * 0.9, '#ffecd0'); ctx.restore(); }
+    }
+    ctx.save(); ctx.translate(sx, y); ctx.rotate(f); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.62 * lit * alt;
+    ctx.drawImage(subBeam(), g * 0.62, -g * 0.5, g * 1.5, g); ctx.restore();
+  }
+  ctx.save(); ctx.translate(sx, y); ctx.rotate(f);
+  if (u.rgo > 0.03 && alt > 0.3) { // its wake
+    ctx.save(); ctx.globalAlpha *= 0.55 * u.rgo; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(subWash(), -g * (0.64 + 1.1), -g * 0.17, g * 1.1, g * 0.34); ctx.restore();
+    ctx.save(); ctx.translate(-g * 0.66, 0); subStream(ctx, u.id, 72, g * 0.95, g * 0.075, u.rgo, g); ctx.restore();
+  }
+  if (lit < 1) seaPic(ctx, `pike-still@${t}`, 0, 0, g);
+  if (lit > 0) {
+    ctx.globalAlpha *= lit;
+    seaPic(ctx, `pike-screw${Math.floor(u.rturn) & 3}@${t}`, 0, 0, g);
+    seaPic(ctx, `pike@${t}`, 0, 0, g);
+    ctx.globalCompositeOperation = 'lighter'; // the lamp itself
+    const r = g * 0.2, q = ctx.createRadialGradient(g * 0.64, 0, 0, g * 0.64, 0, r); q.addColorStop(0, 'rgba(236,250,255,0.85)'); q.addColorStop(0.3, 'rgba(190,232,246,0.3)'); q.addColorStop(1, 'rgba(150,215,235,0)');
+    ctx.fillStyle = q; ctx.fillRect(g * 0.64 - r, -r, r * 2, r * 2);
+  }
+  ctx.restore();
+  return true;
+}
+
 /** A submarine at (sx, sy) on screen (the floor under it), tile size s: nose along its heading, higher up the screen the further off the floor it is. */
 function drawSub(ctx, u, sx, sy, s) {
   const K = SUB_LOOK, alt = u.alt || 0, f = u.rface ?? u.face ?? 0, L = s * K.len[u.type] * (1 + 0.05 * alt), W = s * K.wide[u.type] * (1 + 0.05 * alt), still = !!u.quiet;
   const bob = alt > 0.05 ? Math.sin((R.time || 0) * 1.3 + u.id) * 0.03 * s * alt : 0, y = sy - alt * s * 0.35 + bob, col = PLAYER_COLORS[u.owner] || '#fff';
+  if (!(u.type === 'pike' && drawPike(ctx, u, sx, sy, y, s, alt))) drawSubPlain(ctx, u, sx, sy, y, s, L, W, f, alt, still, col);
+  if (R.clean) return;
+  const bh = Math.max(2, s * 0.05), ext = L * 0.52 * Math.abs(Math.sin(f)) + W * 0.75 * Math.abs(Math.cos(f)), held = squidOn(u); // (clear of it, whichever way it points)
+  if (u.hp < u.maxHp) hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.4, y - ext - bh - 2, s * 0.8, bh);
+  if (u.owner === ME && u.bat !== undefined && alt > 0.05 && !(held && held.ph === 'hold')) { // its tank and its torpedoes, yours only
+    const w = s * 0.8, gy = y + ext + 2, k = clamp(u.bat, 0, 100) / 100;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(sx - w / 2 - 1, gy - 1, w + 2, bh + 2);
+    ctx.fillStyle = k < 0.3 ? '#ff8a3c' : GOOD.fuel.color; ctx.fillRect(sx - w / 2, gy, w * k, bh);
+    if (u.type === 'pike') for (let q = 0; q < SUB.pike.tubes; q++) { ctx.fillStyle = q < (u.torp ?? SUB.pike.tubes) ? '#e8f4f7' : 'rgba(0,0,0,0.5)'; ctx.fillRect(sx - w / 2 + (w * (q + 0.1)) / SUB.pike.tubes, gy + bh + 2, (w * 0.8) / SUB.pike.tubes, bh); }
+  }
+  if (still && subWrite(s)) { ctx.fillStyle = 'rgba(190,226,236,0.9)'; ctx.font = `700 ${Math.max(8, s * 0.24)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('engines off', sx, y - ext - bh - 5); }
+  if (typeof UI !== 'undefined' && ((UI.sel && UI.sel.includes(u.id)) || UI.selBot === u.id)) {
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.beginPath(); ctx.ellipse(sx, y, L * 0.6, L * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+/** A submarine whose pictures aren't in, in code: its middle at (sx, y), L long and W wide. */
+function drawSubPlain(ctx, u, sx, sy, y, s, L, W, f, alt, still, col) {
+  const K = SUB_LOOK;
   ctx.save(); // its shadow on the floor
   ctx.globalAlpha *= 0.4 - 0.18 * alt; ctx.fillStyle = '#02080b'; ctx.translate(sx + s * 0.35 * alt, sy + s * (0.06 + 0.5 * alt)); ctx.rotate(f);
   ctx.beginPath(); ctx.ellipse(0, 0, L * 0.5, W * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -45,19 +161,6 @@ function drawSub(ctx, u, sx, sy, s) {
   ctx.fillStyle = '#232b30'; ctx.beginPath(); ctx.ellipse(L * 0.06, 0, L * 0.11, W * 0.2, 0, 0, Math.PI * 2); ctx.fill(); // its tower
   ctx.fillStyle = still ? '#3f4a50' : `rgb(${K.lamp})`; ctx.beginPath(); ctx.arc(L * (u.type === 'pike' ? 0.36 : 0.4), 0, Math.max(1, s * 0.045), 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  if (R.clean) return;
-  const bh = Math.max(2, s * 0.05), ext = L * 0.36;
-  if (u.hp < u.maxHp) hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.4, y - ext - bh - 2, s * 0.8, bh);
-  if (u.owner === ME && u.bat !== undefined && alt > 0.05) { // its tank and its torpedoes, yours only
-    const w = s * 0.8, gy = y + ext + 2, k = clamp(u.bat, 0, 100) / 100;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(sx - w / 2 - 1, gy - 1, w + 2, bh + 2);
-    ctx.fillStyle = k < 0.3 ? '#ff8a3c' : GOOD.fuel.color; ctx.fillRect(sx - w / 2, gy, w * k, bh);
-    if (u.type === 'pike') for (let q = 0; q < SUB.pike.tubes; q++) { ctx.fillStyle = q < (u.torp ?? SUB.pike.tubes) ? '#e8f4f7' : 'rgba(0,0,0,0.5)'; ctx.fillRect(sx - w / 2 + (w * (q + 0.1)) / SUB.pike.tubes, gy + bh + 2, (w * 0.8) / SUB.pike.tubes, bh); }
-  }
-  if (still && subWrite(s)) { ctx.fillStyle = 'rgba(190,226,236,0.9)'; ctx.font = `700 ${Math.max(8, s * 0.24)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('engines off', sx, y - ext - bh - 5); }
-  if (typeof UI !== 'undefined' && ((UI.sel && UI.sel.includes(u.id)) || UI.selBot === u.id)) {
-    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.beginPath(); ctx.ellipse(sx, y, L * 0.6, L * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
-  }
 }
 /** Is a tile big enough on screen (s pixels) to write by it? */
 function subWrite(s) { return s >= 26; }
@@ -77,10 +180,8 @@ function seaDrawAir(ctx, ox, oy, z, inView) {
     if (!inView(x, y, 2)) continue;
     const e = getE(m.tgt), up = 0.35 * ((m.k === 1 ? 1 - k : 0) + (e && subUp(e) ? k : 0)), sx = ox + x * z, sy = oy + (y - up) * z;
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(m.y1 - m.y0, m.x1 - m.x0));
-    for (let q = 0; q < 8; q++) { ctx.fillStyle = `${SUB_LOOK.bubble}${0.6 * (1 - q / 8)})`; ctx.beginPath(); ctx.arc(-z * (0.24 + q * 0.13), Math.sin(q * 1.9 + (R.time || 0) * 9) * z * 0.035, z * (0.035 + q * 0.004), 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#cfdadf'; ctx.strokeStyle = '#141b1f'; ctx.lineWidth = Math.max(0.7, z * 0.02);
-    ctx.beginPath(); ctx.ellipse(0, 0, z * 0.2, z * 0.055, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = PLAYER_COLORS[m.o] || '#fff'; ctx.fillRect(-z * 0.1, -z * 0.055, z * 0.05, z * 0.11);
+    ctx.save(); ctx.translate(-z * 0.17, 0); ctx.save(); ctx.globalAlpha *= 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(subWash(), -z * 0.9, -z * 0.07, z * 0.9, z * 0.14); ctx.restore(); subStream(ctx, (m.o + 1) * 31 + (Math.round(m.x0 * 7) & 63), 34, z * 0.95, z * 0.02, 1, z); ctx.restore();
+    if (!seaPic(ctx, `torpedo@${artTeam(m.o) & 1}`, 0, 0, z)) { ctx.fillStyle = '#cfdadf'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.18, z * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
   for (const f of S.fx) if (f.type === 'torphit' && f.t >= 0 && inView(f.x, f.y, 2)) { // a hit: a white burst, then its bubbles going up
