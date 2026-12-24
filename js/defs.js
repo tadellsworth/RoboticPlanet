@@ -75,9 +75,9 @@ const BIOMES = {
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
- * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. The ocean floor wears Argos's.
+ * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { seafloor: 'lunar' };
+const BIOME_ART = {};
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)

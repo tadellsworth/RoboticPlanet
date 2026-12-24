@@ -1259,6 +1259,10 @@ body.painting #game { cursor: crosshair; }
 .army-row { align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .army-row > span:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: 0 1 auto; margin-left: auto; }
 .army-row > span:first-child { flex: 1 1 160px; min-width: 0; }
+.sub-pic { width: 44px; height: auto; vertical-align: middle; margin: -3px 7px -3px 0; } /* (a submarine's picture on The Grey Sound's panels: subPicture) */
+.yard-row .sub-pic { float: left; margin: 3px 8px 3px 0; }
+#sheet .sheet-title img.sub-pic.big { width: 70px; height: auto; margin: 0 0 0 6px; flex: none; }
+#sheet .sheet-title:has(> .sub-pic) { flex-wrap: nowrap; }
 #ar-tabs { margin-bottom: 8px; }
 .army-cmds.ally-goods { grid-template-columns: repeat(3, 1fr); } /* (the Ally panel's goods: js/ally.js) */
 .army-cmds.ally-goods .btn { padding: 8px 4px; }

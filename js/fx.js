@@ -458,7 +458,7 @@ function drawTrail(ctx, m, k, late, ox, oy, z) {
   const T = FX_TRAIL[fxKind(m)];
   if (!T || !T.life) return;
   const len = Math.hypot(m.x1 - m.x0, m.y1 - m.y0) + (m.nuke ? 10 : 3), dq = clamp(T.step / len, 0.004, 0.05) / gfx().fx; // (puffs closer together on High and Ultra)
-  const puff = fxPuff(false);
+  const puff = S.ocean ? seaTrail() : fxPuff(false);
   for (let q = Math.floor(k / dq) * dq; q >= 0; q -= dq) {
     const age = (k - q) * m.dur + late;
     if (age > T.life) break;

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's currents and giant squid on screen (their rules: js/ocean-squid.js), and the squid's alarm: a card with
+ * The Grey Sound's giant squid on screen (its rules: js/ocean-squid.js), and the squid's alarm: a card with
  * what is happening to the submarine, the seconds left, and the one button that helps. Looks and orders only: nothing here
  * is part of the simulation. The squid's pictures (art/sea, squid-…: renderer/tools/render_squid.sh) are three moves that run into
  * each other: swimming, the strike (out of the swimming: its arms flung open, then shut round the sub) and the squeeze.
@@ -11,33 +11,8 @@ const SQUID_LOOK = {
   frames: { swim: 24, strike: 16, hold: 16 },
   beat: 2.5, snap: 1.25, squeeze: 2,  // seconds: one stroke of its arms, the strike, one squeeze
   let: 1,                             // and for its arms to come off what it had
-  lit: '#e07a62', deep: '5,15,28', streak: '168,214,226',
+  lit: '#e07a62', deep: '5,15,28',
 };
-
-/** The currents down both sides of the map: streaks of silt running with the water, on the floor (under everything). v0, v1: the tiles in view (renderWorld). */
-function drawSeaCurrents(ctx, ox, oy, z, v0, v1) {
-  if (!S.ocean || z < 7) return;
-  const W = OCEAN.current.w, i0 = Math.floor(v0.x), i1 = Math.floor(v1.x), j0 = Math.max(0, v0.y - 2), j1 = Math.min(S.H - 1, v1.y + 2), T = R.time || 0;
-  ctx.save();
-  ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, z * 0.045);
-  for (const [a, dir] of [[0, -1], [S.W - W, 1]]) {
-    if (a + W - 1 < i0 || a > i1) continue;
-    for (let q = 0; q < W * 2; q++) {
-      const x = a + (q + 0.5) / 2 + (hash2(q, a, 4401) - 0.5) * 0.3, edge = q === (a ? 0 : W * 2 - 1) ? 0.45 : 1, gap = 3.2;
-      for (let n = Math.floor(j0 / gap) - 1; n * gap < j1 + gap; n++) {
-        const h = hash2(q, n, 4402), run = (T * OCEAN.current.run + h * gap) % gap, y = n * gap + (dir > 0 ? run : gap - run), l = 0.5 + 0.9 * hash2(n, q, 4403), k = Math.sin((run / gap) * Math.PI);
-        if (y < 0 || y > S.H) continue;
-        const at = (v) => ox + (x + Math.sin(v * 1.9 + q * 2.1 + T * 0.4) * 0.16) * z; // (it winds: water, not rain)
-        ctx.strokeStyle = `rgba(${SQUID_LOOK.streak},${0.22 * k * edge})`;
-        ctx.beginPath(); ctx.moveTo(at(y), oy + y * z);
-        for (let e = 1; e <= 5; e++) { const v = y - (dir * l * 1.5 * e) / 5; ctx.lineTo(at(v), oy + v * z); }
-        ctx.stroke();
-        if (z > 18) { ctx.fillStyle = `rgba(${SQUID_LOOK.streak},${0.5 * k * edge})`; ctx.beginPath(); ctx.arc(at(y), oy + y * z, z * 0.04, 0, Math.PI * 2); ctx.fill(); }
-      }
-    }
-  }
-  ctx.restore();
-}
 
 /** Where squid q is in its moves: [which, frame (with its fraction)], by how long it has been at what it does (`t`). st: what it was at before. */
 function squidPose(q, st, t) {

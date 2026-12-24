@@ -224,7 +224,7 @@ function reedUnder(t) { return !!(S.road[t] || (S.rail && S.rail[t])); }
  * a repaint near it redraws the tiles round it too (redrawAround).
  */
 function drawStalks(ctx, i0, j0, i1, j1, glow) {
-  if (!S.res) return;
+  if (!S.res || S.ocean) return; // (The Grey Sound's is Lantern Kelp, drawn as it moves: js/ocean-kelp-ui.js)
   if (!R.reedAt || R.reedAt.length !== S.W * S.H) R.reedAt = new Uint8Array(S.W * S.H);
   const prev = R.drawScale;
   R.drawScale = ctx.hdScale || 1;
@@ -262,7 +262,7 @@ function reedNear(i, j) {
  * at this zoom to show single rings). One cached sprite a clump in view, each pulsing a little on its own.
  */
 function drawReedLights(ctx, ox, oy, z, v0, v1) {
-  if (!R.glowMap || S.hollow) return;
+  if (!R.glowMap || S.hollow || S.ocean) return;
   const mix = typeof SKY !== 'undefined' && SKY.mixed; // (Moving night: each Stalk as bright as the night is where it stands)
   const n = mix ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
   const zf = clamp((z - REED.live[0]) / (REED.live[1] - REED.live[0]), 0, 1);

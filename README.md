@@ -8213,8 +8213,16 @@ js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rul
 js/ocean-subs-ui.js       ...and how they look, their panels and orders
 js/ocean-squid.js         ...its currents and giant squid: the rules (part of the simulation)
 js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
+js/ocean-kelp-ui.js       ...its Lantern Kelp (Fiber): how it's drawn and sways
 js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
 js/ocean-hide-ui.js       ...and how it looks
+js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
+js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
+js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
+js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
+js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
+js/ocean-pen-ui.js        ...and its Sub Pen's and Torpedo Turret's pictures: the hull being built, the tubes, their lamps
 js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
@@ -8269,6 +8277,7 @@ tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
 tools/ocean-test.js       The Grey Sound (js/ocean.js): the map, what works on the sea floor, saves
+tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)

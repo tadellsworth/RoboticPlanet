@@ -39151,6 +39151,7 @@ function orderGunships(owner, ids, kind, tid, x, y) {
 function spaceCommand(p, ids, s) {
   const us = ids.map(getE).filter((u) => u && !u.dead && u.owner === p);
   const guns = us.filter((u) => BOTS[u.type].gunship), drops = us.filter((u) => BOTS[u.type].lands), rest = us.filter((u) => !BOTS[u.type].craft), caps = us.filter((u) => BOTS[u.type].capital);
+  if (S.ocean && s.b) { const h = subsHome(p, us, getE(s.b)); if (h) return h; } // (submarines sent to a pen of theirs)
   if (!guns.length && !drops.length && !caps.length) return null;
   const out = { kind: 'craft', n: 0, guns: 0, squad: 0, caps: 0 };
   const b = s.b ? getE(s.b) : null, foe = !b && s.foe ? getE(s.foe) : null;

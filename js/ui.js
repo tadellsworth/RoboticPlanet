@@ -66,6 +66,7 @@ function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
 
 function iconFor(type, owner) {
   const key = type + '@' + artTeam(owner || 0);
+  if (S && S.ocean && BDEFS[type] && BDEFS[type].sea && typeof penIcon === 'function') return penIcon(type, owner || 0) || buildingIcon(type, 96, owner || 0); // (The Grey Sound's: js/ocean-pen-ui.js)
   if (!UI.icons[key]) UI.icons[key] = buildingIcon(type, 96, owner || 0);
   return UI.icons[key];
 }
@@ -1464,7 +1465,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', hollow = !!forced && !ring && !sea, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
-  if (sea) rnd = false;
+  if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
   const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow || sea ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
@@ -1798,6 +1799,8 @@ function drawShapeThumb(cv, P) {
     const wy = 0.5, wl = Math.max(2, U * 0.07);
     line([[0, wy], [0.14, wy]], THUMB.rock, wl); line([[0.26, wy], [0.46, wy]], THUMB.rock, wl); line([[0.54, wy], [0.74, wy]], THUMB.rock, wl); line([[0.86, wy], [1, wy]], THUMB.rock, wl);
     crags = 0;
+  } else if (P.ocean) {
+    seaThumb({ ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd }); crags = 0; // (The Grey Sound: js/ocean-bed-ui.js)
   } else if (P.hollow) {
     // The Hollow: solid rock, caverns joined by passages, a chasm with its floating Crystal on each side, the Deep's
     // mound in the middle and the breaches' daylight (gold) over the bases and the flank caverns.
@@ -1821,29 +1824,6 @@ function drawShapeThumb(cv, P) {
       ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * r * 0.45), 0, 7); ctx.fillStyle = '#ffe2a0'; ctx.fill();
     }
     ctx.shadowBlur = 0;
-    crags = 0;
-  } else if (P.ocean) {
-    // The Grey Sound: the dark sea bed, a trench in front of each shelf with its two stone bridges, the sea cave in the
-    // middle and one behind each base, the hot vents beside the big one, the hiding kelp, and a glass dome over each base.
-    ctx.fillStyle = SEA_THUMB.floor; ctx.fillRect(x0, y0, mw, mh);
-    for (let k = 0; k < 5; k++) blob(0.1 + rnd() * 0.8, 0.52 + rnd() * 0.42, 0.1 + rnd() * 0.1, 0.03 + rnd() * 0.03, k % 2 ? SEA_THUMB.hi : SEA_THUMB.lo, null, true);
-    const O = OCEAN, two = (u, v, f) => { f(X(u), Y(v)); f(X(1 - u), Y(1 - v)); };
-    const cut = [[0, 0.1], [0.14, 0.095], [0.22, 0.06], [0.5, 0.055], [0.86, 0.06], [1, 0.095]].map(([u, t]) => [u, t * 0.8]);
-    for (const sy of [1, -1]) {
-      ctx.beginPath();
-      for (const [k, [u, t]] of cut.entries()) { const px = X(sy > 0 ? u : 1 - u), py = Y(0.5 + sy * (O.trench.v - 0.5 - t)); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
-      for (const [u, t] of cut.slice().reverse()) ctx.lineTo(X(sy > 0 ? u : 1 - u), Y(0.5 + sy * (O.trench.v - 0.5 + t)));
-      ctx.closePath(); ctx.fillStyle = SEA_THUMB.trench; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rim; ctx.lineWidth = Math.max(1, U * 0.02); ctx.stroke();
-    }
-    for (const b of O.bridges) two(b.u, O.trench.v, (px, py) => { const bw = (b.w / 48) * mw, bh = 0.13 * mh; ctx.fillStyle = SEA_THUMB.stone; ctx.fillRect(px - bw / 2, py - bh / 2, bw, bh); });
-    for (const c of O.caves) two(c.u, c.v, (px, py) => {
-      const rx = Math.max(2, (c.rx / 48) * mw), ry = Math.max(1.5, (c.ry / 72) * mh);
-      ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, 7); ctx.fillStyle = SEA_THUMB.cave; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rock; ctx.lineWidth = Math.max(1.5, U * 0.04); ctx.stroke();
-    });
-    for (const [u, v] of O.vents) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, U * 0.03), 0, 7); ctx.fillStyle = THUMB.lava; ctx.fill(); });
-    for (const [u, v] of O.hide) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, U * 0.042), 0, 7); ctx.fillStyle = SEA_THUMB.kelp; ctx.fill(); });
-    for (const [u, v, k] of [[0.3, 0.8, 2], [0.66, 0.6, 1], [0.13, 0.575, 1], [0.72, 0.84, 1]]) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1, U * 0.026), 0, 7); ctx.fillStyle = THUMB.res[k]; ctx.fill(); });
-    two(0.5, 0.88, (px, py) => { ctx.beginPath(); ctx.arc(px, py, U * 0.13, 0, 7); ctx.fillStyle = 'rgba(150,215,235,0.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,235,248,0.85)'; ctx.lineWidth = Math.max(1, U * 0.014); ctx.stroke(); });
     crags = 0;
   } else if (P.islands || P.tidal) {
     ctx.fillStyle = THUMB.water; ctx.fillRect(x0, y0, mw, mh);
@@ -2122,7 +2102,7 @@ function drawBiomeSwatch(cv, b) {
     return;
   }
   swatchGround(ctx, w, h, b);
-  if (b === 'seafloor') { ctx.fillStyle = 'rgba(16,58,76,0.5)'; ctx.fillRect(0, 0, w, h); } // (under dark water)
+  if (b === 'seafloor') seaSwatch(ctx, w, h);
   // Plants: a big one, a middling one and a small one, the way they'd stand on the ground.
   const s = Math.min(w * 0.62, h);
   const spots = b === 'springs' ? [[0.29, 0.47, 1.12, 1], [0.71, 0.58, 0.96, 2], [0.55, 0.36, 0.46, 4]]
@@ -2253,8 +2233,9 @@ function renderPreview(cv, m, p) {
   const look = biomeLook(bio) || biomeLook('desert'), mm = (look && look.mm) || {};
   const C = { ground: mm.ground || [169, 113, 74], water: mm.water || [28, 75, 93], rock: mm.rock || [74, 51, 41], ramp: mm.ramp || [235, 205, 150],
     chasm: ringShape(p.st.shape || 0) ? [7, 10, 20] : [18, 12, 10], fertile: [92, 98, 40] }; // (space: The Ring, Orbital platforms, The Graveyard, The Void Fleet) // (space, on The Ring)
+  if (bio === 'seafloor') { C.chasm = mm.chasm; C.fertile = mm.fertile; } // (The Grey Sound's trenches and ooze)
   if (!look || !look.mm) { const G = biomeGround(bio); const c = G && typeof avgColor === 'function' ? avgColor(G) : null; if (c) C.ground = c; }
-  // (The Grey Sound: the sea bed under dark water, whatever art it wears; its bridges, vents, hiding kelp and cave floors marked.)
+  // (The Grey Sound: the sea bed under dark water; its bridges, vents, hiding kelp and cave floors marked.)
   const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava])].map(([t, c]) => [t, hexRGB(c)])) : null;
   if (sea) { C.ground = hexRGB(SEA_THUMB.hi); C.rock = hexRGB(SEA_THUMB.rock); C.chasm = hexRGB(SEA_THUMB.trench); C.fertile = [66, 92, 62]; C.cave = hexRGB(SEA_THUMB.cave); }
   const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
@@ -3862,7 +3843,7 @@ function onMapCommand(i, j, wx, wy, done) {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || where, 'warn'); return; }
     if (r.kind === 'craft') { // (spacecraft: spaceCommand)
       sfx('order'); addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#d9c8ff' });
-      toast([r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to fetch ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' home' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
+      toast(r.home ? `${r.home === 1 ? 'The submarine turns' : `${r.home} submarines turn`} back for ${r.home === 1 ? 'its' : 'their'} Sub Pen.` : [r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to fetch ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' home' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -9757,7 +9738,7 @@ function renderYard(b) {
   if (el.dataset.k !== kinds.join()) {
     el.dataset.k = kinds.join();
     const big = BDEFS[b.type].barracks ? TROOP.bay : 5; // (a Barracks' bay holds 3: +3 fills it)
-    el.innerHTML = kinds.map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${BOTS[k].plural}<small id="sh-y-${k}"></small></span>
+    el.innerHTML = kinds.map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${S.ocean && BOTS[k].sub ? subPicture(k, b.owner) : ''}${BOTS[k].plural}<small id="sh-y-${k}"></small></span>
       <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="${big}">+${big}</button><button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
     for (const btn of el.querySelectorAll('button')) btn.onclick = () => { act('yard', [b.id, btn.dataset.k, +btn.dataset.d], () => renderYard(b)); sfx('click'); };
   }
@@ -11691,7 +11672,7 @@ function refreshRecycle(u) {
 function openBotSheet(u) {
   R.selected = 0; R.selTile = -1; UI.selBot = u.id;
   const html = `<div class="sheet-title"><div><h3>${BOTS[u.type].name}</h3>
-    <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div></div>
+    <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div>${S.ocean && BOTS[u.type].sub ? subPicture(u.type, u.owner, 'sub-pic big') : ''}</div>
     <p class="desc">${BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div><div id="sh-move"></div>
     ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel says what it is and what it's doing; <b>Follow</b> keeps the camera on it.</p>` : ''}
@@ -11890,10 +11871,11 @@ function openResourceSheet(t) {
     : type === R_VEIN ? `The Bloom's violet veins, breaking through the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber; cut down, a vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them draws the Murmur.`
     : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out eventually, so expand to find more.'}`;
   const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base. The frontier pays.</p>' : '';
-  const html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + info.name.toLowerCase() : resName(type)}</h3></div></div>
+  const nm = resName(type), html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + nm.toLowerCase() : nm}</h3></div>${type === R_STALK && S.ocean ? '<canvas id="sh-kelp"></canvas>' : ''}</div>
     <p class="desc">${desc}</p>${rich}
     <div id="sh-dyn"></div>${type === R_CROP ? napalmSection(t) : ''}`;
   openSheet('res', t, html);
+  if ($('sh-kelp')) kelpPortrait($('sh-kelp'), t); // (The Grey Sound: js/ocean-kelp-ui.js)
   if ($('sh-napalm')) $('sh-napalm').onclick = () => napalmFromPanel(t % S.W, (t / S.W) | 0, 'the crops');
   refreshSheet();
 }

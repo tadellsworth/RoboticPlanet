@@ -249,7 +249,7 @@ function aiBlobFoe(p, lander) {
     for (const u of S.bots) {
       if (u.dead || u.owner !== q || !isArmy(u)) continue;
       n++; if (BOTS[u.type].shield) b++;
-      if (lander && !u.inside && dist2(u.x, u.y, lander.x, lander.y) <= AI_BLOB.reach * AI_BLOB.reach) { m++; sx += u.x; sy += u.y; }
+      if (lander && !u.inside && dist2(u.x, u.y, lander.x, lander.y) <= AI_BLOB.reach * AI_BLOB.reach && !(S.ocean && seaHid(u))) { m++; sx += u.x; sy += u.y; }
     }
     if (n < AI_BLOB.army || (b < AI_BLOB.bulwarks && n < AI_BLOB.big)) continue;
     if (q !== R && m < AI_BLOB.near) continue;
@@ -7464,7 +7464,7 @@ function aiCounterRaid(p) {
       const ally = S.players[owner];
       if (ally.out || ally.absent || ally.counters?.some((c) => c.enemy === r.id && rallyById(c.mine))) continue;
     }
-    const raiders = rallyMembers(r.id).length;
+    const raiders = S.ocean ? seaSeen(r.id) : rallyMembers(r.id).length; // (The Grey Sound: it knows of none hidden in the kelp)
     // (Only with a third more warbots than the flag has, at least: fewer stay behind their walls. It used to send
     // whatever it had, one warbot as often as not.)
     if (!raiders || rallyAvailable(p, i, j) < Math.ceil(raiders * 1.3)) continue;
