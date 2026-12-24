@@ -936,8 +936,12 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   repairs 6%, Ammo 5%). Next to nothing is wasted.
 - **A Foundry with no orders is saving for a missile** (`aiNukeSaving`, 150 s for the Silo and 150 s for what goes in it): for 39% of
   that rest the parts were in store or on their way already. Worth a robot or two a game; not tried yet.
-- **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. Use two full Warlords
-  (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0.
+- **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
+  Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.
+- **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
+  itself scores 15 (14W 8L 2D) from it. So +2 on 24 maps (5 better, 2 worse), too few to prove anything alone. It does build
+  more: 78 warbots a game to its foe's 66, where the live rival against itself makes 56 to 54. Always play both, never read the
+  first score by itself.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
