@@ -6300,7 +6300,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   greyed for the Global War with the reason (`advWhyNot`).
   - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
-    `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type.
+    `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type. `tools/plate-test.js`
+    and `tools/parts-test.js` check what each good does, `tools/titanium-mission-test.js` the Mission.
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
     a robot's Alloy and Chips; for the player it is always **Machine Parts**, in full. None of the three is for sale: not at the
