@@ -1073,8 +1073,24 @@ function orderFits(p, name, args) {
   return ownKey(ORDER_LOOKS, name) && ORDER_LOOKS[name].every((ok, k) => ok(args[k])) && (!ownKey(ORDER_STATE, name) || ORDER_STATE[name](...args));
 }
 
+/**
+ * What a player's orders may cost everybody, in a multiplayer game: every page carries out everyone's, and a stranger's page
+ * could send thousands at once. A point is the work of sending one robot across a big map, the most common heavy order (1 to
+ * 3 ms); an order costs its `heavy` points, or 1, and 1 more for each robot in it, or each ten tiles. A player may be `room`
+ * points behind, and `turn` points are worked off a turn (S.spent: how far behind each is, by lockstep player). An order there
+ * is no room for isn't carried out, on any page alike; but an honest page never sends one: it holds its own back for the next
+ * turns (mpPace in js/lockstep.js). 900 is seven clicks at once with all of 120 robots, 25 a turn two such clicks a second for
+ * as long as you like.
+ */
+const ORDER_WORK = { room: 900, turn: 25, tiles: ['paths', 'terraform', 'sap', 'bore', 'levelRidge'],
+  heavy: { rally: 60, hunt: 60, assault: 60, sendAttack: 60, allyCmd: 30, cmdSet: 20, hubLink: 20, ferryLine: 20, ferryBack: 10, agResume: 10, wfRebalance: 10, recallAll: 10, layRoad: 10, deploy: 10, pipeToRefinery: 5, pipeToFuel: 5 } };
 /** How many things a list holds, or an object's lists together (Paths' plan). */
 function orderLoad(v) { return Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0; }
+/** What order `name` costs, by what it holds alone: the same on every page, its sender's too. */
+function orderCost(name, args) {
+  const n = (Array.isArray(args) ? args : []).reduce((a, v) => a + orderLoad(v), 0), w = ORDER_WORK;
+  return Math.min(w.room, (ownKey(w.heavy, name) ? w.heavy[name] : 1) + (w.tiles.includes(name) ? Math.ceil(n / 10) : n));
+}
 
 /**
  * Who gave the order being carried out: in a co-op game (S.crew), the person (their lockstep player, `by`), so a

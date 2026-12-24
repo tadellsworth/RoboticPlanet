@@ -8026,6 +8026,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.exact != null && !(Number.isInteger(o.exact) && o.exact > 0)) bad(); // (SAVE_EXACT)
   // (the Mandate Array's holds: S.hj, a holder or -1 for each colony; S.hjA, the Array's id; S.hjImm, until when it can't be taken)
   for (const k of ['hj', 'hjA', 'hjImm']) if (o[k] != null && !(Array.isArray(o[k]) && o[k].length <= 16 && o[k].every((v) => Number.isFinite(v) && (k !== 'hj' || (Number.isInteger(v) && v >= -1 && v < 16))))) bad();
+  if (o.spent != null && !(obj(o.spent) && Object.entries(o.spent).every(([p, v]) => /^\d{1,2}$/.test(p) && Number.isInteger(v) && v > 0 && v < 1e6))) bad(); // (ORDER_WORK: js/orders.js)
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();

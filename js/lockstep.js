@@ -477,6 +477,27 @@ function mpSendSnapshot(turn, to, full, hash) {
   MP.snaps++;
 }
 
+/** Is there room for an order of player p's that costs `w` (ORDER_WORK in js/orders.js)? Then it's theirs to work off. */
+function mpAfford(p, w) {
+  const at = (S.spent && S.spent[p]) || 0;
+  if (at + w > ORDER_WORK.room) return false;
+  (S.spent = S.spent || {})[p] = at + w;
+  return true;
+}
+/** The end of a turn: everyone has worked off a little. */
+function mpWorkOff() {
+  for (const p in S.spent) if ((S.spent[p] -= ORDER_WORK.turn) <= 0) delete S.spent[p];
+  if (!Object.keys(S.spent).length) delete S.spent;
+}
+/** At turn T, my packet for turn `upto` about to go: the orders of mine there'll be no room for by then, taken out of MP.q (they go with the next ones). */
+function mpPace(T, upto) {
+  if (!MP.q.length) return [];
+  let at = (S.spent && S.spent[MP.me]) || 0, n = 0;
+  for (let k = T; k < upto; k++) { const m = MP.mine.get(k); for (const o of (m && m.o) || []) at += orderCost(o[0], o[1]); at = Math.max(0, at - ORDER_WORK.turn); }
+  while (n < MP.q.length && (at += orderCost(MP.q[n][0], MP.q[n][1])) <= ORDER_WORK.room) n++;
+  return MP.q.splice(n);
+}
+
 /** Start turn MP.turn: the fingerprint (on a whole second), my packet for a few turns on, then everyone's orders. */
 function mpBeginTurn() {
   const T = MP.turn;
@@ -497,12 +518,14 @@ function mpBeginTurn() {
   // My packet for turn T + my delay (and any missed on the way: after a jump forward, or when the delay grows).
   const upto = T + MP.d;
   if (!mpAINow(MP.me)) {
+    const later = MP.sentTo < upto ? mpPace(T, upto) : [];
     while (MP.sentTo < upto) {
       MP.sentTo++;
       const last = MP.sentTo === upto;
       mpSend({ t: 'turn', p: MP.me, turn: MP.sentTo, d: MP.d, e: MP.epoch, o: last ? MP.q : [], h: last && h ? h : undefined });
       if (last) { MP.q = []; MP.sentAt.set(upto, MP.clock); }
     }
+    MP.q.push(...later);
     for (const k of MP.sentAt.keys()) if (k < T - LS.KEEP) MP.sentAt.delete(k);
   }
   if (h && !mpAI(MP.me, T)) mpHash(h[0], MP.me, h[1]); // (my own, for the comparison)
@@ -512,7 +535,7 @@ function mpBeginTurn() {
     for (const p of [...m.keys()].sort((a, b) => a - b)) {
       if (mpAI(p, T)) continue;
       for (const o of m.get(p)) {
-        if (!Array.isArray(o)) continue;
+        if (!Array.isArray(o) || !mpAfford(p, orderCost(o[0], o[1]))) continue;
         const c = mpOrderCol(p), r = applyOrder(c, o[0], o[1], p); // (a fallen teammate helping: the colony they help)
         if (MP.onOrder) { try { MP.onOrder(p, c, o[0], o[1], r); } catch (e) { /* (the screens' note of it: never the game's) */ } }
         if (p === MP.me && MP.cbs.has(o[2])) {
@@ -523,6 +546,7 @@ function mpBeginTurn() {
       }
     }
   }
+  if (S.spent) mpWorkOff();
   // (packets are kept a while: a game sent to put a device right starts a little way back)
   for (const k of MP.packets.keys()) if (k < T - LS.KEEP) MP.packets.delete(k);
   MP.begun = T;
