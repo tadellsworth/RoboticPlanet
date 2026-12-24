@@ -973,7 +973,8 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
   itself scores 15 (14W 8L 2D) from it. So +2 on 24 maps (5 better, 2 worse), too few to prove anything alone. It does build
   more: 78 warbots a game to its foe's 66, where the live rival against itself makes 56 to 54. Always play both, never read the
-  first score by itself.
+  first score by itself. **And the new one against itself scores the same 17** (16W 6L 2D): against another Warlord nothing shows
+  yet that it wins more. Its 46 v 40 is against the turtler.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
