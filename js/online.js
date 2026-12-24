@@ -12,7 +12,7 @@
  * The relay's word on what it can do is hello's caps: 'open' (Public and the list), 'kick' (Remove).
  */
 
-const ON = { ws: null, got: false, n: 0, g: 0, games: new Map(), listed: false, v: -1, want: 0, askAt: 0, rows: new Map(), tries: 0, next: 0, lost: 0, since: 0, heard: 0, pingAt: 0, hidAt: 0, room: '', seen: null, ask: -1, left: '', title: '', vis: null, host: -1, wasPub: false, key: '', ready: false, again: false, offAt: 0, noteTill: 0, held: false };
+const ON = { ws: null, got: false, n: 0, g: 0, games: new Map(), listed: false, v: -1, want: 0, askAt: 0, rows: new Map(), tries: 0, next: 0, lost: 0, since: 0, heard: 0, pingAt: 0, hidAt: 0, room: '', seen: null, ask: -1, left: '', title: '', vis: null, host: -1, wasPub: false, key: '', ready: false, again: false, had: false, mine: false, line: null, offAt: 0, noteTill: 0, held: false };
 const ON_PING = 25e3;                 // the page's keepalive (some networks cut a line after 30 s of quiet; a tab in the background is held to one a minute by the browser)
 const ON_ASK = 3e3;                   // the list is asked for at most this often
 const ON_QUIET = 135e3;               // nothing heard for this long: the line is dead
@@ -20,6 +20,7 @@ const ON_BACK = [5e3, 30e3, 120e3, 600e3, 1800e3]; // tries to get through, furt
 const ON_NUDGE = 10e3;                // the Multiplayer screen opened, or the relay back: tried at once, if the last try is this long ago
 const ON_HIDDEN = 10 * 60e3;          // a page in the background this long isn't playing: off the count until it's looked at
 const ON_FIRM = 120e3;                // a line that has held this long is a good one: the next drop is tried again soon
+const ON_LOOK = 20e3, ON_ANSWER = 12e3; // while the list is on screen: tried again this often at least, and a ping not answered (or a try that hangs) for so long is a dead line
 const ON_GRACE = 8e3;                 // a dropped line keeps its last word on screen this long, while it's tried again
 
 /** May this page count itself? Not offline; nor a browser under automation, unless a test relay was named for it. */
@@ -64,7 +65,7 @@ function onlineIn(text) {
   ON.heard = Date.now();
   let m;
   try { m = JSON.parse(text); } catch (e) { return; }
-  if (m.t === 'online') { ON.got = true; ON.lost = 0; ON.n = Math.max(1, m.n | 0); ON.g = Math.max(0, m.g | 0); ON.want = m.v | 0; onlineAsk(); }
+  if (m.t === 'online') { ON.got = ON.had = true; ON.lost = 0; ON.n = Math.max(1, m.n | 0); ON.g = Math.max(0, m.g | 0); ON.want = m.v | 0; onlineAsk(); }
   else if (m.t === 'games' && Array.isArray(m.list)) {
     ON.games = new Map(m.list.filter((g) => g && typeof g.code === 'string').map((g) => [g.code, { ...g, since: Date.now() - (g.age | 0) * 1000 }]));
     ON.g = ON.games.size; ON.listed = true; ON.v = ON.want = m.v | 0;
@@ -84,13 +85,14 @@ function onlineTick() {
   ON.hidAt = document.hidden ? ON.hidAt || now : 0;
   const away = ON.hidAt && now - ON.hidAt > ON_HIDDEN && NET.state === 'off';
   if (ON.ws && (!may || away)) onlineClose();
-  else if (!ON.ws && may && !away && now >= ON.next) onlineOpen();
+  else if (!ON.ws && may && !away && (now >= ON.next || (ON.had && ON.tries < 20 && now - ON.since > ON_LOOK && onlineListUp()))) onlineOpen();
   if (ON.ws && ON.ws.readyState === 1) {
     onlineAsk();
     if (ON.tries && now - ON.since > ON_FIRM) ON.tries = 0; // (not as soon as it answers: one that opens and drops again and again is tried further and further apart)
     if (now - ON.pingAt >= ON_PING) { ON.pingAt = now; ON.ws.send('{"t":"ping"}'); } // (exactly that: answered without waking the Board)
-    if (now - ON.heard > ON_QUIET) { const ws = ON.ws; ON.ws = null; try { ws.close(); } catch (e) { /* gone */ } onlineLost(); } // (quiet without closing)
   }
+  // (quiet without closing: nobody says so when a router is up and the way beyond it isn't)
+  if (ON.ws && (now - ON.heard > ON_QUIET || (now - ON.pingAt > ON_ANSWER && (ON.ws.readyState !== 1 || ON.heard < ON.pingAt) && onlineListUp()))) { const ws = ON.ws; ON.ws = null; try { ws.close(); } catch (e) { /* gone */ } onlineLost(); }
   if (ON.got && ON.lost && now - ON.lost > ON_GRACE) { ON.got = false; ON.games.clear(); onlineRender(); }
   if (document.hidden || !ON.noteTill) { if (ON.noteTill) ON.noteTill = now + ON_NOTE; } else if (now > ON.noteTill || UI.inGame || !$('screen-mp').hidden) { ON.noteTill = 0; $('mp-note').hidden = true; }
   if (ON.got && onlineListUp()) for (const [code, li] of ON.rows) { const g = ON.games.get(code); if (g) onlineAge(li, g); }
@@ -118,6 +120,9 @@ function onlineRender() {
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     el.title = on ? 'Everyone with Terrafall open and online right now, single players included' : '';
   }
+  const lost = !on && ON.had; // (it was there: a word where the list and the number have gone)
+  $('mp-online').classList.toggle('lost', lost);
+  if (lost) { $('mp-online').hidden = false; $('mp-online').textContent = 'Open games: no connection, trying again…'; }
   onlineList();
 }
 
@@ -219,7 +224,7 @@ function onlineSettings(st) { return { ...st, places: onlinePlaces(st).n }; }
 /** Another room (a Contingency one too): the places, the mutes, who's been greeted and who the host was start over. */
 function onlineRoom() {
   if (!NET.code || ON.room === NET.code) return;
-  Object.assign(ON, { room: NET.code, places: 0, ask: -1, left: '', seen: null, vis: null, host: -1, wasPub: false, key: '', ready: false, again: false });
+  Object.assign(ON, { room: NET.code, places: 0, ask: -1, left: '', seen: null, vis: null, host: -1, mine: false, line: null, wasPub: false, key: '', ready: false, again: false });
   P3.muted.clear();
 }
 
@@ -238,10 +243,11 @@ function onlineNews() {
  * from before that never says shut, and lets them in.)
  */
 function onlineHost() {
-  const mine = NET.seat === NET.host, was = ON.host, pub = ON.wasPub;
-  ON.host = NET.host; ON.wasPub = NET.pub;
-  if (!mine || NET.pub) ON.left = '';
-  if (!mine || was < 0) return;
+  const mine = NET.seat === NET.host, was = ON.host, pub = ON.wasPub, had = ON.mine;
+  ON.host = NET.host; ON.wasPub = NET.pub; ON.mine = mine;
+  if (!mine) { if (had) ON.left = 'late'; else if (ON.left !== 'late') ON.left = ''; return; } // (back after longer than the room waits for a host)
+  if (NET.pub) ON.left = '';
+  if (was < 0) return;
   if (was !== NET.seat) ON.left = pub || ON.left === 'pub' ? 'pub' : 'host';
   else if (pub && !NET.pub && ON.vis && !ON.vis.on) ON.left = 'off';
 }
@@ -262,11 +268,11 @@ function onlineDeal(st) {
 function onlineReady() {
   const me = mpMe(), st = NET.settings;
   if (!me || !st || NET.started || st.cg || st.resume) return;
-  const key = onlineDeal(st), changed = ON.key && ON.key !== key, was = ON.ready;
-  ON.key = key; ON.ready = !!me.ready && NET.seat !== NET.host;
+  const key = onlineDeal(st), changed = ON.key && ON.key !== key, same = ON.line === NET.ws, was = ON.ready;
+  ON.key = key; ON.ready = !!me.ready && NET.seat !== NET.host; ON.line = NET.ws;
   if (NET.seat === NET.host) { ON.again = false; return; }
   if (!was) { if (me.ready && !changed) ON.again = false; return; } // (Ready pressed: they've looked)
-  if (changed || (!me.ready && Date.now() - ON.offAt > 5e3)) ON.again = true; // (offAt: I took it back myself)
+  if (changed || (!me.ready && same && Date.now() - ON.offAt > 5e3)) ON.again = true; // (offAt: I took it back myself. Another line: my seat was let go meanwhile, and the Ready with it)
   if (changed && me.ready) { ON.ready = false; netLobbySend({ t: 'prefs', ready: false }); }
 }
 
@@ -277,11 +283,12 @@ function onlineLobby() {
   const ok = onlineLobbyOK(), host = NET.seat === NET.host, el = $('mp-vis'), st = NET.settings;
   el.hidden = !ok;
   $('mp-places').hidden = !ok || !host || !NET.pub;
-  const say = NET.state === 'lobby' && host && !UI.mpResume && !(st && (st.resume || st.cg)) ? (NET.shut && ON_LEFT[ON.left + 'Shut']) || ON_LEFT[ON.left] : '';
+  const say = NET.state === 'lobby' && host && !UI.mpResume && !(st && (st.resume || st.cg)) ? (NET.shut && ON_LEFT[ON.left + 'Shut']) || ON_LEFT[ON.left]
+    : NET.state === 'lobby' && !host && ON.left === 'late' ? `${(NET.seats.find((s) => s.seat === NET.host) || { name: 'Someone else' }).name} is the host now, and the planet and rules are theirs: your connection was down too long.` : '';
   $('mp-left').hidden = !say;
   if (say && $('mp-left-t').textContent !== say) $('mp-left-t').textContent = say;
   $('mp-left-pub').hidden = !ok || ON.left !== 'pub';
-  $('mp-left-code').hidden = !ok || !NET.shut;
+  $('mp-left-code').hidden = !ok || !host || !NET.shut;
   if (!ok) return;
   el.classList.toggle('ro', !host);
   el.setAttribute('role', host ? 'radiogroup' : 'group');
@@ -353,12 +360,12 @@ function initOnline() {
     if (!b || NET.seat !== NET.host) return;
     // (against what was last asked for, not only what the relay has answered: Private straight after Public must be heard)
     const on = b.dataset.v === '1', asked = ON.vis && Date.now() - ON.vis.at < 3e3 ? ON.vis.on : NET.pub;
-    if (on === asked) { if (!on && NET.shut && !ON.left) { ON.left = 'off'; onlineLobby(); } return; } // (pressed again: how it stands)
+    if (on === asked) { if (!on && NET.shut && !ON.left) { ON.left = 'off'; renderLobby(); } return; } // (pressed again: how it stands)
     sfx('click');
     if (!netRaw(JSON.stringify({ t: 'public', on }))) { mpMsg('That didn\'t get through: the connection is down. Try again in a moment.'); return; }
     ON.vis = { on, at: Date.now() };
   });
-  $('mp-left-x').onclick = () => { sfx('click'); ON.left = ''; onlineLobby(); };
+  $('mp-left-x').onclick = () => { sfx('click'); ON.left = ''; renderLobby(); };
   $('mp-left-code').onclick = () => { sfx('click'); if (!netRaw('{"t":"public","on":false,"code":true}')) mpMsg('That didn\'t get through: the connection is down. Try again in a moment.'); };
   $('mp-left-pub').onclick = () => $('mp-vis').querySelector('[data-v="1"]').click();
   $('mp-placeseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sfx('click'); ON.places = +b.dataset.v; mpSendSettings(); });

@@ -83,7 +83,7 @@ function mpName() {
 
 function initMulti() {
   $('m-multi').onclick = () => { sfx('click'); openMulti(); };
-  $('mp-back').onclick = () => { sfx('click'); if (NET.state === 'lobby' || NET.state === 'connecting') mpLeaveLobby(); closeMulti(); };
+  $('mp-back').onclick = (e) => { if (mpTwice(e)) return; sfx('click'); if (NET.state === 'lobby' || NET.state === 'connecting') mpLeaveLobby(); closeMulti(); };
   $('mp-host').onclick = () => {
     if (mpBusy()) return;
     const n = mpName();
@@ -122,6 +122,11 @@ function initMulti() {
       mpMsg(`Not copied: the room code lets nobody new in just now. ${mine ? 'Press “Let people in with the code” first.' : 'The host can change that.'}`);
       return;
     }
+    if (onlineFull()) { // (nor would it with every place taken)
+      const p = onlinePlaces(NET.settings);
+      mpMsg(`Not copied: every place in this game is taken, so nobody else gets in.${NET.seat === NET.host && p.n < p.most ? ' Raise Places first.' : ''}`);
+      return;
+    }
     const link = mpJoinLink();
     const text = `Join my Terrafall game: room code ${NET.code}`;
     try {
@@ -152,8 +157,8 @@ function initMulti() {
     if (b.dataset.doc === 'close') UI.mpDocK = null; else UI.mpDocOpen = b.dataset.doc === 'more';
     mpDocNote();
   });
-  $('mp-start').onclick = () => {
-    if (performance.now() - (UI.mpBackAt || -1e9) < 900) return; // (Done in Change settings pressed twice: the second press lands here)
+  $('mp-start').onclick = (e) => {
+    if (mpTwice(e)) return;
     sfx('click'); if (UI.mpResume) mprHostStart(); else if (mpReadyGate()) mpHostStart();
   };
   $('mp-leave').onclick = () => { sfx('click'); mpLeaveLobby(); };
@@ -638,7 +643,7 @@ function renderLobby() {
   let why = '';
   const gone = NET.seats.filter((s) => !s.on), H = NET.seats.find((s) => s.seat === NET.host), lost = !host && H && !H.on ? 'The host\'s connection dropped: waiting for them to come back.' : '';
   if (people.length < 2) why = lost || (gone.length ? `Waiting for ${gone.map((s) => s.name).join(' and ')} to come back: their connection dropped.${NET.pub && !onlineFull() ? ' The game is still on the list of open games.' : NET.shut ? '' : ` The room code is still ${NET.code}.`}` : '')
-    || (NET.pub ? onlineWaiting() : NET.shut ? 'Waiting for the others, but the room code lets nobody new in just now: press Private at the top to change that.' : `Waiting for the others: give them the room code ${NET.code}.`);
+    || (NET.pub ? onlineWaiting() : NET.shut ? `Waiting for the others, but the room code lets nobody new in just now: press ${ON.left ? '“Let people in with the code”' : 'Private at the top'} to change that.` : `Waiting for the others: give them the room code ${NET.code}.`);
   else if (odd.length) why = 'You have different versions of the game: everyone refresh the page, then join again.';
   else if (st && st.scen && people.length !== 2) why = 'A co-op scenario is for two players: one of you has to leave, or pick None for a game with your own settings.';
   else if (total > room && !(st && st.scen)) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings (one marked “3–4 players” takes four).`;
@@ -768,13 +773,16 @@ function mpOpenSetup() {
 }
 /** ...and back to the lobby with them. */
 function mpSetupDone() {
-  UI.mpSetup = false; UI.mpBackAt = performance.now();
+  UI.mpSetup = false;
   saveSettings();
   showMenuView('home');
   openMulti();
   mpSendSettings();
   renderLobby();
+  UI.mpBackAt = performance.now();
 }
+/** Done or Back in Change settings pressed twice: the second press lands on the lobby's Start or Back, and is none. (By when it was made: a busy page hears of it late.) */
+function mpTwice(e) { return e.timeStamp - (UI.mpBackAt || -1e9) < 900; }
 
 /** (the host) Start: the settings with Random picked; everyone makes the same game from them. */
 function mpHostStart() {
@@ -828,6 +836,7 @@ function mpHostStart() {
 
 function mpLeaveLobby() {
   UI.mpResume = null;
+  ON.key = ''; ON.ready = ON.again = ON.mine = false; // (in again, nothing has changed under a Ready: js/online.js onlineReady)
   if (NET.state === 'lobby') netLobbySend({ t: 'leave' });
   netClose();
   mpView('connect');

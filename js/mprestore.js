@@ -310,7 +310,7 @@ function mprNewGame(s) {
   const rec = mprRead();
   if (rec && !(s && s.gid === rec.gid)) mprForget();
   MPR.points = [];
-  mprReset();
+  MPR.next = MPR_EVERY; // (the game itself isn't made yet: S is still the world behind the menu)
 }
 
 function initMpRestore() {

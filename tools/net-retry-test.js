@@ -2,7 +2,7 @@
 // How the page behaves towards a multiplayer server that's down or out of reach, headless: js/net.js and js/online.js in
 // a sandbox with a clock and sockets of its own. Checks how often a game cut off tries again (soon at first, then further
 // and further apart, at once when the page is looked at), the line to the Board (a line that opens and drops again and
-// again backs off too), the server's words, the ping of a game left paused, the token for a room, and the host's words
+// again backs off too; one that goes quiet is given up while the list is on screen), the server's words, the ping of a game left paused, the token for a room, and the host's words
 // with no markup in them.
 // Usage: node tools/net-retry-test.js
 'use strict';
@@ -120,8 +120,20 @@ test('a message in pieces: whole games come together; a piece numbered in the bi
   assert.equal(W.run('heard[1].p'), 1, 'whoever sent it, not who it says');
 });
 
+// (a ping is answered at once, by Cloudflare's runtime itself)
+const pongs = (s) => { const send = s.send; s.send = (t) => { send.call(s, t); if (t === '{"t":"ping"}' && !s.deaf) s.onmessage({ data: '{"t":"pong"}' }); }; };
+
+test('a line to the list that goes quiet, and nobody says so: given up while the list is on screen, and tried every 20 seconds', () => {
+  const W = world(); let deaf = false; W.serve = (s) => { if (deaf) return; pongs(s); s.open({ t: 'online', n: 3, g: 0, v: 1 }); };
+  W.run('onlineList = () => {}; onlineListUp = () => true; initOnline()'); W.go(120e3); assert.equal(W.socks.length, 1, 'answered: the same line');
+  deaf = W.socks[0].deaf = true; W.go(50e3); assert.equal(W.run('ON.got'), false, 'not there any more'); assert.ok(W.socks.length > 1);
+  const n = W.socks.length; W.go(100e3); assert.ok(W.socks.length - n >= 3 && W.socks.length - n <= 6, 'tried: ' + (W.socks.length - n));
+  deaf = false; W.go(35e3); assert.equal(W.run('ON.got'), true, 'and back'); const good = W.socks.length; W.go(600e3); assert.equal(W.socks.length, good);
+  deaf = true; W.run('onlineListUp = () => false'); W.socks.at(-1).deaf = true; W.go(100e3); assert.equal(W.socks.length, good, 'in a game: no hurry');
+});
+
 test('an hour with the list: asked for when it is on screen and has changed, and nothing said otherwise', () => {
-  const W = world(); W.serve = (s) => s.open({ t: 'online', n: 3, g: 1, v: 4 }); W.run('initOnline()'); W.go(3000);
+  const W = world(); W.serve = (s) => { pongs(s); s.open({ t: 'online', n: 3, g: 1, v: 4 }); }; W.run('initOnline()'); W.go(3000);
   const s = W.socks[0], said = () => s.sent.filter((x) => x !== '{"t":"ping"}'), news = (m) => s.onmessage({ data: JSON.stringify(m) });
   assert.ok(/\/online$/.test(s.url), s.url);
   for (let v = 5; v < 40; v++) { news({ t: 'online', n: 3, g: 1, v }); W.go(4000); }

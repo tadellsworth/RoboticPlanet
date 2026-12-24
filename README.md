@@ -8423,7 +8423,8 @@ How it plays opens the whole of it) and taps
   The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
   new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
   **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
-  on **Private** or on **Share**, which copies nothing meanwhile and says why. `NET.seats` has the host first, and places are dealt in that order.
+  on **Private** or on **Share**, which copies nothing meanwhile and says why (nor in a public game with every place taken). A host back
+  after the relay has given the game to someone else is told who has it (`ON.left` `'late'`). `NET.seats` has the host first, and places are dealt in that order.
 - **One press is one join**: from Host or Join to the relay's answer (`mpBusy`) another press does nothing, and the button
   pressed says *Making a room…* or *Joining…* (`mpGoing`, `mpDoors`; marked `aria-disabled`, so the keyboard's focus stays). Back
   meanwhile leaves no empty seat: the line stays till the relay has answered, says `leave`, and closes (`netBye`).
@@ -8432,7 +8433,10 @@ How it plays opens the whole of it) and taps
 - **Players online** (`#m-online` on the Multiplayer tile, `#mp-online` on its screen): every page that is open and online,
   games on your own included, and the open games waiting. Not there when the relay can't be reached: no message, no wait
   (tried again after 5 s, 30 s, 2, 10 and 30 min, and starting over only once a line has held for two minutes; at once when the Multiplayer screen is opened or the relay
-  answers this page again, if the last try is over ten seconds ago: `onlineNudge`). A page in the background for ten minutes with no multiplayer game is
+  answers this page again, if the last try is over ten seconds ago: `onlineNudge`). While the list is on screen it is tried every 20 s
+  (`ON_LOOK`, for the first 20 tries), and a line that doesn't answer a ping, or a try that hangs, is given up after 12 s (`ON_ANSWER`): a
+  browser says nothing when only the way beyond the router is down. Where the number was, it says *Open games: no connection, trying
+  again…*. A page in the background for ten minutes with no multiplayer game is
   let off the count until it's looked at.
 - **Remove and mute**: the host's ✕ on a card (`kick {seat}`, relay `kick` cap, asked once more on the card) empties the
   seat and keeps that person out of the room, by address (the second time only, if someone else in the lobby shares it; never
@@ -8444,10 +8448,11 @@ How it plays opens the whole of it) and taps
   colours in the lobby (`mp-colors`; one taken by someone else is disabled) and taps **Ready** (`mp-ready`); both go to
   the relay as `prefs {ready, color}` and come back in the lobby's seats. The host's **Start game** waits for everyone
   here to be ready (`mpReadyGate`: a second tap within 5 s starts anyway). Just after the host has changed the game a Ready still
-  showing was for the one before it, so it doesn't count till the relay has answered (`mpUnheard`); and Start does nothing for a moment
-  after **Done** in Change settings, as it stands where Done stood.
+  showing was for the one before it, so it doesn't count till the relay has answered (`mpUnheard`); and Start and Back do nothing for a moment
+  after **Done** or **Back** in Change settings, as they stand where those stood (`mpTwice`: by when the press was made, which a busy page may
+  hear of seconds later).
   When the host, the planet or the rules change (`onlineDeal`), a Ready given before goes off, and the guest is told to look
-  again (`onlineReady`; the relay takes it off, and the page itself on a relay that doesn't). At the start the host turns the picks into
+  again (`onlineReady`; the relay takes it off, and the page itself on a relay that doesn't; not when it went with a line that was down, or by leaving). At the start the host turns the picks into
   `settings.look` (`mpLook`: by colony, a pick where it's free in seat order, then the usual colours), and every device
   applies it in `mpOnStart` before the game is made (`applyLook`: `PLAYER_COLORS`, `RIVAL_NAMES`, `CALLSIGNS` and
   `TEAM_ART`, so `artFor` picks the team art `@<artTeam(owner)>`). The game itself never reads it (not in `hashState`);
@@ -8501,7 +8506,8 @@ How it plays opens the whole of it) and taps
   Its last word on a question (`roll` or `rx`), lost with a line that breaks, is said again once the line is back
   (`mpVoteSay`), or the card would stay open; a second copy is ignored everywhere. Every device works out for itself who has
   to say yes (everybody else still playing; someone who only watches says it by itself), so a changed host page can't leave
-  anyone out of the asking. If the one who asked goes, the question goes too; a restore point that never comes round (the
+  anyone out of the asking. In a game that has been public the relay doesn't pass the question on while someone is connected whose colony the
+  computer runs (looking at another tab): the host is told so (`note {why: 'away'}`). If the one who asked goes, the question goes too; a restore point that never comes round (the
   relay restarted and forgot the question) is called off after `LS.VOTE_S`.
 - **If the whole game drops**, the host's latest point is also kept on its device (`terrafall.mpResume.v1`, a few lines:
   the game's id `settings.gid`, the room code, the start's settings, who played each place, the host's place; and the

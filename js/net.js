@@ -302,6 +302,7 @@ function netIn(text) {
     case 'note': // (the host's game couldn't go on the list of open games; or it's ours now, and private again: js/online.js)
       if (m.why === 'left') { if (typeof onlineLeft === 'function') onlineLeft(); return; }
       if (m.why === 'pauses') { if (typeof toast === 'function' && NET.state === 'game') toast('You\'ve paused a lot in a short time: you can again in a minute.', 'warn'); return; } // (the relay didn't pass it on)
+      if (m.why === 'away') { if (typeof toast === 'function' && NET.state === 'game') toast('The game can’t go back just now: someone here is looking elsewhere, and everyone has to agree. Ask again once they’re back in their colony.', 'warn'); return; }
       if (NET.shut && typeof onlineLeft === 'function') onlineLeft('off');
       if (typeof mpMsg === 'function' && NET.state === 'lobby') mpMsg('Private: there are too many public games just now, or too many from your connection. Try again in a while.');
       return;

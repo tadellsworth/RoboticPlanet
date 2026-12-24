@@ -2808,6 +2808,18 @@ What two testers with changed pages, bad lines and old versions found and wasn't
   one has none). A remedy: whoever is asked and doesn't send it within about a minute goes out of the game.
 - **Reloading the page after a long drop.** In a lobby that was public, someone whose place has gone gets back in by themselves
   while their page is open. After a reload the relay doesn't know them, and the new host has to let people in with the code first.
+- **Whose game counts.** A host with a changed page decides the game the others have. So does whoever stays with a changed page while the other one's
+  line is gone for ten seconds or more (in a game that was never public, while they look at another tab too): whoever comes back is given theirs.
+  In a public game nobody who is connected can be brought back to another game unasked. Closing the rest means the room keeping the game itself.
+- **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
+  public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
+- **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
+- **Small things in the lobby and on the list.** A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
+  *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
+  Ready off). With three colonies the lobby's map shows two landing sites. A new host's line still says the host has left when they are back in.
+- **Small things in the game.** *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
+  connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
+  their own usual settings, not the map just played.
 
 ## Rail gun train (later)
 

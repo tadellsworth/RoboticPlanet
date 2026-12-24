@@ -16,6 +16,10 @@
 //           to be off; Share while the code lets nobody in; a line that drops in a public lobby, the guest's and the host's: what
 //           each is told, and that both come back; the number and the list back as soon as they're looked for; the pause button's
 //           words; New game on the end screen for someone who wasn't player one. At 1280x720, where a line too many was cut off.
+//  - twice: Done, and Back, pressed twice on a page busy for seconds; Share when every place is taken; leaving Ready and coming in again,
+//           and a line that drops under a Ready, aren't "the game has changed"; the way in named while the code is shut; a host back too late
+//           is told; a line that goes quiet without closing: the list says so and is back soon after; the first restore point; why the game
+//           can't go back while someone is at another tab.
 //  - rest:  paused with one page closed, and the end screen left open: the room may sleep; and the one away, back after that,
 //           has the game as it stands, in step.
 //  - away:  a game nobody touches pauses and says so, not while someone moves the mouse; the room sleeps through the
@@ -25,11 +29,11 @@
 //           server's limit for the day reached: Host and Join say so, and single player starts as ever.
 //  - look:  the pictures (with outDir): the menu, the list full and empty, the lobby as host and guest, at 1280, 1600, 1920
 //           and a phone: nothing runs off the screen or its tile, and the lobby's head stays on one row.
-// Usage: node tools/open-games-e2e.js [list|rude|press|line|rest|away|other|look|all] [outDir] [width: that size of look alone]
+// Usage: node tools/open-games-e2e.js [list|rude|press|line|twice|rest|away|other|look|all] [outDir] [width: that size of look alone]
 'use strict';
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['list', 'rude', 'press', 'line', 'rest', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['list', 'rude', 'press', 'line', 'twice', 'rest', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -52,14 +56,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     // (cut: the line is down, the sockets it has and any it tries; mend: up again)
     const lines = new Set(); p.cut = () => { p.isCut = true; for (const f of [...lines]) f(); }; p.mend = () => { p.isCut = false; };
-    await p.routeWebSocket(/relay\.test\//, (ws) => {
+    // (deaf: nothing gets through any more either way, and nobody says so; a new try hangs)
+    await p.routeWebSocket(/relay\.test\//, async (ws) => {
+      if (p.deaf) await new Promise(() => {});
       if (p.isCut) { ws.close({ code: 1011 }); return; }
       const u = new URL(ws.url()), code = u.pathname.split('/')[2], held = [];
       let D = null, gone = false;
       const cut = () => { lines.delete(cut); if (gone) return; gone = true; if (D) D.drop(); ws.close({ code: 1011 }); }; lines.add(cut);
       if (W.dead || (!code && W.old)) { ws.close({ code: 1006 > 4999 ? 1006 : 1011 }); return; }
       if (W.day) { if (code && !u.searchParams.has('since')) ws.send(JSON.stringify({ t: 'error', why: 'busy', day: true })); ws.close({ code: code ? 1000 : 1011 }); return; } // (as relay/src/index.js answers then)
-      const sink = { push: (t) => { if (t.startsWith('{"t":"gone"')) w.gone = Date.now(); if (!gone) ws.send(t); } }, w = W;
+      const sink = { push: (t) => { if (t.startsWith('{"t":"gone"')) w.gone = Date.now(); if (!gone && !p.deaf) ws.send(t); } }, w = W;
       opening = opening.then(async () => {
         if (code) { if (W.tries) W.tries.add(code + u.searchParams.get('id')); await W.gate; } // (a slow line: the relay answers when the test says)
         D = code ? await connect(w.room(code), Object.fromEntries(u.searchParams), { code, ip, out: sink }) : await w.page({ ip, show: u.searchParams.get('show'), out: sink });
@@ -69,7 +75,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         for (const t of held) D.server.room.webSocketMessage(D.server, t);
       });
       // (the bare keepalive is answered by Cloudflare's runtime itself, which keeps when: a page that says only that isn't gone)
-      ws.onMessage((t) => { if (t === '{"t":"ping"}') { if (D) D.server.pinged = new Date(); sink.push('{"t":"pong"}'); return; } if (D) D.server.room.webSocketMessage(D.server, t); else held.push(t); });
+      ws.onMessage((t) => { if (p.deaf) return; if (t === '{"t":"ping"}') { if (D) D.server.pinged = new Date(); sink.push('{"t":"pong"}'); return; } if (D) D.server.room.webSocketMessage(D.server, t); else held.push(t); });
       ws.onClose(() => { lines.delete(cut); if (gone) return; gone = true; if (D) D.drop(); });
     });
     await p.goto(base, { waitUntil: 'domcontentloaded', timeout: 300000 });
@@ -370,6 +376,69 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('line: she gives up: the end screen', await until(a, () => S.winner >= 0 && !document.getElementById('screen-over').hidden, null, 120000));
     await a.evaluate(() => document.getElementById('o-new').click()); await until(a, () => !MP.on && UI.inGame && S.winner < 0 && S.tick > 0, null, 120000);
     const own = await a.evaluate(() => ({ ME, ai: S.players.map((P) => !!P.ai), mine: getE(S.players[ME].lander).owner })); check('line: New game there is hers to play: she has the colony nobody else runs', own.ME === 0 && !own.ai[own.ME] && own.ai[1] === true, own);
+    for (const p of [a, b, c]) await p.close0();
+  }
+
+  if (want('twice')) {
+    fresh();
+    const small = { w: 1280, h: 720 }, [a, b] = await Promise.all([page('Ada', small), page('Bo', small)]);
+    const said = (p) => txt(p, '#mp-lmsg'), code = await hostGame(a, true), room = () => W.room(code), seat = (p) => p.evaluate(() => [NET.state, NET.seat, NET.host, NET.seats.length]);
+    const join = async (p) => { await open(p); await p.fill('#mp-code', code); await p.click('#mp-join'); return until(p, () => NET.state === 'lobby' && !!NET.settings); };
+    await join(b); await b.click('#mp-ready'); await until(a, () => NET.seats.length === 2 && NET.seats[1].ready);
+    await a.click('#mp-share'); await a.waitForTimeout(500);
+    check('twice: Share in a public game with every place taken: no link that would be refused, and what to do', /^Not copied/.test(await said(a)) && /Places/.test(await said(a)), await said(a));
+    await b.click('#mp-share'); await b.waitForTimeout(500); check('twice: ...nor for a guest', /^Not copied/.test(await said(b)), await said(b));
+    // Two presses 120 ms apart, on a page that takes two seconds over the first one.
+    await a.evaluate(() => { const was = openMulti; openMulti = () => { was(); for (const t = performance.now(); performance.now() - t < 2000;); }; });
+    const cdp = await a.context().newCDPSession(a), twice = async (sel) => {
+      const r = await a.locator(sel).boundingBox(), at = { x: r.x + r.width / 2, y: r.y + r.height / 2, button: 'left' }, sent = [];
+      await a.mouse.move(at.x, at.y);
+      for (const n of [1, 2]) { for (const type of ['mousePressed', 'mouseReleased']) sent.push(cdp.send('Input.dispatchMouseEvent', { type, ...at, clickCount: n })); await new Promise((r) => setTimeout(r, 120)); }
+      await Promise.all(sent); await a.waitForTimeout(1500);
+    };
+    const setup = async () => { await a.click('#mp-settings'); await until(a, () => document.getElementById('screen-mp').hidden); };
+    await setup(); await twice('#m-new');
+    check('twice: Done pressed twice on a slow page: back in the lobby, nothing has started', await a.evaluate(() => NET.state === 'lobby' && !document.getElementById('mp-lobby').hidden && !LAUNCH.on) && !room().started, await seat(a));
+    if (room().started) throw new Error('started: the rest of this part needs the lobby');
+    await setup(); await twice('#m-back');
+    check('twice: Back pressed twice there: still the host of the game', await a.evaluate(() => NET.state === 'lobby' && NET.seat === NET.host && !document.getElementById('mp-lobby').hidden && !document.getElementById('screen-mp').hidden) && room().seats.filter(Boolean).length === 2, await seat(a));
+    if (await a.evaluate(() => NET.state !== 'lobby')) throw new Error('out of the lobby: the rest of this part needs it');
+    // Ready, left, and in again: nothing has changed.
+    if (!(await b.evaluate(() => mpMe().ready))) await b.click('#mp-ready'); await until(b, () => mpMe().ready); await b.click('#mp-leave'); await until(a, () => NET.seats.length === 1); await join(b); await b.waitForTimeout(700);
+    check('twice: Ready, Leave and in again: not "the game has changed"', !/has changed/.test(await said(b)), await said(b));
+    await b.click('#mp-ready'); await until(b, () => mpMe().ready); b.cut(); await until(a, () => NET.seats.length === 1, null, 90000); b.mend(); await until(b, () => NET.state === 'lobby' && !NET.downAt && !mpMe().ready, null, 40000); await b.waitForTimeout(700);
+    check('twice: ...nor after a line that was down for longer than the seat is kept', !/has changed/.test(await said(b)) && !(await b.evaluate(() => mpMe().ready)), await said(b));
+    await b.click('#mp-ready'); await until(b, () => mpMe().ready); b.cut(); await until(a, () => NET.seats.length === 1, null, 90000);
+    await a.evaluate(() => { UI.menu.size[UI.menu.mode] = NET.settings.size === 2 ? 0 : 2; mpSendSettings(); renderLobby(); }); b.mend(); await until(b, () => NET.state === 'lobby' && !NET.downAt && !mpMe().ready, null, 40000);
+    check('twice: ...but told if it has', await until(b, () => /has changed/.test(document.getElementById('mp-lmsg').textContent)), await said(b));
+    // Off the list with nobody in it: how people get in now.
+    await b.click('#mp-leave'); await until(a, () => NET.seats.length === 1); await a.click('#mp-vis button[data-v="0"]'); await until(a, () => NET.shut); await a.waitForTimeout(500);
+    check('twice: private again, alone: the line names the button that lets people in', /Let people in with the code/.test(await said(a)) && !/press Private/.test(await said(a)) && await a.evaluate(() => !!document.getElementById('mp-left-code').offsetParent), await said(a));
+    await a.click('#mp-left-x'); await a.waitForTimeout(500); const shut = await said(a); await a.click('#mp-vis button[data-v="0"]');
+    check('twice: ...and Private, once the word with that button is closed', /press Private/.test(shut) && await a.evaluate(() => !!document.getElementById('mp-left-code').offsetParent), shut);
+    await a.click('#mp-left-code'); await until(a, () => !NET.shut); await a.click('#mp-vis button[data-v="1"]'); await until(a, () => NET.pub); await join(b);
+    // The host away for longer than the game waits for one.
+    a.cut(); await until(b, () => NET.host === NET.seat, null, 60000); a.mend(); await until(a, () => NET.state === 'lobby' && NET.seat !== NET.host && NET.seats.length === 2 && !NET.downAt, null, 40000);
+    const told = await until(a, () => { const e = document.getElementById('mp-left'); return e.offsetParent && /Bo is the host now/.test(e.textContent) && !document.getElementById('mp-left-pub').offsetParent && !document.getElementById('mp-left-code').offsetParent; }, null, 5000);
+    check('twice: a host back too late is told whose game it is now', told, await txt(a, '#mp-left')); await shot(a, 'host-back-1280');
+    if (told) { await a.click('#mp-left-x'); check('twice: ...and closes it', await a.evaluate(() => document.getElementById('mp-left').hidden)); }
+    // A game, and its first restore point.
+    const behind = await b.evaluate(() => { if (S) S.time = 400; return !!S; }); // (the world behind the menu has run for a while)
+    await a.click('#mp-ready'); await until(b, () => NET.seats.every((s) => s.ready || s.seat === NET.host)); await b.waitForTimeout(1200); await b.click('#mp-start');
+    const inGame = await Promise.all([a, b].map((p) => until(p, () => UI.inGame && MP.on && MP.turn > MP.t0 + 5, null, 300000))); check('twice: they play', inGame.every(Boolean), inGame);
+    check('twice: the first restore point is due after a minute', behind && await b.evaluate(() => mpIsHost() && MPR.next === 60), [behind, await b.evaluate(() => [mpIsHost(), MPR.next])]);
+    // The host asks to go back while the other one is at another tab, and the computer has their colony.
+    await a.evaluate(() => { window.mpFrame0 = mpFrame; mpFrame = () => {}; }); // (no frames there: the game stands still, the line is fine)
+    check('twice: she looks at another tab: the computer has her colony', await until(b, () => mpAINow(1 - MP.me), null, 240000), await b.evaluate(() => [MP.turn, MP.waitFor, MP.stalled]));
+    await b.evaluate(() => { window.toasts = []; const was = toast; toast = (t, ...x) => { toasts.push(t); return was(t, ...x); }; mpRollAsk(serializeGame(), S.time); });
+    check('twice: asking to go back says why it can\'t be just now', await until(b, () => toasts.some((t) => /can’t go back just now/.test(t)), null, 15000) && await b.evaluate(() => !MP.vote && MP.epoch === 0), await b.evaluate(() => [toasts, !!MP.vote, MP.epoch]));
+    // The line to the list goes quiet, and nobody says so.
+    const c = await page('Cy', small); await open(c); await until(c, () => ON.got); c.deaf = true; const t0 = Date.now();
+    await c.evaluate(() => { ON.pingAt -= 20e3; });
+    const gone = await until(c, () => !ON.got && document.getElementById('mp-online').offsetParent && /trying again/.test(document.getElementById('mp-online').textContent), null, 60000), t1 = Date.now();
+    check('twice: a line that goes quiet: within the minute the screen says the list can\'t be reached', gone, [await txt(c, '#mp-online'), t1 - t0]); await shot(c, 'list-lost-1280');
+    await c.waitForTimeout(20000); c.deaf = false; const t2 = Date.now();
+    check('twice: ...and it is back within 45 seconds of the line', await until(c, () => ON.got && !document.getElementById('mp-open').hidden, null, 45000), [Date.now() - t2, await c.evaluate(() => [ON.tries, ON.next - Date.now(), ON.ws && ON.ws.readyState])]);
     for (const p of [a, b, c]) await p.close0();
   }
 
