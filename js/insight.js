@@ -164,6 +164,7 @@ function insLostRecently(types) {
 /** Why maker p (yours, built) isn't making anything: { text, at, build, ok, dry } or null (nothing wrong seen). */
 function makerWhy(p, depth, seen) {
   const def = BDEFS[p.type], name = `your ${def.name}`, st = p.status || '';
+  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (insGuns() && underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
@@ -203,6 +204,7 @@ function siteWhy(site, depth, seen) {
   if (site.unlinked || /^No road/.test(st)) return { text: `${name} has no road to storage yet`, at: site.id, road: true };
   if (/^Waiting for a builder/.test(st)) { const w = workerWhy(); return { text: `${name} is waiting for a builder, and ${w.text}`, at: w.ok ? site.id : w.at || site.id, ok: w.ok }; }
   if (/^Under construction/.test(st)) return { text: `${name} is going up`, at: site.id, ok: true };
+  if (S.ocean && seaHold(site)) return { text: BDEFS[site.type].glass ? `${name} can't go up while an enemy stands where its glass goes` : `${name} is waiting for a whole dome over it`, at: site.id };
   const c = siteCost(site);
   for (const g in c) {
     if ((site.stock[g] || 0) + (site.inc[g] || 0) >= c[g] || goodTotal(ME, g) >= 1 || seen.has(g) || depth >= 3) continue;
@@ -557,7 +559,7 @@ function reportTip(won, moments) {
     cement: 'a second Quarry and Cement Works: nearly everything is built from Cement',
     fuel: 'Fuel to spare: Bio Farms on fertile soil, or an Oil Pump and a Refinery, so Fuel Stations never run dry',
   };
-  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
+  if (worst && short[worst] >= 240 && SHORT_TIP[worst]) tips.push([short[worst] / 10, `${S.ocean ? seaDesc(SHORT_TIP[worst]) : SHORT_TIP[worst]}. You were out of ${goodN(worst, 2)} for ${insDur(short[worst])} in all.`]);
   if ((st.lostAboard || 0) >= 15) tips.push([30 + st.lostAboard / 2, `guarding your supply roads: raiders destroyed robots carrying ${st.lostAboard} goods. An Outpost or a turret where they cross, or Walls with a Gate.`]);
   if (war && hadDef && (st.lostBld || 0) >= 8) tips.push([20 + st.lostBld, `more defences where the attacks came from: you lost ${st.lostBld} buildings in all. A Keep toughens the Walls and guns round it.`]);
   if (won) tips.push([5, S.mission ? 'the next mission, or this one at a harder level.' : diffAtLeast('warlord') ? 'another map type or doctrine: every one plays differently.' : 'a harder rival: you won this one.']);

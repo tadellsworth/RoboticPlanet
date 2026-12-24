@@ -19,7 +19,7 @@ const store = {};
 const ctx = { console, Promise, TextEncoder, TextDecoder, sfx: () => {}, audioUnlock: () => {}, performance: { now: () => 0 }, document: undefined,
   localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } } };
 vm.createContext(ctx);
-const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'polish3', 'weekly'];
+const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'polish3', 'weekly'];
 vm.runInContext(modules.map(js).join('\n') + `
 ;var MP = { on: false }, UI = {}, BOX = null, ASSIST = false;
 function scarsPref() { return 'full'; }

@@ -79,6 +79,7 @@ const _DX = Int32Array.from(_DIRS, (d) => d[0]), _DY = Int32Array.from(_DIRS, (d
  *   (S.fld 3) is closed to everyone, the goal aside.
  * opts.safe: a danger map (dangerMap): a goods carrier's way round enemy guns, or none. Tiles a gun covers (bit 1) are
  *   closed, but for the first SAFE_POCKET tiles out of the cover it starts in (see safeRoute).
+ * opts.level: the route stays on the level it starts on (the surface, or the caves under it: UG).
  * opts.maxExpanded: bound a speculative route search. Actual movement uses the full search.
  * opts.lane: the bot's speed factor along an Express lane (laneSpeed), 0 or unset for a bot barred from the lane: it
  *   goes along the lane's service path instead (onShoulder), either way, at Asphalt speed.
@@ -96,9 +97,10 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const lineTile = (t) => (ferryOk && ferryLink(t) >= 0) || (airOk && airLink(t) >= 0); // a Port or Mast where a ride starts
   const guns = avoidFor !== undefined && avoidFor >= 0 && typeof dangerMap === 'function' && S.players[avoidFor] ? dangerMap(avoidFor) : null;
   const rad = (opts && opts.rad) || (avoidFor !== undefined && avoidFor >= 0) ? (S.rads && S.rads.length && typeof radMap === 'function' ? radMap() : null) : null; // (radiation: robots that don't fight, and a rival's army, go round)
-  const safe = (opts && opts.safe) || null;
+  const safe = (opts && opts.safe) || null, level = !!(opts && opts.level);
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
+  const sea = !!S.ocean && who !== undefined; // (The Grey Sound: a foe's whole dome is shut, js/ocean.js)
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = mapRows(), N = W * H, ov = anyOverpass();
   _pf.work = 0;
@@ -126,7 +128,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const clsOf = (t) => {
     let k = 3;
     if (!walkable(t)) k = 1;
-    else if (!bAt[t] && t !== goal && !(fld && fld[t] === 3) && !(ewo && ewK[t] && ewH[t])) k = roadOnly && !roadLike(t) ? 1 : 2;
+    else if (!bAt[t] && t !== goal && !(fld && fld[t] === 3) && !(ewo && ewK[t] && ewH[t]) && !(sea && seaGlass(t))) k = roadOnly && !roadLike(t) ? 1 : 2;
     cls[t] = gen4 + k;
     return k;
   };
@@ -218,6 +220,10 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
           if (!breach || d >= 4 || !breachable(nt, who)) continue;
           wall = BREACH_COST + Math.max(0, getE(bAt[nt]).armor) * BREACH_PER_ARMOR;
         }
+        if (sea) { // (in through a foe's whole glass: only by breaking it, from straight in front)
+          const g = seaShut(who, cur, nt);
+          if (g) { if (!breach || d >= 4) continue; wall += BREACH_COST + g.gl.hp * BREACH_PER_ARMOR; }
+        }
         if (roadOnly && !roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)) continue;
       }
       if (d >= 4) {
@@ -226,6 +232,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         const a = cur + dx, b = nt - dx;
         if (elev[nt] !== ec || elev[a] !== ec || elev[b] !== ec || terrain[a] !== T_GROUND || terrain[b] !== T_GROUND) continue;
         if ((bAt[a] && a !== goal) || (bAt[b] && b !== goal)) continue;
+        if (sea && (seaShut(who, cur, a) || seaShut(who, cur, b))) continue; // (nor past the edge of a foe's glass)
         if (ewo >= 2 && (t4Shut(a, true) || t4Shut(b, true))) continue; // (no slipping a heavy robot diagonally through a line of earthworks)
       } else {
         // (canStep: cliffs block; ramps connect levels)
@@ -255,7 +262,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     // A Viaduct: drive straight across to the far abutment (anyone), at plain road cost.
     if (!bAt[cur]) {
       // (A natural opening down to a cave: anyone goes through, a road-bound robot where road runs up to it on both sides.)
-      const nt = ugk ? ugOpening(cur) : -1;
+      const nt = ugk && !level ? ugOpening(cur) : -1;
       if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1)) && (!roadOnly || ((road[cur] && road[nt]) || nt === goal))) {
         const ng = gc + tunLen(ugNatAt(cur)) * (road[cur] && road[nt] ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
         if (stamp[nt] !== gen || ng < g[nt]) { stamp[nt] = gen; g[nt] = ng; from[nt] = cur; heap.push(nt, ng + h(nt % W, (nt / W) | 0)); }
@@ -289,7 +296,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     // at road cost with road laid through it, else as off-road ground (closed to road-bound ones).
     if (S.tunnels && S.bAt[cur] && who !== undefined) {
       const T = tunAt(cur, who);
-      if (T && (!roadOnly || tunRoad(T))) {
+      if (T && (!roadOnly || tunRoad(T)) && !(level && tunCave(T))) {
         const nt = tunOther(T, cur);
         if (closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
           const ni = nt % W, nj = (nt / W) | 0;

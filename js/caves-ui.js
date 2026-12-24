@@ -577,6 +577,7 @@ function ugMinimap(ctx, sx, sy) {
   if (typeof dlWays === 'function' && S.uc && S.uc.open) for (const T of dlWays()) { const t = dlEnds(T).a; ctx.fillStyle = '#b06bff'; ctx.strokeStyle = '#160b26'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc((t % W) + 0.5, ((t / W) | 0) + 0.5, Math.max(1.3, 2.6 / sx), 0, 7); ctx.fill(); ctx.stroke(); } // (the way down to the deep cavern)
   ctx.restore();
   linkMiniMarks(ctx, sx, sy);
+  if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCmdMinimap(ctx, sx); ctx.restore(); } // (your commanders' orders down here: js/warmap.js)
   if (S.terr && supOn()) supDraw(ctx, (p) => [p[0] * sx, p[1] * sy], 1.3, true, 4); // (Territories: the supply lines that run through the caves)
   if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy);
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCoopMini(ctx, sx, sy); ctx.restore(); }

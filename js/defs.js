@@ -70,12 +70,14 @@ const BIOMES = {
   // The Hollow's own underground look: forced by its map type (SHAPE_PRESETS hollow), never offered by the biome picker
   // (it isn't in BIOME_ORDER). Its own art (art/biomes/hollow) loads only when it is played (LAZY_BIOMES in render.js).
   hollow: { name: 'The Hollow', kind: 'Underground caverns', region: 'the Hollow', plants: 0.1, desc: 'Caverns under the Bloom, always night: violet Bloom on the walls, black lakes, chasms, and daylight only down the breach shafts; now and then the ceiling trembles.' },
+  // The Grey Sound's sea bed (js/ocean.js): forced by its map type (SHAPE_PRESETS ocean), never offered by the biome picker.
+  seafloor: { name: 'The Grey Sound', kind: 'Ocean floor', region: 'the Grey Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: grey sand, kelp that glows, sea caves and hot vents, and trenches the Pathfinder never sounded.' },
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
- * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. None now.
+ * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. The ocean floor wears Argos's.
  */
-const BIOME_ART = {};
+const BIOME_ART = { seafloor: 'lunar' };
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -85,7 +87,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -188,6 +190,7 @@ const BATTERY = {
   // workerMove and workerWork), so one charge lasts a few jobs out at a Terraform plan, not one.
   graderMove: 0.25, graderWork: 0.55,
 };
+const FAR_WORK = 1; // whose Workers take jobs across a ferry or an Airship line in a new game: 1 people's, 2 rivals' too (S.farWork: farWorks)
 
 /*
  * Robot types. Workers build, haul and run ordinary buildings. Specialists:
@@ -241,12 +244,19 @@ const BOTS = {
     desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), up to 10 of it Fuel and Crude (a small tank), and six Workers or Warbots who ride it like a ferry (a Hauler takes two seats). Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It can deploy a Mooring Mast where you tap (the Mast\'s cost, from storage), linked at once to a free Mast of yours, and then serves that line. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
   // Spacecraft (space maps only: The Ring and Orbital platforms, spaceMap; see SPACE): built at a Launch Pad and based there,
   // they lift off straight up, fly straight over the void and come straight down on any flat, free ground. No runway.
-  shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
+  shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, supplies: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
     desc: 'A frame tug with a tow claw, based at a Launch Pad: the space Cargo Plane. It keeps the places you switch to Supply by air stocked, 10 goods a flight, landing beside them on any deck or rock, bridged or not, and it tows a drifting Ore or Crystal asteroid back to its pad, where the rock is broken up into a field to mine. It burns Fuel in flight and fills up at its pad. A Docking Ring you hold makes your Shuttles faster.' },
-  dropship: { name: 'Dropship', plural: 'Dropships', speed: WORKER_SPEED * 2.6, hp: 28, craft: true, seats: 6, parts: 5, accel: 1.2, brake: 1.8,
+  dropship: { name: 'Dropship', plural: 'Dropships', speed: WORKER_SPEED * 2.6, hp: 28, craft: true, lands: true, seats: 6, parts: 5, accel: 1.2, brake: 1.8,
     desc: 'A clamshell troop lander, based at a Launch Pad. Pick up to 6 robots, then where to land: they board at its pad, it flies straight over the void, lands on any flat, free ground (a deck behind a raised drawbridge, a rock no bridge reaches, the enemy\'s land) and they walk out down its stern ramp. Then it flies home. Unarmed: Point-Defence brings it down.' },
   gunship: { name: 'Gunship', plural: 'Gunships', speed: WORKER_SPEED * 3.6, hp: 14, craft: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 2.2, brake: 2.8,
     desc: 'A Lancet dart with twin nose cannons, based at a Launch Pad. It hovers and shoots purple lasers at enemy robots, buildings and other spacecraft. Select it and give it orders like a warbot: tap an enemy to attack it, open space or ground to hold there, its pad to come home. Fragile and costly: a Point-Defence Turret shreds it. It flies home to refuel and mend when its tank or its hull runs low.' },
+  // Submarines (the ocean floor map alone: js/ocean-subs.js, SUB): spacecraft underneath, built at a Sub Pen and based there.
+  cargosub: { name: 'Cargo Sub', plural: 'Cargo Subs', speed: WORKER_SPEED * 1.6, hp: 18, craft: true, sub: true, supplies: true, carry: 10, parts: 4, accel: 0.9, brake: 1.3,
+    desc: 'A stubby work boat with a cargo hold, based at a Sub Pen. It keeps the places you switch to Supply by sub stocked, 10 goods a run, over trenches, Walls and rock, and it can set a Drop Outpost down on any open floor. It burns Fuel under way and fills up in its pen. With its engines off, guns lose it. Unarmed: Torpedo Turrets and Pikes sink it.' },
+  troopsub: { name: 'Troop Sub', plural: 'Troop Subs', speed: WORKER_SPEED * 1.3, hp: 28, craft: true, sub: true, lands: true, seats: 6, parts: 5, accel: 0.7, brake: 1.1,
+    desc: 'A broad, slow landing boat with a stern ramp, based at a Sub Pen. Pick up to 6 robots, then where to land: they board in its pen, it goes straight over the trenches, sets down on open floor (never in a sea cave or under a dome) and they walk out down its ramp. Then it heads home. Unarmed: Torpedo Turrets and Pikes sink it.' },
+  pike: { name: 'Pike', plural: 'Pikes', speed: WORKER_SPEED * 1.8, hp: 14, craft: true, sub: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 1.1, brake: 1.6,
+    desc: 'A narrow attack submarine with torpedo tubes in its nose, based at a Sub Pen. It carries six torpedoes: they crack domes, wreck buildings and sink other submarines, and barely scratch robots. Select it and give it orders like a warbot: an enemy to attack (it fires at nothing on the way), open floor to hold there and fire at what is in reach, its pen to come home. It heads home by itself to load, refuel and mend. Engines off, guns lose it. Two Torpedo Turrets that cover the same side stop three of them.' },
   // Capital ships (space expansion, phase 3: The Void Fleet; see CAPITAL): space craft, not aircraft, always at flying height,
   // with a shield on top of their hull. The Flagship is no one's to build: each colony on The Void Fleet starts with one.
   flagship: { name: 'Flagship', plural: 'Flagships', speed: WORKER_SPEED * 0.3, hp: 800, craft: true, capital: true, flagship: true, war: true, accel: 0.12, brake: 0.2,
@@ -259,7 +269,7 @@ const BOTS = {
   // army robots and Workers, never goods. It drives like a truck (Fuel, Express lanes), but light: as fast on plain road as on asphalt
   // (no TRUCK_ROAD), about twice a warbot's pace on any road; it crosses open ground at `offSlow` of its speed.
   carrier: { name: 'Troop Carrier', plural: 'Troop Carriers', speed: WORKER_SPEED * 1.75, hp: 22, truck: true, troop: true, offroad: true, offSlow: 0.55, seats: 8, parts: 3, accel: 1.3, brake: 3.2,
-    desc: 'A six-wheeled troop truck from a Barracks\' vehicle bay (three to a bay): eight army robots or Workers ride in its covered bay. Your Army Groups take it on their own when a long march is quicker by road, and so do Workers off to a far job (after the train): it drives out to them, they climb aboard, it drives them as near as it safely can and lets them out to walk the rest, then goes home to its Barracks. It never drives into enemy guns or warbots: it lets them out short instead. Unarmed: lost with robots aboard, they are lost with it. It burns Fuel like a truck, runs about twice a warbot\'s pace on any road (faster still on Express lanes), and crosses open ground a little faster than a warbot walks.' },
+    desc: 'A six-wheeled troop truck from a Barracks\' vehicle bay (three to a bay): eight army robots or Workers ride in its covered bay. Your armies take it on their own when a long march is quicker by road, and so do Workers off to a far job (after the train): it drives out to them, they climb aboard, it drives them as near as it safely can and lets them out to walk the rest, then goes home to its Barracks. It never drives into enemy guns or warbots: it lets them out short instead. Unarmed: lost with robots aboard, they are lost with it. It burns Fuel like a truck, runs about twice a warbot\'s pace on any road (faster still on Express lanes), and crosses open ground a little faster than a warbot walks.' },
   truck:   { name: 'Freight Truck', plural: 'Freight Trucks', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, carry: 8, roadOnly: true, parts: 2, accel: 1.5, brake: 3.5,
     desc: 'A heavy road truck that carries eight goods at once on the long runs: between your Command Base and Depots, and to anything far away. Slower than a Hauler on concrete, fastest of all on asphalt.' },
   tanker:  { name: 'Tanker', plural: 'Tankers', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, tanker: true, carry: 10, roadOnly: true, parts: 2, accel: 1.4, brake: 3.2,
@@ -305,7 +315,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Mortars, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'cargosub', 'troopsub', 'pike', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -709,7 +719,7 @@ const NAVAL_ON = true; // ships and Ports on naval maps (false switches them off
  * the work, else straight from storage as the work goes (a Wall's way); filling's always comes from storage. Break Ramp
  * (rampBreakJob): a Ramp, anyone's but an ally's, dug out in `time` s for `dug` Stone, and the cliff is back.
  */
-const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig: 3, digTime: 36, top: 4, most: 48 };
+const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig: 3, digTime: 36, top: 4, high: 6, most: 48 }; // (top: as high as a job raises the ground; high: as high as a map has it, Sky islands)
 /*
  * Terraforming, stage 2: soil, plants and water (the player's: rivals never build these, see t2Tick in sim.js and the
  * Terraform tab). Everything here is per tile, in layers made the first time they're needed (S.soil, S.grove, S.wet...).
@@ -1135,7 +1145,7 @@ function airCrash(type) { return Object.prototype.hasOwnProperty.call(AIR_CRASH,
  * unless you take the land back.
  */
 const CIV_CLAIM = 2, BUILD_REACH = 10, CUT_CRUMBLE = 90;
-const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
+const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'torpturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
 const RUNWAY_LEN = 5, ROLL_ACCEL = 0.42, ROLL_BRAKE = 0.75, PLANE_TURN = 1.1, PLANE_CLIMB = 3;
 const AIR_EDGE = 1.5; // planes keep their turning spots this far inside the map's edge
 const SECLUDED_REACH = 16; // warbots at a cut-off post (a Drop Outpost) only go this far from it: for repairs, rally flags and attacks
@@ -1336,9 +1346,14 @@ const SHAPE_PRESETS = [
   // everything on it). Two colonies, on different continents. Always its own size; every region keeps its own biome (biomeAt).
   { name: 'Ithaca I', group: 'water', blurb: 'The whole planet on one map: three continents, the Shoals and the ice at both poles, twenty-five named territories, every region its own ground. Your colony lands on one continent, your rival on another. Early version.', w: 1, h: 1, world: true, naval: true, minSize: PLANETARY_SIZE, noRandom: true,
     tip: 'Ithaca I: you hold one landing site on one continent, and your rival holds one across the sea. Settle your own continent first; its territories are named on the map. No bridge spans the deep water: build a Port on the shore, then a Ferry for robots and a Container Ship for goods. The continent between you is the one both of you want.' },
+  // The Grey Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
+  // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark. `hidden`:
+  // still being built, so offered nowhere yet (shapeLive); newGame plays it when a test asks for it by its index.
+  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true, hidden: true,
+    tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
 ];
-/** Is map type k one the game offers (not a removed one: see `removed` above)? */
-function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
+/** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden`)? */
+function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
 /** Map type k as a new game plays it: a removed one becomes the map named in its `now`; anything unknown, Standard. */
 function liveShape(k) {
   const P = SHAPE_PRESETS[k];
@@ -1355,8 +1370,8 @@ function graveShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (type
 function voidShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.vfleet); }
 /** Is this game (or map type `shape`) out in space, The Ring or Orbital platforms? There spacecraft fly and nothing flies on wings (see SPACE). */
 function spaceMap(shape) { return ringShape(shape); }
-/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? */
-function voidTile(t) { return S.terrain[t] === T_CHASM && ringShape(); }
+/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? (Or a trench of The Grey Sound.) */
+function voidTile(t) { return S.terrain[t] === T_CHASM && (ringShape() || !!S.ocean); }
 /**
  * The Walking Factory (SHAPE_PRESETS walker: walkerSetup in world.js, the rules in sim.js, the look in js/walker.js).
  *   ring      its loop's radius about the middle of the map: a share of the way from the middle to a base (`min` tiles
@@ -1559,10 +1574,10 @@ const HUNT_CHAIN = 7; // (tiles round a hunted robot's death in which a person's
  * New army units for a group wait at the Reserve until `batch` of them (or as many as the group lacks) are ready, or
  * the first has waited `batchWait` seconds, then set off together. A Patrol or Attack moves on from a point once the
  * group has stood there `dwell` seconds with nothing to fight. Defend area's circle: `radii` (tiles), `rad` at first.
- * A group's target size runs 1 to `maxSize`; Patrol takes 2 to 3 points, Attack 1 to 5 waypoints.
+ * One wiped out says how many fell, `fell` s apart at most (agFallen). A group's target size runs 1 to `maxSize`; Patrol takes 2 to 3 points, Attack 1 to 5 waypoints.
  */
-const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10], rad: 6, maxSize: 40, nameMax: 16,
-  colors: ['#ffcf4a', '#4ad6ff', '#ff7ad9', '#9dff6a', '#ff9a4a', '#c8a8ff'],
+const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, fell: 60, radii: [4, 6, 8, 10], rad: 6, maxSize: 40, nameMax: 16,
+  colors: ['#ffcf4a', '#f2f6ff', '#ff7ad9', '#9dff6a', '#ff9a4a', '#c8a8ff'],
   // Stage 2. Raid (agRaid): the area's circle at first `raid.rad` tiles; at a target the group stays `strike` s at most
   // (a road: `road` s, `lane` s on a trade lane), and pulls out once it has lost `loss` of those it set off with, its
   // health is down to `hp` on average, half of it is out of Ammo, or the armed enemy robots within `foeNear` tiles of
@@ -1586,16 +1601,34 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * tiles clear of the enemy army. It marches `leap` tiles at a time, and going in nobody runs more than
  * `pace` tiles ahead of the slowest.
  * Places: rows of `row`, `gap` tiles apart. Enemies count within `near` tiles of the target; a muster is `clear` tiles from
- * it at least. It waits `straggle` s for nearly all of its robots, `recruit` s for new ones on their way, looks for a way
- * every `look` s (not enough for the last one: a new search for a way every `relook` s), and gives a hold-up on the march `stuck` s. Robots back from mending join an attack `join` at a time. A
+ * it at least; a spot is taken with half of them within `at` tiles of it. It waits `straggle` s for nearly all of its robots, `recruit` s for new ones on their way, looks for a way
+ * every `look` s (not enough for the last one, or not all here yet: a new search for a way every `relook` s, the way it means to go kept unless another is better by `stay`), and gives a hold-up on the march `stuck` s. Robots back from mending join an attack `join` at a time. A
  * target that falls within `quick` s is shot before the guns, by as many as that takes and `spare` more; with it taken, what
  * stands within `after` tiles goes too.
  * On a new goal an army that stands together goes at once, with no trip to the muster, at `press.odds` times the odds and with health and Ammo
  * at `press.hp` and `press.ammo` on average. With one gun down it goes straight on to the next while health and Ammo are at `again` or better, else home to mend first.
  * After a beating it wants `more` times the odds (`moreMax` at most).
- * Hold: it sees attacks `see` tiles in front of the line and `behind` behind it, in bands of `band` tiles, sends `answer`
- * times their strength, and lets its robots go `leash` tiles from their places.
- * A line is `lineMax` tiles at most. Messages of one kind come `msg` s apart at least. A robot in an
+ * Hold: it takes attacks in bands of `band` tiles, sends `answer` times their strength, and lets its robots go `leash` tiles
+ * from their places. Beaten back, it weighs what is within `see` + 5 tiles of the line before it goes there again.
+ * A line is `lineMax` tiles of open ground at most, and `lineAll` drawn.
+ * hold (sim.js, "Lines that read the ground"; tiles unless said). Fitting: it runs at most `near` off the drawn line (past each point drawn within
+ * `pass`, its ends from within `slide[0]`); a step costs 1 a tile of open ground, `shut` (+ `shutOff` for running off the line) of closed, times
+ * 1 + `off` x (how far off / 3) squared (`rim` more for a closed step along the map's own edge, or every line near it would run round the outside; on a front, `land` more for each of the 3 tiles before it that are ours: it faces out); `room`: how much it likes the narrow on their side and the open on ours; `wall`, `bank`, `by`, `out`: times
+ * that along our own Walls, on Earth Banks, close in front of our buildings, with one of ours left outside; `pull`, `slide[1]`, `slide[2]`: a tile
+ * away from a drawn point, and for an end across the line and along it. Its ends run on to closed ground up to `ends` away. Closed scraps
+ * under `scrap` long are not counted as closed. An open part up to `gate` wide is a way in. How much a part needs watching: halved when the enemy
+ * has `farther` further to walk to it, `least` at the least, up by half for each attack that came there in the last `recall` s.
+ * Holding: a part wants `men[0]` + `men[1]` a tile (up to `men[2]` tiles) times that. Robots stand `ring` round a way in, `line` behind open ground, `gap` apart, long guns
+ * `rail` back. With `spareAt` robots or more, `spare` of them wait between two ways in. Attacks are seen `see` out by the way he walks, those who got past up to `chase` behind it (who only stands about there: `idle`); `home`: how much
+ * he is taken to mind the way on, to the middle of what we have close behind it, in choosing where to come over; `sure`: this near he is at it. The share `stay` of the robots, at most one a way
+ * in, never leaves the others. At a way in `doubt` nearer to him than the one he seems to make for, they wait and see, unless they could go there and be back before him. Those who can't get there
+ * behind the line in time go out at him together from `sally` away, once he is within `met` of it. One who is past the line, or goes round its end, is met on his way to what he comes for, by all together, if he is coming at all: walking there, or in a fight; within `head` of them they go at him. `edge`: how strong he counts at a way in we hold. They let him come within `door` of their places; once it has begun they all close with those within `join` of the line, and the badly hurt step back only while there are `steady` healthy ones there for each of his. At one
+ * wider than `narrow` they stand two deep round the bit he makes for.
+ * Sharing: shares are cut anew when an army has changed by `drift` of its size, moved up to `snap` of the whole to lie beside a way in. Two lines `same`
+ * apart are one, and so are two fronts when more than `over` of the one is held by the other. Moving: it looks every `look` s, `calm` s after the last fight at the soonest, and moves for `move` on average, never by more than `leap` at once.
+ * Defend a front: `front[0]` + `front[1]` a robot long, `front[2]` to `front[3]`; gaps in our land up to 2 x `close` wide are no border; the border within
+ * `border` of the place, going on till the enemy has `turn` further to walk to it; at most `tail` of closed ground at either end.
+ * Messages of one kind come `msg` s apart at least. A robot in an
  * attack turns on enemies within `reach.strike` tiles once its group is hit, `wait` tiles before that. step (cmdStepBack): one under `hp` health steps out of the front row till it has not been hit for
  * `quiet` s, `off` tiles back. A battered army (health and Ammo `press.hp2` and `ammo2` at least) goes at once too, but only
  * at something `press.easy` times weaker than it: no need to be whole for that.
@@ -1611,11 +1644,27 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * next one `next` s later at least, `ignore` s after Ignore for the same kind (`dull` s if there was nobody to send), `sent` s after Send. It asks for `most`
  * robots at most, and for more of any kind when it is down to under `few`. Lent: robots with health and Ammo at `hp` and
  * `ammo`, from groups not hit for `quiet` s and with no enemy within `near` tiles.
+ * adv (Push to a line, cmdAdv): `lanes` ways at most, one for every `party` robots (`least` on any), those that run closer than
+ * `merge` tiles as one, none longer than the best by over `detour`; steps of `stride` tiles, the first `far` to go in one if there is nobody.
+ * What is in the way: robots within `look` tiles of it on foot and `by` of its way, or `by2` of a robot of its own; under `few` of it, once the line is
+ * reached, they are left to the line. It closes up `off` tiles from them or `form` (for `join` s), goes in at the style's odds (against those there, and `help[1]` of those within `help[0]` tiles on foot of them), whatever its health at `easy`
+ * times that, by stopping short (`stand` tiles, without long guns and with them, for `bait` s, or till they are within `met`), and breaks off under
+ * `out` of their strength (by style; come upon on its way it gives way at once under `dare`), `back` tiles (by style) to a line `safe` from their guns; `cool` s before it tries there again. `fit`: the health and
+ * Ammo it wants on average before it goes on (waiting `rest` s for it at most); `there`: how many must be in them, or none nearer for `stuck` s, before the next step;
+ * `level`: how long it waits for others on the same line, and how far behind; `clear`: a weak band this near the line taken is gone out at.
+ * drawn (a push along a path you drew, sim.js "The path you drew"): `most` points in the order, and a drag that gets less than `least` tiles away is a click; followed by points `step` tiles apart, each on open ground within `snap` tiles; one further on foot than
+ * `bend` (times the straight way, and tiles more) is passed over for one of the next `ahead`, `look` tiles searched for each; it is joined where near, a tile further along it counting `join`;
+ * `far` tiles is as long as it may be drawn (robots run low on a longer march), and 1.25 times that as long as it may come to on foot; past `tired` you are told it is a long march; a stride of it is blocked when it is further on foot than `shut`; `legs` of them, from the one they are on, are looked at on the march.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
-  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
-  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, behind: 8, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14, at: 4.5, stay: 1,
+  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  lineAll: 120, hold: { near: 5.5, tight: 2, off: 0.7, shut: 0.07, shutOff: 0.05, rim: 2, land: 0.25, room: 0.7, wall: 0.3, bank: 0.7, by: 0.85, out: 1.35, pass: 4, pull: 0.5, slide: [4.6, 0.35, 1.1], ends: 5, scrap: 1.2, gate: 7, least: 0.12, farther: 45, recall: 600,
+    see: 20, chase: 20, idle: 10, sally: 25, met: 1.5, head: 6, doubt: 3, ring: 1.15, line: 0.6, gap: 0.62, rail: 2.4, home: 1, men: [3, 0.6, 22], spareAt: 10, spare: 0.15, stay: 0.15, edge: 0.7, sure: 5, door: 2, join: 1.6, steady: 2, narrow: 3, drift: 0.15, snap: 0.12, same: 6, over: 0.25, look: 10, calm: 8, move: 2.5, leap: 14, front: [6, 1.1, 10, 45], close: 2, tail: 3, border: 14, turn: 12 },
   reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
+  adv: { stride: 6, far: 11, near: 3.5, party: 7, least: 4, lanes: 4, piece: 13, merge: 3.5, half: [0.3, 3.5, 9], gap: 0.42, detour: 14, look: 13, by: 7, by2: 3.5, join: 14, help: [18, 0.8], form: 6.5, off: 9.5, easy: 2, few: 0.25, close: 5, fit: [0.62, 0.4], rest: 60, there: 0.75, stuck: 12,
+    level: [90, 1.5], back: [12, 9, 7], out: [0.75, 0.55, 0.4], dare: [1.05, 0.9, 0.7], safe: 8.5, cool: 60, near2: 10, pace: 1.6, tail: 3, clear: 9, bait: [6, 30], stand: [3.3, 5.1], fore: 0.4, met: 1.7 },
+  drawn: { most: 40, least: 3, step: 4, snap: 2, look: 2000, ahead: 5, bend: [1.3, 3], join: 0.5, far: 240, tired: 180, shut: [1.45, 2.5], legs: 4, in: 3.5 },
   harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
   ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
@@ -2480,7 +2529,7 @@ const BDEFS = {
   // Everything else a garrison does it does: rally point, Station here, keep N, supply orders (GARRISON_KEEP), recharge
   // and reload inside. See landFort for what holds land.
   barracks: {
-    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s destroyed, not captured, and everyone inside walks out. Its vehicle bay builds Troop Carriers (up to three) that drive your Army Groups on long marches.',
+    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s destroyed, not captured, and everyone inside walks out. Its vehicle bay builds Troop Carriers (up to three) that drive your armies on long marches.',
     cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true, yard: ['carrier'],
   },
   kiln: {
@@ -2587,7 +2636,7 @@ const BDEFS = {
   },
   thermal: {
     name: 'Thermal Plant', short: 'Thermal',
-    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, or a Steamwells vent. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
+    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent of The Grey Sound. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
     cost: { cement: 6, alloy: 3, chip: 1 }, t3: true, burner: { radius: THERMAL.radius, boost: 1 / 3, perFuel: 0, heat: true }, armor: 10, buildTime: 12,
   },
   // Terraforming, stage 4 (SLUICE, SAP): on the Terraform tab too, `t4`; the player's alone. A Sluice is two tiles (long).
@@ -2622,6 +2671,11 @@ const BDEFS = {
   works: {
     name: 'Refit Works', desc: 'Refits your colony, one refit at a time: each kind of fighting robot, and Workers, Haulers, trucks, trains, aircraft, ships and defences, has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot (or defence) of that kind you have, and every one built after, is refitted at once and wears a gold chevron for each tier. Two Works refit twice as fast. Only with Upgrades on Full.',
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, works: true, refit: true, armor: 12, buildTime: 14, war: true,
+  },
+  // The Grey Sound's own (js/ocean.js, OCEAN.dome): `sea`, on the ocean floor alone (spaceOff); `glass`, it puts up a dome.
+  pdome: {
+    name: 'Pressure Dome', desc: 'An Airlock that raises a glass dome about 3 tiles out all round it. Factories under it work as they do on dry ground, and while the glass is whole no enemy robot gets in and no shot gets through, either way. Broken, it floods the factories under it until you raise it again. Paid straight from storage; it needs open floor, clear of other domes, bridges, cave mouths and hiding kelp.',
+    cost: { stone: 16 }, prepaid: true, sea: true, glass: true, armor: 14, buildTime: 25,
   },
   wall: {
     name: 'Wall', desc: 'A thick block of Cement that nothing gets past. Enemy warbots have to go round or shoot their way through, and a Wall takes far more punishment than any other building (a Missile knocks off 24: two break it). Your own bots can\'t cross it either: leave a Gate. Planned in Paths (Walls); paid straight from storage (as the goods come in), so no Hauler or road is needed.',
@@ -2784,18 +2838,28 @@ const BDEFS = {
     name: 'Point-Defence Turret', short: 'Point-Defence', desc: 'A twin rotary gun for space maps, in the Flak Gun\'s place. It hoses enemy spacecraft out to 7 tiles with tracer fire, Gunships first, and anything on the ground within 3 tiles. The main counter to Gunships: one shreds a Gunship in a few seconds. Fires Ammo (30 bursts each).',
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 18, buildTime: 10, war: true, pd: true, space: true,
   },
+  // The ocean floor map only (S.ocean; js/ocean-subs.js, SUB): the Sub Pen (2 by 2) builds and services submarines, and the
+  // Torpedo Turret answers them.
+  subpen: {
+    name: 'Sub Pen', short: 'Pen', desc: 'A 2 by 2 pen with two berths (the ocean floor only). Its yard builds Cargo Subs, Troop Subs and Pikes from Alloy and Chips (order them on its panel), and it is home to two of them. They sail straight over trenches, Walls and rock. In here they refuel (it keeps 8 Fuel: Tankers bring it), load torpedoes (an Ammo each: Haulers bring it) and mend. It is storage too, like a Depot: the goods a Cargo Sub takes out are loaded here. It stands in open water, never under a dome.',
+    cost: { cement: 8, alloy: 4, chip: 2 }, store: true, pad: true, foot: 2, armor: 16, buildTime: 14, yard: ['cargosub', 'troopsub', 'pike'], sea: true,
+  },
+  torpturret: {
+    name: 'Torpedo Turret', short: 'Torpedo', desc: 'A launcher that fires torpedoes at enemy submarines out to 7 tiles, Pikes first, and at a giant squid that has one of yours. It never fires at robots. Two that cover the same side stop three Pikes; one alone does not. It can\'t hear a submarine with its engines off unless it is right beside it. Each Ammo is three torpedoes. It stands in open water, never under a dome.',
+    cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 28, buildTime: 10, war: true, pd: true, torp: true, sea: true,
+  },
 };
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
-const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
-  { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
-  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
+  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'subpen', 'terminal', 'portal'], roads: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'torpturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];

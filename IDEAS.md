@@ -82,7 +82,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, someday; the first rules are set (*War on the ocean floor*).
+- War on the ocean floor: a custom map under the sea, next: the map and rules are written and wait for the owner's yes (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -302,11 +302,11 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; for the future: being thought through, nothing built)
+## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it, Dec 23 2026: being built, hidden from the menu until it is finished)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
-units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. After the caves and the
-air war, which come first.
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. The caves are in, and the
+owner moved it ahead of the air war (Dec 23 2026).
 
 **The owner's calls (Dec 23 2026):**
 - **Production buildings stand under a dome or in a sea cave**, never on the open floor.
@@ -316,6 +316,7 @@ air war, which come first.
 - **The regular robots, waterproofed:** the same ones with a look of their own down there.
 - **No planes under water: submarines take their place,** as spacecraft do in space.
 - **Two players, for now;** a bigger one for four could follow.
+- **No level below on this map:** no deep, no tunnels under it, only ordinary sea caves.
 - **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
   Fiber and hides nothing. Both are Lantern Kelp: the ordinary glows, and a stealth patch is taller, thicker and dark, its
   lanterns out. A robot moving in it makes a few of them flicker.
@@ -330,42 +331,69 @@ air war, which come first.
 - **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
   are to look at.
 
-**Proposed (not yet the owner's calls):**
-- **The fish and sharks are a sight, not a side,** like the wildlife on land: the game never reads them. Fish scatter from
-  guns and engines and gather round lamps, and sharks circle the wrecks. The silver shoals and the big blue fish swim
-  anywhere; the lantern fish keep to the dark, along the trenches and away from the domes, where their lights show.
-- **The squid's rules:** it keeps to the trench and hunts by sound, so only a sub over a trench with its engines running can
-  be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never
-  two close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under
-  the sub), time enough to turn away or go quiet. Then it holds the sub still and crushes it until it sinks, unless enough
-  fire from anyone drives the squid back down first, for a good while. It can't be killed and drops nothing. Unlike the
-  other animals it changes the battle, so it belongs in the simulation (seeded, the same on every screen, in saves), and
-  rivals' subs are taken like anyone's.
-- **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
-  Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
-  weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
-- **No dead end:** with the Command Base's stock still there, a new dome costs only what can be had without a factory (no
-  Alloy, say, with the only Smelter flooded). Otherwise the first dome lost would be the game.
-- **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
-- **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
-  Caster's arc jumps further through water.
-- **The submarines,** from a Sub Pen, over trenches and Walls, much as the spacecraft work: a cargo sub (the Shuttle), a
-  troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
-  nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
-  turret does Flak's job. No surface ships.
-- **The layout,** the two halves alike: a shelf at each end with the base's dome, mines, kelp and one small cave; across
-  the middle a strip between two trenches, with the biggest cave and the hot vents, so whoever holds it has the best
-  factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
-  running opposite ways: a fast, quiet way toward the enemy for each.
-- **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
-  weather (faster with them, slower against), kelp to cut for Fiber. Always dark.
-- **The stealth patch's rules:** a robot standing still in one isn't drawn on the enemy's screen and their turrets and
-  robots don't pick it as a target (as a Tunneler underground already isn't). Moving, it makes lanterns flicker: a hint, not
-  a sight of it. Firing gives it away for 3 seconds, an enemy within a tile finds it, and cutting the patch down leaves
-  nothing to hide in. There is no fog of war in the game, so this would be the first way to hide above ground: rivals
-  have to play blind to it too, and be able to be ambushed. They stand by the bridges and near the middle, and everyone
-  can see where they are.
-- **No Murmur at first,** as in space; perhaps something in the trench later.
+**The rules and the layout, as the owner said yes to them (Dec 23 2026).** The page with the labelled map:
+https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a first draft; their finds are worked in.
+- **The map, The Grey Sound** (the southern sea already in LORE.md): Medium 48x72 and Large 60x92, one half the other turned
+  half a turn. A shelf at each end with a base; two trenches 6 to 7 tiles wide (about 10 at the ends) from edge to edge; the
+  Middle Ground between them with nearly four times the Ore near each base. Each trench has two stone bridges, 5 and 3 tiles
+  wide, that can't be broken, carry a road from the start and take nothing else; a Viaduct works at today's price.
+- **Sea caves:** the big one in the middle (52 floor tiles, about ten factories, a mouth 3 wide to each side) and a small one 13
+  tiles from each base (17 tiles, about four factories, one mouth 2 wide; an Outpost claims it). Nothing cracks one and
+  no torpedo or shell reaches in; robots walk in. Walls and Gates can shut a mouth; no gun on a cave floor.
+- **Domes:** the Command Base starts with one (4 tiles from middle to glass, strength 160, about a dozen factories). An Outpost
+  brings none. A Pressure Dome is built for 16 Stone in 25 s: 3.2 tiles, strength 120, on your own land or free land near
+  your buildings, over open floor only, a tile clear of bridges, cave mouths and hiding kelp, never over another dome.
+  Whole glass keeps enemy robots out and stops every shot, in or out. One full attack: 8 Warbots, 3 Torches or 3 Pikes for the
+  starting dome, 6, 2 or 2 for a built one. Mended with Cement until it breaks.
+- **When it breaks:** every factory under it stops, loses half its strength and keeps its goods; torpedoes can't finish one off,
+  robots that walk in can. The same dome, same size and strength, goes back up for 8 Stone in 15 s, but not while an enemy robot is
+  inside the ring. Then Workers mend each factory: 10 s, no goods, one button for all. (At 2 Stone each, the Cement Works ate the
+  Stone the others waited for.) A built dome's middle is a one-tile Airlock that survives the break; without it, 16 Stone again.
+  Taking your own dome down floods what is under it and gives nothing back.
+- **Must be dry:** Cement Works, Smelter, Chip Fab, Bot Foundry, Ammo Plant, Asphalt Plant, Refinery, Research Lab, Refit Works,
+  Generator. **Out on the floor:** mines, Quarries, Crystal Taps, Oil Pumps, Harvesters, Grove Planters (without them Fiber runs
+  out in minutes), Bio Farms, Depots, Fuel Tanks, Fuel and Repair Stations, Roadworks, Barracks, Outposts, Thermal Plants. **Never
+  under glass:** guns, Bunkers, Keeps, Walls, Gates, Sub Pens, Rail Stations, track. Roads and pipes pass under the glass.
+  **Not here:** planes, airships, spacecraft, ships, Flak, missiles, megastructures, Tunnelers and the underground, Ropeways,
+  Maglev, Mass Drivers, Graders and terraforming, Trade Posts, Uplinks.
+- **Submarines**, from a Sub Pen (2x2, 8 Cement 4 Alloy 2 Chips, two berths), at half the spacecraft's speed: cargo sub (4 and 4,
+  10 goods, a Drop Outpost), troop sub (5 and 5, 6 robots, open floor only), Pike (12 and 12; six torpedoes, range 4.5, 12 off a
+  dome, 9 off a sub or building, 5 off a robot; 1 Ammo each and 20 s to load; sent at a target it fires at nothing else).
+  Torpedo turret: 4 Cement 3 Alloy, range 7, strength 18, 9 damage every 1.4 s, uses Ammo.
+- **Engines off:** no Fuel burnt, no firing; guns and subs lose it after 5 s unless within 2 tiles; people still see it. A current
+  (3 tiles wide, up the left edge and down the right) carries only a sub in that state, about 1.5 tiles a second.
+- **The squid:** one a trench, about one crossing in 15 with the engines on (over a bridge counts), never in the first 8 minutes or
+  twice in 4, the same odds for both. About 4 s of warning that starts before the sub reaches the trench, or a straight crossing
+  is over first. A held Pike lasts 14 s, a cargo sub 18, a troop sub 28; 30 damage from anyone drives it off. It can't be killed.
+- **Hiding kelp:** four patches, one by each side's narrow bridge and two on the Middle Ground; they can't be cut. A robot standing
+  still in one isn't drawn for the enemy or targeted, and holds its fire until an enemy walks up to it or it is ordered. Moving
+  makes lanterns flicker, firing shows it for 3 s, an enemy within a tile finds it. There is no fog of war in the game, so this is
+  the first way to hide above ground.
+- **Robots:** today's numbers. A Torch is a cutter (1.6 times against domes, as against forts); an Arc Caster's arc jumps 2.6 tiles.
+- **Hot vents:** two by the big cave; a Thermal Plant beside one needs no Fuel. No eruptions at first. Always dark, no weather, no
+  planetary events; the Ring's small pieces still fall. No Murmur logged there at first (never "none live there").
+- **Rivals:** the dome back first, then mend, with 8 Stone kept aside; attack subs together from Colonist up, at the side no torpedo
+  turret covers; engines off at the squid's warning. Settler builds no attack subs, but its Warbots do break glass, or it could never
+  win. Blind to hidden robots. No ambushes of their own and no factories in caves at first.
+- **Where it is played:** a rival, two online, Colony, Observer; Capture or Domination. Not in Random, the Daily or Weekly Planet or
+  Contingency until rivals play it well. Two new missions.
+- **Lore for the owner's yes:** "The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too.
+  The Pathfinder let Earth's fish and kelp go in every sea it charted, but it never sounded the trenches. What went down there has
+  had seventy years in the dark. The kelp has learned to glow, and some of the animals have grown very large. No vanguard has them
+  on file, so no order says to spare them."
+- **Tried so far:** rivals against each other on this layout with rough stand-in domes, five pairings of 35 minutes: 3 ended with no
+  glass, 3 with a starting dome of 160, 1 with 240. Subs, squid, currents and hiding untried.
+- **The layout in numbers** (u across, v down, 0 to 1, one half; the other is it turned half a turn): base v .14 from its edge;
+  trench centre v .668, half-width .044 of the height, .072 at the ends (u under .15 or over .89); bridges u .27 (5) and .80 (3);
+  big cave (.5, .5), 5.2 by 2.8 tiles; home cave (.825, .915), 2.5 by 1.9; vent (.375, .565); hiding kelp (.66, .755) and
+  (.205, .485).
+- **How:** new files `js/ocean.js`, `js/ocean-ui.js`, `js/ocean-ai.js`; checks that do nothing on other maps, about 80 lines in
+  js/sim.js, 70 in js/ai.js, 20 in js/world.js, 5 in js/path.js and 40 in the drawing, menu and order files. A flooded factory is the
+  game's own Pause, locked. The glass is one round Wall to route-finding. Order: map; domes and flooding; subs and the turret;
+  currents, vents, squid; hiding; rivals; looks and sound (the Sub Pen and torpedo turret picked from three each); missions and docs.
+  Hidden from the menu until finished; the map goes at the end of the presets, so old saves stay as they are.
+- **The animals to look at:** fish scatter from guns and engines and gather round lamps, sharks circle the wrecks. The silver shoals
+  and big blue fish swim anywhere; the lantern fish keep to the dark along the trenches. The game never reads them.
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
@@ -862,7 +890,62 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   against 5.)
 - **Open: Long Haul: Seas is a draw 11 times in 12**, and in five of those not for want of an army: seed 41 stood at 44
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
-  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base.
+  seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
+
+## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
+
+Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
+over 97 fights, raids 34, while storms killed 27 more than they lost. When the first robot of a march was at its target, a third of the
+march was there and its middle robot 25 tiles behind; and in the 70 seconds from 25 tiles out to contact the enemy went from
+13 warbots' worth to 20 (`aiTakeNeed`) while the march stayed 14. So, for Warlord and up:
+
+- *Together:* a robot near the target waits up to 150 s for those from far off (`paceSquad`, timed by the slowest but 15%), the
+  head stands while the bulk is more than 5 tiles behind, nobody takes a Troop Carrier, and the march's clock counts from arrival.
+- *A second look:* once, 25 tiles out, it counts again what the target takes; under 0.9 of that it goes for a fort within 30
+  tiles it can take, or home. (Storms have had one since Dec 23.)
+
+| | games | before | with it |
+|---|---|---|---|
+| the first 24 maps | 24 | 15 | 19.5 |
+| the 24 newer ones | 24 | 19 | 20.5 |
+| all | 48 | 33 won, 13 lost, 2 drawn: **34** | 39, 7, 2: **40** |
+| robots lost, killed a game | | 52.5, 43.4 | 46.4, 47.9 |
+
+- 16 games ended another way, 11 for it and 5 against. Killed less lost: +10.5 a game, +/- 3.9. Points a game: +0.13, +/- 0.08, so
+  the wins alone could still be luck; the losses hardly. The 27 games both won took as long (mean minute 25.9, from 26.5).
+- **The first count was wrong.** It read 40 v 38, not shipped: the "before" games were from older versions of main, not from the one the
+  change was built on, and their games part from it by minute 10. Play the unchanged tree itself, every time main moves under the
+  bench: a set of games is only the "before" of the very commit it was played on.
+- *Together alone* is not enough: on 14 saves it took more forts (14 from 9) and lost as many robots as before (28.0, 26.8). With
+  the look it lost 21.4 there.
+- *Remembering a march that turned home* (the next one goes bigger for 5 minutes): no better, -4.1 +/- 3.3 a game on 14 saves.
+- Three bug checks found 18 faults in it, none of them in the numbers of a few games: a waiting robot stood under a Railgunner
+  without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
+  turned home. Anything that makes robots wait needs those cases tested first.
+
+## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
+
+With twice the enemy's army and no way to it on foot, a Warlord sent bigger loads at a beach near the Command Base, founded a
+new Port when it had none (12 Cement and 4 Alloy kept for the founding Ferry), and landed again until the base fell. Each
+version against the shipped rival, on the first of the same 36 sea maps:
+
+| version | games | shipped | new |
+|---|---|---|---|
+| the first | 20 | 8 won, 5 lost, 7 drawn: 11.5 | 11, 5, 4: 13 |
+| a bug check's 22 finds fixed | 6 | 1, 0, 5: 3.5 | 1, 0, 5: 3.5 |
+| Destroyers go before the Ferries, the beach out of a Coastal Battery's reach | 5 | 1, 0, 4: 3 | 2, 0, 3: 3.5 |
+| the founding Ferry's parts stay in the Port, and the Bot Foundry's rest for them ends | 8 | 1, 0, 7: 4.5 | 2, 2, 4: 4 |
+| more bugs fixed, ships kept wide of Coastal Batteries | 8 | 1, 0, 7: 4.5 | 2, 3, 3: 3.5 |
+
+(In the first three the bench's turtler had the change too.) 47 games in all: 27 against 27.5, level. It wins a few of the draws and loses others: what goes over the water is missing at home.
+- *The whole army in one wave of Ferries*: 8 saved positions it was far ahead in, played to the end: 8 draws.
+- **Why the landings fail** (two games logged, so examples and not a count). The first load takes a fort and waits minutes for the next. One
+  Destroyer sank three Ferries. The band gathered 14 tiles from the base in reach of its Mortar Pits (`aiBeach` takes "the
+  beach least under the guns" when there is none without), and the next load landed on the same spot. The one that did reach
+  the Command Base came with 20 at minute 45 and was down to 11 in seconds.
+- **For the next try:** something that hurts the base from the sea first (Destroyers in numbers, Missiles), then one landing.
+- *Standing still under Mortar Pit fire* looked like a big part of what it loses. On land it isn't: of 238 robots lost in 6
+  games, 16 had stood still and one of those died to a shell.
 
 ## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
 
@@ -1492,10 +1575,10 @@ draw on groups.
 
 ## Fronts (built Dec 17 2026: the owner's "theatre of war")
 
-Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), F for the front in view, F twice for every
-warbot, F then 1–4, front cards, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
-by front (Auto, Send here, None). Keys: F1–F4 were already the camera spots, so a front is **F then its number**.
-Open: should the owner want **F1–F4 for fronts** after all (camera spots would move); fronts kept in a **save** (they
+Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), a key for the front in view (; since Dec 23,
+F before), twice for every warbot, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
+by front (If needed, Send here, None here). Their cards and numbers went on Dec 23 2026 (the owner: "I am confused what I
+am seeing here"): the column shows armies only and a front is a name on them, F steps through the armies. Open: fronts kept in a **save** (they
 are this device's only, worked out again after a load; names given by hand are lost); a **target size per front** for
 reinforcements (now: the weakest one, or the one marked); fronts drawn as **areas** (a hull) rather than rings; a front
 for the **Murmur's nests** as its own anchor; a phone layout for the cards (hidden on the upright Command Deck row).
@@ -2136,9 +2219,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 The owner prefers macromanagement to micromanagement: large armies, fronts and planning over clicking single robots. New
 features lean that way.
 
-**Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** and **Push**, then
+**Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** (now **Defend a front**) and **Push at a target**, then
 **Requests** (it asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times raids by
-itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Kept for later:
+itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Dec 23: assigned from an
+army's card in three clicks, with **Defend a front** and **Push to a line** (README "Armies"). Kept for later:
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
@@ -2149,13 +2233,24 @@ itself), and **Take and keep territory** (with the Territories victory): README 
 - **Joint attack**: two commanders hit one target from different sides at the same moment.
 
 Where the next ones attach: a new goal is an entry in `CMD_GOALS` (its points, its check, its think, its phases),
-words in `CMD_SAYS`, a button in `openCmdSheet` and its picture in `drawCmdPlan`. Open from the first version: it is
+words in `CMD_SAYS` and `CMD_BRIEF`, a line in `CMD_MENU` (js/armies.js) and its picture in `wmMake` (js/warmap.js). Open from the first version: it is
 slower than a plain Attack on something undefended (it gathers and marches in ranks); very strong forts without
-Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
-Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
-of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
+Railgunners cost it a good part of its army; Defend a front takes your Walls as part of the line but puts nobody in
+Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders share a front or a line, and
+push to one line level with each other, but know nothing of each other otherwise; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
 Alloy), only by what a building is worth. Rivals leading their marches with a commander: the
 owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
+
+Open from the armies at the top right, the orders drawn on the map, Defend a front and Push to a line (Dec 23 2026): a line on open ground
+one to three tiles below a cliff can be refused ("Nobody can walk across there"); on lava and among cliffs a fitted line holds little better
+than one as drawn; at even strength Push to a line still fails about one time in five; an ally's orders are not drawn; a commander's
+request leaves out robots holding a rally flag (the owner to say); an army that joins another's front can move the front they share (the
+picture shows it before the click); on a phone the cards are only the badge and the count; a line drawn 3 or 4 tiles past a river is held at the river
+(shorter to watch, but not where it was drawn: the owner to say); in about 1 place in 80 a front picked by its place still has a piece of our land before it, where
+the border turns back on itself; a line drawn along the way between the two bases, not across it, can still face
+the wrong side (about 1 line in 250); on a Global War map the picture under the mouse can take a tenth of a second for a far spot; the 2nd army's blue is close to
+the blue of COBALT's land (the owner to say); nothing on a card says how many enemies face an army, as
+the fronts' cards once did.
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
@@ -2213,11 +2308,16 @@ came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 Decided and built (the owner, Dec 23 2026, "yes let us build an outpost at a held mast"): an Outpost within 6 tiles of any mast you hold, in every Territories game (README
-"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Workers at home don't take the ferry line over for a job on a shore with no Fuel Station (`walkPick`): once the two have gone home to charge, a repair there waits. Rivals use it too. The same five seeds of Ithaca I without it and
+"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Rivals use it too. The same five seeds of Ithaca I without it and
 with it, on Hard: a winner in 2, now in 3 (seed 2 by capture at 50, now by territories at 45; seed 5 by capture at 31, now by territories at 41; seed 7 none after 90, now by
 capture at 25; seeds 3 and 6 none after 60 either way, 3 with a clock running at the end). They put Outposts overseas in all five. (That was before their own rule on sites
 too far to walk to, `aiFarSweep`, was told to leave these alone: it called many off within seconds. On Warlord, seed 2, the west had none up overseas by minute 45 before that, four after, and held 15 to 10, not 11 to 12.)
 To watch: a rival whose Ferries are busy leaves such a site waiting, gives it up after 5 minutes and tries again. Not measured on other maps.
+Workers across the water (Dec 23 2026, `farWorks`): the Workers who founded a Port now mend it and build there with a ferry line home, on every sea map, for the sides people
+play. Open: the same for the rivals (`FAR_WORK` 2), once Warlord games on Islands, Lakes and Long Haul: Seas show they play no worse with it. And Workers at home don't
+take a line over for a job on a shore with no Fuel Station: once those there have gone home to charge, a repair waits until **Keep N Workers here** on that Port sends some back
+(tried: two crossed and mended it in under 3 minutes). Doing it unasked would mean counting the ride in `walkTimes`, as `findPath` does: every colony with a line would then send
+Workers over by itself, so it wants a bench of its own.
 
 ## Suggestions from the November review (not decided)
 

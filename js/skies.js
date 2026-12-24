@@ -41,6 +41,7 @@ function stormDoes(k) { return STORM_DOES[k] + (k === 'sea' && S.terr && S.terr.
 /** Why map type `shape` can't have a moving night or local storms ('' if it can): only maps under the planet's own sky. */
 function noSkiesWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
+  if (SH.ocean) return `Not on ${SH.name}: it lies under the sea.`;
   if (SH.hollow || SH.caves || SH.alwaysNight) return `Not on ${SH.name}: it lies underground.`;
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `Not on ${SH.name}: it lies above the sky.`;
   return '';

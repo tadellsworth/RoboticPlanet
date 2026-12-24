@@ -68,6 +68,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).vfleet) return voidMap(seed, W, H, cfg); // (The Void Fleet: two home stations and open void, see voidMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caves) return cavesMap(seed, W, H, cfg); // (Hollowgate: caves and surface, see cavesMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Grey Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const N = W * H;
@@ -2290,7 +2291,7 @@ function generateMap(seed, W, H, cfg) {
         const lv = +Object.keys(n).sort((p, r) => n[r] - n[p])[0];
         for (const a of q) { elev[a] = lv; ramp[a] = 0; }
       }
-      for (const a of q) elev[a] = Math.min(elev[a] + lift, 6);
+      for (const a of q) elev[a] = Math.min(elev[a] + lift, TERRA.high);
     }
     const sd = (seed ^ 0x5c1) >>> 0, isFloor = new Uint8Array(N);
     floorMask = isFloor;
@@ -4430,6 +4431,7 @@ function newGame(opts) {
   // (Horde co-op side by side, horde.pair: two colonies, allies at the south end of Long Haul 2v2, the Maw at the north.)
   const pair = !!(horde && horde.pair);
   settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
+  if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Grey Sound: no events, missiles or megastructures down there)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
@@ -4446,6 +4448,7 @@ function newGame(opts) {
   if (SHAPE_PRESETS[settings.shape].caves) delete settings.biome2; // (Hollowgate: the surface's biome is one, the caves' look is the Hollow's)
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; if (worldLandingOk(opts.landing)) settings.landing = opts.landing; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
+  if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Grey Sound: its own sea bed)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -4483,6 +4486,7 @@ function newGame(opts) {
     buildings: [], bots: [], fx: [], decals: [], msgs: [], rallies: [], missiles: [], cans: [], liftFalls: [], rads: [], ruins: [], loot: [],
     dirtyTiles: [], territoryVer: 0, tick: 0, hist: newHistory(settings.players),
   };
+  S.farWork = FAR_WORK; // (whose Workers take jobs across a ferry or an Airship line with no charger there: farWorks)
   if (opts.autoplay) S.players[0].mult = DIFFICULTY[diff].mult;
   // Horde: the waves' state (see hordeTick); the Maw goes down at the far end, the absent colony's landing spot.
   if (horde) {
@@ -4509,6 +4513,7 @@ function newGame(opts) {
   if (m.caves) { S.cave = m.cave; S.caves = { south: m.caves.south, seats: m.caves.seats, entrances: m.caves.entrances, nests: m.caves.nests, nestsOut: m.caves.nestsOut, variant: m.caves.variant }; }
   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
+  if (m.ocean) oceanStart(m); // (The Grey Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
   // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
@@ -4520,7 +4525,7 @@ function newGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet', 'world', 'ocean'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
     // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
     if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
     else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
@@ -4588,6 +4593,7 @@ function newGame(opts) {
     }
     S.players[p].stats.startBots = S.players[p].stats.bots;
   }
+  if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Grey Sound: a Command Base comes down with its dome)
   modsSetup(humans);
   computeZones();
   computeTerritory();
@@ -4819,6 +4825,8 @@ function hollowOn() { return !!(S && S.hollow); }
 function spaceOff(type) {
   const def = BDEFS[type];
   if (!def || !S || !S.settings) return '';
+  if (S.ocean) return seaOff(type); // (The Grey Sound: what doesn't work under the sea: js/ocean.js)
+  if (def.sea) return `The ${def.name} is for the ocean floor: The Grey Sound.`;
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'Nothing flies on wings out in space: spacecraft fly from a Launch Pad.';
     if (def.flak) return 'No Flak Gun out in space: the Point-Defence Turret takes its place.';
@@ -4838,6 +4846,7 @@ function worldBan(type, t) {
   // (Space, phase 1: out in space nothing flies on wings and no Flak fires; the Launch Pad and Point-Defence are for space alone: spaceOff.)
   const sp = spaceOff(type);
   if (sp) return sp;
+  if (S && S.ocean) return t === undefined ? '' : seaSpotWhy(type, t);
   // (Terraforming stage 2: nothing to grow on the moon or under a cavern roof, and no water in the lava lakes.)
   if (BDEFS[type] && BDEFS[type].t2) {
     if (biome() === 'lunar') return 'Nothing grows on Argos: there is no air or water here for soil, groves or irrigation.';
@@ -5566,7 +5575,7 @@ function computeTerritory() {
       }
     }
   }
-  if (ringShape()) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land)
+  if (ringShape() || S.ocean) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land, nor a trench of The Grey Sound)
   S.territoryVer++;
   // Roads, track and pipe a rival left inside our military ring (an Outpost, Keep or the Command Base
   // took the ground) are ours now: we can use them, change them or rip them up, and the rival can't.
@@ -5823,6 +5832,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.terr && ttyClear(i, j)) return { ok: false, reason: 'A relay mast stands here: the ground right round it stays clear.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
+  if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
   if (S.space && spaceModAt(t)) return { ok: false, reason: 'A derelict module stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -5843,7 +5853,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   // (A rival keeps its buildings off its own Orbital Lift's fall line: aiOnLiftLine.)
   if (!def.lift && S.players[owner] && S.players[owner].ai && typeof aiOnLiftLine === 'function' && aiOnLiftLine(owner, t)) return { ok: false, reason: 'That is on its Orbital Lift\'s fall line.' };
   if (def.nuke && !nukeOn()) return { ok: false, reason: 'Only in a Nuclear race.' };
-  const ban = worldBan(type, t);
+  const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Grey Sound: what needs air, and what can't be under glass)
   if (ban) return { ok: false, reason: ban };
   if (def.wpump && !tfSides(t).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]))) return { ok: false, reason: 'A Water Pump goes on the shore, right beside water (a lake, the sea or a canal).' };
   // (Terraforming stage 3: a Thermal Plant beside hot ground; a Seed Mast clear of another's beds.)
@@ -5912,9 +5922,9 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (open < 1) return { ok: false, reason: 'Bots could not reach this spot.' };
   // Walls and Gates are meant to close a way through, and they need no road: workers build them
   // with Cement paid up front.
-  if (def.barrier) {
+  if (def.barrier || def.glass) {
     // (The computer pays up front; your plans wait for the goods: see settlePlans.)
-    if (def.prepaid && !skipBlockCheck && S.players[owner].ai && !canPay(owner, def.cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, def.cost)}.` };
+    if (def.prepaid && !skipBlockCheck && (S.players[owner].ai || def.glass) && !canPay(owner, def.cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, def.cost)}.` };
     return { ok: true, reason: '' };
   }
   if (!roadSide && !byMast()) return { ok: false, reason: 'Haulers need a road to every building: leave a side open where a road can go (open ground no rival holds).' };
@@ -5964,7 +5974,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
   for (const [a, c] of tiles) {
     const t = tIdx(a, c);
     if (a === i && c === j) continue;
-    const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
+    const why = S.ocean && (seaDome(t) || S.cave[t] || seaKeepWhy(t)) ? 'part of it would be under a dome, in a sea cave, or on a bridge, a vent or hiding kelp' : S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
@@ -6181,6 +6191,7 @@ function canRoad(owner, i, j, extra) {
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
+  if (S.ocean && (seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner)))) return false; // (a natural bridge has its road; none through a hot vent, hiding kelp or a rival's dome)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
   if (S.uc && ucHard(t)) return false; // (nor through a pillar or the mound: js/deep.js)
@@ -6561,6 +6572,7 @@ function setPipe(t, v) {
 /** Why `owner` can't run pipe over tile t ('' if it can): its own ground, open or carrying a road or track. */
 function pipeBlocked(owner, t) {
   if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner) ? 'That is under a rival\'s dome.' : ''); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
   if (scorched(t)) return 'The ground there is still scorched.';
@@ -6778,7 +6790,7 @@ const RN_SPAN = 1 << 20;
  * Does tile t carry player who's bots along a road: a road with nothing built on it, or a building of theirs the road
  * runs through? (As findPath has it: a building they can't pass blocks the way, whatever lies under it.)
  */
-function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t)); } // (and by the water in Flood season: FLOOD)
+function roadLikeFor(t, who) { if (S.ocean && who != null && who >= 0 && seaFoes(who, t)) return false; return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t)); } // (and by the water in Flood season: FLOOD)
 
 /** Is there an overpass anywhere on the map? (Most games have none: the searches skip asking about each tile.) */
 function anyOverpass() { if (S.over) for (const k in S.over) return true; return false; }
@@ -7702,6 +7714,7 @@ function destroyBuilding(b, burn, quiet) {
   if (BDEFS[b.type].portal && typeof tunPortalLost === 'function') tunPortalLost(b); // (a tunnel's portal: that end is sealed, TUNNEL)
   if (BDEFS[b.type].saphead && b.sap && b.sap.exit) { const e = getE(b.sap.exit); b.sap.exit = 0; if (e && !e.dead) { e.head = 0; destroyBuilding(e, false, true); } }
   releaseBotsFrom(b, !!burn);
+  if (b.gl) seaGone(b); // (its glass goes with it, and the sea comes in: js/ocean.js)
   // A rival AI doesn't build again for five minutes within four tiles of where a building or site of its own was
   // destroyed by force (P.avoid, see aiSearchSpot): it used to put the next one up in the same crater.
   if (burn && b.owner >= 0 && S.players[b.owner] && S.players[b.owner].ai) (S.players[b.owner].avoid = S.players[b.owner].avoid || []).push({ x: b.x, y: b.y, until: S.time + 300, r2: 16 });
@@ -7790,6 +7803,7 @@ function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefi
 /** A message for player `player`: shown on their device only (the others' messages aren't kept here). `ask`: a commander's request, with its own buttons (cmdAsk). */
 function postMsg(player, text, x, y, kind, ask) {
   if (player !== ME) return;
+  if (S.ocean) text = seaWords(text); // (The Grey Sound: its submarines are spacecraft to the shared code)
   S.msgs.push(ask ? { text, x, y, kind: kind || 'info', t: S.time, ask } : { text, x, y, kind: kind || 'info', t: S.time });
 }
 
@@ -8095,6 +8109,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.space != null) spaceCheckSave(o, bad);
   if (o.grave != null) graveCheckSave(o, bad); // (The Graveyard: its hulks and the Arbiter)
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
+  if (o.ocean != null) oceanCheckSave(o, bad); // (The Grey Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }
   // Passenger Town (townSetup): its rectangle, its blocks' spans, signs and plazas, and its buildings.
@@ -8223,7 +8238,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
@@ -8256,6 +8271,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     // a defence aimed at an enemy (ORDERS.focus): the enemy's id, and when it slipped out of reach
     if (b.focus != null && !(canFocus(BDEFS[b.type]) && Number.isSafeInteger(b.focus) && b.focus > 0)) bad();
     if (b.focusOut != null && !(b.focus != null && Number.isFinite(b.focusOut))) bad();
+    if (b.gl != null || b.sunk != null || BDEFS[b.type].glass) seaCheckB(o, b, bad); // (a dome's glass, a flooded factory: js/ocean.js)
     // a Mass Driver's aim and goods list (see setMdAim, setMdSend): an id, and up to MASSDRIVER.goods goods with their reserves
     if (b.mdTo != null && !(Number.isSafeInteger(b.mdTo) && b.mdTo >= 0)) bad();
     if (b.mdAxis != null && b.mdAxis !== 'ew' && b.mdAxis !== 'ns') bad();
@@ -8307,7 +8323,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const k of ['aeStormT', 'aeBolt']) if (b[k] != null && !Number.isFinite(b[k])) bad();
     if (b.aeBolt != null && !(b.aeBolt >= 0 && b.aeBolt <= STORM.boltEvery)) bad();
     // (Terraforming stage 5: a Reservoir's basin, its fill and power; a Leveller's hill, its cut and power)
-    if (b.rv != null && !(BDEFS[b.type].rsv && obj(b.rv) && Number.isInteger(b.rv.lv) && b.rv.lv >= 0 && b.rv.lv <= TERRA.top && [0, 1, 2, 3].includes(b.rv.st) &&
+    if (b.rv != null && !(BDEFS[b.type].rsv && obj(b.rv) && Number.isInteger(b.rv.lv) && b.rv.lv >= 0 && b.rv.lv <= TERRA.high && [0, 1, 2, 3].includes(b.rv.st) &&
       Array.isArray(b.rv.ts) && b.rv.ts.length >= 1 && b.rv.ts.length <= RSV.max && b.rv.ts.every(tileOk))) bad();
     for (const k of ['rsvT', 'rsvFuel', 'rsvS', 'lvAcc', 'lvFuel']) if (b[k] != null && !Number.isFinite(b[k])) bad();
     for (const k of ['rsvGens', 'lvGens']) if (b[k] != null && !(Array.isArray(b[k]) && b[k].length <= RSV.gens && b[k].every(Number.isSafeInteger))) bad();
@@ -8340,7 +8356,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (b.deepSurgeAt != null && !Number.isFinite(b.deepSurgeAt)) bad();
     if (b.deepLast != null && !(b.deepLast === 1 && b.type === 'mound')) bad();
     // a Murmur nest's tunnel branches (see murmurGrow): each its head and goal tiles and the tiles it has left to dig
-    if (b.br != null && !(Array.isArray(b.br) && b.br.every((e) => obj(e) && [e.h, e.g].every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H) && Number.isFinite(e.k)))) bad();
+    if (b.br != null && !(Array.isArray(b.br) && b.br.every((e) => obj(e) && [e.h, e.g].every((t) => Number.isInteger(t) && t >= -1 && t < o.W * o.H) && Number.isFinite(e.k)))) bad();
   }
   for (const u of o.bots) if (!obj(u) || !ownKey(BOTS, u.type) || !owner(u.owner) || !Number.isFinite(u.x) || !Number.isFinite(u.y) || (u.carry != null && !ownKey(GOOD, u.carry)) || (u.drag && !ownKey(BOTS, u.drag)) ||
     (u.pose != null && !['walk', 'feed', 'spit', 'dig', 'under', 'up', 'slam', 'hurt'].includes(u.pose)) || (u.charge != null && !Number.isFinite(u.charge))) bad();
@@ -8378,7 +8394,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     // A creature fighting an armed robot (its id, until when) or falling back from one (how often tonight): murmurThreat.
     if (u.task?.thr != null && !(Number.isSafeInteger(u.task.thr) && u.task.thr >= 0)) bad();
     if (u.task?.av != null && !(Number.isInteger(u.task.av) && u.task.av >= 0 && u.task.av <= 99)) bad();
-    if (u.task?.back != null && !(Number.isFinite(u.task.back) && u.task.back >= 0 && u.task.back <= 100)) bad(); // (walkPick)
+    if (u.task?.back != null && !(Number.isFinite(u.task.back) && u.task.back >= 0 && u.task.back <= 1e4)) bad(); // (walkPick; past 100 for a Grader far from its Fuel Station, in games saved up to Dec 23 2026: graderDispatch)
     for (const k of ['thrT', 'scat', 'sx', 'sy']) if (u.task?.[k] != null && !Number.isFinite(u.task[k])) bad(); // (stunned by a Sundering Ray's Quake)
     if (u.task?.waitT != null && !(Number.isFinite(u.task.waitT) && (u.task.via == null || Number.isSafeInteger(u.task.via)))) bad(); // (a Worker waiting at a site for goods)
     // The Harrow: its task (its colony, what it's after, its phase, its route as tiles) and the Scuttlers on its back.
@@ -8430,6 +8446,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  if (o.farWork !== undefined && o.farWork !== 1 && o.farWork !== 2) bad(); // (farWorks; a save from before has none)
   if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
   if (o.mission) {
     const M = o.mission;
@@ -8543,7 +8560,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       const h = g.home;
       if (!obj(h) || (h.b != null ? !id(h.b) : !(int(h.x, 0, o.W - 1) && int(h.y, 0, o.H - 1)))) bad();
       const d = g.ord;
-      if (!obj(d) || !ownKey(AG_ORDERS, d.k) || !Array.isArray(d.pts) || d.pts.length > AG_ORDERS[d.k].pts[1] || !d.pts.every(pt) || !int(d.at || 0, 0, 4) ||
+      if (!obj(d) || !ownKey(AG_ORDERS, d.k) || !Array.isArray(d.pts) || (d.k !== 'cmd' && d.pts.length > AG_ORDERS[d.k].pts[1]) || !d.pts.every(pt) || !int(d.at || 0, 0, 4) ||
         (d.t != null && !Number.isFinite(d.t)) || (d.done != null && ![0, 1].includes(d.done)) || (d.r != null && !AGROUP.radii.includes(d.r)) || (d.g != null && !id(d.g))) bad();
       // (stage 2: a raid's state; the group's behaviours; when it was last hit)
       if ((d.rep != null && ![0, 1].includes(d.rep)) || (d.tk != null && !['b', 'u', 'road'].includes(d.tk)) || (d.tg != null && !id(d.tg)) ||
@@ -8553,15 +8570,18 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       if (d.k === 'cmd') {
         const n = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi), P2 = (q) => q == null || pt(q), G1 = ownKey(CMD_GOALS, d.goal) ? CMD_GOALS[d.goal].pts : [9, 0];
         if (d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !CMD_GOALS[d.goal].phs.includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
-        if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way || [0]).length - 1)) || (d.ph === 'go' && !d.way)) bad();
+        if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way ? d.way.length : 48) - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
-        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr', 'wyT'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        if ((d.dr != null && !(d.goal === 'push' && Array.isArray(d.dr) && d.dr.length && d.dr.length <= CMD.drawn.most && d.dr.every(pt))) || (d.dw != null && !(d.dr != null && int(d.dw, 1, 2))) || !n(d.dT, -1e9, 1e9)) bad(); // (Push: the path drawn for it)
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
         if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
+        if (d.goal === 'adv' ? !cmdLineOk(d, o) || !cmdAdvOk(d, o, id) : d.goal !== 'line' && d.goal !== 'front' ? ['lk', 'ln', 'fit', 'rr', 'mb'].some((k) => d[k] != null) : !cmdLineOk(d, o)) bad();
+        if (d.goal !== 'adv' && ['dn', 'to', 'ra', 'lanes', 'lw', 'tm', 'as'].some((k) => d[k] != null)) bad(); // (its ways are Push to a line's alone) // (a line held: the ground it was fitted to, whose stretch is whose)
         if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
         if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
-        for (const q of d.pk || []) if (!obj(q) || !ids(q.us, AGROUP.maxSize) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, AGROUP.maxSize) || !int(q.d8, 0, 7) ||
+        for (const q of d.pk || []) if (!obj(q) || !ids(q.us, 400) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, 400) || !int(q.d8, 0, 7) ||
           ![q.t, q.t0, q.sb].every(Number.isFinite) || !n(q.lt, -1e9, 1e9) || !n(q.ck, -1e9, 1e9)) bad();
         const Q = d.rq, X = d.ax, KQ = ['more', 'gun', 'line', 'few', 'ammo', 'mend'];
         if (Q != null && (!obj(Q) || !id(Q.id) || !KQ.includes(Q.k) || ![Q.n, Q.a, Q.b].every((v) => int(v, 0, 1e4)) || !Number.isFinite(Q.t) || X == null)) bad();
@@ -8571,6 +8591,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
       const B = g.beh;
       if (B != null && (!obj(B) || !AGROUP.rets.includes(B.ret) || ![0, 1].includes(B.rel) || !AGROUP.stances.includes(B.st))) bad();
       if (g.hitT != null && !Number.isFinite(g.hitT)) bad();
+      if (g.dl != null && !(Array.isArray(g.dl) && g.dl.length === 2 && int(g.dl[0], 1, 1e6) && Number.isFinite(g.dl[1]))) bad();
       if (g.reinf != null && g.reinf !== 1) bad();
       if ((g.walk != null && g.walk !== 1) || (g.rideT != null && !Number.isFinite(g.rideT))) bad(); // (Troop Carriers: its "Ride carriers" off, when it next looks)
     }
@@ -8580,7 +8601,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     const id = (v) => Number.isSafeInteger(v) && v >= 0, til = (x, y) => Number.isInteger(x) && Number.isInteger(y) && ((x >= 0 && y >= 0 && x < o.W && y < o.H) || (x === -1 && y === -1));
     if (!Array.isArray(o.rides) || o.rides.length > 64 * o.players.length) bad();
     for (const R of o.rides) {
-      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 160 || !R.us.every(id)) bad();
+      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 1e4 || !R.us.every(id)) bad(); // (each robot once; a ride called again and again held them many times over up to Dec 23 2026: orderBoardCarrier)
       if (!til(R.px, R.py) || !til(R.dx, R.dy) || !til(R.tx, R.ty) || !['meet', 'go', 'man'].includes(R.ph) || !['t', 't0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
       if ((R.man != null && R.man !== 1) || (R.home != null && (R.home !== 1 || R.man !== 1)) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
     }
@@ -8616,7 +8637,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const o of [u.armorOrder, u.carOrder, u.streamOrder, u.longOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
-  for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
+  for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(BOTS[u.type].drain ? u.task.ride == null && u.task.keep == null : Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad(); // (a full Leech on its way home has a task of that name too, with no ride: murmurCarry. Refused from Dec 1 2026 to Dec 23, and the save with it)
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
   for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && ![1, 2, 3].includes(u.task.go) && u.task.type === 'hold'))) bad(); // (its place under a commander)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
@@ -9129,6 +9150,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
   if (S.uc && ucHard(t)) return 'This rock is too hard for a tunnel.'; // (the great cavern's walls, its pillars, the mound: js/deep.js)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) ? 'No track under a dome: it would run through the glass.' : ''); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';

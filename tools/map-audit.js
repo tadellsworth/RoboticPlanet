@@ -40,7 +40,7 @@ const FLOOR_OF = { 'Orbital platforms': { ore: 8, crystal: 8 }, 'The Ring': { or
 // (Every map holds the floor now: each colony's starter Ore and Crystal fields have at least HOME_FIELD tiles, defs.js. Before
 // that, a sweep of seeds 1 to 8, 11, 21, 37, 99, 123 on Small to Immense found twelve map types whose small random stamps a seed
 // could leave at a tile or two; they were listed as THIN rather than failed until the floor went in, Nov 27 2026.)
-const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((name) => readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')).join('\n');
 
 const api = new Function('sfx', 'PROGRESS', source + `
@@ -203,7 +203,7 @@ const api = new Function('sfx', 'PROGRESS', source + `
       out.uplinkReach.forEach((v, k) => { if (!v.every(okHow)) out.sitePocket.push('Uplink ' + (k + 1) + ' at ' + S.uplinks[k].x + ',' + S.uplinks[k].y + ' reached by ' + v.join('/')); });
     }
     out.siteShort = [];
-    if (!S.hollow && !S.caves) {
+    if (!S.hollow && !S.caves && !S.ocean) {
       // (The Trade Post: one to a map since Dec 11 2026 (postsFull: exactly one); none fails. A map with no shared spot
       // (home islands across open sea, a narrow valley in Teams) can have a set, one each side.)
       out.postsFull = out.posts === 1;

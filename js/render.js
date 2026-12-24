@@ -4991,6 +4991,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if ((type === 'sluice' || type === 'saphead' || type === 'sapexit') && typeof t4DrawBuilding === 'function' && t4DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 4: js/terraform4.js)
   if (type === 'portal' && typeof tunDrawPortal === 'function' && tunDrawPortal(ctx, cx, cy, s, owner, b)) return; // (a tunnel's portal: js/tunnel.js)
   if ((type === 'reservoir' || type === 'leveller') && typeof t5DrawBuilding === 'function' && t5DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 5: the Reservoir, the Leveller: js/terraform5.js)
+  if (type === 'pdome' && typeof drawAirlock === 'function' && !artFor(type, owner)) { drawAirlock(ctx, cx, cy, s, owner); return; } // (a Pressure Dome's Airlock: js/ocean-ui.js)
   if (type === 'city') { drawCity(ctx, cx, cy, s, owner, b); return; }
   if (type === 'lift') { drawLift(ctx, cx, cy, s, owner, b); return; }
   if (type === 'gup') { drawGup(ctx, cx, cy, s, owner, b); return; }
@@ -4999,6 +5000,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
   if ((type === 'lance' || type === 'dome') && !artFor(type, owner)) { drawMegaPlain(ctx, type, cx, cy, s, owner, b); if (type === 'lance' && b) drawLanceCharge(ctx, b, cx, cy, s); return; } // (a Maglev pylon standing is drawn with its line, under the guideway: drawMaglevs)
+  if (BDEFS[type] && BDEFS[type].sea && typeof seaDrawBuilding === 'function' && !artFor(type, owner) && seaDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (a Sub Pen, a Torpedo Turret: js/ocean-subs-ui.js)
   if ((type === 'launchpad' || type === 'pdturret') && typeof spaceDrawBuilding === 'function' && spaceDrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (space: js/space.js)
   // A deployed Crawler is drawn as the vehicle (turned the way it parked, unfolding), not as a building image.
   let art = type === 'crawlerbase' ? null : artFor(type, owner), full = null, fade = 1;
@@ -10378,7 +10380,7 @@ function refreshOverlay(type) {
 
 /** Night pools fade when their source is lost, disabled or in a Murmur blackout. */
 function buildingNightOn(b) {
-  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y)) return false;
+  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
   const def = BDEFS[b.type];
   if (def.mega && megaOut(b)) return false; // (a megastructure knocked out or offline: dark, but for its amber lamp)
   return !def.viaduct && !def.pylon && !def.ramp;
@@ -10547,6 +10549,8 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
+  if (S.ocean && typeof drawSeaCurrents === 'function') { drawSeaCurrents(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, false); } // (The Grey Sound's currents, js/ocean-squid-ui.js; its hiding kelp, js/ocean-hide-ui.js)
+  if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
   if (!ug) drawStreetLights(ctx, ox, oy, z, v0, v1); // (below ground ugLight lights them, to the walls)
@@ -10723,10 +10727,12 @@ function render(dtReal) {
   if (R.ghost) drawRanges(ctx, R.ghost.type, R.ghost.x, R.ghost.y, ox, oy, z, 0);
   if (typeof drawReach === 'function' && R.clean < 2) drawReach(ctx, ox, oy, z); // (a defence or armed robot hovered, the army picked: js/polish.js)
 
+  if (typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z); // (your commanders' orders, laid on the ground: js/warmap.js)
+
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1) && !(S.ocean && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
@@ -10850,6 +10856,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerBody === 'function') walkerBody(ctx, ox, oy, z); // (the Walking Factory's legs and deck, under the robots aboard: js/walker.js)
   for (const e of items) {
     skyAt(e.x + 0.5, e.y + 0.5); // (Moving night: in the light where it stands)
+    if (S.ocean && typeof seaLight === 'function') seaLight(e); // (The Grey Sound: under whole glass by its lamps, flooded in the dark: js/ocean-ui.js)
     if (e.ent === 'lamp') { drawStreetLamp(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'gantry') { drawGantry(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'deep') { dlDraw(ctx, e, ox, oy, z, v0, v1); continue; }
@@ -10890,7 +10897,8 @@ function render(dtReal) {
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
       else if (mine && e.qRock) drawRockMark(ctx, cx, cy - z * 0.55, z, e.qRock); // (a Quarry out of boulders: cutting rock faces, or digging)
       if (e.cut && R.clean < 2) drawCutOff(ctx, cx, cy, z);
-      if (e.paused && R.clean < 2) {
+      if (e.sunk && typeof drawSunk === 'function') drawSunk(ctx, e, cx, cy, z); // (a flooded factory: js/ocean-ui.js)
+      else if (e.paused && R.clean < 2) {
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
         ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3, z * 0.16, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff';
@@ -10945,6 +10953,7 @@ function render(dtReal) {
       // Being taken apart at a Bot Foundry: it fades as the parts come off.
       const ga = ctx.globalAlpha, apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
       if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
+      if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
       drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
       if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
       if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
@@ -10956,18 +10965,21 @@ function render(dtReal) {
     }
   }
 
+  if (S.ocean && typeof seaLight === 'function') seaLight(null);
   skyBack();
   if (S.rail) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawCatenary(ctx, ox, oy, z, a, b), 4, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's overhead line: gantries, masts and the contact wire, over the trains)
   skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4, SKY.mixed ? maglevBox() : undefined); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
   if (ug) dlOver(ctx, ox, oy, z, v0, v1);
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
+  if (S.ocean && typeof drawHideKelp === 'function') drawHideKelp(ctx, ox, oy, z, v0, v1, true); // (The Grey Sound: the kelp in front of the robots in it)
   drawFeeds(ctx, ox, oy, z, inView);
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
   if (R.world || R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
+  if (S.ocean && typeof drawSeaDomes === 'function') drawSeaDomes(ctx, ox, oy, z, inView); // (The Grey Sound's glass domes: js/ocean-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
   drawGupSignals(ctx, ox, oy, z); // (the Great Uplinks: rim lights at night; transmitting, the dish's glow and its beam)
@@ -11091,6 +11103,7 @@ function render(dtReal) {
   if (typeof RHL !== 'undefined' && RHL.on) rhlOver(ctx, ox, oy, z); // (Highlight a resource, Shift+X: outlines, tags, edge arrows; js/reshl.js)
   if (S.terr) drawTerrNames(ctx, z); // (Territories' names, zoomed far out or with Tab)
   if (S.ug && typeof linkTags === 'function') linkTags(ctx, ox, oy, z, v0, v1); // (the caves' names and how they are joined: js/hubs-ui.js)
+  if (typeof warmapTop === 'function') warmapTop(ctx, z); // (what each commander's order is, in a few words: js/warmap.js)
   drawCommandView(ctx, ox, oy, z); // (Army Groups' banners, zoomed far out or with Tab)
   if (R.box) {
     // The selection box being dragged (desktop).
@@ -12629,6 +12642,7 @@ function drawBadge(ctx, b, x, y, z) {
 
 function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   const def = BDEFS[type];
+  if (def.glass && typeof seaRanges === 'function') { seaRanges(ctx, type, x, y, ox, oy, z); return; } // (the ring a Pressure Dome puts up: js/ocean-ui.js)
   if (def.t2 && typeof t2Ranges === 'function') { t2Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 2's reach rings: js/terraform2.js)
   if ((def.rsv || def.lvl) && typeof t5Ranges === 'function') { t5Ranges(ctx, type, x, y, ox, oy, z, owner); return; } // (stage 5: the basin a Reservoir fills, a Leveller's reach: js/terraform5.js)
   if (def.t3 && typeof t3Ranges === 'function' && t3Ranges(ctx, type, x, y, ox, oy, z, owner)) return; // (stage 3's: a Seam Drill's survey, a Seed Mast's beds, a Thermal Plant's hot ground; js/terraform3.js)
@@ -12982,9 +12996,15 @@ function drawLoot(ctx, ox, oy, z, inView) {
   }
 }
 
+/** Is rally flag r on the map (and so there to click: rallyAtTap)? An army's under a commander is not, while the orders show: they say where it is and what it does (js/warmap.js). */
+function rallyDrawn(r) {
+  if (r.owner !== ME || R.clean) return false;
+  const ag = r.grp ? agById(r.grp) : null;
+  return !(ag && cmdOn(ag) && typeof WM !== 'undefined' && WM.on);
+}
 function drawRallies(ctx, ox, oy, z) {
   for (const r of S.rallies) {
-    if (r.owner !== ME || R.clean) continue;
+    if (!rallyDrawn(r)) continue;
     const x = ox + r.x * z, y = oy + r.y * z;
     const n = rallyMembers(r.id).length;
     const ag = r.grp ? agById(r.grp) : null;
@@ -13091,17 +13111,16 @@ function drawAgFlag(ctx, x, y, z, g, n) {
 /**
  * Army Groups' plans on the map: the group whose panel is open, the one being given points (with those picked so far)
  * and any whose units are all selected: a Patrol's loop, an Attack's waypoints from the flag on, a Defend area's circle,
- * a Follow's line to the group it follows. Dashed, in the group's colour, the points numbered.
+ * a Follow's line to the group it follows. Dashed, in the group's colour, the points numbered. (A commander's: js/warmap.js.)
  */
 function drawAgPlans(ctx, ox, oy, z) {
-  if (typeof UI === 'undefined' || R.clean || ((!S.agroups || !S.agroups.length) && !(UI.agPick && UI.agPick.cmd))) return;
+  if (typeof UI === 'undefined' || R.clean || !S.agroups || !S.agroups.length) return;
   const show = new Map();
   if (UI.sheetKind === 'agroup') show.set(UI.sheetFor, null);
-  if (UI.agPick && UI.agPick.cmd) drawCmdPlan(ctx, agById(UI.agPick.g), UI.agPick, ox, oy, z, true); // (a commander's line being drawn)
-  else if (UI.agPick && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
+  if (UI.agPick && !UI.agPick.cmd && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
   if (UI.sel && UI.sel.length) for (const g of agList(ME)) { const ids = agMembers(g).map((u) => u.id); if (ids.length && ids.every((id) => UI.selSet && UI.selSet.has(id))) show.set(g.id, show.get(g.id) || null); }
   if (cmdViewOn()) for (const g of agList(ME)) if (!show.has(g.id)) show.set(g.id, null); // (the command view: every group's)
-  for (const g of agList(ME)) if (cmdOn(g)) { drawCmdPlan(ctx, g, null, ox, oy, z, show.has(g.id) && !g.paused); show.delete(g.id); } // (a commander's line or way in, always: js/fronts.js)
+  for (const g of agList(ME)) if (cmdOn(g)) show.delete(g.id); // (a commander's order is drawn on the ground: js/warmap.js)
   for (const [id, pick] of show) {
     const g = agById(id); if (!g || g.owner !== ME) continue;
     const r = rallyById(g.flag), c = AGROUP.colors[g.n - 1];
@@ -13158,7 +13177,13 @@ function drawAgPlans(ctx, ox, oy, z) {
  */
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
 const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid', cmd: 'Commander' };
-const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line' }; // (a commander's phases)
+/** What group g's banner says: under a commander, the first words of its card (js/armies.js armySay), so that the two agree. */
+function cmdvWord(g) {
+  if (g.paused) return 'Your orders';
+  if (!cmdOn(g) && g.size && !agMembers(g).length) return 'Waits for robots';
+  if (!cmdOn(g)) return g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : CMDV_WORD[g.ord.k] || '';
+  const s = armySay(g, agStats(g)); return /^\d/.test(s) ? (g.ord.say === 'taking' ? 'Taking' : 'Raiding') : s.split(/[:,(]| \d/)[0];
+}
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
   return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()) || !!S.terr; // (or your fronts: js/fronts.js; or Territories: js/territories-ui.js)
@@ -13169,30 +13194,32 @@ function drawCommandView(ctx, ox, oy, z) {
   if (!cmdViewOn()) return;
   if (typeof drawFrontsCmd === 'function') drawFrontsCmd(ctx, ox, oy, z); // (your fronts' areas and names, under the banners: js/fronts.js)
   const gs = agList(ME), at = new Map();
-  for (const g of gs) at.set(g.id, { x: 0, y: 0, k: 0, n: 0, hp: 0, max: 0 });
+  for (const g of gs) at.set(g.id, { us: [], n: 0, hp: 0, max: 0 });
   for (const u of S.bots) {
     if (u.dead || !u.grp || u.owner !== ME) continue;
     const a = at.get(u.grp); if (!a) continue;
     a.n++; a.hp += u.hp; a.max += u.maxHp;
-    if (!u.inside) { a.x += u.x; a.y += u.y; a.k++; }
+    if (armyOut(u)) a.us.push(u);
   }
-  const W = CMDV.w, H = CMDV.h, placed = [];
+  const H = CMDV.h, placed = typeof FR !== 'undefined' && FR.tags ? FR.tags.slice() : []; // (clear of the fronts' names, too)
   ctx.save();
   for (const g of gs) {
     const a = at.get(g.id), r = rallyById(g.flag), c = AGROUP.colors[(g.n - 1) % AGROUP.colors.length];
-    const wx = a.k ? a.x / a.k : r ? r.x : 0, wy = a.k ? a.y / a.k : r ? r.y : 0;
+    const m = a.us.length ? cmdMiddle(a.us) : r || { x: 0, y: 0 }, wx = m.x, wy = m.y; // (js/sim.js: robots riding a Troop Carrier are where that is)
+    if (S.ug && ugRow(wy) !== ugOn()) continue; // (down in a cave, or above it: not on the level in view)
     const px = ox + wx * z, py = oy + wy * z;
-    // (its flag away from its units: a line there, an arrowhead at the end)
-    if (r && a.k && dist2(wx, wy, r.x, r.y) > 2.25) {
+    // (its flag away from its units: a line there, an arrowhead at the end; a commander's order is on the map already: js/warmap.js)
+    if (r && !(cmdOn(g) && typeof WM !== 'undefined' && WM.on) && a.us.length && ugSame(wy, r.y) && dist2(wx, wy, r.x, r.y) > 2.25) {
       const fx = ox + r.x * z, fy = oy + r.y * z, an = Math.atan2(fy - py, fx - px), q = 9;
       ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(fx - Math.cos(an) * q * 0.6, fy - Math.sin(an) * q * 0.6); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx - Math.cos(an - 0.45) * q, fy - Math.sin(an - 0.45) * q); ctx.lineTo(fx - Math.cos(an + 0.45) * q, fy - Math.sin(an + 0.45) * q); ctx.closePath(); ctx.fill();
     }
-    // The banner: over the spot, nudged clear of the ones already placed.
+    // The banner: over the spot, nudged clear of the ones already placed, as wide as its word needs.
+    const word = cmdvWord(g).toUpperCase(); ctx.font = "600 11px 'Chakra Petch', system-ui, sans-serif"; const W = Math.max(CMDV.w, Math.ceil(ctx.measureText(word).width) + 45);
     let x = Math.round(clamp(px - W / 2, 4, R.w - W - 4)), y = Math.round(clamp(py - H - 12, 4, R.h - H - 4));
-    for (let k = 0; k < 8 && placed.some((p) => x < p.x + W + 4 && x + W + 4 > p.x && y < p.y + H + 4 && y + H + 4 > p.y); k++) y = Math.min(R.h - H - 4, y + H + 6);
-    placed.push({ x, y });
+    const y0 = y; for (let k = 1; k < 60 && placed.some((p) => x < p.x + p.w + 4 && x + W + 4 > p.x && y < p.y + p.h + 4 && y + H + 4 > p.y); k++) y = clamp(y0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 10, 4, R.h - H - 4); // (the nearest free place, below or above)
+    placed.push({ x, y, w: W, h: H });
     const drag = UI.cmdDrag && UI.cmdDrag.n === g.n;
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 2, y + 3, W, H);
     ctx.fillStyle = drag ? 'rgba(10,28,40,0.97)' : 'rgba(6,12,19,0.92)'; ctx.fillRect(x, y, W, H);
@@ -13210,8 +13237,7 @@ function drawCommandView(ctx, ox, oy, z) {
     ctx.fillStyle = '#e6f5fb'; ctx.font = "700 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
     ctx.fillText(cmdOn(g) ? String(a.n) : `${a.n}/${g.size}`, x + 37, y + 11);
     ctx.fillStyle = g.paused ? '#ffcf4a' : '#9dbccb'; ctx.font = "600 11px 'Chakra Petch', system-ui, sans-serif";
-    const word = g.paused ? 'Paused' : g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : (cmdOn(g) ? CMDV_PH[g.ord.ph] : '') || CMDV_WORD[g.ord.k] || '';
-    ctx.fillText(word.toUpperCase(), x + 37, y + 26);
+    ctx.fillText(word, x + 37, y + 26);
     // Health: a segmented bar.
     const hp = a.max ? a.hp / a.max : 0, seg = 8, sw = (W - 14) / seg;
     for (let k = 0; k < seg; k++) {
@@ -13966,7 +13992,7 @@ function drawEffects(ctx, ox, oy, z) {
       if (xb < vx0 - m || xa > vx1 + m || yb < vy0 - m || ya > vy1 + m) continue;
     }
     if (f.type === 'laser' || f.type === 'pdtracer') continue; // (space: over everything, spaceDrawAir)
-    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
+    if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall' || f.type === 'seabreak' || f.type === 'torphit') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
     const k = f.t / f.life;
     const x = ox + f.x * z, y = oy + f.y * z;
     skyAt(f.x, f.y); // (Moving night: in the light there)
@@ -14325,7 +14351,7 @@ function buildingIcon(type, size, owner) {
     if (head) ctx.drawImage(artMip(head, size * 0.92), size * 0.04, size * 0.04, size * 0.92, size * 0.92);
     return c.toDataURL();
   }
-  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : size * 0.86, owner || 0,
+  drawBuilding(ctx, type, size / 2, size / 2 + (type === 'lander' ? 0 : size * 0.02), type === 'lander' ? size * 0.55 : (size * 0.86) / (type === 'subpen' ? 2 : 1), owner || 0,
     { built: true, garrison: [], stock: {}, aim: -Math.PI / 4 });
   return c.toDataURL();
 }
@@ -14641,7 +14667,7 @@ function minimapOverlay(ctx, k) {
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   for (const u of S.bots) {
-    if (u.dead || u.inside || !isArmy(u)) continue;
+    if (u.dead || u.inside || !isArmy(u) || (S.ocean && seaUnseen(u))) continue;
     ctx.fillStyle = MM_WARBOT[u.owner] || MM_WARBOT[1];
     ctx.fillRect(u.x * sx - 1, u.y * sy - 1, 2, 2);
   }
@@ -15793,6 +15819,7 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
     drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
   }
+  if (S.ocean && typeof seaDrawAir === 'function') seaDrawAir(ctx, ox, oy, z, inView); // (The Grey Sound: submarines and torpedoes: js/ocean-subs-ui.js)
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)
   drawFlakSearchlights(ctx, ox, oy, z, inView, 'lit');
   drawFlakTracers(ctx, ox, oy, z, inView);
@@ -15819,7 +15846,7 @@ function drawFocusAim(ctx, ox, oy, z, inView) {
     for (const r of R2.min ? [R2.min, R2.max] : [R2.max]) { ctx.beginPath(); ctx.arc(cx, cy, r * z, 0, Math.PI * 2); ctx.stroke(); }
     ctx.setLineDash([]);
     const h = R.aimHover, pick = h ? focusFoeAt(sel, h.i, h.j) : null;
-    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME));
+    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME) && !(S.ocean && seaUnseen(u)));
     if (BDEFS[sel.type].mortar) cand.push(...S.buildings.filter((e) => !e.dead && e.owner >= 0 && foes(e.owner, ME)));
     for (const t of cand) {
       const p = at(t);
@@ -18468,7 +18495,7 @@ function drawSunderAir(ctx, ox, oy, z) {
       void x0; void y0; void sz;
     }
     for (const u of S.bots) {
-      if (u.dead || u.inside || !(u.stunT > S.time)) continue;
+      if (u.dead || u.inside || !(u.stunT > S.time) || (S.ocean && seaUnseen(u))) continue;
       const x = ox + u.x * z, y = oy + u.y * z - z * 0.55;
       for (let k = 0; k < 3; k++) { const a = R.time * 5 + k * 2.09; ctx.fillStyle = 'rgba(255,230,140,0.9)'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * z * 0.22, y + Math.sin(a) * z * 0.08, Math.max(1.2, z * 0.05), 0, Math.PI * 2); ctx.fill(); }
     }

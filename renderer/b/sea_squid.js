@@ -1,4 +1,4 @@
-// THE GIANT SQUID of the ocean floor map (concepts for the owner to choose from; nothing here is installed).
+// THE GIANT SQUID of the ocean floor map. Look a is the one in the game (tools/render_squid.sh); b and c were concepts to choose from.
 // One or two on the whole map, living in the trench: the greatest animal in the game.
 //   ?v=a  close to Earth: a true giant squid (Architeuthis), deep red over brass and pearl, small oval tail fins,
 //         eight suckered arms, two long feeding tentacles with clubs, an eye as wide as a submarine
@@ -9,6 +9,8 @@
 //   ?f=0..7             the swimming cycle: a wave runs down the arms, the fins ripple, the mantle fills and empties
 //   ?view=top (default) straight down, orthographic, head to the RIGHT, 56 world units across (10 units = 1 tile),
 //                       transparent, no ground, no shadow
+//   ?view=grip&g=-1..1  the same view with a submarine in its arms (not drawn: it lies across at x = 11, along z, SUBR its
+//                       radius): g=-1 swimming, 0 the arms flung open round it, 1 wrapped about its hull and squeezing (f)
 //   ?view=hero          rising out of the trench at a Pike submarine (b/attacksub.js, v=b), 2560 x 2248
 //   ?view=map           the game view's squid, lying over the trench's edge with its arms on the lit floor, 2560 x 1280
 //   ?s= render scale  ?n= light samples  ?fast=1 a quick look (no skin)
@@ -19,7 +21,7 @@ import * as THREE from 'three';
 
 const Q = new URLSearchParams(location.search), HREF = location.href;
 const num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
-const V = Q.get('v') || 'a', VIEW = Q.get('view') || 'top', HERO = VIEW === 'hero', MAP = VIEW === 'map', SC = num('s', 1), FAST = num('fast', 0) > 0;
+const V = Q.get('v') || 'a', VIEW = Q.get('view') || 'top', HERO = VIEW === 'hero', GRIP = VIEW === 'grip', MAP = VIEW === 'map', SC = num('s', 1), FAST = num('fast', 0) > 0;
 const F = num('f', 0), PH = F / 8 * Math.PI * 2, NS = num('n', HERO ? 18 : 16);
 const FINE = HERO ? num('fine', 1) : MAP ? 0.75 : 0.6;                          // how finely the skin is meshed
 const TL = (Q.get('tile') || '0/1').split('/').map(Number);                    // tile=1/3: only the second of three strips, for large pictures
@@ -494,6 +496,33 @@ const posed = (CMP, loc, dir_, cs, TURN, sc) => (o) => { const N = round((HERO ?
         if (V === 'c') out.push(...forkedLine({ ...A, ...opt, flat: opt.flat || MAP ? dir_([0, 1, 0]) : null }, B, r, i, N, spread ?? 2.6, cu || [0.8, 3, dir_(cs([0, 0, 1]))])); else out.push({ ...A, b0: B.b0, r, id: i, keel: V === 'a' && abs(deg) === 112 ? 0.22 : 0 }); });
       CMP.tents.forEach(([deg_, r, pts, hint, curl], i) => { const deg = deg_ + TURN, B = armRoot(o, deg), a = deg * RAD, d0 = nm([1, cos(a) * 0.3, sin(a) * 0.3]), P = [B.b0, ad(B.b0, d0, 1.8), ad(B.b0, d0, 3.4), ...pts.map(loc)], A = byPoints(P, round(N * 1.5), B.n0, hint ? dir_(cs(hint)) : null, 0.02, curl ? [curl[0], curl[1] / sc, dir_(cs(curl[2]))] : null); const T_ = { ...A, b0: B.b0, r, tent: true, id: 8 + i, club: 1 - 7.4 / A.len }; out.push(T_); if (V === 'c') out.push(...grapnel(T_, N)); });
       return out; };
+// ------------------------------------------------------------------------------------------------ the grip
+// the arms round a submarine's hull, from places in the body's own frame. Four go over it and four under, each once round and its
+// tip on; the feeding tentacles take it by both ends.
+function gripPose(o) {
+  const g0 = num('g', 1), g = max(0, g0), X = 11, N = round(260 * max(0.6, FINE)), out = [], SUBR = 2.35 * (1 - 0.03 * sin(PH)), e = g * g * (3 - 2 * g);
+  const mix = (A, B) => A.map((p, i) => ad(ml(p, 1 - e), B[i], e));
+  // [angle, thickness, where along the hull, over it (1) or under it (-1), how far round (degrees), how far it slides along it, where its tip goes when it lets the hull go]
+  [[22, 1.0, 1.5, 1, 330, 1.6], [-22, 1.0, -2.2, 1, 300, -2.6], [67, 1.08, 4.6, 1, 345, 2.6], [-67, 1.08, -5.6, 1, 300, 1.8], [112, 1.1, 6.6, -1, 130, 1.2, [[17.2, 0.6, 9.4], [20.4, 1.2, 11.6]]], [-112, 1.1, -7.0, -1, 120, -0.6, [[18.4, 0.4, -7.0], [22.2, 1.2, -9.2]]], [157, 0.98, 3.0, -1, 320, -1.6], [-157, 0.98, -0.4, -1, 135, 0.8, [[17.8, 0.8, 0.4], [21.4, 1.4, -1.4]]]].forEach(([deg, r, z0, up, turn, slide, off], i) => {
+    const B = armRoot(o, deg), a = deg * RAD, d0 = nm([1, cos(a) * 0.3, sin(a) * 0.3]), sq = PH + i * 1.7, z = z0 + 0.22 * sin(sq), sg = sign(z0), k = (n) => SUBR + r * n, w = [], n = 9, m = off ? 7 : 9, th0 = 125 * RAD, th1 = th0 - turn * RAD - 0.12 * sin(sq);
+    // round the hull: from its near shoulder over (or under) it, down the far side and back beneath, drifting along it as it goes
+    for (let q = 0; q <= m; q++) { const t = q / m, th = lerp(th0, th1, t), rr = k(lerp(1.12, off ? 1.0 : 0.62, t)); w.push([X + cos(th) * rr, up * sin(th) * rr, z + slide * t * t]); }
+    if (off) off.forEach((p, h) => w.push([p[0], p[1], p[2] + (h + 1) * 0.35 * sin(sq + h)]));
+    // flung open: out past it on every side, about to close
+    const wide = [], az = z0 * 1.9 + sg * 3.0, ln_ = 15 - 0.45 * abs(z0); for (let q = 0; q <= n; q++) { const t = q / n; wide.push([5.5 + ln_ * t - 1.5 * sst(0.7, 1, t) * abs(z0) / 3, up * (1.6 + 4.6 * sin(t * PI * 0.85)), z0 * 0.7 + (az - z0 * 0.7) * pow(t, 1.15) + 0.7 * sin(sq - t * 4) * t]); }
+    const A = byPoints([B.b0, ad(B.b0, d0, 1.5), ...mix(wide, w)], N, B.n0, null, 0, off ? [sg * 0.8, 4.5, [0, 1, 0]] : [up * -0.55, 3.2, mix([[0, sg * up * -1, 0]], [[0, 0, -1]])[0]]);
+    out.push({ ...A, b0: B.b0, r: r * 1.06, id: i, keel: abs(deg) === 112 ? 0.22 : 0 });
+  });
+  [[134, 1], [-134, -1]].forEach(([deg, sg], i) => { const B = armRoot(o, deg), a = deg * RAD, d0 = nm([1, cos(a) * 0.3, sin(a) * 0.3]), sw = 0.3 * sin(PH + i * 2), T = SUBR + 0.5;
+    const w = [[6.2, -0.8, sg * 4.6], [8.0, -0.6, sg * 8.6], [11.5, 0.4, sg * (10.9 + sw)], [14.6, 1.4, sg * (10.2 + sw)], [X + 2.2, T * 0.85, sg * 8.3], [X + 0.4, T + 0.15, sg * 6.6], [X - 1.4, T * 0.9, sg * 5.2]];
+    const wide = [[6.2, -0.8, sg * 5.4], [9.5, 0.4, sg * 10.6], [14.5, 1.6, sg * (13.0 + sw)], [19.5, 2.2, sg * 11.8], [22.5, 2.6, sg * 8.4], [22.0, 2.8, sg * 4.6], [19.0, 2.8, sg * 2.6]];
+    out.push({ ...byPoints([B.b0, ad(B.b0, d0, 1.8), ...mix(wide, w)], round(N * 1.6), B.n0, [0, -1, 0], 0.02), b0: B.b0, r: 0.42, tent: true, id: 8 + i }); });
+  if (g0 >= 0) return out;
+  // out of its swimming pose: every arm's line, place by place, on its way to where it is flung
+  const k = sst(0, 1, 1 + g0), S = swimPose(o);
+  return out.map((A, i) => { const Z = S[i], m = (a, b) => a.map((p, h) => ad(ml(p, 1 - k), b[h], k)), P = m(Z.P, A.P); return { ...A, ...frames(P, m([Z.U[0]], [A.U[0]])[0], null), U: m(Z.U, A.U).map((u, h) => { const t = nm(sb(P[min(P.length - 1, h + 1)], P[max(0, h - 1)])); return nm(ad(u, t, -dt(u, t))); }), r: lerp(Z.r, A.r, k), len: lerp(Z.len, A.len, k) }; }).map((A) => ({ ...A, W: A.T.map((t, h) => cr(t, A.U[h])) }));
+}
+
 // ------------------------------------------------------------------------------------------------ the game view
 // straight down on the sea floor, 10 units a tile, 17 pixels a unit: the squid has come half out of the trench, facing left.
 // Places are [across, down, height over the floor].
@@ -531,8 +560,8 @@ export default async function (L) {
     return S; };
 
   const points = [], world = [], lamps = []; let cam, S;                                     // points: [x,y,z,colour,strength,reach]; lamps: spot lights with shadows
-  if (VIEW === 'top') {
-    S = build({ armsOf: swimPose });
+  if (VIEW === 'top' || GRIP) {
+    S = build({ armsOf: GRIP ? gripPose : swimPose });
     const CX = 8.7, W = 56; cam = new THREE.OrthographicCamera(-W / 2, W / 2, W / 2, -W / 2, 0.1, 80); cam.position.set(CX, 40, 0); cam.up.set(0, 0, -1); cam.lookAt(CX, 0, 0);
     for (const e of S.eyes) L.mark('eye' + S.eyes.indexOf(e), ...e.c, G);
     for (const A of S.arms.filter((a) => a.tent)) L.mark('club' + (A.id - 8), ...at(A, 0.93).p, G);
@@ -584,7 +613,7 @@ info.bots = [[3.7, 9.8, 0.24], [4.7, 19.3, 0.0], [3.5, 29.4, -0.14]]; for (const
   // (soft shadows in every hollow), a soft key and cool rims, and the lamps, each jittered so that their shadows are soft
   const pl = points.map(([x, y, z, c, k, r]) => { const p = new THREE.PointLight(c, k, r, 1.6); p.position.set(x, y, z); G.add(p); return p; }).concat(world.map(([x, y, z, c, k, r]) => { const p = new THREE.PointLight(c, k, r, 1.8); p.position.set(x, y, z); scene.add(p); return p; }));
   const RAD_ = HERO ? 34 : MAP ? 44 : 30, dir = (c, i, n) => { const l = new THREE.DirectionalLight(c, i); l.visible = false; scene.add(l, l.target); if (n) { l.castShadow = true; l.shadow.mapSize.set(n, n); const q = l.shadow.camera; q.left = q.bottom = -RAD_; q.right = q.top = RAD_; q.near = 1; q.far = 160; l.shadow.bias = -0.0008; l.shadow.normalBias = 0.06; l.shadow.radius = 2; } return l; };
-  const LT = { top: { key: [V === 'b' ? '#d6ecec' : '#f2e6d8', { a: 2.3, b: 2.0, c: 2.5 }[V], [-0.55, 0.72, -0.62]], dome: { a: 0.62, b: 0.42, c: 0.56 }[V], up: V === 'b' ? '#7fb4c4' : '#a8bcbe', side: V === 'b' ? '#2f5a6a' : '#4c626a', dn: '#0a1c24', rims: [['#8fe6ff', 2.0, [-0.2, 0.12, -1]], ['#6fc4e8', 1.1, [0.1, 0.10, 1]], ['#7fe0ff', 0.8, [-1, 0.2, 0.1]]], tgt: [8.6, 0, 0] }, ...(info.light || {}) }[VIEW] || info.light;
+  const LT = { top: { key: [V === 'b' ? '#d6ecec' : '#f2e6d8', { a: 2.3, b: 2.0, c: 2.5 }[V], [-0.55, 0.72, -0.62]], dome: { a: 0.62, b: 0.42, c: 0.56 }[V], up: V === 'b' ? '#7fb4c4' : '#a8bcbe', side: V === 'b' ? '#2f5a6a' : '#4c626a', dn: '#0a1c24', rims: [['#8fe6ff', 2.0, [-0.2, 0.12, -1]], ['#6fc4e8', 1.1, [0.1, 0.10, 1]], ['#7fe0ff', 0.8, [-1, 0.2, 0.1]]], tgt: [8.6, 0, 0] }, ...(info.light || {}) }[GRIP ? 'top' : VIEW] || info.light;
   const tgt = LT.tgt, key = dir(LT.key[0], 1, 2048), dome = dir('#ffffff', 1, HERO ? 1536 : 1536), rims = LT.rims.map(([c]) => dir(c, 1));
   const set = (l, d) => { const n = hypot(...d); l.target.position.set(...tgt); l.position.set(...d.map((v, i) => v / n * 70 + tgt[i])); l.target.updateMatrixWorld(); l.updateMatrixWorld(); };
   let done = false; const F4 = (type, s) => new THREE.WebGLRenderTarget(W_, H_, { type, samples: s, depthBuffer: s > 0, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });

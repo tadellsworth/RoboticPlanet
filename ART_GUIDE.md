@@ -1676,11 +1676,12 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | `make.py lines` | The outlines, traced from the land into `js/contingency-globe.js`, and the markers' places and the coarse territory map in `js/contingency-atlas.js`. The rules in that file (territories, borders, crossings) are never touched. |
 | `make.py data` | `tools/atlas/data/`: the land as small files for other tools (its README.txt). |
 | `make.py atlas` | The Lore guide's two atlas pictures. |
+| `make.py thennow` | The Lore guide's Ithaca I, then and now (`then_now.py`), from `art/globe/`; not part of `all`. |
 | `make.py check` | The land borders on the ground are the rules' own, and every marker and landmark stands on its territory. |
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
 drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2560`, `python3 tools/ringsky/ringsky.py`,
-`python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
+`python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
 
@@ -1702,14 +1703,15 @@ same size, or point the tag at a new one. Keep them small (WebP; the atlas, the 
 | File | Size | What, and how it was made |
 |---|---|---|
 | `lore/ithaca.webp` | 1280×720 | Ithaca I from orbit: the planet by day with the Ring across it, Argos, a few ringfall streaks and Corvane top left. Put together from the Ring map's own pictures (`art/ring/`) by `python3 tools/atlas/make.py orbit`, which also crops `art/menu/campaign.webp` from it. |
+| `lore/ithaca-then-now.webp` | 1600×840 | Ithaca I, then and now, on the guide's Ithaca I page (Dec 23 2026; it replaced the catalog plate, whose numbered planets read as "Corvane IV"): two globes in two plates, the same face (longitude −106°, latitude 16°), size and light. Left, as the survey found it at T−60: coral rock, dust and ice, the Bloom in wide bands along the ringfall belt and either side of it (LORE.md: Before the garden), hardly any of it in the Rust, which is the same bare ground in both. Right, as it is now: the Contingency globe's own face. Made by `python3 tools/atlas/make.py thennow` (`tools/atlas/then_now.py`, fixed seeds, under two minutes) from `globe/ithaca-4096.webp`, the clouds and `tools/atlas/data/territory.png`: the relief is read off the globe's own picture and lit again over bare ground, so coasts, mountains, rivers, seas, caps and the Cinderlands are the same in both. `FACE`, `LIGHT` and the Ring's `OPEN` and `SLANT` are at its top, the bands in `bloom`. No words in it: the page writes the dates over it, and shows it as two halves (`.lp-pair` in style.css), cut closer on a phone so the globes are bigger. About 180 KB. |
 | `lore/atlas.webp` | 2400×1620 | The atlas of Ithaca I (LORE.md: The atlas, approved by the owner): every region, territory, sea and named place, the ringfall belt, Argos in the corner. The planet's own picture lettered, made by `python3 tools/atlas/make.py atlas` (`tools/atlas/atlas.py`: where each name goes, the legend, Argos); shown on the guide's The atlas page, a tap enlarging it. `lore/atlas-globe.webp` (1760×680): three sides of the globe, from the same command. |
 | `lore/ithaca-map.webp` | 512×256 | Not in the guide: the menu planet's face (`js/menuplanet.js`, and the Contingency globe without WebGL), equirectangular (longitude −180° at the left edge), with no labels or borders. Its alpha holds the night lights (255 none, 254–225 ever brighter). Written by `python3 tools/atlas/make.py pack` from the Contingency globe's surface and lights, about 36 KB; inline in the one-file build (`window.ITHACA_MAP`). |
-| `lore/region-<biome>.webp` | 960×540 | A patch of each region's ground (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `lunar`, `alien`), photographed in the game at midday at 48 px a tile by `node tools/region-shots.js outDir` (its header has the WebP line; quality 74). Also the backdrops of the menus and the missions' cards (`regionPic` in js/ui.js), so shoot them again when the ground, the plants or the deposits are redrawn (last: Dec 23 2026, after the owner spotted the old Fiber plants behind About). |
+| `lore/region-<biome>.webp` | 1280×720 | A photograph of each region (`desert`, `jungle`, `polar`, `autumn`, `savanna`, `swamp`, `volcanic`, `springs`, `tropical`, `alien`, `lunar`), all real game in photo mode, at 72–100 px a tile, each at its own hour and weather: no colony, no oil, no rows of deposits. `node tools/region-shots.js outDir` takes them again from its table `SHOTS` (map type, seed, place, zoom, hour, weather, the animals' dice); `--find` looks for new places on new planets and `--rows` tries rows of your own. Its header has the WebP line (quality 70, each under about 170 KB). The Hollow has no picture: it was never surveyed. They must read at 360 px wide (the regions page, two across; a phone about 320) and with their lower half darkened under a title: they are also the backdrops of the menus, the multiplayer lobby and the missions' cards (`regionPic` in js/ui.js). Shoot them again when the ground, the plants, the animals or the deposits are redrawn (last: Dec 23 2026). |
 | `lore/region-colony.webp` | 1600×900 | Not in the guide: a colony at night in autumn forest, the About screen's picture and backdrop. A real game in photo mode, 62 px a tile. |
 | `lore/murmur-<class>.webp` | 480×360 | The Scuttler, Brute, Leech (feeding, with the power line it drinks from), Spitter and Sapper at night, 3/4 view, built to LORE.md's art brief. Made with `renderer/b/murmur_moles.js` (`hero=1&hi=2&tod=night`, the Leech `pose=feed`), bloomed with `compose_any.py --b1 12 --b2 34 --glow 1.3`, then cropped round the animal to 480×360 WebP by `renderer/post/murmur_lore.py`. The exact jobs are in `renderer/jobs.txt`; `tools/rerender.py 'lore/murmur-'` remakes them. |
 
 The guide also shows the game's own `buildings/lander@0`, `lander@1`, the night Trade Post, Uplink, Command Base and
-*Wren* (`tod/night/...`); the Ithaca I page's catalog plate and the four callsign emblems are inline SVG in the page.
+*Wren* (`tod/night/...`); the four callsign emblems are inline SVG in the page.
 
 ### Batch 16: the Hollow, the Murmur's tunnels, and new Fiber and Oil (installed)
 
@@ -4325,6 +4327,43 @@ spilling a little past the patch's edge so it reads as growth, not a square, spe
 branching root-vein across each tile (`#a066ee`) lit by a pulse running out from the patch's heart (`#cfa3ff` at its crest); and on about two tiles in
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
+
+### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026; the map is still hidden)
+
+The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
+submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `squid-swim00`…`23` | up to 512 px, alpha | One stroke of its swimming, a loop. |
+| `squid-strike00`…`15` | same | Out of that loop's first picture: the arms flung open, then shut round a submarine lying across them. Played backwards when it lets go. |
+| `squid-hold00`…`15` | same | The squeezing, a loop, out of the strike's end. |
+| `over-strike…`, `over-hold…` | same | Only the arms that lie over the submarine's hull, drawn on top of it. |
+| `pike@0`, `pike@1` | 1.5 tiles across at 512 px | The hull with its lights on, the screw's blades left out. |
+| `pike-screw0`…`3@<team>` | | The seven blades, each picture a quarter of the way to the next blade. |
+| `pike-still@<team>` | | Engines and lamps off, only a faint team strip. |
+| `pike-shade`, `torpedo@<team>` | | Its soft shadow; a torpedo. |
+
+Two neighboring pictures of the squid are blended, so it moves smoothly at any speed. The places in `sea-art.js` are in the
+squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
+`renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
+
+### The Grey Sound: the Pressure Dome (installed, Dec 24 2026; the map is still hidden)
+
+The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
+Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `dome-whole@0` and `@1`, `dome-crack@…`, `dome-flood@…` | 1004×1004, alpha | The ring of buttresses in the team's color (its lamps amber and red once cracked, mostly out once flooded), the tiled floor inside, and the light it throws on the sea bed. Drawn on the ground; the roads across it are laid back over it (`seaFloor`). |
+| `glass-whole`, `glass-crack`, `glass-worse`, `glass-flood` | 707×835, alpha | The glass and its steel lattice: whole, a first star of cracks at half strength, many below a quarter, and bent struts with the panes gone. Drawn over what stands inside; thinner while your cursor is over it (`seaThin`). |
+| `gate-<e, s, w, n>@0` and `@1`, `gateoff-…` | about 180×200, alpha | The four locks, lit and dark. Each is left out where something is built in its place (`seaGateFree`). |
+| `sea-art.js` | | `window.SEA_ART`: each picture's place, in the model's units from the middle of the floor (the glass stands on 32.2). |
+
+What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a flooded factory is drawn dark and blue
+(`TOD_TIMES.drowned`), both in `seaLight`. The breaking (falling shards, then a wall of foam closing in) is drawn in code
+(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`); in the one-file build `dist/sea-art.js`. To make them again:
+`renderer/tools/render_pdome.sh` (about three minutes). Still wanted: the Airlock at a built dome's middle.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

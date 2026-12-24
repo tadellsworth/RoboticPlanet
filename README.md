@@ -2619,7 +2619,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
     marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
     `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
-    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least; not a Warlord's or Sovereign's, whose robots arrive together on foot) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
   - *Workers* (Dec 7 2026, the owner's ask): `workerRide`, for a Worker setting off on a `RIDE_JOBS` job (a site, a
     building to staff or mend, back out to its far Depot) `TROOP.min` or more off, tries the train first
@@ -2652,7 +2652,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *The rival* (`aiRides`, `aiCarriers` in ai.js; Commander and Warlord; Settler to Colonist never): with its foe's
     Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
     and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each
-    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
+    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`; a Warlord's or Sovereign's walk, to arrive together).
 - **Train cars (Dec 4 2026; the owner's design of Dec 1; sim.js "Train cars"; `TRAIN_CARS` in `js/defs.js`;
   `tools/train-cars-test.js`):** a Freight Train takes a **Troop Car** and a **Tank Car**, one of each, fitted like armor:
   ordered on its panel (order `trainCar`, `orderTrainCar`: **Fit a Troop Car** `#sh-ttroop`, **P**, 6 Alloy 4 Chips; **Fit
@@ -2737,7 +2737,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     army robots sent to a garrison (`rideHome`: a group recalled, **Recall all**, **C** on selected warbots
     (`recallBots`), a rally flag called back, a right-click on a garrison or the Command Base (`orderStation`)), army
     robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
-    it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    it; not a Follow), a rival's marches (`sendToRally`; not a Warlord's or Sovereign's), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
     job still goes to the nearest Worker by walk), an **Agribot, Paver or Grader** setting off far for its job (`crewRide`,
     `CREW_RIDE`, the owner's ask of Dec 10 2026: a `staff` task going to or back to its building, a Paver's lay trip
@@ -4364,7 +4364,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   job) with `BATTERY.critical` + `WALK_JOB.spare` (4) left over takes it, its research (`speedMul`, `drainMul`)
   counted; one with nowhere to charge goes whatever its charge. If none has it, the nearest that would on a full
   charge goes to charge first (`goCharge`); if none would even then, nobody goes and the site says *too far to walk
-  to and back on a charge* (`b.walkFar`). The walk back's charge is kept on the job (`task.back`, saved and hashed):
+  to and back on a charge* (`b.walkFar`). *Over a ferry or an Airship line*: where no charger stands on the job's own
+  ground (`walkZones`) but a line joins that ground to one that has some, the walk on is to the Port or Mast it calls at,
+  and the ride home to charge costs nothing. Before, nobody was sent: a Port just founded, its line open, was neither mended nor
+  given a Fuel Station by the Workers who had founded it. It holds for the sides people play (`farWorks`: `S.farWork` 1, from
+  `FAR_WORK`, and `P.ai` off, so a computer ally's side and one the computer runs for a player who left keep the old rule);
+  2 would be every side, and waits for the rivals' bench. A save or a recording from before has no `S.farWork` and plays by
+  the old rule. (On Ithaca I and wherever an Outpost goes up at a held mast, `S.terr.post`, a ferry line has it for every side.) Workers at home still don't cross for a job there: **Keep N Workers here** on that Port brings
+  some over for good. The walk back's charge is kept on the job (`task.back`, saved and hashed):
   a builder or repairer heads back once down to `BATTERY.critical` + that (`headBack`), a staffed Worker steps out
   to charge then (not at `BATTERY.low`) when it is more. Each search stops at the walk a full charge allows (at most
   `WALK_JOB.cap`, 400 s) or `WALK_JOB.tiles` (40000) tiles, and a dispatch pass searches at most `WALK_JOB.passTiles`
@@ -4581,7 +4588,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   per-unit recall as Recall all; Army Group members pause their group, `agManual`); a single warbot's panel has **Call
   back this warbot** (C) while it's in the field. With nothing selected, C is Recall all.
 - **Army Groups** (`S.agroups`, the Army Groups section of `js/sim.js`; orders `agNew`, `agAdd`, `agLeave`, `agName`,
-  `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards and panel at the end of `js/ui.js`): up to
+  `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards in `js/armies.js`, panel at the end of `js/ui.js`; "armies" on screen): up to
   `AGROUP.max` (6) standing armies a person, each `{ id, owner, n (badge 1-6, colour AGROUP.colors), name, home ({ b } an
   Outpost, Keep or Command Base, or { x, y }), size (target, 1 to AGROUP.maxSize 40), ord { k, pts, r, g, at, t, done },
   paused, flag }`, a player's in priority order. A unit belongs to one (`u.grp`; army units only, `isArmy`). Each group
@@ -4605,7 +4612,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   as the group lacks, or `AGROUP.batchWait` (30) s (`agBatch`), then marches out (`u.grpGo` until within 4 tiles:
   `P.stats.agJoined`). In `hashState` (only when there are groups, or a unit has `u.grp`), saves and `checkSave`.
   Keys: Alt/⌥ + 1-6 selects a group (twice: the camera to it), with Shift its panel; Ctrl/⌘/Shift + 1-9 (and Alt + 7-9)
-  still save control groups. Cards (`#agcards`, `refreshAgCards`): tap selects, again jumps, right-click or a 550 ms hold
+  still save control groups. Cards (`#agcards`, `js/armies.js`, see Armies below): tap selects, again jumps, right-click or a 550 ms hold
   opens the panel (`openAgSheet`), a drag onto the map or minimap gives an Attack order to that tile (`agSendTo`); map
   picks for points and home (`R.mode` `agpick`, `agPickTap`, `agPickDone`); plans drawn by `drawAgPlans` in `js/render.js`.
 - **Army Groups, stage 2** (sim.js "Army Groups, stage 2"; orders `agOrder` with a Raid's `rep`, `agBeh`, `agRaidRep`;
@@ -4633,7 +4640,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   last `AGROUP.hitHold` (5) s (`g.hitT`, kept by `agTick`); not on a Raid. **Command view** (`drawCommandView`,
   `cmdViewOn` in render.js; `toggleCmdView`, `cmdGrab` in ui.js): at zoom `CMDV.z` (13) or less, or with `UI.cmdView`
   (**Tab**, the minimap's `#mm-cmd`; Tab or Esc again restores the camera), a banner per group (badge, count, health
-  bar, order word) over its units, a line and arrow to its flag, and every group's plan (`drawAgPlans`), all drawn on
+  bar, order word) over its units, a line and arrow to its flag (not with a commander: that order is on the map already, and while orders are shown `wmBanners` in `js/warmap.js` draws smaller banners that keep off them, off the fronts' names and off the panels), and every group's plan (`drawAgPlans`), all drawn on
   the map canvas from one pass over the robots; the banners' rectangles (`UI.cmdIcons`) are hit-tested by `mapGrab`
   (input.js `onGrab`, now for a mouse too): a drag drops an Attack there (`agSendTo`), a tap opens the panel.
   **Rivals** (ai.js): `aiGroupRaid` sends each raid but a Torch's farm raid as a "Raiders" group on Raid (that road
@@ -4641,6 +4648,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `aiHomeGuard` brings the Command Base's home guard out under siege as a "Home Guard" group on Defend area (8 tiles;
   not a Salvager), broken up 30 s after. New state in `hashState`, saves and `checkSave` (`g.beh`, `g.hitT`, the
   raid's fields, `r.safe`). Tests: `army-groups2-test.js` (the test kit).
+- **Armies, the column at the top right** (`js/armies.js`, in `#agcards`, Dec 2026; the owner: "I want it to be simpler to see army
+  groups and assign commanders to them clearly"). On screen an Army Group is an **army**; a front is only a place. The
+  column (`refreshAgCards`, four times a second and on a new selection; never under a press, `pressIn`) is a heading, a card an
+  army (`armyCardHtml`) and the robots in no army (`armyLooseHtml`, one line a place from `armyLoose`: those stationed count
+  as on guard but for all past one in each building; `cmdGuardOf`: a robot sent to a flag or a spot is in the open, whatever
+  building it was posted to). Every robot is counted once. The whole card selects its army but for what looks like a button. Buttons carry `data-a`, read in one
+  place (`armyColumnAct`): `sel`, `add` ("Add 12": `armyAdd`, orders `agAdd` and `agSize`; an empty army takes its home
+  where they stand, `armyHomeFor`), `cmd` (the goals: **Goal**, or **Assign a commander**), `back` (Resume), `place` (the front's menu, `frontMenu`, on the loose lines), `new`, `selnew`, `selcmd`,
+  `lsel`, `lnew`, `lcmd`, `lgive`. The button that gives one is **Assign a commander** wherever it stands. An army under an order of yours says **Your orders** beside its name, with Resume below. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
+  lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`); with more armies than fit the cards get smaller
+  (`.tight`), then the column scrolls: to the army selected by itself (`armyColumnSee`), with **More below** over its foot.
+  - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
+    (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
+    (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
+    `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc ends the picking, the right button drops the drawing alone, and so does letting go over a panel or outside the window; at the window's edge `keyPan` moves the map on under it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
+    the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
+    (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
+  - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
+    with no armies F is `frontKeyF`, which is otherwise on **;**. Shift+Z: the goals for what is selected (`cmdMenuForSel`).
+  - Test: `army-cards-e2e.js`.
 - **Fronts** (`js/fronts.js`, the owner's "theatre of war", Dec 2026; numbers in `FRONT`): the army split on its own
   into fronts, worked out on this device every `FRONT.every` (2.5) s of game time (`frontsTick`, from `refreshAgCards`)
   and kept **out of S** (`FR`: no hash, save or lockstep impact). `frontsCompute(me)`: each rival still in (an enemy,
@@ -4654,27 +4681,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   centroids come within `mergeD` merge (the lower number keeps it, rivals joined); part of an auto-merged front facing one
   rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
   front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
-  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (RUBICON)"; loose: the compass alone,
-  "(Murmur)" with creatures near. By hand (a card's right-click, `frontMenu`): `frontRename`, `frontPin` (a circle:
-  units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Keys:** F
-  (`frontKeyF`, MAP_KEYS) selects the army of the front with most units in view (`frontInView`), else the nearest, as
-  `armyIds` (garrisons keep one); F twice within `FRONT.twice` s every warbot; F then 1–4 within `FRONT.chord` s
-  (`frontChordOpen`, ahead of the control groups in `initKeyboard`) goes to front N and selects it (`frontGo`; Shift
-  adds). F1–F4 stay camera spots. **Cards** (`frontCardsHtml`, above the group cards in `#agcards`): number, name,
-  rival, count, health, Ammo, enemy near (`frontFoes`: army units and creatures within `enemyR` of its spread), the
-  badges of the Army Groups on it (`frontGroups`: a group's majority front), then Home; click selects and goes there.
-  Drawn: `drawFrontsMinimap` (a tinted ring and number) and `drawFrontsCmd` in the command view, which now opens with
-  fronts alone (`cmdViewOn`). **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
+  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (RUBICON)" ("East front 2" for a second on that side: `f.no`, `frontWord`); loose: the compass alone,
+  "(Murmur)" with creatures near. **Robots down in a cave** are taken out first and make a place each (`kind: 'cave'`, "Cave 2" by the cave's number, `frontCave`; `frontThe` and `frontOn` put a place in a
+  sentence): beside the 4, never merged, pinned or an axis's, new robots only on "Send here". Where a robot is comes from `agWhere` (sim.js): a rider is where its carrier or train is, one in a building at its door.
+  By hand (a click on its name, `frontMenu`): `frontRename`, `frontPin` (a circle:
+  units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Key:** ;
+  (`frontKeyF`, MAP_KEYS; F too while there are no armies) selects the robots of the front with most units in view (`frontInView`), else
+  the nearest, as `armyIds` (garrisons keep one); twice within `FRONT.twice` s every warbot. **On screen** a front is a
+  name on the armies' cards and the line of robots in no army there (the column above), never a card; the three dots on that line, and the name in the command view, open its menu.
+  Drawn in the command view, which opens with fronts alone (`cmdViewOn`): `drawFrontsCmd` (a ring and the name, a click on
+  it the menu: `frontTagAt`) and `drawFrontsMinimap`. **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
   (no group, no post, first seen near home: `frontNewRecruits`) gets a plain `command` order (through `act`) to the
   front marked "Send here", else the Auto front weakest against the enemy near it (`frontReinfTarget`: own health ÷
   enemies seen); "None" fronts get none; not in a Mission or for a computer-run colony unless marked; in shared co-op
   only the lowest seat still playing that colony sends them (its own fronts' choices count). FR is this device's: a
   resync snap or a rollback keeps it (`frontsKeep`), and a page rejoining from a snapshot drops the sender's control
   groups and number keys (`mpStartFrom`). An order given to
-  a front's army picked by F or a card carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
+  robots picked by army, by F or by front (`frontMark`) carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
-  cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
-  cards, the real keys, the menu, the command view and minimap, frame time with 90+ units),
+  cap, by hand, the hash untouched, its key once and twice, reinforcements in lockstep), `fronts-e2e.js` (the names
+  on the cards, the real keys, the menu, the command view and minimap, frame time with 90+ units),
   `lost-clicks-e2e.js` (a click on a card isn't lost to its redraw: see Testing).
 - **Territories** (a Victory, Dec 2026; rules, layout, computer play and save check in `js/territories.js`, its look in
   `js/territories-ui.js`; numbers in `TERR`; state in `S.terr`, which no other game has, so they hash as before).
@@ -4694,9 +4720,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
     Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
     calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
-    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one. With a ferry line to
-    that shore the chargers at home are the nearest, and `walkPick` turned everyone there away (no walk on to one from there): where no charger stands on the job's own ground (`walkZones`) the walk on is to the
-    Port a ferry line calls at, so they build and mend there, head for it in time, and ride home to charge (only with `S.terr.post`). Those at home still don't take the line over for a job. Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one: they work there and ride a
+    ferry line home to charge (`walkPick`, *Over a ferry or an Airship line* below). Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
     **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
     the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
     and no Worker is sent over while they have few, or while a site that comes first (the Outpost they dig from next: `aiDryUp`) wants one of those free. What calls off sites too far to walk to,
@@ -4765,7 +4790,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
-  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `line` with 2
+  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building and, as the last argument, the path drawn for it, `front` with the place on the border, `line` and `adv` with 2
   to 5 points, `harass` with a building of the colony or a spot, `terr` with a tile in each territory; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
   `cmdSend` and `cmdIgnore` (a request, by its id), `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
   computer rivals don't use them, and a game without one hashes as before.
@@ -4785,9 +4810,40 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Places* (`cmdPlaces`): each robot on the flag has its own (`task.cx`, `cy`): Bulwarks in front, Railgunners and Arc
     Casters behind, Skirmishers on the flanks; `cmdUnit` (from `warbotAct`) walks it there, keeps the ranks together on
     the way in, picks its target and steps a hurt one back.
-  - **Hold** (`cmdLine`): spread along the line (`cmdSpread`), attacks seen within `CMD.see` tiles gathered into up to
-    three bands, each met by `CMD.answer` times its strength, nearest robots first; then back. Below the style's `fall` it
-    gives up the line, mends and comes back.
+  - **Lines that read the ground** (`js/sim.js`, the section of that name; numbers in `CMD.hold`). What is drawn is only roughly
+    where the line is wanted. `cmdFit(owner, pts, n, goal, gid)` lays it along the ground near there: a walk from tile corner to tile
+    corner (`cmdFitLine`), at most `near` tiles off, that costs next to nothing where nobody can step across (water, lava, crags, a
+    cliff without a ramp, own Walls; the map's outer edge is no such wall, `rim`), so the cheapest walk is the shortest front to watch. A ford counts as
+    open while robots can cross it (a frozen river, `cmdWays`). It gives `{ parts, gates }`: each part
+    open or shut, each way in with how many it wants; or why the line can't be held. `cmdFrontAt(owner, x, y, n, gid)` finds the front near a place: the
+    border there facing the way enemies come from (`cmdRoundUs`: how far they walk to each tile without setting foot on our land; `cmdLooksOut`: a line with our land on
+    the enemy's side is not taken), else a line across the way between the two bases, as long as `n` robots can hold. Both are pure: the picture under the
+    mouse, the banner's words and the order itself (`cmdTakeUp`) all come from them, so what is shown is what is held.
+  - **Two levels** (maps with caves): a line, its places and its foes are all on the level it was drawn on (`cmdLevel`), a cave under a line is no part of it, and an army whose robots are on both is where most of them are
+    (`cmdMiddle`). Points of a line on both levels are refused at the click (`cmdPickNot`), and those that still come are set on the first one's. `cmdWays` has the open tunnels and openings as steps from level to level; a push's lanes keep
+    to the target's own level (`findPath`'s `level`) and go through a cave only where there is no other way.
+  - **Special units** (`special` in `BOTS`: no gun) are in an army and follow it, mended with the rest, but have no place in a line and are not counted for it (`cmdMen`). Alone they are offered no commander (`armyNoGun` in `js/armies.js`).
+  - **Defend a front** (goals `line`, a line drawn, and `front`, the front picked; `cmdLine`): `cmdLay` lays out places along it by
+    how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), round the near
+    end of each way in, long guns behind, off roads and sites; `cmdDeal` gives each robot one. An attack seen is met at the way in it
+    makes for by `CMD.answer` times its strength, never by all; then back. A `front` looks every `look` s whether the border has moved
+    (not in a fight, not away to nothing) and moves with it. Below the style's `fall` it gives up the line, mends and comes back.
+    **Several armies on one line** (`ord.lk` the same: `cmdSharer`, `cmdShared`), whatever goal took each there (`cmdSame`: most of what is open is the same), hold a stretch each (`ord.rr`), side by side in the order they
+    stand; one leaves, the others close up. A second line that goes on past the first makes it longer (`cmdLonger`). `ord.fit` is an army's own stretch as the map shows it.
+    *Measured* (Dec 23 2026, `commander-front-bench.js`, the same army and the same drawn line against four waves; how often the Depot behind it
+    stood at the end, before and with the line fitted): river delta 4 and 8 of 8, open ground 3 and 6 of 6, Plateaus 3 and 4 of 8, Volcano 1 and 2
+    of 7. Lava and cliffs gain least.
+  - **Push to a line** (goal `adv`, `cmdAdv`; numbers in `CMD.adv`): the line to reach is fitted the same way (`ord.dn`, `ord.to`). The army goes
+    there as a front: by up to `lanes` ways (`ord.lanes`, one for every `party` robots), a party on each, all as far from the line
+    as each other (`ord.rem`, tiles to go), in steps of `stride` tiles. At each step it stands on a line fitted across its ways
+    (`ord.fit`) until those behind are up, mended, and level with the other armies pushing to the same line (`cmdAdvMates`). Robots, guns and
+    garrisons in the way are beaten first: it closes up out of their reach, and goes in as one at the style's odds
+    (`cmdAdvFight`); else it stands, and asks for robots. Going badly, it steps back `back` tiles to a line out of reach
+    (`cmdAdvBack`) and comes again wanting more. There, it holds the line as any other.
+    *Measured* (Dec 23 2026, `commander-adv-bench.js`, 18 set-ups on open ground, Plateaus and Lakes, the enemy's front held by a
+    commander of his own): with 1.4 times his strength the line was reached and held in 18 of 18, in 87 seconds, at a cost of 3 parts in 31; at even
+    strength in 14 of 18, in 152 seconds; at 0.7 times it stood off and lost nobody. (A line held there from the start, as before: 8, 4 and 0; an
+    army's plain Attack: 5, 1 and 0.)
   - **Harass** (`cmdHarass`, numbers in `CMD.harass`): the army waits at its muster and goes out in packs (`ord.pk`), each
     with its own way and spot. `cmdPrey` gathers what a raid is worth (`cmdPrize`: a building's cost and use; Haulers and
     the like; road, track and pipe tiles) into spots, leaves out what guns cover or a guard of `dare` times the pack's
@@ -4799,6 +4855,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     near) by a way clear of them (`cmdWary`), and heads home if it is still followed after 20 s. The camp fights what it
     can beat, all of it together (the damaged ones too), and moves off from more (`cmdElsewhere`, `ord.ev`). A pack that
     loses half its robots makes the commander lie low (`low`, `ord.lo`).
+  - **The push's arrow** is the way it will go: `cmdPushSteps` picks the muster and the way for an order not given yet, a step at a time and
+    only reading, so `wmPlan` (`js/warmap.js`) runs it for the target under the mouse, `WARMAP.plan` ms a frame at most, and `cmdShowWay` for the
+    order itself as it is given. While the army gathers, `cmdPush` looks again every `CMD.relook` s (`cmdMean`, `ord.wyT`), keeping to the side it meant
+    unless another is better by `CMD.stay`. No way: no arrow, and the words say so.
+  - **A path drawn for a push** (`ord.dr`: up to `CMD.drawn.most` tiles, only there when one was drawn, so other games and saves hash as before;
+    `cmdDrawnOk` checks it, in the order and in a save; drawn longer than `CMD.drawn.far` tiles (`cmdDrawnLen`) the order is refused, as robots run out of charge). `cmdWaySteps` then doesn't choose: `cmdDrawnSteps` fits the path to the ground (each stretch
+    searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster (on the march: between
+    the marker behind the army and the next one still on it, never where the path comes by again later) and
+    gives the way in strides (`cmdStrides`); its end must reach the target on foot. Where they form up, and from where a gun by the target is taken first
+    (`cmdDrawnStage`), is always on the last stretch, so the path is walked first;
+    they go in from its side too (`cmdDrawnIn`, `cmdPathIn`), leave a gun a long way round from it, over a lake say, alone (`cmdOffPath`), and on it don't walk round the enemy's guns (`cmdOnDrawn`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
+    they pick their own way. On the march `cmdPathShut` looks at `CMD.drawn.legs` strides, from marker to marker as they were planned (`ord.way[0]` is where they set off): never from the middle of the
+    robots, which can lie on top of a cliff they walk round. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone round (and whether they come back onto it), broken
+    through (a wall with no way round it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
+  - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
     (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
     who can be spared: the Reserve first (but for those the Command Base keeps), then up to half of each group that is
@@ -4815,10 +4887,21 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
     commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
     here** on it adds the recruits to the commander's group.
-  - *Interface* (end of `js/fronts.js`): Assign a commander (on a front: whom it takes, with the robots stationed in
-    a Barracks, Outpost or Keep offered by kind of building, one staying in each: `cmdFrontTakes`), the picks on the map, its
-    part of the group's panel, the line or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
-  - Tests: `commander-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
+  - *Interface*: the goals' menu, the picks on the map and the cards are in `js/armies.js` (see Armies above), with the robots stationed
+    on a front offered by kind of building, one staying in each (`cmdFrontTakes`); its part of the army's panel, the requests
+    at the end of `js/fronts.js`. `CMD_SAYS` is what the panel says, `CMD_BRIEF` the card.
+  - *Orders on the map* (`js/warmap.js`, display only; its header explains the picture): every commander's order drawn
+    on the ground in its army's colour, under the buildings and robots (`warmapGround`, from `render()`), its label, the
+    counts at the ways through and the territories' numbers over them (`warmapTop`), the same small on the minimap
+    (`warmapMini`), and the order being given following the mouse (`wmPickMake`, from `UI.agPick`: what a click or Done there would give, a line shared with another
+    army as it would be shared out). `wmMake` turns `g.ord`
+    into shapes in tiles (`Path2D`), made again only when `wmKey`, the zoom step or a front changes; an arrow's body
+    also as its tail follows the army. `wmLook` looks at the armies 5 times a second: moving, fighting, how many
+    robots at each way through, where they meet the enemy. On a map with caves it draws the level in view: what of an order lies on the other is left out, a way down ends at its opening (`wmPart`, `wmIn`). A line is one smooth curve (`wmFront`), the enemy on the side `cmdFit` put him (`wmSide`); an arrow of a push to a line is cut to run between the two (`wmBetween`); labels, banners and the fronts' names (`frontNameAt`) take a place where they cover none of it (`wmPlaceAll`, `wmUnder`, `wmUi`). The marks run on their own clock (`WM.t`), which rests while paused, on
+    Graphics: Saver and with `LESS_MOTION`. It finds its own ways over the ground (`wmFoot`), never the game's `findPath`. **Shift+Q**
+    or the minimap's **ORDERS** hides them all (`botfall.orders`).
+  - Tests: `commander-test.js`, `commander-front-test.js`, `commander-adv-test.js`, `commander-caves-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`, `army-cards-e2e.js`; benches:
+    `commander-bench.js`, `commander-front-bench.js`, `commander-adv-bench.js`, `harass-bench.js`, `commander-games.js` (see Testing).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
   storage drops the oldest until the rest fit). The pause menu's **Restore points** item (`#p-checkpoint-group`,
@@ -5721,6 +5804,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     their own (`aiFlagKept`), nor in an Uplinks game. *The weak side* (`AI_SIDE`, `aiSides`): it forms up on the side with
     the least fire on the lane in. *Sent after it* (`AI_FOLLOW`): those charged, built or mended since. *The last look*
     (`AI_LOOK`): it goes in only with 0.8 of what the base takes by then.
+  - *Marches that arrive together* (`rally.col`, `MARCH_COL` in `js/sim.js`, `AI_COL`, `aiColumn` in `js/ai.js`): a march's robots
+    set off timed so that its bulk is there at once (`paceSquad`: the near ones wait up to 150 s), all on foot (no Troop Car or
+    Troop Carrier), and its clock counts from when it should be there (`rally.eta`). Within 45 tiles of its flag its head stands
+    while the bulk is more than 5 tiles behind, 40 s in all, not in a fight or under a gun. One hit while it waits shoots back
+    and waits on; under 60% health, or in a gun's reach, it leaves its wait. *Counted again on the way* (`aiMarchLook`): once, 25 tiles
+    out with six in ten there, it counts what the target takes by now; under 0.9 of that it goes for a fort within 30 tiles that it can
+    take (`aiStormTurn`), or home. Not one sent to stop a win. (A storm has its last look instead.)
   - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
     gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
   - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,
@@ -5856,7 +5946,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game by `tools/region-shots.js`; also the menus' backdrops, `regionPic`),
   `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_moles.js`
   with `hero=1`, cropped by `renderer/post/murmur_lore.py`), and the game's own Command Base, Trade Post, Uplink
-  and *Wren* art. The Ithaca I page's catalog plate and the callsign emblems are inline SVG. Only the Scuttler and the
+  and *Wren* art. The Ithaca I page shows the planet as the survey found it and as it is now (`art/lore/ithaca-then-now.webp`, two halves of one picture: `tools/atlas/then_now.py`); the callsign emblems are inline SVG. Only the Scuttler and the
   Brute are met in the game so far, so the Leech, Spitter and Sapper are on file as "sighted".
 - **The Murmur** (players' name for the wildlife; `WILD` and `MURMUR` in `js/defs.js`, the wildlife section of `js/sim.js`).
   **The setting** (`S.settings.murmur`, `murmurLevel()`: 'off', 'quiet' or 'active'; `opts.murmur` to `newGame`; unset,
@@ -6053,8 +6143,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `feed`, `u.charge` up by `rate` a second; the building is cut and stays dark while it feeds, a Fuel every
     `fuelEvery` s and `bat` a second off each bot charging in it), and full (or its building gone) goes home (task
     `carry`, `murmurCarry`; whatever brings one down, `murmurDeliver`: its nest's `born` moves `grow` × charge s
-    back, so it levels sooner). The Spitter (role `spit`, `murmurSpitStep`) goes in with the Brutes for the nearest gun
-    or Wall within 12 tiles of the target, stops `range` tiles off, and spits every `every` s while its charge holds
+    back, so it levels sooner). (A Troop Carrier's rider has a task `carry` too, with a `ride` in it: a save's check,
+    `checkSave`, tells them apart by `drain`.) The Spitter (role `spit`, `murmurSpitStep`) goes in with the Brutes
+    for the nearest gun or Wall within 12 tiles of the target, stops `range` tiles off, and spits every `every` s while its charge holds
     (`cost`, back at `regen`): pose `spit`, `u.fx`/`u.fy` its target, fx `spit` (`tx`, `ty`) and `spitHit`;
     `murmurSpitHit` takes `damage` armor (a Wall or Gate twice that, and can go; anything else not below 1), marks the
     colony raided, and shorts a gun out (`b.shortT`, `short` s: `shorted(b)`; Pulse Turrets, Minigun Nests and Mortar
@@ -7309,7 +7400,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Shift+X** Highlight a resource (`js/reshl.js`), **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Shift+X** Highlight a resource (`js/reshl.js`), **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** steps through the armies (selected, the camera on each), then **1–6** army 1–6 (**Shift+1–6** adds it; `js/armies.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **;** select the robots on the front in view, twice quickly every warbot (`js/fronts.js`), **Shift+Z** a commander for the army selected, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **Shift+Q** your commanders' orders on the map, shown or hidden (`js/warmap.js`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
@@ -8110,6 +8201,15 @@ js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
+js/ocean.js               The Grey Sound, the ocean floor map (being built, hidden from the menu: IDEAS.md, War on the ocean floor; part of the simulation)
+js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
+js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rules (part of the simulation)
+js/ocean-subs-ui.js       ...and how they look, their panels and orders
+js/ocean-squid.js         ...its currents and giant squid: the rules (part of the simulation)
+js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
+js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
+js/ocean-hide-ui.js       ...and how it looks
+js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/deep.js                The great cavern far under the caves: its ground, the dig, the hum, what comes (part of the simulation)
@@ -8162,6 +8262,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
+tools/ocean-test.js       The Grey Sound (js/ocean.js): the map, what works on the sea floor, saves
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
@@ -8627,8 +8728,16 @@ them.
   Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
   multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
   Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
-  older Long haul save. A save from before Dec 17 2026 holding robots of the removed type `rocket` loads without them,
-  their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing refunded (`dropOldGuns`).
+  older Long haul save. `node tools/saves-open-test.js` checks the saves the check on the way in (`checkSave`)
+  refused though the game had written them ("Unsupported save", up to Dec 23 2026): one with a full Leech on its way home
+  (taken for a Troop Carrier's rider with no ride), a Grader more than a full charge from its Fuel Station, warbots
+  called to one Troop Carrier over and over, a commander told to keep more than five territories, a Harass commander's
+  pack of more than 40, a nest withered by an Atmosphere Engine at nightfall, Terraform jobs on Sky islands' level 5
+  ground (`TERRA.high`, the highest a map has; a job raises ground to `TERRA.top`) or one job taking it down more than four levels, and any game with a cave reaching
+  more than 60 tiles from its middle (the biggest maps). Those saves open now. A new state or
+  a wider limit in the game needs its line in `checkSave` as well. A save from before Dec 17 2026 holding robots of the removed type
+  `rocket` loads without them, their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing
+  refunded (`dropOldGuns`).
 
 ### Testing
 
@@ -8730,18 +8839,29 @@ node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
+node tools/commander-front-test.js [1,2,...]   # lines that read the ground, Defend a front
+node tools/commander-adv-test.js [1,2,...]     # Push to a line
+node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, a special unit in an army, robots riding
 node tools/commander-e2e.js [OUTDIR]
+node tools/commander-posts-e2e.js [OUTDIR]
+node tools/army-cards-e2e.js [OUTDIR]
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
+node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]
+node tools/commander-adv-bench.js [seeds=6] [only=open,lakes,cliffs] [arms=adv,line,attack] [at=0.7,1,1.4]
 node tools/harass-bench.js [seeds=6] [only=open,some,react,strong] [arms=raid,cmd,area] [style=1] [verbose]
 node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own,ask,quiet] [min=30] [diff=normal] [verbose]
 ```
 
 Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
 target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
-every phase and broken ones, requests and raids, and the hash twice over, in a replay and in the lockstep. The e2e clicks through assigning
-one in the browser. The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
-from an undefended Outpost to a base with seven guns, and Hold against Defend area and Hold; the games run whole matches
+every phase and broken ones, requests and raids, a path drawn for a push (followed, used again, a spot on it closed, saves), and the hash twice over, in a replay and in the lockstep. commander-front-test (three
+minutes) and commander-adv-test (ten) do the same for lines: how they lie on painted ground and real maps, where robots stand, how attacks
+are met, several armies on one line, saves, and that a game without them plays as before there were any. The e2e clicks through assigning
+one in the browser, commander-posts-e2e taking robots out of buildings, and army-cards-e2e the armies' column (cards, Add, New
+army, a commander in three clicks, a push's way drawn with the mouse, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
+from an undefended Outpost to a base with seven guns, and Defend a front against Defend area and Hold. The two line benches hold the same line as drawn and as fitted to the ground against four waves,
+and take a line beyond a front the enemy holds by a push, by a line held there and by a plain Attack. The games run whole matches
 with a colony's army under two commanders (or two plain groups, or the computer's own generals); `ask` and `quiet` keep
 back what the commanders aren't given in the Reserve, and answer every request with Send, or with Ignore. The harass bench
 plays a computer game for 12 minutes to have a colony to raid, then gives the same army a Harass commander or a Raid order
@@ -8754,7 +8874,7 @@ node tools/lost-clicks-e2e.js [index.html]
 Clicks on what redraws itself (about a minute, a browser): a button replaced between the press and the release gets no
 click, so whatever a timer or the quarter-second HUD redraw makes again waits while it is pressed (`pressIn`, `liveHtml`
 and `afterPress` in `js/ui.js`; use them for anything new that rebuilds its HTML while the game runs). With a real mouse,
-through redraws with new numbers: a front's card, an Army Group's card and that card dragged onto the map, a commander's
+through redraws with new numbers: an army's card and that card dragged onto the map, the line of robots in no army, a commander's
 Send and Ignore, the goal card, the count of Workers, a message's Go and a Lab's Research button all count; the cards go
 on changing after, and when a release never comes; a card or a request gone by the release does nothing. Give it the
 `index.html` of an older copy to see it fail there.
