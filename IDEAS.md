@@ -976,6 +976,30 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   first score by itself. **And the new one against itself scores the same 17** (16W 6L 2D): against another Warlord nothing shows
   yet that it wins more. Its 46 v 40 is against the turtler.
 
+## Tougher turtlers, and where the Warlord still loses, Dec 24 2026
+
+With the new economy the Warlord won 46 of 48 against the bench's turtler, so four harder ones were tried (the live version, 83d2a77a):
+
+| opponent | games | score |
+|---|---|---|
+| the turtler with the new economy too | 8 | 8 |
+| a sealed line of guns (`BENCH_OPP=sealed`) | 8 | 8 |
+| a fortress (`BENCH_OPP=fortress`) | 8 | 7 |
+| the turtler's economy 1.3 times as fast (`BENCH_TURTLER_X=1.3`) | 24 | 19.5 |
+| 1.5 times | 48 | 38 |
+
+- A faster economy is not what makes a turtler hard: 1.5 is no harder than 1.3. It leaves ten points of room, though, so
+  `BENCH_TURTLER_X=1.5` on the 48 maps is the set to use now. (Eight games at 1.3 had read 4.5; 24 read 19.5. Eight say nothing.)
+- **It leads at minute 10 in the games it loses too.** Won games: 27.6 warbots to 15.3 at minute 10, 27.2 to 19.6 at 15, 30.4 to 21.9 at 20.
+  The 16 not won: 24.4 to 16.6, then 29.0 to 26.5, then 24.1 to 25.1. So the lead goes between minutes 10 and 20, and mostly because the
+  turtler's army grows, not in one lost battle: only 3 of 9 lost games have the army falling by 10 within 5 minutes while well ahead.
+- 349 attacks of 48 games: about two robots killed for each one lost within three minutes of it (close attacks may count some twice).
+- **Between two Warlords, Chips decide**: the side with more Chip Fabs won 18 games and lost 3; the winner had 4.4 Chips in hand at minute
+  10, the loser 1.3. *A second Chip Fab ordered as soon as Chips run under 2, its site first*: +2.9 +/- 1.7 robots of lead at minute 15 between
+  Warlords (22 maps), +1.6 +/- 2.5 against the turtler (16), and no more Chips made by minute 10. Not played in full.
+- *Robots on an errand (a crate, repairs, a garrison) turning away from a bigger band*: +0.8 +/- 1.2 on 6 saves, -0.3 +/- 0.2 on 7 more. Nothing.
+- *The band that answers a raid counting everyone near, walking together and coming home when outnumbered*: it hardly ever comes up.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed

@@ -9050,7 +9050,9 @@ Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers,
 lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
 such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
-into the game and changes nothing else: the noise check. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
+into the game and changes nothing else: the noise check. `BENCH_TURTLER_X=1.5`
+(Dec 24 2026) runs the turtler's economy that many times as fast as its level's: the tougher test, since the rival wins
+nearly all of the plain set. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
 against Warlord) swaps the turtler's play for the owner's: no bench guns at home and no Warden walls, Outposts out to a
 line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a Repair Station, then a Keep, more Mortar
 Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),
