@@ -34023,7 +34023,7 @@ function mdConveyor(b, dt) {
     if (cd.store || cd.barrier) continue;
     if (!c.built ? !storeFunded(c) : cd.inp || cd.ammo || cd.repair || cd.bots || cd.fuelCap) {
       for (const [g, n] of needsOf(c)) {
-        if (n < 1 || (isLiquid(g) && !(g === 'fuel' && cd.burner)) || supplyOf(b, g) < 1) continue;
+        if (n < 1 || g === 'mparts' || (isLiquid(g) && !(g === 'fuel' && cd.burner)) || supplyOf(b, g) < 1) continue; // (Machine Parts come by Hauler only)
         bump(b.stock, g, -1); bump(c.stock, g, 1);
         if (c.built) c.fedT = S.time;
         break;
