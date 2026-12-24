@@ -348,7 +348,7 @@ export default async function (L) {
       g4.setAttribute('color', new THREE.BufferAttribute(cl, 3)); surfaces.push(mesh(g4, metM, 0, 0, 0, { dirt: 0 }));
     };
     const dark = '#' + col('#33343a').lerp(col(bio.ore), 0.5).getHexString();
-    const PALE_GROUND = { polar: ['#c3d0e6', 0.08], tropical: ['#d3deee', 0.12], lunar: ['#ffffff', 0.05] }, [shade, topK] = PALE_GROUND[B] || ['#ffffff', 0.35]; // [the slabs' shade, how much of the biome lies on the rock: on ice it is blown clear]
+    const PALE_GROUND = { polar: ['#c3d0e6', 0.08], tropical: ['#d3deee', 0.12], springs: ['#d9e2ef', 0.14], volcanic: ['#ffffff', 0.1], lunar: ['#ffffff', 0.05] }, [shade, topK] = PALE_GROUND[B] || ['#ffffff', 0.35]; // [the slabs' shade, how much of the biome lies on the rock: on ice it is blown clear, and little ash, or the rock is as grey as the ground]
     L.seed(7611);
     // the rock: broken dark blocks, two of them ledges the slabs come out between
     const pan = (cx, cz, rx, rz, h, n) => { const P4 = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(-0.2, 0.2), r = R(0.88, 1.1); P4.push([cx + Math.cos(a) * rx * r, -0.2, cz + Math.sin(a) * rz * r], [cx + Math.cos(a) * rx * 0.84 * r, h * R(0.75, 1.1), cz + Math.sin(a) * rz * 0.8 * r]); } solid(P4, { topK }); };
@@ -376,7 +376,7 @@ export default async function (L) {
       L.seed(7640);
       for (const [x, z, a, len, r] of [[-1.5, 0.75, 1.35, 2.1, 0.075], [-1.32, 1.35, 2.3, 0.95, 0.045], [-1.22, 1.75, 0.55, 0.7, 0.04], [-2.35, 0.8, 1.95, 1.5, 0.06], [-2.5, 1.35, 1.0, 0.8, 0.038], [-0.45, 1.0, 1.2, 1.2, 0.05], [0.4, 1.9, 1.7, 1.1, 0.055], [1.55, 1.05, 1.15, 1.7, 0.07], [1.85, 1.65, 0.3, 1.0, 0.045], [2.35, 0.8, 0.8, 1.2, 0.05], [1.7, 1.4, 2.4, 0.7, 0.036]]) onSurface(jag(x, z, a, len, 7, 0.75), r, vein, { taper: true, list: rocks, minNy: -1, lift: 0.008 });
     }
-    foots = [[0, 0.7, 3.2]];
+    foots = [B === 'swamp' ? [0, 0.3, 2.8] : [0, 0.7, 3.2]]; // (the swamp's mud: under the rock, not a pool in front of it)
   } else {
     // as today: a fan of tall hexagonal violet crystals jutting from a low dark base; leaning back from the camera so
     // they read tall from above. The crystals are the same in every biome; the biome is in the base and round it.

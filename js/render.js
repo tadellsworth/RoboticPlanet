@@ -186,6 +186,7 @@ const MM_DESERT = {};
 function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[biome] || BIOME_LOOK.desert;
   ensureBiomeArt(biome);
+  if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
@@ -311,7 +312,7 @@ function bakedArtPending() { return artBakedLeft; }
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|uranium-\d)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -322,6 +323,7 @@ function bakedArt(key) {
  */
 const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow'];
 function lazyBiomeOf(key) {
+  if (TI_ART.test(key)) return 'titanium'; // (with no biome's set: ensureTiArt)
   for (const b of LAZY_BIOMES) if (key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) return b;
   return null;
 }
@@ -342,6 +344,27 @@ function ensureBiomeArt(b) {
     return;
   }
   for (const k of keys) loadArtKey(k, entryOf(k));
+}
+
+/*
+ * The Titanium deposit's pictures (titanium-<4..1>, their light at night, each biome's own) load only in a game with Titanium
+ * on, from biomeRegion: the Desert's, which every biome draws until its own are in, and biome b's. In a single-file copy
+ * they're a bundle beside the page (biome-titanium.js).
+ */
+const TI_ART = /^titanium-\d/;
+const _tiArt = {};
+function ensureTiArt(b) {
+  if (_tiArt[b] || typeof ART_MANIFEST !== 'object') return;
+  const keys = Object.keys(ART_MANIFEST).filter((k) => TI_ART.test(k) && !_tiArt[k] && (k.endsWith('-' + b) || !LAZY_BIOMES.some((o) => k.endsWith('-' + o))));
+  _tiArt[b] = 1;
+  const go = (D) => { for (const k of keys) { const src = D ? D[k] : ART_MANIFEST[k]; if (src && !_tiArt[k]) { _tiArt[k] = 1; loadArtKey(k, { src }); } } };
+  if (typeof window === 'undefined' || !window.BIOME_BUNDLE) { go(); return; }
+  const have = () => window.BIOME_DATA && window.BIOME_DATA.titanium;
+  if (have()) { go(have()); return; }
+  const s = document.createElement('script');
+  s.src = 'biome-titanium.js';
+  s.onload = () => go(have() || {}); // (no bundle: drawn in code)
+  document.head.appendChild(s);
 }
 
 /*
@@ -1138,7 +1161,7 @@ function glowOcc(G, i0, j0, i1, j1) {
 }
 
 /**
- * A resource's light at night, from its art's glow image where it has one: ore veins, crystals, uranium, the Alien and
+ * A resource's light at night, from its art's glow image where it has one: ore veins, crystals, uranium, titanium, the Alien and
  * Hollow Boulders' caps, an energy crop's pods, the Hollow's Bloom veins. Null where it has none. (A Stalk's rings are
  * drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
  */
@@ -4674,29 +4697,30 @@ function drawBurnt(ctx, i, j, x, y) {
 /** Working loops played slower than 8 frames a second: the Tree Nursery's pivot boom sweeps round in 4 s. */
 const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in turn, a little slower)
 
-/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards instead, resArt). */
+/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards and Titanium slabs instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
-  if (type === R_URANIUM) return 1;
+  if (type === R_URANIUM || type === R_TITANIUM) return 1;
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
   return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
 }
 
 /**
- * A Boulder's, Ore vein's, Crystal cluster's or Uranium deposit's art (or, with glow, its light at night) for the biome at tile i, j (each
+ * A Boulder's, Ore vein's, Crystal cluster's, Uranium or Titanium deposit's art (or, with glow, its light at night) for the biome at tile i, j (each
  * region its own on a two-biome map; without a tile, the map's): the biome's own (ART_GUIDE Batch 64, loaded with the
  * biome), else the Desert's, which is also every biome's while its own is on its way. A glow goes with the sprite drawn.
  * Argos (the lunar biome, and so every space map) draws the Desert's: its own grey-dusted set was lost on the grey
  * regolith (the owner, Dec 21 2026: "make the resources be normal colored"), so it isn't loaded (art-manifest.js).
  * Uranium's has a picture for each amount left (`amt`, 4 or more is the whole; without it, the whole), and one light for
- * every biome but the two whose caps glow (ART_GUIDE Batch 70).
+ * every biome but the two whose caps glow (ART_GUIDE Batch 70). Titanium's (Batch 71) has one for each quarter left, dressed
+ * for every biome, Argos too (the space maps' silver-veined chunk).
  */
 function resArt(type, i, j, glow, amt) {
-  const u = type === R_URANIUM, k = u ? 'uranium-' + clamp(amt == null ? 4 : Math.ceil(amt), 1, 4) : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   const own = ART[`${k}-${b}`];
   return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
 }
 /** Is this a resource whose art is dressed for each biome (resArt)? */
-function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type === R_CRYSTAL || type === R_URANIUM; }
+function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type === R_CRYSTAL || type === R_URANIUM || type === R_TITANIUM; }
 
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
@@ -4817,17 +4841,15 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
     ctx.fillStyle = 'rgba(240,255,200,0.8)';
     ctx.beginPath(); ctx.arc(cx - 1 * u, cy - 4 * u, 1.2 * u, 0, Math.PI * 2); ctx.fill();
   } else if (type === R_TITANIUM) {
-    // (A stand-in until its art is picked: a pale outcrop with bright silver breaks, blue and gold in them.)
-    const f = 0.7 + 0.3 * Math.min(1, amt / RES[R_TITANIUM].amount);
-    ctx.fillStyle = 'rgba(20,16,12,0.3)';
-    ctx.beginPath(); ctx.ellipse(cx + 1.5 * u, cy + 5 * u, 13 * f * u, 6.5 * f * u, 0, 0, Math.PI * 2); ctx.fill();
-    for (const [x, y, w, hh, a, b] of [[-6, 4, 7, 12, '#aebccb', '#dfe6f2'], [5, 5, 7, 10, '#93a3b5', '#c9d5e4'], [0, 5, 8, 17, '#bccad9', '#f6faff']]) {
-      const x0 = cx + x * f * u, y0 = cy + y * f * u, ww = w * f * u, h0 = hh * f * u;
-      ctx.fillStyle = a; ctx.beginPath(); ctx.moveTo(x0 - ww, y0); ctx.lineTo(x0 - ww * 0.35, y0 - h0); ctx.lineTo(x0 + ww * 0.45, y0 - h0 * 0.82); ctx.lineTo(x0 + ww, y0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(x0 - ww * 0.35, y0 - h0); ctx.lineTo(x0 + ww * 0.45, y0 - h0 * 0.82); ctx.lineTo(x0 + ww * 0.1, y0 - h0 * 0.1); ctx.closePath(); ctx.fill();
+    // Silver slabs standing out of a low dark rock, fewer as it is dug: the look its art keeps (ART_GUIDE Batch 71), drawn until that loads.
+    const n = clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4);
+    ctx.fillStyle = 'rgba(20,16,12,0.3)'; ctx.beginPath(); ctx.ellipse(cx + 1.5 * u, cy + 6 * u, 13 * u, 6 * u, 0, 0, Math.PI * 2); ctx.fill();
+    for (const [x, y, w, h0, at] of [[6, 1, 5, 9, 4], [1, 0, 6, 13, 3], [-4, 1, 6, 11, 2], [-8, 4, 5, 8, 1], [2, 6, 5, 6, 2]]) {
+      const x0 = cx + x * u, y0 = cy + y * u, hh = (n >= at ? h0 : 3) * u, w0 = w * u;
+      ctx.beginPath(); ctx.moveTo(x0 - w0, y0); ctx.lineTo(x0 - w0 * 0.1, y0 - hh); ctx.lineTo(x0 + w0 * 0.8, y0 - hh * 0.55); ctx.lineTo(x0 + w0 * 0.3, y0 + 2 * u); ctx.closePath();
+      ctx.fillStyle = '#dfe7f2'; ctx.fill(); ctx.strokeStyle = '#6d82a6'; ctx.lineWidth = u; ctx.stroke();
     }
-    ctx.fillStyle = '#7fb4ff'; ctx.fillRect(cx - 3 * f * u, cy - 4 * f * u, 1.8 * u, 1.8 * u);
-    ctx.fillStyle = '#ffd98a'; ctx.fillRect(cx + 3 * f * u, cy - 1 * f * u, 1.8 * u, 1.8 * u);
+    ctx.fillStyle = '#2e2b2c'; ctx.beginPath(); ctx.moveTo(cx - 11 * u, cy + 3 * u); ctx.lineTo(cx - 3 * u, cy + 2 * u); ctx.lineTo(cx + 2 * u, cy + 5 * u); ctx.lineTo(cx + 9 * u, cy + 3 * u); ctx.lineTo(cx + 11 * u, cy + 7 * u); ctx.lineTo(cx + 2 * u, cy + 10 * u); ctx.lineTo(cx - 9 * u, cy + 8 * u); ctx.closePath(); ctx.fill();
   } else if (type === R_OIL) {
     // A dark glossy pool with an oily rainbow sheen; it shrinks as it is pumped dry.
     const f = 0.55 + 0.45 * Math.min(1, amt / RES[R_OIL].amount);
@@ -14369,7 +14391,7 @@ const MM_VOID = [7, 10, 20]; // (space, on The Ring)
 const MM_COLORS = {
   ground: [169, 113, 74], water: [28, 75, 93], rock: [74, 51, 41], ramp: [235, 205, 150], chasm: [18, 12, 10],
   [R_STALK]: [47, 174, 134], [R_BOULDER]: [160, 154, 145], [R_ORE]: [235, 120, 50], [R_CRYSTAL]: [150, 105, 245],
-  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], [R_TITANIUM]: [240, 246, 255], fertile: [92, 98, 40], burnt: [38, 32, 29],
+  [R_CROP]: [255, 92, 138], [R_OIL]: [22, 18, 15], [R_URANIUM]: [157, 255, 58], [R_VEIN]: [176, 96, 236], [R_TITANIUM]: [205, 222, 246], fertile: [92, 98, 40], burnt: [38, 32, 29],
 };
 
 function initMinimap(canvas) {
@@ -14502,8 +14524,8 @@ function minimapDetail(team) {
   for (let t = 0; t < W * H; t++) {
     const r = S.res[t];
     if (!r || r === R_OIL || !MM_COLORS[r]) continue;
-    const c = MM_COLORS[r], i = t % W, j = (t / W) | 0, rad = r === R_TITANIUM ? Math.max(1.6, K * 0.5) : Math.max(0.8, K * 0.32); // (Titanium: one tile, so a larger dot)
-    g.fillStyle = 'rgba(10,10,12,0.55)'; g.beginPath(); g.arc((i + 0.5) * K + 0.3, (j + 0.5) * K + 0.4, rad + 0.5, 0, Math.PI * 2); g.fill();
+    const c = MM_COLORS[r], i = t % W, j = (t / W) | 0, ti = r === R_TITANIUM, rad = ti ? Math.max(1.6, K * 0.5) : Math.max(0.8, K * 0.32); // (Titanium: one tile, so a larger dot, silver in a ring of its dark rock)
+    g.fillStyle = ti ? '#12141a' : 'rgba(10,10,12,0.55)'; g.beginPath(); g.arc((i + 0.5) * K + (ti ? 0 : 0.3), (j + 0.5) * K + (ti ? 0 : 0.4), rad + (ti ? Math.max(1.1, K * 0.3) : 0.5), 0, Math.PI * 2); g.fill();
     g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.beginPath(); g.arc((i + 0.5) * K, (j + 0.5) * K, rad, 0, Math.PI * 2); g.fill();
   }
 }

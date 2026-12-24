@@ -18,7 +18,7 @@ const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 // The newer biomes' art goes in a bundle of its own beside the page (dist/biome-<b>.js, loaded when that
 // biome is wanted: see ensureBiomeArt), so the page stays small; its manifest entries stay, without the data.
 const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow']; // (as js/render.js: every biome but the Desert)
-const lazyBiomeOf = (key) => LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
+const lazyBiomeOf = (key) => (/^titanium-\d/.test(key) ? 'titanium' : null) || LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
 // The Murmur's art goes in a bundle of its own too (dist/murmur.js: the day art and each time of day's re-lit set,
 // loaded in a game with the Murmur: see ensureMurmurArt), its manifest entries likewise left without the data.
 const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/.test(key); // (as js/render.js: MURMUR_ART)
@@ -53,7 +53,7 @@ for (const g of ART_GROUPS) {
   fs.writeFileSync(path.join(root, 'dist', `art-${g}.js`), js);
   artBytes += js.length;
 }
-for (const b of LAZY_BIOMES) {
+for (const b of [...LAZY_BIOMES, 'titanium']) { // (titanium: the deposit's pictures on every biome, loaded only in a game with Titanium on: ensureTiArt)
   const js = `window.BIOME_DATA = window.BIOME_DATA || {};\nwindow.BIOME_DATA[${JSON.stringify(b)}] = ${JSON.stringify(biomeData[b] || {})};\n`;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(root, 'dist', `biome-${b}.js`), js);
