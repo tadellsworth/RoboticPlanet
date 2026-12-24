@@ -3009,7 +3009,7 @@ function musicMood() {
   let threat = 0, robots = 0, wild = 0, mine = null;
   for (const b of S.buildings) if (!b.dead && b.owner === ME && S.time - (b.lastHit ?? -99) < 8) threat += 2;
   for (const u of S.bots) {
-    if (u.dead || u.inside) continue;
+    if (u.dead || u.inside || (S.ocean && seaHid(u))) continue;
     if (BOTS[u.type] && BOTS[u.type].wild) {
       if (BOTS[u.type].behemoth && u.task && u.task.p === ME) { wild += MUSIC_MURMUR; continue; } // (a Harrow coming for you: Night Murmurs)
       if (S.owner[Math.floor(u.y) * S.W + Math.floor(u.x)] === ME) { wild++; continue; }

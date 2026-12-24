@@ -23,7 +23,7 @@ function simStep(dt) {
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
-  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
@@ -1667,7 +1667,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
     if (ux * ux + uy * uy > far2) continue;
     if (u.dead || !foes(u.owner, owner) || u.inside || u.dropping || u.under || BOTS[u.type].air || (BOTS[u.type].craft && (u.alt || 0) > 0.3)) continue; // nothing shoots aircraft yet (nor a Sapper underground; spacecraft in flight: Point-Defence and Gunships, craftNear)
     if (land && BOTS[u.type].sea) continue; // warbots can't go after ships (guns on the shore can)
-    if (S.ocean && seaMiss(u)) continue; // (The Grey Sound: safe under glass)
+    if (S.ocean && seaMiss(u)) continue; // (The Grey Sound: safe under glass, or hidden in the kelp)
     if (ownLand && !isArmy(u) && foes(S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], owner)) continue;
     const br = BOTS[u.type].behemoth ? HARROW.r : 0, d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
     if (d > bd && !(preferWar && d <= bwd)) continue;
@@ -9864,7 +9864,7 @@ function focusWhy(b, t) {
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
     if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles: ships it reaches further.`;
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
-    if (S.ocean && seaMiss(t)) return 'It\'s safe under whole glass: break the dome first.';
+    if (S.ocean && seaMiss(t)) return seaMissWhy(t);
   }
   const R = focusReach(b), d = focusDist(b, t);
   if (d > R.max) return `Out of range: the ${nm} reaches ${Math.round(R.max * 10) / 10} tiles.`;
@@ -11248,7 +11248,7 @@ function unclaimCrate(l, g, n) {
 
 /** Is anything hostile to player p about: an enemy robot within r tiles of (x, y), or an enemy gun in range of it? */
 function foesNear(p, x, y, r) {
-  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r) return true;
+  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r && !(S.ocean && seaHid(u))) return true; // (The Grey Sound: no one knows of a robot hidden in the kelp)
   for (const b of S.buildings) {
     if (b.dead || !b.built || !foes(b.owner, p) || !BDEFS[b.type].range) continue;
     const rr = BDEFS[b.type].range + 1;
@@ -11547,7 +11547,7 @@ function dangerAt(p, i, j) {
 function foeReach(v) {
   if (v.dead || v.dropping || v.owner < 0) return 0;
   if (v.armored) return TRAIN_ARMOR.pulse.range + 1; // an armored train's pulse cannon (it fires from a station too)
-  if (v.inside || v.under) return 0;
+  if (v.inside || v.under || (S.ocean && seaHid(v))) return 0; // (hidden in the kelp: no one keeps clear of it)
   if (BOTS[v.type].wild) return v.task && v.task.type === 'guard' ? (S.mode === 'colony' ? FOE_SHY : GUARD_VERSUS) : FOE_SHY_WILD; // (a nest's guards only go for what comes near it)
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
@@ -12749,7 +12749,7 @@ function warbotAct(u, dt) {
   const rally = t && t.type === 'hold' ? rallyById(t.rally) : null;
   // (On an Army Group's flag: the group's behaviours, see agBeh. Retreat when weak, Stance, Hold fire.)
   const ag = rally && rally.grp && u.grp === rally.grp ? agById(rally.grp) : null, agB = ag ? agBeh(ag) : null;
-  const holdFire = !!ag && agHoldFire(ag, u), agg = !!agB && agB.st === 'agg';
+  const holdFire = (!!ag && agHoldFire(ag, u)) || (S.ocean && seaLurk(u, rally)), agg = !!agB && agB.st === 'agg';
   // Ordered somewhere (move, station, call back): it marches there without stopping to fight, until it
   // arrives (or MARCH_MAX runs out).
   if (u.march && (!t || S.time > u.march || (rally && dist2(u.x, u.y, rally.x, rally.y) <= 6.25 && !(ag && ag.ord.goal === 'harass')) || t.type === 'attack')) u.march = 0; // (raiders' flag goes with them: cmdPack says when)
@@ -13530,7 +13530,7 @@ function holdRally(u, t, r, dt, power) {
   // (A rival's march, r.sweep: it breaks each gun it comes to on the way in, sweepGun.)
   if (r.sweep && botArmed(u)) { const g = sweepGun(u, t); if (g && strikeBuilding(u, g, dt, power) !== null) return; }
   let tgt = t.target ? getE(t.target) : null;
-  const hold = !!ag && agHoldFire(ag, u), reach2 = ag && agBeh(ag).st === 'agg' ? sq(Math.sqrt(RALLY_REACH2) + 3) : RALLY_REACH2; // (Aggressive: buildings further off too)
+  const hold = (!!ag && agHoldFire(ag, u)) || (S.ocean && seaLurk(u, r)), reach2 = ag && agBeh(ag).st === 'agg' ? sq(Math.sqrt(RALLY_REACH2) + 3) : RALLY_REACH2; // (Aggressive: buildings further off too)
   if (!botArmed(u) || hold || (r.raid && raidRoadsLeft(r, u.owner))) tgt = null; // raiders cut the road first
   else if (!tgt || !foes(tgt.owner, u.owner) || (dist2(tgt.x + 0.5, tgt.y + 0.5, r.x, r.y) > reach2 && tgt.id !== r.first && tgt.id !== r.target)) {
     tgt = null;
@@ -13979,7 +13979,7 @@ function followRallies() {
       if (n) postMsg(r.owner, `Target destroyed: ${n} warbot${n > 1 ? 's are' : ' is'} coming back.`, Math.floor(r.x), Math.floor(r.y), 'good');
       continue;
     }
-    if (e.inside) continue; // gone into a building: the flag waits where it was
+    if (e.inside || (S.ocean && seaHid(e))) continue; // gone into a building, or out of sight in the kelp: the flag waits where it was
     const i = Math.floor(e.x), j = Math.floor(e.y);
     if (dist2(r.x, r.y, e.x, e.y) > 2.25 && inMap(i, j) && walkable(tIdx(i, j))) { r.x = i + 0.5; r.y = j + 0.5; }
   }
@@ -14130,7 +14130,7 @@ function orderStand(owner, us) {
 }
 /** A held robot's turn with no enemy robot to shoot (warbotAct): an enemy building it can reach from its tile, or back onto its tile. */
 function standGround(u, t, dt, power) {
-  if (botArmed(u)) {
+  if (botArmed(u) && !(S.ocean && seaLurk(u, null))) {
     const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u)) && !(S.ocean && seaPent(u, e.x, e.y)); // (The Grey Sound: no shot leaves whole glass)
     let b = t.target ? getE(t.target) : null;
     if (!inReach(b)) {

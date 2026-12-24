@@ -3997,7 +3997,7 @@ function updateMapTip() {
   if (!b0) {
     let bd = 0.3;
     for (const u of S.bots) {
-      if (u.dead || u.inside || (u.under && !murmurInSight(u))) continue; // (nor a Sapper underground out of the colony's sight)
+      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
       const d = dist2(u.x, u.y, w.x, w.y);
       if (d < bd) { bd = d; bot = u; }
     }
@@ -4013,6 +4013,9 @@ function updateMapTip() {
     key = 'u' + bot.id;
     html = `<b>${bot.owner === ME ? '' : playerName(bot.owner) + ' '}${bot.vet ? VET.names[bot.vet] + ' ' : ''}${BOTS[bot.type].name}</b>` + (bot.owner === ME ? `<em>${botActivity(bot)}</em>` : '') +
       `<em>Health ${Math.ceil(bot.hp)}/${bot.maxHp}${bot.owner === ME ? ` · battery ${Math.round(bot.bat ?? 100)}%` : ''}</em>`;
+  } else if (S.ocean && inMap(i, j) && seaAt(tIdx(i, j)) === SEA_HIDE) {
+    key = 'hide';
+    html = '<b>Hiding kelp</b><em>A robot standing still in it is out of sight</em>';
   } else if (inMap(i, j) && S.res[tIdx(i, j)]) {
     const t = tIdx(i, j);
     key = 'r' + t;
@@ -6703,7 +6706,7 @@ function focusFoeAt(b, i, j, wx, wy) {
   const air = !!BDEFS[b.type].flak, x = wx ?? i + 0.5, y = wy ?? j + 0.5;
   let best = null, bd = 1.3 * 1.3, any = null, ad = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under) continue;
+    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (S.ocean && seaUnseen(u))) continue;
     const d = dist2(u.x, u.y, x, y), flying = !!(BOTS[u.type].air && u.flight);
     if (flying === air && d < bd) { bd = d; best = u; }
     if (d < ad) { ad = d; any = u; }
@@ -7851,7 +7854,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
+    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
     // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
     const at = !u.inside ? (BOTS[u.type].wild && typeof murmurDrawnAt === 'function' && murmurDrawnAt(u)) || u : parkedPick(u) ? u : parkedSpot(u); // (a Murmur creature: where its body is drawn, murmurGait)
@@ -11233,6 +11236,7 @@ function botActivity(u) {
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
+  if (S.ocean && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Grey Sound's hiding kelp: js/ocean-hide-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].destroyer) return navalStatus(u); // (a warship: sim.js "Warships")
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
@@ -12203,7 +12207,7 @@ function showArmyCmdBanner(note) {
 function enemyBotAtTap(i, j) {
   let best = null, bd = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under) continue; // (a Sapper underground: nothing reaches it)
+    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (S.ocean && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
     const d = dist2(u.x, u.y, i + 0.5, j + 0.5);
     if (d < bd) { bd = d; best = u; }
   }

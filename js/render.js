@@ -10529,7 +10529,7 @@ function render(dtReal) {
   if (S.caves) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
-  if (S.ocean && typeof drawSeaCurrents === 'function') drawSeaCurrents(ctx, ox, oy, z, v0, v1); // (The Grey Sound's currents: js/ocean-squid-ui.js)
+  if (S.ocean && typeof drawSeaCurrents === 'function') { drawSeaCurrents(ctx, ox, oy, z, v0, v1); drawHideKelp(ctx, ox, oy, z, v0, v1, false); } // (The Grey Sound's currents, js/ocean-squid-ui.js; its hiding kelp, js/ocean-hide-ui.js)
   if (S.ocean && typeof drawSeaFloor === 'function') drawSeaFloor(ctx, ox, oy, z, inView); // (The Grey Sound's domes: their lit floors and rings: js/ocean-ui.js)
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
   if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3, SKY.mixed ? skyBox(v0, v1, 3, (t) => S.rail[t]) : undefined); // (the track's power: its live rail, current, halo at night, trains' sparks)
@@ -10712,7 +10712,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1) && !(S.ocean && seaUnseen(u))) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   if (ug) linkTrains(items, z, v0, v1); // (trains in a tunnel, on the caves' level: js/hubs-ui.js)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
@@ -10931,6 +10931,7 @@ function render(dtReal) {
       // Being taken apart at a Bot Foundry: it fades as the parts come off.
       const ga = ctx.globalAlpha, apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
       if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
+      if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
       drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
       if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
       if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
@@ -10948,6 +10949,7 @@ function render(dtReal) {
   skyEach(ctx, ox, oy, z, v0, v1, () => drawMaglevs(ctx, ox, oy, z, inView), 4, SKY.mixed ? maglevBox() : undefined); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
+  if (S.ocean && typeof drawHideKelp === 'function') drawHideKelp(ctx, ox, oy, z, v0, v1, true); // (The Grey Sound: the kelp in front of the robots in it)
   drawFeeds(ctx, ox, oy, z, inView);
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
@@ -14638,7 +14640,7 @@ function minimapOverlay(ctx, k) {
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   for (const u of S.bots) {
-    if (u.dead || u.inside || !isArmy(u)) continue;
+    if (u.dead || u.inside || !isArmy(u) || (S.ocean && seaUnseen(u))) continue;
     ctx.fillStyle = MM_WARBOT[u.owner] || MM_WARBOT[1];
     ctx.fillRect(u.x * sx - 1, u.y * sy - 1, 2, 2);
   }
@@ -15817,7 +15819,7 @@ function drawFocusAim(ctx, ox, oy, z, inView) {
     for (const r of R2.min ? [R2.min, R2.max] : [R2.max]) { ctx.beginPath(); ctx.arc(cx, cy, r * z, 0, Math.PI * 2); ctx.stroke(); }
     ctx.setLineDash([]);
     const h = R.aimHover, pick = h ? focusFoeAt(sel, h.i, h.j) : null;
-    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME));
+    const cand = S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME) && !(S.ocean && seaUnseen(u)));
     if (BDEFS[sel.type].mortar) cand.push(...S.buildings.filter((e) => !e.dead && e.owner >= 0 && foes(e.owner, ME)));
     for (const t of cand) {
       const p = at(t);
@@ -18466,7 +18468,7 @@ function drawSunderAir(ctx, ox, oy, z) {
       void x0; void y0; void sz;
     }
     for (const u of S.bots) {
-      if (u.dead || u.inside || !(u.stunT > S.time)) continue;
+      if (u.dead || u.inside || !(u.stunT > S.time) || (S.ocean && seaUnseen(u))) continue;
       const x = ox + u.x * z, y = oy + u.y * z - z * 0.55;
       for (let k = 0; k < 3; k++) { const a = R.time * 5 + k * 2.09; ctx.fillStyle = 'rgba(255,230,140,0.9)'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * z * 0.22, y + Math.sin(a) * z * 0.08, Math.max(1.2, z * 0.05), 0, Math.PI * 2); ctx.fill(); }
     }

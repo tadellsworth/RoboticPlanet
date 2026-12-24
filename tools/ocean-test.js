@@ -4,9 +4,10 @@
 //   domes  what breaks the glass and what it stops, the flood, raising and mending, where things go, taking one down, saves
 //   subs   what Pikes and Torpedo Turrets do, the pen, orders, engines off, squads, Drop Outposts and supplies, saves (js/ocean-subs.js)
 //   squid  the currents and the giant squid: how often, the warning, what it does and what drives it off, saves (js/ocean-squid.js)
+//   hide   the hiding kelp: nothing picks a hidden robot, when it shows, when it fires, saves (js/ocean-hide.js)
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 const HELP = `
 const OCEAN_SHAPE = SHAPE_PRESETS.findIndex((p) => p.ocean), start = (more) => newGame({ shape: OCEAN_SHAPE, seed: 11, size: 1, rich: 2, mode: 'versus', players: 2, victory: 'capture', difficulty: 'normal', upgrades: 'full', humans: [0, 1], ...more });
@@ -277,6 +278,55 @@ part('squid', () => {
   // Saves in the middle of it, and damaged ones.
   is(`for (const wait of [1, 4, 8, 20]) { begin({ humans: [], autoplay: true }); sure(() => { const [x, a, z] = mid(); sub(0, 'pike', x, z + 5, x, a - 6); sub(0, 'pike', x + 4, z + 8, x, z); sub(1, 'troopsub', x - 6, 4, x - 6, S.H / 2); const q = sub(1, 'pike', S.W - 1.5, 9, S.W - 1.5, 9); q.quiet = S.time - 9; secs(wait); const js = serializeGame(), h = hashState() >>> 0; secs(10); const b = hashState() >>> 0; deserializeGame(js); say(hashState() >>> 0 === h, 'another hash at ' + wait); secs(10); say(hashState() >>> 0 === b, 'another game after ' + wait); }); }`, 'a save plays on the same');
   is(`begin(); squids(); const js = serializeGame(); const broken = (f, what) => { const o = JSON.parse(js); f(o); try { deserializeGame(JSON.stringify(o)); say(false, what); } catch (e) { say(e.message === 'Unsupported save', what + ': ' + e.message); } }; broken((o) => { o.sea.sq = [1]; }, 'one squid'); broken((o) => { o.sea.sq[0].ph = 'x'; }, 'doing what'); broken((o) => { o.sea.sq[1].t = null; }, 'since when'); broken((o) => { o.sea.sq[0].x = 'x'; }, 'where'); const o = JSON.parse(js); delete o.sea.sq; deserializeGame(JSON.stringify(o)); secs(1); say(S.sea.sq.length === 2, 'a save from before it');`, 'a damaged save is refused, one from before it opens');
+});
+
+part('hide', () => {
+  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${KELP} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const KELP = `
+    const begin = (o) => { start(o); noArmy(0); noArmy(1); S.owner.fill(-1); S.time = 900; };
+    /** n robots of player p's standing on tile t (Hold: they stay there and fire at what they reach). */
+    const park = (p, kind, n, t) => { const us = troop(p, kind, n, t), [i, j] = xyOf(t); for (const u of us) { u.task = { type: 'stand', i, j }; u.path = null; u.vel = 0; } return us; };
+    /** A tile in the middle of a patch, and an open one n tiles from it that isn't in it. */
+    const deep = (k = 2) => S.ocean.hide[k].slice().sort((a, b) => S.ocean.hide[k].reduce((n, t) => n + dist2(...xyOf(t), ...xyOf(a)), 0) - S.ocean.hide[k].reduce((n, t) => n + dist2(...xyOf(t), ...xyOf(b)), 0) || a - b)[0];
+    const by = (t, n) => { const [i, j] = xyOf(t); let best = -1, bd = 1e9; for (let u = 0; u < S.W * S.H; u++) { const [x, y] = xyOf(u), d = Math.abs(dhypot(x - i, y - j) - n); if (d < bd && walkable(u) && !S.bAt[u] && !S.road[u] && !seaAt(u) && !S.res[u] && S.cave[u] !== 1) { bd = d; best = u; } } return best; };
+    /** With the kelp hiding nothing: what the rule is measured against. */
+    const bare = (f) => { const s = HIDE.still; HIDE.still = 1e9; try { return f(); } finally { HIDE.still = s; } };
+    /** One of player p's on a flag on tile t, looking for a fight. */
+    const post = (p, kind, t) => { const us = troop(p, kind, 1, t), [i, j] = xyOf(t); ORDERS.command(p, us.map((u) => u.id), { i, j }); return us; };
+    /** A finished gun of player p's on tile t, stocked. */
+    const gun = (p, type, t) => { const [i, j] = xyOf(t), b = addBuilding(p, type, i, j, true); for (const g of Object.keys(b.stock || {})) b.stock[g] = 20; b.stock.ammo = 20; b.stock.fuel = 20; b.stock.crystal = 20; b.rounds = 60; b.cut = false; return b; };
+  `;
+  // Who is hidden: a robot standing still in a patch, half a second after it stops; not beside it, not on the move.
+  is(`begin(); const t = deep(), [u] = park(0, 'warbot', 1, t), [w] = park(0, 'warbot', 1, by(t, 5)); secs(0.3); say(u.kh === 0, 'at once'); secs(0.4); say(u.kh === 1 && w.kh === undefined, 'not hidden, or hidden in the open');
+    const h = addBot(0, 'worker', u.x, u.y - 1); h.bat = 100; h.task = null; h.path = null; const h0 = h.x; secs(0.1); say(h.kh !== 1, 'a robot that has just come');
+    u.task = null; for (let k = 0; k < 60 && !u.moved; k++) simStep(SIM_STEP); simStep(SIM_STEP); say(!u.moved || u.kh !== 1, 'hidden on the move'); secs(6); say(u.kh === undefined && u.khT === undefined, 'the mark stays on it outside');`, 'a robot standing still in the kelp is hidden, and only there');
+
+  // Every gun, robot and submarine that would shoot it lets it be.
+  is(`for (const kind of ['turret', 'minigun', 'mortar', 'disruptor', 'keep', 'pike', ...Object.keys(BOTS).filter((k) => BOTS[k].army && !BOTS[k].special && !BOTS[k].craft && !BOTS[k].troop && !BOTS[k].air && !BOTS[k].sea && !BOTS[k].tunneler)]) {
+      const hurt = (n) => { begin(); const t = deep(), [u] = park(0, 'warbot', 1, t), far = by(t, kind === 'mortar' ? 5 : kind === 'pike' ? 3 : 2.6); u.hp = u.maxHp = 500; secs(1); let g = null;
+        if (BDEFS[kind]) { const b = g = gun(1, kind, far); if (BDEFS[kind].garrison) for (let q = 0; q < 3; q++) { const v = troop(1, 'warbot', 1, far)[0]; v.inside = b.id; v.x = b.x + 0.5; v.y = b.y + 0.5; b.garrison.push(v.id); v.task = null; } }
+        else if (kind === 'pike') { const p = addBot(1, 'pike', u.x + 3, u.y); p.alt = 1; p.bat = 100; p.torp = 6; p.sf = { ph: 'hold', tx: p.x, ty: p.y }; p.task = { type: 'hold', x: p.x, y: p.y }; }
+        else post(1, kind, far);
+        secs(12); return kind === 'disruptor' ? (g.flash ? 1 : 0) : 500 - u.hp; };
+      const a = hurt(), b = bare(hurt); say(!a, kind + ' shoots it (' + a + ')'); say(b > 0, kind + ' has nothing to do with it even in the open'); }`, 'nothing picks a hidden robot, and everything would without the kelp');
+  is(`begin(); const t = deep(), [u] = park(0, 'warbot', 1, t), v = post(1, 'railgunner', by(t, 3.5))[0]; u.hp = u.maxHp = 400; u.ammo = 0; bare(() => secs(5)); say(v.fight === u.id && u.hp < 400, 'not shooting to begin with'); u.khT = 0; secs(0.2); const h = u.hp; secs(6); say(u.hp === h, 'still hit'); say(u.kh === 1 && v.fight !== u.id, 'still shot at: ' + v.fight);`, 'one that was being shot at is let go');
+
+  // Its own fire: held until an enemy is right beside it, or ordered.
+  is(`begin(); const t = deep(), us = park(0, 'warbot', 3, t); secs(1); const v = park(1, 'warbot', 1, by(t, 2.6))[0], b = gun(1, 'depot', by(t, 2.2)), h = v.hp, a = b.armor; secs(5); say(v.hp === h && b.armor === a && us.every((u) => u.kh === 1), 'it fired');
+    v.x = us[0].x + 1; v.y = us[0].y; v.task = { type: 'stand', i: Math.floor(v.x), j: Math.floor(v.y) }; secs(0.2); say(us.some((u) => !u.kh), 'not found'); secs(3); say(v.dead || v.hp < h, 'found, and it doesn\\'t fire back'); `, 'it holds its fire until an enemy walks right up to it');
+  is(`begin(); const t = deep(), us = park(0, 'warbot', 2, t), b = gun(1, 'depot', by(t, 1)), a = b.armor; secs(2); say(b.armor === a, 'unasked'); ORDERS.command(0, us.map((u) => u.id), { b: b.id }); secs(6); say(b.armor < a, 'the order is not carried out');
+    const u = us[0]; for (const x of us) if (x !== u) x.dead = true; const [i, j] = xyOf(t); u.x = i + 0.5; u.y = j + 0.5; u.path = null; u.task = { type: 'stand', i, j }; u.vel = 0; u.fought = 1; simStep(SIM_STEP); say(!u.kh, 'hidden as it fires'); secs(2.4); say(!u.kh, 'hidden again too soon'); secs(1); say(u.kh === 1, 'shows for longer than 3 s');`, 'an order to attack is carried out, and firing shows it for 3 seconds');
+  is(`begin(); const t = deep(), [i, j] = xyOf(t), us = troop(0, 'warbot', 3, by(t, 4)); const b = gun(1, 'depot', by(t, 3)), a = b.armor; ORDERS.command(0, us.map((u) => u.id), { i, j }); secs(12); say(us.every((u) => seaAt(tIdx(Math.floor(u.x), Math.floor(u.y))) === SEA_HIDE ? u.kh === 1 : true) && us.some((u) => u.kh === 1), 'not hidden: ' + us.map((u) => [u.x.toFixed(1), u.y.toFixed(1), u.kh])); const a1 = b.armor; secs(6); say(us.some((u) => u.kh !== 1) || b.armor === a1, 'those on a flag there fire at a building');`, 'robots sent to a spot in the kelp hide there');
+
+  // What lands there still hurts; who can't see it keeps no clear of it; hunters go where it was last seen.
+  is(`begin(); const t = deep(), [u] = park(0, 'warbot', 1, t); secs(1); const h = u.hp, d = by(t, 5), g = gun(1, 'mortar', d); damageBot(u, 2, u.x + 3, u.y); say(u.hp < h && u.kh === 1, 'nothing hurts it, or a hit shows it'); say(!foesNear(1, u.x, u.y, 3) && foeReach(u) === 0 && !nearestEnemyBot(1, u.x, u.y, 5), 'the enemy knows of it');
+    const w = park(1, 'torch', 1, by(t, 2.6))[0]; w.x = u.x + 1.6; w.y = u.y; for (let k = 0; k < 4; k++) torchFire(w, u.x, u.y, 1); say(u.hp < h - 2, 'a flame through the kelp leaves it be');`, 'a blast or a flame still hurts it, and the enemy knows nothing of it');
+  is(`begin(); const t = deep(), [u] = park(0, 'warbot', 1, t); u.ammo = 0; u.hp = u.maxHp = 200; const vs = troop(1, 'warbot', 3, by(t, 7)); bare(() => { secs(0.2); ORDERS.command(1, vs.map((v) => v.id), { foe: u.id }); }); u.khT = 0; secs(1); say(u.kh === 1, 'not hidden'); secs(12); say(u.hp < 200, 'they never found it: ' + vs.map((v) => [v.x.toFixed(1), v.y.toFixed(1), v.task && v.task.type]) + ' it ' + u.x + ',' + u.y);`, 'robots sent after one go to where it was last seen, and find it');
+
+  // The multiplayer check covers it, a save keeps it, and a damaged one is refused.
+  is(`begin({ humans: [], autoplay: true }); park(0, 'warbot', 3, deep(0)); park(1, 'torch', 2, deep(1)); park(1, 'warbot', 2, by(deep(0), 2.6)); secs(2); const a = serializeGame(), h0 = hashState(); const n = S.bots.filter((u) => u.kh === 1).length; say(n >= 4, 'hidden: ' + n); secs(20); const h1 = hashState(); deserializeGame(a); say(hashState() === h0, 'not the same on opening'); secs(20); say(hashState() === h1, 'not the same 20 s on');
+    deserializeGame(a); S.bots.find((u) => u.kh === 1).khT -= 0.25; say(hashState() !== h0, 'the check misses it');`, 'a save made with robots in the kelp plays on the same');
+  is(`begin(); const [u] = park(0, 'warbot', 1, deep()); secs(1); const js = serializeGame(); for (const [f, what] of [[(o) => { o.khT = 'x'; }, 'words'], [(o) => { o.kh = 7; }, 'a wrong mark'], [(o) => { delete o.khT; }, 'half of it']]) { const o = JSON.parse(js); f(o.bots.find((v) => v.id === u.id)); try { deserializeGame(JSON.stringify(o)); say(false, what); } catch (e) { say(e.message === 'Unsupported save', what + ': ' + e.message); } }`, 'a damaged save of it is refused');
 });
 
 console.log(`${fails ? 'FAIL' : 'PASS'} ${checks - fails} of ${checks} checks`);

@@ -76,7 +76,7 @@ function subTick(u, dt) {
 function torpWhy(e) {
   const i = e.ent === 'b' ? e.x : Math.floor(e.x), j = e.ent === 'b' ? e.y : Math.floor(e.y), t = inMap(i, j) ? tIdx(i, j) : -1;
   if (t >= 0 && S.cave[t] === 1 && !subUp(e)) return 'No torpedo gets into a sea cave: robots have to go in.';
-  if (e.ent !== 'b') return subUp(e) || !seaMiss(e) ? '' : 'It\'s safe under whole glass: break the dome first.';
+  if (e.ent !== 'b') return subUp(e) || !seaMiss(e) ? '' : seaMissWhy(e);
   if (seaGlass(t)) return '';
   if (e.sunk) return 'It\'s flooded: torpedoes can\'t finish it off. Send robots in.';
   if (captureOnly(e) && e.armor <= missileFloor(e) + 0.01) return `Torpedoes can do no more to a ${BDEFS[e.type].name}: send warbots in to take it.`;
@@ -317,6 +317,7 @@ function seaHash(int, num, str) {
     for (const id of u.aboard || []) int(id);
   }
   squidHash(int, num, str);
+  hideHash(int, num);
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].torp) { num(b.aim); num(b.cd); int(b.rounds || 0); int(b.tgt || 0); }
 }
 
@@ -328,6 +329,7 @@ function subCheckSave(o, bad) {
     for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
   }
   squidCheckSave(o, bad);
+  hideCheckSave(o, bad);
   for (const u of o.bots) {
     if (!u || !BOTS[u.type]) continue;
     if (u.torp != null && !(Number.isInteger(u.torp) && u.torp >= 0 && u.torp <= SUB.pike.tubes)) bad();

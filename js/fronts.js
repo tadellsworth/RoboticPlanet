@@ -257,7 +257,7 @@ function frontFoes(me, f) {
   if (f.cx === undefined) return out;
   const r = (f.r || 0) + FRONT.enemyR, r2 = r * r;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(me, u.owner)) continue;
+    if (u.dead || u.inside || !foes(me, u.owner) || (S.ocean && seaHid(u))) continue;
     const bt = BOTS[u.type];
     if (!bt || !(bt.army || bt.wild)) continue;
     if (dist2(u.x, u.y, f.cx, f.cy) > r2) continue;

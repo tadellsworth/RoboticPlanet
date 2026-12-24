@@ -294,8 +294,10 @@ function seaGlass(t) { const b = seaDome(t); return b && b.gl && b.gl.up ? b : n
 function seaOver(b) { return seaGlass(tIdx(b.x, b.y)); }
 /** The whole glass robot u stands under, or null. (Its own side's: no one else gets in. A submarine under way is over it, not under it.) */
 function seaIn(u) { if (subUp(u)) return null; const i = Math.floor(u.x), j = Math.floor(u.y); return inMap(i, j) ? seaGlass(tIdx(i, j)) : null; }
-/** Can no one shoot at robot u where it is (it stands under whole glass)? Every gun and robot that picks a target asks. */
-function seaMiss(u) { return !!seaIn(u); }
+/** Can no one shoot at robot u where it is (it stands under whole glass, or is hidden in the kelp: js/ocean-hide.js)? Every gun and robot that picks a target asks. */
+function seaMiss(u) { return u.kh === 1 || !!seaIn(u); }
+/** ...and why, in words. */
+function seaMissWhy(u) { return seaIn(u) ? 'It\'s safe under whole glass: break the dome first.' : 'It\'s out of sight in the kelp: a robot has to walk right up to it.'; }
 /** Does whole glass stand between two spots: one of them is under it and the other isn't? No shot gets through. */
 function seaApart(x0, y0, x1, y1) {
   const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y); return inMap(i, j) ? seaGlass(tIdx(i, j)) : null; };
