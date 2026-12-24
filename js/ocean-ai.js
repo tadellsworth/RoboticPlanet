@@ -12,7 +12,9 @@
  *     turrets' reach, and go in together (seaRaid). With two turrets covering every side of it, something else is raided.
  *   - When a squid rises under one of its submarines, that one's engines go off, and on again when it has sunk away.
  *   - It doesn't know of robots hidden in the kelp: seaHid, asked where js/ai.js counts the enemies near a place.
- * It uses no sea cave and hides none of its own robots yet.
+ *   - An ambush of its own from Commander up (AI_SEA.hide, seaAmbush): now and then a few warbots lie in a kelp patch its
+ *     enemies walk past, let a bigger band go by, and go for what they can beat; then they come home.
+ * It uses no sea cave.
  */
 const AI_SEA = {
   keep: { from: 300, cement: 12 },  // (the Stone kept back: OCEAN.dome.raise.cost; its Cement Works rest for it with this much Cement in store)
@@ -24,6 +26,29 @@ const AI_SEA = {
   // Raids: the first at `from` s, `gap` s between them; they wait `ready` s for one another to load, and `gather` s to meet `back`
   // tiles further out than where they fire from. `army`: no Pike is ordered with fewer robots that fight. `clear`: tiles kept off a turret's reach. `until`: a raid is over by then.
   raid: { from: { normal: 900, hard: 780, warlord: 660, sovereign: 600 }, gap: { normal: 120, hard: 90, warlord: 60, sovereign: 60 }, ready: 60, gather: 25, army: 8, rest: 150, behind: 4, back: [6, 4, 2.5], clear: 0.6, until: 150 },
+  // An ambush in the hiding kelp (seaAmbush), Commander and up: the first party from `from` s; `gap` s from one that sprang to the
+  // next, `idle` s from one that no one came past; `look` s till it looks again when it had no one to send, or nowhere.
+  hide: {
+    from: { hard: 480, warlord: 420, sovereign: 360 }, gap: { hard: 240, warlord: 180, sovereign: 150 }, idle: 60, look: 10,
+    // Who goes: none with fewer than `army` robots that fight, or `behind` fewer than the enemy; nor with `over` times the enemy's
+    // and four more, when it goes for their Command Base instead (aiMarch). `share` of its army, `least` to `most`, of these kinds
+    // (its Bulwarks, Torches and the rest lead its attacks), with this much charge and share of their strength.
+    army: 10, behind: 5, over: 3, share: 0.2, least: 2, most: 5, kinds: ['warbot', 'skirmisher'], bat: 70, hp: 0.8,
+    // Where. Enemies seen within `see` tiles of a patch (each think counts for `fade` of the next) are worth `seen` each, `seenMost`
+    // at most; each building of theirs within `blds` 1, `bldsMost` at most; their way to its base within `way` `wayWorth`. Less:
+    // `land` on their land, where the battery runs down; `last` where it lay last; `tile` for each tile from home. It goes for
+    // `worth` at least, and never within `fort` of a garrison of theirs, which would come out, nor `deep` times as far from home
+    // as from their Command Base: a party sent to the patch at their door was shot down on the way in.
+    see: 4.5, fade: 0.99, seen: 0.25, seenMost: 6, blds: 7, bldsMost: 4, way: 5, wayWorth: 1.5, land: 3, last: 1.5, tile: 0.02, worth: 2, fort: 7.5, deep: 1.5,
+    walk: 2.5, stay: 210, low: 40, short: 7, // s a tile to get there; s it lies there with no one coming; home with less charge than this, or an army this small
+    // It springs on an enemy within `spring` tiles (as far as a robot on a flag goes for one by itself). One that goes faster than
+    // `fast` tiles a second (as it comes nearer, or on its way off) it leaves be, a Hauler on a road above all, unless its way
+    // takes it within `close`: it would be gone before they reach it. Nor with more of their army within `band` tiles, all of a
+    // long column, than of its own within `reach`. Then home, with `more` more of theirs within `reach` than its own, `linger` s
+    // after the last one, or `fight` s after it sprang.
+    spring: 3.5, close: 2.2, fast: [1.3, 0.8], band: 11, reach: 6, more: 1, linger: 5, fight: 60,
+    again: 300, // s before one lies in a patch again where one was seen
+  },
 };
 /** What a raid is worth on each kind of building outside a dome (the rest: 2). A dome: `dome`, and `dry` for each factory under it. */
 const AI_SEA_VALUE = { dome: 6, dry: 2.5, subpen: 8, torpturret: 5, mine: 5, tap: 5, pump: 4, charger: 4, harvester: 4, farm: 4, quarry: 3, depot: 3, outpost: 3 };
@@ -52,6 +77,7 @@ function seaAi(p, me, lander, lvl) {
   }
   seaSquidAi(p);
   if (AI_SEA.pikes[S.difficulty] && warOn()) seaRaid(p, me, lander);
+  if (AI_SEA.hide.from[S.difficulty] && warOn() && !P.passive) seaAmbush(p, lander);
 }
 
 /** Rival p's submarines and the squid: engines off while one rises under them, on again once it has sunk away. */
@@ -214,4 +240,148 @@ function seaRaid(p, me, L) {
 function seaStrike(p, us, b, a) {
   orderGunships(p, us.map((u) => u.id), 'attack', b.id);
   us.forEach((u, k) => { if (u.task) u.task.a = wrapAngle(a + (k - (us.length - 1) / 2) * 0.16); });
+}
+
+/* ------------------------------------------------------------------ its ambushes in the hiding kelp */
+
+const LAIR = { of: null, at: null }; // the patches as places to lie in, made from S.ocean (which stands still, so once for each game)
+/** The hiding patches: the tile a party's flag stands on (i, j; its middle x, y), the one with the most of the patch right round it, and `l`, its tiles. */
+function seaLairs() {
+  if (LAIR.of !== S.ocean) {
+    LAIR.of = S.ocean;
+    LAIR.at = S.ocean.hide.map((l) => {
+      const on = new Set(l), W = S.W, cx = l.reduce((n, t) => n + t % W, 0) / l.length, cy = l.reduce((n, t) => n + ((t / W) | 0), 0) / l.length;
+      let best = l[0], bs = -Infinity;
+      for (const t of l) {
+        const i = t % W, j = (t / W) | 0, s = RALLY_SPOTS.slice(0, 9).reduce((n, [x, y]) => n + (on.has((j + y) * W + i + x) ? 1 : 0), 0) - dist(i, j, cx, cy) * 0.1;
+        if (s > bs) { bs = s; best = t; }
+      }
+      return { i: best % W, j: (best / W) | 0, x: best % W + 0.5, y: ((best / W) | 0) + 0.5, l };
+    });
+  }
+  return LAIR.at;
+}
+/** The enemies' robots on the floor that rival p can see (none hidden in the kelp). */
+function seaFoeBots(p) { return S.bots.filter((u) => !u.dead && !u.inside && !u.dropping && !u.under && u.owner >= 0 && foes(u.owner, p) && !BOTS[u.type].craft && !BOTS[u.type].air && !seaHid(u)); }
+/** How many of the robots on flag `id` someone else sees (aiCounterRaid: an enemy's flag gives away none that are hidden in the kelp). */
+function seaSeen(id) { return rallyMembers(id).filter((u) => !seaHid(u)).length; }
+
+/**
+ * Where rival p's next party lies: the patch most worth it, by the enemies it has seen walk past (H.seen), their buildings
+ * near and their way to its base. Not under their guns, at their Command Base's door, by a garrison of theirs or where their
+ * army stands now, nor where it was seen lately; and never where the way there runs through their guns.
+ */
+function seaLairPick(p, L, H, vs) {
+  const A = AI_SEA.hide, hz = homeZone(p), E = getE(S.players[rivalOf(p)].lander);
+  const way = E && !E.dead && foes(E.owner, p) ? findPath(E.x, E.y, L.x, L.y, undefined, { who: E.owner, breach: true, offMul: WARBOT_OFFROAD }) || [] : [];
+  let best = null, bs = A.worth;
+  seaLairs().forEach((q, k) => {
+    const t = tIdx(q.i, q.j);
+    if (S.time < H.no[k] || !walkable(t) || S.zone[t] !== hz || q.l.some((c) => gunCovers(p, c))) return;
+    if (E && !E.dead && dist(q.i, q.j, L.x, L.y) > A.deep * dist(q.i, q.j, E.x, E.y)) return;
+    if (vs.some((u) => isArmy(u) && dist2(u.x, u.y, q.x, q.y) <= A.reach * A.reach) || S.rallies.some((r) => r.owner === p && dist2(r.x, r.y, q.x, q.y) <= 16)) return; // (or where its own have something else to do)
+    let n = 0;
+    for (const b of S.buildings) {
+      if (b.dead || b.owner < 0 || !foes(b.owner, p)) continue;
+      const d = dist2(b.x, b.y, q.i, q.j);
+      if (b.built && BDEFS[b.type].mil && armedIn(b) && d <= A.fort * A.fort) return;
+      if (d <= A.blds * A.blds) n++;
+    }
+    const s = Math.min(H.seen[k] * A.seen, A.seenMost) + Math.min(n, A.bldsMost) + (way.some((c) => dist2(c % S.W, (c / S.W) | 0, q.i, q.j) <= A.way * A.way) ? A.wayWorth : 0) - (k === H.last ? A.last : 0) - (S.owner[t] >= 0 && foes(S.owner[t], p) ? A.land : 0) - dist(q.i, q.j, L.x, L.y) * A.tile;
+    if (s > bs && !aiRouteHot(p, q.i, q.j)) { bs = s; best = k; }
+  });
+  return best;
+}
+/** Is rival p storming a Command Base, or gathering for it (P.stormT: aiMarch gives that 240 s)? Then it wants everyone. */
+function seaStorms(p) { const P = S.players[p]; return !!P.stormOn || aiMassing(p) || (P.stormT > 0 && S.time - P.stormT < 240); }
+/** Up to n robots for it, out of the garrisons that can spare them (each keeps its own). */
+function seaParty(p, i, j, n) {
+  const A = AI_SEA.hide, out = [];
+  for (const b of rallySources(p, i, j, false, false)) {
+    let k = spareFrom(b, false, false);
+    for (const id of b.garrison) {
+      const u = getE(id);
+      if (k <= 0 || out.length >= n) break;
+      if (u && !u.grp && A.kinds.includes(u.type) && botArmed(u) && (u.bat ?? 100) >= A.bat && u.hp >= u.maxHp * A.hp) { out.push(id); k--; }
+    }
+  }
+  return out;
+}
+
+/**
+ * Rival p's ambushes, every think. P.seaHide: { seen, no (for each patch: enemies seen by it, and till when it is left
+ * alone), next, last, on: the party out now, or null: { r (its flag), k (its patch), t (when it left), at (when it lay down, or 0), go (when it sprang, or 0), foe (when it last saw one near) } }.
+ * The party is on an ordinary flag, as a player's robots sent there are: it hides, holds its fire, reloads and recharges
+ * by the same rules, no other part of its plan counts it as free, and a storm that needs everyone takes it along (aiEvery).
+ */
+function seaAmbush(p, L) {
+  const P = S.players[p], A = AI_SEA.hide, lv = S.difficulty, vs = seaFoeBots(p), Q = seaLairs();
+  const H = P.seaHide || (P.seaHide = { seen: Q.map(() => 0), no: Q.map(() => 0), next: A.from[lv], last: -1, on: null });
+  Q.forEach((q, k) => { let n = 0; for (const u of vs) if (dist2(u.x, u.y, q.x, q.y) <= A.see * A.see && !seaIn(u)) n++; H.seen[k] = H.seen[k] * A.fade + n; });
+  if (H.on) { seaLie(p, H, vs, Q[H.on.k]); return; }
+  if (S.time < H.next) return;
+  H.next = S.time + A.look;
+  const army = aiArmyOf(p), theirs = aiArmyOf(rivalOf(p));
+  if (army < A.army || army < theirs - A.behind || army >= theirs * A.over + 4 || P.homeCall > S.time || P.homeFirst > S.time || seaStorms(p) || allyHeld(p)) return;
+  const k = seaLairPick(p, L, H, vs);
+  if (k === null) return;
+  const { i, j } = Q[k], ids = seaParty(p, i, j, clamp(Math.floor(army * A.share), A.least, A.most));
+  if (ids.length < A.least || !orderMove(p, ids, i, j)) return;
+  const u = ids.map(getE).find((q) => q.task && q.task.type === 'hold');
+  H.last = k;
+  H.on = { r: u.task.rally, k, t: S.time, at: 0, go: 0, foe: 0 };
+}
+/** Can robot u, lying in wait, catch enemy v near it: a slow one, or one whose way (as it heads now) comes close by? */
+function seaCatch(u, v) {
+  const A = AI_SEA.hide, dx = u.x - v.x, dy = u.y - v.y, c = dcos(v.face || 0), s = dsin(v.face || 0), past = dx * c + dy * s <= 0;
+  if (!((v.vel || 0) > A.fast[past ? 1 : 0])) return true;
+  return (past ? dx * dx + dy * dy : sq(dx * s - dy * c)) <= A.close * A.close; // (how far off it is, once it has passed; how far off its way u lies)
+}
+/** Its party out now: lying still, springing on what it can beat, and home when it is done, needed or no use there. */
+function seaLie(p, H, vs, q) {
+  const P = S.players[p], A = AI_SEA.hide, O = H.on, r = rallyById(O.r), us = r ? rallyMembers(O.r) : [], home = (seen) => {
+    if (r) recallRally(r.id);
+    H.on = null; H.next = S.time + (O.go ? A.gap[S.difficulty] : A.idle);
+    if (seen) H.no[O.k] = S.time + A.again;
+  };
+  // Another job took its flag over (a march, a hunt that began there), or everyone on it: theirs now.
+  if (r && us.length && (r.follow || r.target || r.first || r.sweep || r.raid || r.id === P.march || (P.raid && P.raid.id === r.id) || aiFlagKept(p, r.id))) { H.on = null; H.next = S.time + A.gap[S.difficulty]; return; }
+  if (!us.length) { home(O.at > 0); return; }
+  const lie = us.filter((u) => u.khT !== undefined && botArmed(u)), near = (u, d = A.reach) => dist2(u.x, u.y, q.x, q.y) <= d * d; // (`lie`: those in the patch)
+  if (!O.at && lie.length) O.at = S.time;
+  // Who is near: their robots that fight, its own (the party, and any others of its army that fight beside it), and whether one is
+  // close enough to spring on (none under whole glass, which no shot gets through).
+  const open = vs.filter((v) => !seaIn(v)), them = open.filter((v) => isArmy(v) && near(v)).length, ours = S.bots.filter((u) => !u.dead && !u.inside && u.owner === p && isArmy(u) && botArmed(u) && near(u)).length;
+  const by = open.some((v) => (O.go ? us : lie).some((u) => dist2(u.x, u.y, v.x, v.y) <= A.spring * A.spring && (O.go || seaCatch(u, v)))), found = lie.some((u) => u.khS > S.time);
+  if (P.homeCall > S.time || P.homeFirst > S.time || aiArmyOf(p) < A.short) { home(O.go > 0); return; }
+  if (!O.go) {
+    if (us.length < A.least || (!found && seaStorms(p))) { home(false); return; } // (one left alone is no ambush)
+    if (!O.at ? S.time - O.t > 30 + A.walk * dist(q.i, q.j, getE(P.lander).x, getE(P.lander).y) : S.time - O.at > A.stay * (them ? 2 : 1) || (!them && lie.some((u) => (u.bat ?? 100) < A.low))) { home(false); return; } // (never got there; or no one came, or its batteries run down)
+    if (!found && !(by && open.filter((v) => isArmy(v) && near(v, A.band)).length <= ours)) return; // (a bigger band walks on by, to the last of its column)
+    O.go = O.foe = S.time;
+  }
+  // Sprung: those in the kelp fight too, as if they had been found, till no enemy is near.
+  if (them || by) O.foe = S.time;
+  if (them > ours + A.more || S.time - O.foe > A.linger || S.time - O.go > A.fight) { home(true); return; }
+  for (const u of lie) u.khS = Math.max(u.khS || 0, S.time + HIDE.shot);
+}
+
+/** Its part of the multiplayer check (hashState), and of a save's (deserializeGame). */
+function ambushHash(int, num) {
+  for (const P of S.players) {
+    const H = P.seaHide, O = H && H.on;
+    if (!H) continue;
+    int(-104); int(P.id); num(H.next); int(H.last);
+    H.seen.forEach((v, k) => { num(v); num(H.no[k]); });
+    if (O) { int(O.r); int(O.k); num(O.t); num(O.at); num(O.go); num(O.foe); }
+  }
+}
+function ambushCheckSave(o, bad) {
+  const n = o.ocean.hide.length, num = (v) => Number.isFinite(v), list = (l) => Array.isArray(l) && l.length === n && l.every(num);
+  for (const P of o.players) {
+    const H = P && P.seaHide, O = H && H.on;
+    if (H == null) continue;
+    if (typeof H !== 'object' || !list(H.seen) || !list(H.no) || !num(H.next) || !Number.isInteger(H.last)) bad();
+    if (O != null && (typeof O !== 'object' || !Number.isSafeInteger(O.r) || !Number.isInteger(O.k) || O.k < 0 || O.k >= n || !['t', 'at', 'go', 'foe'].every((k) => num(O[k])))) bad();
+  }
 }

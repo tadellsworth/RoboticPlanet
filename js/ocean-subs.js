@@ -358,6 +358,7 @@ function seaHash(int, num, str) {
   }
   squidHash(int, num, str);
   hideHash(int, num);
+  ambushHash(int, num); // (a rival's ambush: js/ocean-ai.js)
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].torp) { num(b.aim); num(b.cd); int(b.rounds || 0); int(b.tgt || 0); }
 }
 
@@ -370,6 +371,7 @@ function subCheckSave(o, bad) {
   }
   squidCheckSave(o, bad);
   hideCheckSave(o, bad);
+  ambushCheckSave(o, bad);
   for (const u of o.bots) {
     if (!u || !BOTS[u.type]) continue;
     if (u.torp != null && !(Number.isInteger(u.torp) && u.torp >= 0 && u.torp <= SUB.pike.tubes)) bad();
