@@ -310,6 +310,9 @@ const ORDERS = {
   },
   demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' ? demolish(b) : null; },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
+  /** A dome's glass (The Grey Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
+  seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
+  seaMendAll(p, id) { const b = ownB(p, id); return b ? seaMendAll(p, b) : 'That building is gone.'; },
   /** Lay the shortest road from storage to building `id` (its panel's Lay road). */
   layRoad(p, id) {
     const b = ownB(p, id); if (!b) return { laid: 0, why: 'That building is gone.' };

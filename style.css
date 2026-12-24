@@ -755,6 +755,7 @@ i.g.uranium { background: var(--g-uranium); } i.g.fissile { background: var(--g-
 .road-warn .btn { display: block; width: 100%; margin-top: 8px; }
 .road-warn .err { display: block; margin-top: 6px; color: var(--danger); font-size: 13px; }
 .kv .ok, .status .ok { color: var(--good); }
+#sh-sea .bad { color: var(--danger); } #sh-sea .warn { color: #ffc27a; }
 .objective .err { color: #ff9cc0; font-weight: 700; }
 @media (max-width: 499px) { #pop .wide { display: none; } }
 
