@@ -75,6 +75,19 @@ for (const n of [2, 4, 6]) {
     return { n, bad, on, m, hot };`);
   check('Sent beside an asteroid\'s way or just out of a turret\'s reach, none is put in it', w.n > 10 && !w.bad && w.on === w.n && w.m > 5 && !w.hot, w);
 }
+{
+  const r = run(`${SCENE(12)} applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); until(ok, 40); wait(1); let far = 0; for (let k = 0; k < 4; k++) { if (k === 2) gs.forEach((u) => { u.face = 2; }); applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); far = Math.max(far, drift(3)); }
+    applyOrder(0, 'command', [ids, { i: at[0] + 4, j: at[1] }]); wait(6); return { far, moved: gs.every((u) => Math.abs(u.task.to[0] - at[0] - 4.5) < 0.01), gap: gap(gs) };`);
+  check('Sent to the same spot again they stay where they are; to another, they go', r.far < 0.05 && r.moved && r.gap > 1.35, r);
+  // (a Command Base with a turret 8 tiles to its side: from straight ahead it is out of the turret's reach)
+  const g = (n) => run(`${SCENE(n)} const T = addBuilding(1, 'lander', 12, 40, true), pd = addBuilding(1, 'pdturret', 20, 40, true); let low = 99;
+    gs.forEach((u, q) => { u.inside = 0; u.alt = 1; u.x = 12.5 + (q - n / 2) * 0.2; u.y = 40 + 16 * (L.y > 40 ? 1 : -1); u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; }); applyOrder(0, 'command', [ids, { b: T.id, i: T.x, j: T.y }]);
+    for (let k = 0; k < 40; k++) { pd.stock.ammo = 4; wait(0.5); for (const u of gs) low = Math.min(low, u.dead ? 0 : dist(u.x, u.y, pd.x + 0.5, pd.y + 0.5)); } return { low: +low.toFixed(1), gap: gap(gs) };`.replace('n / 2', `${n} / 2`));
+  const g4 = g(4), g6 = g(6);
+  check('Spreading out round a target takes none into the reach of a turret beside it', g4.low > 7 && g6.low > 7 && g4.gap > 0.4, [g4, g6]);
+  const v = run(`${SCENE(4)} nuke(L.x + 14, L.y + up * 20); S.missiles[0].t = NUKE.flight - 5; wait(0.5); applyOrder(0, 'evac', []); applyOrder(1, 'evac', []); blast(); wait(25); applyOrder(0, 'command', [ids, { b: E.id, i: E.x, j: E.y }]); until(ok, 40); wait(5); return { evac: !!S.evac, gap: gap(gs) };`);
+  check('And after an evacuation, by anyone, they still spread out', v.evac && v.gap > 1.2, v);
+}
 // ---- 4. Their target gone, home again, a save, two runs
 {
   const r = run(`${SCENE(4)} const D = addBuilding(1, 'depot', E.x, E.y - up * 9, true), out = {}; applyOrder(0, 'command', [ids, { b: D.id, i: D.x, j: D.y }]); out.gone = until(() => D.dead, 60); wait(8); out.kind = gs.map((u) => u.task && u.task.type).join(); out.gap = gap(gs); out.still = drift(4); applyOrder(0, 'gunships', [ids, 'home', 0, 0, 0]); out.home = until(() => gs.every((u) => u.inside), 60); return out;`);
