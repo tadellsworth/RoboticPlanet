@@ -936,8 +936,8 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   repairs 6%, Ammo 5%). Next to nothing is wasted.
 - **A Foundry with no orders is saving for a missile** (`aiNukeSaving`, 150 s for the Silo and 150 s for what goes in it): for 39% of
   that rest the parts were in store or on their way already. Going back to work as soon as they are, tried on 12 saves for 7 minutes:
-  26 s less rest, but 10.3 warbots made became 9.7 (+/- 0.6) and three Silos stood 30 to 100 s later or not at all. The Foundry
-  takes the parts the Silo was about to get. Not shipped.
+  26 s less rest, but 10.4 warbots made became 9.9 (+/- 0.6) and three Silos stood 30 to 100 s later or not at all (the Foundry
+  probably takes parts the Silo was about to get; not checked). Not shipped.
 - **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
   Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
