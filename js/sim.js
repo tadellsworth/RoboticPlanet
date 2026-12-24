@@ -12822,7 +12822,7 @@ function warbotAct(u, dt) {
   const leash = (defending || guardFlag ? Math.max(9, rally?.rad ? rally.rad + 2 : 0) : rally || escort ? 6 : 4) + (agg ? AGROUP.aggLeash : 0);
   if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea || (S.ocean && seaMiss(foe)) ||
       dist2(foe.x, foe.y, u.x, u.y) > leash * leash ||
-      (rally && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
+      (rally && !(rally.col && t.wait > S.time && (S.time - (u.hurtT ?? -99) < 3 || armyInRange(u, foe))) && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
   // A guard's leash is measured from its fort as well: a foe that walks away is let go (and left alone a while)
   // once it's SORTIE_LEASH from there, unless it's still close enough to shoot. It used to lead the guards off for good.
   // (Sent out to a building under attack, t.ax: from there instead, and that spot moves with the raid.)
@@ -12845,7 +12845,7 @@ function warbotAct(u, dt) {
       const accepts = (v) => v.id !== u.ignoreFoe || S.time >= u.ignoreUntil || armyInRange(u, v);
       // Guards (defending their garrison) only chase civilians inside their own land.
       if (!foe) foe = stand ? nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, botRange(u) || 0), true, false, true, (v) => armyInRange(u, v)) // (holding: anything it can reach)
-        : nearestEnemyBot(u.owner, u.x, u.y, rally || escort ? 3.5 : 2.8, true, defending, true, accepts);
+        : nearestEnemyBot(u.owner, u.x, u.y, rally && rally.col && t.wait > S.time && S.time - (u.hurtT ?? -99) < 3 ? 6 : rally || escort ? 3.5 : 2.8, true, defending, true, accepts); // (shot at while it waits for the rest of its march: it goes for whoever did it)
       // (An escort fights what comes at its convoy, not every hauler it passes: it would hold the convoy up for nothing.)
       if (foe && escort && !isArmy(foe) && !BOTS[foe.type].wild) foe = null;
       if (!foe && defending) {
@@ -12857,6 +12857,7 @@ function warbotAct(u, dt) {
       if (!foe && agg && !rally.follow) foe = nearestEnemyBot(u.owner, rally.x, rally.y, (rally.rad || SORTIE_REACH) + AGROUP.aggLeash, true, false, true, accepts); // (Aggressive: further, anywhere)
       // (On a flag: an enemy trade convoy passing within TERMINAL.hunt tiles of it, wherever it is: what raids are for.)
       if (!foe && rally && !rally.follow) foe = convoyNear(u.owner, rally.x, rally.y, TERMINAL.hunt);
+      if (foe && rally && rally.col && dist2(foe.x, foe.y, u.x, u.y) > leash * leash) foe = null; // (in column: one by the flag, far ahead of it, is no fight of its own yet)
       // A foe it gave up chasing is left alone, unless it comes close enough to shoot.
       if (foe && !accepts(foe)) foe = null;
       // (A Skirmisher, Arc Caster or Railgunner picks its own kind of target among those near: armyPick.)
@@ -12913,7 +12914,9 @@ function warbotAct(u, dt) {
   // was sent against is gone or no longer an enemy's (an ally took it, say): then it stops waiting and drops it (below).
   if (t && t.wait) {
     const tg = t.type === 'attack' ? getE(t.target) : null;
-    if (S.time >= t.wait || S.time - (u.hurtT || -9) < 1 || (t.type === 'attack' && (!tg || !foes(tg.owner, u.owner)))) t.wait = 0;
+    if (rally && rally.col && (u.bat ?? 100) < BATTERY.low && u.waitT > BATTERY.waitGrace) { t.wait = 0; t.phase = 'recharge'; t.forAmmo = false; u.path = null; return; } // (in column, draining on enemy land: it charges up meanwhile)
+    // (In column a hit out of the guns' reach doesn't send it off ahead of the rest, unless it is badly hurt: it shoots back, above, and waits on.)
+    if (S.time >= t.wait || (S.time - (u.hurtT || -9) < 1 && !(rally && rally.col && u.hp >= u.maxHp * 0.6 && !gunCovers(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y))))) || (t.type === 'attack' && (!tg || !foes(tg.owner, u.owner)))) t.wait = 0;
     else { u.path = null; u.vel = 0; return; }
   }
   if (!t) {
@@ -13746,6 +13749,12 @@ function walkTime(u, p) {
  * ends it, and saved with the game.
  */
 const PACE_CONTACT = 6;
+/**
+ * A sharp rival's march in column (rally.col, set by aiMarch; Dec 23 2026): all of it arrives at once. `wait`: the longest a robot near
+ * the target waits for those from far off; they are timed by the `bulk` of it, `late` s more at most for the last; rally.eta: when it
+ * should be there. Its clock runs from then, `stay` s (aiMarch's 150 s from setting off is no more than the walk on a long map).
+ */
+const MARCH_COL = { wait: 150, bulk: 0.85, late: 20, stay: 90 };
 function marchTogether(us) {
   let v = Infinity, n = 0;
   for (const u of us) if (isArmy(u) && u.task) { v = Math.min(v, BOTS[u.type].speed); n++; }
@@ -13758,9 +13767,9 @@ function marchTogether(us) {
 }
 /** Has army robot u, marching at its group's pace on task t, met the enemy: on enemy land, near where it was sent, or an armed foe near? */
 function paceContact(u, t) {
-  const o = S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))];
-  if (o >= 0 && o !== u.owner && foes(o, u.owner)) return true;
-  const g = t.type === 'attack' ? getE(t.target) : t.type === 'hold' ? rallyById(t.rally) : null;
+  const o = S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], g = t.type === 'attack' ? getE(t.target) : t.type === 'hold' ? rallyById(t.rally) : null;
+  // (A rival's march in column, r.col, keeps to it on enemy land too, until it meets someone: aiColumn.)
+  if (o >= 0 && o !== u.owner && foes(o, u.owner) && !(g && g.col)) return true;
   if (!g || dist2(u.x, u.y, g.x, g.y) <= PACE_CONTACT * PACE_CONTACT) return true;
   return !!nearestEnemyBot(u.owner, u.x, u.y, PACE_CONTACT, false, false, true, armedThreat);
 }
@@ -13779,8 +13788,9 @@ function paceContact(u, t) {
  * On a big map the routes looked for here look round routeWork() tiles between them, the farthest places first; a place
  * left over is timed along the nearest route found already (paceBeside).
  */
-function paceSquad(us, i, j, bulk, allow = routeWork()) {
+function paceSquad(us, i, j, bulk, allow = routeWork(), col) {
   if (us.length < 2) return 0;
+  if (col) for (const u of us) if (u.task.wait) u.task.wait = 0; // (timed anew, those already told to wait too)
   const eta = new Map(), at = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)), key = (u) => at(u) + ':' + u.type, crowd = new Map();
   if (bulk) for (const u of us) crowd.set(at(u), (crowd.get(at(u)) || 0) + 1);
   let far = 0, most = 0, work = 0;
@@ -13797,10 +13807,17 @@ function paceSquad(us, i, j, bulk, allow = routeWork()) {
     far = Math.max(far, eta.get(k));
   }
   if (bulk) { const es = us.map((u) => eta.get(key(u))).filter((e) => e >= 0).sort((a, b) => a - b); if (es.length) far = es[es.length >> 1]; }
+  // (A rival's march in column, `col` its flag: timed by the bulk of it, or the last if that isn't long after, and the near ones wait as
+  // long as that takes. PACE_MAX is no more than a third of the way on a long march: on Long haul the garrisons nearest the target were
+  // there a minute before the rest, eight at a time, and died there: MARCH_COL.)
+  if (col) {
+    const es = us.map((u) => eta.get(key(u))).filter((e) => e >= 0).sort((a, b) => a - b);
+    if (es.length) { far = Math.min(far, es[Math.min(es.length - 1, Math.floor(es.length * MARCH_COL.bulk))] + MARCH_COL.late); col.eta = S.time + far; }
+  }
   for (const u of us) {
     const e = eta.get(key(u));
     if (e < 0 || far - e <= PACE_MIN) continue;
-    const w = Math.min(PACE_MAX, far - e);
+    const w = Math.min(col ? MARCH_COL.wait : PACE_MAX, far - e);
     u.task.wait = S.time + w;
     most = Math.max(most, w);
   }
@@ -13818,8 +13835,8 @@ function paceBeside(u, routes) {
   return Math.sqrt(bd) * 1.5 / v + walkTime({ type: u.type, task: u.task, x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 }, best.slice(at + 1));
 }
 /** paceSquad for an order from the Army screen or the rival AI, with a word to the player who gave it when some of the squad wait. */
-function paceOrder(owner, us, i, j, allow) {
-  const w = paceSquad(us, i, j, usesPosts(owner), allow);
+function paceOrder(owner, us, i, j, allow, col) {
+  const w = paceSquad(us, i, j, usesPosts(owner), allow, col);
   if (w > 0) postMsg(owner, `The nearest warbots wait up to ${Math.ceil(w)} seconds before setting off, so the squad arrives together.`, i, j);
   return w;
 }
@@ -13923,8 +13940,10 @@ function sendToRally(owner, i, j, count, rear, hurry, lead) {
   }
   if (!sent) { cleanRallies(); return { sent, rally: r }; }
   if (!hurry) marchTogether(squad);
-  if (!hurry && (rear || !S.players[owner].ai)) paceOrder(owner, squad, i, j);
-  if (rear && S.players[owner].ai) { if (!railRideOffer(owner, squad, i, j, 0, 3) && aiRides(owner)) rideOffer(owner, squad, i, j, 0, 3); } // (a rival's march: by train or Troop Carrier if that's quicker)
+  if (lead === 'col') r.col = 1; // (a sharp rival's march: MARCH_COL)
+  if (!hurry && (rear || !S.players[owner].ai)) paceOrder(owner, squad, i, j, undefined, lead === 'col' ? r : undefined);
+  if (rear && S.players[owner].ai && lead !== 'col') { // (not one in column: those that rode were there a minute before the rest)
+    if (!railRideOffer(owner, squad, i, j, 0, 3) && aiRides(owner)) rideOffer(owner, squad, i, j, 0, 3); } // (a rival's march: by train or Troop Carrier if that's quicker)
   return { sent, rally: r, breach: breachCheck(owner, squad, i, j) };
 }
 
