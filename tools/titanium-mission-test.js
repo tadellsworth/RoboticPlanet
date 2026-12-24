@@ -6,7 +6,7 @@
 //     both buildings open from the start.
 //  3. Played through at Settler, Colonist and Warlord by the hints' steps: the Outpost attacked with every warbot, two Mines
 //     and a road, the Plate Mill, the Machine Shop, then left alone. Every goal is met and the mission won.
-// Usage: node tools/titanium-mission-test.js [land]   ("land": only 1 and 2, a few seconds; all of it, about a minute)
+// Usage: node tools/titanium-mission-test.js [land]   ("land": only 1 and 2, a few seconds; all of it, a minute or two on an idle machine, longer on a busy one)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'titanium', 'plate', 'parts', 'missions', 'orders'];
