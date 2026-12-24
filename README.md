@@ -8343,6 +8343,12 @@ tools/open-games-e2e.js   open games and players online in real browsers, with t
                           drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
                           game nobody touches (away), other versions, an old relay, none, or one at its limit for the day
                           (other), the pictures at four sizes (look) (Playwright; serves itself)
+tools/host-settings-e2e.js everything a host can choose (every mode, map type, Victory, region, landing, scenario, switch), walked through in
+                          the browser's own menu and sent to the relay's rooms: none is refused or changed, a guest's page has it as it
+                          was sent, and the list, the lobby and the host's menu say the same (about a minute; Playwright, serves itself)
+tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
+                          is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
+tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
 tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
@@ -8470,7 +8476,9 @@ How it plays opens the whole of it) and taps
   **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log, or, when
   the relay no longer has what it missed, gets the others' game (**Catching up with the others…**, `mpAsk`). It tries
   at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
-  page again, or the network coming back, tries at once.
+  page again, or the network coming back, tries at once. A line that brings nothing for 12 s without closing is let go and
+  opened again (`netTick`), but only once the page has read all that waited (`netQuiet`): with slow frames and somebody
+  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
   was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
@@ -8835,7 +8843,7 @@ player about 1,600 requests an hour: 8.5 messages a second, twenty to a request;
 the day's 13,000 GB-s an hour, so about 28 hours of games a day in all). *Either order:* an older page on this relay and this page on an older relay both work
 as before (no `open` cap, no `/online`: the number, list and switch don't show). *Taking it back:* delete the `BOARD` binding
 alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
-`node tools/net-retry-test.js`, `node tools/open-games-e2e.js`.
+`node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
 
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),

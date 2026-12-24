@@ -37,6 +37,7 @@ const NET = {
   tries: 0, timer: 0, lastIn: 0, pingT: 0, ping: 0, error: '', fresh: false, startMsg: null,
   pingSent: 0,       // when the latest keepalive went (performance.now(), this device's own clock); 0: answered
   heard: 0,          // when anything last came from the relay (Date.now(); unlike lastIn, never moved on)
+  asked: null,       // the socket being asked whether it's dead (netQuiet)
   overAt: 0,         // when this device saw the game end (netResting)
   lost: false,       // back after so long that what we missed is gone: the game itself is asked for (netCatchUp)
   parts: new Map(),  // big messages coming in pieces: id → { at, ps }
@@ -398,6 +399,27 @@ function netResting() {
   return since > 0 && Date.now() - since > NET_REST && NET.seats.length > 0 && NET.seats.every((s) => s.on || s.v === gameVersion());
 }
 
+/**
+ * Socket `ws` has been quiet for long: is it dead, or has the page had no time to read it? With slow frames and somebody typing
+ * a browser puts off everything else, for a minute and more. So the page first posts a message to itself, which waits behind
+ * what the line has brought: if something was heard by the time it's read, the line is good (tools/net-busy-e2e.js).
+ */
+function netQuiet(ws) {
+  if (NET.asked === ws) return;
+  const heard = NET.heard, end = () => {
+    if (NET.asked === ws) NET.asked = null;
+    if (NET.ws !== ws || NET.heard !== heard) return;
+    NET.ws = null;
+    try { ws.close(); } catch (e) { /* gone */ }
+    netLink(); netRetry();
+  };
+  if (typeof MessageChannel === 'undefined') { end(); return; }
+  const C = new MessageChannel();
+  NET.asked = ws;
+  C.port1.onmessage = () => { C.port1.close(); end(); };
+  C.port2.postMessage(0);
+}
+
 /** Every frame: keep the link alive (a ping now and then), and tell the game whether it's getting through. */
 function netTick() {
   if (NET.state === 'off') return;
@@ -408,7 +430,7 @@ function netTick() {
   NET.tickAt = now;
   if (now - NET.pingT > 4000) { NET.pingT = now; NET.pingSent = netClock(); netRaw(netPingText()); }
   // (a socket that went quiet without closing, as a phone's can: start again)
-  if (NET.ws && NET.ws.readyState === 1 && now - NET.lastIn > 12000) { const ws = NET.ws; NET.ws = null; try { ws.close(); } catch (e) { /* gone */ } netLink(); netRetry(); }
+  if (NET.ws && NET.ws.readyState === 1 && now - NET.lastIn > 12000) netQuiet(NET.ws);
   if (MP.on) MP.linkOK = netLinkOK();
 }
 

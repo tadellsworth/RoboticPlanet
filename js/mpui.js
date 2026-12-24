@@ -254,7 +254,8 @@ function mpMenuSettings(final, people) {
   if (mpScenOn()) return mpScenSettings();
   if (UI.menu.mode === 'horde') return mpHordeSettings(final);
   const m = UI.menu, mode = m.mode === 'colony' ? 'colony' : 'versus', colony = mode === 'colony';
-  const least = m.shapeRnd ? 2 : minPlayers(m.shape || 0), total = clamp(Math.max(Math.round(m.players) || 2, people || 2, least), 2, 4);
+  const least = m.shapeRnd ? 2 : minPlayers(m.shape || 0), asked = Math.min(Math.round(m.players) || 2, m.shapeRnd ? 4 : maxPlayers(m.shape || 0)); // (Players as the menu has it: not three, or Teams, kept from another map type that this one has no room for)
+  const total = clamp(Math.max(asked, people || 2, least), 2, 4);
   const keep = m.players;
   m.players = total;
   const pick = final ? resolveRandom() : { shape: m.shape || 0, biome: m.biome || 0 };
@@ -262,15 +263,16 @@ function mpMenuSettings(final, people) {
   const up = (people || 0) >= 3, tot = snapPlayers(pick.shape, total, up); // (Hollowgate: two or four; three people in the lobby make it four)
   const cols = !final && m.shapeRnd ? (colony ? 2 : total) : playerCount(mode, pick.shape, tot);
   const size = shapeSize(pick.shape, mapSizeForPlayers(m.size[mode] ?? DEFAULT_SIZE[mode], cols)); // (Long Haul: Seas: Large or bigger)
+  const teams = !colony && !!m.teams && tot === 4 && !(!m.shapeRnd && (SHAPE_PRESETS[pick.shape] || {}).noTeams); // (The Redoubt, High Relay: menuTeams)
   return {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape: pick.shape, shapeRnd: !final && !!m.shapeRnd, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
-    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, caves: ugOffered(!final && m.shapeRnd ? -1 : pick.shape) && m.caves !== 0, victory: m.victory || 'capture',
+    players: snapPlayers(pick.shape, clamp(Math.max(asked, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, caves: ugOffered(!final && m.shapeRnd ? -1 : pick.shape) && m.caves !== 0, victory: menuVictory(teams), // (as the menu has it: the one picked, where this map type has it)
     upgrades: menuUpgrades(), // (the Upgrades setting: every device builds the same game)
     murmur: murmurLevelOk(m.murmur) ? m.murmur : 'active', // (Off, Quiet or Active: every device makes the same Murmur)
     scars: scarsPref(), // (War scars: the host's, so every device scars the land alike)
-    teams: !colony && !!m.teams && tot === 4, teamOf: !colony && m.teams && tot === 4 ? mpTeamSeats() : null, mods: modList(m.mods, mode),
+    teams, teamOf: teams ? mpTeamSeats() : null, mods: modList(m.mods, mode),
     greenWin: colony && m.cgoal !== 'free', // (co-op Colony's Goal, Made ready or Free play: the host's pick, the same game on every device)
     // (The Global War's landing sites: drawn here, once, as the host starts, so every device gets the same. Until then the pair picked, 0: Random; ends: whether it's known who gets which.)
     ...(gwarOn() ? { landing: final ? gwarLanding() : gwarShown(), ends: final || !!m.end } : {}),
@@ -355,7 +357,7 @@ function mpCoopSeats() {
     let own = 0;
     return NET.seats.filter((s) => s.seat !== NET.host).filter((s) => { if (!T[s.seat] && own < 1) { own++; return false; } return true; }).map((s) => s.seat);
   }
-  if (!colony && m.teams && Math.max(Math.round(m.players) || 2, m.shapeRnd ? 2 : minPlayers(m.shape || 0)) >= 4) return [];
+  if (menuTeams()) return [];
   const T = UI.mpCoopOf || (UI.mpCoopOf = {});
   return NET.seats.filter((s) => s.seat !== NET.host && (colony || (T[s.seat] ?? !!m.coop))).map((s) => s.seat);
 }
@@ -371,7 +373,7 @@ function mpSummary(size = menuSize()) {
   else if (mpCoopSeats().length) bits.push('Co-op');
   // (four colonies: as many as asked for, or as the map type is made for: Twin Valleys and Long Haul 2v2 take four)
   const colony = m.mode === 'colony', mode = colony ? 'colony' : 'versus';
-  if (!colony && m.teams && Math.max(Math.round(m.players) || 2, m.shapeRnd ? 2 : minPlayers(m.shape || 0)) >= 4) bits.push('Teams, 2 vs 2');
+  if (menuTeams()) bits.push('Teams, 2 vs 2');
   const otherBiome = chosenSecondBiome(m, size), own = m.shapeRnd ? '' : mapLook(m.shape), sea = own === 'seafloor'; // (own: the map's look, whatever the biome picked)
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
