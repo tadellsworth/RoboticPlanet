@@ -1465,7 +1465,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', sea = forced === 'sea', hollow = !!forced && !ring && !sea, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
-  if (sea) rnd = false;
+  if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
   const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow || sea ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
@@ -1473,7 +1473,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   // (The Hollow has its own underground look: the Biome setting waits for another map.)
   if (hollow) {
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
-    row.dataset.info = `The Hollow has its own look, whatever the biome: ${BIOMES.hollow.desc} (The biome you pick here is for other maps.)`;
+    row.dataset.info = `${forced === 'sea' ? 'The Grey Sound' : 'The Hollow'} has its own look, whatever the biome: ${BIOMES[its].desc} (The biome you pick here is for other maps.)`;
   }
   // (The Grey Sound likewise: the sea floor, and nothing else.)
   if (sea) {
@@ -1799,6 +1799,8 @@ function drawShapeThumb(cv, P) {
     const wy = 0.5, wl = Math.max(2, U * 0.07);
     line([[0, wy], [0.14, wy]], THUMB.rock, wl); line([[0.26, wy], [0.46, wy]], THUMB.rock, wl); line([[0.54, wy], [0.74, wy]], THUMB.rock, wl); line([[0.86, wy], [1, wy]], THUMB.rock, wl);
     crags = 0;
+  } else if (P.ocean) {
+    seaThumb({ ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd }); crags = 0; // (The Grey Sound: js/ocean-bed-ui.js)
   } else if (P.hollow) {
     // The Hollow: solid rock, caverns joined by passages, a chasm with its floating Crystal on each side, the Deep's
     // mound in the middle and the breaches' daylight (gold) over the bases and the flank caverns.
@@ -2123,7 +2125,7 @@ function drawBiomeSwatch(cv, b) {
     return;
   }
   swatchGround(ctx, w, h, b);
-  if (b === 'seafloor') { ctx.fillStyle = 'rgba(16,58,76,0.5)'; ctx.fillRect(0, 0, w, h); } // (under dark water)
+  if (b === 'seafloor') seaSwatch(ctx, w, h);
   // Plants: a big one, a middling one and a small one, the way they'd stand on the ground.
   const s = Math.min(w * 0.62, h);
   const spots = b === 'springs' ? [[0.29, 0.47, 1.12, 1], [0.71, 0.58, 0.96, 2], [0.55, 0.36, 0.46, 4]]
@@ -2254,8 +2256,9 @@ function renderPreview(cv, m, p) {
   const look = biomeLook(bio) || biomeLook('desert'), mm = (look && look.mm) || {};
   const C = { ground: mm.ground || [169, 113, 74], water: mm.water || [28, 75, 93], rock: mm.rock || [74, 51, 41], ramp: mm.ramp || [235, 205, 150],
     chasm: ringShape(p.st.shape || 0) ? [7, 10, 20] : [18, 12, 10], fertile: [92, 98, 40] }; // (space: The Ring, Orbital platforms, The Graveyard, The Void Fleet) // (space, on The Ring)
+  if (bio === 'seafloor') { C.chasm = mm.chasm; C.fertile = mm.fertile; } // (The Grey Sound's trenches and ooze)
   if (!look || !look.mm) { const G = biomeGround(bio); const c = G && typeof avgColor === 'function' ? avgColor(G) : null; if (c) C.ground = c; }
-  // (The Grey Sound: the sea bed under dark water, whatever art it wears; its bridges, vents, hiding kelp and cave floors marked.)
+  // (The Grey Sound: the sea bed under dark water; its bridges, vents, hiding kelp and cave floors marked.)
   const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava])].map(([t, c]) => [t, hexRGB(c)])) : null;
   if (sea) { C.ground = hexRGB(SEA_THUMB.hi); C.rock = hexRGB(SEA_THUMB.rock); C.chasm = hexRGB(SEA_THUMB.trench); C.fertile = [66, 92, 62]; C.cave = hexRGB(SEA_THUMB.cave); }
   const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
@@ -11873,10 +11876,11 @@ function openResourceSheet(t) {
     : type === R_VEIN ? `The Bloom's violet veins, breaking through the cavern floor. A Harvester within ${BDEFS.harvester.radius} tiles cuts them into Fiber; cut down, a vein grows back in about ${Math.round(VEIN.regrow / 60 * 2) / 2} minutes. Cutting them draws the Murmur.`
     : `Gives ${GOOD[info.good].name}. Gathered by a ${BDEFS[by].name} within ${BDEFS[by].radius} tiles.${type === R_STALK ? ' A Grove Planter can grow more.' : ' It runs out eventually, so expand to find more.'}`;
   const rich = richRes(t) ? '<p class="desc"><b>Rich deposit:</b> it holds far more than the ones near your base. The frontier pays.</p>' : '';
-  const html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + info.name.toLowerCase() : resName(type)}</h3></div></div>
+  const nm = resName(type), html = `<div class="sheet-title"><div><h3>${richRes(t) ? 'Rich ' + nm.toLowerCase() : nm}</h3></div>${type === R_STALK && S.ocean ? '<canvas id="sh-kelp"></canvas>' : ''}</div>
     <p class="desc">${desc}</p>${rich}
     <div id="sh-dyn"></div>${type === R_CROP ? napalmSection(t) : ''}`;
   openSheet('res', t, html);
+  if ($('sh-kelp')) kelpPortrait($('sh-kelp'), t); // (The Grey Sound: js/ocean-kelp-ui.js)
   if ($('sh-napalm')) $('sh-napalm').onclick = () => napalmFromPanel(t % S.W, (t / S.W) | 0, 'the crops');
   refreshSheet();
 }

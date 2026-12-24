@@ -32,8 +32,8 @@ const AMB = {
   // How much each kind of weather thickens the sky (dust devils and the aurora come under clear skies).
   thick: { rain: 1, snow: 1, fog: 0.9, ash: 0.9, sand: 0.75, leaves: 0.6, dust: 0.3, aurora: 0.3, meteors: 0 },
   // The light at each time of day: the clouds' shadows (none at night), the beacons (from evening until dawn).
-  sun: { morning: 0.65, day: 1, evening: 0.35, night: 0 },
-  beam: { morning: 0, day: 0, evening: 0.85, night: 1 },
+  sun: { morning: 0.65, day: 1, evening: 0.35, night: 0, sea: 0 }, // (sea: The Grey Sound's own light, js/ocean-bed-ui.js: neither, down there)
+  beam: { morning: 0, day: 0, evening: 0.85, night: 1, sea: 0 },
   // Remains: seconds after it was left when the growth starts and when it's full, how long it then stays and when it
   // has gone back into the ground. b: a building, u: a robot or vehicle, p: an aircraft's wreck (S.wrecks: it stays for
   // good, overgrowing slowly; `smoulder`: seconds it smokes once its fires are out, `embers`: seconds it glows after
@@ -58,6 +58,7 @@ const AMB_GROW = {
   tropical: { kind: 'green', moss: '#729053', dark: '#3b6341', grass: '#94a75a', vine: '#34653e', n: 0.9 },
   springs: { kind: 'sand', fill: '#c3b397', shade: '#9f875e', hi: '#e1d2ab' },
   lunar: { kind: 'dust', fill: '#a2a4a9', shade: '#6c6e73', slow: 1.6 },
+  seafloor: { kind: 'dust', fill: '#8a928c', shade: '#4c5654', slow: 1.6 }, // (silt settling over them)
 };
 
 /** This game's display-only state for the three touches (made afresh for each game, and for each load). */
@@ -138,7 +139,7 @@ function ambWeather() {
  * on Ultra), each cloud a cluster of soft puffs, then laid over the view in one draw, darkening it a little.
  */
 function drawCloudShadows(ctx, ox, oy, z) {
-  if (!WX_ON || gfxStep() === 'saver' || S.hollow || viewBiome() === 'lunar' || viewBiome() === 'hollow') return;
+  if (!WX_ON || gfxStep() === 'saver' || S.hollow || S.ocean || viewBiome() === 'lunar' || viewBiome() === 'hollow') return;
   const sun = ambLight(AMB.sun);
   if (sun < 0.01) return;
   const C = AMB.cloud, wx = ambWeather(), cover = C.cover + C.coverWx * wx, seed = (S.seed || 1) | 0;

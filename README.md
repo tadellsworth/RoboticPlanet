@@ -8181,8 +8181,14 @@ js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rul
 js/ocean-subs-ui.js       ...and how they look, their panels and orders
 js/ocean-squid.js         ...its currents and giant squid: the rules (part of the simulation)
 js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
+js/ocean-kelp-ui.js       ...its Lantern Kelp (Fiber): how it's drawn and sways
 js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
 js/ocean-hide-ui.js       ...and how it looks
+js/ocean-life-ui.js       ...its fish and sharks: how they swim and what they swim from (looks only)
+js/ocean-bed-ui.js        ...and its sea bed: the silt, the crags' worn edges, the sea's own light with every lamp in it, marine snow
+js/ocean-deep-ui.js       ...and its deep places: the two trenches with their natural bridges, the dry sea caves, the hot vents
+js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
+js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
 js/ocean-pen-ui.js        ...and its Sub Pen's and Torpedo Turret's pictures: the hull being built, the tubes, their lamps
 js/ocean-ai.js            ...and how its rivals play it (part of the simulation)

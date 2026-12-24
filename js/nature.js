@@ -50,7 +50,7 @@ const NATFX = {
   haze: {
     desert: '206,150,104', jungle: '128,164,150', polar: '206,220,236', autumn: '200,150,108', savanna: '214,184,128',
     swamp: '126,142,124', volcanic: '82,74,72', lunar: '22,22,30', alien: '120,88,164', springs: '176,198,190',
-    tropical: '126,196,210', hollow: '14,10,20',
+    tropical: '126,196,210', hollow: '14,10,20', seafloor: '58,92,96',
   },
   ring: ['200,210,232', '214,214,226', '188,206,236', '222,212,230'], // the Ring's light, by planet
   aurora: { polar: ['90,255,170', '80,200,255', '170,120,255'], alien: ['200,110,255', '255,120,210', '120,90,255'], lunar: ['150,200,255', '190,170,255', '120,240,220'] },
@@ -70,8 +70,8 @@ function natState() {
 /** Reduced motion: the sway, gusts, twinkles and waves hold still. */
 function natStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
 function natSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
-/** The biome's look outdoors (the Hollow is underground: no sky). */
-function natSky() { return !(S.hollow || viewBiome() === 'hollow'); }
+/** The biome's look outdoors (the Hollow is underground, the Grey Sound under the sea: no sky). */
+function natSky() { return !(S.hollow || S.ocean || viewBiome() === 'hollow'); }
 
 /* ------------------------------------------------------------------ the wind */
 

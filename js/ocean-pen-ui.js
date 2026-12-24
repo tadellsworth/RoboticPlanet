@@ -83,7 +83,7 @@ function drawPenFloor(ctx, ox, oy, z, inView) {
     penPic(ctx, pen ? 'pen-silt' : 'torp-silt', t, ox + (b.x + h) * z, oy + (b.y + h) * z, z, st ? st.lit : 1);
     if (!pen && st && st.aim !== undefined) { // (where its lamp falls)
       const m = torpAt(torpHead(st.aim), TORP_LOOK.lamp);
-      subFloorLight(ctx, 'cone', [5.4, 3.6, 3.2], 0, 2.1, 0.85, (x, y) => 0.64 * (1 - smoothstep01(clamp((Math.abs(Math.atan2(y, x)) - 0.1) / 0.26, 0, 1))) * smoothstep01(clamp((x - 0.05) / 0.65, 0, 1)) * Math.exp(-Math.max(0, x - 0.4) * 1.1) * (1 - smoothstep01(clamp((x - 1.3) / 0.8, 0, 1))), ox + (b.x + h + m[0]) * z, oy + (b.y + h + m[1]) * z, z, st.aim, st.lit * penFlicker(b));
+      seaShine('p' + b.id, b.x + h + m[0], b.y + h + m[1], 3.4, SEA_BED.sub, 0.75 * st.lit * penFlicker(b), st.aim, 0.62);
     }
   }
 }

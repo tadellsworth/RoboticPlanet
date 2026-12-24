@@ -90,7 +90,7 @@ function todMix(a, b, f) {
  * slider shows the light at another time instead (TOD.over, seconds into the cycle; null otherwise): for looks only,
  * the game's clock goes on as it was (see js/photo.js).
  */
-function todNow() { return typeof ugOn === 'function' && ugOn() ? ugTod() : todSky(); } // (the view below ground has no day: js/caves-ui.js)
+function todNow() { return typeof ugOn === 'function' && ugOn() ? ugTod() : typeof seaTod === 'function' && S && S.ocean ? seaTod() : todSky(); } // (the view below ground has no day: js/caves-ui.js; nor has the sea bed: js/ocean-bed-ui.js)
 /** The time of day on the surface, whichever level is shown (the clock's). */
 function todSky() {
   // (Photo mode's slider shows another time of day, but not where it's always night: the Hollow has no daylight.)
@@ -288,6 +288,7 @@ function todVariant(art, name) {
   if (name === 'day' || !art) return art;
   const key = art.key || '';
   if (TOD_NEVER.test(key)) return art;
+  if (name === 'sea') return seaVariant(art); // (js/ocean-bed-ui.js)
   const cache = art.todv || (art.todv = {});
   if (cache[name]) return cache[name];
   const keys = todKeySet(), set = TOD.sets[name];
@@ -364,6 +365,7 @@ function todGradeGround(ctx, sky) {
  * centred on the vehicle and turned with it, added on top.
  */
 function drawHeadlights(ctx, kind, x, y, spritePx, angle) {
+  if (typeof S !== 'undefined' && S && S.ocean) return; // (The Grey Sound: every robot's lamps are in the sea bed's own light, js/ocean-bed-ui.js)
   if (!TOD.active || !(TOD.state.headlights > 0.01)) return;
   const img = TOD.shared[kind + '-headlights'];
   if (!img) return;
@@ -421,7 +423,7 @@ function streetLamps(v0, v1) {
     const rem = (i0 + 2 * j) % 3; // lamps where (i + 2j) is a multiple of 3: every third tile, any way a road runs
     for (let i = rem ? i0 + 3 - rem : i0; i <= i1; i += 3) {
       const t = tIdx(i, j);
-      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t]) continue;
+      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ocean && seaBridge(t))) continue; // (a natural bridge has lamps of its own: js/ocean-deep-ui.js)
       if (S.pave[t] === 3) {
         // An Express lane: the lamp stands on the median barrier between a pair (carried by the lane whose partner lies
         // south or east of it), on a lone lane's shoulder.
@@ -460,7 +462,7 @@ function drawStreetLights(ctx, ox, oy, z, v0, v1) {
     if (!(on > 0.01)) continue;
     const L = STREETLIGHT[e.kind], w = z * L.r * 2, pool = ART['streetlamp-' + e.kind + '-pool'];
     const x = ox + (e.i + 0.5) * z, y = oy + (e.j + 0.5) * z, dim = drunkLight(e.i + 0.5, e.j + 0.5);
-    ctx.globalAlpha = on * L.a * dim;
+    ctx.globalAlpha = on * L.a * dim * (TOD.state.k || 1);
     if (pool) ctx.drawImage(pool.img, x - w / 2, y - w * 0.4, w, w * 0.8);
     else ctx.drawImage(streetGlow(e.kind), x - w / 2, y - w * 0.4, w, w * 0.8); // seen at an angle: a little squashed
     if (artFor('streetlamp-' + e.kind, e.owner)) continue; // the post's own lit head shows the lamp
@@ -544,7 +546,7 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const paths = {}, lanes = [], art = !!ART['road-straight-0'], kerbs = [], bores = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i;
-    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j)) continue; // (where the Murmur put the lights out: dark)
+    if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j) || (S.ocean && seaBridge(t))) continue; // (where the Murmur put the lights out: dark)
     const on = mix ? skyStateAt(i + 0.5, j + 0.5).lights : all; // (how lit the road is here)
     if (!(on > 0.01)) continue;
     if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push([t, on]); continue; } // (a tunnel's roof has no kerbs: its lamps, below)

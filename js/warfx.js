@@ -76,7 +76,7 @@ const WFX = { get of() { return R.wfx && R.wfx.of; }, get cols() { return R.wfx 
 
 function wfxLess() { return !!(typeof LESS_MOTION !== 'undefined' && LESS_MOTION && LESS_MOTION.matches); }
 function wfxMost(t) { return t[gfxStep()] || t.auto; }
-function wfxAirless() { return viewBiome() === 'lunar'; }
+function wfxAirless() { return viewBiome() === 'lunar' || !!S.ocean; } // (nor is there any wind under the sea)
 
 /** The wind now (tiles a second), as the clouds' (ambWind), and none on airless Argos or below ground. */
 function wfxWind() {
@@ -107,6 +107,7 @@ function wfxScan(W) {
 /** One effect just added: what it leaves in the air and on the ground. */
 function wfxNote(W, f) {
   if (WFX_FIGHT.has(f.type)) wfxFought(W, f.x, f.y);
+  if (S.ocean && seaWar(W, f)) return; // (nothing burns in open water: js/ocean-fx-ui.js)
   const r = f.r || 0;
   switch (f.type) {
     case 'fire': {
@@ -235,7 +236,7 @@ const ARM_DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [
 function wfxBurns(t) {
   if (S.terrain[t] !== T_GROUND || !S.ash[t] || S.ash[t] >= SCARS.glass || S.road[t] || S.bAt[t] || (S.rail && S.rail[t])) return false;
   const b = renderBiomeAt(t) || viewBiome();
-  return b !== 'polar' && b !== 'lunar' && b !== 'hollow';
+  return b !== 'polar' && b !== 'lunar' && b !== 'hollow' && b !== 'seafloor';
 }
 
 /* ------------------------------------------------------------------ the land healing */
@@ -295,6 +296,7 @@ const WFX_BLOOM = {
   alien: { grass: ['#6a4c9a', '#8a62c8'], flowers: ['#cfa3ff', '#efe2ff'] },
   hollow: { grass: ['#4f3c70', '#7a52b8'], flowers: ['#c093ff'] },
   lunar: { grass: [], flowers: [] },
+  seafloor: { grass: [], flowers: [] },
 };
 
 /**

@@ -49,6 +49,7 @@ const SEEP_LOOK = {
   volcanic: { hl: 1.1, top: 0.4, sheen: 1.15, stain: [70, 58, 50], stainK: 0.9, body: [12, 12, 15], dry: [20, 17, 15], gleam: [200, 210, 255], gleamK: 1.2 },
   swamp: { hl: 1.08, top: 0.38, sheen: 1.1, stain: [60, 52, 36], stainK: 0.9, body: [12, 12, 15], dry: [20, 17, 14], gleam: [184, 200, 255], gleamK: 1.1 },
   lunar: { hl: 0.95, top: 0.3, sheen: 0.95, stain: [26, 24, 24], stainK: 1, body: [14, 14, 17], dry: [22, 20, 18], gleam: [184, 200, 255], gleamK: 1 },
+  seafloor: { hl: 1.05, top: 0.36, sheen: 1.1, stain: [14, 20, 20], stainK: 1, body: [11, 13, 15], dry: [19, 21, 20], gleam: [150, 214, 220], gleamK: 1.3 },
   hollow: { hl: 1.15, top: 0.4, sheen: 1.25, stain: [12, 8, 20], stainK: 1, body: [12, 11, 16], dry: [20, 17, 18], gleam: [205, 140, 255], gleamK: 1.7 },
 };
 function seepLook() { return SEEP_LOOK[R.biome] || SEEP_LOOK.desert; }
@@ -79,7 +80,8 @@ function seepIndexBuild() {
     tiles.sort((a, b) => a - b);
     const sp = makeSeep(tiles, SEEP.list.length);
     SEEP.list.push(sp);
-    for (let j = sp.oy; j < sp.oy + sp.H; j++) for (let i = sp.ox; i < sp.ox + sp.W; i++) {
+    const far = S.ocean ? 1 : 0; // (the Grey Sound's have a crust that reaches out past the box)
+    for (let j = sp.oy - far; j < sp.oy + sp.H + far; j++) for (let i = sp.ox - far; i < sp.ox + sp.W + far; i++) {
       if (!inMap(i, j)) continue;
       const u = tIdx(i, j), l = SEEP.byTile.get(u);
       if (l) l.push(sp); else SEEP.byTile.set(u, [sp]);
@@ -443,22 +445,25 @@ function seepCanCover(sp, u) {
   return seepDropTile(sp, u % S.W, (u / S.W) | 0);
 }
 
-/** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. */
-function drawSeepTile(ctx, i, j, x, y, t, glow) {
+/** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. (`under`: on the Grey Sound, a road's tile before the road is laid.) */
+function drawSeepTile(ctx, i, j, x, y, t, glow, under) {
   let list = SEEP.byTile.get(t);
   if (S.res[t] === R_OIL && !(list && list.some((sp) => sp.set.has(t)))) { seepIndexBuild(); list = SEEP.byTile.get(t); } // (oil put down after the map was made: tests)
   if (!list) return;
   let clipped = false;
   for (const sp of list) {
-    if (!seepCanCover(sp, t)) continue;
+    // (the Grey Sound's crust fades out over whatever lies beside the pool, a field, a building's plot or a road's edge: cut at the tile it made straight edges)
+    const own = seepCanCover(sp, t), crust = !own && S.ocean && S.terrain[t] === T_GROUND && !S.road[t] === !under;
+    if (!own && !crust) continue;
     if (!clipped) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); clipped = true; }
-    if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp);
+    if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp, crust);
   }
   if (clipped) ctx.restore();
 }
 
 /** The puddle by day: the stain, the black body with its rim light and top line, the sheen (see the file's head). */
-function drawSeepPuddle(ctx, sp) {
+function drawSeepPuddle(ctx, sp, crust) {
+  if (R.biome === 'seafloor') { seaSeepPuddle(ctx, sp, crust); return; } // (the Grey Sound's: js/ocean-bed-ui.js; so are its glow and its shimmer)
   const L = seepLook(), F = sp.F, scale = (ctx.hdScale || 1), dry = 1 - F;
   const rgb = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   // the damp ground: the mark of where the full puddle lay, and a soft dark edge round the wet part
@@ -514,6 +519,7 @@ function drawSeepPuddle(ctx, sp) {
 
 /** The puddle's light at night, in the night glow map: the rim light and the sheen as a faint cool gleam (violet in the Hollow). */
 function drawSeepGlow(ctx, sp) {
+  if (R.biome === 'seafloor') { seaSeepGlow(ctx, sp); return; }
   if (!(sp.F > 0)) return;
   const L = seepLook(), F = sp.F, g = L.gleam, d = 0.05 * TP * (0.8 + 0.2 * L.gleamK);
   ctx.fillStyle = `rgba(${g[0]},${g[1]},${g[2]},${Math.min(0.9, 0.42 * (0.5 + 0.5 * F) * L.gleamK)})`;
@@ -553,6 +559,7 @@ function seepFrame(force) {
  * a seep, so it costs next to nothing; none on the Saver step, with reduced motion, or zoomed right out.
  */
 function drawSeepShimmer(ctx, ox, oy, z, v0, v1) {
+  if (R.biome === 'seafloor') { seaSeepShimmer(ctx, ox, oy, z, v0, v1); return; }
   if (!SEEP.shimmer || !SEEP.list.length || z < 18 || gfxStep() === 'saver' || (LESS_MOTION && LESS_MOTION.matches)) return;
   const L = seepLook(), dim = (1 - 0.6 * fxNight()) * L.sheen, tm = R.time;
   if (!SEEP.sprite) {

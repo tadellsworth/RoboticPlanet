@@ -47,38 +47,21 @@ function subWash() {
     g.putImageData(im, 0, 0);
   });
 }
-/**
- * Light falling on the sea bed. It makes what lies there brighter, grain and all, instead of lying over it like fog: `rgb`
- * says how many times brighter at its strongest, `shape(x, y)` (0..1, tiles; x from x0 on, y either side) how much of it falls
- * where. One picture each, made once, 72 px a tile; drawn along `f` from (sx, sy) on the floor, z a tile, `k` strong. `haze`: how
- * much of it the silt in the water throws back, over it.
- */
-function subFloorLight(ctx, key, rgb, x0, x1, half, shape, sx, sy, z, f, k, haze = 0) {
-  if (k < 0.02) return;
-  const w = Math.ceil((x1 - x0) * 72), h = Math.ceil(half * 144), made = (name, col) => subTex('floor' + name + key, w, h, (g) => {
-    const im = g.createImageData(w, h), d = im.data;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; for (let q = 0; q < 3; q++) d[o + q] = col[q]; d[o + 3] = 255 * clamp(shape(x0 + (i + 0.5) / 72, (j + 0.5) / 72 - half) + (hash2(i, j, 5523) - 0.5) * 0.008, 0, 1); }
-    g.putImageData(im, 0, 0);
-  });
-  ctx.save(); ctx.globalAlpha *= Math.min(1, k); ctx.globalCompositeOperation = 'color-dodge'; ctx.translate(sx, sy); ctx.rotate(f); ctx.drawImage(made('', rgb.map((v) => 255 * (1 - 1 / v))), x0 * z, -half * z, (x1 - x0) * z, half * 2 * z);
-  if (haze) { ctx.globalAlpha *= haze; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(made('haze', [255, 222, 170]), x0 * z, -half * z, (x1 - x0) * z, half * 2 * z); }
-  ctx.restore();
-}
-const subFall = (d) => Math.max(0, 1 - d) ** 1.6; // (a lamp's light, thinning out to nothing at d = 1)
-/** Where submarine u's lamp falls on the floor ahead of it, and a little of its team's light under it: before what stands and drives there (drawSubFloor). `lit`, `pool`: 0..1. */
-function subLampLight(ctx, u, x, y, z, f, lamp, lit, pool) {
+/** Submarine u's lamp on the floor ahead of it, and a little of its team's light under it, in the sea bed's own light (seaShine: js/ocean-bed-ui.js). `at`: where it is; `lamp`: how far ahead its lamp sits; `lit`, `pool`: 0..1. */
+function subLampLight(u, at, f, lamp, lit, pool) {
   if (lit < 0.02) return;
-  const col = PLAYER_COLORS[u.owner] || '#8fd8ea', alt = u.alt || 0;
-  subFloorLight(ctx, 'team' + col, [1, 3, 5].map((i, q) => 1 + (0.4 + 0.6 * parseInt(col.slice(i, i + 2), 16) / 255) * [7.3, 2.7, 2][q]), -1.25, 1.25, 1.25, (i, j) => subFall(Math.hypot(i, j) / 1.2), x, y, z, 0, 0.34 * lit * (0.5 + 0.5 * alt));
-  subFloorLight(ctx, 'lamp', [5, 2.7, 2.3], 0.35, 2.35, 0.9, (i, j) => 0.86 * subFall(Math.hypot(i - 1.41, j) / 0.9) + 0.4 * subFall(Math.hypot(i - 1.04, j) / 0.7), x + Math.cos(f) * (lamp - 0.75) * z, y + Math.sin(f) * (lamp - 0.75) * z, z, f, lit * pool * (0.45 + 0.55 * alt), 0.24);
+  const alt = u.alt || 0, k = lit * pool * (0.45 + 0.55 * alt);
+  seaShine('t' + u.id, at.x, at.y, 1.5, seaTint(u.owner), 0.3 * lit * (0.5 + 0.5 * alt));
+  if (k > 0.02) seaShine('s' + u.id, at.x + Math.cos(f) * (lamp + 0.7), at.y + Math.sin(f) * (lamp + 0.7), 2.1, SEA_BED.sub, 0.7 * k);
 }
 /** One bubble, close to: a thin bright skin and a glint. For one `px` across on screen there is a picture near its size: a big one made that small is only broken dots. */
-function subBubble(px = 24) {
-  const n = px > 14 ? 24 : px > 8 ? 14 : px > 5 ? 8 : 5;
-  return subTex('bubble' + n, n, n, (g) => {
-    if (n < 24) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(subBubble(), 0, 0, n, n); return; }
-    g.fillStyle = 'rgba(140,210,228,0.2)'; g.strokeStyle = 'rgba(200,238,247,0.95)'; g.lineWidth = 2.4; g.beginPath(); g.arc(12, 12, 9.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(244,254,255,0.95)'; g.beginPath(); g.arc(8.6, 8.2, 2.2, 0, Math.PI * 2); g.fill();
+function subBubble(px = 32) {
+  const n = px > 14 ? 32 : px > 8 ? 14 : px > 5 ? 8 : 5;
+  return subTex('bubble' + n, n, n, (g) => { // (clear in the middle, its skin seen only toward the edge, brightest where the light comes from)
+    if (n < 32) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(subBubble(), 0, 0, n, n); return; }
+    const q = g.createRadialGradient(16, 16, 4, 16, 16, 14.5); q.addColorStop(0, 'rgba(150,214,224,0.04)'); q.addColorStop(0.62, 'rgba(150,214,224,0.16)'); q.addColorStop(0.86, 'rgba(184,232,238,0.62)'); q.addColorStop(1, 'rgba(184,232,238,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32);
+    const e = g.createRadialGradient(18.5, 19, 8, 17.5, 17.8, 15); e.addColorStop(0, 'rgba(236,252,252,0)'); e.addColorStop(0.75, 'rgba(236,252,252,0)'); e.addColorStop(0.92, 'rgba(236,252,252,0.8)'); e.addColorStop(1, 'rgba(236,252,252,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = e; g.beginPath(); g.moveTo(16, 16); g.arc(16, 16, 16, 2.7, 5.2); g.fill(); g.globalCompositeOperation = 'source-over';
+    const h = g.createRadialGradient(11, 10.5, 0, 11, 10.5, 3.6); h.addColorStop(0, 'rgba(250,255,255,0.95)'); h.addColorStop(1, 'rgba(250,255,255,0)'); g.fillStyle = h; g.fillRect(6, 6, 10, 10);
   });
 }
 /** One too far off to be more than a pale speck. */
@@ -222,13 +205,9 @@ function seaDrawAir(ctx, ox, oy, z, inView) {
     if (!seaPic(ctx, `torpedo@${artTeam(m.o) & 1}`, 0, 0, z)) { ctx.fillStyle = '#cfdadf'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.18, z * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  for (const f of S.fx) if (f.type === 'torphit' && f.t >= 0 && inView(f.x, f.y, 2)) { // a hit: a white burst, then its bubbles going up
-    const k = clamp(f.t / f.life, 0, 1), x = ox + f.x * z, y = oy + f.y * z;
-    ctx.save();
-    if (k < 0.45) { const r = z * (0.25 + 1.1 * k), g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - k / 0.45)})`); g.addColorStop(0.5, `rgba(190,232,242,${0.6 * (1 - k / 0.45)})`); g.addColorStop(1, 'rgba(150,210,226,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
-    ctx.strokeStyle = `rgba(222,244,249,${0.8 * (1 - k)})`; ctx.lineWidth = Math.max(0.8, z * 0.03);
-    for (let q = 0; q < 9; q++) { const a = hash2(q, Math.round((f.seed || 0) * 999), 4351) * 6.28, d = z * (0.15 + 0.7 * k) * (0.5 + hash2(q, 3, 4352)); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6 - k * z * 0.6, z * (0.03 + 0.05 * hash2(q, 5, 4353)), 0, Math.PI * 2); ctx.stroke(); }
-    ctx.restore();
+  for (const f of S.fx) if (f.type === 'torphit' && f.t >= 0 && f.t < f.life && inView(f.x, f.y, 2)) { // a hit: a blast as any other down here, and its bubbles going up
+    const W = suitState(), first = !W.seen.has(f); if (first) W.seen.add(f);
+    ctx.save(); suitBlast(ctx, f, ox + f.x * z, oy + f.y * z, z, f.t / f.life, 0.7, first); ctx.restore();
   }
 }
 

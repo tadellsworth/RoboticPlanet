@@ -165,7 +165,7 @@ function drawSubFloor(ctx, ox, oy, z, inView) {
     if (!st || !(st.lit > 0) || !(u.type === 'pike' ? seaImg(`pike@${t}`) : freightIn(u.type, t))) continue;
     const f0 = u.rface ?? u.face ?? 0, at = subPlace(u), i0 = tIdx(clamp(Math.floor(at.x + Math.cos(f0) * 1.4), 0, S.W - 1), clamp(Math.floor(at.y + Math.sin(f0) * 1.4), 0, S.H - 1));
     st.pool = freightTo(st.pool, S.terrain[i0] === T_CHASM ? 0 : 1, freightDt() * 2.5); // (over a trench there's nothing for its lamp to fall on)
-    subLampLight(ctx, u, ox + at.x * z, oy + at.y * z, z, f0, u.type === 'pike' ? 0.64 : FREIGHT[u.type].lamp, st.lit, st.pool);
+    subLampLight(u, at, f0, u.type === 'pike' ? 0.64 : FREIGHT[u.type].lamp, st.lit, st.pool);
     if (u.type !== 'troopsub' || (u.alt || 0) >= 0.02) continue;
     const k = sledgeStep(st), i = Math.floor(k), f = k - i;
     ctx.save(); ctx.translate(ox + u.x * z, oy + u.y * z); ctx.rotate(u.rface ?? u.face ?? 0); ctx.globalAlpha *= st.lit;
