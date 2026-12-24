@@ -39190,6 +39190,7 @@ function updateGunship(u, dt) {
     u.sf.land = false; u.sf.pad = 0;
     if (u.sf.ph === 'down') u.sf.ph = 'up';
   }
+  gunApart(u, goal, dt);
   const ev = craftFly(u, dt);
   craftBumps(u);
   if (u.dead) return;
@@ -39228,15 +39229,66 @@ function laserHit(b, dmg, by) {
   if (S.time - (b.lastAlert || -99) > 12) { b.lastAlert = S.time; postMsg(b.owner, `Enemy Gunships are firing on your ${def.name}!`, b.x, b.y, 'bad'); }
 }
 
+/** How far apart Gunships sent to one place keep, tiles (gunSpots, gunApart). */
+const GUN_APART = 1.4;
+/**
+ * Where Gunships `ids` of player p hold when they are sent to (x, y): side by side, in a row across their course, five to a
+ * row and the next one behind it, clear of any that hold there already. Unless (x, y) itself is, no spot is in reach of
+ * enemy Point-Defence or on an asteroid's way. By id: [x, y]. (Submarines find their own: pikeApart.)
+ */
+function gunSpots(p, ids, x, y) {
+  const mine = (u) => u && !u.dead && u.owner === p && BOTS[u.type].gunship && !BOTS[u.type].sub, us = [...new Set(ids)].map(getE).filter(mine), out = new Map();
+  if (!us.length) return out;
+  const mx = us.reduce((q, u) => q + u.x, 0) / us.length, my = us.reduce((q, u) => q + u.y, 0) / us.length;
+  const a = dist2(mx, my, x, y) > 4 ? datan2(y - my, x - mx) : us[0].face || 0, ca = dcos(a), sa = dsin(a);
+  const there = S.bots.filter((v) => mine(v) && !us.includes(v) && v.task && v.task.type === 'hold');
+  const risky = (i, j) => S.buildings.some((b) => !b.dead && b.built && BDEFS[b.type].pd && foes(b.owner, p) && dist2(b.x + 0.5, b.y + 0.5, i, j) <= sq(BDEFS[b.type].range + 0.3)) ||
+    (!!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6)), any = risky(x, y), at = [];
+  for (let r = 0; r < 12 && at.length < us.length; r++) for (const k of [0, 1, -1, 2, -2]) {
+    const i = x - (ca * r + sa * k) * GUN_APART, j = y - (sa * r - ca * k) * GUN_APART;
+    if (at.length >= us.length || i < 0.5 || j < 0.5 || i > S.W - 0.5 || j > S.H - 0.5 || there.some((v) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9)) || (!any && risky(i, j))) continue;
+    at.push([i, j, k, r]);
+  }
+  while (at.length < us.length) at.push([x, y, 0, 0]);
+  // (from left to right in the row as they come, so that none cross)
+  const side = (u) => ca * (u.y - my) - sa * (u.x - mx);
+  at.sort((c, d) => c[2] - d[2] || c[3] - d[3]);
+  us.sort((u, v) => side(u) - side(v) || u.id - v.id).forEach((u, k) => out.set(u.id, at[k]));
+  return out;
+}
+/**
+ * Gunship u, on an order, with others of its side as good as on top of it: they slide apart, across their course or round
+ * their target (`goal`), so that several sent together fly and fire side by side.
+ */
+function gunApart(u, goal, dt) {
+  const F = u.sf;
+  if (!u.task || S.evac || (u.alt || 0) < 1 || (F.ph !== 'go' && !(goal && F.ph === 'hold'))) return;
+  const c = goal && goal.ent === 'b' ? bCentre(goal) : goal || { x: F.tx, y: F.ty }, dx = c.x - u.x, dy = c.y - u.y, d = dhypot(dx, dy);
+  if (d < (goal ? 0.1 : 1.5)) return; // (nearly there: each has its own spot)
+  let push = 0;
+  for (const v of S.bots) {
+    if (v === u || v.owner !== u.owner || v.dead || !v.sf || !v.task || !BOTS[v.type].gunship || (v.alt || 0) < 1) continue;
+    const ex = u.x - v.x, ey = u.y - v.y, e = dhypot(ex, ey), s = (dx * ey - dy * ex) / d;
+    if (e < GUN_APART) push += (1 - e / GUN_APART) * (Math.abs(s) > 0.05 ? Math.sign(s) : u.id > v.id ? 1 : -1);
+  }
+  if (Math.abs(push) < 0.03) return;
+  const step = clamp(push * 2, -1, 1) * dt, sx = -dy / d * step, sy = dx / d * step;
+  u.x = clamp(u.x + sx, 0.5, S.W - 0.5); u.y = clamp(u.y + sy, 0.5, S.H - 0.5);
+  if (goal) { F.tx += sx; F.ty += sy; }
+}
+
 /** Order owner's Gunships `ids`: 'attack' building `tid`, 'hunt' robot or craft `tid`, 'hold' at (x, y), 'home'. How many took it. */
 function orderGunships(owner, ids, kind, tid, x, y) {
   let n = 0;
+  if (kind === 'hold') { x = clamp(x, 0.5, S.W - 0.5); y = clamp(y, 0.5, S.H - 0.5); }
+  const spots = kind === 'hold' ? gunSpots(owner, ids, x, y) : null;
   for (const id of ids) {
     const u = getE(id);
     if (!u || u.dead || u.owner !== owner || !BOTS[u.type].gunship) continue;
     if (u.quiet) u.quiet = 0; // (a Pike: engines on again)
     if (kind === 'home') { u.task = null; if (u.sf) craftHome(u); n++; continue; }
-    u.task = kind === 'hold' ? { type: 'hold', x: clamp(x, 0.5, S.W - 0.5), y: clamp(y, 0.5, S.H - 0.5) } : { type: kind, target: tid };
+    const at = spots && spots.get(id);
+    u.task = kind === 'hold' ? { type: 'hold', x: at ? at[0] : x, y: at ? at[1] : y } : { type: kind, target: tid };
     n++;
   }
   return n;

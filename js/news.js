@@ -17,6 +17,7 @@ const NEWS = [
     ['Robots glide onto roads', 'They ease into a road\'s lane and out of it instead of hopping sideways.'],
     ['Naval guns you can hear', 'Destroyers and Coastal Batteries were silent when they fired. Now each has a sound of its own.'],
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
+    ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
     ['A crash mended', 'An Ammo Plant set to Supply by air could stop the game when its Airfield held Ammo too.'],
   ] },

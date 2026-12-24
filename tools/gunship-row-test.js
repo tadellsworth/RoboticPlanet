@@ -1,0 +1,87 @@
+// Headless checks of how Gunships sent to one place spread out (gunSpots, gunApart in js/sim.js): a row side by side on the
+// spot, whether sent together or one by one, a free place round a target, abreast on the way; still once they are there;
+// clear of the map's edge, of an asteroid's way and of enemy Point-Defence where the spot tapped is; one alone goes to the
+// very spot; saves; two runs alike. Run: node tools/gunship-row-test.js
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const DIR = process.env.JS_DIR || path.join(__dirname, '..', 'js');
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs'];
+const source = files.map((f) => fs.readFileSync(path.join(DIR, f + '.js'), 'utf8')).join('\n');
+const HELP = `
+  const SH_RING = SHAPE_PRESETS.findIndex((s) => s.asteroids), SH_VOID = SHAPE_PRESETS.findIndex((s) => s.voidf || /Void Fleet/.test(s.name));
+  const free = (t) => S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t] && !S.road[t] && !S.ramp[t];
+  const spot = (cx, cy, rmin, rmax, ok) => { let best = null, bd = 1e9; for (let j = 2; j < S.H - 2; j++) for (let i = 2; i < S.W - 2; i++) { const d = dist(i, j, cx, cy); if (d < rmin || d > rmax || !free(tIdx(i, j)) || (ok && !ok(i, j))) continue; if (d < bd) { bd = d; best = [i, j]; } } return best; };
+  const until = (fn, secs) => { for (let k = 0; k < 30 * secs && !fn(); k++) simStep(SIM_STEP); return !!fn(); };
+  const wait = (secs) => until(() => false, secs);
+  const quiet = () => { for (const P of S.players) P.ai = false; if (S.space) S.space.rocks = []; };
+  const pad = (p, x, y, type) => { const z = S.zone[tIdx(x, y)], s = spot(x, y, 4, 16, (i, j) => [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].every(([a, c]) => free(tIdx(a, c)) && S.zone[tIdx(a, c)] === z)); const b = addBuilding(p, type || 'launchpad', s[0], s[1], true); bump(b.stock, 'fuel', 8); return b; };
+  const craft = (p, type, b) => { const u = addBot(p, type, b.x, b.y); u.bat = 100; if (b.ent === 'b') parkCraft(u, b); return u; };
+  const nuke = (x, y, by) => { S.missiles.push({ owner: by === undefined ? 1 : by, from: 0, nuke: true, t: 0, dur: NUKE.flight, x0: 2, y0: 2, x1: x, y1: y }); };
+  const blast = () => until(() => !S.missiles.some((m) => m.nuke), 60);
+  const EVR = NUKE.radius + EVAC_MARGIN;
+  Object.assign(globalThis, { SH_RING, SH_VOID, free, spot, until, wait, quiet, pad, craft, nuke, blast, EVR });
+`;
+const mk = () => {
+  const c = { console, Math, JSON, Map, Set, WeakMap, WeakSet, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
+  vm.createContext(c); vm.runInContext(source, c); vm.runInContext(HELP, c); return c;
+};
+const run = (code) => { try { return JSON.parse(vm.runInContext(`(() => JSON.stringify((() => { ${code} })()))()`, mk())); } catch (e) { return { threw: String(e.stack).slice(0, 300) }; } };
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+
+const SCENE = (n, sh) => `
+  const gap = (us) => { let m = 99; us.forEach((u, k) => us.forEach((v, q) => { if (q > k && !u.dead && !v.dead) m = Math.min(m, dist(u.x, u.y, v.x, v.y)); })); return +m.toFixed(2); };
+  newGame({ seed: 9, mode: 'versus', shape: ${sh || 'SH_RING'}, size: 1 }); quiet();
+  const L = getE(S.players[0].lander), E = getE(S.players[1].lander), up = L.y > S.H / 2 ? -1 : 1, gs = []; let P = null;
+  for (let k = 0; k < ${n}; k++) { if (k % 2 === 0 && k < 6) P = pad(0, L.x, L.y); const u = craft(0, 'gunship', k < 6 ? P : { x: P.x, y: P.y }); if (k >= 6) { u.alt = 1; u.home = P.id; u.sf = { ph: 'hold', tx: u.x, ty: u.y }; } gs.push(u); }
+  const ids = gs.map((u) => u.id), at = [L.x, L.y + up * 18], ok = () => gs.every((u) => !u.dead && u.sf && u.sf.ph === 'hold');
+  // how far each moves in s seconds
+  const drift = (s) => { const w = gs.map((u) => [u.x, u.y]); let far = 0; until(() => { gs.forEach((u, k) => { far = Math.max(far, dist(u.x, u.y, w[k][0], w[k][1])); }); return false; }, s); return +far.toFixed(2); };
+`;
+
+// ---- 1. Sent to a spot
+for (const n of [2, 5, 6, 12]) {
+  const r = run(`${SCENE(n)} const out = {}; applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); let way = 0, tot = 0; const there = until(() => { if (gs.every((u) => u.sf && u.sf.ph === 'go' && dist(u.x, u.y, at[0], at[1]) > 5)) { tot++; if (gap(gs) > 0.5) way++; } return ok(); }, 40);
+    out.there = there; out.gap = gap(gs); out.far = +Math.max(...gs.map((u) => dist(u.x, u.y, at[0] + 0.5, at[1] + 0.5))).toFixed(2); out.on = gs.filter((u) => dist(u.x, u.y, at[0] + 0.5, at[1] + 0.5) < 0.1).length; out.still = drift(6); out.rows = new Set(gs.map((u) => Math.round((u.y - at[1]) / 1.0))).size; out.way = tot ? +(way / tot).toFixed(2) : 1; return out;`);
+  check(`${n} Gunships sent to a spot hold side by side round it, one on the spot itself, and stay put`, r.there && r.gap >= 1.35 && r.on === 1 && r.far < (n > 6 ? 4.6 : 3.2) && r.still < 0.1, r);
+  if (n < 6) check('  and fly there abreast, not as one', r.way > 0.5, r);
+}
+{
+  const r = run(`${SCENE(4)} gs.forEach((u) => { applyOrder(0, 'gunships', [[u.id], 'hold', 0, at[0], at[1]]); wait(3); }); const there = until(ok, 40); const g = gap(gs), still = drift(5); applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); wait(6); return { there, g, still, again: gap(gs), on: gs.filter((u) => dist(u.x, u.y, at[0] + 0.5, at[1] + 0.5) < 0.1).length };`);
+  check('Sent there one by one, each finds a free place beside the others; all sent again they still do', r.there && r.g >= 1.2 && r.still < 0.1 && r.again >= 1.35 && r.on === 1, r);
+}
+{
+  const r = run(`${SCENE(1)} const u = gs[0]; applyOrder(0, 'command', [ids, { i: at[0], j: at[1] }]); return [u.task.x - at[0], u.task.y - at[1]];`);
+  check('One alone goes to the very spot', JSON.stringify(r) === '[0.5,0.5]', r);
+}
+// ---- 2. On an attack
+for (const n of [2, 4, 6]) {
+  const r = run(`${SCENE(n)} const e = E.hp ?? E.armor, out = {}; applyOrder(0, 'command', [ids, { b: E.id, i: E.x, j: E.y }]); out.there = until(ok, 40); wait(9); const c = bCentre(E); out.gap = gap(gs); out.d = gs.map((u) => +dist(u.x, u.y, c.x, c.y).toFixed(1)); out.still = drift(6); out.shot = (E.hp ?? E.armor) < e; return out;`);
+  check(`${n} Gunships sent at a building stand round it side by side, all in reach, and stay put`, r.there && r.gap >= 1.2 && r.d.every((d) => d <= 4.5) && r.still < 0.15 && r.shot, r);
+}
+{
+  const r = run(`${SCENE(4)} const t = addBot(1, 'shuttle', L.x, L.y + up * 14); t.alt = 1; t.bat = 100; t.hp = t.maxHp = 900; t.sf = { ph: 'go', tx: L.x + 9, ty: L.y + up * 22, land: false }; t.mission = { kind: 'none', phase: 'x' };
+    applyOrder(0, 'command', [ids, { foe: t.id, i: Math.floor(t.x), j: Math.floor(t.y) }]); let hit = 0, g = [], turn = 0, was = gs.map((u) => u.face); wait(9); for (let k = 0; k < 60; k++) { if (k % 15 === 0) { t.sf.tx = L.x + (k % 30 ? 9 : -9); t.sf.ph = 'go'; } const h = t.hp; wait(0.5); if (t.hp < h) hit++; g.push(gap(gs)); }
+    return { hit, low: Math.min(...g), mid: g.sort((a, b) => a - b)[30], kind: gs.map((u) => u.task && u.task.type).join() };`);
+  check('After a moving craft they keep up with it, firing, and keep apart', r.hit > 20 && r.mid > 0.9 && r.low > 0.4 && r.kind === 'hunt,hunt,hunt,hunt', r);
+}
+// ---- 3. Where the row must not go
+{
+  const r = run(`${SCENE(6)} const out = {}; for (const [n, i, j] of [['corner', 0, 0], ['side', S.W - 1, Math.floor(S.H / 2)]]) { applyOrder(0, 'command', [ids, { i, j }]); out[n] = { in: gs.every((u) => u.task.x >= 0.5 && u.task.y >= 0.5 && u.task.x <= S.W - 0.5 && u.task.y <= S.H - 0.5), gap: Math.min(...gs.flatMap((u, k) => gs.slice(k + 1).map((v) => dist(u.task.x, u.task.y, v.task.x, v.task.y)))) }; } return out;`);
+  check('At the map\'s edge and in its corner they all stay on the map, and apart', !!r.corner && r.corner.in && r.side.in && r.corner.gap > 1.35 && r.side.gap > 1.35, r);
+  const w = run(`${SCENE(5)} const lanes = S.space.lanes, near = (i, j) => Math.min(...lanes.map((l) => laneDist(l, i, j))); let n = 0, bad = 0, on = 0; for (let j = 3; j < S.H - 3; j += 2) for (let i = 3; i < S.W - 3; i += 2) { const q = near(i + 0.5, j + 0.5); if (q < 1.7 || q > 2.6) continue; n++; applyOrder(0, 'gunships', [ids, 'hold', 0, i, j]); if (gs.some((u) => near(u.task.x, u.task.y) < 1.55)) bad++; if (gs.some((u) => u.task.x === i + 0.5 && u.task.y === j + 0.5)) on++; }
+    const pd = addBuilding(1, 'pdturret', E.x + 3, E.y - up * 4, true); let m = 0, hot = 0; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, i = Math.floor(pd.x + dcos(a) * 8.4), j = Math.floor(pd.y + dsin(a) * 8.4); if (!inMap(i, j) || dist(i, j, pd.x, pd.y) <= 7.6) continue; m++; applyOrder(0, 'gunships', [ids, 'hold', 0, i, j]); if (gs.some((u) => dist(u.task.x, u.task.y, pd.x + 0.5, pd.y + 0.5) <= 7)) hot++; }
+    return { n, bad, on, m, hot };`);
+  check('Sent beside an asteroid\'s way or just out of a turret\'s reach, none is put in it', w.n > 10 && !w.bad && w.on === w.n && w.m > 5 && !w.hot, w);
+}
+// ---- 4. Their target gone, home again, a save, two runs
+{
+  const r = run(`${SCENE(4)} const D = addBuilding(1, 'depot', E.x, E.y - up * 9, true), out = {}; applyOrder(0, 'command', [ids, { b: D.id, i: D.x, j: D.y }]); out.gone = until(() => D.dead, 60); wait(8); out.kind = gs.map((u) => u.task && u.task.type).join(); out.gap = gap(gs); out.still = drift(4); applyOrder(0, 'gunships', [ids, 'home', 0, 0, 0]); out.home = until(() => gs.every((u) => u.inside), 60); return out;`);
+  check('Their target destroyed they hold where they are, still apart; called home they all park', r.gone && r.gap >= 1 && r.still < 0.15 && r.home, r);
+  const code = `${SCENE(6)} applyOrder(0, 'command', [ids, { b: E.id, i: E.x, j: E.y }]); wait(6); const j = serializeGame(); wait(12); const a = hashState() >>> 0, pos = gs.map((u) => [u.x, u.y]).join(); deserializeGame(j); wait(12); return { a, b: hashState() >>> 0, same: S.bots.filter((u) => u.owner === 0 && u.type === 'gunship').map((u) => [u.x, u.y]).join() === pos };`;
+  const a = run(code), b = run(code);
+  check('Saved and loaded on their way, they end up in the same places; two runs alike', a.same && a.a === a.b && a.a === b.a, [a, b]);
+}
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+process.exit(fails ? 1 : 0);
