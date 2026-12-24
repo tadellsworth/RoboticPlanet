@@ -32,7 +32,7 @@ function ensureSeaArt() {
   const go = () => {
     if (!window.SEA_ART) { _seaArt.state = 'failed'; return; }
     _seaArt.state = 'in';
-    for (const name in window.SEA_ART) if (name !== 'data') seaImg(name);
+    for (const name in window.SEA_ART) if (/^(dome|glass|gate)/.test(name)) seaImg(name); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
   const s = document.createElement('script');
@@ -68,7 +68,7 @@ function seaPic(ctx, name, cx, cy, u, from = 0) {
 /* ------------------------------------------------------------------ the domes */
 
 /** What dome b looks like: 'whole', 'crack' (half its strength left), 'worse' (a quarter) or 'flood' (broken). */
-function seaState(b) {
+function domeLook(b) {
   if (!b.gl.up) return 'flood';
   const k = b.gl.hp / seaRing(b).hp;
   return k > 0.5 ? 'whole' : k > 0.25 ? 'crack' : 'worse';
@@ -89,9 +89,10 @@ function seaLight(e) {
 
 /** The floor of every dome and the ring round it, on the ground: under the roads laid across it, and under what stands there. */
 function drawSeaFloor(ctx, ox, oy, z, inView) {
+  ensureSeaArt();
   for (const b of S.buildings) {
     if (b.dead || !b.gl || !inView(b.x, b.y, seaRing(b).r + 3)) continue;
-    const [cx, cy, u] = seaMid(b, ox, oy, z), st = seaState(b), c = seaFloor(b, st === 'worse' ? 'crack' : st);
+    const [cx, cy, u] = seaMid(b, ox, oy, z), st = domeLook(b), c = seaFloor(b, st === 'worse' ? 'crack' : st);
     if (c) { const f = window.SEA_ART['dome-whole@0']; ctx.drawImage(c, cx + f[0] * u, cy + f[1] * u, (f[2] - f[0]) * u, (f[3] - f[1]) * u); }
     else { ctx.save(); ctx.strokeStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(2, z * 0.2); ctx.beginPath(); ctx.arc(cx, cy, 34 * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } // (its picture still on the way)
   }
@@ -127,7 +128,7 @@ function drawSeaDomes(ctx, ox, oy, z, inView) {
     if (b.dead || !b.gl) continue;
     const K = seaRing(b);
     if (!inView(b.x, b.y, K.r + 3)) continue;
-    const [cx, cy, u] = seaMid(b, ox, oy, z), st = seaState(b), up = b.gl.up, pend = up ? 0 : seaPend(b), full = OCEAN.dome.raise.secs * FIX_RATE;
+    const [cx, cy, u] = seaMid(b, ox, oy, z), st = domeLook(b), up = b.gl.up, pend = up ? 0 : seaPend(b), full = OCEAN.dome.raise.secs * FIX_RATE;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     for (const d of ['n', 'w', 'e', 's']) if (seaGateFree(b, d)) seaPic(ctx, `${up ? 'gate' : 'gateoff'}-${d}@${artTeam(b.owner) & 1}`, cx, cy, u);

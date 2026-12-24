@@ -138,6 +138,7 @@ function onPointerMove(e) {
     return;
   }
   if (g.type !== 'single') return;
+  if (g.grab && g.grab.drop && e.pointerType === 'mouse' && (e.buttons & 2)) g.grab.drop(); // (the right button while the left one draws: that drawing is off)
   const dx = e.clientX - g.lx, dy = e.clientY - g.ly;
   if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 9) {
     g.moved = true;

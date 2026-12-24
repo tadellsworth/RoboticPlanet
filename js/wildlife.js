@@ -388,7 +388,7 @@ function faunaBots(v) {
   const out = FAUNA.bots || (FAUNA.bots = []);
   out.length = 0;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.ride >= 0 || (BOTS[u.type].air && u.flight)) continue;
+    if (u.dead || u.inside || u.ride >= 0 || (BOTS[u.type].air && u.flight) || (S.ocean && seaHid(u))) continue;
     if (u.x < v.x0 - 3 || u.x > v.x1 + 3 || u.y < v.y0 - 3 || u.y > v.y1 + 3) continue;
     out.push(u);
   }

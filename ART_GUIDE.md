@@ -4291,6 +4291,26 @@ branching root-vein across each tile (`#a066ee`) lit by a pulse running out from
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
 
+### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026; the map is still hidden)
+
+The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
+submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
+
+| File (`art/sea/`) | Size | What |
+|---|---|---|
+| `squid-swim00`…`23` | up to 512 px, alpha | One stroke of its swimming, a loop. |
+| `squid-strike00`…`15` | same | Out of that loop's first picture: the arms flung open, then shut round a submarine lying across them. Played backwards when it lets go. |
+| `squid-hold00`…`15` | same | The squeezing, a loop, out of the strike's end. |
+| `over-strike…`, `over-hold…` | same | Only the arms that lie over the submarine's hull, drawn on top of it. |
+| `pike@0`, `pike@1` | 1.5 tiles across at 512 px | The hull with its lights on, the screw's blades left out. |
+| `pike-screw0`…`3@<team>` | | The seven blades, each picture a quarter of the way to the next blade. |
+| `pike-still@<team>` | | Engines and lamps off, only a faint team strip. |
+| `pike-shade`, `torpedo@<team>` | | Its soft shadow; a torpedo. |
+
+Two neighboring pictures of the squid are blended, so it moves smoothly at any speed. The places in `sea-art.js` are in the
+squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
+`renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
+
 ### The Grey Sound: the Pressure Dome (installed, Dec 24 2026; the map is still hidden)
 
 The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
