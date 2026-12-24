@@ -167,7 +167,7 @@ function makerWhy(p, depth, seen) {
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (insGuns() && underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
-  if ((insGuns() && foesAt(p)) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its worker stays inside`, at: p.id };
+  if ((insGuns() && foesAt(p)) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };
@@ -179,7 +179,7 @@ function makerWhy(p, depth, seen) {
   if (def.farm && /ripening/.test(st)) return { text: `${name}'s crops are still ripening`, at: p.id, ok: true };
   if (def.pump && pumpDry(p)) return { text: `${name}'s oil seep has run dry`, at: p.id, dry: true };
   if (/^Stopped/.test(st)) return { text: `${name} is stopped at its stock limit`, at: p.id };
-  if (def.staff && !p.staff) {
+  if (def.staff && !p.staff && !noHand(p)) {
     if (p.staffInc) return { text: `${name}'s ${def.crew ? BOTS[def.crew].name : 'worker'} is on the way`, at: p.id, ok: true };
     const w = workerWhy(def.crew);
     return { text: `${name} has no ${def.crew ? BOTS[def.crew].name : 'worker'}, and ${w.text}`, at: w.ok ? p.id : w.at || p.id, ok: w.ok };
@@ -353,7 +353,7 @@ const STARVE = { s: null, t: -99, since: new Map(), told: {}, last: -1e9 };
 function starveGood(b) {
   const def = BDEFS[b.type];
   if (def.inp && !def.pump) {
-    if (!b.staff || def.bots) return null; // (a factory with nobody in it says so already; a Foundry waits on its orders)
+    if ((!b.staff && !noHand(b)) || def.bots) return null; // (a factory with nobody in it says so already; a Foundry waits on its orders)
     const m = /^Waiting for ([A-Za-z ]+)/.exec(b.status || '');
     return m ? insGood(m[1]) : null;
   }

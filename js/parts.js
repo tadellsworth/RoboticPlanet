@@ -14,23 +14,489 @@
  *   partsDraw(ctx, b, x, y, z)  on a finished building on the map, over it, its middle at screen point x, y, z px a tile
  *   partsDrawOver(ctx, ox, oy, z, inView)  once a frame, over the robots and buildings (tile i, j is at ox + i * z, oy + j * z)
  * For a machine that digs, a Worker's own rules: digPick, digTime and digDone (js/sim.js).
+ *
+ * How it goes. A building has a place among the PARTS.most (b.mpOn: since when; partsPlan hands them out), a Part in use
+ * (b.mpT: seconds left of it) and Parts waiting (b.stock.mparts). With a place and a Part in use it runs by itself
+ * (selfRun), and no Worker is wanted (partsMans, noHand in sim.js) until its last minute with nothing more on the way
+ * (partsLow). Off for this building: b.mpOff; for the colony: P.mpOff (ORDERS.selfRun, selfRunAll). A machine that digs
+ * keeps its job in b.mpDig, as a Worker would in his task. The rival uses none (P.ai).
+ *   b.mpAsk   how many Parts may be brought to it now (partsPlan: the first in line, while there are any)
+ *   b.mpIdle  seconds it has held its place without running (stopped, or waiting for a Part nobody has)
+ *   P.mpSay, P.mpSpare  when the colony was last told that they ran out, that it has Workers to spare
  */
+const PARTS_SET = new Set(PARTS.types);
+const PARTS_LOW = 60;   // s left on the last Part when a Worker is called
+const PARTS_HOLD = 60;  // s a building keeps its place while it can't run
+const PARTS_GUN = 'An enemy gun covers it: its machines stand still until the gun is gone (or turn on Work under fire, U)';
+const PARTS_SPARE = { n: 3, every: 600 }; // the "Workers to spare" message: from this many on, at most this often (s)
+
+/** Can building b run on Machine Parts at all (its kind: PARTS.types)? */
+function partsKind(b) { return PARTS_SET.has(b.type); }
 
 /** Does building b run on Machine Parts now, with no Worker? */
-function selfRun(b) { return false; }
+function selfRun(b) {
+  if (!b || !(b.mpT > 0) || b.mpOn === undefined || b.mpOff || !advOn()) return false;
+  const P = S.players[b.owner];
+  return !!P && !P.ai && !P.mpOff;
+}
+/** Is building b on its last Machine Part, PARTS_LOW s or less of it, with no other in it or on the way? Then a Worker is called. */
+function partsLow(b) { return !((b.mpT || 0) > PARTS_LOW) && !(partsIn(b) >= 1) && !(((b.inc && b.inc.mparts) || 0) > 0); }
+/** Do its Machine Parts stand in for building b's Worker: it runs by itself, and will for a while? */
+function partsMans(b) { return selfRun(b) && !partsLow(b); }
+/** Does building b stand still with a Part begun in it? It waits for no Worker: it takes its place back once it can run. */
+function partsRests(b) {
+  if (!(b.mpT > 0) || b.mpOff || !advOn()) return false;
+  const P = S.players[b.owner];
+  return !!P && !P.ai && !P.mpOff && !partsDry(b) && partsStill(b);
+}
+/** Is building b run by its machines and nobody else just now, at work or standing still? */
+function partsHere(b) { return selfRun(b) || partsRests(b); }
 
-function partsStep(dt) {}
+/** Machine Parts waiting in building b that no Hauler was promised. */
+function partsIn(b) { return Math.max(0, (b.stock.mparts || 0) - ((b.res && b.res.mparts) || 0)); }
 
-function partsNeeds(b, out) {}
+/** Is building b stopped, so that a Part's clock stops too: off, cut off, flooded, at its stock limit, resting, or an enemy gun over it? */
+function partsStill(b) {
+  if (b.paused || b.cut || b.fldT > S.time) return true;
+  if (!b.timer && atLimit(b)) return true;
+  if (b.rest && !b.mpDig?.good && stallWhy(b)) return true; // (a Quarry with plenty of Stone about: BDEFS.quarry.bedrock.rest)
+  return underGuns(b) && !braveB(b);
+}
+/** Is there nothing left for building b to work: its ground empty, its oil seep dry? */
+function partsDry(b) { return !!b.depleted || pumpDry(b); }
 
-function partsHash(int, num, str) {}
+/** How many of player p's buildings have a place (at most PARTS.most). */
+function partsPlaces(p) {
+  let n = 0;
+  for (const b of S.buildings) if (b.mpOn !== undefined && !b.dead && b.owner === p && b.built) n++;
+  return n;
+}
+/** How many of player p's buildings run by themselves now, with no Worker wanted. */
+function partsRunning(p) {
+  let n = 0;
+  for (const b of S.buildings) if (b.mpT > 0 && !b.dead && b.owner === p && b.built && partsMans(b)) n++;
+  return n;
+}
+/** Workers player p keeps when it recycles spare ones, for the buildings that run by themselves: one for every PARTS.reserve of them. */
+function partsReserve(p) { return Math.ceil(partsRunning(p) / PARTS.reserve); }
+/** How many buildings of each Workforce row of player p run by themselves ({ row: n }). */
+function partsRows(p) {
+  const n = {};
+  for (const b of S.buildings) if (b.mpT > 0 && !b.dead && b.owner === p && b.built && partsMans(b)) { const k = wfRowOf(b.type); n[k] = (n[k] || 0) + 1; }
+  return n;
+}
+/** Machine Parts of player p in storage and in its Machine Shops, promised to nobody. */
+function partsStore(p) {
+  let n = 0;
+  for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && b.stock.mparts > 0) n += Math.max(0, supplyOf(b, 'mparts'));
+  return Math.floor(n);
+}
 
-function partsCheckSave(o, bad) {}
+/** Building b gives up its place. What is left of the Part in use stays with it. */
+function partsLeave(b) { delete b.mpOn; delete b.mpAsk; delete b.mpIdle; }
+
+/** Building b's Worker (or the one on his way) is free: its machine takes over. A machine's trip under way goes on. */
+function partsFree(b) {
+  const dig = b.mpDig;
+  delete b.mpDig; // (unstaff would call it off)
+  unstaff(b);
+  delete b.wfBack;
+  if (dig) b.mpDig = dig;
+}
+
+function partsStep(dt) {
+  const places = {}; // (counted when first asked for)
+  const full = (p) => (places[p] === undefined ? (places[p] = partsPlaces(p)) : places[p]) >= PARTS.most;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || !PARTS_SET.has(b.type)) continue;
+    if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) continue;
+    const P = S.players[b.owner];
+    if (P) partsTick(b, dt, P, full, places);
+  }
+  if (S.tick % 30 === 16) for (const P of S.players) if (!P.ai && !P.out && !P.absent && !isWild(P.id)) partsPlan(P);
+}
+
+function partsTick(b, dt, P, full, places) {
+  const off = !!b.mpOff || !!P.mpOff || !!P.ai, dry = partsDry(b), still = !off && !dry && partsStill(b);
+  if (b.mpDig && (b.paused || b.cut || dry)) partsDigOff(b);
+  // Its place: given up at once when it is switched off or its ground is empty, and after a while when it stands still or
+  // waits for a Part nobody has or can bring. With a Part in use it takes one back as soon as it can run and there is one.
+  if (b.mpOn !== undefined) {
+    if (off || dry) partsLeave(b);
+    else if (still || (!(b.mpT > 0) && !(b.stock.mparts > 0) && !((b.inc.mparts || 0) > 0))) {
+      b.mpIdle = (b.mpIdle || 0) + dt;
+      if (b.mpIdle >= PARTS_HOLD && (still || b.unlinked || !reachable(b) || !partsStore(b.owner))) partsLeave(b);
+    } else delete b.mpIdle;
+    if (b.mpOn === undefined && places[b.owner] !== undefined) places[b.owner]--;
+  } else if (b.mpT > 0 && !off && !dry && !still && !full(b.owner)) { b.mpOn = S.time; places[b.owner]++; }
+  // The ones waiting in it go back to storage (as goods to fetch, b.loot) when it has no use for them; stopped, it keeps them.
+  if (b.stock.mparts > 0 && (off || dry || (b.mpOn === undefined && !still))) { if (!b.loot) b.loot = {}; b.loot.mparts = b.stock.mparts; }
+  else if (b.loot && b.loot.mparts !== undefined) { delete b.loot.mparts; if (!Object.keys(b.loot).length) delete b.loot; }
+  const u = getE(b.staff), t = u && u.task && u.task.type === 'staff' && u.task.bld === b.id ? u.task : null;
+  // A Worker who came in the last minute waits inside until the machine is done and its last trip is home.
+  if (t && t.phase === 'in' && BDEFS[b.type].gather && (b.mpDig || (b.mpT > 0 && b.mpOn !== undefined))) t.wait = Math.max(t.wait || 0, dt * 2);
+  if (b.mpOn === undefined) return;
+  if (!still) {
+    if (!(b.mpT > 0)) {
+      // The first Part: a Worker out digging brings in what he has first.
+      if (partsIn(b) >= 1 && !(t && (t.phase === 'toNode' || t.phase === 'work' || t.phase === 'dig' || t.phase === 'back'))) partsUse(b);
+    } else {
+      // (the last one doesn't give out in the middle of a round nobody is there to finish)
+      if (!(b.mpT <= dt && b.timer > 0 && b.working && !(u && u.inside === b.id) && partsIn(b) < 1)) b.mpT -= dt;
+      if (b.mpT <= 0) { if (partsIn(b) >= 1) partsUse(b); else delete b.mpT; }
+    }
+  }
+  if (b.mpT > 0) {
+    if (partsMans(b)) { if (b.staff || b.staffInc) partsFree(b); }
+    else if (!b.staff && !b.staffInc && wfHolds(b)) b.wfBack = 1; // (a building the player keeps staffed gets its Worker first: dispatch)
+  }
+}
+
+/** Building b starts on its next Machine Part. */
+function partsUse(b) {
+  bump(b.stock, 'mparts', -1);
+  usedGood(b.owner, 'mparts', 1);
+  b.mpT = Math.max(0, b.mpT || 0) + PARTS.life;
+}
+
+/**
+ * Once a second: who in player P's colony gets Machine Parts. The line: High priority, then those it keeps staffed, then
+ * the busiest, then the nearest to a Machine Shop. First the buildings with a place, those about to run out before the
+ * rest, are sent two each while there are any (b.mpAsk). Then, with PARTS.start left over (or PARTS.share of the
+ * buildings that run, if that is more), the next in line gets a place. With all of them taken, one the player put ahead
+ * in the line, or one that can work, takes the place of the last or of one that has stood waiting for goods.
+ */
+function partsPlan(P) {
+  const p = P.id, on = [], cand = [], shops = [];
+  let store = 0;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== p || !b.built) continue;
+    if (b.stock.mparts > 0) store += Math.max(0, supplyOf(b, 'mparts'));
+    if (b.type === 'machineshop') shops.push(b);
+    if (!PARTS_SET.has(b.type) || b.mpOff || P.mpOff) continue;
+    if (b.mpOn !== undefined) on.push(b);
+    else if (!b.unlinked && reachable(b) && !partsDry(b) && !partsStill(b) && !stallWhy(b)) cand.push(b);
+  }
+  store = Math.floor(store);
+  if (!on.length && !(cand.length && store > 0)) return;
+  const L = getE(P.lander), from = shops.length ? shops : L ? [L] : [];
+  const word = new Map(), line = new Map(); // (what the player said of it; then how busy it is and how far)
+  for (const b of on.concat(cand)) {
+    let d = Infinity;
+    for (const s of from) d = Math.min(d, ugD2(s.x, s.y, b.x, b.y));
+    word.set(b, prioRank(b) * 2 + (wfHolds(b) ? 0 : 1));
+    line.set(b, [-Math.round(10 * (b.upT > 30 ? Math.min(1, (b.useT || 0) / b.upT) : 0.5)), d]);
+  }
+  const first = (a, c) => word.get(a) - word.get(c) || line.get(a)[0] - line.get(c)[0] || line.get(a)[1] - line.get(c)[1] || a.id - c.id;
+  const low = (b) => (partsLow(b) ? 0 : 1);
+  on.sort((a, c) => low(a) - low(c) || first(a, c));
+  cand.sort(first);
+  let out = 0;
+  for (const b of on) {
+    delete b.mpAsk;
+    if ((b.stock.mparts || 0) + ((b.inc && b.inc.mparts) || 0) > 0 || partsStill(b)) continue;
+    const n = Math.min(PARTS.spare, store);
+    if (n > 0) { b.mpAsk = n; store -= n; } else if (b.mpT > 0 && partsLow(b)) out++;
+  }
+  while (on.length < PARTS.most && cand.length && store >= Math.max(PARTS.start, Math.ceil(PARTS.share * on.length))) {
+    const b = cand.shift();
+    b.mpOn = S.time; b.mpAsk = PARTS.spare; store -= PARTS.spare;
+    on.push(b);
+  }
+  if (on.length >= PARTS.most && cand.length && store >= 1) {
+    const c = cand[0], last = on.slice().sort(first).pop();
+    const stuck = on.filter((b) => b.stallSince != null && S.time - b.stallSince >= PARTS_HOLD && stallWhy(b) && word.get(b) >= word.get(c)).sort((a, b) => a.stallSince - b.stallSince || a.id - b.id)[0];
+    const w = word.get(c) < word.get(last) ? last : stuck;
+    if (w) { partsLeave(w); c.mpOn = S.time; c.mpAsk = Math.min(PARTS.spare, store); }
+  }
+  if (out) partsOutMsg(P, on);
+  if (on.length && S.tick % 300 === 16) partsSpareMsg(P);
+}
+
+/** The colony is told that its Machine Parts have run out: once for all its buildings, every PARTS.say s at most. */
+function partsOutMsg(P, on) {
+  if (S.time - (P.mpSay ?? -1e9) < PARTS.say) return;
+  P.mpSay = S.time;
+  let free = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === P.id && u.type === 'worker' && isIdleWorker(u)) free++;
+  const need = on.filter((b) => !b.staff && !b.staffInc).length, left = need - free, at = on.find(partsLow) || on[0];
+  postMsg(P.id, `Machine Parts have run out. Workers go back to ${on.length === 1 ? 'the building that ran' : `the ${on.length} buildings that ran`} on them, each as its last one is used up.` +
+    (left > 0 ? ` ${free ? `Only ${free} ${free === 1 ? 'is' : 'are'} free` : 'None is free'}: ${left} would have nobody.` : ''), at.x, at.y, 'warn');
+}
+
+/** At the robot limit, with Workers who have nothing to run any more: the player is told where to recycle them (never by themselves: it can't be undone). */
+function partsSpareMsg(P) {
+  if (S.time - (P.mpSpare ?? -1e9) < PARTS_SPARE.every || botCount(P.id) < botCap(P.id)) return;
+  let have = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === P.id && u.type === 'worker' && !recycling(u)) have++;
+  const n = have - workersWanted(P.id);
+  if (n < PARTS_SPARE.n) return;
+  P.mpSpare = S.time;
+  const L = getE(P.lander);
+  postMsg(P.id, `${n} Workers have nothing to run any more, and you are at the robot limit. Recycle them to make room: open Your robots (Shift+B), then Recycle spare Workers.`, L ? L.x : undefined, L ? L.y : undefined, 'info');
+}
+
+/** The Parts building b may be brought now (b.mpAsk): the last goods in line as a rule, as urgent as a factory's inputs once it is about to run out. */
+function partsNeeds(b, out) {
+  if (!(b.mpAsk > 0) || b.mpOn === undefined || !partsKind(b)) return;
+  const n = b.mpAsk - (b.stock.mparts || 0) - (b.inc.mparts || 0);
+  if (n > 0) out.push(partsLow(b) && (b.mpT > 0 || !b.staff) ? ['mparts', n] : ['mparts', n, true]);
+}
+
+/* ------------------------------------------------------------------ a machine that digs */
+
+/**
+ * Building b's machine digs (called each tick for a finished gatherer that isn't stopped or empty): the same spot, the same
+ * time there and the same walk out and back as a Worker of its own would have, only that nobody walks: b.mpDig is its
+ * job, { phase, timer, wait, node, ... } like a Worker's task (doStaff), and the drill cart on the map is only drawn. True
+ * while it is at it (a trip begun is finished even if the Part is used up on the way).
+ */
+function partsDig(b, dt) {
+  let t = b.mpDig;
+  const on = partsHere(b), def = BDEFS[b.type], p = b.owner, brave = braveB(b);
+  if (!on && !t) return false;
+  if (!brave && underGuns(b)) { partsDigOff(b); if (on) b.status = PARTS_GUN; return on; }
+  if (!t) t = b.mpDig = { phase: 'in', node: -1, timer: 0, wait: 0.3 };
+  // Enemies turned up: it turns back, empty-handed, as a Worker does.
+  if (!brave && (t.phase === 'toNode' || t.phase === 'work') && (foesAt(b) || hotFor(p, t.node))) {
+    const gone = t.phase === 'work' ? t.walk : t.walk - t.timer;
+    S.resRes[t.node] = 0; t.node = -1; t.phase = 'back'; t.timer = Math.max(0, gone); delete t.good; delete t.n;
+  }
+  switch (t.phase) {
+    case 'in': {
+      if (!on) { delete b.mpDig; return false; }
+      t.wait -= dt;
+      if (t.wait > 0) return true;
+      if (!brave && foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : 'Enemies are'} about: its machines stay in until they've gone`; t.wait = 1; return true; }
+      const node = digPick(b, t);
+      if (node < 0) return true; // (it says why, and when to look again; a Quarry out of boulders digs where it stands)
+      const path = findPath(b.x, b.y, node % S.W, (node / S.W) | 0, p, { who: p });
+      if (!path) { t.wait = 2; return true; }
+      noteStall(b, false);
+      if (b.rest) b.rest = 0;
+      S.resRes[node] = 1;
+      t.node = node; t.path = path.slice(); t.walk = partsWalk(b, path); t.timer = t.walk; t.phase = 'toNode';
+      return true;
+    }
+    case 'toNode':
+      b.working = true;
+      t.timer -= dt * partsPace(b);
+      if (t.timer <= 0) { t.phase = 'work'; t.timer = digTime(b, t); }
+      return true;
+    case 'work': {
+      b.working = true;
+      t.timer -= dt * S.players[p].mult * contFx('work', p, b) * cityBoost(p, b.x + 0.5, b.y + 0.5) * radWork(b) * (b.crack ? SUNDER.crackWork : 1); // (a Worker's own: doStaff)
+      if (t.timer > 0) return true;
+      const node = t.node;
+      S.resRes[node] = 0; t.node = -1;
+      const got = digDone(b, t, node);
+      if (got) { t.good = got.good; t.n = got.n; }
+      t.phase = 'back'; t.timer = t.walk;
+      return true;
+    }
+    case 'dig': // (Stone out of the ground beside a Quarry: slow, and it never runs out)
+      b.working = true;
+      if ((b.stock.stone || 0) >= def.out.stone) { b.status = 'Storage full, waiting for pickup'; t.phase = 'in'; t.wait = 1; return true; }
+      t.timer -= dt * S.players[p].mult;
+      if (t.timer > 0) return true;
+      { const n = boonYield(p, 'stone', 1); bump(b.stock, 'stone', n); madeGood(p, 'stone', n); }
+      t.phase = 'in'; t.wait = 0.3;
+      return true;
+    default: // 'back'
+      if (t.good) b.working = true;
+      t.timer -= dt * partsPace(b);
+      if (t.timer > 0) return true;
+      if (t.good) bump(b.stock, t.good, t.n || 1);
+      delete t.good; delete t.n; delete t.path;
+      t.phase = 'in'; t.wait = 0.3;
+      return true;
+  }
+}
+
+/** Building b's machine is called off (the building stopped, moved, wrecked or lost): its spot is let go, and what it was bringing in is in. */
+function partsDigOff(b) {
+  const t = b.mpDig;
+  if (!t) return;
+  if (t.node >= 0) S.resRes[t.node] = 0;
+  if (t.good) bump(b.stock, t.good, t.n || 1);
+  delete b.mpDig;
+}
+/** Building b goes, or changes hands (releaseBotsFrom): its machine's spot is let go, its place and its old owner's switch with it. */
+function partsGone(b) { partsDigOff(b); partsLeave(b); delete b.mpOff; }
+
+/** Seconds a Worker digging for building b walks along `path`, at the pace moveAlong has him go (no slower off the road: harvestTrip). */
+function partsWalk(b, path) {
+  const v = BOTS.worker.speed;
+  const pace = (t) => {
+    if (S.road[t]) { const q = S.pave[t] || 1; return q >= 2 ? asphaltSpeed(S.wear[t]) : PAVE[q].speed; }
+    return S.ramp[t] ? SLOPE_SPEED : S.res[t] ? 0.75 : 1;
+  };
+  let a = tIdx(b.x, b.y), s = 0.5 * v * (1 / BOT_ACCEL + 1 / BOT_BRAKE); // (setting off and stopping)
+  for (const t of path) {
+    const dx = (t % S.W) - (a % S.W), dy = ((t / S.W) | 0) - ((a / S.W) | 0);
+    s += Math.sqrt(dx * dx + dy * dy) * 0.5 * (1 / pace(a) + 1 / pace(t)) / v;
+    a = t;
+  }
+  return s;
+}
+/** What else quickens or slows a Worker round building b now (storms, mud, Quick Motors): speedMul for one standing there. */
+function partsPace(b) { return speedMul({ x: b.x + 0.5, y: b.y + 0.5, owner: b.owner, type: 'worker' }); }
+
+/* ------------------------------------------------------------------ fingerprint and saves */
+
+function partsHash(int, num, str) {
+  for (const b of S.buildings) {
+    if (b.mpOn === undefined && b.mpT === undefined && !b.mpOff && !b.mpDig && !(b.loot && b.loot.mparts)) continue;
+    int(-151); int(b.id); num(b.mpOn ?? -1); num(b.mpT ?? -1); num(b.mpIdle ?? -1); int(b.mpAsk || 0); int(b.mpOff || 0); num((b.loot && b.loot.mparts) || 0);
+    const t = b.mpDig;
+    if (t) { str(t.phase); int(t.node); num(t.timer); num(t.wait); num(t.walk ?? -1); str(t.good); num(t.n || 0); int(t.gtype || 0); int(t.tide ? 1 : 0); int(t.face ? 1 : 0); }
+  }
+  for (const P of S.players) if (P.mpOff || P.mpSay !== undefined || P.mpSpare !== undefined) { int(-152); int(P.id); int(P.mpOff || 0); num(P.mpSay ?? -1); num(P.mpSpare ?? -1); }
+}
+
+function partsCheckSave(o, bad) {
+  const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi, whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  const N = o.W * o.H;
+  for (const b of o.buildings || []) {
+    if (!b || typeof b !== 'object') continue; // (refused already)
+    if (b.mpOn != null && !(num(b.mpOn, 0, 1e9) && PARTS_SET.has(b.type))) bad();
+    if (b.mpT != null && !num(b.mpT, 0, 2 * PARTS.life)) bad();
+    if (b.mpIdle != null && !num(b.mpIdle, 0, 1e9)) bad();
+    if (b.mpAsk != null && !whole(b.mpAsk, 0, PARTS.spare)) bad();
+    if (b.mpOff != null && b.mpOff !== 1) bad();
+    const t = b.mpDig;
+    if (t == null) continue;
+    if (typeof t !== 'object' || !ownKey(BDEFS, b.type) || !BDEFS[b.type].gather || !['in', 'toNode', 'work', 'back', 'dig'].includes(t.phase)) bad();
+    if (!whole(t.node, -1, N - 1) || !num(t.timer, -10, 1e5) || !num(t.wait, -10, 1e5) || (t.walk != null && !num(t.walk, 0, 1e5))) bad();
+    if ((t.phase === 'toNode' || t.phase === 'work') && (t.node < 0 || t.walk == null)) bad();
+    if (t.good != null && !(ownKey(GOOD, t.good) && num(t.n, 0, 1e4))) bad();
+    if (t.gtype != null && !(whole(t.gtype, 1, 255) && RES[t.gtype])) bad();
+    if (t.path != null && !(Array.isArray(t.path) && t.path.length <= N && t.path.every((q) => whole(q, 0, N - 1)))) bad();
+  }
+  for (const P of o.players || []) {
+    if (!P || typeof P !== 'object') continue;
+    if (P.mpOff != null && P.mpOff !== 1) bad();
+    for (const k of ['mpSay', 'mpSpare']) if (P[k] != null && !num(P[k], 0, 1e9)) bad();
+  }
+}
 
 /* ------------------------------------------------------------------ what the player sees (reads only) */
 
-function partsPanel(b, mine) { return []; }
-function partsButtons(b) { return ''; }
-function partsBind(b) {}
-function partsDraw(ctx, b, x, y, z) {}
-function partsDrawOver(ctx, ox, oy, z, inView) {}
+/** s seconds of Machine Parts in words: "11 minutes", or "40 seconds" of less than a minute and a half. */
+function partsSpan(s) { return s < 90 ? `${Math.max(1, Math.ceil(s))} seconds` : `${Math.round(s / 60)} minutes`; }
+/** Seconds building b can still run by itself on the Machine Parts in it. */
+function partsLeft(b) { return Math.max(0, b.mpT || 0) + PARTS.life * partsIn(b); }
+/** Does player p's colony have anything to do with Machine Parts yet: a Machine Shop, some Parts, a building running on them? Until then nothing speaks of them. */
+function partsKnown(p) { return S.buildings.some((b) => !b.dead && b.owner === p && (b.type === 'machineshop' || b.mpT > 0 || b.stock.mparts > 0)); }
+/** The Worker's row in the panel of building b that runs by itself (noHand), in his place. */
+function partsRow(b) {
+  const stop = partsStill(b), on = (b.inc && b.inc.mparts) || 0;
+  return `<div class="kv mp-row"><span>Runs by itself</span><span>${partsSpan(partsLeft(b))} of Machine Parts${stop ? ', stopped for now' : ''}${on ? `, ${on} more on the way` : ''}</span></div>`;
+}
+/** "9 buildings run by themselves. 11 in store." (the Workforce panel, the Machine Shop's). */
+function partsLine(p) {
+  const n = partsRunning(p), s = partsStore(p);
+  return `${n} building${n === 1 ? ' runs by itself' : 's run by themselves'}. ${s} in store.`;
+}
+
+/** Building b's rows: at the Machine Shop how the colony stands, at a mine or factory what its Machine Parts are doing. */
+function partsPanel(b, mine) {
+  if (!mine || !b.built) return [];
+  const P = S.players[b.owner];
+  if (b.type === 'machineshop') return [`<div class="kv"><span>On Machine Parts</span><span>${partsPlaces(b.owner)} of ${PARTS.most} buildings</span></div>`, `<div class="kv"><span>In store</span><span>${goodTag('mparts', partsStore(b.owner))}</span></div>`];
+  if (!partsKind(b) || b.depleted || !partsKnown(b.owner)) return [];
+  if (noHand(b)) return []; // (its row stands where the Worker's was: partsRow)
+  const here = b.stock.mparts || 0, inc = (b.inc && b.inc.mparts) || 0, left = partsLeft(b);
+  let say;
+  if (b.mpOff || P.mpOff) say = `Off ${b.mpOff ? 'here' : 'for the colony'}${left ? `, ${partsSpan(left)} left` : ''}`;
+  else if (selfRun(b)) say = `Runs by itself for ${partsSpan(left)} more, then its Worker takes over`;
+  else if (b.mpOn !== undefined) say = here ? 'It starts on them once its Worker is back in' : inc ? `${inc} on the way` : 'None left: its Worker runs it';
+  else if (partsPlaces(b.owner) >= PARTS.most) say = `${PARTS.most} of ${PARTS.most} buildings run on them already`;
+  else say = `None here yet: it waits its turn`;
+  return [`<div class="kv"><span>Machine Parts</span><span>${say}</span></div>`];
+}
+
+/** Your own building b's switch: the colony's at the Machine Shop, this building's at a mine or factory. */
+function partsButtons(b) {
+  if (b.owner !== ME || !b.built) return '';
+  const P = S.players[ME];
+  if (b.type === 'machineshop') return `<button class="btn${P.mpOff ? '' : ' primary'}" id="sh-mpall" aria-pressed="${!P.mpOff}">Run buildings on Machine Parts: ${P.mpOff ? 'off' : 'on'}</button>
+    <p class="hint">${P.mpOff ? 'Off: every building has its Worker, and the Machine Parts wait in storage.' : `Haulers take them where they help most: High priority and Keep staffed first, then the busiest. Each runs a mine or factory for ${PARTS.life / 60} minutes with no Worker, at most ${PARTS.most} buildings at once.`} Worth it from about five buildings on: with fewer, the Workers and Haulers it takes itself are as many as it frees.</p>`;
+  if (!partsKind(b) || !partsKnown(ME)) return '';
+  return `<button class="btn${b.mpOff ? '' : ' primary'}" id="sh-mp" aria-pressed="${!b.mpOff}">Machine Parts: ${b.mpOff ? 'off' : 'on'}</button>
+    <p class="hint">${b.mpOff ? 'Off: its Worker runs it. Turn this on and Haulers bring it Machine Parts when there are some.' : `While it has Machine Parts it runs by itself and its Worker is free. When they run out, a Worker comes back.${P.mpOff ? ' <b>They are off for the whole colony now</b> (the Machine Shop\'s panel).' : ''}`}</p>`;
+}
+function partsBind(b) {
+  const again = () => { sfx('click'); if (!b.dead) openBuildingSheet(b); };
+  if ($('sh-mpall')) $('sh-mpall').onclick = () => act('selfRunAll', [!!S.players[ME].mpOff], again);
+  if ($('sh-mp')) $('sh-mp').onclick = () => act('selfRun', [b.id, !!b.mpOff], again);
+}
+
+/** A cog, its middle at (x, y), r px across the teeth, turned by a. */
+function partsCog(ctx, x, y, r, a, color) {
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) for (const [d, q] of [[-0.2, 0.7], [-0.13, 1], [0.13, 1], [0.2, 0.7]]) {
+    const w = a + ((k + d) / 8) * Math.PI * 2;
+    ctx.lineTo(x + dcos(w) * r * q, y + dsin(w) * r * q);
+  }
+  ctx.closePath();
+  ctx.moveTo(x + r * 0.3, y); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2, true);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+/** On the roof of a building that runs by itself: a small cog, turning while it works; amber in its last minute with no more on the way. */
+function partsDraw(ctx, b, x, y, z) {
+  if (!(b.mpT > 0) || b.mpOn === undefined || R.clean >= 2 || z < 16 || !selfRun(b)) return;
+  const r = Math.max(3.5, z * 0.115), cx = x - z * 0.27, cy = y - z * 0.2, low = partsLow(b);
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,16,20,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill();
+  partsCog(ctx, cx, cy, r, b.working ? (R.time * 1.6 + b.id) % (Math.PI * 2) : b.id % 7, low ? '#ffb02e' : '#cfd8e2');
+  ctx.restore();
+}
+
+/** Where building b's machine is on its way out or back: { x, y, a (its heading) } in tiles, or null while it is in. */
+function partsCartAt(b) {
+  const t = b.mpDig;
+  if (!t || !t.path || !t.path.length || !(t.walk > 0) || (t.phase !== 'toNode' && t.phase !== 'work' && t.phase !== 'back')) return null;
+  const f = Math.max(0, Math.min(1, t.phase === 'work' ? 1 : t.phase === 'back' ? t.timer / t.walk : 1 - t.timer / t.walk));
+  const pts = [[b.x + 0.5, b.y + 0.5]];
+  for (const q of t.path) pts.push([(q % S.W) + 0.5, ((q / S.W) | 0) + 0.5]);
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.sqrt(dist2(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1]));
+  let d = f * len;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.sqrt(dist2(x0, y0, x1, y1));
+    if (d > l && i < pts.length - 1) { d -= l; continue; }
+    const k = l ? Math.min(1, d / l) : 0;
+    return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, a: datan2(y1 - y0, x1 - x0) + (t.phase === 'back' ? Math.PI : 0) };
+  }
+  return null;
+}
+
+/** The drill cart of a mine that runs by itself: on tracks, its bit ahead (turning at the rock), what it dug on its back. */
+function partsCart(ctx, x, y, s, a, owner, work, good) {
+  const u = s / 32, jig = work ? dsin(R.time * 34) * 0.35 * u : 0;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 1 * u, y + 1.6 * u, 7 * u, 5 * u, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(x, y); ctx.rotate(a); ctx.translate(jig, 0);
+  ctx.fillStyle = '#1d2024'; ctx.fillRect(-6 * u, -4.6 * u, 10.5 * u, 2.2 * u); ctx.fillRect(-6 * u, 2.4 * u, 10.5 * u, 2.2 * u); // (its tracks)
+  ctx.fillStyle = '#4a5058'; for (let k = 0; k < 4; k++) { ctx.fillRect((-5 + k * 2.6) * u, -4.6 * u, 0.8 * u, 2.2 * u); ctx.fillRect((-5 + k * 2.6) * u, 2.4 * u, 0.8 * u, 2.2 * u); }
+  ctx.fillStyle = '#8d959e'; ctx.fillRect(-5.4 * u, -2.8 * u, 9.4 * u, 5.6 * u);
+  ctx.fillStyle = PLAYER_COLORS[owner] || '#9ba4b4'; ctx.fillRect(1.6 * u, -2.8 * u, 1.6 * u, 5.6 * u);
+  ctx.fillStyle = '#2b2f35'; ctx.fillRect(-4.8 * u, -2.1 * u, 5.6 * u, 4.2 * u); // (its tray)
+  if (good && GOOD[good]) { ctx.fillStyle = GOOD[good].color; for (const [i, j, q] of [[-3.3, -0.7, 1.4], [-1.2, 0.6, 1.5], [-3, 1, 1.1], [-0.6, -1, 1.1]]) { ctx.beginPath(); ctx.arc(i * u, j * u, q * u, 0, Math.PI * 2); ctx.fill(); } }
+  ctx.fillStyle = '#d5dbe2'; ctx.beginPath(); ctx.moveTo(4 * u, -2.4 * u); ctx.lineTo(9 * u, 0); ctx.lineTo(4 * u, 2.4 * u); ctx.closePath(); ctx.fill(); // (the bit)
+  ctx.strokeStyle = '#6a727b'; ctx.lineWidth = Math.max(0.6, 0.7 * u);
+  const w = work ? (R.time * 9) % 1 : 0;
+  for (let k = 0; k < 3; k++) { const q = (k + w) / 3, i = 4 + q * 4.6, h = 2.2 * (1 - q); ctx.beginPath(); ctx.moveTo(i * u, -h * u); ctx.lineTo((i + 0.8) * u, h * u); ctx.stroke(); }
+  ctx.restore();
+}
+
+function partsDrawOver(ctx, ox, oy, z, inView) {
+  if (z < 9) return;
+  for (const b of S.buildings) {
+    if (!b.mpDig || b.dead || !b.mpDig.path) continue;
+    const c = partsCartAt(b);
+    if (c && inView(c.x, c.y, 1)) partsCart(ctx, ox + c.x * z, oy + c.y * z, z, c.a, b.owner, b.mpDig.phase === 'work', b.mpDig.good);
+  }
+}

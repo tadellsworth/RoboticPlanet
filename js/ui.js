@@ -10046,7 +10046,7 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-keep-hint"></p>`;
     }
     // Call a worker: one of yours with a building that needs a worker and has none (a mine no one comes to).
-    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff) {
+    if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !noHand(b)) {
       html += `<button class="btn" id="sh-callw">Call a worker</button><p class="hint" id="sh-callw-hint">Send the nearest worker here now, even one busy elsewhere, so this keeps working.</p>`;
     }
     // Keep staffed (the Workforce panel's pin, for one building): its worker is never moved off by the game.
@@ -10484,7 +10484,7 @@ function refreshBuildingSheet(b) {
   if (mine && def.works && $('sh-refit')) refreshRefit();
   if ($('sh-upgall') && !$('sh-upgall').onclick) $('sh-upgall').onclick = () => { sfx('click'); openUpgrades(); };
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
-  const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && foesAt(b); // (a staffed building says so itself)
+  const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && !noHand(b) && foesAt(b); // (a staffed building says so itself, and one on Machine Parts)
   const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
   if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers come and keep at it though enemies are about. They can be destroyed doing it.' : 'On: when enemies come, Workers and Haulers keep building, repairing, running and supplying this instead of keeping clear (they can be destroyed doing it).')
     : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so this is worked under fire already.' : 'Workers and Haulers keep clear of enemies. Turn this on to have them build, repair, run and supply this anyway, under attack (they can be destroyed doing it).';
@@ -10512,7 +10512,8 @@ function refreshBuildingSheet(b) {
         const crew = S.bots.filter((u) => !u.dead && u.task && u.task.type === 'staff' && u.task.bld === b.id);
         const out = crew.filter((u) => u.task.phase !== 'go' && u.inside !== b.id).length, coming = crew.filter((u) => u.task.phase === 'go').length;
         parts.push(`<div class="kv"><span>${BOTS[def.crew].plural}</span><span>${b.paused ? 'Paused' : `${crew.length - coming} of ${def.crews}${out ? `, ${out} out working` : ''}${coming ? `, ${coming} on the way` : ''}`}</span></div>`);
-      } else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
+      } else if (noHand(b)) parts.push(partsRow(b)); // (it runs by itself: js/parts.js)
+      else parts.push(`<div class="kv"><span>${def.crew ? BOTS[def.crew].name : 'Worker'}</span><span>${b.paused ? 'Paused' : op ? (op.inside === b.id ? 'Inside' : 'Out working') : b.staffInc ? 'On the way' : 'None yet'}</span></div>`);
     }
     if (def.roadworks) {
       // Everything on the road network joined to the Roadworks is in reach (or just the marked roads).
@@ -10533,7 +10534,7 @@ function refreshBuildingSheet(b) {
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
     if (mine && b.loot && !def.store) {
-      const sal = Object.keys(b.loot).map((g) => [g, Math.floor(Math.min(b.loot[g], b.stock[g] || 0))]).filter(([g, n]) => n >= 1 && GOOD[g]);
+      const sal = Object.keys(b.loot).map((g) => [g, Math.floor(Math.min(b.loot[g], b.stock[g] || 0))]).filter(([g, n]) => n >= 1 && GOOD[g] && g !== 'mparts'); // (not the Machine Parts it has no use for, on their way back: js/parts.js)
       if (sal.length) parts.push(`<div class="kv"><span>Salvage</span><span>${sal.map(([g, n]) => goodTag(g, `${n} ${goodN(g, n)}`)).join(' ')}</span></div>` +
         `<p class="hint">Crates your warbots carried here. ${b.unlinked ? '<span class="err">No road joins it to storage:</span> lay one and haulers take them on.' : 'Haulers take them on to storage.'}</p>`);
     }
@@ -12556,14 +12557,15 @@ function refreshPopSheet() {
   // Spare Workers: those past one for each building that takes a Worker and a few free for building (workersWanted),
   // offered for recycling at a Bot Foundry while there are any.
   const want = workersWanted(ME), sp = spareBots(ME, 'worker', want), nw = (n.worker && n.worker.total) || 0, away = (n.worker && n.worker.recycling) || 0;
-  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free, can = sp.list.length;
+  const self = advOn() ? partsRunning(ME) : 0, back = self ? partsReserve(ME) : 0; // (buildings on Machine Parts take none, but one Worker is kept for every few of them)
+  const free = MIN_FREE_WORKERS + RECYCLE_KEEP, takes = want - free - back, can = sp.list.length, kept = self ? `, ${back} ${back === 1 ? 'is' : 'are'} kept back for the ${self} that run${self === 1 ? 's' : ''} on Machine Parts` : '';
   const why = !sp.over ? '' : !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].bots) ? 'Spare Workers are taken apart at a Bot Foundry: build one first.'
     : !can ? 'None of them can get to a Bot Foundry from where they are.' : can < sp.over ? `${sp.over - can} of them can't get to a Bot Foundry from where they are.` : '';
   const spare = `<div class="section-label">Spare Workers</div>` + (sp.over
-    ? `<p class="hint">${nw - away} Workers: ${takes} building${takes === 1 ? ' takes' : 's take'} one and ${free} stay free for building, so <b>${sp.over}</b> ${sp.over === 1 ? 'is' : 'are'} spare.` +
+    ? `<p class="hint">${nw - away} Workers: ${takes} building${takes === 1 ? ' takes' : 's take'} one${kept}${kept ? ',' : ''} and ${free} stay free for building, so <b>${sp.over}</b> ${sp.over === 1 ? 'is' : 'are'} spare.` +
       ` Each fills a place under the robot limit: recycled at a Bot Foundry, it gives back ${recycleText('worker')} and its place.${away ? ` (${away} already on the way.)` : ''}${why ? ` <span class="err">${why}</span>` : ''}</p>` +
       `<button class="btn danger" id="pop-recycle"${can ? '' : ' disabled'}>Recycle ${can || sp.over} spare Worker${(can || sp.over) === 1 ? '' : 's'}</button>`
-    : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
+    : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker${kept}${kept ? ',' : ''} and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';

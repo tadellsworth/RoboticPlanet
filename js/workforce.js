@@ -237,7 +237,9 @@ function wfRowNote(k, auto, mine, manual) {
   }
   if (wait) bits.push(`${wait} want${wait === 1 ? 's' : ''} a Worker`);
   if (stuck) bits.push(`${stuck} stuck`);
-  const off = bs.filter((b) => !b.staff && !b.staffInc).length - wait;
+  const self = bs.filter(noHand).length;
+  if (self) bits.push(`${self} run${self === 1 ? 's by itself' : ' by themselves'}`); // (on Machine Parts: js/parts.js)
+  const off = bs.filter((b) => !b.staff && !b.staffInc && !noHand(b)).length - wait;
   if (off > 0) bits.push(`${off} can't work now`);
   return bits.join(' · ') || (bs.length ? 'all running' : 'none built');
 }
@@ -254,7 +256,10 @@ function openWorkforce() {
         <div class="section-label">What they're doing <span class="label-note" id="wf-total"></span></div>
         <div class="wf-acts" id="wf-acts">${WF_ACTS.map(([k, l, c]) => `<button type="button" class="wf-act" data-act="${k}" style="--c:${c}"><b>0</b><span>${l}</span></button>`).join('')}</div>
         <div class="wf-list" id="wf-list"></div>
-        <div class="wf-pager" id="wf-pager"></div>
+        <div class="wf-pager" id="wf-pager"></div>${advOn() && partsKnown(ME) ? `
+        <div class="section-label">Machine Parts</div>
+        <button type="button" class="btn" id="wf-mp">Run on Machine Parts</button>
+        <p class="hint" id="wf-mp-hint"></p>` : ''}
       </section>
       <section class="wf-col">
         <div class="section-label">Problems <span class="label-note" id="wf-pn"></span></div>
@@ -317,6 +322,7 @@ function wfWire() {
   mine.addEventListener('change', (e) => { const s = e.target.closest('[data-slot]'); if (s && e.target.classList.contains('wf-sname')) wfMineName(+s.dataset.slot, e.target.value); });
   mine.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('wf-sname')) { e.preventDefault(); e.target.blur(); } });
   $('wf-uf').onclick = () => act('ufAll', [!S.players[ME].uf], () => { sfx('click'); refreshWorkforce(true); });
+  if ($('wf-mp')) $('wf-mp').onclick = () => act('selfRunAll', [!!S.players[ME].mpOff], () => { sfx('click'); refreshWorkforce(true); });
   $('wf-ufc').onclick = () => act('ufCrates', [!S.players[ME].ufc], () => { sfx('click'); refreshWorkforce(true); });
   $('wf-rebal').onclick = () => act('wfRebalance', [], (n) => {
     if (!n) { sfx('error'); toast('Nothing to move: no job is waiting that a Worker could be taken off a stuck or plenty building for.', 'info'); return; }
@@ -445,6 +451,11 @@ function refreshWorkforce(now) {
   $('wf-uf-hint').textContent = (P.uf ? 'Everywhere: Workers and Haulers build, repair, run, supply and fetch crates though enemies are about (robots with no job still take cover). They can be destroyed doing it'
     : `Workers and Haulers keep clear of enemies${nUf ? `, but at the ${nUf} building${nUf === 1 ? '' : 's'} you set to Work under fire (U on its panel)` : ''}. Everywhere has them work on under attack, all over the colony. They can be destroyed doing it`) +
     (P.ufLost ? ` (${P.ufLost} lost so far)` : '') + '. Collect crates: Haulers fetch crates with enemies about, and warbots on a flag grab them mid-fight.';
+  // Machine Parts (ORDERS.selfRunAll: js/parts.js).
+  if ($('wf-mp')) {
+    $('wf-mp').classList.toggle('primary', !P.mpOff); $('wf-mp').setAttribute('aria-pressed', String(!P.mpOff)); $('wf-mp').textContent = `Run on Machine Parts: ${P.mpOff ? 'off' : 'on'}`;
+    $('wf-mp-hint').textContent = partsLine(ME);
+  }
   // The ladder.
   const counts = wfCounts(ME), order = wfLadder(auto).filter((k) => wfShown(k, mine));
   if (!UI.wfSel || !order.includes(UI.wfSel)) UI.wfSel = order.find((k) => WF_ROW[k].types) || order[0];
