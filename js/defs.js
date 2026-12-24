@@ -75,9 +75,9 @@ const BIOMES = {
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
- * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's. The ocean floor wears Argos's.
+ * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { seafloor: 'lunar' };
+const BIOME_ART = {};
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -322,8 +322,9 @@ const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight'
  * - Freight Trucks (8 goods) do the long runs, from any building: a far mine's output to storage,
  *   storage to a far factory (which gets a bigger buffer, up to LONG_BUFFER of each input), and
  *   storage to storage (a Depot's supply orders, emptying a store). With trucks around, Haulers take a
- *   long run only when the building at the far end is about to run dry; a far producer waits for a
- *   truck until its output is nearly full.
+ *   long run only when the building at the far end is about to run dry, or is a factory set to High with
+ *   under two batches of the good held or coming (`urgent` in dispatch: half the Haulers at most); a far
+ *   producer waits for a truck until its output is nearly full.
  * - Trunk runs: a store TRUCK_MIN_DIST or more from the Command Base sends home the goods nothing near
  *   it uses, keeping EXPORT_RESERVE of each, by Road Train or Freight Truck only (never by Hauler).
  * - Road Trains (30 goods) only do storage-to-storage runs at least TRUCK_MIN_DIST long (supply
@@ -1347,12 +1348,11 @@ const SHAPE_PRESETS = [
   { name: 'Ithaca I', group: 'water', blurb: 'The whole planet on one map: three continents, the Shoals and the ice at both poles, twenty-five named territories, every region its own ground. Your colony lands on one continent, your rival on another. Early version.', w: 1, h: 1, world: true, naval: true, minSize: PLANETARY_SIZE, noRandom: true,
     tip: 'Ithaca I: you hold one landing site on one continent, and your rival holds one across the sea. Settle your own continent first; its territories are named on the map. No bridge spans the deep water: build a Port on the shore, then a Ferry for robots and a Container Ship for goods. The continent between you is the one both of you want.' },
   // The Grey Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
-  // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark. `hidden`:
-  // still being built, so offered nowhere yet (shapeLive); newGame plays it when a test asks for it by its index.
-  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true, hidden: true,
+  // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark.
+  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
     tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
 ];
-/** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden`)? */
+/** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
 /** Map type k as a new game plays it: a removed one becomes the map named in its `now`; anything unknown, Standard. */
 function liveShape(k) {

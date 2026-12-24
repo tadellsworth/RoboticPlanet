@@ -36,6 +36,7 @@ const SHOTS = {
   tropical: { seed: 8178, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 49, y: 14, z: 72, hour: 209, wx: 0, run: 2, dice: 4, clock: 500 },
   alien: { seed: 9157, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 14.8, y: 57.3, z: 82, hour: 470, wx: 0, run: 2, dice: 2 },
   lunar: { seed: 10398, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 34.5, y: 50.4, z: 100, hour: 209, wx: 0, run: 2, dice: 1 },
+  seafloor: { seed: 21, shape: 'The Grey Sound', size: 1, rough: 2, rich: 0, x: 19, y: 41, z: 84, hour: 120, wx: 0, run: 3, dice: 3 },
 };
 
 /* Where to look for each region, and what makes a good picture of it (see `measure` below for what q holds). */
@@ -63,7 +64,7 @@ const FIND = {
   lunar: { shapes: ['Crater', 'Standard', 'Sky islands', 'Plateaus'], rough: 4, z: 84, hours: [[209, 0], [360, 0]],
     score: (q, bell) => 9 * (q.d[1] + q.d[2]) + 5 * q.d[4] + 1.6 * bell(q.step, 0.12, 0.12) + 1.6 * bell(q.crystal, 5, 5) + 0.4 * q.lvl, keep: 'crystal' },
 };
-const ALL = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'springs', 'tropical', 'alien', 'lunar'];
+const ALL = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'springs', 'tropical', 'alien', 'lunar', 'seafloor'];
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const out = argv[0] || '.', only = argv[1] && !argv[1].startsWith('--') ? argv[1].split(',') : null;

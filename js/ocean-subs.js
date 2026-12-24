@@ -18,14 +18,14 @@
 /**
  * The submarines' numbers. `burn`: Fuel in the tank (0-100) used a second under way. `hush`: seconds with the engines off
  * until guns and enemy subs lose it, but for those within `near` tiles. `guard`: a Pike in its pen goes out after an enemy
- * sub this many tiles from it.
+ * sub this many tiles from it. `apart`: Pikes of a side sent to one spot hold this many tiles from each other.
  * `pike`: `tubes` torpedoes, one Ammo and `load` seconds each to load in the pen; it fires one every `reload` s at what is
  * within `range` tiles, hanging `hold` tiles off it. What one does: `dome` to whole glass, `sub` to a submarine, `bld` to
  * a building, `bot` to a robot. A torpedo does `run` tiles a second.
  * `turret`: `dmg` to a submarine, one every `reload` s, `shots` an Ammo; it turns at `turn` radians a second.
  */
 const SUB = {
-  burn: 0.8, hush: 5, near: 2, guard: 8,
+  burn: 0.8, hush: 5, near: 2, guard: 8, apart: 1.6,
   pike: { tubes: 6, load: 20 / 6, range: 4.5, hold: 3.3, reload: 2.1, run: 6, dome: 12, sub: 9, bld: 9, bot: 5 },
   turret: { dmg: 7, reload: 4.8, shots: 3, run: 7, turn: 4 },
 };
@@ -35,8 +35,8 @@ function seaState() { return S.sea || (S.sea = { tp: [] }); }
 
 /* ------------------------------------------------------------------ where they go, and who hears them */
 
-/** Can no sub set down on tile t: in a sea cave or its rock, under whole glass, on a bridge, a vent or hiding kelp? (craftLandable asks.) */
-function seaNoLand(t) { return !!S.cave[t] || !!seaAt(t) || !!seaGlass(t); }
+/** Can no sub set down on tile t: in a sea cave or its rock, under whole glass or on a dome's wall, on a bridge, a vent or hiding kelp? (craftLandable asks.) */
+function seaNoLand(t) { const w = seaWall(t); return !!S.cave[t] || !!seaAt(t) || (!!w && (seaDome(t) !== w || (!!w.gl && w.gl.up))); }
 /** Is sub v heard at (x, y): with its engines on, or off for no more than SUB.hush seconds, or right beside it? Guns and enemy subs ask. */
 function subHeard(v, x, y) { return !v.quiet || S.time - v.quiet <= SUB.hush || dist2(v.x, v.y, x, y) <= SUB.near * SUB.near; }
 /** Is u under way (off the floor)? */
@@ -138,10 +138,17 @@ function subFetch(b, vs) {
   for (const v of far) { const d = dist2(v.x, v.y, b.x + 1, b.y + 1); if (!lead || d < bd) { bd = d; lead = v; } }
   return far.filter((v) => dist2(v.x, v.y, lead.x, lead.y) <= SUB_BAND * SUB_BAND);
 }
+/** Player p's selection `us`, one of p's Sub Pens clicked: with nothing but submarines in it, those under way go home (spaceCommand). Null: not that order. */
+function subsHome(p, us, b) {
+  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].pad || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
+  const n = us.filter((u) => (u.sf || u.mission || u.task) && recallCraft(u)).length;
+  return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'In a Sub Pen, or on the way to one, already.' };
+}
 /** Cargo or Troop Sub u, under way, turns back for its pen with what it carries (recallCraft): the squad climbs out there, supplies go back into it, a Drop Outpost's kit into storage. */
 function subBack(u) {
   const M = u.mission;
-  if (!BOTS[u.type].sub || !u.sf || !M || M.phase === 'back' || M.done) return false;
+  if (!BOTS[u.type].sub || !u.sf) return false;
+  if (!M || M.phase === 'back' || M.done) { if (!u.quiet || squidHas(u)) return false; u.quiet = 0; craftHome(u); return true; } // (on its way home already, hanging there with its engines off: it goes on)
   if (M.kind === 'supply') { const c = getE(M.to); if (c) for (const g in u.cargo || {}) bump(c.inc, g, -u.cargo[g]); }
   if (M.kind === 'fetch' && M.flag) { S.rallies = S.rallies.filter((q) => q.id !== M.flag); for (const v of S.bots) if (!v.dead && v.task && v.task.rally === M.flag) v.task = null; M.flag = 0; } // (robots coming to it stand down)
   if (M.kind === 'outpost') { refundRoad(u.owner, BDEFS.dropost.cost, Math.floor(u.x), Math.floor(u.y)); u.mission = null; } else M.phase = 'back';
@@ -181,6 +188,21 @@ function pikePick(u, still) {
     if (s < bs) { bs = s; best = b; }
   }
   return best;
+}
+
+/** Pike u, on its way with another submarine of its side as good as on top of it (one with a lower id): it slides off to that one's side, so two sent together go abreast. */
+function pikeAbreast(u, dt) {
+  const on = (o) => !o.dead && !!o.sf && (o.sf.ph === 'go' || o.sf.ph === 'up'), v = on(u) ? S.bots.find((o) => o.id < u.id && o.owner === u.owner && BOTS[o.type].sub && on(o) && dist2(o.x, o.y, u.x, u.y) < sq(SUB.apart * 0.8)) : null;
+  if (!v) return;
+  const sx = -dsin(u.face || 0), sy = dcos(u.face || 0), c = sx * (u.x - v.x) + sy * (u.y - v.y), k = (Math.abs(c) > 0.05 ? Math.sign(c) : u.id % 2 ? 1 : -1) * 0.8 * dt;
+  u.x = clamp(u.x + sx * k, 0.5, S.W - 0.5); u.y = clamp(u.y + sy * k, 0.5, S.H - 0.5);
+}
+/** Pike u is to hold a spot (its order T) where another of its side, with a lower id, holds already: one beside it. */
+function pikeApart(u, T) {
+  const v = S.bots.find((o) => o.id < u.id && !o.dead && o.owner === u.owner && o.type === u.type && o.sf && o.task && o.task.type === 'hold' && dist2(o.task.x, o.task.y, T.x, T.y) < sq(SUB.apart * 0.9));
+  if (!v) return;
+  const a = wrapAngle(u.id * 2.4 + S.tick * 0.1);
+  T.x = clamp(v.task.x + dcos(a) * SUB.apart, 0.5, S.W - 0.5); T.y = clamp(v.task.y + dsin(a) * SUB.apart, 0.5, S.H - 0.5);
 }
 
 /** Each tick, for a Pike: in its pen (loading, or out after a sub that comes near), on its order, or on its way home to load. As a Gunship (updateGunship). */
@@ -243,7 +265,7 @@ function pikeTick(u, dt) {
   }
   const T = u.rl ? null : u.task;
   if (!T) { if (!u.sf.land || !u.sf.pad) craftHome(u); }
-  else if (T.type === 'hold') { u.sf.tx = T.x; u.sf.ty = T.y; u.sf.land = false; u.sf.pad = 0; if (u.sf.ph === 'down') u.sf.ph = 'up'; }
+  else if (T.type === 'hold') { if (S.tick % 15 === u.id % 15) pikeApart(u, T); u.sf.tx = T.x; u.sf.ty = T.y; u.sf.land = false; u.sf.pad = 0; if (u.sf.ph === 'down') u.sf.ph = 'up'; }
   else if (goal) {
     // Up to SUB.pike.hold off it, on the side it comes from; each a little apart, so a raid fans out.
     const a = torpAim(goal, u.x, u.y), keep = K.hold + a.r;
@@ -256,6 +278,7 @@ function pikeTick(u, dt) {
     u.sf.land = false; u.sf.pad = 0;
     if (u.sf.ph === 'down') u.sf.ph = 'up';
   }
+  pikeAbreast(u, dt);
   const ev = craftFly(u, dt);
   if (ev === 'down') { const b = u.sf.pad ? getE(u.sf.pad) : null; if (b && !b.dead && b.owner === u.owner && BDEFS[b.type].pad) { parkCraft(u, b); u.ldT = 0; } else u.sf.ph = 'ground'; return; }
   // Fire: at what it was sent at and nothing else; holding a spot, at what is in reach; on its way anywhere, at subs alone.
@@ -328,6 +351,7 @@ function subPenSay(b) {
 }
 
 const SEA_WORDS = [
+  ['Dropship\'s pad', 'Troop Sub\'s pen'], ['parked on its Launch Pad', 'in its Sub Pen'], ['stalk groves', 'Lantern Kelp'],
   ['open ground on a deck or hulk nobody holds', 'open floor nobody holds'], ['flat, free ground anywhere', 'open floor, not in a sea cave or under a dome'],
   ['Point-Defence Turret', 'Torpedo Turret'], ['Launch Pad', 'Sub Pen'], ['Dropship', 'Troop Sub'], ['Shuttle', 'Cargo Sub'], ['Gunship', 'Pike'],
   ['(no building, slope, bridge or deposit)', '(not in a cave or under glass; no building, bridge or deposit)'], ['(no building, road, deposit or slope)', '(not in a cave or under glass; no building, road or deposit)'],
@@ -352,6 +376,7 @@ function seaHash(int, num, str) {
   }
   squidHash(int, num, str);
   hideHash(int, num);
+  ambushHash(int, num); // (a rival's ambush: js/ocean-ai.js)
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].torp) { num(b.aim); num(b.cd); int(b.rounds || 0); int(b.tgt || 0); }
 }
 
@@ -364,6 +389,7 @@ function subCheckSave(o, bad) {
   }
   squidCheckSave(o, bad);
   hideCheckSave(o, bad);
+  ambushCheckSave(o, bad);
   for (const u of o.bots) {
     if (!u || !BOTS[u.type]) continue;
     if (u.torp != null && !(Number.isInteger(u.torp) && u.torp >= 0 && u.torp <= SUB.pike.tubes)) bad();

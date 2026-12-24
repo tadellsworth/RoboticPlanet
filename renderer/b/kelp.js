@@ -1,16 +1,20 @@
-// The ocean floor's KELP: the Fiber plant and the cover of the sea-floor map (concept looks, nothing here is in the game).
+// The ocean floor's KELP: the Fiber plant and the cover of the sea-floor map (three looks for the owner to pick from; c is in the game: view=game).
 //   ?v=a  Giant Kelp    tall forest ropes off rocky holdfasts, gas floats and long toothed blades, tops streaming over
 //   ?v=b  Ribbon Bed    wide low ruffled ribbons lying over in the current, wine red and dark green, pale edges
 //   ?v=c  Lantern Kelp  jointed stalks arching over with strings of softly glowing gold-green bulbs
 //   ?g=0..3 just cut (stubs on their holdfasts) | shoots | half grown | full    ?s= seed    ?f=0..3 sway frame
 //   ?view=clump (default: one clump, transparent) | hero (3/4 shot with a warbot inside) | map | stages (the game view,
 //   in layers cut at the robots' places so they can stand between the plants: extra passes L0.. and shadow)
+//   ?view=game  what the game draws (look c only; tools/render_kelp.sh): one tile's plants from above in the deep's own light,
+//   an extra pass: shadow (theirs on the floor).  &cut=0..2 how much of a full-grown one is cut
+//   &bd= how far the stalks bend over (1 as in the mock-ups)
+//   &hide=1 the hiding kelp: taller, thicker, nearly black; passes dark (its lanterns out), lit0 and lit1 (each half of them lit)
 // The current runs to the right and a little up the screen: everything leans and streams that way.
 import * as THREE from 'three';
 const q = new URLSearchParams(location.search);
 const V = q.get('v') || 'a', G = +(q.get('g') ?? 3), SEED = +(q.get('s') || 1), F = +(q.get('f') || 0), VIEW = q.get('view') || 'clump';
 const SS = +(q.get('ss') || 2);
-const SIZE = { clump: [768, 768], hero: [1280, 1124], map: [1280, 900], stages: [1280, 360] }[VIEW];
+const SIZE = { game: [768, 768], clump: [768, 768], hero: [1280, 1124], map: [1280, 900], stages: [1280, 360] }[VIEW];
 export const config = { pad: false, lights: false, w: SIZE[0] * SS, h: SIZE[1] * SS };
 
 // ---------- small maths ----------
@@ -23,7 +27,7 @@ const v3 = (x, y, z) => [x, y, z], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1]
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, lerp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const STILL = VIEW === 'stages' || VIEW === 'clump'; let C, CS, BEND = 1; const UP = [0, 1, 0], flow = (x, z, k) => { if (STILL) { C = [Math.cos(0.30), 0, -Math.sin(0.30)]; CS = [Math.sin(0.30), 0, Math.cos(0.30)]; BEND = 1; return; } const a = 0.30 + (noise(x / 17 + 40, z / 15 + 3) - 0.5) * k; C = [Math.cos(a), 0, -Math.sin(a)]; CS = [Math.sin(a), 0, Math.cos(a)]; BEND = 0.72 + 0.56 * noise(x / 13 + 7, z / 11 + 21); }; flow(0, 0, 0); // the current, across it, up
+const STILL = VIEW === 'stages' || VIEW === 'clump' || VIEW === 'game'; let C, CS, BEND = 1; const UP = [0, 1, 0], flow = (x, z, k) => { if (STILL) { C = [Math.cos(0.30), 0, -Math.sin(0.30)]; CS = [Math.sin(0.30), 0, Math.cos(0.30)]; BEND = +(q.get('bd') || 1); return; } const a = 0.30 + (noise(x / 17 + 40, z / 15 + 3) - 0.5) * k; C = [Math.cos(a), 0, -Math.sin(a)]; CS = [Math.sin(a), 0, Math.cos(a)]; BEND = 0.72 + 0.56 * noise(x / 13 + 7, z / 11 + 21); }; flow(0, 0, 0); // the current, across it, up
 let GY = null, OY = 0; const FEET = [];                          // the sea floor's height under the plants (the hero's floor rolls), and what stands on it: x, z, radius
 const plant = (x, z) => { OY = GY ? GY(x, z) : 0; };
 const SX = { a: [128, 416, 706, 1000], b: [104, 372, 652, 958], c: [112, 405, 690, 978] }[V]; const PH = F * Math.PI / 2;                                    // the sway's phase
@@ -259,28 +263,35 @@ function clumpB(x, z, g, sd, o = {}) {
 }
 
 // c: Lantern Kelp
-const PC = { leaf: ['#3a5a3a', '#2f4c34', '#4c6636', '#3a5c48', '#5c6c34'].map(hex), stem: hex('#76803e'), joint: hex('#4a5428'), rk: [hex('#454b49'), hex('#566048')], cut: hex('#e2dfae'), green: ['#7d8a3a', '#8e8a34', '#66793a'].map(hex) };
+const HID = VIEW === 'game' && !!+(q.get('hide') || 0), MAPV = VIEW !== 'game'; // (the game's own pictures: more of the lanterns ripe, and bigger, to read from high up)
+const RIPE = MAPV ? [0.27, 0.58, 0.4, 0.75] : HID ? [0.46, 0.46, 0.9, 0.9] : [0.42, 0.72, 0.6, 0.9], BIG = MAPV ? 1 : HID ? 1.32 : 1.42, WIDE = MAPV ? 1 : HID ? 1.35 : 1.15;
+const TIP = hex(HID ? '#5c8468' : '#a2a548');
+const PC = HID ? { leaf: ['#23473f', '#1b3a37', '#2b5144', '#20423c', '#35563f'].map(hex), stem: hex('#36483c'), joint: hex('#202c26'), rk: [hex('#33393a'), hex('#38423c')], cut: hex('#e2dfae'), green: ['#3a4a30', '#40482c', '#33452f'].map(hex) } :
+  { leaf: ['#3a5a3a', '#2f4c34', '#4c6636', '#3a5c48', '#5c6c34'].map(hex), stem: hex('#76803e'), joint: hex('#4a5428'), rk: [hex('#454b49'), hex('#566048')], cut: hex('#e2dfae'), green: ['#7d8a3a', '#8e8a34', '#66793a'].map(hex) };
 const LP = t => Math.pow(Math.sin(Math.PI * Math.pow(cl(t, 0.0001, 0.9999), 1.5)), 0.78);
 // a pear-shaped lantern, full of gas, riding up on its string out of a ragged husk; age: 2 ripe and burning, 1 an ember, 0 green
 function bulb(p, d, s, age, r) {
-  if (!pick([p, add(p, d, 2.4 * s)], 'stem')) { for (let i = 0; i < 6; i++) r(); return; } const Lb = 2.5 * s, Rb = 0.78 * s, k = [1, 0.8, 1.05][age] * (0.85 + r() * 0.3), B0 = age === 2 ? B.bulb : age ? B.dim : B.fl, gc = jit(PC.green[r() * 3 | 0], r, 0.2);
+  s *= BIG;
+  if (!pick([p, add(p, d, 2.4 * s)], 'stem')) { for (let i = 0; i < 6; i++) r(); return; } const Lb = 2.5 * s, Rb = 0.78 * s, k = [1, 0.8, 1.05][age] * (0.85 + r() * 0.3), half = HID && h3(p[0] * 7, p[1] * 7, p[2] * 7) < 0.5 ? 1 : 0, B0 = age === 2 ? (half ? B.bulb2 : B.bulb) : age ? B.dim : B.fl, gc = jit(PC.green[r() * 3 | 0], r, 0.2);
   pear(B0, add(p, d, 0.05 * s), d, Lb, Rb, t => { const q2 = k * (0.30 + 0.85 * step(0.10, 0.62, t)); return age ? [q2, q2, q2] : mul(gc, q2); }, LP, HI ? 26 : 16, HI ? 18 : 12);
   // the husk: five pointed lobes grown over the shoulder
   const T = nrm(d), n = nrm(add(UP, T, -dot(UP, T) + 1e-4)), S = cross(T, n), sg = HI ? 30 : 15, P = [], a1 = r() * 6, hc = mul(PC.stem, 0.45 + r() * 0.3); for (let i = 0; i <= 6; i++) for (let c = 0; c <= sg; c++) { const a = (c % sg) / sg * 6.2832, l = 0.20 + 0.24 * Math.pow(Math.abs(Math.cos((a + a1) * 2.5)), 0.8), t = i / 6 * l, w = Rb * LP(Math.max(0.012, t)) * 1.05 + (0.03 + 0.10 * Math.pow(i / 6, 3)) * s; P.push(add(add(add(p, T, 0.03 * s + t * Lb), n, Math.cos(a) * w), S, Math.sin(a) * w)); }
   B.stem.grid(P, 7, sg + 1, (i, c) => [c / sg, i / 6], (i, c) => mul(hc, 0.6 + 0.7 * i / 6), false, true);
-  tube(B.stem, path(add(p, d, Lb), 1.1 * s, 4, t => add(add(d, C, t), UP, -0.1)), t => 0.05 * (1.2 - t), 4, () => mul(PC.stem, 0.8)); if (age) LAMPS.push([...add(p, d, 1.5 * s), s * (age === 2 ? 1 : 0.22)]);
+  tube(B.stem, path(add(p, d, Lb), 1.1 * s, 4, t => add(add(d, C, t), UP, -0.1)), t => 0.05 * (1.2 - t), 4, () => mul(PC.stem, 0.8)); if (age) LAMPS.push([...add(p, d, 1.5 * s), s * (age === 2 ? 1 : 0.22), half]);
 }
 // its leaf: long, thin and wavy, trailing down the current well past the lanterns
 function strap(p, d0, L, w, r) {
+  w *= WIDE;
   const c0 = jit(PC.leaf[r() * PC.leaf.length | 0], r), ph = r() * 6.28, tg = nrm(add(add(C, UP, -0.20 + r() * 0.34), CS, (r() - 0.5) * 0.55)), roll = (r() - 0.35) * 1.5, wv = 0.42 + r() * 0.25, pts = path(p, L, Math.round(10 + L * 1.5), t => add(add(lerp(d0, tg, Math.pow(cl(t * 2.0), 0.8)), UP, wv * step(0, 0.5, t) * Math.sin(t * L * 0.72 + ph - PH)), CS, wv * 0.8 * step(0, 0.5, t) * Math.sin(t * L * 0.55 + ph * 2 - PH)));
   const v0 = r() * 9, BU = pick(pts); if (!BU) return;
-  ribbon(BU, pts, { us: HI ? 'ruf' : 'std', w: t => w * (0.22 + 0.78 * step(0, 0.25, t)) * Math.pow(cl(1.01 - t), 0.6) * 1.15, n0: nrm(add(mul(UP, Math.cos(roll)), CS, Math.sin(roll))), twist: t => Math.sin(ph) * 1.1 * t + 0.4 * Math.sin(t * 5 + ph - PH), th: 0.035, rib: 1.4, ruf: 0.20 * Math.min(1, w * 1.8), rf: 1.9, ph: ph - PH, cup: 0.22, v0, col: (t, u) => mul(lerp(c0, hex('#a2a548'), 0.55 * t), (0.68 + 0.5 * t) * (1 + 0.35 * u * u)) });
+  ribbon(BU, pts, { us: HI ? 'ruf' : 'std', w: t => w * (0.22 + 0.78 * step(0, 0.25, t)) * Math.pow(cl(1.01 - t), 0.6) * 1.15, n0: nrm(add(mul(UP, Math.cos(roll)), CS, Math.sin(roll))), twist: t => Math.sin(ph) * 1.1 * t + 0.4 * Math.sin(t * 5 + ph - PH), th: 0.035, rib: 1.4, ruf: 0.20 * Math.min(1, w * 1.8), rf: 1.9, ph: ph - PH, cup: 0.22, v0, col: (t, u) => mul(lerp(c0, TIP, 0.55 * t), (0.68 + 0.5 * t) * (1 + 0.35 * u * u)) });
 }
 function clumpC(x, z, g, sd, o = {}) {
   flow(x, z, 0.8); const r = rng(sd + 707), top = holdfast(x, z, r, 1.15, hex('#3c3c20'), PC.rk), n = o.n || [6, 5, 5, 5][g], H = [0, 7, 16, 27][g] * (o.k || 1), sg = 2.9;
   if (g < 2) for (let i = 0; i < (g ? 3 : 6); i++) { const a = i * 1.05 + r(), d = 0.3 + r() * 1.3, h = 1.1 + r() * 1.4, p = [x + Math.cos(a) * d, top - 0.35, z + Math.sin(a) * d], q2 = nrm([Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3]); stub(p, q2, h, 0.30, PC.stem, PC.cut, 0.1); }
   if (g === 0) { for (let i = 0; i < 2; i++) { const a = r() * 6.28; strap([x + Math.cos(a) * 1.5, top * 0.5, z + Math.sin(a) * 1.5], [Math.cos(a), 0.4, Math.sin(a)], 3 + r() * 2, 0.42, r); } const a = r() * 6.28, p = [x + Math.cos(a) * 2.2, 0.55, z + Math.sin(a) * 1.8]; bulb(p, nrm([Math.cos(a), -0.1, Math.sin(a)]), 0.42, 1, r); return; }
   for (let i = 0; i < n; i++) {
+    const gone = i < (o.cut || 0), B1 = B, nl = LAMPS.length; if (gone) { B = {}; for (const k in R0) B[k] = new Buf(); } // (a stalk that is cut: worked out all the same, so the others stand as they did, and a stub in its place)
     const a = i / n * 6.2832 + r(), d = 0.3 + r() * 0.8, L = H * (0.76 + 0.4 * r()), w = r() * 6.28, out = [Math.cos(a), 0, Math.sin(a)], bend = BEND * ([0, 0.6, 1.0, 1.55][g] + (r() - 0.5) * 0.4), sw = [0, 0.25, 0.32, 0.40][g], rk = 0.5 * (Math.sin(PH + w) - Math.sin(w)); // the stalk rocks, the leaves ripple
     const ns = Math.max(8, Math.round(L * 1.5)), pts = path([x + Math.cos(a) * d, top - 0.35, z + Math.sin(a) * d], L, ns, t => { const e = step(0, 0.35, t), th = 0.05 + bend * Math.pow(t, 2.1) + sw * e * Math.sin(t * 7.2 + w + rk); return add(add(add(mul(UP, Math.cos(th)), C, Math.sin(th)), out, 0.3 * (1 - t)), CS, sw * 1.15 * e * Math.sin(t * 5.6 + w * 1.7 + rk)); });
     const R = t => (0.33 - 0.25 * Math.pow(t, 0.8)) * [0, 0.7, 0.85, 1][g], J = t => Math.pow(Math.abs(Math.cos(t * L / sg * Math.PI)), 9); tube(B.stem, pts, t => R(t) * (1 + 0.42 * J(t)), HI ? 12 : 8, t => lerp(mul(lerp(PC.stem, hex('#96964a'), t), 0.5 + 0.6 * t), mul(PC.joint, 0.5 + 0.6 * t), J(t) * 0.8), { vk: L * 0.4 });
@@ -290,10 +301,11 @@ function clumpC(x, z, g, sd, o = {}) {
       const d1 = nrm(add(add(mul(CS, sd2 * (0.8 + r() * 0.4)), C, 0.3 + r() * 0.6), UP, s < 0.5 ? 0.35 : -0.1)); if (g < 3 || s < 0.5 || r() < 0.5) strap(p, d1, [0, 4.2, 6.6, s < 0.5 ? 9 : 10.5][g] * (0.7 + r() * 0.5), [0, 0.42, 0.50, 0.58][g] * (0.8 + r() * 0.45), r); if (s < 0.5 && r() < 0.8) strap(p, nrm(add(mul(CS, -sd2), UP, 0.4)), [0, 4, 6, 8.5][g] * (0.7 + r() * 0.5), 0.5, r);
       if (g >= 2 && s > (g === 3 ? 0.34 : 0.5) && ((i + j) % 2 || s > 0.9) && (g < 3 || r() < 0.76)) { // its string of lanterns, floating up and streaming off above the leaves
         const nb = g === 3 ? 1 + (r() < 0.36 ? 1 : 0) : 1, Ls = 1.5 + nb * 3.0, sag = 0.22 + r() * 0.40, d2 = nrm(add(add(mul(CS, -sd2 * (0.5 + r() * 0.7)), C, 0.9), UP, 0.1)), st = path(p, Ls, 12, t => add(add(lerp(d2, C, t), UP, sag * (0.5 + 0.8 * t) + 0.12 * Math.sin(t * 6 - PH + w)), CS, 0.2 * Math.sin(t * 5 + w - PH)));
-        tube(B.stem, st, () => 0.06, 5, () => mul(PC.stem, 0.7)); for (let b = 0; b < nb; b++) { const f = (b + 0.8) / nb * 11, k = Math.min(11, Math.floor(f)), pp = lerp(st[k], st[k + 1], f - k), dd = nrm(add(add(nrm(sub(st[k + 1], st[k])), UP, 0.30), CS, (r() - 0.5) * 0.5)), q2 = r(), age = g === 3 ? (q2 < 0.27 ? 2 : q2 < 0.58 ? 1 : 0) : (q2 < 0.5 ? 1 : 0); bulb(pp, dd, (g === 3 ? 1 : 0.72) * (age === 2 ? 1.0 + 0.35 * r() : age ? 0.68 + 0.36 * r() : 0.50 + 0.36 * r()), age, r); }
+        tube(B.stem, st, () => 0.06, 5, () => mul(PC.stem, 0.7)); for (let b = 0; b < nb; b++) { const f = (b + 0.8) / nb * 11, k = Math.min(11, Math.floor(f)), pp = lerp(st[k], st[k + 1], f - k), dd = nrm(add(add(nrm(sub(st[k + 1], st[k])), UP, 0.30), CS, (r() - 0.5) * 0.5)), q2 = r(), age = g === 3 ? (q2 < RIPE[0] ? 2 : q2 < RIPE[1] ? 1 : 0) : (q2 < 0.5 ? 1 : 0); bulb(pp, dd, (g === 3 ? 1 : 0.72) * (age === 2 ? 1.0 + 0.35 * r() : age ? 0.68 + 0.36 * r() : 0.50 + 0.36 * r()), age, r); }
       }
     }
-    const e = pts[ns], T = nrm(sub(e, pts[ns - 1])); if (g > 1) for (const k of r() < 0.5 ? [-1] : [1]) strap(e, nrm(add(add(T, CS, k * 0.5), UP, -0.3)), [0, 0, 6, 10][g] * (0.8 + r() * 0.4), 0.5, r); const q3 = r(); bulb(e, nrm(add(T, UP, 0.8)), g === 3 ? 0.95 + 0.35 * r() : g === 2 ? 0.62 : 0.42, g === 3 ? (q3 < 0.4 ? 2 : q3 < 0.75 ? 1 : 0) : 1, r);
+    const e = pts[ns], T = nrm(sub(e, pts[ns - 1])); if (g > 1) for (const k of r() < 0.5 ? [-1] : [1]) strap(e, nrm(add(add(T, CS, k * 0.5), UP, -0.3)), [0, 0, 6, 10][g] * (0.8 + r() * 0.4), 0.5, r); const q3 = r(); bulb(e, nrm(add(T, UP, 0.8)), g === 3 ? 0.95 + 0.35 * r() : g === 2 ? 0.62 : 0.42, g === 3 ? (q3 < RIPE[2] ? 2 : q3 < RIPE[3] ? 1 : 0) : 1, r);
+    if (gone) { B = B1; LAMPS.length = nl; const c = rng(sd * 3 + i * 41), f = c() * 6.28; stub([x + Math.cos(a) * (0.5 + d), top - 0.35, z + Math.sin(a) * (0.5 + d)], nrm([Math.cos(a) * 0.4 + C[0] * 0.3, 1, Math.sin(a) * 0.4]), 2.0 + c() * 1.6, 0.40, PC.stem, PC.cut, 0.15); if (c() < 0.6) strap([x + Math.cos(f) * 1.2, top * 0.5, z + Math.sin(f) * 1.2], [Math.cos(f), 0.5, Math.sin(f)], 3 + c() * 2, 0.4, c); }
   }
 }
 const CLUMP = { a: clumpA, b: clumpB, c: clumpC };
@@ -306,10 +318,10 @@ export default async function (L) {
   eg.setAttribute('color', new THREE.Float32BufferAttribute(ec, 3)); es.add(new THREE.Mesh(eg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); scene.environment = new THREE.PMREMGenerator(rend).fromScene(es, 0.02).texture;
   const sk = skin(V), gr = grit(), std = (o, e) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o }); m.envMapIntensity = e; return m; };
   const TR = { a: ['#f2bc3c', 1.35], b: ['#e89a68', 1.05], c: ['#d6d060', 1.7] }[V];
-  R0 = { leaf: thin(std({ map: sk.map, normalMap: sk.nor, roughness: { a: 0.54, b: 0.50, c: 0.44 }[V] }, { a: 0.45, b: 0.34, c: 0.5 }[V]), TR[1], TR[0], { a: 0.62, b: 0.42, c: 0.7 }[V]), stem: std({ map: gr.map, normalMap: gr.nor, roughness: 0.6 }, 0.5), fl: thin(std(V === 'c' ? { roughness: 0.36, map: veins() } : { roughness: 0.22 }, V === 'c' ? 0.6 : 0.9), 1.3, V === 'c' ? '#e2e070' : '#ffb63a'), rock: std({ map: gr.map, normalMap: gr.nor, roughness: 0.9 }, 0.35), bulb: bulbMat('#ffdf6a', '#7f981a', 1.3), dim: bulbMat('#d8b040', '#5c6a1a', 0.42, 0.16) };
+  R0 = { leaf: thin(std({ map: sk.map, normalMap: sk.nor, roughness: { a: 0.54, b: 0.50, c: 0.44 }[V] }, { a: 0.45, b: 0.34, c: 0.5 }[V]), TR[1], TR[0], { a: 0.62, b: 0.42, c: 0.7 }[V]), stem: std({ map: gr.map, normalMap: gr.nor, roughness: 0.6 }, 0.5), fl: thin(std(V === 'c' ? { roughness: 0.36, map: veins() } : { roughness: 0.22 }, V === 'c' ? 0.6 : 0.9), 1.3, V === 'c' ? '#e2e070' : '#ffb63a'), rock: std({ map: gr.map, normalMap: gr.nor, roughness: 0.9 }, 0.35), bulb: bulbMat('#ffdf6a', '#7f981a', 1.3), dim: bulbMat('#d8b040', '#5c6a1a', 0.42, 0.16) }; if (HID) R0.bulb2 = bulbMat('#ffdf6a', '#7f981a', 1.3);
   const fresh = () => { B = {}; for (const k in R0) B[k] = new Buf(); SOFT = new Buf(); };
   LAMPS = [];
-  SNAP = () => { const a = TN, b = OPEN; return () => { TN = a; OPEN = b; }; }; const flush = (tag) => { if (JOBS.length) settle(); const out = []; if (SOFT.k) { const m = new THREE.Mesh(SOFT.geo(), R0.leaf); m.castShadow = m.receiveShadow = true; m.userData.tag = tag; m.userData.soft = true; root.add(m); out.push(m); } for (const k in B) if (B[k].k) { const m = new THREE.Mesh(B[k].geo(), R0[k]); m.castShadow = k !== 'bulb' && k !== 'dim'; m.receiveShadow = true; m.userData.tag = tag; root.add(m); out.push(m); } return out; };
+  SNAP = () => { const a = TN, b = OPEN; return () => { TN = a; OPEN = b; }; }; const flush = (tag) => { if (JOBS.length) settle(); const out = []; if (SOFT.k) { const m = new THREE.Mesh(SOFT.geo(), R0.leaf); m.castShadow = m.receiveShadow = true; m.userData.tag = tag; m.userData.soft = true; root.add(m); out.push(m); } for (const k in B) if (B[k].k) { const m = new THREE.Mesh(B[k].geo(), R0[k]); m.castShadow = !/^(bulb|dim)/.test(k); m.receiveShadow = true; m.userData.tag = tag; root.add(m); out.push(m); } return out; };
   // darker low down inside a stand, where the plants shade each other
   let TN = 1, OPEN = false; tintOf = (sd, g = 3) => { OPEN = g < 2; TN = 0.72 + 0.5 * (((sd * 0.6180339) % 1 + 1) % 1); }; const shade = (lo, h) => { for (const k of ['leaf', 'fl', 'stem', 'rock']) B[k].ao = SOFT.ao = p => TN * (OPEN ? mix(0.75, 1, step(0, 1.2, p[1])) : mix(lo, 1, step(0.2, h, p[1]))); };
   const catcher = (op) => { const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.ShadowMaterial({ opacity: op, color: 0x000608 })); m.receiveShadow = true; m.userData.decal = true; root.add(m); return m; };
@@ -319,7 +331,7 @@ export default async function (L) {
   const dirL = (col, k, p, ext, map = 4096, soft = 4) => { const l = new THREE.DirectionalLight(col, k); l.position.set(...p); l.castShadow = true; l.shadow.mapSize.set(map, map); const c = l.shadow.camera; c.left = -ext; c.right = ext; c.top = ext; c.bottom = -ext; c.near = 1; c.far = 220; l.shadow.bias = -0.0007; l.shadow.normalBias = 0.02; l.shadow.radius = soft; scene.add(l, l.target); return l; };
   const spot = (col, k, p, tgt, ang, pen, o = {}) => { const l = new THREE.SpotLight(col, k, o.dist || 0, ang, pen, o.decay ?? 1.2); l.position.set(...p); l.target.position.set(...tgt); if (o.cast !== false) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 0.6; l.shadow.camera.far = o.far || 90; l.shadow.bias = -0.0008; l.shadow.radius = 3; } scene.add(l, l.target); return l; };
   const ortho = (W, H, cx = 0, cy = 0) => { const el = 57 * Math.PI / 180, cam = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 500), t = new THREE.Vector3(cx, 0, 0).add(new THREE.Vector3(0, Math.cos(el), -Math.sin(el)).multiplyScalar(cy)); cam.position.set(t.x, t.y + Math.sin(el) * 200, t.z + Math.cos(el) * 200); cam.lookAt(t); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam); return cam; };
-  const lanterns = (k, dist, cell, max) => { const m = new Map(); for (const [x, y, z, s] of LAMPS) { const q2 = [x, y, z].map(c => Math.round(c / cell)).join(), e = m.get(q2) || [0, 0, 0, 0]; e[0] += x * s; e[1] += y * s; e[2] += z * s; e[3] += s; m.set(q2, e); }
+  const lanterns = (k, dist, cell, max, half) => { const m = new Map(); for (const [x, y, z, s, hf] of LAMPS) { if (half !== undefined && hf !== half) continue; const q2 = [x, y, z].map(c => Math.round(c / cell)).join(), e = m.get(q2) || [0, 0, 0, 0]; e[0] += x * s; e[1] += y * s; e[2] += z * s; e[3] += s; m.set(q2, e); }
     [...m.values()].sort((a, b) => b[3] - a[3]).slice(0, max).forEach(e => { const l = new THREE.PointLight('#dccb5c', k * Math.sqrt(e[3]), dist, 1.5); l.position.set(e[0] / e[3], e[1] / e[3], e[2] / e[3]); scene.add(l); }); };
 
   if (VIEW === 'clump') {
@@ -327,6 +339,25 @@ export default async function (L) {
     scene.add(new THREE.HemisphereLight(0x7fb6c0, 0x1c2a28, V === 'b' ? 1.9 : 0.9)); dirL(0xfff2dc, V === 'b' ? 4.6 : 3.4, [-40, 80, 38], 34); const b = new THREE.DirectionalLight(0x9fe0d8, 1.3); b.position.set(30, 26, -50); scene.add(b);
     if (V === 'c') lanterns(9, 16, 5, 6);
     ortho(34, 34, V === 'b' ? 11.6 : 10.2, V === 'b' ? 5.4 : 9.6);
+  }
+  // ---- the game's sprites: the plants of one tile, the tile's middle on the floor at the middle of the scene, 768 px = 36 units
+  if (VIEW === 'game') {
+    const cut = +(q.get('cut') || 0), F3 = [[[-3.0, 1.8, 4], [2.6, -0.4, 3]], [[-2.6, -1.4, 4], [1.8, 2.4, 3]], [[-3.2, 0.2, 3], [0.8, -2.8, 3], [2.2, 2.6, 2]]], H3 = [[[-3.4, 2.2, 5], [3.4, 0.6, 4], [-0.6, -3.6, 4]], [[-3.0, -1.4, 5], [1.0, 3.0, 4], [3.8, -2.2, 4]], [[-3.8, 0.4, 4], [0.4, -2.4, 5], [2.8, 2.8, 4]]],
+      young = [[-2.9, 1.6, 4], [2.5, 1.2, 3], [0.2, -2.2, 3]].map(([x, z, n], i) => { const a = SEED * 2.1; return [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a), n]; });
+    const ft = G < 2 && !HID ? young : (HID ? H3 : F3)[(SEED - 1) % 3], K = +(q.get('k') || (HID ? 1 : 0.8));
+    fresh(); shade(HID ? 0.34 : 0.42, HID ? 17 : 14);
+    let left = [0, 0.42, 0.74][cut] * ft.reduce((a, f) => a + f[2], 0); // (cut plant by plant, the first one last)
+    ft.slice().reverse().forEach(([x, z, n], j) => { const c = Math.min(n, Math.round(left)); left -= c; tintOf(SEED * 7 + j * 3, G); if (HID) TN *= 0.92; CLUMP[V](x, z, G, SEED * 131 + j * 17, { k: K * (0.9 + 0.14 * (j % 2)), n: G < 2 ? 0 : n, cut: c }); });
+    flush(0); const sh = catcher(1), ct = contact(0.7), meshes = []; root.traverse(o => { if (o.isMesh && !o.userData.decal) meshes.push(o); });
+    if (HID) { scene.add(new THREE.HemisphereLight(0x5f9aa8, 0x0a1a1e, 0.55)); dirL(0xb4dcdc, 1.5, [-40, 80, 38], 34); const b = new THREE.DirectionalLight(0x58c8d0, 1.5); b.position.set(30, 26, -50); scene.add(b); }
+    else { scene.add(new THREE.HemisphereLight(0x78b4c0, 0x14282a, 0.75)); dirL(0xf2f0dc, 2.3, [-40, 80, 38], 34); const b = new THREE.DirectionalLight(0x7fd8d8, 1.1); b.position.set(30, 26, -50); scene.add(b); }
+    const own = (h) => { const n = scene.children.length; lanterns(+(q.get('lk') || (HID ? 13 : 10)), 17, 5, HID ? 6 : 8, h); return scene.children.slice(n); }, lights = HID ? [own(0), own(1)] : [own()];
+    const cam = ortho(36, 36, 9, 10), snap = n => { root.updateMatrixWorld(true); rend.render(scene, cam); L.extra[n] = rend.domElement.toDataURL('image/png'); }, mats = meshes.map(m => m.material);
+    const hid = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); hid.shadowSide = THREE.FrontSide; meshes.forEach(m => { m.material = hid; }); snap('shadow'); meshes.forEach((m, i) => { m.material = mats[i]; }); sh.visible = ct.visible = false;
+    if (HID) { // the lanterns out, then each half of them lit by itself
+      const bs = [R0.bulb, R0.bulb2], col = bs[0].color.getHex(), on = (h, y) => { bs[h].emissiveIntensity = y ? 1.3 : 0.02; bs[h].color.set(y ? col : '#141a10'); bs[h].envMapIntensity = y ? 0.5 : 0.3; lights[h].forEach(l => { l.visible = y; }); };
+      on(0, false); on(1, false); snap('dark'); on(0, true); snap('lit0'); on(0, false); on(1, true); snap('lit1'); on(0, true);
+    }
   }
   // ---- the game view: a picture W x H at 128 px a tile (12.8 px a unit), in layers cut at the robots' places
   if (VIEW === 'map' || VIEW === 'stages') {
