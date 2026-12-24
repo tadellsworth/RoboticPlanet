@@ -125,7 +125,7 @@ function partsTick(b, dt, P, full, places) {
     if (off || dry) partsLeave(b);
     else if (still || (!(b.mpT > 0) && !(b.stock.mparts > 0) && !((b.inc.mparts || 0) > 0))) {
       b.mpIdle = (b.mpIdle || 0) + dt;
-      if (b.mpIdle >= PARTS_HOLD && (still || b.unlinked || !reachable(b) || !partsStore(b.owner))) partsLeave(b);
+      if (b.mpIdle >= PARTS_HOLD && (S.tick + b.id) % 15 === 0 && (still || b.unlinked || !reachable(b) || !partsStore(b.owner))) partsLeave(b); // (twice a second is enough: it counts the whole store)
     } else delete b.mpIdle;
     if (b.mpOn === undefined && places[b.owner] !== undefined) places[b.owner]--;
   } else if (b.mpT > 0 && !off && !dry && !still && !full(b.owner)) { b.mpOn = S.time; places[b.owner]++; }
