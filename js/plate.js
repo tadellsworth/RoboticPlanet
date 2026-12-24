@@ -276,7 +276,7 @@ function plateArt(type, col, a, size) {
   if (c) return c;
   if (M.size > 600) M.clear();
   c = document.createElement('canvas'); c.width = c.height = px;
-  const g = c.getContext('2d'), q = -(k / n) * Math.PI * 2, L = [-0.6 * Math.cos(q) + 0.8 * Math.sin(q), -0.6 * Math.sin(q) - 0.8 * Math.cos(q)];
+  const g = c.getContext('2d'), q = -(k / n) * Math.PI * 2, L = [-0.6 * dcos(q) + 0.8 * dsin(q), -0.6 * dsin(q) - 0.8 * dcos(q)];
   g.scale(px / (size * 1.5), px / (size * 1.5)); g.translate(size * 0.75, size * 0.75); g.lineJoin = 'round'; g.lineCap = 'butt';
   for (const sd of [1, -1]) plateShoulder(g, PLATE_AT[type], size, sd, L, col);
   M.set(key, c);
@@ -293,7 +293,7 @@ function plateShoulder(ctx, D, size, sd, L, col) {
   path(0, 0); ctx.fillStyle = f; ctx.fill();
   ctx.save(); ctx.clip(); ctx.beginPath(); ctx.strokeStyle = lit; ctx.lineWidth = Math.max(1.2, size * 0.066); // (a bright line along the edges the light falls on)
   for (let i = 0; i < n; i++) {
-    const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
+    const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.sqrt(ex * ex + ey * ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
     if ((ey / l) * out * L[0] - (ex / l) * out * L[1] > 0.3) { ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
   }
   ctx.stroke(); ctx.restore();
