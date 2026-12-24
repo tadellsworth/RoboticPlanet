@@ -6315,9 +6315,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
-    any shield and before health, and is gone. They put it on by themselves at a Command Base, a Depot or a Barracks (a Barracks
-    asks for up to 12): not within 9 tiles of an enemy, within 8 s of a hit, from over 25 tiles away, or while on guard in a fort. At
-    most half an army is away for it at once, and its commander doesn't wait for them. Shooting Plate off earns no experience. Frost,
+    any shield and before health, and is gone. They put it on by themselves: an army at rest, or robots round
+    a flag, send their bare ones to a Command Base, Depot or Barracks that holds some within 25 tiles (`plateStep`, `plateSend`), and those
+    inside a Barracks put it on there (it asks for up to 12). Not within 9 tiles of an enemy or 8 s of a hit; guards inside an Outpost,
+    Bunker, Keep or Command Base get none. At most half an army is away for it at once, a third while it holds a line, and a
+    commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. Frost,
     the Lance's scorched edge and a missile's blast go past it.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
     Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
