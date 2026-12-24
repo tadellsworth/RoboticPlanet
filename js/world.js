@@ -4668,7 +4668,6 @@ function newGame(opts) {
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
   if (S.vf && mode === 'versus' && !hand) vfSetup(); // (The Void Fleet: each colony's Flagship, parked off its station)
-  if (settings.advanced && !opts.layout && !S.mission && typeof tiPlace === 'function') tiPlace(seed); // (Titanium's spots: js/titanium.js; after all that stands on the map, before the plants)
   S.decor = makeDecor();
   if (S.orb || S.grave || S.vf) S.decor.fill(0); // (no plants on a station's decks, nor on a wreck's)
   if (S.orb) orbRoads(); // (and the lowered bridges carry roads)
@@ -4681,6 +4680,7 @@ function newGame(opts) {
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
   if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
+  if (settings.advanced && !opts.layout && !S.mission && typeof tiPlace === 'function') tiPlace(seed); // (Titanium's spots: js/titanium.js; last of all, so that nothing else moves for them)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)

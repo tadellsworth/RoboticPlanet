@@ -12833,7 +12833,7 @@ function refreshSheet() {
     const r = S.res[t];
     const grow = (r === R_STALK || r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? `<div class="kv"><span>${r === R_CROP ? 'Ripening' : r === R_VEIN ? 'Growing back' : 'Growing'}</span><span>${Math.round(S.grow[t] * 100)}%</span></div>` : '';
     $('sh-dyn').innerHTML = r === R_CROP ? (grow || '<div class="kv"><span>Ripe</span><span>Ready to harvest</span></div>')
-      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
+      : `<div class="kv"><span>${r === R_OIL ? 'Crude left' : r === R_TITANIUM ? 'Titanium left' : 'Harvests left'}</span><span>${S.amt[t]}</span></div>${grow}`;
     refreshNapalmSection(t);
   } else if (UI.sheetKind === 'soil') refreshNapalmSection(UI.sheetFor);
 }

@@ -55,11 +55,12 @@ globalThis.footFrom = (t0) => {
   return d.map((v) => v / 10);
 };
 globalThis.landers = () => S.players.filter((p) => !p.wild && getE(p.lander)).map((p) => ({ p: p.id, b: getE(p.lander) }));
-globalThis.fits = (type, t, r) => { // could colony 0 put one up within r tiles of t, were the land its own and the goods there?
-  const W = S.W, i0 = t % W, j0 = (t / W) | 0, was = S.owner.slice(), wf = S.wildlife; let n = 0;
-  for (let j = j0 - r - 4; j <= j0 + r + 4; j++) for (let i = i0 - r - 4; i <= i0 + r + 4; i++) if (inMap(i, j)) S.owner[j * W + i] = 0;
-  for (let j = j0 - r; j <= j0 + r && !n; j++) for (let i = i0 - r; i <= i0 + r && !n; i++) if (inMap(i, j) && dist2(i, j, i0, j0) <= r * r && canPlace(0, type, i, j, true).ok && (type !== 'mine' || tiReach(i, j).ts.includes(t))) n++;
-  S.owner.set(was); return n;
+globalThis.fits = (type, t, r, p) => { // could colony p put one up within r tiles of t, were the land its own and the goods there?
+  const W = S.W, i0 = t % W, j0 = (t / W) | 0, was = S.owner.slice(), z = buildZones; let n = 0;
+  buildZones = (q) => { const o = z(q); o.add(S.zone[t]); return o; }; // (an island: once its robots have crossed)
+  for (let j = j0 - r - 4; j <= j0 + r + 4; j++) for (let i = i0 - r - 4; i <= i0 + r + 4; i++) if (inMap(i, j)) S.owner[j * W + i] = p;
+  for (let j = j0 - r; j <= j0 + r && !n; j++) for (let i = i0 - r; i <= i0 + r && !n; i++) if (inMap(i, j) && dist2(i, j, i0, j0) <= r * r && canPlace(p, type, i, j, true).ok && (type !== 'mine' || tiReach(i, j).ts.includes(t))) n++;
+  S.owner.set(was); buildZones = z; return n;
 };`);
 
 const TYPES = JSON.parse(run(`return JSON.stringify(SHAPE_PRESETS.map((P, k) => ({ k, name: P.name, fits: [2, 3, 4].filter((n) => playersFit(k, n)), live: shapeLive(k) && !advWhyNot(k), noTeams: !!P.noTeams, minSize: P.minSize || 0, td: !!P.teamDefault, quad: !!P.quad })));`))
@@ -70,10 +71,10 @@ function map(m, n, z, s) {
   const opts = { mode: 'versus', shape: m.k, size: z, seed: s * 7919 + z * 31 + n, players: n, humans: [], rich: [2, 0, 1][s % 3], rough: 1, murmur: ['active', 'off', 'quiet'][s % 3],
     victory: ['capture', 'uplinks', 'territories'][s % 3], teams: n === 4 && (m.td || s % 2 === 0) && !m.noTeams, caves: s % 2 === 1 };
   const name = `${m.name}, ${['Small', 'Medium', 'Large', 'Huge', 'Immense', 'Planetary'][z]}, ${n} players, seed ${opts.seed}`;
-  const off = run(`newGame(${JSON.stringify(opts)}); globalThis.OFF = serializeGame(); return S.res.indexOf(R_TITANIUM);`);
+  const off = run(`newGame(${JSON.stringify(opts)}); globalThis.OFF = serializeGame(); globalThis.OFF_L = { amt: S.amt.slice(), decor: S.decor.slice(), grow: S.grow.slice() }; return S.res.indexOf(R_TITANIUM);`);
   check(name + ': none with the switch off', off < 0);
   const r = JSON.parse(run(`newGame(${JSON.stringify({ ...opts, advanced: true })});
-    const W = S.W, L = landers(), out = { n: L.length, bad: [], own: [], mid: [], teams: S.teams || null, caves: !!S.caves, v12: vs12Map(S.settings), fort: fortMap(S.settings), size: S.settings.size };
+    const W = S.W, L = landers(), out = { n: L.length, bad: [], own: [], mid: [], foes: L.map((q) => L.map((o) => foes(q.p, o.p))), caves: !!S.caves, v12: vs12Map(S.settings), fort: fortMap(S.settings), size: S.settings.size };
     const D = L.map((q) => footFrom(tIdx(q.b.x, q.b.y)));
     const joined = L.every((q, a) => L.every((o, b) => a === b || Math.min(...[-2, -1, 0, 1, 2].map((k) => D[a][tIdx(o.b.x + k, o.b.y - 2)])) < Infinity));
     out.joined = joined;
@@ -90,8 +91,9 @@ function map(m, n, z, s) {
         for (const u of S.uplinks || []) if (Math.max(Math.abs(u.x - i), Math.abs(u.y - j)) <= 1) out.bad.push([i, j, 'beside an Uplink']);
         for (const b of S.buildings) if (!b.dead && isNestB(b) && Math.max(Math.abs(b.x - i), Math.abs(b.y - j)) <= WILD.clear) out.bad.push([i, j, 'beside a nest']);
         for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) if (inMap(i + di, j + dj) && S.res[tIdx(i + di, j + dj)] === R_ORE) ore = Math.min(ore, dist(0, 0, di, dj));
-        if (!fits('mine', t, 4)) out.bad.push([i, j, 'no Mine fits']);
-        if (!fits('outpost', t, 6)) out.bad.push([i, j, 'no Outpost fits']);
+        const who = L[v.w.indexOf(Math.min(...v.w))].p;
+        if (!fits('mine', t, 4, who)) out.bad.push([i, j, 'no Mine fits']);
+        if (!fits('outpost', t, 6, who)) out.bad.push([i, j, 'no Outpost fits']);
       }
       v.ore = ore;
       (s.ts.length === 1 ? out.own : out.mid).push(v);
@@ -102,21 +104,23 @@ function map(m, n, z, s) {
     delete S.settings.advanced;
     const b = JSON.parse(serializeGame()), dif = [];
     const at = (k, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) dif.push(k); };
-    if (S.decor) { const o = OFF_DECOR(a), q = OFF_DECOR(b); for (const t of T) { if (o) o[t] = 0; if (q) q[t] = 0; } at('decor', o, q); }
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'decor') at(k, a[k], b[k]);
+    for (const k in OFF_L) if (S[k].length !== OFF_L[k].length || S[k].some((v, t) => v !== OFF_L[k][t] && !T.includes(t))) dif.push(k);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!(k in OFF_L)) at(k, a[k], b[k]);
     out.dif = dif;
-    return JSON.stringify(out);`));
+    return JSON.stringify(out, (k, v) => (v === Infinity ? 1e9 : v));`));
   const want = [0, 1, 1, 2, 2, 3][z], per = r.fort ? Math.max(2, r.n - 1) : r.n;
   sum.maps++;
   check(name + ': every colony has a spot of its own, one tile', r.own.length === r.n, { own: r.own.length, colonies: r.n });
   check(name + ': all on open ground, off everything, room for a Mine and an Outpost', !r.bad.length, r.bad.slice(0, 4));
   check(name + ': nothing else has moved', !r.dif.length, r.dif);
-  // Whose is whose: each colony's nearest own spot is its own, on foot, and nobody is as near.
-  const near = r.n === r.own.length && [...Array(r.n).keys()].map((q) => r.own.reduce((b, v) => (v.w[q] < b.w[q] ? v : b)));
+  // Whose is whose (one each, the least walking in all): on foot, and no foe is as near.
+  let near = null, least = Infinity;
+  const deal = (q, got, w) => { if (w >= least) return; if (q === r.n) { least = w; near = got.slice(); return; } for (const v of r.own) if (!got.includes(v)) deal(q + 1, [...got, v], w + Math.min(v.w[q], 1e6)); };
+  if (r.n === r.own.length) deal(0, [], 0);
   if (near) {
-    const foot = near.every((v, q) => v.w[q] < Infinity);
-    check(name + ': each walks to its own on foot, one each', foot && new Set(near).size === r.n, near.map((v) => v.w));
-    const d = near.map((v, q) => v.w[q]), foe = near.map((v, q) => Math.min(...v.w.filter((_, k) => k !== q)));
+    const foot = near.every((v, q) => v.w[q] < 1e8 && r.own.every((o) => o.w[q] >= v.w[q] * 0.85 || near.some((x, k) => x === o && !r.foes[q][k])));
+    check(name + ': each walks to its own on foot, one each', foot, near.map((v) => v.w));
+    const d = near.map((v, q) => v.w[q]), foe = near.map((v, q) => Math.min(...v.w.filter((_, k) => r.foes[q][k])));
     check(name + ': 9 steps or more from home, and well nearer to its owner than to anyone', d.every((v) => v >= 8.5) && d.every((v, q) => foe[q] >= v * 1.15), { d, foe });
     if (!r.v12 && !r.fort && !r.caves) check(name + ': as far for one colony as for another', Math.max(...d) - Math.min(...d) <= Math.max(3, Math.max(...d) * 0.12), d);
   }
@@ -126,13 +130,12 @@ function map(m, n, z, s) {
   if (sets < want) sum.short.push(`${name}: ${r.mid.length} of ${want * per} middle spots`);
   check(name + ': middle spots of two tiles, no more than its sets', r.mid.every((v) => v.k === 2 && v.n === 480) && r.mid.length <= want * per, r.mid.map((v) => v.k));
   if (r.joined && !r.caves) for (const v of r.mid) {
-    const w = v.w.map((x, q) => [x, r.teams ? r.teams[q] : q]).sort((a, b) => a[0] - b[0]), o = w.find((x) => x[1] !== w[0][1]), e = o ? o[0] / w[0][0] - 1 : 9;
+    const w = v.w.map((x, q) => [x, q]).sort((a, b) => a[0] - b[0]), o = w.find((x) => r.foes[w[0][1]][x[1]]), e = o ? o[0] / w[0][0] - 1 : 9;
     if (e <= 0.145) sum.even++; else if (e <= 0.4) sum.to35++; else { sum.more++; sum.lean.push(`${name}: ${(e * 100).toFixed(0)}% further for one side`); }
     check(name + ': a middle spot is in reach on foot of two sides', e < 1.3, v.w);
   }
   for (const v of [...r.own, ...r.mid]) sum.ore[v.ore >= 5 || v.ore === 99 ? 0 : v.ore >= 3 ? 1 : 2]++;
 }
-run('globalThis.OFF_DECOR = (o) => (Array.isArray(o.decor) ? o.decor.slice() : typeof o.decor === "string" || !o.decor ? null : JSON.parse(JSON.stringify(o.decor)));');
 
 if (!RULES) {
   let k = 0;
@@ -147,8 +150,9 @@ if (!RULES) {
   console.log(`\n${sum.maps} maps. Middle sets: ${sum.sets} of ${sum.want}. Middle spots walked to: ${sum.even} of ${mids} within an eighth of even, ${sum.to35} within two fifths, ${sum.more} beyond.`);
   console.log(`Ore: ${sum.ore[0]} of ${all} spots have none within 5 tiles, ${sum.ore[1]} have some at 3 to 5, ${sum.ore[2]} nearer.`);
   for (const x of [...sum.short, ...sum.lean]) console.log('  ' + x);
-  check('at least 97 of 100 middle sets are there', !sum.want || sum.sets >= sum.want * 0.97, `${sum.sets} of ${sum.want}`);
-  check('at least 9 of 10 middle spots within two fifths of even', !mids || sum.more <= mids * 0.1, sum.more);
+  // (Rounded up to whole ones, for a run of a few maps.)
+  check('at least 97 of 100 middle sets are there', sum.want - sum.sets <= Math.ceil(sum.want * 0.03), `${sum.sets} of ${sum.want}`);
+  check('at least 9 of 10 middle spots within two fifths of even', sum.more <= Math.ceil(mids * 0.1), sum.more);
 }
 
 /* ------------------------------------------------------------------ they last, and the digging */

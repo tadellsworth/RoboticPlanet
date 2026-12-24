@@ -5,7 +5,7 @@
  * TITANIUM and RES[R_TITANIUM] in js/defs.js. Part of the simulation: the seeded random numbers only.
  *
  * What the game calls (from js/world.js and js/ui.js; each only with the switch on, but for tiCheckSave):
- *   tiPlace(seed)            in newGame, after everything that stands on the map (nests, masts, posts, wrecks), before the plants
+ *   tiPlace(seed)            in newGame, last of all (after nests, masts, posts, plants, caves), so that nothing else moves for them
  *   tiStep(dt)               each step, before the robots are given work (advStep)
  *   tiHash(int, num, str)    its state in the game's fingerprint. (Tiles and stocks are counted there already.)
  *   tiCheckSave(o, bad)      its fields in a save: bad() refuses it. Asked of every save, the switch on or off.
@@ -69,13 +69,14 @@ function tiLand() {
   const nests = S.buildings.filter((b) => !b.dead && isNestB(b)), halls = S.buildings.filter((b) => !b.dead && b.type === 'lander');
   if (S.hollow) nests.push(...S.hollow.nests); else if (S.caves) nests.push(...S.caves.nests, ...(S.caves.nestsOut || []));
   const posts = S.posts || [], ups = [...(S.uplinks || []), ...(S.terr ? S.terr.m : [])], mods = S.space && S.space.mods ? S.space.mods : [];
+  const mouths = (S.tunnels || []).filter((T) => T.nat).flatMap((T) => T.p).filter((t) => t < N).map((t) => ({ x: t % W, y: (t / W) | 0 })); // (the ways down to the caves)
   const river = new Uint8Array(N); // (The Dam: the bed its flood runs down)
   if (S.dam) for (const d of S.dam.d) for (const t of d.chan || []) river[t] = 1;
   for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
     const t = j * W + i;
     if (S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.ramp[t] || S.rail[t] || S.railPlan[t]) continue;
     if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.ford && S.ford[t]) || river[t]) continue;
-    if (near(posts, i, j, 2) || near(ups, i, j, 1) || near(nests, i, j, WILD.clear) || near(halls, i, j, 1) || orbTile(t) || orbBoxTile(t)) continue;
+    if (near(posts, i, j, 2) || near(ups, i, j, 1) || near(mouths, i, j, 0) || near(nests, i, j, WILD.clear) || near(halls, i, j, 1) || orbTile(t) || orbBoxTile(t)) continue;
     if ((S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.town && townRuinAt(t)) || (S.dam && damAt(t)) || (S.walker && walkerYard(i, j))) continue;
     if ((S.space && spaceModAt(t)) || (S.grave && graveCoreAt(t)) || (S.ocean && seaKeepWhy(t)) || evBuildWhy(t)) continue;
     site[t] = 1;
@@ -84,7 +85,7 @@ function tiLand() {
   const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
   for (let j = 3; j < H - 3; j++) for (let i = 3; i < W - 3; i++) {
     const t = j * W + i;
-    if (!site[t] || S.fert[t] || near(posts, i, j, 3) || near(ups, i, j, 2) || near(mods, i, j, 3) || near(nests, i, j, 4)) continue;
+    if (!site[t] || S.fert[t] || near(posts, i, j, 3) || near(ups, i, j, 2) || near(mouths, i, j, 2) || near(mods, i, j, 3) || near(nests, i, j, 4)) continue;
     if (P && dist2(i, j, P.x, P.y) <= (P.rd + 1) * (P.rd + 1)) continue; // (High Relay: the peak and its roads)
     if (breaches.some((b) => dist2(i, j, b.x, b.y) <= (b.r + 1) * (b.r + 1)) || (S.grave && ring.some(([a, b]) => graveCoreAt(t + b * W + a)))) continue;
     // (Round it: how much is open and level, and in how many stretches: two, and it would shut a pass to roads.)
@@ -239,10 +240,10 @@ function tiOwn(G, how, ore, taken) {
 
 /**
  * How uneven the two nearest walks to a middle spot may be, and how near Ore it may lie: the rules (TITANIUM), then a step
- * at a time what a map without room for them has: Ore nearer, or one spot alone in the middle (the third number: as far from
- * every colony), or (a belt of crags, a sea) one on either side of the middle.
+ * at a time what a map without room for them has: Ore nearer, or one spot for each team ('pair', two against two), or one alone in
+ * the middle ('one': as far from every colony), or (a belt of crags, a sea) one on either side of the middle; the last of all only where no walk joins the homes.
  */
-const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 3], [0.35, 1], [TITANIUM.mid.even, 3, 1], [0.6, TITANIUM.oreTight], [1, 3], [1, 1]];
+const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 3], [0.35, 1], [TITANIUM.mid.even, 3, 'one'], [0.35, 3, 'pair'], [0.6, TITANIUM.oreTight], [1, 3], [1, 1], [9, 3]];
 
 /**
  * The middle spots, a set at a time: one for each side (The Redoubt: one for each colony at the foot of the hill), two
@@ -282,11 +283,12 @@ function tiMid(G, spots) {
   if (!SH.v12 && !S.caves && !fort && n % 2 === 0 && len > 2) ways.push([half, n / 2]);
   if (len > 1 && alike !== solo) ways.push([solo, n]);
   if (!ways.length) ways.push([solo, n]);
-  if (S.teams && !SH.v12 && !S.caves) ways.push([half, 1]); // (two against two and no room for four: one for each team)
+  const pair = S.teams && !SH.v12 && !S.caves ? [[half, 1]] : []; // (two against two and no room for four, however uneven: one for each team)
   for (let k = 0; k < want; k++) {
     const taken = [...spots, ...sets.flat()].flatMap((s) => s.ts);
     let got = null;
     for (const [even, ore, one] of TI_MID_TRIES) {
+      if (even > 1 && G.joined) continue;
       const c0 = [];
       for (let t = 0; t < N; t++) {
         if (!G.ok[t] || G.ore[t] < ore) continue;
@@ -300,7 +302,7 @@ function tiMid(G, spots) {
         c0.push([s, t]);
       }
       c0.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-      for (const [tw, m] of one ? [[solo, 1]] : ways) {
+      for (const [tw, m] of one === 'one' ? [...pair, [solo, 1]] : one ? pair : ways) {
         // The units: a spot with its twins, the best of each neighbourhood first.
         const units = [], most = m === 1 ? 8 : m === 2 ? 80 : m === 3 ? 60 : 26;
         for (const [s, t] of c0) {
@@ -315,7 +317,7 @@ function tiMid(G, spots) {
             const Ls = ts.map((x) => lean(x[0]));
             if (Ls.some((L) => !L || L.db - L.da > L.da * even) || !ts.every((x) => tiRoom(G, x[0], 3) && tiRoom(G, x[1], 3))) continue;
             if (ts.some((x) => x.some((v) => taken.some((u) => dst(u, v) < K.apart)))) continue;
-            if (one && seats.some((q) => q.walk[t] > Ls[0].da * (1 + even) && !(S.teams && allies(q.p, Ls[0].a.p)))) continue;
+            if (one && tw === solo && seats.some((q) => q.walk[t] > Ls[0].da * (1 + even) && !(S.teams && allies(q.p, Ls[0].a.p)))) continue;
             if (ts.some((x, a) => ts.some((y, b) => b < a && x.some((v) => y.some((w) => dst(v, w) < K.apart))))) continue;
             let gap = 24;
             for (let a = 0; a < ts.length; a++) for (let b = 0; b < a; b++) gap = Math.min(gap, dst(ts[a][0], ts[b][0]));
@@ -377,7 +379,7 @@ function tiPlace(seed) {
   let mid = tiMid(G, []), own = owns(mid.flat().flatMap((s) => s.ts));
   if (!own && (own = owns([]))) mid = tiMid(G, own);
   const all = [...(own || []), ...mid.flat()];
-  for (const s of all) for (const t of s.ts) { S.res[t] = R_TITANIUM; S.amt[t] = s.own ? TITANIUM.own.amount : TITANIUM.mid.amount; S.grow[t] = 1; }
+  for (const s of all) for (const t of s.ts) { S.res[t] = R_TITANIUM; S.amt[t] = s.own ? TITANIUM.own.amount : TITANIUM.mid.amount; S.grow[t] = 1; if (S.decor) S.decor[t] = 0; }
   all.way = G.way; all.joined = G.joined; all.G = G;
   return all;
 }
@@ -468,9 +470,9 @@ function tiPlaceText(i, j) {
 /** What the panel of the Titanium deposit at tile t says. */
 function tiText(t) {
   const o = tiOther([t], null), foe = S.owner[t] >= 0 && S.owner[t] !== ME;
-  return `<b>${S.amt[t]} Titanium</b> left here. Rare: a few spots on the whole planet, and gone once dug out. An Ore Mine within ${TITANIUM.mine} tiles digs it, before any Ore. ` +
-    'A Plate Mill makes Plate of it for your warbots, a Machine Shop Machine Parts for your buildings. No road, track or earthworks go over it.' +
-    (o && o.owner === ME && o.built ? ' <span class="ok">Your Ore Mine reaches it.</span>' : foe ? ' <span class="err">It lies inside a rival\'s border: nothing of yours digs there until that border is gone.</span>' : '');
+  return `<b>${S.amt[t]} Titanium</b> left here. ` +
+    (o && o.owner === ME && o.built ? '<span class="ok">Your Ore Mine reaches it.</span> ' : foe ? '<span class="err">It lies inside a rival\'s border: nothing of yours digs there until that border is gone.</span> ' : `An Ore Mine within ${TITANIUM.mine} tiles digs it, before any Ore. `) +
+    'A Plate Mill makes Plate of it for your warbots, a Machine Shop Machine Parts for your buildings. Rare: a few spots on the whole planet, and gone once dug out. No road, track or earthworks go over it.';
 }
 
 /** An Ore Mine's rows on its panel ([html]): the Titanium in reach, and what waits for a Hauler. */
@@ -478,7 +480,7 @@ function tiPanel(b, mine) {
   if (b.type !== 'mine') return [];
   const T = tiReach(b.x, b.y), st = b.stock.titanium || 0, out = [];
   if (T.ts.length) out.push(`<div class="kv"><span>Titanium in reach</span><span>${T.n} in ${T.ts.length} deposit${T.ts.length > 1 ? 's' : ''}</span></div>`);
-  if (mine && (T.ts.length || st)) out.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('titanium', `${st}/${BDEFS.mine.out.titanium}`)}</span></div>`);
+  if (mine && (T.ts.length || st)) out.push(`<div class="kv"><span>Titanium waiting for pickup</span><span>${goodTag('titanium', `${st}/${BDEFS.mine.out.titanium}`)}</span></div>`);
   if (mine && T.ts.length) out.push(`<p class="hint">It digs Titanium before Ore, and leaves it in the ground while you have ${TITANIUM.rest} or more.</p>`);
   return out;
 }
