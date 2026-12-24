@@ -30,7 +30,7 @@ const RHL_KINDS = [
   { k: 'vein', name: 'Bloom veins', sub: 'Fiber', unit: 'Fiber', res: R_VEIN, col: '#d68cff' },
   { k: 'oil', name: 'Oil seeps', sub: 'Crude', unit: 'Crude', res: R_OIL, col: '#ffd45a' },
   { k: 'uranium', name: 'Uranium', unit: 'Uranium', res: R_URANIUM, col: '#9dff3a' },
-  { k: 'titanium', name: 'Titanium', unit: 'Titanium', res: R_TITANIUM, col: '#e6f0ff' },
+  { k: 'titanium', name: 'Titanium', unit: 'Titanium', res: R_TITANIUM, col: '#cddef6' },
   { k: 'fert', name: 'Fertile soil', sub: 'Bio Farms', unit: 'tiles', fert: true, col: '#c8d45a' },
   { k: 'scrap', name: 'Scrap', sub: 'Alloy', unit: 'Alloy', scrap: true, col: '#8ec3e6' },
 ];

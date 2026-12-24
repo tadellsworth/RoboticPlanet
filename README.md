@@ -6335,6 +6335,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first.
   - **Rivals** (planned: Commander and up, from 12:00): their own spot, one Mill and Plate, a stock limit of 10; no Machine Parts yet.
+  - **The look** (display only; ART_GUIDE Batches 74 to 76): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
+    `drawMshopArm` in `js/render.js`), the Plate Mill its own, with a press that does (`MILL`, `millDraw` in `js/plate.js`; test:
+    `tools/plate-mill-art-test.js`), and the three goods have their icons; the deposit has its own pictures in every land and in space (`ensureTiArt`). The rest of the art loads
+    only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
+    `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Test: `tools/titanium-art-test.js`.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
     measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".
@@ -7505,6 +7510,11 @@ every game and about 50 more with each biome, 80 with the Bloom or the Hollow): 
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
 at full size as it is dug, with one light at night (`uranium-<left>-glow`) for every biome but the Bloom and the Hollow;
 the drawing in code is still the fallback. Made by `renderer/tools/render_uranium.sh`.
+Titanium (ART_GUIDE Batch 76, the owner's pick B, about 860 KB, 145 of them loaded in a game with it) is bright silver
+slabs on a low dark rock, dressed for each biome the same way, with a silver-veined chunk for Argos and the space maps.
+A picture for 4, 3, 2 and 1 quarters left (`titanium-<left>-<b>`), each with its light at night (`-glow`), and nothing
+of it loaded unless the game has Titanium on (`ensureTiArt`; `biome-titanium.js` in the one-file copy). On the minimap
+and in FIND it is a silver dot, on the minimap in a dark ring. Made by `renderer/tools/render_titanium.sh`.
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
 composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays
@@ -8272,7 +8282,7 @@ tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
-                          played: LAZY_BIOMES), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
+                          played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
                           day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)

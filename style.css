@@ -83,7 +83,7 @@ body::before {
 .gi.uranium { background: var(--g-uranium); clip-path: polygon(50% 0, 80% 35%, 70% 100%, 30% 100%, 20% 35%); border-radius: 0; box-shadow: 0 0 6px var(--g-uranium); }
 .gi.fissile { background: radial-gradient(circle, #ffffff 0 22%, var(--g-fissile) 24% 60%, #7fa21a 62%); border-radius: 50%; box-shadow: 0 0 6px var(--g-fissile); }
 .gi.warhead { background: #ffcf4a; clip-path: polygon(50% 0, 85% 30%, 85% 100%, 15% 100%, 15% 30%); border-radius: 0; }
-/* Titanium's three (stand-ins until their pictures are picked): a raw lump with a gold edge, a shoulder plate, a gear. */
+/* Titanium's three until their pictures (art/icons, icon-titanium, -plate, -mparts: applyGoodIcons) have loaded: a raw lump, a plate, a gear. */
 .gi.titanium { background: linear-gradient(135deg, #ffffff 0 30%, var(--g-titanium) 30% 62%, #e8bf62 62% 72%, #9fb0c4 72%); clip-path: polygon(22% 18%, 58% 0, 100% 34%, 88% 84%, 36% 100%, 0 62%); border-radius: 0; box-shadow: none; }
 .gi.plate { background: linear-gradient(180deg, #b5caff 0 22%, var(--g-plate) 22% 70%, #3f66c4 70%); clip-path: polygon(0 8%, 50% 0, 100% 8%, 92% 62%, 50% 100%, 8% 62%); border-radius: 0; box-shadow: none; }
 .gi.mparts { border-radius: 0; box-shadow: none; background: radial-gradient(circle, #2a2113 0 19%, var(--g-mparts) 21%);
