@@ -15693,7 +15693,7 @@ function cmdRing(go, A, d) {
 /** A new goal, and the army stands together, fit, and well stronger than what is there: it goes at once from where it is, no trip to the muster first. { here (those that go), mine (their strength), w (the way) }, or null. (on: those on its flag. Nothing is changed.) */
 function* cmdPressSteps(g, us, on, K) {
   const at = cmdMiddle(us), Q = CMD.press, here = on.filter((u) => botArmed(u) && dist2(u.x, u.y, at.x, at.y) <= 49);
-  if (here.length < 3 || here.length < us.length * 0.8) return null;
+  if (here.length < 3 || here.length < (us.length - cmdOff(us)) * 0.8) return null;
   let hp = 0, am = 0; for (const u of here) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
   // (battered or low on Ammo, it still goes when next to nothing is there: `easy` times the odds)
   const fit = hp >= here.length * Q.hp && am >= here.length * Q.ammo, odds = fit ? Q.odds : Q.easy;
