@@ -154,7 +154,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const chat = async () => {
       const A = await device('Tess', false), B = await device('Riley', false), C = await device('Quinn', false);
       const lines = (page, id = 'cg-chatlog') => page.evaluate((id) => { const e = document.getElementById(id); return e.offsetParent ? [...e.children].map((x) => x.textContent) : null; }, id);
-      const sees = (page, t, id = 'cg-chatlog') => until(page, ([t, id]) => { const e = document.getElementById(id); return !!e.offsetParent && e.textContent.includes(t); }, [t, id], 6000);
+      const sees = (page, t, ...ids) => until(page, ([t, ids]) => ids.some((id) => { const e = document.getElementById(id); return !!e.offsetParent && e.textContent.includes(t); }), [t, ids.length ? ids : ['cg-chatlog']], 6000);
       const colour = (page, who) => page.evaluate((who) => { const b = [...document.querySelectorAll('#cg-chatlog li b')].filter((x) => x.textContent.startsWith(who)).pop(); return b && b.style.color; }, who);
       const ok = await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]'], C, async () => {
         check('chat: the room has it, open beside the deck', await A.evaluate(() => document.getElementById('cg-chat').matches('.side.open') && !!document.getElementById('cg-chatin').offsetParent && document.getElementById('cg-chat-b').hidden) && /everyone in the room/.test(await txt(A, '#cg-chat')), await txt(A, '#cg-chat'));
@@ -192,7 +192,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await B.click('#cg-chat-b'); check('the Chat button in the foot opens it', await until(B, () => document.activeElement.id === 'cg-chatin')); await B.keyboard.press('Escape');
       check('...Esc closes it, and stays on the globe', await B.evaluate(() => CG.on && !document.getElementById('cg-chatform').offsetParent && !CG.sheet));
       // a battle between Tess and Riley, Quinn on the globe
-      for (const P of [A, B, C]) await lay(P, 'against'); await C.evaluate(() => { LAID.O = []; });
+      for (const P of [A, B, C]) await lay(P, 'against'); await C.evaluate(() => { LAID.O = []; }); await B.evaluate(() => { LAID.O = LAID.O.slice(0, 1); }); // (Riley's other group stays home: with three people it would march on Quinn's ground, a second battle, and Riley can be in one)
       await A.evaluate(() => { P3.team = false; });
       for (const P of [A, B]) await go(P); await C.click('#cg-end'); await C.keyboard.press('Enter');
       check('Enter after a click on Ready opens the chat, and Ready stands', await until(C, () => CGP.G.C.stage !== 'plan', null, 8000), await C.evaluate(() => [CGP.G.C.stage, document.activeElement.id]));
@@ -206,11 +206,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('chat: the battle begins', await until(A, playing, null, 40000) && await until(B, playing, null, 40000), [await where(A), await where(B)]);
       check('a line half typed on the globe goes into the battle', await until(A, () => document.activeElement.id === 'chat-in' && document.getElementById('chat-in').value === 'Good luck'), await A.evaluate(() => [document.activeElement.id, document.getElementById('chat-in').value, P3.at]));
       await A.keyboard.press('Enter');
-      check('said in a battle: heard in it, and on the globe', await sees(B, 'Tess: Good luck', 'chat-log') && await sees(C, 'Tess: Good luck'), [await lines(B, 'chat-log'), await lines(C)]);
+      check('said in a battle: heard in it, and on the globe', (await Promise.all([sees(B, 'Tess: Good luck', 'chat-log'), sees(C, 'Tess: Good luck', 'cg-chatlog', 'chat-log')])).every(Boolean), [await lines(B, 'chat-log'), await lines(C), await lines(C, 'chat-log')]); // (a line fades after twelve seconds: looked for on both at once; and Quinn may be in the battle next door by now)
       await C.evaluate(() => chatSend('I am watching the globe'));
       check('said on the globe: heard in the battle', await sees(A, 'Quinn: I am watching the globe', 'chat-log') && await sees(B, 'Quinn: I am watching the globe', 'chat-log'), [await lines(A, 'chat-log'), await lines(B, 'chat-log')]);
       await A.evaluate(() => { P3.team = true; chatSend('He is weak in the north'); });
-      check('to an ally on the globe, from a battle', await sees(C, '[Team] Tess: He is weak in the north'), await lines(C));
+      check('to an ally on the globe, from a battle', await sees(C, '[Team] Tess: He is weak in the north', 'cg-chatlog', 'chat-log'), [await lines(C), await lines(C, 'chat-log')]);
       await wait(300); check('...unheard by the other side', !(await B.evaluate(() => P3.chat.map((l) => l.text).join())).includes('weak'));
       await shot(A, 'chat-battle');
       check('the Chat button and the battle\'s clock each have their place', await clear(A), await clear(A));
@@ -385,8 +385,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       // and leaves for good
       await C.evaluate(() => { if (CG.sheet) cgSheet(null); document.getElementById('cg-exit').click(); }); await C.click('[data-x="m-quit"]');
       check('Leave for good asks twice', await C.evaluate(() => cgmOn() && /Press again/.test(document.querySelector('[data-x="m-quit"]').textContent)));
+      const told = until(A, () => !CGP.G.base.sides[2].human && /the computer's from here on/.test(document.getElementById('cg-orders').textContent), null, 40000); // (said for five seconds: watched for from before the press)
       await C.click('[data-x="m-quit"]');
-      check('gone for good: the computer plays it, and it\'s off their list', await until(C, () => !CG.on && contSlots().list.length === 0) && await until(A, () => !CGP.G.base.sides[2].human && /the computer's from here on/.test(document.getElementById('cg-orders').textContent)), [await at(), await txt(A, '#cg-orders')]);
+      check('gone for good: the computer plays it, and it\'s off their list', await until(C, () => !CG.on && contSlots().list.length === 0) && await told, [await at(), await txt(A, '#cg-orders')]);
       check('the year goes on', await year([A, B]) && await same(A, B), await at());
     };
     /* everyone gone, and back within minutes */

@@ -7,7 +7,7 @@
 const path = require('node:path'), { chromium } = require('playwright');
 let bad = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || more === undefined ? '' : ': ' + JSON.stringify(more)}`); if (!ok) bad++; };
-const SET = { mode: 'versus', shape: 0, size: 1, rough: 1, rich: 1, biome: 'jungle', diff: 'normal', players: 2, places: 4, seed: 7, victory: 'capture', murmur: 'normal' };
+const SET = { mode: 'versus', shape: 0, size: 1, rough: 1, rich: 1, biome: 'jungle', diff: 'normal', players: 2, places: 4, seed: 7, victory: 'capture', murmur: 'active' };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), asked = [];

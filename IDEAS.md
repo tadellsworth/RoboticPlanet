@@ -114,7 +114,8 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Interface**
 - Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels; a What's new popup (*Polish and quality of life*). (Credits: built Dec 11 2026, the About · Credits screen.)
-- Multiplayer: chat mute per player, pings in a free-for-all (*Polish rounds 1 to 3*).
+- Multiplayer: pings in a free-for-all (*Polish rounds 1 to 3*).
+- Public games: what the last check left (*Public games, left after the last check*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
 - −N popups, one reach outline for a big selection (*Polish rounds 1 to 3*).
 - Terrain routes: a Ramp preview, air and sea origins, the walk over Viaducts and Ropeways (*Terrain routes view*).
@@ -2693,6 +2694,23 @@ infrastructure and city-building game alongside the war.
 - **Questions for later:** a separate mode or a phase of Colony mode? Does the campaign end on the ship's arrival?
   How human do colonists look at game scale (the lore avoids humans on screen so far)? How many come, and do more
   ships follow?
+
+## Public games, left after the last check (Dec 24 2026)
+
+What two testers with changed pages, bad lines and old versions found and wasn't mended, or was mended only in part:
+
+- **Heavy orders.** A changed page can put hundreds of costly orders (long roads, big areas) into one turn, and everyone's
+  game stutters. Being done apart, with a check of every order's parts (branch `orders-checked`): a limit on how much one turn may ask for.
+- **A player slightly fast.** The player whose turns are furthest ahead can make the game run up to about 9% fast for everyone
+  (a changed page only). Nobody gains by it, and holding the pace on the relay would hurt honest pages after a stutter. Left.
+- **Just after the server is updated** in the middle of a game, its record of the turns may be a minute old, and for a minute and
+  a half it takes a waiting player's word for it that another has gone, three times and then once a minute. A changed page could use that to put
+  someone's colony in the computer's hands for a few seconds, until their page asks for it back. Update the server when nobody is playing.
+- **The one who is asked for the game.** Someone who comes back is given the game by the first player still in it. A changed
+  page that never sends it can leave them waiting (a page with a game on screen goes on with that after 20 seconds; a reloaded
+  one has none). A remedy: whoever is asked and doesn't send it within about a minute goes out of the game.
+- **Reloading the page after a long drop.** In a lobby that was public, someone whose place has gone gets back in by themselves
+  while their page is open. After a reload the relay doesn't know them, and the new host has to let people in with the code first.
 
 ## Rail gun train (later)
 

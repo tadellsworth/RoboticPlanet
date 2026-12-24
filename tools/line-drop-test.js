@@ -13,17 +13,23 @@
 //   restart  the server restarts, as each deploy of it does: every line, and the relay's memory of the messages
 //   again    a line cut, and cut again as it comes back
 //   long     a line gone for longer than the others wait: the computer takes the colony over, and gives it back
+//   away     a line gone that long, and the server restarted meanwhile: what the others sent is gone, so it takes their game
+//   unheard  the server restarted at the very moment the computer took a colony over: its person never hears of it
 //   gone     cut, back for a moment, and then gone for good: the others play on, that colony the computer's
 //   reload   cut, and the page reloaded: it gets the game from the others
 //   pause    cut around a pause and its end
 //   roll     cut around everyone's going back to a restore point
 //   astray   cut as a device that differs is sent the host's game
+//   late     as the host is about to send its game its page goes to the background, and wakes long after it's been dropped
+//   word     the host's line cut with its last word on going back to a restore point on it: the point itself, or never mind
+//   odd      a page somebody changed sends a packet for a turn that isn't a number, or a half, and leaves
 //   far      the line cut, and slow afterwards (or slow, and then quick again)
 // with two, three and four players, two people sharing a colony (co-op), and a battle of a Contingency campaign (its
 // messages inside the campaign's: cgmWire and cgmWired, js/contingency-mp-play.js).
 //
 // A game passes when after each trouble every device still there plays on, everybody has their own colony back, no two
-// fingerprints of the same second differ, and (where nobody was dropped) every order given was carried out once.
+// fingerprints of the same second differ (where one went its own way for a while: they're the same again in the end), no
+// question about going back is left open, and (where nobody was dropped) every order given was carried out once.
 //
 // Usage: node tools/line-drop-test.js [options]
 //   --only one,restart    only these troubles          --who 2|3|4|coop|battle    only these games
@@ -139,6 +145,7 @@ class Line {
   }
   send(t) {
     if (this.readyState !== 1 || this.cut) return; // (cut and not noticed yet: gone, and nobody's told)
+    if (this.trap && this.trap.test(t)) { this.trap = null; cut(this.d, between(0, 3000), between(0, 3000)); return; } // (cut with this on it)
     this.upAt = Math.max(this.upAt, now + this.d.way());
     at(this.upAt, () => { if (!this.cut && this.S && !this.S.server.closed) this.S.sayText(t); });
   }
@@ -183,6 +190,7 @@ function board(d) {
   let last = now;
   const beat = () => {
     if (d.P !== P || !d.live) return;
+    if (d.asleep) { last = now; at(now + 50, beat); return; } // (in the background: no frames)
     A.netTick();
     A.mpFrame(Math.min(0.25, (now - last) / 1000));
     if (!MP.on || MP.turn !== d.at || MP.paused) { d.at = MP.turn; d.since = now; } else d.stood = Math.max(d.stood, now - d.since);
@@ -215,6 +223,7 @@ const WHO = {
 const TROUBLE = {
   none: [2, 'battle'],
   one: [2, 3, 4, 'coop', 'battle'], all: [2, 3, 4, 'coop', 'battle'], restart: [2, 3, 4, 'coop', 'battle'], again: [2, 3, 'battle'], long: [2, 3, 'coop'],
+  away: [2, 3, 4, 'coop', 'battle'], unheard: [2, 3, 'battle'], late: [2, 3], word: [2, 3], odd: [2, 3],
   gone: [2, 3, 4, 'coop'], reload: [2, 3, 'battle'], pause: [2, 3], roll: [2, 3], astray: [2, 3], far: [2, 4],
 };
 const playing = () => G.D.filter((d) => d.live && G.how.people.includes(d.k));
@@ -248,6 +257,44 @@ async function trouble(kind) {
     case 'restart': await restart(rnd() < 0.5 ? 0 : between(0, 4000)); break;
     case 'again': one(); await run(20000, () => d.line && d.line.readyState === 1 && !d.line.cut); await run(between(0, 700)); one(); if (rnd() < 0.5) { await run(between(100, 2500)); one(pick(P)); } break;
     case 'long': one(); off(d, between(13000, 26000)); await run(27000); break;
+    case 'away': {
+      const gone = between(14000, 30000), end = now + gone;
+      cut(d, 40, 300); off(d, gone); G.dropped = G.astray = true;
+      await run(between(200, gone)); await restart(rnd() < 0.5 ? 0 : between(0, 4000)); await run(Math.max(1, end - now));
+      break;
+    }
+    case 'unheard': {
+      cut(d, 40, 300); d.unplugged = true; G.dropped = G.astray = true;
+      await run(40000, () => P.every((x) => x === d || x.A.run(`mpAINow(${G.how.people.indexOf(d.k)})`)));
+      await restart(0); d.unplugged = false;
+      break;
+    }
+    case 'late': {
+      const H = P.find((x) => x.A.run('mpIsHost()')) || P[0];
+      spoil(P.find((x) => x !== H));
+      if (!await run(15000, () => H.MP.snapAt > H.MP.turn)) break;
+      H.asleep = true; G.dropped = true;
+      const T = H.MP.turn;
+      await run(60000, () => top() > T + 135); H.asleep = false;
+      break;
+    }
+    case 'word': {
+      const H = P.find((x) => x.A.run('mpIsHost()')) || P[0], was = H.MP.rolls, back = rnd() < 0.6;
+      G.dropped = true;
+      if (!G.point) await run(5000, () => G.point);
+      H.P.c.json = G.point[0]; H.A.run(`mpRollAsk(json, ${G.point[1]})`);
+      if (!await run(5000, () => P.every((x) => x.MP.vote))) break;
+      H.line.trap = back ? /"t\\*":\\*"roll/ : /"t":"rx"/;
+      if (back) for (const x of P) { if (x !== H) x.A.run('mpRollVote(true)'); } else H.A.run("mpRollCancel('host')");
+      if (!await run(75000, () => P.every((x) => !x.MP.vote && x.MP.rolls === was + (back ? 1 : 0)))) G.bad = back ? 'everyone agreed, and the game never went back' : 'called off, and the question stays open';
+      break;
+    }
+    case 'odd': {
+      const T = d.MP.last[G.how.people.indexOf(d.k)] + 1, v = pick([T + 0.5, T + 0.5, 'x', 'x', undefined, null, String(T), [T], 1e9]);
+      d.line.send(JSON.stringify({ t: 'turn', p: G.how.people.indexOf(d.k), turn: v, d: 3, e: d.MP.epoch, o: [] }));
+      G.dropped = true; leave(d);
+      break;
+    }
     case 'gone': one(); await run(20000, () => d.line && d.line.readyState === 1 && !d.line.cut); await run(between(0, 500)); G.dropped = true; leave(d); break;
     case 'reload': if (rnd() < 0.7) one(); await run(between(0, 1500)); G.dropped = true; reload(d); await run(3000); break;
     case 'pause': {
@@ -277,14 +324,19 @@ async function trouble(kind) {
     case 'astray': {
       // (its game made to differ, as a fault in the simulation would: the host's game puts it right)
       const x = P.find((q) => !q.A.run('mpIsHost()')) || P[1];
-      x.A.getS().players[0].money = (x.A.getS().players[0].money || 0) + 5; x.A.getS().rng = ((x.A.getS().rng || 0) ^ 5) >>> 0;
-      for (const e of x.A.getS().bots.slice(0, 3)) e.hp = Math.max(1, e.hp - 1);
-      G.astray = true; await run(between(200, 1800)); one(rnd() < 0.7 ? x : P[0]);
+      spoil(x); await run(between(200, 1800)); one(rnd() < 0.7 ? x : P[0]);
       break;
     }
     case 'far': d.slow = d.slow ? 0 : between(150, 500); one(); break;
     default: throw new Error('no such trouble: ' + kind);
   }
+}
+/** Device d's game made to differ from the others'. */
+function spoil(d) {
+  const S = d.A.getS();
+  S.players[0].money = (S.players[0].money || 0) + 5; S.rng = ((S.rng || 0) ^ 5) >>> 0;
+  for (const e of S.bots.slice(0, 3)) e.hp = Math.max(1, e.hp - 1);
+  G.astray = true;
 }
 /** The server restarts: every line cut, whatever it had in memory gone, the room as it was stored; away for `ms`. */
 async function restart(ms) {
@@ -301,23 +353,24 @@ async function game(n, kind, who, mods) {
   seed = n * 7919 + 13; later.length = 0; now = Math.ceil(now / 1000) * 1000 + 1e6;
   const W = { ...WHO[who] }, code = 'ABCDE', { Room, roomState, connect, sleep } = mods;
   W.opts = { ...INFO, seed: 5 + (n % 7), players: W.colonies || W.people.length, humans: Array.from({ length: W.colonies || W.people.length }, (_, k) => k) };
-  G = { room: new Room(roomState(), {}), connect, sleep, code, how: W, D: [], dropped: false, astray: false, point: null, hit: new Set() };
+  G = { room: new Room(roomState(), {}), connect, sleep, code, how: W, D: [], dropped: false, astray: false, point: null, bad: '', hit: new Set() };
   for (let k = 0; k < W.n; k++) G.D.push(device(k, ROOTS[k % ROOTS.length]));
   const D = G.D, bad = (why) => ({ ok: false, why: why + ' :: ' + stand() });
   try {
     D[0].A.run(`netConnect('${code}', { create: true, id: 'device0', name: 'P0' })`);
     if (!await run(9000, () => D[0].NET.state === 'lobby')) return bad('no lobby');
     for (let k = 1; k < W.n; k++) { D[k].A.run(`netConnect('${code}', { id: 'device${k}', name: 'P${k}' })`); if (!await run(9000, () => D[k].NET.state === 'lobby')) return bad('no lobby'); }
-    D[0].A.run(`netLobbySend({ t: 'start', settings: { mode: 'versus' } })`);
+    D[0].A.run(`netLobbySend({ t: 'start', settings: { mode: 'versus'${G.how.battle ? ', cg: {}' : ''} } })`);
     if (!await run(9000, () => playing().every((d) => d.MP.on && d.MP.turn > 6))) return bad('never started');
     for (const d of playing()) orders(d);
-    if (kind === 'roll') D[0].point = () => { G.point = G.next; G.next = [D[0].A.run('serializeGame()'), D[0].A.getS().time]; };
+    if (kind === 'roll' || kind === 'word') D[0].point = () => { G.point = G.next; G.next = [D[0].A.run('serializeGame()'), D[0].A.getS().time]; };
     for (const d of playing()) d.stood = 0;
-    for (let r = 0; r < (kind === 'gone' ? 1 : 3); r++) {
+    for (let r = 0; r < (kind === 'gone' || kind === 'odd' ? 1 : 3); r++) {
       await run(between(800, 3500));
       const T = top();
       await trouble(kind);
-      const back = kind === 'roll' ? Math.min(...playing().map((d) => d.MP.turn)) : T;
+      if (G.bad) return bad(`${kind} ${r + 1}: ${G.bad}`);
+      const back = kind === 'roll' || kind === 'word' ? Math.min(...playing().map((d) => d.MP.turn)) : T;
       if (!await run(75000, () => on(back + 45))) return bad(`${kind} ${r + 1}: the game never went on from turn ${T}`);
     }
     await run(4500);

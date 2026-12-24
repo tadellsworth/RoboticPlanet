@@ -147,7 +147,7 @@ function mprTick() {
   const where = `${v.ago < 1 ? 'just now' : `${v.ago} min ago`} (${fmtClock(v.time)} in game)`;
   const text = v.ok ? 'Everyone agreed: going back…'
     : host ? `Asked to go back to ${where}: ${v.yes.length} of ${v.who.length} agreed so far.`
-      : `${mpWho(v.p)} (host) wants to go back to ${where}.${voted ? ' You agreed: waiting for the others.' : voter ? '' : ' Waiting for the players.'}`;
+      : `${mpWho(v.p)} (host) wants to go back to ${where}.${voted && !mpSpectator(MP.me) ? ' You agreed: waiting for the others.' : voter && !voted ? '' : ' Waiting for the players.'}`;
   const key = text + '|' + left;
   if (key === MPR.card) return;
   MPR.card = key;
@@ -228,7 +228,7 @@ function mprRenderLobby(host, st) {
     for (const s of extra) html += `<li class="off"><span class="dot" style="background:#555"></span><span class="nm">${esc(s.name)}</span><small>not in this game: no place to take</small></li>`;
     const sum = `Resuming ${rec.what} from the restore point at ${fmtClock(rec.time)} in game`;
     const send = { resume: { gid: rec.gid, sum }, sum, places: rec.players.map((P, k) => (P ? { name: P.name, back: at[k] >= 0 } : null)) };
-    if (JSON.stringify(st) !== JSON.stringify(send)) netLobbySend({ t: 'settings', settings: send });
+    if (JSON.stringify(st) !== JSON.stringify(netTame(send))) netLobbySend({ t: 'settings', settings: send });
     $('mp-sum').textContent = sum;
     const missing = rec.players.filter((P, k) => P && at[k] < 0).length;
     const old = !netCan('resume');

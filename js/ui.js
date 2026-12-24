@@ -136,6 +136,7 @@ function initUI() {
   initQol(); // (camera spots, recent alerts, goods a minute, save slots: js/qol.js)
   initPolish(); // (health bars switch, Idle button, Surrender, Rematch: js/polish.js)
   initAlly(); // (commands for a computer ally: js/ally.js)
+  initOnline(); // (how many are online, open games, the lobby's Private / Public switch: js/online.js)
   initPolish3(); // (the Daily Planet, chat, team pings, Ready and colours in the lobby: js/polish3.js)
   initCloud(); // (cloud saves: Save to the cloud in the pause menu, Load from a code on the main menu, js/cloud.js)
   initAccount(); // (Sign in with Google: settings, progress and saves on every device, js/account.js)
@@ -4450,6 +4451,7 @@ function startNewGame(again) {
   UI.buildTab = 'gather'; // (a new game's build menu opens on Gather, the owner's call; picking another tab is remembered as before)
   clearSave();
   closePicker(false);
+  ME = 0; // (after a multiplayer game this was my place in it: here it's a computer's)
   // Random map type or biome: picked now (see resolveRandom); the menu keeps Random for next time.
   const pick = again ? null : resolveRandom();
   const horde = UI.menu.mode === 'horde';

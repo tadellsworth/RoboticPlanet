@@ -14,7 +14,7 @@
  *  - Reconnecting: who the relay says has lost their connection, on the waiting banner and in a line when they're back.
  */
 
-const P3 = { chat: [], chatOpen: false, team: false, seen: new Set(), lastShown: 0, readyArm: 0, look: '0123', away: new Map(), lp: null, at: '', code: '', typed: 0, carry: null };
+const P3 = { chat: [], chatOpen: false, team: false, seen: new Set(), lastShown: 0, readyArm: 0, look: '0123', away: new Map(), lp: null, at: '', code: '', typed: 0, carry: null, muted: new Map() }; // (muted: the seats whose chat this device hides, and their names: js/online.js)
 const DAILY_KEY = 'terrafall.daily', DAILY_KEEP = 60;
 const CHAT_KEEP = 40, CHAT_SHOW = 6, CHAT_FADE = 12000, CHAT_MAX = 140;
 const CHAT_MUTE_KEY = 'terrafall.chatMute';
@@ -148,7 +148,7 @@ function lookOf(look) {
 }
 /** Wear a look: colours, colour names, callsigns and team art by colony. Before the game is made (mpOnStart). */
 function applyLook(look) {
-  const s = typeof look === 'string' ? look : lookOf(look);
+  const s = typeof look === 'string' && /^[0-3]{4}$/.test(look) ? look : lookOf(look);
   if (s === P3.look) return;
   P3.look = s;
   for (let k = 0; k < 4; k++) {
@@ -183,8 +183,8 @@ function mpPicks() { const m = new Map(); for (const s of NET.seats) if (Number.
 /* ------------------------------------------------------------------ the lobby: Ready and colours */
 
 function mpMe() { return NET.seats.find((s) => s.seat === NET.seat) || null; }
-/** The people who must be Ready before the host starts: everyone here but the host. */
-function mpNotReady() { return netCan('prefs') ? NET.seats.filter((s) => s.on && s.seat !== NET.host && !s.ready) : []; }
+/** The people who must be Ready before the host starts: everyone here but the host. (Nobody is yet for a game just changed: mpUnheard.) */
+function mpNotReady() { const all = mpUnheard(); return netCan('prefs') ? NET.seats.filter((s) => s.on && s.seat !== NET.host && (all || !s.ready)) : []; }
 
 /** The lobby's row of colours and the Ready button (a relay that does them: netCan('prefs')). */
 function renderPrefs() {
@@ -208,19 +208,20 @@ function renderPrefs() {
   rb.classList.toggle('on', ready);
   rb.setAttribute('aria-pressed', ready ? 'true' : 'false');
   rb.textContent = ready ? 'Ready ✓' : 'Ready?';
-  rb.onclick = () => { sfx('click'); netLobbySend({ t: 'prefs', ready: !ready }); };
+  rb.onclick = () => { sfx('click'); if (ready) ON.offAt = Date.now(); netLobbySend({ t: 'prefs', ready: !ready }); };
 }
 
 /** A tag for a person's row: Ready (or not yet), on a relay that does it. */
 function mpReadyTag(s) { return netCan('prefs') && s.on && s.seat !== NET.host ? (s.ready ? 'ready' : 'not ready') : ''; }
 
+function mpReadyWords(wait) { return `${wait.map((s) => s.name).join(' and ')} ${wait.length > 1 ? 'aren\'t' : 'isn\'t'} ready yet: tap Start again to start anyway.`; }
 /** (the host) Start: everyone Ready, or a second tap within five seconds to start anyway. True: go ahead. */
 function mpReadyGate() {
   const wait = mpNotReady();
   if (!wait.length) return true;
   if (performance.now() - P3.readyArm < 5000) { P3.readyArm = 0; return true; }
   P3.readyArm = performance.now();
-  mpMsg(`${wait.map((s) => s.name).join(' and ')} ${wait.length > 1 ? 'aren\'t' : 'isn\'t'} ready yet: tap Start again to start anyway.`);
+  mpMsg(mpReadyWords(wait));
   $('mp-start').textContent = 'Start anyway';
   setTimeout(() => { if (performance.now() - P3.readyArm >= 4900) $('mp-start').textContent = 'Start game'; }, 5000);
   return false;
@@ -304,8 +305,9 @@ function chatIn(m) {
     if (p < 0 || !mine(MP.me)) return;
     name = mpWho(p);
   } else name = ((NET.seats.find((s) => s.seat === m.by) || {}).name) || String(m.name || 'Player').slice(0, 16);
+  if (P3.muted.has(m.by)) return;
   if (chatMuted()) { P3.missed = (P3.missed || 0) + 1; syncChat(); return; }
-  chatAdd({ name, text: chatClean(m.text), team: !!m.team, k: chatSign(m.by) });
+  chatAdd({ name, text: chatClean(m.text), team: !!m.team, k: chatSign(m.by), by: m.by });
   sfx('click');
 }
 
@@ -318,12 +320,17 @@ function chatAdd(line) {
 
 /** The chat lines: in the game's chat box and on a campaign's globe (the last few, fading, or all of them while it's open), in the lobby's and in a campaign's room. */
 function renderChat() {
-  const row = (l) => l.sys ? `<li class="sys">${esc(l.text)}</li>` : `<li${l.me ? ' class="me"' : ''}>${l.team ? '<i>[Team]</i> ' : ''}<b${l.k >= 0 ? ` style="color:${CONT_CS_COLORS[l.k]}"` : ''}>${esc(l.name)}:</b> ${esc(l.text)}</li>`;
-  const now = performance.now(), all = P3.chat.map(row).join('');
-  const last = P3.chatOpen ? all : P3.chat.slice(-CHAT_SHOW).filter((l) => now - l.at < CHAT_FADE).map(row).join('');
+  const who = (l) => { const c = l.k >= 0 ? ` style="color:${CONT_CS_COLORS[l.k]}"` : '', n = esc(l.name); return l.by === undefined ? `<b${c}>${n}:</b>` : `<button type="button" class="chat-who" data-mute="${l.by}" title="Mute ${n}: hide their chat on your screen"><b${c}>${n}:</b></button>`; };
+  const row = (l) => l.sys ? `<li class="sys">${esc(l.text)}</li>` : `<li${l.me ? ' class="me"' : ''}>${l.team ? '<i>[Team]</i> ' : ''}${who(l)} ${esc(l.text)}</li>`;
+  const now = performance.now(), said = P3.chat.filter((l) => !P3.muted.has(l.by));
+  // (whoever this device has muted, at the end of the open chat: their own lines, with the name to click, are hidden)
+  const all = said.map(row).join('') + [...P3.muted].map(([k, n]) => `<li class="sys">${esc(n)} is muted on your screen. <button type="button" class="chat-who" data-mute="${k}">Unmute</button></li>`).join('');
+  const last = P3.chatOpen ? all : said.slice(-CHAT_SHOW).filter((l) => now - l.at < CHAT_FADE).map(row).join('');
   for (const [id, html] of [['chat-log', last], ['mp-chatlog', all], ['cg-chatlog', chatSide() ? all : last]]) {
     const log = $(id);
-    if (log && log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; log.scrollTop = log.scrollHeight; }
+    if (!log) continue;
+    if (liveHtml(log, html)) log.scrollTop = log.scrollHeight;
+    else if (log.dataset.html !== html && !P3.held) { P3.held = true; afterPress(log, () => { P3.held = false; renderChat(); }); } // (not under a press on a name or Unmute)
   }
 }
 /** A campaign's chat stays open beside what's on the screen: its room, and the end of it, where there's space. */
@@ -375,7 +382,7 @@ function chatMoved(at) {
   const from = $(CHAT_IN[P3.at]), to = $(CHAT_IN[at]), text = from ? from.value : '';
   if (text.trim() && (P3.chatOpen || performance.now() - P3.typed < 4000)) P3.carry = { text, code: NET.code };
   if (P3.chatOpen) chatClose(true);
-  P3.at = at;
+  P3.at = at; P3.typed = 0;
   if (from) from.value = '';
   const c = P3.carry;
   if (!at || !c) return;

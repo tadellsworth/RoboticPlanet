@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// How the page behaves towards a multiplayer server that's down or out of reach, headless: js/net.js and js/online.js in
+// a sandbox with a clock and sockets of its own. Checks how often a game cut off tries again (soon at first, then further
+// and further apart, at once when the page is looked at), the line to the Board (a line that opens and drops again and
+// again backs off too), the server's words, the ping of a game left paused, the token for a room, and the host's words
+// with no markup in them.
+// Usage: node tools/net-retry-test.js
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
+const src = (f) => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
+
+function world() {
+  const W = { now: 1.8e12, timers: [], n: 0, socks: [], doc: {}, win: {}, serve: null, store: new Map() };
+  const later = (f, ms, every) => { W.timers.push({ id: ++W.n, at: W.now + (ms || 0), f, every }); return W.n; };
+  class Sock { constructor(url) { Object.assign(this, { url, readyState: 0, sent: [], at: W.now }); W.socks.push(this); later(() => W.serve(this), 20); } send(t) { this.sent.push(t); } close() { this.drop(); }
+    open(...said) { this.readyState = 1; for (const m of said) this.onmessage({ data: JSON.stringify(m) }); } drop() { if (this.readyState === 3) return; this.readyState = 3; later(() => this.onclose && this.onclose({}), 1); } }
+  const el = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'hidden' ? true : k === 'children' ? [] : k === 'textContent' ? '' : el), set: () => true, apply: () => el });
+  const ctx = vm.createContext({
+    console, URLSearchParams, Map, Set, JSON, Math, Number, String, Object, Array, WebSocket: Sock,
+    setTimeout: (f, ms) => later(f, ms), clearTimeout: (id) => { W.timers = W.timers.filter((t) => t.id !== id); }, setInterval: (f, ms) => later(f, ms, ms),
+    location: { protocol: 'http:', hostname: 'localhost', search: '?relay=ws://relay.test' }, navigator: { onLine: true, webdriver: false },
+    localStorage: { getItem: (k) => W.store.get(k) ?? null, setItem: (k, v) => W.store.set(k, String(v)), removeItem: (k) => W.store.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { hidden: false, visibilityState: 'visible', scripts: [], querySelectorAll: () => [], querySelector: () => null, addEventListener: (k, f) => { (W.doc[k] || (W.doc[k] = [])).push(f); } },
+    window: { addEventListener: (k, f) => { (W.win[k] || (W.win[k] = [])).push(f); } }, $: () => el, UI: { inGame: true }, MP: { on: false }, S: {}, P3: { muted: new Map(), chat: [] }, performance: { now: () => W.now }, __now: () => W.now,
+  });
+  vm.runInContext(`Date.now = () => __now();\n${src('util.js')}\n${src('net.js')}\n${src('online.js')}`, ctx);
+  W.run = (code) => vm.runInContext(code, ctx);
+  W.run("NET.ver = 'v1'"); // (gameVersion reads the whole game)
+  W.go = (ms) => { const end = W.now + ms; for (;;) { const t = W.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; W.now = Math.max(W.now, t.at); W.timers.splice(W.timers.indexOf(t), 1); if (t.every) W.timers.push({ ...t, at: W.now + t.every }); t.f(); } W.now = end; };
+  W.fire = (k) => { for (const f of [...(W.doc[k] || []), ...(W.win[k] || [])]) f({}); };
+  return W;
+}
+let n = 0;
+const test = (name, f) => { f(); n++; console.log('ok   ' + name); };
+const HELLO = { t: 'hello', seat: 0, host: 0, started: true, seq: 5, caps: ['open'] };
+
+test('a game cut off tries every few seconds for two minutes, then further and further apart', () => {
+  const W = world(); let up = true;
+  W.serve = (s) => { if (up) s.open(HELLO); else s.drop(); };
+  W.run("netConnect('ABCDE', { create: true, name: 'Ada' })"); W.go(1000);
+  assert.equal(W.run('NET.state'), 'game');
+  up = false; W.socks.at(-1).drop(); W.go(60e3);
+  const first = W.socks.length; assert.ok(first > 12 && first < 30, 'the first minute: ' + first);
+  W.go(65e3); const soon = W.socks.length; W.go(8 * 60e3 - 5e3);
+  assert.ok(W.socks.length - soon <= 17, 'then every half a minute: ' + (W.socks.length - soon));
+  const ten = W.socks.length; W.go(3600e3);
+  assert.ok(W.socks.length - ten <= 31, 'then every two minutes: ' + (W.socks.length - ten));
+  const slow = W.socks.length; W.fire('visibilitychange'); assert.equal(W.socks.length, slow + 1, 'looked at: at once');
+  W.go(1000); W.fire('online'); assert.equal(W.socks.length, slow + 2, 'the network back: at once');
+  up = true; W.go(125e3); assert.equal(W.run('NET.ws.readyState'), 1); assert.equal(W.run('NET.downAt'), 0);
+  up = false; const now = W.socks.length; W.socks.at(-1).drop(); W.go(10e3); assert.ok(W.socks.length - now >= 4, 'and the next drop is tried again soon');
+});
+
+test('never got in: four tries, then a word that says it may be the server', () => {
+  const W = world(); W.serve = (s) => s.drop(); W.run("var why = []; NET.onError = (w) => why.push(w); netConnect('ABCDE', { create: true })"); W.go(60e3);
+  assert.equal(W.socks.length, 4); assert.equal(W.run('why.join()'), 'unreachable');
+});
+
+test('the free day used up: its own words, and no more tries', () => {
+  const W = world(); W.serve = (s) => { s.open({ t: 'error', why: 'busy', day: true }); s.drop(); }; W.run("var why = []; NET.onError = (w) => why.push(w); netConnect('ABCDE', { create: true })"); W.go(600e3);
+  assert.equal(W.socks.length, 1); assert.equal(W.run('why.join()'), 'day');
+  const words = src('mpui.js').match(/^ {2}day: '(.*)',$/m)[1].replace(/\\'/g, "'");
+  assert.equal(words, "The multiplayer server has reached its limit for today: it's back at 00:00 UTC. Single player works as usual.");
+});
+
+test('the line to the Board: one that opens and drops again and again backs off; a good one comes straight back', () => {
+  for (const [name, cut, most] of [['cut at once', 1000, 60], ['cut after a minute', 60e3, 60], ['never cut', 0, 1]]) {
+    const W = world();
+    W.serve = (s) => { s.open({ t: 'online', n: 3, g: 0 }); if (cut) W.timers.push({ id: ++W.n, at: W.now + cut, f: () => s.drop() }); };
+    const pongs = () => { for (const s of W.socks) { if (s.readyState === 1 && s.sent.length) { s.sent.length = 0; s.onmessage({ data: '{"t":"pong"}' }); } } };
+    W.run('setInterval(onlineTick, 1000)'); for (let k = 0; k < 24 * 60; k++) { W.go(60e3); pongs(); }
+    const lines = W.socks.filter((s) => s.url.includes('/online')).length;
+    assert.ok(lines <= most, `${name}: ${lines} lines in a day`);
+  }
+  const W = world(); W.serve = (s) => s.open({ t: 'online', n: 3, g: 0 });
+  W.run('setInterval(onlineTick, 1000)'); W.go(1000); W.go(125e3); W.socks[0].drop(); W.go(7e3);
+  assert.equal(W.socks.length, 2); assert.equal(W.run('ON.got'), true, 'the number never left the screen');
+});
+
+test('the ping: bare in a lobby and in a game that has stood paused, or is over, so the room may sleep', () => {
+  const W = world(); const bare = '{"t":"ping"}';
+  assert.equal(W.run('NET.started = false; netPingText()'), bare);
+  assert.notEqual(W.run("NET.started = true; NET.seats = [{ seat: 0, on: true }, { seat: 1, on: true }]; Object.assign(MP, { on: true, paused: false, pausedAt: 0 }); netPingText()"), bare);
+  assert.notEqual(W.run('MP.paused = true; MP.pausedAt = Date.now(); netPingText()'), bare);
+  W.go(121e3); assert.equal(W.run('netPingText()'), bare);
+  W.run("NET.ver = 'v1'");
+  assert.equal(W.run("Object.assign(NET.seats[1], { on: false, v: 'v1' }); netPingText()"), bare, 'someone is away: their page asks for the game when it is back (tools/net-rest-test.mjs)');
+  assert.notEqual(W.run("NET.seats[1].v = 'older'; netPingText()"), bare, 'an older page away: awake, with its log, until it is back');
+  assert.notEqual(W.run('NET.seats[1].on = true; Object.assign(MP, { paused: false, pausedAt: 0 }); S.winner = 1; netPingText()'), bare);
+  W.go(121e3); assert.equal(W.run('netPingText()'), bare, 'the end screen left open');
+  W.run('S.winner = -1; MP.paused = true; MP.pausedAt = Date.now() - 200e3');
+  assert.notEqual(W.run('NET.seats[1].on = true; S.contingency = {}; netPingText()'), bare);
+});
+
+test('a token for each room, the same for that room, telling nothing of the device', () => {
+  const W = world(), t = (c) => W.run(`NET.code = '${c}'; netRoomToken()`), a = t('AAAAA'), b = t('BBBBB');
+  assert.equal(t('AAAAA'), a); assert.notEqual(a, b); assert.match(a, /^[a-z0-9]{16,24}$/);
+  for (let k = 0; k < 40; k++) t('C' + k); assert.equal(JSON.parse(W.store.get('terrafall.rooms')).length, 20); assert.notEqual(t('AAAAA'), a, 'long ago: another one');
+  W.store.set('terrafall.rooms', '{broken'); assert.equal(t('AAAAA'), '');
+});
+
+test('the host\'s settings come in with no markup, the host first among the seats', () => {
+  const W = world(); W.serve = (s) => s.open({ ...HELLO, started: false });
+  W.run("netConnect('ABCDE', { create: true })"); W.go(100);
+  W.socks[0].onmessage({ data: JSON.stringify({ t: 'lobby', host: 2, seats: [{ seat: 0 }, { seat: 1 }, { seat: 2 }], settings: { cg: { turn: '<img src=x onerror=a()>' }, biome: 'x"),url("//y', n: 3, sum: "Ada's" } }) });
+  assert.equal(W.run('JSON.stringify(NET.settings)'), JSON.stringify({ cg: { turn: 'img src=x onerror=a()' }, biome: 'x),url(//y', n: 3, sum: "Ada's" }));
+  assert.equal(W.run('NET.seats.map((s) => s.seat).join()'), '2,0,1');
+});
+
+test('a message in pieces: whole games come together; a piece numbered in the billions, or one speaking for another player, does nothing', () => {
+  const W = world(); W.serve = (s) => s.open({ ...HELLO, seq: 0 });
+  W.run("var heard = []; function mpIn(m) { heard.push(m); } netConnect('ABCDE', { create: true }); NET.players = [0, 1]"); W.go(100);
+  let seq = 0; const say = (m) => W.socks[0].onmessage({ data: JSON.stringify({ t: 'part', id: '1.1', seq: ++seq, by: 1, ...m }) }), t0 = Date.now();
+  for (const m of [{ k: 4294967290, n: 4294967291, s: 'x' }, { k: 4294967290, n: 2, s: 'x' }, { k: 0, n: 1e9, s: 'x' }, { k: -1, n: 2, s: 'x' }, { k: '__proto__', n: 2, s: 'x' }, { k: 0, n: 1, s: {} }]) say(m);
+  assert.ok(Date.now() - t0 < 1000); assert.equal(W.run('heard.length'), 0);
+  const whole = JSON.stringify({ t: 'snap', from: 1, data: 'x'.repeat(50) });
+  say({ k: 1, n: 2, s: whole.slice(20) }); say({ k: 0, n: 2, s: whole.slice(0, 20) });
+  assert.equal(W.run('heard.length'), 1); assert.equal(W.run('heard[0].data.length'), 50);
+  say({ k: 0, n: 1, s: JSON.stringify({ t: 'turn', p: 0, turn: 9, o: [['surrender', []]] }) });
+  assert.equal(W.run('heard[1].p'), 1, 'whoever sent it, not who it says');
+});
+
+test('an hour with the list: asked for when it is on screen and has changed, and nothing said otherwise', () => {
+  const W = world(); W.serve = (s) => s.open({ t: 'online', n: 3, g: 1, v: 4 }); W.run('initOnline()'); W.go(3000);
+  const s = W.socks[0], said = () => s.sent.filter((x) => x !== '{"t":"ping"}'), news = (m) => s.onmessage({ data: JSON.stringify(m) });
+  assert.ok(/\/online$/.test(s.url), s.url);
+  for (let v = 5; v < 40; v++) { news({ t: 'online', n: 3, g: 1, v }); W.go(4000); }
+  assert.deepEqual(said(), [], 'in a game, or on the menu: the server is told nothing');
+  W.run('onlineList = () => {}; onlineListUp = () => true'); W.go(1000); assert.deepEqual(said(), ['{"t":"list"}']);
+  news({ t: 'games', v: 39, list: [{ code: 'AAAAA', age: 1 }, { code: 'BBBBB', age: 1 }] }); W.go(60e3); assert.equal(said().length, 1, 'up to date: not again');
+  news({ t: 'gone', code: 'AAAAA', v: 40 }); W.go(10e3); assert.equal(said().length, 1); assert.equal(W.run('ON.games.size'), 1, 'one gone: known without asking');
+  news({ t: 'online', n: 3, g: 2, v: 42 }); W.go(10e3); assert.ok(said().length >= 2, 'changed: asked for');
+});
+
+console.log(`net retry: all ${n} passed`);

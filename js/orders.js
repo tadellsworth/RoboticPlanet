@@ -20,6 +20,10 @@ function liveB(id) { const e = getE(id); return e && !e.dead && BDEFS[e.type] &&
 function liveU(id) { const e = getE(id); return e && !e.dead && BOTS[e.type] && S.bots.includes(e) ? e : null; }
 /** A building or a robot (anyone's), if it's still there. */
 function liveE(id) { return liveB(id) || liveU(id); }
+/** Is (i, j) a tile's place: whole numbers? (An order can come from a changed page: a list or a text can pass for one.) */
+function wholeTile(i, j) { return Number.isInteger(i) && Number.isInteger(j); }
+/** Can a Bot Foundry be set to make v (ORDERS.fmode)? 'off', 'alt' (Workers and warbots in turn), or a robot it builds. */
+function foundryMakes(v) { return v === 'off' || v === 'alt' || (FOUNDRY_ORDER.includes(v) && !BOTS[v].sea && !BOTS[v].rail && !BOTS[v].air); }
 /** How many warbots an order sends: `want` of the `avail` that can go (-1: all of them). */
 function armyN(want, avail) { return want < 0 ? avail : Math.min(avail, want | 0); }
 
@@ -102,18 +106,18 @@ const ORDERS = {
   },
   /* ---------------------------------------------------------------- building settings (its panel) */
   prio(p, id, v) {
-    const b = ownB(p, id); if (!b) return;
+    const b = ownB(p, id); if (!b || !['low', 'normal', 'high'].includes(v)) return;
     b.prio = v === 'normal' ? undefined : v;
     if (b.built) delete b.sitePrio; else b.sitePrio = !!b.prio; // a site's priority ends when it's built
   },
-  smode(p, id, v) { const b = ownB(p, id); if (b) b.smode = v === 'normal' ? undefined : v; },
+  smode(p, id, v) { const b = ownB(p, id); if (b && ['normal', 'fill', 'empty'].includes(v)) b.smode = v === 'normal' ? undefined : v; },
   accept(p, id, g) {
     const b = ownB(p, id); if (!b || !GOOD[g]) return;
     b.reject = b.reject || {};
     if (b.reject[g]) delete b.reject[g]; else b.reject[g] = true;
     if (!Object.keys(b.reject).length) delete b.reject;
   },
-  pmode(p, id, v) { const b = ownB(p, id); if (b) b.pmode = v; },
+  pmode(p, id, v) { const b = ownB(p, id); if (b && (v === 'marked' || v === 'all')) b.pmode = v; },
   autoSupply(p, id, on) {
     const b = ownB(p, id); if (!b) return;
     b.autoOff = !on;
@@ -127,7 +131,7 @@ const ORDERS = {
   ammoKeep(p, id, n) { const b = ownB(p, id); if (b && b.type === 'lander') setLanderAmmo(b, n); },
   /** Its cap on good g (Hold at most): d steps up (+1) or down (−1) along CAP_STEPS; up past the last, no cap. */
   cap(p, id, g, d) { const b = ownB(p, id); if (b && ownKey(GOOD, g)) setCap(b, g, +d || 0); },
-  fmode(p, id, v) { const b = ownB(p, id); if (b) b.mode = v; },
+  fmode(p, id, v) { const b = ownB(p, id); if (b && foundryMakes(v)) b.mode = v; },
   omode(p, id, v) { const b = ownB(p, id); if (b) b.omode = v === 'first' ? 'first' : undefined; },
   pause(p, id, on) { const b = ownB(p, id); if (b) setPaused(b, !!on); },
   cancelMove(p, id) { const b = ownB(p, id); if (b && b.moving) cancelMove(b); },
@@ -186,7 +190,7 @@ const ORDERS = {
     const n = pipeUp(p, r.tiles);
     return { n, owed: r.tiles.filter((t) => S.pipePlan[t] === p + 1).length };
   },
-  gprio(p, id, v) { const b = ownB(p, id); if (b) b.gprio = v === 'normal' ? undefined : v; },
+  gprio(p, id, v) { const b = ownB(p, id); if (b && ['low', 'normal', 'high'].includes(v)) b.gprio = v === 'normal' ? undefined : v; },
   keepW(p, id, v) { const b = ownB(p, id); if (!b) return; b.keepW = v === null || v === undefined ? undefined : clamp(v | 0, 0, 99); b.stockT = 0; },
   keepWAll(p, v) {
     S.players[p].keepW = clamp(v | 0, 0, 99);
@@ -348,6 +352,7 @@ const ORDERS = {
   /* ---------------------------------------------------------------- building and paths */
   place(p, type, i, j, axis) {
     if (!BDEFS[type]) return { ok: false, reason: 'Unknown building.' };
+    if (!wholeTile(i, j)) return { ok: false, reason: 'Outside the map.' };
     if (modNoBuild(type)) return { ok: false, reason: modNoBuild(type) }; // (No turrets, a challenge modifier)
     if (S.scen && typeof scenPlaceBan === 'function') { const why = scenPlaceBan(ORDER_BY, type); if (why) return { ok: false, reason: why }; } // (a co-op scenario's build menus: js/scenarios.js)
     // (axis: a Mass Driver's two tiles, east-west or north-south; an Orbital Lift's fall line, 0..7: LIFT_DIRS)
@@ -355,7 +360,7 @@ const ORDERS = {
     if (r.ok) r.building.placedAt = S.time; // (when: it can be taken back for SITE_UNDO s, see undoSite)
     return { ok: r.ok, reason: r.reason, id: r.building ? r.building.id : 0 };
   },
-  moveBuilding(p, id, i, j, axis) { const b = ownB(p, id); if (!b) return { ok: false, reason: 'That building is gone.' }; const r = startMove(p, b, i, j, BDEFS[b.type].lift ? liftDirOf(axis) : axis === 'ns' || axis === 'ew' ? axis : undefined); return { ok: r.ok, reason: r.reason }; },
+  moveBuilding(p, id, i, j, axis) { const b = ownB(p, id); if (!b) return { ok: false, reason: 'That building is gone.' }; if (!wholeTile(i, j)) return { ok: false, reason: 'Outside the map.' }; const r = startMove(p, b, i, j, BDEFS[b.type].lift ? liftDirOf(axis) : axis === 'ns' || axis === 'ew' ? axis : undefined); return { ok: r.ok, reason: r.reason }; },
   link(p, kind, ai, aj, bi, bj) {
     const r = kind === 'viaduct' ? placeViaduct(p, ai, aj, bi, bj) : placeRopeway(p, ai, aj, bi, bj);
     if (r.ok) settlePlans(); // a Viaduct is paid from storage: what's there now goes in at once
