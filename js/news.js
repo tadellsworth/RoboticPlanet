@@ -20,6 +20,12 @@ const NEWS = [
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
     ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
+    ['No more stranded Tankers', 'A Hauler, truck or ship too low for the jobs that wait now goes to charge or fill up by itself, then does them.'],
+    ['Big armies set off smoothly', 'Sending a large army a long way over the biggest maps no longer holds the game up.'],
+    ['Army cards stay put', 'Open a building\'s panel and your armies\' cards stand beside it at the same height, instead of jumping about.'],
+    ['Supply lines in Observer mode', 'Watching a Territories game, zoom out to see each territory\'s name and every colony\'s supply lines.'],
+    ['Enemy guns named at once', 'A building\'s panel says so the moment an enemy gun covers it, and stops as soon as the gun is gone.'],
+    ['Softer shores', 'In the Shoals, Blackwater and the Rust the water\'s edge follows every bend, with no hard squares or lines.'],
     ['A crash mended', 'An Ammo Plant set to Supply by air could stop the game when its Airfield held Ammo too.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
