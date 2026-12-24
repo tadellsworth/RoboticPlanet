@@ -98,7 +98,7 @@ function allyAimTap(i, j, wx, wy) {
   if (!inMap(i, j) || !c) { sfx('error'); return; }
   let tid = 0;
   if (c === 'attack') {
-    const b = buildingAtTap(i, j, wx, wy);
+    const b = buildingAtTap(i, j, wx, wy) || seaGlassTap(i, j);
     if (b && b.owner >= 0 && foes(b.owner, ME)) tid = b.id;
     else {
       let bd = 1.5 * 1.5;

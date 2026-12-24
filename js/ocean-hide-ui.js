@@ -1,11 +1,18 @@
 'use strict';
 /*
  * The Grey Sound's hiding kelp on screen (its rules: js/ocean-hide.js): the dark patches, the lanterns that flicker when
- * something moves in them, and who is shown there. Looks only: nothing here is part of the simulation. The kelp is drawn
- * in code until its art is in.
+ * something moves in them, and who is shown there. Looks only: nothing here is part of the simulation. It is Lantern Kelp
+ * (js/ocean-kelp-ui.js: its pictures, and how they sway), taller, thicker and nearly black, its lanterns out: two clumps a
+ * tile, one behind the robots there and one in front. The lit lanterns are pictures of their own laid over the dark ones,
+ * in two halves that flicker apart.
  */
 
-const HIDE_LOOK = { dark: '#0f2622', stalk: '#1c4038', leaf: '#2b5b4d', lit: '#ffcf7a', bulb: '#33524a', n: 5 };
+const HIDE_LOOK = {
+  at: [-0.4, 0.36],  // a clump's foot from the middle of where it grows: its top leans off up and to the right, and should cover the patch
+  back: -0.24, front: 0.26, // (how far down the tile the one behind and the one in front stand, from its middle)
+  rim: 0.74,          // how big the ones along its upper and right edges are, so that their tops don't stream far past the patch
+  over: 0.96, own: 0.42, show: 0.15, // how solid the ones in front are: as they stand, before a hidden robot of yours, and before one everyone may see
+};
 
 /** Is robot u kept off this screen: hidden in the kelp from the side that looks? (Not in a game being watched or over, where everything shows.) */
 function seaUnseen(u) { return u.kh === 1 && foes(u.owner, ME) && !(typeof UI !== 'undefined' && UI.watch) && S.winner < 0; }
@@ -34,43 +41,65 @@ function hideStir() {
   return H.m;
 }
 
+/** The clumps of every patch, back to front: { t (its tile), x, y (where it stands), v (which of the three), over (in front of the robots), rim (at its upper or right edge, where its shadow shows), k (how big), a (how solid it is now) }. */
+function hideClumps() {
+  if (R.hideClumps && R.hideClumps.of === S) return R.hideClumps.list;
+  const list = [], L = HIDE_LOOK;
+  for (const l of S.ocean.hide) for (const t of l) for (const over of [false, true]) {
+    const k = over ? 1 : 0, i = t % S.W, j = (t / S.W) | 0;
+    const rim = !l.includes(t - S.W) || (i + 1 < S.W && !l.includes(t + 1));
+    list.push({ t, over, rim, k: (rim ? L.rim : 0.94) + hash2(t, k, 5504) * 0.12, x: i + 0.5 + L.at[0] + (hash2(t, k, 5501) - 0.5) * 0.5, y: j + 0.5 + L.at[1] + (over ? L.front : L.back) + (hash2(t, k, 5502) - 0.5) * 0.24, v: Math.floor(hash2(t, k, 5503) * 3), a: L.over });
+  }
+  list.sort((p, q) => p.y - q.y || p.x - q.x);
+  R.hideClumps = { of: S, list };
+  return list;
+}
+
+/** The dark floor under a patch: a soft spot a tile, running together. */
+function hideSpot() {
+  if (!HIDE_LOOK.spot) {
+    const c = HIDE_LOOK.spot = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96;
+    const r = g.createRadialGradient(48, 48, 0, 48, 48, 48); r.addColorStop(0, 'rgba(4,14,15,0.86)'); r.addColorStop(0.5, 'rgba(4,14,15,0.7)'); r.addColorStop(1, 'rgba(4,14,15,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 96, 96);
+  }
+  return HIDE_LOOK.spot;
+}
+
 /** The patches: `over` false what stands behind the robots (and the dark floor), true the fronds in front of them. v0, v1: the tiles in view. */
 function drawHideKelp(ctx, ox, oy, z, v0, v1, over) {
-  if (!S.ocean || z < 5) return;
-  const L = HIDE_LOOK, T = R.time || 0, stir = over ? hideStir() : null;
+  if (!S.ocean || z < 4) return;
+  const L = HIDE_LOOK, T = R.time || 0, stir = over ? hideStir() : R.hideStir && R.hideStir.of === S ? R.hideStir.m : null, still = kelpStill();
+  const see = (x, y) => x > v0.x - 2.6 && x < v1.x + 0.8 && y > v0.y - 0.8 && y < v1.y + 2.8, list = hideClumps();
+  kelpTick();
   ctx.save();
-  ctx.lineCap = 'round';
-  for (const l of S.ocean.hide) for (const t of l) {
-    const i = t % S.W, j = (t / S.W) | 0;
-    if (i < v0.x - 2 || i > v1.x + 2 || j < v0.y - 2 || j > v1.y + 3) continue;
-    if (!over) {
-      ctx.globalAlpha = 0.75; ctx.fillStyle = L.dark;
-      ctx.beginPath(); ctx.ellipse(ox + (i + 0.5) * z, oy + (j + 0.55) * z, z * 0.66, z * 0.58, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.imageSmoothingEnabled = true;
+  if (!over) {
+    for (const l of S.ocean.hide) for (const t of l) { const i = t % S.W + 0.5, j = ((t / S.W) | 0) + 0.5; if (see(i, j)) ctx.drawImage(hideSpot(), ox + (i - 1.05) * z, oy + (j - 0.95) * z, z * 2.1, z * 2); }
+    ctx.globalAlpha = 0.6;
+    if (z >= 12) for (const c of list) if (c.rim && !c.over && see(c.x, c.y)) kelpPut(ctx, `kelp-h${c.v}-shade`, ox + c.x * z, oy + c.y * z, z, kelpSwell(c.x, c.y), true, c.k);
+  }
+  // A robot in it or behind it that shows (it moves, or fights): the fronds before it thin out, over a moment; for one of
+  // yours that is hidden a little, on your own screen. Never for an enemy's that is out of sight: nothing gives it away.
+  const bots = over && z >= 12 ? S.bots.filter((u) => !u.dead && !u.inside && !u.dropping && !u.under && see(u.x, u.y) && !BOTS[u.type].air && !BOTS[u.type].craft && !BOTS[u.type].sea && !seaUnseen(u)) : [];
+  for (const c of list) {
+    if (c.over !== over || !see(c.x, c.y)) continue;
+    const x = ox + c.x * z, y = oy + c.y * z, sw = kelpSwell(c.x, c.y), g = stir && stir.get(c.t) || 0, name = 'kelp-h' + c.v;
+    if (over) {
+      let to = L.over;
+      for (const u of bots) if (u.x > c.x - 0.5 && u.x < c.x + 1.9 && u.y > c.y - 1.8 && u.y < c.y + 0.2) to = Math.min(to, u.kh === 1 ? L.own : L.show);
+      c.a += clamp(to - c.a, -2.2 * R.dt, 1.4 * R.dt);
     }
-    if (z < 9) continue; // (far off: the dark shape alone)
-    for (let k = 0; k < L.n; k++) {
-      const h = hash2(t, k, 5501), y = hash2(t, k, 5502);
-      if ((y > 0.55) !== over) continue; // (the back of the tile, then the front)
-      const x0 = ox + (i + 0.08 + 0.84 * h) * z, y0 = oy + (j + 0.25 + 0.75 * y) * z, tall = (0.95 + 0.6 * hash2(t, k, 5503)) * z;
-      const sway = Math.sin(T * 0.7 + h * 9 + j * 0.6) * z * 0.12, lean = (hash2(t, k, 5504) - 0.5) * z * 0.35, tx = x0 + lean + sway, ty = y0 - tall;
-      ctx.globalAlpha = over ? 0.72 : 0.95;
-      ctx.strokeStyle = L.stalk; ctx.lineWidth = Math.max(1, z * 0.07);
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 + lean * 0.2 - sway * 0.6, y0 - tall * 0.55, tx, ty); ctx.stroke();
-      // its blades, and the lantern near the top, dark until something stirs it
-      ctx.fillStyle = L.leaf;
-      for (let q = 1; q <= 4; q++) {
-        const f = q / 4.6, px = x0 + (tx - x0) * f * f - sway * 0.4 * f * (1 - f), py = y0 - tall * f, s = q % 2 ? 1 : -1, w = z * (0.26 - 0.03 * q);
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo(px + s * w * 0.7, py - w * 0.75, px + s * w, py - w * 0.1); ctx.quadraticCurveTo(px + s * w * 0.55, py + w * 0.12, px, py); ctx.fill();
-      }
-      const g = stir && stir.get(t) || 0, on = g && hash2(t, k + Math.floor(T * 7) * 13, 5505) < 0.55 ? g : 0;
-      ctx.fillStyle = L.bulb; ctx.beginPath(); ctx.arc(tx, ty, z * 0.07, 0, Math.PI * 2); ctx.fill();
-      if (on) {
-        const r = z * 0.5, gr = ctx.createRadialGradient(tx, ty, 0, tx, ty, r);
-        gr.addColorStop(0, 'rgba(255,214,130,0.8)'); gr.addColorStop(0.35, 'rgba(255,190,90,0.28)'); gr.addColorStop(1, 'rgba(255,170,70,0)');
-        ctx.globalAlpha = on; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = L.lit; ctx.beginPath(); ctx.arc(tx, ty, z * 0.075, 0, Math.PI * 2); ctx.fill();
-      }
+    if (g && !still) sw[0] += g * 0.035 * Math.sin(T * 5.2 + c.x * 7); // (shaken by what moves in it)
+    ctx.globalAlpha = c.a;
+    if (!kelpPut(ctx, name, x, y, z, sw, false, c.k)) { if (!seaPicLost(name)) continue; ctx.fillStyle = '#12302a'; ctx.beginPath(); ctx.ellipse(x + 0.6 * z, y - 0.5 * z, z * 0.5, z * 0.6, 0.5, 0, Math.PI * 2); ctx.fill(); continue; } // (its picture is lost: a dark shape)
+    if (!g) continue;
+    ctx.globalCompositeOperation = 'screen'; // its lanterns, each half of them coming and going by itself
+    for (let h = 0; h < 2; h++) {
+      const n = Math.floor(T * 7), on = (k) => (hash2(c.t, c.v * 2 + h + (over ? 5 : 0) + k * 13, 5505) < 0.55 ? 1 : 0.12);
+      ctx.globalAlpha = g * (over ? 0.3 + 0.7 * c.a : 1) * (still ? 0.55 : lerp(on(n), on(n + 1), T * 7 - n)); // (thinner too before a robot that shows; no flicker with reduced motion: a steady light)
+      kelpPut(ctx, `${name}-lit${h}`, x, y, z, sw, false, c.k);
     }
+    ctx.globalCompositeOperation = 'source-over';
   }
   if (over && z >= 20 && !R.clean) { // (your own hidden robots say so; in a game being watched, everyone's)
     ctx.textAlign = 'center'; ctx.font = `600 ${Math.max(9, Math.round(z * 0.2))}px ${typeof FONT === 'string' ? FONT : 'sans-serif'}`;
