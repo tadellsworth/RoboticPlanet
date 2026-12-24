@@ -1141,6 +1141,9 @@ function aiThink(p) {
     if (diffAtLeast('hard') && S.mode !== 'colony' && (haveG.cement || 0) < 4 && (haveG.stone || 0) >= AI_THIN.stone && kilns.length && kilns.length < AI_THIN.kilns &&
         !site('kiln') && kilns.every((b) => /^Working|^Output full/.test(b.status || '')) && !starved.includes('kiln')) starved.push('kiln');
   }
+  // Fewer than two Mines with 40 Ore or more to dig, none coming and Ore left on its land: a Mine on Ore goes first.
+  const oreThin = aiSharp(p) && P.opened && !few && S.time >= 900 && !noMine && (haveG.ore || 0) < AI_DRY.have && me.some((b) => b.type === 'foundry' && b.built) && (inLand[R_ORE] || 0) >= 2 && aiOreMines(p, me) < 2 && !me.some((b) => b.type === 'mine' && !b.built && aiOreAt(p, b) > 0 && !aiHotStalled(P, b));
+  if (oreThin && !starved.includes('mine')) starved.push('mine');
   // Out of Crystal or Ore with nowhere on its land to dig any (aiDryUp): an Outpost by the nearest safe field, past the limit too.
   // (Not while a link of its chain is missing or wanted, nor with every place taken; it comes after the rest of `starved`.)
   const links = ['smelter', 'fab', 'foundry'];
@@ -1273,6 +1276,19 @@ function aiThink(p) {
     if (b.drain) { delete b.drain; if (!wake) { setPaused(b, true); continue; } } // (its batch done: it rests again)
     if (rest) { if (!b.paused) setPaused(b, true); }
     else if (b.paused && wake) setPaused(b, false);
+  }
+  // A Smelter short of an input that lies ready to fetch gets it first (its own High, b.aiHot), until 4 are held or coming.
+  // (Its own High comes off again when the rivals' level drops below Warlord too.)
+  const smeltFirst = aiSharp(p) && S.time >= 900;
+  if (smeltFirst || me.some((b) => b.type === 'smelter' && b.aiHot)) {
+    const ready = (g) => me.some((b) => b.built && (b.type === 'mine' || b.type === 'harvester' || BDEFS[b.type].store) && !shunned(b) && supplyOf(b, g) >= 2), oreR = ready('ore'), fibR = ready('fiber');
+    for (const b of me) {
+      if (b.type !== 'smelter' || !b.built) continue;
+      const lack = (g) => (b.stock[g] || 0) + (b.inc[g] || 0) < 4, o = lack('ore'), f = lack('fiber');
+      const hot = smeltFirst && !few && !b.paused && !b.cut && !b.drain && (b.staff || b.staffInc || b.benched) && (o || f) && (!o || oreR) && (!f || fibR);
+      if (hot && !b.prio) { b.prio = 'high'; b.aiHot = 1; }
+      else if (!hot && b.aiHot) { if (b.prio === 'high') delete b.prio; delete b.aiHot; }
+    }
   }
   // Goods held back for a key building we can't afford yet: nothing that needs them starts first.
   const held = new Set();
@@ -1437,7 +1453,7 @@ function aiThink(p) {
         if (type === 'outpost') P.lastExpand = S.time;
         if (type === 'outpost' && dryOut) { P.digSite = placed.building.id; P.digSiteT = S.time; P.digD = P.digD || {}; if (P.digD1 === undefined) delete P.digD[P.noDig]; else P.digD[P.noDig] = P.digD1; placed.building.prio = 'high'; placed.building.sitePrio = 1; }
         // The chain that makes new bots gets workers first; the Ammo Plant gives its worker up first.
-        if (['mine', 'smelter', 'fab', 'foundry'].includes(type) && (!counts[type] || (type === 'mine' && oreLow))) placed.building.prio = 'high';
+        if (['mine', 'smelter', 'fab', 'foundry'].includes(type) && (!counts[type] || (type === 'mine' && (oreLow || oreThin)))) placed.building.prio = 'high';
         if (type === 'armory') placed.building.prio = 'low';
         if (restoreCharge || defenceNow || defence(type) || (type === 'tap' && tapsFirst)) placed.building.prio = 'high';
         if (aiSharp(p) && P.fuelAhead && (type === 'refinery' || type === 'pump' || type === 'farm')) { placed.building.prio = 'high'; placed.building.sitePrio = 1; } // (AI_FUEL_AHEAD)
@@ -1515,16 +1531,21 @@ function aiThink(p) {
   // once every farm has its own). But with Fiber running out and no stalks left to cut, groves come first:
   // a Bio Farm gives up its Agribot to a Grove Planter (without Fiber there's no Alloy for another Agribot),
   // and gets it back once a Harvester has stalks to cut again.
-  const groveFirst = !cutting && playerGoods(p).fiber < 6 && me.some((b) => b.built && b.type === 'grower');
+  // (With Fuel to spare too: from 30, until under 15 while a farm is lending.)
+  const fuelRich = aiSharp(p) && !P.fuelAhead && !P.fuelShort && me.filter((b) => b.built && ((b.type === 'farm' && (b.staff || b.staffInc || (b.paused && b.forGrove))) || (b.type === 'refinery' && b.staff))).length >= 2 && (playerGoods(p).fuel || 0) >= (me.some((b) => b.type === 'farm' && b.paused && b.forGrove) ? 15 : 30);
+  const groveFirst = ((!cutting && playerGoods(p).fiber < 6) || fuelRich) && me.some((b) => b.built && b.type === 'grower');
   const groveStaffed = me.some((b) => b.built && b.type === 'grower' && !b.paused && (b.staff || b.staffInc));
   let freed = false;
+  // (aiSharp: only to a planter an Agribot can go to, one farm at a time while it's for the Fuel, and back once an Agribot has no place.)
+  let agriSpare = aiSharp(p) ? (kinds.agribot || 0) - me.filter((b) => b.built && BDEFS[b.type].crew === 'agribot' && !b.paused && (b.staff || b.staffInc || (!b.cut && !b.depleted && !shunned(b)))).length : 0;
+  const mayLend = !aiSharp(p) || (groveFirst && !groveStaffed && agriSpare <= 0 && me.some((b) => b.built && b.type === 'grower' && !b.cut && !shunned(b) && reachableRes(b.x, b.y, BDEFS.grower.radius, R_STALK) < 16) && !(fuelRich && me.some((b) => b.type === 'farm' && b.paused && b.forGrove)));
   for (const b of me) {
     if (b.type !== 'farm' || !b.built) continue;
-    if (groveFirst && !groveStaffed && !freed && !b.paused && (b.staff || b.staffInc)) { setPaused(b, true); b.forGrove = true; freed = true; }
-    else if (!groveFirst && b.paused && b.forGrove) { setPaused(b, false); delete b.forGrove; }
+    if (groveFirst && !groveStaffed && !freed && mayLend && !b.paused && (b.staff || b.staffInc)) { setPaused(b, true); b.forGrove = true; freed = true; }
+    else if (b.paused && b.forGrove && (!groveFirst || agriSpare > 0)) { setPaused(b, false); delete b.forGrove; agriSpare--; }
   }
-  const farmWaits = !groveFirst && me.some((b) => b.built && b.type === 'farm' && !b.paused && !b.staff && !b.staffInc);
-  const farms = me.filter((b) => b.built && b.type === 'farm').length;
+  const farmWaits = !groveFirst && me.some((b) => b.built && b.type === 'farm' && !b.paused && !b.staff && !b.staffInc && !(aiSharp(p) && (b.depleted || aiShut(b))));
+  const farms = me.filter((b) => b.built && b.type === 'farm' && !(aiSharp(p) && b.depleted)).length;
   for (const b of me) {
     if (b.type !== 'grower' || !b.built) continue;
     if (farmWaits && !b.paused && (b.staff || b.staffInc)) setPaused(b, true);
@@ -1534,7 +1555,12 @@ function aiThink(p) {
   // 2) Retire gatherers and pumps that have run dry so their worker can be reused.
   for (const b of me) {
     const def = BDEFS[b.type];
-    if (b.built && def.gather && S.time - b.born > 30 && gatherReach(b.x, b.y, b.type) === 0 && !(b.stock[RES[def.gather].good] > 1)) {
+    // (While its Ore runs dry, a Mine with no Ore left and only Uranium it can't dig, on a foe's land or under guns, is a dry
+    // one too: seven of them held their Workers for half an hour, Dec 24 2026. Not put up there again for a while: P.avoid.)
+    if (aiSharp(p) && P.oreLow && b.built && b.type === 'mine' && S.time - b.born > 60 && !(b.stock.ore > 1) && !(b.stock.uranium > 0) && reachableRes(b.x, b.y, def.radius, R_ORE) === 0 && !aiGathers(b) && aiUranShut(p, b)) {
+      P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + AI_HOT_SITE.avoid }]);
+      demolish(b);
+    } else if (b.built && def.gather && S.time - b.born > 30 && gatherReach(b.x, b.y, b.type) === 0 && !(b.stock[RES[def.gather].good] > 1)) {
       // A Quarry out of boulders still cuts or digs Stone: it's only moved if there's a boulder field to go to.
       if (def.bedrock && (rockFacesIn(b.x, b.y, def.radius) > 0 || !aiFindSpot(p, b.type, lander))) continue;
       demolish(b);
@@ -1628,7 +1654,7 @@ function aiThink(p) {
   const crewNeed = {};
   for (const b of me) {
     const crew = BDEFS[b.type].crew;
-    if (crew && b.built) crewNeed[crew] = (crewNeed[crew] || 0) + 1;
+    if (crew && b.built && !(b.depleted && aiSharp(p))) crewNeed[crew] = (crewNeed[crew] || 0) + 1; // (aiSharp: none for a farm with no soil left)
   }
   // Triage (see above): every building that takes a worker rests but the links of the chain the next robot waits for
   // (and a gatherer, or the Quarry and Cement Works, while there's next to none of what they're for), so the few
@@ -1758,7 +1784,7 @@ function aiThink(p) {
     if ((tradeFirst || me.some((t) => BDEFS[t.type].terminal)) && !(kinds.roadtrain > 0) && !(b.orders.roadtrain > 0)) b.orders.roadtrain = 1;
     // No room under the bot limit but the army's: only the army's specialists (and a first Tanker) are made.
     // (a Tunneler, aiTunnel, is a war tool: it stays.)
-    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && k !== 'tunneler' && !(k === 'tanker' && !(kinds.tanker > 0))) delete b.orders[k];
+    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && k !== 'tunneler' && !(k === 'tanker' && !(kinds.tanker > 0)) && !(k === 'agribot' && aiSharp(p) && (kinds.agribot || 0) < (crewNeed.agribot || 0))) delete b.orders[k];
     // A kind it scrapped lately isn't ordered again (but a Tanker when it has none: see aiScrap), nor are Haulers in place
     // of the Freight Trucks it scrapped (they count towards its Haulers), past AI_SCRAP.minHaulers.
     for (const k in b.orders) if ((aiScrapHeld(P, k) && !(k === 'tanker' && !(kinds.tanker > 0))) ||
@@ -4743,7 +4769,7 @@ function aiUranium(p, me, lander, canBuild) {
     const r = BDEFS.mine.radius;
     for (const b of mines) for (let j = b.y - r; j <= b.y + r; j++) for (let i = b.x - r; i <= b.x + r; i++) if (inMap(i, j)) { const t = tIdx(i, j); if (S.res[t] === R_URANIUM && S.amt[t] > 0 && dist2(i, j, b.x, b.y) <= r * r + 0.3 && !dug.has(t)) { dug.add(t); if (open(t)) u += S.amt[t]; } }
     if (P.megaPick !== 'lance' && P.megaPick !== 'sunder') for (const b of mines) if (b.built && !b.staff && !b.prio) b.prio = 'high'; // (one stood 17 minutes without a Worker)
-    if (u >= AI_NUKE.want) return;
+    if (u >= AI_NUKE.want || (P.oreLow && mines.length)) return; // (while its Ore runs dry, one Uranium Mine at a time)
   }
   P.uLook = S.time;
   const no = sharp ? aiNukeShy(p) : () => false; // (where it would only be given up again)
@@ -8365,6 +8391,9 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
   // Bio Farms go by the patch: only the fertile tiles none of our farms works yet count (see AI_FARM_TILES).
   const claimed = def.farm ? aiFarmClaims(p) : null;
   const dig = diffAtLeast('hard'), full = RES[gatherRes(type)] ? RES[gatherRes(type)].amount : 1;
+  // Uranium in reach makes a Mine's spot too, but for a Warlord only early on (later aiUranium sees to it): two put seven and nine Mines
+  // round one Uranium vein each that way and dug no Ore for 25 minutes, with 2,100 Ore on the map (Dec 24 2026).
+  const uran = type === 'mine' && nukeOn() && !(aiSharp(p) && S.time >= 900);
   const freeRes = (cx, cy) => {
     const r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(cx, cy)];
     let n = 0;
@@ -8443,7 +8472,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (def.gather) {
         const n = type === 'mine' || (type === 'tap' && dig) ? freeRes(i, j) : aiUsableRes(p, i, j, def.radius, gatherRes(type)); // (only what it could work: see aiUsableRes)
         gn = n;
-        const u = type === 'mine' && nukeOn() ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
+        const u = uran ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
         for (const d of drizzle) {
           if (d.zone === S.zone[tIdx(i, j)] && dist2(i, j, d.x, d.y) <= def.radius ** 2 + 0.3) dropScore += d.score;
         }
@@ -8663,7 +8692,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         } : undefined;
         // Count only the Ore no Mine of ours works, and keep the bonus only for drops a worker can reach.
         const w = Math.min(c.gn, walkRes(c.x, c.y, def.radius, resource, visit));
-        if (w < minDeposits && !walkedDrop && !(type === 'mine' && nukeOn() && reachableRes(c.x, c.y, def.radius, R_URANIUM))) continue;
+        if (w < minDeposits && !walkedDrop && !(uran && reachableRes(c.x, c.y, def.radius, R_URANIUM))) continue;
         s += (Math.min(w, 10) - Math.min(c.gn, 10)) * 2 + walkedDrop - c.dropScore;
       }
       if ((best && s <= best.s) || wouldBlock(tIdx(c.x, c.y))) continue;
@@ -11130,3 +11159,26 @@ function aiRampBreak(p, lander) {
  */
 const AI_FACE = { base: 12, fort: 8 };
 function aiFaces(p) { return rivalTurns(p) ? rivalOf(p) : -1; }
+/** Ore the Mine (or Mine site) b's Worker may dig: in its reach, not on a foe's land nor under its guns. */
+function aiOreAt(p, b) {
+  const r = BDEFS.mine.radius; let o = 0;
+  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
+    const t = tIdx(i, j);
+    if (S.res[t] === R_ORE && dist2(i, j, b.x, b.y) <= r * r + 0.3 && (S.owner[t] < 0 || S.owner[t] === p) && !gunCovers(p, t)) o += S.amt[t];
+  }
+  return o;
+}
+/** Is there Uranium in Mine b's reach, all of it shut to its Worker: on a foe's land, under an enemy gun or by a Murmur nest (not only while robots or creatures pass by)? */
+function aiUranShut(p, b) {
+  const r = BDEFS.mine.radius, zone = S.zone[tIdx(b.x, b.y)], nests = S.wildlife ? S.buildings.filter((q) => !q.dead && isNestB(q)) : [];
+  let n = 0;
+  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
+    const t = tIdx(i, j);
+    if (S.res[t] !== R_URANIUM || !S.amt[t] || S.zone[t] !== zone || dist2(i, j, b.x, b.y) > r * r + 0.3) continue;
+    n++;
+    if ((S.owner[t] < 0 || S.owner[t] === p) && !gunCovers(p, t) && !nests.some((q) => dist2(q.x, q.y, i, j) <= (GUARD_VERSUS + 1) ** 2)) return false;
+  }
+  return n > 0;
+}
+/** How many of its built Mines have 40 Ore or more to dig. */
+function aiOreMines(p, me) { return me.filter((b) => b.type === 'mine' && b.built && aiOreAt(p, b) >= 40).length; }

@@ -319,7 +319,7 @@ part('armies', () => {
   check(`Two people's armies under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[4]} on a line, ${end[3]} robots)`, !why && ['adv', 'front', 'harass', 'line', 'push'].every((g) => end[1].includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
-// The ocean floor (a map still hidden): domes and a factory under each, armies who break the glass; mended, raised again, the flooded factories mended, one taken down.
+// The ocean floor (The Grey Sound): domes and a factory under each, armies who break the glass; mended, raised again, the flooded factories mended, one taken down.
 const SEA_ORDERS = (s, asks) => `{
   let q = ${s * 3571 + 23}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0];
   for (let k = 0; k < 4; k++) {

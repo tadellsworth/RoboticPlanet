@@ -325,7 +325,7 @@ function cgmStart() {
   if (!CGP.host || NET.state !== 'lobby') return;
   if ($('cg-o-events')) cgReadNew();
   const set = cgmSettings(), on = NET.seats.filter((s) => s.on), wait = on.filter((s) => s.seat !== NET.host && !s.ready && netCan('prefs'));
-  if (cgmWhyNot(set)) { sfx('deny'); return; }
+  if (cgmWhyNot(set)) { sfx('error'); return; }
   if (wait.length && !cgmArmed()) { CGP.arm = performance.now(); CGP.note = `${wait.map((s) => s.name).join(' and ')}: not ready yet`; cgmRoomFresh(); setTimeout(() => { if (CGP.room && CG.sheet === 'room') { CGP.arm = 0; CGP.note = ''; cgmRoomFresh(); } }, 5000); return; }
   const picks = cgmPicks(), pairs = cgmPairs(set);
   if (CGP.back) {

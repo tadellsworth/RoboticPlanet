@@ -417,5 +417,29 @@ const HELP = `
   check('Tap open ground instead: it lands them there under a flag, and flies home', r.landed && r.back, r);
 }
 
+// ---- 13. Enemy warbots under it: a craft keeps its order (gunShy: only what walks or drives gives way to them)
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 9, mode: 'versus', shape: SH_RING }); quiet();
+    const L = getE(S.players[0].lander), P = pad(0, L.x, L.y), g = craft(0, 'gunship', P), g2 = craft(0, 'gunship', P), out = {};
+    const s = spot(L.x, L.y, 5, 10, (i, j) => S.zone[tIdx(i, j)] === S.zone[tIdx(L.x, L.y)]), at = [s[0] + 0.5, s[1] + 0.5];
+    const foe = () => { const w = addBot(1, 'warbot', s[0], s[1]); w.ammo = 10; w.bat = 100; w.hp = w.maxHp = 500; w.task = { type: 'hold', x: at[0], y: at[1] }; return w; };
+    const ws = [foe(), foe(), foe()];
+    applyOrder(0, 'command', [[g.id], { i: s[0], j: s[1] }]);
+    out.there = until(() => dist(g.x, g.y, at[0], at[1]) < 1.5, 60);
+    let kept = 0, n = 0; until(() => { n++; if (g.task && g.task.type === 'hold') kept++; return false; }, 12);
+    out.hold = kept === n; out.shot = ws.some((w) => w.hp < 500); out.near = !g.dead && dist(g.x, g.y, at[0], at[1]) < 3;
+    applyOrder(0, 'command', [[g2.id], { foe: ws[0].id }]);
+    kept = n = 0; until(() => { n++; if (g2.task && g2.task.target === ws[0].id) kept++; return ws[0].dead; }, 30);
+    out.attack = kept >= n - 1; out.shy = [g, g2].some((u) => u.shyUntil > 0);
+    // (and a Worker of theirs still gives way)
+    foe(); const v = addBot(0, 'worker', s[0], s[1]); v.bat = 100; v.hp = v.maxHp = 500; out.worker = until(() => v.shyUntil > S.time, 5);
+    return out;
+  `);
+  check('A Gunship told to hold a spot stays over enemy warbots there, and fires on them', r.there && r.hold && r.near && r.shot, r);
+  check('One sent at a warbot keeps after it; a Worker still gives way', r.attack && !r.shy && r.worker, r);
+}
+
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('space: all passed');

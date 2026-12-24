@@ -3074,6 +3074,21 @@ function dispatch(p) {
   // with every Hauler based out along the line, a Smelter beside the Command Base sat for good waiting for Ore the Base
   // had hundreds of, while the idle Freight Trucks there left the run to Haulers that could never come (Dec 10 2026).
   const haulerFree = (src, dst) => idle.some((v) => v.type === 'hauler' && baseLets(v, src.x + 0.5, src.y + 0.5) && baseLets(v, dst.x + 0.5, dst.y + 0.5));
+  // Haulers out on long runs to factories set to High (counted once a pass, when first asked): half of them go at most.
+  let longHighN = -1, haulerN = 0;
+  const longHighOk = () => {
+    if (longHighN < 0) {
+      longHighN = 0;
+      for (const u of S.bots) {
+        if (u.dead || u.owner !== p || u.type !== 'hauler') continue;
+        haulerN++;
+        if (!u.task || u.task.type !== 'haul') continue;
+        const a = getE(u.task.src), b = getE(u.task.dst);
+        if (a && b && b.built && b.prio === 'high' && BDEFS[b.type].inp && farApart(a, b)) longHighN++;
+      }
+    }
+    return longHighN < Math.max(1, haulerN >> 1);
+  };
   const takeHaul = (src, dst, g) => {
     const u = take(src.x, src.y, 'haul', src, g, dst);
     if (!u || u.type !== 'hauler' || farApart(src, dst) || dist2(u.x, u.y, src.x + 0.5, src.y + 0.5) <= HAUL_FAR * HAUL_FAR) return u;
@@ -3556,7 +3571,7 @@ function dispatch(p) {
         // Long runs go by Freight Truck (storage to storage by Road Train when the load is big), with a
         // full load: a far factory or garrison gets up to LONG_BUFFER. Haulers stay on the short local
         // runs; with trucks around they take a long one only when the building there is about to run
-        // dry. Supply orders wait for a truck when you have one.
+        // dry, or it is a factory set to High with under two batches held or coming (`urgent`). Supply orders wait for a truck when you have one.
         const have = sup(src, r.g), avail = Math.min(r.n, have);
         const long = farApart(src, r.b);
         const s2s = !!BDEFS[src.type].store && !!BDEFS[r.b.type].store;
@@ -3618,7 +3633,16 @@ function dispatch(p) {
         // route still takes them first, Haulers being kept off liquids there by take). Holding them back
         // stranded an Airfield 12 tiles out with 1 Fuel for good while the base had 80 (Nov 29 2026).
         if (!u && !trainWait && !(r.keep && long && vansOnRoute && !starving && !isLiquid(r.g))) {
-          if (!long || !vansOnRoute || starving || !byRoad || isLiquid(r.g)) u = takeHaul(src, r.b, r.g);
+          // (A factory set to High with under two batches of the good held or coming takes Haulers for a long run too: one
+          // Hauler on its way with 2 Ore kept all the others off a Smelter that stood waiting, Dec 24 2026. Not where the box
+          // holds under three batches: a Reactor's 3 Uranium is full after one Hauler, and the truck with 8 was never asked.)
+          const inpN = (BDEFS[r.b.type].inp || {})[r.g] || 0;
+          const urgent = long && vansOnRoute && !starving && r.b.prio === 'high' && !r.keep && r.b.built && inpN > 0 &&
+            (BDEFS[r.b.type].hopper || INPUT_CAP) >= 3 * inpN && held < 2 * inpN && longHighOk();
+          if (!long || !vansOnRoute || starving || urgent || !byRoad || isLiquid(r.g)) {
+            u = takeHaul(src, r.b, r.g);
+            if (u && urgent && u.type === 'hauler') longHighN++;
+          }
         }
         // Every Hauler busy: an idle Freight Truck takes a short run too, if it's a truckload.
         if (!u && !long && vansOnRoute && !isLiquid(r.g) && bulk >= TRUCK_MIN_LOAD && !haulerFree(src, r.b)) u = take(src.x, src.y, 'truck', src, r.g, r.b);
@@ -11696,10 +11720,10 @@ function gunOver(p, x, y) {
 }
 
 /**
- * Does robot u stay clear of enemy guns (anything but a fighter: warbots and aircraft go in)? Not a trade
+ * Does robot u stay clear of enemy guns (anything but a fighter: warbots, aircraft and craft go in)? Not a trade
  * convoy with its escort, nor a Road Train of a rival whose convoys press on (convoysPress).
  */
-function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.sub && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
+function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.craft && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
 /** Has trade convoy u its escort with it (within 6 tiles)? Then it doesn't give way to enemy warbots: it holds while they fight (convoyHolds). */
 function escorted(u) {
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'escort' && v.task.bot === u.id && dist2(v.x, v.y, u.x, u.y) < 36) return true;
@@ -21800,7 +21824,7 @@ function drizzleOk(t) {
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
-  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaDome(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
+  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
 
@@ -26264,7 +26288,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   if (n > VIA_MAX) return `Too far: a Viaduct spans up to ${VIA_MAX} tiles.`;
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
-  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? SEA_WALL : ''); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp, nor through a dome's wall)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
   // Sky islands: the canyon floor (and its low rises) is only reached by Ropeway.
@@ -33648,7 +33672,7 @@ function hashState() {
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.keepHl) { int(-76); int(b.keepHl); } // (Haulers based here: ORDERS.keepHl)
     if (b.keepTk || b.keepTn) { int(-75); int(b.keepTk || 0); int(b.keepTn || 0); } // (Freight Trucks, Tankers based here: ORDERS.keepHl with a kind)
-    if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
+    if (b.cap || b.keep || b.prio || b.aiHot || b.forGrove) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); if (b.forGrove) int(7); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
     if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); if (b.ln.x) { int(-87); for (const v of b.ln.x) int(v); } } // (a line's traffic: LINE; boxed goods)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)
     if (b.gl) { int(-101); num(b.gl.hp); int(b.gl.up); num(b.gl.fix); num(b.gl.hit); } // (a dome's glass: js/ocean.js)

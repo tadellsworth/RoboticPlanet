@@ -91,7 +91,7 @@ function drawHideKelp(ctx, ox, oy, z, v0, v1, over) {
     }
     if (g && !still) sw[0] += g * 0.035 * Math.sin(T * 5.2 + c.x * 7); // (shaken by what moves in it)
     ctx.globalAlpha = c.a;
-    if (!kelpPut(ctx, name, x, y, z, sw, false, c.k)) { ctx.fillStyle = '#12302a'; ctx.beginPath(); ctx.ellipse(x + 0.6 * z, y - 0.5 * z, z * 0.5, z * 0.6, 0.5, 0, Math.PI * 2); ctx.fill(); continue; } // (its picture still on the way, or lost: a dark shape)
+    if (!kelpPut(ctx, name, x, y, z, sw, false, c.k)) { if (!seaPicLost(name)) continue; ctx.fillStyle = '#12302a'; ctx.beginPath(); ctx.ellipse(x + 0.6 * z, y - 0.5 * z, z * 0.5, z * 0.6, 0.5, 0, Math.PI * 2); ctx.fill(); continue; } // (its picture is lost: a dark shape)
     if (!g) continue;
     ctx.globalCompositeOperation = 'screen'; // its lanterns, each half of them coming and going by itself
     for (let h = 0; h < 2; h++) {

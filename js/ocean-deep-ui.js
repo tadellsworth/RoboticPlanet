@@ -24,7 +24,8 @@ const SEA_DEEP = {
   every: 3.1,                  // tiles between a cave's lamps, along its wall
   imgs: ['deep-wall', 'deep-face', 'deep-top', 'bridge-5', 'bridge-3', 'cave-floor', 'cave-drip-1', 'cave-drip-2', 'cave-drip-3'],
   vent: { w: 2.25, x: 0.485, y: 0.72, mouths: [[0.507, 0.265, 1], [0.68, 0.5, 0.6], [0.287, 0.585, 0.5]] }, // the picture's width in tiles, where its foot's middle is, and its mouths with their strength
-  of: null, geo: null, blocks: [], ready: false, map: null, puff: {},
+  lamp: { w: 0.85, y: 0.715 }, // the work lamp: its picture's width in tiles, and where in it the middle of its foot is
+  of: null, geo: null, blocks: [], ready: false, map: null, puff: {}, run: new WeakMap(), end: new WeakMap(),
 };
 
 /* ------------------------------------------------------------------ outlines */
@@ -91,7 +92,7 @@ function seaDeepGeo() {
   const D = SEA_DEEP;
   if (D.of === S && D.geo) return D.geo;
   D.of = S; D.blocks = []; D.mask = null; D.falls = null;
-  const W = S.W, H = S.H, id = (i, j) => clamp(j, 0, H - 1) * W + clamp(i, 0, W - 1), G = (D.geo = { near: new Uint8Array(W * H), trench: [], caves: [], br: [], bare: new Uint8Array(W * H) });
+  const W = S.W, H = S.H, id = (i, j) => clamp(j, 0, H - 1) * W + clamp(i, 0, W - 1), G = (D.geo = { near: new Uint8Array(W * H), trench: [], caves: [], br: [], bare: new Uint8Array(W * H), roofs: new Map(), dark: new Uint8Array(W * H) });
   const near = (t, r) => { const a = t % W, b = (t / W) | 0; for (let j = Math.max(0, b - r); j <= Math.min(H - 1, b + r); j++) for (let i = Math.max(0, a - r); i <= Math.min(W - 1, a + r); i++) G.near[j * W + i] = 1; };
   // The trenches: each a run of rows with chasm in them.
   const rows = []; for (let j = 0; j < H; j++) { let n = 0; for (let i = 0; i < W; i++) if (S.terrain[j * W + i] === T_CHASM) { n++; near(j * W + i, 1); } rows.push(n); }
@@ -139,6 +140,12 @@ function seaDeepGeo() {
     const roof = (i, j) => is(i, j, 2) || C.mouths.some((m) => i >= m.x0 && i <= m.x1 && j >= m.y0 && j <= m.y1), box = [b.i0 - 2, b.j0 - 2, b.i1 + 3, b.j1 + 3];
     C.floor = seaOutline((i, j) => is(i, j) && !C.sill.has(j * W + i), ...box, 0.5, 0.3, 5641 + (t % 97)); C.rock = seaOutline(roof, ...box, 0.47, 0.3, 5661 + (t % 97)); C.faces = seaFaces(C.rock, -1);
     for (const m of C.mouths) m.arch = seaArch(C, m);
+    // (open: all but what lies under its rock, a mouth's own gap left clear (the rock runs the other way round: seaOutline). roofs: the tiles by a mouth, dark: those under its roof)
+    C.open = new Path2D(); C.open.rect(-9, -9, W + 18, H + 18); C.open.addPath(C.rock.path);
+    for (const m of C.mouths) {
+      C.open.addPath(m.arch.gap);
+      for (let y = Math.max(0, m.y0 - 1); y <= Math.min(H - 1, m.y1 + 1); y++) for (let x = Math.max(0, m.x0 - 1); x <= Math.min(W - 1, m.x1 + 1); x++) { G.roofs.set(y * W + x, C); if (y >= m.y0 && y <= m.y1) G.dark[y * W + x] = 1; }
+    }
     seaCaveThings(C, is);
     G.caves.push(C);
   }
@@ -174,10 +181,10 @@ function seaCaveDry(t) { return S.cave[t] === 1; }
 function seaDeepReady() {
   const D = SEA_DEEP;
   if (D.ready) return true;
-  let n = 0; for (const k of D.imgs) if (seaImg(k)) n++;
+  let n = 0; for (const k of D.imgs) if (seaImg(k) || seaPicLost(k)) n++; // (one that is lost isn't waited for)
   return (D.ready = n === D.imgs.length);
 }
-/** Every frame (seaBedLight): once the pictures are in, what was painted without them is painted again, a few ms a frame. */
+/** Every frame (seaBedLight): once the pictures are in, what was painted without them is painted again, some ms a frame. */
 function seaDeepFrame() {
   const D = SEA_DEEP;
   if (D.map !== S) { D.map = S; D.todo = null; }
@@ -185,9 +192,9 @@ function seaDeepFrame() {
   const G = seaDeepGeo();
   if (!G.dry) { G.done = true; return; } // (they were in before the first tile was painted)
   const W = S.W, H = S.H, N = 4; // (N by N tiles at a time, with the plants that stand over them)
-  if (!D.todo) { const L = new Set(); for (let t = 0; t < G.near.length; t++) if (G.near[t]) L.add(((t / W / N) | 0) * W + ((t % W / N) | 0)); D.todo = [...L]; D.blocks = []; hdReset(); }
+  if (!D.todo) { const L = new Set(); for (let t = 0; t < G.near.length; t++) if (G.near[t]) L.add(((t / W / N) | 0) * W + ((t % W / N) | 0)); D.todo = [...L]; D.blocks = []; hdReset(); const far = (q) => dist2((q % W) * N, ((q / W) | 0) * N, R.cam.x, R.cam.y); D.todo.sort((a, b) => far(b) - far(a)); } // (taken from the end: what you're looking at first)
   const t0 = performance.now(), g = R.mapCtx;
-  while (D.todo.length && performance.now() - t0 < 5) {
+  while (D.todo.length && performance.now() - t0 < 12) { // (done in well under a second, as a rule behind the briefing)
     const q = D.todo.pop(), i0 = Math.max(0, (q % W) * N - 1), j0 = Math.max(0, ((q / W) | 0) * N - 1), i1 = Math.min(W - 1, (q % W) * N + N), j1 = Math.min(H - 1, ((q / W) | 0) * N + N);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j);
     g.save(); g.beginPath(); g.rect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP); g.clip(); drawPlants(g, i0 - 1, j0 - 1, i1 + 1, j1 + 1); g.restore();
@@ -285,10 +292,10 @@ function seaEdge(g, O, x0, y0, x1, y1, rgb, w, a) {
 
 /** Paint what lies in tiles x0..x1, y0..y1 of the trenches, bridges and caves into g (one unit a tile). */
 function seaDeepPaint(g, x0, y0, x1, y1, px) {
-  const G = seaDeepGeo(), I = (n) => seaImg(n), rock = I('deep-top');
+  const G = seaDeepGeo(), I = (n) => seaImg(n), rock = I('deep-top'), on = seaDeepReady(); // (till they're in, bridges and caves are plain silt)
   for (const T of G.trench) if (y1 > T.j0 - 2 && y0 < T.j1 + 3) seaTrenchPaint(g, T, x0, y0, x1, y1, I('deep-wall'), rock);
-  for (const B of G.br) if (x1 > B.x0 - 1 && x0 < B.x1 + 2 && y1 > B.y0 - 1 && y0 < B.y1 + 2) seaBridgePaint(g, B, px);
-  for (const C of G.caves) if (x1 > C.i0 - 2 && x0 < C.i1 + 3 && y1 > C.j0 - 2 && y0 < C.j1 + 3) seaCavePaint(g, C, x0, y0, x1, y1, I, rock);
+  if (on) for (const B of G.br) if (x1 > B.x0 - 1 && x0 < B.x1 + 2 && y1 > B.y0 - 1 && y0 < B.y1 + 2) seaBridgePaint(g, B, px);
+  if (on) for (const C of G.caves) if (x1 > C.i0 - 2 && x0 < C.i1 + 3 && y1 > C.j0 - 2 && y0 < C.j1 + 3) seaCavePaint(g, C, x0, y0, x1, y1, I, rock);
 }
 
 /** A trench: bare rock where the silt has slid from the rim, then the drop: the far side's wall going down into the black, the near side's edge hiding what lies under it. */
@@ -395,19 +402,125 @@ function seaArchPaint(g, m, floor) {
   const A = m.arch, h = SEA_DEEP.roof, y = A.foot - h, w = A.b - A.a;
   g.save(); g.clip(A.gap);
   g.fillStyle = floor ? seaFill(g, floor, 4) : '#7d7568'; g.fillRect(A.a - 0.1, y - 0.3, w + 0.2, h + 0.5);
-  const q = g.createLinearGradient(0, y + 0.1, 0, A.foot); q.addColorStop(0, m.out > 0 ? 'rgba(10,9,7,0.62)' : 'rgba(4,8,9,0.9)'); q.addColorStop(0.6, 'rgba(10,9,7,0.30)'); q.addColorStop(1, 'rgba(10,9,7,0.10)'); g.fillStyle = q; g.fillRect(A.a - 0.1, y - 0.3, w + 0.2, h + 0.5);
-  for (let k = 0; k < 5; k++) { g.lineWidth = 0.42 * (1 - k / 5); g.strokeStyle = 'rgba(8,8,7,0.24)'; g.stroke(A.lip); } // (its sides and its roof, in their own shade)
+  seaArchShade(g, m);
   g.restore();
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.save(); g.translate(0, -0.028); g.lineWidth = 0.05; g.strokeStyle = 'rgba(5,7,8,0.5)'; g.stroke(A.lip); g.translate(0, -0.03); g.lineWidth = 0.03; g.strokeStyle = 'rgba(214,214,198,0.45)'; g.stroke(A.lip); g.restore();
 }
+/** The shade under the arch of mouth m (its gap is the clip): deepest at the back, and along its sides and its roof. */
+function seaArchShade(g, m) {
+  const A = m.arch, h = SEA_DEEP.roof, y = A.foot - h, q = g.createLinearGradient(0, y + 0.1, 0, A.foot);
+  q.addColorStop(0, m.out > 0 ? 'rgba(10,9,7,0.62)' : 'rgba(4,8,9,0.9)'); q.addColorStop(0.6, 'rgba(10,9,7,0.30)'); q.addColorStop(1, 'rgba(10,9,7,0.10)'); g.fillStyle = q; g.fillRect(A.a - 0.1, y - 0.3, A.b - A.a + 0.2, h + 0.5);
+  for (let k = 0; k < 5; k++) { g.lineWidth = 0.42 * (1 - k / 5); g.strokeStyle = 'rgba(8,8,7,0.24)'; g.stroke(A.lip); }
+}
+
+/* ------------------------------------------------------------------ roads under the rock, and out onto the bridges */
+
+/** The sea cave that has a mouth right by tile t, its rock lying over what is on the ground there, or undefined. */
+function seaRoofAt(t) { return seaDeepGeo().roofs.get(t); }
+/** Keep what is drawn next out from over the rock of cave C (the map's corner at (ox, oy), z a tile). The caller saves and restores. */
+function seaUnderRock(ctx, C, ox, oy, z) { ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(C.open); ctx.scale(1 / z, 1 / z); ctx.translate(-ox, -oy); }
+/** The same for a whole layer, track or pipes (`on`: its tiles; none: whatever it holds): every cave in view that has some in its mouths. True if it did anything: then the caller restores. */
+function seaUnderRocks(ctx, ox, oy, z, v0, v1, on) {
+  let any = false;
+  if (on === null) return any;
+  for (const C of seaDeepGeo().caves) if (C.i1 + 2 > v0.x && C.i0 - 1 < v1.x && C.j1 + 2 > v0.y && C.j0 - 1 < v1.y && (!on || C.mouths.some((m) => { for (let y = m.y0; y <= m.y1; y++) for (let x = m.x0; x <= m.x1; x++) if (on[y * S.W + x]) return true; return false; }))) {
+    if (!any) ctx.save();
+    any = true; seaUnderRock(ctx, C, ox, oy, z);
+  }
+  return any;
+}
+/** Road tile (i, j), its corner at (x, y), by a mouth of cave C: in the shade of the rock and of the arch, as the ground there is, and under the rock (paintTile). */
+function seaMouthRoad(ctx, C, i, j, x, y) {
+  const t = j * S.W + i, n = Math.max(8, Math.round(TP * ctx.getTransform().a)), c = document.createElement('canvas'), g = c.getContext('2d'), pc = roadArt(t);
+  c.width = c.height = n; g.hdScale = ctx.hdScale;
+  g.setTransform(n / TP, 0, 0, n / TP, (-x * n) / TP, (-y * n) / TP); drawRoad(g, i, j, x, y);
+  if (pc && ctx === R.mapCtx) R.roadPc.set(t, roadPcId(pc));
+  g.setTransform(n, 0, 0, n, -i * n, -j * n); g.globalCompositeOperation = 'source-atop';
+  if (S.cave[t] === 1 && !C.sill.has(t)) seaSoft(g, C.rock.path, '14,12,10', 1.5, 0.075, 6); else { g.save(); g.translate(0.10, 0.16); seaSoft(g, C.rock.path, '3,7,9', 1.0, 0.075, 6); g.restore(); }
+  for (const m of C.mouths) if (j >= m.y0 - 1 && j <= m.y1 + 1) { g.save(); g.clip(m.arch.gap); seaArchShade(g, m); g.restore(); }
+  ctx.save(); seaUnderRock(ctx, C, 0, 0, TP); ctx.drawImage(c, x, y, TP, TP); ctx.restore();
+}
+
+/** The side of road tile t (it joins on sides nb, N E S W) on which its road goes straight on to a natural bridge, or -1. */
+function seaOnto(t, nb) {
+  const i = t % S.W, j = (t / S.W) | 0, br = nb.map((on, k) => on && seaBridge(tIdx(i + ROAD_SIDES[k][0], j + ROAD_SIDES[k][1]))), own = nb.map((on, k) => on && !br[k]);
+  return own.includes(true) ? br.findIndex((b, k) => b && own[(k + 2) % 4]) : br.filter(Boolean).length === 1 ? br.indexOf(true) : -1;
+}
+/** The road tile whose paving runs out over bridge tile t, or -1. (An Express lane's ends on its own tile.) */
+function seaRunsOn(t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  for (let k = 0; k < 4; k++) { const x = i + ROAD_SIDES[k][0], y = j + ROAD_SIDES[k][1], u = inMap(x, y) ? tIdx(x, y) : -1; if (u >= 0 && S.road[u] && S.pave[u] !== 3 && !seaBridge(u) && seaOnto(u, roadJoinsRaw(u)) === (k + 2) % 4) return u; }
+  return -1;
+}
+/**
+ * How road tile t joins on by a natural bridge (roadJoins; nb: its sides, N E S W). A road goes straight on to the bridge and
+ * its paving wears away over the first of its stone (nb.run: toward which side, seaRunOut; nb.from: the tile it comes
+ * from); no bend or side road turns toward one: a road that comes along the trench runs out beside the bridge, and a
+ * tile let into its corner on to one side of it. The rest of the bridge is all stone (run 4).
+ */
+function seaRoadMeet(t, nb) {
+  if (seaBridge(t)) {
+    const u = seaRunsOn(t), k = u < 0 ? -1 : u === t - S.W ? 2 : u === t + 1 ? 3 : u === t + S.W ? 0 : 1; // (k: on away from it)
+    nb = [0, 1, 2, 3].map((q) => u >= 0 && q % 2 === k % 2); nb.run = u < 0 ? 4 : k; if (u >= 0) nb.from = u;
+    return nb;
+  }
+  const i = t % S.W, j = (t / S.W) | 0, at = (k) => tIdx(i + ROAD_SIDES[k][0], j + ROAD_SIDES[k][1]), br = nb.map((on, k) => on && seaBridge(at(k)));
+  if (!br.includes(true)) return nb;
+  const on = seaOnto(t, nb), own = [0, 1, 2, 3].filter((k) => nb[k] && !br[k]);
+  if (on < 0 && !own.length) { const k = br.indexOf(true); nb = [0, 1, 2, 3].map((q) => q === k); nb.run = k; return nb; }
+  br.forEach((b, k) => { if (b && k !== on) nb[k] = false; });
+  if (on >= 0) { if (R.sketch || seaRunsOn(at(on)) !== t) nb.run = on; } // (a plan, and a second road on to the same tile, end on their own)
+  else if (own.length === 1 && S.pave[t] !== 3) nb[(nb.run = (own[0] + 2) % 4)] = true;
+  return nb;
+}
+/** Picture `img` of a road tile, or of its lit edges, as the road's piece pc wants it: worn away toward the side where it runs out into a bridge (nothing left of it on side 4). Kept with the picture. */
+function seaRunOut(img, pc) {
+  const k = pc.nb.run, M = SEA_DEEP.run;
+  if (k === undefined || !img) return img;
+  const had = M.get(img) || []; M.set(img, had);
+  if (had[k]) return had[k];
+  const c = (had[k] = document.createElement('canvas')), g = c.getContext('2d'), w = (c.width = k > 3 ? 1 : img.width), h = (c.height = k > 3 ? 1 : img.height);
+  if (k > 3) return c;
+  const m = seaTex('run', 64, 64, (q, n) => { const im = q.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * smoothstep01(clamp(((y + 0.5) / n) * 1.7 - 0.08 - 0.42 * valueNoise(x / 9, y / 9, 5661) - 0.16 * valueNoise(x / 3.5, y / 3.5, 5662), 0, 1)); q.putImageData(im, 0, 0); });
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = 'destination-in'; g.imageSmoothingQuality = 'high';
+  g.translate(w / 2, h / 2); g.rotate((k * Math.PI) / 2); g.drawImage(m, -w / 2, -h / 2, w, h);
+  return c;
+}
+/**
+ * A road or track not yet laid (sketch K) runs into laid tile t, whose piece will be pc. Null if they don't join; else what
+ * to do with each picture of that piece: keep its new part alone, on the sketch's side of the tile and off what is laid there.
+ */
+function seaSketchEnd(pc, t, K, px) {
+  const i = t % S.W, j = (t / S.W) | 0, on = [0, 1, 2, 3].filter((k) => (K.rail || (pc.nb && pc.nb[k])) && inMap(i + ROAD_SIDES[k][0], j + ROAD_SIDES[k][1]) && K.set.has(tIdx(i + ROAD_SIDES[k][0], j + ROAD_SIDES[k][1])));
+  R.sketch = null;
+  const key = K.rail ? railArtKey(t, railPiece(t)) : roadArt(t)?.key; // (the piece that is laid there)
+  R.sketch = K;
+  if (!on.length || !key || key === pc.key) return null;
+  return (img) => {
+    if (!img) return img;
+    const M = SEA_DEEP.end, had = M.get(img) || {}, id = key + '|' + on.join(''); M.set(img, had);
+    if (had[id]) return had[id];
+    const w = img.width, h = img.height, c = (had[id] = document.createElement('canvas')), g = c.getContext('2d'); c.width = w; c.height = h;
+    for (const k of on) { const [a, b] = ROAD_SIDES[k]; g.save(); g.beginPath(); g.rect(a > 0 ? w / 2 : 0, b > 0 ? h / 2 : 0, a ? w / 2 : w, b ? h / 2 : h); g.clip(); g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0); g.restore(); }
+    g.globalCompositeOperation = 'destination-out'; g.drawImage(artMip(ART[key], px), 0, 0, w, h);
+    return c;
+  };
+}
+/** Does no street lamp stand on road tile t: on a natural bridge (it has lamps of its own), or under the roof of a cave's mouth? */
+function seaLampless(t) { return seaBridge(t) || !!seaDeepGeo().dark[t]; }
 
 /* ------------------------------------------------------------------ the light of a cave */
 
+/** Is cave C painted with its pictures yet (seaDeepFrame)? No light falls on its floor before. */
+function seaCaveIn(C) {
+  const D = SEA_DEEP, W = S.W;
+  return !!(seaDeepGeo().done || C.in || (D.map === S && D.todo && (C.in = !D.todo.some((q) => { const i = (q % W) * 4, j = ((q / W) | 0) * 4; return i + 4 > C.i0 - 2 && i < C.i1 + 3 && j + 4 > C.j0 - 2 && j < C.j1 + 3; }))));
+}
 /** Lay the light inside the sea caves into the picture of the light b (seaBedLight; `screen` is set; q pixels a tile there); or, once every lamp is in it (`roof`), the dark over the tops of their rock. */
 function seaCaveLight(b, x0, y0, q, v0, v1, roof) {
   for (const C of seaDeepGeo().caves) {
-    if (C.i1 + 7 < v0.x || C.i0 - 6 > v1.x || C.j1 + 7 < v0.y || C.j0 - 6 > v1.y) continue;
+    if (C.i1 + 7 < v0.x || C.i0 - 6 > v1.x || C.j1 + 7 < v0.y || C.j0 - 6 > v1.y || !seaCaveIn(C)) continue;
     if (!C.light) C.light = seaCaveLit(C);
     const c = roof ? C.shade : C.light;
     if (roof) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 0.8; } else b.globalAlpha = 1;
@@ -419,7 +532,7 @@ function seaCaveLight(b, x0, y0, q, v0, v1, roof) {
 function seaCavePlain(ctx, ox, oy, z, v0, v1) {
   const D = SEA_DEEP, A = SEA_BED.amb;
   for (const C of seaDeepGeo().caves) {
-    if (C.i1 + 7 < v0.x || C.i0 - 6 > v1.x || C.j1 + 7 < v0.y || C.j0 - 6 > v1.y) continue;
+    if (C.i1 + 7 < v0.x || C.i0 - 6 > v1.x || C.j1 + 7 < v0.y || C.j0 - 6 > v1.y || !seaCaveIn(C)) continue;
     if (!C.light) C.light = seaCaveLit(C);
     if (!C.plain) { // ("color-dodge" divides by what is left of white: just what undoes the teal laid over them)
       const c = C.plain = document.createElement('canvas'), g = c.getContext('2d'); c.width = C.light.width; c.height = C.light.height;
@@ -463,8 +576,17 @@ function seaDeepLamps(out, see) {
   }
   for (const B of seaDeepGeo().br) for (const [x, y] of seaBridgeLamps(B)) if (see(x, y, 4)) out.push({ x, y: y + 0.25, r: 3.6, c: V.warm, k: 0.62 });
 }
-/** The work lamps at a bridge's four corners. */
-function seaBridgeLamps(B) { return [[B.x0 - 0.35, B.y0 - 0.75], [B.x1 + 1.35, B.y0 - 0.75], [B.x0 - 0.35, B.y1 + 1.85], [B.x1 + 1.35, B.y1 + 1.85]]; }
+/** A work lamp, its foot at (x, y) in tiles. */
+function seaLampPut(ctx, im, ox, oy, z, x, y) { const V = SEA_DEEP.lamp, w = V.w * z; ctx.drawImage(im, ox + x * z - w * 0.5, oy + y * z - w * V.y, w, w); }
+/** The work lamps at a bridge's four corners: each a step aside or back from it once something is laid or built where it stood, and none where there is no room. */
+function seaBridgeLamps(B) {
+  const out = [], free = (x, y) => { const i = Math.floor(x), j = Math.floor(y), t = j * S.W + i; return inMap(i, j) && S.terrain[t] === T_GROUND && !S.road[t] && !S.bAt[t] && !(S.rail && S.rail[t]) && !(S.pipe && S.pipe[t]) && !seaAt(t) && !seaDome(t); };
+  for (const [x, y, a, b] of [[B.x0 - 0.35, B.y0 - 0.75, -1, -1], [B.x1 + 1.35, B.y0 - 0.75, 1, -1], [B.x0 - 0.35, B.y1 + 1.85, -1, 1], [B.x1 + 1.35, B.y1 + 1.85, 1, 1]]) {
+    const at = [[0, 0], [a, 0], [0, b], [a, b], [2 * a, 0]].find(([p, q], k) => free(x + p, y + q) && (!k || !S.res[tIdx(Math.floor(x + p), Math.floor(y + q))]));
+    if (at) out.push([x + at[0], y + at[1]]);
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ over the lit ground, every frame */
 
@@ -530,9 +652,9 @@ function drawSeaDepths(ctx, ox, oy, z, v0, v1) {
   if (z >= 14 && !saver) seaSiltFalls(ctx, ox, oy, z, v0, v1, T);
   const lamp = seaImg('cave-lamp'), in1 = (x, y) => x > v0.x - 1 && x < v1.x + 1 && y > v0.y - 1 && y < v1.y + 1.5;
   if (lamp && z >= 7) {
-    const put = (x, y, w) => { if (in1(x, y)) ctx.drawImage(lamp, ox + (x - w * 0.5) * z, oy + (y - w * 0.74) * z, w * z, w * z); };
-    for (const C of G.caves) for (const l of C.lamps) if (!l.lip) put(l.x, l.y, 0.82);
-    for (const B of G.br) for (const [x, y] of seaBridgeLamps(B)) put(x, y, 0.82);
+    const put = (x, y) => { if (in1(x, y)) seaLampPut(ctx, lamp, ox, oy, z, x, y); };
+    for (const C of G.caves) for (const l of C.lamps) if (!l.lip) put(l.x, l.y);
+    for (const B of G.br) for (const [x, y] of seaBridgeLamps(B)) put(x, y);
   }
   for (const t of S.ocean.vents) if (in1(t % S.W, (t / S.W) | 0)) drawSeaVent(ctx, ox, oy, z, t, false, T);
   ctx.restore();
@@ -566,7 +688,7 @@ function drawSeaVent(ctx, ox, oy, z, t, air, T) {
   ctx.save();
   if (!air) {
     if (img) ctx.drawImage(img, l, u, w, h);
-    else { const q = ctx.createRadialGradient(x, y, 0, x, y, z * 0.6); q.addColorStop(0, '#ff8a3a'); q.addColorStop(0.4, '#33211a'); q.addColorStop(1, 'rgba(10,10,10,0)'); ctx.fillStyle = q; ctx.fillRect(x - z, y - z, 2 * z, 2 * z); }
+    else if (seaPicLost('vent')) { const q = ctx.createRadialGradient(x, y, 0, x, y, z * 0.6); q.addColorStop(0, '#ff8a3a'); q.addColorStop(0.4, '#33211a'); q.addColorStop(1, 'rgba(10,10,10,0)'); ctx.fillStyle = q; ctx.fillRect(x - z, y - z, 2 * z, 2 * z); }
     if (glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 + 0.24 * Math.sin(T * 1.3 + t) + 0.12 * Math.sin(T * 3.1); ctx.drawImage(glow, l, u, w, h); }
     ctx.restore(); return;
   }
@@ -594,7 +716,7 @@ function drawSeaRoofs(ctx, ox, oy, z, v0, v1) {
   for (const C of G.caves) {
     if (!in1((C.i0 + C.i1) / 2, (C.j0 + C.j1) / 2, C.i1 - C.i0)) continue;
     for (const m of C.mouths) if (in1((m.x0 + m.x1) / 2, m.y0, 3)) { if (m.roof && m.roofAt === R.time) ctx.drawImage(m.roof, ...m.roofTo); seaSkin(ctx, ox, oy, z, m, T); }
-    if (lamp && z >= 7) for (const l of C.lamps) if (l.lip) ctx.drawImage(lamp, ox + (l.x - 0.41) * z, oy + (l.y - 0.6) * z, 0.82 * z, 0.82 * z);
+    if (lamp && z >= 7) for (const l of C.lamps) if (l.lip) seaLampPut(ctx, lamp, ox, oy, z, l.x, l.y);
   }
   if (gfxStep() !== 'saver') drawSeaCurrents(ctx, ox, oy, z, v0, v1, true); // (what little of them runs over the robots: js/ocean-fx-ui.js)
   if (gfxStep() !== 'saver') for (const t of S.ocean.vents) if (in1(t % S.W, (t / S.W) | 0, 4)) drawSeaVent(ctx, ox, oy, z, t, true, T);

@@ -41,6 +41,7 @@ const SUIT_KINDS = {
 const SUIT = {
   lamps: [[0.2, -0.1], [0.2, 0.1]],   // the headlamps of a robot without a suit (tiles from its middle, ahead and across)
   lit: [186, 255, 236], haze: [108, 212, 198], // their light on the silt, and in the water itself
+  most: 'rgb(70,98,90)',               // the most of it on one spot of a flooded dome's floor (seaFloorLamps)
   silt: { step: 0.26, life: 3.2, most: 400, k: 0.9 }, // a moving robot stirs up a puff every so many tiles, lasting so many seconds; the most there are
   bubbles: 700,                       // the most loose bubbles there are
   load: 0.55,                         // how much its lamps light the load on a bed
@@ -510,16 +511,20 @@ function suitHaze(ctx, L, base, ox, oy, z, v0, v1) {
   ctx.restore();
 }
 
-/** The same lamps on the floor of a flooded dome, which is painted over the ground (after drawSeaFloor). */
+/** The same lamps on the floor of a flooded dome, which is painted over the ground (after drawSeaFloor). Gathered in a small picture first, where several on one spot come to no more than SUIT.most: the floor shows through however many shine on it. */
 function seaFloorLamps(ctx, ox, oy, z) {
   const W = suitState(), D = S.buildings.filter((b) => b.gl && !b.gl.up && !b.dead);
   if (!TOD.active || !D.length || !W.lamps || !W.lamps.length || z < 8) return;
-  const u = z / 100;
   for (const b of D) {
     const cx = ox + (b.x + 0.5) * z, cy = oy + (b.y + 0.5) * z, r = seaRing(b).r * z, near = W.lamps.filter((l) => Math.hypot(l[0] - cx, l[1] - cy) < r + 3 * z);
     if (!near.length || cx < -r || cx > R.w + r || cy < -r || cy > R.h + r) continue;
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y, f, lit, P] of near) { ctx.save(); ctx.translate(x, y); ctx.rotate(f); ctx.scale(u, u); ctx.globalAlpha = lit * 0.3; ctx.drawImage(suitCone(P), -40, -160); ctx.globalAlpha = lit; ctx.drawImage(suitCone(P, true), -40, -90); ctx.restore(); }
+    const k = 0.5, n = Math.ceil(2 * r * k), B = R.seaLB || (R.seaLB = document.createElement('canvas')), g = B.getContext('2d'), dx = -(cx - r) * k, dy = -(cy - r) * k;
+    if (B.width < n) B.width = B.height = n;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, n, n);
+    g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.3; suitShine(g, near, false, z, k, dx, dy); g.globalAlpha = 1; suitShine(g, near, true, z, k, dx, dy);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'darken'; g.fillStyle = SUIT.most; g.fillRect(0, 0, n, n);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(B, 0, 0, n, n, cx - r, cy - r, n / k, n / k);
     ctx.restore();
   }
 }
@@ -744,7 +749,7 @@ function seaDecal(art) {
 
 /** The scrap of robots that fell on the Grey Sound: broken Dry Suits half in the silt (pictures: sea-wreck-<kind>-<n>@<0|1>, renderer/b/dry_wreck.js), laid
  * out as scrapArt lays the land's. It's drawn twice: into the ground before that's graded (over false), so the headlamps light it as they do the silt round
- * it; and over it as it looks in the dark, as far as no lamp shines on it (under whole glass: once, by the dome's lamps). A stripped frame is the land's. */
+ * it; and over it as it looks in the dark, as far as no lamp shines on it (under whole glass: once, by the dome's lamps). A stripped frame is the land's, half sunk. */
 const SEA_SCRAP = { n: { bits: 2, hull: 2, wreck: 2, rubble: 2 }, tiles: { bits: 0.95, hull: 1, wreck: 1.12, rubble: 1.4 }, most: 5, dark: 0.8, wide: 2.6, px: 232, keep: 64 };
 function seaScrap(ctx, ox, oy, z, over) {
   if (!S.scrap || !S.scrap.length || z < 6) return;
@@ -767,8 +772,10 @@ function seaScrap(ctx, ox, oy, z, over) {
     if (!over && dry) continue; // (the dome's floor lies over it)
     const own = over && !dry ? F.dark * (1 - lit(s.x, s.y)) : 1;
     if (own < 0.03) continue;
-    const pile = seaPile(s), ga = ctx.globalAlpha;
+    const pile = seaPile(s), ga = ctx.globalAlpha, rock = seaRoofAt(t);
+    if (rock) { ctx.save(); seaUnderRock(ctx, rock, ox, oy, z); } // (by a cave's mouth: under its rock)
     ctx.globalAlpha = ga * own; drawArtRaw(ctx, over && !dry ? pile.dark : pile.lit, ox + s.x * z, oy + s.y * z, w, 0); ctx.globalAlpha = ga;
+    if (rock) ctx.restore();
   }
 }
 /** Scrap pile s as two pictures, made when first seen and again when it's cut down: as it is in full light (with the shade it lies in), and as it is in the dark. */
@@ -787,14 +794,22 @@ function seaPile(s) {
     if (!img && !land) continue;
     for (const g of [L, D]) {
       g.save(); g.translate(Math.cos(an) * d, Math.sin(an) * d * 0.8);
-      if (img) g.rotate(((s.a || 0) / 64) * Math.PI * 2 + h(k + 50) * 2.4);
-      g.drawImage(img ? (g === L ? seaLift(img) : img) : (g === L ? land : seaDecal(land)).img, -w / 2, -w / 2, w, w); g.restore();
+      g.rotate(((s.a || 0) / 64) * Math.PI * 2 + h(k + 50) * 2.4);
+      const pic = img ? (g === L ? seaLift(img) : img) : (g === L ? land : seaDecal(land)).img, v = part === 'cut' ? 0.84 * w : w;
+      g.drawImage(part === 'cut' ? seaSunk(pic, h(k + 60)) : pic, -v / 2, -v / 2, v, v); g.restore();
     }
   }
   const e = { key, first, seen: R.time, wait: miss ? R.time + (R.time - first < 3 ? 0.3 : 10) : 0, lit: { img: cl, scale: 1, anchor: 'center' }, dark: { img: cd, scale: 1, anchor: 'center' } }; // (a picture not in yet: made again soon, and once it seems lost only now and then)
   M.set(s.id, e);
   if (M.size > F.keep) for (const [id, o] of M) if (R.time - o.seen > 2 || R.time < o.seen) M.delete(id); // (out of sight for a while: forgotten)
   return e;
+}
+/** A stripped frame's picture, one end and a side of it gone under the silt (`h` 0..1: how it lies). */
+function seaSunk(img, h) {
+  const w = img.naturalWidth || img.width, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = w;
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = 'destination-out'; g.translate(w / 2, w / 2); g.rotate((h < 0.5 ? 0 : Math.PI) + (h * 2 % 1 - 0.5) * 1.5);
+  const q = g.createLinearGradient(-w * 0.14, 0, w * 0.2, 0); q.addColorStop(0, 'rgba(0,0,0,0.2)'); q.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = q; g.fillRect(-w, -w, 2 * w, 2 * w);
+  return c;
 }
 /** A wreck's picture as bright as it is in full light (it's rendered in the deep's): made once. */
 function seaLift(img) {

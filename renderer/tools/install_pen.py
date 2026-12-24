@@ -1,6 +1,6 @@
 """The Sub Pen (the Slipway, b/subpen.js look a) and the Torpedo Turret (the Twin Tube, b/torpturret.js look a) into the game:
 python3 tools/install_pen.py <pen|torp> <renders> <../art/sea>. Reads what tools/render_pen.sh and render_torpturret.sh render.
-@0 and @1 the two teams, -off with the lamps out (the same for both).
+@0 and @1 the two teams, -off with the lamps out (the same for both, but for pen-under-off, torp-base-off and torp-head-off, each @0 and @1: their paint stays).
   pen-silt, pen-under, pen-over     the silt heaped round it (on the ground, under everything); what lies under the submarines in
                                     its berths; what stands over them
   pen-hull                          a sheet: the hull it is building, in four steps, in the top berth
@@ -56,8 +56,9 @@ if WHAT == 'pen':
     from pen_top import layer, flash
     T, N = 2.8, 416 # (tiles across the frame, its pixels in the game: 148 a tile)
     get = lambda n, l, k=N: small(layer(D + n, l) * 255, k); looks = (('@0', '0'), ('@1', '1'), ('-off', 'off')); b = None
+    for tag, t in (('@0', '0'), ('@1', '1'), ('-off@0', 'off0'), ('-off@1', 'off1')): save(get(f'both-{t}', 'u'), 'pen-under' + tag, T)
     for tag, t in looks:
-        u, o = get(f'both-{t}', 'u'), get(f'both-{t}', 'o'); save(u, 'pen-under' + tag, T); save(o, 'pen-over' + tag, T); save(silt(get(f'both-{t}', 's', 320), T), 'pen-silt' + tag, T, quality=74)
+        q = 'both-off0' if t == 'off' else f'both-{t}'; save(get(q, 'o'), 'pen-over' + tag, T); save(silt(get(q, 's', 320), T), 'pen-silt' + tag, T, quality=74)
         if t != 'off': icon([layer(D + f'both-{t}', l) * 255 for l in 'uo'], f'icon-pen@{t}')
         H = [get(f'build-{t}', f'h{k}') for k in (1, 2, 3, 4)]; b = b or bounds(np.maximum.reduce(H), True); sheet(H, 'pen-hull' + tag, 1, T, b=b)
     save(small(flash(D + 'build-0') * 255, 208), 'pen-flash', T, quality=72)
@@ -70,12 +71,14 @@ else:
         return np.concatenate([np.clip(q + more, 0, 1), np.clip(np.maximum(a, more.max(2, keepdims=True) * .95), 0, 1)], 2) * 255
     def flat(n): p = raw(n); p[..., :3] *= p[..., 3:] / 255; return p
     at = lambda k: f'head{k // 4 * 4}.'; heads = {}
-    for tag, t in (('@0', '0'), ('@1', '1'), ('-off', 'off')):
-        f = (lambda l: lit(l + t, l + t + 'g')) if t != 'off' else (lambda l: flat(l + t))
-        base = f('base.b-'); save(small(base, N), 'torp-base' + tag, T, MID); save(silt(small(flat('base.s-' + t), 160)), 'torp-silt' + tag, T, MID, quality=74)
+    looks = (('@0', '0'), ('@1', '1'), ('-off@0', 'off0'), ('-off@1', 'off1'))
+    for tag, t in looks:
+        f = (lambda l: lit(l + t, l + t + 'g')) if len(t) < 2 else (lambda l: flat(l + t))
+        base = f('base.b-'); save(small(base, N), 'torp-base' + tag, T, MID)
+        if t != 'off1': save(silt(small(flat('base.s-' + t), 160)), 'torp-silt' + tag.replace('-off@0', '-off'), T, MID, quality=74)
         heads[t] = [f(f'{at(k)}h{k:02d}-') for k in range(16)]
     sm = {t: [small(p, N) for p in v] for t, v in heads.items()}; b = bounds(np.maximum.reduce(sm['0'] + sm['1']), True)
-    for tag, t in (('@0', '0'), ('@1', '1'), ('-off', 'off')): sheet(sm[t], 'torp-head' + tag, 4, T, MID, b)
+    for tag, t in looks: sheet(sm[t], 'torp-head' + tag, 4, T, MID, b)
     # the noses, each about its tube's mouth (the place torpAt in js/ocean-pen-ui.js works out too)
     def mouth(k, i):
         e, a, y0, z = math.radians(9), k * math.pi / 8, 3.6, 1.6 if i == 0 else -1.6; x, y = 4.75 * math.cos(e), y0 + 4.75 * math.sin(e)

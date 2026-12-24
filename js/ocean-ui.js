@@ -10,6 +10,7 @@ const SEA_LOOK = {
   over: 0.4,       // the glass stands this much (tiles) outside the last tile it covers
   foot: 32.2,      // that glass in the pictures' own units, the middle of the floor at 0 (art/sea/sea-art.js)
   wall: 40,        // the ring's outer edge, in the same units
+  floor: [0.2, -0.8, 28.3], // the floor you see inside the ring's foot: its middle and how far it reaches, in the same units
   lamp: [0.43, -0.47], // where the lamp of an Airlock's picture is (tiles from the middle of its tile)
 };
 // How what stands under whole glass is lit (its day picture, by warm lamps), and a flooded factory (the sea in it, its lamps out): seaLight.
@@ -26,15 +27,22 @@ Object.assign(TOD_TIMES, {
  * gateoff-<e|s|w|n>@<0|1> (its locks). sea-art.js (window.SEA_ART) lists them. In the one-file build it's a bundle beside
  * the page (sea-art.js, with the pictures in it).
  */
-const _seaArt = { state: '', img: new Map() };
+const _seaArt = { state: '', img: new Map(), first: null };
+// What is in view all at once as a game starts, in the order it's sent for: whole domes and their locks; the trenches, bridges, caves
+// and vents, and the kelp; the first robots' suits; the submarines, their pens and turrets; then the domes hurt and a fight's own.
+const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-)/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
 
 function ensureSeaArt() {
   if (_seaArt.state || typeof document === 'undefined') return;
   _seaArt.state = 'loading';
   const go = () => {
     if (!window.SEA_ART) { _seaArt.state = 'failed'; return; }
-    _seaArt.state = 'in';
-    for (const name in window.SEA_ART) if (/^(dome|glass|gate|airlock|pike|vent|cave-lamp|suit-silt|sea-burst|sea-jet)/.test(name)) seaImg(name); // (what comes into view all at once; the rest as it's wanted)
+    _seaArt.state = 'in'; _seaArt.first = [];
+    if (S && S.ocean) for (const b of S.buildings) { // (a game loaded with cracked or broken domes: theirs before all)
+      const st = !b.dead && b.gl ? domeLook(b) : 'whole', t = artTeam(b.owner) & 1;
+      if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n, true); _seaArt.first.push(n); }
+    }
+    SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name, true); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
   const s = document.createElement('script');
@@ -43,9 +51,18 @@ function ensureSeaArt() {
   s.onerror = () => { _seaArt.state = 'failed'; }; // (no pictures: the dome's outline)
   document.head.appendChild(s);
 }
+/** Are the pictures a game starts with all here, or given up on? (The briefing stays till they are: briefingTick.) */
+function seaArtIn() { return _seaArt.state === 'failed' || (_seaArt.state === 'in' && _seaArt.first.every((n) => { const e = _seaArt.img.get(n); return !e || e.img || e.lost; })); }
+/** Is any of these pictures never coming (its download failed, or the whole list's)? Only then is what it shows drawn in code; while it's on its way there's nothing yet, or a soft shade where it goes (seaSoon). */
+function seaPicLost(...names) { return _seaArt.state === 'failed' || (_seaArt.state === 'in' && names.some((n) => { const e = _seaArt.img.get(n); return e ? !!e.lost : !window.SEA_ART[n]; })); }
+/** Something at (cx, cy) whose picture is on its way: a soft dark shade, w by h pixels, turned to angle a. */
+function seaSoon(ctx, cx, cy, w, h, a = 0) {
+  const c = subTex('soon', 64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [k, v] of [[0, 0.6], [0.45, 0.48], [0.75, 0.17], [1, 0]]) q.addColorStop(k, `rgba(4,15,19,${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(c, -w * 0.62, -h * 0.62, w * 1.24, h * 1.24); ctx.restore();
+}
 
-/** Picture `name` (art/sea/<name>.webp), loading it the first time; null till it's in. */
-function seaImg(name) {
+/** Picture `name` (art/sea/<name>.webp), loading it the first time (`soon`: ahead of the rest); null till it's in. */
+function seaImg(name, soon) {
   let e = _seaArt.img.get(name);
   if (!e) {
     ensureSeaArt();
@@ -53,7 +70,7 @@ function seaImg(name) {
     e = { img: null };
     _seaArt.img.set(name, e);
     const d = window.SEA_ART.data;
-    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (name.startsWith('airlock') && typeof UI !== 'undefined') UI.icons = {}; }); // (the Build menu's picture of it is made again)
+    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (name.startsWith('airlock') && typeof UI !== 'undefined') UI.icons = {}; }, () => { e.lost = true; }, soon); // (the Build menu's picture of it is made again)
   }
   return e.img;
 }
@@ -71,6 +88,12 @@ function seaPic(ctx, name, cx, cy, u, from = 0) {
 }
 
 /* ------------------------------------------------------------------ the domes */
+
+/** Are a whole dome's floor and glass of team t in? Till then none of it is drawn, so it comes all at once (or lost, in outline). */
+function seaDomeIn(t) { const a = seaImg(`dome-whole@${t}`), b = seaImg('glass-whole'); return !!(a && b) || seaPicLost(`dome-whole@${t}`, 'glass-whole'); }
+
+/** May dome b be shown: not a broken one in a game just loaded, whose picture is still on its way (it would show whole). */
+function seaBrokeIn(b) { const n = `dome-flood@${artTeam(b.owner) & 1}`; return b.gl.up || !!seaImg(n) || seaPicLost(n) || !!(R.seaFloors && R.seaFloors.of === S && R.seaFloors.m.has(b.id)); }
 
 /** What dome b looks like: 'whole', 'crack' (half its strength left), 'worse' (a quarter) or 'flood' (broken). */
 function domeLook(b) {
@@ -97,14 +120,36 @@ function drawSeaFloor(ctx, ox, oy, z, inView) {
   ensureSeaArt();
   for (const b of S.buildings) {
     if (b.dead || !b.gl || !inView(b.x, b.y, seaRing(b).r + 3)) continue;
-    const [cx, cy, u] = seaMid(b, ox, oy, z), st = domeLook(b), c = seaFloor(b, st === 'worse' ? 'crack' : st);
-    if (c) { const f = window.SEA_ART['dome-whole@0']; ctx.drawImage(c, cx + f[0] * u, cy + f[1] * u, (f[2] - f[0]) * u, (f[3] - f[1]) * u); }
-    else { ctx.save(); ctx.strokeStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(2, z * 0.2); ctx.beginPath(); ctx.arc(cx, cy, 34 * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } // (its picture still on the way)
+    const [cx, cy, u] = seaMid(b, ox, oy, z), st = domeLook(b);
+    if (!seaDomeIn(artTeam(b.owner) & 1) || !seaBrokeIn(b)) continue;
+    const c = seaFloor(b, st === 'worse' ? 'crack' : st) || seaFloor(b, 'whole'); // (just broken, its new picture not in yet: as it was)
+    if (c) { const f = window.SEA_ART['dome-whole@0']; ctx.drawImage(c, cx + f[0] * u, cy + f[1] * u, (f[2] - f[0]) * u, (f[3] - f[1]) * u); seaFloorRes(ctx, b, ox, oy, z); }
+    else { ctx.save(); ctx.strokeStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(2, z * 0.2); ctx.beginPath(); ctx.arc(cx, cy, 34 * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } // (its picture is lost)
     seaGates(ctx, b, cx, cy, u, z, false);
   }
 }
 
-/** The floor of dome b in state `st` with the roads across it showing, as one picture: made again when they change. */
+/** Every tile whose middle dome b's glass stands over, given to fn(i, j, t). */
+function seaUnder(b, fn) {
+  const r = seaRing(b).r + SEA_LOOK.over, R0 = Math.ceil(r);
+  for (let j = b.y - R0; j <= b.y + R0; j++) for (let i = b.x - R0; i <= b.x + R0; i++) if (inMap(i, j) && dist2(i, j, b.x, b.y) <= r * r) fn(i, j, tIdx(i, j));
+}
+/** The Stone, Ore and Crystals that lay where dome b was put up, and a field's crops: on its floor, in the light inside, since nothing is built there till they're cleared. (Kelp stands up through it by itself: js/ocean-kelp-ui.js; a field's soil and a pool of oil are in the floor's own picture, seaFloor.) */
+function seaFloorRes(ctx, b, ox, oy, z) {
+  const tod = TOD.state, name = b.gl.up ? 'dome' : 'drowned', u = (seaRing(b).r + SEA_LOOK.over) / SEA_LOOK.foot, [fx, fy, fr] = SEA_LOOK.floor, mx = b.x + 0.5 + fx * u, my = b.y + 0.5 + fy * u;
+  seaUnder(b, (i, j, t) => {
+    const type = S.res[t];
+    if (!type || type === R_OIL || type === R_STALK || S.road[t] || S.bAt[t]) return;
+    // (one by the wall's foot lies a little further in: none stands on the wall)
+    const dx = i + 0.5 - mx, dy = j + 0.5 - my, d = Math.hypot(dx, dy), k = Math.min(1, (fr * u - 0.46) / (d || 1)), X = mx + dx * k, Y = my + dy * k, x = ox + X * z, y = oy + Y * z;
+    if (TOD.active) TOD.state = todMix(name, name, 0);
+    if (!biomeRes(type) || !seaDepositDry(ctx, type, i, j, x, y, z * resArtScale(type, S.amt[t], S.grow[t], i, j), name)) drawResource(ctx, type, S.amt[t], S.grow[t], x, y, z, i, j);
+    TOD.state = tod;
+    if (z >= 12 && richRes(t)) { ctx.save(); ctx.translate(x - z / 2, y - z / 2); ctx.scale(z / TP, z / TP); drawGlint(ctx, 0, 0, i, j); ctx.restore(); }
+  });
+}
+
+/** The floor of dome b in state `st` with the roads across it, a field's soil and a pool of oil showing, as one picture: made again when they change. */
 function seaFloor(b, st) {
   const name = `dome-${st}@${artTeam(b.owner) & 1}`, img = seaImg(name);
   if (!img) return null;
@@ -113,13 +158,45 @@ function seaFloor(b, st) {
   if (e && e.name === name && R.time - e.at < 0.3) return e.c;
   const K = seaRing(b), r = K.r + 1.5, tiles = [], x0 = b.x + 0.5, y0 = b.y + 0.5;
   for (let j = Math.floor(y0 - r); j <= y0 + r; j++) for (let i = Math.floor(x0 - r); i <= x0 + r; i++) if (inMap(i, j) && S.road[tIdx(i, j)] && dist2(i + 0.5, j + 0.5, x0, y0) <= r * r) tiles.push(tIdx(i, j));
-  const sig = name + tiles.map((t) => t + ':' + S.road[t]).join();
+  const soil = [], oil = SEEP.list.filter((sp) => sp.ox < x0 + r && sp.ox + sp.W > x0 - r && sp.oy < y0 + r && sp.oy + sp.H > y0 - r);
+  if (S.fert) seaUnder(b, (i, j, t) => { if (S.fert[t]) soil.push(t); });
+  const sig = name + tiles.map((t) => t + ':' + S.road[t]).join() + '|' + soil.join() + '|' + oil.map((sp) => sp.id + ':' + sp.sig + ':' + (sp.shut || []).join(' ')).join();
   if (e && e.sig === sig) { e.at = R.time; return e.c; }
-  if (!e) M.set(b.id, (e = { c: document.createElement('canvas') }));
+  if (!e) {
+    for (const id of M.keys()) { const o = getE(id); if (!o || o.dead) M.delete(id); } // (a floor is a few MB: none is kept for a dome that is gone)
+    M.set(b.id, (e = { c: document.createElement('canvas') }));
+  }
   Object.assign(e, { name, sig, at: R.time });
   const c = e.c, f = window.SEA_ART[name]; c.width = img.width; c.height = img.height;
   const g = c.getContext('2d'), q = (c.width / (f[2] - f[0])) * (SEA_LOOK.foot / (K.r + SEA_LOOK.over)), px = R.mapPx, mx = -f[0] / (f[2] - f[0]) * c.width, my = -f[1] / (f[3] - f[1]) * c.height;
   g.drawImage(img, 0, 0);
+  if (soil.length || oil.length) { // (in the map's own pixels, on a sheet of its own: it fades out along the foot of the wall)
+    const k = c.width / (f[2] - f[0]), [fx, fy, fr] = SEA_LOOK.floor, wet = st === 'flood', T = TOD_TIMES.drowned, C = document.createElement('canvas'), m = C.getContext('2d'); C.width = c.width; C.height = c.height;
+    const lay = (fn, how, a) => {
+      m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'source-over'; m.globalAlpha = 1; m.clearRect(0, 0, C.width, C.height);
+      m.save(); m.translate(mx - x0 * q, my - y0 * q); m.scale(q / TP, q / TP); m.hdScale = q / TP; fn(); m.restore();
+      const e = m.createRadialGradient(mx + fx * k, my + fy * k, fr * k * 0.93, mx + fx * k, my + fy * k, fr * k); e.addColorStop(0, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)');
+      m.globalCompositeOperation = 'destination-in'; m.fillStyle = e; m.fillRect(0, 0, C.width, C.height);
+      g.globalCompositeOperation = how; g.globalAlpha = a; g.drawImage(C, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    };
+    if (soil.length) lay(() => {
+      seaUnder(b, (i, j, t) => paintFertile(m, i, j, i * TP, j * TP, t));
+      if (!wet) return;
+      m.setTransform(1, 0, 0, 1, 0, 0); const w = document.createElement('canvas'); w.width = C.width; w.height = C.height; w.getContext('2d').drawImage(C, 0, 0); // (under the sea's light, as what else lies there)
+      todGrade(m, 0, 0, C.width, C.height, T.mul.map((v) => v * 1.35), T.add, w);
+    }, 'source-over', 1);
+    if (oil.length) {
+      lay(() => { for (const sp of oil) seaSeepPuddle(m, sp); }, 'source-over', 1);
+      lay(() => { // (its lip and the colours on it, as they lie still: seaSeepShimmer's)
+        const film = seaFilm(), n = 3 * TP;
+        for (const sp of oil) {
+          if (!(sp.F > 0)) continue;
+          m.globalCompositeOperation = 'lighter'; m.drawImage(seaSeepOver(sp), (sp.ox - SEEP_PAD) * TP, (sp.oy - SEEP_PAD) * TP, (sp.W + 2 * SEEP_PAD) * TP, (sp.H + 2 * SEEP_PAD) * TP);
+          m.save(); m.clip(sp.wet); m.globalAlpha = 0.75; for (let y = sp.oy * TP; y < (sp.oy + sp.H) * TP; y += n) for (let x = sp.ox * TP; x < (sp.ox + sp.W) * TP; x += n) m.drawImage(film, x, y, n, n); m.restore();
+        }
+      }, 'lighter', wet ? 0.6 : 1);
+    }
+  }
   // A road opens the ring where it runs through: up to the glass it's shown as painted, by the dome's own light; outside it, as it lies on the sea bed.
   const within = (r, fn) => { g.save(); g.beginPath(); g.arc(mx, my, (r / (f[2] - f[0])) * c.width, 0, Math.PI * 2); g.clip(); for (const t of tiles) fn(t % S.W, (t / S.W) | 0); g.restore(); };
   // (`shut`: which sides of a road's tile it doesn't go on from, left, up, right, down; running straight, the two beside it. A crossing: none.)
@@ -146,6 +223,30 @@ function seaFloor(b, st) {
   return c;
 }
 
+/** What hides a colony's border, for every dome in view, in tiles: [its middle x, y, how far its wall reaches, the boxes of its locks]. Asked each frame, so the border follows as a dome goes up or is lost. */
+function seaBorderDomes(inView) {
+  const out = [];
+  for (const b of S.buildings) {
+    if (b.dead || !b.gl || !inView(b.x, b.y, seaRing(b).r + 3)) continue;
+    const k = (seaRing(b).r + SEA_LOOK.over) / SEA_LOOK.foot, x = b.x + 0.5, y = b.y + 0.5;
+    out.push([x, y, (SEA_LOOK.wall + 0.6) * k, ['n', 'w', 'e', 's'].filter((d) => seaGateFree(b, d)).map((d) => SEA_GATE.box[d].map((v, q) => (q & 1 ? y : x) + v * k))]);
+  }
+  return out;
+}
+/** What shows of edge g of a border ([whose, x, y, x, y] in tiles) past the domes D: as much of it as lies outside their walls and locks, or null. */
+function seaBorder(g, D) {
+  const flat = g[2] === g[4], at = flat ? g[2] : g[1];
+  let a = flat ? g[1] : g[2], b = flat ? g[3] : g[4];
+  const cut = (lo, hi) => { if (hi <= a || lo >= b) return; if (lo - a > b - hi) b = lo; else a = hi; }; // (the longer end of it)
+  for (const [x, y, r, locks] of D) {
+    const h = r * r - (at - (flat ? y : x)) ** 2, m = flat ? x : y;
+    if (h > 0) cut(m - Math.sqrt(h), m + Math.sqrt(h));
+    for (const [x0, y0, x1, y1] of locks) if (at > (flat ? y0 : x0) && at < (flat ? y1 : x1)) cut(flat ? x0 : y0, flat ? x1 : y1);
+    if (b - a < 0.06) return null;
+  }
+  return flat ? [g[0], a, at, b, at] : [g[0], at, a, at, b];
+}
+
 /** Every dome over what stands under it: its locks, its glass and lattice, whole, cracked or broken; and the shards of one that just broke. */
 function drawSeaDomes(ctx, ox, oy, z, inView) {
   for (const b of S.buildings) {
@@ -153,12 +254,13 @@ function drawSeaDomes(ctx, ox, oy, z, inView) {
     const K = seaRing(b);
     if (!inView(b.x, b.y, K.r + 3)) continue;
     const [cx, cy, u] = seaMid(b, ox, oy, z), st = domeLook(b), up = b.gl.up, pend = up ? 0 : seaPend(b), full = OCEAN.dome.raise.secs * FIX_RATE;
+    if (!seaDomeIn(artTeam(b.owner) & 1) || !seaBrokeIn(b)) continue;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     seaGates(ctx, b, cx, cy, u, z, true);
     if (up && b.gl.hit > 0 && S.time - b.gl.hit < 0.5) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6 * (1 - (S.time - b.gl.hit) / 0.5); seaPic(ctx, 'glass-' + st, cx, cy, u); ctx.restore(); } // (struck: it flashes)
     ctx.globalAlpha = seaThin(b, (cx - ox) / z, (cy - oy) / z); // (thinner under your cursor, to see what stands inside)
-    seaPic(ctx, 'glass-' + st, cx, cy, u);
+    if (!seaPic(ctx, 'glass-' + st, cx, cy, u) && up) seaPic(ctx, 'glass-whole', cx, cy, u);
     ctx.globalAlpha = 1;
     if (b.type === 'pdome') airlockLamp(ctx, cx, cy, z, st);
     if (pend > 0) seaPic(ctx, 'glass-whole', cx, cy, u, clamp(pend / full, 0, 1)); // (raised again: the glass going up from the foot)
@@ -172,20 +274,21 @@ function drawSeaDomes(ctx, ox, oy, z, inView) {
   for (const f of S.fx) if (f.type === 'seabreak' && f.t >= 0) seaBreakFx(ctx, f, ox + f.x * z, oy + f.y * z, z);
 }
 
-/** How solid the glass of dome b (its middle x, y) is drawn: 1, and thinner while your cursor is over it or you're placing something under it. */
+/** How solid the glass of dome b (its middle x, y) is drawn: 1, and thinner while your cursor is over it or the panel of a building under it is open. */
 function seaThin(b, x, y) {
   const T = R.seaThin && R.seaThin.of === S ? R.seaThin.m : (R.seaThin = { of: S, m: new Map() }).m, m = R.mouse, w = m && UI.inGame ? screenToWorld(m.x, m.y) : null;
-  const to = w && b.gl.up && dist2(w.x, w.y, x, y) < seaRing(b).r ** 2 ? 0.38 : 1, k = T.has(b.id) ? T.get(b.id) : to, n = k + clamp(to - k, -4 * R.dt, 3 * R.dt);
+  const open = R.selected && UI.inGame ? getE(R.selected) : null; // (or while the panel of something under it is open)
+  const to = b.gl.up && ((w && dist2(w.x, w.y, x, y) < seaRing(b).r ** 2) || (open && !open.dead && open !== b && open.ent === 'b' && seaOver(open) === b)) ? 0.38 : 1, k = T.has(b.id) ? T.get(b.id) : to, n = k + clamp(to - k, -4 * R.dt, 3 * R.dt);
   T.set(b.id, n);
   return n;
 }
 
-/** Is there room for the lock of dome b on side `d`: nothing built where it would stand? */
+/** Is there room for the lock of dome b on side `d`: nothing built where it would stand, and no other dome's wall? */
 function seaGateFree(b, d) {
   const [di, dj] = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] }[d], r = seaRing(b).r, k = (r + SEA_LOOK.over) / SEA_LOOK.foot;
   for (let q = Math.floor(29 * k + 0.5); q <= Math.floor(43 * k + 0.5); q++) {
     const i = b.x + di * q, j = b.y + dj * q;
-    if (!inMap(i, j) || S.bAt[tIdx(i, j)] || !walkable(tIdx(i, j))) return false;
+    if (!inMap(i, j) || S.bAt[tIdx(i, j)] || !walkable(tIdx(i, j)) || (seaWall(tIdx(i, j)) || b) !== b || (S.res[tIdx(i, j)] && S.res[tIdx(i, j)] !== R_OIL)) return false; // (a deposit lies there: no lock, until it's dug)
   }
   return true;
 }
@@ -196,6 +299,7 @@ const SEA_GATE = {
   over: { n: [[-8, -48.5, 8, -32.9], [-8, -32.9, -3.5, -27], [3.5, -32.9, 8, -27]], e: [[28, -11.5, 40.4, 7.5]], w: [[-40.4, -11.5, -28, 7.5]], s: [[-8, 26, 8, 37.2], [-8, 37.2, -3.5, 40.4], [3.5, 37.2, 8, 40.4]] },
   under: { n: [[-3.8, -33.2, 3.8, -27]], e: [[40.1, -11.5, 45.5, 7.5]], w: [[-45.5, -11.5, -40.1, 7.5]], s: [[-3.8, 36.9, 3.8, 40.4], [-8, 40.1, 8, 47]] },
   way: { n: [0, -1], e: [1, 0], w: [-1, 0], s: [0, 1] },
+  box: { n: [-8, -48.5, 8, 0], e: [0, -11.5, 45.5, 7.5], w: [-45.5, -11.5, 0, 7.5], s: [-8, 0, 8, 47] }, // (all of each, from the dome's middle: seaBorderDomes)
 };
 /** Dome b's locks: what of them lies under the robots (drawn with its floor), or over them. One with a robot in it lights up, and lets out some air. */
 function seaGates(ctx, b, cx, cy, u, z, over) {
@@ -289,6 +393,7 @@ function drawAirlock(ctx, cx, cy, s, owner, b) {
     if (!b || !b.id) airlockLamp(ctx, cx, cy, s, st, 0.17);
     return;
   }
+  if (!seaPicLost(name)) { seaSoon(ctx, cx, cy, s * 1.1, s); return; }
   ctx.save();
   ctx.fillStyle = '#4b5359'; ctx.beginPath(); ctx.arc(cx, cy, s * 0.44, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = PLAYER_COLORS[owner] || '#fff'; ctx.lineWidth = Math.max(1.5, s * 0.07); ctx.beginPath(); ctx.arc(cx, cy, s * 0.37, 0, Math.PI * 2); ctx.stroke();
@@ -323,6 +428,7 @@ function seaRanges(ctx, type, x, y, ox, oy, z) {
 function seaNoSpot(type) {
   const n = aOrAn(BDEFS[type].name);
   if (BDEFS[type].glass) return canPay(ME, BDEFS[type].cost) ? '' : `A Pressure Dome is paid for when you place it: ${costText(BDEFS[type].cost)}.`;
+  if (type === 'viaduct') return 'There is no trench to span from your land and roads yet: claim land, or lay a road, up to the edge of one, where the far edge is no more than 12 tiles straight across.';
   return SEA_DRY.has(type) ? `There is no room for ${n} under whole glass or in a sea cave of yours: raise a broken dome again, or build a Pressure Dome.` : '';
 }
 
@@ -337,8 +443,48 @@ function seaWhy(s) { const w = SEA_WHY.find(([a]) => s.startsWith(a)); return w 
 const SEA_NO_PATHS = { ropeway: seaOff('ropeway'), maglev: seaOff('magterm'), bridge: 'Nothing to bridge on The Grey Sound: a Viaduct crosses a trench.', ramp: 'No Ramps on The Grey Sound: the sea bed is flat.' };
 /** Why a road stops at a trench, or at the rock round a sea cave (the Roads tool, js/ui.js). */
 const SEA_NO_ROAD = 'No road crosses a trench, or the rock round a sea cave: take it over a natural bridge, or build a Viaduct.';
-/** A building's or a good's own words, with the plant that grows down here. */
-function seaDesc(s) { return s.replace(/new stalk groves/g, 'new Lantern Kelp').replace(/stalk groves/g, 'Lantern Kelp'); }
+// What a building, an upgrade or a refit says of itself down here, where its own words are about the land, the air or ships.
+const SEA_DESC = new Map([
+  [BDEFS.dropost.desc, 'A small outpost a Cargo Sub sets down on open floor nobody holds. It claims a little land, holds two warbots, stores goods and charges two bots from the Fuel stored in it. A Cargo Sub keeps it supplied (Supply by sub) until a road reaches it.'],
+  [BDEFS.viaduct.desc, 'A level bridge straight across a trench, from one edge to the other, up to 12 tiles away. Tap one end, then the far end. It costs 3 Cement for every tile it spans and 1 Alloy for every two, paid from storage as the goods come in, and a worker builds it out from the near end. Every bot can cross, trucks and Road Trains included; lay track onto both ends and trains cross too.'],
+  [BDEFS.thermal.desc, 'Power from the heat below, with no Fuel: built right beside a hot vent. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs.'],
+  [BDEFS.works.desc, BDEFS.works.desc.replace('trucks, trains, aircraft, ships and defences', 'trucks, trains and defences')],
+  [TECHS.cargo.desc, TECHS.cargo.desc.replace(/; Container Ships.*$/, '.')],
+  [TECHS.paving.desc, 'Roads take 40% less time to lay.'],
+  [TECHS.motors.desc, 'Ground and rail bots move 15% faster (submarines do not).'],
+]);
+/** A building's, a good's or an upgrade's own words, as they are down here: with the plant that grows here, and nothing that flies or sails. */
+function seaDesc(s) { return (SEA_DESC.get(s) || s).replace(/new stalk groves/g, 'new Lantern Kelp').replace(/stalk groves/g, 'Lantern Kelp').replace('Mortar Pits and Flak Guns', 'Mortar Pits'); }
+/** Is good g of any use down here? (No Missiles.) */
+function seaGood(g) { return !(S && S.ocean && g === 'warhead'); }
+/** The Paths texts without the cliffs, the water and the tunnels there are none of down here (showRoadBanner). */
+const SEA_WAYS = [[', across water and through rock', ''], [/, [^,;()]* across water or rock/, ''], [', up one-level cliffs over a Ramp, over water or through rock only where that saves a long way', ''], [', a yellow tile each Ramp it adds', ''],
+  [', up one-level cliffs over a Ramp, with few bends', ', with few bends'], [/ It climbs a level at a time over a Ramp .*? over a Viaduct\./, ' It crosses a trench over a Viaduct (never a natural bridge).'],
+  [/: round cliffs and through passes, a <b>Ramp<\/b> at each one-level step \(two side by side for a pair\), bridges and tunnels where it must, one lane/, ': round rock and fields, one lane'],
+  [', up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long way round', ', and over the natural bridges'],
+  [/ Where the track climbs a one-level cliff, a Ramp is planned for it .*? once workers finish the Ramp\./, ''], [', up cliffs, across water on stilts and bored through rock (those tiles cost more, so a drag goes round a small pond)', '']];
+/** Can a Viaduct of player p's run from tile t straight over a trench to somewhere (its far ends: viaductBlocked)? */
+function seaSpans(p, t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = VIA_MIN; k <= VIA_MAX; k++) if (inMap(i + di * k, j + dj * k) && !viaductBlocked(p, i, j, i + di * k, j + dj * k)) return true;
+  return false;
+}
+/** The rival dome whose whole glass stands over tile (i, j), for an order given there: all of it is the dome, not its Airlock alone. Null with an enemy robot nearer that a shot can reach. */
+function seaGlassTap(i, j) {
+  const b = S.ocean && inMap(i, j) ? seaGlass(tIdx(i, j)) : null, u = b && foes(b.owner, ME) ? enemyBotAtTap(i, j) : null;
+  return b && foes(b.owner, ME) && !(u && !seaMiss(u)) ? b : null;
+}
+function seaWays(s) { for (const [a, b] of SEA_WAYS) s = s.replace(a, b); return s; }
+/** What lies on tile t of the sea floor, for the hover text (updateMapTip): [key, name, a few words], or null. */
+function seaTip(t) {
+  const k = seaAt(t);
+  return k === SEA_HIDE ? ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
+    : k === SEA_VENT ? ['vent', 'Hot vent', 'A Thermal Plant right beside it speeds up factories, with no Fuel']
+    : k === SEA_BRIDGE ? ['bridge', 'Natural bridge', 'Its road is anyone\'s; nothing breaks it']
+    : S.terrain[t] === T_CHASM ? ['trench', 'Trench', 'Only submarines cross it, or a Viaduct']
+    : S.cave[t] === 1 ? ['cave', 'Sea cave', 'Factories work in here with no dome']
+    : seaCurrent((t % S.W) + 0.5) && !S.res[t] ? ['current', 'Current', 'Carries a submarine with its engines off'] : null;
+}
 /** The build menu's Terraform tab down here: the Thermal Plant alone is left on it, for the hot vents (openBuildMenu). */
 function seaTerraTab() {
   for (const el of $('sheet-body').querySelectorAll('.bcard[data-g="terra"]')) if (el.dataset.t !== 'thermal') el.remove();
@@ -364,7 +510,7 @@ function seaPanel(b, mine) {
       const cost = OCEAN.dome.raise.cost, foe = seaFoeIn(b), can = canPay(ME, cost), n = seaFlooded(b).length;
       if (left > 0) rows.push(`<p class="hint">${foe ? 'Enemy robots or buildings stand inside its ring: the glass can\'t go up until they are gone.' : at ? 'A Worker is raising the glass.' : w ? 'A Worker is on the way to raise the glass.' : 'Waiting for a free Worker to raise the glass.'}</p>`);
       else rows.push(`<button class="btn primary big" id="sh-searaise" ${red(can && !foe)}>Raise the dome: ${costText(cost)}</button><p class="hint">${foe ? 'Enemy robots or buildings stand inside its ring: clear them out first.' : can ? `A Worker raises it in ${OCEAN.dome.raise.secs} seconds, as strong as before.` : `Not enough: raising it takes ${costText(cost)}.`}</p>`);
-      if (n) rows.push(`<p class="hint">${n === 1 ? 'One factory under it is flooded' : `${n} factories under it are flooded`}. With the dome up again, Workers mend ${n === 1 ? 'it' : 'them'} free.</p>`);
+      if (n) rows.push(`<p class="hint">${n === 1 ? 'One factory under it is flooded' : `${n} factories under it are flooded`}. With the dome up again, press <b>Mend the factor${n === 1 ? 'y' : 'ies'}</b>: Workers do it free.</p>`);
     }
   } else if (b.sunk) {
     const d = seaDome(tIdx(b.x, b.y)), up = !!seaOver(b), w = b.fixLeft > 0 ? getE(b.fixer) : null;

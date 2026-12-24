@@ -220,7 +220,7 @@ function seepField(sp, shapes, x, y, nz) {
   const [nx, ny, nl] = nz(x, y), wx = x + nx * 0.22, wy = y + ny * 0.22;
   let a = seepSstep(-0.07, 0.07, -seepSdf(shapes.body, wx, wy, 0.25)) + 0.16 * nl;
   if (shapes.drops.length) a = Math.max(a, seepSstep(-0.04, 0.04, -seepSdf(shapes.drops, wx, wy, 0)));
-  return a;
+  return sp.shut && sp.shut.length ? seaSeepHold(sp.shut, a, x + nx * 0.17, y + ny * 0.17, nl) : a; // (the Grey Sound: held back from what stands beside it)
 }
 
 /** The three noises a seep's field needs, sampled on a coarse grid (4 a tile) and read back bilinearly. */
@@ -297,15 +297,15 @@ function seepPlaceDrops(sp, shapes, nz) {
  */
 function seepGeometry(sp, first) {
   const t0 = performance.now();
-  const sig = seepFills(sp);
-  if (!first && sig === sp.sig) return false;
-  sp.sig = sig;
+  const sig = seepFills(sp), shut = S.ocean ? seaSeepShut(sp) : null, moved = !!shut && shut.join() !== (sp.shut || []).join(); // (the Grey Sound's pools draw back from what's built or planted beside them: js/ocean-bed-ui.js)
+  if (!first && sig === sp.sig && !moved) return false;
+  sp.sig = sig; sp.shut = shut;
   const nz = sp.nz || (sp.nz = seepNoiseGrid(sp));
   if (first) {
     const fullShapes = seepShapes(sp, true);
     seepPlaceDrops(sp, fullShapes, nz);
     sp.full = seepContour(sp, fullShapes, nz).path;
-  }
+  } else if (moved) sp.full = seepContour(sp, seepShapes(sp, true), nz).path;
   const c = seepContour(sp, seepShapes(sp, false), nz);
   sp.wet = c.path;
   sp.sheen = seepSheenSpots(sp, c);
@@ -445,25 +445,24 @@ function seepCanCover(sp, u) {
   return seepDropTile(sp, u % S.W, (u / S.W) | 0);
 }
 
-/** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. (`under`: on the Grey Sound, a road's tile before the road is laid.) */
+/** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. (`under`: on the Grey Sound, a road's or track's tile before that is laid.) */
 function drawSeepTile(ctx, i, j, x, y, t, glow, under) {
   let list = SEEP.byTile.get(t);
   if (S.res[t] === R_OIL && !(list && list.some((sp) => sp.set.has(t)))) { seepIndexBuild(); list = SEEP.byTile.get(t); } // (oil put down after the map was made: tests)
   if (!list) return;
   let clipped = false;
   for (const sp of list) {
-    // (the Grey Sound's crust fades out over whatever lies beside the pool, a field, a building's plot or a road's edge: cut at the tile it made straight edges)
-    const own = seepCanCover(sp, t), crust = !own && S.ocean && S.terrain[t] === T_GROUND && !S.road[t] === !under;
-    if (!own && !crust) continue;
+    // (the Grey Sound's lies under whatever is beside it, a field, a building's plot or a road, and draws back from it by its own shape, seaSeepHold: cut at the tile it had straight edges)
+    if (S.ocean ? S.terrain[t] !== T_GROUND || !(S.road[t] || (S.rail && S.rail[t])) !== !under : !seepCanCover(sp, t)) continue;
     if (!clipped) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); clipped = true; }
-    if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp, crust);
+    if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp);
   }
   if (clipped) ctx.restore();
 }
 
 /** The puddle by day: the stain, the black body with its rim light and top line, the sheen (see the file's head). */
-function drawSeepPuddle(ctx, sp, crust) {
-  if (R.biome === 'seafloor') { seaSeepPuddle(ctx, sp, crust); return; } // (the Grey Sound's: js/ocean-bed-ui.js; so are its glow and its shimmer)
+function drawSeepPuddle(ctx, sp) {
+  if (R.biome === 'seafloor') { seaSeepPuddle(ctx, sp); return; } // (the Grey Sound's: js/ocean-bed-ui.js; so are its glow and its shimmer)
   const L = seepLook(), F = sp.F, scale = (ctx.hdScale || 1), dry = 1 - F;
   const rgb = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   // the damp ground: the mark of where the full puddle lay, and a soft dark edge round the wet part
