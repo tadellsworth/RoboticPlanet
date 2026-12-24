@@ -3,9 +3,10 @@
  * Terrafall — orders. Every change a player makes to the game goes through one of these: a name and plain arguments
  * (numbers, strings, ids, lists of ids, small plain objects), never live objects. In a single-player game the screens'
  * act() (ui.js) runs it at once; in multiplayer it's sent to every device and run on each at the same tick (see
- * lockstep.js), so every device plays the same game. applyOrder(p, name, args) runs order `name` for player p: each
- * checks that what it's given is p's to command (a building, a robot, a road) before it acts, and gives back what the
- * game function behind it gives back (the screens tell the player how it went).
+ * lockstep.js), so every device plays the same game. applyOrder(p, name, args) runs order `name` for player p, if
+ * what it holds is of the right kind (ORDER_ARGS below: an order may come from anyone's page): each checks that what it's
+ * given is p's to command (a building, a robot, a road) before it acts, and gives back what the game function behind it
+ * gives back (the screens tell the player how it went).
  */
 
 /** Building `id` if it's player p's (and still there), else null. A megastructure knocked out or offline (MEGA) is no one's to command. */
@@ -973,6 +974,108 @@ const ORDERS = {
   bridgeSet(p, k, up) { return orbSet(p, k, !!up); },
 };
 
+/* ------------------------------------------------------------------ what an order may hold
+ * An order comes from another player's page, and in a public game that is a stranger's: it can hold anything at all. So
+ * before one is carried out (applyOrder) it is held against its line in ORDER_ARGS, and one that doesn't fit does nothing,
+ * the same on every page. That it is his to give (his building, his robot) and possible now, the order itself looks.
+ * A line has a word for each argument, `?` behind it where it may be left out (null: a message knows no undefined):
+ *   id    a building's, robot's or group's number, 0 for none       ids    a list of them
+ *   n     a whole number: a tile's i or j, how many, up or down     tiles  a list of tile numbers
+ *   on    yes or no (or 1 or 0)                                     pts    a list of spots [i, j]
+ *   text  a short text                                              a|b|c  one of these words
+ *   GOOD, REFITS...: one of that table (ORDER_TABLES)               the rest: ORDER_KINDS
+ * A new order needs its line here, and its honest arguments in tools/orders-fuzz-test.js.
+ */
+const wholeN = (v) => Number.isInteger(v) && Math.abs(v) <= 1e9;
+const ORDER_IDS = 400, ORDER_TILES = 3000; // (most in one order: three times the robots anyone can have, and more road than anyone draws before pressing Build)
+const listOf = (v, most, ok) => Array.isArray(v) && v.length <= most && v.every((e) => ok(e));
+const maybe = (v, ok) => v === null || v === undefined || ok(v);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** (the kinds a person's Bot Foundry builds: ships, trains and aircraft come from their own yards) */
+const foundryKind = (k) => FOUNDRY_ORDER.includes(k) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air;
+const ORDER_KINDS = {
+  id: (v) => wholeN(v) && v >= 0,
+  n: wholeN,
+  on: (v) => v === true || v === false || v === 0 || v === 1,
+  text: (v) => typeof v === 'string' && v.length <= 200,
+  ids: (v) => listOf(v, ORDER_IDS, ORDER_KINDS.id),
+  tiles: (v) => listOf(v, ORDER_TILES, wholeN),
+  pts: (v) => listOf(v, CMD.drawn.most, (q) => Array.isArray(q) && q.length === 2 && q.every(wholeN)),
+  idOrIds: (v) => ORDER_KINDS.id(v) || ORDER_KINDS.ids(v),
+  // what the build menu places (a Wall, Gate or Ramp is drawn in Paths, but goes down the same; a Sap Head: older games')
+  building: (v) => BUILD_MENU.includes(v) || ['wall', 'gate', 'ramp', 'saphead'].includes(v),
+  axis: (v) => v === 'ns' || v === 'ew' || (wholeN(v) && v >= 0 && v < 8), // (a Mass Driver's two tiles, an Orbital Lift's fall line)
+  mode: (v) => v === 'off' || v === 'alt' || foundryKind(v),
+  robot: foundryKind,
+  rows: (v) => listOf(v, 64, ORDER_KINDS.text),
+  // a goods word, or a tile's i (allyCmd: Ask for goods, or where)
+  goodOrN: (v) => ownKey(GOOD, v) || wholeN(v),
+  upgradeOrOn: (v) => TRAIN_UP_KS.includes(v) || ORDER_KINDS.on(v), // (trains: which car or upgrade, or Lay track on)
+  onOrN: (v) => typeof v === 'boolean' || wholeN(v),
+  // Paths' plan (ORDERS.paths)
+  plan: (d) => isObj(d) && orderLoad(d) <= ORDER_TILES && ['del', 'railDel', 'ramps', 'add', 'rail', 'pipeDel', 'pipe', 'clear', 'clearDel'].every((k) => maybe(d[k], ORDER_KINDS.tiles)) &&
+    maybe(d.walls, (l) => listOf(l, ORDER_TILES, (w) => Array.isArray(w) && wholeN(w[0]) && (w[1] === 'wall' || w[1] === 'gate'))) &&
+    maybe(d.express, (l) => listOf(l, ORDER_TILES, (e) => Array.isArray(e) && wholeN(e[0]) && wholeN(e[1]))),
+  // where a right-click sends robots (ORDERS.command), and Graders (ORDERS.grader)
+  spec: (s) => isObj(s) && ['b', 'foe', 'ferry', 'carrier', 'flag', 'site'].every((k) => maybe(s[k], ORDER_KINDS.id)) && ['i', 'j'].every((k) => maybe(s[k], wholeN)) &&
+    ['queue', 'front', 'ew', 'auto'].every((k) => maybe(s[k], ORDER_KINDS.on)),
+  // what robots were at before (ORDERS.undoCommand): [id, kind, a, b, post]
+  were: (l) => listOf(l, ORDER_IDS, (e) => Array.isArray(e) && ORDER_KINDS.id(e[0]) && ['in', 'attack', 'hold', 'stand', 'free'].includes(e[1]) && maybe(e[2], wholeN) && maybe(e[3], wholeN) &&
+    maybe(e[4], (q) => ORDER_KINDS.id(q) || (isObj(q) && wholeN(q.i) && wholeN(q.j)))),
+};
+/** (the tables an argument may be a key of, or one of) */
+const ORDER_TABLES = { DIFFICULTY, GOOD, WF_PRESETS, WF_ROW, TECHS, REFITS, BOTS, AG_ORDERS, CMD_GOALS, DROPS: LIFT.drops, CARS: CAR_KINDS, TRAIN_UPS: TRAIN_UP_KS, ALLY_KINDS, STANCES: AGROUP.stances, TF_TOOLS, ROAD_CREWS };
+const ORDER_ARGS = {
+  rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
+  // a building's panel
+  prio: 'id low|normal|high', smode: 'id normal|fill|empty', accept: 'id GOOD', pmode: 'id marked|all', autoSupply: 'id on', keep: 'id GOOD n', ammoKeep: 'id n', cap: 'id GOOD n',
+  fmode: 'id mode', omode: 'id turns|first', pause: 'id on', cancelMove: 'id', pack: 'id', gate: 'id on?', mdAim: 'id id?', mdKit: 'id n n', mdSend: 'id GOOD on', mdAuto: 'id', mdReserve: 'id GOOD n',
+  ferryLine: 'id id?', magLine: 'id n n n? n? pts?', magRebend: 'id id pts', mastLine: 'id id?', airSupply: 'id on', pipeToRefinery: 'id', pipeToFuel: 'id', gprio: 'id low|normal|high',
+  keepW: 'id n?', keepWAll: 'n', focus: 'idOrIds id?', hold: 'id on', sortie: 'id', callWorker: 'id', keepWk: 'id n', keepHl: 'id n hauler|truck|tanker?', uf: 'id on', ufAll: 'on', ufCrates: 'on', keepStaff: 'id on',
+  wfOrder: 'rows?', wfPreset: 'WF_PRESETS', wfRow: 'WF_ROW min|cap|pin onOrN', wfRebalance: '', rallyPost: 'id', unstation: 'id', station: 'id n', limit: 'id n', demolish: 'id', repair: 'id',
+  seaGlass: 'id on?', seaMendAll: 'id', layRoad: 'id', yard: 'id BOTS n', foundryOrder: 'id robot n', foundryMove: 'id robot n rows?',
+  trade: '', research: 'TECHS', cancelResearch: '', refit: 'REFITS', cancelRefit: '', evac: '',
+  // building and paths
+  place: 'building n n axis?', moveBuilding: 'id n n axis?', link: 'viaduct|ropeway n n n n', paths: 'plan', terraform: 'TF_TOOLS tiles n?', sluice: 'id on', sap: 'id tiles', bore: 'id tiles', survey: 'id', boreStop: 'id',
+  hubLink: 'n n', hubOff: 'id', tunBack: 'id', tunLay: 'id road|rail', roadCrew: 'ROAD_CREWS', paveMark: 'n n on', roadDir: 'n n n', railSignal: 'n n', junction: 'n n',
+  // the army
+  command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
+  gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
+  sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
+  trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
+  trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
+  lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',
+  sunderAim: 'id n n deep|quake', sunderReactor: 'id on', sunderStop: 'id', atmosStorm: 'id n n', atmosStormOff: 'id', levelAim: 'id n', levelRidge: 'id tiles', levelStop: 'id',
+  rally: 'n n n', hunt: 'id n', assault: 'id n', recallRally: 'id', recallAll: '', stand: 'ids', recallBots: 'ids', recycle: 'idOrIds', unrecycle: 'id', recycleSpare: '', callBack: 'id',
+  townStrip: 'id on', damOrder: 'n wreck|mend on', megaWreck: 'id on', undoSite: 'id', paint: 'text tiles', bridgeSet: 'n on',
+  tradeRoute: 'id GOOD? GOOD?', tradeEscort: 'id on', scenSend: 'GOOD', scenDig: '', scenReserve: 'BOTS', shipLine: 'id id?',
+  // Army Groups, their commanders, Troop Carriers
+  agNew: 'ids', agAdd: 'id ids', agLeave: 'ids', agName: 'id text', agSize: 'id n', agPrio: 'id n', agHome: 'id id? n? n?', agOrder: 'id AG_ORDERS pts? n? id? on?',
+  cmdSet: 'id? ids CMD_GOALS pts id? n pts?', cmdSend: 'id id', cmdIgnore: 'id id', cmdStyle: 'id n', cmdShare: 'id n', cmdDismiss: 'id',
+  agBeh: 'id n? on? STANCES?', agRide: 'id on', agReinf: 'id on', agRaidRep: 'id on', agResume: 'id', agDisband: 'id', tcDrive: 'id n n', tcWorkers: 'id', tcArmy: 'id', tcOut: 'id', tcHome: 'id',
+};
+/** (each line once, as the looks to be had at its arguments) */
+const ORDER_LOOKS = Object.fromEntries(Object.entries(ORDER_ARGS).map(([name, line]) => [name, line.split(' ').filter(Boolean).map((w) => {
+  const open = w.endsWith('?'), k = open ? w.slice(0, -1) : w, words = k.includes('|') ? k.split('|') : null;
+  const ok = words ? (v) => words.includes(v) : Array.isArray(ORDER_TABLES[k]) ? (v) => ORDER_TABLES[k].includes(v) : ORDER_TABLES[k] ? (v) => ownKey(ORDER_TABLES[k], v) : ORDER_KINDS[k];
+  return open ? (v) => maybe(v, ok) : ok;
+})]));
+/** The few that go by the game as it stands, too. */
+const ORDER_STATE = {
+  // (the Terrain painter is for a game of your own: js/painter.js)
+  paint: () => typeof MP === 'undefined' || !MP.on,
+  // (back to a spot on the map, posted at a garrison)
+  undoCommand: (l) => l.every(([, k, a, b, post]) => (k !== 'stand' || inMap(a, b)) && (typeof post !== 'number' || (getE(post) || { ent: 'b' }).ent === 'b')),
+};
+/** Does order `name` hold what it may (ORDER_ARGS)? */
+function orderFits(p, name, args) {
+  return ownKey(ORDER_LOOKS, name) && ORDER_LOOKS[name].every((ok, k) => ok(args[k])) && (!ownKey(ORDER_STATE, name) || ORDER_STATE[name](...args));
+}
+
+/** How many things a list holds, or an object's lists together (Paths' plan). */
+function orderLoad(v) { return Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0; }
+
 /**
  * Who gave the order being carried out: in a co-op game (S.crew), the person (their lockstep player, `by`), so a
  * construction site placed by it remembers who placed it (b.by: see addBuilding); -1 otherwise (and the computer's).
@@ -986,11 +1089,13 @@ function applyOrder(p, name, args, by) {
   // A colony out of the game, or down (its base fallen: FALLEN), gives no orders: its people watch. (One a standing
   // teammate lets help command gives orders to that teammate's colony instead: mpOrderCol in js/lockstep.js.)
   if (S.players[p].out && name !== 'rivalDifficulty') return undefined;
+  args = Array.isArray(args) ? args : [];
+  if (!orderFits(p, name, args)) return undefined;
   ORDER_BY = Number.isInteger(by) && by >= 0 ? by : -1;
   const on = DANGER.on;
   gameMoves(true); // (an order is the game moving: dangerMap in js/sim.js)
   try {
-    return f(p, ...(Array.isArray(args) ? args : []));
+    return f(p, ...args);
   } catch (e) {
     // (a bad order is dropped, the same way on every device; the game goes on)
     if (typeof console !== 'undefined') console.warn(`Order ${name} failed:`, e && e.message);
