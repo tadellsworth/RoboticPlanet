@@ -11,7 +11,7 @@
 //  8. Switched off for a building, for the colony, on again: the Parts and the time left come out right.
 //  9. Paused, at its stock limit: the clock stops, the Parts stay.
 // 10. A mine on them digs what a Worker digs from the same ground; its spot is let go when the mine is lost.
-// 11. Moved: Parts, time and switch go with it. Wrecked: the waiting ones lie there in crates.
+// 11. Moved: Parts, time and switch go with it. Taken with its colony: they are the new owner's. Wrecked: the waiting ones lie there in crates.
 // 12. An enemy gun over it: it stands still, but for Work under fire.
 // 13. A save made in the middle of a dig, of a Part and of a move loads to the same game, and it plays on the same.
 // 14. A computer's colony uses none; a broken save is refused; with the switch off nothing of it exists.
@@ -303,6 +303,22 @@ const MOVE = `
     return p0;`);
   check(r.gone && r.off === 1 && r.t === 170 && r.all === r.was && r.self, 'a building switched off: its switch and the time left move with it', r);
   check(r.two.t && r.two.self && r.two.here && r.two.place && !r.two.w, 'one running: it runs on at the new place, with its Parts', r.two);
+}
+{
+  // Its colony falls and its buildings pass to the one who took it (eliminate): a game with a rival, whose Quarry and
+  // Cement Works run on Machine Parts here as a person's would.
+  const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Uint16Array, Float32Array, Float64Array, sfx: () => {} };
+  vm.createContext(c); script.runInContext(c);
+  const r = run(c, `
+    newGame({ seed: 25, mode: 'versus', players: 2, humans: [0], murmur: 'off', events: false, advanced: true });
+    const P = S.players[1], L = getE(P.lander), at = (type) => { for (let d = 2; d < 14; d++) for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (canPlace(1, type, L.x + i, L.y + j).ok) return addBuilding(1, type, L.x + i, L.y + j, true); };
+    const q = at('quarry'), k = at('kiln'); if (!q || !k) return { none: [!!q, !!k] };
+    P.ai = false; for (const b of [q, k]) { b.mpOn = S.time; b.mpT = 200; b.stock.mparts = 2; }
+    let i = 0; for (; i < 1800 && !(q.mpDig && q.mpDig.node >= 0); i++) simStep(SIM_STEP);
+    const n = q.mpDig ? q.mpDig.node : -1, was = n >= 0 && !!S.resRes[n], t = [q.mpT, k.mpT];
+    eliminate(1, 0);
+    return { was, dig: !!q.mpDig, spot: n >= 0 ? S.resRes[n] : -1, owner: [q.owner, k.owner], place: [q.mpOn, k.mpOn], left: [q.mpT === t[0], k.mpT === t[1]], n: [q.stock.mparts, k.stock.mparts] };`);
+  check(r.was && !r.dig && r.spot === 0 && r.owner[0] === 0 && r.owner[1] === 0 && r.place[0] === null && r.place[1] === null && r.left[0] && r.left[1] && r.n[0] === 2 && r.n[1] === 2, 'taken with the whole colony: its spot let go, its place with it, the Parts and the time left are the new owner\'s', r);
 }
 {
   part(12, 'An enemy gun over it');
