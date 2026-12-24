@@ -20,6 +20,7 @@ const NEWS = [
     ['Robots glide onto roads', 'They ease into a road\'s lane and out of it instead of hopping sideways.'],
     ['Naval guns you can hear', 'Destroyers and Coastal Batteries were silent when they fired. Now each has a sound of its own.'],
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
+    ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],

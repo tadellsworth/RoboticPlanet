@@ -19,10 +19,12 @@ function myPads() { return S.buildings.filter((b) => !b.dead && b.owner === ME &
 function craftStatus(u) {
   if (BOTS[u.type].capital) return capStatus(u); // (a capital ship: js/fleet.js)
   if (BOTS[u.type].sub) return subStatus(u); // (a submarine: js/ocean-subs-ui.js)
+  if (evacAway(u)) return 'keeping clear of the nuclear blast, then back to its orders';
   const M = u.mission, F = u.sf, t = u.task;
   if (BOTS[u.type].gunship) {
     const g = typeof gunshipGoal === 'function' ? gunshipGoal(u) : null, what = g ? (g.ent === 'b' ? `the enemy ${BDEFS[g.type].name}` : `an enemy ${BOTS[g.type].name}`) : '';
     if (!F) return t ? 'taking off' : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'on its pad, refuelling and mending' : 'on guard on its pad: it takes off at enemy craft or warbots near it';
+    if (F.ph === 'ground') return 'down in the field: it flies to a Launch Pad with room once there is one';
     if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `up after ${what} near its pad` : `attacking ${what}`;
     if (t && t.type === 'hold') return 'holding its spot in the air, firing at anything in reach';
     return 'flying home';
