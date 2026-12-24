@@ -120,12 +120,12 @@ function partsTick(b, dt, P, full, places) {
   const off = !!b.mpOff || !!P.mpOff || !!P.ai, dry = partsDry(b), still = !off && !dry && partsStill(b);
   if (b.mpDig && (b.paused || b.cut || dry)) partsDigOff(b);
   // Its place: given up at once when it is switched off or its ground is empty, and after a while when it stands still or
-  // waits for a Part nobody has. With a Part in use it takes one back as soon as it can run and there is one.
+  // waits for a Part nobody has or can bring. With a Part in use it takes one back as soon as it can run and there is one.
   if (b.mpOn !== undefined) {
     if (off || dry) partsLeave(b);
     else if (still || (!(b.mpT > 0) && !(b.stock.mparts > 0) && !((b.inc.mparts || 0) > 0))) {
       b.mpIdle = (b.mpIdle || 0) + dt;
-      if (b.mpIdle >= PARTS_HOLD && (still || !partsStore(b.owner))) partsLeave(b);
+      if (b.mpIdle >= PARTS_HOLD && (still || b.unlinked || !reachable(b) || !partsStore(b.owner))) partsLeave(b);
     } else delete b.mpIdle;
     if (b.mpOn === undefined && places[b.owner] !== undefined) places[b.owner]--;
   } else if (b.mpT > 0 && !off && !dry && !still && !full(b.owner)) { b.mpOn = S.time; places[b.owner]++; }
@@ -233,7 +233,7 @@ function partsSpareMsg(P) {
   if (n < PARTS_SPARE.n) return;
   P.mpSpare = S.time;
   const L = getE(P.lander);
-  postMsg(P.id, `${n} Workers have nothing to run any more, and you are at the robot limit. Recycle them to make room: open Your robots (B), then Recycle.`, L ? L.x : undefined, L ? L.y : undefined, 'info');
+  postMsg(P.id, `${n} Workers have nothing to run any more, and you are at the robot limit. Recycle them to make room: open Your robots (Shift+B), then Recycle spare Workers.`, L ? L.x : undefined, L ? L.y : undefined, 'info');
 }
 
 /** The Parts building b may be brought now (b.mpAsk): the last goods in line as a rule, as urgent as a factory's inputs once it is about to run out. */
@@ -382,8 +382,121 @@ function partsCheckSave(o, bad) {
 
 /* ------------------------------------------------------------------ what the player sees (reads only) */
 
-function partsPanel(b, mine) { return []; }
-function partsButtons(b) { return ''; }
-function partsBind(b) {}
-function partsDraw(ctx, b, x, y, z) {}
-function partsDrawOver(ctx, ox, oy, z, inView) {}
+/** s seconds of Machine Parts in words: "11 minutes", or "40 seconds" of less than a minute and a half. */
+function partsSpan(s) { return s < 90 ? `${Math.max(1, Math.ceil(s))} seconds` : `${Math.round(s / 60)} minutes`; }
+/** Seconds building b can still run by itself on the Machine Parts in it. */
+function partsLeft(b) { return Math.max(0, b.mpT || 0) + PARTS.life * partsIn(b); }
+/** Does player p's colony have anything to do with Machine Parts yet: a Machine Shop, some Parts, a building running on them? Until then nothing speaks of them. */
+function partsKnown(p) { return S.buildings.some((b) => !b.dead && b.owner === p && (b.type === 'machineshop' || b.mpT > 0 || b.stock.mparts > 0)); }
+/** The Worker's row in the panel of building b that runs by itself (noHand), in his place. */
+function partsRow(b) {
+  const stop = partsStill(b), on = (b.inc && b.inc.mparts) || 0;
+  return `<div class="kv mp-row"><span>Runs by itself</span><span>${partsSpan(partsLeft(b))} of Machine Parts${stop ? ', stopped for now' : ''}${on ? `, ${on} more on the way` : ''}</span></div>`;
+}
+/** "9 buildings run by themselves. 11 in store." (the Workforce panel, the Machine Shop's). */
+function partsLine(p) {
+  const n = partsRunning(p), s = partsStore(p);
+  return `${n} building${n === 1 ? ' runs by itself' : 's run by themselves'}. ${s} in store.`;
+}
+
+/** Building b's rows: at the Machine Shop how the colony stands, at a mine or factory what its Machine Parts are doing. */
+function partsPanel(b, mine) {
+  if (!mine || !b.built) return [];
+  const P = S.players[b.owner];
+  if (b.type === 'machineshop') return [`<div class="kv"><span>On Machine Parts</span><span>${partsPlaces(b.owner)} of ${PARTS.most} buildings</span></div>`, `<div class="kv"><span>In store</span><span>${goodTag('mparts', partsStore(b.owner))}</span></div>`];
+  if (!partsKind(b) || b.depleted || !partsKnown(b.owner)) return [];
+  if (noHand(b)) return []; // (its row stands where the Worker's was: partsRow)
+  const here = b.stock.mparts || 0, inc = (b.inc && b.inc.mparts) || 0, left = partsLeft(b);
+  let say;
+  if (b.mpOff || P.mpOff) say = `Off ${b.mpOff ? 'here' : 'for the colony'}${left ? `, ${partsSpan(left)} left` : ''}`;
+  else if (selfRun(b)) say = `Runs by itself for ${partsSpan(left)} more, then its Worker takes over`;
+  else if (b.mpOn !== undefined) say = here ? 'It starts on them once its Worker is back in' : inc ? `${inc} on the way` : 'None left: its Worker runs it';
+  else if (partsPlaces(b.owner) >= PARTS.most) say = `${PARTS.most} of ${PARTS.most} buildings run on them already`;
+  else say = `None here yet: it waits its turn`;
+  return [`<div class="kv"><span>Machine Parts</span><span>${say}</span></div>`];
+}
+
+/** Your own building b's switch: the colony's at the Machine Shop, this building's at a mine or factory. */
+function partsButtons(b) {
+  if (b.owner !== ME || !b.built) return '';
+  const P = S.players[ME];
+  if (b.type === 'machineshop') return `<button class="btn${P.mpOff ? '' : ' primary'}" id="sh-mpall" aria-pressed="${!P.mpOff}">Run buildings on Machine Parts: ${P.mpOff ? 'off' : 'on'}</button>
+    <p class="hint">${P.mpOff ? 'Off: every building has its Worker, and the Machine Parts wait in storage.' : `Haulers take them where they help most: High priority and Keep staffed first, then the busiest. Each runs a mine or factory for ${PARTS.life / 60} minutes with no Worker, at most ${PARTS.most} buildings at once.`} Worth it from about five buildings on: with fewer, the Workers and Haulers it takes itself are as many as it frees.</p>`;
+  if (!partsKind(b) || !partsKnown(ME)) return '';
+  return `<button class="btn${b.mpOff ? '' : ' primary'}" id="sh-mp" aria-pressed="${!b.mpOff}">Machine Parts: ${b.mpOff ? 'off' : 'on'}</button>
+    <p class="hint">${b.mpOff ? 'Off: its Worker runs it. Turn this on and Haulers bring it Machine Parts when there are some.' : `While it has Machine Parts it runs by itself and its Worker is free. When they run out, a Worker comes back.${P.mpOff ? ' <b>They are off for the whole colony now</b> (the Machine Shop\'s panel).' : ''}`}</p>`;
+}
+function partsBind(b) {
+  const again = () => { sfx('click'); if (!b.dead) openBuildingSheet(b); };
+  if ($('sh-mpall')) $('sh-mpall').onclick = () => act('selfRunAll', [!!S.players[ME].mpOff], again);
+  if ($('sh-mp')) $('sh-mp').onclick = () => act('selfRun', [b.id, !!b.mpOff], again);
+}
+
+/** A cog, its middle at (x, y), r px across the teeth, turned by a. */
+function partsCog(ctx, x, y, r, a, color) {
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) for (const [d, q] of [[-0.2, 0.7], [-0.13, 1], [0.13, 1], [0.2, 0.7]]) {
+    const w = a + ((k + d) / 8) * Math.PI * 2;
+    ctx.lineTo(x + dcos(w) * r * q, y + dsin(w) * r * q);
+  }
+  ctx.closePath();
+  ctx.moveTo(x + r * 0.3, y); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2, true);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+/** On the roof of a building that runs by itself: a small cog, turning while it works; amber in its last minute with no more on the way. */
+function partsDraw(ctx, b, x, y, z) {
+  if (!(b.mpT > 0) || b.mpOn === undefined || R.clean >= 2 || z < 16 || !selfRun(b)) return;
+  const r = Math.max(3.5, z * 0.115), cx = x - z * 0.27, cy = y - z * 0.2, low = partsLow(b);
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,16,20,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill();
+  partsCog(ctx, cx, cy, r, b.working ? (R.time * 1.6 + b.id) % (Math.PI * 2) : b.id % 7, low ? '#ffb02e' : '#cfd8e2');
+  ctx.restore();
+}
+
+/** Where building b's machine is on its way out or back: { x, y, a (its heading) } in tiles, or null while it is in. */
+function partsCartAt(b) {
+  const t = b.mpDig;
+  if (!t || !t.path || !t.path.length || !(t.walk > 0) || (t.phase !== 'toNode' && t.phase !== 'work' && t.phase !== 'back')) return null;
+  const f = Math.max(0, Math.min(1, t.phase === 'work' ? 1 : t.phase === 'back' ? t.timer / t.walk : 1 - t.timer / t.walk));
+  const pts = [[b.x + 0.5, b.y + 0.5]];
+  for (const q of t.path) pts.push([(q % S.W) + 0.5, ((q / S.W) | 0) + 0.5]);
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.sqrt(dist2(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1]));
+  let d = f * len;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.sqrt(dist2(x0, y0, x1, y1));
+    if (d > l && i < pts.length - 1) { d -= l; continue; }
+    const k = l ? Math.min(1, d / l) : 0;
+    return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, a: datan2(y1 - y0, x1 - x0) + (t.phase === 'back' ? Math.PI : 0) };
+  }
+  return null;
+}
+
+/** The drill cart of a mine that runs by itself: on tracks, its bit ahead (turning at the rock), what it dug on its back. */
+function partsCart(ctx, x, y, s, a, owner, work, good) {
+  const u = s / 32, jig = work ? dsin(R.time * 34) * 0.35 * u : 0;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 1 * u, y + 1.6 * u, 7 * u, 5 * u, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(x, y); ctx.rotate(a); ctx.translate(jig, 0);
+  ctx.fillStyle = '#1d2024'; ctx.fillRect(-6 * u, -4.6 * u, 10.5 * u, 2.2 * u); ctx.fillRect(-6 * u, 2.4 * u, 10.5 * u, 2.2 * u); // (its tracks)
+  ctx.fillStyle = '#4a5058'; for (let k = 0; k < 4; k++) { ctx.fillRect((-5 + k * 2.6) * u, -4.6 * u, 0.8 * u, 2.2 * u); ctx.fillRect((-5 + k * 2.6) * u, 2.4 * u, 0.8 * u, 2.2 * u); }
+  ctx.fillStyle = '#8d959e'; ctx.fillRect(-5.4 * u, -2.8 * u, 9.4 * u, 5.6 * u);
+  ctx.fillStyle = PLAYER_COLORS[owner] || '#9ba4b4'; ctx.fillRect(1.6 * u, -2.8 * u, 1.6 * u, 5.6 * u);
+  ctx.fillStyle = '#2b2f35'; ctx.fillRect(-4.8 * u, -2.1 * u, 5.6 * u, 4.2 * u); // (its tray)
+  if (good && GOOD[good]) { ctx.fillStyle = GOOD[good].color; for (const [i, j, q] of [[-3.3, -0.7, 1.4], [-1.2, 0.6, 1.5], [-3, 1, 1.1], [-0.6, -1, 1.1]]) { ctx.beginPath(); ctx.arc(i * u, j * u, q * u, 0, Math.PI * 2); ctx.fill(); } }
+  ctx.fillStyle = '#d5dbe2'; ctx.beginPath(); ctx.moveTo(4 * u, -2.4 * u); ctx.lineTo(9 * u, 0); ctx.lineTo(4 * u, 2.4 * u); ctx.closePath(); ctx.fill(); // (the bit)
+  ctx.strokeStyle = '#6a727b'; ctx.lineWidth = Math.max(0.6, 0.7 * u);
+  const w = work ? (R.time * 9) % 1 : 0;
+  for (let k = 0; k < 3; k++) { const q = (k + w) / 3, i = 4 + q * 4.6, h = 2.2 * (1 - q); ctx.beginPath(); ctx.moveTo(i * u, -h * u); ctx.lineTo((i + 0.8) * u, h * u); ctx.stroke(); }
+  ctx.restore();
+}
+
+function partsDrawOver(ctx, ox, oy, z, inView) {
+  if (z < 9) return;
+  for (const b of S.buildings) {
+    if (!b.mpDig || b.dead || !b.mpDig.path) continue;
+    const c = partsCartAt(b);
+    if (c && inView(c.x, c.y, 1)) partsCart(ctx, ox + c.x * z, oy + c.y * z, z, c.a, b.owner, b.mpDig.phase === 'work', b.mpDig.good);
+  }
+}

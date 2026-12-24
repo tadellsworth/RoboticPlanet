@@ -73,7 +73,7 @@ function ecState(b) {
   if (why) return { k: 'off', s: why };
   if (atLimit(b)) return { k: 'off', s: 'Stopped at its stock limit' };
   if (pumpDry(b) || b.depleted) return { k: 'off', s: 'Ran dry' };
-  if (def.staff && !b.staff) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
+  if (def.staff && !b.staff && !noHand(b)) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
   if (insWorking(b)) return { k: 'work', s: st || 'Working' };
   // (a gun or a Fuel Station with its goods in is doing its job)
   if (!def.inp && !def.make && !def.gather) return { k: 'work', s: st || 'Stocked' };

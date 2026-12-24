@@ -91,6 +91,16 @@ const part = (n, what) => console.log(`${n}. ${what}`);
   check(r.bad === 0 && r.foundry, 'the Bot Foundry gets none, and has its Worker');
   check(r.staffed === 4, 'the other four have a Worker each, the twelve have none', r.staffed);
 
+  const sw = run(c, `
+    const ks = mine().filter(partsKind), out = ks.filter((b) => b.mpOn === undefined), [a, b] = out;
+    a.prio = 'high'; go(3); const first = a.mpOn !== undefined, n = partsPlaces(0);
+    const s = ks.find((x) => x.mpOn !== undefined && x !== a && x.type === 'kiln'); FED.splice(FED.indexOf(s), 1); s.stock.stone = 0; s.timer = 0;
+    const t = go(120, () => s.mpOn === undefined);
+    const r = { first, n, t: Math.round(t), n2: partsPlaces(0) };
+    s.stock.stone = 6; FED.push(s); go(5); return r;`);
+  check(sw.first && sw.n === 12, 'all twelve taken: one set to High priority gets the place of the last in line', sw);
+  check(sw.t > 0 && sw.n2 === 12, 'and one that has waited a minute for its goods gives its place to the next');
+
   part(2, 'It makes what a Worker makes; first come the ones the player puts first');
   const q = run(c, `
     const ks = mine().filter((b) => b.type === 'fab' || b.type === 'kiln' || b.type === 'smelter');
@@ -136,7 +146,7 @@ const part = (n, what) => console.log(`${n}. ${what}`);
 }
 
 {
-  part(5, 'The Workforce rows, and recycling');
+  part('5, 6', 'The Workforce rows, and recycling');
   const c = field();
   const r = run(c, `
     const ks = [put('kiln', -1, 0), put('kiln', 1, 0), put('kiln', -1, 1), put('kiln', 1, 1)], sm = [put('smelter', -1, 3), put('smelter', 1, 3)];
@@ -163,6 +173,8 @@ const part = (n, what) => console.log(`${n}. ${what}`);
     return { w0, staffed, kept, over: spare.over, left: S.bots.filter((u) => !u.dead && u.type === 'worker').length, reserve: partsReserve(0) };`);
   check(q.w0 === q.staffed - 3 + 1 + q.kept, `wanted: one a building but the three on Parts, one in reserve for those, ${q.kept} free`, q);
   check(q.left === q.w0, 'Recycle spare Workers leaves exactly those');
+  const m = run(c, `const cap = botCap; bot('worker', 5); const a = said(/Recycle them/); go(11); const b = said(/Recycle them/); botCap = (p) => botCount(p); go(22); botCap = cap; return [a, b, said(/Recycle them/), S.msgs.filter((m) => /Recycle them/.test(m.text)).map((m) => m.text)[0]];`);
+  check(m[0] === 0 && m[1] === 0 && m[2] === 1, 'at the robot limit with Workers to spare the player is told, once', m);
 }
 
 {
@@ -178,12 +190,19 @@ const part = (n, what) => console.log(`${n}. ${what}`);
   check(r.n >= 3, 'they run on Parts first', r);
   check(r.worst <= 60, `the longest any stood with nobody: ${r.worst} s`);
   check(r.called.every((s) => s <= 60 && s > 30), 'the Worker is called in the last minute', r.called);
+  const kp = run(c, `
+    const ks = mine().filter((b) => partsKind(b)); for (const u of S.bots) if (u.type === 'worker') removeBot(u);
+    const [a, b] = ks; b.keepStaff = 1; for (const x of ks) { x.mpOff = x === a || x === b ? 0 : 1; if (x.mpOff) x.paused = true; }
+    delete a.mpOff; delete b.mpOff; for (const x of [a, b]) { x.mpOn = S.time; x.mpT = 90; }
+    const w = bot('worker', 1)[0]; go(20); const early = !!(a.staff || b.staff || a.staffInc || b.staffInc); go(60);
+    return { early, a: !!a.staff, b: !!b.staff };`);
+  check(!kp.early && kp.b && !kp.a, 'one Worker free for two of them: the one kept staffed gets him, in its last minute', kp);
   check(r.staffed === 4 && r.left === 0, 'every one has its Worker back');
   check(r.said === 1, 'the colony is told once', r.said);
 }
 
 {
-  part(8, 'The switches, the clock');
+  part('8, 9', 'The switches, the clock');
   const c = field();
   const r = run(c, `
     const a = put('kiln', -1, 0), b = put('kiln', 1, 0), d = put('kiln', -1, 2); d.limit = 3;
@@ -248,7 +267,7 @@ const MINES = `
   check(q.cr >= 1, 'the waiting Parts lie there in crates', q.cr);
 }
 {
-  part(11, 'Off in the middle of a dig, and its last Part');
+  part(10, 'Off in the middle of a dig, and its last Part');
   const c = setup(field(), MINES);
   const r = run(c, `
     bot('worker', 5); bot('hauler', 2); m2.mpOff = 1; give(2 + 4); go(60, haulOre);
@@ -271,7 +290,7 @@ const MOVE = `
   bot('worker', 6); bot('hauler', 3); give(16); go(50, typeof haulOre === 'function' ? haulOre : undefined);
   var mv = applyOrder(0, 'moveBuilding', [k1.id, L.x - 1, L.y - 12]);`;
 {
-  part(12, 'Moved');
+  part(11, 'Moved');
   const c = setup(field(), MOVE);
   const r = run(c, `
     k1.mpOff = 1; k1.mpT = 170; const nb = getE(k1.moving); const all = count();
@@ -286,7 +305,7 @@ const MOVE = `
   check(r.two.t && r.two.self && r.two.here && r.two.place && !r.two.w, 'one running: it runs on at the new place, with its Parts', r.two);
 }
 {
-  part(13, 'An enemy gun over it');
+  part(12, 'An enemy gun over it');
   const c = setup(field(), MINES);
   const r = run(c, `
     const k = put('kiln', 1, 0); bot('worker', 6); bot('hauler', 3); give(12); go(70, haulOre);
@@ -301,7 +320,7 @@ const MOVE = `
   check(r.brave[0] >= 18 && r.brave[1] && r.after[0] && r.after[1] && r.after[2], 'Work under fire has it run on; it goes on once the gun is gone');
 }
 {
-  part(14, 'Saves');
+  part(13, 'Saves');
   const c = setup(field(), MINES + MOVE);
   const s = run(c, `
     go(90, () => { haulOre(); return m1.mpDig && m1.mpDig.phase === 'work' && m2.mpDig && m2.mpDig.phase === 'toNode' && k1.moving && k2.mpT > 0; });
@@ -323,7 +342,7 @@ const MOVE = `
   check(!let_.length, 'broken ones are refused', let_.length ? let_ : Object.keys(bad).length);
 }
 {
-  part(15, 'A computer\'s colony, and the switch off');
+  part(14, 'A computer\'s colony, and the switch off');
   const c = field();
   const r = run(c, `const ks = [put('kiln', -1, 0), put('kiln', 1, 0)]; bot('worker', 4); bot('hauler', 3); give(12); P.ai = true; P.aiT = 1e9; go(60); return { places: partsPlaces(0), in: ks.filter((b) => b.stock.mparts).length, workers: ks.filter((b) => b.staff).length };`);
   check(r.places === 0 && r.in === 0 && r.workers === 2, 'a computer\'s colony uses none', r);
