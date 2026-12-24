@@ -16,7 +16,7 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --g-fiber: #3fd8a6; --g-stone: #c9c1b4; --g-ore: #ff8a3d; --g-crystal: #b98cff; --g-alloy: #8ec3e6; --g-chip: #c8f05a;
-  --g-crude: #b08a6e; --g-fuel: #ff5c8a; --g-cement: #a9b4c2; --g-asphalt: #6b7280; --g-ammo: #e8c39e; --g-uranium: #9dff3a; --g-fissile: #e6ff4a;
+  --g-crude: #b08a6e; --g-fuel: #ff5c8a; --g-cement: #a9b4c2; --g-asphalt: #6b7280; --g-ammo: #e8c39e; --g-uranium: #9dff3a; --g-fissile: #e6ff4a; --g-titanium: #dfe6f2; --g-plate: #6f9bff; --g-mparts: #e2b04a;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -83,6 +83,11 @@ body::before {
 .gi.uranium { background: var(--g-uranium); clip-path: polygon(50% 0, 80% 35%, 70% 100%, 30% 100%, 20% 35%); border-radius: 0; box-shadow: 0 0 6px var(--g-uranium); }
 .gi.fissile { background: radial-gradient(circle, #ffffff 0 22%, var(--g-fissile) 24% 60%, #7fa21a 62%); border-radius: 50%; box-shadow: 0 0 6px var(--g-fissile); }
 .gi.warhead { background: #ffcf4a; clip-path: polygon(50% 0, 85% 30%, 85% 100%, 15% 100%, 15% 30%); border-radius: 0; }
+/* Titanium's three until their pictures (art/icons, icon-titanium, -plate, -mparts: applyGoodIcons) have loaded: a raw lump, a plate, a gear. */
+.gi.titanium { background: linear-gradient(135deg, #ffffff 0 30%, var(--g-titanium) 30% 62%, #e8bf62 62% 72%, #9fb0c4 72%); clip-path: polygon(22% 18%, 58% 0, 100% 34%, 88% 84%, 36% 100%, 0 62%); border-radius: 0; box-shadow: none; }
+.gi.plate { background: linear-gradient(180deg, #b5caff 0 22%, var(--g-plate) 22% 70%, #3f66c4 70%); clip-path: polygon(0 8%, 50% 0, 100% 8%, 92% 62%, 50% 100%, 8% 62%); border-radius: 0; box-shadow: none; }
+.gi.mparts { border-radius: 0; box-shadow: none; background: radial-gradient(circle, #2a2113 0 19%, var(--g-mparts) 21%);
+  clip-path: polygon(38% 0, 62% 0, 64% 16%, 78% 8%, 92% 22%, 84% 36%, 100% 38%, 100% 62%, 84% 64%, 92% 78%, 78% 92%, 64% 84%, 62% 100%, 38% 100%, 36% 84%, 22% 92%, 8% 78%, 16% 64%, 0 62%, 0 38%, 16% 36%, 8% 22%, 22% 8%, 36% 16%); }
 /* Chips: a square die with pins on all four sides, drawn in gradients. (Its good is called `chip`, which is also the class of
    the top bar's buttons, .chip: these rules undo what .chip, and the Command Deck's `body.deck .chip`, give a button (padding,
    a border, a see-through plate), which drew the icon as a wide dotted box or not at all. `body i.gi` to outrank them.) */
@@ -740,6 +745,7 @@ i.g.crystal { background: var(--g-crystal); } i.g.alloy { background: var(--g-al
 i.g.crude { background: var(--g-crude); } i.g.fuel { background: var(--g-fuel); }
 i.g.cement { background: var(--g-cement); } i.g.asphalt { background: var(--g-asphalt); } i.g.ammo { background: var(--g-ammo); }
 i.g.uranium { background: var(--g-uranium); } i.g.fissile { background: var(--g-fissile); }
+i.g.titanium { background: var(--g-titanium); } i.g.plate { background: var(--g-plate); } i.g.mparts { background: var(--g-mparts); }
 .o-log { margin: -4px 0 8px; font-size: 13px; font-style: italic; color: var(--muted); }
 .stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0; font-size: 14px; }
 .stats span:nth-child(odd) { color: var(--muted); }
@@ -3429,6 +3435,8 @@ body.deck .event-card { border-radius: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.
   body.deck #topbar.fit4 #pop .pn { min-width: 0; }
   body.deck #topbar.fit4 .chip-btn:not(#pop):not(#clock):not(#wallclock) { min-width: 34px; padding: 0 4px; }
   body.deck #topbar.fit4 .res-chip, body.deck #topbar.fit4 .goods.two-rows .res-chip { padding: 0 1px 0 4px; font-size: 13px; }
+  body.deck #topbar.fit5 > .goods { grid-template-columns: repeat(6, max-content); grid-auto-rows: 20px; row-gap: 1px; }
+  body.deck #topbar.fit5 .res-chip, body.deck #topbar.fit5 .goods.two-rows .res-chip { height: 20px; }
 }
 
 /* ---- the minimap ("Survey") ---- */
@@ -4334,6 +4342,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #sheet:is(.cols2, .cols3) .sheet-flow > :is(.kv, .btn-row, .seg, .bar, .stepper, .sheet-title) { break-inside: avoid; }
   #sheet:is(.cols2, .cols3) .sheet-flow > :is(.sheet-title, .sh-eye) { column-span: all; }
   #sheet:is(.cols2, .cols3) .sheet-flow .section-label { break-after: avoid; }
+  #sheet:is(.cols2, .cols3) .sheet-flow > .btn + .hint { break-before: avoid; } /* (a button and the words under it stay in one column; asked of the words, for a button is inline) */
   #sheet:is(.cols2, .cols3) .sheet-flow :is(.order-row, .keep-cell, .tech, li, .kv, .btn-row, .seg, .gtag, .bar) { break-inside: avoid; }
   #sheet:is(.cols2, .cols3) .sheet-flow > :first-child { margin-top: 0; }
   /* The Foundry's bot orders start a column of their own (left at the foot of the column before, the first row or two were
@@ -5469,3 +5478,11 @@ body.photo .mm-orders { display: none; }
 .lk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8ff0a0; box-shadow: 0 0 6px #8ff0a0; }
 .lk-to.cut .lk-dot { background: #ffb347; box-shadow: 0 0 6px #ffb347; }
 .lk-ok { color: #8ff0a0; }
+
+/* ---- Titanium, a place for each part's own rules (js/titanium.js) ---- */
+
+/* ---- Plate (js/plate.js) ---- */
+/* How many of an army wear Plate, on its card: quiet, a line of its own words beside its count. */
+.ag-plate { flex: none; padding: 2px 5px; background: rgba(79, 163, 255, 0.16); color: #a9d2ff; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; }
+
+/* ---- Machine Parts (js/parts.js) ---- */

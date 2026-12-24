@@ -84,40 +84,43 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const kept = await page.evaluate(() => { const t = serializeGame(), h = hashState(); const o = typeof t === 'string' ? JSON.parse(t) : t; deserializeGame(JSON.stringify(o.game || o)); return [!!S.mn, !!S.ls && S.ls.list.length === 1, hashState() === h]; });
   check('a saved game keeps both', kept.every(Boolean), kept);
   // The top bar: nothing lies over anything else, at any width, with every good shown (the Nuclear race's too), stocks of four
-  // digits, 120 robots, and the season's chip of The Hard Crossing as well.
+  // digits, 120 robots, and the season's chip of The Hard Crossing as well; and again with Titanium on, its three goods more.
   const bar = await page.evaluate(async () => {
     UI.paused = true;
     const L = getE(S.players[ME].lander);
     for (let k = S.bots.filter((u) => !u.dead && u.owner === ME).length; k < 120; k++) addBot(ME, k % 3 ? (k % 2 ? 'worker' : 'warbot') : 'hauler', L.x + 1, L.y + 4);
     window.__goods = playerGoods; window.__sn = S.sn;
-    return { goods: GOODS.filter((g) => !UI.goodEls[g].hidden).length, of: GOODS.length };
+    return { goods: GOODS.filter((g) => !UI.goodEls[g].hidden).length, of: liveGoods().length };
   });
-  check('the bar is tried with every good shown', bar.goods === bar.of, bar);
-  const meet = [], fits = [];
-  for (const w of [1024, 1280, 1366, 1440, 1600, 1920]) {
-    await page.setViewportSize({ width: w, height: w < 1400 ? 720 : 900 });
-    for (const [name, big, sn] of [['as it is', 0, 0], ['four digits', 1, 0], ['and the season', 1, 1]]) {
-      await page.evaluate(([b, s]) => {
-        playerGoods = b ? () => Object.fromEntries(GOODS.map((g) => [g, 8888])) : window.__goods; // eslint-disable-line no-global-assign
-        S.sn = s ? { w: 0, next: S.time + 200 } : window.__sn; UI.barFit = null;
-      }, [big, sn]);
-      await page.waitForTimeout(60);
-      const r = await page.evaluate(() => {
-        for (let k = 0; k < 3; k++) { updateHUD(); qolHudTick(); polishHudTick(); } // (the bar as the game draws it each quarter second, the robot limit's count and all)
-        const els = [...document.querySelectorAll('#goods .res-chip, #topbar .toprow > *, #callsign')].filter((e) => e.offsetParent && e.getBoundingClientRect().width), out = [];
-        const box = els.map((e) => { const q = document.createRange(); q.selectNodeContents(e); const a = e.getBoundingClientRect(), t = q.getBoundingClientRect(); return { n: e.id || e.getAttribute('aria-label') || e.className, l: Math.min(a.left, t.left || a.left), r: Math.max(a.right, t.right), t: a.top, b: a.bottom }; });
-        for (let i = 0; i < box.length; i++) { const A = box[i]; if (A.r > innerWidth || A.l < 0) out.push(A.n + ' off the screen'); for (let k = i + 1; k < box.length; k++) { const B = box[k]; if (A.l < B.r - 1 && B.l < A.r - 1 && A.t < B.b - 1 && B.t < A.b - 1) out.push(A.n + ' over ' + B.n); } }
-        return { out, at: UI.barFit && UI.barFit.at, robots: document.getElementById('pop').textContent };
-      });
-      if (!/120\//.test(r.robots)) meet.push([w, name, 'not 120 robots: ' + r.robots]);
-      if (r.out.length) meet.push([w, name, r.out.slice(0, 3)]);
-      fits.push(`${w} ${name}: ${r.at}`);
-      if (w !== 1440) await page.screenshot({ path: `${out}/bar-${w}-${big + sn}.png`, clip: { x: 0, y: 0, width: w, height: 90 } });
+  check('the bar is tried with every good shown', bar.goods === bar.of && bar.of === 14, bar);
+  for (const ti of [0, 1]) {
+    if (ti) check('... and with Titanium on, all seventeen', await page.evaluate(() => { S.settings.advanced = true; UI.goodSeen = { plate: true, mparts: true }; UI.barFit = null; updateHUD(); return GOODS.length === 17 && GOODS.every((g) => !UI.goodEls[g].hidden); }), null);
+    const meet = [], fits = [];
+    for (const w of [1024, 1280, 1366, 1440, 1600, 1920]) {
+      await page.setViewportSize({ width: w, height: w < 1400 ? 720 : 900 });
+      for (const [name, big, sn] of [['as it is', 0, 0], ['four digits', 1, 0], ['and the season', 1, 1]]) {
+        await page.evaluate(([b, s]) => {
+          playerGoods = b ? () => Object.fromEntries(GOODS.map((g) => [g, 8888])) : window.__goods; // eslint-disable-line no-global-assign
+          S.sn = s ? { w: 0, next: S.time + 200 } : window.__sn; UI.barFit = null;
+        }, [big, sn]);
+        await page.waitForTimeout(60);
+        const r = await page.evaluate(() => {
+          for (let k = 0; k < 3; k++) { updateHUD(); qolHudTick(); polishHudTick(); } // (the bar as the game draws it each quarter second, the robot limit's count and all)
+          const els = [...document.querySelectorAll('#goods .res-chip, #topbar .toprow > *, #callsign')].filter((e) => e.offsetParent && e.getBoundingClientRect().width), out = [];
+          const box = els.map((e) => { const q = document.createRange(); q.selectNodeContents(e); const a = e.getBoundingClientRect(), t = q.getBoundingClientRect(); return { n: e.id || e.getAttribute('aria-label') || e.className, l: Math.min(a.left, t.left || a.left), r: Math.max(a.right, t.right), t: a.top, b: a.bottom }; });
+          for (let i = 0; i < box.length; i++) { const A = box[i]; if (A.r > innerWidth || A.l < 0) out.push(A.n + ' off the screen'); for (let k = i + 1; k < box.length; k++) { const B = box[k]; if (A.l < B.r - 1 && B.l < A.r - 1 && A.t < B.b - 1 && B.t < A.b - 1) out.push(A.n + ' over ' + B.n); } }
+          return { out, at: UI.barFit && UI.barFit.at, robots: document.getElementById('pop').textContent };
+        });
+        if (!/120\//.test(r.robots)) meet.push([w, name, 'not 120 robots: ' + r.robots]);
+        if (r.out.length) meet.push([w, name, r.out.slice(0, 3)]);
+        fits.push(`${w} ${name}: ${r.at}`);
+        if (w !== 1440) await page.screenshot({ path: `${out}/bar-${w}-${big + sn}${ti ? '-ti' : ''}.png`, clip: { x: 0, y: 0, width: w, height: 90 } });
+      }
     }
+    check(`the top bar's readouts never meet, from 1024 to 1920 wide${ti ? ', with Titanium\'s three goods too' : ''}`, !meet.length, { meet, fits });
+    console.log('     (steps taken) ' + fits.join(', '));
   }
-  check('the top bar\'s readouts never meet, from 1024 to 1920 wide', !meet.length, { meet, fits });
-  console.log('     (steps taken) ' + fits.join(', '));
-  await page.evaluate(() => { playerGoods = window.__goods; S.sn = window.__sn; }); // eslint-disable-line no-global-assign
+  await page.evaluate(() => { playerGoods = window.__goods; S.sn = window.__sn; delete S.settings.advanced; }); // eslint-disable-line no-global-assign
   await page.setViewportSize({ width: W, height: H });
   // Observer and multiplayer.
   const obs = await page.evaluate(() => ({ w: !!document.getElementById('w-moving') && !!document.getElementById('w-storms'), mp: typeof watchSkies === 'function' }));
