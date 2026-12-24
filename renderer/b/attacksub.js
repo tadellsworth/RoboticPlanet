@@ -1,4 +1,4 @@
-// The ATTACK SUBMARINE (concepts for the ocean floor map, for the owner to choose from; nothing here is installed).
+// The ATTACK SUBMARINE (the ocean floor map. Look b, the Pike, is the one in the game: tools/render_pike.sh; a and c were concepts to choose from).
 // It takes the Gunship's place under water: it hovers near a target and fires torpedoes. Crewed by machines.
 //   ?v=a  "Manta"       a broad flat pressure hull blended into two thick down-swept wings, a rack of three torpedo tubes
 //                       under each, two ducted propellers set in the trailing edge with intake scoops ahead of them

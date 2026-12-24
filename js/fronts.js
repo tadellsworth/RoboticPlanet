@@ -257,7 +257,7 @@ function frontFoes(me, f) {
   if (f.cx === undefined) return out;
   const r = (f.r || 0) + FRONT.enemyR, r2 = r * r;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(me, u.owner)) continue;
+    if (u.dead || u.inside || !foes(me, u.owner) || (S.ocean && seaHid(u))) continue;
     const bt = BOTS[u.type];
     if (!bt || !(bt.army || bt.wild)) continue;
     if (dist2(u.x, u.y, f.cx, f.cy) > r2) continue;
@@ -586,7 +586,7 @@ function cmdPostWord(t, k) { const n = BDEFS[t].name; return k > 1 ? `${k} ${n.e
 function cmdPanelHtml(g) {
   if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">a helper that runs this army for you</span></div><div class="ag-row"><button class="btn primary" id="cmd-assign">Assign a commander</button></div>';
   const o = g.ord, b = o.tb ? getE(o.tb) : null, left = 100 - cmdShares(ME);
-  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' || o.goal === 'front' || o.goal === 'adv' ? `${cmdGoalShort(o)}${o.fit ? `: ${cmdFitWords(o.goal === 'adv' && o.to ? o.to : o.fit)}` : ''}` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
+  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' || o.goal === 'front' || o.goal === 'adv' ? `${cmdGoalShort(o)}${o.fit ? `: ${cmdFitWords(o.goal === 'adv' && o.to ? o.to : o.fit)}` : ''}` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}${o.dr ? ', along your path' : ''}` : `Push: take the spot${o.dr ? ', along your path' : ''}`;
   return `<div class="section-label">Commander</div><div class="kv"><span>Goal</span><span>${goal}</span></div>` + (o.goal === 'harass' ? `<div class="kv"><span>So far</span><span>${cmdTally(o) || 'nothing yet'}</span></div>` : '') + (o.rq ? cmdAskHtml(g) : '') +
     `<div class="ag-row"><button class="btn small primary" id="cmd-new">New goal</button><button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
     `<div class="ag-row" id="cmd-gst"><span class="label-note">Style:</span>${CMD_STYLES.map((t, k) => `<button class="btn small${k === o.st ? ' on' : ''}" id="cmd-gst-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint">${CMD_STYLE_HOW[o.st]}</p>` +

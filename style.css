@@ -343,6 +343,13 @@ kbd {
   padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.45);
 }
 #banner-text { font-size: 14px; margin-bottom: 8px; }
+/* The Grey Sound: a squid after one of your submarines (js/ocean-squid-ui.js) */
+#sea-alarm {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 92px); z-index: 9; width: min(94vw, 440px); font-size: 14px; line-height: 1.45;
+  background: rgba(38,14,16,0.94); border: 1px solid #e07a62; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+}
+#sea-alarm .actions { margin-top: 8px; }
+body.mode-on:not(.mode-road) #sea-alarm { bottom: calc(var(--safe-b) + 210px); } /* (above the placing and attack banner) */
 #banner-text .err { color: var(--danger); }
 #banner-text .keep-all { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 #banner-text .keep-all .seg button { padding: 4px 12px; }
@@ -755,6 +762,7 @@ i.g.uranium { background: var(--g-uranium); } i.g.fissile { background: var(--g-
 .road-warn .btn { display: block; width: 100%; margin-top: 8px; }
 .road-warn .err { display: block; margin-top: 6px; color: var(--danger); font-size: 13px; }
 .kv .ok, .status .ok { color: var(--good); }
+#sh-sea .bad { color: var(--danger); } #sh-sea .warn { color: #ffc27a; }
 .objective .err { color: #ff9cc0; font-weight: 700; }
 @media (max-width: 499px) { #pop .wide { display: none; } }
 
@@ -922,7 +930,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .selbar .sel-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 .selbar .sel-tools::-webkit-scrollbar { display: none; }
 .selbar .sel-tools .btn { flex: none; white-space: nowrap; }
-.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup):not(#sel-hold) { display: none; }
+.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup):not(#sel-hold):not(#sel-quiet) { display: none; }
 .selbar .sel-tools #selbar-group { margin-top: 0; }
 .selbar .ok { color: var(--good); }
 .selbar.touch { left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); max-width: 520px; padding: 8px 10px 9px 12px; }
