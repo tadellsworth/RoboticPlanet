@@ -315,6 +315,7 @@ function seaShut(p, from, to) { const d = seaGlass(to); return d && foes(d.owner
 function seaUp(b) {
   if (!b.gl && b.type !== 'lander' && seaFlooded(b).length) postMsg(b.owner, 'The new dome is up over your flooded factories: press Mend the factories to have Workers mend them, free.', b.x, b.y, 'good');
   b.gl = { hp: seaRing(b).hp, up: 1, fix: 0, hit: -99 };
+  if (S.time > 1) sfx('domeup', b.x + 0.5, b.y + 0.5); // (not the ones a game starts with)
   S.roadVer++; // (a road under it carries no foe's robots from now on: roadLikeFor)
   if (DANGER.on) updateDanger(); // (no gun reaches in from now on: in its maps at once, so that a game saved now loads with the same)
 }
@@ -332,6 +333,7 @@ function seaHurt(d, dmg, by) {
     R.x = d.x + 0.5; R.y = d.y + 0.5; R.t = S.time;
   }
   if (G.hp <= 0) { seaBreak(d, by); return; }
+  sfx(G.hp <= seaRing(d).hp / 2 && G.hp + dmg > seaRing(d).hp / 2 ? 'glasscrack' : 'glasshit', d.x + 0.5, d.y + 0.5); // (it cracks at half its strength: domeLook)
   if (S.time - (d.lastAlert || -99) > 12) {
     d.lastAlert = S.time;
     postMsg(d.owner, `${enemy && S.players[by] ? playerName(by) : 'Something'} is breaking the glass of ${seaCalled(d)}! Mend it with Cement while it stands.`, d.x, d.y, 'bad');
@@ -349,7 +351,7 @@ function seaBreak(d, by) {
   S.roadVer++;
   const n = seaFloodAll(d);
   addFx('seabreak', d.x + 0.5, d.y + 0.5, { life: 1.4, r: seaRing(d).r, seed: d.id });
-  sfx('domefall', d.x + 0.5, d.y + 0.5);
+  sfx('seabreak', d.x + 0.5, d.y + 0.5);
   if (DANGER.on) updateDanger(); // (guns reach in again)
   const lost = n ? ` ${n === 1 ? 'One factory' : `${n} factories`} under it flooded.` : '';
   postMsg(d.owner, `The glass of ${seaCalled(d)} is broken!${lost} Drive them off, then raise it again for ${costText(OCEAN.dome.raise.cost)}.`, d.x, d.y, 'lost');
@@ -406,6 +408,7 @@ function seaGone(b) {
   S.roadVer++;
   const n = seaFloodAll(b);
   addFx('seabreak', b.x + 0.5, b.y + 0.5, { life: 1.4, r: seaRing(b).r, seed: b.id });
+  sfx('seabreak', b.x + 0.5, b.y + 0.5);
   if (n) postMsg(b.owner, `The dome is gone: ${n === 1 ? 'one factory' : `${n} factories`} under it flooded. Build a Pressure Dome over ${n === 1 ? 'it' : 'them'} to mend ${n === 1 ? 'it' : 'them'}.`, b.x, b.y, 'warn');
   if (DANGER.on) updateDanger();
 }

@@ -89,6 +89,7 @@ function drawNeeded(now) {
 const _stages = {};
 function stage(name, now, fn) {
   try { fn(); } catch (e) {
+    gameMoves(false); // (a step that failed half way is over: the screen only reads again, see dangerMap)
     frameError(e);
     const f = _stages[name] || (_stages[name] = { n: 0, at: 0 });
     f.n = now - f.at < STAGE_GAP ? f.n + 1 : 1;

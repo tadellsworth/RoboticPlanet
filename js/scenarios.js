@@ -980,15 +980,15 @@ function scenText(g, n) { return g.text.replace(/\{n\}/g, n); }
 
 /**
  * Every goal where it stands: [{ seat (-1 shared, else the seat: its place), key, text, have, need, done, hint, ui }],
- * the shared one first. A goal once met stays met (S.scen.got), unless it says `hold`.
+ * the shared one first. A goal once met stays met (S.scen.got), unless it says `hold`. It only reads: the screen asks
+ * many times a second, on each device when it likes, so scenTick alone notes a goal as met (js/sim.js, dangerMap).
  */
 function scenGoals() {
   const C = S.scen, def = scenDef();
   if (!def) return [];
   const out = [], one = (g, seat) => {
     const need = scenNeed(g), have = g.count(C) || 0, key = (seat < 0 ? 's' : seat) + g.key;
-    let done = have >= need;
-    if (!g.hold) { if (done) C.got[key] = 1; else if (C.got[key]) done = true; }
+    const done = have >= need || (!g.hold && !!C.got[key]);
     out.push({ seat, key, text: scenText(g, need), have: Math.min(have, need), need, done, hint: g.hint, ui: g.ui, hold: !!g.hold });
   };
   one(def.shared, -1);
@@ -1007,9 +1007,10 @@ function scenTick() {
     const P = S.players[k];
     if (P && (P.out || P.down)) { scenLose('fell', k); return; }
   }
-  const was = { ...C.got }, gs = scenGoals();
+  const gs = scenGoals();
   for (const g of gs) {
-    if (!C.got[g.key] || was[g.key]) continue;
+    if (!g.done || g.hold || C.got[g.key]) continue;
+    C.got[g.key] = 1;
     const who = g.seat < 0 ? 'Shared goal' : `${def.seats[g.seat].name}`;
     for (const k of scenCols()) postMsg(k, `${who}: ${g.text}. Done.`, 0, 0, 'good');
   }

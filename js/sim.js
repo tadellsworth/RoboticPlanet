@@ -7,7 +7,7 @@
 function simStep(dt) {
   if (S.unlimited && S.tick % 30 === 0) unlimitedTopUp(0);
   if (S.winner >= 0) return;
-  DANGER.on = true; // (till this step's end: see dangerMap)
+  gameMoves(true); // (till this step's end: see dangerMap)
   S.time += dt;
   S.tick++;
   if (S.tick % 30 === 0) growStalks(30 * dt);
@@ -136,7 +136,7 @@ function simStep(dt) {
   if (S.grave && S.tick % 30 === 23) graveTick(); // (The Graveyard: who holds the Arbiter, and its salvage)
   for (const f of S.fx) f.t += dt;
   if (S.fx.length && S.tick % 6 === 0) S.fx = S.fx.filter((f) => f.t < f.life);
-  DANGER.on = false;
+  gameMoves(false);
 }
 
 function checkMilestones() {
@@ -279,7 +279,7 @@ function storeFor(owner, g, x, y, except, from) {
  * tick, and each count walks all the buildings and bots): see atLimit. Kept for the tick only, so a game loaded
  * between two ticks counts the same. (A good made earlier in the same tick isn't counted until the next one.)
  */
-const _totals = { of: null, tick: -1, by: [] };
+let _totals = { of: null, tick: -1, by: [] };
 function tickTotal(p, g) {
   if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; }
   const m = _totals.by[p] || (_totals.by[p] = {});
@@ -512,7 +512,7 @@ function navyHeld(b, g) {
   if (_navyHas.t !== S.tick || _navyHas.s !== S) { _navyHas.t = S.tick; _navyHas.s = S; _navyHas.by = new Set(); for (const u of S.bots) if (!u.dead && BOTS[u.type].destroyer) _navyHas.by.add(u.owner); }
   return _navyHas.by.has(b.owner) ? (g === 'ammo' ? DESTROYER.portAmmo : PORT_FUEL) : 0;
 }
-const _navyHas = { t: -1, s: null, by: null };
+let _navyHas = { t: -1, s: null, by: null };
 /** What b can spare of g for a building's own needs (not a supply order: keepSupply): all but what it holds for its craft. */
 function freeSupply(b, g) { return supplyOf(b, g) - planeHeld(b, g); }
 
@@ -4028,7 +4028,7 @@ const PAVE_SPARE = 2;   // charge kept in hand on top of BATTERY.critical when a
 const PAVE_FULL = 95;   // a Worker charged this far goes whatever the trip (charging can't give it more)
 const PAVE_TAKE = 8;    // a Worker this many tiles nearer a tile than the one still walking out to it takes it over
 const PAVE_QUEUE = 8;   // tiles: how much further off another end of a road (or another road) can be and still come before the tile just past one being paved
-const _paveM = { S: null, key: '', zone: null, maps: new Map() };
+let _paveM = { S: null, key: '', zone: null, maps: new Map() };
 
 /**
  * What paving looks like for player p's Workers standing on ground `zone`, worked out once a tick (and again when
@@ -5475,7 +5475,7 @@ function completeRamp(b) {
   // (Planned as part of an Express lane (b.xd, its direction: ORDERS.paths): the lane carries on up it, one-way and
   // marked for the Paver to surface, as a planned road tile of the lane does once laid: layRoad.)
   if (b.xd >= 2 && b.xd <= 5) { setRoadDir(b.x, b.y, b.xd); S.paveMark[tIdx(b.x, b.y)] = 2; expressJoins(tIdx(b.x, b.y)); }
-  S.roadVer = (S.roadVer || 0) + 1;
+  S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; // (track over it joins the levels too: railLevel)
   markDirty(b.x, b.y);
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj)) markDirty(b.x + di, b.y + dj);
   computeZones();
@@ -7491,6 +7491,7 @@ function boreStep(u, t, dt) {
     const e = addBuilding(u.owner, 'portal', s % S.W, (s / S.W) | 0, true);
     e.tun = T.id; e.end = 0;
     T.a = e.id;
+    tunChanged(); // (a portal its owner's roads run through, anyone's if it leads to a cave: roadNet)
     addFx('dustcloud', e.x + 0.5, e.y + 0.5, { r: 1 });
     if (P && P.stats) P.stats.bores = (P.stats.bores || 0) + 1;
     tunGoDown(u, T);
@@ -9366,6 +9367,7 @@ function hasOrders(b) {
 
 /** Rounds of parts the Foundry has already put into its next `kind` of bot. */
 function foundryParts(b, kind) {
+  if (!DANGER.on) return (b.parts && kind === nextBotKind(b) ? b.parts : b.partsBy && b.partsBy[kind]) || 0; // (the screen only reads: see dangerMap)
   if (!b.partsBy) b.partsBy = {};
   if (b.parts) { b.partsBy[nextBotKind(b)] = b.parts; b.parts = 0; } // a save from before parts were kept per kind
   return b.partsBy[kind] || 0;
@@ -11562,6 +11564,11 @@ function foeReach(v) {
  * territory's panel; why a maker stands still), whenever and as often as each device draws: it gets the map as it last
  * was, a moment old at most. Until Dec 23 2026 its asking could work the map out anew, from where the robots stood at that
  * moment, on that device alone: from then on their routes could part from everyone else's (and a replay's from the game's).
+ *
+ * The rule for everything the screen asks: it only reads. A function it shares with the game that keeps its answer, or
+ * tidies up as it goes (postOf, ferryAboard, runwayEnds, topPave, supRoute, roadNet, expressMarked...), does so only
+ * while DANGER.on (gameMoves sets it). What is kept for one tick only is let go each time the game begins to move or rests: tickForget.
+ * tools/screens-read-only-test.js.
  */
 function dangerMap(p) {
   const ep = Math.floor(S.tick / 15);
@@ -11570,13 +11577,36 @@ function dangerMap(p) {
     const D = S.dng, kept = !!D && Array.isArray(D.g) && Array.isArray(D.f);
     if (DANGER.on) updateDanger(DANGER.s !== S && kept && D.ep === ep);
     else if (DANGER.s !== S || !DANGER.maps[p]) {
-      if (!kept) { DANGER.guns = []; return new Uint8Array(S.W * mapRows()); } // (nothing worked out yet, and not for the screen to do)
+      if (!kept) { // (nothing worked out yet, and not for the screen to do: nothing to keep off)
+        const N = S.W * mapRows();
+        DANGER.guns = [];
+        return DANGER.none && DANGER.none.length === N ? DANGER.none : (DANGER.none = new Uint8Array(N));
+      }
       updateDanger(true);
       DANGER.epoch = D.ep; // (as old as it is: the game works out its own when it next moves)
     }
   }
   return DANGER.maps[p] || DANGER.maps[0];
 }
+/*
+ * Answers kept for one tick (buildZones, runwayMap, tickTotal, carsNow...). A step begins by raising the tick, so it never
+ * meets one from before it; but orders are carried out between steps, while the tick stands still, and so does the screen
+ * ask. An order used to meet what was so before it: an Outpost demolished and a building placed on the ground it had held,
+ * in one turn, was allowed on a device where a place there had been looked for since the last step (by its player's
+ * screen, or by the game in that step), and turned down on one where none had (a player who had just come back into the
+ * game keeps nothing from before). So nothing is kept from a step to an order, from one order to the next, nor between
+ * the game and the screen: each works it out from how things stand. A new answer kept for the tick joins the list here
+ * (tools/screens-read-only-test.js looks for it). RS isn't in it: the trains' own step makes it anew before anything
+ * moves, no order asks it, and the screen draws the level crossings from it.
+ */
+function tickForget() {
+  _rwy.tick = _megaOwe.tick = _totals.tick = ROUTES.tick = _walkFar.tick = _walkBack.tick = _tfHas.tick = KEEPS.tick = _rearMemo.tick = -1;
+  MUR_GUNS.tick = MUR_POWER.tick = MUR_FAIR.tick = _cars.tick = _railAt.tick = _tcFree.tick = _railBots.tick = _craftDown.tick = -1;
+  ATMOS_HOLD.tick = RAIN_HOLD.tick = _aiLL.tick = _aiWalk.tick = _navyHas.t = _ferryTick = _airTick = _ngTick = _cityT = -1;
+  _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
+}
+/** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, with nothing kept for the tick from before (tickForget). */
+function gameMoves(on) { tickForget(); DANGER.on = on; }
 /** Does an enemy gun reach tile t, for player p's robots? */
 function gunCovers(p, t) { return p >= 0 && p < S.players.length && (dangerMap(p)[t] & 1) === 1; }
 /** Is building b in reach of an enemy gun (so its owner's robots keep away from it)? */
@@ -12826,7 +12856,7 @@ function warbotAct(u, dt) {
   const leash = (defending || guardFlag ? Math.max(9, rally?.rad ? rally.rad + 2 : 0) : rally || escort ? 6 : 4) + (agg ? AGROUP.aggLeash : 0);
   if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea || (S.ocean && seaMiss(foe)) ||
       dist2(foe.x, foe.y, u.x, u.y) > leash * leash ||
-      (rally && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
+      (rally && !(rally.col && t.wait > S.time && (S.time - (u.hurtT ?? -99) < 3 || armyInRange(u, foe))) && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
   // A guard's leash is measured from its fort as well: a foe that walks away is let go (and left alone a while)
   // once it's SORTIE_LEASH from there, unless it's still close enough to shoot. It used to lead the guards off for good.
   // (Sent out to a building under attack, t.ax: from there instead, and that spot moves with the raid.)
@@ -12849,7 +12879,7 @@ function warbotAct(u, dt) {
       const accepts = (v) => v.id !== u.ignoreFoe || S.time >= u.ignoreUntil || armyInRange(u, v);
       // Guards (defending their garrison) only chase civilians inside their own land.
       if (!foe) foe = stand ? nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, botRange(u) || 0), true, false, true, (v) => armyInRange(u, v)) // (holding: anything it can reach)
-        : nearestEnemyBot(u.owner, u.x, u.y, rally || escort ? 3.5 : 2.8, true, defending, true, accepts);
+        : nearestEnemyBot(u.owner, u.x, u.y, rally && rally.col && t.wait > S.time && S.time - (u.hurtT ?? -99) < 3 ? 6 : rally || escort ? 3.5 : 2.8, true, defending, true, accepts); // (shot at while it waits for the rest of its march: it goes for whoever did it)
       // (An escort fights what comes at its convoy, not every hauler it passes: it would hold the convoy up for nothing.)
       if (foe && escort && !isArmy(foe) && !BOTS[foe.type].wild) foe = null;
       if (!foe && defending) {
@@ -12861,6 +12891,7 @@ function warbotAct(u, dt) {
       if (!foe && agg && !rally.follow) foe = nearestEnemyBot(u.owner, rally.x, rally.y, (rally.rad || SORTIE_REACH) + AGROUP.aggLeash, true, false, true, accepts); // (Aggressive: further, anywhere)
       // (On a flag: an enemy trade convoy passing within TERMINAL.hunt tiles of it, wherever it is: what raids are for.)
       if (!foe && rally && !rally.follow) foe = convoyNear(u.owner, rally.x, rally.y, TERMINAL.hunt);
+      if (foe && rally && rally.col && dist2(foe.x, foe.y, u.x, u.y) > leash * leash) foe = null; // (in column: one by the flag, far ahead of it, is no fight of its own yet)
       // A foe it gave up chasing is left alone, unless it comes close enough to shoot.
       if (foe && !accepts(foe)) foe = null;
       // (A Skirmisher, Arc Caster or Railgunner picks its own kind of target among those near: armyPick.)
@@ -12917,7 +12948,9 @@ function warbotAct(u, dt) {
   // was sent against is gone or no longer an enemy's (an ally took it, say): then it stops waiting and drops it (below).
   if (t && t.wait) {
     const tg = t.type === 'attack' ? getE(t.target) : null;
-    if (S.time >= t.wait || S.time - (u.hurtT || -9) < 1 || (t.type === 'attack' && (!tg || !foes(tg.owner, u.owner)))) t.wait = 0;
+    if (rally && rally.col && (u.bat ?? 100) < BATTERY.low && u.waitT > BATTERY.waitGrace) { t.wait = 0; t.phase = 'recharge'; t.forAmmo = false; u.path = null; return; } // (in column, draining on enemy land: it charges up meanwhile)
+    // (In column a hit out of the guns' reach doesn't send it off ahead of the rest, unless it is badly hurt: it shoots back, above, and waits on.)
+    if (S.time >= t.wait || (S.time - (u.hurtT || -9) < 1 && !(rally && rally.col && u.hp >= u.maxHp * 0.6 && !gunCovers(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y))))) || (t.type === 'attack' && (!tg || !foes(tg.owner, u.owner)))) t.wait = 0;
     else { u.path = null; u.vel = 0; return; }
   }
   if (!t) {
@@ -13197,18 +13230,22 @@ function keepAt(b) {
  */
 function usesPosts(owner) { const P = S.players[owner]; return !!P && !P.ai; }
 
-/** Warbot u's post, if it still has one (cleared once that garrison is lost). */
+/**
+ * Warbot u's post, if it still has one. Once that garrison is lost the game clears it when it next asks; the screen, which
+ * asks too (the Reserve's card, several times a second), only gets the answer (DANGER.on: see dangerMap): the robot might
+ * go back to a garrison retaken in the meantime, on every device or on none.
+ */
 function postOf(u) {
   if (!u.post) return null;
   const g = getE(u.post);
-  if (!g || g.dead || g.owner !== u.owner || !BDEFS[g.type].mil) { u.post = 0; return null; }
+  if (!g || g.dead || g.owner !== u.owner || !BDEFS[g.type].mil) { if (DANGER.on) u.post = 0; return null; }
   return g;
 }
 
 /**
  * Player owner's army units that garrison b holds or has stationed (Select garrison on its panel, js/ui.js): the ones
  * inside it and, unless insideOnly, the ones posted there that are out or on the way; for the Command Base, the ones
- * that belong to it (posted nowhere). It only reads (unlike postOf): selecting is the interface's business.
+ * that belong to it (posted nowhere). It only reads: selecting is the interface's business.
  */
 function garrisonUnits(owner, b, insideOnly) {
   if (!b || b.dead || b.owner !== owner || !BDEFS[b.type].mil) return [];
@@ -13750,6 +13787,12 @@ function walkTime(u, p) {
  * ends it, and saved with the game.
  */
 const PACE_CONTACT = 6;
+/**
+ * A sharp rival's march in column (rally.col, set by aiMarch; Dec 23 2026): all of it arrives at once. `wait`: the longest a robot near
+ * the target waits for those from far off; they are timed by the `bulk` of it, `late` s more at most for the last; rally.eta: when it
+ * should be there. Its clock runs from then, `stay` s (aiMarch's 150 s from setting off is no more than the walk on a long map).
+ */
+const MARCH_COL = { wait: 150, bulk: 0.85, late: 20, stay: 90 };
 function marchTogether(us) {
   let v = Infinity, n = 0;
   for (const u of us) if (isArmy(u) && u.task) { v = Math.min(v, BOTS[u.type].speed); n++; }
@@ -13762,9 +13805,9 @@ function marchTogether(us) {
 }
 /** Has army robot u, marching at its group's pace on task t, met the enemy: on enemy land, near where it was sent, or an armed foe near? */
 function paceContact(u, t) {
-  const o = S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))];
-  if (o >= 0 && o !== u.owner && foes(o, u.owner)) return true;
-  const g = t.type === 'attack' ? getE(t.target) : t.type === 'hold' ? rallyById(t.rally) : null;
+  const o = S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], g = t.type === 'attack' ? getE(t.target) : t.type === 'hold' ? rallyById(t.rally) : null;
+  // (A rival's march in column, r.col, keeps to it on enemy land too, until it meets someone: aiColumn.)
+  if (o >= 0 && o !== u.owner && foes(o, u.owner) && !(g && g.col)) return true;
   if (!g || dist2(u.x, u.y, g.x, g.y) <= PACE_CONTACT * PACE_CONTACT) return true;
   return !!nearestEnemyBot(u.owner, u.x, u.y, PACE_CONTACT, false, false, true, armedThreat);
 }
@@ -13783,8 +13826,9 @@ function paceContact(u, t) {
  * On a big map the routes looked for here look round routeWork() tiles between them, the farthest places first; a place
  * left over is timed along the nearest route found already (paceBeside).
  */
-function paceSquad(us, i, j, bulk, allow = routeWork()) {
+function paceSquad(us, i, j, bulk, allow = routeWork(), col) {
   if (us.length < 2) return 0;
+  if (col) for (const u of us) if (u.task.wait) u.task.wait = 0; // (timed anew, those already told to wait too)
   const eta = new Map(), at = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)), key = (u) => at(u) + ':' + u.type, crowd = new Map();
   if (bulk) for (const u of us) crowd.set(at(u), (crowd.get(at(u)) || 0) + 1);
   let far = 0, most = 0, work = 0;
@@ -13801,10 +13845,17 @@ function paceSquad(us, i, j, bulk, allow = routeWork()) {
     far = Math.max(far, eta.get(k));
   }
   if (bulk) { const es = us.map((u) => eta.get(key(u))).filter((e) => e >= 0).sort((a, b) => a - b); if (es.length) far = es[es.length >> 1]; }
+  // (A rival's march in column, `col` its flag: timed by the bulk of it, or the last if that isn't long after, and the near ones wait as
+  // long as that takes. PACE_MAX is no more than a third of the way on a long march: on Long haul the garrisons nearest the target were
+  // there a minute before the rest, eight at a time, and died there: MARCH_COL.)
+  if (col) {
+    const es = us.map((u) => eta.get(key(u))).filter((e) => e >= 0).sort((a, b) => a - b);
+    if (es.length) { far = Math.min(far, es[Math.min(es.length - 1, Math.floor(es.length * MARCH_COL.bulk))] + MARCH_COL.late); col.eta = S.time + far; }
+  }
   for (const u of us) {
     const e = eta.get(key(u));
     if (e < 0 || far - e <= PACE_MIN) continue;
-    const w = Math.min(PACE_MAX, far - e);
+    const w = Math.min(col ? MARCH_COL.wait : PACE_MAX, far - e);
     u.task.wait = S.time + w;
     most = Math.max(most, w);
   }
@@ -13822,8 +13873,8 @@ function paceBeside(u, routes) {
   return Math.sqrt(bd) * 1.5 / v + walkTime({ type: u.type, task: u.task, x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 }, best.slice(at + 1));
 }
 /** paceSquad for an order from the Army screen or the rival AI, with a word to the player who gave it when some of the squad wait. */
-function paceOrder(owner, us, i, j, allow) {
-  const w = paceSquad(us, i, j, usesPosts(owner), allow);
+function paceOrder(owner, us, i, j, allow, col) {
+  const w = paceSquad(us, i, j, usesPosts(owner), allow, col);
   if (w > 0) postMsg(owner, `The nearest warbots wait up to ${Math.ceil(w)} seconds before setting off, so the squad arrives together.`, i, j);
   return w;
 }
@@ -13927,8 +13978,10 @@ function sendToRally(owner, i, j, count, rear, hurry, lead) {
   }
   if (!sent) { cleanRallies(); return { sent, rally: r }; }
   if (!hurry) marchTogether(squad);
-  if (!hurry && (rear || !S.players[owner].ai)) paceOrder(owner, squad, i, j);
-  if (rear && S.players[owner].ai) { if (!railRideOffer(owner, squad, i, j, 0, 3) && aiRides(owner)) rideOffer(owner, squad, i, j, 0, 3); } // (a rival's march: by train or Troop Carrier if that's quicker)
+  if (lead === 'col') r.col = 1; // (a sharp rival's march: MARCH_COL)
+  if (!hurry && (rear || !S.players[owner].ai)) paceOrder(owner, squad, i, j, undefined, lead === 'col' ? r : undefined);
+  if (rear && S.players[owner].ai && lead !== 'col') { // (not one in column: those that rode were there a minute before the rest)
+    if (!railRideOffer(owner, squad, i, j, 0, 3) && aiRides(owner)) rideOffer(owner, squad, i, j, 0, 3); } // (a rival's march: by train or Troop Carrier if that's quicker)
   return { sent, rally: r, breach: breachCheck(owner, squad, i, j) };
 }
 
@@ -14558,11 +14611,13 @@ function agHomeXY(g) {
   return r ? [r.x, r.y] : null;
 }
 
-/** Group g's flag: made where its order wants it if it has none. */
+/** Where group g's flag goes when it has none: its home, else by the Command Base. */
+function agFlagSpot(g) { return agHomeXY(g) || (() => { const L = getE(S.players[g.owner].lander); return L ? agPt(agSpot(L.x, L.y, 1) || [L.x, L.y]) : [0.5, 0.5]; })(); }
+/** Group g's flag: made where its order wants it if it has none. (Never for the screen: it would hand out an id, S.nextId, on one device alone.) */
 function agFlag(g) {
   let r = rallyById(g.flag);
   if (r) return r;
-  const at = agHomeXY(g) || (() => { const L = getE(S.players[g.owner].lander); return L ? agPt(agSpot(L.x, L.y, 1) || [L.x, L.y]) : [0.5, 0.5]; })();
+  const at = agFlagSpot(g);
   r = { id: S.nextId++, owner: g.owner, x: at[0], y: at[1], grp: g.id };
   S.rallies.push(r);
   g.flag = r.id;
@@ -17696,15 +17751,16 @@ function cmdAsk(g, us) {
  * Reserve }]. Only fit ones that can walk there. From the Reserve: those with nothing to do, but for the ones the
  * Command Base keeps. From other groups: none under a commander, paused, attacking or raiding, or that has seen a fight
  * or an enemy lately, and no more than half of any. Never one stationed in a garrison. For guns, Railgunners and Torches first.
+ * The screen asks it too, for the request's card, so it makes no flag (a fallen colony's group stands a moment without one).
  */
 function cmdLend(g, n, k) {
-  const owner = g.owner, o = g.ord, r = agFlag(g), L = getE(S.players[owner].lander), to = o.m ? agPt(o.m) : [r.x, r.y], A = CMD.ask;
+  const owner = g.owner, o = g.ord, r = rallyById(g.flag), L = getE(S.players[owner].lander), to = o.m ? agPt(o.m) : r ? [r.x, r.y] : agFlagSpot(g), A = CMD.ask;
   const zone = S.zone[tIdx(Math.floor(to[0]), Math.floor(to[1]))], out = [];
   const pos = (u) => { const b = u.inside ? getE(u.inside) : null; return b ? [b.x + 0.5, b.y + 0.5] : [u.x, u.y]; };
   const fit = (u) => u.hp >= u.maxHp * A.hp && botArmed(u) && agAmmoFrac(u) >= A.ammo && (u.bat ?? 100) > 40 && !(u.ride >= 0) && !u.aboard && !u.trr && !u.tcr && agFree(u) && (() => { const q = pos(u); return S.zone[tIdx(Math.floor(q[0]), Math.floor(q[1]))] === zone || (u.inside && u.inside === (L && L.id)); })();
   const suits = (u) => (k === 'gun' && (BOTS[u.type].railgun || BOTS[u.type].flame) ? 1 : 0), far = (u) => { const q = pos(u); return dist2(q[0], q[1], to[0], to[1]); };
   const best = (list) => list.sort((a, b) => suits(b) - suits(a) || far(a) - far(b) || a.id - b.id);
-  const rest = best(S.bots.filter((u) => !u.dead && u.owner === owner && isArmy(u) && !u.grp && !u.post && !BOTS[u.type].wild && !u.dropping && !u.ferryWait && (!u.inside || (L && u.inside === L.id)) &&
+  const rest = best(S.bots.filter((u) => !u.dead && u.owner === owner && isArmy(u) && !u.grp && !postOf(u) && !BOTS[u.type].wild && !u.dropping && !u.ferryWait && (!u.inside || (L && u.inside === L.id)) &&
     (!u.task || (u.task.type === 'garrison' && L && u.task.bld === L.id)) && !u.fight));
   const atBase = rest.filter((u) => u.inside || (u.task && u.task.type === 'garrison')).length, keep = L && !L.dead ? keepAt(L) : 0;
   let spare = Math.max(0, atBase - keep);
@@ -17713,7 +17769,7 @@ function cmdLend(g, n, k) {
     if (q === g || cmdOn(q) || q.paused || q.ord.k === 'attack' || q.ord.k === 'raid' || S.time - (q.hitT ?? -999) < A.quiet) continue;
     const us = agMembers(q), in2 = us.filter((u) => !u.grpNew && isArmy(u)); if (in2.length < 2 || in2.some((u) => u.fight)) continue;
     const c = cmdMiddle(in2); if (cmdFoesAt(owner, c.x, c.y, A.near).n) continue;
-    for (const u of best(in2.filter((v) => fit(v) && !v.post)).slice(0, Math.floor(in2.length / 2))) out.push({ u, g: q.id });
+    for (const u of best(in2.filter((v) => fit(v) && !postOf(v))).slice(0, Math.floor(in2.length / 2))) out.push({ u, g: q.id });
   }
   if (k === 'gun') out.sort((a, b) => suits(b.u) - suits(a.u)); // (stable: the Reserve still first among equals)
   return out.slice(0, Math.max(0, n));
@@ -18889,7 +18945,7 @@ function evacZones(p) {
   const z = S.evac && S.evac[p];
   if (!z || !z.length) return null;
   const live = z.filter((e) => e.until > S.time);
-  if (live.length !== z.length) S.evac[p] = live;
+  if (DANGER.on && live.length !== z.length) S.evac[p] = live; // (not when the screen asks, the nuclear warning's card: see dangerMap)
   return live.length ? live : null;
 }
 
@@ -19265,9 +19321,8 @@ function sendAttack(owner, target, count, all, hurry, lead) {
  * refunds whole goods.
  */
 function roadCredit(owner, g) {
-  const P = S.players[owner];
-  P.roadCredit = P.roadCredit || {};
-  return P.roadCredit[g] || 0;
+  const C = S.players[owner].roadCredit; // (only read: the screens ask it too)
+  return (C && C[g]) || 0;
 }
 
 /** What laying one road tile costs colony `owner`. */
@@ -19500,7 +19555,7 @@ function payRoad(owner, cost, mul) {
   for (const g in cost) {
     let c = roadCredit(owner, g) - cost[g] * (mul || 1);
     while (c < -1e-9 && takeGood(owner, g, 1)) c += 1;
-    P.roadCredit[g] = Math.round(c * 1000) / 1000;
+    (P.roadCredit = P.roadCredit || {})[g] = Math.round(c * 1000) / 1000;
   }
 }
 
@@ -19510,7 +19565,7 @@ function refundRoad(owner, cost, i, j, mul) {
   for (const g in cost) {
     let c = roadCredit(owner, g) + cost[g] * (mul || 1);
     while (c >= 1 - 1e-9 && store) { bump(store.stock, g, 1); c -= 1; }
-    P.roadCredit[g] = Math.round(c * 1000) / 1000;
+    (P.roadCredit = P.roadCredit || {})[g] = Math.round(c * 1000) / 1000;
   }
 }
 
@@ -20585,7 +20640,7 @@ function terrainChanged() {
   computeZones();
   computeTerritory();
   _seaFor = null; _shoreFor = null;
-  S.roadVer = (S.roadVer || 0) + 1;
+  S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; // (track joins by the levels it lies on: railLevel)
   S.planVer = (S.planVer || 0) + 1;
   if (typeof MM !== 'undefined') MM.dirty = true;
 }
@@ -24272,7 +24327,7 @@ function murmurWave(n, C) {
 function murmurSmart() { return murmurLevel() === 'active'; }
 
 /** The colonies' guns as the Murmur meet them ({ x, y, r }: gunReach of every colony's building), made once a tick. */
-const MUR_GUNS = { s: null, tick: -1, list: [] };
+let MUR_GUNS = { s: null, tick: -1, list: [] };
 function murmurGuns() {
   if (MUR_GUNS.s === S && MUR_GUNS.tick === S.tick && MUR_GUNS.nb === S.buildings.length) return MUR_GUNS.list;
   const list = [];
@@ -25124,7 +25179,7 @@ function murmurDeliver(u) {
 function murmurBold() { return murmurSmart() && (!S.mission || !!S.mission.bold); }
 
 /** Colony p's power as the Murmur feel it: its finished buildings and twice its armed robots (made once a tick). */
-const MUR_POWER = { s: null, tick: -1, by: {} };
+let MUR_POWER = { s: null, tick: -1, by: {} };
 function murmurColonyPower(p) {
   if (MUR_POWER.s !== S || MUR_POWER.tick !== S.tick) { MUR_POWER.s = S; MUR_POWER.tick = S.tick; MUR_POWER.by = {}; }
   if (MUR_POWER.by[p] !== undefined) return MUR_POWER.by[p];
@@ -25166,7 +25221,7 @@ function murmurFair(q) {
   }
   return MUR_FAIR.by[q] ?? 1;
 }
-const MUR_FAIR = { s: null, tick: -1, by: {} };
+let MUR_FAIR = { s: null, tick: -1, by: {} };
 
 /**
  * How hard they press colony p on night n: 1 on the first nights; from nightFrom more each night, times its power
@@ -29022,11 +29077,12 @@ function deliverShip(u) {
 /** How many of a Ferry's seats bot v takes: a truck 2, a Road Train 3, anything else 1. */
 function seatsFor(v) { const bt = BOTS[v.type]; return bt.train ? 3 : bt.truck ? 2 : 1; }
 
-/** A Ferry's passengers (still alive). */
+/** A Ferry's passengers (still alive). (The list itself is put right only while the game moves, not as a train is drawn: see dangerMap.) */
 function ferryAboard(u) {
   if (!u.aboard) return [];
-  u.aboard = u.aboard.filter((id) => { const v = getE(id); return v && !v.dead; });
-  return u.aboard.map(getE);
+  const on = u.aboard.filter((id) => { const v = getE(id); return v && !v.dead; });
+  if (DANGER.on) u.aboard = on;
+  return on.map(getE);
 }
 
 /** Bot u stops waiting for a ferry (the line or its Port went, or it waited too long) and plans its way again. */

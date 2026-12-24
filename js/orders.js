@@ -327,7 +327,7 @@ const ORDERS = {
   yard(p, id, k, n) { const b = ownB(p, id); if (b && BDEFS[b.type].yard && BDEFS[b.type].yard.includes(k)) orderAtYard(b, k, n | 0); },
   /** The Bot Foundry's queue: d more of kind k (0 clears it). */
   foundryOrder(p, id, k, d) {
-    const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod) return;
+    const b = ownB(p, id); if (!b || b.type !== 'foundry' || !ownKey(BOTS, k) || BOTS[k].magpod || (S.ocean && seaBotOff(k))) return;
     b.orders = b.orders || {};
     b.orders[k] = d === 0 ? 0 : clamp((b.orders[k] || 0) + (d | 0), 0, 99);
     if (!hasOrders(b)) delete b.orders;
@@ -988,12 +988,12 @@ function applyOrder(p, name, args, by) {
   if (S.players[p].out && name !== 'rivalDifficulty') return undefined;
   ORDER_BY = Number.isInteger(by) && by >= 0 ? by : -1;
   const on = DANGER.on;
-  DANGER.on = true; // (an order is the game moving: dangerMap in js/sim.js)
+  gameMoves(true); // (an order is the game moving: dangerMap in js/sim.js)
   try {
     return f(p, ...(Array.isArray(args) ? args : []));
   } catch (e) {
     // (a bad order is dropped, the same way on every device; the game goes on)
     if (typeof console !== 'undefined') console.warn(`Order ${name} failed:`, e && e.message);
     return undefined;
-  } finally { ORDER_BY = -1; DANGER.on = on; }
+  } finally { ORDER_BY = -1; gameMoves(on); }
 }
