@@ -12,22 +12,25 @@
 // of dangerous ground (S.dng) must stay alike to the end. And the questions by themselves, asked at last in B, must leave S as it was.
 //  1. A Versus game with the computer playing, and orders of many sorts in both.
 //  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
-//     two people's armies under commanders; the ocean floor's domes; a Contingency battle between two people.
+//     two people's armies under commanders, some pushes along a path drawn for them; the ocean floor's domes, and its
+//     submarines with the computer playing; a Contingency battle between two people.
 //  3. The moments where the screen used to settle something: a goal of a co-op scenario met for less than a second; a
 //     garrison lost and taken back; a road marked as an Express lane; roads turned one-way beside a junction; an Airfield
 //     drawn before it has its runway; a colony that falls while its commander's request is up; an old save's Foundry; a
 //     blast ring just clear as the nuclear warning is drawn; two orders in one turn, the second about what the first
-//     changed, with a look between turns. And that every answer kept for a tick is on the list the screen has its own of
-//     (TICK_KEPT), that a panel says at every moment when an enemy gun covers its building, and that a new game that
-//     fails lets go of the switch.
+//     changed, with a look between turns. Some of them also with a device that has just come back into the game (a lane
+//     marked, roads turned one-way, a sea lane whose water was filled in, two orders in one turn). And that every answer kept for
+//     a tick is let go before an order and before the screen asks (tickForget), that what a road costs is asked without a
+//     trace, that a panel says at every moment when an enemy gun covers its building, that a new game that fails lets go
+//     of the switch, and that a drawing which turns a robot for a moment turns it back even if it fails half way.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,ocean,battle,goals,posts,express,oneway,runway,flag,parts,evac,turn,kept,gunline,throws]
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,throws,turned]
 //   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean);
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 const script = new vm.Script(FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 
 /* What the screens ask, for the person at colony `me` (and of the others, where a panel of theirs asks). Each with who asks it. */
@@ -56,6 +59,8 @@ globalThis.askAll = (me, n) => {
   if (S.ug) askCaves(me, n);
   if (L && (S.agroups || []).length) askArmies(me, n);
   if (S.ocean) { for (const b of some(S.buildings, 3)) if (!b.dead) { seaHold(b); seaOver(b); seaPend(b); if (b.gl) { seaMendCost(b); seaFlooded(b); seaFoeIn(b); } } if (L) for (const [k, type] of ['pdome', 'smelter'].entries()) canPlace(me, type, L.x + ((n * 3 + k) % 21) - 10, L.y + ((n * 5 + k) % 21) - 10); } // a dome's glass drawn, its panel, a flooded factory's (js/ocean-ui.js)
+  if (S.ocean && typeof torpWhy === 'function') askSubs(me, n);
+  canAffordRoad(me, { cement: 1 }); for (const b of some(mine, 9)) if (needsRoad(b)) { const r = roadRouteTo(me, b); if (r && r.goods) canAffordRoad(me, r.goods); } // No road to storage, on a building's panel (refreshRoadLink)
   if (S.contingency && typeof contUnitOf === 'function') for (const k of CONT_UNIT_KEYS) { botBanned(me, k); contUnitWhy(me, k); const u = contUnitLive(me, k); if (u) contUnitBand(u); contSpSee(me); } // a callsign's own unit: its button, its block on a Foundry's panel, its own panel
   if (S.scen) scenGoals();                                                                                      // the Goal card
   if (S.terr) {                                                                                                 // the territories' names, a mast's panel
@@ -74,14 +79,26 @@ globalThis.askCaves = (me, n) => {
   for (const type of ['mine', 'depot', 'station']) canPlace(me, type, C.x + (n % 5) - 2, C.y + S.ug.k + (n % 3) - 1);
   if (n % 3 === 0 && L) { const st = sts.length ? sts[n % sts.length] : null; hubEnd(me, from, true); hubPlan(me, st ? tIdx(st.x, st.y) : from + 3 * W + 3, t); if (st) hubPlan(me, tIdx(st.x, st.y), from + 3 * W + 3); }
 };
+// The submarines, their pens, the Torpedo Turrets, the kelp and the giant squid (js/ocean-subs-ui.js, js/ocean-hide-ui.js, js/ocean-squid-ui.js)
+globalThis.askSubs = (me, n) => {
+  const L = getE(S.players[me].lander), foe = S.buildings.filter((b, i) => !b.dead && foes(me, b.owner) && (i + n) % 5 === 0);
+  for (const b of S.buildings) if (!b.dead && b.built && b.owner === me && b.type === 'subpen') { padCraft(b); padKeep(b); subPenSay(b); } else if (!b.dead && b.type === 'torpturret') torpMark(b.owner, b.x + 0.5, b.y + 0.5, BDEFS.torpturret.range);
+  for (const u of S.bots) if (!u.dead && BOTS[u.type].sub) { subUp(u); squidOn(u); squidHas(u); if (u.owner === me && u.type === 'pike') { pikeReady(u, getE(u.home)); for (const e of foe) { torpWhy(e); torpAim(e, u.x, u.y); } } }
+  for (const u of S.bots) if (!u.dead && (u.id + n) % 3 === 0) { hideOn(u); seaHid(u); seaMiss(u); if (u.owner !== me && !BOTS[u.type].wild) torpWhy(u); }
+  trenchAt(L ? L.x : 5, L ? L.y : 5); seaCurrent(n % S.W);
+  if (L) for (const [k, type] of ['subpen', 'torpturret'].entries()) canPlace(me, type, L.x + ((n * 3 + k * 5) % 21) - 10, L.y + ((n * 5 + k * 7) % 21) - 10);
+};
 // The armies' cards, their orders drawn on the map, and an order being given: a line or a front under the mouse, the way a push would take, worked out over many frames (js/armies.js, js/warmap.js wmPlan)
 globalThis.PUSH = [null, null];
+// A path drawn from L to F, bowed out to one side
+globalThis.PATH = (L, F, n) => { const dr = [], w = ((n % 5) - 2) * 4, dx = F.x - L.x, dy = F.y - L.y, d = Math.max(1, dist(L.x, L.y, F.x, F.y)); for (let k = 1; k < 9; k++) { const f = k / 9, b = Math.sin(f * Math.PI) * w; dr.push([clamp(Math.round(L.x + dx * f - dy / d * b), 1, S.W - 2), clamp(Math.round(L.y + dy * f + dx / d * b), 1, S.H - 2)]); } return dr; };
 globalThis.askArmies = (me, n) => {
   const L = getE(S.players[me].lander), F = getE(S.players[1 - me].lander), gs = agList(me), cx = clamp((L.x + F.x) / 2 + (n % 9) - 4, 6, S.W - 7) | 0, cy = clamp((L.y + F.y) / 2 + (n % 7) - 3, 6, S.H - 7) | 0, g = gs.length ? gs[n % gs.length] : null;
   for (const q of gs) { cmdMiddle(agMembers(q)); agHomeXY(q); if (cmdOn(q)) { cmdMates(q, true); cmdGunMore(q.ord); } }
   if (n % 2) cmdFit(me, [[cx - 5, cy], [cx + 5, cy + (n % 5) - 2]], 8, n % 4 > 1 ? 'adv' : 'line', g ? g.id : 0); else cmdFrontAt(me, n % 4 ? cx : L.x + (n % 9) - 4, n % 4 ? cy : L.y + (n % 7) - 3, 8, g ? g.id : 0);
   cmdWays();
-  if (g && !PUSH[me]) { const us = agMembers(g).filter((u) => !u.grpNew && !BOTS[u.type].gunship); if (us.length) PUSH[me] = cmdPushSteps({ id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[F.x, F.y]], tb: n % 2 ? F.id : 0, st: n % 3, ph: '' } }, us, g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree)); }
+  if (g && !PUSH[me]) { const us = agMembers(g).filter((u) => !u.grpNew && !BOTS[u.type].gunship); if (us.length) PUSH[me] = cmdPushSteps({ id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[F.x, F.y]], tb: n % 2 ? F.id : 0, st: n % 3, ph: '', ...(n % 3 === 1 && CMD.drawn ? { dr: PATH(L, F, n) } : {}) } }, us, g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree)); }
+  if (g && n % 6 === 0 && CMD.drawn) { const dr = PATH(L, F, n), t = { id: g.id, owner: me, ord: { k: 'cmd', goal: 'push', pts: [[F.x, F.y]], tb: F.id, st: 0, ph: '', dr } }, us = agMembers(g), c = us.length ? cmdMiddle(us) : null; cmdDrawnOk(dr); cmdDrawnLen(dr); if (c) for (const v of cmdDrawnSteps(t, [c.x | 0, c.y | 0], cmdAim(t), S.zone[tIdx(c.x | 0, c.y | 0)], dangerMap(me), { who: me, breach: true, noAir: true, noFerry: true, noRope: true })) if (v) break; } // the path as it is drawn (wmPathNow)
   if (PUSH[me] && PUSH[me].next().done) PUSH[me] = null;
 };
 // S as text, but for what only screens read (messages, effects, tiles to redraw)
@@ -177,9 +194,9 @@ const ARMY_ORDERS = (s, asks) => `{
     const p = k % 2, L = C[p], F = C[1 - p]; if (!L || !F || S.winner >= 0) continue;
     if (${s} % 30 === 2) for (let n = 0; n < 5; n++) addBot(p, n ? 'warbot' : 'railgunner', L.x + 2, L.y + 2);
     const gs = agList(p), g = gs.length ? pick(gs) : null, f = 0.35 + rnd() * 0.3, x = clamp(L.x + (F.x - L.x) * f + rnd() * 12 - 6, 3, S.W - 4) | 0, y = clamp(L.y + (F.y - L.y) * f + rnd() * 8 - 4, 3, S.H - 4) | 0, line = [[clamp(x - 6, 2, S.W - 3), y], [clamp(x + 6, 2, S.W - 3), clamp(y + ((rnd() * 6) | 0) - 3, 2, S.H - 3)]], to = pick(S.buildings.filter((b) => !b.dead && b.owner === 1 - p));
-    const ids = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp && rnd() < 0.7).map((u) => u.id), gid = g && (gs.length > 2 || rnd() < 0.5) ? g.id : 0, set = (goal, pts, tb) => ['cmdSet', [gid, gid ? [] : ids, goal, pts, tb || 0, (rnd() * 3) | 0]];
-    const o = pick([set('line', line), set('line', line), set('adv', line), set('adv', line), set('front', [[x, y]]), set('front', [[x, y]]), set('push', [[to.x, to.y]], to.id), set('harass', [[to.x, to.y]], to.id), ['cmdStyle', [g ? g.id : 0, (rnd() * 3) | 0]], ['cmdSend', [g ? g.id : 0, g && g.ord.rq ? g.ord.rq.id : 0]], ['agOrder', [g ? g.id : 0, 'defend', [[x, y]], 6]], ...(rnd() < 0.2 ? [['agDisband', [g ? g.id : 0]]] : [])]);
-    const r = applyOrder(p, o[0], o[1]); if (o[0] === 'cmdSet' && typeof r === 'number') (globalThis.TOOK = globalThis.TOOK || {})[o[1][2]] = 1;
+    const ids = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp && rnd() < 0.7).map((u) => u.id), gid = g && (gs.length > 2 || rnd() < 0.5) ? g.id : 0, set = (goal, pts, tb, dr) => ['cmdSet', [gid, gid ? [] : ids, goal, pts, tb || 0, (rnd() * 3) | 0, ...(dr ? [dr] : [])]], way = CMD.drawn && rnd() < 0.6 ? PATH(L, F, (rnd() * 5) | 0) : null;
+    const o = pick([set('line', line), set('line', line), set('adv', line), set('adv', line), set('front', [[x, y]]), set('front', [[x, y]]), set('push', [[to.x, to.y]], to.id, way), set('harass', [[to.x, to.y]], to.id), ['cmdStyle', [g ? g.id : 0, (rnd() * 3) | 0]], ['cmdSend', [g ? g.id : 0, g && g.ord.rq ? g.ord.rq.id : 0]], ['agOrder', [g ? g.id : 0, 'defend', [[x, y]], 6]], ...(rnd() < 0.2 ? [['agDisband', [g ? g.id : 0]]] : [])]);
+    const r = applyOrder(p, o[0], o[1]); if (o[0] === 'cmdSet' && typeof r === 'number') (globalThis.TOOK = globalThis.TOOK || {})[o[1][2] + (o[1][6] ? ' along a path' : '')] = 1;
     ${asks ? 'askAll(p, k * 5 + ' + s + ');' : ''}
   } }`;
 part('armies', () => {
@@ -209,6 +226,28 @@ part('ocean', () => {
   if (has) { check('The ocean floor: set up', false, has); return; }
   const why = playOn(+arg('secs', 150), SEA_ORDERS), end = run(A, 'return [Math.round(S.time), S.buildings.filter((b) => !b.dead && b.gl).length, Object.keys(globalThis.SEEN || {}).join()];');
   check(`The ocean floor, domes broken, flooded and mended: alike to the end (${end[0]} s, ${end[1]} domes; seen: ${end[2]})`, !why && end[2].includes('flood') && end[2].includes('broken'), why || end);
+  const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+// The Grey Sound with the computer playing both sides (its subs, its pens, its Torpedo Turrets, the giant squid), and orders to the submarines besides: out to attack, to hold, home, engines off and on.
+const SUB_ORDERS = (s, asks) => `{
+  let q = ${s * 2749 + 31}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0];
+  for (let k = 0; k < 4; k++) {
+    const p = k % 2, L = getE(S.players[p].lander), F = getE(S.players[1 - p].lander); if (!L || !F || S.winner >= 0) continue;
+    if (${s} % 30 === 2) for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'subpen') b.stock = { fuel: 20, ammo: 24 };
+    const subs = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].sub), pikes = subs.filter((u) => u.type === 'pike' && rnd() < 0.7).map((u) => u.id), foe = S.buildings.filter((b) => !b.dead && b.owner === 1 - p), e = pick(foe), v = S.bots.find((u) => !u.dead && u.owner === 1 - p && BOTS[u.type].sub && !u.inside), i = clamp(((L.x + F.x) / 2 + rnd() * 20 - 10) | 0, 1, S.W - 2), j = clamp(((L.y + F.y) / 2 + rnd() * 16 - 8) | 0, 1, S.H - 2);
+    const o = pick([['gunships', [pikes, 'attack', e.id]], ['gunships', [pikes, 'attack', e.id]], ['gunships', [pikes, 'hunt', v ? v.id : 0]], ['gunships', [pikes, 'hold', 0, i, j]], ['gunships', [pikes, 'home', 0]], ['subQuiet', [subs.map((u) => u.id), true]], ['subQuiet', [subs.map((u) => u.id), false]], ['place', [pick(['subpen', 'torpturret', 'depot']), L.x + ((rnd() * 25) | 0) - 12, L.y + ((rnd() * 25) | 0) - 12]]]);
+    const r = applyOrder(p, o[0], o[1]); globalThis.SUBS = globalThis.SUBS || {}; if (r && (o[0] !== 'place' || r.ok)) SUBS[o[0] === 'gunships' ? o[1][1] : o[0] === 'place' ? 'place' : o[1][1] ? 'quiet' : 'under way'] = 1; if (S.sea && S.sea.tp.length) SUBS.torpedoes = 1; if (S.sea && S.sea.sq && S.sea.sq.some((a) => a.ph === 'hold')) SUBS.squid = 1;
+    ${asks ? 'askAll(p, k * 3 + ' + s + ');' : ''}
+  } }`;
+part('subs', () => {
+  if (!fs.existsSync(path.join(JS, 'ocean-subs.js'))) return;
+  const has = both(`const k = SHAPE_PRESETS.findIndex((s) => s.ocean); newGame({ shape: k, seed: 5, size: 1, rich: 2, mode: 'versus', players: 2, victory: 'capture', difficulty: 'hard', upgrades: 'full', humans: [] });
+    for (const p of [0, 1]) { const L = getE(S.players[p].lander); Object.assign(L.stock, { stone: 200, alloy: 120, chip: 60, cement: 120, ammo: 40 }); const put = (type) => { let b = -1, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const d = dist2(t % S.W, (t / S.W) | 0, L.x, L.y); if (d < bd && canPlace(p, type, t % S.W, (t / S.W) | 0, true).ok) { bd = d; b = t; } } return b < 0 ? null : addBuilding(p, type, b % S.W, (b / S.W) | 0, true); };
+      const T = put('torpturret'); if (!T) return 'no Torpedo Turret'; T.stock = { ammo: 6 };
+      for (let n = 0; n < 2; n++) { const pen = put('subpen'); if (!pen) return 'no Sub Pen'; pen.stock = { fuel: 20, ammo: 24 }; for (const kind of n ? ['pike', 'cargosub'] : ['pike', 'pike']) { const u = addBot(p, kind, pen.x + 1, pen.y + 1); u.home = pen.id; u.inside = pen.id; u.bat = 100; if (kind === 'pike') u.torp = 6; } } } return '';`);
+  if (has) { check('The Grey Sound: set up', false, has); return; }
+  const why = playOn(+arg('secs', 150), SUB_ORDERS), end = run(A, 'return [Math.round(S.time), S.bots.filter((u) => !u.dead && BOTS[u.type].sub).length, Object.keys(globalThis.SUBS || {}).sort().join(", ")];');
+  check(`The Grey Sound, the computer playing and orders to the submarines (${end[2]}): alike to the end (${end[0]} s, ${end[1]} submarines)`, !why && ['attack', 'hold', 'quiet', 'torpedoes'].every((g) => end[2].includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
 part('battle', () => {
@@ -255,9 +294,27 @@ moment('express', 'A road marked as an Express lane just after the screen asked 
    for (let k = 0; k < 3; k++) { const u = addBot(1, 'hauler', M.x, M.y); u.bat = 100; } globalThis.RD = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === 1 && !S.bAt[t]) RD.push(t); while (S.tick % 32 !== 1) { simStep(SIM_STEP); R.stock.asphalt = 3; } return RD.length > 1;`),
   'needsOf(getE(RW));', `applyOrder(1, 'paths', [{ express: RD.map((t) => [t, 2]) }]); for (const t of RD) if (S.paveMark[t] !== 2) { setRoadDir(t % S.W, (t / S.W) | 0, 2); setPaveMark(1, t % S.W, (t / S.W) | 0, true, 3); } for (let k = 0; k < 12; k++) simStep(SIM_STEP); return [RD.filter((t) => S.paveMark[t] === 2).length > 0, getE(RW).inc.alloy || 0];`);
 
+const REJOIN = 'deserializeGame(serializeGame());'; // (copy A is the device that has just come back into the game: sent it at a whole second, before that turn's orders)
+moment('express', '  and one marked in the second before a device comes back into the game: the same',
+  plain(`const M = getE(S.players[1].lander), s = at(3, 10, (i, j) => canPlace(1, 'roadworks', i, j).ok, 1); if (!s) return 0; const R = addBuilding(1, 'roadworks', s[0], s[1], true); globalThis.RW = R.id; M.stock.alloy = 60; R.stock.asphalt = 3; for (const t of roadRouteTo(1, R) || []) setRoad(t % S.W, (t / S.W) | 0, true, 1);
+   for (let k = 0; k < 3; k++) { const u = addBot(1, 'hauler', M.x, M.y); u.bat = 100; } const RD = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === 1 && !S.bAt[t]) RD.push(t); const go = () => { simStep(SIM_STEP); R.stock.asphalt = 3; }; while (S.tick < 98) go(); // (its Roadworks are looked at at 98 and 122, and it comes back at 120)
+   for (const t of RD) { setRoadDir(t % S.W, (t / S.W) | 0, 2); setPaveMark(1, t % S.W, (t / S.W) | 0, true, 3); } while (S.tick % 30) go(); return RD.length > 1 && !R.inc.alloy;`),
+  REJOIN, 'for (let k = 0; k < 12; k++) simStep(SIM_STEP); return getE(RW).inc.alloy || 0;');
+
 moment('oneway', 'Two roads side by side turned one-way after the screen showed the junctions: no junction there on both',
   plain(`let q = null; q = at(4, 14, (i, j) => { for (let b = 0; b < 4; b++) for (let a = 0; a < 2; a++) if (!inMap(i + a, j + b) || !bare(i + a, j + b)) return false; return true; }); if (!q) return 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 2; a++) setRoad(q[0] + a, q[1] + b, true, 0); globalThis.Q = q; return true;`),
   'isJunction(tIdx(Q[0], Q[1] + 1));', `for (let b = 0; b < 4; b++) { applyOrder(0, 'roadDir', [Q[0], Q[1] + b, 3]); applyOrder(0, 'roadDir', [Q[0] + 1, Q[1] + b, 5]); } DANGER.on = true; const r = [1, 2].map((b) => isJunction(tIdx(Q[0], Q[1] + b))); DANGER.on = false; return r;`);
+moment('oneway', '  and robots drive on them the same on a device that comes back into the game after that, before any other road is laid',
+  plain(`const q = at(4, 14, (i, j) => { for (let b = 0; b < 8; b++) for (let a = 0; a < 2; a++) if (!inMap(i + a, j + b) || !bare(i + a, j + b)) return false; return true; }); if (!q) return 0; for (let b = 0; b < 8; b++) for (let a = 0; a < 2; a++) setRoad(q[0] + a, q[1] + b, true, 0); globalThis.Q = q;
+   for (let k = 0; k < 8; k++) addBot(0, 'warbot', q[0] + (k % 2), q[1] + k).bat = 100; globalThis.drive = () => { for (const u of S.bots) if (!u.dead && u.type === 'warbot' && u.owner === 0) applyOrder(0, 'command', [[u.id], { i: Q[0] + (u.id & 1), j: Q[1] + ((u.id * 3 + S.tick / 30 * 5) % 8 | 0) }]); for (let k = 0; k < 30; k++) simStep(SIM_STEP); };
+   for (let k = 0; k < 3; k++) drive(); for (let b = 0; b < 8; b++) { applyOrder(0, 'roadDir', [q[0], q[1] + b, 3]); applyOrder(0, 'roadDir', [q[0] + 1, q[1] + b, 5]); } while (S.tick % 30) simStep(SIM_STEP); return true;`),
+  REJOIN, 'const us = S.bots.filter((u) => u.type === "warbot" && u.owner === 0).map((u) => [getE(u.id), u.y]); for (let k = 0; k < 6; k++) drive(); return [us.filter(([u, y]) => Math.abs(u.y - y) > 0.5).length > 3, hashState() >>> 0];');
+
+moment('lanes', 'A sea lane in Territories, the water on its way filled in since the game first found it: the same way on a device that comes back into the game',
+  `const k = SHAPE_PRESETS.findIndex((s) => s.name === 'Islands'); newGame({ shape: k, seed: 3, size: 1, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); const spots = []; for (let t = 0; t < S.W * S.H; t++) if (S.terrain[t] === T_GROUND && !S.bAt[t] && portDocks(t % S.W, (t / S.W) | 0).length) spots.push(t);
+   const net = seaNet().comp, c = (t) => net[portDocks(t % S.W, (t / S.W) | 0)[0]], a = spots[0], b = spots.filter((t) => c(t) === c(a)).pop(); if (!b || b === a) return 0; const P = [a, b].map((t) => addBuilding(0, 'port', t % S.W, (t / S.W) | 0, true)); globalThis.PP = P.map((q) => q.id);
+   DANGER.on = true; const r = supRoute(P[0], P[1]); DANGER.on = false; if (!r || r.length < 7) return 0; const t = r[r.length >> 1]; S.terrain[t] = T_GROUND; terrainChanged(); while (S.tick % 30 || !S.tick) simStep(SIM_STEP); return true;`,
+  REJOIN, 'DANGER.on = true; const r = supRoute(getE(PP[0]), getE(PP[1])); DANGER.on = false; return [r && r.length, r && r.every((t) => S.terrain[t] === T_WATER), r && r.reduce((h, t) => (h * 31 + t) | 0, 7)];');
 
 moment('runway', 'An Airfield drawn before the game gave it a runway: what may be built beside it is the same on both',
   plain(`let d = null; const s = at(4, 14, (i, j) => bare(i, j) && S.owner[tIdx(i, j)] === 0 && (d = runwayDir(0, i, j))); if (!s) return 0; const F = addBuilding(0, 'airfield', s[0], s[1], true); globalThis.AF = [F.id, d]; return !F.rwy;`),
@@ -279,19 +336,27 @@ moment('evac', 'A blast ring cleared of robots, its time just up as the nuclear 
   plain('S.evac = { 0: [{ x: L.x, y: L.y, r: 5, until: S.time - 0.01 }] }; return true;'),
   'evacZones(0); evacuating(0, { x1: L0().x, y1: L0().y });'.replace(/L0\(\)/g, 'getE(S.players[0].lander)'), 'return S.evac[0].length;', 1);
 
-moment('turn', 'Two orders in one turn, an Outpost on an island demolished and a Depot placed on its ground, after the screen looked for a place there: allowed or not, alike',
-  plain(`const q = at(10, 24, (i, j) => { for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (!inMap(i + a, j + b) || S.bAt[tIdx(i + a, j + b)] || S.road[tIdx(i + a, j + b)]) return false; return true; }); if (!q) return 0;
+const ISLAND = plain(`const q = at(10, 24, (i, j) => { for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (!inMap(i + a, j + b) || S.bAt[tIdx(i + a, j + b)] || S.road[tIdx(i + a, j + b)]) return false; return true; }); if (!q) return 0;
    for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const t = tIdx(q[0] + a, q[1] + b); S.terrain[t] = Math.max(Math.abs(a), Math.abs(b)) === 4 ? T_WATER : T_GROUND; S.elev[t] = S.ramp[t] = S.res[t] = 0; } terrainChanged(); computeZones();
-   const O = addBuilding(0, 'outpost', q[0] - 2, q[1] - 2, true); for (let a = -2; a <= 2; a++) setRoad(q[0] + a, q[1], true, 0); computeTerritory(); globalThis.TT = [O.id, q[0] + 1, q[1] + 1]; const ok = canPlace(0, 'depot', TT[1], TT[2]).ok; simStep(SIM_STEP); return ok;`),
-  "canPlace(0, 'depot', TT[1], TT[2]);", "applyOrder(0, 'demolish', [TT[0]]); const r = applyOrder(0, 'place', ['depot', TT[1], TT[2]]); return [!!(r && r.ok), S.buildings.length];");
+   const O = addBuilding(0, 'outpost', q[0] - 2, q[1] - 2, true); for (let a = -2; a <= 2; a++) setRoad(q[0] + a, q[1], true, 0); computeTerritory(); globalThis.TT = [O.id, q[0] + 1, q[1] + 1]; const ok = canPlace(0, 'depot', TT[1], TT[2]).ok; simStep(SIM_STEP); return ok;`);
+const TURN = "applyOrder(0, 'demolish', [TT[0]]); const r = applyOrder(0, 'place', ['depot', TT[1], TT[2]]); return [!!(r && r.ok), S.buildings.length];";
+moment('turn', 'Two orders in one turn, an Outpost on an island demolished and a Depot placed on its ground, after the screen looked for a place there: allowed or not, alike',
+  ISLAND, "canPlace(0, 'depot', TT[1], TT[2]);", TURN);
+moment('turn', '  and where the game itself had looked there in its last step, but one device has just come back into the game and keeps nothing from it',
+  ISLAND, "if (typeof gameMoves === 'function') gameMoves(true); else DANGER.on = true; canPlace(0, 'depot', TT[1], TT[2]); if (typeof gameMoves === 'function') gameMoves(false); else DANGER.on = false;", TURN);
 part('kept', () => {
-  // Every answer kept for a tick is on the list of those the screen has its own of (TICK_KEPT): RS, the trains' step, and _xm, kept a second, look after themselves.
+  // Every answer kept for a tick is let go each time the game begins to move or rests (tickForget): RS, the trains' step, and _xm, kept a second, look after themselves.
   const names = new Set(), src = FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n');
   const own = (n) => new RegExp(`^(let|const) (.*, )?${n.replace('$', '\\$')} = `, 'm').test(src);
   for (const m of src.matchAll(/(?<![\w.$])([\w$]+)(?:\.\w+)? [!=]== S\.tick\b/g)) if (own(m[1])) names.add(m[1]);
   for (const m of src.matchAll(/const key = S\.tick \+[^\n]*\n[^\n]*?(?<![\w.$])([\w$]+)\.key !== key/g)) if (own(m[1])) names.add(m[1]);
-  const listed = run(A, 'return typeof TICK_KEPT === "undefined" ? "" : TICK_KEPT.map((k) => k[1].toString()).join("\\n");'), out = [...names].filter((n) => n !== 'RS' && !new RegExp(`(^|[^\\w$])${n.replace('$', '\\$')} = `).test(listed));
-  check(`The ${names.size} answers kept for one tick are the game's own, not the screen's`, names.size > 20 && !out.length, 'not on the list: ' + out.join(', '));
+  const listed = run(A, 'return typeof tickForget === "function" ? tickForget.toString() : "";'), out = [...names].filter((n) => n !== 'RS' && !new RegExp(`(^|[^\\w$])${n.replace('$', '\\$')}(\\.(tick|t|key))? = `).test(listed));
+  check(`The ${names.size} answers kept for one tick are let go before an order, and before the screen asks`, names.size > 20 && !out.length, 'not let go: ' + out.join(', '));
+});
+part('credit', () => {
+  run(B, plain());
+  const w = run(B, 'const was = stateText(); canAffordRoad(0, { cement: 1 }); canAffordRoad(1, { cement: 1 }); return was === stateText();');
+  check('What a road costs, asked before a colony has paid for any: nothing is written', w);
 });
 
 // Where nothing is out of step but the screen itself, or the switch: a building's panel under an enemy gun, and a game that can't be laid out.
@@ -310,6 +375,21 @@ part('gunline', () => {
 part('throws', () => {
   const r = both(`let threw = false; try { newGame({ shape: 0, size: 1, seed: 11, players: 2, humans: [0], mode: 'versus', murmur: 'off', setup() { throw new Error('no such mission'); } }); } catch (e) { threw = true; } const a = DANGER.on; ${plain('').replace('const L', 'const L1')} return [threw, a, DANGER.on];`);
   check('A new game that fails half way lets go of the switch, so a screen after it only reads', r[0] && !r[1] && !r[2], r);
+});
+
+part('turned', () => {
+  // A drawing that sets something of a robot's or a building's for a moment (its smoothed heading) puts it back in a `finally`: one that failed half way left it changed on that device alone.
+  const bad = [];
+  for (const f of fs.readdirSync(JS).filter((q) => q.endsWith('.js') && !FILES.includes(q.slice(0, -3)))) {
+    const L = fs.readFileSync(path.join(JS, f), 'utf8').split('\n');
+    L.forEach((l, i) => {
+      for (const m of l.matchAll(/(?:const|let|,) *(\w+) = ([ubev]\.\w+)(?=[,;])/g)) {
+        const seg = L.slice(i, i + 30).join('\n').slice(m.index + m[0].length), x = m[2].replace('.', '\\.'), back = seg.search(new RegExp(`(?<![\\w.])${x} = ${m[1]}\\b`));
+        if (back > 0 && new RegExp(`(?<![\\w.])${x} = `).test(seg.slice(0, back)) && !seg.slice(0, back).includes('finally')) bad.push(`${f}:${i + 1} ${m[2]}`);
+      }
+    });
+  }
+  check('A drawing that changes a robot for a moment changes it back even if it fails half way', !bad.length, bad.join(', '));
 });
 
 console.log(fails ? `\nscreens only read: ${fails} FAILED` : '\nscreens only read: all passed');

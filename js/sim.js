@@ -11566,7 +11566,7 @@ function foeReach(v) {
  *
  * The rule for everything the screen asks: it only reads. A function it shares with the game that keeps its answer, or
  * tidies up as it goes (postOf, ferryAboard, runwayEnds, topPave, supRoute, roadNet, expressMarked...), does so only
- * while DANGER.on (gameMoves sets it). What is kept for one tick only is kept apart, the game's and the screen's: TICK_KEPT.
+ * while DANGER.on (gameMoves sets it). What is kept for one tick only is let go each time the game begins to move or rests: tickForget.
  * tools/screens-read-only-test.js.
  */
 function dangerMap(p) {
@@ -11589,57 +11589,23 @@ function dangerMap(p) {
 }
 /*
  * Answers kept for one tick (buildZones, runwayMap, tickTotal, carsNow...). A step begins by raising the tick, so it never
- * meets one from before it; orders are carried out between steps, while the tick stands still. A screen that had asked
- * first left them what was so before the orders given with them: an Outpost demolished and a building placed on the ground
- * it had held, in one turn, was allowed on the device whose player had been looking for a place, and turned down on the
- * others. So the screen keeps its own: the game's are put by while it rests, and the screen starts afresh after each step
- * and each order. A new answer kept for the tick joins this list (tools/screens-read-only-test.js looks for it). RS isn't
- * in it: the trains' own step makes it anew before anything moves, and the screen draws the level crossings from it.
+ * meets one from before it; but orders are carried out between steps, while the tick stands still, and so does the screen
+ * ask. An order used to meet what was so before it: an Outpost demolished and a building placed on the ground it had held,
+ * in one turn, was allowed on a device where a place there had been looked for since the last step (by its player's
+ * screen, or by the game in that step), and turned down on one where none had (a player who had just come back into the
+ * game keeps nothing from before). So nothing is kept from a step to an order, from one order to the next, nor between
+ * the game and the screen: each works it out from how things stand. A new answer kept for the tick joins the list here
+ * (tools/screens-read-only-test.js looks for it). RS isn't in it: the trains' own step makes it anew before anything
+ * moves, no order asks it, and the screen draws the level crossings from it.
  */
-const TICK_KEPT = [
-  [() => _buildZones, (v) => { _buildZones = v; }],
-  [() => _rwy, (v) => { _rwy = v; }],
-  [() => ({ s: _ferryFor, t: _ferryTick, m: _ferryMap }), (v) => { _ferryFor = v.s; _ferryTick = v.t; _ferryMap = v.m; }],
-  [() => ({ s: _airFor, t: _airTick, m: _airMap }), (v) => { _airFor = v.s; _airTick = v.t; _airMap = v.m; }],
-  [() => ({ s: _ngFor, t: _ngTick, v: _ngVer, m: _ng }), (v) => { _ngFor = v.s; _ngTick = v.t; _ngVer = v.v; _ng = v.m; }],
-  [() => ({ s: _cityS, t: _cityT, v: _cityV, m: _cityL }), (v) => { _cityS = v.s; _cityT = v.t; _cityV = v.v; _cityL = v.m; }],
-  [() => _megaOwe, (v) => { _megaOwe = v; }],
-  [() => _totals, (v) => { _totals = v; }],
-  [() => _navyHas, (v) => { _navyHas = v; }],
-  [() => ROUTES, (v) => { ROUTES = v; }],
-  [() => _walkFar, (v) => { _walkFar = v; }],
-  [() => _walkBack, (v) => { _walkBack = v; }],
-  [() => _paveM, (v) => { _paveM = v; }],
-  [() => _tfHas, (v) => { _tfHas = v; }],
-  [() => KEEPS, (v) => { KEEPS = v; }],
-  [() => _rearMemo, (v) => { _rearMemo = v; }],
-  [() => MUR_GUNS, (v) => { MUR_GUNS = v; }],
-  [() => MUR_POWER, (v) => { MUR_POWER = v; }],
-  [() => MUR_FAIR, (v) => { MUR_FAIR = v; }],
-  [() => _cars, (v) => { _cars = v; }],
-  [() => _railAt, (v) => { _railAt = v; }],
-  [() => _tcFree, (v) => { _tcFree = v; }],
-  [() => _lay, (v) => { _lay = v; }],
-  [() => _railBots, (v) => { _railBots = v; }],
-  [() => AIRW, (v) => { AIRW = v; }],
-  [() => ATMOS_HOLD, (v) => { ATMOS_HOLD = v; }],
-  [() => RAIN_HOLD, (v) => { RAIN_HOLD = v; }],
-  [() => _craftDown, (v) => { _craftDown = v; }],
-  [() => _aiLL, (v) => { _aiLL = v; }],
-  [() => _aiWalk, (v) => { _aiWalk = v; }],
-];
-let _tickKept = null; // (the game's own, while the screen has its turn; null: the game is moving)
-/** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, and whose answers for this tick are out (TICK_KEPT). */
-function gameMoves(on) {
-  if (on) {
-    if (_tickKept) TICK_KEPT.forEach((k, i) => k[1](_tickKept[i]));
-    _tickKept = null;
-  } else {
-    if (!_tickKept) _tickKept = TICK_KEPT.map((k) => k[0]());
-    for (const k of TICK_KEPT) k[1]({}); // (nothing kept: whoever asks works it out)
-  }
-  DANGER.on = on;
+function tickForget() {
+  _rwy.tick = _megaOwe.tick = _totals.tick = ROUTES.tick = _walkFar.tick = _walkBack.tick = _tfHas.tick = KEEPS.tick = _rearMemo.tick = -1;
+  MUR_GUNS.tick = MUR_POWER.tick = MUR_FAIR.tick = _cars.tick = _railAt.tick = _tcFree.tick = _railBots.tick = _craftDown.tick = -1;
+  ATMOS_HOLD.tick = RAIN_HOLD.tick = _aiLL.tick = _aiWalk.tick = _navyHas.t = _ferryTick = _airTick = _ngTick = _cityT = -1;
+  _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
 }
+/** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, with nothing kept for the tick from before (tickForget). */
+function gameMoves(on) { tickForget(); DANGER.on = on; }
 /** Does an enemy gun reach tile t, for player p's robots? */
 function gunCovers(p, t) { return p >= 0 && p < S.players.length && (dangerMap(p)[t] & 1) === 1; }
 /** Is building b in reach of an enemy gun (so its owner's robots keep away from it)? */
@@ -19354,9 +19320,8 @@ function sendAttack(owner, target, count, all, hurry, lead) {
  * refunds whole goods.
  */
 function roadCredit(owner, g) {
-  const P = S.players[owner];
-  P.roadCredit = P.roadCredit || {};
-  return P.roadCredit[g] || 0;
+  const C = S.players[owner].roadCredit; // (only read: the screens ask it too)
+  return (C && C[g]) || 0;
 }
 
 /** What laying one road tile costs colony `owner`. */
@@ -19589,7 +19554,7 @@ function payRoad(owner, cost, mul) {
   for (const g in cost) {
     let c = roadCredit(owner, g) - cost[g] * (mul || 1);
     while (c < -1e-9 && takeGood(owner, g, 1)) c += 1;
-    P.roadCredit[g] = Math.round(c * 1000) / 1000;
+    (P.roadCredit = P.roadCredit || {})[g] = Math.round(c * 1000) / 1000;
   }
 }
 
@@ -19599,7 +19564,7 @@ function refundRoad(owner, cost, i, j, mul) {
   for (const g in cost) {
     let c = roadCredit(owner, g) + cost[g] * (mul || 1);
     while (c >= 1 - 1e-9 && store) { bump(store.stock, g, 1); c -= 1; }
-    P.roadCredit[g] = Math.round(c * 1000) / 1000;
+    (P.roadCredit = P.roadCredit || {})[g] = Math.round(c * 1000) / 1000;
   }
 }
 

@@ -8693,11 +8693,18 @@ them.
   keeps its answer, or tidies up as it goes, does so only while the game itself moves (`DANGER.on`: in `simStep`,
   `applyOrder` and `newGame`; the rule is at `dangerMap` in `js/sim.js`); asked by the screen it gives what the game last
   worked out, or works it out without keeping it (`postOf`, `ferryAboard`, `foundryParts`, `expressMarked`, `roadNet`,
-  `topPave`, `runwayEnds`, `supRoute`, `evacZones`; `scenGoals` and `cmdLend` never write). What is kept for one tick
-  (`buildZones`, `runwayMap`, `tickTotal`...) the screen keeps apart from the game (`TICK_KEPT`, `gameMoves`): orders run
-  between two steps, on the same tick, and the second of two orders in one turn could meet an answer a screen had asked
-  for before the first. Until Dec 23 2026 a goal of a co-op scenario met for half a second, or a garrison lost and
-  retaken, could count on one device alone. A new helper that both use follows it.
+  `topPave`, `runwayEnds`, `supRoute`, `evacZones`; `scenGoals`, `cmdLend` and `roadCredit` never write). What is kept for
+  one tick (`buildZones`, `runwayMap`, `tickTotal`...) is let go each time the game begins to move or rests
+  (`tickForget`, by `gameMoves`): orders run between two steps, on the same tick, and one could meet an answer the screen,
+  the last step or the order before it had asked for, from before what that order changed. Until Dec 23 2026 a goal of a
+  co-op scenario met for half a second, or a garrison lost and retaken, could count on one device alone. A new helper that
+  both use follows it. A drawing that sets something of a robot's for a moment (its smoothed heading) puts it back in a
+  `finally`, so one that fails leaves nothing changed.
+- **A device that comes back has only the save**: it is sent the game at the start of a turn on a whole second, before
+  that turn's orders. So what the game keeps beside `S` for longer than a tick must be worked out from `S` alone at the
+  same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
+  turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
+  (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
   Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
@@ -8774,8 +8781,9 @@ Territories game, a map with caves both sides link by rail, and a Contingency ba
 unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
 (a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
 drawn, a colony that falls while its commander asks for more, an old save's Foundry, a blast ring just clear, two orders in one
-turn). It also checks that every answer kept for a tick is in `TICK_KEPT`, and that a building's panel says at every moment
-when an enemy gun covers it. A question a screen newly asks goes in its `askAll`.
+turn), some of them also with a device that has just come back into the game. It also checks that every answer kept for a tick
+is let go in `tickForget`, that a building's panel says at every moment when an enemy gun covers it, and that a drawing which
+changes a robot for a moment changes it back in a `finally`. A question a screen newly asks goes in its `askAll`.
 
 ```bash
 node tools/under-fire-test.js

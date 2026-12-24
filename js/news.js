@@ -41,7 +41,7 @@ const NEWS = [
     ['Fair turns in a free-for-all', 'With three or four colonies each rival below Sovereign takes its foes in turns, in a random order, you included. They no longer pick on the nearest or the weakest.'],
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
     ['Multiplayer that keeps going', 'A game no longer gets stuck when a connection drops for a moment, and what you look at can\'t put it out of step with the others.'],
-    ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player has open. And a building\'s panel keeps saying when an enemy gun covers it.'],
+    ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player has open, and when someone who dropped out comes back. And a building\'s panel keeps saying when an enemy gun covers it.'],
     ['The red colony is RUBICON', 'It was VERMILION until today, too easy to mix up with VIRIDIAN. Only the name has changed.'],
     ['Warlords march as one', 'A Warlord\'s march now reaches you all together, not a few at a time, and it counts your guns again on the way in: too many, and it picks a weaker fort or goes home.'],
   ] },

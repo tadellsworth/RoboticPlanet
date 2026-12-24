@@ -6649,6 +6649,7 @@ function setRoadDir(i, j, v) {
   if (!S.road[t] || S.road[t] === v) return;
   if (v < 2 && S.pave[t] === 3) return; // an Express lane is always one-way
   S.road[t] = v;
+  roadTurned();
   markDirty(i, j);
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj)) markDirty(i + di, j + dj);
 }
@@ -6752,18 +6753,21 @@ function setPaveMark(owner, i, j, on, tier) {
 
 /**
  * Does `owner` have any road marked (or planned) as an Express lane? Looked up once a second, by the game; the screen gets
- * the game's last answer (its asking first used to settle it for that second on its device alone: see dangerMap).
+ * the game's last answer (its asking first used to settle it for that second on its device alone: see dangerMap). The
+ * second begins as the game's own does, where a game is saved or sent to a device that comes back (js/lockstep.js): one
+ * that has just loaded it looks this up at the same step as the rest.
  */
 const _xm = { of: null, at: -1, by: [] };
 function expressMarked(owner) {
-  if (DANGER.on ? _xm.of !== S || _xm.at !== (S.tick >> 5) : _xm.of !== S) {
+  const at = Math.ceil(S.tick / 30);
+  if (DANGER.on ? _xm.of !== S || _xm.at !== at : _xm.of !== S) {
     const by = S.players.map(() => false);
     for (let t = 0; t < S.W * mapRows(); t++) {
       if (S.paveMark[t] === 2 && S.road[t]) { const o = wayOwner(t); if (o >= 0) by[o] = true; }
       else if (S.xdir && S.xdir[t] && S.plan[t]) by[S.plan[t] - 1] = true;
     }
     if (!DANGER.on) return !!by[owner]; // (the game has yet to ask)
-    _xm.of = S; _xm.at = S.tick >> 5; _xm.by = by;
+    _xm.of = S; _xm.at = at; _xm.by = by;
   }
   return !!_xm.by[owner];
 }
@@ -6788,8 +6792,10 @@ function expressMarked(owner) {
  * by the overpass's place in ovk), so two roads that only meet at an overpass are two networks. Ask
  * tileNets for the networks a tile is on, laneComp for the one a bot drives onto from a neighbour.
  *
- * What it gives can hang on when it was worked out (turning a road one-way doesn't raise S.roadVer, and a junction depends
- * on it: sideLane). So the screen, asking between steps, never works out the game's (see dangerMap): it reads the game's
+ * Turning a road one-way doesn't raise S.roadVer (robots don't look their routes over for it), but a junction depends on
+ * it (sideLane), so the nets are worked out again then too (roadTurned): until Dec 24 2026 the game kept the junctions as
+ * they had been till the next road was laid, while a device that had just loaded the game had them as they were now, and
+ * the two parted. And the screen, asking between steps, never works out the game's (see dangerMap): it reads the game's
  * while that is right for the roads as they are, and else works out its own (_rnScr).
  */
 const rnNew = () => ({ ver: -1, of: null, comp: null, compT: null, junc: null, bnet: new Map(), bnetT: new Map() });
@@ -6797,6 +6803,8 @@ const _rn = rnNew();
 const _rnBy = [], _rnScr = [];
 /** Is road net rn right for the roads as they are? */
 function rnFits(rn, N) { return rn.of === S && rn.ver === (S.roadVer || 0) && !!rn.comp && rn.comp.length === N; }
+/** A road was turned one-way, or back: the nets kept are worked out again (setRoadDir). */
+function roadTurned() { for (const rn of [_rn, ..._rnBy, ..._rnScr]) if (rn) rn.ver = -1; }
 const RN_SPAN = 1 << 20;
 
 /**
