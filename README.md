@@ -8799,14 +8799,20 @@ script from using it up; `relay/src/index.js`, the top, has the details and the 
   still playing (in a game that stands still, the first who is connected), to someone who asked for it or whose fingerprint differs; the whole game asked for at most every 8 s, five
   at once and then one every 40 s; a pause under the name of whoever pressed it, four at once and then one every 40 s (going on
   is always allowed; over that they hear `note {why: 'pauses'}`); going back to a restore point only as the first player's
-  question, and only once all have said yes. Anything else, and any other kind of message, goes nowhere. In a game that has
+  question, and only once all have said yes. In a game that has been public that waits until everyone connected can be asked: with someone
+  here whose colony the computer runs (looking at another tab, say) the first player hears `note {why: 'away'}`, or a stranger could bring
+  them back to a game of the stranger's own making. Someone who connects again with an old number is sent the whole game no more often than
+  one who asks for it (`mayAgain`). Anything else, and any other kind of message, goes nowhere. In a game that has
   been public, someone who keeps the others waiting has about a minute of it in hand (a second back every five): then the
-  computer takes their colony. In any game, someone whose page stands still but asks for the colony back again and again waits
+  computer takes their colony. (Not while nobody else is connected.) In any game, someone whose page stands still but asks for the colony back again and again waits
   40 seconds from the second time on, then longer, up to five minutes, unless they connect again. **A new kind of message in `js/lockstep.js` needs its line in `play.js`, and the relay deployed
   first.** What the room can't see the page looks after itself (the top of `js/lockstep.js`): each device works out who has to say
   yes before everyone goes back to a restore point, and one whose fingerprint differs takes only the first player's game.
   The room must never be the reason a game stands still: if everyone still playing sends turns further on than it knows of, and
-  nothing has moved for 8 seconds, it's the room that is behind, and it starts from what they say (`behind`).
+  nothing has moved for 8 seconds, it's the room that is behind, and it starts from what they say (`behind`). While a game stands, turns
+  sent again go round again (the sender may have lost them, or takes a silent line for a dead one), and change nothing: whoever is gone has
+  kept the others waiting just as long. Someone who has stood still for 30 seconds (`STUCK_MS`) is believed about who has gone, if the room isn't
+  sure of its count or has no fewer turns from them than from the one they name.
 - *No logs.* `[observability]` is off in `relay/wrangler.toml`: a connection's address line holds the player's name.
 - *A restart* (each deploy is one) cuts every connection and loses a game's log. Paused games and waiting lobbies survive it. In a
   game each page sends its latest turns again when it stands still (`mpAgain`), so whoever missed one has it a few seconds
@@ -8820,7 +8826,8 @@ script from using it up; `relay/src/index.js`, the top, has the details and the 
   (the log is gone), is told so again when they send a turn, and asks to come back.
 - *Back to nobody.* Someone who comes back after the others have left goes on with the game on their own screen (`netCatchUp`),
   which may be a good deal older than the one the others left. Once they have been alone for 20 seconds and nothing has moved for
-  8, the room takes the game to be where they are; whoever returns after that is given that game.
+  8, the room takes the game to be where they are; whoever returns after that is given that game. So too for the only one still
+  playing, whoever else is connected, once nothing has moved for 30 seconds.
 
 **The Board** (`relay/src/board.js`, Durable Object `Board`, binding `BOARD`, migration `v5`): one object for everyone. Each open
 page holds one hibernating WebSocket to `/online`, and players online is how many there are: the Board knows nothing else of

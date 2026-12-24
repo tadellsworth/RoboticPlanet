@@ -16,7 +16,7 @@
  *           job is the first player's who is still playing; in a game that stands still, the first's who is connected
  *   pause   under the name of whoever pressed it; a few times, then now and then. Going on is always allowed
  *   rq, rv, rx, roll  (back to a restore point) asked by the first player still playing, one question at a time; the game
- *           itself only once everyone asked has said yes
+ *           itself only once everyone asked has said yes. In a public game not while someone is here who can't be asked
  *   part    pieces of a snap or a roll its sender may send now; the last piece waits here until the whole has been read
  *   cur, mark, chat  passed on unnumbered (index.js), a few a second
  *   cg      a Contingency campaign's own messages (never public, friends only): passed on as they are
@@ -44,6 +44,7 @@ const SLACK = 1300, SHAKY_MS = 90e3;
 // waits for whom. So it takes a player's word for it that they wait for another, but only this often: a stranger may be
 // believed, and put the one she keeps waiting out of the game, but not every time.
 const GUESSES = [3, 60e3];
+const STUCK_MS = 30e3;         // whoever keeps the others waiting is out long before this: a game that stands so long, the room has wrong
 const PACE = [300, 50];        // turns a player may send: that many at once, then one every so many ms (real play: one in 118)
 const WANTS = [5, 40e3], WANT_GAP = 8e3; // asking for the whole game
 const PAUSES = [4, 40e3];
@@ -175,9 +176,15 @@ export class Play {
     // (they don't know they're out: that went by while they were away, and the log with it. So they're told, and ask to come back)
     if (me.out) return e === this.e && now - (me.outAt || 0) > 3e3 && tap(me, 'told', [1, 5e3], now) ? { instead: { t: 'drop', p, e: this.e } } : null;
     if (!int(T) || T < 0 || !int(d) || d < DELAY_MIN || d > DELAY_MAX) return null;
+    if (Array.isArray(msg.o) && msg.o.length > ORDERS_MAX) msg.o = msg.o.slice(0, ORDERS_MAX);
     // (after 20 s alone, going on from somewhere else than the room has it: the others left while they were away, and took the
-    // later game with them. The one on their own screen is the game now, and whoever comes back gets that)
-    if ((e !== this.e || !this.fits(T, me, now)) && this.e !== null && this.alone(p, now) && now - this.moved > STILL_MS) {
+    // later game with them. The one on their own screen is the game now, and whoever comes back gets that. Not a turn that has been
+    // passed on already: a page that waits for someone says its last ones again every 2 s, and starting over each time, the wait
+    // for whoever is gone would never be long enough for the computer to take over. So too the only one still playing, once nothing
+    // has moved for STUCK_MS: someone may have said a far later turn while they were away, and be out by now, but still here)
+    // (a start later than the room's own there can only be after a restart)
+    const off = this.e !== null && (e === this.e ? me.top < T && !this.fits(T, me, now) : e < this.e || this.loose(now)), still = now - Math.max(this.moved, this.run, this.went);
+    if (off && ((this.alone(p, now) && now - this.moved > STILL_MS) || (still > STUCK_MS && !this.paused && this.first(p) < 0))) {
       for (const q of this.P) Object.assign(q, { last: q === me || q.last === null ? T - 1 : Math.min(q.last, T - 1), sure: true, gap: null, held: 0, top: -1, anew: q !== me });
       Object.assign(this, { e, before: null, vote: null, mark: null, astray: null }); this.hashes.clear();
     }
@@ -186,6 +193,9 @@ export class Play {
     if (b && e === b.e) return !me.out && T === b.last[p] + 1 && tap(me, 'pace', PACE, now) ? (b.last[p] = T, {}) : null;
     if (this.e !== null && e !== this.e) return null;
     const others = this.live().filter((k) => k !== p);
+    // (their last ones again, while everything waits: they go round once more. Their own page may have lost them with its line, and
+    // waits for itself; and a slow page that hears nothing for a while takes its line for dead, and never says who is gone)
+    if (me.top >= T && !this.paused && now - this.moved > 1e3) return tap(me, 'pace', PACE, now) ? {} : null;
     if (!this.fits(T, me, now)) { this.behind(T, me, now); return null; }
     if (T - d > Math.min(Infinity, ...others.map((k) => this.most(k, now))) + AHEAD) return null;
     if (!tap(me, 'pace', PACE, now)) return null;
@@ -208,11 +218,11 @@ export class Play {
     // (a paused page sends no turns. If all of them do, the game goes on, and the room has missed that: a restart, again)
     if (this.paused && this.live().every((k) => this.P[k].at > this.pausedAt + 3e3)) { this.paused = false; this.run = now; }
     this.fingerprint(msg, p, me, T - d, now);
-    if (Array.isArray(msg.o) && msg.o.length > ORDERS_MAX) msg.o = msg.o.slice(0, ORDERS_MAX);
     this.wait(now, p);
     const was = me.first;
     me.first = false;
-    if (this.open && !was && !this.paused && held > 2 && !this.spare(me, held, now)) {
+    // (nobody is kept waiting while nobody else is here: back from another tab to find the other one gone, they'd be put out too)
+    if (this.open && !was && !this.paused && held > 2 && others.some((k) => this.here(k)) && !this.spare(me, held, now)) {
       this.goOut(p, now); this.wait(now);
       return { save: true, then: { t: 'drop', p, e: this.e } };
     }
@@ -293,10 +303,14 @@ export class Play {
     const since = Math.max(this.run, q.held), long = now - since >= (q.first ? FIRST_MS : WAIT_MS);
     const waited = q.held && long && this.low(me) > q.last;
     // (after a restart the room can't always tell whose turn is missing. Then it takes the word of someone who has sent theirs
-    // since, and has stood still for as long: see GUESSES)
-    const unsure = () => (this.loose(now) || this.live().some((x) => !this.P[x].sure || this.P[x].last === null || this.P[x].gap)) &&
-      me.sure && me.last !== null && now - Math.max(this.run, this.went, me.at || 0) >= WAIT_MS && now - (q.at || 0) > 2e3 && tap(me, 'guess', GUESSES, now);
-    if (!waited && !unsure()) return null;
+    // since, and has stood still for as long: see GUESSES. After STUCK_MS also of someone who hasn't, or of someone who by the room's
+    // own count has sent no less than the one they name: it is the room that has it wrong)
+    const stood = now - Math.max(this.run, this.went, me.at || 0, me.on || 0);
+    const lost = this.loose(now) || this.live().some((x) => !this.P[x].sure || this.P[x].last === null || this.P[x].gap);
+    const unsure = () => ((lost && me.sure && me.last !== null && stood >= WAIT_MS && now - (q.at || 0) > 2e3) ||
+      (stood >= STUCK_MS && (lost || this.low(me) >= this.low(q)))) && tap(me, 'guess', GUESSES, now);
+    // (alone here for a while: whoever they say is gone is)
+    if (!waited && !(long && this.alone(p, now)) && !unsure()) return null;
     if (this.open) this.spare(q, WAIT_MS / 1000, now);
     q.vain = q.from !== undefined && q.last - q.from < VAIN_TURNS ? (q.vain || 0) + 1 : 0;
     this.goOut(k, now);
@@ -316,6 +330,7 @@ export class Play {
     const all = this.P.filter((q) => q.play), known = all.filter((q) => q.last !== null);
     me.last = known.length ? Math.max(...known.map((q) => this.low(q))) : null;
     me.from = me.last === null ? undefined : me.last;
+    me.on = now;
     Object.assign(me, { out: false, sure: known.length === all.length && all.every((q) => q === me || (q.sure && !q.gap)), gap: null, held: 0, top: -1 });
     return { save: true };
   }
@@ -343,6 +358,9 @@ export class Play {
 
   /** Has player p's own game gone well past (and by `more` turns) the ones under way when the room restarted? Then it has them all. */
   past(p, more = 0) { return this.mark !== null && this.P[p].stand > this.mark + more; }
+
+  /** May player p be given the whole game now? As often as they may ask for it: somebody can come back every few seconds with an old number. */
+  mayAgain(p, now = Date.now()) { return tap(this.P[p], 'wants', WANTS, now); }
 
   /** These players have missed something for good: they start again from the game of the first of the others. */
   again(late, now = Date.now()) {
@@ -410,13 +428,21 @@ export class Play {
 
   rq(msg, p, me, now) {
     if (me.out || this.first() !== p || (this.vote && now - this.vote.at < 120e3)) return null;
-    if (typeof msg.id !== 'string' || msg.id.length > 60 || !Array.isArray(msg.who) || !tap(me, 'asks', ASKS, now)) return null;
+    if (typeof msg.id !== 'string' || msg.id.length > 60 || !Array.isArray(msg.who)) return null;
+    // (someone the computer covers for isn't asked. In a public game one who is still connected, looking at another tab say, is
+    // waited for: or a stranger could have the computer take over, and bring them back to a game of the stranger's own making)
+    if (this.open && this.P.some((q, k) => k !== p && q.play && q.out && this.here(k))) return tap(me, 'told', [1, 5e3], now) ? { note: 'away' } : null;
+    if (!tap(me, 'asks', ASKS, now)) return null;
     msg.who = [...new Set(msg.who.filter((k) => int(k) && k !== p && this.P[k] && this.P[k].play))];
     this.vote = { id: msg.id, p, who: msg.who, yes: [], at: now };
     return {};
   }
 
-  agreed() { return !!this.vote && this.vote.who.every((k) => this.vote.yes.includes(k)); }
+  /** Has everyone said yes? (In a public game that is everyone here: someone who came back after the question wasn't asked.) */
+  agreed() {
+    const v = this.vote;
+    return !!v && v.who.every((k) => v.yes.includes(k)) && !(this.open && this.P.some((q, k) => k !== v.p && q.play && !v.who.includes(k) && this.here(k)));
+  }
 
   rv(msg, p) {
     const v = this.vote;

@@ -516,7 +516,7 @@ export class Room {
     if (this.started && !this.play.cg && this.players.includes(seat)) {
       const p = this.players.indexOf(seat), since = +q.get('since') || 0;
       if (q.get('fresh') === '1') { if (this.back) this.back.since.delete(p); } // (nothing to compare: it asks for the game itself)
-      else if (this.back) { this.back.since.set(p, since); this.mend(); } else if (this.missed(since) || this.play.P[p].anew) this.restart(this.play.again([p]));
+      else if (this.back) { this.back.since.set(p, since); this.mend(); } else if ((this.missed(since) || this.play.P[p].anew) && this.play.mayAgain(p)) this.restart(this.play.again([p]));
     }
     return new Response(null, { status: 101, webSocket: client });
   }
