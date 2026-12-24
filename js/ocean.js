@@ -30,7 +30,7 @@ const OCEAN = {
   ver: 1,
   seed: 0x0cea4,        // the map's own random stream (seed ^ this)
   base: 0.14,           // a Command Base stands this share of the height from its end, in the middle of the width
-  kit: 5.05,            // no deposit within this many tiles of a Command Base (its dome's floor: the glass stands 4 out)
+  kit: 5.5,             // no deposit within this many tiles of a Command Base (its dome's floor and wall)
   wobble: 2,            // how ragged the trench's edges are, in tiles
   // The trench (the bottom one; the top one is its twin): its middle `v` of the way down, `hw` of the height either side
   // but never more than `most` tiles, and wider at both ends of the map (`end` of the height, at most `endMost` tiles).
@@ -48,9 +48,10 @@ const OCEAN = {
   hide: [[0.66, 0.755, 1.9], [0.205, 0.485, 2]],
   // The domes. `lander`, `pdome`: how far the glass stands from the building's tile (`r`) and its strength (`hp`). `raise`:
   // what it costs to put broken glass up again, and seconds of a Worker's work. `mend`: strength mended for each Cement;
-  // `pace`: strength a second. `dry`: seconds to mend a flooded factory. `gap`: a dome's ring keeps this many tiles from
-  // the bridges, the sea caves and the hiding kelp.
-  dome: { lander: { r: 4, hp: 160 }, pdome: { r: 3.2, hp: 120 }, raise: { cost: { stone: 8 }, secs: 15 }, mend: 10, pace: 4, dry: 10, gap: 1 },
+  // `pace`: strength a second. `dry`: seconds to mend a flooded factory. `wall`: how far past the last covered tile
+  // the dome's wall stands (only roads and pipes run through it); `lap`: how much of that two domes side by side may share;
+  // `clear`: how far past it the floor has to be open, with no bridge, sea cave or hiding kelp.
+  dome: { lander: { r: 4, hp: 160 }, pdome: { r: 3.2, hp: 120 }, raise: { cost: { stone: 8 }, secs: 15 }, mend: 10, pace: 4, dry: 10, wall: 1.5, lap: 0.4, clear: 1 },
   // A current down each side of the map, `w` tiles wide: up the left edge, down the right, `run` tiles a second (js/ocean-squid.js).
   current: { w: 3, run: 1.5 },
   arc: 2.6,             // an Arc Caster's bolt jumps this far (tiles) from robot to robot through sea water (ARC.jump on land)
@@ -253,11 +254,27 @@ function seaOff(type) {
 /** Is robot type `kind` not on the ocean floor (spaceBotOff asks)? */
 function seaBotOff(kind) { const d = BOTS[kind]; return !!(d.air || d.sea || (d.craft && !d.sub) || d.grader || d.tunneler || d.magpod); }
 
+/** Is tile t in the way into a sea cave: its floor between the rock on both sides, straight in from the open sea? */
+function seaMouth(t) {
+  const at = (i, j) => (inMap(i, j) ? S.cave[tIdx(i, j)] : 0), x = t % S.W, y = (t / S.W) | 0;
+  if (at(x, y) !== 1) return false;
+  let a = x, e = x;
+  while (at(a - 1, y) === 1) a--;
+  while (at(e + 1, y) === 1) e++;
+  for (const d of [-1, 1]) for (let j = y + d; j !== y + d * 4; j += d) { // (up to three rows out, each as wide as this one or wider)
+    let fl = 0, sea = 0;
+    for (let i = a; i <= e; i++) { if (at(i, j) === 1) fl++; else if (!at(i, j)) sea++; }
+    if (sea > e - a) return true;
+    if (fl <= e - a) break;
+  }
+  return false;
+}
 /** Why a `type` can't stand on tile t of the ocean floor ('' if it can): worldBan asks. */
 function seaSpotWhy(type, t) {
   const d = BDEFS[type];
   if (S.cave[t] === 1) {
     if (type === 'grower' || d.farm) return 'Nothing grows in a sea cave: no light reaches the floor.';
+    if (!d.barrier && seaMouth(t)) return 'The way into a sea cave: robots and roads go through it. Only a Wall or a Gate stands there.';
     if (d.pad) return 'No submarine gets in under the rock of a sea cave: build it in open water.';
     if (d.war && (d.gun || d.range || d.mortar || d.minigun || d.disrupt) && !d.barrier) return 'No guns in a sea cave: there is no line of fire from under the rock. A Wall or a Gate can shut its mouth.';
   }
@@ -278,16 +295,28 @@ function seaDisc(t, r, fn) {
   const x = t % S.W, y = (t / S.W) | 0, R = Math.floor(r);
   for (let j = y - R; j <= y + R; j++) for (let i = x - R; i <= x + R; i++) if (dist2(i, j, x, y) <= r * r && inMap(i, j)) fn(j * S.W + i);
 }
-const SEAD = { of: null, n: -1, at: null }; // the rings, by tile: the id of the building whose ring covers it (0: none). Made again when anything was added (S.nextId).
+const SEAD = { of: null, n: -1, at: null, wall: null }; // the rings and the walls round them, by tile: the id of the building whose it is (0: none). Made again when anything was added (S.nextId).
+function seaRings() {
+  const N = S.W * S.H;
+  if (!SEAD.at || SEAD.at.length !== N) { SEAD.at = new Int32Array(N); SEAD.wall = new Int32Array(N); } else { SEAD.at.fill(0); SEAD.wall.fill(0); }
+  for (const b of S.buildings) {
+    const R = b.dead ? null : seaRing(b), t = R && tIdx(b.x, b.y);
+    if (R) { seaDisc(t, R.r + OCEAN.dome.wall, (u) => { SEAD.wall[u] = b.id; }); seaDisc(t, R.r, (u) => { SEAD.at[u] = b.id; }); }
+  }
+  SEAD.of = S; SEAD.n = S.nextId;
+}
 /** The dome whose ring covers tile t (its building: a Command Base, a Pressure Dome or its site), whole or not, or null. */
 function seaDome(t) {
-  if (SEAD.of !== S || SEAD.n !== S.nextId) {
-    if (!SEAD.at || SEAD.at.length !== S.W * S.H) SEAD.at = new Int32Array(S.W * S.H); else SEAD.at.fill(0);
-    for (const b of S.buildings) { const R = b.dead ? null : seaRing(b); if (R) seaDisc(tIdx(b.x, b.y), R.r, (u) => { SEAD.at[u] = b.id; }); }
-    SEAD.of = S; SEAD.n = S.nextId;
-  }
+  if (SEAD.of !== S || SEAD.n !== S.nextId) seaRings();
   const b = SEAD.at[t] ? getE(SEAD.at[t]) : null;
   return b && !b.dead ? b : null;
+}
+/** The dome whose floor or wall is on tile t, or null. (Two may share a tile of wall: with one of them gone, it is the other's.) */
+function seaWall(t) {
+  if (SEAD.of !== S || SEAD.n !== S.nextId) seaRings();
+  let b = SEAD.wall[t] ? getE(SEAD.wall[t]) : null;
+  if (SEAD.wall[t] && (!b || b.dead)) { seaRings(); b = SEAD.wall[t] ? getE(SEAD.wall[t]) : null; }
+  return b;
 }
 /** The dome whose whole glass stands over tile t, or null. */
 function seaGlass(t) { const b = seaDome(t); return b && b.gl && b.gl.up ? b : null; }
@@ -561,33 +590,38 @@ function seaPlaceWhy(owner, type, t) {
   const def = BDEFS[type], R = seaDome(t);
   if (def.glass) return seaRingWhy(owner, t);
   if (R && foes(R.owner, owner)) return 'That is under a rival\'s dome.';
+  if (!R && seaWall(t)) return SEA_WALL;
   if (SEA_DRY.has(type)) {
     if (S.cave[t] === 1 || seaGlass(t)) return '';
     return !R ? `The ${def.name} needs air: build it under a dome or in a sea cave.` : R.built ? 'The dome here is broken: raise it again first.' : 'Its dome has to be up first.';
   }
   return R && seaNoGlass(type) ? `No ${def.name} under a dome: ${def.barrier || def.station || def.viaduct ? 'it would run through the glass' : def.pad ? 'no submarine gets through the glass' : 'the glass stops its shots'}. Build it outside.` : '';
 }
-/** Why a Pressure Dome can't stand with its Airlock on tile t: its whole ring is open floor, clear of other domes and of what can't be under glass. */
+const SEA_WALL = 'The dome\'s wall stands here: build a tile or two further out, or inside it.';
+/** Why a Pressure Dome can't stand with its Airlock on tile t: it needs open floor for its ring and the wall round it, clear of other domes and of what can't be under glass. */
 function seaRingWhy(owner, t) {
-  const O = OCEAN.dome, r = O.pdome.r, x = t % S.W, y = (t / S.W) | 0, R = Math.floor(r);
+  const O = OCEAN.dome, r = O.pdome.r, x = t % S.W, y = (t / S.W) | 0, R = Math.floor(r + O.wall);
   if (x < R || y < R || x >= S.W - R || y >= S.H - R) return 'The dome would stand over the edge of the map.';
+  for (const b of S.buildings) {
+    const D = b.dead ? null : seaRing(b), far = D && D.r + r + 2 * O.wall - O.lap;
+    if (D && dist2(b.x, b.y, x, y) < far * far) return `Too close to another dome: keep ${Math.ceil(far)} tiles between their middles.`;
+  }
   let why = '';
-  seaDisc(t, r, (u) => {
+  seaDisc(t, r + O.wall, (u) => {
     if (why) return;
-    const b = S.bAt[u] ? getE(S.bAt[u]) : null;
-    if (seaDome(u)) why = 'Too close to another dome: their glass can\'t overlap.';
-    else if (S.terrain[u] !== T_GROUND) why = `A dome needs open floor all round it, ${r} tiles out.`;
-    else if (S.owner[u] >= 0 && foes(S.owner[u], owner)) why = 'The dome would reach into a rival\'s land.';
+    const b = S.bAt[u] ? getE(S.bAt[u]) : null, k = seaAt(u), d = dist2(u % S.W, (u / S.W) | 0, x, y), wall = d > r * r;
+    if (d <= (r + O.clear) ** 2) {
+      if (k === SEA_BRIDGE) why = 'Too close to a natural bridge: a dome keeps one tile clear of it.';
+      else if (k === SEA_HIDE) why = 'Too close to hiding kelp: a dome keeps one tile clear of it.';
+      else if (S.cave[u] === 1) why = 'Too close to a sea cave: a dome keeps one tile clear of its mouth.';
+      else if (S.terrain[u] !== T_GROUND) why = 'A dome needs open floor all round it, 4 tiles out.';
+    }
+    if (why) return;
+    if (S.owner[u] >= 0 && foes(S.owner[u], owner)) why = 'The dome would reach into a rival\'s land.';
     else if ((S.rail && S.rail[u]) || (S.railPlan && S.railPlan[u])) why = 'A dome can\'t stand over track.';
-    else if (b && foes(b.owner, owner)) why = 'A rival\'s building stands where its glass goes.';
+    else if (b && foes(b.owner, owner)) why = 'A rival\'s building stands where it goes.';
+    else if (b && wall) why = `Your ${BDEFS[b.type].name} stands where its wall goes.`;
     else if (b && seaNoGlass(b.type)) why = `Your ${BDEFS[b.type].name} would be under its glass: it can't be.`;
-  });
-  if (!why) seaDisc(t, r + O.gap, (u) => {
-    if (why) return;
-    const k = seaAt(u);
-    if (k === SEA_BRIDGE) why = 'Too close to a natural bridge: a dome keeps one tile clear of it.';
-    else if (k === SEA_HIDE) why = 'Too close to hiding kelp: a dome keeps one tile clear of it.';
-    else if (S.cave[u] === 1) why = 'Too close to a sea cave: a dome keeps one tile clear of its mouth.';
   });
   return why;
 }

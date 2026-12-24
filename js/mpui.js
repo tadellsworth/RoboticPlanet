@@ -461,6 +461,7 @@ function mpPlanet(st, places) {
   pan.classList.toggle('bare', !known);
   $('mp-sum').hidden = known;
   const own = known && !st.shapeRnd ? mapLook(st.shape) : ''; // (the map's look, whatever the biome picked)
+  if (own === 'seafloor') ensureSeaArt();
   mpBackdrop(known && (own || !st.biomeRnd) && ownKey(BIOMES, own || st.biome) ? own || st.biome : ''); // (a region of the game's own, nothing else a host may send: it becomes a picture's address)
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];

@@ -82,7 +82,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, next: the map and rules are written and wait for the owner's yes (*War on the ocean floor*).
+- War on the ocean floor: The Grey Sound, built Dec 23-24 2026. Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -303,11 +303,30 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it, Dec 23 2026: being built, hidden from the menu until it is finished)
+## War on the ocean floor (owner's idea, Dec 23 2026; the owner said yes to all of it; built Dec 23-24 2026)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
 units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. The caves are in, and the
 owner moved it ahead of the air war (Dec 23 2026).
+
+**Built:** the map, the domes and the flood, sea caves, submarines, the Torpedo Turret, currents, the squid, hiding kelp, hot vents
+and rivals that play it, with two missions (Under Glass, The Grey Sound). The rules as they are now: README, *The Grey Sound*, and How
+to play. Where the game differs from the plan below:
+- A Torpedo Turret has armor 28 and does 7 damage every 4.8 s, three torpedoes to an Ammo: two that cover the same side stop three
+  Pikes, and one doesn't (`tools/ocean-test.js subs`).
+- Mortar shells do reach into a sea cave. Torpedoes don't.
+- A Thermal Plant by a vent makes factories within 3 tiles work a third faster, as everywhere.
+- The squid comes in Colony free play too (the plan had none in a peaceful game); not in the mission Under Glass.
+- Each trench's squid keeps its own 4 minutes, so the two can come closer together than that. Only the submarine's own side fires at one.
+
+**Still an idea:**
+- Rivals that put factories in the sea caves. (From Commander up they do hide a party in the kelp.)
+- Vents that erupt.
+- More players: a bigger map for four.
+- Random, the Daily and Weekly Planets and Contingency, once rivals play it well enough.
+- The caves under the map (*Caves under the map*): left out here by the owner's call, "no level below on this map".
+- Hiding, tidied: a hidden robot's battery still drains on enemy land, it still counts for who holds a base, and robots under a
+  Commander don't hold their fire.
 
 **The owner's calls (Dec 23 2026):**
 - **Production buildings stand under a dome or in a sea cave**, never on the open floor.
@@ -324,8 +343,9 @@ owner moved it ahead of the air war (Dec 23 2026).
 - **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
   waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow; the kelp
   **C, Lantern Kelp**; the sharks **B, Lantern Hunter**; the giant squid **A, Red Giant**; the fish
-  **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix. Nothing is installed;
-  the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
+  **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix; and, picked on Dec 24,
+  the Sub Pen **A, Slipway**, the Torpedo Turret **A, Twin Tube**, the Cargo Sub **B, Barge** and the Troop Sub **C, Sledge**. All are in
+  the game (ART_GUIDE.md, The Grey Sound); the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
   `sea_fish.js`, `sea_shark.js` and `sea_squid.js`, with the sea laid over them by `renderer/post/ocean/`
   (`renderer/tools/render_ocean.sh`).
 - **Animals live down there:** fish, a few sharks, and a giant squid or two.
@@ -378,7 +398,7 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   win. Blind to hidden robots. No ambushes of their own and no factories in caves at first.
 - **Where it is played:** a rival, two online, Colony, Observer; Capture or Domination. Not in Random, the Daily or Weekly Planet or
   Contingency until rivals play it well. Two new missions.
-- **Lore for the owner's yes:** "The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too.
+- **Lore, with the owner's yes** (now in LORE.md, *The garden now*): "The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too.
   The Pathfinder let Earth's fish and kelp go in every sea it charted, but it never sounded the trenches. What went down there has
   had seventy years in the dark. The kelp has learned to glow, and some of the animals have grown very large. No vanguard has them
   on file, so no order says to spare them."
@@ -388,11 +408,9 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   trench centre v .668, half-width .044 of the height, .072 at the ends (u under .15 or over .89); bridges u .27 (5) and .80 (3);
   big cave (.5, .5), 5.2 by 2.8 tiles; home cave (.825, .915), 2.5 by 1.9; vent (.375, .565); hiding kelp (.66, .755) and
   (.205, .485).
-- **How:** new files `js/ocean.js`, `js/ocean-ui.js`, `js/ocean-ai.js`; checks that do nothing on other maps, about 80 lines in
-  js/sim.js, 70 in js/ai.js, 20 in js/world.js, 5 in js/path.js and 40 in the drawing, menu and order files. A flooded factory is the
-  game's own Pause, locked. The glass is one round Wall to route-finding. Order: map; domes and flooding; subs and the turret;
-  currents, vents, squid; hiding; rivals; looks and sound (the Sub Pen and torpedo turret picked from three each); missions and docs.
-  Hidden from the menu until finished; the map goes at the end of the presets, so old saves stay as they are.
+- **How:** files of its own (`js/ocean*.js`), and checks in the shared ones that do nothing on other maps. A flooded factory is the
+  game's own Pause, locked. The glass is one round Wall to route-finding. The map goes at the end of the presets, so old saves stay as
+  they are.
 - **The animals to look at:** fish scatter from guns and engines and gather round lamps, sharks circle the wrecks. The silver shoals
   and big blue fish swim anywhere; the lantern fish keep to the dark along the trenches. The game never reads them.
 
@@ -893,6 +911,71 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
   seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
 
+## Ore to the Smelters, Dec 24 2026 (shipped: 46 v 40 over 48 games)
+
+From minute 15 a Warlord's Smelters waited for Ore about half the time while a third of its Mines stood full. Why:
+
+- With any Freight Truck on the route, Haulers took a long run only to a building with nothing held or coming. One Hauler on its
+  way with 2 Ore kept all the others off a Smelter that stood waiting, and rivals have two to four trucks (the bench's turtler 5 or 6).
+- Those trucks carried about 3 Ore a trip, not 8. The Mines are 16 to 37 tiles from a Smelter; on the owner's saves 10 to 13.
+- Two colonies put seven and nine Mines round one Uranium vein each and dug no Ore for 25 minutes with 2,100 on the map.
+- Bio Farms sat on Agribots with Fuel to spare while Grove Planters stood empty, so Fiber ran short.
+
+What went in, for Warlord and up unless it says otherwise (README, *Ore to the Smelters* and *Agribots where they're needed*):
+a waiting Smelter served first, a new Ore Mine before the old ones are dug out, no ordinary Mines at Uranium, one farm at a
+time lending its Agribot; and **for every colony, a person's too**, a far factory set to High calls Haulers as soon as it runs low.
+
+| | games | before | with it |
+|---|---|---|---|
+| the first 24 maps | 24 | 19.5 | 23 |
+| the 24 newer ones | 24 | 20.5 | 23 |
+| all | 48 | 39 won, 7 lost, 2 drawn: **40** | 46, 2, 0: **46** |
+| Alloy a minute, minutes 10 to 20 | 31 | 11.9 | 14.7 |
+| minutes 20 to 30 | 17 | 8.4 | 11.5 |
+| minutes 30 to 40 | 8 | 5.8 | 11.3 |
+
+- **The first version didn't pass: 20.5 v 19.5 on the first 24 maps.** A bug check found eleven faults in it, among them: a gun
+  over a Grove Planter shut every Bio Farm; a farm's Agribot was lent and not given back; Smelters stayed on High when the level
+  dropped; Mine sites piled up while enemies stood near; the search for a spot took up to 244 ms. Fixing those and adding the
+  Haulers' rule is the version above.
+- *The Haulers' rule, three ways* (12 saved games, 6 minutes on, 8.9 Alloy a minute without it): never held back +1.4 +/- 0.5; held
+  back once two batches are there or coming +1.4 +/- 0.3; the same, and trucks wait for 4 goods, +1.3 +/- 0.4. Only for factories
+  set to High it gave most of that and leaves a player's Haulers alone until they ask, so that one went in.
+- **Its two faults, found by a second bug check:** three far Smelters on High took all of a small fleet and the factories at home made
+  half (now half the Haulers go at most); and a Reactor's box of 3 was full after one Hauler, so the truck with 8 was never
+  asked and it made 5 to 20% less (now only where the box holds three batches). `tools/high-haulers-test.js` has both.
+- *More Freight Trucks* didn't work: at its civilian limit it scraps or cancels as many as it orders (+0.2 trucks, Alloy level).
+  *A Smelter beside a far Mine* doesn't pay on paper: 2 Ore less to carry, 2 Fiber out and 3 Alloy back.
+- **Chips next, and four tries that didn't help.** Before this the Bot Foundry waited for Alloy a third of the time or more; now a
+  quarter, and for Chips as long. Its Chip Fabs work about 5% of the time: 27% waiting for Crystal that lies ready 22 tiles off, 27%
+  with no Worker, 15% resting because there were 8 Chips. On 12 saved games, 5 minutes on (3.3 Chips a minute and 7.3 warbots
+  without them, +/- 0.2 and 0.6): a Fab short of what lies ready first, 0 and -0.8; the same, and one without a Worker too, +0.1 and -0.1;
+  Fabs that rest at 14 Chips and wake under 8 (8 and 3 now), +0.4 and +0.1; the last two together, +0.5 and -0.3.
+- **Where its Alloy goes** (the same saves): a third into Chips, a quarter straight into robots, the rest in small sums (Nuclear Silos 7%,
+  repairs 6%, Ammo 5%). Next to nothing is wasted.
+- **A Foundry with no orders is saving for a missile** (`aiNukeSaving`, 150 s for the Silo and 150 s for what goes in it): for 39% of
+  that rest the parts were in store or on their way already. Going back to work as soon as they are, tried on 12 saves for 7 minutes:
+  26 s less rest, but 10.4 warbots made became 9.9 (+/- 0.6) and three Silos stood 30 to 100 s later or not at all (the Foundry
+  probably takes parts the Silo was about to get; not checked). Not shipped.
+- **What still holds Ore back is the carrying, and two more tries made nothing.** Measured on 10 Warlord colonies, minutes 12 to 16
+  (7.8 Ore and 13.0 Alloy a minute), by taking one cause away at a time with unfair test switches, 4 minutes on: Ore carried for
+  free +4.3 +/- 1.5 Alloy a minute, all roads asphalt for free +3.5 +/- 0.6, nobody ever charging +3.0 +/- 0.8, Mines that dig six
+  times as fast +0.6 +/- 0.5. Free carrying and fast digging together, +8.0 +/- 2.7: more digging pays only once it is carried.
+  - *Mines and Crystal Taps beside their veins*: they go up at the edge of their reach, 3.1 tiles from what they dig first, where
+    1.2 was free. Building them there gave +5.7 +/- 2.8 robots by minute 16 on 10 maps, then -5.5 +/- 2.7 on 10 new ones: 0 over
+    all 20. **A second set of maps, fixed before it is played, caught it.**
+  - *Its own asphalt* (an Asphalt Plant and a Roadworks from minute 6): what it cost ate the gain, -2.8 +/- 4.1 Alloy from minute 10
+    to 16 and robots level (10 maps). Surfacing only the road from Mine to Smelter is untried.
+  - How often a Smelter waits is a poor measure: one eats 12.8 Ore a minute, so three wait often even with plenty. Count Alloy.
+- *On The Grey Sound* (4 maps, two Warlords, 14 minutes, before and after): 260 and 279 Alloy (+19 +/- 13), 38 and 39 warbots made. No
+  harm there, and no slower.
+- **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
+  Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.
+- **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
+  itself scores 15 (14W 8L 2D) from it. So +2 on 24 maps (5 better, 2 worse), too few to prove anything alone. It does build
+  more: 78 warbots a game to its foe's 66, where the live rival against itself makes 56 to 54. Always play both, never read the
+  first score by itself.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
@@ -923,6 +1006,20 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
 - Three bug checks found 18 faults in it, none of them in the numbers of a few games: a waiting robot stood under a Railgunner
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
+
+## Robots walking into a fort the enemy holds, Dec 24 2026 (tried on saves, not shipped)
+
+Robots on their way to a garrison walk in one or two at a time, also where a bigger enemy band stands: 7.2 and 3.0 die so a game on
+the two sets against the turtler and 10.8 a game between two Warlords. Most of it is in a few games (10 of 48 hold 176 of 246
+deaths; in one, 58 robots died going to the same Outpost), and the middle game has 2. The fix: no walk to such a fort, and those
+on their way turn to the nearest own fort with room.
+
+- On 22 saves it looked good: 3.0 +/- 1.3 fewer robots lost, as many killed, 3.8 +/- 1.5 more left. A second look at 13 saves not used
+  before found no gain in robots lost (+0.4 +/- 1.0) or in the lead (+0.8 +/- 1.1). All 35: 1.7 +/- 0.9 fewer lost, and the middle save doesn't
+  change at all. Most of the robots it saves die in the next fight.
+- The first version had faults: robots turned to and fro every second while a band stood near; they turned away from their own
+  Command Base under siege, where one robot at the walls stops the capture; a robot out of Ammo went round in a loop.
+- Worth less than one game in 24 by itself, so no full set was played. The mended version could go in with a bigger change.
 
 ## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
 
