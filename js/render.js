@@ -4982,17 +4982,22 @@ function drawWorksSparks(ctx, cx, cy, s, b) {
  * The Machine Shop's arm (ART_GUIDE Batch 74, renderer/b/machshop.js). At rest it stands over the gear on the table, as the
  * whole picture (machineshop@T) has it. While the shop works it fits the gear there, a few sparks flying, then turns to the
  * belt along the front, sets a part down and turns back: the shop without its arm (machineshop-base@T) with the arm's pose
- * over it (machineshop-work-1…11, one set for every team, from the table to the belt; pose 0 is the whole picture). Its light
- * strip is drawn here in the side's color. Paused, out of goods, without a Worker or with less motion asked for, it stands
- * still, and it goes on from where it stopped.
+ * over it (machineshop-work-1…11, one set for every team, from the table to the belt; pose 0 is the whole picture). Between
+ * two poses the nearer one is drawn moved the rest of the way (MSHOP.swing), so it turns without a step at any frame rate.
+ * Its light strip is drawn here in the side's color. Paused, out of goods, without a Worker or with less motion asked for, it
+ * stands still, and it goes on from where it stopped.
  */
 const MSHOP = {
   poses: 12, work: 3.4, turn: 1.5, set: 0.9, // (s: fitting the gear, the turn there or back, setting the part down)
+  fade: 0.8, // (how far off the table the whole picture has faded into the arm's own, poses)
   tip: [0.1777, -0.0328], // (the claw at the gear, tiles from the tile's center on screen)
+  // How the arm's picture moves from pose p - ½ to p + ½: a point (x, y) of it, tiles from the tile's center, by (a + b·x + c·y,
+  // d + e·x + f·y), each of a … f being the first row's number + p × the second's (renderer/tools/machshop_swing.py).
+  swing: [[-0.00615, -0.01873, -0.02633, 0.00792, 0.04859, -0.00453], [-0.00131, -0.00319, -0.00203, 0.0012, 0.00491, 0.00074]],
   strip: [[], [-0.0902, -0.2995, -0.0209, -0.2748], [-0.0913, -0.2947, -0.0244, -0.2657], [-0.093, -0.2895, -0.029, -0.2562], [-0.0952, -0.2838, -0.0344, -0.2464], [-0.098, -0.2773, -0.0409, -0.2362], [-0.1012, -0.2703, -0.0483, -0.2254], [-0.105, -0.2625, -0.0564, -0.2142], [-0.1093, -0.2541, -0.0654, -0.2029], [-0.114, -0.2454, -0.0752, -0.1914], [-0.1191, -0.2366, -0.0855, -0.18], [-0.1246, -0.2278, -0.0965, -0.1691]], // (the light strip's two ends in each pose: x0, y0, x1, y1)
 };
 const MSHOP_ARM = new Map(); // (building id -> { t: how far through its round, at: R.time it was last drawn }: looks only)
-/** Which pose the arm of Machine Shop b is in now, 0 (over the gear) to MSHOP.poses - 1 (over the belt). */
+/** Where the arm of Machine Shop b is now: 0 (over the gear) to MSHOP.poses - 1 (over the belt), between two poses on its way. */
 function mshopPose(b) {
   if (!b || !b.id || !b.built || (LESS_MOTION && LESS_MOTION.matches)) return 0;
   if (MSHOP_ARM.of !== S) { MSHOP_ARM.clear(); MSHOP_ARM.of = S; } // (ids start again with each game)
@@ -5002,8 +5007,10 @@ function mshopPose(b) {
   if (!still) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
   a.at = R.time;
   const t = a.t - MSHOP.work, k = t <= 0 ? 0 : t < MSHOP.turn ? t / MSHOP.turn : t < MSHOP.turn + MSHOP.set ? 1 : 1 - (t - MSHOP.turn - MSHOP.set) / MSHOP.turn;
-  return Math.round((k * k * (3 - 2 * k)) * (MSHOP.poses - 1));
+  return k * k * (3 - 2 * k) * (MSHOP.poses - 1);
 }
+/** The picture for an arm at u (over 0): the nearest pose's. */
+function mshopFrame(u) { return clamp(Math.round(u), 1, MSHOP.poses - 1); }
 /** The claw's weld at (hx, hy): a soft flickering light, and a few hot streaks that fly off it and fall. */
 function mshopSparks(ctx, hx, hy, s) {
   const t = R.time, f = 0.6 + 0.4 * Math.sin(t * 23) * Math.sin(t * 7.3), r = s * (0.13 + 0.04 * f), c = s * 0.045;
@@ -5020,14 +5027,19 @@ function mshopSparks(ctx, hx, hy, s) {
   }
   ctx.restore();
 }
-/** The arm in pose k over the shop without it (k > 0), and the sparks at the gear while it works there (k = 0). */
-function drawMshopArm(ctx, cx, cy, s, b, owner, k) {
-  if (k > 0) {
+/** The arm at u over the shop without it (u > 0: see mshopPose), and the sparks at the gear while it works there (u = 0). */
+function drawMshopArm(ctx, cx, cy, s, b, owner, u) {
+  if (u > 0) {
+    const k = mshopFrame(u), r = u - k, ga = ctx.globalAlpha;
+    ctx.save();
+    if (r) { // (between two poses: the nearer one, moved on or back)
+      const [P, Q] = MSHOP.swing, m = (i) => r * (P[i] + Q[i] * (k + r / 2));
+      ctx.translate(cx, cy); ctx.transform(1 + m(1), m(4), m(2), 1 + m(5), m(0) * s, m(3) * s); ctx.translate(-cx, -cy);
+    }
     drawArt(ctx, ART['machineshop-work-' + k], cx, cy, s);
     // (its light strip, and the light that throws on the arm: more of it after dark)
     const [x0, y0, x1, y1] = MSHOP.strip[k], col = PLAYER_COLORS[owner] || '#ffffff', dark = TOD.active && TOD.state ? TOD.state.lights : 0;
     const len = Math.hypot(x1 - x0, y1 - y0) * s, glow = glowDisc(col);
-    ctx.save();
     ctx.translate(cx + (x0 + x1) / 2 * s, cy + (y0 + y1) / 2 * s);
     ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
     ctx.globalCompositeOperation = 'lighter';
@@ -5037,6 +5049,8 @@ function drawMshopArm(ctx, cx, cy, s, b, owner, k) {
     ctx.globalAlpha = 0.95; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, s * 0.016); ctx.strokeStyle = '#eefcff';
     ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
     ctx.restore();
+    // (just off the table, or nearly back: the whole picture fades out or in over it, so the light on the arm doesn't jump)
+    if (u < MSHOP.fade) { ctx.globalAlpha = ga * (1 - u / MSHOP.fade); drawArt(ctx, artFor('machineshop', owner), cx, cy, s); ctx.globalAlpha = ga; }
   } else if (b && b.id && b.built && b.working && !R.inMap && !(LESS_MOTION && LESS_MOTION.matches) && !(UI.inGame && UI.paused)) {
     const a = MSHOP_ARM.get(b.id);
     if (a && a.t < MSHOP.work && a.t % 1.7 < 1.05) mshopSparks(ctx, cx + MSHOP.tip[0] * s, cy + MSHOP.tip[1] * s, s); // (in two bursts)
@@ -5156,7 +5170,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   let arm = 0;
   if (art && type === 'machineshop' && b && s >= 14) {
     arm = mshopPose(b);
-    const base = arm > 0 && ART['machineshop-work-' + arm] ? artFor('machineshop-base', owner) : null;
+    const base = arm > 0 && ART['machineshop-work-' + mshopFrame(arm)] ? artFor('machineshop-base', owner) : null;
     if (base) art = base; else arm = 0;
   }
   // A building whose loop moves a part away from where its image shows it (the Oil Pump's beam) is drawn
