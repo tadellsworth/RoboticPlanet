@@ -265,7 +265,7 @@ const PLATE_AT = {
   torch: [[0.035, -0.045], [0.01, -0.168], [0.2, -0.168], [0.305, -0.055], [0.305, -0.045]],
   skirmisher: [[-0.15, 0], [-0.12, -0.1], [0.08, -0.115], [0.24, -0.09], [0.115, -0.045], [0.115, 0]],
   arccaster: [[0.165, 0], [0.135, -0.1], [0.085, -0.168], [0.24, -0.168], [0.32, -0.095], [0.32, 0]],
-  railgunner: [[0.015, -0.05], [-0.01, -0.168], [0.13, -0.168], [0.205, -0.06], [0.205, -0.05]],
+  railgunner: [[-0.055, -0.05], [-0.08, -0.168], [0.13, -0.168], [0.205, -0.06], [0.205, -0.05]],
 };
 
 /** On robot u, over its picture (its middle at x, y, `size` px wide) and under its lamps, z px a tile: the chest plate, once zoomed in. */
@@ -306,24 +306,39 @@ function plateHour() {
   if (!h) PLATE_HOURS.set(st, (h = [...st.mul, ...st.add, fxNight()].map((v) => Math.round(v * 24)).join()));
   return h;
 }
+const PLATE_PICS = { most: 6e6, frame: 4, keep: 2 }; // (pixels before the older half of the pictures goes: 48 MB in all at most; new ones a frame; for how many seconds a robot may show the one before)
 /**
  * The chest plate's picture, facing right, for a robot whose picture with room round it is w px wide: drawn once for each robot,
  * side, size, hour and way the light falls (24 of them: it comes from the top left whichever way the robot faces), then kept. The
- * sizes go up in steps of an eighth, so zooming in doesn't draw it anew at every step.
+ * sizes go up in steps of an eighth, so zooming in doesn't draw it anew at every step. When the light or the zoom moves on, a whole
+ * army's change at once: a few a frame are drawn, and the others show the one before until it is their turn.
  */
 function plateArt(type, col, a, w) {
-  const n = 24, k = ((Math.round((a / (Math.PI * 2)) * n) % n) + n) % n, dpr = R.dpr || 1;
+  const n = 24, k = ((Math.round((a / (Math.PI * 2)) * n) % n) + n) % n, dpr = R.dpr || 1, now = R.time || 0;
   let px = 24;
   while (px < w * dpr) px = Math.ceil(px * 1.125);
-  const key = `${type} ${col} ${k} ${px} ${plateHour()}`, M = R.plateArts || (R.plateArts = new Map());
-  let c = M.get(key);
-  if (c) return c;
-  if ((M.px = (M.px || 0) + px * px) > 12e6) { M.clear(); M.px = px * px; } // (48 MB of them at most)
-  c = document.createElement('canvas'); c.width = c.height = px;
-  const g = c.getContext('2d'), q = -(k / n) * Math.PI * 2, L = [-0.6 * dcos(q) + 0.8 * dsin(q), -0.6 * dsin(q) - 0.8 * dcos(q)];
+  const way = `${type} ${col} ${k}`, key = `${way} ${px} ${plateHour()}`, M = R.plateArts || (R.plateArts = { now: new Map(), old: new Map(), last: new Map(), px: 0, at: -1, n: 0 });
+  let c = M.now.get(key), l = M.last.get(way);
+  if (!l) M.last.set(way, (l = { c: null, at: -9 }));
+  const was = now - l.at < PLATE_PICS.keep ? l.c : null; // (the one before, if it isn't from another hour altogether)
+  l.at = now;
+  if (c) return (l.c = c);
+  c = M.old.get(key);
+  if (!c) {
+    if (M.at !== now) { M.at = now; M.n = 0; }
+    if (was && M.n >= PLATE_PICS.frame) return was;
+    M.n++; c = platePic(type, col, k / n, px, dpr);
+  }
+  if ((M.px += px * px) > PLATE_PICS.most) { M.old = M.now; M.now = new Map(); M.px = px * px; for (const [q, v] of M.last) if (now - v.at > PLATE_PICS.keep) M.last.delete(q); }
+  M.now.set(key, c);
+  return (l.c = c);
+}
+/** That picture drawn anew, px pixels wide, for a robot turned by `turn` (of a whole turn). */
+function platePic(type, col, turn, px, dpr) {
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d'), q = -turn * Math.PI * 2, L = [-0.6 * dcos(q) + 0.8 * dsin(q), -0.6 * dsin(q) - 0.8 * dcos(q)];
   g.scale(dpr, dpr); g.translate(px / dpr / 2, px / dpr / 2); g.lineJoin = 'round'; g.lineCap = 'butt';
   for (const sd of [1, -1]) plateChest(g, PLATE_AT[type], px / dpr / 1.5, sd, L, col);
-  M.set(key, c);
   return c;
 }
 /**
@@ -336,11 +351,11 @@ function plateChest(ctx, D, size, sd, L, col) {
   const path = (dx, dy) => { ctx.beginPath(); P.forEach(([px, py], i) => { if (i) ctx.lineTo(px + dx, py + dy); else ctx.moveTo(px + dx, py + dy); }); ctx.closePath(); };
   path(-L[0] * d, -L[1] * d); ctx.fillStyle = 'rgba(6,9,14,0.7)'; ctx.fill();
   const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-  const r = (Math.abs(L[0]) * (x1 - x0) + Math.abs(L[1]) * (y1 - y0)) / 2, f = ctx.createLinearGradient(mx + L[0] * r, my + L[1] * r, mx - L[0] * r, my - L[1] * r), hi = plateInk(col, 0.7);
-  f.addColorStop(0, hi); f.addColorStop(0.35, hi); f.addColorStop(1, plateInk(mixColor(col, '#0b1018', 0.42), 0.64));
+  const r = (Math.abs(L[0]) * (x1 - x0) + Math.abs(L[1]) * (y1 - y0)) / 2, f = ctx.createLinearGradient(mx + L[0] * r, my + L[1] * r, mx - L[0] * r, my - L[1] * r), hi = plateInk(col, 0.9);
+  f.addColorStop(0, hi); f.addColorStop(0.35, hi); f.addColorStop(1, plateInk(mixColor(col, '#0b1018', 0.42), 0.85));
   path(0, 0); ctx.fillStyle = f; ctx.fill();
-  ctx.save(); ctx.clip(); ctx.lineWidth = Math.max(1.2, size * 0.058);
-  for (const [lit, ink] of [[false, plateInk('#a7b3c4', 0.6)], [true, plateInk('#ffffff', 0.7)]]) {
+  ctx.save(); ctx.clip(); ctx.lineWidth = Math.max(2, size * 0.058);
+  for (const [lit, ink] of [[false, plateInk('#a7b3c4', 0.9)], [true, plateInk('#ffffff', 1)]]) {
     ctx.beginPath(); ctx.strokeStyle = ink;
     for (let i = 0; i < n; i++) {
       const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.sqrt(ex * ex + ey * ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
@@ -376,7 +391,7 @@ function millPose(b) {
   if (MILL_AT.of !== S) { MILL_AT.clear(); MILL_AT.of = S; } // (ids start again with each game)
   let a = MILL_AT.get(b.id);
   if (!a) { if (!b.working) return null; MILL_AT.set(b.id, (a = { t: (b.id * 0.37) % M.rest, at: R.time })); }
-  if (b.working && !(UI.inGame && UI.paused)) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
+  if (b.working && !gameStands()) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
   a.at = R.time;
   const ease = (k) => k * k * (3 - 2 * k), t = a.t - M.rest;
   if (t <= 0) return null;

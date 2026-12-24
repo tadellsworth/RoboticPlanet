@@ -2,7 +2,8 @@
 // the time of day with it; every picture in the lists is there; the one-file build keeps it in a bundle of its own; and the
 // Machine Shop's arm works only while the shop does, standing where it stopped when paused or out of goods.
 // The two looks drawn in code (Batch 77): every robot that can wear Plate has its chest's shape and shows it, and every
-// building that can run by itself has its place for the cog, which stands still while the building does.
+// building that can run by itself has its place for the cog, which stands still while the building does and lies clear of the
+// marks drawn over a building. An army's plates are not all drawn anew in one frame when the light changes.
 // Run: node tools/titanium-art-test.js
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -88,12 +89,27 @@ const look = run(mk(), `
   const when = [shows(47), shows(PARTS_COG.from), shows(PARTS_COG.from - 1)]; R.clean = 2; when.push(shows(47)); R.clean = 0; b.mpOff = 1; when.push(shows(47)); delete b.mpOff; b.mpT = 0; when.push(shows(47)); b.mpT = 250;
   R.time = 100; const go = (low) => { const l = [partsTurn(b, low)]; for (let k = 0; k < 120; k++) { R.time += 1 / 60; l.push(partsTurn(b, low)); } const d = l.slice(1).map((v, k) => (v - l[k] + 7) % (Math.PI * 2) - 7 % (Math.PI * 2)); return [d.reduce((x, y) => x + y, 0), Math.min(...d) * 60, Math.max(...d) * 60].map((v) => +v.toFixed(3)); };
   const turn = { on: go(false), low: go(true) }; b.working = false; turn.still = go(false); b.working = true; UI.paused = true; turn.paused = go(false); UI.paused = false; turn.again = go(false);
-  return { who: PLATE.who, types: PARTS.types, chest, cog, plates, bars, when, turn, speed: PARTS_COG.turn };
+  globalThis.RP = { on: true, playing: false, end: false }; turn.replay = go(false); RP.playing = true; turn.playing = go(false); RP.on = false; UI.speed = 2; turn.fast = go(false); UI.speed = 1;
+  // how much of it each mark over a building hides (where render draws them): [x, y, how far across, half] in tiles from the tile's middle; down: how far those at the upper right go for it
+  const under = Object.fromEntries(PARTS.types.map((t) => { const at = PARTS_COG.at[t], p = [(at[0] - 0.5) * 1.4, (at[1] - 0.615) * 1.4], r = PARTS_COG.r * (at[2] || 1), d = partsDraw(pen, { ...b, type: t }, 50, 50, 47);
+    const marks = { priority: [-0.32, -0.32, 0.15], hat: [0.32, -0.32 + d, 0.167], pause: [0.3, -0.3 + d, 0.16], ...(t === 'quarry' ? { rock: [0, -0.55, 0.255] } : {}) };
+    return [t, Object.fromEntries(Object.entries(marks).map(([k, [mx, my, mr]]) => { let n = 0, of = 0; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) if (i * i + j * j <= 100) { of++; if (Math.hypot(p[0] + (i / 10) * r - mx, p[1] - 0.17 * r + (j / 10) * r * 0.93 - my) < mr) n++; } return [k, Math.round((n / of) * 100)]; }))]; }));
+  // a fight of 40 as the light changes: how many plates are drawn anew each frame
+  if (typeof fxNight === 'undefined') globalThis.fxNight = () => (TOD.active ? 1 : 0); // (js/fx.js is not loaded here)
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) }; pen.createLinearGradient = () => ({ addColorStop() {} });
+  const anew = [], army = Array.from({ length: 40 }, (_, k) => [PLATE.who[k % 6], k % 2 ? '#38d4ff' : '#ff5a6a', k * 0.7]), pics = platePic; let made = 0; platePic = (...a) => { made++; return pics(...a); };
+  const frame = () => { R.time += 1 / 60; made = 0; const l = army.map((a) => plateArt(a[0], a[1], a[2], 42)); anew.push(made); return l; }; const day = frame(), same = frame();
+  TOD.state = todMix('night', 'night', 0); TOD.active = true; const first = frame(); for (let k = 0; k < 20; k++) frame(); const night = frame(); TOD.active = false;
+  const plate = { anew, of: new Set(day).size, kept: same.every((c, k) => c === day[k]), shown: first.every(Boolean), all: night.every((c) => !day.includes(c)) };
+  return { who: PLATE.who, types: PARTS.types, chest, cog, plates, bars, when, turn, under, plate, most: PLATE_PICS.frame, speed: PARTS_COG.turn };
 `);
 check('Every robot that can wear Plate has the shape of its chest, inside its picture', look.who.length === 6 && look.chest.length === 0, look.chest);
 check('drawBot puts the plate and its piece of the health bar on each of them that wears it, and on no other', look.plates.join() === look.who.map((t) => t + 3).join() && look.bars.join() === look.plates.join(), look);
 check('Every building that can run by itself has a place for its cog, on a picture of the size and middle it was measured on', look.types.length === 11 && look.cog.length === 0, look.cog);
 check('The cog shows from its zoom on; not in photo mode, switched off, or with no Part begun', look.when.join() === '1,1,0,0,0,0', look.when);
 check('It turns evenly at work, catches at the end of its last Part, and stands while the building does or the game is paused', Math.abs(look.turn.on[0] - 2 * look.speed) < 0.01 && look.turn.on[1] > 0 && look.turn.low[1] < 0.1 && look.turn.low[2] > 0.6 && look.turn.still.every((v) => v === 0) && look.turn.paused.every((v) => v === 0) && look.turn.again[0] > 1, look.turn);
+check('And stands while a replay does, going on with it; at twice the speed it turns twice as fast', look.turn.replay.every((v) => v === 0) && Math.abs(look.turn.playing[0] - 2 * look.speed) < 0.01 && Math.abs(look.turn.fast[0] - 4 * look.speed) < 0.02, look.turn);
+check('No mark over a building hides more than a twentieth of its cog (High or Low priority, the hard hat, the pause sign, a Quarry out of boulders)', Object.values(look.under).every((m) => Object.values(m).every((v) => v <= 5)), look.under);
+check('When the light changes an army keeps its plates on, and only a few a frame are drawn anew', look.plate.kept && look.plate.shown && look.plate.all && look.plate.anew[0] === look.plate.of && look.plate.anew[1] === 0 && Math.max(...look.plate.anew.slice(2)) === look.most && look.plate.anew.slice(2).reduce((x, y) => x + y, 0) === look.plate.of && look.plate.anew[look.plate.anew.length - 1] === 0, look.plate);
 console.log(fails ? fails + ' FAILED' : 'all good');
 process.exit(fails ? 1 : 0);

@@ -4231,25 +4231,29 @@ The owner's picks of Dec 24 2026, look B for the armor and look A for the buildi
 art as it is, in a game with **Titanium on** (README, *Titanium*), and only read the game.
 
 **Armor on a robot** is **a chest plate**: two pieces over the front deck in the side's own colour with a pale edge and a dark outline, the gun
-lying in the slot between them. `plateDraw` in `js/plate.js` draws it over the robot's art for each of the six that wear Plate (Warbot,
-Bulwark, Torch, Skirmisher, Arc Caster, Railgunner) while any is left (`u.pl`), from 24 px a tile and in full from 32. It must not read as a rank mark
-(chevrons, stars) or as a Bulwark's shield.
+lying in the slot between them. `plateDraw` in `js/plate.js` draws it over the robot's art and the glow of its lamps,
+for each of the six that wear Plate (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner) while any is left (`u.pl`), from 24 px a tile and in
+full from 32. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
 - **Its shape** is `PLATE_AT`: for each robot the corners of the left half, in parts of the picture's width from its middle, front to the right; the
   other half is its mirror image. **A robot whose picture changes at the front deck needs its corners measured again.**
 - **Its light**: the sun stays at the upper left whichever way the robot turns, and `plateInk` grades the colours for the hour. The pale edge
   keeps most of its light after dark: it is what tells an armored robot from a bare one then, the plate being in the side's own colour.
-- **Kept as pictures** (`plateArt`): one for each kind, colour, 24 ways it turns, size and hour, made as it is first needed, 48 MB at most.
+- **Kept as pictures** (`plateArt`, `PLATE_PICS`): one for each kind, colour, 24 ways it turns, size and hour, made as it is first needed, 48 MB at
+  most. When the light or the zoom moves on, four a frame are drawn anew and the other robots show the one before for a few frames.
 - What is left of it is the short blue piece past the green of the health bar (`plateBar`).
 
 **A building that runs by itself** (`selfRun`) has **a steel cog lying on its roof**, flat like the roof, with a hub and a shadow. `partsDraw` in
 `js/parts.js` (`PARTS_COG`) draws it on each of the eleven that can, from 14 px a tile, never in photo mode.
-- **It turns while the building works**, slowly, and stands where it stopped while the building does, while the game is paused and with less motion
-  asked for. **In the last minute** of its last Machine Part (`partsLow`) it is gold, glows, and catches as it turns.
+- **It turns while the building works**, slowly, and stands where it stopped while the building does, while the game is paused (or a replay stopped)
+  and with less motion asked for. It goes as fast as the game does. **In the last minute** of its last Machine Part (`partsLow`) it is gold, glows, and catches as it turns.
 - **Its place** is `PARTS_COG.at`: the middle of a flat, still piece of roof in parts of the picture (scale 1.4, anchor [0.5, 0.615]), with a third number where
   that roof is small. **A building whose picture changes needs its place looked at again**; so does one that joins `PARTS.types`.
+- **Clear of the marks over a building**: High or Low priority at the upper left, the hard hat (Work under fire) and the pause sign at the upper right, a
+  Quarry's *out of boulders* at the top. Where the only flat roof is under the two at the upper right, they step aside for it (`PARTS_COG.aside`). A damaged
+  building's health bar still crosses it on a Quarry and an Asphalt Plant.
 
-`tools/titanium-art-test.js` checks that every robot that can wear Plate has its shape and every building that can run by itself its place, and
-when the two show.
+`tools/titanium-art-test.js` checks that every robot that can wear Plate has its shape and every building that can run by itself its place, clear of
+those marks, and when the two show.
 
 **Beside the pictures** of Batches 74 to 76 the three goods keep a flat colour each (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts
 `#e2b04a`): crates, charts and the guide use them.

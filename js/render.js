@@ -4996,6 +4996,8 @@ const MSHOP = {
   swing: [[-0.00615, -0.01873, -0.02633, 0.00792, 0.04859, -0.00453], [-0.00131, -0.00319, -0.00203, 0.0012, 0.00491, 0.00074]],
   strip: [[], [-0.0902, -0.2995, -0.0209, -0.2748], [-0.0913, -0.2947, -0.0244, -0.2657], [-0.093, -0.2895, -0.029, -0.2562], [-0.0952, -0.2838, -0.0344, -0.2464], [-0.098, -0.2773, -0.0409, -0.2362], [-0.1012, -0.2703, -0.0483, -0.2254], [-0.105, -0.2625, -0.0564, -0.2142], [-0.1093, -0.2541, -0.0654, -0.2029], [-0.114, -0.2454, -0.0752, -0.1914], [-0.1191, -0.2366, -0.0855, -0.18], [-0.1246, -0.2278, -0.0965, -0.1691]], // (the light strip's two ends in each pose: x0, y0, x1, y1)
 };
+/** Does the game stand still on screen (paused, or a replay stopped or at its end)? Then what works in a building stands with it. */
+function gameStands() { return typeof UI !== 'undefined' && !!UI.inGame && (!!UI.paused || (typeof RP !== 'undefined' && RP.on && (!RP.playing || RP.end))); }
 const MSHOP_ARM = new Map(); // (building id -> { t: how far through its round, at: R.time it was last drawn }: looks only)
 /** Where the arm of Machine Shop b is now: 0 (over the gear) to MSHOP.poses - 1 (over the belt), between two poses on its way. */
 function mshopPose(b) {
@@ -5003,7 +5005,7 @@ function mshopPose(b) {
   if (MSHOP_ARM.of !== S) { MSHOP_ARM.clear(); MSHOP_ARM.of = S; } // (ids start again with each game)
   let a = MSHOP_ARM.get(b.id);
   if (!a) { if (!b.working) return 0; MSHOP_ARM.set(b.id, (a = { t: (b.id * 0.77) % MSHOP.work, at: R.time })); }
-  const still = !b.working || (typeof UI !== 'undefined' && UI.inGame && UI.paused), round = MSHOP.work + MSHOP.set + 2 * MSHOP.turn;
+  const still = !b.working || gameStands(), round = MSHOP.work + MSHOP.set + 2 * MSHOP.turn;
   if (!still) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
   a.at = R.time;
   const t = a.t - MSHOP.work, k = t <= 0 ? 0 : t < MSHOP.turn ? t / MSHOP.turn : t < MSHOP.turn + MSHOP.set ? 1 : 1 - (t - MSHOP.turn - MSHOP.set) / MSHOP.turn;
@@ -5051,7 +5053,7 @@ function drawMshopArm(ctx, cx, cy, s, b, owner, u) {
     ctx.restore();
     // (just off the table, or nearly back: the whole picture fades out or in over it, so the light on the arm doesn't jump)
     if (u < MSHOP.fade) { ctx.globalAlpha = ga * (1 - u / MSHOP.fade); drawArt(ctx, artFor('machineshop', owner), cx, cy, s); ctx.globalAlpha = ga; }
-  } else if (b && b.id && b.built && b.working && !R.inMap && !(LESS_MOTION && LESS_MOTION.matches) && !(UI.inGame && UI.paused)) {
+  } else if (b && b.id && b.built && b.working && !R.inMap && !(LESS_MOTION && LESS_MOTION.matches) && !gameStands()) {
     const a = MSHOP_ARM.get(b.id);
     if (a && a.t < MSHOP.work && a.t % 1.7 < 1.05) mshopSparks(ctx, cx + MSHOP.tip[0] * s, cy + MSHOP.tip[1] * s, s); // (in two bursts)
   }
@@ -8683,7 +8685,6 @@ function drawBot(ctx, u, sx, sy, s) {
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.42, size * 0.3);
     drawArt(ctx, art, sx, sy + bob, size, u.face);
     if (art === own) drawDriveOverlays(ctx, u, sx, sy + bob, size);
-    if (u.pl > 0 && art === own && typeof plateDraw === 'function') plateDraw(ctx, u, sx, sy + bob, size, s); // (the Plate it wears: js/plate.js)
     // (a Bulwark's shield and a Torch's pilot flame light their way at night instead of headlights)
     // Sheltered by a Bulwark you have selected (one of the BULWARK.coverMax it covers: shieldCovers): a faint violet ring.
     if (u.owner === ME && !R.clean && UI.sel.length && UI.sel.length <= 40 && UI.sel.some((id) => { const w = getE(id); return w && w !== u && w.covIds && w.covIds.has(u.id); })) {
@@ -8700,6 +8701,7 @@ function drawBot(ctx, u, sx, sy, s) {
         drawArmyLights(ctx, u, sx, sy + bob, s, size);
       } else drawHeadlights(ctx, art === own && TOD_VEHICLES.includes(u.type) ? u.type : 'worker', sx, sy + bob, size * (art.scale || 1), u.face);
     }
+    if (u.pl > 0 && art === own && typeof plateDraw === 'function') plateDraw(ctx, u, sx, sy + bob, size, s); // (the Plate it wears, over the glow of its lamps: js/plate.js)
   } else if (!isArmy(u)) {
     const r = s * 0.16;
     ctx.fillStyle = 'rgba(20,10,5,0.3)';
@@ -11031,7 +11033,7 @@ function render(dtReal) {
       if (buildingNightOn(e)) drawStructureMarkers(ctx, e, cx, cy, z);
       if (e.built && (e.mDown || e.mOff) && BDEFS[e.type].mega && R.clean < 2) drawMegaDark(ctx, e, cx, cy, z); // (knocked out: its seize ring; offline: a dark veil)
       if (e.type === 'lander' && R.clean < 2 && fallenBaseOf(e) >= 0) drawFallenBase(ctx, e, cx, cy, z); // (a fallen ally's: its retake ring, FALLEN)
-      if (e.built && advOn() && typeof partsDraw === 'function') partsDraw(ctx, e, cx, cy, z); // (running on Machine Parts: js/parts.js)
+      const aside = e.built && advOn() && typeof partsDraw === 'function' ? partsDraw(ctx, e, cx, cy, z) * z : 0; // (running on Machine Parts: js/parts.js; the marks at its upper right step so far down, clear of its cog)
       if (e.sg && e.built && R.clean < 2) drawSiegeRing(ctx, e, cx, cy, z); // (a Command Base or Keep beaten to 0: its capture clock, SIEGE)
       buildingSmoke(e);
       const def = BDEFS[e.type];
@@ -11040,7 +11042,7 @@ function render(dtReal) {
       const mine = e.owner === ME && !R.clean;
       if (mine) drawBadge(ctx, e, cx - z * 0.32, cy - z * 0.32, z);
       if (mine && e.type === 'wall' && gateWaitSet().has(e.id)) drawGateWait(ctx, cx, cy, z); // (waiting for its goods to become a Gate: ORDERS.gate)
-      if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32, z); // (Work under fire: braveB)
+      if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32 + aside, z); // (Work under fire: braveB)
       if (mine && S.players[ME].rallyPost === e.id) drawRallyMark(ctx, cx + z * 0.34, cy - z * 0.5, z);
       if (mine && e.unlinked) drawNoRoad(ctx, cx + z * 0.32, cy + z * 0.3, z);
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
@@ -11049,10 +11051,10 @@ function render(dtReal) {
       if (e.sunk && typeof drawSunk === 'function') drawSunk(ctx, e, cx, cy, z); // (a flooded factory: js/ocean-ui.js)
       else if (e.paused && R.clean < 2) {
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3, z * 0.16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + z * 0.3, cy - z * 0.3 + aside, z * 0.16, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff';
-        ctx.fillRect(cx + z * 0.25, cy - z * 0.38, z * 0.035, z * 0.16);
-        ctx.fillRect(cx + z * 0.32, cy - z * 0.38, z * 0.035, z * 0.16);
+        ctx.fillRect(cx + z * 0.25, cy - z * 0.38 + aside, z * 0.035, z * 0.16);
+        ctx.fillRect(cx + z * 0.32, cy - z * 0.38 + aside, z * 0.035, z * 0.16);
       }
     } else {
       // Bots swing round to a new heading instead of snapping to it (long trucks turn slower). (The Murmur: murmurGait, below.)

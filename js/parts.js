@@ -440,11 +440,14 @@ function partsBind(b) {
 const PARTS_COG = {
   from: 14, r: 0.105, // (px a tile: any smaller and it isn't drawn; across its teeth, half, in tiles)
   turn: 0.9, low: [0.35, 0.31, 2.6], // (how fast it turns, in radians a second; at the end so fast, give or take so much, so often)
-  // The middle of the roof it lies on, in parts of each building's picture (1.4 tiles wide, the tile's middle at 0.5, 0.615), and its size where that roof is small
+  // The middle of the roof it lies on, in parts of each building's picture (1.4 tiles wide, the tile's middle at 0.5, 0.615), and its size where that
+  // roof is small. Clear of the marks drawn over a building (render: High or Low priority at the upper left, the hard hat and the pause sign at the
+  // upper right, a Quarry's out of boulders at the top).
   at: {
-    harvester: [0.27, 0.405], quarry: [0.347, 0.235], mine: [0.7, 0.366], tap: [0.257, 0.685], pump: [0.333, 0.53], refinery: [0.617, 0.727],
-    smelter: [0.229, 0.327, 0.9], fab: [0.655, 0.517], kiln: [0.805, 0.36], tarworks: [0.3, 0.335], armory: [0.539, 0.358, 0.92],
+    harvester: [0.43, 0.436, 0.9], quarry: [0.24, 0.217, 0.8], mine: [0.7, 0.366, 0.95], tap: [0.268, 0.69, 0.9], pump: [0.362, 0.556, 0.85], refinery: [0.614, 0.735, 0.85],
+    smelter: [0.742, 0.55, 0.86], fab: [0.66, 0.55, 0.84], kiln: [0.801, 0.377, 0.75], tarworks: [0.757, 0.205, 0.92], armory: [0.539, 0.358, 0.92],
   },
+  aside: { mine: 0.3, kiln: 0.3, smelter: -0.07, fab: -0.06 }, // (where the marks at the upper right would cover it, they go so far down (or up), in tiles, while it is there)
 };
 const PARTS_TURN = new Map(); // (building id -> { a: how far its cog has turned, at: R.time it was last drawn }: looks only)
 /** How far building b's cog has turned by now. It stands where it stopped while the building does (or the game is paused), and with less motion asked for. */
@@ -452,19 +455,20 @@ function partsTurn(b, low) {
   if (PARTS_TURN.of !== S) { PARTS_TURN.clear(); PARTS_TURN.of = S; } // (ids start again with each game)
   let c = PARTS_TURN.get(b.id);
   if (!c) PARTS_TURN.set(b.id, (c = { a: b.id % 7, at: R.time }));
-  const dt = Math.min(0.25, Math.max(0, R.time - c.at)), [v, w, f] = PARTS_COG.low;
+  const dt = Math.min(0.25, Math.max(0, R.time - c.at)) * Math.min(4, (UI.inGame && UI.speed) || 1), [v, w, f] = PARTS_COG.low; // (as fast as the game goes)
   c.at = R.time;
-  if (b.working && !(UI.inGame && UI.paused) && !(LESS_MOTION && LESS_MOTION.matches)) c.a = (c.a + dt * (low ? v + w * dcos(R.time * f) : PARTS_COG.turn)) % (Math.PI * 2);
+  if (b.working && !gameStands() && !(LESS_MOTION && LESS_MOTION.matches)) c.a = (c.a + dt * (low ? v + w * dcos(R.time * f) : PARTS_COG.turn)) % (Math.PI * 2);
   return c.a;
 }
-/** On a finished building b, over its picture: the cog on its roof, if it runs by itself. */
+/** On a finished building b, over its picture: the cog on its roof, if it runs by itself. Returns how far down the marks at its upper right step aside for it, in tiles. */
 function partsDraw(ctx, b, x, y, z) {
   const at = PARTS_COG.at[b.type];
-  if (!at || R.clean >= 2 || z < PARTS_COG.from || !selfRun(b)) return;
+  if (!at || R.clean >= 2 || z < PARTS_COG.from || !selfRun(b)) return 0;
   const low = partsLow(b);
   ctx.save();
   partsCog(ctx, x + (at[0] - 0.5) * z * 1.4, y + (at[1] - 0.615) * z * 1.4, Math.max(2.7, z * PARTS_COG.r * (at[2] || 1)), partsTurn(b, low), low, z);
   ctx.restore();
+  return PARTS_COG.aside[b.type] || 0;
 }
 /** The cog lying flat, its middle at (x, y), r px from there to its teeth, turned by a; low: gold. */
 function partsCog(ctx, x, y, r, a, low, z) {
