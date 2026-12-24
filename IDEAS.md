@@ -966,6 +966,8 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   - *Its own asphalt* (an Asphalt Plant and a Roadworks from minute 6): what it cost ate the gain, -2.8 +/- 4.1 Alloy from minute 10
     to 16 and robots level (10 maps). Surfacing only the road from Mine to Smelter is untried.
   - How often a Smelter waits is a poor measure: one eats 12.8 Ore a minute, so three wait often even with plenty. Count Alloy.
+- *On The Grey Sound* (4 maps, two Warlords, 14 minutes, before and after): 260 and 279 Alloy (+19 +/- 13), 38 and 39 warbots made. No
+  harm there, and no slower.
 - **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
   Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
