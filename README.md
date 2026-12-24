@@ -6321,7 +6321,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
     `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type. `tools/plate-test.js`
     and `tools/parts-test.js` check what each good does, `tools/titanium-mission-test.js` the Mission,
-    `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, and
+    `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, `tools/titanium-e2e.js` what the screen
+    says of it (in the browser), and
     `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
