@@ -8876,8 +8876,8 @@ them.
   that comes back); an order past that isn't carried out, on any page. An honest page never sends one: it holds its
   orders back for the next turns by the same count (`mpPace`; of the clicks that wait to send the same robots somewhere
   only the last goes). All of 120 robots sent somewhere is 121 points. What stays behind costs too: a person's colony has
-  at most `MAX_PARTS` (600) Walls, Gates, Ramps, Viaducts and Earthworks waiting to be built at once in multiplayer
-  (`partsLeft`; the other sites have `MAX_SITES`), for every page works on everyone's sites at every step.
+  at most `MAX_OPEN` (600) Walls, Gates, Ramps, Viaducts and Earthworks waiting to be built at once in multiplayer
+  (`sitesLeft`; the other sites have `MAX_SITES`), for every page works on everyone's sites at every step.
 - **A step that fails** (`mpNet` in `js/lockstep.js`): a step of the game that throws is half done, on every device alike.
   Each stops at that tick, a banner says so (`mpBrokenSay` in `js/mpui.js`), and the host's has **Ask to go back**, to the
   last restore point: once all agree the game goes on from there. If only one device stopped, the others drop it and play
@@ -8996,13 +8996,14 @@ node tools/orders-fuzz-test.js              # about 3 minutes; --only sea,fmode,
 
 Orders from a page that isn't honest: two copies of one game, given every order there is from both sides, first as an
 honest page sends it, then with each of its values replaced by wrong ones (another's building or robot, one that isn't
-there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War, caves, a
-sea map, The Void Fleet and a Contingency battle nothing may throw, the copies must stay alike, the game must save and load to the
-same fingerprint, and nobody's things change but the sender's; and no honest order is refused. Then a Bot Foundry told to
-build a robot there is none of, a factory supplied by air with what its Airfield, Launch Pad or Sub Pen keeps, a flood
-of heavy orders, what isn't an order at all (a name that is an object, 200,000 arguments), packets for a turn "x" or
-with a delay of -1,000,000, robots posted at a number nothing has had yet, army names, the whole map asked for as
-building sites, and a device that comes back into a game paused in the second an Express lane was marked in.
+there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War,
+caves, a sea map, The Void Fleet, one with Titanium and a Contingency battle nothing may throw, the copies must stay
+alike, the game must save and load to the same fingerprint, and nobody's things change but the sender's; and no honest
+order is refused. Then a Bot Foundry told to build a robot there is none of, a factory supplied by air with what its
+Airfield, Launch Pad or Sub Pen keeps, a flood of heavy orders, what isn't an order at all (a name that is an object,
+200,000 arguments), packets for a turn "x" or with a delay of -1,000,000, robots posted at a number nothing has had yet,
+army names, the whole map asked for as building sites, and a device that comes back into a game paused in the second an
+Express lane was marked in.
 `--js DIR` plays another version of the game, `--slow` finds the order that spoils a save.
 
 ```bash

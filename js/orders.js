@@ -995,7 +995,7 @@ const ORDERS = {
  *   n     a whole number: a tile's i or j, how many, up or down     tiles  a list of tile numbers
  *   on    yes or no (or 1 or 0)                                     pts    a list of spots [i, j]
  *   text  a short text                                              a|b|c  one of these words
- *   GOOD, REFITS...: one of that table (ORDER_TABLES)               the rest: ORDER_KINDS
+ *   TECHS, REFITS...: one of that table (ORDER_TABLES)               the rest: ORDER_KINDS
  * A new order needs its line here, and its honest arguments in tools/orders-fuzz-test.js.
  */
 const wholeN = (v) => Number.isInteger(v) && Math.abs(v) <= 1e9;
@@ -1021,7 +1021,8 @@ const ORDER_KINDS = {
   robot: foundryKind,
   rows: (v) => listOf(v, 64, ORDER_KINDS.text),
   // a goods word, or a tile's i (allyCmd: Ask for goods, or where)
-  goodOrN: (v) => ownKey(GOOD, v) || wholeN(v),
+  GOOD: (v) => ownKey(GOOD, v) && (advOn() || !ADV_GOODS.includes(v)), // (without Titanium in the game its goods are in no list a page shows)
+  goodOrN: (v) => ORDER_KINDS.GOOD(v) || wholeN(v),
   upgradeOrOn: (v) => v === '' || TRAIN_UP_KS.includes(v) || ORDER_KINDS.on(v), // (trains: which car or upgrade ('': its action needs none), or Lay track on)
   onOrN: (v) => typeof v === 'boolean' || wholeN(v),
   // Paths' plan (ORDERS.paths)
@@ -1036,12 +1037,12 @@ const ORDER_KINDS = {
     maybe(e[4], (q) => ORDER_KINDS.id(q) || (isObj(q) && wholeN(q.i) && wholeN(q.j)))),
 };
 /** (the tables an argument may be a key of, or one of) */
-const ORDER_TABLES = { DIFFICULTY, GOOD, WF_PRESETS, WF_ROW, TECHS, REFITS, BOTS, AG_ORDERS, CMD_GOALS, DROPS: LIFT.drops, CARS: CAR_KINDS, TRAIN_UPS: TRAIN_UP_KS, ALLY_KINDS, STANCES: AGROUP.stances, TF_TOOLS, ROAD_CREWS };
+const ORDER_TABLES = { DIFFICULTY, WF_PRESETS, WF_ROW, TECHS, REFITS, BOTS, AG_ORDERS, CMD_GOALS, DROPS: LIFT.drops, CARS: CAR_KINDS, TRAIN_UPS: TRAIN_UP_KS, ALLY_KINDS, STANCES: AGROUP.stances, TF_TOOLS, ROAD_CREWS };
 const ORDER_ARGS = {
   rivalDifficulty: 'DIFFICULTY', contQuit: '', contCard: 'n n? n?', lend: 'n on', surrender: 'n?',
   // a building's panel
   prio: 'id low|normal|high', smode: 'id normal|fill|empty', accept: 'id GOOD', pmode: 'id marked|all', autoSupply: 'id on', keep: 'id GOOD n', ammoKeep: 'id n', cap: 'id GOOD n',
-  fmode: 'id mode', omode: 'id turns|first', pause: 'id on', cancelMove: 'id', pack: 'id', gate: 'id on?', mdAim: 'id id?', mdKit: 'id n n', mdSend: 'id GOOD on', mdAuto: 'id', mdReserve: 'id GOOD n',
+  fmode: 'id mode', omode: 'id turns|first', pause: 'id on', selfRun: 'id on', selfRunAll: 'on', cancelMove: 'id', pack: 'id', gate: 'id on?', mdAim: 'id id?', mdKit: 'id n n', mdSend: 'id GOOD on', mdAuto: 'id', mdReserve: 'id GOOD n',
   ferryLine: 'id id?', magLine: 'id n n n? n? pts?', magRebend: 'id id pts', mastLine: 'id id?', airSupply: 'id on', pipeToRefinery: 'id', pipeToFuel: 'id', gprio: 'id low|normal|high',
   keepW: 'id n?', keepWAll: 'n', focus: 'idOrIds id?', hold: 'id on', sortie: 'id', callWorker: 'id', keepWk: 'id n', keepHl: 'id n hauler|truck|tanker?', uf: 'id on', ufAll: 'on', ufCrates: 'on', keepStaff: 'id on',
   wfOrder: 'rows?', wfPreset: 'WF_PRESETS', wfRow: 'WF_ROW min|cap|pin onOrN', wfRebalance: '', rallyPost: 'id', unstation: 'id', station: 'id n', limit: 'id n', demolish: 'id', repair: 'id',

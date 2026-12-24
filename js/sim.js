@@ -5690,9 +5690,9 @@ function tfPlace(owner, tool, list, target) {
     if (J.why) { if (!out.why && !J.same) out.why = J.why; continue; } // (a Flatten's tiles already at its level: nothing to do)
     plan.set(t, J);
   }
-  let left = partsLeft(owner);
+  let left = sitesLeft(owner);
   for (const [t, J] of plan) {
-    if (--left < 0) { out.why = PARTS_WHY; break; }
+    if (--left < 0) { out.why = OPEN_WHY; break; }
     const b = addBuilding(owner, 'earthwork', t % S.W, (t / S.W) | 0, false);
     b.tf = { k: J.k, to: J.to, n: J.n };
     // (Break Ramp: off the building layer, so the Ramp stays open till it's dug out; on a foe's, a sortie: rampBreakJob)

@@ -6180,16 +6180,16 @@ function siteCount(owner) {
 
 /**
  * How many more of the sites MAX_SITES leaves alone (Walls, Gates, Ramps, Viaducts, Earthworks) colony `owner` may have
- * waiting to be built: MAX_PARTS at once, in a multiplayer game and for a person's colony. Every page works on everyone's
+ * waiting to be built: MAX_OPEN at once, in a multiplayer game and for a person's colony. Every page works on everyone's
  * sites at every step, and a page that asked for the whole map as Earthworks made the game five times as slow for good.
  */
-function partsLeft(owner) {
+function sitesLeft(owner) {
   if (typeof MP === 'undefined' || !MP.on || S.players[owner].ai) return Infinity;
-  let n = MAX_PARTS;
+  let n = MAX_OPEN;
   for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && (BDEFS[b.type].prepaid || BDEFS[b.type].ramp || BDEFS[b.type].earthwork)) n--;
   return Math.max(0, n);
 }
-const PARTS_WHY = `${MAX_PARTS} Walls, Gates, Ramps and Earthworks are waiting to be built, the most at once in multiplayer.`;
+const OPEN_WHY = `${MAX_OPEN} Walls, Gates, Ramps and Earthworks are waiting to be built, the most at once in multiplayer.`;
 
 /** What `owner` has on hand to spend of each good (storage and finished goods not already promised). */
 function spendable(owner) {
@@ -6218,7 +6218,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   const chk = canPlace(owner, type, i, j, false, axis);
   if (!chk.ok) return chk;
   const def = BDEFS[type];
-  if (def.prepaid || def.ramp ? !partsLeft(owner) : siteCount(owner) >= MAX_SITES) return { ok: false, reason: def.prepaid || def.ramp ? PARTS_WHY : `Maximum of ${MAX_SITES} construction sites reached.` };
+  if (def.prepaid || def.ramp ? !sitesLeft(owner) : siteCount(owner) >= MAX_SITES) return { ok: false, reason: def.prepaid || def.ramp ? OPEN_WHY : `Maximum of ${MAX_SITES} construction sites reached.` };
   // An Outpost on a road takes the road's place (its Cement comes back); the road runs through it. A Gate
   // holds the road it stands on (b.road): the road is laid again when the Gate goes (destroyBuilding), so its
   // Cement stays in it. A road only planned there is called off: there was no road, so none comes back.

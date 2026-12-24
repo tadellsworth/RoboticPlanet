@@ -3,9 +3,9 @@
 // In a public game a stranger's page may send anything at all, and every page carries it out: so an order may stop no page,
 // spoil no save, and touch nothing that isn't its sender's.
 //
-// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in six
+// Two copies of one game (two pages, each with its own person at the screen), given the same orders from both sides, in seven
 // kinds of game: a Versus with a computer ally and everything built, Global War, caves under the map, a sea map, The Void
-// Fleet, a Contingency battle between two people. First every order as an honest page sends it (HONEST: that table must
+// Fleet, one with Titanium, a Contingency battle between two people. First every order as an honest page sends it (HONEST: that table must
 // name every order there is), then each of its values in turn replaced by every wrong one (WRONG): somebody else's building
 // or robot, an id that isn't there, a dead one, "__proto__", NaN, a fraction, a list, an object, nothing, far too much...
 //  1. Nothing throws: no step of the game, and no order inside its handler either (one that throws half way is half done).
@@ -19,10 +19,10 @@
 //     The same of the packets orders come in (`packets`): a turn "x", a delay of -1,000,000.
 //  9. Robots posted at a number nothing has had yet (`post`), which the next robot built gets.
 // 10. Army names (`names`): each one a game can hold loads again, and is the same in every browser.
-// 11. The whole map asked for as building sites (`sites`): MAX_PARTS at once, and no slower for it.
+// 11. The whole map asked for as building sites (`sites`): MAX_OPEN at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,battle,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -68,7 +68,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
   HONEST = {
     rivalDifficulty: () => [pick(Object.keys(DIFFICULTY))], contQuit: () => [], contCard: (p) => [(rnd() * 3) | 0, ...F(p)], lend: (p) => [idOf(S.players.filter((P) => P.id !== p)), on()], surrender: () => [],
     prio: (p) => [B(p), pick(['low', 'normal', 'high'])], smode: (p) => [B(p, (d) => d.store), pick(['normal', 'fill', 'empty'])], accept: (p) => [B(p, (d) => d.store), pick(['ore', 'ammo', 'chip'])], pmode: (p) => [B(p, (d) => d.roadworks), pick(['marked', 'all'])], autoSupply: (p) => [B(p, station), on()], keep: (p) => [B(p, (d) => d.store), 'ammo', pick([5, -5])], ammoKeep: (p) => [S.players[p].lander, 6], cap: (p) => [B(p, (d) => d.store), 'ore', pick([1, -1])],
-    fmode: (p) => [B(p, (d) => d.bots), pick(['off', 'alt', 'worker'])], omode: (p) => [B(p, (d) => d.bots), pick(['turns', 'first'])], pause: (p) => [B(p, (d) => d.inp), on()], cancelMove: (p) => [B(p, (d, b) => b.moving)], pack: (p) => [B(p, (d) => d.mobile)], gate: (p) => [B(p, (d, b) => b.type === 'wall'), on()],
+    fmode: (p) => [B(p, (d) => d.bots), pick(['off', 'alt', 'worker'])], omode: (p) => [B(p, (d) => d.bots), pick(['turns', 'first'])], pause: (p) => [B(p, (d) => d.inp), on()], selfRun: (p) => [B(p, (d, b) => partsKind(b)), on()], selfRunAll: () => [on()], cancelMove: (p) => [B(p, (d, b) => b.moving)], pack: (p) => [B(p, (d) => d.mobile)], gate: (p) => [B(p, (d, b) => b.type === 'wall'), on()],
     mdAim: (p) => [B(p, (d) => d.mdriver), B(p, (d, b) => b.type === 'catcher')], mdKit: (p) => [B(p, (d) => d.mdriver), ...at(p, 20)], mdSend: (p) => [B(p, (d) => d.mdriver), 'alloy', on()], mdAuto: (p) => [B(p, (d) => d.mdriver)], mdReserve: (p) => [B(p, (d) => d.mdriver), 'alloy', 5], ferryLine: (p) => [B(p, (d) => d.port), B(p, (d) => d.port)],
     magLine: (p) => [B(p, (d) => d.magterm), ...at(p), ...(on() ? [null, null, [at(p)]] : on() ? at(p) : [])], magRebend: (p) => [B(p, (d) => d.magterm), B(p, (d) => d.magterm), [at(p)]], mastLine: (p) => [B(p, (d) => d.mast), B(p, (d) => d.mast)], airSupply: (p) => [B(p), on()], pipeToRefinery: (p) => [B(p, (d) => d.pump)], pipeToFuel: (p) => [B(p, fuelUser)],
     gprio: (p) => [B(p, (d) => d.mil), pick(['low', 'normal', 'high'])], keepW: (p) => [B(p, (d) => d.mil), pick([null, 0, 4])], keepWAll: () => [3], focus: (p) => [[B(p, canFocus), B(p, canFocus)], pick([0, EU(p), EB(p)])], hold: (p) => [B(p, (d) => d.mil), on()], sortie: (p) => [B(p, (d) => d.mil)], callWorker: (p) => [B(p)],
@@ -145,6 +145,8 @@ const GAMES = {
   caves: [`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', caves: true, upgrades: 'full' });`, `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (const c of S.ug.c) c.kn[p] = Math.max(c.kn[p], 2); }`],
   sea: [`newGame({ seed: 21, mode: 'versus', events: false, murmur: 'off', size: 2, players: 2, humans: [0, 1], upgrades: 'full', shape: SHAPE_PRESETS.findIndex((p) => p.name === 'Long Haul: Seas') });`],
   void: [`newGame({ seed: 5, mode: 'versus', shape: SHAPE_PRESETS.findIndex((s) => s.vfleet), size: 1, players: 2, humans: [0, 1], upgrades: 'full' });`],
+  titan: [`newGame({ shape: 0, size: 2, seed: 17, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full', advanced: true });`,
+    `S.time = ADV.at + 5; for (const p of PEOPLE) Object.assign(getE(S.players[p].lander).stock, { titanium: 60, plate: 30, mparts: 30 });`],
   battle: [`const run = contNewRun({ seed: 11, callsign: 1, difficulty: 'hard' }), t = CONT_MAP.ix.redwash, side = run.sides.findIndex((s) => s.cs === 3); run.groups = [{ id: 1, side: 0, at: t, stars: 2, xp: 0 }, { id: 2, side, at: t, stars: 2, xp: 0 }]; Object.assign(run.t[t], { owner: side, fort: 1, murmur: 0, res: null });
     newGame({ ...contBattleOptions(run, contNewBattle(run, t, 'assault', [0, side], side, { 0: [1], [side]: [2] }, {}), 2) }); for (const P of S.players) P.ai = false;`, `for (const p of PEOPLE) { const L = getE(S.players[p].lander); addBot(p, contUnitOf(p), L.x + 1, L.y + 2); }`],
 };
@@ -268,6 +270,14 @@ if (!ONLY.length || ONLY.includes('air')) {
   check('a factory with a stock limit, supplied by air from an Airfield, Launch Pad or Sub Pen that holds the same good: the game goes on', !bad.length, bad);
 }
 
+/* Titanium's goods and buildings in a game without it: refused; with it, not. */
+if (!ONLY.length || ONLY.includes('titan')) {
+  const got = (more) => run(mk(0), `newGame({ shape: 0, size: 1, seed: 8, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off'${more} }); ${JOIN} S.time = ADV.at + 5; const L = getE(S.players[1].lander), F = preBuild(1, 'foundry', L.x, L.y, { reach: 20 });
+    return [...ADV_GOODS.map((g) => (applyOrder(1, 'keep', [L.id, g, 5], 1), !!(L.keep && L.keep[g]))), applyOrder(1, 'selfRun', [F.id, true], 1) || false, applyOrder(1, 'selfRunAll', [true], 1) || false];`).join();
+  const off = got(''), on = got(', advanced: true');
+  check('without Titanium in the game, orders for its goods do nothing; with it they do', off === 'false,false,false,false,false' && /^true,true,true,.*true$/.test(on), `${off} / ${on}`);
+}
+
 /* Two pages and a stand-in for the relay: `code` runs on both once the game is laid out. What is put in `extra` (JSON text) goes along in page 1's next packet, whatever it is; `odd` makes page 1's packets what it sends (a list of them). */
 const duo = (start, code = '', odd = null) => {
   const D = [mk(0), mk(1)], wire = [], extra = []; let seq = 0;
@@ -360,7 +370,7 @@ if (!ONLY.length || ONLY.includes('names')) {
   check('army names: cut to length and cleaned once and for all, the same in every browser, and a game with any of them loads', !why, why);
 }
 
-/* The whole map asked for as Earthworks, Walls and Ramps: MAX_PARTS at once, all one after another as they are built, and only in multiplayer. */
+/* The whole map asked for as Earthworks, Walls and Ramps: MAX_OPEN at once, all one after another as they are built, and only in multiplayer. */
 if (!ONLY.length || ONLY.includes('sites')) {
   let why = '';
   try {
@@ -368,7 +378,7 @@ if (!ONLY.length || ONLY.includes('sites')) {
       const L = getE(S.players[1].lander); T.sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y));
       const flood = (f) => { let told = ''; for (let k = 0; k < T.length; k += 48) { const r = f(T.slice(k, k + 48)), w = (r && (r.why || r.wallWhy)) || ''; if (/multiplayer/.test(w)) told = w; } return [open(), told]; }, clear = () => { for (const b of S.buildings) if (!b.dead && b.owner === 1 && !b.built) destroyBuilding(b); step(30); };
       const kinds = [(l) => applyOrder(1, 'terraform', ['raise', l, 1], 1), (l) => applyOrder(1, 'paths', [{ walls: l.map((t) => [t, 'wall']) }], 1), (l) => { for (const t of l) { const r = applyOrder(1, 'place', ['wall', t % S.W, (t / S.W) | 0], 1); if (!r.ok && /multiplayer/.test(r.reason)) return { why: r.reason }; } }];
-      out.push(flood(kinds[0])); clear(); ${JOIN} for (const f of kinds) { out.push(flood(f)); clear(); } return [out, typeof MAX_PARTS === 'undefined' ? 0 : MAX_PARTS];`);
+      out.push(flood(kinds[0])); clear(); ${JOIN} for (const f of kinds) { out.push(flood(f)); clear(); } return [out, typeof MAX_OPEN === 'undefined' ? 0 : MAX_OPEN];`);
     const [[alone, ...rest], most] = r;
     if (alone[0] <= most || !most) why = `in a game of your own: ${alone[0]}`; // (no limit there)
     else if (rest.some(([n, w]) => n > most || n < most - 60 || !w)) why = 'sites, and what was said of the limit: ' + JSON.stringify(rest);
