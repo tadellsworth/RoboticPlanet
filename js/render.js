@@ -4957,8 +4957,73 @@ function drawWorksSparks(ctx, cx, cy, s, b) {
 }
 
 /**
- * The sign on a Plate Mill (a blue plate) and a Machine Shop (a brass gear), at the front right. For now: the two stand in the
- * Ammo Plant's and the Refit Works' art until their own is picked, and go without the sign then.
+ * The Machine Shop's arm (ART_GUIDE Batch 74, renderer/b/machshop.js). At rest it stands over the gear on the table, as the
+ * whole picture (machineshop@T) has it. While the shop works it fits the gear there, a few sparks flying, then turns to the
+ * belt along the front, sets a part down and turns back: the shop without its arm (machineshop-base@T) with the arm's pose
+ * over it (machineshop-work-1…11, one set for every team, from the table to the belt; pose 0 is the whole picture). Its light
+ * strip is drawn here in the side's color. Paused, out of goods, without a Worker or with less motion asked for, it stands
+ * still, and it goes on from where it stopped.
+ */
+const MSHOP = {
+  poses: 12, work: 3.4, turn: 1.5, set: 0.9, // (s: fitting the gear, the turn there or back, setting the part down)
+  tip: [0.1777, -0.0328], // (the claw at the gear, tiles from the tile's center on screen)
+  strip: [[], [-0.0902, -0.2995, -0.0209, -0.2748], [-0.0913, -0.2947, -0.0244, -0.2657], [-0.093, -0.2895, -0.029, -0.2562], [-0.0952, -0.2838, -0.0344, -0.2464], [-0.098, -0.2773, -0.0409, -0.2362], [-0.1012, -0.2703, -0.0483, -0.2254], [-0.105, -0.2625, -0.0564, -0.2142], [-0.1093, -0.2541, -0.0654, -0.2029], [-0.114, -0.2454, -0.0752, -0.1914], [-0.1191, -0.2366, -0.0855, -0.18], [-0.1246, -0.2278, -0.0965, -0.1691]], // (the light strip's two ends in each pose: x0, y0, x1, y1)
+};
+const MSHOP_ARM = new Map(); // (building id -> { t: how far through its round, at: R.time it was last drawn }: looks only)
+/** Which pose the arm of Machine Shop b is in now, 0 (over the gear) to MSHOP.poses - 1 (over the belt). */
+function mshopPose(b) {
+  if (!b || !b.id || !b.built || (LESS_MOTION && LESS_MOTION.matches)) return 0;
+  if (MSHOP_ARM.of !== S) { MSHOP_ARM.clear(); MSHOP_ARM.of = S; } // (ids start again with each game)
+  let a = MSHOP_ARM.get(b.id);
+  if (!a) { if (!b.working) return 0; MSHOP_ARM.set(b.id, (a = { t: (b.id * 0.77) % MSHOP.work, at: R.time })); }
+  const still = !b.working || (typeof UI !== 'undefined' && UI.inGame && UI.paused), round = MSHOP.work + MSHOP.set + 2 * MSHOP.turn;
+  if (!still) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
+  a.at = R.time;
+  const t = a.t - MSHOP.work, k = t <= 0 ? 0 : t < MSHOP.turn ? t / MSHOP.turn : t < MSHOP.turn + MSHOP.set ? 1 : 1 - (t - MSHOP.turn - MSHOP.set) / MSHOP.turn;
+  return Math.round((k * k * (3 - 2 * k)) * (MSHOP.poses - 1));
+}
+/** The claw's weld at (hx, hy): a soft flickering light, and a few hot streaks that fly off it and fall. */
+function mshopSparks(ctx, hx, hy, s) {
+  const t = R.time, f = 0.6 + 0.4 * Math.sin(t * 23) * Math.sin(t * 7.3), r = s * (0.13 + 0.04 * f), c = s * 0.045;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.6 * f; ctx.drawImage(glowDisc('#ffb866'), hx - r, hy - r, r * 2, r * 2);
+  ctx.globalAlpha = f; ctx.drawImage(glowDisc('#fff6e0'), hx - c, hy - c, c * 2, c * 2);
+  ctx.globalAlpha = 1; ctx.lineCap = 'round';
+  for (let k = 0; k < 6; k++) {
+    const q = t * 2.2 + k * 0.17, ph = q % 1, n = Math.floor(q), a = -Math.PI * (0.05 + 0.9 * hash2(k, n, 9)), v = s * (0.12 + 0.12 * hash2(k, n, 4));
+    if (ph > 0.8) continue;
+    const X = (p) => hx + Math.cos(a) * p * v, Y = (p) => hy + Math.sin(a) * p * v * 0.6 + p * p * s * 0.16, p0 = Math.max(0, ph - 0.12);
+    workSpark(ctx, X(p0), Y(p0), X(ph), Y(ph), ph / 0.8, s, true);
+  }
+  ctx.restore();
+}
+/** The arm in pose k over the shop without it (k > 0), and the sparks at the gear while it works there (k = 0). */
+function drawMshopArm(ctx, cx, cy, s, b, owner, k) {
+  if (k > 0) {
+    drawArt(ctx, ART['machineshop-work-' + k], cx, cy, s);
+    // (its light strip, and the light that throws on the arm: more of it after dark)
+    const [x0, y0, x1, y1] = MSHOP.strip[k], col = PLAYER_COLORS[owner] || '#ffffff', dark = TOD.active && TOD.state ? TOD.state.lights : 0;
+    const len = Math.hypot(x1 - x0, y1 - y0) * s, glow = glowDisc(col);
+    ctx.save();
+    ctx.translate(cx + (x0 + x1) / 2 * s, cy + (y0 + y1) / 2 * s);
+    ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.3 + 0.1 * dark; ctx.drawImage(glow, -len * 0.9, -s * 0.05, len * 1.8, s * 0.1);
+    if (dark > 0.05) { ctx.globalAlpha = 0.55 * dark; ctx.drawImage(glow, -s * 0.28, -s * 0.1, s * 0.56, s * 0.2); }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.95; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, s * 0.016); ctx.strokeStyle = '#eefcff';
+    ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
+    ctx.restore();
+  } else if (b && b.id && b.built && b.working && !R.inMap && !(LESS_MOTION && LESS_MOTION.matches) && !(UI.inGame && UI.paused)) {
+    const a = MSHOP_ARM.get(b.id);
+    if (a && a.t < MSHOP.work && a.t % 1.7 < 1.05) mshopSparks(ctx, cx + MSHOP.tip[0] * s, cy + MSHOP.tip[1] * s, s); // (in two bursts)
+  }
+}
+
+/**
+ * The sign on a Plate Mill (a blue plate), at the front right, for now: it stands in the Ammo Plant's art until its own is
+ * picked, and goes without the sign then. (A Machine Shop drawn without its art has one too, a brass gear.)
  */
 function drawAdvSign(ctx, type, cx, cy, s) {
   const u = s / 32, x = cx + 10 * u, y = cy + 3 * u, plate = type === 'platemill';
@@ -5068,6 +5133,13 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     const [ax, ay] = viaductDir(b);
     art = ART['viaduct-abut-' + (ax > 0 ? 'e' : ax < 0 ? 'w' : ay > 0 ? 's' : 'n')] || art;
   }
+  // The Machine Shop's arm away from the table: the shop without it, the arm drawn over it (drawMshopArm).
+  let arm = 0;
+  if (art && type === 'machineshop' && b && s >= 14) {
+    arm = mshopPose(b);
+    const base = arm > 0 && ART['machineshop-work-' + arm] ? artFor('machineshop-base', owner) : null;
+    if (base) art = base; else arm = 0;
+  }
   // A building whose loop moves a part away from where its image shows it (the Oil Pump's beam) is drawn
   // without that part ('<type>-base') while the loop plays.
   if (art && b && b.built && working && artFor(type + '-base', owner) && ART[type + '-work-0']) art = artFor(type + '-base', owner);
@@ -5092,7 +5164,8 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
     if (type === 'works') drawWorksSparks(ctx, cx, cy, s, b);
-    if (BDEFS[type] && BDEFS[type].adv) drawAdvSign(ctx, type, cx, cy, s); // (the Plate Mill, the Machine Shop: stand-in art, told apart by a sign)
+    if (type === 'machineshop') drawMshopArm(ctx, cx, cy, s, b, owner, arm);
+    if (type === 'platemill') drawAdvSign(ctx, type, cx, cy, s); // (stand-in art, told from the Ammo Plant by a sign)
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');

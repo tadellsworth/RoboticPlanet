@@ -295,10 +295,12 @@ const ART_MANIFEST = {
   // Titanium's three goods in the top bar and on panels (the owner's looks B: three pale bars, a blue riveted plate, a cog and
   // a spring). With the rest of Titanium's art these load only in a game with Titanium on (ADV_ART in js/render.js).
   'icon-titanium': 'icons/titanium.svg', 'icon-plate': 'icons/plate.svg', 'icon-mparts': 'icons/mparts.svg',
-  // The Plate Mill and the Machine Shop (Titanium): stand-ins until their own art is picked, the Ammo Plant's and the Refit
-  // Works' pictures with a sign on them (drawAdvSign in js/render.js).
+  // The Machine Shop (Titanium; ART_GUIDE Batch 74, renderer/b/machshop.js): whole, without its arm, and the arm alone on its way
+  // from the table to the belt (one set for every team, cropped to one square; drawMshopArm in js/render.js).
+  ...Object.fromEntries([0, 1].flatMap((t) => [[`machineshop@${t}`, B3D(`buildings/machine-shop@${t}.webp`)], [`machineshop-base@${t}`, B3D(`buildings/machine-shop-base@${t}.webp`)]])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => [`machineshop-work-${k}`, { src: `buildings/machine-shop-work-${k}.webp`, scale: 1.0664, anchor: [0.5, 0.5272] }])),
+  // The Plate Mill (Titanium): a stand-in until its own art is in, the Ammo Plant's picture with a sign on it (drawAdvSign).
   'platemill@0': B3D('buildings/armory@0.webp'), 'platemill@1': B3D('buildings/armory@1.webp'),
-  'machineshop@0': B3D('buildings/refit-works@0.webp'), 'machineshop@1': B3D('buildings/refit-works@1.webp'),
 
   // Nuclear race: the Reactor and Nuclear Silo (team versions), the nuclear missile in flight (nose
   // right), the detonation (a 6×4 sheet of 24 frames, played once at 12 fps, ground zero at [0.5, 0.7])

@@ -6335,6 +6335,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first.
   - **Rivals** (planned: Commander and up, from 12:00): their own spot, one Mill and Plate, a stock limit of 10; no Machine Parts yet.
+  - **The look** (display only; ART_GUIDE Batch 74): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
+    `drawMshopArm` in `js/render.js`), and the three goods have their icons; the Plate Mill and the deposit are still stand-ins. The art loads
+    only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
+    `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Test: `tools/titanium-art-test.js`.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
     measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".
