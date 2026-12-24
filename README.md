@@ -4182,7 +4182,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (the lists page; Bottlenecks drop their last lines into *and N more* while it would: `ecFit`).
 - **Why idle? (the bottleneck finder, `js/insight.js`):** a factory that isn't making anything (the Bot Foundry first,
   the Smelter, every factory with a recipe) shows **Why idle?** under its status (`whyIdle`, `refreshWhy`), worked out
-  for the open panel only, once a second. It follows the missing input back down the chain and stops at the first real
+  for the open panel only, each time the danger map is new (twice a second). It follows the missing input back down the chain and stops at the first real
   cause (`goodWhy`, `makerWhy`, `siteWhy`, at most three links down): is any in storage (then: no road, no Hauler or
   Tanker, storage no road joins to it, enemy guns, disconnected road carriers or reachable carriers busy: `haulWhy`)? Is there a building that makes it,
   and is it paused, cut off, under enemy guns, unstaffed (no free Worker: `workerWhy`), waiting for its own input
@@ -4190,7 +4190,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   rival's land, or all under guns; "ran dry N minutes ago" from `b.dryAt`, set in `updateDepleted`)? With none, is one
   going up (and why it isn't done), was one destroyed (from `S.log`), and are all `MAX_SITES` sites taken? A **Show**
   button opens the culprit's panel, **Build** places the missing building. The panel holds still: the box shows once the
-  building has waited `WHY_DELAY` (3) seconds (a panel opened on an idle building shows it at once), the room it took
+  building has waited `WHY_DELAY` (3) seconds (a panel opened on an idle building shows it at once, and so does an
+  enemy gun that covers it: `now`), the room it took
   stays while the panel is open, and a factory's progress bar stays, empty, while it waits. A Bot Foundry waiting on
   Chips used to move its buttons up to 120 px several times a minute. **The colony's shortage**
   (`insightColony`, once a second): the good gone longest without while something waits for it (`P.dry`, below), the
@@ -4717,6 +4718,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `lsel`, `lnew`, `lcmd`, `lgive`. The button that gives one is **Assign a commander** wherever it stands. An army under an order of yours says **Your orders** beside its name, with Resume below. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
   lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`); with more armies than fit the cards get smaller
   (`.tight`), then the column scrolls: to the army selected by itself (`armyColumnSee`), with **More below** over its foot.
+  It stands under the minimap (`armyColumnPlace`; without one, under what the top bar has over it, `armyTopOver`: the goal's and events' cards
+  on the left don't push it about). A panel docked on the right covers that place: the column stands beside it at the same height, at the
+  place where the panel comes to rest, in the picture the panel opens in (a `ResizeObserver` on the panel and the minimap), or waits
+  unseen where a wide panel leaves under 640 px to its left.
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
@@ -4769,7 +4774,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on islands at least 6 in 10 are on home islands. The caves and the space maps have none (`noTerrWhy`: Capture).
   - *Rules* (`ttyTick`, twice a second; `ttyClock`, once): army robots within `reach` 4 tiles for `take` 60 s; both sides
     there stop it; nobody there, it runs back. 1 Alloy a territory every 2 minutes. From `online` (10 min) a side
-    with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
+    with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026: 6 of 10, 15 of the Global War's 25) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
   - *An Outpost at a held mast* (the owner, Dec 23 2026: "yes let us build an outpost at a held mast"; `S.terr.post`, set in every new game with this Victory; a save
@@ -4837,8 +4842,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     go to their links first; free ground that no line reaches is left alone unless it links others or breaks a clock; one held across
     the water gets a Port (`ttyPort`: its Ferry founds it, the kit first, as in Long Haul: Seas), Supply lines on or off; `supNavy` sends a Destroyer into the
     lane that most hangs on, and meets one in its own. `cmdTerrLink` gives the commander's goal the same sense.
-  - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar, in the command view and on the
-    minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
+  - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar (`ttyWide`; every side's, and in Observer mode
+    too, `R.clean` 1, but not in photo mode, 2), in the command view and on the minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
     puts 3 of theirs out of supply", `supLoss`); Reload on a robot's panel.
   - *Measured* (Dec 22 2026, before rivals grew outward; the same 12 games with the switch on and off, computer against computer): 10 won by
     territories, 2 by capture, none at the 60-minute cap (off: 8, 2 and 2), 33 minutes on average (32). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
@@ -5198,8 +5203,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `biomePickRow` and `openPicker(kind, ctx)` (the map type and biome pickers, picking for `watchPickCtx`), `randomShape`,
   `terrainInfo`, `resourceInfo`, `MURMUR_INFO`, `VICTORY`, `MODS`. The setup (`watchSetup`, kept on this device in
   `terrafall.watch`; what an older one lacks comes as Observer mode always had it): `n` colonies (2, or the map type's
-  `minPlayers` to `maxPlayers`; Random: as asked), `teams` (2 vs 2 with four, Capture only: `watchTeams`), `victory`
-  (Capture, Domination, Uplinks; no Uplinks in the Hollow: `watchVictory`), `diff` (Normal by default; `humans: []`
+  `minPlayers` to `maxPlayers`; Random: as asked), `teams` (2 vs 2 with four, Capture or Territories: `watchTeams`), `victory`
+  (Capture, Domination, Uplinks or Territories; no Uplinks in the Hollow: `watchVictory`), `diff` (Normal by default; `humans: []`
   gives every colony, player 0 too, the level's head start and pace, and its building sites at a time (until Dec 10 2026
   player 0 was held to 2): `WATCH_DIFF_INFO`), `docs` (each colony's doctrine
   or Random: one no other colony has), `shape`/`shapeRnd`, `biome`/`biomeRnd` (Random by default; with the Murmur on, a

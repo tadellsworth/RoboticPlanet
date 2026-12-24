@@ -4254,6 +4254,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .cu-adv .m-seat select { padding: 0 11px 0 17px; font-size: 11.5px; background-position: right 6px center, right 1px center; } #screen-menu .cu-adv .m-seat .dot { left: 5px; } #screen-menu .cu-note { font-size: 12px; line-height: 1.36; }
   #screen-menu #m-more { --fl: 13px; } #screen-menu .m-why { font-size: 11.5px; }
 }
+@media (min-width: 1440px) and (max-width: 1519px) { #screen-menu #m-more .cu-tiles button { gap: 11px; } #screen-menu .cu-tiles small { font-size: 12px; } } /* ("Hold off the Murmur" whole at 1440) */
 @media (max-height: 749px) and (min-width: 1160px) { #screen-menu .cu-pick { gap: 9px; } #screen-menu #m-more { --bh: 40px; --bh2: 50px; } #screen-menu .cu-pick:has(> .m-note:not([hidden])) { gap: 5px; } } /* (1280 by 720) */
 @media (min-width: 1160px) and (max-width: 1320px) { #screen-menu #m-more .cu-tiles { gap: 7px; } #screen-menu #m-more .cu-tiles button { gap: 9px; padding: 0 5px 0 9px; } #screen-menu .cu-tt b { letter-spacing: 0.05em; } }
 /* (a laptop's 768 less the browser's bars) */
@@ -4277,6 +4278,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 }
 /* smaller than a desktop: Advanced in two columns, then all of it in one; the screen scrolls, Start stays docked */
 @media (max-width: 1159px), (max-height: 599px) {
+  #screen-menu .cu-tiles small { white-space: normal; } #screen-menu #m-more #m-players button { letter-spacing: 0.02em; }
   #screen-menu .cu-adv { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; gap: 14px; min-height: 0; }
   #screen-menu .cu-col { grid-row: auto; display: block; }
   #screen-menu .cu-first { height: auto; }
@@ -4285,7 +4287,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 @media (max-width: 899px) {
   #screen-menu .cu-first { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #screen-menu .m-planet .pv { height: 220px; } #screen-menu .m-planet .pv.world { height: auto; }
-  #screen-menu .cu-tiles small { white-space: normal; }
   #screen-menu #m-more .cu-tiles { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   #screen-menu #m-more #m-diff, #screen-menu #m-more #m-size { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #screen-menu #m-more .cu-sites { grid-template-columns: 1fr 1fr; } #screen-menu #m-more .cu-sites button:first-child { grid-row: auto; grid-column: span 2; }
@@ -4389,8 +4390,6 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #sheet .more-btn:hover { text-decoration: underline; }
   #sheet .more-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  /* (A wide panel covers where the armies' cards sit: they step aside until it closes.) */
-  body:is(.sheet-wide, .sheet-wide3) .agcards { visibility: hidden; }
   /* a very long panel takes three columns from 1400 px wide (leaving the selection bar's corner clear) */
   #sheet.cols3, #sheet.cols3.full, #sheet.cols3.peek { width: min(1200px, calc(100vw - var(--safe-r) - 400px)); }
   body.sheet-wide3 #toasts { left: calc((100% - min(1220px, 100vw - 380px)) / 2); }

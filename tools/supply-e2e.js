@@ -2,7 +2,7 @@
 // by clicking as a person does: on with Territories, no switch; the links on the map, the minimap and Tab; an enemy mast's
 // panel says what taking it puts out of supply; a link lost: the warning with its Go, the striped land, the card, the
 // mast's panel with why, a slowed warbot's panel; linked again. Then Islands: a sea lane between two Ports, an enemy
-// Destroyer in it, and its clearing. By day and by night. Screenshots go to outDir.
+// Destroyer in it, and its clearing. By day and by night. Observer mode: the lines are on the map there too. Screenshots go to outDir.
 // Usage: node tools/supply-e2e.js outDir [width height]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -16,6 +16,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const errors = [];
   for (const night of [0, 1]) {
     const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage(), D = night ? 'night' : 'day';
+    page.setDefaultTimeout(90000); // (a loaded machine is slow to open the page)
     const shot = (n) => page.screenshot({ path: `${out}/supply-${W}-${D}-${n}.png` });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });
@@ -117,6 +118,20 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await page.evaluate((q) => { const u = getE(UI.e2eD); const v = addBot(0, 'destroyer', q[0] + 1, q[1]); v.inside = 0; v.mag = 0; v.dryT = S.time + 9999; v.x = u.x + 0.5; v.y = u.y; v.task = { type: 'nhold', i: Math.floor(v.x), j: Math.floor(v.y) }; }, lane.mid);
     await run(2);
     check('one of ours beside it opens the lane again', await page.evaluate((k) => S.terr.m[k.m - 1].s === 0 && !S.terr.sup.b.length, s), await page.evaluate((k) => [S.terr.m[k.m - 1], S.terr.sup.b], s));
+    if (!night) { // Observer mode: every side's lines on the map itself, zoomed out; none over a picture (photo mode).
+      const w = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms)), n = { map: 0, names: 0 }, d0 = supDraw, l0 = ttyLabel;
+        toMenu(); await wait(800); watchStart(Object.assign(watchSetup(), { n: 2, shape: 0, shapeRnd: 0, size: 2, biome: 0, biomeRnd: 0, victory: 'territories', murmur: 'off', seed: 21 })); UI.paused = true;
+        const L = S.players.map((P) => getE(P.lander)); for (const m of S.terr.m) { const d = L.map((q) => dist2(q.x, q.y, m.x, m.y)); if (m.o < 0) m.o = d[0] < d[1] ? 0 : 1; } for (let k = 0; k < 120; k++) simStep(SIM_STEP);
+        watchFollow(false); R.cam.z = 14; centerOn(S.W / 2, S.H / 2);
+        supDraw = function (ctx, P, w, mini) { if (!mini) n.map++; return d0.apply(this, arguments); }; ttyLabel = function () { n.names++; return l0.apply(this, arguments); };
+        const count = async () => { n.map = n.names = 0; await wait(1500); return { ...n }; };
+        const far = await count(), sides = [...new Set(supLinesNow().out.map((q) => q.m.o))].sort(); photoEnter(); const photo = await count(); photoExit(); supDraw = d0; ttyLabel = l0;
+        return { watch: !!UI.watch, far, sides, photo };
+      });
+      await shot('11-observer');
+      check('Observer mode: the territories\' names and the supply lines are on the map, zoomed out, and not in photo mode', w.watch && w.sides.join() === '0,1' && w.far.map > 0 && w.far.names > 3 && !w.photo.map && !w.photo.names, w);
+    }
     await page.close();
   }
   check('no page errors', errors.length === 0, errors.slice(0, 5));

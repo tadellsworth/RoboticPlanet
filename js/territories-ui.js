@@ -43,8 +43,8 @@ function ttyTint() {
   return c;
 }
 
-/** Zoomed out, or in the command view: the names are written large and each territory is tinted. */
-function ttyWide() { return typeof UI !== 'undefined' && UI.inGame && !R.clean && (R.cam.z < 24 || !!UI.cmdView); }
+/** Zoomed out, or in the command view: the names are written large, each territory is tinted and the supply lines are drawn (every side's; in Observer mode too, R.clean 1, but not in photo mode, 2). */
+function ttyWide() { return typeof UI !== 'undefined' && UI.inGame && R.clean < 2 && (R.cam.z < 24 || !!UI.cmdView); }
 
 /** On the ground, under everything that stands on it: the borders (a survey line, with each holder's colour along its side), and the ring round a mast being taken. */
 function drawTerrGround(ctx, ox, oy, z, v0, v1) {
@@ -127,7 +127,7 @@ function ttyLabel(ctx, text, x, y, px, col) {
 function drawTerrNames(ctx, z) { // (over the planet view's tilt: worldToScreen)
   if (!S.terr) return;
   if (!ttyWide()) { // (zoomed in: only the ship in a lane, beside it)
-    if (supOn() && S.terr.sup.b.length && typeof UI !== 'undefined' && UI.inGame && !R.clean) for (const b of supLinesNow().blk) {
+    if (supOn() && S.terr.sup.b.length && typeof UI !== 'undefined' && UI.inGame && R.clean < 2) for (const b of supLinesNow().blk) {
       const q = worldToScreen(b.x, b.y), px = Math.round(clamp(z * 0.22, 10, 16));
       supMark(ctx, q.x + z * 0.75, q.y - z * 0.6, clamp(z * 0.24, 8, 15), 'block', !b.on);
       if (b.on) ttyLabel(ctx, 'Blocks the sea lane', q.x, q.y + z * 0.7, px, '#ff9c86');
@@ -143,10 +143,10 @@ function drawTerrNames(ctx, z) { // (over the planet view's tilt: worldToScreen)
     ctx.fillStyle = ttyCol(m.o); ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = 2;
     if (flat) { ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     if (m.w || m.c > 0) { ctx.strokeStyle = m.w ? '#ff5a3c' : ttyCol(m.by); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.max(0.15, m.c / TERR.take) * Math.PI * 2); ctx.stroke(); }
-    const px = z < 8 ? 10 : 12, st = sup && m.o >= 0 ? supState(m) : 0, n = sup && !st && m.o >= 0 && foes(m.o, ME) && !S.watch ? supView().loss(m).length : 0;
+    const px = z < 8 ? 10 : 12, st = sup && m.o >= 0 ? supState(m) : 0, n = sup && !st && m.o >= 0 && (S.watch || foes(m.o, ME)) ? supView().loss(m).length : 0;
     ttyLabel(ctx, ttyName(m), cx, cy + r + 3, px);
     if (st) { supMark(ctx, cx + r + 7, cy - r - 2, clamp(z * 0.45, 6.5, 10), 'cut', st === 1); ttyLabel(ctx, st === 1 ? `out of supply in ${fmtSecs(SUP.warn - m.s)}` : st === 2 ? 'out of supply' : 'doesn\'t count', cx, cy + r + 4 + px * 1.2, px - 1, '#ffc56b'); }
-    else if (n) ttyLabel(ctx, `supplies ${n} more`, cx, cy + r + 4 + px * 1.2, px - 1, '#ffe08a'); // (an enemy's link: taking it puts that many out)
+    else if (n) ttyLabel(ctx, `supplies ${n} more`, cx, cy + r + 4 + px * 1.2, px - 1, '#ffe08a'); // (an enemy's link: taking it puts that many out; to whoever watches, every side's)
   }
   ctx.restore();
 }
@@ -300,12 +300,13 @@ function supRowsHtml(m, mine, kv) {
     h += kv('Supply', st ? `<span class="err">${supWord(m)}</span>` : m.up ? `Supplied${by}` : 'Working it out');
     if (st && m.wy) box += `<div class="sup-why"><span><b>${esc(cap1(supBecause(m.wy)))}.</b>${mine ? ` ${esc(supCure(m))}` : ''}${st > 1 ? ` No pay, and ${mine ? 'your' : 'its holder\'s'} warbots here reload at half speed.` : ''}</span><button class="btn small" data-supgo="${m.wy[3]},${m.wy[4]}">Go</button></div>`;
   }
-  if (S.watch) return [h, box];
+  const falls = () => kv('If it falls', `${n} more ${n > 1 ? 'go' : 'goes'} out of supply: ${names}`);
+  if (S.watch) return [m.o >= 0 && n ? h + falls() : h, box];
   const g = mine ? null : V.gain(m);
   if (m.o >= 0 && !mine && n) box += `<div class="sup-take">Taking this puts <b>${n} of theirs</b> out of supply: ${names}.</div>`;
   if (g && g.back) box += `<div class="sup-take">Taking this links <b>${g.back} of yours</b> again.</div>`;
   if (g && !g.on) box += '<div class="sup-why"><span>You have no supply line to it yet: taken now, it goes out of supply after 30 seconds and stops counting 2 minutes later.</span></div>';
-  if (mine && n) h += kv('If it falls', `${n} more ${n > 1 ? 'go' : 'goes'} out of supply: ${names}`);
+  if (mine && n) h += falls();
   return [h, box];
 }
 /** A robot's panel: its weapons slowed, out of supply. */
