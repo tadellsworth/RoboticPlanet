@@ -1,7 +1,7 @@
-// The Plate Mill (Titanium; look B, "Big press", the owner's pick of Dec 24 2026; ART_GUIDE Batch 70): a four-column forging
+// The Plate Mill (Titanium; look B, "Big press", the owner's pick of Dec 24 2026; ART_GUIDE Batch 75): a four-column forging
 // press in deep blue over a real pit, a hot curved plate on the die run out to the pit's open front. Deep blue is Plate's own
 // color, pale silver Titanium's. Same pad, camera and power kit as the Refit Works (b/works.js); team color on the light
-// strips and beacons only. The whole picture, or for the press at work (drawMillPress in js/render.js):
+// strips and beacons only. The whole picture, or for the press at work (millDraw in js/plate.js):
 //   ?part=bed   the same without the die table and its plate, their light left in (the ram stays up: all that shows of it is a
 //               yellow band under the crown)
 //   ?part=die   the die table and its hot plate alone, run out, the pit's rails over it cut out
@@ -127,15 +127,15 @@ export default function (L) {
     for (const o of meshes(die)) { o.material = o.material.clone(); o.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), DEEP)]; }
   }
   // Only the part itself is drawn: from the first picture on (after the time of day's lights are set out) the rest keeps its
-  // shadows and draws nothing, but for the rails, which cut the table; the glow's picture has it black.
+  // shadows and draws nothing, but for the rails, which cut the table. In the glow's picture the pad's black top covers the pit
+  // (its hole is there for the beauty alone), so only the plate's crest glows, and the plate alone must glow the same.
   const keep = meshes(part === 'ram' ? ram : die), none = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), hide = new THREE.MeshBasicMaterial({ colorWrite: false });
-  let shot = 0;
   L.getScene().onBeforeRender = () => {
-    shot++;
+    const glows = part === 'die' && L.getRenderer().toneMapping === THREE.NoToneMapping;
     L.getRoot().traverse((o) => {
       if (!o.isMesh || keep.has(o)) return;
       if (o.userData.decal) { o.visible = false; return; }
-      const cut = part === 'die' && rails.includes(o);
+      const cut = glows || (part === 'die' && rails.includes(o));
       o.material = cut ? hide : none; o.renderOrder = cut ? -10 : 0;
     });
   };
