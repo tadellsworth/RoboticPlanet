@@ -14991,7 +14991,7 @@ function agRaidValue(b) {
 /** Armed enemy army robots (and creatures) of `owner`'s within r tiles of (x, y), out in the open. */
 function agFoesNear(owner, x, y, r) {
   let n = 0;
-  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && foes(v.owner, owner) && isArmy(v) && botArmed(v) && dist2(v.x, v.y, x, y) <= r * r) n++;
+  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && foes(v.owner, owner) && isArmy(v) && botArmed(v) && dist2(v.x, v.y, x, y) <= r * r && !(S.ocean && seaHid(v))) n++;
   return n;
 }
 /** Is the tile at (x, y) safe for group g's raiders: in the map and out of every enemy gun's reach? */
@@ -15018,7 +15018,7 @@ function agRaidPick(g, n) {
   for (const u of S.bots) {
     if (u.dead || u.inside || u.dropping || u.under || u.owner < 0 || !foes(u.owner, g.owner)) continue;
     const bt = BOTS[u.type];
-    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.rail) continue;
+    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.rail || (S.ocean && seaHid(u))) continue;
     if (!inMap(Math.floor(u.x), Math.floor(u.y)) || !walkable(tIdx(Math.floor(u.x), Math.floor(u.y)))) continue;
     consider('u', u.id, u.x, u.y, u.type === 'worker' ? 3 : 5, (u.maxHp || 5) * 2);
   }
