@@ -230,7 +230,7 @@ function orders(d) {
     if (d.P && d.MP.on && !d.A.MPJ.on && !d.MP.paused) {
       const S = d.A.getS(), me = d.A.run('ME'), b = pick(S.buildings.filter((x) => x && !x.dead && x.owner === me)), o = { at: now, n: 0 };
       d.given.push(o);
-      d.MP.order('prio', [b ? b.id : 0, Math.floor(rnd() * 3)], () => { o.n++; });
+      d.MP.order('prio', [b ? b.id : 0, ['low', 'normal', 'high'][Math.floor(rnd() * 3)]], () => { o.n++; });
     }
     at(now + between(150, 900), go);
   };
