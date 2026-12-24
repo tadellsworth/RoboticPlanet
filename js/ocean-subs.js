@@ -138,6 +138,12 @@ function subFetch(b, vs) {
   for (const v of far) { const d = dist2(v.x, v.y, b.x + 1, b.y + 1); if (!lead || d < bd) { bd = d; lead = v; } }
   return far.filter((v) => dist2(v.x, v.y, lead.x, lead.y) <= SUB_BAND * SUB_BAND);
 }
+/** Player p's selection `us`, one of p's Sub Pens clicked: with nothing but submarines in it, those under way go home (spaceCommand). Null: not that order. */
+function subsHome(p, us, b) {
+  if (!b || b.dead || b.owner !== p || !BDEFS[b.type].pad || !us.length || us.some((u) => !BOTS[u.type].sub)) return null;
+  const n = us.filter((u) => (u.sf || u.mission || u.task) && recallCraft(u)).length;
+  return { kind: 'craft', n, guns: 0, squad: 0, caps: 0, home: n, why: n ? '' : 'In a Sub Pen, or on the way to one, already.' };
+}
 /** Cargo or Troop Sub u, under way, turns back for its pen with what it carries (recallCraft): the squad climbs out there, supplies go back into it, a Drop Outpost's kit into storage. */
 function subBack(u) {
   const M = u.mission;
