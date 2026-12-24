@@ -4305,3 +4305,42 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.
+
+### Titanium, Plate and Machine Parts: art still wanted (Dec 24 2026)
+
+The three goods and two buildings of the Titanium switch (off unless a game turns it on: README, *Titanium*) play on stand-ins. The
+owner picks from A, B and C, each shown in the real game at the size he plays, by day and by night; the deposit first, the two
+buildings together. Until he has picked, nothing below is settled.
+
+**Standing in now** (take each out with its picture):
+- **The deposit**: drawn in code (`drawResource`, `R_TITANIUM`): a pale outcrop with silver breaks, a fleck of blue and one of gold.
+  It has no `depositSet` keys, no lands of its own and no space version.
+- **The Plate Mill and the Machine Shop**: `platemill@0/@1` and `machineshop@0/@1` point at the Ammo Plant's and the Refit Works' files
+  in `art/art-manifest.js`, with a small round sign at the front right (`drawAdvSign`: a blue plate, a brass gear). The sign goes when
+  they have their own art.
+- **The three goods' icons**: shapes in CSS (`.gi.titanium`, `.gi.plate`, `.gi.mparts` in `style.css`) and flat colours in lists
+  (`i.g.*`): Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`. The colours stay with the pictures: crates, charts and the guide use them.
+- **Armor on a robot, and "runs by itself" on a building**: drawn in code by `js/plate.js` (`plateDraw`) and `js/parts.js` (`partsDraw`).
+
+**Wanted:**
+
+| What | A | B | C | How it goes in |
+| --- | --- | --- | --- | --- |
+| **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | Dark rock with bright silver plates sticking out | A cracked boulder, silver inside | Rendered as Batch 70 was: 256×256, four stages by what is left, a base set and the ten lands. In space a silver-veined chunk |
+| **Icon: Titanium** | Raw silver lump with a gold edge | Three rough plates | One crystal | 64×64, transparent, readable at 16 |
+| **Icon: Plate** | Curved shoulder plate, deep blue | Flat plate, four bolts | Two stacked plates | the same |
+| **Icon: Machine Parts** | Gear with a bolt | Gear and spring | A boxed cartridge | the same |
+| **Plate Mill** | Long hall with a roller line | Big press over a pit | Low shed, plates stacked outside | One tile, both team versions, four times of day, as Batch 52's Refit Works |
+| **Machine Shop** | Saw-tooth roof, a lathe behind glass | Open bay with a robot arm | Small round works, a gear for a sign | the same |
+| **Armor on robots** | Two pale shoulder plates | A chest plate in the side's colour | A thin bright rim all round | Drawn over each of the six that wear it (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner), only zoomed in |
+| **Runs by itself** | A small cog on the roof, turning | A steady lamp in the door | No Worker in the window, a slow wheel instead | Drawn on the building, amber in its last minute. Not a badge floating over it |
+
+**What each must do:**
+- **The deposit must never be taken for Stone or Ore**, in any land, by day or night. That is the one that matters most: pale rock lies
+  about everywhere. Try it in the Polar Caps' snow and on Argos's grey first. On the minimap it is
+  near white (`MM_COLORS`) and should stay the brightest deposit there.
+- **The Titanium icon** must not be taken for Stone's or Alloy's in the top bar, where all three are pale (`#c9c1b4`, `#8ec3e6`, `#dfe6f2`).
+- **The Mill and the Shop** stand among an Ammo Plant and a Refit Works: a different outline from both at the usual zoom.
+- **Armor** shows at a glance who has any left. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
+
+**Smaller, no choice needed:** a Hauler's load of each of the three, and the drill cart that goes out from a Mine or a Quarry with nobody in it.

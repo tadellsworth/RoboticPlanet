@@ -3314,6 +3314,82 @@ const MISSIONS = [
   },
 ];
 
+/**
+ * Missions that are built but not shown yet: nothing lists, counts or starts them till they join MISSIONS (showHeld, for
+ * the tests and a look at one: before the Missions list opens). To show one for good, move it into MISSIONS behind `after`,
+ * and add its id to tools/mission-data-test.js, its name to the README's and the guide's lists.
+ */
+const MISSIONS_HELD = [
+  // Titanium, Plate and Machine Parts (js/titanium.js, js/plate.js, js/parts.js): held until the owner has played them and
+  // says yes. The two deposits lie a third of the way to the rival, under one of its Outposts.
+  {
+    id: 'titanium', name: 'Titanium', chapter: 'War', after: 'motorpool',
+    brief: 'The survey kept a little Titanium back for the arks. A rival Outpost stands on it. Take the spot, put Plate on your warbots and let the factories run themselves.',
+    intro: [
+      '<b>Titanium</b> is rare: a few rich spots, near-white on the minimap, far from any Command Base. It is never for sale.',
+      'An <b>Ore Mine</b> within 4 tiles digs it, slowly, one Mine to a deposit. On enemy land the Mine stops, so hold the spot.',
+      'A <b>Plate Mill</b> makes <b>Plate</b> from Alloy and Titanium: armor that takes the first 6 damage a warbot gets, then is gone.',
+      'Warbots resting out in the open within 25 tiles of your Command Base, a Depot or a Barracks go and put Plate on by themselves. Guards inside a fort get none.',
+      'A <b>Machine Shop</b> makes <b>Machine Parts</b> from Chips and Titanium. A mine or factory with them runs with no Worker.',
+      'There is never enough Titanium for everything. <b>High</b> priority on the Mill or the Shop says which gets it first.',
+      'In free play all this is a switch in Custom Game, <b>Titanium</b>, off unless you turn it on; the two buildings open at 12:00 there.',
+    ],
+    mode: 'versus', seed: 7718, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 0, style: 'balanced', advanced: true,
+    rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],
+    layout(m, W) {
+      const b = m.bases[0], x = b.x + 11, y = b.y - 13;
+      // (No Ore within reach of a Mine at the Titanium: TITANIUM.ore, as tiPlace keeps it.)
+      mapTiles(m, W, x, y, TITANIUM.ore, (t) => { if (m.res[t] === R_ORE) { m.res[t] = 0; m.amt[t] = 0; } });
+      for (const [i, j] of [[x, y], [x + 1, y + 1]]) { const t = j * W + i; m.res[t] = R_TITANIUM; m.amt[t] = TITANIUM.mid.amount; m.grow[t] = 1; m.fert[t] = 0; }
+    },
+    setup(S, diff) {
+      kit(S, [...KIT8, 'armory'], 5); // (the colony so far, with Supply Lines' Ammo Plant)
+      const L = getE(S.players[0].lander);
+      // The Plate Mill, the Machine Shop and two Mines, with a road out to them.
+      L.stock.cement += 34; L.stock.alloy += 24; L.stock.chip += 12;
+      for (let k = 0; k < 8; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+      // The rival's Outpost, 3 tiles past the Titanium, with a few guards (out there it couldn't place one itself: preBuild asks).
+      const at = agSpot(L.x + 12, L.y - 16), o = at && addBuilding(1, 'outpost', at[0], at[1], true);
+      if (o) for (let k = 0; k < mPick([2, 3, 4], diff); k++) enterBuilding(addBot(1, 'warbot', o.x, o.y), o);
+      S.players[1].stats.startBots = S.players[1].stats.bots;
+      computeTerritory();
+    },
+    goals: [
+      { kind: 'tiland', n: 1, text: 'Take the Titanium',
+        count: (P, S) => { for (let t = 0, N = S.W * S.H; t < N; t++) if (S.res[t] === R_TITANIUM && S.owner[t] === 0) return 1; return 0; },
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Attack</b> (<kbd>Q</kbd>), then the red Outpost by the pale rock. Its land comes with it.',
+        ui: '#btn-attack, #ar-nall, #ar-attack' },
+      { kind: 'made', good: 'titanium', n: [6, 8, 10], text: 'Dig {n} Titanium',
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Ore Mine</b> (<kbd>R</kbd>) within 4 tiles of it, one for each deposit. <b>Lay road</b>.',
+        ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='mine'], #sh-layroad" },
+      { kind: 'built', type: 'platemill', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Plate Mill</b> (<kbd>P</kbd>), by your road. A Worker runs it.',
+        ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='platemill']" },
+      { kind: 'plated', n: 6, text: 'Put Plate on {n} robots', at: 'platemill',
+        count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.pl > 0).length,
+        hint: 'Rest them in the open by your Command Base: <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> → <b>Hold ground</b> (<kbd>G</kbd>). They fetch it by themselves.',
+        ui: '#btn-attack, #ar-nall, #ar-hold' },
+      { kind: 'built', type: 'machineshop', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Machine Shop</b> (<kbd>E</kbd>), by your road. A Worker runs it.',
+        ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='machineshop']" },
+      { kind: 'selfrun', n: 3, text: 'Run {n} buildings with no Worker', at: 'machineshop',
+        count: (P, S) => (typeof selfRun === 'function' ? S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && selfRun(b)).length : 0),
+        hint: 'The first six are enough for two buildings. Set the Machine Shop to <b>High</b>: it gets the next Titanium first.',
+        ui: "#sh-prio [data-v='high']" },
+    ],
+  },
+];
+
+/** Puts held mission `id` in its place among MISSIONS, for this page only: its index there, or -1. */
+function showHeld(id) {
+  const has = MISSIONS.findIndex((m) => m.id === id), def = MISSIONS_HELD.find((m) => m.id === id);
+  if (has >= 0 || !def) return has;
+  const at = MISSIONS.findIndex((m) => m.id === def.after) + 1;
+  MISSIONS.splice(at, 0, def);
+  return at;
+}
+
 /** For the Territories goals: how many player 0 holds. */
 /** (Survey Lines) Is an enemy territory out of supply, or none left to put out of it (its home only)? */
 function terrsCut(S) { return !!S.terr && (S.terr.m.some((m) => m.o > 0 && m.s >= SUP.warn) || !S.terr.m.some((m) => m.o > 0 && m.h < 0)); }
@@ -3399,7 +3475,7 @@ function goalState(g, diff) {
 }
 
 /** The mission a game is playing (by its id, so a saved game finds it even if the campaign's order changes). */
-function missionDef(M) { return (M && (MISSIONS.find((m) => m.id === M.id) || MISSIONS[M.k])) || null; }
+function missionDef(M) { return (M && (MISSIONS.find((m) => m.id === M.id) || MISSIONS_HELD.find((m) => m.id === M.id) || MISSIONS[M.k])) || null; }
 
 /**
  * Every goal of the running mission, where it stands. A goal once met stays met (M.got), so one that can come
