@@ -956,6 +956,16 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   that rest the parts were in store or on their way already. Going back to work as soon as they are, tried on 12 saves for 7 minutes:
   26 s less rest, but 10.4 warbots made became 9.9 (+/- 0.6) and three Silos stood 30 to 100 s later or not at all (the Foundry
   probably takes parts the Silo was about to get; not checked). Not shipped.
+- **What still holds Ore back is the carrying, and two more tries made nothing.** Measured on 10 Warlord colonies, minutes 12 to 16
+  (7.8 Ore and 13.0 Alloy a minute), by taking one cause away at a time with unfair test switches, 4 minutes on: Ore carried for
+  free +4.3 +/- 1.5 Alloy a minute, all roads asphalt for free +3.5 +/- 0.6, nobody ever charging +3.0 +/- 0.8, Mines that dig six
+  times as fast +0.6 +/- 0.5. Free carrying and fast digging together, +8.0 +/- 2.7: more digging pays only once it is carried.
+  - *Mines and Crystal Taps beside their veins*: they go up at the edge of their reach, 3.1 tiles from what they dig first, where
+    1.2 was free. Building them there gave +5.7 +/- 2.8 robots by minute 16 on 10 maps, then -5.5 +/- 2.7 on 10 new ones: 0 over
+    all 20. **A second set of maps, fixed before it is played, caught it.**
+  - *Its own asphalt* (an Asphalt Plant and a Roadworks from minute 6): what it cost ate the gain, -2.8 +/- 4.1 Alloy from minute 10
+    to 16 and robots level (10 maps). Surfacing only the road from Mine to Smelter is untried.
+  - How often a Smelter waits is a poor measure: one eats 12.8 Ore a minute, so three wait often even with plenty. Count Alloy.
 - **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
   Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
@@ -993,6 +1003,20 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
 - Three bug checks found 18 faults in it, none of them in the numbers of a few games: a waiting robot stood under a Railgunner
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
+
+## Robots walking into a fort the enemy holds, Dec 24 2026 (tried on saves, not shipped)
+
+Robots on their way to a garrison walk in one or two at a time, also where a bigger enemy band stands: 7.2 and 3.0 die so a game on
+the two sets against the turtler and 10.8 a game between two Warlords. Most of it is in a few games (10 of 48 hold 176 of 246
+deaths; in one, 58 robots died going to the same Outpost), and the middle game has 2. The fix: no walk to such a fort, and those
+on their way turn to the nearest own fort with room.
+
+- On 22 saves it looked good: 3.0 +/- 1.3 fewer robots lost, as many killed, 3.8 +/- 1.5 more left. A second look at 13 saves not used
+  before found no gain in robots lost (+0.4 +/- 1.0) or in the lead (+0.8 +/- 1.1). All 35: 1.7 +/- 0.9 fewer lost, and the middle save doesn't
+  change at all. Most of the robots it saves die in the next fight.
+- The first version had faults: robots turned to and fro every second while a band stood near; they turned away from their own
+  Command Base under siege, where one robot at the walls stops the capture; a robot out of Ammo went round in a loop.
+- Worth less than one game in 24 by itself, so no full set was played. The mended version could go in with a bigger change.
 
 ## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
 
