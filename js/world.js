@@ -5187,7 +5187,7 @@ function homeZone(p) {
  */
 let _buildZones = { S: null, key: '', zone: null, sets: [] };
 function buildZones(p) {
-  const key = S.tick + ':' + S.buildings.length;
+  const key = S.tick * 1e5 + S.buildings.length; // (a number: asked tens of thousands of times in one search over a big map)
   // (computeZones numbers the areas afresh, into a new S.zone: sets worked out before it mean nothing after.)
   if (_buildZones.S !== S || _buildZones.key !== key || _buildZones.zone !== S.zone) _buildZones = { S, key, zone: S.zone, sets: [] };
   let set = _buildZones.sets[p];
@@ -6188,6 +6188,7 @@ function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon')
 function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
+  if (S.owner[t] >= 0 && S.owner[t] !== owner && !bridgeable(t)) return false; // (another's ground: only a bridge goes there. Asked first: on a big map late in a game that is most of what a road search asks about)
   if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t] && !riverOpen(t)) || liftWreckAt(t)) return false; // (The Hard Crossing: a bridge over the river's open water, never a road on its ice)
   if (voidTile(t)) return false; // (the void of The Ring: no road, bridge or tunnel)
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
@@ -7160,8 +7161,12 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk())
     if (c > limit) break; // (roadReach with a limit: every tile that costs no more is settled; the rest read as more than it)
     if (done && done(t)) return { cost, prev, end: t };
     const i = t % W;
-    for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
-      if (n < 0 || n >= N || !open(n) || !step(t, n)) continue;
+    for (let k = 0; k < 4; k++) {
+      const n = k === 0 ? (i > 0 ? t - 1 : -1) : k === 1 ? (i < W - 1 ? t + 1 : -1) : k === 2 ? t - W : t + W;
+      if (n < 0 || n >= N) continue;
+      // (Reached as cheaply already, whatever else this step costs: the dear questions, open and step, are not asked. That is most of the tiles about t.)
+      if (!(ov && S.over[n]) && (turn ? Math.fround(c + wt(n)) : c + wt(n)) >= cost[n]) continue;
+      if (!open(n) || !step(t, n)) continue;
       let u = n, nc0 = c + wt(n) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
       if (ov && S.over[n]) {
         // An overpass: the road runs straight on over (or under) it, never round the corner there.
@@ -7385,8 +7390,8 @@ function routeFrom(owner, kind, seeds, have) {
     if (rail && S.road[t]) return ROUTE_ROAD_RAIL; // (track crosses a road, but doesn't run along one: road traffic would drive on the line)
     return S.res[t] ? ROUTE_RES : 1;
   };
-  const rampMemo = new Map();
-  const rampOk = (t) => { if (!rampMemo.has(t)) rampMemo.set(t, canPlace(owner, 'ramp', t % W, (t / W) | 0).ok); return rampMemo.get(t); };
+  const rampM = new Uint8Array(N); // (1 yes, 2 no)
+  const rampOk = (t) => { let m = rampM[t]; if (!m) m = rampM[t] = canPlace(owner, 'ramp', t % W, (t / W) | 0).ok ? 1 : 2; return m === 1; };
   // What stepping from a to b costs on top of b's own weight: 0, a Ramp's worth (if one can go there: rampOk), or -1 (no way).
   const climb = (a, b) => {
     if (stepPlan(a, b)) return 0;
@@ -7449,12 +7454,13 @@ function routeFrom(owner, kind, seeds, have) {
       if (over && nd !== d) continue;
       const u = t + DIRS[nd];
       if (u < 0 || u >= N || (nd === 0 && i === W - 1) || (nd === 2 && i === 0)) continue;
+      if (c + weight(u) + (nd !== d ? bend : 0) >= best[u * 4 + nd]) continue; // (as cheap already, even with no Ramp to pay for: no need to ask the rest. Three of a tile's four times round end here.)
       if (blocks(u) && !(goals ? goals.has(u) : false)) continue;
       if (!mine(u) && !open(u, t)) continue;
       const k = climb(t, u);
       if (k < 0) continue;
       // (Whether a Ramp can go there is a costly question, wouldBlock: asked only of a step that would better the way there.)
-      if (k > 0 && (!(c + weight(u) + k + (nd !== d ? bend : 0) < best[u * 4 + nd]) || !(rampOk(t) || rampOk(u)))) continue;
+      if (k > 0 && (!(c + weight(u) + k + (nd !== d ? bend : 0) < best[u * 4 + nd]) || !(rampM[t] === 1 || rampM[u] === 1 || rampOk(t) || rampOk(u)))) continue; // (one known to do: the other isn't asked)
       go(u, nd, k);
     }
     // Across a Viaduct: its deck carries the road from one end to the other.

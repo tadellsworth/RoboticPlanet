@@ -4402,6 +4402,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   tiles, the rest wait for the next think (`AI_LATER`: the choice of target is made then), and a march it settles on
   after such a think sets off in the next; `paceSquad` searches as many, the farthest garrisons first, and times the
   rest by the nearest way found (`paceBeside`).
+  *The road searches again* (Dec 24 2026; `roadReach`, one call of it for each spot a rival looks for, was up to a quarter of the longest steps of a
+  late game of four Warlords on Immense). `roadSearch` and `routeFrom` pass over a tile already reached as cheaply before
+  they ask the dear questions of it, `canRoad` asks whose ground it is first, and `buildZones` keeps its key as a
+  number: the same costs and ways in half the time.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that
