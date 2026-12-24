@@ -4129,8 +4129,8 @@ shoulder and its foot, as Batches 64 and 70 do.
   quarters left of its 240: a slab or two fewer each time, a stump where each stood. Every one has its own `-glow`, the bare metal
   in the moonlight: a soft white, never a lamp. Keys `titanium-<left>`, `titanium-<left>-glow`, and with `-<b>` (`titaniumSet` in
   `art/art-manifest.js`).
-- **Argos, the space maps and the sea floor** (which wears Argos's art) have a set of their own, `biomes/lunar/`: the same slabs on a
-  chunk of rock with silver veins across it and no dust. (The other deposits draw the Desert's there.)
+- **Argos and the space maps** have a set of their own, `biomes/lunar/`: the same slabs on a chunk of rock with silver veins across it
+  and no dust. (The other deposits draw the Desert's there.) The Grey Sound has no Titanium.
 - **In the game** (`resArt`): picked by the tile's own region and by what is left, at full size, as Uranium is. The pictures load only
   in a game with Titanium on (`ensureTiArt`; in the one-file copy they are a bundle beside it, `biome-titanium.js`). Without them, a
   drawing in code of the same look (`drawResource`).
