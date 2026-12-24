@@ -1010,7 +1010,7 @@ const ORDER_KINDS = {
   rows: (v) => listOf(v, 64, ORDER_KINDS.text),
   // a goods word, or a tile's i (allyCmd: Ask for goods, or where)
   goodOrN: (v) => ownKey(GOOD, v) || wholeN(v),
-  upgradeOrOn: (v) => TRAIN_UP_KS.includes(v) || ORDER_KINDS.on(v), // (trains: which car or upgrade, or Lay track on)
+  upgradeOrOn: (v) => v === '' || TRAIN_UP_KS.includes(v) || ORDER_KINDS.on(v), // (trains: which car or upgrade ('': its action needs none), or Lay track on)
   onOrN: (v) => typeof v === 'boolean' || wholeN(v),
   // Paths' plan (ORDERS.paths)
   plan: (d) => isObj(d) && orderLoad(d) <= ORDER_TILES && ['del', 'railDel', 'ramps', 'add', 'rail', 'pipeDel', 'pipe', 'clear', 'clearDel'].every((k) => maybe(d[k], ORDER_KINDS.tiles)) &&

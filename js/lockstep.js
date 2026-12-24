@@ -510,7 +510,9 @@ function mpPace(T, upto) {
   let at = (S.spent && S.spent[MP.me]) || 0, n = 0;
   for (let k = T; k < upto; k++) { const m = MP.mine.get(k); for (const o of (m && m.o) || []) at += orderCost(o[0], o[1]); at = Math.max(0, at - ORDER_WORK.turn); }
   while (n < MP.q.length && (at += orderCost(MP.q[n][0], MP.q[n][1])) <= ORDER_WORK.room) n++;
-  return MP.q.splice(n);
+  // (the same robots sent somewhere again and again: of the clicks that have to wait only the last counts, so it is never far off)
+  const wait = MP.q.splice(n), who = (o) => (o[0] === 'command' && o[1][1] && !o[1][1].queue ? String(o[1][0]) : ''), last = new Map(wait.map((o, k) => [who(o), k]));
+  return wait.filter((o, k) => { if (!who(o) || last.get(who(o)) === k) return true; MP.cbs.delete(o[2]); return false; });
 }
 
 /** Start turn MP.turn: the fingerprint (on a whole second), my packet for a few turns on, then everyone's orders. */
