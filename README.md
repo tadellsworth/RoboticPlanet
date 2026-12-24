@@ -8165,6 +8165,7 @@ js/ocean-squid.js         ...its currents and giant squid: the rules (part of th
 js/ocean-squid-ui.js      ...and how they look, with the squid's alarm
 js/ocean-hide.js          ...its hiding kelp: who is out of sight (part of the simulation)
 js/ocean-hide-ui.js       ...and how it looks
+js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap

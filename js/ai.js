@@ -287,7 +287,7 @@ function aiHomeFirst(p, lander) {
   for (const u of S.bots) {
     if (u.dead || !isArmy(u) || !botArmed(u)) continue;
     if (u.owner === p) { if (u.inside === lander.id || (!u.inside && dist2(u.x, u.y, cx, cy) <= H.home * H.home)) mine++; continue; }
-    if (u.inside || u.owner < 0 || isWild(u.owner) || !foes(u.owner, p) || dist2(u.x, u.y, cx, cy) > H.r * H.r) continue;
+    if (u.inside || u.owner < 0 || isWild(u.owner) || !foes(u.owner, p) || dist2(u.x, u.y, cx, cy) > H.r * H.r || (S.ocean && seaHid(u))) continue;
     per[u.owner] = (per[u.owner] || 0) + 1;
   }
   const top = Math.max(0, ...Object.values(per));
@@ -743,6 +743,7 @@ function aiThink(p) {
   if (S.sn) aiFrost(p, lvl); // (The Hard Crossing: cross the ice while it bears, off it before the thaw, FROST)
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.terr) ttyAi(p, lander); // (Territories: its bands at the relay masts, js/territories.js)
+  if (S.ocean) seaAi(p, me, lander, lvl); // (The Grey Sound: its domes, its submarines, js/ocean-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -900,6 +901,7 @@ function aiThink(p) {
   const airN = aiAirFields(p, me);
   if (airN && (counts.airfield || 0) < airN) plan = [['airfield', airN]].concat(plan.filter(([t]) => t !== 'airfield'));
   // Out in space: Launch Pads for its craft, and Point-Defence against Gunships (aiSpace).
+  if (S.ocean) plan = seaPlan(p, me, counts, plan); // (The Grey Sound: Torpedo Turrets, a Sub Pen)
   if (S.space) {
     const padN = aiPads(p, me, counts), pdN = aiPDs(p);
     if (padN && (counts.launchpad || 0) < padN) plan = [['launchpad', padN]].concat(plan.filter(([t]) => t !== 'launchpad'));
@@ -1410,7 +1412,7 @@ function aiThink(p) {
       // into factories, so it never piles up in storage; the high-priority site gets it delivered.
       // So is an Architect's Missile Factory or Silo: waiting for the whole price to lie in storage while the Foundry and
       // the Chip Fab drew on it, it saved for a Silo for minutes at a time and seldom built one.
-      const defenceNow = ((restoreCharge || (chargeFirst && type === 'charger')) && counts.smelter && aiAffordable(p, type, ['alloy'])) || (defence(type) && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || ((type === 'terminal' || type === 'airfield') && aiAffordable(p, type, ['alloy'])) || (type === 'launchpad' && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) ||
+      const defenceNow = ((restoreCharge || (chargeFirst && type === 'charger')) && counts.smelter && aiAffordable(p, type, ['alloy'])) || (defence(type) && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || ((type === 'terminal' || type === 'airfield') && aiAffordable(p, type, ['alloy'])) || (type === 'launchpad' && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || (S.ocean && seaNow(p, type)) ||
         (st.missiles && type === saving && counts.smelter && counts.fab && aiAffordable(p, type, ['alloy', 'chip'])) ||
         ((type === 'refinery' || type === 'pump') && (P.fuelAhead || P.fuelShort) && aiSharp(p) && rates.alloy.made > 0 && aiAffordable(p, type, ['alloy'])) || // (AI_FUEL_AHEAD: its Alloy never lies in store, the Foundry takes it as it comes)
         (type === 'refinery' && oilFirst && aiAffordable(p, type, ['alloy'])) || // (the Hollow's first Refinery: see oilFirst)
@@ -1808,10 +1810,10 @@ function aiThink(p) {
       them++;
       const h = u.inside ? getE(u.inside) : null, zi = h ? h.x : Math.floor(u.x), zj = h ? h.y : Math.floor(u.y);
       if (inMap(zi, zj) && S.zone[tIdx(zi, zj)] === hz) reach++;
-      if (!u.inside && dist2(u.x, u.y, lander.x + 0.5, lander.y + 0.5) <= 144) near++;
+      if (!u.inside && dist2(u.x, u.y, lander.x + 0.5, lander.y + 0.5) <= 144 && !(S.ocean && seaHid(u))) near++; // (The Grey Sound: it knows of none hidden in the kelp)
     }
-    // (The Murmur biting at the base never call the army home: lastHit by them is wildHit too. See aiMurmur.)
-    if (smart && (near >= 4 || (S.time - (lander.lastHit || -99) < 30 && lander.wildHit !== lander.lastHit))) P.homeCall = S.time + 20;
+    // (The Murmur biting at the base never call the army home: lastHit by them is wildHit too. See aiMurmur. Nor do a submarine's torpedoes: torpHit.)
+    if (smart && (near >= 4 || (S.time - (lander.lastHit || -99) < 30 && lander.wildHit !== lander.lastHit && lander.torpHit !== lander.lastHit))) P.homeCall = S.time + 20;
     if (aiGuardHome(p) && reach) aiHomeFirst(p, lander); // (a big force making for the base: the army comes home)
     aiHoldClock(p); // (a foe's base beaten down, its capture clock ours: hold it till it falls)
     // Under siege (P.homeCall), each doctrine answers in its own way: a Salvager (raider) raids at once (aiRaid), a
@@ -5521,7 +5523,7 @@ function aiFire(g, shields) {
  */
 function guardsNear(b, shields) {
   let n = aiFire(aiGuards(b.owner, b.x, b.y, 2, b), shields);
-  for (const u of S.bots) if (!u.dead && !u.inside && u.owner === b.owner && isArmy(u) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 49) n++;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner === b.owner && isArmy(u) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 49 && !(S.ocean && seaHid(u))) n++;
   return Math.ceil(n - 1e-9);
 }
 
@@ -5601,7 +5603,7 @@ function aiRaid(p, lvl) {
     if (band.length) {
       let cx = 0, cy = 0;
       for (const u of band) { cx += u.x / band.length; cy += u.y / band.length; }
-      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 25) them++;
+      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 25 && !(S.ocean && seaHid(u))) them++;
     }
     if (!r || S.time > P.raid.until || !band.length || them > band.length) {
       if (r) recallRally(P.raid.id);
@@ -5627,7 +5629,7 @@ function aiRaid(p, lvl) {
     if (r) guards.push({ x: b.x, y: b.y, r2: (r + 3.5) * (r + 3.5) });
     else if (BDEFS[b.type].mil && armedIn(b) >= (H ? 1 : 2)) guards.push({ x: b.x, y: b.y, r2: H ? 100 : 56 }); // (beyond where a garrison sorties)
   }
-  if (H) for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u)) guards.push({ x: u.x, y: u.y, r2: 64 });
+  if (H) for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && !(S.ocean && seaHid(u))) guards.push({ x: u.x, y: u.y, r2: 64 });
   // (A Salvager counts what its band can wreck once the road is cut, too: half as much again for each of the enemy's
   // working buildings, Fuel Stations and Depots within 3 tiles.)
   const econ = H ? S.buildings.filter((b) => !b.dead && b.owner === enemy && b.built && !BDEFS[b.type].mil && (BDEFS[b.type].staff || BDEFS[b.type].charger || BDEFS[b.type].store)) : null;
@@ -6205,7 +6207,7 @@ function aiRoutePrice(p, i, j) {
         }
       }
       let army = 0;
-      for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0) army++;
+      for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0 && !(S.ocean && seaHid(v))) army++;
       c = { guns, army, first: first ? first.id : 0 };
     }
     R.m[key] = { t: S.time, c };
@@ -6466,7 +6468,7 @@ function aiAnswerNeed(b, shields) {
   const R2 = AI_ANSWER.r * AI_ANSWER.r, cx = b.x + 0.5, cy = b.y + 0.5;
   let n = 0;
   for (const u of S.bots) {
-    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u)) continue;
+    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u) || (S.ocean && seaHid(u))) continue;
     const h = u.inside ? getE(u.inside) : null, x = h ? h.x + 0.5 : u.x, y = h ? h.y + 0.5 : u.y;
     if (dist2(x, y, cx, cy) <= R2) n++;
   }
@@ -7071,7 +7073,7 @@ function aiMarchLost(p, r) {
   if (!band.length) return true;
   let cx = 0, cy = 0, them = 0;
   for (const u of band) { cx += u.x / band.length; cy += u.y / band.length; }
-  for (const u of S.bots) if (!u.dead && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 81) them++;
+  for (const u of S.bots) if (!u.dead && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 81 && !(S.ocean && seaHid(u))) them++;
   return them >= band.length;
 }
 
@@ -7417,7 +7419,7 @@ function aiCounterRaid(p) {
 function aiStrays(p) {
   const hz = homeZone(p);
   return S.bots.filter((u) => {
-    if (u.dead || !isArmy(u) || !foes(u.owner, p) || isWild(u.owner) || (u.task && (u.task.type === 'hold' || u.task.type === 'attack'))) return false;
+    if (u.dead || !isArmy(u) || !foes(u.owner, p) || isWild(u.owner) || (S.ocean && seaHid(u)) || (u.task && (u.task.type === 'hold' || u.task.type === 'attack'))) return false;
     const t = tIdx(Math.floor(u.x), Math.floor(u.y));
     if (hz >= 0 && S.zone[t] === hz && homeZone(u.owner) !== hz) return true;
     return !u.inside && S.owner[t] === p;
@@ -8569,7 +8571,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
           s += Math.min(n, 10);
         }
       } else {
-        s = -dHome;
+        s = (S.ocean ? seaSpot(p, type, i, j, dHome, ex, ey) : undefined) ?? -dHome;
       }
       s -= Math.min(rc, 30) * (far ? 0.05 : 0.35);
       // Feed links: a factory beside the building that makes its input (or uses its output) is worth a few tiles.
@@ -8807,7 +8809,7 @@ function aiRestart(p, me) {
 
 function aiSally(p, lvl, me, lander) {
   const P = S.players[p];
-  const foeArmy = (u) => !u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air;
+  const foeArmy = (u) => !u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air && !(S.ocean && seaHid(u));
   if (P.sally) {
     const r = rallyById(P.sally.id), mine = r ? rallyMembers(P.sally.id) : [];
     let near = 0, close = null, cd = 64;

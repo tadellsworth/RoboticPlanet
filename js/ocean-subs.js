@@ -123,6 +123,7 @@ function torpHit(m, e) {
   if (e.ent !== 'b') { damageBot(e, P.bot, m.x0, m.y0); return; }
   const D = seaOver(e);
   if (D) seaHurt(D, P.dome, m.o); else laserHit(e, P.bld, m.o);
+  (D || e).torpHit = S.time; // (a rival's army doesn't come home for these: js/ai.js)
 }
 
 /* ------------------------------------------------------------------ the Pike */
