@@ -2593,7 +2593,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
     marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
     `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
-    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least; not a Warlord's or Sovereign's, whose robots arrive together on foot) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
   - *Workers* (Dec 7 2026, the owner's ask): `workerRide`, for a Worker setting off on a `RIDE_JOBS` job (a site, a
     building to staff or mend, back out to its far Depot) `TROOP.min` or more off, tries the train first
@@ -2626,7 +2626,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *The rival* (`aiRides`, `aiCarriers` in ai.js; Commander and Warlord; Settler to Colonist never): with its foe's
     Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
     and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each
-    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
+    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`; a Warlord's or Sovereign's walk, to arrive together).
 - **Train cars (Dec 4 2026; the owner's design of Dec 1; sim.js "Train cars"; `TRAIN_CARS` in `js/defs.js`;
   `tools/train-cars-test.js`):** a Freight Train takes a **Troop Car** and a **Tank Car**, one of each, fitted like armor:
   ordered on its panel (order `trainCar`, `orderTrainCar`: **Fit a Troop Car** `#sh-ttroop`, **P**, 6 Alloy 4 Chips; **Fit
@@ -2711,7 +2711,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     army robots sent to a garrison (`rideHome`: a group recalled, **Recall all**, **C** on selected warbots
     (`recallBots`), a rally flag called back, a right-click on a garrison or the Command Base (`orderStation`)), army
     robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
-    it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    it; not a Follow), a rival's marches (`sendToRally`; not a Warlord's or Sovereign's), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
     job still goes to the nearest Worker by walk), an **Agribot, Paver or Grader** setting off far for its job (`crewRide`,
     `CREW_RIDE`, the owner's ask of Dec 10 2026: a `staff` task going to or back to its building, a Paver's lay trip
@@ -5778,6 +5778,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     their own (`aiFlagKept`), nor in an Uplinks game. *The weak side* (`AI_SIDE`, `aiSides`): it forms up on the side with
     the least fire on the lane in. *Sent after it* (`AI_FOLLOW`): those charged, built or mended since. *The last look*
     (`AI_LOOK`): it goes in only with 0.8 of what the base takes by then.
+  - *Marches that arrive together* (`rally.col`, `MARCH_COL` in `js/sim.js`, `AI_COL`, `aiColumn` in `js/ai.js`): a march's robots
+    set off timed so that its bulk is there at once (`paceSquad`: the near ones wait up to 150 s), all on foot (no Troop Car or
+    Troop Carrier), and its clock counts from when it should be there (`rally.eta`). Within 45 tiles of its flag its head stands
+    while the bulk is more than 5 tiles behind, 40 s in all, not in a fight or under a gun. One hit while it waits shoots back
+    and waits on; under 60% health, or in a gun's reach, it leaves its wait. *Counted again on the way* (`aiMarchLook`): once, 25 tiles
+    out with six in ten there, it counts what the target takes by now; under 0.9 of that it goes for a fort within 30 tiles that it can
+    take (`aiStormTurn`), or home. Not one sent to stop a win. (A storm has its last look instead.)
   - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
     gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
   - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,

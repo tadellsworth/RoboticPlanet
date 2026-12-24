@@ -42,6 +42,7 @@ const NEWS = [
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
     ['Multiplayer that keeps going', 'A game no longer gets stuck when a connection drops for a moment, and what you look at can\'t put it out of step with the others.'],
     ['The red colony is RUBICON', 'It was VERMILION until today, too easy to mix up with VIRIDIAN. Only the name has changed.'],
+    ['Warlords march as one', 'A Warlord\'s march now reaches you all together, not a few at a time, and it counts your guns again on the way in: too many, and it picks a weaker fort or goes home.'],
   ] },
   { at: '2026-12-22', when: 'December 22', title: 'Territories and commanders', items: [
     ['Territories', 'A new way to win: take territories, keep them joined to your base by supply lines, and hold 60% of the map for 10 minutes.'],

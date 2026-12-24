@@ -892,7 +892,7 @@ no longer waited for a free building site. 36 maps, 12 seeds each (13 to 59), Wa
   warbots to 3 from minute 32 to the end, seed 23 at 45 to between 4 and 24, seed 53 at 34 to 10, seed 59 at 43 to 5,
   seed 13 at 25 to 11. It made 2 to 9 attacks in those hours and never took the Command Base. (Five tries at it: the next section.)
 
-## Marches that arrive together and count again, Dec 24 2026 (tried on the shipped rival, not shipped: 40 v 38)
+## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
 over 97 fights, raids 34, while storms killed 27 more than they lost. When the first robot of a march was at its target, a third of the
@@ -904,22 +904,24 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
 - *A second look:* once, 25 tiles out, it counts again what the target takes; under 0.9 of that it goes for a fort within 30
   tiles it can take, or home. (Storms have had one since Dec 23.)
 
-| | games | shipped | new |
+| | games | before | with it |
 |---|---|---|---|
-| the first 24 maps | 24 | 20 | 19.5 |
-| the 24 newer ones | 24 | 18 | 20.5 |
-| all | 48 | 37 won, 9 lost, 2 drawn: **38** | 39, 7, 2: **40** |
-| robots lost, killed a game | | 46.4, 43.1 | 46.4, 47.9 |
+| the first 24 maps | 24 | 15 | 19.5 |
+| the 24 newer ones | 24 | 19 | 20.5 |
+| all | 48 | 33 won, 13 lost, 2 drawn: **34** | 39, 7, 2: **40** |
+| robots lost, killed a game | | 52.5, 43.4 | 46.4, 47.9 |
 
-- Two more wins in 48 where 3 in 36 is the bar: 12 games ended another way, 7 for it and 5 against. Killed less lost: +4.8 a
-  game, +/- 3.1. Won games take as long (middle one minute 27.5, from 25.6).
+- 16 games ended another way, 11 for it and 5 against. Killed less lost: +10.5 a game, +/- 3.9. Points a game: +0.13, +/- 0.08, so
+  the wins alone could still be luck; the losses hardly. The 27 games both won took as long (mean minute 25.9, from 26.5).
+- **The first count was wrong.** It read 40 v 38, not shipped: the "before" games were from older versions of main, not from the one the
+  change was built on, and their games part from it by minute 10. Play the unchanged tree itself, every time main moves under the
+  bench: a set of games is only the "before" of the very commit it was played on.
 - *Together alone* is not enough: on 14 saves it took more forts (14 from 9) and lost as many robots as before (28.0, 26.8). With
-  the look it lost 21.4 there. Over whole games that saving is gone: the turtler has the time too.
+  the look it lost 21.4 there.
 - *Remembering a march that turned home* (the next one goes bigger for 5 minutes): no better, -4.1 +/- 3.3 a game on 14 saves.
 - Three bug checks found 18 faults in it, none of them in the numbers of a few games: a waiting robot stood under a Railgunner
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
-- **Worth another go** on top of a stronger economy, as marches of 9 and more are what it helps.
 
 ## Finishing a won war across the sea, Dec 23 2026 (five tries, none shipped)
 
