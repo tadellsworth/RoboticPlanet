@@ -19,8 +19,10 @@
 //     with js/deep.js's clock never started).
 // 12. Step time on the largest maps, and what opening it costs beside an ordinary tunnel.
 // 13. The mission that teaches it (What Lies Under) can be played through with a player's orders.
-// Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2.
+// 14. What two testers found wrong: two digs on one tile, Bores and earthworks at a way down, a dig carried to another cave, broken drills and guns, road
+//     from the way's foot, who is warned.
+// Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 split it)
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -253,15 +255,15 @@ if (want(5)) {
 }
 
 /* ---- 6. The hum */
-if (want(6)) {
+if (want(6)) { // (on a Huge map: room for twelve Taps round the first Crystal, each with its Worker)
   const c = mk();
-  const pace = (n, from, mins) => run(c, `mkGame(); quiet(); open(0); const B = base(0, ${n}); step(20); const work = B.taps.filter(ucWorks).length; S.uc.stir = ${from}; const t0 = S.time, eta = ucView(0).eta; let loud = 0; const hush = step(${mins} * 60, () => { if (!loud && S.uc.ph === 'loud') loud = S.time - t0; for (const b of B.taps) { b.stock = {}; b.out = 0; } return S.uc.ph === 'hush'; }); return { work, eta, loud, hush: hush ? S.time - t0 : 0, stir: S.uc.stir };`);
+  const pace = (n, from, mins) => run(c, `mkGame({ size: 3 }); quiet(); open(0); const B = base(0, ${n}); const empty = () => { for (const b of B.taps) { b.stock = {}; b.out = 0; } return B.taps.every(ucWorks); }; step(90, empty); const work = B.taps.filter(ucWorks).length; S.uc.stir = ${from}; const t0 = S.time, eta = ucView(0).eta; let loud = 0; const hush = step(${mins} * 60, () => { if (!loud && S.uc.ph === 'loud') loud = S.time - t0; for (const b of B.taps) { b.stock = {}; b.out = 0; } return S.uc.ph === 'hush'; }); return { work, eta, loud, hush: hush ? S.time - t0 : 0, stir: S.uc.stir };`);
   const two = pace(2, 40, 4), eight = pace(8, 70, 6), twelve = pace(12, 70, 4); // (the last 30 of the 100)
   console.log('  ' + JSON.stringify({ two, eight, twelve }));
   check('two drills never wake them', two.work === 2 && two.eta === -1 && Math.abs(two.stir - 40) < 0.5 && !two.hush, two);
   check('eight do in 11 minutes, twelve in 7 (the last 30 in every hundred of it timed), as the counter says; the hum is loud before', [[eight, 3.33], [twelve, 2]].every(([x, m]) => x.hush > 0 && Math.abs(x.hush - m * 60) < 20 && Math.abs(x.eta - x.hush) < 20 && x.loud > 0 && x.loud < x.hush), { eight, twelve });
   const r = run(c, `
-    const o = {}; mkGame(); quiet(); open(0); const B = base(0, 6); step(20); S.uc.stir = 85; step(1); o.ph = S.uc.ph; o.v = ucView(0); o.hum = ucHum(0); o.warn = said(0, /hum .*is loud now/);
+    const o = {}; mkGame({ size: 3 }); quiet(); open(0); const B = base(0, 6); step(20); S.uc.stir = 85; step(1); o.ph = S.uc.ph; o.v = ucView(0); o.hum = ucHum(0); o.warn = said(0, /hum .*is loud now/);
     o.why = applyOrder(0, 'ucHush', [true]).why; o.all = B.taps.every((b) => b.paused); o.v2 = ucView(0); const s0 = S.uc.stir; step(60); o.fell = s0 - S.uc.stir; step(5 * 60); o.calm = [S.uc.ph, S.uc.stir < s0 - 15];
     applyOrder(0, 'ucHush', [false]); o.on = B.taps.every((b) => !b.paused); o.v3 = ucView(0).stopped; o.other = applyOrder(1, 'ucHush', [true]).why; o.on2 = B.taps.every((b) => !b.paused);
     o.none = ucView(1).known; o.hum1 = ucHum(1);
@@ -274,21 +276,22 @@ if (want(6)) {
 if (want(7)) {
   const c = mk(), fight = (n, mins, g, more, secs) => run(c, `
     mkGame(${JSON.stringify(more || {})}); quiet(); open(0); S.time = ${mins} * 60 - 60; const B = base(0, ${n}, ${JSON.stringify(g)}), o = { phs: [] }; step(20); wakeNow(0); o.hum = ucHum(0); const t0 = S.time; let first = 0, foot = null;
-    step(${secs || 260}, () => { const q = S.uc; if (o.phs[o.phs.length - 1] !== q.ph) { o.phs.push(q.ph); if (q.ph === 'wake') { o.wave = q.up.slice(); o.silent = S.time - t0; o.t1 = S.time; } } if (!first && deeps()) { first = 1; const u = S.bots.find((v) => v.deep), M = ucLay().mound; o.foot = u.x >= S.uc.x0 + M.x - 1.5 && u.x <= S.uc.x0 + M.x + M.w + 1.5 && u.y >= S.uc.y0 + M.y - 1.5 && u.y <= S.uc.y0 + M.y + M.h + 1.5; } o.most = Math.max(o.most || 0, deeps()); if (!o.stopped && o.t1 && B.taps.every((b) => b.paused || b.dead)) o.stopped = S.time - o.t1; if (q.ph === 'rest') { o.over = S.time - o.t1; return true; } return false; });
-    const all = [B.post, ...B.taps, ...B.guns]; o.dead = all.filter((b) => b.dead || !getE(b.id)).length; o.low = all.filter((b) => b.armor <= 1).length; o.running = B.taps.filter((b) => !b.paused).length; o.lost = B.army.filter((u) => u.dead).length; o.army = B.army.length; o.beaten = B.guns.filter((b) => b.armor <= 1).length; o.left = deeps();
-    step(3); o.gone = deeps(); o.stir = S.uc.stir; const s = S.uc.stir; step(60); o.rest = [S.uc.ph, S.uc.stir]; step(125); o.after = S.uc.ph; o.said = [said(0, /The hum has stopped/), said(0, /coming up at the mound/), said(0, /They are gone/), said(1, /The ground shook/)]; o.k1 = ugKnows(1, ucCave()); return o;
+    step(${secs || 260}, () => { const q = S.uc; if (o.phs[o.phs.length - 1] !== q.ph) { o.phs.push(q.ph); if (q.ph === 'wake') { o.wave = q.up.slice(); o.silent = S.time - t0; o.t1 = S.time; } } if (!first && deeps()) { first = 1; const u = S.bots.find((v) => v.deep), M = ucLay().mound; o.foot = u.x >= S.uc.x0 + M.x - 1.5 && u.x <= S.uc.x0 + M.x + M.w + 1.5 && u.y >= S.uc.y0 + M.y - 1.5 && u.y <= S.uc.y0 + M.y + M.h + 1.5; } o.most = Math.max(o.most || 0, deeps()); if (!o.stopped && o.t1 && B.taps.every((b) => ucBroken(b) || b.dead)) o.stopped = S.time - o.t1; if (q.ph === 'rest') { o.over = S.time - o.t1; return true; } return false; });
+    const all = [B.post, ...B.taps, ...B.guns]; o.dead = all.filter((b) => b.dead || !getE(b.id)).length; o.low = all.filter((b) => b.armor <= 1).length; o.running = B.taps.filter((b) => !b.dead && !ucBroken(b)).length; o.mend = ucView(0).mend; o.lost = B.army.filter((u) => u.dead).length; o.army = B.army.length; o.beaten = B.guns.filter((b) => b.armor <= 1).length; o.left = deeps();
+    step(3); o.gone = deeps(); o.stir = S.uc.stir; const s = S.uc.stir; step(60); o.rest = [S.uc.ph, S.uc.stir]; step(125); o.after = S.uc.ph; o.said = [said(0, /The hum in .* has stopped/), said(0, /They are coming up in .* at the mound/), said(0, /They are gone/), said(1, /The ground shook/)]; o.k1 = ugKnows(1, ucCave()); return o;
   `);
   if (part(7, 1)) {
   const bare = fight(6, 30, {});
   console.log('  no guards, minute 30: ' + JSON.stringify(bare));
   check('silence for 25 seconds, then they come up at the mound\'s foot, and go; the meter rests three minutes', bare.phs.join() === 'hush,wake,rest' && bare.hum === 0 && Math.abs(bare.silent - 25) < 1 && bare.foot && bare.gone === 0 && bare.stir === 0 && bare.rest[0] === 'rest' && bare.rest[1] === 0 && bare.after === 'calm', bare);
-  check('without guards every drill is stopped within three minutes, and nothing is torn down', bare.stopped > 0 && bare.stopped <= 180 && bare.running === 0 && bare.dead === 0, bare);
+  check('without guards every drill is broken within three minutes, and nothing is torn down', bare.stopped > 0 && bare.stopped <= 180 && bare.running === 0 && bare.dead === 0, bare);
   check('it is told in plain words, and the shaking tells every colony where it is', bare.said.every((n) => n >= 1) && bare.k1 === 3, bare);
   }
-  const two2 = (n, mins, g) => [fight(n, mins, g), fight(n, mins, g, { seed: 12 })], tell = (k, l) => { for (const f of l) console.log(`  ${k}: ${f.wave.join('+')} came, over in ${f.over.toFixed(0)} s, ${f.left} left; lost ${f.lost} of ${f.army} robots, ${f.beaten} guns beaten down; ${f.running} drills still running`); return l; };
-  const won = (l) => l.every((f) => f.over < 120 && f.left === 0 && f.running >= 3);
-  if (part(7, 2)) { const l = tell('min 30, 2 turrets and 4 warbots', two2(6, 30, { turret: 2, warbot: 4 })); check('at minute 30 two turrets and four warbots win it, and the drills go on', won(l), l); }
-  if (part(7, 3)) { const l = tell('min 60, 4 turrets, 12 warbots, 2 Bulwarks', two2(8, 60, { turret: 4, warbot: 12, bulwark: 2 })); check('at minute 60 four turrets, twelve warbots and two Bulwarks do', won(l), l); }
+  const two2 = (n, mins, g) => [fight(n, mins, g), fight(n, mins, g, { seed: 12 })], tell = (k, l) => { for (const f of l) console.log(`  ${k}: ${f.wave.join('+')} came, over in ${f.over.toFixed(0)} s, ${f.left} left; lost ${f.lost} of ${f.army} robots, ${f.beaten} guns beaten down; ${f.running} drills still running, Mend all ${f.mend} Cement`); return l; };
+  // (how many drills still run hangs on where the deposit lies: at minute 30 it was 0 to 5 of 6 over 16 fights, 3 in the middle, on this layout and on the one before it)
+  const won = (l, guns) => l.every((f) => f.over < 120 && f.left === 0 && (guns || f.beaten === 0) && f.dead === 0 && f.running >= 1 && f.mend <= 24) && l.reduce((s, f) => s + f.running, 0) >= 2 * l.length;
+  if (part(7, 2)) { const l = tell('min 30, 2 turrets and 4 warbots', two2(6, 30, { turret: 2, warbot: 4 })); check('at minute 30 two turrets and four warbots win it: no gun is beaten down, some drills go on, and the rest are mended for a few Cement', won(l), l); }
+  if (part(7, 3)) { const l = tell('min 60, 4 turrets, 12 warbots, 2 Bulwarks', two2(8, 60, { turret: 4, warbot: 12, bulwark: 2 })); check('at minute 60 four turrets, twelve warbots and two Bulwarks do', won(l, true), l); }
   if (part(7, 4)) { const l = tell('min 60, 4 turrets alone', two2(8, 60, { turret: 4 })); check('turrets alone don\'t hold from minute 60 on', l.every((f) => f.running <= 4), l); }
   if (part(7, 5)) {
   const w = run(c, `mkGame(); quiet(); open(0); const o = [10, 30, 45, 60, 90, 200].map((m) => ucWave(m * 60)); mkGame({ murmur: 'quiet' }); quiet(); open(0); return { o, q: ucWave(3600) };`);
@@ -297,10 +300,10 @@ if (want(7)) {
   // Two colonies there: they go for the one that dug most.
   if (part(7, 6)) {
   const two = run(c, `
-    mkGame({ humans: [0, 1] }); quiet(); open(0); open(1, S.ug.c.length > 3 ? 1 : 0); const A = base(0, 2), B = base(1, 7), mt = () => { for (const b of [...A.taps, ...B.taps]) b.stock = {}; return S.uc.ph === 'hush'; }; step(60, mt); const by = S.uc.by.slice(); S.uc.stir = 99.95; step(5, mt); const foe = S.uc.foe; step(200, () => S.uc.ph === 'rest');
-    return { by, foe, a: A.taps.filter((b) => b.paused).length, b: B.taps.filter((b) => b.paused).length };
+    mkGame({ humans: [0, 1] }); quiet(); open(0); open(1, S.ug.c.length > 3 ? 1 : 0); const A = base(0, 2), B = base(1, 7), mt = () => { for (const b of [...A.taps, ...B.taps]) b.stock = {}; return S.uc.ph === 'hush'; }; step(60, mt); const by = S.uc.by.slice(); S.uc.stir = 99.95; step(5, mt); const foe = S.uc.foe, order = []; step(200, () => { for (const b of [...B.taps, ...A.taps]) if (ucBroken(b) && !b.seen) { b.seen = 1; order.push([b.owner, Math.round(S.time)]); } return S.uc.ph === 'rest'; });
+    return { by, foe, order, a: A.taps.filter(ucBroken).length, b: B.taps.filter(ucBroken).length };
   `);
-  check('with two colonies down there they come for the one whose drills woke them', two.foe === 1 && two.b > 0 && two.b / 7 >= two.a / 2 && two.by[1] > two.by[0], two);
+  check('with two colonies down there they come for the one whose drills woke them, whose break first', two.foe === 1 && two.b >= 5 && two.order.slice(0, two.b).every((q) => q[0] === 1) && two.by[1] > two.by[0], two);
   }
 }
 
@@ -312,7 +315,7 @@ if (want(8)) {
     applyOrder(0, 'ucHush', [true]); for (const b of B.taps.slice(3)) setPaused(b, false); // (half of them stopped)
     step(19); o.before = B.taps.every((b, k) => b.armor === a0[k]); step(3); o.hit = B.taps.map((b, k) => a0[k] - b.armor); o.as = B.taps.map((b, k) => Math.min(a0[k] - 1, n[k] * TREMOR.damage * (k < 3 ? 0.5 : 1))); o.ph = S.uc.ph; o.none = deeps(); o.k1 = ugKnows(1, ucCave());
     // Again and again, with nobody mending: worn down, never gone.
-    for (let k = 0; k < 8; k++) { S.uc.ph = 'calm'; S.uc.phT = 0; for (const b of B.taps) if (b.armor > 1) setPaused(b, false); step(2); if (!wakeNow(0)) break; step(21); } o.end = B.taps.map((b) => [b.armor, !!b.paused, !!b.dead]); o.line = said(0, /Falling rock stopped your/);
+    for (let k = 0; k < 8; k++) { S.uc.ph = 'calm'; S.uc.phT = 0; for (const b of B.taps) if (b.armor > 1) setPaused(b, false); step(2); if (!wakeNow(0)) break; step(21); } o.end = B.taps.map((b) => [b.armor, !!b.paused, !!b.dead]); o.line = said(0, /drills? of yours (is|are) broken/);
     return o;
   `);
   check('with the Murmur off the roof groans 20 seconds, then rock falls by every drill; nobody comes', r.off && r.hum === 0 && r.rocks >= 4 && r.at && r.by === 6 && r.said === 1 && r.v.left > 18 && r.v.left <= 20 && r.before && r.hit.slice(3).some((d) => d > 0) && r.ph === 'rest' && r.none === 0 && r.k1 === 3, r);
@@ -434,6 +437,79 @@ if (want(13)) {
   `);
   console.log('  goals met at', r.at.map(([t, g]) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} ${g}`).join(', '), JSON.stringify({ taps: r.taps, guns: r.guns, army: r.army, why: r.why }));
   check('the mission What Lies Under is won with orders a player gives: heard, dug, mined, guarded, a waking lived through', r.at.at(-1)[1] === '11111' && r.wakes >= 1, r);
+}
+
+/* ---- 14. What two testers found wrong, and that it stays right */
+if (want(14)) {
+  const c = mk();
+  // A Tunneler of p on cave tile t, which p knows; a dig all but `left` seconds from its end; a Bore route from the surface to cave tile f, 3 to 6 tiles away.
+  vm.runInContext(`
+    var digger = (p, C, t) => { ugLearn(p, C); return put(p, 'tunneler', t); };
+    var hurry = (p, left) => { const d = ucDigBy(p); d.w = UC.digSecs - left; d.pd = UC.digSecs / UC.digStep; };
+    var boreTo = (f, u) => { const W = S.W, [gx, gy] = XY(ugFold(f)); for (let s = 0; s < W * S.H; s++) { if (tunEndWhy(s) || !walkable(s + 1) || S.bAt[s + 1] || S.zone[s + 1] !== S.zone[s]) continue; let [x, y] = XY(s); const r = Math.max(Math.abs(x - gx), Math.abs(y - gy)); if (r < 3 || r > 6) continue; const l = [s]; while (x !== gx || y !== gy) { x += Math.sign(gx - x); y += Math.sign(gy - y); l.push(y * W + x); } l[l.length - 1] = f; if (u) { u.x = (s % W) + 1.5; u.y = ((s / W) | 0) + 0.5; } return l; } return null; };
+    var stockUp = (p) => give(p, { fuel: 300, cement: 300, alloy: 300, stone: 300, chip: 80 });
+    var wear = (b) => { let n = 0; while (b.armor > 1 && n++ < 400) { const was = b.armor; b.armor = Math.max(1, b.armor - 9); ucBeaten(b, was); } };
+  `, c);
+  if (part(14, 1)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 3 }); quiet(); stockUp(0); stockUp(1); const W = S.W; let pick = null;
+      for (const C of S.ug.c.filter((q) => !q.deep)) { const sp = spots(C), w = new Map(); for (const t of sp) { const g = ucDigSpot({ owner: 0, x: (t % W) + 0.5, y: ((t / W) | 0) + 0.5 }); if (w.has(g)) { pick = [C, w.get(g), t]; break; } w.set(g, t); } if (pick) break; }
+      const [C, ta, tb] = pick, a = digger(0, C, ta), b = digger(1, C, tb); applyOrder(0, 'survey', [a.id]); applyOrder(1, 'survey', [b.id]); step(17); for (const [u, t] of [[a, ta], [b, tb]]) { u.x = (t % W) + 0.5; u.y = ((t / W) | 0) + 0.5; }
+      o.a = applyOrder(0, 'ucDig', [a.id]).why; step(1); o.b = applyOrder(1, 'ucDig', [b.id]).why; o.apart = ucDigBy(0).f !== ucDigBy(1).f; hurry(0, 1); hurry(1, 5); o.done = step(90, () => way(0) && way(1)); step(1);
+      const T = [way(0), way(1)]; o.ends = T.map((q) => ugOpening(q.p[0]) === q.p[1] && ugOpening(q.p[1]) === q.p[0]); const w = put(0, 'warbot', floor(0, ...XY(T[0].p[1]))[3]), g = spots(C).filter((t) => dist2(...XY(t), ...XY(T[0].p[0])) > 6)[0]; applyOrder(0, 'command', [[w.id], { i: g % W, j: (g / W) | 0 }]); o.home = step(90, () => !ucRow(w.y));
+      // Something stands on the tile when the dig is through (a rival's site set down there): beside it then.
+      mkGame(); quiet(); stockUp(0); const u = hear(0, 0); applyOrder(0, 'ucDig', [u.id]); step(3); const f = ucDigBy(0).f; bld(1, 'depot', f); hurry(0, 1); o.through = step(60, () => way(0)); const e = way(0) ? way(0).p[0] : -1; o.beside = [e !== f, !S.bAt[e], ugCaveAt(e) === cave(0), Math.sqrt(dist2(...XY(e), ...XY(f))) < 6]; return o;`);
+    check('two Tunnelers side by side never dig on one tile, and each colony gets home up its own way', r.a === '' && r.b === '' && r.apart && r.done && r.ends.every((x) => x) && r.home, r);
+    check('a tile taken while it was being dug: the way opens right beside it, on free floor', r.through && r.beside.every((x) => x), r);
+  }
+  if (part(14, 2)) {
+    const r = run(c, `
+      const o = {}; mkGame(); quiet(); stockUp(0); stockUp(1); S.time = 1800; const W = S.W, C = cave(0), u = hear(0, 0); applyOrder(0, 'ucDig', [u.id]); step(5); const f = ucDigBy(0).f, v = digger(1, C, spots(C)[8]);
+      const l = boreTo(f, v); o.route = !!l; o.bore = l && applyOrder(1, 'bore', [v.id, l]).why; o.near = l && boreWhy(1, v, boreTo(spots(C).filter((t) => dist2(...XY(t), ...XY(f)) > 8)[0], v)); o.hub = hubBare(1, f);
+      const tools = (t) => ['raise', 'lower', 'bank', 'trench'].map((k) => applyOrder(1, 'terraform', [k, [t]])).map((q) => q.placed || 0).reduce((a, b) => a + b, 0), ring = (t) => [0, 1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1].map((d) => t + d);
+      bld(1, 'outpost', spots(C).filter((t) => dist2(...XY(t), ...XY(f)) > 12)[0]); computeTerritory(); o.dig = ring(f).map(tools).join(''); hurry(0, 1); step(60, () => way(0)); step(1); const T = way(0); o.up = ring(T.p[0]).map(tools).join('');
+      ugLearn(1, ucCave()); bld(1, 'outpost', floor(0, ...XY(T.p[1])).filter((t) => dist2(...XY(t), ...XY(T.p[1])) > 12)[0]); computeTerritory(); o.down = ring(T.p[1]).map(tools).join(''); o.why = tfWhere(1, T.p[1] + 1, null); const far = floor(0, ...XY(T.p[1])).filter((t) => S.owner[t] === 1 && !ucRim(t)); o.else = far.slice(0, 30).some((t) => tools(t) > 0);
+      const w = put(0, 'warbot', spots(C).filter((t) => dist2(...XY(t), ...XY(T.p[0])) > 5)[0]), g = floor(0, ...XY(T.p[1]))[6]; applyOrder(0, 'command', [[w.id], { i: g % W, j: (g / W) | 0 }]); o.open = step(60, () => ucRow(w.y)); return o;`);
+    check('no Bore comes up on a dig, and no station of a link stands on it', r.route && /way down/.test(r.bore) && r.near === '' && r.hub === false, r);
+    check('nobody raises, lowers, banks or trenches the ground at a dig or a way down, at either end; elsewhere down there they can', +r.dig === 0 && +r.up === 0 && +r.down === 0 && /way down/.test(r.why) && r.else && r.open, r);
+  }
+  if (part(14, 3)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 3 }); quiet(); stockUp(0); const A = cave(0), B = cave(1), u = hear(0, 0); applyOrder(0, 'ucDig', [u.id]); step(3); hurry(0, 30); const f0 = ucDigBy(0).f; step(1); applyOrder(0, 'boreStop', [u.id]); step(1); const v = digger(0, B, spots(B)[0]);
+      const same = ucDigPlan(0, u.id), P = ucDigPlan(0, v.id); o.same = [same.why, same.anew, same.secs < 40, same.from === f0]; o.P = [P.why, P.anew, P.secs, P.cost]; const fuel = L().stock.fuel; applyOrder(0, 'ucDig', [v.id]); step(40); const d = ucDigBy(0); o.d = [ugCaveAt(d.f) === B, d.w > 0 && d.w < 60, !!way(0)]; hurry(0, 1); step(60, () => way(0)); step(31); o.cost = fuel - L().stock.fuel;
+      o.guards = said(0, /broke through.*Leave guards at home/);
+      // A Tunneler lost in a cave, to the Murmur's nest there, before anything is found.
+      mkGame(); quiet(); const C = cave(0), t = digger(0, C, spots(C)[0]); step(1); damageBot(t, 9999, null); step(1); o.lost = [t.dead, said(0, /Your Tunneler was lost in a cave/)]; const s = digger(0, C, spots(C)[0]); s.x = L().x + 2.5; s.y = L().y + 2.5; damageBot(s, 9999, null); o.above = said(0, /Your Tunneler was lost/); return o;`);
+    check('a dig goes on in the cave it was begun in, and starts from nothing in another, as it says first', r.same[0] === '' && r.same[1] === 0 && r.same[2] && r.same[3] && r.P[0] === '' && r.P[1] === 95 && r.P[2] === 720 && r.P[3].fuel === 48 && r.d.join() === 'true,true,false' && r.cost > 0, r);
+    check('it says to leave guards at home; a Tunneler lost in a cave is told of, one lost above is not', r.guards === 1 && r.lost[0] && r.lost[1] === 1 && r.above === 1, r);
+  }
+  if (part(14, 4)) {
+    const r = run(c, `
+      const o = {}; mkGame(); quiet(); stockUp(0); open(0); S.time = 1800; const B = base(0, 6, { turret: 1 }); step(20); wakeNow(0); const t0 = S.time; step(60, () => S.uc.ph === 'wake'); const t1 = S.time; for (const b of [...B.taps, ...B.guns]) wear(b); o.one = said(0, /They broke your Crystal Tap in the /);
+      step(20); o.stay = [S.uc.ph, deeps()]; step(200, () => S.uc.ph === 'rest'); o.over = Math.round(S.time - t1); step(4); o.told = MSGS.filter((m) => m[0] === 0 && /They are gone/.test(m[1])).map((m) => m[1])[0] || ''; o.v = ucView(0);
+      // Broken drills stand still, whatever is ordered; a gun is silent.
+      applyOrder(0, 'ucHush', [true]); step(1); applyOrder(0, 'ucHush', [false]); const c0 = B.taps.map((b) => b.stock.crystal || 0); L().stock.cement = 0; o.men = S.bots.filter((u) => u.owner === 0 && !u.dead && u.type === 'worker' && ucRow(u.y)).length; const awake = () => { for (const u of S.bots) if (u.owner === 0) u.bat = 100; }; step(40, awake); o.idle = [ucView(0).drills, B.taps.every((b, k) => (b.stock.crystal || 0) <= c0[k]), B.taps.every((b) => /^Broken/.test(b.status)), B.taps.every((b) => !b.staff)]; o.gun = [shorted(B.guns[0]), B.guns[0].status];
+      // Mend all: refused without Cement, then the drills first as far as it goes, then the rest; mended, they go on by themselves.
+      const none = applyOrder(0, 'ucMend', []); o.none = [none.n, none.why]; const H = ucHurt(0), cs = H.l.map((b) => repairCost(b)); L().stock.cement = cs[0] + cs[1]; const some = applyOrder(0, 'ucMend', []); o.some = [some.n, some.left, H.l.slice(0, 2).every((b) => b.type === 'tap')]; L().stock.cement = 300; const rest = applyOrder(0, 'ucMend', []); o.rest = [rest.n, rest.cost === cs.slice(2).reduce((a, b) => a + b, 0)];
+      o.back = step(240, () => { awake(); for (const b of B.taps) b.stock = {}; return ucView(0).drills === 6; }); const w = ucView(0); o.w = [w.broken, w.still, w.held]; o.at = B.taps.map((b) => [b.status, b.staff, b.armor, b.fixLeft || 0]); o.fires = !shorted(B.guns[0]); o.again = applyOrder(0, 'ucMend', []).why; return o;`);
+    console.log('  ' + JSON.stringify(r.told));
+    check('with everything broken they stay their time out all the same', r.stay[0] === 'wake' && r.stay[1] > 0 && r.over > 150, r);
+    check('the first broken drill is told of, and at the end what is broken and what mending it costs', r.one === 1 && /6 drills among them|7 buildings/.test(r.told) && /Mend all, on the card: \d+ Cement/.test(r.told) && r.v.still === 6 && r.v.broken >= 7, r);
+    check('a broken drill stands still and a broken gun is silent until it is mended, whatever is ordered', r.idle[0] === 0 && r.idle[1] && r.idle[2] && r.idle[3] && r.gun[0] && /until it is mended/.test(r.gun[1]), r);
+    check('the Workers in broken drills live through it, and come out when they are gone', r.men === 6, r);
+    check('Mend all mends what the Cement reaches to, drills first; mended, they go on by themselves', r.none[0] === 0 && /Cement/.test(r.none[1]) && r.some[0] === 2 && r.some[2] && r.rest[1] && r.back && r.w[0] === 0 && r.w[1] === 0 && r.fires && !!r.again, r);
+  }
+  if (part(14, 5)) {
+    const r = run(c, `
+      const o = {}; mkGame({ size: 3 }); quiet(); stockUp(0); stockUp(0); mouth(0, 0); open(0); const T = way(0), e = T.p[1], P = ucRoadPlan(0, T.id); o.P = [P.why, P.list.length, P.goods]; bld(0, 'outpost', floor(0, ...XY(e))[6]); computeTerritory(); const R = applyOrder(0, 'ucRoad', [T.id]); o.R = R; step(1); const Q = ucRoadPlan(0, T.id); o.Q = [Q.list.length, Q.pending]; o.way = [T.p[0], T.p[1]].map((t) => !!(S.plan[t] || S.road[t]));
+      for (const t of P.list) if (S.plan[t] && !S.road[t]) setRoad(...XY(t), true, 0); step(1); const Z = ucRoadPlan(0, T.id); o.Z = [Z.why, Z.list.length, Z.pending];
+      // No tunnel of theirs into that cave: it says what is wanted first.
+      mkGame(); quiet(); open(0); const V = ucRoadPlan(0, way(0).id); o.V = V.why;
+      // Only robots down there, and another colony's drills wake them: they are told where to look.
+      mkGame({ humans: [0, 1], size: 3 }); quiet(); open(0); open(1, 1); const w = [0, 1, 2].map((k) => put(0, 'warbot', floor(0, ...XY(way(0).p[1]))[k + 2])); const X = base(1, 6); step(5); S.uc.by[1] = 99; S.uc.stir = 99.95; step(5, () => S.uc.ph === 'hush'); o.hush = said(0, /The hum in .* has stopped/); step(30, () => S.uc.ph === 'wake'); o.up = said(0, /They are coming up in/); o.there = ucView(0).there; o.none = MSGS.filter((m) => m[0] === 0 && /They are|The hum/.test(m[1])).map((m) => m[1].slice(0, 60)); return o;`);
+    check('Lay road from the way\'s foot runs to your own roads, through your tunnel and the cave; laid, there is none left', r.P[0] === '' && r.P[1] > 3 && r.R.why === '' && r.R.laid === r.P[1] && r.Q[0] === 0 && r.Q[1] > 0 && r.way.every((x) => x) && r.Z.join() === ',0,0' && /tunnel into the cave/.test(r.V), r);
+    check('a colony with only robots down there is warned like the others, and told where', r.hush === 1 && r.up === 1 && r.there, r);
+  }
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');

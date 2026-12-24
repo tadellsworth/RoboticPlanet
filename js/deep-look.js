@@ -45,7 +45,7 @@ UG_LOOKS.deep = {
  */
 const DK = {
   of: null, K: 8, M: 6,
-  /** Is everything worked out for cavern D? (Until then the plain ground shows: dlPlain.) */
+  /** Is everything worked out for cavern D? (Until then it is dark: dlVeil.) */
   ready(D) { return !!D && DK.of === D; },
   canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; },
 
@@ -427,13 +427,13 @@ const DEEP_LOOK = {
       const o = v.root >= 0 ? DK.one(v.root) : null; if (o) { b.globalAlpha = h * (0.86 + 0.14 * Math.sin(v.t * 9)); DK.whole(b, o, D); DK.whole(b, o, D); }
     }
     b.globalAlpha = 1;
-    for (const l of lamps) DL.pool(b, l);
+    for (const l of lamps) if (!l.w) DL.pool(b, l); else { b.globalAlpha = l.k; b.drawImage(DL.soft('foe', [[0, 'rgb(214,160,255)'], [0.4, 'rgba(190,130,255,0.55)'], [1, 'rgba(170,110,255,0)']]), l.x - l.r, l.y - l.r, 2 * l.r, 2 * l.r); b.globalAlpha = 1; } // (w: one of them, a soft spot with no shadow, for there can be many)
     for (const q of beams) DL.cone(b, q, 5.5, 0.34, [1, 0.95, 0.84], 0.8);
     DK.pulses(D, v, (x, y, w, k) => { if (k < 0.12) return; b.globalAlpha = Math.min(1, 1.2 * k); b.drawImage(DK.spot, x - 1.5, y - 1.5, 3, 3); }, 3); b.globalAlpha = 1;
     b.globalCompositeOperation = 'source-over';
     // (lamps never lie on top of the rock: it is laid over their light again, wherever one reaches rock)
     b.imageSmoothingEnabled = true; const T = D.byRock || (D.byRock = new Map()), box = [], k = DK.topM.width / (D.w + 2 * M);
-    for (const [q, r] of [...lamps.map((l) => [l, l.r]), ...beams.map((l) => [l, 5.6])]) {
+    for (const [q, r] of [...lamps.filter((l) => !l.w).map((l) => [l, l.r]), ...beams.map((l) => [l, 5.6])]) {
       const x0 = Math.floor(q.x - r), y0 = Math.floor(q.y - r), x1 = Math.ceil(q.x + r), y1 = Math.ceil(q.y + r), K = [x0, y0, x1, y1].join(); let on = T.get(K);
       if (on === undefined) { if (T.size > 4000) T.clear(); on = false; for (let y = y0; y < y1 + 3 && !on; y++) for (let x = x0; x < x1 && !on; x++) on = D.at(x, y) === '#'; T.set(K, on); } // (the rock's top stands up to three tiles up the screen from its foot)
       if (on) box.push([Math.max(x0, Math.floor(v.x0) - 1, -M), Math.max(y0, Math.floor(v.y0) - 1, -M), Math.min(x1, Math.ceil(v.x1) + 1, D.w + M), Math.min(y1, Math.ceil(v.y1) + 1, D.h + M)]);
@@ -656,7 +656,7 @@ function dlSet(o, x0, y0, c) {
   const box = (p) => ({ x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), y0: Math.min(...p.map((q) => q[1])), y1: Math.max(...p.map((q) => q[1])) });
   DL.D = { ...o, of: S.ug, c, x0, y0, at: (x, y) => (o.rows[y] && o.rows[y][x]) || '#', veins: o.veins.map((q) => ({ ...q, ...box(q.p) })), pillars: o.pillars.map((p) => ({ ...p })), crystals: o.crystals.map((p) => ({ ...p })), mound: { ...o.mound }, fields: o.fields || [], floor: null };
   DK.of = null; DL.hush = 0; DL.V = null; DL.rocks = [];
-  dpReset(); DP.job = null; DP.plain = null;
+  dpReset(); DP.job = null; DL.veil = null;
 }
 /** The cavern's outlines: its floor, the raised middle, every lake and chasm. */
 function* dlShape(D) {
@@ -684,12 +684,6 @@ function* dlShape(D) {
   D.lakes = yield* groups('~'); D.chasms = (yield* groups('x')).filter((q) => q.tiles.length > 2);
   D.dry = new Path2D(); D.dry.rect(-99, -99, D.w + 198, D.h + 198); for (const q of [...D.lakes, ...D.chasms]) D.dry.addPath(q.path); // (evenodd: all but the lakes and chasms)
   D.floor = floor;
-  // a plain drawing of it all, for the first moments and for the minimap
-  const K = 8, P = DK.canvas(D.w * K, D.h * K), x = P.getContext('2d'); x.setTransform(K, 0, 0, K, 0, 0); x.fillStyle = UG_LOOKS.deep.off; x.fillRect(0, 0, D.w, D.h); x.fillStyle = '#3a3448'; x.fill(floor.path, 'evenodd');
-  x.save(); x.clip(floor.path, 'evenodd'); x.fillStyle = '#12122c'; for (const q of D.lakes) x.fill(q.path); x.fillStyle = '#020105'; for (const q of D.chasms) x.fill(q.path); x.restore();
-  x.lineCap = x.lineJoin = 'round'; for (const [c, w] of [['rgba(120,60,220,0.25)', 1.5], ['rgba(150,90,255,0.9)', 0.42]]) { x.strokeStyle = c; for (const q of D.veins) { x.lineWidth = w * (q.of == null ? 1 : 0.6); x.beginPath(); q.p.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); } }
-  x.fillStyle = '#2a2036'; x.beginPath(); x.ellipse(D.mound.cx, D.mound.cy, D.mound.w / 2, D.mound.h / 2, 0, 0, 7); x.fill();
-  DP.plain = P;
 }
 
 /** The first row of the grid that is the cavern's: the rows under the caves' own (0 if there are none). */
@@ -725,20 +719,22 @@ function dlFrame(dt) {
   if (!S || !S.ug) return;
   if (R.ugRows !== S.ug.rows || R.ugRowsOf !== S.ug) { if (R.ugRowsOf === S.ug) dlGrew(); R.ugRows = S.ug.rows; R.ugRowsOf = S.ug; }
   if (!S.uc) return;
+  const now = clamp(dt || 0, 0, 0.25), slow = clamp(now * 1000 * 0.2, 0, 40); // (a device with few frames a second does more in each: a fifth of its time at most)
   if (DP.askS !== S.ug) { DP.askS = S.ug; DP.askedAt = 0; ensureCaveArt(); } // (someone has heard it: its art is on its way)
   if (S.uc.open && !(DL.D && DL.D.of === S.ug && DL.D.x0 === S.uc.x0 && DL.D.y0 === S.uc.y0)) { const o = ucLay(), c = ucCave(); if (o && c) dlSet(o, S.uc.x0, S.uc.y0, c); }
   // (a dig of yours past halfway: its outlines and its light are worked out already, a little a frame, so it is ready when you break through)
-  if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(1.5); return; }
+  if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(Math.max(R.ug ? 2.5 : 1.5, slow / 3)); return; }
   if (S.uc.open && DL.D && DL.D.of === S.ug && !DL.D.c) DL.D.c = ucCave();
   if (!dlKnown()) return;
   // how stirred it is: the light in the roots breathes and runs faster; and goes out, but for one, in the silence before they come
-  const stir = clamp((S.uc.stir || 0) / 100, 0, 1), off = !wildOn(), d = clamp(dt || 0, 0, 0.25), quiet = !off && (S.uc.ph === 'hush' || S.uc.ph === 'wake') ? 1 : 0;
+  const stir = clamp((S.uc.stir || 0) / 100, 0, 1), off = !wildOn(), d = now, quiet = !off && (S.uc.ph === 'hush' || S.uc.ph === 'wake') ? 1 : 0;
   DL.p += d * (1 + 2.6 * stir ** 1.6); DL.hush += (quiet - DL.hush) * (1 - Math.exp(-d * (quiet ? 1.6 : 0.5))); if (Math.abs(quiet - DL.hush) < 0.004) DL.hush = quiet;
   if (quiet && S.uc.root >= 0) DL.root = S.uc.root;
   // rocks about to fall: remembered until their dust has settled, whatever the game does with them
   DL.rocks = (DL.rocks || []).filter((q) => S.time < q.at + 2.3 && S.time > q.at - 60);
   for (const q of S.uc.rocks || []) if (!DL.rocks.some((r) => r.x === q.x && r.y === q.y && r.at === q.at)) DL.rocks.push({ x: q.x, y: q.y, at: q.at });
-  const slow = clamp(d * 1000 * 0.2, 0, 40); dlWork(R.ug ? Math.max(HD_BAKE_MS, slow) : Math.max(2.5, slow / 3)); // (a device with few frames a second does more in each: a fifth of its time at most)
+  const Q = DL.veil; if (dlAt() && !(Q && Q.of === DL.D && Q.k > 0)) { dlWork(Math.max(24, slow * 2)); return; } // (dark until it is ready: nothing else to look at)
+  dlWork(R.ug ? Math.max(HD_BAKE_MS, slow) : Math.max(2.5, slow / 3));
 }
 /** The grid has more rows than a moment ago: everything the screen keeps to its size is made again. */
 function dlGrew() {
@@ -754,8 +750,10 @@ function dlGrew() {
 /*
  * The cavern's ground is painted in pieces of 8 x 8 tiles at the sharpness the view needs (32, 48, 64 or 128 pixels a tile), each by dlPaint: a list of
  * small steps, a few milliseconds' worth a frame (dlWork). What the view shows comes first, nearest the middle; then, whenever there is time, the whole
- * cavern at the coarsest, so it is there however far out the player looks. A piece shows once it is finished (it fades in over what was there: another
- * sharpness, or the plain drawing). A tile that changes (a road laid, a deposit mined out) is painted again on a sheet of its own and laid over.
+ * cavern at the coarsest, so it is there however far out the player looks. The first time you look in, all of the view stays dark until every piece in it
+ * is ready, then the light comes up on it at once (dlShow, dlVeil); and while your own dig is past halfway, the pieces round your way in are painted ahead
+ * (dpAhead), so that is a matter of a moment. A piece shows once it is finished (it fades in over what was there: another
+ * sharpness, or the dark). A tile that changes (a road laid, a deposit mined out) is painted again on a sheet of its own and laid over.
  */
 const DP = { all: new Map(), fix: new Map(), job: null, frame: 0, plain: null, want: [], arts: 0 };
 const DP_LEVELS = [32, 48, 64, 128], DP_SPARE = 9e6; // (pixels of pieces out of view that are kept, besides the coarsest)
@@ -763,9 +761,9 @@ function dpReset() { for (const q of DP.all.values()) q.c.width = 0; DP.all.clea
 function dpLevel(z) { const px = z * R.dpr, hd = gfx().hd; return px <= 36 ? 32 : px <= 54 ? 48 : px <= Math.max(72, hd[1]) ? 64 : 128; }
 const dpKey = (lv, a, b) => (lv * 512 + b) * 512 + a;
 /** Piece (a, b) in tiles of the grid: { i0, j0, i1, j1 }. They go a piece past its sides and its end: the cavern may come close to those, and its rock darkens on beyond. */
-function dpBox(a, b) { const n = HD_CHUNK, i = (a - 1) * n, j = dlTop() + b * n; return { i0: i, j0: j, i1: i + n, j1: j + n }; }
+function dpBox(a, b) { const n = HD_CHUNK, i = (a - 1) * n, j = S.ug.k + S.H + b * n; return { i0: i, j0: j, i1: i + n, j1: j + n }; }
 /** How many pieces across and down. */
-function dpSize() { return [Math.ceil(S.W / HD_CHUNK) + 2, Math.ceil((S.ug.rows - dlTop()) / HD_CHUNK) + 1]; }
+function dpSize() { return [Math.ceil(S.W / HD_CHUNK) + 2, Math.ceil((DL.D.y0 + DL.D.h - S.ug.k - S.H) / HD_CHUNK) + 1]; } // (as many before the dig is through as after)
 /** Does piece (a, b) lie wholly far inside the rock (black, nothing to paint)? */
 function dpFar(a, b) { const D = DL.D, q = dpBox(a, b), T = D.far || (D.far = new Map()), k = b * 512 + a; let v = T.get(k); if (v === undefined) { v = true; for (let y = q.j0 - 5; y < q.j1 + 5 && v; y++) for (let x = q.i0 - 5; x < q.i1 + 5; x++) if (D.at(x - D.x0, y - D.y0) !== '#') { v = false; break; } T.set(k, v); } return v; }
 
@@ -773,19 +771,40 @@ function dpFar(a, b) { const D = DL.D, q = dpBox(a, b), T = D.far || (D.far = ne
 function dpNext() {
   const D = DL.D; if (!D) return null;
   if (!DK.ready(D)) return { make: 1, g: (function* () { if (!D.floor) yield* dlShape(D); yield* DK.make(D); })() };
-  if (!S.uc || !S.uc.open || !D.c) return null; // (its rows aren't in the grid yet)
   // the art: painted once it is all in (or has had ten seconds, if some of it never comes), and again if more comes later
   const keys = DP.keys || (DP.keys = Object.keys(ART_MANIFEST).filter((k) => k.startsWith('cave-deep-') && !/glow$|crystal/.test(k))), n = keys.reduce((s, k) => s + (ART[k] ? 1 : 0), 0);
   if (n < keys.length && !(DP.askedAt && performance.now() - DP.askedAt > 10000)) { DP.askedAt = DP.askedAt || performance.now(); return null; }
-  if (n !== DP.arts) { DP.arts = n; dpReset(); DL.halves = null; DK.dims = null; DK.lits = null; DK.wl = null; for (const l of D.lakes) l.mir = null; }
-  for (const [k, f] of DP.fix) { DP.fix.delete(k); const p = DP.all.get(f.k); if (p) return dpTouch(p, f.i, f.j); }
-  for (const w of DP.want) if (!DP.all.has(dpKey(w.lv, w.a, w.b))) return dpPiece(w.lv, w.a, w.b);
-  if (DP.whole !== D) { const [nx, ny] = dpSize(); for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) if (!dpFar(a, b) && !DP.all.has(dpKey(32, a, b))) return dpPiece(32, a, b); }
+  if (n !== DP.arts) { DP.arts = n; dpReset(); DL.veil = null; DL.halves = null; DK.dims = null; DK.lits = null; DK.wl = null; for (const l of D.lakes) l.mir = null; }
+  if (!S.uc || !S.uc.open || !D.c) return S.uc ? dpAhead(D) : null; // (its rows aren't in the grid yet)
+  for (const seen of [true, false]) for (const [k, f] of DP.fix) { const p = DP.all.get(f.k); if (p && seen && p.used < DP.frame - 1) continue; DP.fix.delete(k); if (p) return dpTouch(p, f.i, f.j); } // (what is in view first)
+  for (const w of DP.want) if (dpDue(w.lv, w.a, w.b)) return dpPiece(w.lv, w.a, w.b);
+  const [nx, ny] = dpSize(); for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) if (!dpFar(a, b) && dpDue(32, a, b)) return dpPiece(32, a, b);
   return null;
 }
+/** Is piece (a, b) still to be painted: not there, or painted before its deposits and roads could be (dpAhead)? */
+function dpDue(lv, a, b) { const p = DP.all.get(dpKey(lv, a, b)); return !p || dpBare(p); }
+/** Was piece p painted without the deposits, roads and track on it? */
+function dpBare(p) {
+  if (p.dep || !DL.D.c || ugView(DL.D.c) < 3) return false;
+  for (let j = Math.max(0, p.j0 - 1); j <= Math.min(S.ug.rows - 1, p.j1); j++) for (let i = Math.max(0, p.i0 - 1); i <= Math.min(S.W - 1, p.i1); i++) { const t = j * S.W + i; if (S.res[t] || S.road[t] || (S.rail && S.rail[t])) return true; }
+  p.dep = true; return false;
+}
+/** Before your dig is through: the pieces of the view you will come out into, at the sharpness you look with, then all of it at the coarsest. */
+function dpAhead(D) {
+  const L = Math.max(0, ucColonies().findIndex((P) => P.id === ME)), N = D.necks[L % D.necks.length], [x, y] = dlInward(D.x0 + N.x + 0.5, D.y0 + N.y + 0.5), [nx, ny] = dpSize(), u = R.w / R.cam.z / 2, v = R.h / R.cam.z / 2, lv = dpLevel(R.cam.z);
+  for (const l of [lv, 32]) {
+    let best = null, bd = Infinity;
+    for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) { const q = dpBox(a, b), d = Math.hypot((q.i0 + q.i1) / 2 - x, (q.j0 + q.j1) / 2 - y); if (d < bd && (l === 32 || (q.i1 > x - u && q.i0 < x + u && q.j1 > y - v && q.j0 < y + v)) && !dpFar(a, b) && !DP.all.has(dpKey(l, a, b))) { bd = d; best = [a, b]; } }
+    if (best) return dpPiece(l, best[0], best[1]);
+  }
+  return null;
+}
+/** Where to look from tile place (x, y) by a way in: a quarter of the view in from the cavern's edge, or half of what shows is rock. */
+function dlInward(x, y) { const m = DL.D.mound, u = (R.w / R.cam.z) * 0.26, v = (R.h / R.cam.z) * 0.22; return [x + clamp(DL.D.x0 + m.cx - x, -u, u), y + clamp(DL.D.y0 + m.cy - y, -v, v)]; }
 function dpPiece(lv, a, b) {
   const q = dpBox(a, b), c = DK.canvas((q.i1 - q.i0) * lv, (q.j1 - q.j0) * lv), ctx = c.getContext('2d', { alpha: false }); ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, 0, c.width, c.height); // (nothing shows through it: quicker to lay down)
-  return { g: dlPaint(ctx, lv, q.i0, q.j0, q.i1, q.j1, q.i0, q.j0), done() { DP.all.set(dpKey(lv, a, b), { c, ctx, lv, a, b, ...q, used: DP.frame, seen: R.time, born: R.time }); } };
+  const k = dpKey(lv, a, b), old = DP.all.get(k), dep = !!DL.D.c && ugView(DL.D.c) >= 3;
+  return { g: dlPaint(ctx, lv, q.i0, q.j0, q.i1, q.j1, q.i0, q.j0), done() { if (old) old.c.width = 0; DP.all.set(k, { c, ctx, lv, a, b, ...q, dep, used: DP.frame, seen: R.time, born: old ? old.born : R.time }); } };
 }
 /** Tile (i, j) of piece p, and the ones round it, painted again. */
 function dpTouch(p, i, j) {
@@ -835,9 +854,16 @@ function* dlPaint(ctx, lv, i0, j0, i1, j1, ci, cj) {
   yield;
   // the deposits, roads and track: the game's own (once you have been in)
   ctx.save(); ctx.setTransform(k, 0, 0, k, -ci * lv, -cj * lv); ctx.over = true; ctx.hdScale = k;
-  if (ugView(D.c) >= 3) for (let j = Math.max(0, j0 - 1); j < Math.min(S.ug.rows, j1 + 1); j++) { for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = j * S.W + i; if (S.cave[t] === 1 && S.terrain[t] === T_GROUND) drawTile(i, j, ctx); } if (j % 3 === 0) yield; }
+  if (D.c && ugView(D.c) >= 3) for (let j = Math.max(0, j0 - 1); j < Math.min(S.ug.rows, j1 + 1); j++) { for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = j * S.W + i; if (S.terrain[t] === T_GROUND ? S.cave[t] === 1 : bridgeable(t)) dpTile(ctx, i, j, t); } if (j % 3 === 0) yield; }
   ctx.over = false; ctx.restore();
   ctx.save(); ctx.setTransform(lv, 0, 0, lv, (D.x0 - ci) * lv, (D.y0 - cj) * lv); ctx.beginPath(); ctx.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.11; DK.whole(ctx, DK.hazeM, D); ctx.restore(); // (the haze that hangs along the veins)
+}
+
+/** What the game has on tile t = (i, j): deposit, road, track; a bridge over a lake or a chasm; and fallen rock, in the cavern's own dark stone. */
+function dpTile(ctx, i, j, t) {
+  if (S.terrain[t] !== T_GROUND) { if (S.road[t] || (S.rail && S.rail[t])) drawSpan(i, j, ctx); return; }
+  const h = S.res[t] === R_BOULDER && !S.road[t] && !(S.rail && S.rail[t]) && DL.art('heap'); if (!h) { drawTile(i, j, ctx); return; }
+  const s = TP * (1.25 + 0.35 * hash2(i, j, 7311)); ctx.save(); ctx.translate((i + 0.5) * TP, (j + 0.5) * TP); if (hash2(j, i, 7312) < 0.5) ctx.scale(-1, 1); ctx.drawImage(h, -s / 2, -s * 0.5 * (h.height / h.width), s, (s * h.height) / h.width); ctx.restore();
 }
 
 /** The cavern's rows in the view (drawMapLayer, after the caves' own): its pieces, or what there is until they are painted. */
@@ -845,9 +871,9 @@ function dlGround(ctx, ox, oy, z, v0, v1) {
   if (!dlTop() || v1.y <= dlTop()) return;
   const d = R.dpr, edge = (q) => Math.round(q * d) / d, y0 = edge(oy + dlTop() * z), D = DL.D;
   const plain = () => { ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, Math.max(0, y0), R.w, R.h); };
-  if (!dlOn() || !D.floor) { plain(); return; }
+  if (!dlOn() || !D.floor) { plain(); if (dlOn()) dlShow(false); return; }
   DP.frame++;
-  const lv = dpLevel(z), C = HD_CHUNK, [nx, ny] = dpSize(), a0 = clamp(Math.floor(v0.x / C) + 1, 0, nx), a1 = clamp(Math.floor(v1.x / C) + 1, -1, nx - 1), b0 = clamp(Math.floor((v0.y - dlTop()) / C), 0, ny), b1 = clamp(Math.floor((v1.y - dlTop()) / C), -1, ny - 1), want = [], ring = [];
+  const lv = dpLevel(z), C = HD_CHUNK, [nx, ny] = dpSize(), a0 = clamp(Math.floor(v0.x / C) + 1, 0, nx), a1 = clamp(Math.floor(v1.x / C) + 1, -1, nx - 1), b0 = clamp(Math.floor((v0.y - dlTop()) / C), 0, ny), b1 = clamp(Math.floor((v1.y - dlTop()) / C), -1, ny - 1), want = [], ring = []; let none = 0; // (none: pieces in view with nothing to show yet)
   // (the plain dark first, unless finished pieces cover all of the view: nothing shows through them)
   let all = a1 >= a0 && b1 >= b0; for (let b = b0; b <= b1 && all; b++) for (let a = a0; a <= a1 && all; a++) { const p = !dpFar(a, b) && DP.all.get(dpKey(lv, a, b)); all = !!p && R.time - p.born >= 0.3; }
   if (all) { const p = dpBox(a0, b0), q = dpBox(a1, b1); all = edge(ox + p.i0 * z) <= 0 && edge(oy + p.j0 * z) <= Math.max(0, y0) && edge(ox + q.i1 * z) >= R.w && edge(oy + q.j1 * z) >= R.h; }
@@ -858,19 +884,36 @@ function dlGround(ctx, ox, oy, z, v0, v1) {
     if (a < 0 || b < 0 || a >= nx || b >= ny || dpFar(a, b)) continue;
     const on = a >= a0 && a <= a1 && b >= b0 && b <= b1, q = dpBox(a, b), p = DP.all.get(dpKey(lv, a, b)), dd = Math.hypot(a - mx, b - my);
     if (!on) { if (p) p.used = Math.max(p.used, DP.frame - 1); else ring.push({ lv, a, b, d: dd }); continue; }
-    if (!p) want.push({ lv, a, b, d: dd });
+    if (!p || dpBare(p)) want.push({ lv, a, b, d: dd });
     const X = edge(ox + q.i0 * z), Y = edge(oy + q.j0 * z), w = edge(ox + q.i1 * z) - X, h = edge(oy + q.j1 * z) - Y, f = p ? clamp((R.time - p.born) / 0.3, 0, 1) : 0;
-    if (f < 1) { // (what is under it while it comes: another sharpness, or the plain drawing)
+    if (f < 1) { // (what is under it while it comes: another sharpness, or the dark)
       const u = order.slice(1).map((l) => DP.all.get(dpKey(l, a, b))).find((x) => x);
-      if (u) { u.used = DP.frame; u.seen = R.time; ctx.drawImage(u.c, X, Y, w, h); }
-      else if (DP.plain) { const px = 8, sx = (q.i0 - D.x0) * px, sy = (q.j0 - D.y0) * px, sw = (q.i1 - q.i0) * px, sh = (q.j1 - q.j0) * px, cx0 = Math.max(0, sx), cy0 = Math.max(0, sy), cx1 = Math.min(DP.plain.width, sx + sw), cy1 = Math.min(DP.plain.height, sy + sh); if (cx1 > cx0 && cy1 > cy0) ctx.drawImage(DP.plain, cx0, cy0, cx1 - cx0, cy1 - cy0, X + (cx0 - sx) / px * z, Y + (cy0 - sy) / px * z, (cx1 - cx0) / px * z, (cy1 - cy0) / px * z); }
+      if (u) { u.used = DP.frame; u.seen = R.time; ctx.drawImage(u.c, X, Y, w, h); } else if (!p) none++;
     }
     if (p) { p.used = DP.frame; p.seen = R.time; if (f < 1) ctx.globalAlpha = f; ctx.drawImage(p.c, X, Y, w, h); ctx.globalAlpha = 1; }
   }
+  dlShow(DK.ready(D) && DP.arts > 0 && !want.length, none);
   const near = (p, q) => p.d - q.d; DP.want = want.sort(near); DP.want.push(...ring.sort(near).slice(0, 8));
   // let go of what has not been looked at for longest, past what may be kept (never the coarsest: that is the whole of it, ready)
   let spare = 0; const old = []; for (const [k, p] of DP.all) if (p.lv !== 32 && p.used < DP.frame - 1) { spare += p.c.width * p.c.height; old.push([k, p]); }
   if (spare > DP_SPARE * (gfx().hdMem || 1)) { old.sort((p, q) => p[1].used - q[1].used); for (const [k, p] of old) { if (spare <= DP_SPARE * (gfx().hdMem || 1)) break; spare -= p.c.width * p.c.height; p.c.width = 0; DP.all.delete(k); } }
+}
+
+/**
+ * How much of the cavern shows, the first time you look in (DL.veil: { of, k: 0 dark to 1 all of it, at: dark since }): nothing until the view is ready (or,
+ * after a few seconds, until there is something for all of it: `none` pieces lack that), then the light comes up on it in a second.
+ */
+function dlShow(ready, none) {
+  const now = R.time, Q = DL.veil && DL.veil.of === DL.D ? DL.veil : (DL.veil = { of: DL.D, k: 0, at: now, last: now }), d = now - Q.last; Q.last = now;
+  if (Q.k >= 1) return; if (d > 1 && !Q.k) Q.at = now; // (looked away meanwhile)
+  if (Q.k > 0 || ready || (none === 0 && now - Q.at > 3) || now - Q.at > 12) Q.k = Math.min(1, Q.k + Math.max(0.001, clamp(d, 0, 0.3) / 0.9));
+}
+/** The dark over it until then, over all that stands there too, with a line if it takes a moment. */
+function dlVeil(ctx, oy, z, v1) {
+  const Q = DL.veil; if (!dlSees(v1) || (Q && Q.of === DL.D && Q.k >= 1)) return; const k = Q && Q.of === DL.D ? Q.k : 0, y = Math.max(0, oy + dlTop() * z);
+  ctx.save(); ctx.globalAlpha = 1 - k * k * (3 - 2 * k); ctx.fillStyle = UG_LOOKS.deep.off; ctx.fillRect(0, y, R.w, R.h - y);
+  if (!k && Q && R.time - Q.at > 0.7) { ctx.globalAlpha = clamp((R.time - Q.at - 0.7) / 0.5, 0, 0.85); ctx.fillStyle = '#b9a6de'; ctx.font = "600 15px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Your eyes get used to the dark\u2026', R.w / 2, y + (R.h - y) * 0.5); }
+  ctx.restore();
 }
 
 /* ------------------------------------------------------------------ each frame */
@@ -897,7 +940,8 @@ function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   if (!dlOn() || !DK.ready(DL.D)) { b.fillStyle = DL.rgb(UG_LOOKS.deep.rockAmb); b.fillRect(v0.x - 1, dlTop(), v1.x - v0.x + 2, v1.y - dlTop() + 2); b.restore(); return; }
   const D = DL.D, top = dlTop();
   DL.lamps = lamps.filter((l) => l.y >= top).map((l) => ({ ...l, x: l.x - D.x0, y: l.y - D.y0 }));
-  for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5; if (x > v0.x - 4 && x < v1.x + 4 && y > v0.y - 4 && y < v1.y + 4) DL.lamps.push({ x: x - D.x0, y: y - D.y0, r: 3.4, k: 0.62, c: [0.80, 0.80, 1], s: 0 }); } // (a little light falls down each way from the cave above: the way out is found)
+  for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, [, a, c] = dlMouthDir(t); if (x > v0.x - 5 && x < v1.x + 5 && y > v0.y - 5 && y < v1.y + 5) DL.lamps.push({ x: x - D.x0 + a * 0.5, y: y - D.y0 + c * 0.5, r: 4.6, k: 0.85, c: [1, 0.86, 0.66], s: 0 }); } // (the lamps of each way's mouth: the way out is found)
+  let near = 0; if (ugView(D.c) >= 3) for (const u of S.bots) if (u.y >= top && !u.dead && !u.inside && BOTS[u.type] && BOTS[u.type].wild && u.x > v0.x - 2 && u.x < v1.x + 2 && u.y > v0.y - 2 && u.y < v1.y + 2 && near++ < 60) DL.lamps.push({ x: u.x - D.x0, y: u.y - D.y0, r: 1.5, k: 0.5, c: [0.82, 0.6, 1], s: 0, w: 1 }); // (they carry a little of the Bloom's light: seen coming)
   DL.beams = ugView(D.c) < 3 ? [] : S.bots.filter((u) => u.y >= top && !u.dead && !u.inside && BOTS[u.type] && !BOTS[u.type].wild && u.x > v0.x - 8 && u.x < v1.x + 8 && u.y > v0.y - 8 && u.y < v1.y + 8).map((u) => ({ x: u.x - D.x0, y: u.y - D.y0, a: u.rface ?? u.face ?? 0, type: u.type }));
   b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; const E = DL.edge(b.canvas.width, b.canvas.height); if (v0.y >= top) { b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(E, 0, 0); } else b.drawImage(E, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
 }
@@ -936,7 +980,7 @@ function dlFade(e) {
   return o.f;
 }
 function dlDraw(ctx, e, ox, oy, z, v0, v1) { dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => DEEP_LOOK[e.what](g, D, e.o, v, dlFade(e))); }
-function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => { DEEP_LOOK.over(g, D, v); dlRocks(D, v, (q, left) => { if (left > 0) DEEP_LOOK.ring(g, q, v, left, 0.5); }); }); }
+function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => { DEEP_LOOK.over(g, D, v); dlRocks(D, v, (q, left) => { if (left > 0) DEEP_LOOK.ring(g, q, v, left, 0.5); }); }); dlVeil(ctx, oy, z, v1); }
 
 /* ------------------------------------------------------------------ the way down */
 
@@ -947,9 +991,32 @@ function dlWay(ctx, T, ox, oy, z, v0, v1) {
   const E = dlEnds(T), W = S.W;
   for (const [t, kind] of [[E.a, 'open'], [E.b, 'foot']]) {
     const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    if (kind === 'foot') { const h = DL.art('heap'), s = 3 * z; if (h) DK.put(ctx, h, ox + x * z, oy + y * z, s, 0.5, 0.5); continue; } // (what fell in when it was dug)
+    if (kind === 'foot') { dlMouth(ctx, T, t, ox + x * z, oy + y * z, z); continue; }
     const c = ugCaveAt(t), i = ugArt(c ? ugLookOf(c) : UG_LOOKS.geode, kind) || ugArt(ugMain(), kind), s = 3.7 * z; if (i) ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s);
   }
+}
+/** Which way the mouth at the foot of a way looks, on tile t: ['s', 0, 1] ... : the most open floor before it, the most rock behind (toward the player, if it is all the same). */
+function dlMouthDir(t) {
+  const D = DL.D, Q = D.mouths || (D.mouths = new Map()), key = dlWays().length * 1e7 + t; let r = Q.get(key); if (r) return r;
+  const i = (t % S.W) - D.x0, j = ((t / S.W) | 0) - D.y0, open = (dx, dy) => { let n = 0; for (let a = 1; a <= 5; a++) for (let b = -2; b <= 2; b++) { const c = D.at(i + dx * a + dy * b, j + dy * a + dx * b); n += '#x~oM'.includes(c) ? 0 : a < 3 ? 2 : 1; } return n; };
+  let bd = -1e9; for (const [k, dx, dy, plus] of [['s', 0, 1, 3], ['e', 1, 0, 1], ['w', -1, 0, 1], ['n', 0, -1, 0]]) { const n = open(dx, dy) - open(-dx, -dy) + plus; if (n > bd) { bd = n; r = [k, dx, dy]; } }
+  Q.set(key, r); return r;
+}
+/** Where the heap of earth lies on each picture of a tunnel mouth: x, y, width, height, parts of the picture. */
+const DL_HEAP = { w: [0.606, 0, 0.394, 1], e: [0, 0, 0.394, 1], n: [0, 0.572, 1, 0.428], s: [0, 0, 1, 0.383] };
+/** The mouth looking dir, its red earth made the dark stone of the cavern, that goes over into the rock behind it (once for each picture). */
+function dlMouthArt(dir, by) {
+  const art = tunArt(`portal-${dir}`, by); if (!art || !art.img || !(art.img.naturalWidth || art.img.width)) return art; if (art.dark) return art.dark;
+  const w = art.img.naturalWidth || art.img.width, h = art.img.naturalHeight || art.img.height, c = DK.canvas(w, h), x = c.getContext('2d'), [a, b, q, r] = DL_HEAP[dir];
+  x.drawImage(art.img, 0, 0); x.save(); x.beginPath(); x.rect(a * w, b * h, q * w, r * h); x.clip();
+  x.globalCompositeOperation = 'color'; x.fillStyle = '#5c5570'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#8f8b9c'; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(art.img, 0, 0);
+  const g = x.createLinearGradient(...{ w: [a * w, 0, w, 0], e: [q * w, 0, 0, 0], n: [0, b * h, 0, h], s: [0, r * h, 0, 0] }[dir]); g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.3, 'rgba(0,0,0,0.6)'); g.addColorStop(0.75, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); // (and lost in the rock behind)
+  return (art.dark = { img: c, scale: art.scale, anchor: art.anchor });
+}
+/** Its foot, a tunnel mouth in the colours of the colony that dug it, its back to the rock and looking out over the open floor (at (cx, cy) on the screen). */
+function dlMouth(ctx, T, t, cx, cy, z) {
+  const art = dlMouthArt(dlMouthDir(t)[0], T.by); if (art) drawArtRaw(ctx, art, cx, cy, z * 1.55, 0); else tunDrawPortal(ctx, cx, cy, z * 1.4, T.by, null);
 }
 /** Its light: violet, coming up out of the hole (ugOpenLight). ctx adds. */
 function dlWayLight(ctx, T, ox, oy, z, v0, v1) {

@@ -1508,6 +1508,16 @@ function drawTile(i, j, ctx = R.mapCtx) {
   }
 }
 
+/** The bridge of road or track on tile (i, j), over water or a chasm, and nothing of what lies under it: for ground that is drawn some other way (the great cavern's: js/deep-look.js). */
+function drawSpan(i, j, ctx) {
+  const prev = R.drawScale, was = R.inMap, x = i * TP, y = j * TP, t = tIdx(i, j);
+  R.drawScale = ctx.hdScale || 1; R.inMap = true;
+  try {
+    if (S.road[t]) drawCrossing(ctx, i, j, x, y, t); else drawBridge(ctx, i, j, x, y, t, true);
+    if (S.rail && S.rail[t]) drawRail(ctx, i, j, x, y, t);
+  } finally { R.inMap = was; R.drawScale = prev; }
+}
+
 function blendTexture(ctx, art, weight, i, j, x, y) {
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha * weight;
@@ -2146,7 +2156,7 @@ function regionAt(t) { if (S.ug) t = ugFold(t); return R.world ? R.world.reg[R.w
 /** Tile (i, j)'s rounded corners at lava (lavaRounds), baked: ground or water in a lava tile's corners, lava in a bank's. */
 function lavaCorners(ctx, i, j, x, y) {
   const t = tIdx(i, j), m = lavaRounds(i, j);
-  if (R.lavaRnd && R.lavaRnd.length === S.W * S.H && R.lavaRnd[t] !== m) {
+  if (R.lavaRnd && R.lavaRnd.length === S.W * S.H && t < R.lavaRnd.length && R.lavaRnd[t] !== m) { // (the surface's tiles only: below ground none is kept, and nothing is baked again)
     R.lavaRnd[t] = m; R.lavaRndVer = (R.lavaRndVer || 0) + 1; // (the living lava is shaped again: js/fx.js)
     if (R.lavaRndBaked) { // (changed in play: the tiles beside it bake their crust to match, a few a frame: flushTiles)
       R.scarLater = R.scarLater?.of === S ? R.scarLater : { of: S, q: new Set() };
@@ -8270,6 +8280,7 @@ function drawSpitHitFx(ctx, f, ox, oy, z, k) {
  */
 // (shorted(b), whether a Spitter has shorted building b out: in js/sim.js.)
 function drawShortArcs(ctx, b, cx, cy, s) {
+  if (!(b.shortT > S.time)) return; // (dark because it is broken, down in the great cavern: no charge on it)
   const left = b.shortT - S.time, k = Math.min(1, left / 0.4), seed = Math.floor(R.time * 14) + (b.id || 0) * 13;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -17533,8 +17544,8 @@ function drawFeedLink(ctx, ox, oy, z, ai, aj, bi, bj, goods, moving, preview, du
     return;
   }
   const fart = liquid ? ART['feed-pipe'] : ART['feed-belt-f' + (moving ? Math.floor(R.time * 6) % 4 : 0)];
-  if (fart) { // (Batch 65, "Troughed belt": the belt (its frames running toward the building fed) or the pipe, 2:1, tiled from the middle)
-    const h = z * (liquid ? 0.38 : 0.44), L = h * 2, im = artMip(TOD.active && !R.inMap ? todVariant(fart, TOD.state.f >= 0.5 ? TOD.state.b : TOD.state.a) : fart, L * (R.drawScale || 1)), m = (s0 + s1) / 2;
+  if (fart) { // (Batch 65, "Troughed belt": the belt (its frames running toward the building fed) or the pipe, 2:1, tiled from the middle; in a cave as by day: its night copy is a black box in the light there)
+    const h = z * (liquid ? 0.38 : 0.44), L = h * 2, im = artMip(TOD.active && !R.inMap && !ugRow(aj) ? todVariant(fart, TOD.state.f >= 0.5 ? TOD.state.b : TOD.state.a) : fart, L * (R.drawScale || 1)), m = (s0 + s1) / 2;
     ctx.save(); ctx.beginPath(); ctx.rect(s0, -h, s1 - s0, 2 * h); ctx.clip();
     for (let x = m - L / 2; x > s0 - L; x -= L) ctx.drawImage(im, x, -h / 2, L, h);
     for (let x = m + L / 2; x < s1; x += L) ctx.drawImage(im, x, -h / 2, L, h);

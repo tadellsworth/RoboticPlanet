@@ -369,11 +369,12 @@ function ugBoreFace(u, T, k) {
   }
   if (!T.cave || k < 2) return;
   const down = f + S.ug.k * W, last = T.p.length - 1, C = S.ug.c[T.cave - 1];
-  if (T.p[k] !== down && ugCaveAt(down) === C && !tunEndWhy(down) && !(k < last && ugKnows(T.o, C) >= 3)) { T.p.length = k + 1; T.p[k] = down; return; } // (one it has been in: to the spot it was given)
-  if (k !== last || (T.p[k] >= S.H * W && ugCaveAt(T.p[k]) === C && !tunEndWhy(T.p[k]))) return;
+  const shut = (t) => !!tunEndWhy(t) || (!!S.uc && ucHole(t)); // (nor on a way down to what lies under the caves, or a dig for one: js/deep.js)
+  if (T.p[k] !== down && ugCaveAt(down) === C && !shut(down) && !(k < last && ugKnows(T.o, C) >= 3)) { T.p.length = k + 1; T.p[k] = down; return; } // (one it has been in: to the spot it was given)
+  if (k !== last || (T.p[k] >= S.H * W && ugCaveAt(T.p[k]) === C && !shut(T.p[k]))) return;
   // At its end with no floor under it: on to the nearest.
   let to = -1, bd = Infinity;
-  for (const t of ugTiles(C)) { if (tunEndWhy(t)) continue; const g = ugFold(t), d = dist2(g % W, (g / W) | 0, x, y); if (d < bd) { bd = d; to = t; } }
+  for (const t of ugTiles(C)) { if (shut(t)) continue; const g = ugFold(t), d = dist2(g % W, (g / W) | 0, x, y); if (d < bd) { bd = d; to = t; } }
   if (to < 0) return;
   T.p[k] = f;
   let a = x, b = y;

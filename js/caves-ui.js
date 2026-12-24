@@ -421,6 +421,7 @@ function ugMapEdge(ctx, ox, oy, z) {
   const x = ox, y = oy + S.ug.k * z, w = S.W * z, h = S.H * z, p = new Path2D();
   p.rect(-2, -2, R.w + 4, R.h + 4); p.rect(x, y, w, h); if (dlTop()) p.rect(-2, y + h, R.w + 4, Math.max(0, R.h + 2 - y - h)); // (the deep cavern's rows, below: their own dark)
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(p, 'evenodd');
+  if (dlAt()) return; // (seen from the deep cavern, zoomed far out, it would be a stray line over the dark)
   ctx.strokeStyle = `rgba(${ugLook().ghost},0.25)`; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
 }
 /** The ground below: rock and caves, whole or in sharp chunks (drawMapLayer does those), then the openings' foot. */

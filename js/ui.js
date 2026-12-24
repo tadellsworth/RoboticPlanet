@@ -7900,7 +7900,7 @@ function draftEmpty() { return !UI.draft || (!UI.draft.add.length && !UI.draft.d
 function draftBridge(t) {
   const d = UI.draft;
   if (S.terrain[t] === T_ROCK) return S.owner[t] < 0 && canRoad(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u)); // (or a tunnel out on no-one's land, from a tile in the sketch: tunnelHead)
-  return bridgeable(t) && !deepSea(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && bridgeable(u));
+  return bridgeable(t) && !deepSea(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && (bridgeable(u) || (S.uc && ucRow((u / S.W) | 0)))); // (far under the caves nearly all is no-one's: a bridge carries on from the road sketched before it)
 }
 
 /** What a wall line puts on tile t: a Gate on a road or track (or a planned one), a Wall anywhere else. */
@@ -8505,7 +8505,7 @@ function eraseTile(t) {
   UI.paintErased++;
 }
 
-function paintFlagsReset() { UI.paintShared = false; UI.paintSkipped = false; UI.paintCross = false; UI.paintBridge = false; UI.paintTunnel = false; UI.paintCliff = false; UI.paintRamp = false; UI.paintSteep = false; }
+function paintFlagsReset() { UI.paintShared = false; UI.paintSkipped = false; UI.paintCross = false; UI.paintSolid = false; UI.paintBridge = false; UI.paintTunnel = false; UI.paintCliff = false; UI.paintRamp = false; UI.paintSteep = false; }
 
 /**
  * Sketch the current tool along `line` (tiles [x, y], each next to the one before) into UI.stroke.
@@ -8580,7 +8580,8 @@ function paintTiles(line, clear) {
     if (canRoad(ME, x, y) || draftBridge(t)) {
       draftOp(UI.stroke, t, 'add');
       if (crossTile(t) && UI.roadMode !== 'bridge') { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }
-    } else if (crossTile(t)) UI.paintCross = true;
+    } else if (S.uc && S.terrain[t] === T_ROCK && ucRow(y)) UI.paintSolid = true; // (rock far under the caves: no road goes through it)
+    else if (crossTile(t)) UI.paintCross = true;
   }
 }
 
@@ -8630,6 +8631,7 @@ function paintBanner(lead) {
       : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (more a tile out past ' + BRIDGE_NEAR + ' tiles from shore: a Port and ships are the way across wide water)' : ''}.` : '',
         UI.paintTunnel ? `The road goes through the rock as a <b>tunnel</b>: ${costText(crossPrice(T_ROCK))} a tile, dug in from the rock face.` : ''].filter(Boolean).join(' ')
       : UI.paintCross ? 'A road stops at your border: only a bridge can reach out past it, over water.'
+        : UI.paintSolid ? 'No road goes through the rock down here: draw it round.'
         : UI.paintSkipped ? 'Dragging goes round resources: tap a boulder, grove, ore or crystal tile to clear it for a road.' : '')), true);
   }
 }
@@ -9421,6 +9423,7 @@ function sheetSpot() {
   if (k === 'move' || k === 'res' || k === 'road' || k === 'soil' || k === 'post' || k === 'uplink') return { x: (id % S.W) + 0.5, y: ((id / S.W) | 0) + 0.5 };
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
+  if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
   return null;
 }
@@ -10407,7 +10410,7 @@ function refreshRoadLink(b) {
     return;
   }
   if (!route) {
-    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
+    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? 'It goes up by the way down here, and then by your tunnel: tap the portal of your tunnel into the cave above and <b>Lay road</b> there first.' : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
     return;
   }
   R.routePreview = route;
@@ -12756,6 +12759,8 @@ function refreshSheet() {
     refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'cave') {
     refreshCaveSheet(); // (js/hubs-ui.js)
+  } else if (UI.sheetKind === 'ucway') {
+    ucxWayRefresh(); // (js/deep-ui.js)
   } else if (UI.sheetKind === 'bridge') {
     const k = UI.sheetFor, B = S.orb && S.orb.br[k];
     if (!B) { closeSheet(); return; }
@@ -12966,6 +12971,7 @@ function updateHUD() {
   const step = objectiveStep(), stepKey = step ? OBJECTIVES.indexOf(step) : -1;
   if (UI.objStep !== stepKey) { if (UI.objStep !== undefined && UI.objAuto && !UI.objManual) { UI.objCollapsed = false; UI.objAuto = false; } UI.objStep = stepKey; }
   const cut = UI.objCollapsed && !S.mission ? cutOffUnplanned().length : 0; // (not those with a road planned to them)
+  obj.hidden = !!(S.uc && step && !S.mission && !S.scen && dlAt()); // (the first steps of a colony on the surface say nothing down in the great cavern)
   liveHtml(obj, UI.objCollapsed && !S.mission ? 'Goal ▸' + (UI.winMini || '') + (cut ? ` <span class="err">${cut} with no road</span>` : '') : objectiveText());
   obj.classList.toggle('small', UI.objCollapsed);
   // (The messages button sits beside the folded card on a small screen: the open card needs the whole width.)

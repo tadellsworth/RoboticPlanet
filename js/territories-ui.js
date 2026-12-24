@@ -356,6 +356,7 @@ function updateTerrCard() {
   const cut = S.watch ? [] : T.m.filter((m) => m.o >= 0 && teamOf(m.o) === teamOf(ME) && supState(m) > 1 && m.wy);
   el.querySelector('.win-note').textContent = mine.length ? `${ttyName(mine[0])} is being taken: ${fmtSecs(TERR.take - mine[0].c)} left.`
     : cut.length ? `${cut.length > 1 ? `${cut.length} out of supply` : `${ttyName(cut[0])} is out of supply`}: ${supBecause(cut[0].wy)}.`
+    : S.ug && R.ug && !S.watch ? 'Only the surface counts: nothing down here does.'
     : L ? (L.me ? `Keep ${need} or more.` : `Take one back to stop the clock.`) : pre ? `The winning clock can start in ${fmtClock(TERR.online - S.time)}.` : `Hold ${need} for ${TERR.hold / 60} minutes to win.`;
   UI.winMini = ` <span class="win-mini">${sides.map((q) => `<i style="background:${q.col}"></i>${q.cnt < q.held ? `${q.cnt}/${q.held}` : q.held}`).join(' ')}${L ? ` ${fmtClock(left)}` : ''}</span>`;
   el.hidden = !!UI.objCollapsed;

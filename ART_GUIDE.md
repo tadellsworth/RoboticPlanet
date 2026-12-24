@@ -2230,7 +2230,7 @@ one-file build `cave-deep.js`). Rendered standing pieces are lit from the top le
 | `mound`, `mound-foot` (+ `-glow`) | 1640 x 1280 | The mound, 1.95 times as wide as its ground (`MOUND_W`); `-foot` is what lies on the floor round it, painted into the ground |
 | `pillar-1` to `-4` (`-2`, `-3` + `-glow`), `pillar-N-foot` | 480 x 870, 480 x 315 | A turned stone pillar going up into the dark, its top faded out; the rubble at its foot, painted into the ground. Fades where a robot or a building stands behind it |
 | `crystal-1`, `crystal-2` (+ `-glow`) | 759, 621 | A great mass of Crystal hanging in the air: drawn over everything, and faded over a robot, a building or the pointer |
-| `heap` | 480, 3 tiles | The foot of a way down: broken stone fallen in when it was dug |
+| `heap` | 480, 3 tiles | Broken stone: what falls from the roof and lies there (a boulder's tile). The foot of a way down is the Tunneler's own `portal-<n/e/s/w>` with its heap of red earth made the cavern's dark stone in code and lost in the rock behind it (`dlMouthArt`), its back to the rock |
 | `parts` | 1120 x 160, 7 of 160 | Old robot parts from above (wheels, arms, plates, motors), one kind a row |
 
 **Made by** `renderer/terrain/terrain_deep.py` (ground, mat, rock, wall: from `renderer/`, `python3 terrain/terrain_deep.py ../art/deep`)

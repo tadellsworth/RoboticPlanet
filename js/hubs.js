@@ -81,7 +81,7 @@ function hubFix(p, own) {
 }
 /** Bare ground for a Rail Station or a portal of p's: open and level, nothing on it or planned, no rival's, no hole; three of its sides open at least. */
 function hubBare(p, t) {
-  if (tunEndWhy(t) || (S.owner[t] >= 0 && S.owner[t] !== p) || S.plan[t] || (S.railPlan && S.railPlan[t]) || ugNatAt(t)) return false;
+  if (tunEndWhy(t) || (S.owner[t] >= 0 && S.owner[t] !== p) || S.plan[t] || (S.railPlan && S.railPlan[t]) || ugNatAt(t) || (S.uc && ucDigAt(t))) return false;
   let n = 0;
   for (const u of [t - 1, t + 1, t - S.W, t + S.W]) if (S.terrain[u] === T_GROUND && !S.bAt[u] && !S.res[u] && canStep(t, u)) n++;
   return n >= 3;

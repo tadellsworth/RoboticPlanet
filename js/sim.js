@@ -706,7 +706,7 @@ function feedersOf(b) {
  */
 function feedHaul(b, g, fed) {
   const inp = BDEFS[b.type].inp;
-  const on = (f) => f.link.goods.includes(g) && !f.from.paused && !f.from.cut; // (a paused or cut-off one passes nothing)
+  const on = (f) => f.link.goods.includes(g) && !f.from.paused && !f.from.cut && !(S.uc && ucBroken(f.from)); // (a paused or cut-off one passes nothing)
   if (!inp || !inp[g] || !fed.some(on)) return null;
   let held = (b.stock[g] || 0) + (b.inc[g] || 0);
   for (const f of fed) if (on(f)) held += feedSupply(f.from, g);
@@ -715,7 +715,7 @@ function feedHaul(b, g, fed) {
 
 /** What of good g producer b keeps back from the Haulers for the factories it feeds by conveyor: what they still need of it. */
 function feedHold(b, g) {
-  if (b.paused || b.cut || megaFeeOwed(b.owner, g) >= 1) return 0; // (its conveyors stand still; or a seized megastructure's fee comes first)
+  if (b.paused || b.cut || (S.uc && ucBroken(b)) || megaFeeOwed(b.owner, g) >= 1) return 0; // (its conveyors stand still; or a seized megastructure's fee comes first)
   let n = 0;
   for (const { c, goods } of feedTargets(b)) {
     const inp = BDEFS[c.type].inp;
@@ -2870,7 +2870,7 @@ function dispatch(p) {
     }
   }
   // A finished building that wants a worker now (see 2, below). One sent off to help elsewhere waits until it can work.
-  const staffable = (b) => b.built && !b.paused && !b.cut && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !(BDEFS[b.type].works && !P.refit) && !benchHolds(b);
+  const staffable = (b) => b.built && !b.paused && !b.cut && !(S.uc && ucBroken(b)) && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !(BDEFS[b.type].works && !P.refit) && !benchHolds(b);
   // A worker that has sat for STALL_FREE seconds in a building that can't work, with nothing on the way to change that
   // (a Bot Foundry waiting for Chips nobody makes, a store full that nobody fetches from), goes where a worker is wanted
   // and nobody is free to go: a site or a repair waiting for a builder, or a building that could work with nobody to run
@@ -5527,6 +5527,7 @@ function tfWhere(owner, t, plan, ewOk) {
   if (uplinkAt(t)) return 'A neutral Uplink stands here.';
   if (orbTile(t)) return 'A drawbridge: it stays as it is.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
+  if (S.uc && ucRim(t)) return 'Too close to a way down: it stays open to everyone.'; // (js/deep.js)
   if (S.dam && damAt(t)) return 'The dam stands here.';
   if (S.town && townRuinAt(t)) return 'A building of Passenger Town stands here.';
   if (S.walker && walkerYard(i, j)) return 'The Walking Factory\'s yard: it walks here.';
@@ -7365,9 +7366,11 @@ function boreWhy(p, u, list) {
   const s = list[0], why = tunEndWhy(s);
   if (why) return 'Its entrance: ' + why;
   if (S.owner[s] >= 0 && S.owner[s] !== p) return 'Its entrance goes on your land or no-one\'s.';
+  if (S.uc && ucHole(s)) return 'Its entrance: a way down lies there, or one is being dug.';
   if (S.zone[s] !== botZone(u)) return 'Your Tunneler can\'t drive to that entrance.';
   const x = list[list.length - 1], cw = S.ug && ugRow((x / W) | 0) ? ugBoreWhy(p, x) : null; // (into a cave: one p knows of; '' for a patch only surveyed, whose floor nobody has seen)
   if (cw) return cw;
+  if (S.uc && cw === null && ucHole(x)) return 'Its exit: a way down lies there, or one is being dug.';
   const ew = cw === '' ? '' : tunEndWhy(x);
   if (ew) return 'Its exit: ' + ew;
   return '';
@@ -9090,6 +9093,7 @@ function updateBuilding(b, dt) {
   if (def.mandate) updateMandate(b, dt); // (the same: cut off or paused, its lock runs back and its hold starves)
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
+  if (S.uc && ucBroken(b)) { b.working = false; b.chg = 0; b.status = 'Broken: it stands still until it is mended, then it goes on by itself'; return; } // (a drill far under the caves, beaten to its last armor: js/deep.js)
   if (b.paused) {
     if (def.dome) b.dUp = 0;
     if (def.deepcore) { deepHeld(b); deepWarn(b); } // (turned off, a raid it has already called still comes)
@@ -9752,7 +9756,7 @@ function pulseMuzzle(b, aim) {
 
 function updateTurret(b, def, dt) {
   b.cd -= dt;
-  if (shorted(b)) { b.chg = 0; b.status = 'Shorted out by a Spitter: back in a moment'; return; } // (see murmurSpitHit)
+  if (shorted(b)) { b.chg = 0; b.status = shortWhy(b); return; } // (see murmurSpitHit)
   b.scanT = (b.scanT || 0) - dt;
   const cx = b.x + 0.5, cy = b.y + 0.5, range = turretRange(b), r2 = range * range;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
@@ -9948,7 +9952,7 @@ function updateDisruptor(b, def, dt) {
 function updateMortar(b, def, dt) {
   const m = def.mortar;
   b.cd = (b.cd || 0) - dt;
-  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  if (shorted(b)) { b.status = shortWhy(b); return; }
   if (b.cd > 0) return;
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
   const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
@@ -10899,7 +10903,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   u.hurtT = S.time;
   if (sx !== undefined && BOTS[u.type].wild) { u.hitX = sx; u.hitY = sy; u.hitT = S.time; if (u.task && u.task.type === 'guard' && !nat) nestAlarm(getE(u.nest), nestShooterAt(sx, sy)); } // (the Murmur remember what killed them: murmurBody; a nest's guard shot at: nestAlarm)
   if (u.trade && dmg > 0 && !nat) convoyHit(u); // a trade convoy: its owner hears of it
-  if (u.hp <= 0) { if (u.trade) convoyLost(u); noteDanger(u); ufDown(u); killBot(u); }
+  if (u.hp <= 0) { if (u.trade) convoyLost(u); noteDanger(u); ufDown(u); if (S.ug) ucLost(u); killBot(u); }
 }
 
 function hitBuilding(b, dmg, by, src) {
@@ -18059,7 +18063,7 @@ function wfHolds(b) { return !!b.keepStaff || (!!S.players[b.owner]?.wf && wfRow
  */
 function wantsStaff(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.paused && !b.cut && def.staff && !def.crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(def.works && !S.players[b.owner].refit) && !(b.benched && stallWhy(b)));
+  return !!(b.built && !b.paused && !b.cut && !(S.uc && ucBroken(b)) && def.staff && !def.crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(def.works && !S.players[b.owner].refit) && !(b.benched && stallWhy(b)));
 }
 
 /**
@@ -18957,7 +18961,7 @@ function paintWhy(t, tool) {
   if (S.ewK && S.ewK[t]) return 'An earthwork stands here.';
   if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
-  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2) || (S.uc && ucHard(t))) return 'This ground stays as it is.';
+  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2) || (S.uc && (ucHard(t) || ucHole(t)))) return 'This ground stays as it is.';
   if ((S.road[t] && !(tool === 'unramp' && S.ramp[t])) || (S.rail && S.rail[t] && tool !== 'unramp') || (S.pipe && S.pipe[t])) return 'A road, track or pipe runs here.';
   return '';
 }
@@ -22277,6 +22281,7 @@ function murmurNightTick(C) {
   if (!night && x >= NIGHT_FROM - MURMUR.warn && x < NIGHT_FROM && M.warned !== n + 1 && (M.nests || []).some((id) => { const b = getE(id); return b && !b.dead && mzIn(b); })) {
     M.warned = n + 1;
     if (MZ) mnWarn(); else for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, surge ? 'The ground has gone silent. A surge is coming: the Murmur will be up through their tunnels in a minute.'
+      : S.uc && S.uc.open ? 'On the surface the Murmur are stirring: night falls soon, and they come up through their tunnels. Bring your bots in close and man the guns.'
       : 'The Murmur are stirring: night falls soon, and they come up through their tunnels. Bring your bots in close and man the guns.', undefined, undefined, 'warn');
     if (!MZ && (!S.players[ME] || !S.players[ME].absent)) sfx('alert');
     if (murmurSmart()) murmurDusk(n + 1); // (Active: tonight's plans, and the watchers)
@@ -23820,8 +23825,10 @@ function murmurSpitHit(b) {
     if (P && S.time - (b.spatMsg || -99) > 30) { b.spatMsg = S.time; postMsg(b.owner, `A Spitter shorted out your ${def.name}. It's dead for a few seconds.`, b.x, b.y, 'bad'); }
   }
 }
-/** Is gun b shorted out by a Spitter just now (it doesn't fire)? */
-function shorted(b) { return !!(b && b.shortT && b.shortT > S.time); } // (render.js asks too: one copy, here)
+/** What the panel of a gun that is shorted out says. */
+function shortWhy(b) { return S.uc && ucMute(b) ? 'Broken: it is silent until it is mended' : 'Shorted out by a Spitter: back in a moment'; }
+/** Is gun b shorted out by a Spitter just now (it doesn't fire), or broken, far under the caves (js/deep.js)? */
+function shorted(b) { return !!(b && ((b.shortT && b.shortT > S.time) || (S.uc && ucMute(b)))); } // (render.js asks too: one copy, here)
 
 /* ------------------------------------------------------------------ the Harrow (the behemoth) */
 
@@ -28330,7 +28337,7 @@ function navalCommand(p, ids, s) {
 function updateCoastal(b, def, dt) {
   const C = def.coast, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
   b.cd = (b.cd || 0) - dt;
-  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  if (shorted(b)) { b.status = shortWhy(b); return; }
   if (S.tick % 6 === b.id % 6 || (b.tgt && !getE(b.tgt))) {
     const f = focusTarget(b, range), e = f || navalPick(b.owner, cx, cy, range, C.land, null, false);
     b.tgt = e ? e.id : 0;
@@ -31608,7 +31615,7 @@ function aircraftNear(owner, x, y, range) {
  * tracer (shotFx's look, in a stream); a Keep's aura makes it fire faster.
  */
 function updateMinigun(b, def, dt) {
-  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  if (shorted(b)) { b.status = shortWhy(b); return; }
   const g = def.minigun, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), r2 = range * range;
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
@@ -37441,7 +37448,7 @@ function craftNear(owner, x, y, range) {
 
 /** A Point-Defence Turret, each tick: enemy craft in reach first (Gunships first), else enemy robots close by, tracer bursts at them. */
 function updatePD(b, def, dt) {
-  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  if (shorted(b)) { b.status = shortWhy(b); return; }
   const cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
   b.scanT = (b.scanT || 0) - dt;
   let tg = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null);

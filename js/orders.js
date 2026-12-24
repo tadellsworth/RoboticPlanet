@@ -462,6 +462,10 @@ const ORDERS = {
   ucDig(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? ucDigOrder(p, u.id) : 'That Tunneler is gone.' }; },
   /** All of p's drills down there stopped (on) or started again. */
   ucHush(p, on) { return { why: ucHushOrder(p, !!on) }; },
+  /** Road from the foot of way down `id` up to p's own roads: { laid, why }. */
+  ucRoad(p, id) { return ucRoadOrder(p, id | 0); },
+  /** Everything of theirs down there mended, the drills first: { why, n, cost, left }. */
+  ucMend(p) { return ucMendOrder(p); },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'), H = u && S.hubs ? hubOfBot(u) : null; return H ? !hubOff(p, H.id) : !!u && boreStop(u); }, // (at work on a rail link: that is called off, or it would be sent straight back)
   /** Link by rail: the tunnel, stations, track and train between tiles `from` and `to`, one of them in a cave at least, as hubPlan (js/hubs.js) plans it. { why, fix, id }. */
   hubLink(p, from, to) { return hubLink(p, from | 0, to | 0); },
