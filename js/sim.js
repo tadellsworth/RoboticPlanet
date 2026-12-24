@@ -15649,7 +15649,7 @@ function* cmdWaySteps(g, us, from) {
 /** How long path D is as drawn, in tiles (down into a cave, or up from it: nothing; to the great cavern, or out of it: as long as the way there). */
 function cmdDrawnLen(D) { let d = 0; for (let k = 1; k < D.length; k++) if (ugSame(D[k - 1][1], D[k][1])) d += dist(D[k - 1][0], D[k - 1][1], D[k][0], D[k][1]); else if (ugTier(D[k - 1][1]) === 2 || ugTier(D[k][1]) === 2) d += cmdAway(D[k - 1][0], D[k - 1][1], D[k][0], D[k][1]); return d; }
 /** Is D a path as an order may give it: 1 to CMD.drawn.most tiles of the map? (How long it may be: cmdDrawnLen, CMD.drawn.far.) */
-function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdOff(p[0], p[1])); }
+function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdNowhere(p[0], p[1])); }
 /** How far apart tiles a and b are on the plan (a cave right under the ground above it; the great cavern by its ways down: cmdAway). */
 function cmdPlanDist(a, b) { const W = S.W, ay = (a / W) | 0, by = (b / W) | 0; return ugTier(ay) === 2 || ugTier(by) === 2 ? cmdAway(a % W, ay, b % W, by) : dist(a % W, ugFlat(ay), b % W, ugFlat(by)); }
 /**

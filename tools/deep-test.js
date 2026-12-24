@@ -26,7 +26,7 @@
 // 16. What two more testers found wrong: road down to a base below is finished; the only Tanker, low on battery, still fetches Fuel; robots cut off below
 //     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands.
 // 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
-//     the same after a save.
+//     the same after a save. An army sent along a drawn path down there.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
 // The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.6.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
@@ -661,12 +661,16 @@ if (want(17)) {
     const t = b.T[0]; t.armor = 1; const m0 = t.mpT, c0 = t.stock.crystal; step(20); o.broken = [ucBroken(t), m0 - t.mpT, !!t.mpDig, (t.stock.crystal || 0) - c0, ucWorks(t), b.T[1].mpT < m0 - 15];
     const h = hashState(), J = serializeGame(); deserializeGame(J); o.save = hashState() === h; step(5); const h1 = hashState(); deserializeGame(J); step(5); o.on2 = hashState() === h1;
     const t2 = getE(t.id); t2.armor = armorMax(t2); step(30); o.mended = [t2.mpT < m0 - 10, ucWorks(t2)];
+    // (an army sent along a drawn path: the order looks at every point of it)
+    const l = floor(0, ...XY(way(0).p[1])), us = [0, 1, 2, 3].map((k) => put(0, 'warbot', l[k])), T0 = XY(l[l.length - 1]), P0 = XY(l[4]); let black = null; for (let j = S.uc.y0; j < S.ug.rows && !black; j++) for (let i = 1; i < S.W - 1; i++) if (cmdNowhere(i, j)) { black = [i, j]; break; }
+    const go = (dr) => applyOrder(0, 'cmdSet', [0, us.map((u) => u.id), 'push', [T0], 0, 1, dr]); o.army = [go([P0, black, T0]), typeof go([P0, T0]) === 'string' ? 'refused' : 'taken', cmdOff(us)]; step(20);
     return o;
   `);
   console.log('  ' + JSON.stringify(r));
   check('Titanium: drills on Machine Parts, with nobody in them, are heard like those with a Worker', r.on && r.runs && r.men[1] === 6 && r.parts[1] === 6 && r.parts[2] === 0 && r.men[0] > 3 && Math.abs(r.parts[0] - r.men[0]) < 0.3, r);
   check('a broken one stands still, and its Part is not used up; mended, it goes on by itself', r.broken[0] && r.broken[1] === 0 && !r.broken[2] && r.broken[3] === 0 && !r.broken[4] && r.broken[5] && r.mended.every((x) => x), r);
   check('a save in the middle of it goes on as the same game', r.save && r.on2, r);
+  check('an army down there goes along a drawn path, and not through solid rock', /path/.test(r.army[0]) && r.army[1] === 'taken' && r.army[2] === 0, r.army);
 }
 
 console.log(fails ? `${fails} FAILED` : 'deep: OK');
