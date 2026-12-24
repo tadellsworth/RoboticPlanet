@@ -16,12 +16,13 @@
 //  6. A factory supplied by air from an Airfield, Launch Pad or Sub Pen that holds the same good (`air`), which did too.
 //  7. The room a turn has (orderCost): nobody's flood of heavy orders is carried out whole, an honest page's turn is (`flood`).
 //  8. Orders that aren't even orders (`odd`): a name that is an object, 200,000 arguments. Every page goes on, and alike.
+//     The same of the packets orders come in (`packets`): a turn "x", a delay of -1,000,000.
 //  9. Robots posted at a number nothing has had yet (`post`), which the next robot built gets.
 // 10. Army names (`names`): each one a game can hold loads again, and is the same in every browser.
 // 11. The whole map asked for as building sites (`sites`): MAX_PARTS at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,battle,fmode,air,flood,odd,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,battle,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -267,15 +268,16 @@ if (!ONLY.length || ONLY.includes('air')) {
   check('a factory with a stock limit, supplied by air from an Airfield, Launch Pad or Sub Pen that holds the same good: the game goes on', !bad.length, bad);
 }
 
-/* Two pages and a stand-in for the relay: `code` runs on both once the game is laid out. What is put in `extra` (JSON text) goes along in page 1's next packet, whatever it is. */
-const duo = (start, code = '') => {
+/* Two pages and a stand-in for the relay: `code` runs on both once the game is laid out. What is put in `extra` (JSON text) goes along in page 1's next packet, whatever it is; `odd` makes page 1's packets what it sends (a list of them). */
+const duo = (start, code = '', odd = null) => {
   const D = [mk(0), mk(1)], wire = [], extra = []; let seq = 0;
   for (const [k, d] of D.entries()) { d(`${start} ${code} ME = ${k};`); d(`return (send) => mpStart({ me: ${k}, humans: [0, 1], send });`)((m) => wire.push(JSON.stringify(m))); }
   const go = (frames) => {
     for (let f = 0; f < frames; f++) {
       for (const d of D) d('mpFrame(1 / 30);');
       while (wire.length) {
-        let text = wire.shift().slice(0, -1) + `,"seq":${++seq}}`;
+        if (odd && wire[0].startsWith('{"t":"turn","p":1,') && !wire[0].endsWith(' ')) wire.splice(0, 1, ...odd(JSON.parse(wire[0])).map((m) => JSON.stringify(m) + ' ')); // (the space: done)
+        let text = wire.shift().trim().slice(0, -1) + `,"seq":${++seq}}`;
         if (extra.length && text.startsWith('{"t":"turn","p":1,')) text = text.replace(/"o":\[(?=(.)?)/, (m, next) => m + extra.shift() + (next === ']' ? '' : ','));
         for (const d of D) d('return (t) => mpIn(JSON.parse(t));')(text);
       }
@@ -305,6 +307,22 @@ if (!ONLY.length || ONLY.includes('odd')) {
     if (why) bad.push(`${what}: ${why}`);
   }
   check(`what isn't an order at all (${odd.length} kinds): both pages play on, alike`, !bad.length, bad);
+}
+
+/* Packets no honest page sends, around orders that are fine. */
+if (!ONLY.length || ONLY.includes('packets')) {
+  const bad = [], more = (o) => (m) => [m, { ...m, ...o }], all = (o) => (m) => [{ ...m, ...o }];
+  for (const [what, odd] of [['one more for turn "x"', more({ turn: 'x' })], ['for no turn', more({ turn: null })], ['for turn 7.5', more({ turn: 7.5 })], ['for turn -5', more({ turn: -5 })], ['for turn 1e12', more({ turn: 1e12 })],
+    ['a delay of -1,000,000', all({ d: -1e6 })], ['a delay of "x"', all({ d: 'x' })], ['a delay of 1e9', all({ d: 1e9 })], ['fingerprints of turns far ahead', (m) => [{ ...m, h: [1e12 + m.turn, 1] }]], ['a fingerprint that is none', all({ h: 'x' })], ['orders that are no list', all({ o: { length: 9 } })]]) {
+    let why = '';
+    try {
+      const P = duo(PLAIN, '', odd); P.go(300); why = P.alike(100, 20);
+      const [behind, kept] = run(P.D[0], 'return [mpBehind(), MP.hashes.size];'); // (it would run faster to catch up with someone who is nowhere; one fingerprint a second waits for the other's)
+      if (!why && (behind !== 0 || kept > 12)) why = `the honest page thinks it is ${behind} turns behind, and keeps ${kept} fingerprints`;
+    } catch (e) { why = said(e); }
+    if (why) bad.push(`${what}: ${why}`);
+  }
+  check('packets no honest page sends (the turn, the delay, the fingerprint): the other plays on as before', !bad.length, bad);
 }
 
 /* Robots told they were posted at a number nothing has yet: the next robots out of the Foundry get it. */

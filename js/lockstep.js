@@ -149,6 +149,7 @@ function mpJoin(opts) {
 /** Every message from the relay comes in here. */
 function mpIn(msg) {
   if (!msg) return;
+  if (msg.t === 'turn') msg = mpPlain(msg);
   // A co-op partner's cursor or ping: drawn on this device only, never part of the game (nor of its fingerprint).
   if (msg.t === 'cur' || msg.t === 'mark') { if (MP.on && !MPJ.on && MP.onPeer) MP.onPeer(msg); return; }
   if (MPJ.on) {
@@ -221,6 +222,19 @@ function mpSend(msg) {
 
 /** The turn player p's next packet is for: the one after their last. (The first LS.DELAY turns need none.) */
 function mpNext(p) { return Math.max(MP.last[p] + 1, MP.t0 + LS.DELAY); }
+
+/**
+ * A turn's packet with only what an honest page can say in it. A turn that is no whole number counts for nothing: with one of
+ * "x" its sender's colony was to be the computer's from a turn that never comes, and everybody waited there for ever. A
+ * delay or a fingerprint's turn that can't be is left out: a delay of -1,000,000 had the others race after its sender.
+ */
+function mpPlain(m) {
+  const h = m.h, whole = Number.isInteger;
+  if (!whole(m.turn) || m.turn < 0) return { seq: m.seq };
+  if (!(whole(m.d) && m.d > 0 && m.d <= LS.DELAY_MAX)) m.d = undefined;
+  if (!(Array.isArray(h) && whole(h[0]) && h[0] >= 0 && h[0] <= m.turn && h[0] >= m.turn - LS.DELAY_MAX)) m.h = undefined;
+  return m;
+}
 
 /** A message from the relay (mine too), in the relay's order. */
 function mpReceive(msg) {

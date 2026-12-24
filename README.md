@@ -8782,7 +8782,9 @@ them.
   (`orderArgs`): how long a list a function can be handed differs between browsers, so what came after could part two
   pages. A new order needs a line in `ORDER_ARGS` (without one it is refused) and its honest arguments in
   `tools/orders-fuzz-test.js`. An army's name is part of the game: `agCleanName` tells letters by their place in Unicode,
-  not by `\p{L}`, which goes by the browser's age.
+  not by `\p{L}`, which goes by the browser's age. The packet the orders come in is looked at too (`mpPlain` in
+  `js/lockstep.js`): one for a turn that is no whole number counts for nothing, and a delay or a fingerprint's turn that
+  can't be is left out.
 - **What one player's orders may cost** (`ORDER_WORK`, `orderCost`): every page carries out everyone's orders, so a
   page that sent thousands of heavy ones a turn would make all the others stutter. An order costs a point, one more for
   each robot in it (or ten tiles), and some a fixed sum; a point is about the work of sending one robot across a big
@@ -8913,10 +8915,10 @@ honest page sends it, then with each of its values replaced by wrong ones (anoth
 there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War, caves, a
 sea map, The Void Fleet and a Contingency battle nothing may throw, the copies must stay alike, the game must save and load to the
 same fingerprint, and nobody's things change but the sender's; and no honest order is refused. Then a Bot Foundry told to
-build a robot there is none of, a factory supplied by air with what its Airfield, Launch Pad or Sub Pen keeps, a flood of
-heavy orders, what isn't an order at all (a name that is an object, 200,000 arguments), robots posted at a number nothing
-has had yet, army names, the whole map asked for as building sites, and a device that comes back into a game paused in the
-second an Express lane was marked in.
+build a robot there is none of, a factory supplied by air with what its Airfield, Launch Pad or Sub Pen keeps, a flood
+of heavy orders, what isn't an order at all (a name that is an object, 200,000 arguments), packets for a turn "x" or
+with a delay of -1,000,000, robots posted at a number nothing has had yet, army names, the whole map asked for as
+building sites, and a device that comes back into a game paused in the second an Express lane was marked in.
 `--js DIR` plays another version of the game, `--slow` finds the order that spoils a save.
 
 ```bash
