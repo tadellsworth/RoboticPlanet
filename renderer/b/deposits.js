@@ -1,18 +1,20 @@
-// Per-biome resource deposits: Boulder (Stone), Ore, Crystal and Uranium, one look per biome (ART_GUIDE Batches 64 and 70,
+// Per-biome resource deposits: Boulder (Stone), Ore, Crystal, Uranium and Titanium, one look per biome (ART_GUIDE Batches 64, 70 and 71,
 // installed: art/resources/ for the Desert, art/biomes/<b>/ for the rest; tools/render_deposits.sh, tools/install_deposits.py).
 // Framed like the Energy crop and the Uranium deposit (b/nature.js): orthographic, 70° down, light from the top-left,
 // on a transparent shadow catcher; one tile is 10 world units, the frame 10 units across (256 px after finishing with
 // post/resource_post.py). The deposit's own shape is the same in every biome (same seed), so a player learns one
 // silhouette per resource; the biome only dresses it: the rock's colour, what lies on it (snow, moss, ash, dust,
-// leaves, sulfur) and what grows at its foot. Crystal keeps its violet prisms everywhere, Uranium its lime shards; only their base changes.
-//   ?c=boulder|ore|crystal|uranium  &bio=desert|jungle|polar|autumn|savanna|swamp|volcanic|lunar|alien|springs|tropical|hollow
-//   Uranium also takes &n=4..1, how much is left (tools/render_uranium.sh, post/uranium_post.py).
+// leaves, sulfur) and what grows at its foot. Crystal keeps its violet prisms everywhere, Uranium its lime shards, Titanium its silver slabs; only their base changes.
+//   ?c=boulder|ore|crystal|uranium|titanium  &bio=desert|jungle|polar|autumn|savanna|swamp|volcanic|lunar|alien|springs|tropical|hollow
+//   Uranium also takes &n=4..1, how much is left (tools/render_uranium.sh, post/uranium_post.py),
+//   and so does Titanium, in quarters (tools/render_titanium.sh, post/titanium_post.py); bio=lunar is its chunk for Argos and the space maps.
 // The glow pass (ore veins, crystals, Uranium's shards, the Bloom's fungal caps) becomes a -glow image for the night glow map.
 export const config = { pad: false, size: 512 };
 
 export default async function (L) {
   const { THREE, mesh, rnd } = L;
   const { mergeVertices } = await import('three/addons/utils/BufferGeometryUtils.js');
+  const { ConvexGeometry } = await import('three/addons/geometries/ConvexGeometry.js');
   const p = new URLSearchParams(location.search), C = p.get('c') || 'boulder', B = p.get('bio') || 'desert', W = +(p.get('W') || 9);
   const R = (a, b) => a + (b - a) * rnd();
   const col = (h) => new THREE.Color(h);
@@ -201,7 +203,7 @@ export default async function (L) {
   { const gg = new THREE.PlaneGeometry(40, 40); gg.rotateX(-Math.PI / 2); const gm = new THREE.Mesh(gg, new THREE.MeshBasicMaterial()); gm.visible = false; L.getRoot().add(gm); groundL.push(gm); }
 
   // ---- the deposits (one seed per resource: the same shape in every biome) ----
-  L.seed(C === 'boulder' ? 7101 : C === 'ore' ? 7202 : C === 'uranium' ? 7404 : 7303);
+  L.seed(C === 'boulder' ? 7101 : C === 'ore' ? 7202 : C === 'uranium' ? 7404 : C === 'titanium' ? 7505 : 7303);
   let foots = [];   // [x, z, r] of what stands on the ground, for the dressings round them
   if (C === 'boulder') {
     // as today: a cluster of three pale weathered boulders, big, medium and small, cracked, a few pebbles
@@ -324,6 +326,57 @@ export default async function (L) {
     }
     for (const [x, z, r] of [[-3.15, 2.35, 0.36], [3.05, 2.65, 0.42]]) { const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1.1, 0.7, 1); dress(cg, dark, x, z, { y0: 0.2, displace: false, topK: 0.12, footK: 0.8 }); mesh(cg, cm, x, 0.12, z, { dirt: 0, ry: R(0, 6) }); foots.push([x, z, r]); }
     L.pointLight('#8cff3a', left.length * 0.9, 0, 1.75, 2.9, 5); // (their light on the rock)
+  } else if (C === 'titanium') {
+    // Titanium (ART_GUIDE Batch 71, the owner's look B): bright silver slabs standing out of a low dark rock, all lying the same
+    // way like the leaves of a book. &n=4..1: the quarters left; a slab that is dug out leaves its broken foot. The slabs are
+    // the same in every biome; on ice and pale ground they are a shade deeper (PALE_GROUND), or the silver is lost in it.
+    const left = +(p.get('n') || 4), space = B === 'lunar';
+    const mix = (stops, t) => { t = Math.min(1, Math.max(0, t)) * (stops.length - 1); const k = Math.min(stops.length - 2, Math.floor(t)); return col(stops[k]).lerp(col(stops[k + 1]), t - k); };
+    const subdivide = (g, n) => { for (let k = 0; k < n; k++) { const q = g.attributes.position.array, O = [], v = (i) => [q[i * 3], q[i * 3 + 1], q[i * 3 + 2]], mid = (a, b2) => a.map((e, j) => (e + b2[j]) / 2);
+      for (let i = 0; i < q.length / 3; i += 3) { const a = v(i), b2 = v(i + 1), c = v(i + 2), ab = mid(a, b2), bc = mid(b2, c), ca = mid(c, a); O.push(...a, ...ab, ...ca, ...ab, ...b2, ...bc, ...ca, ...bc, ...c, ...ab, ...bc, ...ca); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(O, 3)); } g.computeVertexNormals(); return g; };
+    const uvs = (g) => { const ps = g.attributes.position, nm = g.attributes.normal, uv = new Float32Array(ps.count * 2); for (let i = 0; i < ps.count; i++) { const ny = Math.abs(nm.getY(i)) > 0.6; uv[i * 2] = (ps.getX(i) + (ny ? 0 : ps.getZ(i) * 0.4)) * 0.22; uv[i * 2 + 1] = (ny ? ps.getZ(i) : ps.getY(i)) * 0.22; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); };
+    // a flat-faced solid from its corner points: rock, dressed for the biome, or (with a tint) bare metal
+    const rockM = stoneM({ flat: true, rough: bio.wet ? 0.5 : 0.8, metal: 0.05, bump: 1.6 });
+    const metM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.5, flatShading: true, bumpMap: stoneTex, bumpScale: 0.5, side: THREE.DoubleSide }); metM.envMapIntensity = 1; metM.userData.glow = '#ffffff'; // (its glow pass is the mask of the bare metal: post/titanium_post.py lights it from the day's picture)
+    const solid = (pts, o) => {
+      const g0 = new ConvexGeometry(pts.map((q) => new THREE.Vector3(...q))), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(g0.attributes.position.array, 3));
+      const g4 = subdivide(g, 4); uvs(g4);
+      if (!o.tint) { dress(g4, dark, 0, 0, { displace: false, aoH: 1.0, topK: o.topK, footK: 1.1, footH: 1.1 }); surfaces.push(mesh(g4, rockM, 0, 0, 0, { dirt: 0 })); return; }
+      const ps = g4.attributes.position, nm = g4.attributes.normal, cl = new Float32Array(ps.count * 3);
+      for (let i = 0; i < ps.count; i++) { const P2 = [ps.getX(i), ps.getY(i), ps.getZ(i)], c = o.tint(P2, [nm.getX(i), nm.getY(i), nm.getZ(i)]); c.multiplyScalar(0.55 + 0.45 * sstep(-0.1, 0.9, P2[1])); cl[i * 3] = c.r; cl[i * 3 + 1] = c.g; cl[i * 3 + 2] = c.b; }
+      g4.setAttribute('color', new THREE.BufferAttribute(cl, 3)); surfaces.push(mesh(g4, metM, 0, 0, 0, { dirt: 0 }));
+    };
+    const dark = '#' + col('#33343a').lerp(col(bio.ore), 0.5).getHexString();
+    const PALE_GROUND = { polar: ['#c3d0e6', 0.08], tropical: ['#d3deee', 0.12], lunar: ['#ffffff', 0.05] }, [shade, topK] = PALE_GROUND[B] || ['#ffffff', 0.35]; // [the slabs' shade, how much of the biome lies on the rock: on ice it is blown clear]
+    L.seed(7611);
+    // the rock: broken dark blocks, two of them ledges the slabs come out between
+    const pan = (cx, cz, rx, rz, h, n) => { const P4 = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(-0.2, 0.2), r = R(0.88, 1.1); P4.push([cx + Math.cos(a) * rx * r, -0.2, cz + Math.sin(a) * rz * r], [cx + Math.cos(a) * rx * 0.84 * r, h * R(0.75, 1.1), cz + Math.sin(a) * rz * 0.8 * r]); } solid(P4, { topK }); };
+    pan(-0.1, 0.1, 3.2, 2.0, 0.7, 9); pan(-1.7, 1.15, 1.75, 1.35, 1.0, 7); pan(1.6, 1.3, 1.9, 1.3, 0.75, 7); pan(0.2, 2.0, 1.3, 0.9, 0.6, 6);
+    const rocks = surfaces.slice();
+    const tint = (P2, n, q) => { const nz = fbm(P2[0] * 0.5 + 4, P2[1] * 3, P2[2] * 0.5) - 0.5;
+      if (q.edge) return n[0] > 0.2 || n[1] < 0 ? mix(['#7f93b4', '#5d7196'], nz + 0.5) : col('#ffffff');
+      const t = q.v + (q.u - 0.5) * 0.35 + nz * 0.25; // (a band of sky in the bright metal, as in any polished sheet)
+      return mix(['#3f5478', '#7288ad', '#c3d0e2', '#f4f7fb', '#ffffff', '#d3deec', '#a9bcd8', '#eff4fa', '#ffffff'], t); };
+    // a flat slab with a snapped corner, its foot in the rock: [x, z, half width, height, lean to the side, the top's corners]
+    const slab = (x, z, w, h, side, c, t = 0.16) => {
+      const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.7, -0.5, -side, 'YXZ')), inv = e.clone().invert(), pts = [], v5 = new THREE.Vector3(), sh = col(shade);
+      for (const [a, b2] of [[-w, -0.9], [w, -0.9], [w, h * c[0]], [w * c[1], h * R(0.99, 1.02)], [-w, h * c[2]]]) for (const s2 of [-t, t]) { const v = new THREE.Vector3(a, b2, s2).applyMatrix4(e); pts.push([v.x + x, v.y + 0.6, v.z + z]); }
+      solid(pts, { tint: (P2, n) => { v5.set(P2[0] - x, P2[1] - 0.6, P2[2] - z).applyMatrix4(inv); return tint(P2, n, { u: v5.x / w * 0.5 + 0.5, v: v5.y / h, edge: Math.abs(v5.z) < t * 0.98 }).multiply(sh); } });
+    };
+    const keep = [null, [3], [2, 4], [1, 2, 4], [0, 1, 2, 3, 4]][left];
+    [ // from the right back to the left front: leaning on one another, their faces to the sun
+      [1.35, -0.35, 1.0, 2.4, 0.36, [0.94, 0.4, 0.8]], [0.2, -0.75, 1.2, 3.5, 0.32, [0.72, 0.35, 0.96]], [-1.15, -0.45, 1.2, 3.2, 0.3, [0.93, 0.3, 0.8]],
+      [-2.45, 0.35, 1.0, 2.4, 0.24, [0.74, 0.3, 0.95]], [0.55, 1.05, 1.0, 1.8, 0.4, [0.94, 0.4, 0.78]],
+    ].forEach(([x, z, w, h, side, c], i) => { L.seed(7620 + i * 7); if (keep.includes(i)) slab(x, z, w, h, side, c); else slab(x, z, w * 0.92, 0.7, side, [0.9, -0.2, 0.55]); });
+    L.seed(7690);
+    for (const [x, z, r] of [[-3.35, 2.75, 0.42], [3.3, 2.75, 0.5], [0.6, 3.35, 0.3]]) { const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1.2, 0.7, 1); dress(cg, dark, x, z, { y0: 0.25, displace: false, topK: 0.15, footK: 0.6 }); mesh(cg, stoneM({ flat: true, rough: 0.8 }), x, r * 0.3, z, { dirt: 0, ry: R(0, 6) }); }
+    if (space) { // Argos and the space maps: a chunk of dark rock with veins of the same silver running down it from the slabs
+      const vein = new THREE.MeshStandardMaterial({ color: '#dbe4f0', roughness: 0.3, metalness: 0.5 }); vein.userData.glow = '#ffffff';
+      L.seed(7640);
+      for (const [x, z, a, len, r] of [[-1.5, 0.75, 1.35, 2.1, 0.075], [-1.32, 1.35, 2.3, 0.95, 0.045], [-1.22, 1.75, 0.55, 0.7, 0.04], [-2.35, 0.8, 1.95, 1.5, 0.06], [-2.5, 1.35, 1.0, 0.8, 0.038], [-0.45, 1.0, 1.2, 1.2, 0.05], [0.4, 1.9, 1.7, 1.1, 0.055], [1.55, 1.05, 1.15, 1.7, 0.07], [1.85, 1.65, 0.3, 1.0, 0.045], [2.35, 0.8, 0.8, 1.2, 0.05], [1.7, 1.4, 2.4, 0.7, 0.036]]) onSurface(jag(x, z, a, len, 7, 0.75), r, vein, { taper: true, list: rocks, minNy: -1, lift: 0.008 });
+    }
+    foots = [[0, 0.7, 3.2]];
   } else {
     // as today: a fan of tall hexagonal violet crystals jutting from a low dark base; leaning back from the camera so
     // they read tall from above. The crystals are the same in every biome; the biome is in the base and round it.
