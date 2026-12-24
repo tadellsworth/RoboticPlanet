@@ -3407,6 +3407,7 @@ function dispatch(p) {
     }
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
+  if (advOn() && typeof tiTurns === 'function') tiTurns(reqs); // (Titanium: its factories take turns)
   for (let pass = 0; pass < 4 && idle.length; pass++) {
     let any = false;
     for (const r of reqs) {
@@ -4500,6 +4501,7 @@ function assignHaul(u, src, dst, g, n, extra) {
   if (boxed) u.task.box = 1;
   bump(src.res, g, n);
   bump(dst.inc, g, n);
+  if (g === 'titanium' && BDEFS[dst.type].inp && typeof tiSent === 'function') tiSent(dst, n); // (whose turn is next: tiTurns)
   if (extra && BOTS[u.type].mixed) {
     // (A Tank Car's Crude or Fuel rides beside the goods, one liquid at a time, in its own room: TRAIN_CARS.)
     const tank = trainTank(u), liqMain = isLiquid(g);
@@ -9252,7 +9254,8 @@ function updateDepleted(b, def) {
       : fertileIn(b.x, b.y, def.radius) === 0 && reachableRes(b.x, b.y, def.radius, R_CROP) === 0;
     if (b.depleted && !b.dryMsg && S.time - b.born > 20) {
       b.dryMsg = 1;
-      postMsg(b.owner, def.gather
+      const shut = def.gather && !none && typeof tiShut === 'function' ? tiShut(b) : ''; // (Titanium it will dig again: not to be dismantled)
+      postMsg(b.owner, shut ? `Your ${def.name} has stopped: the Titanium in its reach lies ${shut}. Drive them off and it digs on.` : def.gather
         ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
         : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and nothing grows there again. Dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
@@ -9261,7 +9264,8 @@ function updateDepleted(b, def) {
     if (b.depleted !== !!b.dryAt) b.dryAt = b.depleted ? S.time : 0; // (when it ran dry: "Why idle?", js/insight.js)
   }
   if (!b.depleted) return false;
-  b.status = def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
+  const shut = b.noGather !== undefined && typeof tiShut === 'function' ? tiShut(b) : '';
+  b.status = shut ? `Stopped: the Titanium in reach lies ${shut}. It digs on once that is gone` : def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
   if (b.staff || b.staffInc) unstaff(b);
   return true;
 }

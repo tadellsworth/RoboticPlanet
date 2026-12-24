@@ -2020,12 +2020,12 @@ const ADV = { at: 720 };
  * (Small to Planetary); a set is one spot for each side. Spots keep `ore` tiles from any Ore, `oreTight` on crowded maps
  * (a Mine in reach of both would dig only one of them). A Mine finds room within `mine` tiles, an Outpost within `post`.
  * The Resources setting changes none of it, as for Uranium. `rest`: the Titanium in store at which Mines leave it and
- * dig what Ore they reach.
+ * dig what Ore they reach. `owe`: how much less than the others a factory can have had and still be owed it (tiHad).
  */
 const TITANIUM = {
   own: { tiles: 1, amount: 240, walk: [11, 15, 20, 25, 38, 55], share: 0.36, near: 0.25 },
   mid: { tiles: 2, amount: 240, sets: [0, 1, 1, 2, 2, 3], even: 0.125, apart: 9 },
-  ore: 9, oreTight: 5, mine: 4, post: 6, rest: 40,
+  ore: 9, oreTight: 5, mine: 4, post: 6, rest: 40, owe: 8,
 };
 /**
  * Plate, the armor (js/plate.js). On a robot it takes the first `hp` damage (Skirmisher: `hpOf`), then it's gone. `who`

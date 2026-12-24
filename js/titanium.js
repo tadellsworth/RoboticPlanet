@@ -10,6 +10,7 @@
  *   tiHash(int, num, str)    its state in the game's fingerprint. (Tiles and stocks are counted there already.)
  *   tiCheckSave(o, bad)      its fields in a save: bad() refuses it. Asked of every save, the switch on or off.
  *   tiText(t)                a deposit's panel (openResourceSheet): what it is and what digs it
+ *   tiRest, tiWait, tiShut   when an Ore Mine leaves it in the ground, and what it says then (digPick, stallWhy, updateDepleted)
  *   tiPanel(b, mine)         rows for a building's panel, the Ore Mine's say ([html], advPanel)
  */
 
@@ -428,16 +429,59 @@ function tiWait(b) {
   b.status = rest ? `Resting: you have ${Math.floor(tickTotal(b.owner, 'titanium'))} Titanium (it digs more below ${TITANIUM.rest})`
     : taken ? 'Another Mine is digging this Titanium.'
     : foe ? 'This Titanium is inside a rival\'s border: nothing of yours digs there.'
-    : 'This Titanium is under enemy guns: its worker waits.';
+    : `This Titanium is under enemy guns: ${noHand(b) ? 'its machines wait' : 'its worker waits'}.`;
   noteStall(b, true);
   return true;
 }
 
-/** (Nothing of its own to add: the deposits are in S.res and S.amt, which hashState counts.) */
-function tiHash(int, num, str) {}
+/**
+ * Ore Mine b's Worker was sent off as if it had run dry (updateDepleted), but Titanium still lies in its reach where
+ * nothing of b's colony digs: where, in words ('' if none does). It isn't lost: once that border or gun is gone, b digs on.
+ */
+function tiShut(b) {
+  if (b.type !== 'mine' || !advOn()) return '';
+  const T = tiReach(b.x, b.y);
+  return !T.ts.length ? '' : T.ts.every((t) => S.owner[t] >= 0 && S.owner[t] !== b.owner) ? 'inside a rival\'s border' : 'under enemy guns';
+}
 
-/** (A save keeps nothing else of it: world.js checks S.res and S.amt as for every deposit.) */
-function tiCheckSave(o, bad) {}
+/** (The deposits are in S.res and S.amt, which hashState counts: here only whose turn it is, tiTurns.) */
+function tiHash(int, num, str) {
+  for (const b of S.buildings) if (b.tiGot !== undefined) { int(-154); int(b.id); num(b.tiGot); }
+}
+
+/** (Of the deposits a save keeps nothing else: world.js checks S.res and S.amt as for every one.) */
+function tiCheckSave(o, bad) {
+  for (const b of o.buildings || []) if (b && b.tiGot != null && !(typeof b.tiGot === 'number' && b.tiGot >= 0 && b.tiGot <= 1e9)) bad();
+}
+
+/**
+ * What factory b counts as having had of its colony's Titanium: b.tiGot, all that was ever sent to it, but never more than
+ * TITANIUM.owe behind the one that had most, so one just built or long at its stock limit doesn't take all there is for long.
+ */
+function tiHad(b) {
+  let top = 0;
+  for (const c of S.buildings) if (c.tiGot > top && !c.dead && c.owner === b.owner) top = c.tiGot;
+  return Math.max(b.tiGot || 0, top - TITANIUM.owe);
+}
+
+/** n Titanium sets out for factory b (assignHaul). */
+function tiSent(b, n) { b.tiGot = tiHad(b) + n; }
+
+/**
+ * The factories that work Titanium take turns for it (dispatch, sim.js: `reqs`, sorted): of those with the same priority the
+ * one that has had least asks first, so a Plate Mill and a Machine Shop get as much each while there isn't enough for both.
+ * (By the common rule, the fewest goods on the way and then the older building, a Mill built first took four loads of a
+ * Mine's five; and by whose load was longest ago two of three, for a Shop asks for nothing in the two minutes of its round.)
+ * Only these requests change places, among themselves: every other good goes in the order it had.
+ */
+function tiTurns(reqs) {
+  const at = [];
+  reqs.forEach((r, k) => { if (r.g === 'titanium' && !r.keep && BDEFS[r.b.type].inp) at.push(k); });
+  if (at.length < 2) return;
+  const had = new Map(at.map((k) => [reqs[k].b, tiHad(reqs[k].b)]));
+  const rs = at.map((k) => reqs[k]).sort((a, c) => a.pri - c.pri || had.get(a.b) - had.get(c.b) || a.b.born - c.b.born || a.b.id - c.b.id);
+  at.forEach((k, i) => { reqs[k] = rs[i]; });
+}
 
 /* ------------------------------------------------------------------ what the screen says of it (reads only) */
 

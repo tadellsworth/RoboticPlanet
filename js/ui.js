@@ -10543,7 +10543,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Busy</span><span>${pct}% of the time</span></div>${sparkline(b.useHist)}`);
     }
     if ((def.gather || def.farm) && mine && b.depleted) {
-      parts.push(`<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${RES[gatherRes(b.type)].name.toLowerCase()}s`}.</p>`);
+      const shut = advOn() ? tiShut(b) : '';
+      parts.push(shut ? `<p class="desc err"><b>The Titanium in reach lies ${shut}.</b> Nothing of yours digs there. Drive them off and this Mine digs on.</p>` : `<p class="desc err"><b>Nothing left to ${def.farm ? 'farm' : 'gather'} in reach.</b> Dismantle it (below): its materials and anything still in it are left in crates for your haulers to bring back. Then build a new ${def.name} ${def.farm ? 'beside open fertile soil' : `by a fresh field of ${RES[gatherRes(b.type)].name.toLowerCase()}s`}.</p>`);
     }
     if (def.gather) {
       const gr = gatherRes(b.type), g = RES[gr].good;

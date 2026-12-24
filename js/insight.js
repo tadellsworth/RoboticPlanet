@@ -168,6 +168,7 @@ function makerWhy(p, depth, seen) {
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (insGuns() && underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
   if ((insGuns() && foesAt(p)) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
+  if (p.depleted && advOn() && tiShut(p)) return { text: `the Titanium in reach of ${name} lies ${tiShut(p)}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };

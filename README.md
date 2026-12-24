@@ -6301,7 +6301,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
     `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type. `tools/plate-test.js`
-    and `tools/parts-test.js` check what each good does, `tools/titanium-mission-test.js` the Mission.
+    and `tools/parts-test.js` check what each good does, `tools/titanium-mission-test.js` the Mission,
+    `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, and
+    `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
     a robot's Alloy and Chips; for the player it is always **Machine Parts**, in full. None of the three is for sale: not at the
@@ -6320,8 +6322,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     a flag, send their bare ones to a Command Base, Depot or Barracks that holds some within 25 tiles (`plateStep`, `plateSend`), and those
     inside a Barracks put it on there (it asks for up to 12). Not within 9 tiles of an enemy or 8 s of a hit; guards inside an Outpost,
     Bunker, Keep or Command Base get none. At most half an army is away for it at once, a third while it holds a line, and a
-    commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. Frost,
-    the Lance's scorched edge and a missile's blast go past it.
+    commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. River ice
+    as it breaks, the edge of the Lance's beam and a nuclear blast go past it.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
     Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
     one in use and 2 more, brought by Haulers. At most 12 buildings a colony. Another one joins only with 4 in store, or half as many
@@ -6330,7 +6332,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
     Bot Foundry: with every Worker gone, nothing could make one.
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
-    without a Worker, or half of each. A Mill and a Shop at the same priority take turns; **High** on one puts it first.
+    without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
+    `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first.
   - **Rivals** (planned: Commander and up, from 12:00): their own spot, one Mill and Plate, a stock limit of 10; no Machine Parts yet.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to

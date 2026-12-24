@@ -72,7 +72,7 @@ function ecState(b) {
   if (def.staff && !b.staff && !b.staffInc && wantsStaff(b)) return { k: 'staff', s: `No ${def.crew ? BOTS[def.crew].name : 'Worker'}` };
   if (why) return { k: 'off', s: why };
   if (atLimit(b)) return { k: 'off', s: 'Stopped at its stock limit' };
-  if (pumpDry(b) || b.depleted) return { k: 'off', s: 'Ran dry' };
+  if (pumpDry(b) || b.depleted) return { k: 'off', s: advOn() && tiShut(b) ? `Its Titanium lies ${tiShut(b)}` : 'Ran dry' };
   if (def.staff && !b.staff && !noHand(b)) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
   if (insWorking(b)) return { k: 'work', s: st || 'Working' };
   // (a gun or a Fuel Station with its goods in is doing its job)

@@ -347,11 +347,11 @@ function partsPace(b) { return speedMul({ x: b.x + 0.5, y: b.y + 0.5, owner: b.o
 function partsHash(int, num, str) {
   for (const b of S.buildings) {
     if (b.mpOn === undefined && b.mpT === undefined && !b.mpOff && !b.mpDig && !(b.loot && b.loot.mparts)) continue;
-    int(-151); int(b.id); num(b.mpOn ?? -1); num(b.mpT ?? -1); num(b.mpIdle ?? -1); int(b.mpAsk || 0); int(b.mpOff || 0); num((b.loot && b.loot.mparts) || 0);
+    int(-152); int(b.id); num(b.mpOn ?? -1); num(b.mpT ?? -1); num(b.mpIdle ?? -1); int(b.mpAsk || 0); int(b.mpOff || 0); num((b.loot && b.loot.mparts) || 0);
     const t = b.mpDig;
     if (t) { str(t.phase); int(t.node); num(t.timer); num(t.wait); num(t.walk ?? -1); str(t.good); num(t.n || 0); int(t.gtype || 0); int(t.tide ? 1 : 0); int(t.face ? 1 : 0); }
   }
-  for (const P of S.players) if (P.mpOff || P.mpSay !== undefined || P.mpSpare !== undefined) { int(-152); int(P.id); int(P.mpOff || 0); num(P.mpSay ?? -1); num(P.mpSpare ?? -1); }
+  for (const P of S.players) if (P.mpOff || P.mpSay !== undefined || P.mpSpare !== undefined) { int(-153); int(P.id); int(P.mpOff || 0); num(P.mpSay ?? -1); num(P.mpSpare ?? -1); }
 }
 
 function partsCheckSave(o, bad) {
