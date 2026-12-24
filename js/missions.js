@@ -3375,7 +3375,7 @@ const MISSIONS_HELD = [
         ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='machineshop']" },
       { kind: 'selfrun', n: 3, text: 'Run {n} buildings with no Worker', at: 'machineshop',
         count: (P, S) => (typeof selfRun === 'function' ? S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && selfRun(b)).length : 0),
-        hint: 'Machine Parts go to your busiest mines and factories by themselves. A building on <b>High</b> gets them first.',
+        hint: 'The first six are enough for two buildings. Set the Machine Shop to <b>High</b>: it gets the next Titanium first.',
         ui: "#sh-prio [data-v='high']" },
     ],
   },

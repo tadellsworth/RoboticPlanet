@@ -85,6 +85,10 @@ if (!process.argv.includes('land')) for (const diff of [0, 2, 4]) {
     for (const t of ti) put('mine', t % S.W, ((t / S.W) | 0) + 1, 3);
     step(420, did(1));
     applyOrder(0, 'command', [S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u)).map((u) => u.id), { i: L.x, j: L.y + 3 }]);
+    step(900, did(3));
+    // (As the last hint says: the Machine Shop on High, for a second batch.)
+    const shop = S.buildings.find((b) => !b.dead && b.owner === 0 && b.type === 'machineshop');
+    if (shop) applyOrder(0, 'prio', [shop.id, 'high']);
     step(1500);
     const st = missionStates(S.mission);
     return { why, at, done: st.map((s) => s.done), have: st.map((s) => s.text + ': ' + s.have + '/' + s.need), result: S.mission.result, t: Math.round(S.time), army: S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u)).length };

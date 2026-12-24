@@ -6324,10 +6324,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the Lance's scorched edge and a missile's blast go past it.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
     Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
-    one in use and 2 more, brought by Haulers. At most 12 buildings a colony; another one joins only with 4 in store, or half as many
-    as already run if that is more: High first, then the ones kept staffed, the busiest, the nearest (`partsPlan`). A building that stands
-    still uses none up; in the last minute of the last one a Worker is called. A machine digs at a Worker's pace. Off for a building
-    or for the colony by the orders `selfRun` and `selfRunAll`. Never the Bot Foundry: with every Worker gone, nothing could make one.
+    one in use and 2 more, brought by Haulers. At most 12 buildings a colony. Another one joins only with 4 in store, or half as many
+    as already run if that is more, and takes 2: the first 6 fit two buildings. In order (`partsPlan`): High first, then the ones kept
+    staffed, the busiest, the nearest. A building that stands still uses none up; in the last minute of the last one a Worker is
+    called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
+    Bot Foundry: with every Worker gone, nothing could make one.
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns; **High** on one puts it first.
   - **Rivals** (planned: Commander and up, from 12:00): their own spot, one Mill and Plate, a stock limit of 10; no Machine Parts yet.
