@@ -5021,10 +5021,7 @@ function drawMshopArm(ctx, cx, cy, s, b, owner, k) {
   }
 }
 
-/**
- * The sign on a Plate Mill (a blue plate), at the front right, for now: it stands in the Ammo Plant's art until its own is
- * picked, and goes without the sign then. (A Machine Shop drawn without its art has one too, a brass gear.)
- */
+/** The sign on a Plate Mill (a blue plate) and a Machine Shop (a brass gear) drawn without their art, at the front right. */
 function drawAdvSign(ctx, type, cx, cy, s) {
   const u = s / 32, x = cx + 10 * u, y = cy + 3 * u, plate = type === 'platemill';
   ctx.save();
@@ -5165,7 +5162,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
     if (type === 'works') drawWorksSparks(ctx, cx, cy, s, b);
     if (type === 'machineshop') drawMshopArm(ctx, cx, cy, s, b, owner, arm);
-    if (type === 'platemill') drawAdvSign(ctx, type, cx, cy, s); // (stand-in art, told from the Ammo Plant by a sign)
+    if (type === 'platemill') millDraw(ctx, b, owner, cx, cy, s); // (its press at work: js/plate.js)
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');

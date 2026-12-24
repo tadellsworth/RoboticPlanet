@@ -18,6 +18,7 @@
  *   plateBotLine(u)          a row in a robot's panel (html)
  *   plateArmyLine(g)         a few words on an army's card (html)
  *   plateDraw(ctx, u, x, y, z)  on a robot on the map, over it, at screen point x, y, z px a tile
+ *   millDraw(ctx, b, owner, x, y, z)  a Plate Mill's press at work, over its picture (at the end of this file)
  * and from js/sim.js: plateHit (damageBot), plateOn (reloadArmy), plateFetch (warbotAct, task refill), cmdOff there for the commanders.
  */
 
@@ -306,4 +307,57 @@ function plateShoulder(ctx, D, size, sd, L, col) {
   if (!q) return;
   ctx.beginPath(); ctx.moveTo(q[0] * size, q[1] * size * sd); ctx.lineTo(q[2] * size, q[3] * size * sd); // (the light strip: a dark groove, the side's light)
   for (const [ink, w] of [['#0a0e14', 0.05], [col, 0.032], [mixColor(col, '#ffffff', 0.6), 0.0125]]) { ctx.strokeStyle = ink; ctx.lineWidth = size * w; ctx.stroke(); }
+}
+
+/*
+ * The Plate Mill's press at work (ART_GUIDE Batch 75, renderer/b/platemill.js). At rest the mill is its whole picture: the
+ * press up, the hot plate on its table run out to the front of the pit. While it works the table runs back under the press on
+ * its rails, the press comes down on the plate three times, a short glow as it lands, and the table runs out again: the
+ * opening without them laid over the mill (platemill-bed@T), then the table (platemill-die) and the ram (platemill-ram, its
+ * rods up into the crown), each moved to where it is. Paused, out of goods, without a Worker or power, or with less motion
+ * asked for, it stands still, and it goes on from where it stopped. Looks only.
+ */
+const MILL = {
+  from: 14, // (px a tile: any smaller and the press stands still, too small to see it move)
+  rest: 1.0, run: 1.1, gap: 0.12, n: 3, down: 0.2, hold: 0.14, up: 0.5, wait: 0.24, // (seconds: the plate out in front, the table's way in or out, the pause before and after the strokes; the strokes, and one's parts)
+  glow: 0.42, // (seconds the glow of a landing lasts)
+  // On screen, in tiles from the tile's middle (tools/install_platemill.py): the height the table and the ram stand at, at
+  // the one end of their way and the other, and how big they look there; the opening; where the press lands.
+  die: [0.1975, 0.0276, 0.9735], ram: [-0.0001, -0.1441, 1.0599], open: [-0.16, 0.2887, 0.2844], land: -0.0007,
+};
+const MILL_AT = new Map(); // (building id -> { t: how far through its round, at: R.time it was last drawn }: looks only)
+/** Where Plate Mill b's press is now: { in: its table, 0 run out to 1 under the press, down: the ram, 0 up to 1 on the plate, lit: the glow of its landing, 0 to 1 }, or null at rest. */
+function millPose(b) {
+  if (!b || !b.id || !b.built || (LESS_MOTION && LESS_MOTION.matches)) return null;
+  const M = MILL, one = M.down + M.hold + M.up + M.wait, work = M.gap * 2 + one * M.n, round = M.rest + M.run * 2 + work;
+  if (MILL_AT.of !== S) { MILL_AT.clear(); MILL_AT.of = S; } // (ids start again with each game)
+  let a = MILL_AT.get(b.id);
+  if (!a) { if (!b.working) return null; MILL_AT.set(b.id, (a = { t: (b.id * 0.37) % M.rest, at: R.time })); }
+  if (b.working && !(UI.inGame && UI.paused)) a.t = (a.t + Math.min(0.25, Math.max(0, R.time - a.at))) % round; // (off screen it waits)
+  a.at = R.time;
+  const ease = (k) => k * k * (3 - 2 * k), t = a.t - M.rest;
+  if (t <= 0) return null;
+  if (t < M.run) return { in: ease(t / M.run), down: 0, lit: 0 };
+  if (t >= M.run + work) return { in: ease(1 - (t - M.run - work) / M.run), down: 0, lit: 0 };
+  const w = t - M.run - M.gap, k = w < 0 ? M.n : Math.floor(w / one), q = w - k * one, up = q - M.down - M.hold;
+  if (k >= M.n) return { in: 1, down: 0, lit: 0 };
+  return { in: 1, down: q < M.down ? (q / M.down) ** 2 : up < 0 ? 1 : up < M.up ? ease(1 - up / M.up) : 0, lit: q < M.down ? 0 : Math.max(0, 1 - (q - M.down) / M.glow) ** 1.5 };
+}
+/** The press at work, over Plate Mill b's picture at screen point cx, cy, s px a tile. */
+function millDraw(ctx, b, owner, cx, cy, s) {
+  if (s < MILL.from || R.inMap) return;
+  const p = millPose(b), bed = p && artFor('platemill-bed', owner), die = ART['platemill-die'], ram = ART['platemill-ram'], [y0, y1, w] = MILL.open;
+  if (!bed || !die || !ram) return;
+  const put = (art, [a, z, big], k) => { const g = 1 + (big - 1) * k; drawArt(ctx, art, cx, cy + (a + (z - a) * k - a * g) * s, s * g); }; // (from a, as it was rendered, toward z, where it looks `big` times the size)
+  drawArt(ctx, bed, cx, cy, s);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(cx - w * s, cy + y0 * s, w * 2 * s, (y1 - y0) * s); ctx.clip(); // (what goes up under the crown, or down behind the kerb, is hidden)
+  put(die, MILL.die, p.in);
+  if (p.down > 0) put(ram, MILL.ram, 1 - p.down); // (up, only its lower edge shows under the crown, and the empty pit's picture has that)
+  ctx.restore();
+  if (p.lit > 0.02) { // the plate flares as the press lands
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const [col, w, a] of [['#ff7a28', 0.42, 0.55], ['#ffd68c', 0.22, 0.45]]) { ctx.globalAlpha = a * p.lit; ctx.drawImage(glowDisc(col), cx - w * s, cy + (MILL.land - w * 0.62) * s, w * 2 * s, w * 1.24 * s); }
+    ctx.restore();
+  }
 }

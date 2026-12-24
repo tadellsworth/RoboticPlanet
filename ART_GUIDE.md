@@ -4166,10 +4166,34 @@ site, its damage and its ruin are the shared ones.
 cog and a spring) in `art/icons/`. They show wherever a good's icon does (`.gi.<good>`, `applyGoodIcons`). Until they have loaded, the old
 shapes in `style.css` stand in.
 
-**The Plate Mill goes in the same way:** its keys (`platemill@T`, `platemill-base@T`, `platemill-work-K`) already count as
-Titanium's art. Give it its own files in `art/art-manifest.js`, list the re-lit ones in `ADV_TOD_KEYS` (`art/tod/tod-keys.js`), and take out its
-`drawAdvSign` line in `drawBuilding`. Frames named `platemill-work-0` … `-7` play by themselves over the base while it works.
 `tools/titanium-art-test.js` checks the lists, the files and the bundle.
+
+### Batch 75: the Plate Mill (installed)
+
+The owner's pick of Dec 24 2026, look B, **the big press**. Like the rest of Titanium's art ([Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed))
+it loads only in a game with **Titanium on**.
+
+**The Plate Mill** (Build, Make, `P`): a four-column forging press in deep blue (Plate's colour) with three pale cylinders on its
+crown, over a real pit with a hazard-striped kerb; on the die in the pit's open front a curved plate, glowing hot. Pale raw slabs on the left,
+finished blue Plate on the right, a small cabin and a tank behind, the usual power kit. The team's colour is on the light strips, the ring round
+the middle cylinder and the beacons. Scene `renderer/b/platemill.js`, on the Refit Works' camera and pad (512 px, `B3D`);
+`renderer/tools/render_platemill.sh`, then `renderer/tools/install_platemill.py` (WebP, quality 88), which prints the numbers below.
+
+| Key (+ `tod/<time>/`) | File in `buildings/` | What |
+|---|---|---|
+| `platemill@0`, `@1` | `plate-mill@T` | The whole mill, the press up and its plate run out. Also the picture in the Build menu and on its panel |
+| `platemill-bed@0`, `@1` | `plate-mill-bed@T` | The pit under the press, without the table: laid over the mill while the press works (all round the pit it is the mill's own picture, so its edges don't show) |
+| `platemill-die` | `plate-mill-die` | The die table with its hot plate, one for every team |
+| `platemill-ram` | `plate-mill-ram` | The press's ram down on the plate, its rods up into the crown, one for every team |
+
+The last three are cropped to a square each, so the manifest gives each a scale and an anchor of its own.
+
+Drawn by `millDraw` (`js/plate.js`, `MILL`): the table runs back under the press on its rails, the ram comes down on the plate three times,
+the plate flaring for a moment as it lands, and the table runs out again, about seven seconds a round. The pieces are moved in code, not
+played as frames, so the press is smooth at any zoom and costs three small pictures. It stands where it stopped while the game is paused, without a Worker, goods or
+power, or with the store full; with less motion asked for, and further out than 14 px a tile, the whole picture is drawn. There is no level 2,
+and as for the other factories its building site, its damage and its ruin are the shared ones. Tests: `tools/plate-mill-art-test.js` (the press) and
+`tools/titanium-art-test.js` (the lists, the files and the bundle).
 
 ### Not swappable yet (ask Claude Code if you want these)
 
@@ -4341,15 +4365,14 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 
 ### Titanium, Plate and Machine Parts: art still wanted (Dec 24 2026)
 
-The Machine Shop and the three goods' icons are in (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed)).
+The Machine Shop, the three goods' icons (look B each, [Batch 74](#batch-74-the-machine-shop-and-the-icons-of-titanium-plate-and-machine-parts-installed))
+and the Plate Mill (look B, [Batch 75](#batch-75-the-plate-mill-installed)) are in.
 The rest of the Titanium switch (off unless a game turns it on: README, *Titanium*) plays on stand-ins. The owner picks from A, B
 and C, each shown in the real game at the size he plays, by day and by night.
 
 **Standing in now** (take each out with its picture):
 - **The deposit**: drawn in code (`drawResource`, `R_TITANIUM`): a pale outcrop with silver breaks, a fleck of blue and one of gold.
   It has no `depositSet` keys, no lands of its own and no space version.
-- **The Plate Mill**: `platemill@0/@1` point at the Ammo Plant's files in `art/art-manifest.js`, with a small round sign at the front
-  right (`drawAdvSign`: a blue plate). The sign goes when it has its own art.
 - The three goods' flat colours in lists (`i.g.*`: Titanium `#dfe6f2`, Plate `#6f9bff`, Machine Parts `#e2b04a`) stay with their pictures:
   crates, charts and the guide use them.
 - **Armor on a robot, and "runs by itself" on a building**: drawn in code by `js/plate.js` (`plateDraw`) and `js/parts.js` (`partsDraw`).
@@ -4359,7 +4382,6 @@ and C, each shown in the real game at the size he plays, by day and by night.
 | What | A | B | C | How it goes in |
 | --- | --- | --- | --- | --- |
 | **Titanium deposit** | One pale outcrop, blue and gold sheen in the breaks | Dark rock with bright silver plates sticking out | A cracked boulder, silver inside | Rendered as Batch 70 was: 256×256, four stages by what is left, a base set and the ten lands. In space a silver-veined chunk |
-| **Plate Mill** | Long hall with a roller line | Big press over a pit | Low shed, plates stacked outside | One tile, both team versions, four times of day, as Batch 52's Refit Works |
 | **Armor on robots** | Two pale shoulder plates | A chest plate in the side's colour | A thin bright rim all round | Drawn over each of the six that wear it (Warbot, Bulwark, Torch, Skirmisher, Arc Caster, Railgunner), only zoomed in |
 | **Runs by itself** | A small cog on the roof, turning | A steady lamp in the door | No Worker in the window, a slow wheel instead | Drawn on the building, amber in its last minute. Not a badge floating over it |
 
@@ -4367,7 +4389,6 @@ and C, each shown in the real game at the size he plays, by day and by night.
 - **The deposit must never be taken for Stone or Ore**, in any land, by day or night. That is the one that matters most: pale rock lies
   about everywhere. Try it in the Polar Caps' snow and on Argos's grey first. On the minimap it is
   near white (`MM_COLORS`) and should stay the brightest deposit there.
-- **The Mill** stands among an Ammo Plant, a Refit Works and a Machine Shop: a different outline from all three at the usual zoom.
 - **Armor** shows at a glance who has any left. It must not read as a rank mark (chevrons, stars) or as a Bulwark's shield.
 
 **Smaller, no choice needed:** a Hauler's load of each of the three, and the drill cart that goes out from a Mine or a Quarry with nobody in it.
