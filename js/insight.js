@@ -324,6 +324,7 @@ function starvedGood(b) {
   if (!b || b.dead || !b.built || b.paused || b.cut) return null;
   for (const [g, n, keep] of needsOf(b)) {
     if (!(n >= 1) || ((b.inc && b.inc[g]) || 0) > 0) continue;
+    if (g === 'plate' && !garKeep(b, 'plate')) continue; // (a Barracks takes Plate when there is some: short of it only by your own order)
     if ((b.stock[g] || 0) - (keep ? (b.res[g] || 0) : 0) >= 1) continue;
     return g;
   }

@@ -4,6 +4,11 @@
  * Mill makes it (BDEFS.platemill), Haulers carry it as any good, warbots put it on by themselves. Numbers: PLATE in
  * js/defs.js. Part of the simulation, but for the words at the end: they read the game and never change it.
  *
+ * On a robot it is u.pl, the points of it left (none: no such field). A robot puts one on where Plate is kept (PLATE.at)
+ * whenever it reloads there (plateOn, from reloadArmy); an army at rest sends its bare ones for it (plateStep), on the
+ * trip that takes a Torch to its Fuel (task refill, with plate: 1). It takes damage in damageBot (plateHit): after a
+ * Bulwark's shield, cover and the rest, before health and before anyone learns from it (VET). It is never mended.
+ *
  * What the game calls (from js/world.js, js/ui.js and js/render.js; each only with the switch on, but for plateCheckSave):
  *   plateStep(dt)            each step, before the robots are given work (advStep)
  *   plateNeeds(b, out)       what a finished building wants brought for it: out.push(['plate', n]) (advNeeds, at the end of needsOf)
@@ -13,21 +18,292 @@
  *   plateBotLine(u)          a row in a robot's panel (html)
  *   plateArmyLine(g)         a few words on an army's card (html)
  *   plateDraw(ctx, u, x, y, z)  on a robot on the map, over it, at screen point x, y, z px a tile
+ * and from js/sim.js: plateHit (damageBot), plateOn (reloadArmy), plateFetch (warbotAct, task refill), cmdOff there for the commanders.
  */
 
-function plateStep(dt) {}
+/** The points of Plate a robot of this type puts on (0: it wears none). */
+function plateFull(type) { return PLATE.who.includes(type) ? PLATE.hpOf[type] || PLATE.hp : 0; }
+/** Robot u has none on, and could. */
+function plateBare(u) { return !(u.pl > 0) && plateFull(u.type) > 0; }
 
-function plateNeeds(b, out) {}
+/** Robot u is hit for `dmg`: what its Plate leaves of it. */
+function plateHit(u, dmg) {
+  const took = Math.min(u.pl, dmg);
+  u.pl -= took;
+  if (u.pl <= 0.01) delete u.pl; // (gone)
+  return dmg - took;
+}
 
-function plateHash(int, num, str) {}
+/** Is an enemy robot (or creature) able to fight within PLATE.foe tiles of (x, y)? */
+function plateFoe(owner, x, y) {
+  for (const v of S.bots) if (cmdFoe(owner, v) && dist2(v.x, v.y, x, y) <= PLATE.foe * PLATE.foe) return true;
+  return false;
+}
+/** Is (x, y) on ground of owner's side that is out of supply (Territories with Supply lines)? */
+function plateCut(owner, x, y) {
+  if (!S.terr || !S.terr.sup) return false;
+  const m = ttyOf(tIdx(Math.floor(x), Math.floor(y)));
+  return !!m && m.o >= 0 && teamOf(m.o) === teamOf(owner) && supState(m) >= 2;
+}
+/** Has robot u been let be for PLATE.calm seconds? */
+function plateCalm(u) { return S.time - (u.hurtT ?? -99) >= PLATE.calm; }
 
-function plateCheckSave(o, bad) {}
+/**
+ * Robot u, at building b (or in it) to reload, puts on Plate if it has none and b holds some. In a building only a Barracks:
+ * those on guard in a Command Base get none. Not near an enemy, just after a hit, or on ground out of supply.
+ */
+function plateOn(u, b) {
+  if (!plateBare(u) || !((b.stock.plate || 0) - (b.res.plate || 0) >= 1) || !PLATE.at.includes(b.type) || b.owner !== u.owner || !b.built) return;
+  if (u.inside && (b.type !== 'barracks' || S.tick % 10 !== u.id % 10)) return; // (asked every step: a third of a second apart is enough)
+  if (!plateCalm(u) || plateCut(u.owner, u.x, u.y) || plateFoe(u.owner, u.x, u.y)) return;
+  bump(b.stock, 'plate', -1);
+  usedGood(u.owner, 'plate', 1);
+  u.pl = plateFull(u.type);
+}
+
+/* ------------------------------------------------------------------ an army's trips for it */
+
+/** Which share of army g may be off for Plate now: at rest, PLATE.away; holding a line or a place taken, a third; on the way or in a fight nobody. */
+function plateShare(g) {
+  const o = g.ord;
+  if (o.k === 'attack') return o.done ? PLATE.away : 0;
+  if (o.k === 'raid') return o.at === 2 ? PLATE.away : 0; // (between two raids)
+  if (o.k !== 'cmd') return PLATE.away;
+  if (o.goal === 'harass') return PLATE.away; // (those at home: plateReady)
+  if (o.ph === 'line' || o.ph === 'keep') return Math.min(PLATE.away, 1 / 3);
+  // At the muster only once its commander has looked and stays (it could set off after 2 s): so no attack is torn in two as
+  // it starts. While it waits for the last to come up they are few, for they may well be left behind.
+  if ((o.ph !== 'gather' && o.ph !== 'back') || S.time - o.t < 4) return 0;
+  return o.say === 'gather' ? PLATE.away / 2 : PLATE.away;
+}
+
+/** Can robot u, on flag r, go for Plate now: bare, standing at its place, nothing to fight, not on an attack? */
+function plateReady(u, r, stay) {
+  const t = u.task, x = t.cx ?? r.x, y = t.cy ?? r.y;
+  return plateBare(u) && !u.inside && !u.moved && !u.fight && !t.target && !(u.march > S.time) && !(u.ride >= 0) && (!t.go || stay) && plateCalm(u) &&
+    dist2(u.x, u.y, x, y) <= 36 && !plateFoe(u.owner, u.x, u.y);
+}
+
+/** The buildings of owner's that hold Plate to spare for robots who come for it: [{ b, n, z }]. (Those on their way count.) */
+function plateStores(owner) {
+  const out = [];
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== owner || !PLATE.at.includes(b.type)) continue;
+    const n = Math.floor((b.stock.plate || 0) - (b.res.plate || 0));
+    if (n >= 1 && !plateCut(owner, b.x + 0.5, b.y + 0.5) && !plateFoe(owner, b.x + 0.5, b.y + 0.5)) out.push({ b, n, z: S.zone[tIdx(b.x, b.y)] });
+  }
+  if (out.length) for (const u of S.bots) if (!u.dead && u.task && u.task.plate) for (const s of out) if (s.b.id === u.task.bld) s.n--;
+  return out;
+}
+
+/** Of robots us, all of flag r, up to `cap` away at once: the bare ones nearest to Plate go for it. stay: those a commander has at the place it took too. */
+function plateSend(owner, r, us, cap, stay) {
+  const on = agOnFlag(us, r);
+  let left = cap - (us.length - on.length); // (away already: for Plate, mending, reloading)
+  if (left < 1) return;
+  const go = on.filter((u) => plateReady(u, r, stay));
+  if (!go.length) return;
+  const at = plateStores(owner);
+  if (!at.length) return;
+  const far = (u) => { let d = PLATE.far * PLATE.far, s = null; const z = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]; for (const q of at) { if (q.n < 1 || q.z !== z) continue; const e = dist2(u.x, u.y, q.b.x + 0.5, q.b.y + 0.5); if (e <= d) { d = e; s = q; } } return { u, d, s }; };
+  for (const { u } of go.map(far).filter((e) => e.s).sort((a, b) => a.d - b.d || a.u.id - b.u.id)) {
+    if (left < 1) return;
+    const s = far(u).s; // (the nearest may have run out)
+    if (!s) continue;
+    s.n--; left--;
+    u.resume = { type: 'hold', rally: r.id, slot: u.task.slot };
+    u.task = { type: 'refill', bld: s.b.id, plate: 1 };
+    u.path = null; u.fight = 0;
+  }
+}
+
+/** Armies at rest send their bare robots for Plate, each army twice in three seconds; so do a person's robots round a flag that is no army's. */
+function plateStep(dt) {
+  if (!warOn()) return;
+  const k = S.tick % 45, of = (id) => id % 45 === k;
+  for (const g of S.agroups || []) {
+    if (!of(g.id) || g.paused || !S.players[g.owner] || S.players[g.owner].out) continue;
+    const share = plateShare(g), r = share && rallyById(g.flag);
+    if (!r || S.time - (g.hitT ?? -99) < PLATE.calm) continue;
+    const us = agMembers(g).filter((u) => !u.grpNew && !BOTS[u.type].gunship), stay = cmdOn(g) && (g.ord.ph === 'keep' || g.ord.ph === 'line');
+    plateSend(g.owner, r, us, us.length === 1 && !cmdOn(g) ? 1 : Math.floor(us.length * share), stay);
+  }
+  for (const r of S.rallies) {
+    if (r.grp || !of(r.id) || !S.players[r.owner] || S.players[r.owner].ai) continue; // (a computer colony's flags are its marches)
+    const us = S.bots.filter((u) => !u.dead && u.owner === r.owner && ((u.task && u.task.type === 'hold' && u.task.rally === r.id) || (u.resume && u.resume.type === 'hold' && u.resume.rally === r.id)));
+    if (us.length && us.every(plateCalm)) plateSend(r.owner, r, us, us.length === 1 ? 1 : Math.floor(us.length * PLATE.away), false);
+  }
+}
+
+/** Robot u on its way for Plate (task refill, plate: 1): there it puts it on and reloads, then back to its flag. Back at once if there is none left, an enemy is near, or it was hit. */
+function plateFetch(u, t, dt) {
+  const c = getE(t.bld), there = c && dist2(u.x, u.y, c.x + 0.5, c.y + 0.5) <= 2.2;
+  let back = !c || c.dead || c.owner !== u.owner || !((c.stock.plate || 0) >= 1) || !plateBare(u) || !plateCalm(u) || (S.tick % 10 === u.id % 10 && plateFoe(u.owner, u.x, u.y));
+  if (!back && there) { u.path = null; while (reloadArmy(u, c)) { /* (and what else it is short of) */ } back = true; }
+  if (!back && travel(u, c.x, c.y, dt) === null) back = true;
+  if (!back) return;
+  u.path = null; u.task = null;
+  if (u.resume && (u.resume.type !== 'hold' || rallyById(u.resume.rally))) { u.task = u.resume; u.resume = null; } else { u.resume = null; goGarrison(u); }
+}
+
+/* ------------------------------------------------------------------ what buildings ask for, the fingerprint, saves */
+
+/** How much Plate Barracks b wants to hold: one for each bare robot in it or on its way there (PLATE.barracks at most) once the colony has any, or what its supply order says. */
+function plateWant(b) {
+  const ask = garKeep(b, 'plate');
+  if (!(tickTotal(b.owner, 'plate') > 0)) return ask;
+  let n = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === b.owner && plateBare(u) && (u.inside === b.id || (u.task && u.task.type === 'garrison' && u.task.bld === b.id))) n++;
+  return Math.max(ask, Math.min(PLATE.barracks, n));
+}
+function plateNeeds(b, out) {
+  if (b.type !== 'barracks' || !warOn()) return;
+  const n = plateWant(b) - (b.stock.plate || 0) - (b.inc.plate || 0);
+  if (n > 0) out.push(['plate', n]);
+}
+
+function plateHash(int, num, str) {
+  for (const u of S.bots) {
+    const trip = u.task && u.task.plate;
+    if (u.pl === undefined && !trip) continue;
+    int(-151); int(u.id); num(u.pl); int(trip || 0);
+    if (trip) int((u.resume && u.resume.rally) || 0); // (what it goes back to)
+  }
+}
+
+function plateCheckSave(o, bad) {
+  const on = o.mission ? !!o.mission.advanced : !!o.settings && o.settings.advanced === true;
+  for (const u of o.bots) {
+    if (u.pl != null && !(on && PLATE.who.includes(u.type) && Number.isFinite(u.pl) && u.pl > 0 && u.pl <= 99)) bad();
+    if (u.task && u.task.plate != null && !(on && u.task.plate === 1 && u.task.type === 'refill')) bad();
+  }
+}
 
 /* ------------------------------------------------------------------ what the player sees (reads only) */
 
-function platePanel(b, mine) { return []; }
+/** Has owner any Plate, in store or on a robot? (Its words are left out until then.) */
+function plateAny(owner) { return goodTotal(owner, 'plate') > 0 || S.bots.some((u) => !u.dead && u.owner === owner && u.pl > 0); }
+/** How many of robots us could wear Plate, and how many do: [on, of]. */
+function plateCount(us) { let on = 0, of = 0; for (const u of us) if (plateFull(u.type)) { of++; if (u.pl > 0) on++; } return [on, of]; }
+
+/** Rows in a building's panel: what the Mill waits for and who wears its Plate, what a Barracks holds of it, who comes for it at a Depot or the Command Base. */
+function platePanel(b, mine) {
+  if (!mine || !b.built || !warOn()) return [];
+  const have = Math.floor(b.stock.plate || 0);
+  if (b.type === 'platemill') {
+    const [on, of] = plateCount(S.bots.filter((u) => !u.dead && u.owner === b.owner)), out = [];
+    if ((b.stock.titanium || 0) < BDEFS.platemill.inp.titanium && !(b.inc.titanium > 0) && b.staff && !b.paused) out.push('<p class="hint">Waiting for Titanium: an Ore Mine beside a Titanium spot digs it.</p>');
+    out.push(`<div class="kv"><span>Warbots in Plate</span><span>${of ? `${on} of ${of}` : 'no warbots yet'}</span></div>`);
+    return out;
+  }
+  if (b.type === 'barracks') {
+    const want = plateWant(b);
+    if (!have && !want && !plateAny(b.owner)) return [];
+    return [`<div class="kv"><span>Plate for warbots</span><span>${want ? goodTag('plate', `${have}/${want}`, have < 1) : have ? goodTag('plate', `${have}`) : 'all here have theirs'}</span></div>`];
+  }
+  if (have >= 1 && PLATE.at.includes(b.type)) return [`<p class="hint">Plate: armies resting within ${PLATE.far} tiles come and put it on.${b.type === 'lander' ? ' The guards in here get none.' : ''}</p>`];
+  return [];
+}
 function plateButtons(b) { return ''; }
 function plateBind(b) {}
-function plateBotLine(u) { return ''; }
-function plateArmyLine(g) { return ''; }
-function plateDraw(ctx, u, x, y, z) {}
+
+/** Its row in robot u's panel. */
+function plateBotLine(u) {
+  if (!plateFull(u.type)) return '';
+  if (u.pl > 0) return `<div class="kv"><span>Plate</span><span>takes the next ${Math.ceil(u.pl)} damage</span></div>`;
+  return u.owner === ME && plateAny(ME) ? '<div class="kv"><span>Plate</span><span>none on</span></div>' : '';
+}
+
+/** On an army's card: how many of it wear Plate, once there is any. */
+function plateArmyLine(g) {
+  const [on, of] = plateCount(agMembers(g));
+  if (!of || (!on && !(goodTotal(g.owner, 'plate') > 0))) return '';
+  return `<span class="ag-plate${on < of ? '' : ' all'}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on} of ${of}</span>`;
+}
+
+const PLATE_LOOK = { from: 24, full: 32, blue: '#4fa3ff' }; // (tile sizes in px: below the first a robot is too small to show it, from the second it's whole; its piece of the health bar)
+/*
+ * Where the two shoulder plates sit on each robot, in parts of its picture (1 = the frame's width) from its middle, x
+ * forwards; the near one only (y above the middle), the other is its mirror. sh: the plate, over the front of its track
+ * or its front wheel. strip: the light strip that runs under it, laid on it again so none of the side's color is lost.
+ */
+const PLATE_AT = {
+  warbot: { sh: [[-0.05, -0.15], [-0.07, -0.305], [0.19, -0.325], [0.295, -0.275], [0.295, -0.175], [0.235, -0.14]], strip: [-0.06, -0.2375, 0.19, -0.2375] },
+  bulwark: { sh: [[-0.06, -0.185], [-0.08, -0.335], [0.15, -0.355], [0.255, -0.305], [0.255, -0.205], [0.195, -0.17]], strip: [-0.07, -0.2575, 0.2, -0.2575] },
+  torch: { sh: [[-0.03, -0.145], [-0.05, -0.28], [0.2, -0.3], [0.3, -0.25], [0.3, -0.16], [0.24, -0.125]], strip: [-0.04, -0.2125, 0.2, -0.2125] },
+  skirmisher: { sh: [[0.065, -0.13], [0.05, -0.26], [0.22, -0.275], [0.315, -0.23], [0.315, -0.15], [0.265, -0.11]], strip: null },
+  arccaster: { sh: [[-0.03, -0.145], [-0.05, -0.29], [0.2, -0.31], [0.305, -0.26], [0.305, -0.165], [0.245, -0.125]], strip: [-0.04, -0.22, 0.2125, -0.22] },
+  railgunner: { sh: [[-0.13, -0.145], [-0.15, -0.29], [0.09, -0.31], [0.19, -0.26], [0.19, -0.165], [0.13, -0.125]], strip: [-0.14, -0.22, 0.1125, -0.22] },
+};
+
+/** On robot u on the map: the shoulder plates once zoomed in, and a short blue piece past the green of its health bar. */
+function plateDraw(ctx, u, x, y, z) {
+  if (!(u.pl > 0) || u.toss) return;
+  if (z >= PLATE_LOOK.from && PLATE_AT[u.type]) {
+    const size = z * (u.type === 'bulwark' ? 0.68 : 0.6), w = size * 1.5, a = u.face || 0, art = plateArt(u.type, PLAYER_COLORS[u.owner] || '#8fd8ff', a, size);
+    ctx.save();
+    ctx.globalAlpha *= clamp((z - PLATE_LOOK.from) / (PLATE_LOOK.full - PLATE_LOOK.from), 0, 1);
+    ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(art, -w / 2, -w / 2, w, w);
+    ctx.restore();
+  }
+  plateBar(ctx, u, x, y, z);
+}
+/** The health bar's blue piece (botBars, hpBar in js/render.js): with the bar whenever that shows, and an enemy's always (you see when to strike). */
+function plateBar(ctx, u, x, y, z) {
+  if (R.clean >= 2) return;
+  const sel = (UI.selSet && UI.selSet.has(u.id)) || R.selected === u.id || UI.selBot === u.id, hurt = u.hp / u.maxHp < 0.999, bar = sel || (hurt && R.hpBars);
+  if (!bar && !(R.hpBars && (u.pl < plateFull(u.type) || foes(u.owner, ME)))) return;
+  const w = z * 0.4, x0 = x - z * 0.2, y0 = y - z * 0.36, n = (w * Math.min(u.pl, u.maxHp)) / u.maxHp;
+  ctx.save();
+  if (!bar) { // (its health is full, so the bar itself isn't there: a faint one, for the blue to follow)
+    ctx.globalAlpha *= 0.45; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0, y0, w, 3); ctx.fillStyle = '#7bea6b'; ctx.fillRect(x0, y0, w, 3); ctx.globalAlpha /= 0.45;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0 + w, y0 - 0.5, n + 1.5, 4);
+  ctx.fillStyle = PLATE_LOOK.blue; ctx.fillRect(x0 + w + 1, y0, n, 3);
+  ctx.restore();
+}
+/** A color of the armor in the light now: graded like the ground, but keeping `keep` of itself at night (polished metal catches every lamp). */
+function plateInk(hex, keep) {
+  if (!TOD.active) return hex;
+  const st = TOD.state, n = fxNight() * keep;
+  return `rgb(${[1, 3, 5].map((i, j) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return Math.round(clamp(lerp(v * st.mul[j] + st.add[j], v, n), 0, 1) * 255); }).join(',')})`;
+}
+/** The two plates' picture, facing right: drawn once for each robot, side, size, hour and way the light falls (24 of them: it comes from the top left whichever way the robot faces), then kept. */
+function plateArt(type, col, a, size) {
+  const n = 24, k = ((Math.round((a / (Math.PI * 2)) * n) % n) + n) % n, px = Math.max(8, Math.ceil(size * 1.5 * (R.dpr || 1)));
+  const st = TOD.active ? TOD.state : null, key = `${type} ${col} ${k} ${px} ${st ? [...st.mul, ...st.add, fxNight()].map((v) => Math.round(v * 24)).join() : ''}`, M = R.plateArts || (R.plateArts = new Map());
+  let c = M.get(key);
+  if (c) return c;
+  if (M.size > 600) M.clear();
+  c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d'), q = -(k / n) * Math.PI * 2, L = [-0.6 * Math.cos(q) + 0.8 * Math.sin(q), -0.6 * Math.sin(q) - 0.8 * Math.cos(q)];
+  g.scale(px / (size * 1.5), px / (size * 1.5)); g.translate(size * 0.75, size * 0.75); g.lineJoin = 'round'; g.lineCap = 'butt';
+  for (const sd of [1, -1]) plateShoulder(g, PLATE_AT[type], size, sd, L, col);
+  M.set(key, c);
+  return c;
+}
+/** One pale plate, in two laps, with the robot's own light strip still running along it. sd: 1 the near side, -1 its mirror; L: the way the light comes, in the robot's frame. */
+function plateShoulder(ctx, D, size, sd, L, col) {
+  const P = D.sh.map(([px, py]) => [px * size, py * size * sd]), n = P.length, d = Math.max(0.6, size * 0.024), edge = plateInk('#141a23', 0), lit = plateInk('#ffffff', 0.55);
+  const path = (dx, dy) => { ctx.beginPath(); P.forEach(([px, py], i) => { if (i) ctx.lineTo(px + dx, py + dy); else ctx.moveTo(px + dx, py + dy); }); ctx.closePath(); };
+  path(-L[0] * d, -L[1] * d); ctx.fillStyle = 'rgba(6,9,14,0.7)'; ctx.fill(); // (its shadow on the hull)
+  const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const r = (Math.abs(L[0]) * (x1 - x0) + Math.abs(L[1]) * (y1 - y0)) / 2, f = ctx.createLinearGradient(mx + L[0] * r, my + L[1] * r, mx - L[0] * r, my - L[1] * r), hi = plateInk('#e6ebf2', 0.4);
+  f.addColorStop(0, hi); f.addColorStop(0.35, hi); f.addColorStop(1, plateInk('#8f9db1', 0.4));
+  path(0, 0); ctx.fillStyle = f; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.beginPath(); ctx.strokeStyle = lit; ctx.lineWidth = Math.max(1.2, size * 0.066); // (a bright line along the edges the light falls on)
+  for (let i = 0; i < n; i++) {
+    const A = P[i], B = P[(i + 1) % n], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey) || 1, out = (ey / l) * ((A[0] + B[0]) / 2 - mx) - (ex / l) * ((A[1] + B[1]) / 2 - my) < 0 ? -1 : 1;
+    if ((ey / l) * out * L[0] - (ex / l) * out * L[1] > 0.3) { ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); }
+  }
+  ctx.stroke(); ctx.restore();
+  path(0, 0); ctx.lineWidth = Math.max(0.6, size * 0.022); ctx.strokeStyle = edge; ctx.stroke();
+  // the lap: a seam a third of the way along, dark with a bright lip
+  const a = [lerp(P[1][0], P[3][0], 0.3), lerp(P[1][1], P[2][1], 0.3)], b = [lerp(P[0][0], P[4][0], 0.3), lerp(P[0][1], P[5][1], 0.3)];
+  ctx.lineWidth = Math.max(0.6, size * 0.02); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  ctx.strokeStyle = lit; ctx.lineWidth *= 0.6; ctx.beginPath(); ctx.moveTo(a[0] + size * 0.018, a[1] * 0.985); ctx.lineTo(b[0] + size * 0.018, b[1] * 1.015); ctx.stroke();
+  const q = D.strip;
+  if (!q) return;
+  ctx.beginPath(); ctx.moveTo(q[0] * size, q[1] * size * sd); ctx.lineTo(q[2] * size, q[3] * size * sd); // (the light strip: a dark groove, the side's light)
+  for (const [ink, w] of [['#0a0e14', 0.05], [col, 0.032], [mixColor(col, '#ffffff', 0.6), 0.0125]]) { ctx.strokeStyle = ink; ctx.lineWidth = size * w; ctx.stroke(); }
+}
