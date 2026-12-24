@@ -9,8 +9,8 @@
  *                  broke, with Mend all; and, once you have been in and have nothing there yet, what to do next.
  *   ucPanel(u)     on a Tunneler's panel (#sh-uc): what it may do about it, there. True while it is digging down.
  *   ucxSheet(c)     the cavern's own panel (a click on its name; js/hubs-ui.js opens it).
- *   ucMinimap(ctx) the minimap while the view is over the cavern: the ground you and your allies have seen (ucxSaw), and on it, seen or not, what stands and walks
- *                  there; ucxMini(), ucxMiniAt(x, y): its scale, and the place under a click on it.
+ *   ucMinimap(ctx) the minimap while the view is over the cavern: the ground you and your allies have seen (ucxSaw), and who else is on that; seen or not, what is
+ *                  yours or an ally's, your armies' orders and the root the Murmur take; ucxMini(), ucxMiniAt(x, y): its scale, and the place under a click on it.
  *   ucxTag(el)      the row under the SURFACE / CAVES switch by the minimap, below ground, once you know the cavern: down to it, up to the caves.
  *   ucxWaySheet(T)  the panel of a way down (a click on either end of it, or on its name): where it leads, the road through it, Lay road.
  *   ucxGo(x, y)     look at it.
@@ -290,19 +290,20 @@ function ucxMini() { const D = DL.D, tall = MM.h > 200 && MM.w < 200, top = tall
 function ucxMiniAt(fx, fy) { const M = ucxMini(), D = DL.D; return { x: clamp(M.x + (fx * MM.w) / M.s, D.x0, D.x0 + D.w), y: clamp(M.y + (fy * MM.h) / M.s, D.y0, D.y0 + D.h) }; }
 function ucMinimap(ctx) {
   const D = DL.D, M = ucxMini(), v = ucxNow(), u = 1 / M.s, all = !!UI.watch || S.winner >= 0, col = (o) => PLAYER_COLORS[o] || '#fff';
+  const see = (o, x, y) => all || !foes(o, ME) || ucxSaw(Math.floor(y) * S.W + Math.floor(x)); // (what is a foe's, or the Murmur's, or nobody's: only on ground that has been seen)
   ctx.fillStyle = '#040308'; ctx.fillRect(0, 0, MM.w, MM.h);
   const G = ucxGround(M, v, all, MM.canvas.width / MM.w); if (G) ctx.drawImage(G, 0, 0, MM.w, MM.h);
   ctx.save(); ctx.scale(M.s, M.s); ctx.translate(-M.x, -M.y);
   ctx.lineCap = ctx.lineJoin = 'round';
   if (ucxDead(v) && D.veins[v.root]) ucxVein(ctx, D.veins[v.root], u, true); // (the root they come along, over ground nobody has seen too: the warning names it)
   for (const [o, p] of ucxLand()) if (all || !foes(o, ME)) { ctx.strokeStyle = col(o); ctx.lineWidth = u * 1.1; ctx.stroke(p); } // (your border, and your allies')
-  for (const T of S.tunnels || []) if (T.deep) { const e = dlEnds(T).b; ctx.fillStyle = '#ffca7a'; ctx.strokeStyle = '#1a1206'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc((e % S.W) + 0.5, ((e / S.W) | 0) + 0.5, Math.max(0.9, u * 2.6), 0, 7); ctx.fill(); ctx.stroke(); }
-  const b0 = Math.max(1.3, u * 3); for (const b of S.buildings) if (!b.dead && b.y >= D.y0 && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x + 0.5 - b0 / 2 - u * 0.6, b.y + 0.5 - b0 / 2 - u * 0.6, b0 + u * 1.2, b0 + u * 1.2); ctx.fillStyle = col(b.owner); ctx.fillRect(b.x + 0.5 - b0 / 2, b.y + 0.5 - b0 / 2, b0, b0); }
-  const r0 = Math.max(1, u * 2.2); for (const q of S.bots) if (!q.dead && !q.inside && q.y >= D.y0 && ugKnownAt(q.x | 0, q.y | 0) && (isArmy(q) || isWildBot(q))) { ctx.fillStyle = isWildBot(q) ? '#ff5fd0' : MM_WARBOT[q.owner] || '#fff'; ctx.fillRect(q.x - r0 / 2, q.y - r0 / 2, r0, r0); }
-  for (const q of (S.uc && S.uc.rocks) || []) { ctx.strokeStyle = '#ffb347'; ctx.lineWidth = u * 1.4; ctx.beginPath(); ctx.arc(q.x + 0.5, q.y + 0.5, Math.max(1.6, u * 3), 0, 7); ctx.stroke(); }
+  const ways = dlWays(); for (const T of S.tunnels || []) if (T.deep) { const e = dlEnds(T).b; if (!ways.includes(T) && !see(-1, e % S.W, (e / S.W) | 0)) continue; ctx.fillStyle = '#ffca7a'; ctx.strokeStyle = '#1a1206'; ctx.lineWidth = u; ctx.beginPath(); ctx.arc((e % S.W) + 0.5, ((e / S.W) | 0) + 0.5, Math.max(0.9, u * 2.6), 0, 7); ctx.fill(); ctx.stroke(); }
+  const b0 = Math.max(1.3, u * 3); for (const b of S.buildings) if (!b.dead && b.y >= D.y0 && ugKnownAt(b.x, b.y) && see(b.owner, b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x + 0.5 - b0 / 2 - u * 0.6, b.y + 0.5 - b0 / 2 - u * 0.6, b0 + u * 1.2, b0 + u * 1.2); ctx.fillStyle = col(b.owner); ctx.fillRect(b.x + 0.5 - b0 / 2, b.y + 0.5 - b0 / 2, b0, b0); }
+  const r0 = Math.max(1, u * 2.2); for (const q of S.bots) if (!q.dead && !q.inside && q.y >= D.y0 && ugKnownAt(q.x | 0, q.y | 0) && (isArmy(q) || isWildBot(q)) && see(q.owner, q.x, q.y)) { ctx.fillStyle = isWildBot(q) ? '#ff5fd0' : MM_WARBOT[q.owner] || '#fff'; ctx.fillRect(q.x - r0 / 2, q.y - r0 / 2, r0, r0); }
+  for (const q of (S.uc && S.uc.rocks) || []) if (see(-1, q.x, q.y)) { ctx.strokeStyle = '#ffb347'; ctx.lineWidth = u * 1.4; ctx.beginPath(); ctx.arc(q.x + 0.5, q.y + 0.5, Math.max(1.6, u * 3), 0, 7); ctx.stroke(); }
   ctx.restore();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-  if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(-M.x * M.s, -M.y * M.s); drawCmdMinimap(ctx, M.s); if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, M.s, M.s); ctx.restore(); } // (your commanders' orders down here, and what your partner points at)
+  if (typeof drawCmdMinimap === 'function') { ctx.save(); ctx.translate(-M.x * M.s, -M.y * M.s); ctx.beginPath(); ctx.rect((D.x0 - 1.5) * M.s, (D.y0 - 1.5) * M.s, (D.w + 3) * M.s, (D.h + 3) * M.s); ctx.clip(); drawCmdMinimap(ctx, M.s); if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, M.s, M.s); ctx.restore(); } // (your commanders' orders down here, over ground nobody has seen too, and what your partner points at; what of them is up in the caves is left out: it would lie on the black above)
   if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, M.s, M.s);
 }
 /** Are the Murmur roused (v: ucxNow): the roots dark but the one they take? */

@@ -11,6 +11,7 @@
 //            one from the cave down the way, a line defended, the minimap; nothing drawn on the black; cards, switch and name side by side on three screens; and only looked at
 //   read     looking changes nothing: every card, panel, picture and sound of it asked for over and over, and the game's hash and all that a save holds are the same
 //   seen     the minimap: only the ground your robots have seen, black for the rest, its edge soft; a click in the dark goes there all the same; FIND and the panel's Deposits go by it;
+//            no enemy, creature or rock about to fall shows in the black, your armies' orders do;
 //            a warbot that walks across uncovers it, for good; a save, one from before there was any of this, a finished game and an Observer
 //   small    the smallest map, and a colony of two on the largest: the view reaches every edge of the cavern; a new game knows nothing of it
 //   mission  What Lies Under, from the menu to its last goal: Survey, Dig on, an Outpost, four Crystal Taps, two turrets, roads, warbots sent down, a waking lived through
@@ -441,6 +442,34 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('one from before there was any of this shows what is in sight, at once and after', !s2.has && s2.m.seen >= a0.seen && s2.m.seen < a3.seen && s2.m.lit === s2.m.litN && s3.key === s2.m.key, { s2: { ...s2, m: { ...s2.m, key: 0 } }, s3: s3.seen });
       const all = await page.evaluate(() => { const t = []; for (let k = S.uc.y0 * S.W; k < S.ug.rows * S.W; k++) if (S.cave[k] === 1) t.push(k); const n = () => t.filter((k) => ucxSaw(k)).length, o = { of: t.length, me: n() }, w = [UI.watch, S.winner]; UI.watch = {}; o.watch = n(); UI.watch = w[0]; S.winner = 0; o.over = n(); MM.overAt = -1e9; renderMinimap(); o.fog = /all/.test(DL.D.mini.key); S.winner = w[1]; return o; });
       check('an Observer, and everyone once the game is over, sees all of it', all.me < all.of && all.watch === all.of && all.over === all.of && all.fog, all);
+      // Out where it is black: an enemy, a creature of the Murmur, rock about to fall and a way down from a cave you don't know show nothing of themselves till that ground has been seen; your own army's order over it shows.
+      const black = await page.evaluate(() => {
+        const W = S.W, H = S.ug.rows, e = UCSET.at().end, z = S.zone[e], dark = (t, r) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const x = (t % W) + a, y = ((t / W) | 0) + b; if (x >= S.uc.x0 && x < S.uc.x0 + DL.D.w && y >= S.uc.y0 && y < H && (ucSaw(ME, y * W + x) || S.owner[y * W + x] >= 0)) return false; } return true; };
+        const d = (t, u) => dist2(t % W, (t / W) | 0, u % W, (u / W) | 0), l = []; for (let t = S.uc.y0 * W; t < H * W; t++) if (ucAt(t) && S.zone[t] === z && walkable(t) && !S.bAt[t] && !S.res[t] && dark(t, 5)) l.push(t);
+        l.sort((a, b) => d(b, e) - d(a, e)); const T = l[0], F = l.filter((t) => d(t, T) > 200).sort((a, b) => d(b, e) - d(a, e))[0], near = (n) => l.filter((t) => t !== F && d(t, F) <= 4)[n], XY = (t) => [t % W, (t / W) | 0], o = { n: l.length, T: XY(T), F: XY(F), saw: DL.D.w * DL.D.h };
+        // (how bright the minimap is within r tiles of tile t)
+        window._glow = (t, r) => { MM.overAt = -1e9; renderMinimap(); const M = ucxMini(), k = MM.canvas.width / MM.w, c = MM.over, x = ((t % W) + 0.5 - M.x) * M.s * k, y = (((t / W) | 0) + 0.5 - M.y) * M.s * k, q = Math.ceil(r * M.s * k), g = c.getContext('2d').getImageData(Math.round(x) - q, Math.round(y) - q, 2 * q + 1, 2 * q + 1).data; let m = 0; for (let k = 0; k < g.length; k += 4) m = Math.max(m, g[k], g[k + 1], g[k + 2]); return m; };
+        const all = S.uc.seen[ME], seen = (f) => { S.uc.seen[ME] = all.map(() => -1); const v = f(); S.uc.seen[ME] = all; return v; }, two = (f) => [f(), seen(f)], one = (add) => { const b = S.buildings.length, u = S.bots.length, n = S.tunnels.length; S.buildings = S.buildings.slice(); S.bots = S.bots.slice(); add(); const v = two(() => _glow(F, 1)); S.buildings.length = b; S.bots.length = u; S.tunnels.length = n; S.uc.rocks = []; return v; };
+        const fake = (l, o) => l.push({ ...l.find((q) => !q.dead), dead: false, inside: 0, ...o }); // (only to be looked at: taken away again before a step is made)
+        o.bare = two(() => _glow(F, 1)); o.gun = one(() => fake(S.buildings, { id: 9e8, owner: 1, type: 'turret', x: F % W, y: (F / W) | 0 })); o.bot = one(() => fake(S.bots, { id: 9e8, owner: 1, type: 'warbot', x: (F % W) + 0.5, y: ((F / W) | 0) + 0.5 }));
+        o.wild = one(() => fake(S.bots, { id: 9e8, owner: wildOwner(), type: 'scuttler', x: (F % W) + 0.5, y: ((F / W) | 0) + 0.5 })); o.rock = one(() => { S.uc.rocks = [{ x: F % W, y: (F / W) | 0, at: S.time + 9 }]; });
+        const c = S.ug.c.find((q) => !q.deep && ugView(q) < 3), way = () => S.tunnels.push({ ...S.tunnels.find((q) => q.deep), id: 9e8, by: 1, p: [ugTiles(c)[0], F] }); o.way = c ? one(way) : null; if (c) { const k = c.kn[ME]; c.kn[ME] = 3; o.wayKnown = one(way)[0]; c.kn[ME] = k; }
+        o.mine = one(() => fake(S.bots, { id: 9e8, owner: ME, type: 'warbot', x: (F % W) + 0.5, y: ((F / W) | 0) + 0.5 }))[0]; o.clean = _glow(F, 1); return o;
+      });
+      check('out in the black an enemy gun, an enemy warbot, a creature of the Murmur and a rock about to fall show nothing of themselves; on ground that was seen they do', black.bare[0] <= 9 && ['gun', 'bot', 'wild', 'rock'].every((k) => black[k][0] <= 9 && black[k][1] > black.bare[1] + 40) && black.clean <= 9, black);
+      check('nor does the foot of a way down from a cave you don\'t know; one from a cave you know does, and so does a robot of yours', !black.way || (black.way[0] <= 9 && black.way[1] > 150 && black.wayKnown > 150 && black.mine > 150), black);
+      const army = await page.evaluate(([T]) => {
+        const W = S.W, e = UCSET.at(), put = (n, t0) => { const l = [], x0 = t0 % W, y0 = (t0 / W) | 0; for (let q = 0; q < 900 && l.length < n; q++) { const a = q * 2.399, r = 0.8 + 0.42 * Math.sqrt(q), i = Math.floor(x0 + Math.cos(a) * r), j = Math.floor(y0 + Math.sin(a) * r); if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === S.zone[t0]) l.push(addBot(ME, 'warbot', i, j).id); } return l; };
+        const c = ugTiles(S.ug.c[window._c - 1]).filter((t) => walkable(t) && !S.bAt[t] && S.zone[t] === S.zone[e.from]).sort((a, b) => dist2(b % W, (b / W) | 0, e.from % W, (e.from / W) | 0) - dist2(a % W, (a / W) | 0, e.from % W, (e.from / W) | 0))[0];
+        const a = applyOrder(ME, 'cmdSet', [0, put(8, e.end), 'push', [T], 0, 1]), b = applyOrder(ME, 'cmdSet', [0, put(8, e.from), 'push', [[c % W, (c / W) | 0]], 0, 1]); return [a, b];
+      }, [black.T]);
+      await run(3); await page.evaluate(() => { selectBots([], false); }); await wait(1500);
+      const arrow = await page.evaluate(([T, F]) => {
+        const W = S.W, o = { aim: _glow(tIdx(...T), 2.6), foe: _glow(tIdx(...F), 1), over: 0, dark: 0, orders: agList(ME).filter((g) => WM.g.get(g.id) && WM.g.get(g.id).geo).map((g) => [g.ord.goal, g.ord.ph, WM.g.get(g.id).geo.arrows.map((a) => a.lev)]) }, M = ucxMini(), k = MM.canvas.width / MM.w, d = MM.over.getContext('2d').getImageData(0, 0, MM.over.width, MM.over.height);
+        for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) { const q = (y * d.width + x) * 4, v = Math.max(d.data[q], d.data[q + 1], d.data[q + 2]); if (v < 60) continue; const i = Math.floor(x / k / M.s + M.x), j = Math.floor(y / k / M.s + M.y); if (j < S.uc.y0 - 2) o.over++; else if (ucAt(tIdx(i, j)) && [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => !ucSaw(ME, tIdx(i + a, j + b)))) o.dark++; } return o;
+      }, [black.T, black.F]); await shot('seen-army');
+      check('an army sent out into the black: its arrow and its target show over it, and nothing else', army.every((a) => a > 0) && arrow.orders.length === 2 && arrow.aim > 150 && arrow.dark > 30 && arrow.foe <= 9, { army, arrow });
+      check('the order of an army up in a cave leaves nothing on the black above the cavern', arrow.over === 0, arrow);
     }
 
     /* ---------------------------------------------------------------- small */

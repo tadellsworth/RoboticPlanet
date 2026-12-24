@@ -9,8 +9,10 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
-  { at: '2026-12-24', when: 'December 24', title: 'The Underway', items: [
+  { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
+  ] },
+  { at: '2026-12-24', when: 'December 24', title: 'Steadier multiplayer', items: [
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
