@@ -171,7 +171,7 @@ function makerWhy(p, depth, seen) {
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
     // (one it may go to after all, the gun gone or the border moved: it says none is left until its worker looks again, 3 s at most)
-    if (canGather(p, 1, true)) return { text: `${name} goes back to the ${res} in reach in a moment`, at: p.id, ok: true };
+    if (canGather(p, 1, true)) return { text: `${name} goes back to ${p.type === 'mine' && advOn() ? 'work' : `the ${res} in reach`} in a moment`, at: p.id, ok: true };
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };
     return { at: p.id, dry: true, text: !L.all ? `${name} ran dry${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} lie on a rival's land`
       : `enemy guns cover the ${res} in reach of ${name}` };
