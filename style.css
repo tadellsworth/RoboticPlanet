@@ -3423,6 +3423,8 @@ body.deck .event-card { border-radius: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.
   body.deck #topbar.fit4 #pop .pn { min-width: 0; }
   body.deck #topbar.fit4 .chip-btn:not(#pop):not(#clock):not(#wallclock) { min-width: 34px; padding: 0 4px; }
   body.deck #topbar.fit4 .res-chip, body.deck #topbar.fit4 .goods.two-rows .res-chip { padding: 0 1px 0 4px; font-size: 13px; }
+  body.deck #topbar.fit5 > .goods { grid-template-columns: repeat(6, max-content); grid-auto-rows: 20px; row-gap: 1px; }
+  body.deck #topbar.fit5 .res-chip, body.deck #topbar.fit5 .goods.two-rows .res-chip { height: 20px; }
 }
 
 /* ---- the minimap ("Survey") ---- */

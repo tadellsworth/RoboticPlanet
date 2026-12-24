@@ -12929,7 +12929,8 @@ function objectiveText() {
  * The top bar's readouts never lie over each other: where the goods don't fit beside the counts and the clock (all fourteen
  * of them, stocks of four digits, the season's chip), the bar tightens a step at a time, as it does on a narrower screen:
  * 1 without the rates and the callsign, 2 without your local time, 3 the goods in two rows, 4 the season under its time and
- * without the count of free Workers (style.css, #topbar.fit1 to fit4).
+ * without the count of free Workers (style.css, #topbar.fit1 to fit4); and with Titanium's three goods more, 5 the goods
+ * in three rows (fit5: a 1024 wide screen, late in a game).
  * It holds still: measured only when something in it gets longer or the screen changes, and it never loosens in between.
  */
 function fitTopbar() {
@@ -12947,8 +12948,8 @@ function fitTopbar() {
     for (const g of GOODS) { const e = UI.goodEls[g]; if (!e.hidden) r = Math.max(r, e.getBoundingClientRect().right); }
     return r > row.getBoundingClientRect().left - 2 && Math.abs(row.getBoundingClientRect().top - $('goods').getBoundingClientRect().top) < 30; // (on a phone they are rows of their own)
   };
-  for (let k = from; k <= 4; k++) {
-    for (let q = 1; q <= 4; q++) bar.classList.toggle('fit' + q, q <= k);
+  for (let k = from, most = advOn() ? 5 : 4; k <= most; k++) {
+    for (let q = 1; q <= 5; q++) bar.classList.toggle('fit' + q, q <= k);
     UI.barFit.at = k;
     if (!over()) break;
   }
