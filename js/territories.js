@@ -487,7 +487,7 @@ function ttyWeak(s) {
  */
 const SUP = { warn: 30, count: 150, slow: 0.5, sit: 8, lane: 2.5, guard: 4, again: 45 };
 
-let SUP_EDGE = { of: null, l: null }, SUP_ROUTE = { of: null, m: null };
+let SUP_EDGE = { of: null, l: null }, SUP_ROUTE = { of: null, sea: null, m: null };
 /** Where two territories meet: [one's mast (index), the other's, tile, tile across, tile, tile across, ...] for each pair that does. */
 function supEdges() {
   if (SUP_EDGE.of === S.terr.map) return SUP_EDGE.l;
@@ -508,12 +508,17 @@ function supLand() {
   }
   return L;
 }
-/** The way ships sail between Ports a and b (the tiles, dock to dock), or null. (Water never changes: kept for the game.) */
+/**
+ * The way ships sail between Ports a and b (the tiles, dock to dock), or null. Kept from when the game first asks (not when the screen does: see dangerMap in js/sim.js) till
+ * the water changes (a tide, a frozen river, earthworks: terrainChanged): kept for good, a device that came back into the game found the way as it was now, the others had it as it had been.
+ */
 function supRoute(a, b) {
-  if (SUP_ROUTE.of !== S) SUP_ROUTE = { of: S, m: new Map() };
+  const sea = seaNet().comp;
+  if (SUP_ROUTE.of !== S || SUP_ROUTE.sea !== sea) SUP_ROUTE = { of: S, sea, m: new Map() };
   const k = tIdx(a.x, a.y) * S.W * S.H + tIdx(b.x, b.y);
-  if (!SUP_ROUTE.m.has(k)) SUP_ROUTE.m.set(k, seaLinked(a, b) ? seaRoute({ inside: a.id }, b.x, b.y) : null);
-  return SUP_ROUTE.m.get(k);
+  let r = SUP_ROUTE.m.get(k);
+  if (r === undefined) { r = seaLinked(a, b) ? seaRoute({ inside: a.id }, b.x, b.y) || null : null; if (DANGER.on) SUP_ROUTE.m.set(k, r); }
+  return r;
 }
 /** Side s's sea lanes: { i, j (the territories: mast indexes), a, b (its Ports), r (the tiles) } for each two Ports of its own in two of `own`. */
 function supLanes(s, own) {

@@ -5975,8 +5975,8 @@ function drawBarrier(ctx, type, cx, cy, s, owner, b) {
     if (c[3]) ctx.fillRect(x0, cy - h - st / 2, half, st);
     if (c[1]) ctx.fillRect(cx, cy - h - st / 2, half, st);
   }
-  // Cracks once it has taken a beating.
-  if (b && b.built && b.armor < armorMax(b) * 0.6) {
+  // Cracks once it has taken a beating. (An icon or a preview has no type of its own, nor any cracks.)
+  if (b && b.built && b.type && b.armor < armorMax(b) * 0.6) {
     ctx.strokeStyle = 'rgba(30,30,34,0.75)';
     ctx.lineWidth = Math.max(1, s * 0.03);
     ctx.beginPath();
@@ -8509,7 +8509,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].rail) {
     if (u.way) { ctx.save(); ctx.clip(linkHole(u, sx, sy, s)); drawFreightTrain(ctx, u, sx, sy, s, u, u.way); ctx.restore(); return; } // (in a tunnel: linkTrains)
     const g = railGlide(u, 0), ang = drawFreightTrain(ctx, u, sx, sy, s, g);
-    if (u.trade) { const f = u.face; u.face = ang; drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); u.face = f; }
+    if (u.trade) { const f = u.face; u.face = ang; try { drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); } finally { u.face = f; } } // (put back whatever happens: a robot's heading is part of the game)
     return;
   }
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
@@ -10948,19 +10948,19 @@ function render(dtReal) {
         ctx.lineWidth = Math.max(1.5, z * 0.045);
         ctx.beginPath(); ctx.ellipse(ox + (e.x + jx) * z, oy + (e.y + jy) * z + z * 0.06, z * 0.3, z * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
       }
-      const face = e.face;
-      e.face = pose && pose.face !== undefined ? pose.face : e.rface; // draw with the smoothed heading
-      // Being taken apart at a Bot Foundry: it fades as the parts come off.
-      const ga = ctx.globalAlpha, apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
-      if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
-      if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
-      drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
-      if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
-      if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
-      if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
-      if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
-      ctx.globalAlpha = ga;
-      e.face = face;
+      const face = e.face, ga = ctx.globalAlpha; // (both put back whatever happens in between: its heading is part of the game, and a multiplayer game's devices compare it)
+      try {
+        e.face = pose && pose.face !== undefined ? pose.face : e.rface; // draw with the smoothed heading
+        // Being taken apart at a Bot Foundry: it fades as the parts come off.
+        const apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
+        if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
+        if (S.ocean) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
+        drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
+        if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
+        if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
+        if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
+        if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
+      } finally { ctx.globalAlpha = ga; e.face = face; }
       if (pose) drawWorkOver(ctx, e, pose, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
     }
   }

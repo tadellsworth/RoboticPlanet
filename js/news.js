@@ -11,6 +11,7 @@
 const NEWS = [
   { at: '2026-12-24', when: 'December 24', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
+    ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],
