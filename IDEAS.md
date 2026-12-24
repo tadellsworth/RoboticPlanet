@@ -927,9 +927,17 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   asked and it made 5 to 20% less (now only where the box holds three batches). `tools/high-haulers-test.js` has both.
 - *More Freight Trucks* didn't work: at its civilian limit it scraps or cancels as many as it orders (+0.2 trucks, Alloy level).
   *A Smelter beside a far Mine* doesn't pay on paper: 2 Ore less to carry, 2 Fiber out and 3 Alloy back.
-- **Next: Chips.** Before this the Bot Foundry waited for Alloy a third of the time or more; now a quarter, and for Chips as long.
-  Its Chip Fabs work about 5% of the time: 27% waiting for Crystal that lies ready 22 tiles off, 27% with no Worker, 15% resting
-  because there were 8 Chips.
+- **Chips next, and four tries that didn't help.** Before this the Bot Foundry waited for Alloy a third of the time or more; now a
+  quarter, and for Chips as long. Its Chip Fabs work about 5% of the time: 27% waiting for Crystal that lies ready 22 tiles off, 27%
+  with no Worker, 15% resting because there were 8 Chips. On 12 saved games, 5 minutes on (3.3 Chips a minute and 7.3 warbots
+  without them, +/- 0.2 and 0.6): a Fab short of what lies ready first, 0 and -0.8; the same, and one without a Worker too, +0.1 and -0.1;
+  Fabs that rest at 14 Chips and wake under 8 (8 and 3 now), +0.4 and +0.1; the last two together, +0.5 and -0.3.
+- **Where its Alloy goes** (the same saves): a third into Chips, a quarter straight into robots, the rest in small sums (Nuclear Silos 7%,
+  repairs 6%, Ammo 5%). Next to nothing is wasted.
+- **A Foundry with no orders is saving for a missile** (`aiNukeSaving`, 150 s for the Silo and 150 s for what goes in it): for 39% of
+  that rest the parts were in store or on their way already. Worth a robot or two a game; not tried yet.
+- **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. Use two full Warlords
+  (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
