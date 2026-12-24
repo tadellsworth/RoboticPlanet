@@ -9,6 +9,7 @@
 //  7. A special unit: no place in the line and not counted in it, but in the army, and it follows. Robots riding: where their carrier is.
 //  8. Push at a spot in a cave, and at a rival's building there; Harass: a pack goes for one there.
 //  9. The rock between the surface and the caves is off the map: no order goes there, and pointing at it does no harm.
+// 10. A push along a drawn path: over the surface to the opening and on through the cave; drawn in the cave alone; a cave you don't know, refused.
 // Run: node tools/commander-caves-test.js [section,section...]   (about a minute and a half)
 'use strict';
 const fs = require('node:fs');
@@ -151,6 +152,22 @@ if (want(9)) {
   const r = run(mk(), `flat(); supply(24, 60); const us = put(0, 8, L.x, L.y - 5, MIX), o = { rows: [S.H, k, S.ug.rows], err: [], in: 0, edge: 0, words: [] }; for (let y = S.H - 2; y < S.ug.rows; y += y > S.H + 8 && y < k - 3 ? 5 : 1) for (const x of [0, 10, 25, S.W - 1]) { try { const F = cmdFrontAt(0, x, y, 10, 0); if (y < S.H) { if (F) o.edge++; } else if (y < k && F) o.in++; cmdFit(0, [[x, y], [Math.min(S.W - 1, x + 9), y]], 10, 'line', 0); } catch (e) { o.err.push([x, y, e.message]); } }
     for (const y of [S.H, S.H + 3, k - 1]) for (const [goal, p] of [['front', [[10, y]]], ['line', [[10, y], [20, y]]], ['line', [[10, S.H - 3], [20, y]]], ['adv', [[10, y], [20, y]]], ['push', [[10, y]]], ['harass', [[10, y]]]]) o.words.push(give(goal, us, p)); o.n = S.agroups.length; return o;`);
   check(`a front, a line, a push or a raid in the rock between the surface and the caves (rows ${r.rows[0]} to ${r.rows[1] - 1}): refused with words, nothing thrown`, !r.err.length && r.in === 0 && r.words.every((w) => w === 'That is off the map.') && r.n === 0, r);
+}
+
+// 10. The path you drew, down into a cave.
+if (want(10)) {
+  const r = run(mk(), `const o = {}, flatXY = (t) => [t % S.W, (t / S.W) | 0], draw = (us, pts, T, tb = 0) => applyOrder(0, 'cmdSet', [0, ids(us), 'push', [T], tb, 1, pts]);
+    const near = (w, p, r = 3) => w.some((q) => ugSame(q[1], p[1]) && dist(q[0], q[1], p[0], p[1]) <= r);
+    const go = (pts, T) => { const us = put(0, 10, 24, 56, MIX); ready(); sec(1); const id = draw(us, pts, T), g = agById(id); if (!g) return { id }; const q = { m: g.ord.m, way: g.ord.way, dw: g.ord.dw, at: [] }; const s0 = serializeGame(), h = hashState() >>> 0; sec(5); const a = hashState() >>> 0; deserializeGame(s0); q.same = h === hashState() >>> 0; sec(5); q.same = q.same && a === hashState() >>> 0; const G = agById(id); q.t = sec(260, () => { if (G.ord.ph === 'go' && S.tick % 30 === 0) { const m = cmdMiddle(agMembers(G)); q.at.push([Math.round(m.x), Math.round(m.y)]); } return G.ord.done; }); q.low = low(agMembers(G)); q.n = agMembers(G).length; q.dw2 = G.ord.dw; return q; };
+    flat(); supply(24, 60); const top = flatXY(O[0]), bot = flatXY(O[1]), T = [C.x, C.y + k]; o.pts = { top, bot, T }; const side = [top[0] > 25 ? 12 : S.W - 12, top[1] - 4];
+    o.side = side; o.both = go([[24, 55], side, top, bot, T], T); o.both.by = [near(o.both.at.concat(o.both.way), side, 4), near(o.both.way, T, 14), o.both.way.filter((p) => ugRow(p[1])).length];
+    flat(); supply(24, 60); o.cave = go([bot, T], T);
+    flat(); for (const c of S.ug.c) c.kn = [0, 0]; ready(); o.dark = go([bot, T], [24, 20]);
+    return o;`);
+  check('over the surface by the side it was drawn, down the opening, and on through the cave', r.both.dw === 1 && r.both.by[0] && r.both.by[2] >= 1 && r.both.t === true && r.both.low >= 8 && r.both.dw2 === 1, r);
+  check('drawn in the cave alone: they come to it from above', r.cave.dw === 1 && r.cave.t === true && r.cave.low >= 8, r.cave);
+  check('saved on it and loaded, the same', r.both.same && r.cave.same, r);
+  check('through a cave you do not know: refused with words', typeof r.dark.id === 'string' && /do not know that cave/.test(r.dark.id), r.dark);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');

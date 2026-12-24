@@ -32,7 +32,7 @@ const WARMAP = {
   look: 5, zq: 3, step: 0.5,
   wide: [1.3, 2.05], minW: 15,           // (an arrow's width in tiles, by how many robots; and in pixels at least, zoomed out)
   chev: 1.5, run: 1.9, beat: 0.9,        // (chevrons: tiles apart, tiles a second; the pulse, times a second)
-  plan: [0.08, 5, 3],                    // (the way under the mouse: wmPlan)
+  plan: [0.08, 5, 3, 0.25, 10],          // (the way under the mouse: wmPlan; one being drawn: wmPathNow)
   tooth: 1.15, stray: 0.85, near: 4.5,   // (a front line's teeth: tiles apart; how far smoothing may take it off its ground; how near it a foe makes it flare)
   grey: '#b9c3cf', mark: '#ff5a4a',
   key: 'botfall.orders',
@@ -509,10 +509,11 @@ function wmMake(g, A, zz) {
         G.arrows.push({ C: wmRoomy(B), w: Math.min(lw, free * (B === C ? 0.4 : 0.3)), lane: 1, off: B !== C, from: B === C ? F1 : null, to: D1, gap: wmGap(zz) });
       });
       G.arrows = wmRoom(G.arrows);
-    } else if (G.front) { // (on its way to a line it isn't at yet)
+    }
+    if (!back && G.front) { // (on its way to a line it isn't at yet; or to the one it goes forward from)
       const f = G.front; let d = Infinity, to = null, td = Infinity;
       for (const p of f.parts) { d = Math.min(d, wmOn(p.C, A.wx, A.wy)[1]); if (!p.open) continue; const m = wmAt(p.C, p.C.len / 2), q = Math.hypot(m[0] - A.wx, m[1] - A.wy) - p.C.len * 0.4; if (q < td) { td = q; to = [m[0] + m[3] * f.side * 0.9, m[1] - m[2] * f.side * 0.9]; } }
-      if (A.k && to && (A.away || d > 9)) { const C = wmWay(at, [], to[0], to[1]); if (C.len > 3) G.arrows.push({ C, w: w * 0.75, join: 1 }); }
+      if (A.k && to && (A.away || d > (D ? 5 : 9))) { const C = wmWay(at, [], to[0], to[1]); if (C.len > 3) G.arrows.push({ C, w: w * 0.75, join: 1 }); }
     }
     return G;
   }
@@ -941,22 +942,22 @@ function wmBranch(C, arrows) {
 /** The robots an order being given is for: how many, and where they are. */
 function wmPickFor(P) {
   const g = P.g ? agById(P.g) : null, us = g ? agMembers(g) : (P.ids || []).map(getE).filter((u) => u && !u.dead);
-  const k = us.length, m = k ? cmdMiddle(us) : R.cam; return { g, n: k || 6, x: m.x, y: m.y, k };
+  const k = us.length, m = k ? cmdMiddle(us) : R.cam; return { g, n: k || 6, x: m.x, y: m.y, z: m.z, k };
 }
 /**
- * What a push ordered now would do, its target building b or spot t: cmdPushSteps (js/sim.js), the very rule the order goes by, so that the arrow
+ * What a push ordered now would do, its target building b or spot t: cmdPushSteps (js/sim.js), the very rule the order goes by (dr: with this path drawn for it), so that the arrow
  * under the mouse is the way they will take as things stand. It only reads the game. A search on a big map can take a while: it starts once the
  * mouse has stayed on the target a moment, and does a few milliseconds of it a frame (WARMAP.plan: [that moment, seconds; milliseconds a frame;
- * how old it may get, seconds]). null: not known yet. { m, w }
+ * how old it may get, seconds; that moment while a way is drawn, seconds; milliseconds for the way as it is drawn: wmPathNow]). null: not known yet. { m, w }
  */
-function wmPlan(P, Q, b, t) {
-  const K = WM.plan || (WM.plan = { key: '', of: null, since: 0, at: 0, tick: 0, ms: 0, most: 0, p: null, it: null }), key = `${P.g}|${(P.ids || []).length}|${P.st}|${b ? 'b' + b.id : t}`, A = WARMAP.plan;
+function wmPlan(P, Q, b, t, dr) {
+  const K = WM.plan || (WM.plan = { key: '', of: null, since: 0, at: 0, tick: 0, ms: 0, most: 0, p: null, it: null }), key = `${P.g}|${(P.ids || []).length}|${P.st}|${b ? 'b' + b.id : t}${dr ? `|${dr.join('/')}` : ''}`, A = WARMAP.plan;
   if (K.key !== key || K.of !== S) { K.key = key; K.of = S; K.since = R.time; K.p = K.it = null; }
   if (!K.it) {
-    if (K.p ? S.tick === K.tick || R.time - K.at < A[2] : R.time - K.since < A[0]) return K.p;
+    if (K.p ? S.tick === K.tick || R.time - K.at < A[2] : R.time - K.since < (dr ? A[3] : A[0])) return K.p;
     const g = Q.g, us = (g ? agMembers(g) : (P.ids || []).map(getE).filter((u) => u && !u.dead)).filter((u) => !u.grpNew && !BOTS[u.type].gunship), st = CMD_STYLES[P.st] ? P.st : g && cmdOn(g) ? g.ord.st : 1;
     if (!us.length) return null;
-    K.it = cmdPushSteps({ id: g ? g.id : 0, owner: ME, ord: { k: 'cmd', goal: 'push', pts: [b ? [b.x, b.y] : t], tb: b ? b.id : 0, st, ph: '' } }, us, g && !g.paused && g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree));
+    K.it = cmdPushSteps({ id: g ? g.id : 0, owner: ME, ord: { k: 'cmd', goal: 'push', pts: [b ? [b.x, b.y] : t], tb: b ? b.id : 0, st, ph: '', ...(dr ? { dr } : {}) } }, us, g && !g.paused && g.flag ? agOnFlag(us, { id: g.flag }) : us.filter(agFree));
     K.ms = 0;
   }
   const t0 = performance.now(); let r, ms = 0;
@@ -964,6 +965,16 @@ function wmPlan(P, Q, b, t) {
   K.ms += ms; K.most = Math.max(K.most, ms);
   if (r.done) { K.p = r.value; K.it = null; K.at = R.time; K.tick = S.tick; }
   return K.p;
+}
+/**
+ * The way being drawn for a push (dr: its points so far) as it can be walked, from the army to building b or tile t, as wmMain takes it: what the order
+ * would fit it to (js/sim.js cmdDrawnSteps), for the arrow while the mouse moves; wmPlan gives the rest once it rests. In WARMAP.plan[4] milliseconds, or as drawn.
+ */
+function wmPathNow(P, Q, b, t, dr) {
+  const c = cmdTile(ME, Q.x, Q.y, Q.z, false, 3), g = { id: 0, owner: ME, ord: { k: 'cmd', goal: 'push', pts: [b ? [b.x, b.y] : t], tb: b ? b.id : 0, st: 1, ph: '', dr } }; if (!c) return dr;
+  const it = cmdDrawnSteps(g, c, cmdAim(g), Q.z, dangerMap(ME), { who: ME, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, ew: S.ewK ? 3 : 0 }), t0 = performance.now();
+  let r = it.next(); while (!r.done && performance.now() - t0 < WARMAP.plan[4]) r = it.next();
+  return !r.done ? dr : r.value ? cmdStrides(r.value) : null;
 }
 /**
  * The picture of the order being given, following the mouse: worked out again when the mouse comes to another tile or a
@@ -977,8 +988,10 @@ function wmPickMake(P, h, zz) {
     const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
     if (P.cmd === 'push') {
       G.aim = { x: c.x, y: c.y, r }; G.say = T ? `take the ${BDEFS[T.type].name}` : 'take this spot';
-      const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), W0 = Q.k && t ? wmPlan(P, Q, T, t) : null; // (as a click here takes it: js/armies.js cmdPickTap)
-      if (Q.k && t) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t); }
+      const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), dr = P.path && P.path.length > 1 ? cmdPathPts(P.path) : null, W0 = Q.k && t ? wmPlan(P, Q, T, t, dr) : null; // (as a click here takes it: js/armies.js cmdPickTap; or the way being drawn, let go here)
+      if (Q.k && t) { G.plan = W0; G.ask = () => wmPlan(P, Q, T, t, dr); }
+      if (dr && !W0 && Q.k && t) { const V = wmPathNow(P, Q, T, t, dr); if (V) wmMain(G, at, V, G.aim, w, null); else G.say += ': this path can\'t be walked'; }
+      if (dr && W0 && W0.w && !W0.w.drawn) G.say += ': this path can\'t be walked, they pick their own';
       if (W0) { if (W0.m) G.ring = [W0.m[0] + 0.5, W0.m[1] + 0.5, 1.7]; if (W0.w) wmMain(G, W0.m || at, W0.w.way, G.aim, w, W0.m); else G.say += ': no way there on foot'; }
     }
     else { const co = T ? T.owner : -1, gap = zz < 9 ? 6 : zz < 20 ? 4 : 2; G.land.push(co < 0 ? wmHatchRing(c.x, c.y, CMD.harass.rad, gap * 0.71) : wmLand(co, gap)); G.say = co < 0 ? 'raid the ground here' : `raid ${playerName(co)}'s colony`; } // (no arrow: its packs pick their own ways when they set off)
@@ -998,7 +1011,7 @@ function wmPickMake(P, h, zz) {
   return G;
 }
 function wmDrawPick(ctx, P, z, view) {
-  const zz = Math.pow(2, Math.round(Math.log2(z) * WARMAP.zq) / WARMAP.zq), h = R.mouse ? R.hover : -1, key = `${P.cmd}|${h}|${P.next ? 1 : 0}${P.near ? 1 : 0}|${(P.pts || []).join('/')}|${zz}${ugOn() ? 'u' : ''}`;
+  const zz = Math.pow(2, Math.round(Math.log2(z) * WARMAP.zq) / WARMAP.zq), h = R.mouse ? R.hover : -1, key = `${P.cmd}|${h}|${P.path ? P.path.length : 0}|${P.next ? 1 : 0}${P.near ? 1 : 0}|${(P.pts || []).join('/')}|${zz}${ugOn() ? 'u' : ''}`;
   let G = WM.pick;
   if (!G || (G.key !== key && R.time - G.at > 0.05) || (G.ask && G.key === key && G.ask() !== G.plan)) { G = WM.pick = wmPickMake(P, h, zz); G.arrows = G.arrows.filter((a) => a.C.len > 0.3); G.key = key; G.at = R.time; for (const F of [G.front, G.dest]) if (F) wmOverOf(F); }
   const C = wmCol(G.Q.g ? agColor(G.Q.g) : wmNextColor()), bad = G.bad ? wmCol('#ff6b6b') : C, px = 1 / z;

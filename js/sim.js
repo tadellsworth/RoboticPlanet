@@ -15130,6 +15130,8 @@ function agSetBeh(g, ret, rel, st) {
  * gun on the outside it is after first, 0 the target itself), rd and d8 (is it a way round, and by which side), tg (the
  * building it is on), pd (how far from it the slowest are: nobody runs ahead), hot (met an army on the march), n (attacks made), n0 and p0 (robots and strength it went in with), more (how much more it wants
  * after a beating), bad ([i, j, until]: ways in that failed), fx, fy, fd (where its robots' places were laid out round),
+ * dr (Push: the path drawn for it, [i, j] tiles as they were drawn: "The path you drew"; none: it picks its own way), dw (its way now: 1 along that path, 2 its own, the path can't be walked), dT (no
+ * look for a blocked spot on it before then),
  * wT and wr (when it last looked for a way in vain, and what its guns would cost), wyT (when it last picked the way it means to go, while it gathers: cmdMean), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
  * Defend a line and Defend a front (cmdLine) keep more: see "Lines that read the ground"; Push to a line (cmdAdv) more again: see "Push to a line".
  * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS ("Take and keep
@@ -15227,6 +15229,7 @@ const CMD_SAYS = {
   storm: () => 'Waiting for a storm to blow over',
   go: () => 'Going straight in',
   round: (o) => `Going round the ${CMD_DIRS[o.sa] || 'far'} side`,
+  path: () => 'Following your path',
   strike: (o) => (o.sb ? `Attacking: ${o.sa} against ${o.sb}` : 'Attacking'),
   guns: (o) => `Knocking out the guns: ${o.sa} left in the way`,
   siege: () => 'Shelling the guns from out of their reach',
@@ -15315,7 +15318,8 @@ function cmdMuster(g, us, tx, ty) {
  * CMD.sides points round it, outside the guns' reach where one can be had, weighed by the guns (and the enemy army)
  * between it and there, the walk there out of the guns' reach, and whether an attack from that side has just failed.
  * { a: [i, j], way: the tiles to go through, risk (how many Warbots' worth its guns are likely to cost), sub (the gun's id, 0 the target),
- * d8 (which side, 0 to 7: east round to north-east), round (is it a way round) }, or null: no way there.
+ * d8 (which side, 0 to 7: east round to north-east), round (is it a way round), drawn (1: along the path drawn for it, from tile `at`) }, or null: no way there.
+ * With a path drawn (o.dr) it is that path (cmdDrawnSteps), and only where along it they form up, and whether they take a gun first, are weighed.
  * (Its searches are dear on a big map: cmdWaySteps stops before each, so that the screen can spread them over its frames (js/warmap.js wmPlan);
  * the game itself runs them all at once.)
  */
@@ -15336,10 +15340,16 @@ function* cmdWaySteps(g, us, from) {
   const a0 = datan2(fy - T.y, fx - T.x), LOSS = CMD.loss;
   // Every way is weighed in Warbots likely to be lost on it: `loss` for each tile (about a second) under a gun, by its strength.
   let whole = Infinity, saves = null; // (the target's own best way, and what each gun does to it)
-  for (const G of goals) for (let k = 0; k < CMD.sides; k++) {
+  const lead = us.find((u) => !u.inside) || us[0];
+  // (the ground to keep off on the way: what the guns cover, and round the enemy army, so it doesn't run into it strung out)
+  const m = dangerMap(g.owner).slice(), W = S.W, wide = CMD.wide;
+  for (const v of foesT) for (let j = Math.max(0, Math.floor(v.y - wide)); j <= Math.min(mapRows() - 1, Math.floor(v.y + wide)); j++) for (let i = Math.max(0, Math.floor(v.x - wide)); i <= Math.min(W - 1, Math.floor(v.x + wide)); i++) if (dist2(i + 0.5, j + 0.5, v.x, v.y) <= wide * wide) m[j * W + i] |= 1;
+  const po = { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: m, ew: S.ewK && lead ? 3 : 0 };
+  const D = o.dr ? yield* cmdDrawnSteps(g, from, T, z, m, po) : null; // (the path drawn for it, from here to the target; null: none, or it can't be walked)
+  for (const G of goals) for (let k = 0; k < (D ? 1 : CMD.sides); k++) {
     const a = a0 + (k * Math.PI * 2) / CMD.sides, ca = dcos(a), sa = dsin(a);
-    let best = null;
-    for (const d of CMD.stage) {
+    let best = D ? cmdDrawnStage(D, G, riskAt, foesT.length > 2) : null;
+    if (!D) for (const d of CMD.stage) {
       if (d < CMD.wide + 2 && foesT.length > 2) continue; // (further out from an army: it would be on them before they are formed up)
       const s = cmdTile(g.owner, G.x + ca * d, G.y + sa * d, z, false, 1);
       if (!s) continue;
@@ -15353,30 +15363,26 @@ function* cmdWaySteps(g, us, from) {
     for (let d = 0; d <= L - reach; d += 1) r += riskAt(x0 + ((G.x - x0) * d) / L, y0 + ((G.y - y0) * d) / L, G.b);
     const stand = riskAt(G.x + ((x0 - G.x) * reach) / L, G.y + ((y0 - G.y) * reach) / L, G.b);
     let f = 0; for (const v of foesT) if (cmdSegDist2(v.x, v.y, x0, y0, G.x, G.y) <= 9) f += cmdPow(v);
-    let bad = 0; for (const q of o.bad || []) if (q[2] > S.time && dist2(q[0], q[1], x0, y0) <= 25) bad += CMD.badWay;
+    let bad = 0; if (!D) for (const q of o.bad || []) if (q[2] > S.time && dist2(q[0], q[1], x0, y0) <= 25) bad += CMD.badWay;
     const walk = dist(from[0], from[1], best.s[0], best.s[1]);
     if (G.b) r += G.own * Math.max(1, guns[G.k].r - DANGER_PAD - reach); // (its own fire on the way in)
     const loss = (r + (stand + G.own) * G.kt + best.n * 6) * LOSS, stay = meant && (G.b ? G.b.id : 0) === (o.sub || 0) && Math.abs(wrapAngle(datan2(best.s[1] + 0.5 - G.y, best.s[0] + 0.5 - G.x) - datan2(meant[1] + 0.5 - G.y, meant[0] + 0.5 - G.x))) < 0.4 ? CMD.stay : 0, sc = loss + f * 0.1 + bad + walk * CMD.perTile - stay;
     if (!G.b && sc < whole) { whole = sc; const X = guns.map((q) => { let n = 0; for (let d = 0; d <= L - reach; d += 1) if (dist2(q.b.x + 0.5, q.b.y + 0.5, x0 + ((G.x - x0) * d) / L, y0 + ((G.y - y0) * d) / L) <= sq(q.r - DANGER_PAD + 0.3)) n++; return n; }); saves = guns.map((q, i) => pow[i] * (X[i] + (dist2(q.b.x + 0.5, q.b.y + 0.5, G.x + ((x0 - G.x) * reach) / L, G.y + ((y0 - G.y) * reach) / L) <= sq(q.r - DANGER_PAD + 0.3) ? G.kt : 0)) * LOSS); }
-    opts.push({ s: best.s, k, G, r, loss, sc: G.b ? sc + (whole < Infinity ? whole - saves[G.k] : 0) + CMD.first : sc });
+    opts.push({ s: best.s, k, G, r, loss, sc: G.b ? sc + (whole < Infinity ? whole - saves[G.k] : 0) + CMD.first : sc, e: best.e });
   }
   opts.sort((p, q) => p.sc - q.sc || p.k - q.k || p.G.x - q.G.x || p.G.y - q.G.y);
-  let win = null; const lead = us.find((u) => !u.inside) || us[0];
-  // (the ground to keep off on the way: what the guns cover, and round the enemy army, so it doesn't run into it strung out)
-  const m = dangerMap(g.owner).slice(), W = S.W, wide = CMD.wide;
-  for (const v of foesT) for (let j = Math.max(0, Math.floor(v.y - wide)); j <= Math.min(mapRows() - 1, Math.floor(v.y + wide)); j++) for (let i = Math.max(0, Math.floor(v.x - wide)); i <= Math.min(W - 1, Math.floor(v.x + wide)); i++) if (dist2(i + 0.5, j + 0.5, v.x, v.y) <= wide * wide) m[j * W + i] |= 1;
+  let win = null;
   for (const c of opts.slice(0, CMD.tries)) {
     if (win && c.sc >= win.sc) break;
     yield;
-    const po = { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: m, ew: S.ewK && lead ? 3 : 0 };
     // (the last stretch as they will walk it: a cliff or a lake between, and it's a long way round, or under other guns)
-    const q = findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po);
+    const q = D && !c.G.b ? D.slice(c.e + 1) : findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po);
     if (!q) continue;
     let r2 = 0; for (const t of q) { const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (dist2(x, y, c.G.x, c.G.y) > reach * reach) r2 += riskAt(x, y, c.G.b); }
     const far = dist(from[0], from[1], c.s[0], c.s[1]), in2 = c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour;
     if (win && in2 - far * 0.3 * CMD.perTile >= win.sc) continue; // (worse already, however short the walk to it: no need to look for that)
     yield;
-    let p = from[0] === c.s[0] && from[1] === c.s[1] ? [tIdx(from[0], from[1])] : findPath(from[0], from[1], c.s[0], c.s[1], undefined, { ...po, safe: m, maxExpanded: CMD.pathMax });
+    let p = D ? D.slice(0, c.e + 1) : from[0] === c.s[0] && from[1] === c.s[1] ? [tIdx(from[0], from[1])] : findPath(from[0], from[1], c.s[0], c.s[1], undefined, { ...po, safe: m, maxExpanded: CMD.pathMax });
     let un = 0;
     if (!p) { p = findPath(from[0], from[1], c.s[0], c.s[1], undefined, po); if (p) for (const t of p) if (m[t] & 1) un++; }
     if (!p) continue;
@@ -15384,17 +15390,135 @@ function* cmdWaySteps(g, us, from) {
     if (!win || sc < win.sc - 1e-9) win = { sc, c, p };
   }
   if (!win) return null;
-  const way = []; // (every CMD.leap tiles of it, and the end)
-  for (let k = CMD.leap; k < win.p.length - 2; k += CMD.leap) way.push([win.p[k] % S.W, (win.p[k] / S.W) | 0]);
-  way.push(win.c.s);
+  const way = D ? cmdStrides(win.p) : []; // (every CMD.leap tiles of it, and the end)
+  if (!D) for (let k = CMD.leap; k < win.p.length - 2; k += CMD.leap) way.push([win.p[k] % S.W, (win.p[k] / S.W) | 0]);
+  if (!D) way.push(win.c.s);
   if (way.length > 48) way.splice(0, way.length - 48);
   const s = win.c.s, d8 = ((Math.round(datan2(s[1] + 0.5 - T.y, s[0] + 0.5 - T.x) / (Math.PI / 4)) % 8) + 8) % 8, turn = wrapAngle(datan2(s[1] + 0.5 - T.y, s[0] + 0.5 - T.x) - a0);
+  if (D) return { a: s, way, risk: win.c.loss + ((o.more || 1) > 1 ? cmdDrawnRisk(g, win.p) * LOSS : 0), sub: win.c.G.b ? win.c.G.b.id : 0, d8, round: false, drawn: 1, at: from }; // (the guns it leads past are your choice; beaten back on it, it counts them too)
   return { a: s, way, risk: win.c.loss, sub: win.c.G.b ? win.c.G.b.id : 0, d8, round: Math.abs(turn) > 0.7 };
+}
+/* The path you drew */
+/*
+ * A push can be given the way it takes (o.dr: the mouse held and dragged from the army to the target; the points of that line, CMD.drawn.most
+ * of them at most). It is kept as drawn, and fitted to the ground afresh each time the commander plans (cmdDrawnSteps), so that it always runs round what is closed
+ * now and back onto the line: points on closed ground are left out, what doubles back is cut, and the army comes onto it where it is
+ * nearest from where it gathers. It is followed past enemy guns and whatever else is there: the choice is the player's. All the
+ * rest is the commander's as ever: when to go, what to shoot at first there, when to fall back; and the next try takes the path again.
+ */
+/** Is D a path as an order may give it: 1 to CMD.drawn.most tiles of the map? */
+function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdRock(p[1])); }
+/** How far apart tiles a and b are on the plan (a cave right under the ground above it). */
+function cmdPlanDist(a, b) { const W = S.W; return dist(a % W, ugFlat((a / W) | 0), b % W, ugFlat((b / W) | 0)); }
+/** The walk L (tiles) without its loops: where it comes back to a tile it was on, or to the next one, what lies between goes. */
+function cmdUnloop(L) {
+  const W = S.W, last = new Map(), out = []; L.forEach((t, k) => last.set(t, k));
+  for (let k = 0; k < L.length; k++) {
+    const t = L[k], i = t % W; k = last.get(t); out.push(t);
+    let far = k + 1; for (const u of [i ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) { const j = last.get(u); if (j > far && canStep(t, u)) far = j; }
+    k = far - 1;
+  }
+  return out;
+}
+/**
+ * The path drawn for commander g as it can be walked now, tile by tile, from tile `from` to the target T (cmdAim), over ground of area z; null: it can't be.
+ * m: the ground to keep off on the way to where it begins, po: how armies walk (cmdWaySteps).
+ */
+function* cmdDrawnSteps(g, from, T, z, m, po) {
+  const o = g.ord, K = CMD.drawn, W = S.W, P = [], free = { ...po, coverMap: null }, at0 = tIdx(from[0], from[1]);
+  // The points it goes by: those drawn and others between them, a few tiles apart, each on the open ground nearest it.
+  const put = (x, y, r) => { const s = cmdTile(g.owner, x, y, z, false, r), t = s ? tIdx(s[0], s[1]) : -1; if (t >= 0 && P[P.length - 1] !== t) P.push(t); };
+  o.dr.forEach((p, k) => {
+    const q = o.dr[k - 1], n = q && ugSame(q[1], p[1]) ? Math.ceil(dist(q[0], q[1], p[0], p[1]) / K.step) : 0;
+    for (let i = 1; i < n; i++) put(q[0] + 0.5 + ((p[0] - q[0]) * i) / n, q[1] + 0.5 + ((p[1] - q[1]) * i) / n, K.snap);
+    put(p[0] + 0.5, p[1] + 0.5, K.snap);
+  });
+  if (!P.length) return null;
+  const e = P[P.length - 1], ex = (e % W) + 0.5, ey = ((e / W) | 0) + 0.5, ed = dist(ex, ey, T.x, T.y), b = o.tb && T.b ? Math.min(ed, 2) / Math.max(1, ed) : 0;
+  if (ed > (b ? 3.5 : 1)) { const s = cmdTile(g.owner, T.x + (ex - T.x) * b, T.y + (ey - T.y) * b, z, false, 4); if (!s) return null; P.push(tIdx(s[0], s[1])); }
+  // From each to the next on foot. One that is a long way round, in a pocket or over the edge of a cliff, is passed over when one after it is nearer.
+  const go = (a, c, most) => findPath(a % W, (a / W) | 0, c % W, (c / W) | 0, undefined, most ? { ...free, maxExpanded: most } : free);
+  let L = [P[0]], at = P[0], looks = 0;
+  for (let k = 1; k < P.length;) {
+    if (++looks % 6 === 0) yield;
+    let p = go(at, P[k], K.look), n = k;
+    if (!p || p.length > cmdPlanDist(at, P[k]) * K.bend[0] + K.bend[1]) for (let i = k + 1; i < P.length && i <= k + K.ahead; i++) { const q = go(at, P[i], K.look); if (q && (!p || q.length < p.length)) { p = q; n = i; } }
+    if (!p) { yield; p = go(at, P[k]); }
+    if (!p && k < P.length - 1) { yield; n = P.length - 1; p = go(at, P[n]); }
+    if (!p) return null;
+    for (const t of p) L.push(t);
+    at = P[n]; k = n + 1;
+  }
+  L = cmdUnloop(L);
+  // Where the army comes onto it: near where it is, and near its beginning; on the march, where it is on it.
+  const on = o.ph === 'go' || o.ph === 'strike'; let j = 0, bs = Infinity;
+  L.forEach((t, k) => { const s = cmdPlanDist(at0, t) + (ugSame(from[1], (t / W) | 0) ? 0 : UG.cross) + k * (on ? -0.05 : K.join); if (s < bs) { bs = s; j = k; } });
+  yield;
+  const to = L[j], p = to === at0 ? [] : findPath(from[0], from[1], to % W, (to / W) | 0, undefined, { ...po, safe: m, maxExpanded: CMD.pathMax }) || findPath(from[0], from[1], to % W, (to / W) | 0, undefined, po);
+  return p ? cmdUnloop([at0].concat(p, L.slice(j + 1))) : null;
+}
+/**
+ * Where along the drawn path D (tiles, to the target) they form up to go in at G (cmdWaySteps: the target, or a gun by it): { s, n (the guns there), d, e (which tile of D) }, or null.
+ * For the target: at CMD.stage's distance, where what is left of the path leads more or less straight in (else at its last bend). many: an enemy army stands there.
+ */
+function cmdDrawnStage(D, G, riskAt, many) {
+  const W = S.W, Z = D.length - 1, lo = many ? CMD.wide + 2 : CMD.stage[0], hi = CMD.stage[CMD.stage.length - 1] + 0.5; let best = null, near = null;
+  const at = (e) => { const t = D[e], s = [t % W, (t / W) | 0]; return !walkable(t) || S.bAt[t] || (S.rail[t] && !S.road[t]) || !ugSame(s[1], G.y) ? null : { s, n: riskAt(s[0] + 0.5, s[1] + 0.5), d: dist(s[0] + 0.5, s[1] + 0.5, G.x, G.y), e }; };
+  if (G.b) { for (let e = Math.max(0, Z - CMD.drawn.guns); e <= Z; e++) { const q = at(e); if (!q || q.d < CMD.stage[0] || q.d > hi) continue; if (!best || q.n < best.n - 0.01) best = q; if (q.n === 0) break; } return best; }
+  for (let e = Z; e >= 0; e--) {
+    const t = D[e], y = (t / W) | 0, d = dist((t % W) + 0.5, y + 0.5, G.x, G.y); if (!ugSame(y, G.y) || d > hi || Z - e > d * CMD.drawn.bend[0] + CMD.drawn.bend[1] + 1) break;
+    const q = at(e); if (!q) continue;
+    if (d < lo) { near = q; continue; }
+    if (!best || q.n < best.n - 0.01) best = q;
+    if (q.n === 0) break;
+  }
+  return best || near || { s: [D[Z] % W, (D[Z] / W) | 0], n: 0, d: 0, e: Z };
+}
+/** The strength of the enemy guns over walk p, tile by tile (cmdWaySteps weighs it so). */
+function cmdDrawnRisk(g, p) {
+  const W = S.W, L = (DANGER.guns[g.owner] || []).filter((q) => !q.b.dead && foes(q.b.owner, g.owner)).map((q) => [q.b.x + 0.5, q.b.y + 0.5, sq(q.r - DANGER_PAD + 0.3), cmdGunPow(q.b)]);
+  let r = 0; for (const t of p) for (const q of L) if (dist2(q[0], q[1], (t % W) + 0.5, ((t / W) | 0) + 0.5) <= q[2]) r += q[3];
+  return r;
+}
+/** A walk (tiles) as the marker's strides, [i, j]: CMD.leap tiles at most, shorter round its bends so that it keeps to them, 48 of them at most. */
+function cmdStrides(p) {
+  const W = S.W, X = p.map((t) => t % W), Y = p.map((t) => (t / W) | 0), out = [];
+  for (let leap = CMD.leap, off = 1; leap < 200; leap += 2, off += 0.4) {
+    const fits = (a, c) => { if (Math.max(Math.abs(X[c] - X[c - 1]), Math.abs(Y[c] - Y[c - 1])) > 1) return false; for (let k = a + 1; k < c; k++) if (cmdSegDist2(X[k], Y[k], X[a], Y[a], X[c], Y[c]) > off * off) return false; return true; }; // (a step down into a cave or up from it is one of its own)
+    out.length = 0;
+    for (let a = 0; a < p.length - 1;) { let c = a + 1; while (c < p.length - 1 && c + 1 - a <= leap && fits(a, c + 1)) c++; out.push([X[c], Y[c]]); a = c; }
+    if (out.length <= 48) break;
+  }
+  return out.length ? out.slice(-48) : [[X[0], Y[0]]];
+}
+/** Where commander g's way is blocked now, on `n` of its strides from marker k on (`from`, a tile: and on the way from there to the first): the middle of that stride [x, y], or an enemy wall across it [x, y, 1]; or null. */
+function cmdPathShut(g, from, k, n) {
+  const w = (from ? [from] : []).concat(g.ord.way.slice(k, k + n + (from ? 0 : 1))), Q = CMD.drawn.shut, po = { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, ew: S.ewK ? 3 : 0, maxExpanded: 800 };
+  const wall = (u) => S.bAt[u] && breachable(u, g.owner) && foes(getE(S.bAt[u]).owner, g.owner);
+  for (let i = 1; i < w.length; i++) {
+    const a = w[i - 1], b = w[i], t = tIdx(b[0], b[1]), p = walkable(tIdx(a[0], a[1])) && walkable(t) && !(S.bAt[t] && !passTile(t, g.owner)) ? findPath(a[0], a[1], b[0], b[1], undefined, po) : null;
+    const u = p && p.find(wall); if (u !== undefined && u !== null) return [(u % S.W) + 0.5, ((u / S.W) | 0) + 0.5, 1];
+    if (!p || p.length > cmdPlanDist(tIdx(a[0], a[1]), t) * Q[0] + Q[1]) return !p || !ugSame(a[1], b[1]) ? [b[0] + 0.5, b[1] + 0.5] : [(a[0] + b[0]) / 2 + 0.5, (a[1] + b[1]) / 2 + 0.5];
+  }
+  return null;
+}
+/** Commander g has a drawn path and plan w now (X: where it was found blocked, or null): is it on it, and what its player is told. */
+function cmdOnPath(g, w, X) {
+  const o = g.ord, was = o.dw; if (!o.dr) return;
+  o.dw = w.drawn ? 1 : 2;
+  if (o.dw === 2) { if (was !== 2) cmdTell(g, 'lost', 'your path can\'t be walked now, so they pick their own way.', X ? X[0] : o.pts[0][0], X ? X[1] : o.pts[0][1], 'warn'); return; }
+  if (!X || was !== 1) return;
+  // (gone round it: the new way keeps off that spot, and it is one on the path, not on the way to it; a wall with no way round near: through it)
+  const T = cmdAim(g), P = o.dr.map(agPt).concat([[T.x, T.y]]), V = [agPt(w.at)].concat(w.way.map(agPt)), by = (L) => { let d = L.length === 1 ? dist2(X[0], X[1], L[0][0], L[0][1]) : Infinity; for (let k = 1; k < L.length; k++) if (ugSame(L[k - 1][1], L[k][1])) d = Math.min(d, cmdSegDist2(X[0], X[1], L[k - 1][0], L[k - 1][1], L[k][0], L[k][1])); return d; };
+  if (by(P) > 20) return;
+  if (by(V) > 1.44) cmdTell(g, 'shut', 'your path is blocked at one spot now. They go round it, then back onto your path.', X[0], X[1], 'warn');
+  else if (X[2]) cmdTell(g, 'wall', 'there is a wall across your path now. They break through it.', X[0], X[1], 'warn');
 }
 /** The way commander g means to go once it sets off (w: cmdWayIn; null: none), as things stand: the map draws it while it gathers. */
 function cmdMean(g, w) {
   const o = g.ord; o.wyT = S.time; o.wi = 0;
   if (!w) { delete o.way; delete o.a; o.sub = 0; return; }
+  if (o.dr) cmdOnPath(g, w, o.way && o.dw === 1 ? cmdPathShut(g, null, 0, 48) : null);
   o.a = w.a; o.way = w.way; o.sub = w.sub; o.d8 = w.d8;
 }
 /**
@@ -15416,8 +15540,10 @@ function cmdShowWay(g) {
   if (P.m) o.m = P.m;
   cmdMean(g, P.w);
 }
-/** Commander g takes up plan w (cmdWayIn). */
-function cmdTakeWay(g, w) { const o = g.ord; o.a = w.a; o.way = w.way; o.wi = 0; o.d8 = w.d8; o.rd = w.round ? 1 : 0; o.sub = w.sub; delete o.tg; cmdPhase(g, 'go'); }
+/** Commander g takes up plan w (cmdWayIn; X: the spot on the path drawn for it that it goes round now). */
+function cmdTakeWay(g, w, X) { const o = g.ord; cmdOnPath(g, w, X); o.a = w.a; o.way = w.way; o.wi = 0; o.d8 = w.d8; o.rd = w.round ? 1 : 0; o.sub = w.sub; delete o.tg; cmdPhase(g, 'go'); }
+/** What a commander on its way says (CMD_SAYS). */
+function cmdWayWord(o) { return o.dw === 1 ? 'path' : o.rd ? 'round' : 'go'; }
 /** The squared distance from (x, y) to the segment a to b. */
 function cmdSegDist2(x, y, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0;
@@ -15557,7 +15683,7 @@ function cmdPush(g, r, us) {
     o.n = Math.min(99, (o.n || 0) + 1); o.n0 = here.length; o.p0 = Math.round(mine * 10) / 10;
     for (const u of here) u.task.go = 1;
     cmdTakeWay(g, w);
-    cmdTell(g, 'go', w.round ? `${here.length} robots set off, round the ${CMD_DIRS[w.d8]} side.` : `${here.length} robots set off.`, M[0], M[1]);
+    cmdTell(g, 'go', w.drawn ? `${here.length} robots set off along your path.` : w.round ? `${here.length} robots set off, round the ${CMD_DIRS[w.d8]} side.` : `${here.length} robots set off.`, M[0], M[1]);
   }
   const go = on.filter((u) => u.task.go), gone = us.filter((u) => u.task && u.task.type === 'hold' && u.task.rally === r.id && u.task.go);
   if (o.ph === 'back') {
@@ -15578,6 +15704,10 @@ function cmdPush(g, r, us) {
     if (theirs > 0.5 && mine < theirs * K.out && (S.time - o.t > 2 || o.ph === 'strike')) { cmdBack(g, r, us, fT.n > gone.length ? 'back' : 'hurt', gone.length, fT.n); return M; }
     if (o.ph === 'strike' && gone.length && dry * 2 > gone.length) { cmdBack(g, r, us, 'dry'); return M; }
   }
+  if (o.ph === 'go' && o.dw === 1 && go.length && S.time >= (o.dT || 0)) { // (along a drawn path: is the next of it still open? else round that spot from here)
+    const c = cmdTile(g.owner, at.x, at.y, S.zone[tIdx(Math.floor(at.x), Math.floor(at.y))], false, 3), X = c && cmdPathShut(g, c, o.wi, CMD.drawn.legs);
+    if (X) { o.dT = S.time + CMD.relook; const w = cmdWayIn(g, go, c); if (w) { cmdTakeWay(g, w, X); marchTogether(go); } }
+  }
   if (o.ph === 'go') {
     const p = o.way[o.wi], P = agPt(p), nx = o.wi + 1 < o.way.length ? agPt(o.way[o.wi + 1]) : [T.x, T.y], dir = datan2(nx[1] - P[1], nx[0] - P[0]);
     cmdFormUp(g, r, go, P[0], P[1], dir);
@@ -15586,7 +15716,7 @@ function cmdPush(g, r, us) {
       if (o.wi < o.way.length - 1) { o.wi++; o.t = S.time; o.fd = undefined; marchTogether(go); } else cmdPhase(g, o.done ? 'keep' : 'strike');
     }
     if (fT.n && S.time - (g.hitT ?? -99) < 3) o.hot = 1; else delete o.hot; // (met on the way: all of them fight it, cmdUnit)
-    cmdSay(o, fT.n && busy ? 'strike' : o.rd ? 'round' : 'go', fT.n && busy ? gone.length : o.d8, fT.n);
+    cmdSay(o, fT.n && busy ? 'strike' : cmdWayWord(o), fT.n && busy ? gone.length : o.d8, fT.n);
     return P;
   }
   // The gun it went for is down: on to the next thing from here, or home first to mend and reload.
@@ -15604,7 +15734,7 @@ function cmdPush(g, r, us) {
     // (a spot is taken once they stand on it: the last stretch in, from where they formed up)
     if (!X.b && !fT.n && !o.tb && !o.done && go.length && S.time - o.t < CMD.stuck && go.filter((u) => dist2(u.x, u.y, T.x, T.y) <= sq(CMD.at)).length * 2 < go.length) {
       const P = agPt(agSpot(Math.floor(T.x), Math.floor(T.y), 1) || o.pts[0]); o.pd = 0;
-      cmdFormUp(g, r, go, P[0], P[1], datan2(T.y - at.y, T.x - at.x)); cmdSay(o, o.rd ? 'round' : 'go', o.d8, 0); return P;
+      cmdFormUp(g, r, go, P[0], P[1], datan2(T.y - at.y, T.x - at.x)); cmdSay(o, cmdWayWord(o), o.d8, 0); return P;
     }
     if (!X.b && !fT.n) { o.done = 1; cmdPhase(g, 'keep'); if (!o.tb && o.goal !== 'terr') cmdTell(g, 'done', 'the spot is taken.', T.x, T.y, 'good'); return out; }
     cmdSay(o, X.guns && !X.rush ? 'guns' : o.done && fT.n ? 'meet' : 'strike', X.guns && !X.rush ? X.guns : gone.length, X.guns && !X.rush ? 0 : fT.n); // (taken already: they fight for what they hold)
@@ -15659,7 +15789,7 @@ function cmdPress(g, us, K) {
   o.n = 1; o.n0 = P.here.length; o.p0 = Math.round(P.mine * 10) / 10;
   for (const u of P.here) u.task.go = 1;
   cmdTakeWay(g, P.w); marchTogether(P.here);
-  cmdSay(o, P.w.round ? 'round' : 'go', P.w.d8, 0);
+  cmdSay(o, cmdWayWord(o), P.w.d8, 0);
   return true;
 }
 
@@ -15681,6 +15811,7 @@ function cmdFormUp2(pool, x, y, dir, o) {
 function cmdBack(g, r, us, say, a, b) {
   const o = g.ord, M = agPt(o.m);
   if (o.ph === 'strike' && o.a && say !== 'dry') { (o.bad = (o.bad || []).filter((q) => q[2] > S.time)).push([o.a[0], o.a[1], S.time + CMD.forget]); if (o.bad.length > 6) o.bad.shift(); o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); }
+  else if (o.ph === 'go' && o.dw === 1) o.more = Math.min(CMD.moreMax, Math.round((o.more || 1) * CMD.more * 100) / 100); // (stopped on the path drawn: more of them next time, and what guards the path is counted then: cmdWaySteps)
   cmdPhase(g, 'back'); cmdSay(o, say, a, b); o.tg = 0;
   for (const u of us) { if (!u.task || u.task.type !== 'hold' || u.task.rally !== r.id || !u.task.go) continue; delete u.task.go; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
   cmdTell(g, 'back', say === 'dry' ? 'they fall back to mend and reload before the next go.' : say === 'back' ? `outnumbered ${b} to ${a}. They fall back to regroup.` : 'losing the fight. They fall back to regroup.', M[0], M[1], say === 'dry' ? 'info' : 'warn');
@@ -17717,9 +17848,9 @@ function cmdFire(u, foe, power) {
 
 /**
  * Put a commander on group g: goal 'push' (pts: [the spot], tb: the building to take, 0 none), 'line' (Defend a line: pts 2 to 5
- * tiles), 'front' (Defend a front: pts [a tile near the border there]) or 'harass' (pts: [the spot], tb: any building of the colony to raid, 0 for the area round the spot), style st. A commander already on it takes the new goal and keeps its share. '' or why not.
+ * tiles), 'front' (Defend a front: pts [a tile near the border there]) or 'harass' (pts: [the spot], tb: any building of the colony to raid, 0 for the area round the spot), style st; dr: the path drawn for a push ("The path you drew"), if there is one. A commander already on it takes the new goal and keeps its share. '' or why not.
  */
-function cmdSet(g, goal, pts, tb, st) {
+function cmdSet(g, goal, pts, tb, st, dr) {
   const G = Object.prototype.hasOwnProperty.call(CMD_GOALS, goal) ? CMD_GOALS[goal] : null;
   if (!G) return 'Unknown goal.';
   pts = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && inMap(p[0] | 0, p[1] | 0)).map((p) => [p[0] | 0, p[1] | 0]).slice(0, G.pts[1]);
@@ -17730,9 +17861,12 @@ function cmdSet(g, goal, pts, tb, st) {
   if (pts.some((p) => cmdRock(p[1]))) return 'That is off the map.';
   const why = G.check(g, pts, b);
   if (why) return why;
+  if (dr != null && (goal !== 'push' || !cmdDrawnOk(dr))) return 'That is no path to follow.';
+  if (dr != null && S.ug && dr.some((p) => ugHides(g.owner, tIdx(p[0], p[1])))) return 'You do not know that cave yet.';
   const was = cmdOn(g) ? g.ord : null;
   if (!was) { g.sz0 = g.size; g.size = AGROUP.maxSize; }
   g.ord = { k: 'cmd', goal, pts, at: 0, tb: b ? b.id : 0, st: CMD_STYLES[st] ? st : was ? was.st : 1, sh: was ? was.sh : cmdShareStart(g.owner), ph: '' };
+  if (dr != null) g.ord.dr = dr.map((p) => [p[0], p[1]]);
   if (was && was.acc) g.ord.acc = was.acc;
   if (was && was.ax && was.ax.q) g.ord.ax = { k: '', s: 0, l: -99, z: S.time + CMD.ask.next, q: was.ax.q }; // (what you told it to leave be, it leaves be)
   if (G.set) G.set(g, b);

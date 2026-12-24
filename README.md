@@ -4636,7 +4636,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
-    `adv`; the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
+    `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc drops it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
     the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
   - *Keys*: **F** steps through the armies (`armyKeyF`), F then 1–6 within `ARMY_CHORD` s goes to one (`armyGo`; Shift adds);
@@ -4764,7 +4764,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
-  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `front` with the place on the border, `line` and `adv` with 2
+  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building and, as the last argument, the path drawn for it, `front` with the place on the border, `line` and `adv` with 2
   to 5 points, `harass` with a building of the colony or a spot, `terr` with a tile in each territory; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
   `cmdSend` and `cmdIgnore` (a request, by its id), `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
   computer rivals don't use them, and a game without one hashes as before.
@@ -4833,6 +4833,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     only reading, so `wmPlan` (`js/warmap.js`) runs it for the target under the mouse, `WARMAP.plan` ms a frame at most, and `cmdShowWay` for the
     order itself as it is given. While the army gathers, `cmdPush` looks again every `CMD.relook` s (`cmdMean`, `ord.wyT`), keeping to the side it meant
     unless another is better by `CMD.stay`. No way: no arrow, and the words say so.
+  - **A path drawn for a push** (`ord.dr`: up to `CMD.drawn.most` tiles, only there when one was drawn, so other games and saves hash as before;
+    `cmdDrawnOk` checks it, in the order and in a save). `cmdWaySteps` then doesn't choose: `cmdDrawnSteps` fits the path to the ground (each stretch
+    searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster and
+    gives the way in strides (`cmdStrides`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
+    they pick their own way. On the march `cmdPathShut` looks `CMD.drawn.legs` strides ahead each `CMD.relook` s; `cmdOnPath` tells the owner once: gone round, broken
+    through (a wall with no way round it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
   - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
     (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
@@ -8799,11 +8806,11 @@ node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own,ask,quiet] [min=3
 
 Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
 target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
-every phase and broken ones, requests and raids, and the hash twice over, in a replay and in the lockstep. commander-front-test (three
+every phase and broken ones, requests and raids, a path drawn for a push (followed, used again, a spot on it closed, saves), and the hash twice over, in a replay and in the lockstep. commander-front-test (three
 minutes) and commander-adv-test (ten) do the same for lines: how they lie on painted ground and real maps, where robots stand, how attacks
 are met, several armies on one line, saves, and that a game without them plays as before there were any. The e2e clicks through assigning
 one in the browser, commander-posts-e2e taking robots out of buildings, and army-cards-e2e the armies' column (cards, Add, New
-army, a commander in three clicks, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
+army, a commander in three clicks, a push's way drawn with the mouse, F and its numbers, robots in no army, five armies and a request at 1600 by 900). The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
 from an undefended Outpost to a base with seven guns, and Defend a front against Defend area and Hold. The two line benches hold the same line as drawn and as fitted to the ground against four waves,
 and take a line beyond a front the enemy holds by a push, by a line held there and by a plain Attack. The games run whole matches
 with a colony's army under two commanders (or two plain groups, or the computer's own generals); `ask` and `quiet` keep

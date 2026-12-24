@@ -916,15 +916,16 @@ const ORDERS = {
    * the line drawn, then hold it: pts, 2 to 5 tiles), 'front'
    * (defend the front at that place on the border: pts: [the place]) or 'harass' (tb: any
    * building of the colony to raid, or pts: [the middle of the ground to raid], tb 0), st its style (0
-   * Careful, 1 Balanced, 2 Bold; -1 as it is). The group's id, or why not.
+   * Careful, 1 Balanced, 2 Bold; -1 as it is). path: the way drawn for a push, 1 to CMD.drawn.most tiles from the army to the target
+   * (left out: the commander picks its own). The group's id, or why not.
    */
-  cmdSet(p, gid, ids, goal, pts, tb, st) {
+  cmdSet(p, gid, ids, goal, pts, tb, st, path) {
     if (!human(p)) return 'Only a person\'s colony has commanders.';
     let g = gid ? agById(gid) : null;
     if (gid && (!g || g.owner !== p)) return 'That group is gone.';
     const us = agOrderable(p, ownIds(p, Array.isArray(ids) ? ids : [])), made = !g;
     if (!g) { if (!us.length) return 'There are no army robots to command.'; const id = agNew(p, us.map((u) => u.id)); if (typeof id !== 'number') return id; g = agById(id); }
-    const why = cmdSet(g, String(goal), pts, tb | 0, st | 0);
+    const why = cmdSet(g, String(goal), pts, tb | 0, st | 0, path);
     if (why) { if (made) agDisband(g); return why; }
     if (!made && us.length) agTake(g, us.filter((u) => u.grp !== g.id));
     cmdShowWay(g);

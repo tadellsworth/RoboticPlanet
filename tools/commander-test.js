@@ -16,7 +16,9 @@
 //     colony gone.
 // 12. The arrow tells the truth: under the mouse, once given and while it gathers it is the way the army goes; a screen that hovers targets all the
 //     time changes nothing in the game. 13. An army wiped out says so, once.
-// 10. The same game twice, and a replay of it, agree at every fingerprint; two devices over the lockstep too, one reloading.
+// 14. The path you drew (Push at a target): followed, joined where it is near, its loops cut; again after a beating; round a spot that closes, on the march
+//     and while it gathers, saying so; past guns; given up when it can't be walked; gone with a new goal; saved and loaded; rubbish refused, from an order and in a save.
+// 10. The same game twice, and a replay of it, agree at every fingerprint; two devices over the lockstep too, one reloading (some of their pushes along a path drawn).
 // Run: node tools/commander-test.js   (about two minutes)
 'use strict';
 const fs = require('node:fs');
@@ -72,6 +74,23 @@ function help() {
   globalThis.ord = (name, ...a) => applyOrder(0, name, a);
   /** About half way from L to E, as near as robots of L's can walk to. */
   globalThis.half = (L, E) => { const h = [L.x, L.y], u = S.bots.find((v) => !v.dead && !v.inside && v.owner === L.owner && isArmy(v)), z = u ? S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] : -1; for (let f = 0.5; f > 0.1; f -= 0.05) { const m = agSpot(Math.round(L.x + (E.x - L.x) * f), Math.round(L.y + (E.y - L.y) * f)); if (m && S.zone[tIdx(m[0], m[1])] === z) return m; } return h; };
+  /** A path from a to b with a bend to one side of it. */
+  globalThis.bend = (a, b, w = 7) => { const d = Math.max(1, dist(a[0], a[1], b[0], b[1])), q = [(a[0] + b[0]) / 2 - ((b[1] - a[1]) / d) * w, (a[1] + b[1]) / 2 + ((b[0] - a[0]) / d) * w]; return [a, q, b].map((p) => [clamp(Math.round(p[0]), 1, S.W - 2), clamp(Math.round(p[1]), 1, S.H - 2)]); };
+  /** Bare ground, 50 by 70, our base at the bottom, theirs at the top, an Outpost of ours with Ammo at (24, 57) and a Depot of theirs, D, at (24, 16). paint: rock, water or ground. */
+  globalThis.bare = () => {
+    newGame({ shape: 0, seed: 13, size: 2, rough: 0, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off' });
+    for (const u of S.bots) u.dead = true; S.bots = []; for (const b of S.buildings) b.garrison = [];
+    for (let t = 0; t < S.W * S.H; t++) { S.terrain[t] = T_GROUND; S.elev[t] = 0; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; if (!S.bAt[t]) S.road[t] = 0; if (S.ford) S.ford[t] = 0; }
+    const Q = addBuilding(0, 'outpost', 24, 57, true); Q.stock.ammo = 900; globalThis.D = addBuilding(1, 'depot', 24, 16, true); S.msgs = []; ready();
+  };
+  globalThis.ready = () => { computeZones(); computeTerritory(); };
+  globalThis.paint = (i0, j0, i1, j1, kind) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) S.terrain[tIdx(i, j)] = kind === 'rock' ? T_ROCK : kind === 'water' ? T_WATER : T_GROUND; };
+  globalThis.along = (us, path, tb = D.id, gid = 0, T = [24, 16]) => applyOrder(0, 'cmdSet', [gid, gid ? [] : ids(us), 'push', [T], tb, 1].concat(path ? [path] : []));
+  /** How far (x, y) is from the line through points P (tiles). */
+  globalThis.offLine = (P, x, y) => { let d = 1e9; for (let k = 1; k < P.length; k++) d = Math.min(d, cmdSegDist2(x, y, P[k - 1][0] + 0.5, P[k - 1][1] + 0.5, P[k][0] + 0.5, P[k][1] + 0.5)); return Math.sqrt(d); };
+  /** Army g's march watched till f() or `s` seconds: the middle of those going once a second ([x, y]), and what its commander said. */
+  globalThis.watchIt = (g, s, f) => { const o = { at: [], says: [], ph: [] }; o.end = sec(s, () => { const q = g.ord; if (q.ph !== o.ph[o.ph.length - 1]) o.ph.push(q.ph); if (q.say !== o.says[o.says.length - 1]) o.says.push(q.say); if (q.ph === 'go' && S.tick % 30 === 0) { const m = cmdMiddle(agMembers(g).filter((u) => u.task && u.task.go)); if (m.x > 0) o.at.push([Math.round(m.x * 10) / 10, Math.round(m.y * 10) / 10]); } return f(q); }); return o; };
+  globalThis.told = () => (S.msgs || []).filter((m) => m.p === undefined || m.p === 0 || m.owner === 0).map((m) => [m.text, m.x, m.y]).filter((m) => /commander:/.test(m[0]));
   globalThis.hash = () => hashState() >>> 0;
   globalThis.live = (us) => us.filter((u) => !u.dead);
 }
@@ -306,7 +325,7 @@ function help() {
       if (t === 90) { const s = agSpot(L.x + 8, L.y - 3), q = agSpot(L.x + 8, L.y + 7); send('cmdSet', [0, ids(army.slice(0, 13)), 'line', [s, q], 0, 0]); }
       if (t === 900 && G[0]) send('cmdShare', [G[0].id, 70]); if (t === 1200 && G[0]) send('cmdStyle', [G[0].id, 2]);
       if (t === 2400 && G[1]) send('command', [ids(agMembers(G[1])), { i: L.x + 4, j: L.y }]); if (t === 3000 && G[1]) send('agResume', [G[1].id]);
-      if (t === 3600 && G[0]) send('cmdSet', [G[0].id, [], 'harass', [[E.x, E.y]], E.id, 1]); for (const g of G) if (g.ord.rq && t % 60 === 0) send(t % 120 ? 'cmdIgnore' : 'cmdSend', [g.id, g.ord.rq.id]); if (t === 6000 && G[1]) send('cmdDismiss', [G[1].id]); if (t === 6600 && G[1]) send('cmdSet', [G[1].id, [], 'push', [M], 0, 2]); };`;
+      if (t === 3600 && G[0]) send('cmdSet', [G[0].id, [], 'harass', [[E.x, E.y]], E.id, 1]); for (const g of G) if (g.ord.rq && t % 60 === 0) send(t % 120 ? 'cmdIgnore' : 'cmdSend', [g.id, g.ord.rq.id]); if (t === 6000 && G[1]) send('cmdDismiss', [G[1].id]); if (t === 6600 && G[1]) send('cmdSet', [G[1].id, [], 'push', [M], 0, 2, bend([L.x, L.y], M)]); };`;
   const A = run(c, `${SETUP} ${GIVE} recStart({ from: 'new' }); const h = []; while (S.tick < 9000 && S.winner < 0) { if (!REC.pend) giveOrders((n, a) => { recNote(0, n, a); applyOrder(0, n, a); }); playStep(); if (S.tick % 300 === 0) h.push(hash()); } REC.r.endTick = S.tick; h.push(hash()); return { h, tick: S.tick, orders: REC.r.orders.length, cs: agList(0).filter(cmdOn).length };`);
   const B = run(mk(), `${SETUP} ${GIVE} const h = []; while (S.tick < 9000 && S.winner < 0) { giveOrders((n, a) => applyOrder(0, n, a)); simStep(SIM_STEP); if (S.tick % 300 === 0) h.push(hash()); } h.push(hash()); return { h, tick: S.tick };`);
   check(`the same game twice: the same at every fingerprint (${A.h.length})`, A.h.join() === B.h.join() && A.h.length > 10, [A.h.length, B.h.length, A.cs]);
@@ -319,7 +338,7 @@ function help() {
   vm.runInContext(`newGame({ seed: 91, shape: 0, size: 2, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off' });
     for (const p of [0, 1]) { const L = getE(S.players[p].lander); L.stock.ammo = 80; for (let k = 0; k < 24; k++) { const s = agSpot(L.x + 3 + (k % 5), L.y + 3 + ((k / 5) | 0), 3); if (s) addBot(p, ['warbot', 'warbot', 'bulwark', 'railgunner', 'torch'][k % 5], s[0], s[1]); } }`, pre);
   const snap = vm.runInContext('serializeGame()', pre), log = [], devs = []; let seq = 0;
-  const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext('({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, getME: () => ME, hash: () => hashState() >>> 0, cs: () => (S.agroups || []).filter(cmdOn).length, orders: (p, k) => { const L = getE(S.players[p].lander), E = getE(S.players[1 - p].lander), G = agList(p), M = half(L, E), army = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp).map((u) => u.id), s = agSpot(L.x + 6, L.y - 4), q = agSpot(L.x + 6, L.y + 6); return [["cmdSet", [0, army.slice(0, 12), "push", [M], 0, 1]], ["cmdSet", [0, army.slice(0, 12), "line", [s, q], 0, 1]], G[0] && ["cmdShare", [G[0].id, 60]], G[1] && ["cmdStyle", [G[1].id, 2]], G[1] && ["cmdSet", [G[1].id, [], "push", [M], 0, 2]], G[0] && ["cmdDismiss", [G[0].id]], G[0] && ["cmdSet", [G[0].id, [], "harass", [[E.x, E.y]], E.id, 1]], G[0] && G[0].ord.rq && ["cmdSend", [G[0].id, G[0].ord.rq.id]], G[0] && ["cmdSet", [G[0].id, [], "line", [s, q], 0, 0]]][k]; } })', x); return a; };
+  const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext('({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, getME: () => ME, hash: () => hashState() >>> 0, cs: () => (S.agroups || []).filter(cmdOn).length, orders: (p, k) => { const L = getE(S.players[p].lander), E = getE(S.players[1 - p].lander), G = agList(p), M = half(L, E), army = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp).map((u) => u.id), s = agSpot(L.x + 6, L.y - 4), q = agSpot(L.x + 6, L.y + 6); return [["cmdSet", [0, army.slice(0, 12), "push", [M], 0, 1, bend([L.x, L.y], M, -7)]], ["cmdSet", [0, army.slice(0, 12), "line", [s, q], 0, 1]], G[0] && ["cmdShare", [G[0].id, 60]], G[1] && ["cmdStyle", [G[1].id, 2]], G[1] && ["cmdSet", [G[1].id, [], "push", [M], 0, 2, bend([L.x, L.y], M)]], G[0] && ["cmdDismiss", [G[0].id]], G[0] && ["cmdSet", [G[0].id, [], "harass", [[E.x, E.y]], E.id, 1]], G[0] && G[0].ord.rq && ["cmdSend", [G[0].id, G[0].ord.rq.id]], G[0] && ["cmdSet", [G[0].id, [], "line", [s, q], 0, 0]]][k]; } })', x); return a; };
   const send = (m) => log.push({ ...JSON.parse(JSON.stringify(m)), seq: ++seq });
   for (const k of [0, 1]) { const x = api(send); x.deserializeGame(snap); x.mpStart({ me: k, humans: [0, 1], send }); x.live = true; devs.push(x); }
   const prints = [new Map(), new Map()], ticks = 4 * 60 * 30; let n = [0, 0], reloaded = false, rejoined = false, cs = 0;
@@ -366,6 +385,56 @@ function help() {
     try { deserializeGame(serializeGame()); o.same = hash() === h; } catch (e) { o.err = String(e); }
     const more = put(0, 8, F[0], F[1] - 3); ord('agAdd', id, ids(more)); o.again = sec(60, () => agById(id).ord.ph === 'go'); return o;`);
   check('an army lost on its way: the game still saves and loads, and new robots set off again', X2.on && X2.left === 0 && X2.same && !X2.err && X2.again, X2);
+
+  // 14. The path you drew.
+  const ARC = '[[24, 53], [34, 50], [42, 42], [44, 32], [40, 22], [32, 17], [25, 16]]';
+  const P1 = run(mk(), `bare(); const us = put(0, 10, 24, 53), o = {}; sec(1); const g = agById(along(us, ${ARC})); o.dr = g.ord.dr; o.at0 = g.ord.way; const w = watchIt(g, 200, (q) => q.done); o.off = w.at.map((p) => offLine([[24, 54]].concat(${ARC}), p[0], p[1])); o.far = Math.max(...w.at.map((p) => p[0])); o.w = w; o.m = told(); o.down = D.dead || D.owner === 0;
+    bare(); const u2 = put(0, 10, 24, 53); sec(1); const g2 = agById(along(u2, null)), w2 = watchIt(g2, 200, (q) => q.done); o.own = Math.max(...w2.at.map((p) => p[0])); o.none = 'dr' in g2.ord || 'dw' in g2.ord; o.m2 = told(); return o;`);
+  check(`a drawn path is followed all along: ${P1.off.length} s on it, ${Math.max(...P1.off).toFixed(1)} tiles off it at most; without one they go straight`, P1.dr.length === 7 && P1.off.length > 40 && Math.max(...P1.off) <= 3 && P1.far > 41 && P1.own < 32 && P1.down && !P1.none, P1);
+  check('it says so', P1.w.says.includes('path') && !P1.w.says.includes('round') && !P1.w.says.includes('go'), P1.w.says);
+  const P2 = run(mk(), `bare(); const us = put(0, 10, 24, 53), o = {}, L = (d) => { const g = agById(along(us, d)), r = { w: g.ord.way, dw: g.ord.dw, m: g.ord.m }; ord('agDisband', g.id); return r; }; sec(1);
+    o.loop = L([[24, 53], [30, 45], [36, 40], [30, 34], [22, 40], [30, 45], [36, 30], [24, 18]]); o.away = L([[40, 50], [42, 36], [24, 18]]); o.one = L([[24, 20]]); o.there = L([[24, 53], [24, 30], [25, 50], [25, 20]]);
+    paint(8, 30, 40, 40, 'rock'); ready(); o.rock = L([[24, 52], [24, 20]]); o.inRock = L([[20, 33], [30, 37]]); o.m = told(); paint(0, 0, S.W - 1, S.H - 1, 'x'); for (let t = 0; t < S.W * 60; t++) if (t / S.W > 34 && t / S.W < 37) S.elev[t] = 1; for (let j = 35; j < 37; j++) for (let i = 30; i < 33; i++) S.elev[tIdx(i, j)] = 0; for (let j = 0; j < 35; j++) for (let i = 0; i < S.W; i++) S.elev[tIdx(i, j)] = 0; ready(); o.ledge = L([[24, 52], [24, 20]]);
+    o.spot = (() => { const g = agById(along(us, [[24, 52], [36, 40], [30, 24]], 0, 0, [30, 24])), w = watchIt(g, 150, (q) => q.done); return { off: Math.max(...w.at.map((p) => offLine([[24, 53], [36, 40], [30, 24]], p[0], p[1]))), end: us.filter((u) => dist(u.x, u.y, 30.5, 24.5) <= 5).length, done: g.ord.done, m: told().pop() }; })(); return o;`);
+  const len = (w, from = [24, 53]) => w.reduce((a, p, k) => a + Math.hypot(p[0] - (k ? w[k - 1] : from)[0], p[1] - (k ? w[k - 1] : from)[1]), 0);
+  check('a loop in it is cut; there and back is not walked; one point alone does', len(P2.loop.w) < 48 && P2.loop.w.every((p) => p[0] >= 23) && P2.loop.dw === 1 && len(P2.there.w) < 36 && P2.one.dw === 1 && len(P2.one.w) < 36, [P2.loop, P2.there, P2.one]);
+  check('one that starts away from the army is joined there', P2.away.w.some((p) => Math.hypot(p[0] - 40, p[1] - 50) <= 3) && P2.away.w.some((p) => Math.hypot(p[0] - 42, p[1] - 36) <= 3), P2.away);
+  check('drawn over a massif, it bends round it; through a cliff, by the gap; inside rock alone, they pick their own way, and say so', P2.rock.dw === 1 && P2.rock.w.every((p) => p[0] < 8 || p[0] > 40 || p[1] < 30 || p[1] > 40) && P2.ledge.dw === 1 && P2.ledge.w.some((p) => p[0] >= 29 && p[0] <= 33 && p[1] >= 34 && p[1] <= 37) && P2.inRock.dw === 2 && P2.inRock.w.length > 2 && P2.m.filter((m) => /can't be walked now, so they pick their own way/.test(m[0])).length === 1, P2);
+  check('to a spot: taken there, by that path', P2.spot.done === 1 && P2.spot.off <= 3 && P2.spot.end >= 6 && /spot is taken/.test(P2.spot.m[0]), P2.spot);
+  // (beaten back, it tries again by the same path; new robots come; a new goal and it is gone)
+  const P3 = run(mk(), `bare(); const us = put(0, 9, 24, 53), o = {}; sec(1); const id = along(us, ${ARC}), g = agById(id); let en = null; const w = watchIt(g, 200, (q) => { if (!en && q.ph === 'strike') { en = put(1, 26, 24, 20); const e = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [e, 'attack', [[24, 18]]]); } return q.ph === 'back'; });
+    o.ph = w.ph; o.back = told().map((m) => m[0]); o.more = g.ord.more; for (const u of en || []) u.dead = true; const kept = JSON.stringify(g.ord.dr) === JSON.stringify(${ARC}); o.kept = kept; const fresh = put(0, 8, 24, 58); ord('agAdd', id, ids(fresh)); o.kept2 = !!g.ord.dr;
+    const w2 = watchIt(g, 260, (q) => q.done); o.ph2 = w2.ph; o.off = w2.at.map((p) => offLine([[24, 54]].concat(${ARC}), p[0], p[1])); o.far = Math.max(...w2.at.map((p) => p[0])); o.done = g.ord.done; along(null, null, 0, id, [24, 30]); o.gone = !g.ord.dr && !('dw' in g.ord); return o;`);
+  check('outnumbered at the target, it falls back, and goes again by your path, the new robots with it', P3.ph.includes('strike') && P3.ph.includes('back') && P3.kept && P3.kept2 && P3.ph2.includes('go') && P3.far > 41 && P3.off.filter((d) => d > 3).length <= 2 && P3.done === 1, P3);
+  check('a new goal: the path is gone', P3.gone, P3);
+  // (a bridge on it taken up on the march, a gap in a ridge closed while it gathers: round that spot and back onto it)
+  const P4 = run(mk(), `const o = {}, go = (when, close, shut, more) => { const LINE = [[24, 53], [38, 46], [38, 30], [26, 18]], us = put(0, 10, 24, 53); ready(); sec(1); const id = along(us, LINE), g = agById(id), q = {}; q.way0 = g.ord.way; let at = -1; if (when === 'gather') { q.ph0 = g.ord.ph; for (const u of us.slice(0, 6)) { u.x = 5.5; u.y = 66.5; u.path = null; } }
+      const w = watchIt(g, 260, (r) => { if (at < 0 && (when === 'gather' ? r.ph === 'gather' && S.tick > 60 : r.ph === 'go' && cmdMiddle(us).y < 49)) { at = S.tick; q.shutPh = r.ph; close(); ready(); } return r.done; });
+      q.at = w.at; q.ph = w.ph; q.m = told().filter((m) => /your path/.test(m[0]) && !/set off/.test(m[0])); q.done = g.ord.done; q.dw = g.ord.dw; q.back = w.at.filter((p) => p[1] < 32 && p[1] > 24).map((p) => offLine(LINE, p[0], p[1])); return q; };
+    const bridge = (i, on) => { for (let j = 36; j <= 40; j++) S.road[tIdx(i, j)] = on; };
+    bare(); paint(0, 36, S.W - 1, 40, 'water'); bridge(38, 1); bridge(27, 1); o.bridge = go('go', () => bridge(38, 0));
+    bare(); paint(0, 36, S.W - 1, 38, 'rock'); paint(36, 36, 40, 38, 'x'); paint(26, 36, 28, 38, 'x'); o.gap = go('gather', () => paint(36, 36, 40, 38, 'rock'));
+    bare(); paint(0, 36, S.W - 1, 38, 'rock'); paint(36, 36, 40, 38, 'x'); paint(26, 36, 28, 38, 'x'); o.wall = go('go', () => { for (let i = 36; i <= 40; i++) addBuilding(1, 'wall', i, 37, true); });
+    bare(); paint(0, 36, S.W - 1, 38, 'rock'); paint(36, 36, 40, 38, 'x'); o.through = go('go', () => { for (let i = 36; i <= 40; i++) addBuilding(1, 'wall', i, 37, true); });
+    bare(); paint(0, 36, S.W - 1, 38, 'rock'); paint(36, 36, 40, 38, 'x'); o.only = go('go', () => {}); return o;`);
+  for (const [k, n] of [['bridge', 'a bridge on it gone, on the march'], ['gap', 'a gap on it closed, while it gathers'], ['wall', 'a wall across it']]) { const q = P4[k]; check(`${n}: round by the other way, back onto the path, and told once, there`, q.done === 1 && q.dw === 1 && q.at.some((p) => p[0] < 30 && p[1] > 35 && p[1] < 41) && q.back.length > 1 && Math.max(...q.back.slice(-2)) <= 2 && q.m.length === 1 && /blocked/.test(q.m[0][0]) && Math.hypot(q.m[0][1] - 38, q.m[0][2] - 38) <= 5 && q.shutPh === (k === 'gap' ? 'gather' : 'go'), q); }
+  check('a wall with no way round it: through it, and it says so', P4.through.done === 1 && P4.through.at.every((p) => p[0] > 22) && P4.through.m.length === 1 && /wall across your path/.test(P4.through.m[0][0]) && P4.through.m[0][2] === 37, P4.through);
+  check('nothing closed: nothing said, and no way round', P4.only.done === 1 && !P4.only.m.length && P4.only.at.every((p) => p[0] > 22), P4.only);
+  // (past guns: your choice; stopped on it, it comes back with more)
+  const P5 = run(mk(), `bare(); const LINE = [[24, 53], [38, 46], [38, 30], [26, 18]], us = put(0, 14, 24, 53), o = {}; const t1 = addBuilding(1, 'turret', 41, 38, true); t1.stock.ammo = 60; t1.shots = 4; ready(); sec(1); const id = along(us, LINE), g = agById(id); o.risk = cmdWayIn(g, us, [24, 53]).risk; g.ord.more = 1.2; o.risk2 = cmdWayIn(g, us, [24, 53]).risk; g.ord.more = 1;
+    const w = watchIt(g, 200, (q) => q.done); o.off = Math.max(...w.at.map((p) => offLine(LINE, p[0], p[1]))); o.done = g.ord.done; o.shots = [t1.stock.ammo, t1.shots, !t1.dead]; o.ph = w.ph; o.left = us.filter((u) => !u.dead).length; return o;`);
+  check('it leads past a gun: they take it all the same; the gun counts only once they were stopped there', P5.off <= 5 && P5.done === 1 && P5.risk2 > P5.risk + 0.3 && P5.shots[2] && P5.shots[0] + P5.shots[1] < 64, P5);
+  const P6 = run(mk(), `bare(); const us = put(0, 8, 24, 53), I = ids(us), o = { no: {}, bad: {} }; sec(1); const many = Array.from({ length: 41 }, (_, k) => [k + 2, 30]);
+    for (const [k, v] of Object.entries({ word: 'x', empty: [], half: [[1]], text: [['1', 2]], part: [[1.5, 2]], nan: [[NaN, 2]], far: [[1e9, 2]], minus: [[-1, 2]], many, obj: { length: 1 }, zero: 0, deep: [[[1], 2]] })) o.no[k] = ord('cmdSet', 0, I, 'push', [[24, 16]], D.id, 1, v); o.no.line = ord('cmdSet', 0, I, 'line', [[20, 40], [28, 40]], 0, 1, [[24, 40]]);
+    o.left = (S.agroups || []).length; const id = along(us, ${ARC}), G = () => agById(id); o.phases = {};
+    const at = (ph) => { const s = serializeGame(), h = hash(); deserializeGame(s); const h1 = hash(); sec(15); const a = hash(); deserializeGame(s); sec(15); o.phases[ph] = h === h1 && a === hash() && !!G().ord.dr; deserializeGame(s); return s; };
+    o.ph = [G().ord.ph]; at('given'); sec(60, () => G().ord.ph === 'go'); sec(8); const save = at(G().ord.ph); const o1 = G().ord, h1 = hash(); o1.dr[2][0]++; o.felt = hash() !== h1; o1.dr[2][0]--;
+    const tryIt = (n, f) => { const x = JSON.parse(save), g = x.agroups[0]; f(g.ord); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
+    tryIt('fine', () => {}); tryIt('without', (q) => { delete q.dr; delete q.dw; delete q.dT; }); tryIt('many', (q) => { q.dr = many; }); tryIt('empty', (q) => { q.dr = []; }); tryIt('word', (q) => { q.dr = 'x'; }); tryIt('part', (q) => { q.dr[0] = [1.5, 2]; }); tryIt('off', (q) => { q.dr[0] = [1e6, 2]; }); tryIt('dw', (q) => { q.dw = 3; }); tryIt('dwAlone', (q) => { delete q.dr; q.dw = 1; }); tryIt('dT', (q) => { q.dT = 'x'; }); tryIt('goal', (q) => { q.goal = 'harass'; q.co = -1; q.ph = 'gather'; });
+    return o;`);
+  check(`${Object.keys(P6.no).length} broken paths in an order are refused, and no army is made`, Object.values(P6.no).every((v) => typeof v === 'string' && v.length > 5) && P6.left === 0, P6);
+  check(`saved and loaded (${Object.keys(P6.phases).join(', ')}): the same fingerprint, and it goes on the same; the path is in the fingerprint`, Object.keys(P6.phases).length === 2 && Object.values(P6.phases).every(Boolean) && P6.felt, P6);
+  { const { fine, without, ...bad } = P6.bad; check(`a save with a path loads, and one without; ${Object.keys(bad).length} broken ones are refused`, fine && without && Object.values(bad).every((v) => !v), P6.bad); }
 
   console.log(fails ? `\ncommander-test: ${fails} FAILED` : '\ncommander-test: all passed');
   process.exit(fails ? 1 : 0);

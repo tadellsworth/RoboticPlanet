@@ -2,7 +2,7 @@
 // clicking as a person does: a card an army and every robot counted once; robots in no army on a line of their own; Add on
 // a card, New army, an empty army; a commander given in three clicks and Done (a front, a line of one's own, a push at a
 // building, a push to a line from robots in no army); the menu's keys and ways out; F and F then a number; a press that a
-// redraw falls into; a card dragged onto the map; Resume; a place renamed; five armies and a request at 1600x900.
+// redraw falls into; a card dragged onto the map; Resume; a place renamed; the way of a push drawn with the mouse; five armies and a request at 1600x900.
 // Screenshots go to outDir. Usage: node tools/army-cards-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -218,6 +218,36 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#agcards .ar-row .ar-dots');
   await page.fill('#fr-name', 'Ridge line'); await page.click('#frmenu [data-a="name"]');
   check('a place renamed from the line of robots in no army there, and the cards say so', (await text('#agcards .ag-place')).includes('Ridge line'), await text('#agcards .ag-place'));
+
+  // The way of a push drawn with the mouse: held on the army, dragged to the target. A plain click still picks the target alone, and the right button still moves the map.
+  {
+    const pick = async () => { await page.click('#agcards .agcard[data-g="1"] [data-a="cmd"]'); await page.waitForSelector('#cmd-push'); await page.click('#cmd-push'); await page.waitForTimeout(200); };
+    const P = await page.evaluate(() => { const a = armyAt(agByN(1)), b = getE(E2E.E), d = Math.hypot(b.x - a[0], b.y - a[1]), side = [1, -1].map((s) => { const q = [[0.35, 0.45], [0.7, 0.4]].map(([f, w]) => agSpot(Math.floor(a[0] + (b.x - a[0]) * f - (b.y - a[1]) * w * s), Math.floor(a[1] + (b.y - a[1]) * f + (b.x - a[0]) * w * s))); return q; }).find((q) => q.every(Boolean)); return { a: a.map(Math.floor), via: side, b: [b.x, b.y], d }; });
+    await look((P.a[0] + P.b[0]) / 2, (P.a[1] + P.b[1]) / 2, 24); await page.waitForTimeout(300);
+    const now = () => page.evaluate(() => ({ mode: R.mode, path: UI.agPick && UI.agPick.path ? UI.agPick.path.length : 0, arrows: WM.pick ? WM.pick.arrows.length : 0, say: WM.pick ? WM.pick.say : '', cam: [R.cam.x, R.cam.y], box: !!R.box, text: document.getElementById('banner').hidden ? '' : document.getElementById('banner-text').textContent, ord: JSON.stringify(agByN(1).ord), goal: agByN(1).ord.goal, dr: agByN(1).ord.dr, dw: agByN(1).ord.dw, way: agByN(1).ord.way, tb: agByN(1).ord.tb, toast: document.getElementById('toasts').textContent }));
+    const drag = async (list, up, button) => { let q = await where(list[0][0], list[0][1]); await page.mouse.move(q[0], q[1]); await page.mouse.down({ button: button || 'left' }); for (const p of list.slice(1)) { q = await where(p[0], p[1]); await page.mouse.move(q[0], q[1], { steps: 12 }); } await page.waitForTimeout(300); if (up !== false) { await page.mouse.up({ button: button || 'left' }); await page.waitForTimeout(400); } };
+    const line = [P.a, ...P.via, P.b];
+    await pick(); const p0 = await now();
+    check('while the target is picked, the words say it can be clicked, or a way drawn', /^Click the enemy building to take, or a spot on open ground\. Or hold and drag from the army/.test(p0.text), p0.text);
+    await drag(line.slice(0, 3), false); const p1 = await now(); await page.screenshot({ path: `${out}/army-cards-7-path.png` });
+    check('held and dragged: the arrow follows the mouse, the map stays where it is, nothing is ordered yet', p1.path > 5 && p1.arrows === 1 && p1.cam.join() === p0.cam.join() && !p1.box && /^Your path/.test(p1.text) && p1.ord === p0.ord, p1);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100); const p2 = await now(); await page.mouse.move(700, 500, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(300); const p3 = await now();
+    check('Esc in the middle of it: off, and letting go then does nothing', p2.mode === 'normal' && p3.mode === 'normal' && p3.ord === p0.ord && p3.cam.join() === p0.cam.join(), [p2, p3]);
+    await pick(); await look(20, 25, 60); await page.waitForTimeout(200); const c4 = (await now()).cam; await drag([[20, 25], [23, 27]], true, 'right'); const p4 = await now(); // (close up: from further out this small map fills the screen, and can't be moved)
+    check('the right button still drags the map, and the picking goes on', p4.mode === 'agpick' && !p4.path && Math.hypot(p4.cam[0] - c4[0], p4.cam[1] - c4[1]) > 2 && p4.ord === p0.ord, [c4, p4]);
+    await look((P.a[0] + P.b[0]) / 2, (P.a[1] + P.b[1]) / 2, 24); await page.waitForTimeout(200);
+    const O = await page.evaluate(() => { const b = getE(E2E.O); return [b.x, b.y]; });
+    await drag([P.via[0], O]); const p5 = await now();
+    check('let go on a building of your own: not taken, and it says why', p5.mode === 'agpick' && !p5.path && /not an enemy's/.test(p5.text) && p5.ord === p0.ord, p5);
+    await drag(line); const p6 = await now(); await page.screenshot({ path: `${out}/army-cards-8-path-given.png` });
+    const by = (L, p) => { let d = 1e9; for (let k = 1; k < L.length; k++) { const [ax, ay] = L[k - 1], dx = L[k][0] - ax, dy = L[k][1] - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / l)) : 0; d = Math.min(d, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)); } return d; };
+    check('let go on the enemy Outpost: the push goes there by that way, in few points', p6.mode === 'normal' && p6.goal === 'push' && p6.tb === await page.evaluate(() => E2E.E) && Array.isArray(p6.dr) && p6.dr.length >= 3 && p6.dr.length <= 40 && p6.dr.every((p) => by(line, p) < 1.6) && line.every((p) => by(p6.dr, p) < 1.6) && p6.dw === 1 && p6.way.length > 1 && /along your path/.test(p6.toast), p6);
+    await pick(); await map(P.b); const p7 = await now();
+    check('a plain click on it: the commander picks the way, no path left', p7.mode === 'normal' && p7.goal === 'push' && p7.tb === p6.tb && !p7.dr && p7.dw === undefined && p7.way.length > 0, p7);
+    await page.evaluate(() => { selectBots([], false); }); await drag([P.via[0], [P.via[0][0] + 3, P.via[0][1] + 3]], false); const p8 = await now(); await page.mouse.up(); await page.waitForTimeout(150);
+    check('with nothing being picked, a drag draws the selection box as ever', p8.box && p8.ord === p7.ord, p8);
+    await page.evaluate(() => { selectBots([], false); refreshAgCards(); });
+  }
 
   // Five armies, a request and robots in no army, at 1600x900.
   await page.evaluate(() => {

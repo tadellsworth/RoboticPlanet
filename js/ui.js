@@ -6929,7 +6929,7 @@ function mapGrab(x, y, mouse) {
   if (cmd) return cmd;
   const rh = typeof rhlGrab === 'function' ? rhlGrab(x, y) : null; // (an arrow to a highlighted resource's field: js/reshl.js)
   if (rh) return rh;
-  if (mouse) return magBendGrab(x, y); // (a bend's diamond, editing a Maglev line's bends)
+  if (mouse) return cmdPathGrab(x, y, mouse) || magBendGrab(x, y); // (the way of a push drawn: js/armies.js; a bend's diamond, editing a Maglev line's bends)
   if (mouse || R.mode !== 'aim' || !R.aim) return null;
   const p = worldToScreen(R.aim.i + 0.5, R.aim.j + 0.5), dx = p.x - x, dy = p.y - y;
   if (Math.hypot(dx, dy) > AIM_GRAB) return null;
