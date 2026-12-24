@@ -1018,7 +1018,8 @@ five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 
 - Ten games ended another way, seven better and three worse. The mark set before the first game was 4 points more, so it stays out; it may go in with a
   bigger change, tested together. Robots lost a game at 1.5 times: 59.6, from 66.9; killed 55.8, from 61.3.
 - By minute 15 it leads by 3.4 +/- 1.7 robots more on 24 maps it wasn't shaped on, by minute 20 no clear gain is left (+2.1 +/- 2.6). Between two Warlords: +0.8 +/- 0.8.
-- Either half alone does nothing or harm. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
+- The wider count alone: +4.5 +/- 2.3 robots of lead at minute 15 (10 maps), -4.7 +/- 4.0 at minute 20 (7). The look alone: no gain on two
+  saves. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
