@@ -97,6 +97,10 @@ for (const n of [2, 4, 6]) {
   const v = run(`${SCENE(4)} nuke(L.x + 14, L.y + up * 20); S.missiles[0].t = NUKE.flight - 5; wait(0.5); applyOrder(0, 'evac', []); applyOrder(1, 'evac', []); blast(); wait(25); applyOrder(0, 'command', [ids, { b: E.id, i: E.x, j: E.y }]); until(ok, 40); wait(5); return { evac: !!S.evac, gap: gap(gs) };`);
   check('And after an evacuation, by anyone, they still spread out', v.evac && v.gap > 1.2, v);
 }
+{
+  const r = run(`${SCENE(2)} const foe = addBot(1, 'gunship', E.x, E.y), w = addBot(0, 'warbot', L.x, L.y); const n = [[], [foe.id], [w.id], [999999], [ids[0], ids[0]], [ids[0], foe.id, 999999]].map((l) => orderGunships(0, l, 'hold', 0, at[0], at[1])); wait(1); return { n, foe: foe.task || null };`);
+  check('An order with none of your Gunships in it (submarines only, say) does nothing and stops nothing', !r.threw && r.n.slice(0, 4).every((k) => !k) && r.n[5] === 1 && !r.foe, r);
+}
 // ---- 4. Their target gone, home again, a save, two runs
 {
   const r = run(`${SCENE(4)} const D = addBuilding(1, 'depot', E.x, E.y - up * 9, true), out = {}; applyOrder(0, 'command', [ids, { b: D.id, i: D.x, j: D.y }]); out.gone = until(() => D.dead, 60); wait(8); out.kind = gs.map((u) => u.task && u.task.type).join(); out.gap = gap(gs); out.still = drift(4); applyOrder(0, 'gunships', [ids, 'home', 0, 0, 0]); out.home = until(() => gs.every((u) => u.inside), 60); return out;`);

@@ -39249,6 +39249,7 @@ function gunSpots(p, ids, x, y) {
   const mine = (u) => u && !u.dead && u.owner === p && BOTS[u.type].gunship && !BOTS[u.type].sub, us = [...new Set(ids)].map(getE).filter(mine), out = new Map();
   const has = (u) => u.task && u.task.type === 'hold' && u.task.to && u.task.to[0] === x && u.task.to[1] === y;
   const all = S.bots.filter((v) => mine(v) && v.task && v.task.type === 'hold'), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9);
+  if (!us.length) return out;
   if (us.every(has) && all.some((v) => near(v, x, y))) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
   const mx = us.reduce((q, u) => q + u.x, 0) / us.length, my = us.reduce((q, u) => q + u.y, 0) / us.length;
   const a = dist2(mx, my, x, y) > 4 ? datan2(y - my, x - mx) : us[0].face || 0, ca = dcos(a), sa = dsin(a);
