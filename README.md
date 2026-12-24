@@ -4228,8 +4228,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the tool can't go (`paintWhy`: under a building or site, a road, track or pipe, ground that stays as it is). Right
     or middle drag and the wheel still move the map; **Done**, **Esc** or **`** leaves it. Each stamp of the brush is
     an order, `paint` (`ORDERS.paint` → `paintTerrain` in `js/sim.js`), so saves and replays carry it; like the rest of
-    Boosts it's single player only (the order itself is deterministic, `tools/paint-test.js` runs it over the
-    lockstep). Rock goes on open ground only; Raise and Lower keep to levels 0 to `TERRA.top` (4); Add Ramp needs ground
+    Boosts it's single player only (in a multiplayer game the order does nothing, whoever sends it: `ORDER_STATE`;
+    `tools/paint-test.js`). Rock goes on open ground only; Raise and Lower keep to levels 0 to `TERRA.top` (4); Add Ramp needs ground
     a level up or down beside it (`tfRampHolds`), and a Ramp left leading nowhere goes; Delete Ramp takes its road and
     track with it; a deposit is as rich as the map's own (`RES` amount times the Resources setting's). Changed tiles are
     marked as the Graders' are (`S.tfTiles`, hashed and saved), redrawn, and `terrainChanged` works out the zones,
