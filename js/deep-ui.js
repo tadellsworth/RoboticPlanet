@@ -35,6 +35,12 @@ function ucxNow() {
 }
 /** Have you, or an ally, seen tile t of the cavern (ucSaw)? Someone who only watches, and everyone once the game is over, sees all of it. */
 function ucxSaw(t) { return !!UI.watch || S.winner >= 0 || ucSaw(ME, t); }
+/** How much of its floor you and your allies have seen, in hundredths (never all of it while a block is dark). */
+function ucxSeenPart() {
+  const Q = UI.ucPart; if (Q && Q.of === S.uc && S.tick - Q.at < 30 && S.tick >= Q.at) return Q.f;
+  const c = ucCave(); let n = 0, s = 0; if (c) for (const t of ugTiles(c)) { n++; if (ucSaw(ME, t)) s++; }
+  UI.ucPart = { of: S.uc, at: S.tick, f: n ? Math.floor((s * 100) / n) : 0 }; return UI.ucPart.f;
+}
 /** Have you a way of your own down to it? (Each colony may dig one.) */
 function ucxWay() { return !!(S && S.tunnels && S.tunnels.some((T) => T.deep && T.by === ME)); }
 /** Have you heard it (a Survey of yours), and not dug down to it yourself? */
@@ -62,6 +68,7 @@ function ucxPrice(P) { return `<div class="lk-price">${GOODS.filter((g) => P.cos
 function ucxSeen() { return dlKnown(); }
 /** Look at the cavern: at tile (x, y) of the grid, else where you looked last, else what you have down there, else the foot of a way down and the ground before it. */
 function ucxGo(x, y) {
+  if (S && S.ug && !ucxSeen()) dlLaid(); // (it has only just opened, or the game has only just been loaded: no frame has laid it out yet)
   if (!ucxSeen()) return;
   if (x === undefined) {
     const D = DL.D, B = UI.ucAt && UI.ucAt.of === S.ug ? UI.ucAt : null, b = S.buildings.find((q) => !q.dead && q.owner === ME && ucAt(tIdx(q.x, q.y))), T = dlWays()[0], t = T ? dlEnds(T).b : -1;
@@ -95,7 +102,7 @@ function ucxWords(v) {
 function ucxHurt(v, w) {
   if (!v.broken) return w;
   const n = v.still, m = v.broken - n, head = n ? `${n} of your drills ${n === 1 ? 'is' : 'are'} broken` : `${m} of your buildings ${m === 1 ? 'is' : 'are'} broken`;
-  return { ...w, tone: 'amber', head, text: `${v.ph === 'rest' ? (v.off ? 'The rock has settled. ' : 'They are gone. ') : ''}${n ? `${m ? `So ${m === 1 ? 'is another building' : `are ${m} more buildings`}. ` : ''}Broken drills stand still` : 'Broken guns are silent'} until they are mended${v.mend ? '.' : ': Workers are on it.'}` };
+  return { ...w, tone: 'amber', head, text: `${v.ph === 'rest' ? (v.off ? 'The rock has settled. ' : 'The attack is over. ') : ''}${n ? `Broken drills stand still until they are mended${v.mend ? '' : ': Workers are on it'}.${m ? ` ${m} more building${m === 1 ? ' is' : 's are'} badly damaged too, but still ${m === 1 ? 'stands' : 'stand'}.` : ''}` : `Broken guns are silent until they are mended${v.mend ? '.' : ': Workers are on it.'}`}` };
 }
 /** The meter, 0 to 100: the hum, or the strain. In the silence it is empty and dark. */
 function ucxMeter(v) {
@@ -123,8 +130,8 @@ function ucxCardFor() {
   const near = v.known && (own > 0 || v.there || v.foe === ME || dlAt()), up = v.ph === 'hush' || v.ph === 'wake' || v.ph === 'loud';
   if (near && (up || v.stopped || v.broken || v.drills > free || (v.ph === 'rest' && v.left > 0) || (dlAt() && (v.drills || v.stir > 0))) && !(UI.sheetKind === 'cave' && ucxIsDeep(UI.sheetFor))) l.push('hum');
   if (ucDigOf(ME)) { UI.ucDug = S.ug; if (!panel) l.push('dig'); }
-  else if (UI.ucDug === S.ug && ucxWay()) { if (UI.ucBeen !== S.ug) l.push('open'); else if (UI.ucNext !== S.ug && !up && ucxNext()) l.push('next'); }
-  else if (ucxWay() && UI.ucBeen === S.ug && UI.ucNext !== S.ug && !up && ucxNext()) l.push('next');
+  else if (UI.ucDug === S.ug && ucxWay() && UI.ucBeen !== S.ug) l.push('open');
+  else if (ucxWay()) { const N = UI.ucBeen === S.ug && !up && ucxNext(); if (N && (N.rail || UI.ucNext !== S.ug)) l.push('next'); }
   else if (ucxHeard() && !v.known && UI.ucLater !== S.ug && !panel) l.push('find');
   return l;
 }
@@ -139,7 +146,7 @@ function ucCard() {
     if (k === 'next') return ucxNextHtml(ucxNext());
     if (k === 'open') return `<div class="ev-head"><b>You are through</b></div><div class="lk-foot"><span class="ev-desc">${esc(UCX_NAME())} lies open below. The way down can't be shut again, and anyone can use it: guard it. Leave guards at home too: it is a long way back up.</span><button class="btn small primary" data-ucgo="1">Go</button></div>`;
     const v = ucxNow(), w = ucxWords(v), B = ucxDrillBtn(v); tone = w.tone;
-    return `<div class="ev-head"><b>${esc(w.head)}</b>${w.time ? `<span class="ev-time">${w.time}</span>` : ''}</div>${ucxMeter(v)}<div class="lk-foot${B.split('<button').length > 2 ? ' uc-many' : ''}"><span class="ev-desc">${esc(w.text)}</span>${B}<button class="btn small" data-ucgo="${w.go ? w.go.map((q) => q.toFixed(1)).join(',') : 1}">Go</button></div>`;
+    return `<div class="ev-head"><b>${esc(w.head)}</b>${w.time ? `<span class="ev-time">${w.time}</span>` : ''}</div>${ucxMeter(v)}<div class="lk-foot${B.split('<button').length > 2 ? ' uc-many' : ''}"><span class="ev-desc">${esc(w.text)}</span>${B}${w.go || !dlAt() ? `<button class="btn small" data-ucgo="${w.go ? w.go.map((q) => q.toFixed(1)).join(',') : 1}">Go</button>` : ''}</div>`; // (with the view there already it would do nothing)
   }).map((q) => `<div class="lk-live">${q}</div>`).join('');
   if (liveHtml(el, h)) ucxBind(el);
   el.classList.toggle('amber', tone === 'amber'); el.classList.toggle('red', tone === 'red');
@@ -148,8 +155,15 @@ function ucCard() {
 /** Your way down, and what is still to do there: { T, P: the road (ucxRoad), held: you have a building there } while that is a road or a first building; else null. */
 function ucxNext() {
   const T = S.tunnels && S.tunnels.find((o) => o.deep && o.by === ME); if (!T) return null;
-  const held = ucxNow().held > 0, P = ucxRoad(T);
+  const held = ucxNow().held > 0, P = ucxRoad(T), rail = held && UI.ucNextRail !== S.ug ? ucxRailOn() : 0;
+  if (rail) return { T, P, held, rail };
   return held && !P.list.length && !P.why ? null : { T, P, held };
+}
+/** The cave above that your rail from down there ends in, while no track goes on from it to your base or anywhere else (its number; 0: none, or that link is under way). */
+function ucxRailOn() {
+  if (S.watch || !S.hubs && !S.rail) return 0;
+  const C = ucCave(), N = C && linkNet().c, q = N && N[C.id] && N[C.id].to.find((e) => e[0] && N[e[0]]); if (!q) return 0;
+  return N[q[0]].to.some((e) => !ucxIsDeep(e[0])) || linkLive().some((h) => h.ends.some((e) => e.cave === q[0]) && !h.ends.some((e) => ucxIsDeep(e.cave))) ? 0 : q[0];
 }
 /** The road from way T's foot to your own (ucRoadPlan), looked at again when roads, tunnels or buildings change, and every few seconds. */
 function ucxRoad(T) {
@@ -165,9 +179,11 @@ function ucxRoadBtn(T, P, main) {
 }
 /** You have been in, and have nothing there yet, or no road to it: what to do next. */
 function ucxNextHtml(N) {
-  const { T, P, held } = N, road = P.why ? P.why : P.list.length ? 'Haulers only drive on roads: lay one up to your own.' : P.pending ? 'Workers are paving the road down.' : 'Your road runs all the way down.';
+  const { T, P, held } = N, road = P.why ? P.why : P.list.length ? 'Haulers only drive on roads: lay one up to your own.' : P.pending ? `Workers are paving the road down: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go.` : 'Your road runs all the way down.';
+  const foot = (b) => `<div class="lk-foot uc-many">${b}<button class="btn small" data-ucnext="${N.rail ? 'rail' : 1}" title="Put this away">Later</button></div>`; // (as many buttons as there are: they go on to a second line)
+  if (N.rail) { const c = linkName(N.rail); return `<div class="ev-head"><b>Next: rail on to your base</b></div><div class="ev-desc uc-say">Your track from down here ends in ${esc(c)}. Link that cave with your base too, or what is dug down here piles up in the station.</div>${foot(`<button class="btn small primary" data-uclink="${N.rail}">Link ${esc(c)} by rail</button>`)}`; }
   return `<div class="ev-head"><b>${held ? 'No road down yet' : 'Next: a foothold'}</b></div><div class="ev-desc uc-say">${held ? '' : 'Put an Outpost on the floor by the way up: it holds the ground round it and garrisons warbots. '}${esc(road)}</div>
-    <div class="lk-foot"><span class="ev-desc"></span>${held ? '' : '<button class="btn small primary" data-ucplace="outpost">Outpost</button>'}${ucxRoadBtn(T, P, held)}<button class="btn small" data-ucnext="1" title="Put this away">Later</button></div>`;
+    ${foot(`${held ? '' : '<button class="btn small primary" data-ucplace="outpost">Outpost</button>'}${ucxRoadBtn(T, P, held)}`)}`;
 }
 /** A Survey has heard it: what that means, the price of the dig and its time, and Dig down with Tunneler u. */
 function ucxFindHtml(u, card) {
@@ -200,7 +216,8 @@ function ucxBind(el) {
   on('[data-ucmend]', () => act('ucMend', [], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(`Workers mend ${r.n} building${r.n === 1 ? '' : 's'} there: ${r.cost} Cement.${r.left ? ` ${r.left} more want Cement.` : ''}`, 'info'); after(); }));
   on('[data-ucroad]', (b) => act('ucRoad', [+b.dataset.ucroad], ({ laid, why }) => { UI.ucRoad = null; if (why) { no({ why }); return; } sfx('place'); toast(`Planned ${laid} road tile${laid === 1 ? '' : 's'}: free Workers pave them.`, 'info'); after(); }));
   on('[data-ucplace]', (b) => { sfx('click'); const T = S.tunnels.find((o) => o.deep && o.by === ME); if (T && !dlAt()) { const t = dlEnds(T).b; ucxGo((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); } enterPlaceMode(b.dataset.ucplace); });
-  on('[data-ucnext]', () => { sfx('click'); UI.ucNext = S.ug; ucCard(); });
+  on('[data-ucnext]', (b) => { sfx('click'); if (b.dataset.ucnext === 'rail') UI.ucNextRail = S.ug; else UI.ucNext = S.ug; ucCard(); });
+  on('[data-uclink]', (b) => linkStart(linkCaveTile(S.ug.c[+b.dataset.uclink - 1], -1)));
   on('[data-ucstop]', (b) => act('boreStop', [+b.dataset.ucstop], () => { sfx('order'); after(); }));
   on('[data-uchush]', (b) => { const stop = +b.dataset.uchush; act('ucHush', [stop], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(stop ? 'Your drills down there stand still.' : 'Your drills down there are at work again.', 'info'); after(); }); });
   on('[data-uclater]', () => { sfx('click'); UI.ucLater = S.ug; ucCard(); });
@@ -232,12 +249,13 @@ function ucxSheet(c) {
   if (v.known) { const w = ucxWords(v); h += `<div class="uc-box ${w.tone}">${w.head !== UCX_NAME() ? `<b>${esc(w.head)}</b>` : ''}${ucxMeter(v)}<div class="lk-foot"><span class="ev-desc">${esc(w.text)}</span>${ucxDrillBtn(v)}</div></div>`; }
   if (k >= 3) { for (const t of ugTiles(c)) if (S.res[t] && ucxSaw(t)) { const g = RES[S.res[t]].good; res[g] = (res[g] || 0) + S.amt[t]; } h += kv('Deposits seen', Object.keys(res).map((g) => `${Math.round(res[g])} ${GOOD[g].name}`).join(', ') || 'none so far'); }
   else h += kv('Known', 'its outline: no robot of yours has been in yet');
+  if (k >= 3 && !watchingOnly()) { const f = ucxSeenPart(); if (f < 100) h += kv('Seen', `${f}%. Black on the small map: no robot of yours has been there yet`); }
   const n = v.ways ?? dlWays().length; h += kv('Ways down', n ? `${n === 1 ? 'one' : n}, open to anyone` : 'none');
   if (!S.watch) {
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.y >= S.H && !BDEFS[b.type].portal && ucAt(tIdx(b.x, b.y))) mine[b.type] = (mine[b.type] || 0) + 1;
     const l = Object.keys(mine).map((y) => (mine[y] > 1 ? `${mine[y]} ${BDEFS[y].name}s` : BDEFS[y].name)); h += kv('Yours there', l.length ? esc(l.slice(0, 4).join(', ')) + (l.length > 4 ? ' and more' : '') : 'nothing yet');
     if (S.terr) h += kv('Territories', 'only the surface counts: nothing down here does');
-    const Q = linkNet().c[c.id]; if (Q) h += kv('By rail', Q.to.length ? `<span class="lk-ok">linked with ${esc(linkNames(Q.to.map((q) => linkName(q[0], q[1]))))}</span>` : Q.cut ? `<span class="err">cut off: ${esc(Q.cut)}</span>` : 'not linked');
+    const Q = linkNet().c[c.id]; if (Q) h += kv('By rail', Q.to.length ? `<span class="lk-ok">linked with ${esc(linkNames(Q.to.map((q) => linkName(q[0], q[1]))))}</span>${ucxRailOn() ? `, and no further: ${esc(linkName(ucxRailOn()))} has no rail link home yet` : ''}` : Q.cut ? `<span class="err">cut off: ${esc(Q.cut)}</span>` : 'not linked');
   }
   const el = $('sh-cave'); if (liveHtml(el, h)) ucxBind(el);
 }
@@ -268,7 +286,7 @@ function ucxWaySheet(T, up) {
 function ucxWayRefresh() {
   const T = (S.tunnels || []).find((o) => o.deep && o.id === UI.sheetFor), el = $('sh-ucway'); if (!T || !el) { closeSheet(); return; }
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`, up = !!(UI.ucWay && UI.ucWay.up), P = S.watch ? null : ucxRoad(T);
-  let h = kv('Road', tunRoad(T) ? '<span class="ok">runs through it</span>' : P && P.pending ? 'being paved' : 'none through it yet') + kv('Track', tunRail(T) ? '<span class="ok">runs through it</span>' : 'none through it yet');
+  let h = kv('Road', tunRoad(T) ? '<span class="ok">runs through it</span>' : P && P.pending ? `being paved: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go` : 'none through it yet') + kv('Track', tunRail(T) ? '<span class="ok">runs through it</span>' : 'none through it yet');
   if (P && P.why && !tunRoad(T)) h += `<p class="hint">${esc(P.why)}</p>`;
   h += `<div class="btn-row uc-waybtn">${P ? ucxRoadBtn(T, P, true) : ''}<button class="btn small" data-ucend="${up ? T.p[0] : T.p[1]}">${up ? 'Look at its top' : 'Look down there'}</button></div>`;
   if (liveHtml(el, h)) { ucxBind(el); for (const b of el.querySelectorAll('[data-ucend]')) b.onclick = () => { const t = +b.dataset.ucend; sfx('click'); if (up) centerOn((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); else ucxGo((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); ucxWaySheet(T, !up); }; }
@@ -367,11 +385,15 @@ function ucxTag(el) {
   if (on !== el.classList.contains('three')) { el.classList.toggle('three', on); if (!on && s) { s.remove(); s = null; } }
   if (on && !s) { s = document.createElement('span'); s.className = 'uc-t'; el.appendChild(s); }
   if (s && s.textContent !== text) s.textContent = text;
+  if (on !== !!el._ucx) { el._ucx = on; el.title = on ? 'Look at the surface, the caves or what lies under them (U: the surface and back). The small map shows only what your robots have seen down there: black is not seen yet' : 'Look at the surface or below ground: the caves you know, your tunnels (U)'; el.setAttribute('aria-label', el.title); }
   el.classList.toggle('deep', at);
 }
 /** A click on the switch (its event e): true if it was dealt with here. */
 function ucxTagTap(e) {
-  const s = ucxSeen() && e.target && e.target.closest ? e.target.closest('span.uc-t') : null; if (!s) return false;
+  const el = ucxSeen() && R.ug && e.target && e.target.closest ? e.target.closest('.mm-under') : null, s = el && e.target.closest('span'); if (!s) return false;
+  if (!s.classList.contains('uc-t')) { // (three rows: each part goes where it says. CAVES from the cavern is up to them, from the caves nowhere; SURFACE as ever)
+    if (s !== el.children[1]) return false; if (!dlAt()) return true;
+  }
   if (!dlAt()) ucxGo(); else { const T = S.tunnels.find((o) => o.deep && o.by === ME) || dlWays()[0], a = T ? dlEnds(T).a : -1; sfx('click'); if (a >= 0) centerOn((a % S.W) + 0.5, ((a / S.W) | 0) + 0.5); }
   tunTag(); return true;
 }

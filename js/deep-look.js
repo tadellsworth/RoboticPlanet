@@ -440,6 +440,7 @@ const DEEP_LOOK = {
     }
     for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const a = box[i], c = box[j]; if (a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3]) { box[i] = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]; box.splice(j, 1); i = -1; break; } } // (each spot once)
     for (const [x0, y0, x1, y1] of box) if (x1 > x0 && y1 > y0) b.drawImage(DK.topM, (x0 + M) * k, (y0 + M) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
+    if (DL.mouths) for (const T of DL.mouths) dlMouthLit(b, T); // (the ways' mouths stand before the rock)
   },
 
   /** After the light: what shines by itself, added on the floor: a breath of haze along the veins, and the charge running down them to the mound. */
@@ -714,6 +715,8 @@ function dlFlip(down) {
   if (down && B && B.of === S.ug && dlKnown() && dist2(R.cam.x, R.cam.y, B.ax, B.ay) < 9) { R.cam.x = B.x; R.cam.y = B.y; return true; }
   return false;
 }
+/** ... and it has turned (ugFlip): what "still where it was" is measured from is where the view came to stand, for far out it cannot stand right over the way in. */
+function dlFlipped() { const B = DL.back; if (B && !R.ug) { B.ax = R.cam.x; B.ay = R.cam.y; } }
 /** The ways down to it (each colony may dig one): your own colony's cave first. */
 function dlWays() { return (S.tunnels || []).filter((T) => T.deep && ugKnownAt(dlEnds(T).a % S.W, (dlEnds(T).a / S.W) | 0)).sort((a, b) => (b.by === ME ? 1 : 0) - (a.by === ME ? 1 : 0)); }
 /** Does the view show anything of the cavern's rows? */
@@ -729,7 +732,7 @@ function dlFrame(dt) {
   if (!S.uc) return;
   const now = clamp(dt || 0, 0, 0.25), slow = clamp(now * 1000 * 0.2, 0, 40); // (a device with few frames a second does more in each: a fifth of its time at most)
   if (DP.askS !== S.ug) { DP.askS = S.ug; DP.askedAt = 0; ensureCaveArt(); } // (someone has heard it: its art is on its way)
-  if (S.uc.open && !(DL.D && DL.D.of === S.ug && DL.D.x0 === S.uc.x0 && DL.D.y0 === S.uc.y0)) { const o = ucLay(), c = ucCave(); if (o && c) dlSet(o, S.uc.x0, S.uc.y0, c); }
+  dlLaid();
   // (a dig of yours past halfway: its outlines and its light are worked out already, a little a frame, so it is ready when you break through)
   if (!S.uc.open && S.uc.digs && S.uc.digs.some((q) => q.o === ME && q.w > UC.digSecs / 2)) { if (!DL.D || DL.D.of !== S.ug || DL.D.y0 !== S.uc.y0) { const o = ucLay(); if (o) dlSet(o, S.uc.x0, S.uc.y0, null); } dlWork(Math.max(R.ug ? 2.5 : 1.5, slow / 3)); return; }
   if (S.uc.open && DL.D && DL.D.of === S.ug && !DL.D.c) DL.D.c = ucCave();
@@ -744,6 +747,8 @@ function dlFrame(dt) {
   const Q = DL.veil; if (dlAt() && !(Q && Q.of === DL.D && Q.k > 0)) { dlWork(Math.max(24, slow * 2)); return; } // (dark until it is ready: nothing else to look at)
   dlWork(R.ug ? Math.max(HD_BAKE_MS, slow) : Math.max(2.5, slow / 3));
 }
+/** Its plan is at hand once it is open (for a click that comes before the first frame has been drawn, too: ucxGo). */
+function dlLaid() { if (S.uc && S.uc.open && !(DL.D && DL.D.of === S.ug && DL.D.x0 === S.uc.x0 && DL.D.y0 === S.uc.y0)) { const o = ucLay(), c = ucCave(); if (o && c) dlSet(o, S.uc.x0, S.uc.y0, c); } }
 /** The grid has more rows than a moment ago: everything the screen keeps to its size is made again. */
 function dlGrew() {
   if (R.terr && R.terr.height !== mapRows()) { R.terr.width = S.W; R.terr.height = mapRows(); R.terrVer = -1; }
@@ -948,7 +953,7 @@ function dlLight(b, k, ox, oy, z, v0, v1, lamps) {
   if (!dlOn() || !DK.ready(DL.D)) { b.fillStyle = DL.rgb(UG_LOOKS.deep.rockAmb); b.fillRect(v0.x - 1, dlTop(), v1.x - v0.x + 2, v1.y - dlTop() + 2); b.restore(); return; }
   const D = DL.D, top = dlTop();
   DL.lamps = lamps.filter((l) => l.y >= top).map((l) => ({ ...l, x: l.x - D.x0, y: l.y - D.y0 }));
-  for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, [, a, c] = dlMouthDir(t); if (x > v0.x - 5 && x < v1.x + 5 && y > v0.y - 5 && y < v1.y + 5) DL.lamps.push({ x: x - D.x0 + a * 0.5, y: y - D.y0 + c * 0.5, r: 4.6, k: 0.85, c: [1, 0.86, 0.66], s: 0 }); } // (the lamps of each way's mouth: the way out is found)
+  DL.mouths = []; for (const T of dlWays()) { const t = dlEnds(T).b, x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, [, a, c] = dlMouthDir(t); if (x > v0.x - 5 && x < v1.x + 5 && y > v0.y - 5 && y < v1.y + 5) { DL.mouths.push(T); DL.lamps.push({ x: x - D.x0 + a * 0.5, y: y - D.y0 + c * 0.5, r: 4.6, k: 0.85, c: [1, 0.86, 0.66], s: 0 }); } } // (the lamps of each way's mouth: the way out is found)
   let near = 0; if (ugView(D.c) >= 3) for (const u of S.bots) if (u.y >= top && !u.dead && !u.inside && BOTS[u.type] && BOTS[u.type].wild && u.x > v0.x - 2 && u.x < v1.x + 2 && u.y > v0.y - 2 && u.y < v1.y + 2 && near++ < 60) DL.lamps.push({ x: u.x - D.x0, y: u.y - D.y0, r: 1.5, k: 0.5, c: [0.82, 0.6, 1], s: 0, w: 1 }); // (they carry a little of the Bloom's light: seen coming)
   DL.beams = ugView(D.c) < 3 ? [] : S.bots.filter((u) => u.y >= top && !u.dead && !u.inside && BOTS[u.type] && !BOTS[u.type].wild && u.x > v0.x - 8 && u.x < v1.x + 8 && u.y > v0.y - 8 && u.y < v1.y + 8).map((u) => ({ x: u.x - D.x0, y: u.y - D.y0, a: u.rface ?? u.face ?? 0, type: u.type }));
   b.translate(D.x0, D.y0); const v = { ...dlV(z, v0, v1), px: z * R.dpr * k }; DEEP_LOOK.light(b, D, v, DL.lamps, DL.beams); if (dlAt()) { b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; const E = DL.edge(b.canvas.width, b.canvas.height); if (v0.y >= top) { b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(E, 0, 0); } else b.drawImage(E, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); } b.restore(); // (a little more dark toward the edges of the screen)
@@ -988,7 +993,17 @@ function dlFade(e) {
   return o.f;
 }
 function dlDraw(ctx, e, ox, oy, z, v0, v1) { dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => DEEP_LOOK[e.what](g, D, e.o, v, dlFade(e))); }
-function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => { DEEP_LOOK.over(g, D, v); dlRocks(D, v, (q, left) => { if (left > 0) DEEP_LOOK.ring(g, q, v, left, 0.5); }); }); dlVeil(ctx, oy, z, v1); }
+function dlOver(ctx, ox, oy, z, v0, v1) { if (dlAt()) dlLive(ctx, ox, oy, z, v0, v1, (g, D, v) => { DEEP_LOOK.over(g, D, v); dlRocks(D, v, (q, left) => { if (left > 0) DEEP_LOOK.ring(g, q, v, left, 0.5); }); }); dlJoin(ctx, oy, z); dlVeil(ctx, oy, z, v1); }
+/**
+ * Where the caves' rows end and the cavern's dark begins (both show only from far out, or while you scroll across): the caves sink into that dark over their
+ * last few tiles; and the more the view belongs to the cavern, the less there is of them, so that nothing of theirs hangs over it like a strip.
+ */
+function dlJoin(ctx, oy, z) {
+  const y = oy + dlTop() * z; if (!dlOn() || y <= 0 || y > R.h + 6 * z) return;
+  const [r, g, b] = [4, 3, 8], k = smoothstep01(clamp(((R.cam.y - dlTop()) / (R.h / 2 / z) - 0.12) / 0.4, 0, 1)), a = Math.min(4, S.H * 0.1) * z, G = ctx.createLinearGradient(0, y - a, 0, y);
+  ctx.save(); if (k > 0) { ctx.fillStyle = `rgba(${r},${g},${b},${k})`; ctx.fillRect(0, 0, R.w, y); }
+  if (k < 1) { for (const [q, f] of [[0, 0], [0.35, 0.16], [0.7, 0.62], [1, 1]]) G.addColorStop(q, `rgba(${r},${g},${b},${f})`); ctx.fillStyle = G; ctx.fillRect(0, y - a, R.w, a + 1); } ctx.restore();
+}
 
 /* ------------------------------------------------------------------ the way down */
 
@@ -999,7 +1014,7 @@ function dlWay(ctx, T, ox, oy, z, v0, v1) {
   const E = dlEnds(T), W = S.W;
   for (const [t, kind] of [[E.a, 'open'], [E.b, 'foot']]) {
     const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (x < v0.x - 3 || x > v1.x + 3 || y < v0.y - 3 || y > v1.y + 3) continue;
-    if (kind === 'foot') { dlMouth(ctx, T, t, ox + x * z, oy + y * z, z); continue; }
+    if (kind === 'foot') { dlMouth(ctx, T, t, ox, oy, z); continue; }
     const c = ugCaveAt(t), i = ugArt(c ? ugLookOf(c) : UG_LOOKS.geode, kind) || ugArt(ugMain(), kind), s = 3.7 * z; if (i) ctx.drawImage(i.img, ox + x * z - s / 2, oy + y * z - s / 2, s, s);
   }
 }
@@ -1010,21 +1025,39 @@ function dlMouthDir(t) {
   let bd = -1e9; for (const [k, dx, dy, plus] of [['s', 0, 1, 3], ['e', 1, 0, 1], ['w', -1, 0, 1], ['n', 0, -1, 0]]) { const n = open(dx, dy) - open(-dx, -dy) + plus; if (n > bd) { bd = n; r = [k, dx, dy]; } }
   Q.set(key, r); return r;
 }
-/** Where the heap of earth lies on each picture of a tunnel mouth: x, y, width, height, parts of the picture. */
-const DL_HEAP = { w: [0.606, 0, 0.394, 1], e: [0, 0, 0.394, 1], n: [0, 0.572, 1, 0.428], s: [0, 0, 1, 0.383] };
-/** The mouth looking dir, its red earth made the dark stone of the cavern, that goes over into the rock behind it (once for each picture). */
+/** Where the heap of earth lies on each picture of a tunnel mouth: x, y, width, height, parts of the picture; and how far down or across it the back of the gate meets the ground. */
+const DL_HEAP = { w: [0.603, 0, 0.397, 1], n: [0, 0.562, 1, 0.438], s: [0, 0, 1, 0.39] }, DL_GATE = { w: 0.606, e: 0.394, n: 0.6, s: 0.54 }, DL_MOUTH = 1.55;
+/** The mouth looking dir, its red earth made the dark stone of the cavern and lost in the rock right behind the gate; and `lit`, the light of its own lamps on it, strongest at the gate (once for each picture). */
 function dlMouthArt(dir, by) {
-  const art = tunArt(`portal-${dir}`, by); if (!art || !art.img || !(art.img.naturalWidth || art.img.width)) return art; if (art.dark) return art.dark;
+  if (dir === 'e') { // (the one looking west, turned over: the east picture has the hard shadow of a sun on its ramp, and there is none down here)
+    const q = dlMouthArt('w', by); if (!q || !q.lit) return null; if (q.east) return q.east;
+    const over = (i) => { const c = DK.canvas(i.width, i.height), x = c.getContext('2d'); x.translate(i.width, 0); x.scale(-1, 1); x.drawImage(i, 0, 0); return c; }, a = Array.isArray(q.anchor) ? q.anchor : [0.5, 0.5];
+    return (q.east = { img: over(q.img), lit: over(q.lit), scale: q.scale, anchor: [1 - a[0], a[1]] });
+  }
+  const art = tunArt(`portal-${dir}`, by); if (!art || !art.img || !(art.img.naturalWidth || art.img.width)) return art; if (art.under) return art.under;
   const w = art.img.naturalWidth || art.img.width, h = art.img.naturalHeight || art.img.height, c = DK.canvas(w, h), x = c.getContext('2d'), [a, b, q, r] = DL_HEAP[dir];
+  const from = (l) => x.createLinearGradient(...{ w: [a * w, 0, (a + q * l) * w, 0], n: [0, b * h, 0, (b + r * l) * h], s: [0, r * h, 0, r * (1 - l) * h] }[dir]); // (from the gate back over the heap, l of its length)
   x.drawImage(art.img, 0, 0); x.save(); x.beginPath(); x.rect(a * w, b * h, q * w, r * h); x.clip();
-  x.globalCompositeOperation = 'color'; x.fillStyle = '#5c5570'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#8f8b9c'; x.fillRect(0, 0, w, h);
-  x.globalCompositeOperation = 'destination-in'; x.drawImage(art.img, 0, 0);
-  const g = x.createLinearGradient(...{ w: [a * w, 0, w, 0], e: [q * w, 0, 0, 0], n: [0, b * h, 0, h], s: [0, r * h, 0, 0] }[dir]); g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.3, 'rgba(0,0,0,0.6)'); g.addColorStop(0.75, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); // (and lost in the rock behind)
-  return (art.dark = { img: c, scale: art.scale, anchor: art.anchor });
+  x.globalCompositeOperation = 'color'; x.fillStyle = '#5c5570'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#5d586b'; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(art.img, 0, 0); { const g = from(0.42); g.addColorStop(0, 'rgba(0,0,0,0.9)'); g.addColorStop(0.45, 'rgba(0,0,0,0.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); } x.restore();
+  const l = DK.canvas(w, h), y = l.getContext('2d'), out = { w: [a * w, 0, 0, 0], n: [0, b * h, 0, 0], s: [0, r * h, 0, h] }[dir], g = y.createLinearGradient(...out);
+  g.addColorStop(0, 'rgb(226,210,194)'); g.addColorStop(0.4, 'rgba(204,190,180,0.92)'); g.addColorStop(0.85, 'rgba(186,170,166,0.45)'); g.addColorStop(1, 'rgba(176,162,164,0.3)');
+  y.drawImage(art.img, 0, 0); y.clearRect(a * w, b * h, q * w, r * h); y.globalCompositeOperation = 'source-in'; y.fillStyle = g; y.fillRect(0, 0, w, h);
+  return (art.under = { img: c, lit: l, scale: art.scale, anchor: art.anchor });
 }
-/** Its foot, a tunnel mouth in the colours of the colony that dug it, its back to the rock and looking out over the open floor (at (cx, cy) on the screen). */
-function dlMouth(ctx, T, t, cx, cy, z) {
-  const art = dlMouthArt(dlMouthDir(t)[0], T.by); if (art) drawArtRaw(ctx, art, cx, cy, z * 1.55, 0); else tunDrawPortal(ctx, cx, cy, z * 1.4, T.by, null);
+/** Where it stands at the foot of a way on tile t: { art, dir, x, y } (x, y: the grid spot its anchor lies on): the back of its gate at the rock's edge, all of its ramp out on the floor. */
+function dlMouthAt(T, t) {
+  const [dir, dx, dy] = dlMouthDir(t), art = dlMouthArt(dir, T.by), k = dir === 'w' || dir === 'e' ? 0 : 1, s = DL_MOUTH * ((art && art.scale) || 1), a = art && Array.isArray(art.anchor) ? art.anchor : [0.5, 0.5], back = (DL_GATE[dir] - a[k]) * s * -(k ? dy : dx); // (how far behind its anchor the gate's back is)
+  return { art, dir, x: (t % S.W) + 0.5 + dx * (back - 0.5), y: ((t / S.W) | 0) + 0.5 + dy * (back - 0.5) };
+}
+/** Its foot, a tunnel mouth in the colours of the colony that dug it, its back to the rock and looking out over the open floor (tile t; ox, oy: the grid's corner on the screen). */
+function dlMouth(ctx, T, t, ox, oy, z) {
+  const m = dlMouthAt(T, t); if (m.art) drawArtRaw(ctx, m.art, ox + m.x * z, oy + m.y * z, z * DL_MOUTH, 0); else tunDrawPortal(ctx, ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.4, T.by, null);
+}
+/** Light layer (in layout tiles): its own lamps on it, all over it alike, though half of it stands before the dark rock. */
+function dlMouthLit(b, T) {
+  const m = dlMouthAt(T, dlEnds(T).b), art = m.art; if (!art || !art.lit) return; const s = DL_MOUTH * (art.scale || 1), a = Array.isArray(art.anchor) ? art.anchor : [0.5, 0.5];
+  b.drawImage(art.lit, m.x - DL.D.x0 - a[0] * s, m.y - DL.D.y0 - a[1] * s, s, s);
 }
 /** Its light: violet, coming up out of the hole (ugOpenLight). ctx adds. */
 function dlWayLight(ctx, T, ox, oy, z, v0, v1) {

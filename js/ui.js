@@ -7965,6 +7965,7 @@ function draftEmpty() { return !UI.draft || (!UI.draft.add.length && !UI.draft.d
 function draftBridge(t) {
   const d = UI.draft;
   if (S.terrain[t] === T_ROCK) return S.owner[t] < 0 && canRoad(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u)); // (or a tunnel out on no-one's land, from a tile in the sketch: tunnelHead)
+  if (S.uc && !crossTile(t)) return ucLanding(ME, t, (u) => d.addSet.has(u)) && canRoad(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u)); // (and lands on the far side)
   return bridgeable(t) && !deepSea(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && (bridgeable(u) || (S.uc && ucRow((u / S.W) | 0)))); // (far under the caves nearly all is no-one's: a bridge carries on from the road sketched before it)
 }
 
@@ -8504,7 +8505,7 @@ function expressLay() {
     if (why) { UI.xbad.set(t, why); if (why === 'cross') UI.paintCrossLane = true; continue; }
     const x = t % S.W, y = (t / S.W) | 0;
     if (S.road[t] || planBy(t, ME) || ramps.has(t) || UI.draft.ramps.has(t) || (S.bAt[t] && !pylonAt(t))) { /* upgraded in place, planned already, or a Ramp the lane goes up */ }
-    else if (canRoad(ME, x, y) || draftBridge(t)) { draftOp(UI.stroke, t, 'add'); if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; } }
+    else if (canRoad(ME, x, y) || draftBridge(t)) { draftOp(UI.stroke, t, 'add'); if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = bridgeOver(t); else UI.paintTunnel = true; } }
     else { UI.xbad.set(t, crossTile(t) ? 'water' : 'ground'); continue; }
     draftLane(UI.stroke, t, v);
     UI.paintLanes++;
@@ -8570,6 +8571,8 @@ function eraseTile(t) {
   UI.paintErased++;
 }
 
+/** What the drawn road's bridge goes over, for the words (UI.paintBridge): 'chasm' with one of the great cavern's in it, or just true. */
+function bridgeOver(t) { return S.uc && ucRow((t / S.W) | 0) && S.terrain[t] === T_CHASM ? 'chasm' : UI.paintBridge || true; }
 function paintFlagsReset() { UI.paintShared = false; UI.paintSkipped = false; UI.paintCross = false; UI.paintSolid = false; UI.paintBridge = false; UI.paintTunnel = false; UI.paintCliff = false; UI.paintRamp = false; UI.paintSteep = false; }
 
 /**
@@ -8605,7 +8608,7 @@ function paintTiles(line, clear) {
       if (!railBlocked(ME, t, true, (u) => UI.draft.rail.has(u))) { // (a tunnel on no-one's land carries on from the track sketched before it)
         draftOp(UI.stroke, t, 'rail');
         // Over water the track is a rail bridge, through rock a rail tunnel: dearer, so the banner says so.
-        if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }
+        if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = bridgeOver(t); else UI.paintTunnel = true; }
       } else UI.paintSkipped = true;
       continue;
     }
@@ -8644,7 +8647,7 @@ function paintTiles(line, clear) {
     // A road dragged out over water (or a canyon) carries on as a bridge, and through rock as a tunnel.
     if (canRoad(ME, x, y) || draftBridge(t)) {
       draftOp(UI.stroke, t, 'add');
-      if (crossTile(t) && UI.roadMode !== 'bridge') { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }
+      if (crossTile(t) && UI.roadMode !== 'bridge') { if (bridgeable(t)) UI.paintBridge = bridgeOver(t); else UI.paintTunnel = true; }
     } else if (S.uc && S.terrain[t] === T_ROCK && ucRow(y)) UI.paintSolid = true; // (rock far under the caves: no road goes through it)
     else if (crossTile(t)) UI.paintCross = true;
   }
@@ -8681,7 +8684,7 @@ function paintBanner(lead) {
     : UI.paintCliff ? `${what} climbs a level only over a <b>Ramp</b>, and there's no room for one where you crossed this cliff (resources, a building, or it would block the only way through): try a tile or two along it.`
       : '';
   if (rail) {
-    const crossNote = [UI.paintBridge ? `Over the water it's a <b>rail bridge</b> (${costText(RAIL_BRIDGE_COST)} a tile).` : '', UI.paintTunnel ? `Through the rock it's a <b>rail tunnel</b> (${costText(RAIL_TUNNEL_COST)} a tile).` : ''].filter(Boolean).join(' ');
+    const crossNote = [UI.paintBridge ? `Over the ${UI.paintBridge === 'chasm' ? 'chasm' : 'water'} it's a <b>rail bridge</b> (${costText(RAIL_BRIDGE_COST)} a tile).` : '', UI.paintTunnel ? `Through the rock it's a <b>rail tunnel</b> (${costText(RAIL_TUNNEL_COST)} a tile).` : ''].filter(Boolean).join(' ');
     showRoadBanner(lead + (cliffNote || [UI.paintRamp ? 'A <b>Ramp</b> is planned where the track climbs the cliff: workers build it, paid from storage, and the track on it goes down when it\'s done.' : '', crossNote,
       UI.paintSkipped ? 'Track skips tiles it can\'t go on: outside your border, resources or buildings.' : ''].filter(Boolean).join(' ')), true);
     return;
@@ -8693,9 +8696,9 @@ function paintBanner(lead) {
     UI.dirShown = n;
   } else {
     showRoadBanner(lead + (cliffNote || (UI.paintRamp ? 'A <b>Ramp</b> is planned where the road climbs the cliff: workers cut it, paid from storage, and it carries the road up when it\'s done.'
-      : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (more a tile out past ' + BRIDGE_NEAR + ' tiles from shore: a Port and ships are the way across wide water)' : ''}.` : '',
+      : UI.paintBridge || UI.paintTunnel ? [UI.paintBridge === 'chasm' ? `The road crosses the chasm as a <b>bridge</b>: ${costText(crossPrice(T_CHASM))} a tile, built out from the edge.` : UI.paintBridge ? `The road crosses the water as a <b>bridge</b>: ${costText(crossPrice(T_WATER))} a tile, built out from the shore${navalMap() ? ' (more a tile out past ' + BRIDGE_NEAR + ' tiles from shore: a Port and ships are the way across wide water)' : ''}.` : '',
         UI.paintTunnel ? `The road goes through the rock as a <b>tunnel</b>: ${costText(crossPrice(T_ROCK))} a tile, dug in from the rock face.` : ''].filter(Boolean).join(' ')
-      : UI.paintCross ? (S.ocean ? SEA_NO_ROAD : 'A road stops at your border: only a bridge can reach out past it, over water.')
+      : UI.paintCross ? (S.ocean ? SEA_NO_ROAD : `A road stops at your border: only a bridge can reach out past it, over ${typeof dlAt === 'function' && dlAt() ? 'water or a chasm' : 'water'}.`)
         : UI.paintSolid ? 'No road goes through the rock down here: draw it round.'
         : UI.paintSkipped ? 'Dragging goes round resources: tap a boulder, grove, ore or crystal tile to clear it for a road.' : '')), !(S.ocean && UI.paintCross));
   }
@@ -10488,7 +10491,7 @@ function refreshRoadLink(b) {
     return;
   }
   if (!route) {
-    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? 'It goes up by the way down here, and then by your tunnel: tap the portal of your tunnel into the cave above and <b>Lay road</b> there first.' : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? 'Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
+    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? esc(ucRoadWhy(ME, S.tunnels.find((o) => o.deep && o.by === ME) || ucWays()[0]).replace(/^No road can reach it(?: yet)?: /, '').replace(/^./, (c) => c.toUpperCase())) : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? 'Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
     return;
   }
   R.routePreview = route;

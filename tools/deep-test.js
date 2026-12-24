@@ -23,8 +23,10 @@
 //     from the way's foot, who is warned.
 // 15. What each colony has seen of the ground (S.uc.seen, for the small map): it grows as a robot walks and stays when it has gone, is a colony's own and shared
 //     by allies, is saved and hashed, is the same on two devices, is filled in an older save that has none, and costs next to nothing.
-// Run: node tools/deep-test.js [sections, all without]     (the lot takes about ten minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4.
+// 16. What two more testers found wrong: road down to a base below is finished; the only Tanker, low on battery, still fetches Fuel; robots cut off below
+//     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands.
+// Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 split it)
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.6.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -564,6 +566,84 @@ if (want(15)) {
       o.ms = time(() => ucSight(S.uc.seen)); o.size = JSON.stringify(S.uc.seen).length; return o;`);
     console.log('  ' + JSON.stringify(r));
     check('it takes under 0.2 ms a step, on the largest cavern with 90 robots down there', r.of[0] === 80 && r.of[2] >= 90 && r.ms > 0 && r.ms < 0.2, r);
+  }
+}
+
+/* ---- 16. What two more testers found wrong */
+if (want(16)) {
+  const HELP = `
+    // Road laid and paved at once on tiles l, p's own.
+    var paved = (p, l) => { for (const t of l) { if (S.road[t]) continue; S.res[t] = 0; S.amt[t] = 0; S.road[t] = 1; S.pave[t] = 1; S.wown[t] = p; } S.roadVer = (S.roadVer || 0) + 1; S.planVer = (S.planVer || 0) + 1; computeTerritory(); };
+    // Tiles on foot from a to b in the cavern, both included.
+    var trail = (a, b) => { const was = new Map([[a, -1]]), q = [a]; for (let h = 0; h < q.length && !was.has(b); h++) for (const d of [1, -1, S.W, -S.W]) { const t = q[h] + d; if (!was.has(t) && (t === b || (ucAt(t) && S.terrain[t] === T_GROUND && !S.bAt[t]))) { was.set(t, q[h]); q.push(t); } } const l = []; for (let t = was.has(b) ? b : -1; t >= 0; t = was.get(t)) l.unshift(t); return l; };
+  `;
+  const c = mk(); vm.runInContext(HELP, c);
+  if (part(16, 1)) for (const [seed, size] of [[13, 2], [3, 3]]) { // (an Outpost down there: before, two Workers on two levels took the last tiles off each other for good)
+    const r = run(c, `
+      const o = {}; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 300, alloy: 300, stone: 300, asphalt: 300 }); mouth(0, 0); open(0); const T = way(0);
+      bld(0, 'outpost', floor(0, ...XY(T.p[1]))[6]); computeTerritory(); o.men = S.bots.filter((u) => u.owner === 0 && u.type === 'worker' && !u.dead).length;
+      const l = ucRoadPlan(0, T.id).list; o.why = applyOrder(0, 'ucRoad', [T.id]).why; o.n = l.length; o.taken = 0; o.most = 0; const had = new Map(), t0 = S.time;
+      o.done = step(300, () => { for (const t of l) { const v = S.paveRes[t]; if (v !== had.get(t)) { if (v && had.get(t)) o.taken++; had.set(t, v); } } o.most = Math.max(o.most, roadCrewOn(0)); return l.every((t) => S.road[t]); }); o.left = l.filter((t) => !S.road[t]).length; o.secs = Math.round(S.time - t0); return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check(`road down to a base below is finished by the colony's own Workers, several at once, none taking tiles off another (seed ${seed})`, r.why === '' && r.n > 20 && r.done && r.left === 0 && r.taken <= 5 && r.most >= 2, r);
+  }
+  if (part(16, 2)) { // (the only Tanker, far down, with less than an errand home and back used to want, and too much to go and fill up by itself)
+    const bat = 53.5, r = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 400, cement: 300, alloy: 300, stone: 300 }); mouth(0, 0); open(0); const T = way(0), e = T.p[1], F = floor(0, ...XY(e)), at = F.find((t) => trail(e, t).length > 9);
+      bld(0, 'outpost', F[2]); const b = bld(0, 'charger', at); b.stock.fuel = 0; b.energy = 0; computeTerritory(); paved(0, [...ucRoadPlan(0, T.id).list, ...trail(e, at).slice(0, -1)]); o.home = onHomeNet(b);
+      for (const u of S.bots) if (u.owner === 0 && BOTS[u.type].tanker) damageBot(u, 9999, null); // (none but this one, parked at a Depot down there)
+      const l = trail(e, at), k = l.findIndex((t, q) => q > 3 && [t + 1, t - 1, t + S.W, t - S.W].some((v) => canPlace(0, 'depot', ...XY(v)).ok)), D = bld(0, 'depot', [l[k] + 1, l[k] - 1, l[k] + S.W, l[k] - S.W].find((v) => canPlace(0, 'depot', ...XY(v)).ok)), u = put(0, 'tanker', l[k]), d = cmdLeg(D.x, D.y, L(0).x, L(0).y);
+      u.inside = D.id; u.x = D.x + 0.5; u.y = D.y + 0.5; u.bat = ${bat}; o.far = Math.round(d); o.free = L(0).stock.fuel;
+      o.went = step(60, () => u.y < S.H); o.at = [Math.round(u.x), Math.round(u.y), Math.round(u.bat), !!u.inside, u.task && u.task.type]; if (o.went) { o.back = step(240, () => (b.stock.fuel || 0) + (b.energy || 0) > 3); o.fuel = [b.stock.fuel, Math.round(b.energy || 0)]; o.charged = step(120, () => u.bat > 80); } o.dead = !!u.dead; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check('the only Tanker, low and with nothing to charge at down there, goes for Fuel, brings it and charges', r.home && r.far > 20 && r.went && r.back && !r.dead && r.charged, r);
+    const q = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 400, cement: 300 }); mouth(0, 0); open(0); const F = floor(0, ...XY(way(0).p[1])), H = L(0), z = S.zone[tIdx(H.x + 1, H.y + 2)], near = [];
+      for (let t = 0; t < S.W * S.H; t++) if (S.zone[t] === z && !S.bAt[t] && !tunEndWhy(t)) near.push(t); near.sort((a, b) => dist2(...XY(a), H.x, H.y) - dist2(...XY(b), H.x, H.y) || a - b);
+      bld(0, 'outpost', F[2]); const mk = (t) => { const b = bld(0, 'charger', t); b.stock.fuel = 20; b.energy = 500; return b; }, b = mk(F[8]), h = mk(near.find((t) => dist2(...XY(t), H.x, H.y) >= 200)); computeTerritory(); o.at = [];
+      for (let k = 0; k < 12; k++) { const u = put(0, 'warbot', near[k]); u.bat = 36; const f = findCharger(u); o.at.push(f === h ? 'home' : f === b ? 'below' : 'none'); if (f) u.task = { type: 'charge', bld: f.id }; } return o;`);
+    check('warbots low on battery at home charge at the Fuel Station there, not at the one far below', q.at.every((t) => t === 'home'), q);
+  }
+  if (part(16, 3)) { // (their way home gone: each search for one costs the whole cavern)
+    const r = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 4, murmur: 'off' }); quiet(); const T = mouth(0, 0); open(0); const F = floor(0, ...XY(way(0).p[1])), H = L(0), z = S.zone[tIdx(H.x + 1, H.y + 2)]; let n = 0;
+      for (let t = 0; t < S.W * S.H && n < 6; t++) if (S.zone[t] === z && !S.bAt[t] && !tunEndWhy(t) && dist2(...XY(t), H.x, H.y) > 12 && dist2(...XY(t), H.x, H.y) < 400 && (t % S.W) % 4 === 0) { bld(0, 'outpost', t); n++; } computeTerritory();
+      for (const id of [T.a, T.b]) { const b = getE(id); if (b) destroyBuilding(b); } S.tunnels = S.tunnels.filter((x) => x !== T); tunChanged(); computeZones();
+      const army = []; for (let k = 0; k < 40; k++) army.push(put(0, 'warbot', F[k * 3])); o.cut = S.zone[tIdx(Math.floor(army[0].x), Math.floor(army[0].y))] !== z; let ways = 0; const f = findPath; findPath = (...a) => { ways++; return f(...a); };
+      const t0 = cpu(); step(20); o.ms = +((cpu() - t0) / 600).toFixed(2); findPath = f; o.ways = ways; o.n = n; o.below = army.filter((u) => !u.dead && ucRow(u.y)).length; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check('warbots cut off below stay where they are and look for no way home over and over', r.cut && r.n === 6 && r.below === 40 && r.ways < 80, r);
+  }
+  if (part(16, 4)) {
+    const r = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 3, humans: [0, 1], players: 3 }); quiet(); mouth(0, 0); const u = open(0), T = way(0); step(1); const s = serializeGame(), J = () => JSON.parse(s), bad = (f) => { const q = J(); f(q); try { return deserializeGame(JSON.stringify(q)) === false; } catch (e) { return e.message === 'Unsupported save' || String(e); } };
+      const W = (q) => q.tunnels.find((x) => x.deep); o.bad = [bad((q) => { delete W(q).p; }), bad((q) => { W(q).p = 5; }), bad((q) => { W(q).p = 'ab'; }), bad((q) => { W(q).p = [1.5, 2]; }), bad((q) => { W(q).p = { length: 2 }; })]; o.good = deserializeGame(s) !== false; return o;`);
+    check('a save whose way down has lost its ends is refused, and nothing throws', r.good && r.bad.every((x) => x === true), r);
+    const q = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 3, players: 3, murmur: 'off' }); quiet(); const u = hear(1, 0); give(1, { fuel: 60, cement: 40 }); applyOrder(1, 'ucDig', [u.id]); step(20); const f = ucDigBy(1).f; o.dug = S.uc.digs.length; o.taken = ucHole(f); eliminate(1, 0); o.out = !!S.players[1].out; step(2); o.left = S.uc.digs.length; o.free = !ucHole(f); return o;`);
+    check('a colony that falls leaves no dig behind it, and its tile is free again', q.dug === 1 && q.taken && q.out && q.left === 0 && q.free, q);
+  }
+  if (part(16, 5)) {
+    const r = run(c, `
+      const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 300, alloy: 300, stone: 300 }); const M = mouth(0, 0); open(0); const T = way(0), say = (t) => canPlace(0, 'depot', ...XY(t)).reason; o.top = say(T.p[0]); o.foot = say(T.p[1]);
+      const nat = S.tunnels.find((x) => x.nat && !x.deep); o.nat = nat ? say(nat.p[0]) : null; const why = () => ucRoadPlan(0, T.id).why; o.ok = why(); S.road[M.p[0]] = 0; const L0 = ucRoadWhy(0, T); o.road = L0; destroyBuilding(getE(M.a)); step(1); o.gone = [tunOpen(M), ucRoadWhy(0, T)]; S.tunnels = S.tunnels.filter((x) => x !== M); tunChanged(); o.none = ucRoadWhy(0, T); return o;`);
+    check('nothing is built on a way down, and it is called what it is at both ends', /way down to the Underway/.test(r.top) && /way up to the caves/.test(r.foot) && !/natural/.test(r.top + r.foot) && (r.nat === null || /natural opening/.test(r.nat)), r);
+    check('why no road gets down names what is wrong: no road through the tunnel, its portal gone, no tunnel', r.ok === '' && /lay road through your tunnel/.test(r.road) && r.gone[0] === false && /new Tunnel Portal/.test(r.gone[1]) && /bore a tunnel into the cave/.test(r.none), r);
+  }
+  if (part(16, 6)) {
+    const r = run(c, `
+      const o = {}; let best = null;
+      for (const seed of [3, 5, 11, 13]) { mkGame({ seed, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 400, alloy: 300, stone: 400 }); mouth(0, 0); open(0); const T = way(0), z = S.zone[T.p[1]];
+        // The shortest straight way over a chasm from the ground on foot to ground beyond it.
+        for (let t = S.uc.y0 * S.W; t < S.ug.rows * S.W; t++) if (ucAt(t) && S.zone[t] === z && S.terrain[t] === T_GROUND && !S.res[t]) for (const d of [1, -1, S.W, -S.W]) { let k = 1; while (S.terrain[t + d * k] === T_CHASM && k < 9) k++; const f = t + d * k; if (k > 1 && k < 9 && ucAt(f) && S.terrain[f] === T_GROUND && S.zone[f] !== z && !S.res[f] && !S.res[f + d] && ucAt(f + d) && S.terrain[f + d] === T_GROUND && (!best || k < best.k)) best = { seed, t, d, k }; }
+        if (best) break; }
+      if (!best) return { none: 1 };
+      const { t, d, k } = best; o.k = k; const T = way(0); const w = [0, 1, 2].map((q) => put(0, 'worker', floor(0, ...XY(t))[q + 2])); computeTerritory(); if (!S.road[t]) paved(0, [t]);
+      o.alone = canRoad(0, ...XY(t + d * k)); const l = []; for (let q = 1; q <= k + 1; q++) l.push(t + d * q); { const r = new Set([t]); o.rail = l.map((x) => { const y = railBlocked(0, x, true, (u) => r.has(u)); if (!y) r.add(x); return y; }); } o.why = l.map((x) => { const y = canRoad(0, ...XY(x)) ? '' : 'no'; const e = buildRoad(0, ...XY(x)); return y + (e || ''); }); o.far = canRoad(0, ...XY(t + d * (k + 1) + (Math.abs(d) === 1 ? 3 * S.W : 3)));
+      for (const u of w) u.bat = 100; give(0, { stone: 100, cement: 100, alloy: 100 }); o.done = step(400, () => { for (const u of S.bots) if (u.owner === 0) u.bat = 100; return l.every((x) => S.road[x]); }); o.laid = l.map((x) => (S.road[x] ? 1 : 0)).join(''); o.zone = S.zone[t + d * k] === S.zone[t]; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check('track drawn over a chasm goes over it and on, the same', !r.none && r.rail.every((x) => x === ''), r.rail);
+    check('a road drawn over a chasm ends on the far side and goes on there, and Workers lay all of it', !r.none && r.alone === false && r.far === false && r.why.every((x) => x === '') && r.done && r.zone, r);
   }
 }
 

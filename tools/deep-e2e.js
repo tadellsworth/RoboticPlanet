@@ -123,9 +123,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.keyboard.press('u'); await wait(500); const u0 = await page.evaluate(() => [R.ug, dlAt()]);
       await page.keyboard.press('u'); await wait(500); const u1 = await page.evaluate(() => [R.ug, dlAt(), R.cam.y > S.H]);
       check('U goes up to the surface and back down', !u0[0] && !u0[1] && u1[0] === 1 && u1[2], { u0, u1 });
+      // The same zoomed all the way out, where the view cannot stand right over the way in (there every other press went to the caves and back).
+      const lv = () => page.evaluate(() => (R.ug ? (dlAt() ? 'below' : 'caves') : 'up')), z0 = await page.evaluate(() => { ucxGo(); const z = R.cam.z; R.cam.z = 1; clampCam(); return z; }), ul = [await lv()];
+      for (let k = 0; k < 4; k++) { await page.keyboard.press('u'); await wait(400); ul.push(await lv()); }
+      check('zoomed all the way out, U goes up and back down to where you were, every time', ul.join() === 'below,up,below,up,below', ul); await page.evaluate((z) => { R.cam.z = z; clampCam(); ucxGo(); }, z0); await wait(300);
       const part = async (q) => { await page.click(`#mm-under ${q}`); await wait(500); return page.evaluate(() => [R.ug, dlAt(), (document.querySelector('#mm-under .uc-t') || {}).textContent || '']); }, SF = 'span:nth-child(1)', CV = 'span:nth-child(2)', DN = '.uc-t';
       const t0 = await part(DN), t1 = await part(DN), t2 = await part(SF), t3 = await part(CV); let t4 = t3; if (!t3[1]) t4 = await part(DN);
       check('the line under the switch goes up to the caves and down again; SURFACE and CAVES do as ever, and on the surface there is no line', t0[0] === 1 && !t0[1] && /DOWN TO/.test(t0[2]) && t1[1] && /UP TO THE CAVES/.test(t1[2]) && !t2[0] && !t2[2] && t3[0] === 1 && !!t3[2] && t4[1], { t0, t1, t2, t3, t4 });
+
+      const t5 = await part(CV), t6 = await part(CV), t7 = await page.evaluate(() => { ugFlip(false); DL.D = null; ucxGo(); return [R.ug, dlAt()]; });
+      check('CAVES from down there goes up to the caves, and pressed there it stays; Go works before anything of the cavern has been laid out', t5[0] === 1 && !t5[1] && t6[0] === 1 && !t6[1] && t7[0] === 1 && t7[1], { t5, t6, t7 }); await wait(400);
 
       // What to do next, and the way's own panel.
       check('the card says what comes next: an Outpost, and why there is no road yet', await says('uc-card', 'Next: a foothold.*Outpost.*(tunnel into the cave|Lay road)'), await text('uc-card'));
@@ -137,6 +144,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('the way in is named on the map, and a click on it opens its panel', wt && /Way up to/i.test(ws) && /open to everyone/i.test(ws) && /Look at its top/i.test(ws), { wt, ws }); await shot('way-panel');
       await page.evaluate(() => { const b = document.querySelector('#sh-ucway [data-ucend]'); if (b) b.click(); }); await wait(500); const w2 = await page.evaluate(() => [R.ug, dlAt(), document.getElementById('sheet').innerText.replace(/\s+/g, ' ')]);
       check('and from there you see its other end, up in the cave', w2[0] === 1 && !w2[1] && /Way down to/i.test(w2[2]) && /Look down there/i.test(w2[2]), w2); await page.evaluate(() => { closeSheet(); ucxGo(); }); await wait(400);
+      const fit = await page.evaluate(() => { const f = ucRoadPlan; ucRoadPlan = () => ({ why: '', list: Array(48).fill(1), goods: { cement: 48, alloy: 2 }, pending: 0 }); UI.ucRoad = null; UI.ucQ = null; ucCard(); const q = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom].map(Math.round); }, o = { card: q(document.getElementById('uc-card')), btn: [...document.querySelectorAll('#uc-card button')].map((b) => [b.textContent, ...q(b)]) }; ucRoadPlan = f; UI.ucRoad = null; UI.ucQ = null; ucCard(); return o; });
+      check('Outpost, Lay road and Later all stand inside the card', fit.btn.length === 3 && fit.btn.every((b) => b[1] >= fit.card[0] && b[2] <= fit.card[1] && b[3] >= fit.card[2] && b[4] <= fit.card[3]), fit);
       await page.click('#uc-card [data-ucnext]').catch(() => {}); await wait(400); check('Later puts the next step away', !/Next: a foothold/i.test(await text('uc-card')), await text('uc-card'));
       // A Bore doesn't reach it, and says so.
       await page.evaluate(() => { const T = S.tunnels.find((t) => t.deep); window._e = T.p[1]; openBotSheet(getE(window._T)); }); await wait(300);
@@ -206,6 +215,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await run(240, "S.uc.ph === 'rest'"); const g0 = await face();
       const beat = await page.evaluate(() => { const v = ucView(ME); return { still: ucDrills(ME).filter(ucBroken).length, broken: v.broken, mend: v.mend, up: ucDrills(ME).length, stir: S.uc.stir }; });
       check('they are gone, what they beat down stands, and the card says what is broken', g0.foes === 0 && beat.up === n0 && beat.stir === 0 && beat.still > 0 && await says('uc-card', `${beat.still} of your drills? (are|is) broken|${beat.still} of your drills are broken`), { g0, beat, t: await text('uc-card') });
+      const gone = await text('uc-card'), glow = await page.evaluate(() => ucDrills(ME).filter((b) => ucBroken(b) && buildingNightOn(b)).length);
+      check('it says that the attack is over and that they stand still until mended, not that they are gone; no light in a broken one', /The attack is over\. Broken drills stand still until they are mended/.test(gone) && !/They are gone/.test(gone) && glow === 0, { gone, glow });
       console.log('after the waking:', JSON.stringify(beat)); await shot('broken');
       const wide = await page.evaluate(() => { const d = document.querySelector('#uc-card .ev-desc').getBoundingClientRect(), c = document.getElementById('uc-card').getBoundingClientRect(); return [Math.round(d.width), Math.round(c.width)]; });
       check('with three buttons on the card its text keeps the whole width', wide[0] > 0.8 * wide[1], wide);
@@ -215,6 +226,18 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('Mend all has all of it mended', m1.way === beat.broken && m1.left === 0, { m1, beat, t: await text('uc-card') });
       await page.evaluate(() => { for (const b of ucHeld(ME)) { b.fixLeft = 0; b.armor = armorMax(b); } }); await run(4); const h6 = await page.evaluate(() => [ucDrills(ME).filter(ucBroken).length, ucDrills(ME).filter((b) => b.paused).length, ucView(ME).broken]);
       check('mended, none of them needs another click', h6.join() === '0,0,0', h6);
+      // Track up into the cave above and none on from there: the card says what is missing, and links that cave.
+      const rl = await page.evaluate(() => {
+        const W = S.W, T = S.tunnels.find((t) => t.deep), out = []; S.rail = S.rail || new Uint8Array(S.road.length);
+        for (const e of T.p) { const prev = new Map([[e, -1]]), q = [e]; let to = -1; for (let h = 0; h < q.length && to < 0; h++) for (const d of [1, -1, W, -W]) { const t = q[h] + d; if (prev.has(t) || S.terrain[t] !== T_GROUND || S.cave[t] !== 1 || S.bAt[t] || S.res[t] || S.elev[t] !== S.elev[q[h]]) continue; prev.set(t, q[h]); q.push(t); let n = 0; for (let v = t; v >= 0; v = prev.get(v)) n++; if (n > 5) { to = t; break; } }
+          out.push(to); if (to < 0) continue; for (let v = prev.get(to); v >= 0; v = prev.get(v)) { S.road[v] = 0; S.rail[v] = 1; S.wown[v] = ME; S.dirtyTiles.push(v); } addBuilding(ME, 'station', to % W, (to / W) | 0, true); }
+        S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; UI.ucQ = null; return out; });
+      await run(3); const on = await says('uc-card', 'Next: rail on to your base.*piles up in the station.*Link .+ by rail.*Later'), ot = await text('uc-card'); await shot('rail-on');
+      await page.click('#uc-card [data-uclink]').catch(() => {}); await wait(400); const ob = await text('banner'); await page.keyboard.press('Escape'); await wait(300);
+      check('with track that ends in the cave above the card says so, and its button starts that cave\'s own link', rl.every((t) => t > 0) && on && /Link Cave \d+ by rail/i.test(ob), { rl, ot, ob });
+      await page.evaluate(() => { setMode('normal'); linkStart(linkCaveTile(ucCave(), -1)); }); await wait(400); const lb = await text('banner'); await page.evaluate(() => { setMode('normal'); });
+      check('Link by rail from the cavern names the one place it can go to, and no other land', new RegExp(NAME, 'i').test(lb) && !/another place|For more|land of yours/i.test(lb), lb);
+      await page.click('#uc-card [data-ucnext="rail"]').catch(() => {}); await wait(400); check('Later puts that one away', !/rail on to your base/i.test(await text('uc-card')), await text('uc-card'));
     }
 
     /* ---------------------------------------------------------------- off */
@@ -369,6 +392,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       // The belt between a Rail Station and what it feeds (nearly black by night on the surface, with no light on it).
       const bl = await page.evaluate(() => { const keep = [TOD.active, TOD.state]; TOD.active = true; TOD.state = { f: 0, a: 'night', b: 'night', mul: keep[1] && keep[1].mul }; const one = (y) => { const c = document.createElement('canvas'); c.width = c.height = 100; const x = c.getContext('2d'); drawFeedLink(x, -950, -y * 100, 100, 9, y, 10, y, [], null, false); const d = x.getImageData(43, 33, 14, 10).data; let s = 0, n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) { s += d[k] + d[k + 1] + d[k + 2]; n++; } return n ? Math.round(s / n / 3) : -1; }; const r = [one(9), one(S.uc.y0 + 9)]; [TOD.active, TOD.state] = keep; return r; });
       check('a conveyor down there is seen for what it is, no black box', bl[0] >= 0 && bl[1] > bl[0] * 1.8, bl);
+      // A road drawn over a chasm to ground nobody can get to yet: called a bridge over a chasm, and it lands on the far side.
+      const br = await page.evaluate(() => { const W = S.W, z = S.zone[UCSET.at().end]; let best = null; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === z && S.terrain[t] === T_GROUND && !S.res[t] && !S.road[t]) for (const d of [1, -1, W, -W]) { let k = 1; while (S.terrain[t + d * k] === T_CHASM && k < 9) k++; const f = t + d * k, g = f + d, dry = (u) => ucAt(u) && S.terrain[u] === T_GROUND && S.zone[u] !== z && !S.road[u] && !S.res[u]; if (k > 1 && k < 9 && dry(f) && dry(g) && (!best || k < best.k)) best = { t, d, k }; }
+        if (!best) return null; const { t, d, k } = best; for (let u = S.uc.y0 * W; u < S.ug.rows * W; u++) if (S.zone[u] === z && dist2(u % W, (u / W) | 0, t % W, (t / W) | 0) < 16) S.owner[u] = ME; return { a: [t % W, (t / W) | 0], b: [(t + d * (k + 1)) % W, ((t + d * (k + 1)) / W) | 0], k }; });
+      if (br) {
+        await look((br.a[0] + br.b[0]) / 2 + 0.5, (br.a[1] + br.b[1]) / 2 + 0.5, 48); await page.evaluate(() => { closeSheet(); setMode('road'); }); await wait(200);
+        const at = (q) => page.evaluate(([x, y]) => worldToScreen(x + 0.5, y + 0.5), q), p0 = await at(br.a), p1 = await at(br.b); await page.mouse.move(p0.x, p0.y); await page.mouse.down(); for (let k = 1; k <= 8; k++) { await page.mouse.move(p0.x + ((p1.x - p0.x) * k) / 8, p0.y + ((p1.y - p0.y) * k) / 8); await wait(60); } await page.mouse.up(); await wait(500);
+        const bn = await text('banner'), n = await page.evaluate(() => (UI.draft ? UI.draft.add.length : 0)); await shot('chasm-road');
+        check('a road drawn over a chasm is called a bridge over it, and goes on on the far side', /crosses the chasm as a bridge/.test(bn) && !/water/i.test(bn.split('Road crew')[0]) && n >= br.k + 1, { br, bn, n }); await page.evaluate(() => setMode('normal'));
+      } else console.log('no chasm to ground beyond on this seed');
       // A road drawn at a wall: why it goes no further.
       const wl = await page.evaluate(() => { const e = UCSET.at().end, W = S.W; for (const v of [1, -1, W, -W]) { let t = e, n = 0; while (S.terrain[t] === T_GROUND && n < 9) { t += v; n++; } if (S.terrain[t] === T_ROCK && n < 9 && n > 1) return [e % W, (e / W) | 0, t % W + Math.sign(v % W || 0) * 1, ((t / W) | 0) + (Math.abs(v) === W ? Math.sign(v) : 0)]; } return null; });
       if (wl) {

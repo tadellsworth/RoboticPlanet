@@ -5082,6 +5082,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     // Flat (top-down) turret art is drawn barrel-right and rotated to aim. 3/4-view turret art
     // (anchored at the bottom) is a fixed base plus a head image for each direction (see turretHead).
     if (b && BDEFS[type].mega) drawMegaArt(ctx, art, cx, cy, s, b); else drawArt(ctx, art, cx, cy, s * (type === 'lander' && !art.scale ? 1.6 : 1), type === 'turret' && b && !art.anchor ? b.aim : 0);
+    if (S.uc && b && b.id && ucBroken(b)) drawHeadDark(ctx, art, cx, cy, s); // (a drill broken down in the Underway: no light in it until it is mended)
     if (b && BDEFS[type].mega) megaNight(ctx, art, cx, cy, s, owner, b); // (the Lance's and the Dome's lights at night)
     // A working loop (<type>-work-0…7, only the parts that move), played at 8 frames a second while it works.
     if (b && b.built && working && ART[type + '-work-0']) drawArt(ctx, ART[`${type}-work-${Math.floor(t * (WORK_FPS[type] || 8)) % 8}`] || ART[type + '-work-0'], cx, cy, s);
@@ -10457,7 +10458,7 @@ function refreshOverlay(type) {
 
 /** Night pools fade when their source is lost, disabled or in a Murmur blackout. */
 function buildingNightOn(b) {
-  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
+  if (b.ent !== 'b' || !b.built || b.dead || murmurCutOn(b) || shorted(b) || murmurDarkAt(b.x, b.y) || (S.uc && ucBroken(b)) || b.sunk || (S.ocean && typeof seaOver === 'function' && seaOver(b))) return false; // (The Grey Sound: under a dome's own light, or flooded)
   const def = BDEFS[b.type];
   if (def.mega && megaOut(b)) return false; // (a megastructure knocked out or offline: dark, but for its amber lamp)
   return !def.viaduct && !def.pylon && !def.ramp;

@@ -1604,6 +1604,38 @@ function goCharge(u, maxWalk) {
   return true;
 }
 
+/*
+ * A carrier too low for the jobs that wait (CARRY_FILL): so far only in a game where the great cavern is open (js/deep.js), where the
+ * way home is that long in ordinary play. (The same rule for every game is being made apart from this; till then no other game plays by it.)
+ */
+/** The charge (a truck's or ship's Fuel) carrier u needs for a job whose pickup is d tiles off: BATTERY.low and half a point a tile, never over CARRY_FILL.full up to CARRY_FILL.far tiles (but for a Worker carrying by hand: it is slow). */
+function carrierNeed(u, d) {
+  const need = BATTERY.low + 0.5 * d;
+  return S.uc && S.uc.open && BOTS[u.type].haul && d <= CARRY_FILL.far ? Math.min(need, CARRY_FILL.full) : need;
+}
+/** Is carrier u too low for a job whose pickup is d2 (squared) tiles off, with somewhere to fill up? Never a train: it runs on the track's power. */
+function carrierLow(u, d2) { return !(S.uc && S.uc.open && BOTS[u.type].rail) && (u.bat ?? 100) < carrierNeed(u, Math.sqrt(d2)) && canTopUp(u); }
+/**
+ * A job (`job`: the building it is for, an id) waits for idle carrier u, the nearest there is but too low for it, with
+ * nobody else to go. Asked for CARRY_FILL.wait s on end, u goes to charge or fill up, wherever it can (on the spot, parked
+ * where there is Fuel), and is there for the job once full. True when it went. Until Dec 24 2026 an idle truck filled up only
+ * below 45 and an idle Hauler charged only with a charger beside it, so one in between stood for good, refused every far
+ * job: the colony's only Tanker, 50 tiles from the Command Base that held all the Fuel.
+ * (u.lowT: since when it is asked; u.lowAt: asked last. The task's `job` keeps the next low one from setting off too.)
+ */
+function carrierWaits(u, job) {
+  if (!(S.time - u.lowAt <= CARRY_FILL.gap)) u.lowT = S.time;
+  u.lowAt = S.time;
+  if (S.time - u.lowT < CARRY_FILL.wait || insideCharger(u)) return false;
+  delete u.lowT; delete u.lowAt;
+  const tank = BOTS[u.type].truck || BOTS[u.type].sea;
+  if (tank && u.inside && refuel(u, getE(u.inside))) return true;
+  const c = tank ? findFuel(u) : findCharger(u);
+  if (!c || !goTo(u, c.x, c.y)) return false; // (no way there: canTopUp leaves that one out for a while, and with nowhere else it goes as it is)
+  u.task = { type: tank ? 'refuel' : 'charge', bld: c.id, job };
+  return true;
+}
+
 function workerBattery(u, dt) {
   if (BOTS[u.type].rail) { u.bat = 100; return; } // trains run off the track's power
   // Ships burn Fuel under way (SHIP_BURN) and fill up from a Port's Fuel when they tie up there with
@@ -2977,6 +3009,16 @@ function dispatch(p) {
   // or by Hauler, one at a time, when no Tanker can get to `src`. Tankers carry nothing else.
   const pickupTimes = new Map(); // (one estimate per carrier, origin and pickup platforms in this dispatch pass)
   const walkBudget = { tiles: WALK_JOB.passTiles }; // (walkPick's searches this pass: past it, the straight line)
+  // The nearest idle carrier (its place in `idle`) too low for the job for building `job`, with nobody else to go: it goes to fill
+  // up if the job still waits in a while (carrierWaits), unless another is off filling up for it already.
+  let filling = null;
+  const askLow = (k, job) => {
+    if (!S.uc || !S.uc.open) return;
+    if (!filling) { filling = new Set(); for (const v of S.bots) if (v.owner === p && !v.dead && v.task && v.task.job) filling.add(v.task.job); }
+    if (filling.has(job) || !carrierWaits(idle[k], job)) return;
+    idle.splice(k, 1);
+    filling.add(job);
+  };
   const take = (x, y, role, src, g, dst, preview = false, need = '') => { // (need 'tank': a Freight Train with a Tank Car, TRAIN_CARS)
     let best = -1, bd = Infinity;
     const liq = isLiquid(g), tank = liq && src && tankerReach(src, dst);
@@ -2988,7 +3030,7 @@ function dispatch(p) {
     const site = role === 'build' ? getE(S.bAt[goal]) : null;
     const ramp = site && BDEFS[site.type].ramp ? site : null;
     const carriers = hauling && src ? [] : null, walkers = hauling || ramp ? null : [];
-    let farBased = null;
+    let farBased = null, low = -1, ld = Infinity; // (low: the nearest carrier too low for it, carrierWaits)
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k], bt = BOTS[u.type];
       if (u.failUntil > S.time && (u.failGoal === goal || (hauling && dst && u.failGoal === tIdx(dst.x, dst.y)))) continue;
@@ -3016,7 +3058,7 @@ function dispatch(p) {
       // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
       if (walkers) { walkers.push(k); continue; }
       // Only send a bot with enough charge (a truck, Fuel) for the trip there and back (unless there's nowhere to top up).
-      if ((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) continue;
+      if (hauling ? carrierLow(u, d) : (u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) { if (hauling && d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
       if (carriers) { carriers.push(k); continue; }
       // A Ramp can be built on either side. Rank eligible builders by the safe walk to a work tile.
       let score = d;
@@ -3043,7 +3085,7 @@ function dispatch(p) {
       if (eta < Infinity) looked++;
       if (eta < bd) { bd = eta; best = k; }
     }
-    if (best < 0) return null;
+    if (best < 0) { if (low >= 0) askLow(low, dst ? dst.id : S.bAt[goal]); return null; }
     return preview ? idle[best] : idle.splice(best, 1)[0];
   };
   // Is the job at tile `goal` urgent (a repair, a High-priority site or building) with every Worker on its ground (zones
@@ -3153,7 +3195,7 @@ function dispatch(p) {
         // Try the largest unclaimed stack first. An unavailable Tanker need not hold up the dry goods in the pile.
         const goods = Object.keys(l.goods).map((g) => ({g, left: l.goods[g] - (l.held?.[g] || 0)}))
           .filter(({left}) => left > 0).sort((a, b) => b.left - a.left);
-        let chosen = -1, good, amount;
+        let chosen = -1, good, amount, low = -1, ld = Infinity;
         for (const {g, left} of goods) {
           const liq = isLiquid(g);
           const wants = workersOnly ? ['worker'] : liq ? (priority ? ['haul', 'tanker'] : [netsT.some((n) => tankNets.has(n)) ? 'tanker' : 'haul'])
@@ -3171,14 +3213,14 @@ function dispatch(p) {
               }
               if (roadBound(u) && !botNets(u).some((n) => (bt.truck ? netsT : nets).includes(n))) continue;
               const d = ugD2(u.x, u.y, l.x + 0.5, l.y + 0.5);
-              if ((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) continue;
+              if (carrierLow(u, d)) { if (d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
               if (d < bd) { bd = d; chosen = k; }
             }
             if (chosen >= 0) break;
           }
           if (chosen >= 0) { good = g; amount = left; break; }
         }
-        if (chosen < 0) break;
+        if (chosen < 0) { if (low >= 0) askLow(low, l.id); break; }
         const u = idle.splice(chosen, 1)[0];
         if (!assignCrate(u, l, good, Math.min(amount, lootLeft(l) - (l.claimed || 0), carryOf(u, good)))) {
           idle.push(u);
@@ -3816,8 +3858,10 @@ function dispatch(p) {
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = ugMan(u.x, u.y, ti, tj);
+      const held = S.uc && S.uc.open && paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile)
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
+        if (held && !ugSame(v.y, tj)) continue;
         if (d < wd && botZone(v) === z && (!v.base || baseLets(v, ti, tj))) { wd = d; w = m; }
       }
       const v = crew.splice(w, 1)[0];
@@ -4193,8 +4237,9 @@ function nextPaveTile(u, p, maxD) {
     const d = ugMan(i + 0.5, j + 0.5, ux, uy);
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
-    // (A Paver's, never: see doStaff.)
-    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
+    // (A Paver's, never: see doStaff. With the great cavern open, js/deep.js, only by one on the tile's own level: on another each
+    // of two saw the other as far off, and they took the tile off each other for good.)
+    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || (S.uc && S.uc.open && !ugSame(j, uy)) || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
     let s;
     if (M.join[k] || M.tail[k]) s = d;
     else if (next[k]) s = d + PAVE_QUEUE; // (rather another end, if one is about as near: the crew spreads out)
@@ -4257,7 +4302,7 @@ function paveShort(u, t, stand) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].charger || S.zone[tIdx(b.x, b.y)] !== zone) continue;
     if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
-    back = Math.min(back, dist(b.x + 0.5, b.y + 0.5, sx, sy));
+    back = Math.min(back, S.uc && S.uc.open ? cmdLeg(b.x + 0.5, b.y + 0.5, sx, sy) : dist(b.x + 0.5, b.y + 0.5, sx, sy)); // (with the great cavern open: by its way down, not by the grid, where it lies 150 rows and more below)
   }
   if (back === Infinity) return false;
   const v = WORKER_SPEED * speedMul(u), i = t % W;
@@ -10161,8 +10206,10 @@ function goGarrison(u) {
   }
   const enemyL = getE(S.players[rivalOf(u.owner)].lander);
   let best = null, bs = Infinity, spare = null, ss = Infinity;
+  const cut = S.uc && S.uc.open && ugRow(u.y) ? S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] : -1; // (down there with the way home shut: no garrison up above is tried in turn, each a search of the whole cavern. It waits where it is)
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].mil || evacuated(b)) continue;
+    if (cut >= 0 && S.zone[tIdx(b.x, b.y)] !== cut) continue;
     if (u.avoidB === b.id && S.time < u.avoidUntil) continue;
     const cap = BDEFS[b.type].garrison;
     const n = b.garrison.length + b.garInc;
@@ -33642,6 +33689,7 @@ function hashState() {
     if (u.tcr) { int(-84); int(u.tcr); } // (a Worker on a Troop Carrier's ride)
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
+    if (u.lowT !== undefined || u.task?.job) { int(-139); num(u.lowT); num(u.lowAt); int(u.task?.job || 0); } // (a carrier too low for a job that waits: carrierWaits)
     if (u.gPost || u.gJob || u.task?.type === 'gpark') { int(-71); int(u.gPost ? u.gPost.i : -1); int(u.gPost ? u.gPost.j : -1); int(u.gJob || 0); int(u.task?.type === 'gpark' ? u.task.i : -1); int(u.task?.type === 'gpark' ? u.task.j : -1); } // (a Grader under your orders: GRADER_HAND)
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)

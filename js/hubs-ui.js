@@ -266,8 +266,8 @@ function linkBanner() {
   let h = `<div class="lk-row"><b>Link ${esc(fix)} by rail${chips ? (F.to ? ' from' : ' to') : ''}</b>${chips}</div>`;
   const none = !l.length ? `<div class="lk-why"><span class="err">You know no ${F.cave ? 'other ' : ''}cave${F.to ? ' of yours, and have no base to start from' : ' yet'}. A Survey with a Tunneler finds them.</span>${btn(hubFix(ME, true))}</div>` : '';
   if (none) h += none;
-  else if (!P) h += open.length ? `<div class="lk-does">Click a cave you know, or a Rail Station or land of yours.</div>`
-    : `<div class="lk-does">It is linked by rail with every place you know: ${esc(linkNames(l.filter((q) => q.linked || q.live).map((q) => q.name.replace(/^Your/, 'your'))))}.</div><div class="lk-why"><span>For more: ${F.cave ? 'click land of yours somewhere else to come up there, or ' : ''}Survey with a Tunneler from the surface to find another cave.</span>${btn(hubFix(ME, true))}</div>`;
+  else if (!P) h += open.length ? `<div class="lk-does">${ucxIsDeep(F.cave) ? 'Click the cave its way down starts in.' : 'Click a cave you know, or a Rail Station or land of yours.'}</div>`
+    : `<div class="lk-does">It is linked by rail with every place you know: ${esc(linkNames(l.filter((q) => q.linked || q.live).map((q) => q.name.replace(/^Your/, 'your'))))}.</div>${ucxIsDeep(F.cave) ? '' : `<div class="lk-why"><span>For more: ${F.cave ? 'click land of yours somewhere else to come up there, or ' : ''}Survey with a Tunneler from the surface to find another cave.</span>${btn(hubFix(ME, true))}</div>`}`;
   else {
     // (named, whether a button is lit for it or not)
     const to = at >= 0 && P.via ? `${F.to ? 'From' : 'To'} <b>${esc(linkName(at, F.pick))}</b>: ` : '', low = (t) => t.replace(/^./, (c) => c.toLowerCase());
@@ -281,7 +281,7 @@ function linkBanner() {
       if (no) h += `<div class="lk-why"><span>${esc(no)}</span></div>`;
       for (const m of linkMiss(P)) h += `<div class="lk-why"><span>${esc(m.text)}</span>${btn(m.fix)}</div>`;
     }
-    if (F.cave && !F.mine) h += '<div class="lk-hint">For another place, click its name, a cave, or any land of yours: the link comes up there.</div>';
+    if (F.cave && !F.mine && !ucxIsDeep(F.cave)) h += '<div class="lk-hint">For another place, click its name, a cave, or any land of yours: the link comes up there.</div>'; // (the deep cavern has just the one place to go: js/deep-ui.js)
   }
   const text = $('banner-text');
   if ($('banner').hidden || text.dataset.link !== h) {

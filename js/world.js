@@ -5874,7 +5874,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (S.uc && ucDigAt(t)) return { ok: false, reason: 'A Tunneler is digging down here: nothing is built on it.' };
-  if (S.ug && ugNatAt(t)) return { ok: false, reason: 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
+  if (S.ug && ugNatAt(t)) return { ok: false, reason: ugNatAt(t).deep ? `The way ${ucRow(j) ? 'up to the caves' : `down to ${ucThe()}`}: nothing is built on it. Guard it from beside it.` : 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
   if (def.refit && !refitOn()) return { ok: false, reason: 'Refits are only with Upgrades on Full (game setup: Upgrades).' };
@@ -6212,6 +6212,7 @@ function canRoad(owner, i, j, extra) {
   if (S.owner[t] === owner) return true;
   // No-one's ground your bots can reach: roads can run anywhere out there (a rival's ground is theirs).
   if (S.owner[t] < 0 && !crossTile(t) && reachZone(owner, t)) return true;
+  if (S.uc && ucLanding(owner, t, extra)) return true; // (the far side of a bridge in the great cavern: js/deep.js)
   // A tunnel into rock on no-one's land, from your land, your road or plan, or open ground your bots reach (the owner,
   // Dec 7 2026: road and rail tunnels follow the same rule as other road and track out there; never on a rival's land).
   if (S.owner[t] < 0 && S.terrain[t] === T_ROCK) return tunnelHead(owner, i, j, extra);
@@ -8399,6 +8400,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
         : ['a', 'h', 'g', 'r'].includes(st[0]) && st.length === 2 && Number.isSafeInteger(st[1]) && st[1] > 0)))) bad();
     if (u.task?.arterialTiles != null && (!Number.isSafeInteger(u.task.arterialTiles) || u.task.arterialTiles < 0)) bad();
     if (u.idleSince != null && (!Number.isFinite(u.idleSince) || u.idleSince < 0)) bad();
+    if ((u.lowT != null && !Number.isFinite(u.lowT)) || (u.lowAt != null && !Number.isFinite(u.lowAt)) || (u.task?.job != null && !Number.isSafeInteger(u.task.job))) bad(); // (a carrier too low for a job that waits: carrierWaits)
     if (u.base != null && !(Number.isSafeInteger(u.base) && u.base >= 0)) bad(); // (based at a Depot: crewDepots)
     // A Grader under your orders (GRADER_HAND): its spot (a tile on the map), its site (an id), driving to its spot.
     if ((u.gPost != null || u.gJob != null) && !BOTS[u.type].grader) bad();
@@ -9188,9 +9190,10 @@ function railBlocked(owner, t, resOk, extra) {
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && !viaOk) {
     const ours = (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner);
+    const far = S.uc && ucRow(j) && extra ? (u) => ours(u) || extra(u) : ours; // (in the great cavern nearly all is no-one's: a sketched bridge carries on, and lands on the far side, as a road's: ucLanding)
     if (S.terrain[t] === T_ROCK) { if (!tunnelHead(owner, i, j, (u) => ours(u) || (extra && extra(u)))) return 'A tunnel has to start from your land, your track or open ground your bots reach.'; } // (rail tunnels on no-one's land, as a road's: see canRoad)
-    else if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, ours)) return 'Track can only bridge out from your land or your own track.'; }
-    else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
+    else if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, far)) return 'Track can only bridge out from your land or your own track.'; }
+    else if (!reachZone(owner, t) && !(S.uc && ucAt(t) && [t - 1, t + 1, t - S.W, t + S.W].some(far))) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
   if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)

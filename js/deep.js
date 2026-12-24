@@ -428,6 +428,15 @@ function ucHole(t) { const T = S.uc ? ugNatAt(t) : null; return !!(T && T.deep) 
 function ucRim(t) { return !!S.uc && [t, t - 1, t + 1, t - S.W, t + S.W, t - S.W - 1, t - S.W + 1, t + S.W - 1, t + S.W + 1].some(ucHole); }
 /** The cave robot u stands in (never the great one), or null. */
 function ucIn(u) { const c = ugRow(u.y) ? ugCaveAt(tIdx(Math.floor(u.x), Math.floor(u.y))) : null; return c && !c.deep ? c : null; }
+/**
+ * Floor of the cavern across a lake or a chasm, where no robot of colony p can get to yet (tile t): may its road land there? Right beside a bridge or road of
+ * its own, laid or planned (or `extra(u)`: in a sketch), yes: a bridge ends on the far side, not over the edge.
+ */
+function ucLanding(p, t, extra) {
+  if (!ucAt(t) || S.terrain[t] !== T_GROUND || S.owner[t] >= 0) return false;
+  for (const u of [t - 1, t + 1, t - S.W, t + S.W]) if (planBy(u, p) || (S.road[u] && (bridgeable(u) || wayOwner(u) === p)) || (extra && extra(u))) return true;
+  return false;
+}
 /** Could colony p's way down start on cave tile t: open level floor, nothing on it, no other way in, nobody else digging there, no tunnel being cut to it? */
 function ucDigOk(t, p) { return !tunEndWhy(t) && !ugNatAt(t) && !(S.plan && S.plan[t]) && !ucDigAt(t, p) && !(S.tunnels || []).some((T) => !T.nat && (T.p[0] === t || T.p[T.p.length - 1] === t)); }
 /** The nearest tile to (x, y) in cave c, on ground of zone z, where colony p's dig can start (with room round it, and not right beside another way or dig, if there is any such); or -1. */
@@ -657,7 +666,8 @@ function ucLeft(p) {
 /** Its clock (tunTick, twice a second): the digs, then how loud the hum is and what comes of it. */
 function ucTick() {
   const q = S.uc, dt = 0.5;
-  // --- The digs.
+  // --- The digs. (A colony that has fallen leaves its hole to whoever wants it; one that is only down may yet be back.)
+  if (q.digs.some((d) => S.players[d.o].out && !S.players[d.o].down)) q.digs = q.digs.filter((d) => !S.players[d.o].out || S.players[d.o].down);
   for (const d of q.digs) {
     const u = d.u ? getE(d.u) : null;
     if (d.st !== 'stop' && !(u && !u.dead && u.owner === d.o && u.task && u.task.type === 'ucdig' && u.task.id === d.id)) ucDigStop(d, !u || u.dead ? 'Its Tunneler was lost' : 'Stopped');
@@ -885,9 +895,17 @@ function ucHushOrder(p, on) {
 function ucRoadPlan(p, id) {
   const T = ucWays().find((o) => o.id === id), R = { why: '', list: [], goods: {}, pending: 0 }; if (!T) return { ...R, why: 'That way down is gone.' };
   const t = T.p[1], l = roadRouteTo(p, { id: 0, owner: p, type: 'outpost', built: true, x: t % S.W, y: (t / S.W) | 0 });
-  if (!l) return { ...R, why: 'No road can reach it yet: lay road through your tunnel into the cave above first (click its portal).' };
+  if (!l) return { ...R, why: ucRoadWhy(p, T) };
   R.list = l; R.goods = l.goods || {}; R.pending = l.pending;
   return R;
+}
+/** Why no road of colony p's gets down to the foot of way T, and what to do about it: its tunnel into the cave the way starts in, as it is now. */
+function ucRoadWhy(p, T) {
+  const C = ugCaveAt(T.p[0]), mine = (S.tunnels || []).filter((o) => o.o === p && !o.nat && o.op && [o.p[0], o.p[o.p.length - 1]].some((t) => ugRow((t / S.W) | 0) && ugCaveAt(t) === C)), no = 'No road can reach it yet: ';
+  if (!mine.length) return `${no}bore a tunnel into the cave above first, then lay road through it.`;
+  if (mine.some(tunOpen)) return `${no}lay road through your tunnel into the cave above first (click its portal).`;
+  return mine.some((o) => !(o.cv && o.cv.length)) ? 'No road can reach it: a portal of your tunnel into the cave above is gone. Build a new Tunnel Portal on that closed end (Build, Move), then lay road through it.'
+    : 'No road can reach it: your tunnel into the cave above has caved in. Click its portal to see how it is being cleared.';
 }
 /** ... and lays it (ORDERS.ucRoad): { laid, why }. */
 function ucRoadOrder(p, id) {
@@ -966,6 +984,6 @@ function ucCheckSave(o) {
   if (!Array.isArray(q.digs) || q.digs.length > np || !q.digs.every((d) => d && int(d.id, 1, 1e6) && int(d.o, 0, np - 1) && Number.isSafeInteger(d.u) && int(d.f, W * o.H, W * (q.open ? top : G.rows) - 1) && fin(d.w) && d.w >= 0 && d.w <= UC.digSecs && int(d.pd, 0, UC.digSecs / UC.digStep) && ['dig', 'wait', 'stop'].includes(d.st) && typeof d.why === 'string')) return false;
   if (new Set(q.digs.map((d) => d.o)).size !== q.digs.length) return false;
   if (q.open ? !(deep.length === 1 && deep[0].deep === 1 && deep[0].id === q.cid) : deep.length || q.cid) return false;
-  if (!T.every((v) => v.deep === 1 && v.nat === 1 && v.len === UC.len && q.open && int(v.by, 0, np - 1) && v.p.length === 2 && v.p[0] >= W * o.H && v.p[0] < W * top && v.p[1] >= W * q.y0) || T.length !== q.nw) return false;
+  if (!T.every((v) => v.deep === 1 && v.nat === 1 && v.len === UC.len && q.open && int(v.by, 0, np - 1) && Array.isArray(v.p) && v.p.length === 2 && v.p.every(Number.isInteger) && v.p[0] >= W * o.H && v.p[0] < W * top && v.p[1] >= W * q.y0) || T.length !== q.nw) return false;
   return B.every((u) => (u.deep == null || (u.deep === 1 && q.open)) && (!u.task || (u.task.type === 'uc' ? u.deep === 1 && int(u.task.k, 0, 1e4) && Number.isSafeInteger(u.task.b) && fin(u.task.n) && (u.task.no == null || Number.isSafeInteger(u.task.no)) && (u.task.sink == null || fin(u.task.sink)) : u.task.type !== 'ucdig' || int(u.task.id, 1, 1e6))));
 }

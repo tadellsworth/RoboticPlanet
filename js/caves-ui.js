@@ -93,6 +93,7 @@ function ugFlip(on) {
   ugLevel(to);
   if (typeof sfx === 'function') sfx('click');
   clampCam();
+  dlFlipped();
 }
 function ugLevel(to) {
   R.ug = to ? 1 : 0; R.ugAt = R.time;
@@ -350,7 +351,7 @@ function ugLamps(v0, v1) {
   const main = ugMain(), lit = (x, y) => { const c = ugCaveAt((y | 0) * S.W + (x | 0)); return c ? ugLookOf(c) : main; };
   const out = [], see = (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
   for (const b of S.buildings) {
-    if (b.dead || b.y < S.H || !see(b.x, b.y, 6) || !ugKnownAt(b.x, b.y)) continue;
+    if (b.dead || b.y < S.H || !see(b.x, b.y, 6) || !ugKnownAt(b.x, b.y) || (S.uc && ucBroken(b))) continue; // (a broken drill down there is dark)
     const portal = b.type === 'portal', D = BDEFS[b.type];
     if (D.barrier) continue;
     out.push({ x: b.x + 0.5, y: b.y + 0.62, r: !b.built ? 1.6 : portal ? 3.6 : D.turret || D.range ? 3.4 : 3.9, c: portal ? [1, 0.74, 0.42] : lit(b.x, b.y).lamp, k: b.built ? 0.8 : 0.4, s: 1 });
