@@ -2409,7 +2409,7 @@ const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'rail
  * a deposit of each kind (PAINT_RES: as rich as the map's own, the Resources setting's amount) and Remove deposit.
  * An order takes `most` tiles at once (a 5x5 brush is 25).
  */
-const PAINT_RES = { ore: R_ORE, crystal: R_CRYSTAL, boulder: R_BOULDER, stalk: R_STALK, oil: R_OIL, uranium: R_URANIUM };
+const PAINT_RES = { ore: R_ORE, crystal: R_CRYSTAL, boulder: R_BOULDER, stalk: R_STALK, oil: R_OIL, uranium: R_URANIUM, titanium: R_TITANIUM };
 const PAINT = { tools: ['rock', 'clear', 'raise', 'lower', 'ramp', 'unramp', 'unres', ...Object.keys(PAINT_RES)], most: 64, brushes: [1, 3, 5] };
 
 /**

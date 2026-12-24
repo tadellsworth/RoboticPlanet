@@ -8876,12 +8876,12 @@ function harvestKind(u) {
   if (def.plant) return 'sow';
   if (!def.gather) return null;
   const r = S.res[t.node];
-  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r === R_BOULDER ? 'break' : null;
+  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE || r === R_TITANIUM ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r === R_BOULDER ? 'break' : null;
 }
 
 /** How a Worker clearing resource r off the ground works it (as harvestKind; an oil seep is capped with the hammer). */
 function clearKind(r) {
-  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r ? 'break' : null;
+  return r === R_STALK ? 'cut' : r === R_VEIN ? 'vein' : r === R_ORE || r === R_TITANIUM ? 'drill' : r === R_URANIUM ? 'drillU' : r === R_CRYSTAL ? 'laser' : r ? 'break' : null;
 }
 
 /** How long that job takes, as js/sim.js times it (the staff task going from 'toNode' to 'work'). */
@@ -9279,7 +9279,7 @@ function drawHarvest(ctx, u, pose, sx, sy, z) {
       const ang = hash2(k, born, u.id) * TAU, d = (0.12 + 0.2 * hash2(born, k, u.id)) * ph;
       const x = x0 + Math.cos(ang) * d * z, y = y0 + Math.sin(ang) * d * z + ph * ph * z * 0.1, sz = Math.max(1.2, z * 0.028 * (1 - ph * 0.4));
       if (U) { harvGlow(ctx, x, y, z * 0.06, [120, 255, 100], 0.9 * (1 - ph) * glow); ctx.fillStyle = `rgba(200,255,180,${1 - ph})`; }
-      else ctx.fillStyle = `rgba(${ORE_BITS[(k + born) % 3]},${1 - ph * ph})`;
+      else ctx.fillStyle = `rgba(${(S.res[u.task && u.task.node] === R_TITANIUM ? TI_BITS : ORE_BITS)[(k + born) % 3]},${1 - ph * ph})`;
       ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
     });
     if (a.on) harvBits(4, 4, u.id, 37, (k, ph, born) => {
@@ -11500,7 +11500,7 @@ function drawSpaceRingfall(ctx, ox, oy, z, E, now) {
 }
 
 /** Is resource r one whose loss the Clear tool warns about in red (Ore, Crystal, an oil seep, Uranium)? */
-function clearPrecious(r) { return r === R_ORE || r === R_CRYSTAL || r === R_OIL || r === R_URANIUM; }
+function clearPrecious(r) { return r === R_ORE || r === R_CRYSTAL || r === R_OIL || r === R_URANIUM || r === R_TITANIUM; }
 
 /**
  * Ground marked to clear (Paths → Clear), waiting for a Worker: a dashed outline with a small cross in the corner (amber
@@ -12708,7 +12708,8 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     const rad = def.radius, r2 = rad * rad + 0.3;
     for (let j = Math.max(0, y - rad); j <= Math.min(mapRows() - 1, y + rad); j++) {
       for (let i = Math.max(0, x - rad); i <= Math.min(S.W - 1, x + rad); i++) {
-        if (S.res[j * S.W + i] === gatherRes(type) && dist2(i, j, x, y) <= r2) {
+        const r0 = S.res[j * S.W + i];
+        if ((r0 === gatherRes(type) || (r0 === R_TITANIUM && type === 'mine')) && dist2(i, j, x, y) <= r2) {
           ctx.beginPath(); ctx.arc(ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * 0.42, 0, Math.PI * 2); ctx.stroke();
         }
       }
@@ -14501,7 +14502,7 @@ function minimapDetail(team) {
   for (let t = 0; t < W * H; t++) {
     const r = S.res[t];
     if (!r || r === R_OIL || !MM_COLORS[r]) continue;
-    const c = MM_COLORS[r], i = t % W, j = (t / W) | 0, rad = Math.max(0.8, K * 0.32);
+    const c = MM_COLORS[r], i = t % W, j = (t / W) | 0, rad = r === R_TITANIUM ? Math.max(1.6, K * 0.5) : Math.max(0.8, K * 0.32); // (Titanium: one tile, so a larger dot)
     g.fillStyle = 'rgba(10,10,12,0.55)'; g.beginPath(); g.arc((i + 0.5) * K + 0.3, (j + 0.5) * K + 0.4, rad + 0.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.beginPath(); g.arc((i + 0.5) * K, (j + 0.5) * K, rad, 0, Math.PI * 2); g.fill();
   }

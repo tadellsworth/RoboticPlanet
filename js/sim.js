@@ -8246,7 +8246,7 @@ function digPick(b, t) {
     b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
   } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return -1; }
   else if (node < 0 && advOn() && tiWait(b)) { t.wait = 3; return -1; } // (resting, or the Titanium in reach is another Mine's just now: b.status says)
-  else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${RES[gr].name.toLowerCase()}s left in reach`; t.wait = 3; return -1; }
+  else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[gr].name.toLowerCase() + 's'} left in reach`; t.wait = 3; return -1; }
   else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
   return node;
 }
@@ -9251,7 +9251,7 @@ function updateDepleted(b, def) {
     if (b.depleted && !b.dryMsg && S.time - b.born > 20) {
       b.dryMsg = 1;
       postMsg(b.owner, def.gather
-        ? `Your ${def.name} has no ${RES[def.gather].name.toLowerCase()}s left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
+        ? `Your ${def.name} has no ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
         : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and nothing grows there again. Dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
     }
@@ -9259,7 +9259,7 @@ function updateDepleted(b, def) {
     if (b.depleted !== !!b.dryAt) b.dryAt = b.depleted ? S.time : 0; // (when it ran dry: "Why idle?", js/insight.js)
   }
   if (!b.depleted) return false;
-  b.status = def.gather ? `No ${RES[def.gather].name.toLowerCase()}s left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
+  b.status = def.gather ? `No ${b.type === 'mine' && advOn() ? 'Ore or Titanium' : RES[def.gather].name.toLowerCase() + 's'} left in reach: dismantle it` : 'No fertile soil left in reach: dismantle it';
   if (b.staff || b.staffInc) unstaff(b);
   return true;
 }
@@ -20431,9 +20431,9 @@ function paintWhy(t, tool) {
 }
 function paintTerrain(tool, list) {
   const out = { n: 0, why: '' };
-  if (!PAINT.tools.includes(tool) || !Array.isArray(list)) { out.why = 'Unknown tool.'; return out; }
+  if (!PAINT.tools.includes(tool) || !Array.isArray(list) || (tool === 'titanium' && !advOn())) { out.why = 'Unknown tool.'; return out; }
   const N = S.W * mapRows(), done = new Set(), ground = [], rock = new Set(), i0 = (t) => t % S.W, j0 = (t) => (t / S.W) | 0;
-  const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
+  const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM || r === R_TITANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
   for (const t of list.slice(0, PAINT.most)) {
     if (!Number.isInteger(t) || t < 0 || t >= N || done.has(t)) continue;
     done.add(t);

@@ -242,7 +242,7 @@ function tiOwn(G, how, ore, taken) {
  * at a time what a map without room for them has: Ore nearer, or one spot alone in the middle (the third number: as far from
  * every colony), or (a belt of crags, a sea) one on either side of the middle.
  */
-const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 1], [TITANIUM.mid.even, 3, 1], [0.6, TITANIUM.oreTight], [1, 3], [1, 1]];
+const TI_MID_TRIES = [[TITANIUM.mid.even, TITANIUM.oreTight], [0.2, TITANIUM.oreTight], [TITANIUM.mid.even, 3], [0.35, TITANIUM.oreTight], [0.35, 3], [0.35, 1], [TITANIUM.mid.even, 3, 1], [0.6, TITANIUM.oreTight], [1, 3], [1, 1]];
 
 /**
  * The middle spots, a set at a time: one for each side (The Redoubt: one for each colony at the foot of the hill), two
@@ -431,11 +431,54 @@ function tiWait(b) {
   return true;
 }
 
+/** (Nothing of its own to add: the deposits are in S.res and S.amt, which hashState counts.) */
 function tiHash(int, num, str) {}
 
+/** (A save keeps nothing else of it: world.js checks S.res and S.amt as for every deposit.) */
 function tiCheckSave(o, bad) {}
 
-/** What the panel of the Titanium deposit at tile t says. */
-function tiText(t) { return `Rare and light: a few rich spots on the whole planet. An Ore Mine within ${TITANIUM.mine} tiles digs it, slowly. A Plate Mill makes armor of it, a Machine Shop Machine Parts.`; }
+/* ------------------------------------------------------------------ what the screen says of it (reads only) */
 
-function tiPanel(b, mine) { return []; }
+/** The colours of the bits a drill throws out of Titanium (render.js, as ORE_BITS). */
+const TI_BITS = ['216,226,238', '150,166,186', '246,250,255'];
+
+/** The Titanium tiles an Ore Mine at (i, j) can dig, and how much is in them: { ts, n }. */
+function tiReach(i, j) {
+  const r = BDEFS.mine.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(i, j)], ts = [];
+  let n = 0;
+  for (let y = Math.max(0, j - r); y <= Math.min(mapRows() - 1, j + r); y++) for (let x = Math.max(0, i - r); x <= Math.min(S.W - 1, i + r); x++) {
+    const t = y * S.W + x;
+    if (S.res[t] === R_TITANIUM && S.amt[t] && S.zone[t] === zone && dist2(x, y, i, j) <= r2) { ts.push(t); n += S.amt[t]; }
+  }
+  return { ts, n };
+}
+/** A standing Ore Mine or site other than `not` with one of tiles ts in its reach (whose is asked by the caller), or null. */
+function tiOther(ts, not) {
+  return S.buildings.find((b) => !b.dead && b.type === 'mine' && b !== not && ts.some((t) => dist2(t % S.W, (t / S.W) | 0, b.x, b.y) <= BDEFS.mine.radius ** 2 + 0.3 && S.zone[t] === S.zone[tIdx(b.x, b.y)])) || null;
+}
+
+/** What placing an Ore Mine at (i, j) adds to its hint: the Titanium it would reach, and whether a Mine digs that already. */
+function tiPlaceText(i, j) {
+  const T = tiReach(i, j);
+  if (!T.ts.length) return '';
+  const o = tiOther(T.ts, null);
+  return ` <span class="ok"><b>${T.n} Titanium</b> in reach: it digs that first.</span>` + (T.ts.length === 1 && o && o.owner === ME ? ' <span class="err">Another Mine of yours reaches it: only one can dig a deposit at a time.</span>' : '');
+}
+
+/** What the panel of the Titanium deposit at tile t says. */
+function tiText(t) {
+  const o = tiOther([t], null), foe = S.owner[t] >= 0 && S.owner[t] !== ME;
+  return `<b>${S.amt[t]} Titanium</b> left here. Rare: a few spots on the whole planet, and gone once dug out. An Ore Mine within ${TITANIUM.mine} tiles digs it, before any Ore. ` +
+    'A Plate Mill makes Plate of it for your warbots, a Machine Shop Machine Parts for your buildings. No road, track or earthworks go over it.' +
+    (o && o.owner === ME && o.built ? ' <span class="ok">Your Ore Mine reaches it.</span>' : foe ? ' <span class="err">It lies inside a rival\'s border: nothing of yours digs there until that border is gone.</span>' : '');
+}
+
+/** An Ore Mine's rows on its panel ([html]): the Titanium in reach, and what waits for a Hauler. */
+function tiPanel(b, mine) {
+  if (b.type !== 'mine') return [];
+  const T = tiReach(b.x, b.y), st = b.stock.titanium || 0, out = [];
+  if (T.ts.length) out.push(`<div class="kv"><span>Titanium in reach</span><span>${T.n} in ${T.ts.length} deposit${T.ts.length > 1 ? 's' : ''}</span></div>`);
+  if (mine && (T.ts.length || st)) out.push(`<div class="kv"><span>Waiting for pickup</span><span>${goodTag('titanium', `${st}/${BDEFS.mine.out.titanium}`)}</span></div>`);
+  if (mine && T.ts.length) out.push(`<p class="hint">It digs Titanium before Ore, and leaves it in the ground while you have ${TITANIUM.rest} or more.</p>`);
+  return out;
+}
