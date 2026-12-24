@@ -160,6 +160,7 @@ function insLostRecently(types) {
 /** Why maker p (yours, built) isn't making anything: { text, at, build, ok, dry } or null (nothing wrong seen). */
 function makerWhy(p, depth, seen) {
   const def = BDEFS[p.type], name = `your ${def.name}`, st = p.status || '';
+  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
@@ -199,6 +200,7 @@ function siteWhy(site, depth, seen) {
   if (site.unlinked || /^No road/.test(st)) return { text: `${name} has no road to storage yet`, at: site.id, road: true };
   if (/^Waiting for a builder/.test(st)) { const w = workerWhy(); return { text: `${name} is waiting for a builder, and ${w.text}`, at: w.ok ? site.id : w.at || site.id, ok: w.ok }; }
   if (/^Under construction/.test(st)) return { text: `${name} is going up`, at: site.id, ok: true };
+  if (S.ocean && seaHold(site)) return { text: BDEFS[site.type].glass ? `${name} can't go up while an enemy stands where its glass goes` : `${name} is waiting for a whole dome over it`, at: site.id };
   const c = siteCost(site);
   for (const g in c) {
     if ((site.stock[g] || 0) + (site.inc[g] || 0) >= c[g] || goodTotal(ME, g) >= 1 || seen.has(g) || depth >= 3) continue;

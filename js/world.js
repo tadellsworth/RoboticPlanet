@@ -4595,6 +4595,7 @@ function layGame(opts) {
     }
     S.players[p].stats.startBots = S.players[p].stats.bots;
   }
+  if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Grey Sound: a Command Base comes down with its dome)
   modsSetup(humans);
   computeZones();
   computeTerritory();
@@ -4826,6 +4827,7 @@ function spaceOff(type) {
   const def = BDEFS[type];
   if (!def || !S || !S.settings) return '';
   if (S.ocean) return seaOff(type); // (The Grey Sound: what doesn't work under the sea: js/ocean.js)
+  if (def.sea) return `The ${def.name} is for the ocean floor: The Grey Sound.`;
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'Nothing flies on wings out in space: spacecraft fly from a Launch Pad.';
     if (def.flak) return 'No Flak Gun out in space: the Point-Defence Turret takes its place.';
@@ -5854,7 +5856,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   // (A rival keeps its buildings off its own Orbital Lift's fall line: aiOnLiftLine.)
   if (!def.lift && S.players[owner] && S.players[owner].ai && typeof aiOnLiftLine === 'function' && aiOnLiftLine(owner, t)) return { ok: false, reason: 'That is on its Orbital Lift\'s fall line.' };
   if (def.nuke && !nukeOn()) return { ok: false, reason: 'Only in a Nuclear race.' };
-  const ban = worldBan(type, t);
+  const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Grey Sound: what needs air, and what can't be under glass)
   if (ban) return { ok: false, reason: ban };
   if (def.wpump && !tfSides(t).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]))) return { ok: false, reason: 'A Water Pump goes on the shore, right beside water (a lake, the sea or a canal).' };
   // (Terraforming stage 3: a Thermal Plant beside hot ground; a Seed Mast clear of another's beds.)
@@ -5922,9 +5924,9 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (open < 1) return { ok: false, reason: 'Bots could not reach this spot.' };
   // Walls and Gates are meant to close a way through, and they need no road: workers build them
   // with Cement paid up front.
-  if (def.barrier) {
+  if (def.barrier || def.glass) {
     // (The computer pays up front; your plans wait for the goods: see settlePlans.)
-    if (def.prepaid && !skipBlockCheck && S.players[owner].ai && !canPay(owner, def.cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, def.cost)}.` };
+    if (def.prepaid && !skipBlockCheck && (S.players[owner].ai || def.glass) && !canPay(owner, def.cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, def.cost)}.` };
     return { ok: true, reason: '' };
   }
   if (!roadSide && !byMast()) return { ok: false, reason: 'Haulers need a road to every building: leave a side open where a road can go (open ground no rival holds).' };
@@ -6191,7 +6193,7 @@ function canRoad(owner, i, j, extra) {
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
-  if (S.ocean && seaKeepWhy(t)) return false; // (a natural bridge has its road; none through a hot vent or hiding kelp)
+  if (S.ocean && (seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner)))) return false; // (a natural bridge has its road; none through a hot vent, hiding kelp or a rival's dome)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
   if (S.landmarks && typeof lmNoBuild === 'function' && lmNoBuild(t)) return false; // (a landmark's ground: js/landmarks.js)
@@ -6571,7 +6573,7 @@ function setPipe(t, v) {
 /** Why `owner` can't run pipe over tile t ('' if it can): its own ground, open or carrying a road or track. */
 function pipeBlocked(owner, t) {
   if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
-  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; }
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner) ? 'That is under a rival\'s dome.' : ''); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
   if (scorched(t)) return 'The ground there is still scorched.';
@@ -6801,7 +6803,7 @@ const RN_SPAN = 1 << 20;
  * Does tile t carry player who's bots along a road: a road with nothing built on it, or a building of theirs the road
  * runs through? (As findPath has it: a building they can't pass blocks the way, whatever lies under it.)
  */
-function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t)); } // (and by the water in Flood season: FLOOD)
+function roadLikeFor(t, who) { if (S.ocean && who != null && who >= 0 && seaFoes(who, t)) return false; return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t)); } // (and by the water in Flood season: FLOOD)
 
 /** Is there an overpass anywhere on the map? (Most games have none: the searches skip asking about each tile.) */
 function anyOverpass() { if (S.over) for (const k in S.over) return true; return false; }
@@ -7726,6 +7728,7 @@ function destroyBuilding(b, burn, quiet) {
   if (BDEFS[b.type].portal && typeof tunPortalLost === 'function') tunPortalLost(b); // (a tunnel's portal: that end is sealed, TUNNEL)
   if (BDEFS[b.type].saphead && b.sap && b.sap.exit) { const e = getE(b.sap.exit); b.sap.exit = 0; if (e && !e.dead) { e.head = 0; destroyBuilding(e, false, true); } }
   releaseBotsFrom(b, !!burn);
+  if (b.gl) seaGone(b); // (its glass goes with it, and the sea comes in: js/ocean.js)
   // A rival AI doesn't build again for five minutes within four tiles of where a building or site of its own was
   // destroyed by force (P.avoid, see aiSearchSpot): it used to put the next one up in the same crater.
   if (burn && b.owner >= 0 && S.players[b.owner] && S.players[b.owner].ai) (S.players[b.owner].avoid = S.players[b.owner].avoid || []).push({ x: b.x, y: b.y, until: S.time + 300, r2: 16 });
@@ -8281,6 +8284,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     // a defence aimed at an enemy (ORDERS.focus): the enemy's id, and when it slipped out of reach
     if (b.focus != null && !(canFocus(BDEFS[b.type]) && Number.isSafeInteger(b.focus) && b.focus > 0)) bad();
     if (b.focusOut != null && !(b.focus != null && Number.isFinite(b.focusOut))) bad();
+    if (b.gl != null || b.sunk != null || BDEFS[b.type].glass) seaCheckB(o, b, bad); // (a dome's glass, a flooded factory: js/ocean.js)
     // a Mass Driver's aim and goods list (see setMdAim, setMdSend): an id, and up to MASSDRIVER.goods goods with their reserves
     if (b.mdTo != null && !(Number.isSafeInteger(b.mdTo) && b.mdTo >= 0)) bad();
     if (b.mdAxis != null && b.mdAxis !== 'ew' && b.mdAxis !== 'ns') bad();
@@ -9157,7 +9161,7 @@ function railBlocked(owner, t, resOk, extra) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
-  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) ? 'No track under a dome: it would run through the glass.' : ''); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';

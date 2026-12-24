@@ -8158,6 +8158,7 @@ js/daynight.js            day and night: the clock, re-lit art sets, grading, he
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
 js/ocean.js               The Grey Sound, the ocean floor map (being built, hidden from the menu: IDEAS.md, War on the ocean floor; part of the simulation)
+js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap

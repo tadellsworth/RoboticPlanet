@@ -2661,6 +2661,11 @@ const BDEFS = {
     name: 'Refit Works', desc: 'Refits your colony, one refit at a time: each kind of fighting robot, and Workers, Haulers, trucks, trains, aircraft, ships and defences, has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot (or defence) of that kind you have, and every one built after, is refitted at once and wears a gold chevron for each tier. Two Works refit twice as fast. Only with Upgrades on Full.',
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, works: true, refit: true, armor: 12, buildTime: 14, war: true,
   },
+  // The Grey Sound's own (js/ocean.js, OCEAN.dome): `sea`, on the ocean floor alone (spaceOff); `glass`, it puts up a dome.
+  pdome: {
+    name: 'Pressure Dome', desc: 'An Airlock that raises a glass dome about 3 tiles out all round it. Factories under it work as they do on dry ground, and while the glass is whole no enemy robot gets in and no shot gets through, either way. Broken, it floods the factories under it until you raise it again. Paid straight from storage; it needs open floor, clear of other domes, bridges, cave mouths and hiding kelp.',
+    cost: { stone: 16 }, prepaid: true, sea: true, glass: true, armor: 14, buildTime: 25,
+  },
   wall: {
     name: 'Wall', desc: 'A thick block of Cement that nothing gets past. Enemy warbots have to go round or shoot their way through, and a Wall takes far more punishment than any other building (a Missile knocks off 24: two break it). Your own bots can\'t cross it either: leave a Gate. Planned in Paths (Walls); paid straight from storage (as the goods come in), so no Hauler or road is needed.',
     cost: { cement: 5 }, barrier: true, prepaid: true, armor: 40, buildTime: 6, war: true,
@@ -2825,13 +2830,13 @@ const BDEFS = {
 };
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
-const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
+const BUILD_MENU = ['pdome', 'harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
   'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
-  { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
+  { key: 'make', name: 'Make', types: ['pdome', 'kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
   { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
