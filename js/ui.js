@@ -1473,7 +1473,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   // (The Hollow has its own underground look: the Biome setting waits for another map.)
   if (hollow) {
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
-    row.dataset.info = `${forced === 'sea' ? 'The Grey Sound' : 'The Hollow'} has its own look, whatever the biome: ${BIOMES[its].desc} (The biome you pick here is for other maps.)`;
+    row.dataset.info = `The Hollow has its own look, whatever the biome: ${BIOMES.hollow.desc} (The biome you pick here is for other maps.)`;
   }
   // (The Grey Sound likewise: the sea floor, and nothing else.)
   if (sea) {
@@ -1824,29 +1824,6 @@ function drawShapeThumb(cv, P) {
       ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * r * 0.45), 0, 7); ctx.fillStyle = '#ffe2a0'; ctx.fill();
     }
     ctx.shadowBlur = 0;
-    crags = 0;
-  } else if (P.ocean) {
-    // The Grey Sound: the dark sea bed, a trench in front of each shelf with its two stone bridges, the sea cave in the
-    // middle and one behind each base, the hot vents beside the big one, the hiding kelp, and a glass dome over each base.
-    ctx.fillStyle = SEA_THUMB.floor; ctx.fillRect(x0, y0, mw, mh);
-    for (let k = 0; k < 5; k++) blob(0.1 + rnd() * 0.8, 0.52 + rnd() * 0.42, 0.1 + rnd() * 0.1, 0.03 + rnd() * 0.03, k % 2 ? SEA_THUMB.hi : SEA_THUMB.lo, null, true);
-    const O = OCEAN, two = (u, v, f) => { f(X(u), Y(v)); f(X(1 - u), Y(1 - v)); };
-    const cut = [[0, 0.1], [0.14, 0.095], [0.22, 0.06], [0.5, 0.055], [0.86, 0.06], [1, 0.095]].map(([u, t]) => [u, t * 0.8]);
-    for (const sy of [1, -1]) {
-      ctx.beginPath();
-      for (const [k, [u, t]] of cut.entries()) { const px = X(sy > 0 ? u : 1 - u), py = Y(0.5 + sy * (O.trench.v - 0.5 - t)); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
-      for (const [u, t] of cut.slice().reverse()) ctx.lineTo(X(sy > 0 ? u : 1 - u), Y(0.5 + sy * (O.trench.v - 0.5 + t)));
-      ctx.closePath(); ctx.fillStyle = SEA_THUMB.trench; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rim; ctx.lineWidth = Math.max(1, U * 0.02); ctx.stroke();
-    }
-    for (const b of O.bridges) two(b.u, O.trench.v, (px, py) => { const bw = (b.w / 48) * mw, bh = 0.13 * mh; ctx.fillStyle = SEA_THUMB.stone; ctx.fillRect(px - bw / 2, py - bh / 2, bw, bh); });
-    for (const c of O.caves) two(c.u, c.v, (px, py) => {
-      const rx = Math.max(2, (c.rx / 48) * mw), ry = Math.max(1.5, (c.ry / 72) * mh);
-      ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, 7); ctx.fillStyle = SEA_THUMB.cave; ctx.fill(); ctx.strokeStyle = SEA_THUMB.rock; ctx.lineWidth = Math.max(1.5, U * 0.04); ctx.stroke();
-    });
-    for (const [u, v] of O.vents) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, U * 0.03), 0, 7); ctx.fillStyle = THUMB.lava; ctx.fill(); });
-    for (const [u, v] of O.hide) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, U * 0.042), 0, 7); ctx.fillStyle = SEA_THUMB.kelp; ctx.fill(); });
-    for (const [u, v, k] of [[0.3, 0.8, 2], [0.66, 0.6, 1], [0.13, 0.575, 1], [0.72, 0.84, 1]]) two(u, v, (px, py) => { ctx.beginPath(); ctx.arc(px, py, Math.max(1, U * 0.026), 0, 7); ctx.fillStyle = THUMB.res[k]; ctx.fill(); });
-    two(0.5, 0.88, (px, py) => { ctx.beginPath(); ctx.arc(px, py, U * 0.13, 0, 7); ctx.fillStyle = 'rgba(150,215,235,0.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,235,248,0.85)'; ctx.lineWidth = Math.max(1, U * 0.014); ctx.stroke(); });
     crags = 0;
   } else if (P.islands || P.tidal) {
     ctx.fillStyle = THUMB.water; ctx.fillRect(x0, y0, mw, mh);

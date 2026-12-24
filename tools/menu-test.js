@@ -69,6 +69,20 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
 
     // Custom Game
     await click('#m-customise');
+    if (tag === 'desktop') { // Every map type offered, picked in turn: its rows and its preview are drawn, and no error on the way
+      const bad = await p.evaluate(async () => {
+        const out = [], was = JSON.stringify(UI.menu);
+        for (const [k, P] of SHAPE_PRESETS.entries()) {
+          if (!shapeLive(k)) continue;
+          try { choosePicked('shape', k); } catch (e) { out.push(`${P.name}: ${e.message}`); continue; }
+          if (!P.world && !$('m-shape').textContent.includes(P.name)) out.push(`${P.name}: the row says ${$('m-shape').querySelector('.m-pick-name').textContent}`);
+          await new Promise((r) => setTimeout(r, 30));
+        }
+        Object.assign(UI.menu, JSON.parse(was)); setMenuMode(JSON.parse(was).mode); syncMenu(); saveSettings();
+        return out;
+      });
+      check('desktop: every map type can be picked in Custom Game', !bad.length, bad);
+    }
     check(tag + ': Custom Game opens', (await view()) === 'setup');
     await esc();
     check(tag + ': Esc from Custom Game returns Home, the focus on its tile', await onHome() && (await focus()) === 'm-customise');
