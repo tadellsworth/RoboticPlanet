@@ -10,11 +10,13 @@
 //  8. Push at a spot in a cave, and at a rival's building there; Harass: a pack goes for one there.
 //  9. The rock between the surface and the caves is off the map: no order goes there, and pointing at it does no harm.
 // 10. A push along a drawn path: over the surface to the opening and on through the cave; drawn in the cave alone; a cave you don't know, refused.
+// 11. A save (tools/fixtures/lake-and-guns.json.gz) of an army east of a lake, a path drawn round the south of it to an Outpost, guns on the north bank: the path to its end, never back for those.
 // Run: node tools/commander-caves-test.js [section,section...]   (about a minute and a half)
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..'), only = process.argv[2] ? process.argv[2].split(',').map(Number) : null, want = (n) => !only || only.includes(n);
 const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
@@ -168,6 +170,16 @@ if (want(10)) {
   check('drawn in the cave alone: they come to it from above', r.cave.dw === 1 && r.cave.t === true && r.cave.low >= 8, r.cave);
   check('saved on it and loaded, the same', r.both.same && r.cave.same, r);
   check('through a cave you do not know: refused with words', typeof r.dark.id === 'string' && /do not know that cave/.test(r.dark.id), r.dark);
+}
+
+// 11. The path you drew round a lake, guns on the far bank.
+if (want(11)) {
+  const r = run(Object.assign(mk(), { TXT: gunzipSync(fs.readFileSync(path.join(__dirname, 'fixtures', 'lake-and-guns.json.gz'))).toString() }), `deserializeGame(TXT); S.players[1].aiT = 1e9; const g = agList(0)[0], us = agMembers(g), E = S.buildings.find((b) => b.owner === 1 && b.type === 'outpost' && !b.dead && b.x === 10), o = { n: us.length, at: [] },
+    P = [[26, 33], [20, 34], [20, 35], [18, 35], [18, 36], [16, 36], [16, 37], [12, 37], [10, 33], [10, 29]], off = (x, y) => { let d = 1e9; for (let k = 1; k < P.length; k++) d = Math.min(d, cmdSegDist2(x, y, P[k - 1][0] + 0.5, P[k - 1][1] + 0.5, P[k][0] + 0.5, P[k][1] + 0.5)); return Math.sqrt(d); };
+    o.id = applyOrder(0, 'cmdSet', [g.id, [], 'push', [[10, 29]], E.id, 2, P]); o.way = g.ord.way; o.sub = g.ord.sub;
+    sec(40, () => { const q = g.ord; if (S.tick % 30 === 0 && (q.ph === 'go' || q.ph === 'strike')) { const m = cmdMiddle(us.filter((u) => !u.dead && !u.inside && u.task && u.task.go)); if (m.x > 0) o.at.push([Math.round(m.x * 10) / 10, Math.round(m.y * 10) / 10, q.ph]); } return q.ph === 'back' || E.dead || E.owner === 0; });
+    o.off = Math.max(...o.at.map((p) => off(p[0], p[1]))); return o;`);
+  check('round the south of the lake to its end, though the guns by the target are over the lake', r.n === 20 && typeof r.id === 'number' && r.off <= 4 && r.at.some((p) => p[0] < 14.5 && p[1] > 35), r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');

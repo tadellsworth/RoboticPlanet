@@ -1702,7 +1702,7 @@ function routeOpts(u) {
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
-  if (isArmy(u) && !u.fight) o.cover = u.owner; // and out of the enemy's guns
+  if (isArmy(u) && !u.fight && !cmdOnDrawn(u)) o.cover = u.owner; // and out of the enemy's guns (on the path a player drew for it, that path: cmdOnDrawn)
   if (isArmy(u) && !u.fight && u.task && u.task.type === 'hold') { const r = rallyById(u.task.rally); if (r && r.safe) o.safe = dangerMap(u.owner); } // (an Army Group's raid: round them, both ways, see agRaid)
   if (isArmy(u) && !u.fight && S.players[u.owner] && S.players[u.owner].ai && S.rads && S.rads.length) o.rad = true; // (a rival's army marches round radiation where it can)
   if (S.ewK && !bt.air && !bt.sea && !bt.rail && !bt.wild) o.ew = ewHeavy(u.type) ? (o.breach ? 3 : 2) : 1; // (stage 4: earthworks stop or slow it; a heavy army shoots through a foe's: ewBreachHit)
@@ -15381,6 +15381,7 @@ function* cmdWaySteps(g, us, from) {
       if (!best || n < best.n - 0.01) best = { s, n, d };
       if (n === 0) break;
     }
+    if (best && D && !G.b) best = yield* cmdDrawnIn(D, best, T, po, riskAt);
     if (!best) continue;
     // The strength of the guns on the last stretch, tile by tile, and those that reach the place it shoots from.
     let r = 0; const x0 = best.s[0] + 0.5, y0 = best.s[1] + 0.5, L = Math.max(0.1, dist(x0, y0, G.x, G.y));
@@ -15395,13 +15396,13 @@ function* cmdWaySteps(g, us, from) {
     opts.push({ s: best.s, k, G, r, loss, sc: G.b ? sc + (whole < Infinity ? whole - saves[G.k] : 0) + CMD.first : sc, e: best.e });
   }
   opts.sort((p, q) => p.sc - q.sc || p.k - q.k || p.G.x - q.G.x || p.G.y - q.G.y);
-  let win = null;
-  for (const c of opts.slice(0, CMD.tries)) {
+  let win = null; const own = D ? opts.findIndex((c) => !c.G.b) : -1;
+  for (const c of own >= CMD.tries ? opts.slice(0, CMD.tries - 1).concat(opts[own]) : opts.slice(0, CMD.tries)) { // (a path drawn always gets its target tried)
     if (win && c.sc >= win.sc) break;
     yield;
     // (the last stretch as they will walk it: a cliff or a lake between, and it's a long way round, or under other guns)
     const q = D && !c.G.b ? D.slice(c.e + 1) : findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po);
-    if (!q) continue;
+    if (!q || (D && c.G.b && cmdWalkLen(q) > dist(c.s[0], c.s[1], c.G.x, c.G.y) * CMD.drawn.bend[0] + CMD.drawn.bend[1])) continue; // (a gun over the lake from the path drawn: they don't go back round it)
     let r2 = 0; for (const t of q) { const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (dist2(x, y, c.G.x, c.G.y) > reach * reach) r2 += riskAt(x, y, c.G.b); }
     const far = dist(from[0], from[1], c.s[0], c.s[1]), in2 = c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour;
     if (win && in2 - far * 0.3 * CMD.perTile >= win.sc) continue; // (worse already, however short the walk to it: no need to look for that)
@@ -15436,6 +15437,8 @@ function cmdDrawnLen(D) { let d = 0; for (let k = 1; k < D.length; k++) if (ugSa
 function cmdDrawnOk(D) { return Array.isArray(D) && D.length > 0 && D.length <= CMD.drawn.most && D.every((p) => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && inMap(p[0], p[1]) && !cmdRock(p[1])); }
 /** How far apart tiles a and b are on the plan (a cave right under the ground above it). */
 function cmdPlanDist(a, b) { const W = S.W; return dist(a % W, ugFlat((a / W) | 0), b % W, ugFlat((b / W) | 0)); }
+/** How long the walk L (tiles) is, the steps across corners as long as they are. */
+function cmdWalkLen(L) { const W = S.W; let d = 0; for (let k = 1; k < L.length; k++) d += L[k] % W !== L[k - 1] % W && ((L[k] / W) | 0) !== ((L[k - 1] / W) | 0) ? Math.SQRT2 : 1; return d; }
 /** The walk L (tiles) without its loops: where it comes back to a tile it was on, or to the next one, what lies between goes. */
 function cmdUnloop(L) {
   const W = S.W, last = new Map(), out = []; L.forEach((t, k) => last.set(t, k));
@@ -15508,6 +15511,19 @@ function cmdDrawnStage(D, G, T, riskAt, many) {
     if (q.n === 0) break;
   }
   return best || (G.b ? null : near || { s: [D[Z] % W, (D[Z] / W) | 0], n: 0, d: 0, e: Z });
+}
+/** Going in at target T, each robot takes its shortest way there: where that leaves path D by more than CMD.drawn.in tiles (round the other side of a lake), they form up further along it than at q (cmdDrawnStage). */
+function* cmdDrawnIn(D, q, T, po, riskAt) {
+  const W = S.W, Z = D.length - 1, free = { ...po, coverMap: null };
+  for (let n = 0; n < 6 && q.e < Z; n++) {
+    yield;
+    const p = findPath(q.s[0], q.s[1], Math.floor(T.x), Math.floor(T.y), undefined, free), rest = D.slice(q.e);
+    if (!p || p.every((t) => rest.some((u) => cmdPlanDist(t, u) <= CMD.drawn.in))) break;
+    let e = q.e + Math.max(2, Math.ceil((Z - q.e) / 4)); while (e < Z && (!walkable(D[e]) || S.bAt[D[e]] || (S.rail[D[e]] && !S.road[D[e]]))) e++;
+    if (e > Z || !walkable(D[e]) || S.bAt[D[e]]) break;
+    const s = [D[e] % W, (D[e] / W) | 0]; q = { s, n: riskAt(s[0] + 0.5, s[1] + 0.5), d: dist(s[0] + 0.5, s[1] + 0.5, T.x, T.y), e };
+  }
+  return q;
 }
 /** The strength of the enemy guns over walk p, tile by tile (cmdWaySteps weighs it so). */
 function cmdDrawnRisk(g, p) {
@@ -15665,12 +15681,9 @@ function cmdNext(g, us, T) {
   const L = Math.max(0.1, dist(at.x, at.y, T.x, T.y)), px = T.x + ((at.x - T.x) * Math.min(2, L)) / L, py = T.y + ((at.y - T.y) * Math.min(2, L)) / L;
   const guns = cmdGunsAt(g.owner, px, py, 0.3).filter((b) => b !== T.b);
   if (T.b && !(BDEFS[T.b.type].keep || T.b.type === 'lander') && T.b.armor / Math.max(1, bldPow) <= CMD.quick) return { b: T.b, guns: guns.length, rush: 1 };
-  let best = null, bs = Infinity;
-  for (const b of guns) {
-    // (one gun is worth going for before another by how near it is, how much it fires and how soon it falls)
-    const s = dist(at.x, at.y, b.x + 0.5, b.y + 0.5) + b.armor / 10 - cmdGunPow(b) + cmdGunsAt(g.owner, b.x + 0.5, b.y + 0.5, -0.5).length;
-    if (s < bs || (s === bs && b.id < best.id)) { bs = s; best = b; }
-  }
+  // (one gun is worth going for before another by how near it is, how much it fires and how soon it falls)
+  const by = guns.map((b) => [dist(at.x, at.y, b.x + 0.5, b.y + 0.5) + b.armor / 10 - cmdGunPow(b) + cmdGunsAt(g.owner, b.x + 0.5, b.y + 0.5, -0.5).length, b]).sort((p, q) => p[0] - q[0] || p[1].id - q[1].id);
+  const best = (by.find((q) => !cmdOffPath(g, us, at, q[1])) || [])[1];
   if (best) return { b: best, guns: guns.length };
   if (T.b) return { b: T.b, guns: 0 };
   let near = null, nd = CMD.after * CMD.after; // (taken: what else of theirs stands right by it)
@@ -15680,6 +15693,23 @@ function cmdNext(g, us, T) {
     if (d < nd) { nd = d; near = b; }
   }
   return { b: near, guns: 0 };
+}
+
+/** Is robot u on its way along a path drawn for its push (or going in at the end of it)? */
+function cmdOnDrawn(u) { const g = u.grp && u.task && u.task.go ? agById(u.grp) : null, o = g && g.ord; return !!o && o.dw === 1 && !o.done && (o.ph === 'go' || o.ph === 'strike'); }
+/** Going in at T by a drawn path, from further off than its end: the heading it comes in on there (they take their places round the target on that side, not on the one over the lake); else null. */
+function cmdPathIn(o, T, at) {
+  if (o.dw !== 1 || o.done || !o.dr || dist2(at.x, at.y, T.x, T.y) < 25) return null;
+  for (let k = o.dr.length - 1; k >= 0; k--) { const p = o.dr[k]; if (ugSame(p[1], T.y) && dist2(p[0] + 0.5, p[1] + 0.5, T.x, T.y) >= 9) return datan2(T.y - p[1] - 0.5, T.x - p[0] - 0.5) || null; }
+  return null;
+}
+/** Going in by a drawn path: is gun b a long way round from here (at: the middle of `us`), over the lake the path goes round, say? They don't leave the path for it. */
+function cmdOffPath(g, us, at, b) {
+  const o = g.ord, K = CMD.drawn; if (o.dw !== 1 || o.done) return false;
+  let near = null, nd = Infinity; for (const u of us) { const d = dist2(u.x, u.y, at.x, at.y); if (!u.inside && d < nd) { nd = d; near = u; } }
+  if (!near) return false;
+  const p = findPath(Math.floor(near.x), Math.floor(near.y), b.x, b.y, undefined, { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, maxExpanded: K.look });
+  return !p || cmdWalkLen(p) > dist(near.x, near.y, b.x + 0.5, b.y + 0.5) * K.bend[0] + K.bend[1];
 }
 
 /** The commander's think, once a second (agTick asks where the flag goes). */
@@ -15792,7 +15822,7 @@ function cmdPush(g, r, us) {
     }
     if (!X.b && !fT.n) { o.done = 1; cmdPhase(g, 'keep'); if (!o.tb && o.goal !== 'terr') cmdTell(g, 'done', 'the spot is taken.', T.x, T.y, 'good'); return out; }
     cmdSay(o, X.guns && !X.rush ? 'guns' : o.done && fT.n ? 'meet' : 'strike', X.guns && !X.rush ? X.guns : gone.length, X.guns && !X.rush ? 0 : fT.n); // (taken already: they fight for what they hold)
-    const A = X.b ? bCentre(X.b) : T, d = datan2(A.y - at.y, A.x - at.x);
+    const A = X.b ? bCentre(X.b) : T, d = (X.b && X.b === T.b && cmdPathIn(o, T, at)) || datan2(A.y - at.y, A.x - at.x);
     // (nobody runs ahead of the rest on the way in: o.pd, how far off the slowest fifth are still)
     const far = go.map((u) => dist(u.x, u.y, A.x, A.y)).sort((p, q) => p - q); o.pd = go.length ? Math.round(far[Math.floor((far.length - 1) * 0.8)] * 10) / 10 : 0;
     // The target nearly in reach and soon down: enough of those nearest it go straight for it, whoever shoots at them (go 2).

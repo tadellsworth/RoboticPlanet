@@ -4838,7 +4838,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     searched on its own with a room to bend, `CMD.drawn.bend`; loops cut by `cmdUnloop`; a point on closed ground goes to the open tile by it), joins it from the muster (on the march: between
     the marker behind the army and the next one still on it, never where the path comes by again later) and
     gives the way in strides (`cmdStrides`); its end must reach the target on foot. Where they form up, and from where a gun by the target is taken first
-    (`cmdDrawnStage`), is always on the last stretch, so the path is walked first; the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    (`cmdDrawnStage`), is always on the last stretch, so the path is walked first;
+    they go in from its side too (`cmdDrawnIn`, `cmdPathIn`), leave a gun a long way round from it, over a lake say, alone (`cmdOffPath`), and on it don't walk round the enemy's guns (`cmdOnDrawn`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
     worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
     they pick their own way. On the march `cmdPathShut` looks at `CMD.drawn.legs` strides, from marker to marker as they were planned (`ord.way[0]` is where they set off): never from the middle of the
     robots, which can lie on top of a cliff they walk round. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone round (and whether they come back onto it), broken
