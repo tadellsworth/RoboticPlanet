@@ -5465,3 +5465,9 @@ body.photo .mm-orders { display: none; }
 .lk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8ff0a0; box-shadow: 0 0 6px #8ff0a0; }
 .lk-to.cut .lk-dot { background: #ffb347; box-shadow: 0 0 6px #ffb347; }
 .lk-ok { color: #8ff0a0; }
+
+/* ---- Titanium, a place for each part's own rules (js/titanium.js) ---- */
+
+/* ---- Plate (js/plate.js) ---- */
+
+/* ---- Machine Parts (js/parts.js) ---- */
