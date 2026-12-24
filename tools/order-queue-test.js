@@ -152,11 +152,11 @@ const QUEUE = `
     w.oq = [['m', 3, 4]];
     const good = ok(save);
     const bads = [[['x', 1]], [['m', -1, 2]], [['m', 1e7, 2]], [['a', 'b']], [], 'aa', Array(ORDER_QUEUE.max + 1).fill(['a', 5]), [['a', 3, 4]]].map((q) => { w.oq = q; return ok(save); });
-    return { last, longest, gq: g.kind, gn: g.n, after, offKind: off.kind, offQueues: army.slice(2).filter((u) => u.oq).length, junk: !!junk, good, bads };
+    return { last, longest, gq: g.kind, gn: g.n, after, offKind: off.kind, offQueues: army.slice(2).filter((u) => u.oq).length, junk: junk === undefined, good, bads };
   `);
   check('a queue stops at ORDER_QUEUE.max steps', r.longest === 16 && r.last.full === 6 && r.last.n === 0, r);
   check('a garrison step can be queued, and nothing after it', r.gq === 'queue' && r.gn === 2 && r.after.full === 2 && r.after.n === 0, r);
-  check('a Shift order on nothing queueable is a plain one (and makes no queue)', r.offKind !== 'queue' && r.offQueues === 0 && r.junk, r);
+  check('a Shift order on nothing queueable is a plain one (and makes no queue); a word for where to go does nothing', r.offKind !== 'queue' && r.offQueues === 0 && r.junk, r);
   check('a good queue loads; bad ones are refused (checkSave)', r.good && r.bads.every((b) => !b), r);
 }
 
