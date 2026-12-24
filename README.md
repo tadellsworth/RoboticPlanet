@@ -8673,6 +8673,23 @@ them.
   `js/ui.js`, which runs one of the `ORDERS` (place a building, set a priority, send warbots, plan roads...). Each
   takes plain arguments (ids, numbers, tile lists), checks that what it's given belongs to the player who sent it,
   and gives back how it went; the screens say so in the callback. In a single-player game it runs at once.
+- **What an order may hold** (`ORDER_ARGS`, by `applyOrder`): in a public game an order comes from a stranger's page and
+  can hold anything, so before one is carried out it is held against its line there: one word an argument (`prio: 'id
+  low|normal|high'`, `place: 'building n n axis?'`), the words in `ORDER_KINDS` and `ORDER_TABLES`; the two that go by
+  the game as it stands are in `ORDER_STATE`. One that doesn't fit does nothing, the same on every page. That a thing is
+  the sender's, and possible now, stays with each order. A new order needs a line in `ORDER_ARGS` (without one it is
+  refused) and its honest arguments in `tools/orders-fuzz-test.js`.
+- **What one player's orders may cost** (`ORDER_WORK`, `orderCost`): every page carries out everyone's orders, so a
+  page that sent thousands of heavy ones a turn would make all the others stutter. An order costs a point, one more for
+  each robot in it (or ten tiles), and some a fixed sum; a point is about the work of sending one robot across a big
+  map. A player may be 900 points behind and works off 25 a turn (`S.spent`, in the save and so the same for a device
+  that comes back); an order past that isn't carried out, on any page. An honest page never sends one: it holds its
+  orders back for the next turns by the same count (`mpPace`; of the clicks that wait to send the same robots somewhere
+  only the last goes). All of 120 robots sent somewhere is 121 points.
+- **A step that fails** (`mpNet` in `js/lockstep.js`): a step of the game that throws is half done, on every device alike.
+  Each stops at that tick, a banner says so (`mpBrokenSay` in `js/mpui.js`), and the host's has **Ask to go back**, to the
+  last restore point: once all agree the game goes on from there. If only one device stopped, the others drop it and play
+  on, and it says to reload and rejoin. Test: `node tools/mp-restore-test.js broken`.
 - **Lockstep** (`js/lockstep.js`): time is cut into turns of 3 ticks (a tenth of a second). An order is sent for a
   turn a little way ahead (each device picks how far from its own round trip to the relay), and a turn starts only
   once every player's orders for it are in, so every device carries them out at the same tick. Once a second each
@@ -8780,6 +8797,18 @@ Multiplayer when a line breaks: two to four devices, co-op and a Contingency bat
 made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
 rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
 alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+
+```bash
+node tools/orders-fuzz-test.js              # about 3 minutes; --only sea,fmode, --share 1: every wrong value in every game
+```
+
+Orders from a page that isn't honest: two copies of one game, given every order there is from both sides, first as an
+honest page sends it, then with each of its values replaced by wrong ones (another's building or robot, one that isn't
+there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War, caves, a
+sea map, The Void Fleet and a Contingency battle nothing may throw, the copies must stay alike, the game must save and load to the
+same fingerprint, and nobody's things change but the sender's; and no honest order is refused. Then a Bot Foundry told to
+build a robot there is none of, a factory supplied by air with what its Airfield keeps, and a flood of heavy orders.
+`--js DIR` plays another version of the game, `--slow` finds the order that spoils a save.
 
 ```bash
 node tools/screens-read-only-test.js        # a few minutes; --only versus,goals, --js DIR: another version of the game
