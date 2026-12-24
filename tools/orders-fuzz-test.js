@@ -112,6 +112,10 @@ const spoil = (args, path, v) => { const a = JSON.parse(JSON.stringify(args)); l
 const others = (p) => JSON.stringify([S.buildings, S.bots].map((l) => l.filter((e) => !e.dead && e.owner >= 0 && e.owner !== p && !allies(e.owner, p)))) + JSON.stringify(S.players.filter((P) => P.id !== p && !allies(P.id, p)).map((P) => ({ ...P, stats: 0 })));
 // (but for the moment a robot was last near danger: worked out for every robot whenever the game moves)
 const dull = (s) => s.replace(/,?"dg(T|X|Y|Vx|Vy)":[^,}]*/g, '');
+// (whoever builds first on a tile two colonies planned has it: the other's plan is called off, and what it cost comes back to it, PLAN_X. That is all that may come)
+let BACK = 0, BY = -1;
+{ const f = refundRoad; refundRoad = (o, ...a) => { if (o !== BY) BACK++; return f(o, ...a); }; }
+const paidBack = (s) => dull(s).replace(/"(roadCredit|stock)":\{[^}]*\}/g, '');
 const whole = () => JSON.stringify([S.buildings, S.bots, S.players, S.agroups, S.rallies, S.sig, S.tunnels, S.junPlan, S.missiles]) + [S.road, S.plan, S.railPlan, S.pipePlan, S.rail, S.clr, S.paveMark].map(sumOf).join();
 const sumOf = (a) => { let h = 7; if (a) for (let k = 0; k < a.length; k++) h = (h * 31 + a[k]) | 0; return h; };
 const ground = () => [S.terrain, S.elev, S.res].map(sumOf).join();
@@ -122,11 +126,12 @@ const sent = (p, name, args, raw) => {
   settlePlans(); // (what others have planned and can pay for by now is paid with anybody's next order: not this one's doing)
   const a = raw ? args : JSON.parse(JSON.stringify(args)), look = !MY && !MEANT[name]; // (looked at in the first copy alone: it is slow)
   const o = look ? LAST && LAST[0] === p && LAST[1] === S.tick ? LAST[2] : others(p) : '', g = MY ? '' : GROUND === null ? ground() : GROUND;
-  WARN.length = 0;
-  const t0 = performance.now(); applyOrder(p, name, a, p); const dt = performance.now() - t0; const T = TIMES[name] || (TIMES[name] = [0, 0, 0]); T[0]++; T[1] += dt; T[2] = Math.max(T[2], dt);
+  WARN.length = 0; BACK = 0; BY = p;
+  const t0 = performance.now(); applyOrder(p, name, a, p); BY = -1; const dt = performance.now() - t0; const T = TIMES[name] || (TIMES[name] = [0, 0, 0]); T[0]++; T[1] += dt; T[2] = Math.max(T[2], dt);
   if (WARN.length) { LAST = GROUND = null; return 'threw inside: ' + WARN[0]; }
   const o2 = look ? others(p) : ''; LAST = look ? [p, S.tick, o2] : null; const g2 = GROUND = MY ? '' : ground();
-  if (o !== o2 && dull(o) !== dull(o2)) { let k = 0; while (o[k] === o2[k]) k++; return 'changed somebody else\\'s: ' + o.slice(Math.max(0, k - 60), k + 40) + ' -> ' + o2.slice(Math.max(0, k - 20), k + 40); }
+  const plain = BACK ? paidBack : dull;
+  if (o !== o2 && plain(o) !== plain(o2)) { let k = 0; while (o[k] === o2[k]) k++; return 'changed somebody else\\'s: ' + o.slice(Math.max(0, k - 60), k + 40) + ' -> ' + o2.slice(Math.max(0, k - 20), k + 40); }
   return g !== g2 ? 'changed the ground there and then' : '';
 };
 const step = (n) => { LAST = GROUND = null; for (let k = 0; k < n; k++) simStep(SIM_STEP); };
