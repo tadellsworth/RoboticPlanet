@@ -1021,6 +1021,40 @@ five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 
 - The wider count alone: +4.5 +/- 2.3 robots of lead at minute 15 (10 maps), -4.7 +/- 4.0 at minute 20 (7). The look alone: no gain on two
   saves. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
 
+## The Command Base falls nearly undefended, Dec 24 2026 (three studies, none proven alone)
+
+In 72 games against the turtler at 1.5 and 1.3 times its economy the live Warlord won 56, lost 13 and drew 3. Every one of the 13 was
+the same end: a storm of 15 to 29 robots went in against 0 to 8 near the base and 0 to 3 guns. (Storms reached it 35 times and took it 13
+times: 1 in 8 with three guns or more there, 12 in 27 with fewer.) Three questions, each looked at by one reader and then attacked by another.
+
+*Why the army isn't home.* `aiHomeFirst` looks 24 tiles out and fires 10 to 40 s before the storm goes in, though it was 2 to 8 minutes
+on its way; it moves garrisons only; and new robots go on walking out to the Outposts one by one, into it. In 6 of the 13 the rival had
+about as many robots as the storm when that set off; in the other 7 the army was already gone, and nothing done at home helps those much.
+
+- *The muster:* from 8 armed robots past half way, everyone near comes to one flag by the base and fights together. The same storm met by 18
+  to 24 robots instead of 4 to 7 was held four times in four.
+- 13 lost games played on from a save: 5 won, 2 drawn, 6 lost. But the storm fix above, which has nothing to do with it, turns 5 and 1 of the
+  same 13: **a lost game played again with any change is won about four times in ten**, so "won back so many of the lost" proves nothing.
+- Three slow wins (minutes 60 to 68) became draws. A band that only stands past half way kept the muster on for ever: in the owner's
+  own save 17 robots waited at home for 15 minutes, and nine robots parked there put off a win from minute 18.7 to 60.5. It also took robots
+  off crates (`ai-relentless-test.js` failed). Mended: a band that comes no nearer for 60 s doesn't count, crates are left alone.
+- *A race* for the enemy's base while its army is out: three tries, one base, two bands lost. Dropped.
+
+*Why no guns are there.* All wishes for guns share one slot (`P.defWant`), and the ring round the base (`AI_RING`) asks last. In the one
+game logged the front's Mortar Pit against a blob held it at every look from minute 8 to 30, the ring never.
+
+- What stops a storm of 28 with five warbots at home (3 saves each): nothing, 3 Pulse Turrets, 5 of them, 3 Bunkers, 5 Minigun Nests, an empty
+  Keep, a Disruptor with 3 Turrets: the base fell 3 times in 3. **Three Mortar Pits: never**, 16 killed. Two are too few (32 robots: 4 in 4).
+- In full games storms that met three pits or more took the base 3 times in 30. The wins are not shown to be more (0.05 +/- 0.17 a
+  game better than the storm fix on the lost ones), and won games took 8.8 +/- 3.5 minutes longer: guns without an army only put the end off.
+- A trap: pits at home counted as the front's (`counts.mortar`), so the front got one for the rest of the game. Mended, and asked
+  for only while a foe's army is 14 or more and two thirds of its own.
+
+*Where the early lead goes.* It is not the early storms: 32 of the 35 games with one in minutes 8 to 15 were won, 24 of the 37 without.
+Forming up farther out and going in as one: +0.7 +/- 2.5 robots of lead at minute 20 over 30 games. Storming from 1.25 times the enemy's army
+instead of 1.5: +1.0 +/- 2.4 over 22. No storm before minute 20: level over 12, but the switch leaked. None goes on. The games to work on are
+those with no early storm: 13 of the 16 not won.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
