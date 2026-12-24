@@ -86,7 +86,7 @@ function drawSquids(ctx, ox, oy, z, inView, over) {
     const u = q.ph === 'sink' ? null : getE(q.tgt);
     if (!over) { // (once a frame)
       if (st.ph !== q.ph) {
-        if (q.ph === 'sink') { const [m, k] = st.pose; st.from = m === 'hold' ? L.frames.strike : m === 'strike' ? k : 0; st.stroke = m === 'swim' ? k : 0; }
+        if (q.ph === 'sink') { st.up0 = st.ph === 'rise' ? clamp(st.t / (SQUID.warn - 0.6), 0, 1) : 1; const [m, k] = st.pose; st.from = m === 'hold' ? L.frames.strike : m === 'strike' ? k : 0; st.stroke = m === 'swim' ? k : 0; }
         if (!st.ph && u) st.a = (u.face || 0) + (u.id & 1 ? 1 : -1) * Math.PI / 2;
         if (st.ph) { st.dx = st.x - q.x; st.dy = st.y - q.y; } // (it meant to be where the sub is: it slides there)
         st.ph = q.ph; st.t = q.t; st.hp = q.hp;
@@ -101,7 +101,7 @@ function drawSquids(ctx, ox, oy, z, inView, over) {
       st.pose = squidPose(q, st, st.t);
     }
     if (!inView(q.x, q.y, 6) || (over && st.pose[0] === 'swim')) return;
-    const T = R.time || 0, t = st.t, up = q.ph === 'rise' ? clamp(t / (SQUID.warn - 0.6), 0, 1) : q.ph === 'hold' ? 1 : clamp(1 - (t - (st.from / L.frames.strike) * L.let * 0.6) / (SQUID.sink - (st.from / L.frames.strike) * L.let * 0.6), 0, 1), e = up * up * (3 - 2 * up);
+    const T = R.time || 0, t = st.t, up = q.ph === 'rise' ? clamp(t / (SQUID.warn - 0.6), 0, 1) : q.ph === 'hold' ? 1 : (st.up0 ?? 1) * clamp(1 - (t - (st.from / L.frames.strike) * L.let * 0.6) / (SQUID.sink - (st.from / L.frames.strike) * L.let * 0.6), 0, 1), e = up * up * (3 - 2 * up);
     const hurt = clamp(1 - (T - st.hit) / 0.35, 0, 1), size = 6 * z * (0.62 + 0.38 * e), px = clamp(Math.ceil((size * R.dpr) / 32) * 32, 96, 640), c = st.c[over ? 1 : 0];
     if (!squidPicture(c, st.pose, over ? 'over-' : 'squid-', px)) return;
     if (e < 0.995 || hurt > 0) { // the dark it comes up through; a torpedo's flash on it
@@ -158,5 +158,7 @@ function refreshSquidAlarm() {
   if (!fresh) return;
   $('sea-alarm-off').hidden = q.ph !== 'rise';
   $('sea-alarm-off').onclick = () => subQuietAct([u.id], true);
+  $('sea-alarm-home').hidden = q.ph !== 'rise';
+  $('sea-alarm-home').onclick = () => act('craftHome', [u.id], (ok) => { sfx(ok ? 'order' : 'error'); toast(ok ? `The ${name} turns back for its Sub Pen.` : 'It is on its way home already.', ok ? 'info' : 'warn'); });
   $('sea-alarm-show').onclick = () => { const v = getE(u.id); if (v) { sfx('click'); goToAlert(Math.floor(v.x), Math.floor(v.y)); } };
 }

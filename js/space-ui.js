@@ -124,7 +124,7 @@ function showSpaceBanner(problem) {
 function spaceFoeAt(wx, wy) {
   let best = null, bd = 0.7 * 0.7;
   for (const v of S.bots) {
-    if (v.dead || v.inside || !foes(v.owner, ME) || v.owner < 0) continue;
+    if (v.dead || v.inside || !foes(v.owner, ME) || v.owner < 0 || (S.ocean && seaUnseen(v))) continue;
     if (BOTS[v.type].capital) { const e = capAtTap(v, wx, wy); if (e >= 0 && e * 0.2 < bd) { bd = e * 0.2; best = v; } continue; } // (anywhere on a capital ship's hull)
     const d = dist2(v.x, v.y - (v.alt || 0) * 0.35, wx, wy);
     if (d < bd) { bd = d; best = v; }
@@ -160,6 +160,8 @@ function spaceTap(i, j, wx, wy) {
     const b = buildingAtTap(i, j, wx, wy), foe = !b || !foes(b.owner, ME) ? spaceFoeAt(wx, wy) : null;
     const args = b && b.owner >= 0 && foes(b.owner, ME) ? ['attack', b.id, 0, 0] : foe ? ['hunt', foe.id, 0, 0] : b && b.owner === ME && BDEFS[b.type].pad ? ['home', 0, 0, 0] : inMap(i, j) ? ['hold', 0, i, j] : null;
     if (!args) { sfx('error'); showSpaceBanner('Outside the map.'); return; }
+    const no = S.ocean && (args[0] === 'attack' ? torpWhy(b) : args[0] === 'hunt' ? torpWhy(foe) : '');
+    if (no) { sfx('error'); showSpaceBanner(no); return; } // (nothing a torpedo can hurt)
     act('gunships', [[u.id], ...args], (n) => {
       if (!n) { sfx('error'); showSpaceBanner('It can\'t take that order.'); return; }
       sfx('order'); setMode('normal'); addFx('ring', (b ? b.x + 0.5 : foe ? foe.x : i + 0.5), (b ? b.y + 0.5 : foe ? foe.y : j + 0.5), { color: args[0] === 'attack' || args[0] === 'hunt' ? '#ff5a6e' : '#7dffa0' });
@@ -189,7 +191,7 @@ function spaceConfirm() {
   act('squad', [u.id, at.i, at.j, A.ids || null, A.sub || null, BOTS.dropship.seats], (why) => {
     if (why) { sfx('error'); R.spaceAt = null; showSpaceBanner(why); return; }
     sfx('order'); addFx('ring', at.i + 0.5, at.j + 0.5, { color: '#d9c8ff' }); setMode('normal');
-    const pad = craftPad(u), fetch = pad && A.ids && fetchable(ME, A.ids).length && fetchable(ME, A.ids).every((v) => botZone(v) !== S.zone[tIdx(pad.x, pad.y)]); // (out on ground no walk from its pad reaches: orderFetch)
+    const pad = craftPad(u), fetch = pad && A.ids && fetchable(ME, A.ids).length && (S.ocean ? subFar(pad, fetchable(ME, A.ids)) : fetchable(ME, A.ids).every((v) => botZone(v) !== S.zone[tIdx(pad.x, pad.y)])); // (out on ground no walk from its pad reaches: orderFetch)
     toast(fetch ? 'The Dropship flies out to fetch them: once they are aboard it brings them here.' : 'The squad is boarding the Dropship at its pad: it lifts off once they are aboard.', 'info');
   });
 }

@@ -3269,7 +3269,7 @@ function initKeyboard() {
     // A letter that's no building's on this tab does what it does elsewhere (Q army, H base, M minimap...).
     if (UI.sheetKind === 'build' && /^[a-z]$/.test(k) && !PAN_KEYS[k] && (k !== 'b' || (BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('b')))) {
       const keys = BUILD_KEYS[UI.buildTab];
-      const type = keys && Object.keys(keys).find((t) => keys[t] === k);
+      const type = keys && Object.keys(keys).find((t) => keys[t] === k && !spaceHidden(t)); // (two that share a letter: the one this map has)
       const card = type && $('sheet-body').querySelector(type.startsWith('tf-') ? `.bcard[data-tf="${type.slice(3)}"]` : `.bcard[data-t="${type}"]`);
       if (card && !card.hidden) { e.preventDefault(); if (card.disabled) sfx('error'); else card.click(); return; }
     }
@@ -3628,7 +3628,7 @@ function refreshSelection() {
   $('sel-scorch').hidden = !orderable(ME, UI.sel).some((u) => BOTS[u.type].flame); // (Torches selected: Scorch the earth)
   $('sel-hold').hidden = !selHoldable().length || !!UI.watch; // (army robots out on the map: Hold, Shift+H)
   $('sel-hold').classList.toggle('on', selHoldable().every((u) => u.task && u.task.type === 'stand'));
-  if (S.ocean) refreshSubSel(); // (submarines of yours: Engines off, js/ocean-subs-ui.js)
+  refreshSubSel(); // (submarines of yours: Engines off, js/ocean-subs-ui.js; hidden on every other map)
   $('sel-agroup').hidden = !agOrderable(ME, UI.sel).length || !!UI.watch; // (army units or Gunships selected: Army group)
   $('sel-box').classList.toggle('on', INPUT.boxArmed);
   // (Breach: under a finger, warbots selected and an earthwork of yours or an ally's standing: js/terraform4.js)
@@ -4580,6 +4580,7 @@ function continueGame() {
 /** Into the game in S: the HUD comes up and (unless `unsaved`: a save still being tried out) it's saved. */
 function enterGame(unsaved) {
   bakeMap();
+  { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;
   UI.sel = []; UI.groups = {}; UI.lastAlert = null;
   UI.msgLog = []; $('btn-msgs').hidden = true;
@@ -6699,7 +6700,7 @@ function mdAimTap(i, j, wx, wy) {
 /** What enemy t is called on a defence's panel and in its toasts. */
 function focusName(t) { return BDEFS[t.type] ? BDEFS[t.type].name : BOTS[t.type].name; }
 /** What defence b can aim at, in a few words. */
-function focusKinds(b) { const d = BDEFS[b.type]; return d.flak ? 'aircraft' : d.mortar ? 'robot or building' : 'robot'; }
+function focusKinds(b) { const d = BDEFS[b.type]; return d.torp ? 'submarine' : d.flak ? 'aircraft' : d.mortar ? 'robot or building' : 'robot'; }
 
 /** The enemy under a tap at (wx, wy) for defence b: a robot (in the air first for a Flak Gun, on the ground first otherwise), else a building. */
 function focusFoeAt(b, i, j, wx, wy) {
@@ -10645,7 +10646,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Rounds</span><span>${(b.rounds || 0) + (b.stock.ammo || 0) * def.minigun.rounds} (${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoCap}`, !(b.stock.ammo > 0))})</span></div>`);
       parts.push(`<div class="kv"><span>Fire</span><span>${def.minigun.rate} rounds a second, ${def.minigun.damage} damage each, out to ${def.range} tiles; pins what it hits</span></div>`);
     }
-    if (def.ammo && mine && !def.missile && !def.disrupt && !def.mortar && !def.minigun && !def.flak && !def.dome) parts.push(`<div class="kv"><span>Ammo</span><span>${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots</span></div>`);
+    if (def.torp && mine) parts.push(`<div class="kv"><span>Torpedoes</span><span>${(b.rounds || 0) + (b.stock.ammo || 0) * SUB.turret.shots}</span></div>`);
+    if (def.ammo && mine && !def.missile && !def.disrupt && !def.mortar && !def.minigun && !def.flak && !def.dome && !def.torp) parts.push(`<div class="kv"><span>Ammo</span><span>${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots</span></div>`);
     if (def.missile && mine) {
       parts.push(`<div class="kv"><span>Missiles loaded</span><span>${goodTag('warhead', `${b.stock.warhead || 0}/${def.ammoCap}`)}</span></div>`);
       parts.push(`<div class="kv"><span>Each hit</span><span>${def.missile.damage} damage, ${def.missile.splashDamage} to buildings within ${def.missile.splash} tiles</span></div>`);

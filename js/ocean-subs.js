@@ -120,13 +120,40 @@ function torpHit(m, e) {
   const P = SUB.pike;
   if (e.ent !== 'b' && BOTS[e.type].sub) { craftHit(e, m.k === 2 ? SUB.turret.dmg : P.sub, m.o, m.x0, m.y0); return; }
   if (torpWhy(e)) return;
-  if (e.ent !== 'b') { damageBot(e, P.bot, m.x0, m.y0); return; }
+  if (e.ent !== 'b') { if (seaApart(m.x0, m.y0, e.x, e.y)) damageBot(e, P.bot); else damageBot(e, P.bot, m.x0, m.y0); return; } // (fired from over a dome: from above the glass, not through it)
   const D = seaOver(e);
   if (D) seaHurt(D, P.dome, m.o); else laserHit(e, P.bld, m.o);
   (D || e).torpHit = S.time; // (a rival's army doesn't come home for these: js/ai.js)
 }
 
+/* ------------------------------------------------------------------ Cargo and Troop Subs */
+
+const SUB_FAR = 15, SUB_BAND = 8;
+/** Are robots `vs` all out in the field, further than SUB_FAR tiles from pen b? A Troop Sub goes to fetch them, then: every floor of this map joins up, so they could walk, right across it. */
+function subFar(b, vs) { return vs.length > 0 && vs.every((v) => !v.inside && isArmy(v) && dist2(v.x, v.y, b.x + 1, b.y + 1) > SUB_FAR * SUB_FAR); }
+/** Of robots `vs`, the ones a Troop Sub at pen b fetches in one trip (orderFetch): far from it, and close to the nearest of them. */
+function subFetch(b, vs) {
+  let lead = null, bd = SUB_FAR * SUB_FAR;
+  const far = vs.filter((v) => dist2(v.x, v.y, b.x + 1, b.y + 1) > SUB_FAR * SUB_FAR);
+  for (const v of far) { const d = dist2(v.x, v.y, b.x + 1, b.y + 1); if (!lead || d < bd) { bd = d; lead = v; } }
+  return far.filter((v) => dist2(v.x, v.y, lead.x, lead.y) <= SUB_BAND * SUB_BAND);
+}
+/** Cargo or Troop Sub u, under way, turns back for its pen with what it carries (recallCraft): the squad climbs out there, supplies go back into it, a Drop Outpost's kit into storage. */
+function subBack(u) {
+  const M = u.mission;
+  if (!BOTS[u.type].sub || !u.sf || !M || M.phase === 'back' || M.done) return false;
+  if (M.kind === 'supply') { const c = getE(M.to); if (c) for (const g in u.cargo || {}) bump(c.inc, g, -u.cargo[g]); }
+  if (M.kind === 'fetch' && M.flag) { S.rallies = S.rallies.filter((q) => q.id !== M.flag); for (const v of S.bots) if (!v.dead && v.task && v.task.rally === M.flag) v.task = null; M.flag = 0; } // (robots coming to it stand down)
+  if (M.kind === 'outpost') { refundRoad(u.owner, BDEFS.dropost.cost, Math.floor(u.x), Math.floor(u.y)); u.mission = null; } else M.phase = 'back';
+  u.quiet = 0;
+  craftHome(u);
+  return true;
+}
+
 /* ------------------------------------------------------------------ the Pike */
+
+/** Can Pike u, with no pen to go in, carry out the order it has? (Its last torpedoes, before it is stuck where it is.) */
+function subFit(u) { return !!u.task && u.torp > 0 && u.bat >= SPACE.low && u.hp >= u.maxHp * SPACE.hurt; }
 
 /** Has Pike u all it needs to go out again: Fuel, a sound hull, and its torpedoes (all of them, or what there is when its pen has no Ammo)? */
 function pikeReady(u, pen) {
@@ -164,6 +191,7 @@ function pikeTick(u, dt) {
   if (u.torp === undefined) u.torp = K.tubes; // (new from the yard: loaded)
   if (!u.sf) {
     if (!base || u.inside !== base.id) {
+      if (!u.inside && subFit(u)) { u.rl = 0; craftLaunch(u, u.x, u.y, false); return; } // (its pen was wrecked round it, and it was given an order)
       if (S.tick % 30 === u.id % 30) { const b = freePad(u); if (b) { u.home = b.id; if (u.inside === b.id) parkCraft(u, b); else { exitBuilding(u); u.sf = { ph: (u.alt || 0) > 0 ? 'go' : 'up', tx: b.x + 1, ty: b.y + 1, land: true, pad: b.id }; } } }
       return;
     }
@@ -189,7 +217,10 @@ function pikeTick(u, dt) {
     if (u.task) craftLaunch(u, u.x, u.y, false);
     return;
   }
-  if (u.sf.ph === 'ground') { if (S.tick % 30 === u.id % 30 && freePad(u)) craftHome(u); return; }
+  if (u.sf.ph === 'ground') { // (no pen had room for it: down on the floor)
+    if (!subFit(u)) { if (S.tick % 30 === u.id % 30 && freePad(u)) craftHome(u); return; }
+    u.rl = 0; u.sf.ph = 'up';
+  }
   // Out of torpedoes, low on Fuel or holed: home, whatever it was sent to do (an order given on the way it carries out once it's loaded).
   if (!u.rl && (u.torp <= 0 || u.bat < SPACE.low || u.hp < u.maxHp * SPACE.hurt)) {
     u.rl = 1;
@@ -198,6 +229,7 @@ function pikeTick(u, dt) {
   }
   let goal = u.rl ? null : gunshipGoal(u);
   if (goal && (torpWhy(goal) || (goal.ent !== 'b' && BOTS[goal.type].sub && !subHeard(goal, u.x, u.y)))) goal = null;
+  if (goal && u.task.guard && base && dist2(u.x, u.y, base.x + 1, base.y + 1) > sq(SUB.guard * 1.5)) goal = null; // (on guard: no further than this from its pen)
   const was = u.task;
   if (!u.rl && was && (was.type === 'attack' || was.type === 'hunt') && !goal) { // (done with, or lost: the next building close by, else it hangs where it is; one on guard goes back in)
     let nb = null, nd = 6;

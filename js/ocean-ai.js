@@ -18,7 +18,7 @@ const AI_SEA = {
   keep: { from: 300, cement: 12 },  // (the Stone kept back: OCEAN.dome.raise.cost; its Cement Works rest for it with this much Cement in store)
   mend: 0.8,                        // glass under this share of its strength is mended
   dome: { at: 600, most: 3 },
-  pen: 540, pen2: 1080,             // a Sub Pen from here on (s), and a second where it wants more Pikes than one is home to
+  pen: { normal: 480, hard: 420, warlord: 330, sovereign: 300 }, pen2: 1080, // a Sub Pen from here on (s), and a second where it wants more Pikes than one is home to
   pikes: { easy: 0, medium: 0, normal: 2, hard: 3, warlord: 4, sovereign: 4 },
   turret: { most: 4, off: 1.7 },    // (`off`: how far outside the glass one stands)
   // Raids: the first at `from` s, `gap` s between them; they wait `ready` s for one another to load, and `gather` s to meet `back`
@@ -93,7 +93,7 @@ function seaPlan(p, me, counts, plan) {
     if (k('torpturret') < tn && k('smelter')) front.push(['torpturret', tn]);
     // A Sub Pen for its Pikes.
     const pikes = AI_SEA.pikes[S.difficulty] || 0;
-    const pn = !pikes || S.time < AI_SEA.pen || !k('foundry') || !k('fab') ? 0 : pikes > SPACE.holds && S.time >= AI_SEA.pen2 ? 2 : 1;
+    const pn = !pikes || S.time < AI_SEA.pen[S.difficulty] || !k('foundry') || !k('fab') ? 0 : pikes > SPACE.holds && S.time >= AI_SEA.pen2 ? 2 : 1;
     if (k('subpen') < pn) front.push(['subpen', pn]);
   }
   return front.length ? front.concat(plan) : plan;
@@ -176,12 +176,12 @@ function seaRaid(p, me, L) {
   // While a Sub Pen, or the Pike in its yard, waits for Alloy or Chips, the Bot Foundry rests (P.navRest: aiThink): A.rest s at most
   // for each, and not while the enemy has the bigger army or is at the door.
   const pen = me.find((b) => b.type === 'subpen' && (!b.built || (b.yard && b.yard.pike > 0))), army = aiArmyOf(p);
-  if (!pen) P.seaWait = 0;
+  if (!pen) P.penRest = 0;
   else {
     const K = pen.built ? BOTS.pike.round || {} : BDEFS.subpen.cost, got = (g) => (pen.stock[g] || 0) - (pen.built ? pen.res[g] || 0 : 0) + (pen.inc[g] || 0);
-    if (P.seaWaitOf !== pen.id * 2 + (pen.built ? 1 : 0)) { P.seaWaitOf = pen.id * 2 + (pen.built ? 1 : 0); P.seaWait = 0; }
-    if (['alloy', 'chip'].some((g) => got(g) < (K[g] || 0)) && (P.seaWait || 0) < A.rest && army >= A.army && army >= aiArmyOf(rivalOf(p)) - A.behind && !(P.homeCall > S.time)) { P.navRest = S.time; P.seaWait = (P.seaWait || 0) + Math.min(5, S.time - (P.seaWaitAt ?? S.time)); }
-    P.seaWaitAt = S.time;
+    if (P.penOf !== pen.id * 2 + (pen.built ? 1 : 0)) { P.penOf = pen.id * 2 + (pen.built ? 1 : 0); P.penRest = 0; }
+    if (['alloy', 'chip'].some((g) => got(g) < (K[g] || 0)) && (P.penRest || 0) < A.rest && army >= A.army && army >= aiArmyOf(rivalOf(p)) - A.behind && !(P.homeCall > S.time)) { P.navRest = S.time; P.penRest = (P.penRest || 0) + Math.min(5, S.time - (P.penAt ?? S.time)); }
+    P.penAt = S.time;
   }
   const R = P.seaRaid;
   if (R) {

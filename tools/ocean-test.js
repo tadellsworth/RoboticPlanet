@@ -1,4 +1,4 @@
-// The Grey Sound, war on the ocean floor (js/ocean.js), with the real game code and no browser. Run: node tools/ocean-test.js [part]
+// The Grey Sound, war on the ocean floor (js/ocean.js), with the real game code and no browser. Run: node tools/ocean-test.js [part] [share, as 0/3]
 // Parts (all of them when none is named):
 //   map    both halves the same, the trenches and their bridges, the sea caves, vents and hiding kelp, the fields, what can't be built, saves
 //   domes  what breaks the glass and what it stops, the flood, raising and mending, where things go, taking one down, saves
@@ -34,6 +34,9 @@ const parts = (ok) => { const out = [], seen = new Set(); for (let t = 0; t < S.
 const world = () => { const c = { console, sfx: () => {} }; vm.createContext(c); vm.runInContext(src + HELP, c); return (code) => vm.runInContext(`(() => {${code}})()`, c); };
 let fails = 0, checks = 0;
 const ok = (yes, what) => { checks++; if (!yes) { fails++; console.log('  FAIL ' + what); } };
+const share = (process.argv[3] || '0/1').split('/').map(Number); let turn = 0;
+/** Is this check one of this run's share? ("0/3", "1/3", "2/3": a long part run as three at once.) */
+const mine = () => turn++ % share[1] === share[0];
 const only = process.argv[2], part = (name, fn) => { if (only && only !== name) return; const t = Date.now(); fn(); console.log(`${name}: done in ${((Date.now() - t) / 1000).toFixed(1)} s`); };
 
 part('map', () => {
@@ -111,7 +114,7 @@ part('map', () => {
 });
 
 part('domes', () => {
-  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const run = world(), is = (code, what, want = '') => { if (!mine()) return; const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
 
   is(`start(); for (const p of [0, 1]) { const L = base(p); say(L.gl && L.gl.up && L.gl.hp === 160, 'whole, strength 160'); let n = 0; for (let t = 0; t < S.W * S.H; t++) if (seaGlass(t) === L) { n++; const [i, j] = xyOf(t); say(dist2(i, j, L.x, L.y) <= 16 && S.terrain[t] === T_GROUND, 'open floor under it'); } say(n === 49, n + ' tiles under it'); }`, 'a Command Base starts with a dome');
 
@@ -190,10 +193,11 @@ part('domes', () => {
   is(`for (const [aft, more] of [[0, 9], [6, 12], [25, 30]]) { start({ humans: [], autoplay: true }); secs(20); const d = base(0), k = put(0, 'smelter', d); stock(0, { stone: 30, cement: 40 }); seaHurt(d, 70, 1); seaGlassWork(0, d, false); seaBreak(d, 1); seaGlassWork(0, d, true); secs(aft); if (d.gl.up) seaMendAll(0, d); const j = serializeGame(), a = hashState() >>> 0; secs(more); const b = hashState() >>> 0, f = d.gl.up; deserializeGame(j); say(hashState() >>> 0 === a, 'another hash on opening'); secs(more); say(hashState() >>> 0 === b, 'another game after ' + aft); }`, 'a save plays on the same');
   is(`start(); const d = base(0), k = put(0, 'smelter', d); seaBreak(d, 1); const j = serializeGame(), broken = (f, what) => { const o = JSON.parse(j); f(o, o.buildings.find((b) => b.id === d.id), o.buildings.find((b) => b.id === k.id)); try { deserializeGame(JSON.stringify(o)); say(false, what); } catch (e) { say(e.message === 'Unsupported save', what + ': ' + e.message); } };
     broken((o, b) => { delete b.gl; }, 'no glass'); broken((o, b) => { b.gl.hp = 9; }, 'broken with strength'); broken((o, b) => { b.gl.up = 1; }, 'whole with none'); broken((o, b) => { b.gl.up = 1; b.gl.hp = 999; }, 'too strong'); broken((o, b) => { b.gl.fix = -1; }, 'less than no work'); broken((o, b, f) => { f.sunk = 7; }, 'flooded how'); broken((o, b, f) => { f.paused = false; }, 'flooded and running'); broken((o, b, f) => { f.sunkA = 'x'; }, 'armor lost'); broken((o, b) => { b.sunk = 1; b.sunkA = 1; b.paused = true; }, 'a flooded Command Base');`, 'a damaged save is refused');
+  is(`start(); noArmy(1); S.owner.fill(-1); const d = dome(1), k = put(1, 'smelter', d), us = troop(0, 'warbot', 4, front(base(0), 10)); const pick = () => agRaidPick({ owner: 0, u: us.map((v) => v.id), ord: { pts: [[k.x, k.y]], r: 6 } }, 4); const a = pick(); say(!a || a.tg !== k.id, 'picked through whole glass'); seaBreak(d, 0); const b = pick(); say(b && b.tk === 'b', 'nor when it is broken: ' + JSON.stringify(b));`, 'a raid passes over what is under whole glass');
 });
 
 part('subs', () => {
-  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${PEN} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const run = world(), is = (code, what, want = '') => { if (!mine()) return; const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${PEN} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
   const PEN = `
     const spot = (p, type, x, y) => { let best = null, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const [i, j] = xyOf(t), d = dist2(i, j, x, y); if (d < bd && canPlace(p, type, i, j, true).ok) { bd = d; best = [i, j]; } } return best && addBuilding(p, type, ...best, true); };
     /** n subs of a kind of player p's, fuelled and loaded, in pens by its base. */
@@ -234,6 +238,17 @@ part('subs', () => {
     say(o && o.airSupply, 'not supplied by sub'); pen.stock.fuel = 40; say(till(() => o && (o.stock.fuel || 0) + (o.stock.ammo || 0) >= 3, 200), 'nothing brought: ' + JSON.stringify(o && o.stock) + ' ' + JSON.stringify(u.mission)); say(!S.msgs.some((m) => /Shuttle|Launch Pad|Gunship|Dropship|flies|flight|spacecraft/i.test(m.text)), 'the wrong words: ' + S.msgs.map((m) => m.text).filter((x) => /Shuttle|Launch Pad|Gunship|Dropship|flies|flight|spacecraft/i.test(x)));`, 'a Drop Outpost set down, and stocked by sub');
   is(`start(); noArmy(1); const [u] = subs(0, 'troopsub', 1), w = troop(0, 'warbot', 3, front(base(0), 6)), [i, j] = xyOf(front(base(1), 10)); ORDERS.squad(0, u.id, i, j, w.map((v) => v.id)); till(() => u.sf && u.sf.ph === 'go', 90); say(ferryAboard(u).length === 3, 'aboard ' + ferryAboard(u).length); craftHit(u, 99, 1, u.x, u.y); say(u.dead && w.every((v) => v.dead), 'someone got out');`, 'a Troop Sub sunk takes its squad down');
 
+  // Fetching, turning back, a Pike's guard, and one with no pen left.
+  is(`start(); noArmy(1); const [u] = subs(0, 'troopsub', 1), pen = getE(u.home), w = troop(0, 'warbot', 4, front(base(1), 12)); orderStand(0, w); const why = ORDERS.squad(0, u.id, pen.x, pen.y, w.map((v) => v.id)); say(why === '' && u.mission && u.mission.kind === 'fetch', 'not fetched: ' + why + ' ' + JSON.stringify(u.mission)); say(till(() => u.sf && u.sf.ph === 'ground', 90), 'never set down there'); say(till(() => u.inside === pen.id, 90), 'never home'); say(w.every((v) => !v.dead && !v.inside && dist2(v.x, v.y, pen.x, pen.y) < 60), 'not brought home');
+    const near = troop(0, 'warbot', 2, front(pen, 5)); ORDERS.squad(0, u.id, ...xyOf(front(base(1), 9)), near.map((v) => v.id)); say(u.mission && u.mission.kind !== 'fetch', 'fetches what stands beside its pen');`, 'a Troop Sub fetches robots from across the map');
+  is(`start(); noArmy(1); const [u] = subs(0, 'troopsub', 1), pen = getE(u.home), w = troop(0, 'warbot', 3, front(pen, 5)), [i, j] = xyOf(front(base(1), 10)); ORDERS.squad(0, u.id, i, j, w.map((v) => v.id)); till(() => u.sf && u.sf.ph === 'go', 90); secs(2); ORDERS.subQuiet(0, [u.id], true); say(ORDERS.craftHome(0, u.id) && !u.quiet, 'won\\'t turn back'); say(till(() => u.inside === pen.id, 60), 'not back in its pen'); say(w.every((v) => !v.dead && !v.inside && dist2(v.x, v.y, pen.x, pen.y) < 60), 'the squad isn\\'t back'); ORDERS.subQuiet(0, [u.id], true); say(!ORDERS.craftHome(0, u.id), 'called back from its pen');`, 'a Troop Sub under way turns back with its squad');
+  is(`start(); noArmy(1); const [u] = subs(0, 'cargosub', 1), pen = getE(u.home), [i, j] = xyOf(front(base(1), 14)); S.owner.fill(-1); const L = base(0); stock(0, { alloy: 30, cement: 30, chip: 30 }); const had = (g) => (L.stock[g] || 0) + (pen.stock[g] || 0) + (L.inc && L.inc[g] || 0), a = had('cement') + had('alloy'); say(ORDERS.outpost(0, u.id, i, j) === '', 'refused'); till(() => u.sf && u.sf.ph === 'go', 60); const b = had('cement') + had('alloy'); say(b < a && ORDERS.craftHome(0, u.id), 'no turning back'); secs(1); say(had('cement') + had('alloy') === a, 'the kit isn\\'t back: ' + [a, b, had('cement') + had('alloy')]); say(till(() => u.inside === pen.id, 60) && !u.mission, 'not home'); secs(30); say(!S.buildings.some((q) => q.type === 'dropost'), 'set down all the same');`, 'a Cargo Sub turns back with its Drop Outpost');
+  is(`start(); noArmy(1); const [u] = subs(0, 'cargosub', 1), pen = getE(u.home); S.owner.fill(0); const o = addBuilding(0, 'dropost', ...xyOf(front(base(1), 14)), true); o.airSupply = true; pen.stock = { fuel: 30, ammo: 24 }; const inc = () => Object.values(o.inc).reduce((n, v) => n + v, 0); for (const k of ['turned back', 'pen lost']) { say(till(() => u.mission && u.mission.kind === 'supply' && (k === 'pen lost' || u.sf && u.sf.ph === 'go'), 90), 'no supply run'); say(inc() > 0, 'nothing on its way'); if (k === 'pen lost') { const q = spot(0, 'subpen', pen.x + 5, pen.y); q.stock = { fuel: 5 }; destroyBuilding(pen); say(till(() => u.inside === q.id, 60), 'not in the other pen'); } else { say(ORDERS.craftHome(0, u.id), 'refused'); say(inc() === 0 && u.cargo, 'still counted as coming'); say(till(() => u.inside === pen.id, 60) && !u.cargo, 'its goods aren\\'t in the pen'); } say(k !== 'pen lost' || inc() === 0 || u.mission, k + ': ' + JSON.stringify(o.inc)); }`, 'supplies that don\'t go out aren\'t waited for');
+  is(`start(); noArmy(0); noArmy(1); const [u] = subs(0, 'pike', 1), pen = getE(u.home), [v] = subs(1, 'cargosub', 1), g = guns(1, 2); v.inside = 0; v.x = pen.x + 1; v.y = pen.y + 1 + (base(1).y > pen.y ? 6 : -6); v.alt = 1; v.sf = { ph: 'go', tx: v.x, ty: v.y }; craftHome(v); let far = 0; for (let k = 0; k < 45 / SIM_STEP; k++) { simStep(SIM_STEP); far = Math.max(far, Math.sqrt(dist2(u.x, u.y, pen.x + 1, pen.y + 1))); } say(far > 2, 'let it by'); say(far < SUB.guard * 1.5 + 2, 'chased it ' + far.toFixed(1) + ' tiles'); say(!u.dead && till(() => u.inside === pen.id, 60), 'not back on guard');`, 'a Pike on guard doesn\'t chase across the map');
+  is(`for (const how of ['out', 'in']) { start(); noArmy(0); noArmy(1); const [u] = subs(0, 'pike', 1), pen = getE(u.home), d = base(1); if (how === 'out') { ORDERS.gunships(0, [u.id], 'hold', 0, pen.x + 4, pen.y); secs(5); } destroyBuilding(pen); if (u.dead) continue; if (how === 'out') { ORDERS.gunships(0, [u.id], 'home', 0, 0, 0); secs(8); } say(!u.dead && !u.inside, how + ': gone with its pen'); go([u], d); say(till(() => d.gl.hp < 160, 60), how + ': never went: ' + JSON.stringify([u.sf, u.task])); }`, 'a Pike with no pen left still goes where it is sent');
+  is(`start(); noArmy(0); noArmy(1); const [u] = subs(0, 'pike', 1), d = base(0), s = d.y < S.H / 2 ? 1 : -1; const [i, j] = xyOf(front(d, 6)), v = troop(1, 'warbot', 1, tIdx(i, j))[0]; v.ammo = 0; v.task = { type: 'stand', i, j }; const h = v.hp; ORDERS.command(0, [u.id], { i: d.x, j: d.y + s * 3 }); secs(20); say(seaGlass(tIdx(Math.floor(u.x), Math.floor(u.y))) === d || u.inside, 'not over the dome'); say(v.dead || v.hp < h, 'its torpedoes do nothing: ' + u.torp + ' left');`, 'a Pike over its own dome defends it');
+  is(`start(); noArmy(0); noArmy(1); const [u] = subs(0, 'pike', 1), d = base(1), k = put(1, 'smelter', d); seaBreak(d, 0); say(ORDERS.gunships(0, [u.id], 'attack', k.id, 0, 0) === 0 && u.inside, 'sent at a flooded factory'); say(ORDERS.gunships(0, [u.id], 'attack', d.id, 0, 0) === 1, 'not at the Command Base');`, 'the Attack button refuses what no torpedo can hurt');
+
   // Where the buildings go, and other maps.
   is(`start(); const d = base(0), cave = [...S.cave.keys()].find((t) => S.cave[t] === 1); S.owner.fill(0); for (const k of ['subpen', 'torpturret']) { let in0 = 0, out = 0; for (let t = 0; t < S.W * S.H; t++) { const r = canPlace(0, k, ...xyOf(t), true); if (!r.ok) continue; if (seaDome(t) || S.cave[t] === 1 && k === 'subpen') in0++; else out++; } say(!in0 && out > 50, k + ' in ' + in0 + ', out ' + out); }
     let both = 0; for (let t = 0; t < S.W * S.H; t++) if (canPlace(0, 'subpen', ...xyOf(t), true).ok) for (const q of footTiles('subpen', ...xyOf(t)).map((c) => tIdx(...c))) if (seaDome(q) || S.cave[q] || seaKeepWhy(q)) both++; say(!both, 'half a pen under glass or in rock'); say(/submarine/.test(canPlace(0, 'subpen', d.x + 2, d.y).reason), canPlace(0, 'subpen', d.x + 2, d.y).reason);`, 'pens and turrets stand in open water');
@@ -247,7 +262,7 @@ part('subs', () => {
 });
 
 part('squid', () => {
-  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${SEA} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const run = world(), is = (code, what, want = '') => { if (!mine()) return; const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${SEA} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
   const SEA = `
     /** A sub of player p's under way at (x, y), sent to hold at (tx, ty). */
     const sub = (p, kind, x, y, tx, ty) => { const u = addBot(p, kind, x, y); u.alt = 1; u.bat = 100; if (kind === 'pike') u.torp = 6; u.sf = { ph: 'go', tx, ty }; u.face = Math.atan2(ty - y, tx - x); if (kind === 'pike') u.task = { type: 'hold', x: tx, y: ty }; else u.mission = { kind: 'squad', phase: 'out', x: tx, y: ty, n: 0, ids: [] }; return u; };
@@ -282,7 +297,7 @@ part('squid', () => {
 });
 
 part('hide', () => {
-  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${KELP} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const run = world(), is = (code, what, want = '') => { if (!mine()) return; const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${KELP} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
   const KELP = `
     const begin = (o) => { start(o); noArmy(0); noArmy(1); S.owner.fill(-1); S.time = 900; };
     /** n robots of player p's standing on tile t (Hold: they stay there and fire at what they reach). */
@@ -319,6 +334,10 @@ part('hide', () => {
     const u = us[0]; for (const x of us) if (x !== u) x.dead = true; const [i, j] = xyOf(t); u.x = i + 0.5; u.y = j + 0.5; u.path = null; u.task = { type: 'stand', i, j }; u.vel = 0; u.fought = 1; simStep(SIM_STEP); say(!u.kh, 'hidden as it fires'); secs(2.4); say(!u.kh, 'hidden again too soon'); secs(1); say(u.kh === 1, 'shows for longer than 3 s');`, 'an order to attack is carried out, and firing shows it for 3 seconds');
   is(`begin(); const t = deep(), [i, j] = xyOf(t), us = troop(0, 'warbot', 3, by(t, 4)); const b = gun(1, 'depot', by(t, 3)), a = b.armor; ORDERS.command(0, us.map((u) => u.id), { i, j }); secs(12); say(us.every((u) => seaAt(tIdx(Math.floor(u.x), Math.floor(u.y))) === SEA_HIDE ? u.kh === 1 : true) && us.some((u) => u.kh === 1), 'not hidden: ' + us.map((u) => [u.x.toFixed(1), u.y.toFixed(1), u.kh])); const a1 = b.armor; secs(6); say(us.some((u) => u.kh !== 1) || b.armor === a1, 'those on a flag there fire at a building');`, 'robots sent to a spot in the kelp hide there');
 
+  // An army under a commander, a raid and a Bulwark know no more than anyone else.
+  is(`for (const kind of ['warbot', 'railgunner', 'skirmisher']) { const hurt = () => { begin(); const t = deep(), [u] = park(1, 'warbot', 1, t); u.hp = u.maxHp = 500; u.ammo = 0; secs(1); const [i, j] = xyOf(by(t, 3.5)), us = troop(0, kind, 4, tIdx(i, j)); ORDERS.cmdSet(0, 0, us.map((v) => v.id), 'line', [[i - 1, j], [i + 1, j]], 0, 1); let n = 0; for (let k = 0; k < 20 / SIM_STEP; k++) { const was = u.kh === 1, h = u.hp; simStep(SIM_STEP); if (was && u.hp < h) n++; } return [n, 500 - u.hp]; }; const a = hurt(), b = bare(hurt); say(!a[0], kind + ' hits it while it is hidden, ' + a[0] + ' times'); say(b[1] > 0, kind + ' leaves it be in the open'); }`, 'an army under a commander can\'t see a hidden robot');
+  is(`begin(); const t = deep(), [u] = park(1, 'warbot', 1, t), [w] = park(0, 'bulwark', 1, by(t, 4)); secs(3); say(!w.shThreat, 'its shield faces it'); bare(() => { u.kh = 0; u.khT = 1e9; secs(2); }); say(w.shThreat, 'nor in the open: ' + JSON.stringify([u.kh, u.ammo, w.fight, dhypot(u.x - w.x, u.y - w.y)]));`, 'a Bulwark\'s shield doesn\'t give it away');
+
   // What lands there still hurts; who can't see it keeps no clear of it; hunters go where it was last seen.
   is(`begin(); const t = deep(), [u] = park(0, 'warbot', 1, t); secs(1); const h = u.hp, d = by(t, 5), g = gun(1, 'mortar', d); damageBot(u, 2, u.x + 3, u.y); say(u.hp < h && u.kh === 1, 'nothing hurts it, or a hit shows it'); say(!foesNear(1, u.x, u.y, 3) && foeReach(u) === 0 && !nearestEnemyBot(1, u.x, u.y, 5), 'the enemy knows of it');
     const w = park(1, 'torch', 1, by(t, 2.6))[0]; w.x = u.x + 1.6; w.y = u.y; for (let k = 0; k < 4; k++) torchFire(w, u.x, u.y, 1); say(u.hp < h - 2, 'a flame through the kelp leaves it be');`, 'a blast or a flame still hurts it, and the enemy knows nothing of it');
@@ -331,7 +350,7 @@ part('hide', () => {
 });
 
 part('rivals', () => {
-  const run = world(), is = (code, what, want = '') => { const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${RIV} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
+  const run = world(), is = (code, what, want = '') => { if (!mine()) return; const r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${RIV} ${code}; return bad.join('; ');`); ok(r === want, `${what}: ${r}`); };
   const RIV = `
     /** A game with rival 1 thinking and player 0 a person who does nothing, \`min\` minutes in. */
     const riv = (difficulty = 'normal', min = 0, o = {}) => { newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.ocean), seed: 21, size: 1, mode: 'versus', difficulty, style: 'balanced', ...o }); for (const u of S.bots) if (u.owner === 0 && isArmy(u)) killBot(u); S.time = min * 60; };
