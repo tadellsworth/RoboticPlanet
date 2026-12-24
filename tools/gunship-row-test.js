@@ -112,6 +112,8 @@ for (const n of [2, 4, 6]) {
   check('A spot on an asteroid\'s way still keeps the row out of a turret\'s reach', g.lane < 1.6 && g.near > 7.3, g);
   const k = run(`${SCENE(5)} ${FROM} S.space.lanes = []; const x = Math.floor(S.W / 2), y = Math.floor(S.H / 2), b = pdAt(x, y); addBuilding(1, 'keep', x, y - 3, true); hold(x + 9, y); const a = near(b); hold(x + 9, y + 1); return { a, b: near(b), reach: BDEFS.pdturret.range + auraRange(b) };`);
   check('A turret by a Keep reaches further, and the row keeps clear of that too', k.reach > 7.5 && k.a > k.reach && k.b > k.reach, k);
+  const m = run(`${SCENE(5)} ${FROM} S.space.lanes = []; const x = Math.floor(S.W / 2), y = Math.floor(S.H / 2), b = pdAt(x, y); hold(x + 7, y + 1); const d = gs.map((u) => dist(u.task.x, u.task.y, x + 0.5, y + 0.5)).sort((p, q) => p - q); return { spot: d[0], next: d[1] };`);
+  check('A spot just out of a turret\'s reach keeps the rest of the row out of it too', m.spot > 7 && m.next > 7.3, m);
   const t = run(`${SCENE(5)} ${FROM} S.space.lanes = []; const x = Math.floor(S.W / 2), y = Math.floor(S.H / 2); hold(x, y); wait(30); const w = Math.max(...gs.map((u) => u.task.x)); const b = pdAt(x + 9, y), was = near(b); hold(x, y); return { was, now: near(b), spot: dist(x, y, b.x, b.y) };`);
   check('A turret finished beside a row since: sent there again, they move out of its reach', t.was < 7.3 && t.now > 7.3, t);
   const e = run(`${SCENE(12)} S.space.lanes = []; const T = addBuilding(1, 'depot', 1, 40, true); gs.forEach((u) => { u.inside = 0; u.alt = 1; u.x = T.x + 11; u.y = T.y + 4; u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; }); applyOrder(0, 'gunships', [ids, 'attack', T.id]);

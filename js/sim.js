@@ -39231,12 +39231,12 @@ function laserHit(b, dmg, by) {
 
 /** How far apart Gunships sent to one place keep, tiles (gunSpots, gunApart). */
 const GUN_APART = 1.4;
-/** Is (x, y) in reach of Point-Defence of an enemy of player p's (and, with fx and fy, nearer to it than (fx, fy) is)? */
-function pdOver(p, x, y, fx, fy) {
+/** Is (x, y) in reach (and `m` tiles more) of Point-Defence of an enemy of player p's, and, with fx and fy, nearer to it than (fx, fy) is? */
+function pdOver(p, x, y, m = 0.3, fx, fy) {
   return S.buildings.some((b) => {
     if (b.dead || !b.built || !BDEFS[b.type].pd || !foes(b.owner, p)) return false;
     const d = dist2(b.x + 0.5, b.y + 0.5, x, y);
-    return d <= sq(BDEFS[b.type].range + auraRange(b) + 0.3) && (fx === undefined || d < dist2(b.x + 0.5, b.y + 0.5, fx, fy));
+    return d <= sq(BDEFS[b.type].range + auraRange(b) + m) && (fx === undefined || d < dist2(b.x + 0.5, b.y + 0.5, fx, fy));
   });
 }
 /**
@@ -39251,7 +39251,8 @@ function gunSpots(p, ids, x, y) {
   const has = (u) => u.task && u.task.type === 'hold' && u.task.to && u.task.to[0] === x && u.task.to[1] === y;
   const all = S.bots.filter((v) => mine(v) && v.task && v.task.type === 'hold'), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(v.task.x, v.task.y, i, j) < sq(GUN_APART * 0.9);
   if (!us.length) return out;
-  const lane = (i, j) => !!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6), pd0 = pdOver(p, x, y), lane0 = lane(x, y), risky = (i, j) => (!pd0 && pdOver(p, i, j)) || (!lane0 && lane(i, j));
+  const lane = (i, j) => !!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6), pd0 = pdOver(p, x, y, 0), lane0 = lane(x, y);
+  const risky = (i, j) => (i !== x || j !== y) && ((!pd0 && pdOver(p, i, j)) || (!lane0 && lane(i, j)));
   const clear = (u) => !risky(u.task.x, u.task.y) && !all.some((v) => v !== u && near(v, u.task.x, u.task.y));
   if (us.every(has) && all.some((v) => near(v, x, y)) && us.every(clear)) { for (const u of us) out.set(u.id, [u.task.x, u.task.y]); return out; }
   const mx = us.reduce((q, u) => q + u.x, 0) / us.length, my = us.reduce((q, u) => q + u.y, 0) / us.length;
@@ -39271,8 +39272,8 @@ function gunSpots(p, ids, x, y) {
 }
 /**
  * Gunship u, on an order, with others of its side as good as on top of it: they slide apart, across their course or round
- * their target (`goal`), so that several sent together fly and fire side by side; none nearer to enemy
- * Point-Defence that reaches it, unless that covers the target too.
+ * their target (`goal`), so that several sent together fly and fire side by side; with a target, none
+ * nearer to enemy Point-Defence that reaches it, unless that covers the target too.
  */
 function gunApart(u, goal, dt) {
   const F = u.sf;
@@ -39287,10 +39288,10 @@ function gunApart(u, goal, dt) {
   }
   if (Math.abs(push) < 0.03) return;
   const step = clamp(push * 2, -1, 1) * dt, sx = -dy / d * step, sy = dx / d * step;
-  const into = (x, y, k) => pdOver(u.owner, x + sx * k, y + sy * k, x, y);
-  if (goal && !pdOver(u.owner, c.x, c.y) && (into(u.x, u.y, 1) || into(F.tx, F.ty, Math.min(1, dist(F.tx, F.ty, c.x, c.y) / d)))) return; // (where it is, or where it is to stand)
+  const into = (x, y, k) => pdOver(u.owner, x + sx * k, y + sy * k, 0.3, x, y);
+  if (goal && !pdOver(u.owner, c.x, c.y, 0) && (into(u.x, u.y, 1) || into(F.tx, F.ty, Math.min(1, dist(F.tx, F.ty, c.x, c.y) / d)))) return; // (where it is, or where it is to stand)
   const off = (x, y) => x < 0.5 || y < 0.5 || x > S.W - 0.5 || y > S.H - 0.5;
-  if (off(u.x + sx, u.y + sy) || (goal && off(F.tx + sx, F.ty + sy))) return; // (the map's edge)
+  if (off(u.x + sx, u.y + sy) || (goal && !off(F.tx, F.ty) && off(F.tx + sx, F.ty + sy))) return; // (the map's edge)
   u.x += sx; u.y += sy;
   if (goal) { F.tx += sx; F.ty += sy; }
 }
