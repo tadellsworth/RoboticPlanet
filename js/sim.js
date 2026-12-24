@@ -5475,7 +5475,7 @@ function completeRamp(b) {
   // (Planned as part of an Express lane (b.xd, its direction: ORDERS.paths): the lane carries on up it, one-way and
   // marked for the Paver to surface, as a planned road tile of the lane does once laid: layRoad.)
   if (b.xd >= 2 && b.xd <= 5) { setRoadDir(b.x, b.y, b.xd); S.paveMark[tIdx(b.x, b.y)] = 2; expressJoins(tIdx(b.x, b.y)); }
-  S.roadVer = (S.roadVer || 0) + 1;
+  S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; // (track over it joins the levels too: railLevel)
   markDirty(b.x, b.y);
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj)) markDirty(b.x + di, b.y + dj);
   computeZones();
@@ -7491,6 +7491,7 @@ function boreStep(u, t, dt) {
     const e = addBuilding(u.owner, 'portal', s % S.W, (s / S.W) | 0, true);
     e.tun = T.id; e.end = 0;
     T.a = e.id;
+    tunChanged(); // (a portal its owner's roads run through, anyone's if it leads to a cave: roadNet)
     addFx('dustcloud', e.x + 0.5, e.y + 0.5, { r: 1 });
     if (P && P.stats) P.stats.bores = (P.stats.bores || 0) + 1;
     tunGoDown(u, T);
@@ -20639,7 +20640,7 @@ function terrainChanged() {
   computeZones();
   computeTerritory();
   _seaFor = null; _shoreFor = null;
-  S.roadVer = (S.roadVer || 0) + 1;
+  S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; // (track joins by the levels it lies on: railLevel)
   S.planVer = (S.planVer || 0) + 1;
   if (typeof MM !== 'undefined') MM.dirty = true;
 }

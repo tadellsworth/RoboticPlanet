@@ -8705,6 +8705,8 @@ them.
   same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
   turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
   (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
+  Anything that decides whether roads or track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and
+  changed ground (`completeRamp`, `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`).
   Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
@@ -8781,7 +8783,8 @@ Territories game, a map with caves both sides link by rail, and a Contingency ba
 unchanged by the questions themselves; then the moments where the screen used to settle something, one by one
 (a goal met and undone within a second, a garrison lost and retaken, an Express lane marked, roads turned one-way, an Airfield
 drawn, a colony that falls while its commander asks for more, an old save's Foundry, a blast ring just clear, two orders in one
-turn), some of them also with a device that has just come back into the game. It also checks that every answer kept for a tick
+turn), some of them also with a device that has just come back into the game. The Versus game and the caves are played again
+with one device that loads the game from its own save every 6 seconds, just before a turn's orders. It also checks that every answer kept for a tick
 is let go in `tickForget`, that a building's panel says at every moment when an enemy gun covers it, and that a drawing which
 changes a robot for a moment changes it back in a `finally`. A question a screen newly asks goes in its `askAll`.
 

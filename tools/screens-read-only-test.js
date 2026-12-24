@@ -10,7 +10,8 @@
 // Two copies of one game, then: the same steps and orders in both. In copy A everything the screens ask is asked between
 // the steps, and between one order and the next; in copy B nothing ever is. Their fingerprints (hashState) and the record
 // of dangerous ground (S.dng) must stay alike to the end. And the questions by themselves, asked at last in B, must leave S as it was.
-//  1. A Versus game with the computer playing, and orders of many sorts in both.
+//  1. A Versus game with the computer playing, and orders of many sorts in both; and again (and the caves of 2) with one device that
+//     keeps coming back into it, from the save it is sent.
 //  2. A Territories game with supply lines, the computer playing; a map with caves, where both link them by rail (cave hubs);
 //     two people's armies under commanders, some pushes along a path drawn for them; the ocean floor's domes, and its
 //     submarines with the computer playing; a Contingency battle between two people.
@@ -24,7 +25,7 @@
 //     trace, that a panel says at every moment when an enemy gun covers its building, that a new game that fails lets go
 //     of the switch, and that a drawing which turns a robot for a moment turns it back even if it fails half way.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,territories,caves,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,throws,turned]
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,back,territories,caves,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,throws,turned]
 //   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -122,11 +123,13 @@ let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + (typeof x === 'string' ? x : JSON.stringify(x)))); if (!ok) fails++; };
 const part = (name, f) => { if (ONLY.length && !ONLY.includes(name)) return; const t = Date.now(); try { f(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 500)); } if (process.env.TIMES) console.log(`  (${name}: ${((Date.now() - t) / 1000).toFixed(1)} s)`); };
 
-/** `secs` seconds of play: in A the screen asks after the steps (at odd moments, as a page's frames fall), B never does. `orders`: code run in both now and then, asked around in A. */
-function playOn(secs, orders) {
+const REJOIN = 'deserializeGame(serializeGame());'; // (copy A is the device that has just come back into the game: sent it at a whole second, before that turn's orders)
+/** `secs` seconds of play: in A the screen asks after the steps (at odd moments, as a page's frames fall), B never does. `orders`: code run in both now and then, asked around in A. `back`: A loads the game from its own save every 6 s, before a turn's orders. */
+function playOn(secs, orders, back) {
   for (let s = 0; s < secs; s++) {
     run(A, `for (let k = 0; k < 30 && S.winner < 0; k++) { simStep(SIM_STEP); if ((S.tick * 7) % 11 < 3) askAll(S.tick % 3 === 0 ? 1 : 0, S.tick); }`);
     run(B, 'for (let k = 0; k < 30 && S.winner < 0; k++) simStep(SIM_STEP);');
+    if (back && s % 6 === 2) run(A, REJOIN);
     if (orders && s % 3 === 2) { run(A, `askAll(0, ${s}); ${orders(s, true)}`); run(B, orders(s, false)); }
     const d = alike();
     if (d) return `their ${d} part after ${s + 1} s`;
@@ -157,6 +160,11 @@ part('versus', () => {
   check(`Versus, the computer playing and orders of 15 sorts: alike to the end (${end[0]} s, ${end[1]} buildings, ${end[2]} robots)`, !why, why);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
+part('back', () => {
+  both(`newGame({ shape: 0, size: 1, seed: 4211, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'active' });`);
+  const why = playOn(+arg('secs', 150), ORDERS, true);
+  check('The same game, one device coming back into it every 6 s (it has nothing but the save): alike to the end', !why, why);
+});
 part('territories', () => {
   both(`newGame({ shape: 0, size: 1, seed: 77, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', victory: 'territories', supply: true });`);
   const has = run(A, 'return [!!S.terr, S.terr && S.terr.m.length, !!(S.terr && S.terr.sup)];');
@@ -179,13 +187,19 @@ const CAVE_ORDERS = (s, asks) => `{
     ${asks ? 'askAll(p, k * 3);' : ''}
   } }
   ${ORDERS(s, asks)}`;
-part('caves', () => {
-  both(`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', caves: true });
+const CAVES = `newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', caves: true });
     for (const p of [0, 1]) { const L = getE(S.players[p].lander); Object.assign(L.stock, { fuel: 300, cement: 700, alloy: 400, chip: 80, fiber: 200, stone: 60 }); addBot(p, 'tunneler', L.x + 1, L.y + 2); addBot(p, 'carrier', L.x + 2, L.y + 2); for (let k = 0; k < 6; k++) addBot(p, k < 4 ? 'worker' : 'warbot', L.x + 1, L.y + 2);
-      for (const c of S.ug.c.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 4)) c.kn[p] = Math.max(c.kn[p], 2); }`);
+      for (const c of S.ug.c.slice().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 4)) c.kn[p] = Math.max(c.kn[p], 2); }`;
+part('caves', () => {
+  both(CAVES);
   const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS), end = run(A, 'return [Math.round(S.time), S.ug.c.length, S.ug.c.filter((c) => c.op).length, (S.tunnels || []).filter((T) => !T.nat && T.op).length, S.buildings.filter((b) => !b.dead && b.type === "station").length, S.players.reduce((n, P) => n + (P.stats.hubs || 0), 0)];');
   check(`Caves under the map, links by rail ordered by both: alike to the end (${end[0]} s; ${end[2]} of ${end[1]} caves open, ${end[3]} tunnels, ${end[4]} Rail Stations, ${end[5]} links built)`, !why && end[3] > 0, why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
+});
+part('back', () => {
+  both(CAVES);
+  const why = playOn(+arg('secs', 150) * 2, CAVE_ORDERS, true);
+  check('  and the caves, their tunnels, Ramps, roads and railways, one device coming back every 6 s: alike to the end', !why, why);
 });
 // Two people's armies with commanders between their bases: lines held and pushed to, fronts, attacks, raids, requests answered, armies disbanded and joined.
 const ARMY_ORDERS = (s, asks) => `{
@@ -294,7 +308,6 @@ moment('express', 'A road marked as an Express lane just after the screen asked 
    for (let k = 0; k < 3; k++) { const u = addBot(1, 'hauler', M.x, M.y); u.bat = 100; } globalThis.RD = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === 1 && !S.bAt[t]) RD.push(t); while (S.tick % 32 !== 1) { simStep(SIM_STEP); R.stock.asphalt = 3; } return RD.length > 1;`),
   'needsOf(getE(RW));', `applyOrder(1, 'paths', [{ express: RD.map((t) => [t, 2]) }]); for (const t of RD) if (S.paveMark[t] !== 2) { setRoadDir(t % S.W, (t / S.W) | 0, 2); setPaveMark(1, t % S.W, (t / S.W) | 0, true, 3); } for (let k = 0; k < 12; k++) simStep(SIM_STEP); return [RD.filter((t) => S.paveMark[t] === 2).length > 0, getE(RW).inc.alloy || 0];`);
 
-const REJOIN = 'deserializeGame(serializeGame());'; // (copy A is the device that has just come back into the game: sent it at a whole second, before that turn's orders)
 moment('express', '  and one marked in the second before a device comes back into the game: the same',
   plain(`const M = getE(S.players[1].lander), s = at(3, 10, (i, j) => canPlace(1, 'roadworks', i, j).ok, 1); if (!s) return 0; const R = addBuilding(1, 'roadworks', s[0], s[1], true); globalThis.RW = R.id; M.stock.alloy = 60; R.stock.asphalt = 3; for (const t of roadRouteTo(1, R) || []) setRoad(t % S.W, (t / S.W) | 0, true, 1);
    for (let k = 0; k < 3; k++) { const u = addBot(1, 'hauler', M.x, M.y); u.bat = 100; } const RD = []; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === 1 && !S.bAt[t]) RD.push(t); const go = () => { simStep(SIM_STEP); R.stock.asphalt = 3; }; while (S.tick < 98) go(); // (its Roadworks are looked at at 98 and 122, and it comes back at 120)
