@@ -11616,6 +11616,7 @@ function tickForget() {
   MUR_GUNS.tick = MUR_POWER.tick = MUR_FAIR.tick = _cars.tick = _railAt.tick = _tcFree.tick = _railBots.tick = _craftDown.tick = -1;
   ATMOS_HOLD.tick = RAIN_HOLD.tick = _aiLL.tick = _aiWalk.tick = _navyHas.t = _ferryTick = _airTick = _ngTick = _cityT = -1;
   _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
+  if (typeof _ucSeen !== 'undefined') _ucSeen.tick = -1; // (js/deep.js)
 }
 /** The game begins to move (a step, an order, a new game laid out), or rests: DANGER.on, with nothing kept for the tick from before (tickForget). */
 function gameMoves(on) { tickForget(); DANGER.on = on; }

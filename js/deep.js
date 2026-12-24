@@ -918,11 +918,11 @@ function ucView(p) {
   const l = ucDrills(), own = l.filter((b) => b.owner === p), H = ucHurt(p), n = l.filter(ucWorks).length, per = n * UC.add - UC.fall;
   return { known: 1, off: !wildOn(), stir: q.stir, drills: n, mine: own.length, free: UC.free, eta: per > 0 && (q.ph === 'calm' || q.ph === 'loud') ? Math.ceil(((100 - q.stir) / per) * 60) : -1, stopped: own.length > 0 && own.every((b) => b.paused), ph: q.ph, left: q.phT ? Math.max(0, q.phT - S.time) : 0, root: q.root, dir: q.root >= 0 ? ucDir(q.root) : '', foe: q.foe, ways: q.nw, there: ucThere(p), held: ucHeld(p).length, rest: own.some((b) => b.paused), broken: H.broken, still: H.still, mend: H.cost };
 }
-let _ucSeen = { of: null, at: -1, l: null };
+let _ucSeen = { of: null, tick: -1, l: null }; // (let go in tickForget, js/sim.js)
 /** Has colony p, or an ally of its, seen tile t of the cavern? (Any tile that isn't the cavern's: yes.) */
 function ucSaw(p, t) {
   const q = S.uc, x = t % S.W, y = (t / S.W) | 0; if (!q || !q.open || y < q.y0) return true;
-  if (!q.seen && (_ucSeen.of !== q || _ucSeen.at !== S.tick)) _ucSeen = { of: q, at: S.tick, l: ucSight() }; // (an older save, its first half second: as it will be; for the screen alone, a rule asks for q.seen itself)
+  if (!q.seen && (_ucSeen.of !== q || _ucSeen.tick !== S.tick)) _ucSeen = { of: q, tick: S.tick, l: ucSight() }; // (an older save, its first half second: as it will be; for the screen alone, a rule asks for q.seen itself)
   const K = ucBlocks(S.W, S.H), a = Math.floor((x - q.x0) / UC.block), n = Math.floor((y - q.y0) / UC.block) * K.w + a; if (a < 0 || a >= K.w) return false;
   return (q.seen || _ucSeen.l).some((l, o) => ((l[n >> 5] >> (n & 31)) & 1) === 1 && !foes(p, o));
 }
