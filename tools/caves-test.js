@@ -10,6 +10,7 @@
 //  7. A Troop Carrier drives down into a cave and lets its riders out there; sent home by hand from inside, it brings them back up.
 //  8. The mission that teaches them (Hollow Ground) can be played through, goal by goal.
 //  9. Saves with caves load and play on to the same hash; the same game twice comes out the same; no caves unless asked.
+// 10. A Worker paving in a cave reckons its way back to a charger above. 11. A road tile there stays with the Worker who has it.
 // Run: node tools/caves-test.js
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
@@ -305,6 +306,28 @@ const s10 = run(mk(), `${NEW}
   return { short, used: from - low, paved, back, d: dist(at[0], at[1], i, j), ug: ugD(at[0], at[1], i, j) };
 `);
 check('paving in a cave with 40 left, a Fuel Station right above: near enough to walk back, so it paves and does not go to charge first', !s10.short.includes(40) && s10.back && 40 - s10.used > 12, s10);
+
+// ---- 11. One tile left to pave in a cave, a Worker at the cave's far end and eleven above by the opening: each side saw the
+// other as far off, and the tile went to and fro between them, up to 60 times in half a minute.
+for (const seed of [3, 2]) {
+  const r = run(mk(), `${NEW}
+    mkGame(true, { size: 4, seed: ${seed} }); quiet();
+    const T = S.tunnels.find((q) => q.nat), [a, b] = T.p, D = new Map([[b, 0]]), q = [b], L = getE(S.players[0].lander); Object.assign(L.stock, { cement: 300, stone: 300 });
+    for (let h = 0; h < q.length; h++) for (const d of [1, -1, S.W, -S.W]) { const t = q[h] + d; if (!D.has(t) && ugRow((t / S.W) | 0) && S.terrain[t] === T_GROUND && !S.bAt[t] && canStep(q[h], t)) { D.set(t, D.get(q[h]) + 1); q.push(t); } }
+    const l = q.slice(1).filter((t) => !tunEndWhy(t)), t = l[6], far = l[l.length - 1];
+    S.bots = S.bots.filter((u) => u.owner !== 0);
+    for (const x of [a, b, ...l.slice(0, 6)]) { if (S.road[x]) continue; S.res[x] = 0; S.amt[x] = 0; S.road[x] = 1; S.pave[x] = 1; S.wown[x] = 0; } // (road down to it, laid already)
+    S.roadVer = (S.roadVer || 0) + 1; S.planVer = (S.planVer || 0) + 1; computeTerritory();
+    const why = buildRoad(0, ...XY(t)) || '';
+    const up = []; for (let x = 0; x < S.W * S.H; x++) if (S.zone[x] === S.zone[a] && !S.bAt[x] && !tunEndWhy(x)) up.push(x); up.sort((x, y) => dist2(...XY(x), ...XY(a)) - dist2(...XY(y), ...XY(a)) || x - y);
+    for (let k = 0; k < 11; k++) addBot(0, 'worker', ...XY(up[k * 2])); addBot(0, 'worker', ...XY(far));
+    let had = 0, taken = 0; const plan = planBy(t, 0), t0 = S.time;
+    const done = step(60, () => { const v = S.paveRes[t]; if (v !== had) { if (v && had) taken++; had = v; } return !!S.road[t]; });
+    return { why, plan, off: D.get(far), done, taken, secs: Math.round(S.time - t0) };
+  `);
+  check(`a road tile in a cave goes to one Worker and stays with it, with others free above (seed ${seed})`, r.plan && r.off >= 12 && r.done && r.taken <= 1, r);
+  console.log('  ' + JSON.stringify(r));
+}
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exitCode = fails ? 1 : 0;

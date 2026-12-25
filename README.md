@@ -2369,7 +2369,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the far end doesn't count. A stretch whose far end touches the player's road or a finished building of its (off the
   network too: paveMap's `tail`) grows from that end as well, so a crew works a long road from both ends, each end usable
   as it grows. A bridge or tunnel is built from the road beside it on that network: the home side. The tile goes to the free worker nearest it, and a worker still walking out from far
-  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer. A tile being paved counts as down already, so a second
+  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer (on the tile's own level: with caves, never between a cave and the ground above). A tile being paved counts as down already, so a second
   worker takes the next tile just past it (still growing outward, never past a bridge or tunnel going up), or another
   end or another road up to `PAVE_QUEUE` (8) tiles further off, so a crew spreads out rather than queue behind one tile. Before it sets off, a worker reckons up the walk there (its route, by road and off-road speeds), the paving and
   the walk back to the nearest charger it can reach (`paveShort`); if that would take it below `BATTERY.critical`
