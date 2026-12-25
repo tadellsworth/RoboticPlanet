@@ -116,6 +116,7 @@ function tiSeats() {
   if (out.length !== 1) return out;
   const X = out[0].t % W, Y = (out[0].t / W) | 0;
   if (S.caves) { for (const s of S.caves.seats) if (s.x !== X || s.y !== Y) out.push({ p: -1, t: tIdx(s.x, s.y) }); }
+  else if (S.region) for (const t of worldSeats()) { if (dist2(t % W, (t / W) | 0, X, Y) > 9) out.push({ p: -1, t }); } // (Ithaca I: its other landing site)
   else if (fortMap(S.settings)) out.push({ p: -1, t: tIdx(W >> 1, S.H - 7) }); // (the hill's: the site at its foot)
   else for (const u of uplinkOrbit(out[0].t) || []) if (u !== out[0].t) out.push({ p: -1, t: u });
   return out;
@@ -361,9 +362,105 @@ function tiMid(G, spots) {
 }
 
 /**
+ * Ithaca I, the whole planet (js/worldmap.js): nothing there is alike, so no spot has a twin, and every pair of landing
+ * sites and every seed has its spots looked for afresh, by the walks. Each colony's own is on its own land, well nearer
+ * to it than to its rival, by the walk and as the crow flies (a rival tells whose it is by that: aiTiSpot), the two chosen
+ * together for walks as even as can be. Then TITANIUM.world.spots more, two tiles each, for the taking: where one land
+ * joins the homes, `between` of them half way; the others on a continent that is home to neither, by the sea ways there
+ * (worldTravel), and together they lean to neither. Returns the spots, as tiPlace.
+ */
+function tiWorld(G) {
+  const A = worldLayout(), W = S.W, N = W * S.H, K = TITANIUM.world, X = (t) => t % W, Y = (t) => (t / W) | 0, dst = (a, b) => dist(X(a), Y(a), X(b), Y(b));
+  // (The same spots whichever of the two is player 0: the seats in the order of the map.)
+  const seats = G.seats.slice().sort((a, b) => a.t - b.t), [P, Q] = seats, ice = (t) => A.list[A.terr[t]].ice, h = (t, k) => hash2(X(t), Y(t), (G.salt + k) >>> 0);
+  if (seats.length !== 2) return [];
+  // (Clear of a landmark, its open ground and all: Passenger Town's streets, a wreck's hatch.)
+  const marks = new Uint8Array(N);
+  for (const L of S.landmarks || []) for (const u of [...L.area, ...L.water, ...L.rock]) for (let j = Math.max(0, Y(u) - 2); j <= Math.min(S.H - 1, Y(u) + 2); j++) for (let i = Math.max(0, X(u) - 2); i <= Math.min(W - 1, X(u) + 2); i++) marks[j * W + i] = 1;
+  const will = (t, ore) => G.ok[t] && G.ore[t] >= ore && !marks[t] && !ice(t) && A.land[t] && X(t) > 4 && Y(t) > 4 && X(t) < W - 5 && Y(t) < S.H - 5;
+  const plain = (t) => -(TITANIUM.ore - G.ore[t]) * 1.2 - (8 - G.ok[t]) * 0.8;
+  for (const q of seats) q.sea = worldTravel(A, q.t);
+
+  // 1) Each colony's own. (On one land and close by, a little nearer home: half the way to the other and a bit.)
+  const way = G.way = G.joined ? P.walk[Q.t] : 1e9, aim = clamp(way * K.share, K.least * 10 + 20, K.walk * 10);
+  const owns = (q, f, ore) => {
+    const c = [];
+    for (let t = 0; t < N; t++) {
+      const d = q.home[t];
+      if (!(d >= K.least * 10 && d <= aim * 1.4) || !will(t, ore) || d > f.walk[t] * (1 - TITANIUM.own.near) || dst(t, q.t) > dst(t, f.t) * (1 - TITANIUM.own.near)) continue;
+      c.push([-Math.abs(d - aim) / 10 * (d > aim ? 1.4 : 1) - Math.max(0, d * K.clear - f.walk[t]) / 10 * 0.5 + plain(t) + h(t, 1) * 5, t]);
+    }
+    c.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    // (The best of each neighbourhood, and enough of them that the two walks find their match.)
+    const l = [];
+    for (const [s, t] of c) { if (l.length >= 90) break; if (l.some((x) => dst(x.t, t) < 2) || !tiRoom(G, t, 3)) continue; l.push({ s, t, d: q.home[t], f: Math.min(f.walk[t], 1e6) }); }
+    return l;
+  };
+  let own = null;
+  for (const [ore, even] of [[TITANIUM.oreTight, K.even[0]], [TITANIUM.oreTight, K.even[1]], [3, K.even[1]], [1, 9]]) {
+    const a = owns(P, Q, ore), b = owns(Q, P, ore);
+    let bs = -Infinity;
+    for (const x of a) for (const y of b) {
+      const off = Math.abs(x.d - y.d), s = x.s + y.s - off / 10 * 2 - Math.abs(x.f - y.f) / 10 * (G.joined ? 0.4 : 0);
+      if (s > bs && off <= Math.min(x.d, y.d) * even && dst(x.t, y.t) >= K.apart) { bs = s; own = [x, y]; }
+    }
+    if (own) break;
+  }
+  if (!own) return [];
+  const out = seats.map((q, k) => ({ p: q.p, own: 1, q, ts: [own[k].t] })), taken = own.map((x) => x.t);
+
+  // 2) The ones for the taking: two tiles side by side.
+  const twos = (ore, most, rate) => {
+    const c = [], l = [];
+    for (let t = 0; t < N; t++) { if (!will(t, ore) || taken.some((u) => dst(u, t) < TITANIUM.mid.apart * 1.5)) continue; const r = rate(t); if (r) c.push([r.s + plain(t) + h(t, 2) * 5, t, r.lean]); }
+    c.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    for (const [s, t, lean] of c) {
+      if (l.length >= most) break;
+      if (l.some((x) => dst(x.t, t) < 4)) continue;
+      const p = [t + 1, t + W, t - 1, t - W].find((u) => will(u, ore) && S.elev[u] === S.elev[t] && S.zone[u] === S.zone[t]);
+      if (p !== undefined && tiRoom(G, t, 3) && tiRoom(G, p, 3)) l.push({ s, t, ts: [t, p], lean });
+    }
+    return l;
+  };
+  const spots = [], put = (x) => { spots.push(x); taken.push(x.t); };
+  // (Half way: as the crow flies too, or further off than its own, so that no rival takes it for its own.)
+  const nobodys = (t) => seats.every((q, k) => dst(t, q.t) > dst(own[k].t, q.t) + 1 || dst(t, q.t) > dst(t, seats[1 - k].t) * 0.87);
+  if (G.joined) for (const [ore, even, round] of [[TITANIUM.oreTight, K.ground, 1.5], [3, K.ground, 1.5], [3, K.ground * 2, 1.8], [3, K.ground * 2, 2.4]]) {
+    const far = Math.max(own[0].d, own[1].d) + K.home * 10, l = twos(ore, 40, (t) => {
+      const a = P.walk[t], b = Q.walk[t], lo = Math.min(a, b);
+      if (!(a + b < way * round) || lo < far || Math.abs(a - b) > lo * even || !nobodys(t)) return null;
+      return { s: -Math.abs(a - b) / 10 - (a + b - way) / 10 * 0.25, lean: 0 };
+    });
+    for (const x of l) if (spots.length < K.between && !spots.some((y) => dst(x.t, y.t) < K.apart)) put(x);
+    if (spots.length) break;
+  }
+  // (Over the sea: a land that is neither's, or one of them would only have to walk; and ground a landing gets anywhere from, not a ledge shut in by crags: worldWalk.)
+  const cont = (t) => A.list[A.terr[t]].cont, open = worldWalk(), want = K.spots - spots.length;
+  for (const [ore, lean] of [[TITANIUM.oreTight, K.lean], [3, K.lean], [3, K.lean * 2]]) {
+    const l = twos(ore, 48, (t) => {
+      if (!open[t] || cont(t) === cont(P.t) || cont(t) === cont(Q.t) || (P.walk[t] < 1e9 && Q.walk[t] < 1e9)) return null;
+      const a = P.sea[t], b = Q.sea[t];
+      return Math.abs(a - b) > Math.min(a, b) * lean ? null : { s: -(a + b) * 0.12 - Math.abs(a - b) * 0.15, lean: b - a };
+    });
+    let best = null;
+    const pick = [], go = (from) => {
+      if (pick.length === want) {
+        const s = pick.reduce((v, x) => v + x.s, 0) - Math.abs(pick.reduce((v, x) => v + x.lean, 0)) * 1.2;
+        if (!best || s > best.s) best = { s, l: pick.slice() };
+        return;
+      }
+      for (let i = from; i < l.length; i++) if (!pick.some((x) => dst(x.t, l[i].t) < K.apart)) { pick.push(l[i]); go(i + 1); pick.pop(); }
+    };
+    go(0);
+    if (best) { best.l.forEach(put); break; }
+  }
+  return [...out, ...spots.map((x) => ({ p: -1, own: 0, set: 1, lean: x.lean, ts: x.ts }))];
+}
+
+/**
  * Puts the Titanium on a new map: each side's own spot, and the middle ones (TITANIUM). It only fills open tiles, and
- * draws on none of the map's random numbers, so everything else is where it would be without it. Returns the spots
- * ({ p, own, set, ts: tiles }), for the tests; nothing keeps them (tiSpots finds them on the map).
+ * draws on none of the map's random numbers, so everything else is where it would be without it. (Ithaca I: tiWorld.)
+ * Returns the spots ({ p, own, set, ts: tiles }), for the tests; nothing keeps them (tiSpots finds them on the map).
  */
 function tiPlace(seed) {
   const G = tiLand();
@@ -372,6 +469,7 @@ function tiPlace(seed) {
   if (!G.seats.length) return [];
   for (const q of G.seats) { q.home = tiField(q.t, 0); q.walk = tiField(q.t, 1); }
   G.joined = G.seats.every((q) => G.seats[0].walk[q.t] < 1e9);
+  if (S.region) return tiLay(G, tiWorld(G)); // (Ithaca I: by the walks and the sea ways alone)
   if (!G.joined) for (const q of G.seats) q.walk = tiField(q.t, 2);
   for (const q of G.seats) q.way = Math.min(...G.seats.map((r) => (tiFoes(q, r) ? q.walk[r.t] : 1e9)));
   G.way = Math.min(...G.seats.map((q) => q.way));
@@ -379,7 +477,10 @@ function tiPlace(seed) {
   const owns = (taken) => { for (const how of ['', 'lone', 'over']) for (const ore of [TITANIUM.oreTight, 3, 1]) { const o = tiOwn(G, how, ore, taken); if (o) return o; } return null; };
   let mid = tiMid(G, []), own = owns(mid.flat().flatMap((s) => s.ts));
   if (!own && (own = owns([]))) mid = tiMid(G, own);
-  const all = [...(own || []), ...mid.flat()];
+  return tiLay(G, [...(own || []), ...mid.flat()]);
+}
+/** ...their tiles, once it is settled where. */
+function tiLay(G, all) {
   for (const s of all) for (const t of s.ts) { S.res[t] = R_TITANIUM; S.amt[t] = s.own ? TITANIUM.own.amount : TITANIUM.mid.amount; S.grow[t] = 1; if (S.decor) S.decor[t] = 0; }
   all.way = G.way; all.joined = G.joined; all.G = G;
   return all;

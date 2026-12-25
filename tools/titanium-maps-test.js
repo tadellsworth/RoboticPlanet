@@ -5,12 +5,17 @@
 // ground off everything that may not be built on or beside; an Ore Mine fits within 4 tiles and an Outpost within 6;
 // a colony walks to its own on foot and no other is as near; the one the briefing card names is the nearest on foot; the walks to the middle ones are as even as the map lets
 // them be; and nothing else on the map has moved: the same game with the switch off is the same but for those tiles.
+// The Global War, all of Ithaca I, where nothing is alike: its six pairs of landing sites, both ways round. Each colony walks
+// to a spot of its own, 20 tiles or more, the two walks within 15% of each other; two to four more are for the taking,
+// between the homes or over the sea, and together lean to neither side; the computer takes the right one for its own; the
+// same seed has the same; and a game saved from before there was any opens without.
 // Then, on one map, that they last: no building, road, track, pylon, clearing, Terraform job, Leveller, Reservoir or
 // flood takes one. Then the digging: Titanium before Ore, one Mine to a deposit, rest at 40, a rival's border.
 //
 // Run: node tools/titanium-maps-test.js              (short, some minutes: every type and number of players, one seed, two sizes)
 //      node tools/titanium-maps-test.js long [part=1/4]   (every size, 10 seeds: hours; in parts)
 //      node tools/titanium-maps-test.js "Lakes" [seeds=10] [sizes=0,1,2,3,4,5]   (one type) | rules (the last two only)
+//      node tools/titanium-maps-test.js "global war" [seeds=12]   (the Global War only)
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const ROOT = path.join(__dirname, '..');
@@ -61,10 +66,33 @@ globalThis.fits = (type, t, r, p) => { // could colony p put one up within r til
   for (let j = j0 - r - 4; j <= j0 + r + 4; j++) for (let i = i0 - r - 4; i <= i0 + r + 4; i++) if (inMap(i, j)) S.owner[j * W + i] = p;
   for (let j = j0 - r; j <= j0 + r && !n; j++) for (let i = i0 - r; i <= i0 + r && !n; i++) if (inMap(i, j) && dist2(i, j, i0, j0) <= r * r && canPlace(p, type, i, j, true).ok && (type !== 'mine' || tiReach(i, j).ts.includes(t))) n++;
   S.owner.set(was); buildZones = z; return n;
+};
+globalThis.tileBad = (t, who, bad) => { // what is wrong with the ground of a deposit's tile, and how near the nearest Ore is
+  const W = S.W, i = t % W, j = (t / W) | 0; let ore = 99;
+  const why = S.amt[t] !== 240 ? 'not 240' : S.terrain[t] !== T_GROUND ? 'not on ground' : S.bAt[t] ? 'under a building' : S.ramp[t] ? 'on a slope' : S.road[t] || (S.rail && S.rail[t]) ? 'on a road' : S.fert[t] ? 'on fertile soil'
+    : S.lava && S.lava[t] ? 'on lava' : S.tidal && S.tidal[t] ? 'on a tidal flat' : postAt(t) || padAt(i + 0.5, j + 0.5) ? 'on a post\\'s ground' : uplinkAt(t) ? 'on an Uplink' : orbTile(t) ? 'on a drawbridge' : S.dam && damAt(t) ? 'on the dam'
+    : S.town && townRuinAt(t) ? 'on a ruin' : S.walker && walkerYard(i, j) ? 'on the yard' : S.landmarks && lmWhy(t) ? 'on a landmark' : (S.scrap || []).some((q) => q && Math.floor(q.x) === i && Math.floor(q.y) === j && q.n > 0) ? '' : '';
+  if (why) bad.push([i, j, why]);
+  for (const p of S.posts || []) if (Math.max(Math.abs(p.x - i), Math.abs(p.y - j)) <= TRADE_POST.pad + 1) bad.push([i, j, 'beside a Trade Post']);
+  for (const u of S.uplinks || []) if (Math.max(Math.abs(u.x - i), Math.abs(u.y - j)) <= 1) bad.push([i, j, 'beside an Uplink']);
+  for (const b of S.buildings) if (!b.dead && isNestB(b) && Math.max(Math.abs(b.x - i), Math.abs(b.y - j)) <= WILD.clear) bad.push([i, j, 'beside a nest']);
+  for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) if (inMap(i + di, j + dj) && S.res[tIdx(i + di, j + dj)] === R_ORE) ore = Math.min(ore, dist(0, 0, di, dj));
+  if (!fits('mine', t, 4, who)) bad.push([i, j, 'no Mine fits']);
+  if (!fits('outpost', t, 6, who)) bad.push([i, j, 'no Outpost fits']);
+  return ore;
+};
+globalThis.moved = () => { // what differs in this game with those tiles bare again and the switch off, beside the one that never had it (OFF)
+  const a = JSON.parse(OFF), T = tiSpots().flatMap((s) => s.ts), dif = [];
+  for (const t of T) { S.res[t] = 0; S.amt[t] = 0; }
+  delete S.settings.advanced;
+  const b = JSON.parse(serializeGame());
+  for (const k in OFF_L) if (S[k].length !== OFF_L[k].length || S[k].some((v, t) => v !== OFF_L[k][t] && !T.includes(t))) dif.push(k);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!(k in OFF_L) && JSON.stringify(a[k]) !== JSON.stringify(b[k])) dif.push(k);
+  return dif;
 };`);
 
-const TYPES = JSON.parse(run(`return JSON.stringify(SHAPE_PRESETS.map((P, k) => ({ k, name: P.name, fits: [2, 3, 4].filter((n) => playersFit(k, n)), live: shapeLive(k) && !advWhyNot(k), noTeams: !!P.noTeams, minSize: P.minSize || 0, td: !!P.teamDefault, quad: !!P.quad })));`))
-  .filter((m) => m.live && (!WORD || m.name.toLowerCase().includes(WORD)));
+const TYPES = JSON.parse(run(`return JSON.stringify(SHAPE_PRESETS.map((P, k) => ({ k, name: P.name, fits: [2, 3, 4].filter((n) => playersFit(k, n)), live: shapeLive(k) && !advWhyNot(k), world: !!P.world, noTeams: !!P.noTeams, minSize: P.minSize || 0, td: !!P.teamDefault, quad: !!P.quad })));`))
+  .filter((m) => m.live && !m.world && (!WORD || m.name.toLowerCase().includes(WORD)));
 const sum = { maps: 0, sets: 0, want: 0, even: 0, to35: 0, more: 0, ore: [0, 0, 0], short: [], lean: [] };
 
 function map(m, n, z, s) {
@@ -81,34 +109,14 @@ function map(m, n, z, s) {
     for (const s of tiSpots()) {
       const v = { x: s.x, y: s.y, k: s.ts.length, n: s.n, w: D.map((d) => Math.min(...s.ts.map((t) => d[t]))) };
       let ore = 99;
-      for (const t of s.ts) {
-        const i = t % W, j = (t / W) | 0;
-        const why = S.amt[t] !== 240 ? 'not 240' : S.terrain[t] !== T_GROUND ? 'not on ground' : S.bAt[t] ? 'under a building' : S.ramp[t] ? 'on a slope' : S.road[t] || (S.rail && S.rail[t]) ? 'on a road' : S.fert[t] ? 'on fertile soil'
-          : S.lava && S.lava[t] ? 'on lava' : S.tidal && S.tidal[t] ? 'on a tidal flat' : postAt(t) || padAt(i + 0.5, j + 0.5) ? 'on a post\\'s ground' : uplinkAt(t) ? 'on an Uplink' : orbTile(t) ? 'on a drawbridge' : S.dam && damAt(t) ? 'on the dam'
-          : S.town && townRuinAt(t) ? 'on a ruin' : S.walker && walkerYard(i, j) ? 'on the yard' : S.landmarks && lmWhy(t) ? 'on a landmark' : (S.scrap || []).some((q) => q && Math.floor(q.x) === i && Math.floor(q.y) === j && q.n > 0) ? '' : '';
-        if (why) out.bad.push([i, j, why]);
-        for (const p of S.posts || []) if (Math.max(Math.abs(p.x - i), Math.abs(p.y - j)) <= TRADE_POST.pad + 1) out.bad.push([i, j, 'beside a Trade Post']);
-        for (const u of S.uplinks || []) if (Math.max(Math.abs(u.x - i), Math.abs(u.y - j)) <= 1) out.bad.push([i, j, 'beside an Uplink']);
-        for (const b of S.buildings) if (!b.dead && isNestB(b) && Math.max(Math.abs(b.x - i), Math.abs(b.y - j)) <= WILD.clear) out.bad.push([i, j, 'beside a nest']);
-        for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) if (inMap(i + di, j + dj) && S.res[tIdx(i + di, j + dj)] === R_ORE) ore = Math.min(ore, dist(0, 0, di, dj));
-        const who = L[v.w.indexOf(Math.min(...v.w))].p;
-        if (!fits('mine', t, 4, who)) out.bad.push([i, j, 'no Mine fits']);
-        if (!fits('outpost', t, 6, who)) out.bad.push([i, j, 'no Outpost fits']);
-      }
+      const who = L[v.w.indexOf(Math.min(...v.w))].p;
+      for (const t of s.ts) ore = Math.min(ore, tileBad(t, who, out.bad));
       v.ore = ore;
       (s.ts.length === 1 ? out.own : out.mid).push(v);
     }
     // (the one the briefing card names, for each colony as if it were the player's: how far it is on foot, and how far the nearest is)
     out.named = L.map((q, a) => { const far = (s) => Math.min(...s.ts.map((t) => D[a][t])); return [far(tiNearest(q.b)), Math.min(...tiSpots().map(far))]; });
-    // The rest of the map: this game with those tiles bare again and the switch off, beside the one that never had it.
-    const a = JSON.parse(OFF), T = tiSpots().flatMap((s) => s.ts);
-    for (const t of T) { S.res[t] = 0; S.amt[t] = 0; }
-    delete S.settings.advanced;
-    const b = JSON.parse(serializeGame()), dif = [];
-    const at = (k, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) dif.push(k); };
-    for (const k in OFF_L) if (S[k].length !== OFF_L[k].length || S[k].some((v, t) => v !== OFF_L[k][t] && !T.includes(t))) dif.push(k);
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!(k in OFF_L)) at(k, a[k], b[k]);
-    out.dif = dif;
+    out.dif = moved();
     return JSON.stringify(out, (k, v) => (v === Infinity ? 1e9 : v));`));
   const want = [0, 1, 1, 2, 2, 3][z], per = r.fort ? Math.max(2, r.n - 1) : r.n;
   sum.maps++;
@@ -141,7 +149,68 @@ function map(m, n, z, s) {
   for (const v of [...r.own, ...r.mid]) sum.ore[v.ore >= 5 || v.ore === 99 ? 0 : v.ore >= 3 ? 1 : 2]++;
 }
 
-if (!RULES) {
+/** The Global War: landing sites `v` (WORLD_STARTS, 1 to 6, negative the other way round; 0: the seed's own pair), seed `s`. */
+const WORLD = +run('return SHAPE_PRESETS.findIndex((P) => P.world);'), walks = [];
+function war(v, s) {
+  const opts = { mode: 'versus', shape: WORLD, size: 5, seed: s * 7919 + 3, players: 2, humans: [], rich: 2, rough: 2, difficulty: 'warlord', murmur: ['off', 'quiet', 'active'][s % 3], victory: ['territories', 'territories', 'capture'][s % 3],
+    supply: true, movingNight: true, localStorms: true, events: true, nuke: true, mega: true, ...(v ? { landing: v } : {}) };
+  const name = `The Global War, ${v ? `landing sites ${v}` : 'the seed\'s own landing sites'}, seed ${opts.seed}`;
+  run(`newGame(${JSON.stringify(opts)}); globalThis.OFF = serializeGame(); globalThis.OFF_L = { amt: S.amt.slice(), decor: S.decor.slice(), grow: S.grow.slice() };`);
+  check(name + ': none with the switch off', run('return !advOn() && S.res.indexOf(R_TITANIUM) < 0;'));
+  const r = JSON.parse(run(`newGame(${JSON.stringify({ ...opts, advanced: true })});
+    if (!advOn()) return JSON.stringify({ off: true });
+    const L = landers(), A = worldLayout(), at = (t) => A.list[A.terr[t]], home = L.map((q) => tIdx(q.b.x, q.b.y)), D = home.map(footFrom), out = { bad: [], own: [], more: [] };
+    const doors = [-2, -1, 0, 1, 2]; out.way = Math.min(...doors.map((k) => D[0][tIdx(L[1].b.x + k, L[1].b.y - 2)]));
+    for (const s of tiSpots()) {
+      const t = s.ts[0], who = s.ts.some((u) => D[1][u] < D[0][u]) ? 1 : 0, v = { x: s.x, y: s.y, ts: s.ts, n: s.n, w: D.map((d) => Math.min(...s.ts.map((u) => d[u]))) };
+      let ore = 99; for (const u of s.ts) ore = Math.min(ore, tileBad(u, who, out.bad));
+      v.ore = ore; v.sea = home.map((h) => worldTravel(A, h)[t]); v.abroad = !home.some((h) => at(h).cont === at(t).cont); v.line = L.map((q) => dist(q.b.x, q.b.y, s.x, s.y));
+      for (const m of S.terr ? S.terr.m : []) for (const u of s.ts) if (Math.max(Math.abs(m.x - u % S.W), Math.abs(m.y - ((u / S.W) | 0))) <= 2) out.bad.push([s.x, s.y, 'on a mast\\'s ground']);
+      if (at(t).ice) out.bad.push([s.x, s.y, 'on the ice']);
+      (s.ts.length === 1 ? out.own : out.more).push(v);
+    }
+    out.ai = L.map((q) => aiTiSpot(q.p, q.b)); out.named = L.map((q) => tiNearest(q.b).ts[0]);
+    const all = () => JSON.stringify(tiSpots().map((s) => [s.ts, s.n])), a = all(), h = hashState() >>> 0;
+    newGame(${JSON.stringify({ ...opts, advanced: true })}); out.same = all() === a && hashState() >>> 0 === h;
+    const o = serializeGame(); deserializeGame(o); out.kept = advOn() && all() === a && hashState() >>> 0 === h;
+    newGame(${JSON.stringify({ ...opts, advanced: true })}); out.dif = moved();
+    return JSON.stringify(out, (k, v) => (v === Infinity ? 1e9 : v));`));
+  if (r.off) { check(name + ': Titanium with the switch on', false); return; }
+  const near = [0, 1].map((p) => r.own.find((x) => x.w[p] < x.w[1 - p]));
+  check(name + ': two spots of one tile, one nearer to each colony', r.own.length === 2 && near.every((x) => x && x.n === 240), r.own);
+  if (near.every(Boolean)) {
+    const w = near.map((x, p) => x.w[p]), off = Math.max(...w) / Math.min(...w) - 1;
+    walks.push({ v, off, w });
+    check(name + ': each walks to its own, 20 tiles or more, and it is no crossing of the planet', w.every((d) => d >= 19.9 && d < 50), w);
+    check(name + ': the two walks are within 15% of each other', off <= 0.15, w);
+    check(name + ': its rival has a third as far again to walk, if it can', near.every((x, p) => x.w[1 - p] >= w[p] * 1.33), near.map((x) => x.w));
+    check(name + ': a computer colony takes its own for its own', r.ai.every((t, p) => near[p].ts.includes(t)), r.ai);
+    check(name + ': the briefing names its own', r.named.every((t, p) => near[p].ts.includes(t)), r.named);
+  }
+  check(name + ': two to four more, two tiles each', r.more.length >= 2 && r.more.length <= 4 && r.more.every((x) => x.ts.length === 2 && x.n === 480), r.more);
+  check(name + ': those lie between the homes, or on a continent that is home to neither', r.more.every((x) => x.abroad || (r.way < 1e8 && Math.max(...x.w) <= Math.min(...x.w) * 1.4)), r.more.map((x) => [x.x, x.y, x.w]));
+  const far = r.more.filter((x) => x.abroad), lean = far.reduce((n, x) => n + x.sea[0] - x.sea[1], 0) / Math.max(1, far.length);
+  check(name + ': the ones over the sea lean to neither side together', Math.abs(lean) <= 5, far.map((x) => x.sea));
+  const all = [...r.own, ...r.more], close = Math.min(...all.flatMap((a, i) => all.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  check(name + ': well apart, and far from both bases', close >= 12 && all.every((x) => Math.min(...x.line) >= 12), { close, line: all.map((x) => x.line) });
+  check(name + ': all on open ground, off everything, room for a Mine and an Outpost', !r.bad.length, r.bad.slice(0, 4));
+  check(name + ': nothing else has moved', !r.dif.length, r.dif);
+  check(name + ': the same seed has the same, and so has a save', r.same && r.kept, [r.same, r.kept]);
+}
+const WAR = !RULES && PART === OF && (!WORD || 'the global war, ithaca i'.includes(WORD));
+if (WAR) {
+  const f0 = fails;
+  for (let s = 1; s <= SEEDS; s++) for (const v of [1, 2, 3, 4, 5, 6]) { war(v, s); war(-v, s); }
+  for (let s = 1; s <= Math.max(2, SEEDS); s++) war(0, s);
+  // To oneself (Colony): one's own, and as many to go for. And a game from before there was any: no switch in its settings.
+  const alone = JSON.parse(run(`newGame({ mode: 'colony', shape: ${WORLD}, size: 5, seed: 12, players: 1, humans: [0], landing: 3, advanced: true }); const L = getE(S.players[0].lander), D = footFrom(tIdx(L.x, L.y)); return JSON.stringify([advOn(), tiSpots().map((s) => s.ts.length).sort(), Math.min(...tiSpots().map((s) => D[s.ts[0]]))]);`));
+  check('Ithaca I to oneself (Colony) has them too, one a walk away', alone[0] && alone[1].length >= 4 && alone[1][0] === 1 && alone[2] >= 19.9 && alone[2] < 50, alone);
+  const older = JSON.parse(run(`newGame({ mode: 'versus', shape: ${WORLD}, size: 5, seed: 12, players: 2, humans: [0], landing: 3, victory: 'territories' }); for (let k = 0; k < 60; k++) simStep(SIM_STEP); const o = serializeGame(); let ok = true; try { checkSave(JSON.parse(o)); } catch (e) { ok = String(e); } deserializeGame(o); for (let k = 0; k < 60; k++) simStep(SIM_STEP); return JSON.stringify([ok, advOn(), 'advanced' in S.settings, S.res.indexOf(R_TITANIUM)]);`));
+  check('a Global War saved without it opens, and has none', older[0] === true && !older[1] && !older[2] && older[3] < 0, older);
+  if (fails === f0) console.log(`PASS The Global War: six pairs of landing sites, both ways round, ${SEEDS} seed${SEEDS > 1 ? 's' : ''}`);
+  if (walks.length) console.log(`  Walks to one's own: ${Math.min(...walks.flatMap((x) => x.w)).toFixed(1)} to ${Math.max(...walks.flatMap((x) => x.w)).toFixed(1)}, off by ${(walks.reduce((n, x) => n + x.off, 0) / walks.length * 100).toFixed(1)}% on average, ${(Math.max(...walks.map((x) => x.off)) * 100).toFixed(1)}% at most, in ${walks.length} games.`);
+}
+if (!RULES && TYPES.length) {
   let k = 0;
   for (const m of TYPES) for (const n of m.fits) for (const z of SIZES || [[0, 3], [1, 4], [2, 5]][(m.k + n) % 3]) {
     if (z < m.minSize || (z === 5 && n > 2)) continue;
