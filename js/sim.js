@@ -304,12 +304,12 @@ function totalsAll(by) {
   }
   let ways = null;
   for (let k = 0; k < U.length; k++) {
-    const u = U[k], t = u.task;
-    if (!t && !u.cargo) continue;
-    const m = by[u.owner];
+    const u = U[k];
+    if (!u.carry && !u.mix && !u.cargo) continue; // (most of them)
+    const m = by[u.owner], t = u.task;
     if (!m || u.dead) continue;
     if (u.cargo && (BOTS[u.type].airship || BOTS[u.type].magpod)) (ways = ways || []).push(u);
-    if (!t || t.type !== 'haul' || !(u.carry || u.mix)) continue;
+    if (!t || t.type !== 'haul') continue;
     const dst = getE(t.dst);
     if (!dst || !BDEFS[dst.type].store) continue;
     if (u.carry) add(m, u.carry, u.carryN || 1);
