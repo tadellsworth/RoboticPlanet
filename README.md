@@ -8554,11 +8554,13 @@ How it plays opens the whole of it) and taps
 - **Private or Public** (`#mp-vis`, relay `open` cap): private every time a lobby opens; the host's switch sends `public
   {on}`, up to the start, and the lobby's `pub` shows everyone which it is. **Places** (`settings.places`, for the list
   alone: `onlineSettings`, never part of the game's own settings) says how many people a public game is for: 2 to 4, by
-  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). Contingency (`settings.cg`) and resumed
+  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). With
+  more people in than that the switch shows their number, which is sent to nobody: the relay takes every Ready off when the
+  places change. Contingency (`settings.cg`) and resumed
   games (`settings.resume`) have no switch and the relay refuses them. The host is the person who has been in the lobby
   longest (`Room.host`, each seat's `n`): when the host leaves, a stranger who takes the free seat isn't put over those
   already waiting. A game is public by its host's own choice (`Room.pubBy`): when that host is gone it's private and off the
-  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name**. The new host's page sends its own settings round.
+  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name** (it no longer says *The host has left* once they are back in). The new host's page sends its own settings round.
   The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
   new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
   **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
@@ -8606,7 +8608,8 @@ How it plays opens the whole of it) and taps
   the foot, or Enter). There a line goes to everyone in the campaign, whoever is in which battle, under their name and in
   their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
   says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
-  a battle begins, the rest of it would be the game's keys.
+  a battle begins, the rest of it would be the game's keys. A line left half typed for more than 4 s goes too, but doesn't
+  open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`).
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
   (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
   teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or
@@ -8616,7 +8619,9 @@ How it plays opens the whole of it) and taps
   touch the game (`hashState`). `node tools/ping-test.js` checks it all in the browser, through the relay's Room.
 - If someone's connection drops, the others' games wait for it; after 12 seconds the computer runs that colony.
   The relay's presence (its `lobby` message, in a game too) marks who is reconnecting: the waiting banner says
-  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). The dropped device shows
+  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). It counts down to the computer
+  taking over once, then says *any moment now* (`MP.letGo`: whom this page has already asked the others to let go). On the page
+  whose own turns don't get through it says *Your connection is holding the game up*. The dropped device shows
   **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log, or, when
   the relay no longer has what it missed, gets the others' game (**Catching up with the others…**, `mpAsk`). It tries
   at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
@@ -8634,7 +8639,7 @@ How it plays opens the whole of it) and taps
   start of a whole-second turn (lockstep's `MP.onPoint`, `mprPoint`), so the lockstep restarts cleanly on it. Other
   devices keep none. In the pause menu the host gets **Restore point** (`#p-mpr-group`: *3 min ago · 12:00 in game*)
   and **Ask to go back** (`mpRollAsk`): a numbered relay message `rq {id, who, time, ago}`, where `who` is the people
-  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
+  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back 3 minutes*, **Agree** / **Refuse**, 30 s,
   `LS.VOTE_S`; the host's card can **Call it off**) and answers `rv {id, yes}`. One refusal cancels it on every device;
   so does `rx` (the host's 30 s ran out, or it called it off), each with a line. When every yes is in, the host sends
   `roll {id, e, data}` (the saved game, in pieces like a snap); every device takes it at the same place in the relay's

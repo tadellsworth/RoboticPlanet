@@ -270,14 +270,14 @@ function chatSend(text) {
   if (P3.sent.length >= 5) { chatAdd({ sys: true, text: 'Easy on the chat: wait a moment.' }); return false; }
   P3.sent.push(now);
   const id = NET.seat + '.' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const G = chatCamp(), game = NET.state === 'game', team = game && P3.team && chatTeamOk(), up = G ? netLinkOK() : MP.linkOK;
+  const G = chatCamp(), game = NET.state === 'game', team = game && P3.team && chatTeamOk();
   const msg = { t: 'chat', text, id };
   if (team) { msg.team = true; msg.to = chatMates(); }
   P3.seen.add(id);
   // (in a game, a line said while the connection is down waits for it, as orders do; in the lobby it's now or never)
   if (game) netSend(msg);
   else if (!netRaw(JSON.stringify(msg))) { chatAdd({ sys: true, text: 'Not sent: the connection is down.' }); return false; }
-  chatAdd({ me: true, name: game && !up ? 'You (sent when the connection is back)' : 'You', text, team, k: at === 'lobby' ? -1 : chatSign(NET.seat) });
+  chatAdd({ me: true, name: 'You', wait: game && NET.outbox.length > 0, text, team, k: at === 'lobby' ? -1 : chatSign(NET.seat) });
   return true;
 }
 /** The callsign of the person in a relay's seat, in a campaign or its room (-1: none), for their colour. */
@@ -320,7 +320,7 @@ function chatAdd(line) {
 
 /** The chat lines: in the game's chat box and on a campaign's globe (the last few, fading, or all of them while it's open), in the lobby's and in a campaign's room. */
 function renderChat() {
-  const who = (l) => { const c = l.k >= 0 ? ` style="color:${CONT_CS_COLORS[l.k]}"` : '', n = esc(l.name); return l.by === undefined ? `<b${c}>${n}:</b>` : `<button type="button" class="chat-who" data-mute="${l.by}" title="Mute ${n}: hide their chat on your screen"><b${c}>${n}:</b></button>`; };
+  const who = (l) => { const c = l.k >= 0 ? ` style="color:${CONT_CS_COLORS[l.k]}"` : '', n = esc(l.name) + (l.wait ? ' (sent when the connection is back)' : ''); return l.by === undefined ? `<b${c}>${n}:</b>` : `<button type="button" class="chat-who" data-mute="${l.by}" title="Mute ${n}: hide their chat on your screen"><b${c}>${n}:</b></button>`; };
   const row = (l) => l.sys ? `<li class="sys">${esc(l.text)}</li>` : `<li${l.me ? ' class="me"' : ''}>${l.team ? '<i>[Team]</i> ' : ''}${who(l)} ${esc(l.text)}</li>`;
   const now = performance.now(), said = P3.chat.filter((l) => !P3.muted.has(l.by));
   // (whoever this device has muted, at the end of the open chat: their own lines, with the name to click, are hidden)
@@ -344,6 +344,7 @@ function syncChat() {
   if (!box) return;
   if (at && NET.code !== P3.code) { P3.code = NET.code; P3.chat = []; P3.missed = 0; renderChat(); } // (another room: its own chat)
   if (at !== P3.at) chatMoved(at);
+  if (!NET.outbox.length && P3.chat.some((l) => l.wait)) { for (const l of P3.chat) l.wait = false; renderChat(); } // (the connection is back, and they went)
   const recent = P3.chat.some((l) => now - l.at < CHAT_FADE);
   box.hidden = at !== 'game' || (!P3.chatOpen && !recent);
   box.classList.toggle('open', P3.chatOpen);
@@ -377,10 +378,14 @@ function syncCgChat(at, recent, team, mute) {
   const who = mute ? `the others' lines are hidden${P3.missed ? ` (${P3.missed} so far)` : ''}` : at === 'room' ? 'everyone in the room' : team ? `to ${cgmNames(chatMates())} only` : 'everyone in the campaign';
   if ($('cg-chat-who').textContent !== who) $('cg-chat-who').textContent = who;
 }
-/** I'm somewhere else than a moment ago (the room to the globe, the globe to a battle and back, with a moment of neither): the chat goes with me, and what I was typing (else the rest of it would be the game's keys). */
+/**
+ * I'm somewhere else than a moment ago (the room to the globe, the globe to a battle and back, with a moment of neither): the
+ * chat goes with me, and what I was typing (else the rest of it would be the game's keys). A line half typed a while ago (Ready
+ * pressed since) goes too, but doesn't open the chat: it's there when I do.
+ */
 function chatMoved(at) {
   const from = $(CHAT_IN[P3.at]), to = $(CHAT_IN[at]), text = from ? from.value : '';
-  if (text.trim() && (P3.chatOpen || performance.now() - P3.typed < 4000)) P3.carry = { text, code: NET.code };
+  if (text.trim()) P3.carry = { text, code: NET.code, open: P3.chatOpen || performance.now() - P3.typed < 4000 };
   if (P3.chatOpen) chatClose(true);
   P3.at = at; P3.typed = 0;
   if (from) from.value = '';
@@ -389,7 +394,7 @@ function chatMoved(at) {
   P3.carry = null;
   if (c.code !== NET.code) return;
   to.value = c.text;
-  if (at === 'lobby') to.focus(); else chatOpen();
+  if (c.open) { if (at === 'lobby') to.focus(); else chatOpen(); }
 }
 
 function chatOpen() {

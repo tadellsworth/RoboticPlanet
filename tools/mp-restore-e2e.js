@@ -4,7 +4,8 @@
 //  - As the host: two restore points kept, the pause menu's Restore point lists them ("2 min ago · 1:00 in game"), and
 //    Ask to go back puts the question out (the host's card says it's waiting).
 //  - A step of the game that throws: the banner says so (stopped.png), and Ask to go back on it takes everyone on.
-//  - As a guest: the host's question shows the vote card (Agree / Refuse, the seconds left): vote.png.
+//  - As a guest: the host's question shows the vote card (Agree / Refuse, the seconds left): vote.png. The other one goes quiet:
+//    the countdown to the computer taking over never goes up again; and my own orders not getting through is said as that.
 //  - The main menu with a stored point: Resume multiplayer game from a restore point, with its line: resume.png.
 // Usage: node tools/mp-restore-e2e.js [outDir]
 const path = require('node:path');
@@ -75,7 +76,7 @@ async function mpGame(page, me) {
   await host.click('#p-mpr-ask');
   await host.waitForTimeout(400);
   const asked = await host.evaluate(() => ({ vote: !!MP.vote, card: !document.getElementById('mp-vote').hidden, text: document.getElementById('mp-vote-text').textContent, cancel: !document.getElementById('mp-vote-cancel').hidden, yes: !document.getElementById('mp-vote-yes').hidden }));
-  check('Ask to go back puts the question out; the host\'s card waits, with Call it off', asked.vote && asked.card && /1 min ago/.test(asked.text) && /0 of 1 agreed/.test(asked.text) && asked.cancel && !asked.yes, asked);
+  check('Ask to go back puts the question out; the host\'s card waits, with Call it off', asked.vote && asked.card && /^You asked to go back a minute, to 2:00 in game: /.test(asked.text) && /0 of 1 agreed/.test(asked.text) && asked.cancel && !asked.yes, asked);
   await host.screenshot({ path: path.join(out, 'pause.png') });
   // (the stand-in agrees: the game goes back for everyone)
   await host.evaluate(() => mpIn({ t: 'rv', p: 1, id: MP.vote.id, yes: true, seq: 99999 }));
@@ -108,12 +109,30 @@ async function mpGame(page, me) {
   await guest.evaluate(() => { MP.vote.time = 720; });
   await guest.waitForTimeout(400);
   const card = await guest.evaluate(() => ({ card: !document.getElementById('mp-vote').hidden, text: document.getElementById('mp-vote-text').textContent, yes: !document.getElementById('mp-vote-yes').hidden, no: !document.getElementById('mp-vote-no').hidden, clock: document.getElementById('mp-vote-clock').textContent }));
-  check('the guest gets the card: Host wants to go back, Agree / Refuse, the seconds left', card.card && /^Ada \(host\) wants to go back to 3 min ago/.test(card.text) && card.yes && card.no && /^(30|29|28) s$/.test(card.clock), card);
+  check('the guest gets the card: Host wants to go back, Agree / Refuse, the seconds left', card.card && /^Ada \(host\) wants to go back 3 minutes, to 12:00 in game\.$/.test(card.text) && card.yes && card.no && /^(30|29|28) s$/.test(card.clock), card);
   await guest.screenshot({ path: path.join(out, 'vote.png') });
+  const now = await guest.evaluate(() => { MP.vote.ago = 0; mprTick(); const t = document.getElementById('mp-vote-text').textContent; MP.vote.ago = 3; return t; });
+  check('a restore point of just now is said as a person would', /wants to go back less than a minute, to 12:00 in game\.$/.test(now), now);
   await guest.click('#mp-vote-no');
   await guest.waitForTimeout(400);
   const after = await guest.evaluate(() => ({ vote: !!MP.vote, card: !document.getElementById('mp-vote').hidden, toast: [...document.querySelectorAll('#toasts *')].map((e) => e.textContent).join(' | ') }));
   check('Refuse calls it off, with a line', !after.vote && !after.card && /refused to go back/.test(after.toast), after);
+
+  // The other one goes quiet for as long as it takes, and longer (the word that lets them go doesn't come back). And only my own orders missing.
+  const quiet = await guest.evaluate(() => {
+    const pump = window.__pump, said = [], relay = window.__relay, el = document.getElementById('mp-banner'), run = (n) => { const all = []; for (let k = 0; k < n; k++) { mpFrame(0.1); mpBannerTick(); all.push(el.hidden ? '' : document.getElementById('mp-banner-text').textContent); } return all; };
+    window.__pump = () => {}; const kept = []; window.__relay = (m) => kept.push(m);
+    said.push(...run(260));
+    const drops = kept.filter((m) => m.t === 'drop').map((m) => m.p);
+    // (they are back, and mine are the ones that don't get through)
+    for (let T = MP.turn, n = 0; n < 4; T++, n++) mpIn({ t: 'turn', p: 0, turn: T, d: MP.d, e: MP.epoch, o: [], seq: 1e6 + T });
+    const own = run(20).at(-1);
+    window.__relay = relay; window.__pump = pump; for (const m of kept) if (m.t !== 'drop') relay(m); pump(); mpFrame(0.1); mpBannerTick();
+    return { said: said.filter((t, k) => t && t !== said[k - 1]), drops, own, after: el.hidden };
+  });
+  const secs = quiet.said.map((t) => +(/in (\d+) s\)$/.exec(t) || [])[1]).filter(Number.isFinite), last = quiet.said.at(-1);
+  check('waiting for them: the seconds only ever go down, and then it says any moment now', /^Waiting for Ada…$/.test(quiet.said[0]) && secs.length > 8 && secs.every((s, k) => !k || s < secs[k - 1]) && last === 'Waiting for Ada (the computer takes over any moment now)' && quiet.drops.includes(0), quiet);
+  check('my own orders not getting through: it says that, not "Waiting for You"', quiet.own === 'Your connection is holding the game up: still trying to get through…' && quiet.after, quiet.own);
 
   // The main menu with a stored point (the host's page after the game dropped).
   const menuPage = await newPage();
