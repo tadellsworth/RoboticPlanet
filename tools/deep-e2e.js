@@ -259,6 +259,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => { window._fr0 = DP.frame; }); await page.click('#uc-card [data-ucgo]', { timeout: 9000 }).catch(() => page.evaluate(() => ucxGo())); await painted(); // (without the card's Go the rest is still looked at)
       await page.evaluate(() => { _say(); _name.was = _name.msgs; }); // (and again now: painting the first look takes a busy computer longer than they stand there)
       await until(() => _name.msgs > _name.was + 12, null, 15000); await shot('next-name');
+      await page.evaluate(() => { _say(); UI.paused = UI.plan = true; _name.p0 = _name.n; _name.p1 = performance.now(); }); await until(() => _name.n > _name.p0 + 8 && performance.now() > _name.p1 + 1300, null, 15000); // (a planning pause and out of it: the messages stand lower in one, and go up the moment it ends)
+      await page.evaluate(() => { _say(); UI.paused = UI.plan = false; _name.p0 = _name.n; }); await until(() => _name.n > _name.p0 + 12, null, 15000);
       const nm = await page.evaluate(() => { const N = _name, y = N.at.slice(-1)[0]; return { n: N.n, under: N.under, msgs: N.msgs, was: N.was, at: [...new Set(N.at)].slice(0, 8), y }; }); check('on the first look the name of the cavern is never under a message at the top', nm.msgs > nm.was + 5 && nm.under === 0, nm);
       const gone = await until(() => !document.querySelector('#toasts .toast'), null, 40000); await wait(600); const nm2 = await page.evaluate(() => { linkTags = _name.f; return _name.at.slice(-1)[0]; }); await plan(); check('and it goes back up once they are gone', gone && nm2 < nm.y, { y: nm.y, nm2 });
       // The card's Outpost, a few tiles from the foot; then its road.

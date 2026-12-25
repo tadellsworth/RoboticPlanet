@@ -546,9 +546,9 @@ function linkTags(ctx, ox, oy, z, v0, v1) {
   const below = ugOn(), F = R.mode === 'hublink' ? UI.link : null;
   if (below && S.terr && supOn() && ttyWide()) linkSupply(ctx, z, F && F.l);
   if (R.clean) return; // (Observer mode: the supply lines only)
-  const k = S.ug.k, N = linkNet(), live = linkLive(), msgs = document.getElementById('toasts'), msg = msgs && msgs.lastElementChild; // (the messages: a new one, or the last one gone, is looked at right away)
-  if (performance.now() - (R.linkTopAt || 0) > 1000 || R.linkMsg !== msg) { // (what lies over the map at the top: no name half under it)
-    R.linkTopAt = performance.now(); R.linkMsg = msg;
+  const k = S.ug.k, N = linkNet(), live = linkLive(), msgs = document.getElementById('toasts'), msg = msgs && msgs.lastElementChild, body = document.body.className; // (the messages: a new one, or the last one gone, is looked at right away, and so is where they stand: higher as a pause ends, body.plan-paused)
+  if (performance.now() - (R.linkTopAt || 0) > 1000 || R.linkMsg !== msg || R.linkBody !== body) { // (what lies over the map at the top: no name half under it)
+    R.linkTopAt = performance.now(); R.linkMsg = msg; R.linkBody = body;
     const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
     R.linkTop = [...box('#topbar .toprow').map((q) => ({ left: 0, right: R.w, top: 0, bottom: q.bottom + 4 })), ...box('#objective, #btn-goals, #btn-msgs, .event-card, #plan-banner, #toasts')].sort((a, b) => a.top - b.top); // (the bar itself: as high as its buttons)
     R.linkEnd = Math.min(R.w, ...box('#minimap, #agcards').filter((q) => q.left > R.w / 2).map((q) => q.left)); // (and at the right: the minimap, your armies' cards)
