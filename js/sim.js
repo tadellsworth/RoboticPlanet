@@ -3439,6 +3439,17 @@ function dispatch(p) {
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
   if (advOn() && typeof tiTurns === 'function') tiTurns(reqs); // (Titanium: its factories take turns)
+  // (A Plate Mill or Machine Shop on High that stands still because its box is full is emptied before any delivery. With
+  // every Hauler on one, nobody was left for step 4: the first Plate of a rival lay in its Mill for four minutes.)
+  if (advOn()) for (const b of blds) {
+    const def = BDEFS[b.type];
+    if (!def.adv || !def.make || b.prio !== 'high' || !b.built || !idle.length || !reachable(b)) continue;
+    for (const g in def.make) {
+      const n = supplyOf(b, g) - feedHold(b, g), store = n >= 2 && n + def.make[g] > def.out[g] ? storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b) : null;
+      const u = store && takeHaul(b, store);
+      if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
+    }
+  }
   for (let pass = 0; pass < 4 && idle.length; pass++) {
     let any = false;
     for (const r of reqs) {

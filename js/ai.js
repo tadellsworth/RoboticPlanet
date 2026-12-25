@@ -862,12 +862,13 @@ function aiThink(p) {
       if (b.built || b.dead || S.time - b.born < 120 || (needArmory && b.type === 'armory')) continue;
       if ((b.type === 'silo' || b.type === 'lab' || b.type === 'works' || b.type === 'platemill' || b.type === 'munitions' || b.type === 'keep' || b.type === 'terminal' || b.type === 'airfield' || b.type === 'launchpad' || b.type === 'subpen' || b.type === 'torpturret' || b.type === 'mdriver' || b.type === 'catcher') && S.time - b.born < 420) continue; // saved up for: give it time
       if (BDEFS[b.type].mega) continue; // (a megastructure is saved up for as long as it takes: see aiMega)
+      if (b.type === 'platemill' ? aiMillStays(p, b) : P.ti && b.id === P.ti.site && S.time - b.born < 420) continue; // (AI_TI; its Titanium Mine called off was a try lost, and five minutes)
       if (BDEFS[b.type].nukeSilo && S.time - b.born < AI_NUKE.site && aiSharp(p) && aiNukeFly(p)) continue; // (AI_NUKE)
       if ((b.type === 'refinery' || b.type === 'pump') && (P.fuelAhead || P.fuelShort) && S.time - b.born < 420 && aiSharp(p)) continue; // (AI_FUEL_AHEAD)
       const cost = siteCost(b);
       let stuck = false;
       for (const g in cost) if ((b.stock[g] || 0) + (b.inc[g] || 0) < cost[g] && have[g] <= 0) stuck = true;
-      if (stuck) { demolish(b); if (b.id !== P.digSite) { sites--; break; } } // (the Outpost it digs from holds no place: aiDryUp)
+      if (stuck) { demolish(b); if (b.id !== P.digSite && !(P.ti && b.id === P.ti.site)) { sites--; break; } } // (the Outpost it digs from holds no place: aiDryUp; nor its Titanium Mine's site)
     }
   }
   let plan = S.mode === 'colony' ? AI_PLAN.concat([['outpost', 40]]) : AI_PLAN;
@@ -4816,9 +4817,10 @@ function aiUranium(p, me, lander, canBuild) {
  * Smelters, an army of AI_TI.army or more, its Bot Foundry up, not under attack: aiLabCalm) it puts a Mine there: on its
  * own land, or else an Outpost by the spot first, or a Mine on no one's ground where none fits; never under an enemy gun
  * or farther than its Workers walk (aiNukeShy). A Mine lost there is tried once more after AI_TI.retry s, then no more.
- * One site at a time (P.ti.site), and none of its usual ones (a Warlord's are always taken).
+ * One site at a time (P.ti.site), and none of its usual ones (a Warlord's are always taken; with all MAX_SITES taken the next
+ * place free is kept for it: P.nukeSlot). Its few goods come first (aiTiFirst): behind everything else it was 3 to 6 minutes building.
  * Then one Plate Mill, in its plan like its Refit Works (aiMillWant), by a Smelter if there's room, stopping at
- * PLATE.rival Plate. Its site comes behind the Foundry for the first AI_TI.behind s, then goods go to it first;
+ * PLATE.rival Plate. Its site comes behind everything on High for the first AI_TI.behind s, then only behind the Foundry;
  * it rests with the Ammo Plant while Alloy is spoken for (aiThink). Plate goes on in a Barracks (plate.js), so with
  * AI_TI.plate in store and no Barracks it asks for one by its front (P.barWant, as aiCarriers does); each Barracks keeps
  * AI_TI.keep to spare (a supply order), robots on the way to a post pass a store that is AI_TI.by tiles or less out of the
@@ -4828,7 +4830,7 @@ function aiUranium(p, me, lander, canBuild) {
  * never put where it would reach Titanium if there is anywhere else (AI_TI.off): or it would run short of Ore.
  * No Machine Parts, and it sets out to take no one's Titanium.
  */
-const AI_TI = { from: 600, smelters: 2, army: 12, every: 20, own: 0.15, score: 8, off: 20, retry: 300, tries: 2, plate: 8, behind: 60, fit: 5, away: 1 / 3, by: 12, keep: 4 };
+const AI_TI = { from: 600, smelters: 2, army: 12, every: 20, own: 0.15, score: 8, off: 20, retry: 300, tries: 2, plate: 8, behind: 60, fit: 5, away: 1 / 3, by: 12, keep: 4, again: 90, mill: 1200 };
 function aiTiOn(p) { return advOn() && !S.mission && aiRides(p); }
 /** Is b an Ore Mine (or the site of one) that reaches Titanium and no Ore, or holds the last of it? Told by the ground, so one it took counts too. */
 function aiTiMine(b) {
@@ -4868,9 +4870,19 @@ function aiMillWant(p, me) {
   return me.some((b) => b.type === 'foundry' && b.built) && aiLabCalm(p); // (no saving up for it: put up when its Cement lies in store, aiThink)
 }
 /**
+ * Its Plate Mill's site, half its Alloy in, only waits for the last goods, mostly Chips: it is not called off for that
+ * (after 420 s, whenever one good stood at zero, it was, and begun again from nothing by the next look: 3 to 7 minutes
+ * lost). One that can't be finished is: on ground it lost, with no road to storage, or not up after AI_TI.mill s.
+ */
+function aiMillStays(p, b) {
+  return (b.stock.alloy || 0) >= siteCost(b).alloy / 2 && !b.unlinked && S.owner[tIdx(b.x, b.y)] === p && S.time - b.born < AI_TI.mill;
+}
+/**
  * Its bare robots on the way to a post, new from the Bot Foundry or home from a march, pass by Plate that lies in store:
  * the Foundry stands by the Command Base and the posts at the front, so they walked past it and stood there bare while the
- * Mill had stopped at its limit. Not to a post just hit, and nobody while it is called home.
+ * Mill had stopped at its limit. Not to a post just hit nor to a Bunker (it shoots only with robots in it, and Plate is no
+ * use in there), and nobody while it is called home. One who came back without any (shot at on the way, the last one gone)
+ * is let be for AI_TI.again s from when it set out (u.plT): it was sent again five seconds later, over and over.
  * Those waiting in Outposts, Keeps or its Command Base go for it too, on the trip a player's
  * robots at rest make (plate.js: task refill, plate: 1), and back into a garrison. Every AI_TI.fit s; AI_TI.away of its
  * army at most at once and half of any garrison, never the last one there or its home guard, nobody while it is called
@@ -4888,9 +4900,9 @@ function aiPlateUp(p) {
   for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) { army++; if (u.task && u.task.plate) off++; }
   // (No post is weaker for these, so they are not held to a share of the army.)
   for (const u of S.bots) {
-    if (u.dead || u.owner !== p || u.inside || u.grp || !u.task || u.task.type !== 'garrison' || !plateBare(u) || u.fight || u.trr || u.ride >= 0 || !agFree(u) || !plateCalm(u)) continue;
+    if (u.dead || u.owner !== p || u.inside || u.grp || !u.task || u.task.type !== 'garrison' || !plateBare(u) || S.time - (u.plT ?? -999) < AI_TI.again || u.fight || u.trr || u.ride >= 0 || !agFree(u) || !plateCalm(u)) continue;
     const g = getE(u.task.bld);
-    if (!g || g.type === 'lander' || S.time - (g.lastHit ?? -99) < PLATE.calm || (g.type === 'barracks' && (g.stock.plate || 0) >= 1)) continue; // (needed there now, or it puts Plate on there)
+    if (!g || g.type === 'lander' || BDEFS[g.type].bunker || S.time - (g.lastHit ?? -99) < PLATE.calm || (g.type === 'barracks' && (g.stock.plate || 0) >= 1)) continue; // (needed there now, or it puts Plate on there)
     let s = null, d = AI_TI.by;
     for (const q of at) {
       const a = dist(u.x, u.y, q.b.x, q.b.y), e = a + dist(q.b.x, q.b.y, g.x, g.y) - dist(u.x, u.y, g.x, g.y);
@@ -4899,7 +4911,7 @@ function aiPlateUp(p) {
     if (!s || plateFoe(p, u.x, u.y)) continue;
     s.n--;
     cancelTask(u);
-    u.resume = null; u.path = null;
+    u.resume = null; u.path = null; u.plT = S.time;
     u.task = { type: 'refill', bld: s.b.id, plate: 1 };
   }
   let left = Math.floor(army * AI_TI.away) - off;
@@ -4910,13 +4922,13 @@ function aiPlateUp(p) {
     for (const id of some > 0 ? b.garrison.slice() : []) {
       if (some < 1) break;
       const u = getE(id);
-      if (!u || u.dead || (u.task && u.task.type !== 'garrison') || !plateBare(u) || !plateCalm(u) || !freeToGo(u, b)) continue;
+      if (!u || u.dead || (u.task && u.task.type !== 'garrison') || !plateBare(u) || S.time - (u.plT ?? -999) < AI_TI.again || !plateCalm(u) || !freeToGo(u, b)) continue;
       let s = null, d = PLATE.far * PLATE.far;
       for (const q of at) { const e = dist2(b.x, b.y, q.b.x, q.b.y); if (q.n >= 1 && q.z === S.zone[tIdx(b.x, b.y)] && e <= d) { d = e; s = q; } }
       if (!s) break; // (none within its walk, or none left)
       s.n--; some--; left--;
       exitBuilding(u);
-      u.resume = null; u.path = null;
+      u.resume = null; u.path = null; u.plT = S.time;
       u.task = { type: 'refill', bld: s.b.id, plate: 1 };
     }
   }
@@ -4954,7 +4966,8 @@ function aiTitanium(p, me, lander, counts, few) {
     }
     if (front) P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: 1, want: 0, room: 0 };
   }
-  if (T.t < 0 || S.time < ADV.at || S.time < T.wait || T.n >= AI_TI.tries || few || T.site || siteCount(p) >= MAX_SITES || me.some(aiTiMine) || !aiTiReady(p, me)) return;
+  if (T.t < 0 || S.time < ADV.at || S.time < T.wait || T.n >= AI_TI.tries || few || T.site || me.some(aiTiMine) || !aiTiReady(p, me)) return;
+  if (siteCount(p) >= MAX_SITES) { P.nukeSlot = S.time; return; } // (the next place free is kept for it, as for its Uranium Mine: aiThink)
   const ti = T.t % S.W, tj = (T.t / S.W) | 0, R = BDEFS.mine.radius, zone = S.zone[T.t], shy = aiNukeShy(p);
   // The best tile for its Mine: its own land, the nearer home the better, off any Ore (it digs the Titanium first).
   let best = null, bs = -Infinity, open = null, os = -Infinity;
@@ -4967,7 +4980,7 @@ function aiTitanium(p, me, lander, counts, few) {
   const dig = (at) => {
     if (!aiAffordable(p, 'mine')) return;
     const q = placeSite(p, 'mine', at[0], at[1]);
-    if (q && q.ok && q.building) { T.id = T.site = q.building.id; T.n++; }
+    if (q && q.ok && q.building) { T.id = T.site = q.building.id; T.n++; aiTiFirst(q.building); }
   };
   if (best) { dig(best); return; }
   if (me.some((b) => b.type === 'outpost' && !b.built && dist2(b.x, b.y, ti, tj) <= TITANIUM.post ** 2)) return; // (its Outpost there is on its way)
@@ -4982,11 +4995,13 @@ function aiTitanium(p, me, lander, counts, few) {
   }
   if (post) {
     const q = aiAffordable(p, 'outpost') ? placeSite(p, 'outpost', post[0], post[1]) : null;
-    if (q && q.ok && q.building) T.site = q.building.id;
+    if (q && q.ok && q.building) { T.site = q.building.id; aiTiFirst(q.building); }
     return;
   }
   if (open) dig(open);
 }
+/** The site b of its Titanium Mine, or of the Outpost for it: High until it is built, as a player would set it. */
+function aiTiFirst(b) { b.prio = 'high'; b.sitePrio = 1; }
 
 /** How each doctrine leans between the Lance (more) and the nukes (less): the Architect builds, the Herald strikes. */
 const AI_MEGA_LEAN = { tycoon: 2, turtle: 1, balanced: 0, raider: -1, rusher: -2 };

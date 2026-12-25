@@ -4,7 +4,7 @@
  * Mill makes it (BDEFS.platemill), Haulers carry it as any good, warbots put it on by themselves. Numbers: PLATE in
  * js/defs.js. Part of the simulation, but for the words at the end: they read the game and never change it.
  *
- * On a robot it is u.pl, the points of it left (none: no such field). A robot puts one on where Plate is kept (PLATE.at)
+ * On a robot it is u.pl, the points of it left (none: no such field); u.plT, when a rival last sent it for some (aiPlateUp). A robot puts one on where Plate is kept (PLATE.at)
  * whenever it reloads there (plateOn, from reloadArmy), or as it is sent out of a building that keeps some (plateGo); an
  * army at rest sends its bare ones for it (plateStep), on the trip that takes a Torch to its Fuel (task refill, with plate: 1). It takes damage in damageBot (plateHit): after a
  * Bulwark's shield, cover and the rest, before health and before anyone learns from it (VET). It is never mended.
@@ -63,6 +63,7 @@ function plateOn(u, b, go) {
   bump(b.stock, 'plate', -1);
   usedGood(u.owner, 'plate', 1);
   u.pl = plateFull(u.type);
+  if (u.plT !== undefined) u.plT = undefined; // (a rival's trip for it that came to something: aiPlateUp)
 }
 /** Robot u, still in building u.inside, is sent out of it (to an army, a flag, an attack or a landing, not to guard another building): it puts on Plate as it leaves, if some is kept there. */
 function plateGo(u) {
@@ -177,8 +178,8 @@ function plateNeeds(b, out) {
 function plateHash(int, num, str) {
   for (const u of S.bots) {
     const trip = u.task && u.task.plate;
-    if (u.pl === undefined && !trip) continue;
-    int(-151); int(u.id); num(u.pl); int(trip || 0);
+    if (u.pl === undefined && !trip && u.plT === undefined) continue;
+    int(-151); int(u.id); num(u.pl); int(trip || 0); num(u.plT ?? -1);
     if (trip) int((u.resume && u.resume.rally) || 0); // (what it goes back to)
   }
 }
@@ -187,6 +188,7 @@ function plateCheckSave(o, bad) {
   const on = o.mission ? !!o.mission.advanced : !!o.settings && o.settings.advanced === true;
   for (const u of o.bots) {
     if (u.pl != null && !(on && PLATE.who.includes(u.type) && Number.isFinite(u.pl) && u.pl > 0 && u.pl <= 2 * plateFull(u.type))) bad(); // (twice: the number may be lowered one day, and saves still open)
+    if (u.plT != null && !(on && Number.isFinite(u.plT) && u.plT >= 0)) bad();
     if (u.task && u.task.plate != null && !(on && u.task.plate === 1 && u.task.type === 'refill')) bad();
   }
 }
