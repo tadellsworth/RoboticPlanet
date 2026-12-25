@@ -1308,6 +1308,7 @@ p.tr-why[hidden], .tr-why[hidden] { display: none; }
 .menu-card { width: min(100%, 404px); padding: 26px 22px 18px; display: flex; flex-direction: column; }
 .m-home { display: flex; flex-direction: column; }
 .menu-card .tagline { margin: 2px 0 20px; }
+.m-games, .m-solo, .m-mpgames { display: flex; flex-direction: column; align-items: inherit; width: 100%; }
 .m-cont { margin: 0 0 10px; background: rgba(255, 107, 74, 0.09); border-color: rgba(255, 107, 74, 0.45); color: #ffd9cc; }
 .m-go { display: flex; flex-direction: column; }
 #m-new { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 17px; letter-spacing: 0.02em;
@@ -3873,6 +3874,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-mpresume[hidden] { display: none; }
 #screen-menu .m-mpresume .m-cont { width: 100%; }
 #screen-menu .m-mpresume .hint { margin: 6px 0 0; color: var(--mq); }
+/* (A save, a game to rejoin and a restore point to resume from at once, on a screen too low for one column over the dock: two.) */
+@media (min-aspect-ratio: 23/20) and (max-height: 999px) {
+  #screen-menu .m-games { flex-direction: row; align-items: flex-start; gap: 16px; width: min(776px, calc(100vw - 2 * var(--gx) - 264px)); }
+  #screen-menu :is(.m-solo, .m-mpgames) { flex: 0 1 380px; min-width: 0; }
+  #screen-menu :is(.m-solo, .m-mpgames):not(:has(> :not([hidden]))) { display: none; }
+}
 #screen-menu .m-msg { position: absolute; left: var(--gx); bottom: calc(clamp(96px, 16.5vh, 148px) + clamp(16px, 4.4vh, 40px) + 12px); max-width: 520px; margin: 0; text-align: left; color: #ffd9cc; }
 
 /* the dock: Play (coral) and the three big choices */

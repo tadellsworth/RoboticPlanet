@@ -8070,7 +8070,8 @@ clouds' drift (`natureCloudTime`).
   js/ui.js; the "cinematic Command Deck (M2)" block at the end of style.css). One card (`#menu-card`) with four views, in
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
-  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply;
+  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
+  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**

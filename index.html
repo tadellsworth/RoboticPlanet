@@ -294,20 +294,27 @@
       <div class="m-rule" aria-hidden="true"></div>
       <p class="tagline">Build. Expand. Annihilate.</p>
       <p class="m-uplink" aria-hidden="true"><span aria-hidden="true">&gt;</span> Uplink secured. Listening on all channels. No response.</p>
-      <button id="m-continue" class="btn big m-cont" hidden>Continue</button>
-      <button type="button" id="m-saves" class="m-saves" title="Your saved games on this device: the autosave and five save slots" hidden>Saved games</button>
-      <div id="m-checkpoint-row" hidden>
-        <p id="m-checkpoint-game" class="hint"></p>
-        <div class="p-row">
-          <select id="m-checkpoint" aria-label="Recent restore points" aria-describedby="m-checkpoint-game"></select>
-          <button type="button" id="m-checkpoint-restore" class="btn">Restore</button>
+      <!-- The games to go on with: your own, and the multiplayer ones beside them where the screen is too low for one column. -->
+      <div class="m-games">
+        <div class="m-solo">
+          <button id="m-continue" class="btn big m-cont" hidden>Continue</button>
+          <button type="button" id="m-saves" class="m-saves" title="Your saved games on this device: the autosave and five save slots" hidden>Saved games</button>
+          <div id="m-checkpoint-row" hidden>
+            <p id="m-checkpoint-game" class="hint"></p>
+            <div class="p-row">
+              <select id="m-checkpoint" aria-label="Recent restore points" aria-describedby="m-checkpoint-game"></select>
+              <button type="button" id="m-checkpoint-restore" class="btn">Restore</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <button id="m-rejoin" class="btn big m-cont" hidden>Rejoin multiplayer game</button>
-      <!-- The host's multiplayer restore point, if the whole game dropped (js/mprestore.js): resume it in a new lobby. -->
-      <div id="m-mpresume" class="m-mpresume" hidden>
-        <button type="button" id="m-mpresume-go" class="btn big m-cont" aria-describedby="m-mpresume-sum">Resume multiplayer game from a restore point</button>
-        <p class="hint"><span id="m-mpresume-sum"></span> <button type="button" id="m-mpresume-x" class="m-docmore" title="Forget this restore point">Dismiss</button></p>
+        <div class="m-mpgames">
+          <button id="m-rejoin" class="btn big m-cont" hidden>Rejoin multiplayer game</button>
+          <!-- The host's multiplayer restore point, if the whole game dropped (js/mprestore.js): resume it in a new lobby. -->
+          <div id="m-mpresume" class="m-mpresume" hidden>
+            <button type="button" id="m-mpresume-go" class="btn big m-cont" aria-describedby="m-mpresume-sum">Resume multiplayer game from a restore point</button>
+            <p class="hint"><span id="m-mpresume-sum"></span> <button type="button" id="m-mpresume-x" class="m-docmore" title="Forget this restore point">Dismiss</button></p>
+          </div>
+        </div>
       </div>
     </div>
     <!-- Customise: the new-game setup (opened by Custom Game; $('m-more').open = true works too). Two steps on one page
