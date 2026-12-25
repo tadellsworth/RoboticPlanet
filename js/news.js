@@ -20,7 +20,7 @@ const NEWS = [
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
     ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
-    ['A crash mended', 'An Ammo Plant set to Supply by air could stop the game when its Airfield held Ammo too.'],
+    ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
     ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],
