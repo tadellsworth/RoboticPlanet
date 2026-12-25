@@ -19,7 +19,7 @@ const NEWS = [
     ['Robots glide onto roads', 'They ease into a road\'s lane and out of it instead of hopping sideways.'],
     ['Naval guns you can hear', 'Destroyers and Coastal Batteries were silent when they fired. Now each has a sound of its own.'],
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
-    ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
+    ['Gunships and Line Ships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out too, and Line Ships fire as one.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
     ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
     ['Back in the game by itself', 'Your connection was down so long that you missed too much? You get the game from the others by itself, and play on.'],
