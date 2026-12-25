@@ -346,14 +346,23 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   Plate came about a minute sooner (9 sides: 6 sooner, 2 the same, 1 later), but no more marches were half in it (6 of 23 against 7 of 24).
   Mended Dec 25 2026, all of it plain faults: a rival tore down its own half-paid Mill after 7 minutes when any good stood at zero (one
   game: no Plate at all in 36 minutes); the Mine's site stood last in line for its goods, or found no place among the sites; the Mill's box was
-  full and no Hauler came for it (one game: 4 minutes); a bare robot was sent to a Bunker's or an empty store's Plate again and again. New
-  against old at Warlord (one pair of the eight a step below), 16 games, each seed from both sides, draws at 36 minutes played on to 54: 7 won, 6 lost, 3 drawn. Where the old one
-  tore its Mill down, the first Plate was worn 13 minutes sooner; elsewhere about as before (the Mine 12 to 17 minutes
-  in, the Mill 15 to 21, the first robot in Plate 16 to 23). What takes the time now: the Mill's site waits behind the Foundry for Alloy and Chips. That stays, or
-  their early strength would pay for it.
+  full and no Hauler came for it (one game: 4 minutes); a bare robot was sent to a Bunker's or an empty store's Plate again and again; Plate
+  went to a Rail Station near the Command Base, where nobody can put it on (one game: 9 minutes).
+  **It did not make their Plate come sooner or oftener.** 44 games of each code, 88 sides: worn by 22 sides before and 20 after, by 20:00 by 8
+  of 46 and 5 of 48 still playing. The Mine comes a little sooner, but the Mill's site then takes longer (done within 5 minutes: 84% before,
+  62% after). What takes the time now: that site waits behind the Foundry for Alloy and Chips. That stays, or their early strength would pay
+  for it.
+  **Nor stronger, as far as 92 games can tell.** At Warlord, each planet from both sides: 25 to 31 over 28 planets, and once main and the last mends
+  (Fuel for an empty Fuel Station before a full Mill, Plate past the Rail Station) were in, 19.5 to 16.5 over 18 others (5 to the new code, 3
+  to the old, 10 even; 3 draws of 36). Together 44.5 to 47.5, so even. Plate was worn by 17 sides of 36 with either code, at 22:40 and 23:20
+  on average. In the first 28 planets the new army was 2 robots smaller at 21:00, in the other 18 it was as big. More games would have to show a gain.
+- **A rival's Mill site with less than half its Alloy in** is still called off after 7 minutes when a good stands at zero (2 of 88 sides; one, on a Huge
+  planet, had no Mill by 27:00). Kept longer it would hold one of the places for sites; not tried.
+- **A rival's Mill site its robots can't walk to, though a road reaches it,** holds its Alloy (6 at most) and a place for sites for 20 minutes, not 7. Staged only, never seen in a game.
 - **What Titanium costs a big game** (Dec 25 2026; processor time of a step, 235 robots, 150 to 175 buildings, four colonies that all use
   it, the least of 4 or 8 runs; against the same save with it off): minute 20 8.1% before, 4.0% now; minute 40 8.8% before, 6.1% now. With one person and
-  three rivals 9.3% and 7.0% before, 3.4% and none now. The aim was 3%. Its own code is about 1.3% now; most of the rest is
+  three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
+  The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
   more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
