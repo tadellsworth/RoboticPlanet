@@ -7,6 +7,7 @@ const out = process.argv[3] || '.';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });

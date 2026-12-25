@@ -127,9 +127,13 @@ check(techs(S) === techs(S1) && S.players.slice(0, 2).every((P) => P.tech && Obj
 
 // 5: the rival researches with the Lab on, and not with it off.
 for (const upgrades of process.env.SKIP_RIVAL ? [] : ['lab', 'off', 'full']) {
-  const d = device(() => {});
-  d.newGame({ seed: 7, size: 3, difficulty: 'hard', autoplay: true, mode: 'versus', upgrades });
-  step(d, 1260);
+  let d;
+  for (const seed of [7, 23, 41]) { // (a game won before its time is up tells nothing: another planet)
+    d = device(() => {});
+    d.newGame({ seed, size: 3, difficulty: 'hard', autoplay: true, mode: 'versus', upgrades });
+    step(d, 1260);
+    if (d.getS().winner < 0) break;
+  }
   const s = d.getS(), labs = s.buildings.filter((b) => !b.dead && b.type === 'lab').length;
   const did = s.players.filter((P) => P.research || (P.tech && Object.keys(P.tech).length));
   console.log(`  rival game, Upgrades ${upgrades}: ${(s.time / 60).toFixed(1)} min, ${labs} Labs, ${s.players.map((P) => `${P.style}: ${Object.keys(P.tech || {}).join('+') || '-'}${P.research ? ` (${P.research.key} under way)` : ''}`).join(', ')}`);

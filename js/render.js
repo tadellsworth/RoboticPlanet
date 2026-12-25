@@ -70,6 +70,7 @@ const BIOME_LOOK = {
     hi: '255,236,205', lo: 'rgba(45,22,10,0.26)',
     grain: ['rgba(62,32,14,0.2)', 'rgba(255,238,212,0.18)', 'rgba(238,214,180,0.55)', 'rgba(40,20,8,0.3)'],
     mm: { ground: [169, 113, 74], water: [28, 75, 93], rock: [74, 51, 41], ramp: [235, 205, 150] },
+    shore: { depth: [0.26, 0.42], ramp: [[0, 124, 82, 50, 0.95], [0.16, 116, 79, 51, 0.84], [0.4, 102, 82, 62, 0.48], [0.7, 88, 88, 78, 0.16], [1, 74, 90, 88, 0]] },
   },
   // The Forest (key 'jungle'): a medium forest-green floor of grass, moss and needle litter, clear
   // blue-green lakes, mossy grey stone. Its art is already the right colour, so nothing is adjusted.
@@ -111,6 +112,7 @@ const BIOME_LOOK = {
     hi: '225,240,190', lo: 'rgba(14,18,6,0.22)',
     grain: ['rgba(30,34,16,0.26)', 'rgba(200,220,150,0.12)', 'rgba(110,96,64,0.5)', 'rgba(14,16,8,0.32)'],
     mm: { ground: [76, 86, 50], water: [51, 60, 42], rock: [39, 45, 31], ramp: [110, 122, 72] },
+    shore: { depth: [0.32, 0.56], ramp: [[0, 40, 40, 24, 0.92], [0.16, 38, 39, 24, 0.8], [0.4, 46, 50, 31, 0.46], [0.7, 50, 58, 38, 0.16], [1, 50, 60, 42, 0]] },
     plantScale: [1.4, 1.12, 1.15, 1.3, 1.05, 1.1],
   },
   volcanic: {
@@ -158,6 +160,7 @@ const BIOME_LOOK = {
     hi: '255,247,209', lo: 'rgba(60,55,33,0.22)',
     grain: ['rgba(96,68,41,0.2)', 'rgba(248,230,180,0.2)', 'rgba(197,157,78,0.54)', 'rgba(65,52,42,0.3)'],
     mm: { ground: [193, 178, 139], water: [33, 133, 151], rock: [121, 119, 101], ramp: [203, 181, 133] },
+    shore: { depth: [0.6, 0.86], ramp: [[0, 220, 220, 167, 0.8], [0.17, 161, 215, 180, 0.65], [0.52, 60, 201, 184, 0.37], [0.8, 63, 200, 182, 0.12], [1, 65, 199, 181, 0]] },
     plantScale: [1.42, 1.4, 1.26, 1.08, 1.03, 1.1],
   },
   // The Hollow (always night): grey-violet silt and stone under the Bloom's moss; black lakes; black rock walls.
@@ -976,6 +979,7 @@ function bakeMap() {
   applyBiome();
   R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; // (each tile's rounded corners at lava as baked: lavaCorners)
   R.lavaRndBaked = false;
+  R.shoreRnd = new Uint8Array(S.W * S.H); // (each tile's rounded corners at the water as baked: shoreCorners)
   // The same canvases are used again (sizing one empties it): a new one for every bake left the last whole-map
   // image, tens of megabytes of it, waiting to be collected, and a phone has only so much canvas memory.
   if (!R.map) R.map = document.createElement('canvas');
@@ -990,7 +994,9 @@ function bakeMap() {
   hdReset();
   seepIndexBuild(); // (the oil seeps' puddles, drawn with the ground: js/seep.js)
   R.reedAt = null;
-  for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j);
+  R.shoreAt = shorePrep();
+  meadowLay();
+  try { for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
   R.lavaRndBaked = true;
   drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
   drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
@@ -1068,8 +1074,8 @@ function repaintTile(t) {
  * drawn again, clipped to those 9 tiles: no crown is cut off, and a cleared plant leaves nothing behind.
  */
 function redrawAround(ctx, i, j) {
-  const canyon = SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon;
-  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale || R.world) && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear)
+  if (!groundSpills() && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j) && !shoreNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear; a soft shore the land: shoreNear)
+  if (R.meadow) meadowLay(i, j);
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b)) drawTile(a, b, ctx);
   ctx.save();
   ctx.beginPath();
@@ -1614,16 +1620,16 @@ function paintTile(ctx, i, j, other, blend) {
     if (tex.water) {
       drawTexture(ctx, tex.water, i, j, x, y);
       if (blend && other.biome !== 'volcanic' && other.tex.water) blendTexture(ctx, other.tex.water, blend, i, j, x, y);
-      if (plainShore(t)) {
-        if (R.biome === 'springs') drawMineralBanks(ctx, i, j, x, y);
-        if (R.biome === 'tropical') drawReefShallows(ctx, i, j, x, y);
+      if (R.biome === 'springs' && plainShore(t)) drawMineralBanks(ctx, i, j, x, y);
+      if (shoreSoft(i, j)) softShore(ctx, i, j, x, y, 1 - 2 * blend); // (one soft band round every bend, no line: "Soft shores" below)
+      else {
+        ctx.fillStyle = 'rgba(159,217,208,0.5)';
+        if (terrAt(i, j - 1) !== T_WATER) ctx.fillRect(x, y, TP, 2);
+        if (terrAt(i - 1, j) !== T_WATER) ctx.fillRect(x, y, 2, TP);
+        ctx.fillStyle = 'rgba(10,30,40,0.35)';
+        if (terrAt(i, j + 1) !== T_WATER) ctx.fillRect(x, y + TP - 2, TP, 2);
+        if (terrAt(i + 1, j) !== T_WATER) ctx.fillRect(x + TP - 2, y, 2, TP);
       }
-      ctx.fillStyle = 'rgba(159,217,208,0.5)';
-      if (terrAt(i, j - 1) !== T_WATER) ctx.fillRect(x, y, TP, 2);
-      if (terrAt(i - 1, j) !== T_WATER) ctx.fillRect(x, y, 2, TP);
-      ctx.fillStyle = 'rgba(10,30,40,0.35)';
-      if (terrAt(i, j + 1) !== T_WATER) ctx.fillRect(x, y + TP - 2, TP, 2);
-      if (terrAt(i + 1, j) !== T_WATER) ctx.fillRect(x + TP - 2, y, 2, TP);
     } else {
       ctx.fillStyle = THEME.water;
       ctx.fillRect(x, y, TP, TP);
@@ -1682,7 +1688,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (terr === T_GROUND) { if (!ctx.over) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
-  shoreCorners(ctx, i, j, x, y);
+  shoreCorners(ctx, i, j, x, y, blend);
   if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
   if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
@@ -1692,11 +1698,7 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
   if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
   if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
-  if (terr === T_GROUND && !S.burnt?.[t] && SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon && canyonMeadow(t)) {
-    const green = (S.fert[t] ? 0.46 : 0.24) * (0.75 + fbm(i / 3, j / 3, S.seed % 100000, 2) * 0.5);
-    ctx.fillStyle = `rgba(101,153,57,${green})`;
-    ctx.fillRect(x, y, TP, TP);
-  }
+  if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
   if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
   if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
   const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
@@ -2056,44 +2058,48 @@ function groundElev(i, j) {
  */
 const SHORE_R = 0.42;
 /** The rounded corners of tile (i, j) (see shoreCorners): [{ fill: 'land' | 'water', dx, dy }]. */
-function shoreRounds(i, j) {
-  const t = tIdx(i, j), terr = S.terrain[t], out = [];
+function shoreRounds(i, j, only) { // (only: that one corner, [dx, dy])
+  const t = tIdx(i, j), terr = S.terrain[t], T = S.terrain, out = [];
+  if (i > 0 && j > 0 && i < S.W - 1 && j < S.H - 1 && T[t - 1] === terr && T[t + 1] === terr && T[t - S.W] === terr && T[t + S.W] === terr) return out; // (no shore beside it)
   if ((terr !== T_WATER && terr !== T_GROUND) || !(R.tex && R.tex.water) || (R.biome === 'volcanic' && !R.world)) return out;
   if (R.world && terr === T_WATER && lavaSurface(t)) return out;
   const plainWater = (a, b) => terrAt(a, b) === T_WATER && !lavaSurface(tIdx(a, b)) && !(S.ford && S.ford[tIdx(a, b)]) && !flatTile(tIdx(a, b)) && !S.road[tIdx(a, b)];
   if (terr === T_WATER && !plainWater(i, j)) return out;
   if (terr === T_GROUND && (S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || (S.fert && S.fert[t]) || (S.burnt && S.burnt[t]) || (S.tidal && S.tidal[t]))) return out;
-  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  for (const [dx, dy] of only ? [only] : [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     if (terr === T_WATER && terrAt(i + dx, j) === T_GROUND && terrAt(i, j + dy) === T_GROUND && terrAt(i + dx, j + dy) === T_GROUND) out.push({ fill: 'land', dx, dy });
     else if (terr === T_GROUND && plainWater(i + dx, j) && plainWater(i, j + dy) && plainWater(i + dx, j + dy)) out.push({ fill: 'water', dx, dy });
   }
   return out;
 }
 /** The path of a rounded corner of the tile at (x, y) (its corner square outside the quarter circle), and the arc's centre and angles. */
-function shoreCornerPath(ctx, x, y, dx, dy) {
+function shoreCornerPath(ctx, x, y, dx, dy, on) { // (on: another corner of the same path)
   const rr = TP * SHORE_R, px = x + (dx < 0 ? 0 : TP), py = y + (dy < 0 ? 0 : TP), cx = x + (dx < 0 ? rr : TP - rr), cy = y + (dy < 0 ? rr : TP - rr);
   const a1 = dy < 0 ? -Math.PI / 2 : Math.PI / 2, a2 = dx < 0 ? Math.PI : 0, ccw = dx * dy > 0;
-  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, py); ctx.arc(cx, cy, rr, a1, a2, ccw); ctx.closePath();
+  if (!on) ctx.beginPath();
+  ctx.moveTo(px, py); ctx.lineTo(cx, py); ctx.arc(cx, cy, rr, a1, a2, ccw); ctx.closePath();
   return { cx, cy, rr, a1, a2, ccw };
 }
-function shoreCorners(ctx, i, j, x, y) {
-  const tex = R.tex || {};
-  for (const { fill, dx, dy } of shoreRounds(i, j)) {
+function shoreCorners(ctx, i, j, x, y, blend) {
+  const tex = R.tex || {}, rounds = shoreRounds(i, j), soft = shoreSoft(i, j);
+  if (R.shoreRnd) R.shoreRnd[tIdx(i, j)] = shoreBits(rounds) | (soft ? 16 : 0); // (what the foam follows: natShores in js/nature.js)
+  if (!rounds.length) return;
+  const level = (r) => Math.max(S.elev[tIdx(i + r.dx, j)], S.elev[tIdx(i, j + r.dy)]);
+  const one = soft && !R.world && rounds.length > 1 && (rounds[0].fill === 'water' || rounds.every((r) => level(r) === level(rounds[0]))); // (corners filled alike: all at once)
+  for (const r of rounds) {
+    const { fill, dx, dy } = r;
     ctx.save();
     const { cx, cy, rr, a1, a2, ccw } = shoreCornerPath(ctx, x, y, dx, dy);
+    if (one) for (const q of rounds) if (q !== r) shoreCornerPath(ctx, x, y, q.dx, q.dy, true);
     ctx.clip();
-    if (fill === 'land') { const e = Math.max(S.elev[tIdx(i + dx, j)], S.elev[tIdx(i, j + dy)]); if (R.world) asRegion(regionAt(tIdx(i + dx, j)), () => groundPatch(ctx, i, j, x, y, e)); else groundPatch(ctx, i, j, x, y, e); }
+    if (fill === 'land') { const e = level(r); if (R.world) asRegion(regionAt(tIdx(i + dx, j)), () => groundPatch(ctx, i, j, x, y, e)); else groundPatch(ctx, i, j, x, y, e); if (e === 0) paintMeadow(ctx, i, j, x, y); }
     else {
       drawTexture(ctx, (R.world && regionAt(tIdx(i + dx, j)).tex.water) || tex.water, i, j, x, y);
-      if (R.biome === 'tropical') {
-        const g = ctx.createRadialGradient(cx, cy, rr, cx, cy, rr * 1.62);
-        g.addColorStop(0, 'rgba(215,220,169,0.72)');
-        g.addColorStop(0.67, 'rgba(127,219,181,0.47)');
-        g.addColorStop(1, 'rgba(65,199,181,0.20)');
-        ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-      }
+      if (soft) softShore(ctx, i, j, x, y, 1 - 2 * (blend || 0));
     }
     ctx.restore();
+    if (one) break;
+    if (soft) continue; // (its band is the edge)
     ctx.beginPath(); ctx.arc(cx, cy, rr, a1, a2, ccw);
     if (R.biome === 'springs' && fill === 'land') strokeMineralBank(ctx, mineralBankShade(i, j));
     ctx.strokeStyle = dy < 0 ? 'rgba(159,217,208,0.5)' : 'rgba(10,30,40,0.35)'; ctx.lineWidth = 2; ctx.stroke();
@@ -2252,19 +2258,167 @@ function lavaCorners(ctx, i, j, x, y) {
   }
 }
 
-/** Pale coral sand under the first few feet of water. */
-function drawReefShallows(ctx, i, j, x, y) {
-  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-    if (terrAt(i + dx, j + dy) !== T_GROUND) continue;
-    const depth = TP * (0.58 + fbm(i / 4, j / 4, 851, 2) * 0.28);
-    const sx = x + (0.5 + dx * 0.5) * TP, sy = y + (0.5 + dy * 0.5) * TP;
-    const g = ctx.createLinearGradient(sx, sy, sx - dx * depth, sy - dy * depth);
-    g.addColorStop(0, 'rgba(220,220,167,0.78)');
-    g.addColorStop(0.17, 'rgba(161,215,180,0.65)');
-    g.addColorStop(0.52, 'rgba(60,201,184,0.37)');
-    g.addColorStop(1, 'rgba(65,199,181,0)');
-    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+/*
+ * Soft shores (ART_GUIDE, "Soft shores"; Dec 24 2026). A region whose look has a `shore` wears one soft band along the
+ * water's edge in place of the pale line: the Shoals' coral sand under the first few feet of water, wet sand in the Rust,
+ * mud in Blackwater. The band is made from how far each point of the water is from the land (softShoreFar), the rounded corners
+ * included, so it goes round every bend and across from tile to tile with no straight edge in it. Its width wanders a little
+ * along the shore (`depth`, tiles; the same again every four tiles, as the ground's art), its colours run from the land out
+ * (`ramp`: how far across the band, then r, g, b, a). A band is worked out once for all the tiles that lie alike and kept on one sheet
+ * (R.shoreS; R.shoreBands: which of its squares, by what lies round the tile and its place in the four). A whole bake makes
+ * all it needs first (shorePrep), so that the sheet goes to the painter once and every tile is one piece copied off it.
+ */
+const SHORE_M = 16, SHORE_ROW = 32, SHORE_KEEP = 2048; // (a band's pixels a side, smoothed up; bands in a row of the sheet; how many it holds: 2 MB)
+const SHORE_NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+/** The rounded corners of shoreRounds as bits: 1 up-left, 2 up-right, 4 down-left, 8 down-right. */
+function shoreBits(rounds) { let m = 0; for (const { dx, dy } of rounds) m |= 1 << ((dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0)); return m; }
+/** Does what one tile shows reach the tiles round it, so that they are painted with it (redrawAround)? */
+function groundSpills() {
+  return !!(SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon || (R.primaryRegion || R).look?.plantScale || R.secondRegion?.look.plantScale || R.world);
+}
+/** Tile (i, j) to a shore: 0 water, 1 land, 2 neither (a canyon, off the map; a tidal flat, where the tide paints it alone). */
+function shoreKind(i, j) {
+  if (!inMap(i, j)) return 2;
+  const t = tIdx(i, j), k = S.terrain[t];
+  return k === T_WATER ? 0 : k === T_ROCK ? 1 : k !== T_GROUND || (S.tidal && S.tidal[t] && !groundSpills()) ? 2 : 1;
+}
+/**
+ * Does tile (i, j) wear a soft shore? Its region has one and, with several regions on the map, so has whatever lies across the
+ * shore from it (on Ithaca I the sea is one region's and its coasts are of many: the rest keep the pale line).
+ */
+function shoreSoft(i, j) {
+  if (!R.look || !R.look.shore) return false;
+  if (!R.world && !R.secondRegion) return true;
+  const wet = S.terrain[tIdx(i, j)] === T_WATER;
+  for (const [a, b] of SHORE_NB) if (inMap(i + a, j + b)) { const t = tIdx(i + a, j + b), g = regionAt(t); if ((S.terrain[t] === T_WATER) !== wet && !(g && g.look.shore)) return false; }
+  return true;
+}
+/** Is a soft shore painted within a tile of (i, j)? Its band is painted again with the tile (not for the tide: see shoreKind). */
+function shoreNear(i, j) {
+  if (!(R.look?.shore || R.secondRegion?.look.shore) || (S.tidal && S.tidal[tIdx(i, j)])) return false;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (terrAt(a, b) === T_WATER) return true;
+  return false;
+}
+/** The sheet the bands are kept on: its canvas, its pixels, the part of each band that has any colour, how many there are, and which rows the canvas hasn't got yet. */
+function shoreSheet() {
+  const c = document.createElement('canvas');
+  c.width = SHORE_ROW * SHORE_M; c.height = (SHORE_KEEP / SHORE_ROW) * SHORE_M;
+  const x = c.getContext('2d'), im = x.createImageData(c.width, c.height);
+  return { c, x, im, px: new Uint32Array(im.data.buffer), box: new Uint8Array(SHORE_KEEP * 4), n: 0, lo: Infinity, hi: -1 };
+}
+/** Every tile's band before a bake (R.shoreAt: its number on the sheet, 0 for none), or null where no region here has a soft shore. */
+function shorePrep() {
+  if (!R.world && !R.look?.shore && !R.secondRegion?.look.shore) return null;
+  if (!R.shoreS || R.shoreS.n > SHORE_KEEP / 2) { R.shoreS = shoreSheet(); R.shoreBands = new Map(); }
+  const N = S.W * S.H, at = new Uint16Array(N), old = [R.biome, R.look, R.tex], first = R.shoreS;
+  for (let t = 0; t < N; t++) {
+    const g = regionAt(t), i = t % S.W, j = (t / S.W) | 0;
+    if (g) { if (!g.look.shore) continue; R.biome = g.biome; R.look = g.look; R.tex = g.tex; }
+    if ((S.terrain[t] === T_WATER || shoreRounds(i, j).length) && shoreSoft(i, j)) at[t] = shoreBand(i, j);
   }
+  [R.biome, R.look, R.tex] = old;
+  return first !== R.shoreS ? null : at; // (more kinds than the sheet holds: each tile finds its own as it's painted)
+}
+/** Paint tile (i, j)'s part of the band, at strength k. */
+function softShore(ctx, i, j, x, y, k) {
+  const n = k > 0 ? (R.shoreAt ? R.shoreAt[tIdx(i, j)] : shoreBand(i, j)) - 1 : -1;
+  if (n < 0) return;
+  const a = ctx.globalAlpha, M = SHORE_M, B = R.shoreS;
+  if (B.hi >= 0) { B.x.putImageData(B.im, 0, 0, 0, B.lo * M, B.c.width, (B.hi - B.lo + 1) * M); B.lo = Infinity; B.hi = -1; }
+  const u = B.box[n * 4], v = B.box[n * 4 + 1], w = B.box[n * 4 + 2] - u, h = B.box[n * 4 + 3] - v, z = TP / (M - 1); // (only the part with any colour)
+  ctx.globalAlpha = a * k;
+  ctx.drawImage(B.c, (n % SHORE_ROW) * M + u + 0.5, ((n / SHORE_ROW) | 0) * M + v + 0.5, w, h, x + u * z, y + v * z, w * z, h * z); // (its edge pixels sit on the tile's edges: tiles side by side agree)
+  ctx.globalAlpha = a;
+}
+/** Tile (i, j)'s band: its number on the sheet, from 1, or 0 where it has none. */
+function shoreBand(i, j) {
+  const K = R.shoreK || (R.shoreK = new Uint8Array(8));
+  let land = 0, key = 0;
+  for (let n = 0; n < 8; n++) { const k = K[n] = shoreKind(i + SHORE_NB[n][0], j + SHORE_NB[n][1]); land |= k === 1; key = key * 3 + k; }
+  const own = S.terrain[tIdx(i, j)] === T_WATER ? 0 : 1;
+  if (!own && !land) return 0;
+  // The corners at this tile's four points that are rounded: each belongs to the one tile of the four that is unlike the rest.
+  let rnd = 0;
+  for (let v = 0; v < 4; v++) {
+    const vx = v & 1 ? 1 : -1, vy = v & 2 ? 1 : -1, kx = K[vx > 0 ? 4 : 3], ky = K[vy > 0 ? 6 : 1], kd = K[(vy > 0 ? 5 : 0) + (vx > 0 ? 2 : 0)];
+    if (own + kx + ky + kd !== 1 && own + kx + ky + kd !== 3) continue;
+    const odd = own + kx + ky + kd === 1 ? 1 : 0; // (a lone land tile, or a lone water one)
+    const at = own === odd ? 0 : kx === odd ? 1 : ky === odd ? 2 : 3; // (at: this tile, the one beside, the one above or below, the one across)
+    if (kx > 1 || ky > 1 || kd > 1) continue;
+    if (shoreRounds(i + (at & 1 ? vx : 0), j + (at & 2 ? vy : 0), [at & 1 ? -vx : vx, at & 2 ? -vy : vy]).length) rnd |= (at + 1) << (3 * v); // (the corner of that tile at this point: mirrored across to it)
+  }
+  const lie = (key * 4096 + rnd) * 2 + own, id = R.biome + (lie * 4 + ((i - j) & 3));
+  if (!R.shoreS || R.shoreS.n >= SHORE_KEEP) { R.shoreS = shoreSheet(); R.shoreBands = new Map(); }
+  const B = R.shoreS, c = R.shoreBands.get(id);
+  if (c !== undefined) return c;
+  const far = R.shoreFar || (R.shoreFar = new Map()); // (the distances: one set for every tile that lies so, a couple of hundred in all)
+  let D = far.get(lie);
+  if (!D) { if (far.size > 600) far.clear(); far.set(lie, D = softShoreFar(K, rnd, own)); }
+  const M = SHORE_M, sh = R.look.shore, L = sh.lut || (sh.lut = shoreLut(sh.ramp)), [lo, hi] = sh.depth;
+  const wide = (a, b) => lo + (hi - lo) * hash2((i + a - j - b) & 3, 3, 851), w00 = wide(0, 0), w10 = wide(1, 0), w01 = wide(0, 1), w11 = wide(1, 1);
+  const px = B.px, row = (B.n / SHORE_ROW) | 0, E = R.shoreE || (R.shoreE = Float32Array.from({ length: M }, (_, a) => smoothstep01(a / (M - 1)))); // (a pixel's four bytes at once)
+  let x0 = M, y0 = M, x1 = -1, y1 = -1;
+  for (let b = 0, n = 0; b < M; b++) {
+    const l = w00 + (w01 - w00) * E[b], r = w10 + (w11 - w10) * E[b] - l, o = ((row * M + b) * SHORE_ROW + B.n % SHORE_ROW) * M;
+    for (let a = 0; a < M; a++, n++) {
+      const d = D[n] / (l + r * E[a]);
+      if (d >= 1) { px[o + a] = 0; continue; }
+      px[o + a] = L[(d * 255 + 0.5) | 0];
+      if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; y1 = b;
+    }
+  }
+  if (x1 < 0) { R.shoreBands.set(id, 0); return 0; }
+  B.box.set([Math.max(0, x0 - 1), Math.max(0, y0 - 1), Math.min(M - 1, x1 + 1), Math.min(M - 1, y1 + 1)], B.n * 4);
+  B.n++; B.lo = Math.min(B.lo, row); B.hi = Math.max(B.hi, row);
+  R.shoreBands.set(id, B.n);
+  return B.n;
+}
+/** A ramp's colours in 256 steps from the land out, a pixel each. */
+function shoreLut(ramp) {
+  const L = new Uint8ClampedArray(1024);
+  for (let q = 0, n = 0; q < 256; q++) {
+    const d = q / 255;
+    while (n < ramp.length - 2 && d > ramp[n + 1][0]) n++;
+    const A = ramp[n], B = ramp[n + 1], f = clamp((d - A[0]) / (B[0] - A[0]), 0, 1);
+    for (let k = 0; k < 4; k++) L[q * 4 + k] = (A[k + 1] + (B[k + 1] - A[k + 1]) * f) * (k === 3 ? 255 : 1);
+  }
+  return new Uint32Array(L.buffer);
+}
+/**
+ * How far (tiles) each of a tile's SHORE_M × SHORE_M points is from the shore round it: K, what lies on its eight sides
+ * (shoreKind, SHORE_NB's order), rnd, its rounded corners (shoreBand), own, whether it is land itself. The shore here is
+ * the tile's own edges, the two running on from each of its points, and the quarter circles of the rounded corners.
+ */
+function softShoreFar(K, rnd, own) {
+  const M = SHORE_M, rr = SHORE_R, D = new Float32Array(M * M), segs = [], arcs = []; // (four numbers each)
+  const at = (dx, dy) => (dx || dy ? K[SHORE_NB.findIndex((d) => d[0] === dx && d[1] === dy)] : own);
+  const meets = (p, q) => p + q === 1 && p !== q && p < 2 && q < 2, cut = (v) => ((rnd >> (3 * v)) & 7 ? rr : 0);
+  if (meets(own, at(0, -1))) segs.push(cut(0), 0, 1 - cut(1), 0);
+  if (meets(own, at(0, 1))) segs.push(cut(2), 1, 1 - cut(3), 1);
+  if (meets(own, at(-1, 0))) segs.push(0, cut(0), 0, 1 - cut(2));
+  if (meets(own, at(1, 0))) segs.push(1, cut(1), 1, 1 - cut(3));
+  for (let v = 0; v < 4; v++) {
+    const vx = v & 1, vy = v >> 1, dx = vx ? 1 : -1, dy = vy ? 1 : -1, c = cut(v), who = ((rnd >> (3 * v)) & 7) - 1;
+    if (meets(at(dx, dy), at(0, dy))) segs.push(vx, vy + (dy < 0 ? -1 : c), vx, vy + (dy < 0 ? -c : 1));
+    if (meets(at(dx, dy), at(dx, 0))) segs.push(vx + (dx < 0 ? -1 : c), vy, vx + (dx < 0 ? -c : 1), vy);
+    if (who >= 0) { const sx = who & 1 ? dx : -dx, sy = who & 2 ? dy : -dy; arcs.push(vx + sx * rr, vy + sy * rr, sx, sy); } // (the circle's middle, and which way it lies from the point)
+  }
+  D.fill(81);
+  const P = new Float32Array(M);
+  for (let k = 0; k < segs.length; k += 4) { // (each lies along x or along y, so how far is a sum of the two)
+    for (let a = 0; a < M; a++) { const x = a / (M - 1), p = x < segs[k] ? segs[k] - x : x > segs[k + 2] ? x - segs[k + 2] : 0; P[a] = p * p; }
+    for (let b = 0, n = 0; b < M; b++) {
+      const y = b / (M - 1), q = y < segs[k + 1] ? segs[k + 1] - y : y > segs[k + 3] ? y - segs[k + 3] : 0, q2 = q * q;
+      for (let a = 0; a < M; a++, n++) if (P[a] + q2 < D[n]) D[n] = P[a] + q2;
+    }
+  }
+  for (let n = 0; n < M * M; n++) D[n] = Math.sqrt(D[n]);
+  for (let k = 0; k < arcs.length; k += 4) for (let b = 0, n = 0; b < M; b++) {
+    const q = b / (M - 1) - arcs[k + 1];
+    if (q * arcs[k + 3] > 0) { n += M; continue; }
+    for (let a = 0; a < M; a++, n++) { const p = a / (M - 1) - arcs[k]; if (p * arcs[k + 2] <= 0) D[n] = Math.min(D[n], Math.abs(Math.sqrt(p * p + q * q) - rr)); }
+  }
+  return D;
 }
 
 /** Mineral bands on the wet side of the bank. Leave space for the rounded corners. */
@@ -2294,6 +2448,46 @@ function strokeMineralBank(ctx, shade) {
   ctx.strokeStyle = `rgba(157,197,128,${0.24 + 0.23 * shade})`; ctx.lineWidth = TP * (0.22 + 0.08 * shade); ctx.stroke();
   ctx.strokeStyle = `rgba(198,${Math.round(105 + 49 * shade)},61,${0.38 + 0.22 * shade})`; ctx.lineWidth = TP * (0.15 + 0.05 * shade); ctx.stroke();
   ctx.strokeStyle = 'rgba(236,220,175,0.69)'; ctx.lineWidth = TP * 0.062; ctx.stroke();
+}
+
+/** How green the Grand Canyon's floor is at tile (i, j) (its meadows and their grassy edges), or -1 where it isn't floor. */
+function meadowAt(i, j) {
+  if (!inMap(i, j)) return -1;
+  const t = tIdx(i, j);
+  if (S.terrain[t] !== T_GROUND || S.elev[t] !== 0) return -1;
+  return S.burnt?.[t] || !canyonMeadow(t) ? 0 : (S.fert[t] ? 0.46 : 0.24) * (0.75 + fbm(i / 3, j / 3, S.seed % 100000, 2) * 0.5);
+}
+/**
+ * The Grand Canyon's green, laid out once for the whole map (R.meadow, two pixels a tile), so that it fades softly from tile
+ * to tile (it was a square of colour each, a seam along the river): each tile's own green at its middle, and at its sides and
+ * corners the mean of the floor tiles that meet there. With (i, j), only round that tile, which has changed (redrawAround).
+ */
+function meadowLay(i, j) {
+  const some = i !== undefined, W = S.W * 2 + 1, H = S.H * 2 + 1;
+  if (!some) {
+    R.meadow = null;
+    if (!S.fert || !SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon) return;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); R.meadow = { c, x, im: x.createImageData(W, H), g: new Float32Array(S.W * S.H) };
+  }
+  const { x, im, g } = R.meadow, i0 = some ? Math.max(0, i - 1) : 0, i1 = some ? Math.min(S.W - 1, i + 1) : S.W - 1, j0 = some ? Math.max(0, j - 1) : 0, j1 = some ? Math.min(S.H - 1, j + 1) : S.H - 1;
+  if (j0 > j1) return; // (a tile of the caves below)
+  for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) g[tIdx(a, b)] = meadowAt(a, b);
+  for (let v = j0 * 2; v <= j1 * 2 + 2; v++) for (let u = i0 * 2; u <= i1 * 2 + 2; u++) { // (an odd one is a tile's middle, an even one lies between two)
+    let sum = 0, n = 0;
+    for (let b = (v - 1) >> 1; b <= v >> 1; b++) for (let a = (u - 1) >> 1; a <= u >> 1; a++) if (inMap(a, b) && g[tIdx(a, b)] >= 0) { sum += g[tIdx(a, b)]; n++; }
+    const k = (v * W + u) * 4;
+    im.data[k] = 101; im.data[k + 1] = 153; im.data[k + 2] = 57; im.data[k + 3] = n ? Math.round((sum / n) * 255) : 0;
+  }
+  x.putImageData(im, 0, 0, i0 * 2, j0 * 2, (i1 - i0) * 2 + 3, (j1 - j0) * 2 + 3);
+}
+/** Tile (i, j)'s part of that green. */
+function paintMeadow(ctx, i, j, x, y) {
+  const M = R.meadow, W = S.W * 2 + 1;
+  if (!M) return;
+  let any = 0;
+  for (let v = j * 2; v <= j * 2 + 2; v++) for (let u = i * 2; u <= i * 2 + 2; u++) any |= M.im.data[(v * W + u) * 4 + 3];
+  if (any) ctx.drawImage(M.c, i * 2 + 0.5, j * 2 + 0.5, 2, 2, x, y, TP, TP);
 }
 
 /** Plain ground at elevation e over tile (i, j) (clipped by the caller): its level's colour, the texture and the level's tint. */

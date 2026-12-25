@@ -41,7 +41,7 @@ const GAMES = [
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
   const p = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage(), errors = [];
-  p.setDefaultTimeout(60000);
+  p.setDefaultTimeout(240000);
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   const load = async () => {

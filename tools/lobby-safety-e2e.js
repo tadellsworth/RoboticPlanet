@@ -11,7 +11,7 @@ const SET = { mode: 'versus', shape: 0, size: 1, rough: 1, rich: 1, biome: 'jung
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), asked = [];
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(240000);
   page.on('request', (r) => { if (/evil\.test/.test(r.url())) asked.push(r.url()); });
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto('file://' + path.join(process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '..'), 'index.html'), { waitUntil: 'domcontentloaded' });

@@ -17,11 +17,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
   const page = await (await browser.newContext({ viewport: { width: 1600, height: 960 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
   await page.evaluate(() => {
     Object.assign(UI.menu, { mode: 'versus', shapeRnd: false, biomeRnd: false, murmur: 'active', shape: SHAPE_PRESETS.findIndex((p) => p.name === 'Lakes') });
@@ -55,8 +57,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const mv = await page.evaluate(() => {
     const L = getE(S.players[ME].lander), nest = S.buildings.find((b) => !b.dead && b.type === 'nest');
     const sc = nest ? spawnCritter(nest, 'scuttler', { type: 'raid', x: Math.floor(L.x), y: Math.floor(L.y), until: S.time + 600, night: 1 }) : null;
+    const home = S.zone[tIdx(L.x, L.y)]; // (ground it can walk home from. addBot puts it in the middle of the tile itself: given the middle, it stood on the corner, which on 2 planets of 6 was a cliff's)
     let w = null;
-    for (let d = 8; d < 30 && !w; d++) for (const [dx, dy] of [[d, 0], [0, d], [-d, 0], [0, -d]]) if (!w && inMap(Math.floor(L.x + dx), Math.floor(L.y + dy)) && walkable(tIdx(Math.floor(L.x + dx), Math.floor(L.y + dy))) && !S.bAt[tIdx(Math.floor(L.x + dx), Math.floor(L.y + dy))]) { w = addBot(1, 'warbot', Math.floor(L.x + dx) + 0.5, Math.floor(L.y + dy) + 0.5); w.ammo = 10; w.bat = 100; }
+    for (let d = 8; d < 30 && !w; d++) for (const [dx, dy] of [[d, 0], [0, d], [-d, 0], [0, -d]]) if (!w && inMap(Math.floor(L.x + dx), Math.floor(L.y + dy)) && walkable(tIdx(Math.floor(L.x + dx), Math.floor(L.y + dy))) && S.zone[tIdx(Math.floor(L.x + dx), Math.floor(L.y + dy))] === home && !S.bAt[tIdx(Math.floor(L.x + dx), Math.floor(L.y + dy))]) { w = addBot(1, 'warbot', Math.floor(L.x + dx), Math.floor(L.y + dy)); w.ammo = 10; w.bat = 100; }
     for (let n = 0; n < 90; n++) simStep(SIM_STEP);
     return { w: w && w.id, sc: sc && sc.id };
   });

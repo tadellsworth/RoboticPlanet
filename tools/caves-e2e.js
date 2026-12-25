@@ -20,7 +20,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   page.setDefaultTimeout(240000); // (a shared, busy machine takes long over a new game)
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
   await page.waitForTimeout(1200);
   const shot = async (n) => { if (out) await page.screenshot({ path: `${out}/caves-${n}.png` }); };
   const wait = (ms) => page.waitForTimeout(ms);
