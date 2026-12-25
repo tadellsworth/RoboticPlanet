@@ -1168,6 +1168,8 @@ then 24 maps nobody had played, not below live there, and 8 points more over all
 - +0.125 +/- 0.044 a game; 19 maps better, 6 worse. No part showed this alone (the storm fix +3.5 in 72, the muster +0.5 in 48 on top of it).
 - Robots killed on their way to a garrison: 5.1 a game over the first 48, 10.9 without that part.
 - The first 48 were played before the last mends (11 faults two bug checks had found, then a few in the mends themselves), the other 48 with them.
+- Three Warlords against each other, 12 maps, everyone with it or nobody: Command Bases taken 8, from 16; attacks on one 17, from 36; all 12
+  decided within the hour, from 11, in about the same time (31 minutes, from 30). Sovereign: 6 of 6 won either way.
 - **What it costs:** the 70 games both won take 2.5 +/- 1.5 minutes longer (33.0 from 30.5), and it draws more (5, 3).
   Three of the five draws it led by far at the end (24 robots to 9, 39 to 7, 35 to 8), one 34 to 20, one was level. Finishing won wars
   is the next thing to look at.
