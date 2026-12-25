@@ -5625,6 +5625,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   second Mortar Pit from 15 and, with three or more colonies, a second Bunker from 19 (through `P.defWant` at its Command
   Base, one a minute at most, `P.ringAt`, and only while no other `P.defWant` is open: the front's and a hit fort's
   come first, so in the three-way bench few rings were up by the time a base was stormed).
+  **The army meets a big band together** (Warlord and up, not on naval maps, `navalMap`, which
+  Grand Canyon is too: `aiMuster`, `AI_MUSTER`; Dec 25 2026, tests: `tools/ai-homeband-test.js`). `aiHomeFirst` calls the army 10 to 40 s before a storm goes in, and new warbots went on walking
+  out into it one by one. Now `n` (8) armed army robots of one foe in the open, a quarter of its army at least,
+  nearer this base than `way` (0.62) of the way between the two (`half`, 0.5, while still on their own land) start a muster (`P.muster`; `aiHomeFirst` and `aiSally` rest): the fit robots of its garrisons, on the
+  roads and at old flags come, nearest first, to one flag beside the base, `more` (1.25) times the band and 3, less its loaded guns
+  there. A march comes home only when the band alone outweighs those and the guns, one in a fight at its target too; not one
+  holding a capture clock, nor, while the band is over `hit` tiles out, a storm that has gone in or a march that has met that
+  band on the road. A raid comes home when they are fewer than wanted, and no new march sets off until enough stand there. Together with the guns in reach they go for what comes within `hit` (19) tiles once they beat
+  it by `edge` (1.15), and come back when they fall under `stay` (0.7) of it. Allies' bands count as one. A band that
+  comes no nearer for `still` (60) s, or `sit` (150) s when nearer than `close` (0.4) of the way, doesn't count until it does (`P.bands`;
+  with a robot within `hit` tiles a near one always counts): robots parked at half way kept an army home
+  for good. It ends 20 s after fewer than 6 are left. **Not one by one** (every map; `aiWalkIn`, `AI_WALKIN`): an Outpost or Keep with 3 or
+  more enemy army robots within 10 tiles, 1.15 times what is there of its own and its allies' (guns too), is overrun
+  (`P.overrun`): `goGarrison` sends nobody there from more than 4 tiles off, and a robot on its way turns for the nearest fort of
+  its own with room on its own side of the band, unless those it walks with make up the difference, it is within 3.5
+  tiles of an enemy already, or out of Ammo (it goes there to reload). Never for its Command Base: one robot at the
+  walls stops the capture clock. **Storms:** one under fire on its way or while it forms up (`aiStormFire`: Mortar Pits shot them to pieces
+  waiting for four in five) looks at once whether those who are together will do, and goes in, turns or comes home; what a base
+  takes counts its owner's army within `AI_ANSWER.base` (25) tiles; and a counter-raid that joined a march's or storm's flag
+  no longer takes it home when it is over (`old`). In the hash and checked on load. On 96 maps: IDEAS.md.
   **Holding a capture clock** (every level; `aiHoldClock`, `aiOnClock`): with a foe's Command Base or Keep beaten to 0
   and its clock the rival's, its march or storm there isn't called back for running long or thin (`aiStorm` keeps a
   storm with any armed robot left while its clock runs), and while fewer than `AI_HOLD.n` (4) of its armed robots
@@ -5643,7 +5663,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   it used to stop at 30 whatever the base took, and a base behind enough guns was never stormed) form up under a flag about 9 tiles out, on the side it comes from, where the
   fewest enemy guns reach with three tiles to spare (`aiStage`, on `DANGER.guns`); once three in five stand there the
   flag moves beside the base and they go in at the gun covering it first (`r.first`, the next one as each falls), then
-  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed.
+  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed (a Warlord's that has gone in only when those left
+  wouldn't be let in by now, `aiStormShort`, or none of them stands within 15 tiles of its flag).
   (The Storm Front's own look at the weather has its own clock, `P.wxT`: sharing `P.stormT`, every look put the four
   minutes back to the start, and the army kept massing for the base.)
   Against a crushed rival (twice its army and two more), it can storm a lightly defended base with a smaller force.
@@ -5858,7 +5879,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   of its Command Base or 8 of its core (or shooting at it): when its armed warbots in reach (every garrison's) and its
   guns over the spot beat theirs and their guns there by a third and one (a Bulwark counts 2, a Railgunner 1.3), it
   sends them all at the nearest (a flag that follows them), home after 90 s, once they're gone, or when they outnumber
-  it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
+  it by the flag; too strong, a Bulwark and a raid on their roads (neither while a Warlord's muster is on: `aiSally` rests then; the Mortar Pit for a parked army stands as before).
   **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
   **No surrender with a Foundry and an army:** see Ways to win (`fightsOn`).
@@ -5866,7 +5887,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Sizing attacks by what answers them, and coming home from a lost one** (Commander and Warlord: `aiAnswerNeed`,
   `AI_ANSWER`, `aiMarchLost` in `js/ai.js`; the owner's ask of Dec 5 2026, measured on `tools/warlord-bench.js`). Every
   attack, march and storm of the Command Base asks for at least every armed warbot its target's owner has within
-  `AI_ANSWER.r` (16) tiles, in its garrisons or out (the garrisons round a building that is hit send theirs, and a
+  `AI_ANSWER.r` (16) tiles (a Warlord 25 round a Command Base, `AI_ANSWER.base`, but not on naval maps), in its garrisons or out (the garrisons round a building that is hit send theirs, and a
   turtling player's whole home army comes out), a quarter more, and the guns that reach the target (`aiFire`), and two
   more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
   (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
@@ -9420,7 +9441,9 @@ Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers,
 lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
 such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
-into the game and changes nothing else: the noise check. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
+into the game and changes nothing else: the noise check. `BENCH_TURTLER_X=1.5`
+(Dec 24 2026) runs the turtler's economy that many times as fast as its level's: the tougher test, since the rival wins
+nearly all of the plain set. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
 against Warlord) swaps the turtler's play for the owner's: no bench guns at home and no Warden walls, Outposts out to a
 line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a Repair Station, then a Keep, more Mortar
 Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),

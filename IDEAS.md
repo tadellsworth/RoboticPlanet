@@ -1032,7 +1032,153 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
   itself scores 15 (14W 8L 2D) from it. So +2 on 24 maps (5 better, 2 worse), too few to prove anything alone. It does build
   more: 78 warbots a game to its foe's 66, where the live rival against itself makes 56 to 54. Always play both, never read the
-  first score by itself.
+  first score by itself. **And the new one against itself scores the same 17** (16W 6L 2D): against another Warlord nothing shows
+  yet that it wins more. Its 46 v 40 is against the turtler.
+
+## Tougher turtlers, and where the Warlord still loses, Dec 24 2026
+
+With the new economy the Warlord won 46 of 48 against the bench's turtler, so four harder ones were tried (the live version, 83d2a77a):
+
+| opponent | games | score |
+|---|---|---|
+| the turtler with the new economy too | 8 | 8 |
+| a sealed line of guns (`BENCH_OPP=sealed`) | 8 | 8 |
+| a fortress (`BENCH_OPP=fortress`) | 8 | 7 |
+| the turtler's economy 1.3 times as fast (`BENCH_TURTLER_X=1.3`) | 24 | 19.5 |
+| 1.5 times | 48 | 38 |
+
+- A faster economy is not what makes a turtler hard: 1.5 is no harder than 1.3. It leaves ten points of room, though, so
+  `BENCH_TURTLER_X=1.5` on the 48 maps is the set to use now. (Eight games at 1.3 had read 4.5; 24 read 19.5. Eight say nothing.)
+- **It leads at minute 10 in the games it loses too.** Won games: 27.6 warbots to 15.3 at minute 10, 27.2 to 19.6 at 15, 30.4 to 21.9 at 20.
+  The 16 not won: 24.4 to 16.6, then 29.0 to 26.5, then 24.1 to 25.1. So the lead goes between minutes 10 and 20, and mostly because the
+  turtler's army grows, not in one lost battle: only 3 of 9 lost games have the army falling by 10 within 5 minutes while well ahead.
+- 349 attacks of 48 games: about two robots killed for each one lost within three minutes of it (close attacks may count some twice).
+- **Between two Warlords, Chips decide**: the side with more Chip Fabs won 18 games and lost 3; the winner had 4.4 Chips in hand at minute
+  10, the loser 1.3. *A second Chip Fab ordered as soon as Chips run under 2, its site first*: +2.9 +/- 1.7 robots of lead at minute 15 between
+  Warlords (22 maps), +1.6 +/- 2.5 against the turtler (16), and no more Chips made by minute 10. Not played in full.
+- *Robots on an errand (a crate, repairs, a garrison) turning away from a bigger band*: +0.8 +/- 1.2 on 6 saves, -0.3 +/- 0.2 on 7 more. Nothing.
+- *The band that answers a raid counting everyone near, walking together and coming home when outnumbered*: it hardly ever comes up.
+
+## A storm shelled while it forms up, Dec 24 2026 (tried, not shipped: 61 v 57.5 over 72 games)
+
+Both games the new Warlord lost to the plain turtler went the same way: its storm of 37 (and 19) stood at its flag waiting for four in
+five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 before it ever went in. The change, for Warlord and up:
+
+- *A look under fire:* a storm still forming up, with 3 of it (and one in 8) hit in the last 4 seconds, takes its last look right then with the
+  robots that stand together (within 12 tiles of its middle, that within 32 of the flag): enough, and it goes in; too few, and it turns away.
+- *A wider count:* what a Command Base takes counts the enemy's armed robots within 25 tiles of it, not 16 (`AI_ANSWER`). Not on sea maps.
+
+| | games | live | with it |
+|---|---|---|---|
+| turtler at 1.5 times | 48 | 37 won, 9 lost, 2 drawn: 38 | 40, 6, 2: 41 |
+| at 1.3 times | 24 | 19, 4, 1: 19.5 | 20, 4, 0: 20 |
+| all | 72 | **57.5** | **61** |
+
+- Ten games ended another way, seven better and three worse. The mark set before the first game was 4 points more, so it stays out; it may go in with a
+  bigger change, tested together. Robots lost a game at 1.5 times: 59.6, from 66.9; killed 55.8, from 61.3.
+- By minute 15 it leads by 3.4 +/- 1.7 robots more on 24 maps it wasn't shaped on, by minute 20 no clear gain is left (+2.1 +/- 2.6). Between two Warlords: +0.8 +/- 0.8.
+- The wider count alone: +4.5 +/- 2.3 robots of lead at minute 15 (10 maps), -4.7 +/- 4.0 at minute 20 (7). The look alone: no gain on two
+  saves. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
+
+## The Command Base falls nearly undefended, Dec 24 2026 (none proven alone; together 89.5 v 77.5 over 96 games: shipped Dec 25)
+
+In 72 games against the turtler at 1.5 and 1.3 times its economy the live Warlord won 56, lost 13 and drew 3. Every one of the 13 was
+the same end: a storm of 15 to 29 robots went in against 0 to 8 near the base and 0 to 3 guns. (Storms reached it 35 times and took it 13
+times: 1 in 8 with three guns or more there, 12 in 27 with fewer.) Three questions, each looked at by one reader and then attacked by another.
+
+*Why the army isn't home.* `aiHomeFirst` looks 24 tiles out and fires 10 to 40 s before the storm goes in, though it was 2 to 8 minutes
+on its way; it moves garrisons only; and new robots go on walking out to the Outposts one by one, into it. In 6 of the 13 the rival had
+about as many robots as the storm when that set off; in the other 7 the army was already gone, and nothing done at home helps those much.
+
+- *The muster:* from 8 armed robots past half way, everyone near comes to one flag by the base and fights together. The same storm met by 18
+  to 24 robots instead of 4 to 7 was held four times in four.
+- 13 lost games played on from a save: 5 won, 2 drawn, 6 lost. But the storm fix above, which has nothing to do with it, turns 5 and 1 of the
+  same 13: **a lost game played again with any change is won about four times in ten**, so "won back so many of the lost" proves nothing.
+- Three slow wins (minutes 60 to 68) became draws. A band that only stands past half way kept the muster on for ever: in the owner's
+  own save 17 robots waited at home for 15 minutes, and nine robots parked there put off a win from minute 18.7 to 60.5. It also took robots
+  off crates (`ai-relentless-test.js` failed). Mended: a band that comes no nearer for 60 s doesn't count, crates are left alone.
+- *A race* for the enemy's base while its army is out: three tries, one base, two bands lost. Dropped.
+
+*Why no guns are there.* All wishes for guns share one slot (`P.defWant`), and the ring round the base (`AI_RING`) asks last. In the one
+game logged the front's Mortar Pit against a blob held it at every look from minute 8 to 30, the ring never.
+
+- What stops a storm of 28 with five warbots at home (3 saves each): nothing, 3 Pulse Turrets, 5 of them, 3 Bunkers, 5 Minigun Nests, an empty
+  Keep, a Disruptor with 3 Turrets: the base fell 3 times in 3. **Three Mortar Pits: never**, 16 killed. Two are too few (32 robots: 4 in 4).
+- In full games storms that met three pits or more took the base 3 times in 30. The wins are not shown to be more (0.05 +/- 0.17 a
+  game better than the storm fix on the lost ones), and won games took 8.8 +/- 3.5 minutes longer: guns without an army only put the end off.
+- A trap: pits at home counted as the front's (`counts.mortar`), so the front got one for the rest of the game. Mended, and asked
+  for only while a foe's army is 14 or more and two thirds of its own.
+
+*Where the early lead goes.* It is not the early storms: 32 of the 35 games with one in minutes 8 to 15 were won, 24 of the 37 without.
+Forming up farther out and going in as one: +0.7 +/- 2.5 robots of lead at minute 20 over 30 games. Storming from 1.25 times the enemy's army
+instead of 1.5: +1.0 +/- 2.4 over 22. No storm before minute 20: level over 12, but the switch leaked. None goes on. The games to work on are
+those with no early storm: 13 of the 16 not won.
+
+*Put together and played in full, Dec 25 2026 (neither shipped).* The storm fix and the muster, with and without the Mortar Pits at home,
+after two readers and two checkers had found about 20 faults in them, nearly all mended before these games. Marks written down first: 63.5
+points of 72, at least 60 wins, and 53 of the live Warlord's 56 wins kept. The turtler at 1.5 times its economy:
+
+| | games | live | the storm fix alone | with it |
+|---|---|---|---|---|
+| storm fix, muster and Mortar Pits | 24 | 19 | 21.5 | 18 won, 3 lost, 3 drawn: **19.5**, stopped |
+| storm fix and muster | 48 | 37, 9, 2: 38 | 40, 6, 2: 41 | 41, 6, 1: **41.5**, stopped |
+
+- The second lost four games live had won, one more than the mark allowed. More telling: the muster adds half a point in 48 to the storm fix alone
+  (+0.5 +/- 2.6), though in staged fights the same band defends far better with it. Coming home sooner doesn't win games by itself.
+- The pits made draws: on Long haul 17 the rival broke three pushes of 38, led 41 to 28, 41 to 23 and 31 to 2, and never finished.
+- **What the games not won have in common** (23 of these two sets' 120, live's 72 and the second version's 48): the lead goes between minutes 10 and
+  20. At minute 10 the rival is ahead in 22 of the 23, by 9.2 robots (in the 97 won: 95 of 97, by 11.9); at minute 15 by 2.2 (7.9), at
+  minute 20 it is 1.8 behind (8.3 ahead). By minute 20 it has made 48.7 robots and lost 29.1 (won: 51.2 and 24.5).
+- Where they go: most are lost on marches in both kinds of game; what differs is robots killed *on their way to a garrison*: 19.5 by minute
+  30 in the 15 games not won by then, 7.8 in the 43 won later. In live's own 72 the middle win has 2 such deaths in all, the middle loss 17,
+  and the six games with 30 or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a
+  fort the enemy holds*) was judged on average saves, where it is rare, so it is worth a full set on top of these two.
+
+*Striking back after a broken push, Dec 25 2026 (no: 1 forced strike in 25 took the base).* When a big push has just died at the rival's gates
+its owner looks bare, and the rival never goes for that base. Played on from 21 saves, 12 minutes each, marks written first:
+
+- Sent at once or after 75 s of recharging: 25 strikes, **1 base taken**. 11 were broken up on the way (what is left of the enemy's army
+  stands in its forward Outposts), 8 turned at the gate with too few, 4 were beaten there, 1 was cut short by a missile that ended the game.
+- After a push the rival can send 18.7 robots on average and the base takes 31.3: a third of its own are flat, out of Ammo or hurt. Waiting till enough are fit: 2 saves in 21
+  ever had them within 4 minutes. The most a perfect rule could give is 1.5 points in 72 games.
+- *Is the count too strict?* No, if anything too loose. Of the storms that ran their course, those with up to 1.1 times what `aiTakeNeed` asks took
+  the base 0 times in 30, 1.1 to 1.3 times 2 in 10, 1.3 to 1.6 3 in 9, more 7 in 9; against guns worth 12 or more 0 in 15. (67
+  storms, several from the same save.) Far ahead and with no storm out, the rival had 1.3 times the need in only 9% of the
+  seconds; letting a storm go then without waiting for the march's clocks was 0 better, 1 worse, 2 level, and dropped.
+- *Two faults it did find.* A storm was called home when under two in five were left, whatever the base took by then: 9 left where 3 would do. And a small
+  counter-raid that happened to join a march's or a storm's flag took that whole flag home when it was over: 41 robots left a base with 4
+  enemy robots alive.
+- Mended ("a storm that can still win stays"): two readers played 17 pairs from the moment it parts from the live rival: 11 better by 3 minutes or more, 0 worse, 6
+  level. Bases fall 4 to 17 minutes sooner, but the live rival won those games too: one more game won, and that by luck. It acts in 1 fresh
+  game in 20. Good enough for a bundle, not for a full set of its own.
+- Trap: with that rule a storm no longer has the "two in five" backstop, so it must also count a teammate's or a third colony's robots at the base, and be
+  over when nobody of it is left there. (Staged with 18 robots of a third colony beside the base: it stayed 9 to 13 s and lost all 9.)
+
+*All of it together, Dec 25 2026 (shipped).* The storm fix, the muster, not walking one by one into a bigger band (below, *Robots walking into a
+fort the enemy holds*, reworked) and a storm that can still win staying. Marks written first: 63.5 of 72, at least 60 wins, at most 5 draws;
+then 24 maps nobody had played, not below live there, and 8 points more over all 96.
+
+| games | live | with it |
+|---|---|---|
+| 48, turtler at 1.5 times its economy | 37 won, 9 lost, 2 drawn: 38 | 42, 2, 4: 44 |
+| 24, at 1.3 times | 19, 4, 1: 19.5 | 23, 1, 0: 23 |
+| 24 new maps, at 1.5 times | 20, 4, 0: 20 | 22, 1, 1: 22.5 |
+| all 96 | 76, 17, 3: **77.5** | 87, 4, 5: **89.5** |
+
+- +0.125 +/- 0.044 a game; 19 maps better, 6 worse. No part showed this alone (the storm fix +3.5 in 72, the muster +0.5 in 48 on top of it).
+- Robots killed on their way to a garrison: 5.1 a game over the first 48, 10.9 without that part.
+- The first 48 were played before the last mends (11 faults two bug checks had found, then a few in the mends themselves), the other 48 with them.
+- Three Warlords against each other, 12 maps, everyone with it or nobody: Command Bases taken 8, from 16; attacks on one 17, from 36; all 12
+  decided within the hour, from 11, in about the same time (31 minutes, from 30). Sovereign: 6 of 6 won either way.
+- **What it costs:** the 70 games both won take 2.5 +/- 1.5 minutes longer (33.0 from 30.5), and it draws more (5, 3).
+  Three of the five draws it led by far at the end (24 robots to 9, 39 to 7, 35 to 8), one 34 to 20, one was level. Finishing won wars
+  is the next thing to look at.
+- *Traps found on the way.* A band of equal size sent in "because it is level" loses everyone: it takes 1.15 times. A robot turned back within
+  3.5 tiles of the enemy is shot in the back. The band's distance alone kept the army home for ever when somebody parked there. A muster for a player
+  whose line has dropped must not wipe the posts he gave his robots.
+- *Left open:* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and `aiGuards`), so with 6 inside it takes 20 enemies, not 13, to call it
+  overrun. Rare (14 of 43 saves have a Keep, none with 3 enemies near); the 96 games were played with it. The fix is one line:
+  `(aiDefReach(b) ? 0 : armedIn(b)) + guns(b.x, b.y)`.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
@@ -1065,7 +1211,7 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
 
-## Robots walking into a fort the enemy holds, Dec 24 2026 (tried on saves, not shipped)
+## Robots walking into a fort the enemy holds, Dec 24 2026 (alone not shipped; reworked, part of what shipped Dec 25)
 
 Robots on their way to a garrison walk in one or two at a time, also where a bigger enemy band stands: 7.2 and 3.0 die so a game on
 the two sets against the turtler and 10.8 a game between two Warlords. Most of it is in a few games (10 of 48 hold 176 of 246
