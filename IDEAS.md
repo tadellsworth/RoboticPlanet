@@ -1130,11 +1130,13 @@ points of 72, at least 60 wins, and 53 of the live Warlord's 56 wins kept. The t
 - The second lost four games live had won, one more than the mark allowed. More telling: the muster adds half a point in 48 to the storm fix alone
   (+0.5 +/- 2.6), though in staged fights the same band defends far better with it. Coming home sooner doesn't win games by itself.
 - The pits made draws: on Long haul 17 the rival broke three pushes of 38, led 41 to 28, 41 to 23 and 31 to 2, and never finished.
-- **What the games not won have in common** (22 of them, against 73 won): about as many robots made, a lead at minute 10 as often as not,
-  then an army that shrinks from minute 10 to 20 with no big attack to show for it. The difference is robots killed *on their way to a garrison*:
-  19.5 by minute 30, to 7.8 in games won. In live's own 72 the middle win has 2 such deaths in all, the middle loss 17, and the six games with 30
-  or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a fort the enemy holds*) was
-  judged on average saves, where it is rare, so it is worth a full set on top of these two.
+- **What the games not won have in common** (23 of these two sets' 120, live's 72 and the second version's 48): the lead goes between minutes 10 and
+  20. At minute 10 the rival is ahead in 22 of the 23, by 9.2 robots (in the 97 won: 95 of 97, by 11.9); at minute 15 by 2.2 (7.9), at
+  minute 20 it is 1.8 behind (8.3 ahead). By minute 20 it has made 48.7 robots and lost 29.1 (won: 51.2 and 24.5).
+- Where they go: most are lost on marches in both kinds of game; what differs is robots killed *on their way to a garrison*: 19.5 by minute
+  30 in the 15 games not won by then, 7.8 in the 43 won later. In live's own 72 the middle win has 2 such deaths in all, the middle loss 17,
+  and the six games with 30 or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a
+  fort the enemy holds*) was judged on average saves, where it is rare, so it is worth a full set on top of these two.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
