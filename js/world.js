@@ -8473,6 +8473,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (u.task?.arterialTiles != null && (!Number.isSafeInteger(u.task.arterialTiles) || u.task.arterialTiles < 0)) bad();
     if (u.idleSince != null && (!Number.isFinite(u.idleSince) || u.idleSince < 0)) bad();
     if ((u.lowT != null && !Number.isFinite(u.lowT)) || (u.lowAt != null && !Number.isFinite(u.lowAt)) || (u.task?.job != null && !Number.isSafeInteger(u.task.job))) bad(); // (a carrier too low for a job that waits: carrierWaits)
+    if ((u.fillN != null && !(Number.isSafeInteger(u.fillN) && u.fillN > 0)) || (u.fillT != null && !Number.isFinite(u.fillT))) bad(); // (enemies on its way to fill up: fillBarred)
     if (u.base != null && !(Number.isSafeInteger(u.base) && u.base >= 0)) bad(); // (based at a Depot: crewDepots)
     // A Grader under your orders (GRADER_HAND): its spot (a tile on the map), its site (an id), driving to its spot.
     if ((u.gPost != null || u.gJob != null) && !BOTS[u.type].grader) bad();

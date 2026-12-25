@@ -1581,12 +1581,14 @@ function refuel(u, b) {
   bump(b.stock, 'fuel', -1);
   usedGood(u.owner, 'fuel', 1);
   u.bat = 100;
+  delete u.fillN; delete u.fillT; // (fillBarred)
   return true;
 }
 
 function goRefuel(u) {
   // Parked where there's Fuel: fill up on the spot.
   if (u.inside && refuel(u, getE(u.inside))) return true;
+  if (fillBarred(u)) return false;
   const c = findFuel(u);
   if (!c || !goTo(u, c.x, c.y)) {
     const P = S.players[u.owner];
@@ -1604,6 +1606,7 @@ function goRefuel(u) {
 
 function goCharge(u, maxWalk) {
   if (BOTS[u.type].truck || BOTS[u.type].sea) return goRefuel(u);
+  if (fillBarred(u, false, maxWalk)) return false;
   const c = findCharger(u, maxWalk);
   if (maxWalk !== undefined && !c) return false; // (a top-up: nowhere close enough, so it doesn't bother)
   if (!c || !goTo(u, c.x, c.y)) {
@@ -1616,6 +1619,44 @@ function goCharge(u, maxWalk) {
   }
   u.task = { type: 'charge', bld: c.id };
   return true;
+}
+
+/**
+ * Enemies stand on the way carrier u takes to charge or fill up: it stays where it is, with what it has left. One that they
+ * turned back on that way (takeCover: u.fillN, how often in a row) looks again once its wait is over (u.fillT; it doubles with
+ * each turn-back, shyRoadWait), and sets off when no enemy is on the way as it then goes, nor FILL_CLEAR tiles beside it.
+ * The next nearest place to fill up will do as well (the nearest is passed over for a moment: u.failGoal).
+ * Until Dec 25 2026 it set off again every few seconds, a little lower each time, until it stood flat or was shot: 78 times
+ * in ten minutes past one Murmur nest. first: it hasn't been turned back yet, and only looks whether they are on the way now.
+ */
+const FILL_CLEAR = 4;
+function fillBarred(u, first, maxWalk) {
+  if (S.time < u.fillT) return true;
+  if ((!u.fillN && !first) || !gunShy(u)) return false;
+  const i = Math.floor(u.x), j = Math.floor(u.y), goal = u.failGoal, until = u.failUntil;
+  for (let k = 0; k < 2; k++) {
+    const c = BOTS[u.type].truck ? findFuel(u) : findCharger(u, maxWalk);
+    if (!c) { if (k) break; return false; }
+    if (c.id === u.inside) return false;
+    const way = safeRoute(u, i, j, c.x, c.y, findPath(i, j, c.x, c.y, u.owner, routeOpts(u)), false);
+    if (!way || !foesOnWay(u, way, u.fillN ? FILL_CLEAR : 0)) return false; // (no way at all: goTo says so)
+    u.failGoal = tIdx(c.x, c.y); u.failUntil = S.time + 1;
+  }
+  u.failGoal = goal; u.failUntil = until;
+  u.fillT = S.time + SHY_WAIT;
+  return true;
+}
+/** Is there an enemy that bot u gives way to (foeSweep) on its way `way`, or one the way comes nearer to, within `pad` tiles of where u would turn back? */
+function foesOnWay(u, way, pad) {
+  const W = S.W, m = dangerMap(u.owner);
+  for (const t of way) if (m[t] & 4) return true;
+  if (pad) for (const v of S.bots) {
+    const r = foes(v.owner, u.owner) ? foeReach(v) : 0;
+    if (!r) continue;
+    const near = sq(Math.min(r + pad, Math.max(0, dhypot(u.x - v.x, u.y - v.y) - 1))); // (a tile nearer than it stands: out onto the road is no step towards them)
+    for (const t of way) if (dist2((t % W) + 0.5, ((t / W) | 0) + 0.5, v.x, v.y) < near) return true;
+  }
+  return false;
 }
 
 /** The charge (a truck's or ship's Fuel) carrier u needs for a job whose pickup is d tiles off: BATTERY.low and half a point a tile, never over CARRY_FILL.full up to CARRY_FILL.far tiles (but for a Worker carrying by hand: it is slow). */
@@ -1637,9 +1678,10 @@ function carrierWaits(u, job) {
   if (!(S.time - u.lowAt <= CARRY_FILL.gap)) u.lowT = S.time;
   u.lowAt = S.time;
   if (S.time - u.lowT < CARRY_FILL.wait || insideCharger(u)) return false;
+  const tank = BOTS[u.type].truck || BOTS[u.type].sea, here = tank && u.inside && refuel(u, getE(u.inside));
+  if (!here && fillBarred(u, true)) return false;
   delete u.lowT; delete u.lowAt;
-  const tank = BOTS[u.type].truck || BOTS[u.type].sea;
-  if (tank && u.inside && refuel(u, getE(u.inside))) return true;
+  if (here) return true;
   const c = tank ? findFuel(u) : findCharger(u);
   if (!c || !goTo(u, c.x, c.y)) return false; // (no way there: canTopUp leaves that one out for a while, and with nowhere else it goes as it is)
   u.task = { type: tank ? 'refuel' : 'charge', bld: c.id, job };
@@ -3082,7 +3124,7 @@ function dispatch(p) {
       // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
       if (walkers) { walkers.push(k); continue; }
       // Only send a bot with enough charge (a truck, Fuel) for the trip there and back (unless there's nowhere to top up).
-      if (hauling ? carrierLow(u, d) : (u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) { if (hauling && d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
+      if (hauling ? carrierLow(u, d) : (u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) { if (hauling && d < ld && !(S.time < u.fillT) && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
       if (carriers) { carriers.push(k); continue; }
       // A Ramp can be built on either side. Rank eligible builders by the safe walk to a work tile.
       let score = d;
@@ -3237,7 +3279,7 @@ function dispatch(p) {
               }
               if (roadBound(u) && !botNets(u).some((n) => (bt.truck ? netsT : nets).includes(n))) continue;
               const d = ugD2(u.x, u.y, l.x + 0.5, l.y + 0.5);
-              if (carrierLow(u, d)) { if (d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
+              if (carrierLow(u, d)) { if (d < ld && !(S.time < u.fillT) && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
               if (d < bd) { bd = d; chosen = k; }
             }
             if (chosen >= 0) break;
@@ -5025,7 +5067,7 @@ function updateWorker(u, dt) {
     else if (u.inside === c.id) {
       // (Out of Fuel: it waits for the Fuel on its way, if any is.)
       if (u.bat >= 99.5 || (chargerDry(c) && !((c.inc.fuel || 0) > 0)) || murmurCutOn(c)) { u.task = null; if (!BDEFS[c.type].store) exitBuilding(u); }
-    } else if (moveAlong(u, dt)) enterBuilding(u, c);
+    } else if (moveAlong(u, dt)) { enterBuilding(u, c); delete u.fillN; delete u.fillT; } // (it got there: fillBarred)
   } else if (t.type === 'haul') doHaul(u, t, dt);
   else if (t.type === 'ally') doAllyRun(u, t, dt); // (a supply run for a teammate: ai.js allyRuns)
   else if (t.type === 'dock') doDock(u, t);
@@ -11944,6 +11986,7 @@ function takeCover(u, caught) {
       return;
     }
   }
+  if (t && (t.type === 'charge' || t.type === 'refuel') && BOTS[u.type].haul) { u.fillN = (u.fillN || 0) + 1; u.fillT = S.time + shyRoadWait(u.fillN); } // (a carrier on its way to fill up: fillBarred)
   // The building it was heading for: not worth trying again for a moment.
   if (!caught && t) {
     const id = t.type === 'haul' ? (t.phase === 'toSrc' ? t.src : t.dst) : t.type === 'build' ? t.site : t.type === 'staff' || t.type === 'fix' ? t.bld : 0;
@@ -33893,6 +33936,7 @@ function hashState() {
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
     if (u.lowT !== undefined || u.task?.job) { int(-139); num(u.lowT); num(u.lowAt); int(u.task?.job || 0); } // (a carrier too low for a job that waits: carrierWaits)
+    if (u.fillT !== undefined) { int(-138); int(u.fillN || 0); num(u.fillT); } // (enemies on its way to fill up: fillBarred)
     if (u.gPost || u.gJob || u.task?.type === 'gpark') { int(-71); int(u.gPost ? u.gPost.i : -1); int(u.gPost ? u.gPost.j : -1); int(u.gJob || 0); int(u.task?.type === 'gpark' ? u.task.i : -1); int(u.task?.type === 'gpark' ? u.task.j : -1); } // (a Grader under your orders: GRADER_HAND)
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)

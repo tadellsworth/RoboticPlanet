@@ -8,7 +8,10 @@
 //  3. across a ferry line, down in a cave, and a Container Ship between two Ports;
 //  4. nobody walks back and forth, a job that another carrier takes sends nobody, and a second low carrier stays put
 //     while the first is on its way;
-//  5. its wait survives a save, and the same game played twice hashes the same.
+//  5. enemies on its only road: it doesn't walk to and fro until it is flat or shot (one low Hauler set off 78 times in ten
+//     minutes past a Murmur nest; Dec 25 2026, fillBarred): it stays put with what it has, takes a station this side of
+//     them if there is one, and goes once they have left;
+//  6. its waits survive a save, and the same game played twice hashes the same.
 // Run: node tools/carrier-fill-test.js [root=DIR]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -222,7 +225,49 @@ for (const [type, order] of [['tanker', 0], ['truck', 20], ['roadtrain', 60]]) {
   check('a Hauler too low for jobs that come and go does not walk back and forth', r.trips === 0, r);
 }
 
-// ---- 5. saves, and the same game twice
+// ---- 5. enemies on the way (four warbots that never move stand on the road half way, until S.time gone)
+const FOES = `
+  let fs = [];
+  const hold = (gone) => {
+    if (!fs.length && S.time < gone) for (let k = 0; k < 4; k++) fs.push(addBot(1, 'warbot', RX, L0.y - 25));
+    if (S.time >= gone) { for (const f of fs) f.dead = true; S.bots = S.bots.filter((v) => !v.dead); fs = []; }
+    for (const f of fs) { f.x = RX + 0.5; f.y = L0.y - 24.5; f.bat = 100; f.ammo = 3; f.hp = f.maxHp; f.path = null; f.task = null; }
+  };
+`;
+for (const [type, bat] of [['hauler', 52], ['hauler', 28], ['truck', 50], ['truck', 40], ['hauler', 100]]) {
+  const r = run(STRIP(52, 5) + FOES, `
+    const dep = put('depot', -50), mid = put('depot', -46), cs = put('charger', -2, { fuel: 6 }), u = bot('${type}', dep, ${bat});
+    bot('worker', L0, 100); applyOrder(0, 'keep', [mid.id, 'cement', 8]);
+    let left = -1;
+    play(600, () => { hold(600); if (${bat} < 100 || left < 0) left = u.bat; return u.dead; });
+    const was = { dead: !!u.dead, bat: u.bat, trips: trips.get(u.id) || 0 }, at = u.dead ? -1 : play(420, () => { hold(600); cs.stock.fuel = 6; return (mid.stock.cement || 0) >= 2; });
+    return { ...was, at };
+  `);
+  check(`${type} with ${bat} left, enemy warbots on its only road for ten minutes: it goes to fill up twice at most, keeps what it has, and does the job once they have gone`, !r.dead && r.trips <= 2 && r.bat > 10 && r.at > 600, r);
+}
+{
+  const r = run(STRIP(52, 5) + FOES, `
+    const dep = put('depot', -32), cs = put('charger', -16, { fuel: 6 }), far = put('charger', -51, { fuel: 6 }), u = bot('hauler', dep, 28);
+    u.fillN = 1; u.fillT = 0; // (turned back once on its way to the nearer one)
+    const near = findCharger(u).id === cs.id;
+    const at = play(60, () => { hold(999); return u.inside === far.id; });
+    return { near, at, bat: u.bat };
+  `);
+  check('enemies on the way to the nearest Fuel Station: it takes the one on its own side', r.near && r.at > 0, r);
+}
+
+// ---- 6. saves, and the same game twice
+{
+  const r = run(STRIP(52, 5) + FOES, `
+    const dep = put('depot', -50), cs = put('charger', -2, { fuel: 6 }); bot('hauler', dep, 28); bot('worker', L0, 100);
+    play(60, () => { hold(999); return false; });
+    const waiting = S.bots.some((u) => u.fillN > 0 && u.fillT > 0), s1 = serializeGame(), h1 = hashState();
+    for (let k = 0; k < 1800; k++) simStep(SIM_STEP); const h2 = hashState();
+    checkSave(JSON.parse(s1)); deserializeGame(s1); const a1 = hashState() === h1; for (let k = 0; k < 1800; k++) simStep(SIM_STEP);
+    return { waiting, a1, a2: hashState() === h2 };
+  `);
+  check('saved while enemies bar its way: it loads and plays on the same', r.waiting && r.a1 && r.a2, r);
+}
 {
   const start = STRIP(52, 4) + `const dep = put('depot', -50), dry = put('charger', -46); bot('tanker', dep, 46); bot('worker', L0, 100); bot('hauler', L0, 100);`;
   const r = run(start, `

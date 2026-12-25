@@ -4594,7 +4594,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Tanker, left with 46 at a site 50 tiles out, never came back to the Command Base full of Fuel. Now the nearest one too
   low for a job that nobody else can do goes to charge or fill up once the job has waited `wait` (8) s for it
   (`carrierWaits`; parked where there is Fuel, on the spot), one carrier for each job (`task.job`), and does the job
-  after. With nowhere to fill up it goes as it is, as before. `node tools/carrier-fill-test.js`. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
+  after. With nowhere to fill up it goes as it is, as before. *Enemies on the way to fill up* (Dec 25 2026,
+  `fillBarred`): with enemies on the road there (where it would turn back) it stays put; one that was turned back on such a
+  trip (`u.fillN`) waits 5 s, doubling each time in a row up to 40 (`shyRoadWait`), and until none is within
+  `FILL_CLEAR` (4) tiles of that, or takes the next nearest place if the way there is clear. It used to try again every few
+  seconds, a little lower each time, until it stood flat or was shot. `node tools/carrier-fill-test.js`. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
   factory, Refinery, Oil Pump and Foundry within 4 tiles work a third faster. Selected (or while you place one) it
   shows its reach as an amber ring, with corner brackets and a lightning badge on every building it powers
   (`drawRanges`, `drawBoosted`).
