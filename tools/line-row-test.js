@@ -1,8 +1,9 @@
 // Headless checks for Line Ships sent to one place (js/sim.js: gunSpots with `line`, lineBeside, orderCapital,
 // padLaunchCapital; CAPITAL.line.apart in js/defs.js): together or one by one they hold side by side, one on the very spot,
 // the rest clear of enemy Point-Defence and Disruptors, of the map's edge and of their Flagship; the same order again moves
-// nobody; at a target they lie round it, all in reach, still beyond its defences; none zigzags; built with no Flagship to
-// escort they line up by the pad; and a save made on the way stays in step.
+// nobody; at a target they lie before it, all in reach, still beyond its defences, and fire as one, the one whose shield goes
+// lying back; attacked while they hold, the far ones close up to help and go back after; none zigzags; built with no Flagship
+// to escort they line up by the pad; and a save made on the way stays in step.
 // Run: node tools/line-row-test.js (JS_DIR: another js folder to check)
 const fs = require('node:fs');
 const path = require('node:path');
@@ -45,7 +46,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const r = run(`game(SH_VF, 4); send({ i: mid[0], j: mid[1] }); const t = track(); go(60, t.step);
     const a = { gap: gap(ls), near: near(ls, mid[0] + 0.5, mid[1] + 0.5), far: Math.max(...ls.map((u) => dist(u.x, u.y, mid[0] + 0.5, mid[1] + 0.5))), still: still(), worst: t.worst() };
     const n = send({ i: mid[0], j: mid[1] }), t2 = track(); go(12, t2.step); a.again = t2.far(); a.n = n.caps;
-    send({ i: mid[0] + 9, j: mid[1] }, [ids[0]]); go(30); a.lone = near([ls[0]], mid[0] + 9.5, mid[1] + 0.5); a.left = gap(ls); return a;`);
+    send({ i: mid[0] + 12, j: mid[1] }, [ids[0]]); go(40); a.lone = near([ls[0]], mid[0] + 12.5, mid[1] + 0.5); a.left = gap(ls); return a;`);
   check('Line Ships sent to one spot together hold at least 4.5 tiles apart, one on the very spot, none more than 5 off it', r.gap >= 4.5 && r.near < 0.2 && r.far < 5 && r.still, r);
   check('Each flies straight there (no more than a tenth further than it has to)', r.worst < 1.1, r);
   check('The same order again: all four take it and nobody moves', r.n === 4 && r.again < 0.05, r);
@@ -90,12 +91,30 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     return { off: ls.some((u) => u.x < 0.9 || u.y < 0.9 || u.x > S.W - 0.9 || u.y > S.H - 0.9), hit: ls.map((u) => +(footDist(b, u.x, u.y) - CAPITAL.r.line).toFixed(1)), gap: gap(ls) };`);
   check('A target by the map\'s edge: every one still in reach of it and on the map', !c.threw && !c.off && c.hit.every((d) => d <= 8), c);
 }
-// ---- 5. Built with no Flagship to escort (The Ring)
+// ---- 5. Fighting as one
+{
+  const setup = `game(SH_VF, 4); const foe = (x, y) => { const u = addCapital(1, 'line', x, y, 0); u.mag = 0; u.rearm = 0; u.maxHp = u.hp = 1e6; return u; };
+    const shots = (u) => S.fx.filter((f) => f.type === 'capshell' && !f.seen && dist(f.x, f.y, u.x, u.y) < 2.6).map((f) => { f.seen = 1; return [f.x2, f.y2]; });`;
+  const r = run(`${setup} send({ i: mid[0], j: mid[1] }); go(60); const w = ls.map((u) => [u.x, u.y]), c = [mid[0] + 0.5, mid[1] + 0.5];
+    // an enemy off the row's one end, in reach of the near ones only
+    const far = ls.slice().sort((a, b) => a.x - b.x), v = foe(far[0].x - 8, far[0].y), hit = new Set(), R = CAPITAL.line.range + 2.2, before = ls.filter((u) => hullDist(v, u.x, u.y) <= R).length;
+    go(25, () => { v.mag = 0; v.hp = 1e6; for (const u of ls) if (u.cd > CAPITAL.line.reload - 0.05 && hullDist(v, u.x, u.y) <= R) hit.add(u.id); }); const near = ls.map((u) => +(hullDist(v, u.x, u.y) - 2.2).toFixed(1)), moved = ls.map((u, k) => +dist(u.x, u.y, w[k][0], w[k][1]).toFixed(1));
+    v.dead = true; S.bots = S.bots.filter((u) => u !== v); go(25); return { before, hit: hit.size, near, moved, back: ls.map((u, k) => +dist(u.x, u.y, w[k][0], w[k][1]).toFixed(1)) };`);
+  check('Holding, attacked at one end of the row: the ones out of reach close up till all four fire, and go back to their places after', r.before < 4 && r.hit === 4 && r.moved.every((d) => d < 7) && r.back.every((d) => d < 0.7), r);
+  const s = run(`${setup} const n = 3; for (const u of ls.splice(3)) u.dead = true; ids.length = 3; EF.maxHp = EF.hp = 1e6; orderCapital(0, ids, 'hunt', EF.id); S.bots.filter((u) => u.owner === 1 && u.type === 'gunship').forEach((u) => { u.dead = true; });
+    const seen = new Set(); let one = 0, all = 0; go(140, () => { EF.hp = 1e6; for (const u of ls) if (u.cs < CAPITAL.line.sh - 1) seen.add(u.id); });
+    const weak = ls.slice().sort((a, b) => a.cs - b.cs), d = (u) => dist(u.x, u.y, EF.x, EF.y); return { seen: seen.size, gap: gap(ls), hull: ls.map((u) => +(hullDist(EF, u.x, u.y) - 2.2).toFixed(1)), cs: ls.map((u) => Math.round(u.cs)) };`);
+  check('Before the enemy Flagship each lies back as its shield goes, so its guns turn from one to the next', s.seen >= 2 && s.gap >= 4 && s.hull.every((d) => d < 7), s);
+  const t = run(`${setup} send({ foe: EF.id, i: Math.floor(EF.x), j: Math.floor(EF.y) }); const es = [foe(EF.x - 5, EF.y), foe(EF.x + 5, EF.y)]; EF.maxHp = EF.hp = 1e6; go(70, () => { EF.hp = 1e6; for (const v of es) { v.mag = 0; v.hp = 1e6; v.x = v.sf.tx = EF.x + (v === es[0] ? -5 : 5); } });
+    const at = []; go(4, () => { EF.hp = 1e6; for (const u of ls) if (u.cd > CAPITAL.line.reload - 0.05) { const g = lineTarget(u, lineGoal(u)); at.push(g.id); } }); return { at };`);
+  check('Before several enemies all four fire at the same one', t.at && t.at.length >= 4 && new Set(t.at).size === 1, t);
+}
+// ---- 6. Built with no Flagship to escort (The Ring)
 {
   const r = run(`game(SH_RING, 4); go(25); const a = { gap: gap(ls), near: near(ls, P.x + 1, P.y + 1), far: Math.max(...ls.map((u) => dist(u.x, u.y, P.x + 1, P.y + 1))) }; return a;`);
   check('Line Ships built with no Flagship line up by the pad, the first over it', r.gap >= 4.4 && r.near < 0.2 && r.far < 7, r);
 }
-// ---- 6. In step
+// ---- 7. In step
 {
   const r = run(`const two = () => { game(SH_VF, 4); send({ i: mid[0], j: mid[1] }, ids.concat(F.id)); go(20); send({ b: E.id, i: E.x, j: E.y }); go(8); return hashState(); };
     const a = two(), b = two(), text = serializeGame(); const on = () => { for (let k = 0; k < 30 * 40; k++) simStep(SIM_STEP); return hashState(); };

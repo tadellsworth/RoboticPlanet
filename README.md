@@ -1238,9 +1238,12 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). **Several sent
   to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
   very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
-  it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: straight before a ship or robot, bent
-  round a building so that each is in reach) and pick what to fire at from the row's middle (`lineMates`, `lineTarget`), so that they still fire as
-  one: spread out and each firing at what was nearest to itself, they lost a fleet fight they used to win (Dec 24 2026). With no Flagship, new ones line up by
+  it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: bent so that each is as near,
+  but for four before a ship or robot straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
+  the row's middle (`lineMates`, `lineTarget`), so that they still fire as one. Before a capital ship each lies back, 0.8 tiles at most, as its
+  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. Holding, the ones none of whose reach an enemy capital ship is in,
+  while it is in that of one beside them, close up to fire (`lineHelp`) and go back after. Each of these made up for something the row had
+  lost against the old heap of ships in the same place (Dec 24 2026, hundreds of small fleet fights before and after: as even now as then). With no Flagship, new ones line up by
   their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other

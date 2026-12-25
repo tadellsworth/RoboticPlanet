@@ -39342,7 +39342,7 @@ function gunSpots(p, ids, x, y, line) {
   const mine = (u) => u && !u.dead && u.owner === p && (line ? u.type === 'line' : BOTS[u.type].gunship && !BOTS[u.type].sub), us = [...new Set(ids)].map(getE).filter(mine), out = new Map();
   const has = (u) => u.task && u.task.type === 'hold' && u.task.to && u.task.to[0] === x && u.task.to[1] === y;
   const flag = line ? flagshipOf(p) : null, wide = (v) => (v === flag ? CAPITAL.flagship.apart : line ? CAPITAL.line.apart : GUN_APART), held = (v) => v.task || (v.sf ? { x: v.sf.tx, y: v.sf.ty } : v);
-  const all = S.bots.filter((v) => v === flag || (mine(v) && (v.task ? v.task.type === 'hold' : line && !flag))), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(held(v).x, held(v).y, i, j) < sq(wide(v) * 0.9);
+  const all = S.bots.filter((v) => v === flag || (mine(v) && (v.task ? v.task.type === 'hold' : line && !flag))), there = all.filter((v) => !us.includes(v)), near = (v, i, j) => dist2(held(v).x, held(v).y, i, j) < sq(wide(v) * (line ? 0.97 : 0.9));
   if (!us.length) return out;
   const lane = (i, j) => !line && !!S.space && S.space.lanes.some((l) => laneDist(l, i, j, 1.6) < 1.6), over = line ? capOver : pdOver, pd0 = over(p, x, y, 0), lane0 = lane(x, y);
   const risky = (i, j) => (i !== x || j !== y) && ((!pd0 && over(p, i, j)) || (!lane0 && lane(i, j)));
@@ -40471,6 +40471,24 @@ function lineMates(u) {
   const T = u.task, near = sq(CAPITAL.line.apart * 3.5);
   return !T ? [u] : S.bots.filter((v) => v === u || (v.type === 'line' && !v.dead && v.owner === u.owner && !v.rearm && v.task && v.task.type === T.type && v.task.target === T.target && dist2(u.x, u.y, v.x, v.y) < near));
 }
+/**
+ * Where Line Ship u, holding a spot, closes up to while an enemy capital ship is in reach of one that holds beside it but none
+ * is of its own spot: just into its reach, unless that is in a turret's and its spot isn't. Null when there is no need.
+ */
+function lineHelp(u) {
+  const T = u.task, R = CAPITAL.line.range + capR(u), us = lineMates(u);
+  if (us.length < 2 || !warOn()) return null;
+  let best = null, bd = Infinity;
+  for (const v of S.bots) {
+    if (v.dead || !isCapital(v) || v.owner < 0 || !foes(v.owner, u.owner)) continue;
+    const d = hullDist(v, T.x, T.y);
+    if (d <= R) return null;
+    if (d < bd && us.some((m) => hullDist(v, m.x, m.y) <= R)) { bd = d; best = v; }
+  }
+  if (!best) return null;
+  const k = (bd - R + 0.7) / dist(T.x, T.y, best.x, best.y), x = T.x + (best.x - T.x) * k, y = T.y + (best.y - T.y) * k;
+  return capOver(u.owner, x, y) && !capOver(u.owner, T.x, T.y) ? null : [x, y];
+}
 /** What Line Ship u fires its broadsides at, within CAPITAL.line.range of its hull (bldRange of a building): a building it was sent at (or its siege's defence), enemy capital ships, its goal, defences, armed robots, other buildings, other robots, small craft last. Of those alike the nearest, measured from the middle of the Line Ships on its job (lineMates): they lie side by side, and fire as one. */
 function lineTarget(u, goal) {
   const R = CAPITAL.line.range, RB = CAPITAL.line.bldRange, cr = capR(u), us = lineMates(u), cx = us.length > 1 ? us.reduce((a, v) => a + v.x, 0) / us.length : u.x, cy = us.length > 1 ? us.reduce((a, v) => a + v.y, 0) / us.length : u.y;
@@ -40504,10 +40522,11 @@ function capOver(p, x, y, m = 0.3) { return S.buildings.some((b) => !b.dead && b
 /**
  * Where Line Ship u stands off from its goal's middle (gx, gy) when others on its job come at it from the same side
  * (lineMates; else null): in a row across their course `keep` tiles from it, CAPITAL.line.apart from one to the next, in the
- * order they come: a straight one, or, `round` a building, bent so that each is as near (it holds still, and their reach is
- * hardly more than `keep`). Slid along if part of it is off the map.
+ * order they come: bent so that each is as near, but for four before a ship or robot a straight one, whose ends don't come
+ * round among its escorts (at a building, `b`, their reach is hardly more than `keep`). Slid along if part of it is off the
+ * map. Before a capital ship, each lies back (0.8 tiles at most) as its shield goes: what fires at the nearest turns to the next.
  */
-function lineBeside(u, gx, gy, keep, round) {
+function lineBeside(u, goal, gx, gy, keep) {
   const own = datan2(u.y - gy, u.x - gx), gap = CAPITAL.line.apart, sets = [];
   const us = lineMates(u).map((v) => [v === u ? 0 : wrapAngle(datan2(v.y - gy, v.x - gx) - own), v]);
   us.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).forEach(([a, v], k) => {
@@ -40517,10 +40536,12 @@ function lineBeside(u, gx, gy, keep, round) {
   });
   const q = sets.find((o) => o.u >= 0), m = own + q.a + (q.k + (q.n - 1) / 2) * gap / keep, c = dcos(m), s = dsin(m);
   if (q.n < 2) return null;
-  const at = (k, slide) => { const l = (k - (q.n - 1) / 2 + slide) * gap, f = round ? Math.sqrt(Math.max(0, keep * keep - l * l)) : keep; return [gx + c * f - s * l, gy + s * f + c * l]; };
+  const b = goal.ent === 'b', back = !b && isCapital(goal) ? 0.8 * (1 - u.cs / CAPITAL.line.sh) : 0;
+  const at = (k, slide) => { const l = (k - (q.n - 1) / 2 + slide) * gap, f = b || q.n < 4 ? Math.sqrt(Math.max(0, keep * keep - l * l)) : keep; return [gx + c * f - s * l, gy + s * f + c * l]; };
   const fits = (slide) => { for (let k = 0; k < q.n; k++) { const [x, y] = at(k, slide); if (x < 1 || y < 1 || x > S.W - 1 || y > S.H - 1) return false; } return true; };
   const slide = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2].find(fits);
-  return at(q.u - q.k, slide || 0);
+  const [x, y] = at(q.u - q.k, slide || 0), z = back / dist(x, y, gx, gy);
+  return [x + (x - gx) * z, y + (y - gy) * z];
 }
 /**
  * The siege: on an order to attack or hunt, Line Ship u shells the enemy defences that could hit it (capGuard) before it
@@ -40567,13 +40588,13 @@ function updateLine(u, dt) {
       for (const b of S.buildings) if (!b.dead && b.owner === u.owner && b.built && BDEFS[b.type].pad) { const d = dist2(b.x + 1, b.y + 1, u.x, u.y); if (d < pd) { pd = d; pad = b; } }
       if (pad) { F.tx = pad.x + 1; F.ty = pad.y + 1; if (pd < 2.25) u.mag = Math.min(L.mag, u.mag + L.padRearm * dt); }
     }
-  } else if (T && T.type === 'hold') { F.tx = T.x; F.ty = T.y; }
+  } else if (T && T.type === 'hold') { const at = lineHelp(u); F.tx = at ? at[0] : T.x; F.ty = at ? at[1] : T.y; }
   else if (goal) {
     // Stand off at CAPITAL.line.keep from its hull, on the side it is coming from, broadside on (from a building, just inside
     // its own reach: beyond a defence's).
     const gx = goal.ent === 'b' ? bCentre(goal).x : goal.x, gy = goal.ent === 'b' ? bCentre(goal).y : goal.y;
     const d = dist(u.x, u.y, gx, gy), keep = goal.ent === 'b' ? L.bldRange + capR(u) + ((BDEFS[goal.type].foot || 1) / 2) - 0.6 : L.keep + capR(goal);
-    const at = lineBeside(u, gx, gy, keep, goal.ent === 'b'); // (beside the others sent with it, not on top of them)
+    const at = lineBeside(u, goal, gx, gy, keep); // (beside the others sent with it, not on top of them)
     if (at) { F.tx = at[0]; F.ty = at[1]; }
     else if (d > keep + (goal.ent === 'b' ? 0.3 : 0.6) || d < keep - (goal.ent === 'b' ? 0.6 : 1.5)) { const k = d > 0.01 ? (d - keep) / d : 0; F.tx = u.x + (gx - u.x) * k; F.ty = u.y + (gy - u.y) * k; }
   } else if (f) {
