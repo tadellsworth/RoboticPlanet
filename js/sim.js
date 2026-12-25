@@ -262,14 +262,19 @@ function tankRoom(b) {
  * Where should a unit of good g go? Storage set to "fill first" wins, then the nearest storage
  * that takes the good. `except` is skipped (used when emptying a store out); with `from` set, only
  * storage linked to that building by road counts (or, out past the roads, a Mooring Mast on an Airship line close
- * enough for Workers to carry it over by hand: footNear).
+ * enough for Workers to carry it over by hand: footNear). Plate (with Titanium on) goes past any other store to one where
+ * robots can put it on (PLATE.at), if there is one: in a Rail Station by the Command Base it lay for minutes, of no use to anybody.
+ * With no `from` (a colony without Haulers: its Workers carry) that is one they can walk to from (x, y), or none: they set
+ * out for a Command Base across the water again and again, past the store beside the Mill.
  */
 function storeFor(owner, g, x, y, except, from) {
   let best = null, bd = Infinity;
+  const zone = g === 'plate' && !from ? S.zone[tIdx(Math.floor(x), Math.floor(y))] : -1;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || b === except || !storeTakes(b, g)) continue;
+    if (zone >= 0 && S.zone[tIdx(b.x, b.y)] !== zone) continue;
     if (from && !roadLinked(b, from) && !(BDEFS[b.type].mast && airLines().has(b.id) && footNear(from, b))) continue;
-    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : 0);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : g === 'plate' && !PLATE.at.includes(b.type) ? -1e6 : 0);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -282,9 +287,40 @@ function storeFor(owner, g, x, y, except, from) {
  */
 let _totals = { of: null, tick: -1, by: [] };
 function tickTotal(p, g) {
-  if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; }
+  if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; if (advOn()) totalsAll(_totals.by); }
   const m = _totals.by[p] || (_totals.by[p] = {});
   return m[g] ?? (m[g] = goodTotal(p, g));
+}
+/**
+ * goodTotal of every good there is of any, for every player, in one walk over the buildings and robots. With Titanium on
+ * only: it pays for much of what Titanium costs a big game. (Without it a good is counted when it is first asked for, which
+ * may be later in the same tick, with a little more of it made: games there are to stay as they were, to the last digit.)
+ */
+function totalsAll(by) {
+  const B = S.buildings, U = S.bots, add = (m, g, n) => { m[g] = (m[g] || 0) + n; };
+  for (let p = 0; p < S.players.length; p++) { const m = by[p] = {}; for (const g of GOODS) m[g] = 0; }
+  for (let k = 0; k < B.length; k++) {
+    const b = B[k], m = by[b.owner];
+    if (!m || b.dead || !b.built) continue;
+    const def = BDEFS[b.type], st = b.stock, out = def.out, L = b.loot;
+    if (def.store) { for (const g in st) if (st[g]) add(m, g, st[g]); continue; }
+    if (out) for (const g in out) if (out[g] && st[g]) add(m, g, st[g]);
+    if (L) for (const g in L) if (L[g] && st[g] && !(out && out[g])) add(m, g, Math.min(L[g], st[g]));
+  }
+  let ways = null;
+  for (let k = 0; k < U.length; k++) {
+    const u = U[k];
+    if (!u.carry && !u.cargo) continue; // (most of them; a mixed load has a first good)
+    const m = by[u.owner], t = u.task;
+    if (!m || u.dead) continue;
+    if (u.cargo && (BOTS[u.type].airship || BOTS[u.type].magpod)) (ways = ways || []).push(u);
+    if (!t || t.type !== 'haul') continue;
+    const dst = getE(t.dst);
+    if (!dst || !BDEFS[dst.type].store) continue;
+    if (u.carry) add(m, u.carry, u.carryN || 1);
+    if (u.mix) for (const g in u.mix) if (u.mix[g] && g !== u.carry) add(m, g, u.mix[g]);
+  }
+  if (ways) for (const u of ways) for (const g in u.cargo) if (u.cargo[g]) add(by[u.owner], g, u.cargo[g]); // (last, as goodTotal has them)
 }
 
 /**
@@ -3102,7 +3138,7 @@ function dispatch(p) {
     const site = role === 'build' ? getE(S.bAt[goal]) : null;
     const ramp = site && BDEFS[site.type].ramp ? site : null;
     const carriers = hauling && src ? [] : null, walkers = hauling || ramp ? null : [];
-    let farBased = null, low = -1, ld = Infinity; // (low: the nearest carrier too low for it, carrierWaits)
+    let farBased = null, low = -1, ld = Infinity, srcOff; // (low: the nearest carrier too low for it, carrierWaits; srcOff: is src off the home roads, asked once for all of them)
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k], bt = BOTS[u.type];
       if (u.failUntil > S.time && (u.failGoal === goal || (hauling && dst && u.failGoal === tIdx(dst.x, dst.y)))) continue;
@@ -3113,7 +3149,7 @@ function dispatch(p) {
         else if (role === 'sea') continue;
         else if (bt.tanker) { if (!tank || role === 'rail') continue; }
         else if (liq && (tank || role !== 'haul')) continue;
-        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && !onHomeNet(src) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
+        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && (srcOff ?? (srcOff = !onHomeNet(src))) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
@@ -3542,9 +3578,37 @@ function dispatch(p) {
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
   if (advOn() && typeof tiTurns === 'function') tiTurns(reqs); // (Titanium: its factories take turns)
+  // Where building b's finished good g goes: the store storeFor picks. A building a far Rail Station serves sends its output
+  // there when it's about as near: the train takes it home. (Not Plate with a Depot or the Command Base near, where robots
+  // put it on: storeFor.)
+  const outStore = (b, g) => {
+    const store = storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b);
+    if (store && b.railBy && store.id !== b.railBy && (!isLiquid(g) || tankLine(getE(b.railBy))) && !(g === 'plate' && PLATE.at.includes(store.type) && !farApart(b, store))) {
+      const st = getE(b.railBy), near = Math.sqrt(dist2(store.x, store.y, b.x, b.y)) + 3;
+      if (st && !st.dead && storeTakes(st, g) && dist2(st.x, st.y, b.x, b.y) <= near * near && roadLinked(st, b)) return st;
+    }
+    return store;
+  };
+  // (A Plate Mill or Machine Shop on High that stands still because its box is full is emptied before any delivery but the
+  // emergencies, `pri` under 0: Fuel for an empty Fuel Station, Ammo for guards who have none. With every Hauler on a
+  // delivery nobody was left for step 4: the first Plate of a rival lay in its Mill for four minutes.)
+  let boxes = advOn();
+  const emptyBoxes = () => {
+    boxes = false;
+    for (const b of blds) {
+      const def = BDEFS[b.type];
+      if (!def.adv || !def.make || b.prio !== 'high' || !b.built || !idle.length || !reachable(b)) continue;
+      for (const g in def.make) {
+        const n = supplyOf(b, g) - feedHold(b, g), store = n >= 2 && n + def.make[g] > def.out[g] ? outStore(b, g) : null;
+        const u = store && takeHaul(b, store);
+        if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
+      }
+    }
+  };
   for (let pass = 0; pass < 4 && idle.length; pass++) {
     let any = false;
     for (const r of reqs) {
+      if (boxes && r.pri >= 0) emptyBoxes();
       if (!idle.length) break;
       if (r.n <= 0) continue;
       if (!reachable(r.b)) { r.n = 0; continue; }
@@ -3798,13 +3862,8 @@ function dispatch(p) {
       // (What the factories it feeds by conveyor still need stays for the conveyor: see feedHold.)
       const has = supplyOf(b, g), avail = has >= 1 ? has - feedHold(b, g) : has;
       if (avail >= 2 || (avail >= 1 && !b.staff && !noHand(b))) {
-        let store = storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b);
+        const store = outStore(b, g);
         if (!store) continue;
-        // A building a far Rail Station serves sends its output there when it's about as near: the train takes it home.
-        if (b.railBy && store.id !== b.railBy && (!isLiquid(g) || tankLine(getE(b.railBy)))) {
-          const st = getE(b.railBy), near = Math.sqrt(dist2(store.x, store.y, b.x, b.y)) + 3;
-          if (st && !st.dead && storeTakes(st, g) && dist2(st.x, st.y, b.x, b.y) <= near * near && roadLinked(st, b)) store = st;
-        }
         // Storage far away: a Freight Truck collects a load; Haulers only once the output is nearly
         // full (so production never stalls), or when there are no trucks.
         let u = null;
@@ -3882,6 +3941,17 @@ function dispatch(p) {
       if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
     }
   }
+  // 5a) Plate that a train or a conveyor brought to a store where no robot can put it on (PLATE.at) goes on to one near it
+  //     where they can: all but what its supply orders ask for. Not from a far one whose line takes it home, nor from one set to
+  //     fill first.
+  if (advOn()) for (const b of blds) {
+    if (!idle.length) return;
+    if (!(b.stock.plate >= 1) || PLATE.at.includes(b.type) || !storeAccepts(b) || b.smode === 'fill' || !reachable(b) || lineTakesHome(b)) continue;
+    const n = Math.floor(keepSupply(b, 'plate')), store = n >= 1 ? storeFor(p, 'plate', b.x + 0.5, b.y + 0.5, b, P.noHaulers ? null : b) : null;
+    if (!store || !PLATE.at.includes(store.type) || farApart(b, store)) continue;
+    const u = takeHaul(b, store);
+    if (u) assignHaul(u, b, store, 'plate', canCarry(u, n, 'plate'));
+  }
   // 5b) Passenger Town: Workers to the buildings the colony ordered stripped (townRun).
   if (S.town) townRun(p, idle);
   if (S.dam) damRun(p, idle); // (The Dam: Workers to the dams the colony ordered shored up)
@@ -3932,7 +4002,7 @@ function dispatch(p) {
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = ugMan(u.x, u.y, ti, tj);
-      const held = S.uc && S.uc.open && paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile, or the tile goes back up to one of those it was just taken from, and to and fro: 60 times in half a minute)
+      const held = paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile, or the tile goes back up to one of those it was just taken from, and to and fro: 60 times in half a minute)
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
         if (held && !ugSame(v.y, tj)) continue;
@@ -4311,9 +4381,9 @@ function nextPaveTile(u, p, maxD) {
     const d = ugMan(i + 0.5, j + 0.5, ux, uy);
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
-    // (A Paver's, never: see doStaff. With the great cavern open, js/deep.js, only by one on the tile's own level: on another each
-    // of two saw the other as far off, and they took the tile off each other for good.)
-    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || (S.uc && S.uc.open && !ugSame(j, uy)) || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
+    // (A Paver's, never: see doStaff. And only by one on the tile's own level: on another each of two saw the other as far off,
+    // and they took the tile off each other for good.)
+    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || !ugSame(j, uy) || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
     let s;
     if (M.join[k] || M.tail[k]) s = d;
     else if (next[k]) s = d + PAVE_QUEUE; // (rather another end, if one is about as near: the crew spreads out)
@@ -10328,7 +10398,7 @@ function goGarrison(u) {
     const to = ok(post) ? post : ok(L) ? L : null;
     if (to) { u.task = { type: 'garrison', bld: to.id }; to.garInc++; return; }
   }
-  const enemyL = getE(S.players[rivalOf(u.owner)].lander);
+  const enemyL = getE(S.players[rivalOf(u.owner)].lander), L0 = getE(S.players[u.owner].lander), over = S.players[u.owner].ai && S.players[u.owner].overrun && L0 && S.zone[tIdx(L0.x, L0.y)] === S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] ? S.players[u.owner].overrun : null; // (cut off from home, an overrun fort may be all it can reach)
   let best = null, bs = Infinity, spare = null, ss = Infinity;
   const cut = S.uc && S.uc.open && ugRow(u.y) ? S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] : -1; // (down there with the way home shut: no garrison up above is tried in turn, each a search of the whole cavern. It waits where it is)
   for (const b of S.buildings) {
@@ -10338,6 +10408,7 @@ function goGarrison(u) {
     const cap = BDEFS[b.type].garrison;
     const n = b.garrison.length + b.garInc;
     if (n >= cap) continue;
+    if (over && over.includes(b.id) && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) > 16) continue; // (a bigger enemy band stands there: aiWalkIn)
     const front = enemyL ? ugD(b.x, b.y, enemyL.x, enemyL.y) : 0;
     const keep = keepAt(b);
     // The player's garrison priority: High ones fill first, Low ones only when the rest are full; and
@@ -34090,6 +34161,7 @@ function hashState() {
   for (const P of S.players) if (P.refitT || P.logiT) { int(-80); int(P.id); num(P.refitT); str(P.refitNeed?.k); num(P.refitNeed?.t); num(P.logiT); } // (the rival's refits and freight upgrades: aiRefit, aiFreightUps)
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
+  for (const P of S.players) if (P.muster || P.bands || P.overrun) { int(-121); int(P.id); num(P.muster ? P.muster.seen : undefined); int(P.muster ? P.muster.q ?? -1 : -1); int((P.muster && P.muster.hit) || 0); for (const q in P.bands || {}) { const B = P.bands[q]; int(+q); num(B.d); num(B.t); num(B.seen); } int(-122); for (const id of P.overrun || []) int(id); int(P.homeRally || 0); num(P.homeFirst || 0); } // (the muster, the bands it watches, the forts under a bigger band: aiMuster, aiWalkIn)
   for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
   for (const P of S.players) if (P.fieldF || P.mvT) { int(-120); int(P.id); int(P.fieldF ? P.fieldF.id : 0); num(P.fieldF ? P.fieldF.since : 0); num((P.mvT && P.mvT.barracks) || 0); num((P.mvT && P.mvT.repair) || 0); num(P.mendT || 0); const w = P.mendWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); int(w.back || 0); } const q = P.fieldQ; if (q) { int(q.q); int(q.n); num(q.t); } } // (its Barracks and field Repair Station following the front: aiMoveUp, aiMend)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }

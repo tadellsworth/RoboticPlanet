@@ -250,6 +250,11 @@ body.mm-off .objrow { margin-right: 54px; }
   position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--safe-t) + 150px);
   width: min(94vw, 460px); display: flex; flex-direction: column; gap: 5px; z-index: 6; pointer-events: none;
 }
+/* Beside a panel that leaves a narrow strip (placeToasts): without the time, and with a mouse without Go (a click anywhere on it goes there). */
+body.deck #toasts.slim .toast[data-t]::before { display: none; }
+@media (hover: hover) and (pointer: fine) { #toasts.slim .toast-go { display: none; } }
+/* A panel over the whole width: the newest alone, beside the tools. */
+#toasts.one .toast:not(:last-child) { display: none; }
 /* A message lets taps through to the map under it; only its Go chip (there when it has a place to show) takes them. */
 .toast {
   pointer-events: none; display: flex; align-items: center; gap: 8px; background: #252a36; border: 1px solid var(--line); border-left: 4px solid var(--accent);
@@ -813,7 +818,6 @@ i.g.titanium { background: var(--g-titanium); } i.g.plate { background: var(--g-
   .tool:hover { border-color: rgba(255, 255, 255, 0.25); }
   /* With a panel open on the right, the dock and messages centre on the map that's left. */
   body.sheet-open #bottombar, body.sheet-open #toasts { left: calc((100% - 444px) / 2); }
-  body.sheet-open .plan-banner { left: calc((100% - 444px) / 2); max-width: calc(100% - 476px); }
 
   /* Panels dock on the right instead of covering the middle of the map. */
   #sheet, #sheet.full, #sheet.peek { left: auto; right: calc(var(--safe-r) + 12px); top: var(--hud-top, 70px); bottom: calc(var(--safe-b) + 14px);
@@ -1308,6 +1312,7 @@ p.tr-why[hidden], .tr-why[hidden] { display: none; }
 .menu-card { width: min(100%, 404px); padding: 26px 22px 18px; display: flex; flex-direction: column; }
 .m-home { display: flex; flex-direction: column; }
 .menu-card .tagline { margin: 2px 0 20px; }
+.m-games, .m-solo, .m-mpgames { display: flex; flex-direction: column; align-items: inherit; width: 100%; }
 .m-cont { margin: 0 0 10px; background: rgba(255, 107, 74, 0.09); border-color: rgba(255, 107, 74, 0.45); color: #ffd9cc; }
 .m-go { display: flex; flex-direction: column; }
 #m-new { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 17px; letter-spacing: 0.02em;
@@ -1660,11 +1665,12 @@ div.mh-card.is-soon, .mh-card.is-later { cursor: default; }
 .mp-banner.wait #mp-banner-text::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--warn); border-right-color: transparent; vertical-align: -1px; animation: mpspin 0.9s linear infinite; }
 @keyframes mpspin { to { transform: rotate(360deg); } }
 /* Plan while paused: the banner over the map says the game is still (an amber edge and tag), and the pause button glows. */
-.plan-banner { top: calc(var(--safe-t) + 120px); bottom: auto; border-color: var(--warn); gap: 8px; padding: 6px 8px 6px 12px; }
+/* (Its place: placeToasts in js/ui.js, at the head of the messages. A counter's label in the top bar and the speed menu open over it.) */
+.plan-banner { z-index: 7; top: calc(var(--safe-t) + 120px); bottom: auto; box-sizing: border-box; width: max-content; border-color: var(--warn); gap: 8px; padding: 6px 8px 6px 12px; }
+.plan-banner.tight .plan-long, .plan-banner.mini #plan-banner-text, .plan-banner.least #plan-menu { display: none; }
 .plan-banner[hidden] { display: none; }
 .plan-tag { flex: none; color: var(--warn); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
 #plan-banner-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--muted); font-size: 13px; }
-body.plan-paused #toasts { margin-top: 52px; }
 body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
 @media (prefers-reduced-motion: reduce) { .mp-banner.wait #mp-banner-text::before { animation: none; } }
 #screen-mp { z-index: 25; background: rgba(10, 11, 15, 0.72); }
@@ -3873,6 +3879,12 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-mpresume[hidden] { display: none; }
 #screen-menu .m-mpresume .m-cont { width: 100%; }
 #screen-menu .m-mpresume .hint { margin: 6px 0 0; color: var(--mq); }
+/* (A save, a game to rejoin and a restore point to resume from at once, on a screen too low for one column over the dock: two.) */
+@media (min-aspect-ratio: 23/20) and (max-height: 999px) {
+  #screen-menu .m-games { flex-direction: row; align-items: flex-start; gap: 16px; width: min(776px, calc(100vw - 2 * var(--gx) - 264px)); }
+  #screen-menu :is(.m-solo, .m-mpgames) { flex: 0 1 380px; min-width: 0; }
+  #screen-menu :is(.m-solo, .m-mpgames):not(:has(> :not([hidden]))) { display: none; }
+}
 #screen-menu .m-msg { position: absolute; left: var(--gx); bottom: calc(clamp(96px, 16.5vh, 148px) + clamp(16px, 4.4vh, 40px) + 12px); max-width: 520px; margin: 0; text-align: left; color: #ffd9cc; }
 
 /* the dock: Play (coral) and the three big choices */
@@ -5590,6 +5602,6 @@ body.photo .mm-orders { display: none; }
 
 /* ---- Plate (js/plate.js) ---- */
 /* How many of an army wear Plate, on its card: quiet, a line of its own words beside its count. */
-.ag-plate { flex: none; padding: 2px 5px; background: rgba(79, 163, 255, 0.16); color: #a9d2ff; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; }
+.ag-plate { flex: none; padding: 2px 5px; background: rgba(79, 163, 255, 0.16); color: #a9d2ff; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; } .ag-plate.short { padding-inline: 3px; }
 
 /* ---- Machine Parts (js/parts.js) ---- */

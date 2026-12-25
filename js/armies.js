@@ -192,7 +192,7 @@ function armyCardHtml(g, sel, whole) {
   const cmdTip = on ? `${esc(cmdGoalShort(g.ord))} (${CMD_STYLES[g.ord.st]}): ${doing}. Click to change its goal.` : `Nobody runs the ${name} yet. Give it a commander: pick what it should do, then where.`;
   return `<div class="agcard army${lit ? ' on' : ''}${asked ? ' ask' : ''}${g.paused ? ' paused' : ''}${on ? ' cmdr' : ''}${s.n ? '' : ' empty'}${AGK.flashN === g.n && performance.now() < AGK.flash ? ' flash' : ''}" data-g="${g.n}" style="--agc:${c}" title="${tip}">` +
     `<div class="ag-r1"><button class="ag-sel" data-a="sel" aria-label="${name}, ${robotsWord(s.n)}, ${doing}"><span class="ag-badge">${g.n}</span><b class="ag-name">${name}</b></button>` +
-    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots an order of your own: the army\'s own waits. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${advOn() ? advArmyLine(g) : ''}<i class="ag-gap"></i>` +
+    `${add ? '' : ammo}${g.paused && (add || !ammo) ? '<span class="ag-yours" title="You gave some of its robots an order of your own: the army\'s own waits. Resume puts them all back on it.">Your orders</span>' : add || fid < 0 || ammo ? '' : `<span class="ag-place" title="Most of its robots are ${at}">${esc(armyPlace(fid))}</span>`}${advOn() && !add ? advArmyLine(g, !!(ammo || g.paused)) : ''}<i class="ag-gap"></i>` +
     `${add ? `<button class="ag-add" data-a="add" title="Put the ${robotsWord(add)} you have selected into the ${name}">Add ${add}</button>` : ''}<span class="ag-count" title="${robotsWord(s.n)}">${s.n}${AG_BOT}</span></div>` +
     `<div class="ag-r2">${on ? cmdFace(g.n, c) : ''}<span class="ag-lines">${on && !g.paused ? `<b class="ag-goal">${cmdGoalIcon(g.ord.goal)}<span>${esc(cmdGoalShort(g.ord).replace(/^Push: (?=.{15})/, ''))}</span></b>` : ''}${g.paused && !on ? '' : `<span class="ag-doing">${esc(armySay(g, s))}</span>`}</span>` +
     `${g.paused ? '<button class="ag-back" data-a="back" title="You gave some of its robots an order of your own. This puts them all back on the army\'s own.">Resume</button>' : ''}` +
@@ -304,7 +304,7 @@ function armyColumnPlace(el) {
   if (sr && sr.width) {
     if (isWide()) { // (offsetLeft: where the panel comes to rest, not where its slide in has got to)
       const x = window.innerWidth - sh.offsetLeft + 10, left = window.innerWidth - x - 264;
-      under = left < 640 && sh.offsetWidth > 640;
+      under = left < 640 && sh.offsetWidth > 540;
       if (!under) { right = x; if (!mr || !mr.height) t = Math.max(t, armyTopOver(left, left + 264) + 8); }
     } else bottom = Math.min(bottom, sr.top - 8);
   }

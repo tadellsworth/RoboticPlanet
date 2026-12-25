@@ -298,7 +298,7 @@ function mpMenuSettings(final, people) {
     greenWin: colony && m.cgoal !== 'free', // (co-op Colony's Goal, Made ready or Free play: the host's pick, the same game on every device)
     // (The Global War's landing sites: drawn here, once, as the host starts, so every device gets the same. Until then the pair picked, 0: Random; ends: whether it's known who gets which.)
     ...(gwarOn() ? { landing: final ? gwarLanding() : gwarShown(), ends: final || !!m.end } : {}),
-    ...(!colony && menuTitan() && !mpCoopSeats().length ? { advanced: true } : {}), // (Titanium: sent only when it's on; not in co-op, where people share a colony)
+    ...(mpTitan() ? { advanced: true } : {}), // (Titanium: sent only when it's on)
     sum: mpSummary(size),
   };
 }
@@ -384,6 +384,8 @@ function mpCoopSeats() {
   const T = UI.mpCoopOf || (UI.mpCoopOf = {});
   return NET.seats.filter((s) => s.seat !== NET.host && (colony || (T[s.seat] ?? !!m.coop))).map((s) => s.seat);
 }
+/** (the host) Is Titanium on in this game? Not in co-op, where people share a colony: nor with Co-op picked while nobody else is in yet, as the first one in will share it. */
+function mpTitan() { const m = UI.menu; return m.mode !== 'colony' && menuTitan() && !mpCoopSeats().length && !(m.coop && !menuTeams() && NET.seats.length < 2); }
 /** The host's name (for "shares Tad's colony"). */
 function mpHostName() { return (NET.seats.find((s) => s.seat === NET.host) || {}).name || 'the host'; }
 
@@ -405,7 +407,7 @@ function mpSummary(size = menuSize()) {
   if (!colony && menuVictory() !== 'capture') bits.push(VICTORY[menuVictory()].name);
   if (m.nuke && !sea) bits.push('Nuclear race');
   if (m.mega !== 0 && m.mega !== false && !sea) bits.push('Megastructures');
-  if (!colony && menuTitan() && !mpCoopSeats().length) bits.push('Titanium');
+  if (mpTitan()) bits.push('Titanium');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
   if (m.events && !sea) bits.push('Planetary events');
   if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
@@ -1169,10 +1171,12 @@ function mpBannerTick() {
   else if (!MP.linkOK && NET.state === 'game' && NET.downAt && Date.now() - NET.downAt > NET_SOON) { text = 'No connection to the multiplayer server for a while: still trying, now and then.'; wait = true; }
   else if (!MP.linkOK && NET.state === 'game') { text = NET.tries > 1 ? `Reconnecting… (try ${NET.tries})` : 'Reconnecting…'; wait = true; }
   else if (MP.stalled > 0.8 && MP.waitFor.length) {
-    const names = mpAnd(MP.waitFor.filter((p, _, all) => p !== MP.me || all.length < 2).map((p) => mpWho(p) + (mpReconnecting(p) ? ' (reconnecting)' : '')));
-    const left = Math.max(0, Math.ceil(mpPatience() - MP.stalled));
-    const mates = MP.waitFor.every((p) => S.crew && mpCol(p) === ME); // (co-op: a partner gone leaves the colony with me)
-    text = `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (carrying on without them in ${left} s)` : ` (the computer takes over in ${left} s)`) : '…');
+    const late = MP.waitFor.filter((p) => p !== MP.me), names = mpAnd(late.map((p) => mpWho(p) + (mpReconnecting(p) ? ' (reconnecting)' : '')));
+    // (the time has run out, and the word that lets them go is on its way: no new countdown from the one that starts over)
+    const left = late.every((p) => MP.letGo.includes(p)) ? 0 : Math.max(0, Math.ceil(mpPatience() - MP.stalled)), when = left ? `in ${left} s` : 'any moment now';
+    const mates = late.every((p) => S.crew && mpCol(p) === ME); // (co-op: a partner gone leaves the colony with me)
+    text = !late.length ? 'Your connection is holding the game up: still trying to get through…' // (only my own orders are missing)
+      : `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (carrying on without them ${when})` : ` (the computer takes over ${when})`) : '…');
     wait = true;
   }
   if (mpBroken()) { [text, btn] = mpBrokenSay(); wait = false; UI.bannerLend = null; }

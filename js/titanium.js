@@ -397,6 +397,14 @@ function tiSpots() {
   return out;
 }
 
+/** The spot (tiSpots) nearest building L for robots on foot; where no walk leads to any, the nearest in a straight line. For the screen: it only reads. */
+function tiNearest(L) {
+  const F = tiField(tIdx(L.x, L.y), 1), far = (s) => { const w = Math.min(...s.ts.map((t) => F[t])); return w < 1e9 ? w : 1e9 + dist(s.x, s.y, L.x + 0.5, L.y + 0.5); };
+  let best = null, d = Infinity;
+  for (const s of tiSpots()) { const w = far(s); if (w < d) { d = w; best = s; } }
+  return best;
+}
+
 /** The step the two factories open (ADV.at) in a free-play game: every person's colony is told, for nothing else would say so. */
 function tiStep(dt) {
   if (S.tick !== Math.round(ADV.at / SIM_STEP) || S.mission) return;
@@ -412,6 +420,9 @@ function tiStep(dt) {
 const TI_KEEP = 'Titanium: too rare to pave over.';
 /** Why no building goes on one (canPlace). */
 const TI_BUILD = `Titanium: too rare to build over. An Ore Mine within ${TITANIUM.mine} tiles digs it.`;
+
+/** What an Ore Mine is, first thing on its panel: its description in js/defs.js, and this metal. */
+const TI_MINE = 'A worker digs Ore from nearby veins, two at a time. With Titanium in reach it digs that first.';
 
 /** Has Mine b's colony plenty of Titanium in store (TITANIUM.rest)? Its Mines leave it in the ground till there is less. */
 function tiRest(b) { return tickTotal(b.owner, 'titanium') >= TITANIUM.rest; }

@@ -266,7 +266,7 @@ const ORDERS = {
   /** Machine Parts at one of p's mines or factories (b.mpOff: js/parts.js): on, as they come, it runs by itself while there are any; off, its Worker runs it. */
   selfRun(p, id, on) {
     const b = ownB(p, id); if (!b || !advOn() || !partsKind(b)) return false;
-    if (on) delete b.mpOff; else b.mpOff = 1;
+    b.mpOff = on ? undefined : 1;
     return !!on;
   },
   /** Run buildings on Machine Parts, for all of p's colony (P.mpOff). */
@@ -321,6 +321,7 @@ const ORDERS = {
   /** Its stock limit: d (+5 or -5) more, or (d 0) no limit / back to the usual one. */
   limit(p, id, d) {
     const b = ownB(p, id); if (!b) return;
+    if (typeof partsAsk === 'function') partsAsk(b); // (one that runs on Machine Parts goes by the new limit at once)
     if (!d) { b.limit = stockLimit(b) === Infinity ? BDEFS[b.type].limit || 20 : -1; return; }
     const cur = stockLimit(b), base = cur === Infinity ? (BDEFS[b.type].limit || 20) - d : cur;
     b.limit = clamp(Math.round((base + d) / 5) * 5, 5, 500);
@@ -395,14 +396,14 @@ const ORDERS = {
         const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
         if (r.ok) out.ramps++;
         else if (xTiles.has(t) && /^Too far out/.test(r.reason)) rampLater.push(t); // (an Express lane's, out past reach: once its road is planned, RAMP_PLAN)
-        else if (!out.rampWhy) out.rampWhy = r.reason;
+        else if (!out.rampWhy || r.reason === OPEN_WHY) out.rampWhy = r.reason;
       }
     } finally { settleHold--; }
     for (const w of L(d.walls)) {
       const [t, kind] = Array.isArray(w) ? w : [];
       if ((kind !== 'wall' && kind !== 'gate') || !(t >= 0 && t < S.W * mapRows())) continue;
       const r = placeSite(p, kind, t % S.W, (t / S.W) | 0);
-      if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
+      if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy || r.reason === OPEN_WHY) out.wallWhy = r.reason; // (the limit that stopped the rest, before one tile's own reason)
     }
     // (A tunnel tile out on no-one's land needs a planned or owned tile beside it (tunnelHead): one sketched from the
     // far end in is tried again once the rest of the sketch is planned.)

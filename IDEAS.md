@@ -299,7 +299,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
 
 **Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
-74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
+74 to 77). They asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
 and far from the bases, becomes armor for warbots or lets mines and factories run with no Worker. There is never enough for both.
 
 **The owner's calls (Dec 23 2026):**
@@ -309,7 +309,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - The five names: Titanium, Plate, Plate Mill, Machine Parts, Machine Shop (LORE.md has them).
 - A big war machine at the top comes last, if the rest is fun.
 
-**Settled while planning, his to change:**
+**Settled while planning, theirs to change:**
 - A side's own spot is one deposit and so one Mine: enough for Plate or for Machine Parts, not both. A spot in the middle has two: the prize.
 - At most 12 buildings run on Machine Parts. The Bot Foundry never does: with no Workers left nothing could make one.
 - Warbots on guard in forts wear no Plate, so it helps whoever attacks. A commander never waits for it.
@@ -319,7 +319,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   High changed nothing there. 40 tiles out, 10 minutes, one truck: 54 Plate for 45, 24 Machine Parts for 18; with three trucks no difference to speak of.
 
 **It is live as an early version (the owner's word, Dec 24 2026: "put it on main and i will play it tonight"). Before it could be on by default, in this order:**
-1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
+1. **The owner plays it.** Do they notice when the Plate is gone, their own or a rival's? Do Machine Parts matter before 90 robots? They
    were not meant to: they free places for warbots late in a game.
 2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
 3. **Balance runs**, each beside a fresh main on the same seeds. Every number is a first guess (`TITANIUM`, `PLATE`, `PARTS` in `js/defs.js`). What must hold:
@@ -340,12 +340,37 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   sides made any, the first of it 15 to 29 minutes in. A third of their marches after 20:00 left before their side had one Plate; from 6
   minutes after the first, 9 marches of 11 were half in it. Tried and left out: asking for the Mill as soon as the Mine is a site. The first
   Plate came about a minute sooner (9 sides: 6 sooner, 2 the same, 1 later), but no more marches were half in it (6 of 23 against 7 of 24).
+  Mended Dec 25 2026, all of it plain faults: a rival tore down its own half-paid Mill after 7 minutes when any good stood at zero (one
+  game: no Plate at all in 36 minutes); the Mine's site stood last in line for its goods, or found no place among the sites; the Mill's box was
+  full and no Hauler came for it (one game: 4 minutes); a bare robot was sent to a Bunker's or an empty store's Plate again and again; Plate
+  went to a Rail Station near the Command Base, where nobody can put it on (one game: 9 minutes).
+  **It did not make their Plate come sooner or oftener.** 44 games of each code, 88 sides: worn by 22 sides before and 20 after, by 20:00 by 8
+  of 46 and 5 of 48 still playing. The Mine comes a little sooner, but the Mill's site then takes longer (done within 5 minutes: 84% before,
+  62% after). What takes the time now: that site waits behind the Foundry for Alloy and Chips. That stays, or their early strength would pay
+  for it.
+  **Nor stronger, as far as 92 games can tell.** At Warlord, each planet from both sides: 25 to 31 over 28 planets, and once main and the last mends
+  (Fuel for an empty Fuel Station before a full Mill, Plate past the Rail Station) were in, 19.5 to 16.5 over 18 others (5 to the new code, 3
+  to the old, 10 even; 3 draws of 36). Together 44.5 to 47.5, so even. Plate was worn by 17 sides of 36 with either code, at 22:40 and 23:20
+  on average. In the first 28 planets the new army was 2 robots smaller at 21:00, in the other 18 it was as big. More games would have to show a gain.
+- **A rival's Mill site with less than half its Alloy in** is still called off after 7 minutes when a good stands at zero (2 of 88 sides; one, on a Huge
+  planet, had no Mill by 27:00). Kept longer it would hold one of the places for sites; not tried.
+- **A rival's Mill site its robots can't walk to, though a road reaches it,** holds its Alloy (6 at most) and a place for sites for 20 minutes, not 7. Staged only, never seen in a game.
+- **What Titanium costs a big game** (Dec 25 2026; processor time of a step, 235 robots, 150 to 175 buildings, four colonies that all use
+  it, the least of 4 or 8 runs; against the same save with it off): minute 20 8.1% before, 4.0% now; minute 40 8.8% before, 6.1% now. With one person and
+  three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
+  The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
+  more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
+- **Plate goes to a Command Base or Depot however far** when no train serves the store beside the Mill: 66 tiles out, 4 Haulers spend 20 of 60 minutes on
+  it (10 before); over a Ferry line 13.5 (3.3 before), and a Container Ship there gets none. Before, it lay in that store. A limit, or as it is: their call.
+- **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
+  minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
+- **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
-- **On for everyone?** On by default, off by default, or on only in Versus: his call once he has played it. With it off, nothing changes for anybody.
+- **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
 **The last step: the Stevedore, a giant walking war robot** (the name is not approved yet; it needs a plan of its own, after the balance runs).
 - **What it is:** a dock machine that unloads ships, taller than anything else that walks, given a heavy gun. Its line: "Rated to unload an ark in
@@ -1028,7 +1053,153 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
 - **This economy against the live rival, that way**: 17 (16W 6L 2D), but colony 1's side is the better one: the live rival against
   itself scores 15 (14W 8L 2D) from it. So +2 on 24 maps (5 better, 2 worse), too few to prove anything alone. It does build
   more: 78 warbots a game to its foe's 66, where the live rival against itself makes 56 to 54. Always play both, never read the
-  first score by itself.
+  first score by itself. **And the new one against itself scores the same 17** (16W 6L 2D): against another Warlord nothing shows
+  yet that it wins more. Its 46 v 40 is against the turtler.
+
+## Tougher turtlers, and where the Warlord still loses, Dec 24 2026
+
+With the new economy the Warlord won 46 of 48 against the bench's turtler, so four harder ones were tried (the live version, 83d2a77a):
+
+| opponent | games | score |
+|---|---|---|
+| the turtler with the new economy too | 8 | 8 |
+| a sealed line of guns (`BENCH_OPP=sealed`) | 8 | 8 |
+| a fortress (`BENCH_OPP=fortress`) | 8 | 7 |
+| the turtler's economy 1.3 times as fast (`BENCH_TURTLER_X=1.3`) | 24 | 19.5 |
+| 1.5 times | 48 | 38 |
+
+- A faster economy is not what makes a turtler hard: 1.5 is no harder than 1.3. It leaves ten points of room, though, so
+  `BENCH_TURTLER_X=1.5` on the 48 maps is the set to use now. (Eight games at 1.3 had read 4.5; 24 read 19.5. Eight say nothing.)
+- **It leads at minute 10 in the games it loses too.** Won games: 27.6 warbots to 15.3 at minute 10, 27.2 to 19.6 at 15, 30.4 to 21.9 at 20.
+  The 16 not won: 24.4 to 16.6, then 29.0 to 26.5, then 24.1 to 25.1. So the lead goes between minutes 10 and 20, and mostly because the
+  turtler's army grows, not in one lost battle: only 3 of 9 lost games have the army falling by 10 within 5 minutes while well ahead.
+- 349 attacks of 48 games: about two robots killed for each one lost within three minutes of it (close attacks may count some twice).
+- **Between two Warlords, Chips decide**: the side with more Chip Fabs won 18 games and lost 3; the winner had 4.4 Chips in hand at minute
+  10, the loser 1.3. *A second Chip Fab ordered as soon as Chips run under 2, its site first*: +2.9 +/- 1.7 robots of lead at minute 15 between
+  Warlords (22 maps), +1.6 +/- 2.5 against the turtler (16), and no more Chips made by minute 10. Not played in full.
+- *Robots on an errand (a crate, repairs, a garrison) turning away from a bigger band*: +0.8 +/- 1.2 on 6 saves, -0.3 +/- 0.2 on 7 more. Nothing.
+- *The band that answers a raid counting everyone near, walking together and coming home when outnumbered*: it hardly ever comes up.
+
+## A storm shelled while it forms up, Dec 24 2026 (tried, not shipped: 61 v 57.5 over 72 games)
+
+Both games the new Warlord lost to the plain turtler went the same way: its storm of 37 (and 19) stood at its flag waiting for four in
+five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 before it ever went in. The change, for Warlord and up:
+
+- *A look under fire:* a storm still forming up, with 3 of it (and one in 8) hit in the last 4 seconds, takes its last look right then with the
+  robots that stand together (within 12 tiles of its middle, that within 32 of the flag): enough, and it goes in; too few, and it turns away.
+- *A wider count:* what a Command Base takes counts the enemy's armed robots within 25 tiles of it, not 16 (`AI_ANSWER`). Not on sea maps.
+
+| | games | live | with it |
+|---|---|---|---|
+| turtler at 1.5 times | 48 | 37 won, 9 lost, 2 drawn: 38 | 40, 6, 2: 41 |
+| at 1.3 times | 24 | 19, 4, 1: 19.5 | 20, 4, 0: 20 |
+| all | 72 | **57.5** | **61** |
+
+- Ten games ended another way, seven better and three worse. The mark set before the first game was 4 points more, so it stays out; it may go in with a
+  bigger change, tested together. Robots lost a game at 1.5 times: 59.6, from 66.9; killed 55.8, from 61.3.
+- By minute 15 it leads by 3.4 +/- 1.7 robots more on 24 maps it wasn't shaped on, by minute 20 no clear gain is left (+2.1 +/- 2.6). Between two Warlords: +0.8 +/- 0.8.
+- The wider count alone: +4.5 +/- 2.3 robots of lead at minute 15 (10 maps), -4.7 +/- 4.0 at minute 20 (7). The look alone: no gain on two
+  saves. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
+
+## The Command Base falls nearly undefended, Dec 24 2026 (none proven alone; together 89.5 v 77.5 over 96 games: shipped Dec 25)
+
+In 72 games against the turtler at 1.5 and 1.3 times its economy the live Warlord won 56, lost 13 and drew 3. Every one of the 13 was
+the same end: a storm of 15 to 29 robots went in against 0 to 8 near the base and 0 to 3 guns. (Storms reached it 35 times and took it 13
+times: 1 in 8 with three guns or more there, 12 in 27 with fewer.) Three questions, each looked at by one reader and then attacked by another.
+
+*Why the army isn't home.* `aiHomeFirst` looks 24 tiles out and fires 10 to 40 s before the storm goes in, though it was 2 to 8 minutes
+on its way; it moves garrisons only; and new robots go on walking out to the Outposts one by one, into it. In 6 of the 13 the rival had
+about as many robots as the storm when that set off; in the other 7 the army was already gone, and nothing done at home helps those much.
+
+- *The muster:* from 8 armed robots past half way, everyone near comes to one flag by the base and fights together. The same storm met by 18
+  to 24 robots instead of 4 to 7 was held four times in four.
+- 13 lost games played on from a save: 5 won, 2 drawn, 6 lost. But the storm fix above, which has nothing to do with it, turns 5 and 1 of the
+  same 13: **a lost game played again with any change is won about four times in ten**, so "won back so many of the lost" proves nothing.
+- Three slow wins (minutes 60 to 68) became draws. A band that only stands past half way kept the muster on for ever: in the owner's
+  own save 17 robots waited at home for 15 minutes, and nine robots parked there put off a win from minute 18.7 to 60.5. It also took robots
+  off crates (`ai-relentless-test.js` failed). Mended: a band that comes no nearer for 60 s doesn't count, crates are left alone.
+- *A race* for the enemy's base while its army is out: three tries, one base, two bands lost. Dropped.
+
+*Why no guns are there.* All wishes for guns share one slot (`P.defWant`), and the ring round the base (`AI_RING`) asks last. In the one
+game logged the front's Mortar Pit against a blob held it at every look from minute 8 to 30, the ring never.
+
+- What stops a storm of 28 with five warbots at home (3 saves each): nothing, 3 Pulse Turrets, 5 of them, 3 Bunkers, 5 Minigun Nests, an empty
+  Keep, a Disruptor with 3 Turrets: the base fell 3 times in 3. **Three Mortar Pits: never**, 16 killed. Two are too few (32 robots: 4 in 4).
+- In full games storms that met three pits or more took the base 3 times in 30. The wins are not shown to be more (0.05 +/- 0.17 a
+  game better than the storm fix on the lost ones), and won games took 8.8 +/- 3.5 minutes longer: guns without an army only put the end off.
+- A trap: pits at home counted as the front's (`counts.mortar`), so the front got one for the rest of the game. Mended, and asked
+  for only while a foe's army is 14 or more and two thirds of its own.
+
+*Where the early lead goes.* It is not the early storms: 32 of the 35 games with one in minutes 8 to 15 were won, 24 of the 37 without.
+Forming up farther out and going in as one: +0.7 +/- 2.5 robots of lead at minute 20 over 30 games. Storming from 1.25 times the enemy's army
+instead of 1.5: +1.0 +/- 2.4 over 22. No storm before minute 20: level over 12, but the switch leaked. None goes on. The games to work on are
+those with no early storm: 13 of the 16 not won.
+
+*Put together and played in full, Dec 25 2026 (neither shipped).* The storm fix and the muster, with and without the Mortar Pits at home,
+after two readers and two checkers had found about 20 faults in them, nearly all mended before these games. Marks written down first: 63.5
+points of 72, at least 60 wins, and 53 of the live Warlord's 56 wins kept. The turtler at 1.5 times its economy:
+
+| | games | live | the storm fix alone | with it |
+|---|---|---|---|---|
+| storm fix, muster and Mortar Pits | 24 | 19 | 21.5 | 18 won, 3 lost, 3 drawn: **19.5**, stopped |
+| storm fix and muster | 48 | 37, 9, 2: 38 | 40, 6, 2: 41 | 41, 6, 1: **41.5**, stopped |
+
+- The second lost four games live had won, one more than the mark allowed. More telling: the muster adds half a point in 48 to the storm fix alone
+  (+0.5 +/- 2.6), though in staged fights the same band defends far better with it. Coming home sooner doesn't win games by itself.
+- The pits made draws: on Long haul 17 the rival broke three pushes of 38, led 41 to 28, 41 to 23 and 31 to 2, and never finished.
+- **What the games not won have in common** (23 of these two sets' 120, live's 72 and the second version's 48): the lead goes between minutes 10 and
+  20. At minute 10 the rival is ahead in 22 of the 23, by 9.2 robots (in the 97 won: 95 of 97, by 11.9); at minute 15 by 2.2 (7.9), at
+  minute 20 it is 1.8 behind (8.3 ahead). By minute 20 it has made 48.7 robots and lost 29.1 (won: 51.2 and 24.5).
+- Where they go: most are lost on marches in both kinds of game; what differs is robots killed *on their way to a garrison*: 19.5 by minute
+  30 in the 15 games not won by then, 7.8 in the 43 won later. In live's own 72 the middle win has 2 such deaths in all, the middle loss 17,
+  and the six games with 30 or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a
+  fort the enemy holds*) was judged on average saves, where it is rare, so it is worth a full set on top of these two.
+
+*Striking back after a broken push, Dec 25 2026 (no: 1 forced strike in 25 took the base).* When a big push has just died at the rival's gates
+its owner looks bare, and the rival never goes for that base. Played on from 21 saves, 12 minutes each, marks written first:
+
+- Sent at once or after 75 s of recharging: 25 strikes, **1 base taken**. 11 were broken up on the way (what is left of the enemy's army
+  stands in its forward Outposts), 8 turned at the gate with too few, 4 were beaten there, 1 was cut short by a missile that ended the game.
+- After a push the rival can send 18.7 robots on average and the base takes 31.3: a third of its own are flat, out of Ammo or hurt. Waiting till enough are fit: 2 saves in 21
+  ever had them within 4 minutes. The most a perfect rule could give is 1.5 points in 72 games.
+- *Is the count too strict?* No, if anything too loose. Of the storms that ran their course, those with up to 1.1 times what `aiTakeNeed` asks took
+  the base 0 times in 30, 1.1 to 1.3 times 2 in 10, 1.3 to 1.6 3 in 9, more 7 in 9; against guns worth 12 or more 0 in 15. (67
+  storms, several from the same save.) Far ahead and with no storm out, the rival had 1.3 times the need in only 9% of the
+  seconds; letting a storm go then without waiting for the march's clocks was 0 better, 1 worse, 2 level, and dropped.
+- *Two faults it did find.* A storm was called home when under two in five were left, whatever the base took by then: 9 left where 3 would do. And a small
+  counter-raid that happened to join a march's or a storm's flag took that whole flag home when it was over: 41 robots left a base with 4
+  enemy robots alive.
+- Mended ("a storm that can still win stays"): two readers played 17 pairs from the moment it parts from the live rival: 11 better by 3 minutes or more, 0 worse, 6
+  level. Bases fall 4 to 17 minutes sooner, but the live rival won those games too: one more game won, and that by luck. It acts in 1 fresh
+  game in 20. Good enough for a bundle, not for a full set of its own.
+- Trap: with that rule a storm no longer has the "two in five" backstop, so it must also count a teammate's or a third colony's robots at the base, and be
+  over when nobody of it is left there. (Staged with 18 robots of a third colony beside the base: it stayed 9 to 13 s and lost all 9.)
+
+*All of it together, Dec 25 2026 (shipped).* The storm fix, the muster, not walking one by one into a bigger band (below, *Robots walking into a
+fort the enemy holds*, reworked) and a storm that can still win staying. Marks written first: 63.5 of 72, at least 60 wins, at most 5 draws;
+then 24 maps nobody had played, not below live there, and 8 points more over all 96.
+
+| games | live | with it |
+|---|---|---|
+| 48, turtler at 1.5 times its economy | 37 won, 9 lost, 2 drawn: 38 | 42, 2, 4: 44 |
+| 24, at 1.3 times | 19, 4, 1: 19.5 | 23, 1, 0: 23 |
+| 24 new maps, at 1.5 times | 20, 4, 0: 20 | 22, 1, 1: 22.5 |
+| all 96 | 76, 17, 3: **77.5** | 87, 4, 5: **89.5** |
+
+- +0.125 +/- 0.044 a game; 19 maps better, 6 worse. No part showed this alone (the storm fix +3.5 in 72, the muster +0.5 in 48 on top of it).
+- Robots killed on their way to a garrison: 5.1 a game over the first 48, 10.9 without that part.
+- The first 48 were played before the last mends (11 faults two bug checks had found, then a few in the mends themselves), the other 48 with them.
+- Three Warlords against each other, 12 maps, everyone with it or nobody: Command Bases taken 8, from 16; attacks on one 17, from 36; all 12
+  decided within the hour, from 11, in about the same time (31 minutes, from 30). Sovereign: 6 of 6 won either way.
+- **What it costs:** the 70 games both won take 2.5 +/- 1.5 minutes longer (33.0 from 30.5), and it draws more (5, 3).
+  Three of the five draws it led by far at the end (24 robots to 9, 39 to 7, 35 to 8), one 34 to 20, one was level. Finishing won wars
+  is the next thing to look at.
+- *Traps found on the way.* A band of equal size sent in "because it is level" loses everyone: it takes 1.15 times. A robot turned back within
+  3.5 tiles of the enemy is shot in the back. The band's distance alone kept the army home for ever when somebody parked there. A muster for a player
+  whose line has dropped must not wipe the posts he gave his robots.
+- *Left open:* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and `aiGuards`), so with 6 inside it takes 20 enemies, not 13, to call it
+  overrun. Rare (14 of 43 saves have a Keep, none with 3 enemies near); the 96 games were played with it. The fix is one line:
+  `(aiDefReach(b) ? 0 : armedIn(b)) + guns(b.x, b.y)`.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
@@ -1061,7 +1232,7 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
 
-## Robots walking into a fort the enemy holds, Dec 24 2026 (tried on saves, not shipped)
+## Robots walking into a fort the enemy holds, Dec 24 2026 (alone not shipped; reworked, part of what shipped Dec 25)
 
 Robots on their way to a garrison walk in one or two at a time, also where a bigger enemy band stands: 7.2 and 3.0 die so a game on
 the two sets against the turtler and 10.8 a game between two Warlords. Most of it is in a few games (10 of 48 hold 176 of 246
@@ -2875,21 +3046,22 @@ What two testers with changed pages, bad lines and old versions found and wasn't
 - **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
   public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
 - **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
+- **Dropped in the first 15 seconds of a public lobby**, a guest who comes back while the host's line is down too is told that the game is full: their
+  seat was given up (`JUST_MS`) and the game isn't on the list just then (`listing()`, `relay/src/index.js`). It needs the server.
 - **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
-  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`. First: a host who picked Co-op with Titanium
-  still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
+  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`.
 - **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
   game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
   With the pause menu open, part of the banner is behind it. In a battle of a Contingency campaign *Withdraw* does nothing once an error has
   stopped it: the way on is what the banner says, to reload the page and rejoin.
 - **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
-  *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
-  Ready off). A new host's line still says the host has left when they are back in.
-- **Small things in the game.** A Walls plan that stops at the 600 limit says only the first reason, which may be another one. *Planned 40 tiles before
-  running short* lies behind the open Paths panel. *Wants to go back to just now* reads oddly. On the main menu at 1280 by 720, with both *Rejoin* and
-  *Resume* there, *Resume* is half under *Play*. *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
-  connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
-  their own usual settings, not the map just played.
+  *Join* is under the edge of the screen.
+- **New game on the end screen** gives a guest their own usual settings, not the map just played.
+- **A chat line lost all the same.** Said while both players' lines are down, by the one who is back first, or while only one's own way out is dead for some 8 seconds: the other never sees it and nobody is told. The relay would have to keep the last lines for those who are away.
+- **A chat line out of order.** One said into a dying connection is sent again after the next ones, so now and then (12 of 5,830 lines on very bad lines) it stands below a later one. The time it was said could go with it.
+- **Four messages at once, with much else open** (a story line and a lost building among them): while paused at 1280 by 720 with Economy or Workforce open under a goal and two cards, the Paused bar covers part of one; with Paths open under three cards the last runs off the bottom (`placeToasts`, js/ui.js).
+- **The newest message beside a panel over the whole width** (`#toasts.one`): one of four lines lies about 15 px over the panel's lower edge, and in multiplayer the Chat button covers its top left corner.
+- **A message over a card** takes the click meant for the card's button (*Call off*, say) and moves the camera there, until it goes after up to 12 seconds.
 - **Stopped games, more of them (the last look, Dec 25).** One false turn packet from a changed page makes the honest pages of a game that has
   already stopped for everyone believe that the others play on, and they hand over their colonies (`mpReceive`, js/lockstep.js: it takes `some`
   other past the stop; `every` would hold, at the price of about 12 seconds' wait when two of four devices stop alone). Someone who reloads
@@ -2898,8 +3070,7 @@ What two testers with changed pages, bad lines and old versions found and wasn't
   person closing the page: nobody lets them go until somebody presses Resume in the pause menu.
 - **Someone far behind on a slow computer** has 24 ms a frame to catch up in (`LS.CATCH_MS`): when a step takes longer, they get one step a frame, are
   given their colony, lose it again and stay behind for long. A larger budget while far behind. The banner then says that the connection
-  dropped, though it was only the page that was slow. The countdown to the computer taking over can jump from 1 back to 12 seconds once.
-- **A half-typed chat line** is lost when the game starts more than four seconds after the last key (Ready pressed in between).
+  dropped, though it was only the page that was slow.
 
 ## Rail gun train (later)
 

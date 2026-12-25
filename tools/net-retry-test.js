@@ -2,7 +2,7 @@
 // How the page behaves towards a multiplayer server that's down or out of reach, headless: js/net.js and js/online.js in
 // a sandbox with a clock and sockets of its own. Checks how often a game cut off tries again (soon at first, then further
 // and further apart, at once when the page is looked at), the line to the Board (a line that opens and drops again and
-// again backs off too; one that goes quiet is given up while the list is on screen), the server's words, the ping of a game left paused, the token for a room, and the host's words
+// again backs off too; one that goes quiet is given up while the list is on screen), a chat line said into a dead line, the server's words, the ping of a game left paused, the token for a room, and the host's words
 // with no markup in them.
 // Usage: node tools/net-retry-test.js
 'use strict';
@@ -24,7 +24,7 @@ function world() {
     window: { addEventListener: (k, f) => { (W.win[k] || (W.win[k] = [])).push(f); } }, $: () => el, UI: { inGame: true }, MP: { on: false }, S: {}, mpBroken: () => '', P3: { muted: new Map(), chat: [] }, performance: { now: () => W.now }, __now: () => W.now,
   });
   vm.runInContext(`Date.now = () => __now();\n${src('util.js')}\n${src('net.js')}\n${src('online.js')}`, ctx);
-  W.run = (code) => vm.runInContext(code, ctx);
+  W.ctx = ctx; W.run = (code) => vm.runInContext(code, ctx);
   W.run("NET.ver = 'v1'"); // (gameVersion reads the whole game)
   W.go = (ms) => { const end = W.now + ms; for (;;) { const t = W.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; W.now = Math.max(W.now, t.at); W.timers.splice(W.timers.indexOf(t), 1); if (t.every) W.timers.push({ ...t, at: W.now + t.every }); t.f(); } W.now = end; };
   W.fire = (k) => { for (const f of [...(W.doc[k] || []), ...(W.win[k] || [])]) f({}); };
@@ -54,6 +54,39 @@ test('a game cut off tries every few seconds for two minutes, then further and f
 test('never got in: four tries, then a word that says it may be the server', () => {
   const W = world(); W.serve = (s) => s.drop(); W.run("var why = []; NET.onError = (w) => why.push(w); netConnect('ABCDE', { create: true })"); W.go(60e3);
   assert.equal(W.socks.length, 4); assert.equal(W.run('why.join()'), 'unreachable');
+});
+
+test('a try that hangs is let go after ten seconds and the next one begins: never two lines at once', () => {
+  const W = world(); let hang = false; const open = () => W.socks.filter((s) => s.readyState < 2).length, most = [];
+  W.serve = (s) => { most.push(open()); if (!hang) s.open(HELLO); };
+  W.run("netConnect('ABCDE', { create: true, name: 'Ada' })"); W.go(1000);
+  hang = true; W.socks.at(-1).drop(); W.go(9e3); assert.equal(W.socks.length, 2, 'given its time'); W.go(2500); assert.equal(W.socks.length, 3); assert.equal(W.socks[1].readyState, 3, 'let go');
+  hang = false; W.go(11e3); assert.equal(W.run('NET.ws.readyState'), 1, 'and back with the next'); assert.equal(open(), 1); assert.deepEqual([...new Set(most)], [1]);
+  W.go(60e3); assert.equal(W.socks.length, 4, 'a good line is left alone');
+  // (through while the page was too busy to hear it: kept)
+  const Q = world(); let port = null; Q.serve = () => {}; Q.run("netConnect('ABCDE', { create: true, name: 'Ada' })");
+  Q.run('var MessageChannel'); Q.ctx.MessageChannel = class { constructor() { port = this.port1 = { close() {} }; this.port2 = { postMessage() {} }; } };
+  Q.go(10500); assert.ok(port, 'asked'); Q.socks[0].readyState = 1; port.onmessage(); Q.go(5000); assert.equal(Q.socks.length, 1); assert.equal(Q.socks[0].readyState, 1);
+});
+
+test('a chat line said into a line gone dead goes again on the next one, and one that got through does not', () => {
+  const W = world(); let dead = false, hello = true;
+  W.serve = (s) => { if (hello) s.open(HELLO); else s.open(); };
+  const chat = (s) => s.sent.filter((t) => /"chat"/.test(t)).map((t) => JSON.parse(t).text).join(' '), say = (t) => W.run(`netSay({ t: 'chat', text: '${t}', id: '${t}' })`);
+  const go = (ms) => { for (let k = 0; k < ms; k += 100) { W.go(100); const s = W.socks.at(-1); if (!dead && s.readyState === 1 && hello) s.onmessage({ data: '{"t":"pong"}' }); W.run('netTick()'); } };
+  W.run("netConnect('ABCDE', { create: true, name: 'Ada' })"); go(1000);
+  say('one'); assert.equal(chat(W.socks[0]), 'one', 'at once'); go(6000); assert.equal(W.run('NET.said.length'), 0, 'got through');
+  // a silence that ends by itself: nothing said twice, no order held up
+  dead = true; go(3000); say('two'); go(3000); W.run("netSend({ t: 'turn' })"); dead = false; go(8000);
+  assert.equal(chat(W.socks[0]), 'one two'); assert.equal(W.run('NET.outbox.length + NET.said.length'), 0); assert.equal(W.socks.length, 1);
+  // one that doesn't
+  dead = true; go(2000); W.run("var x = netSay({ t: 'chat', text: 'three', id: '3' })"); assert.equal(chat(W.socks[0]), 'one two three'); assert.equal(W.run('netSayWaits(x)'), false, 'not known to be lost yet');
+  hello = false; go(12e3); assert.equal(W.socks.length, 2, 'given up after 12 s'); assert.equal(W.run('netSayWaits(x)'), true, 'now it is, and says so');
+  for (const t of ['a', 'b', 'c', 'd', 'e', 'f']) say(t);
+  go(1000); assert.equal(chat(W.socks[1]), '', 'not before the server says hello');
+  hello = true; dead = false; W.socks[1].onmessage({ data: JSON.stringify(HELLO) }); assert.equal(chat(W.socks[1]), 'three a b c d', 'as many as the server takes at a time'); assert.equal(W.run('netSayWaits(x)'), false);
+  go(5500); assert.equal(chat(W.socks[1]), 'three a b c d', 'nor sooner than it takes more, if the first were slow on the way'); go(1000); assert.equal(chat(W.socks[1]), 'three a b c d e f', 'and then the others');
+  go(6000); assert.equal(W.run('NET.said.length'), 0);
 });
 
 test('the free day used up: its own words, and no more tries', () => {

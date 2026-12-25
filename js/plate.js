@@ -4,7 +4,7 @@
  * Mill makes it (BDEFS.platemill), Haulers carry it as any good, warbots put it on by themselves. Numbers: PLATE in
  * js/defs.js. Part of the simulation, but for the words at the end: they read the game and never change it.
  *
- * On a robot it is u.pl, the points of it left (none: no such field). A robot puts one on where Plate is kept (PLATE.at)
+ * On a robot it is u.pl, the points of it left (none: no such field); u.plT, when a rival last sent it for some (aiPlateUp). A robot puts one on where Plate is kept (PLATE.at)
  * whenever it reloads there (plateOn, from reloadArmy), or as it is sent out of a building that keeps some (plateGo); an
  * army at rest sends its bare ones for it (plateStep), on the trip that takes a Torch to its Fuel (task refill, with plate: 1). It takes damage in damageBot (plateHit): after a
  * Bulwark's shield, cover and the rest, before health and before anyone learns from it (VET). It is never mended.
@@ -33,13 +33,14 @@ function plateBare(u) { return !(u.pl > 0) && plateFull(u.type) > 0; }
 function plateHit(u, dmg) {
   const took = Math.min(u.pl, dmg);
   u.pl -= took;
-  if (u.pl <= 0.01) delete u.pl; // (gone)
+  if (u.pl <= 0.01) u.pl = undefined; // (gone; not deleted: that slows every use of the robot)
   return dmg - took;
 }
 
 /** Is an enemy robot (or creature) able to fight within PLATE.foe tiles of (x, y)? */
 function plateFoe(owner, x, y) {
-  for (const v of S.bots) if (cmdFoe(owner, v) && dist2(v.x, v.y, x, y) <= PLATE.foe * PLATE.foe) return true;
+  const U = S.bots, r = PLATE.foe * PLATE.foe;
+  for (let k = 0; k < U.length; k++) { const v = U[k]; if (v.owner !== owner && dist2(v.x, v.y, x, y) <= r && cmdFoe(owner, v)) return true; } // (how far first: hundreds are asked for each robot, and few are near)
   return false;
 }
 /** Is (x, y) on ground of owner's side that is out of supply (Territories with Supply lines)? */
@@ -63,6 +64,7 @@ function plateOn(u, b, go) {
   bump(b.stock, 'plate', -1);
   usedGood(u.owner, 'plate', 1);
   u.pl = plateFull(u.type);
+  if (u.plT !== undefined) u.plT = undefined; // (a rival's trip for it that came to something: aiPlateUp)
 }
 /** Robot u, still in building u.inside, is sent out of it (to an army, a flag, an attack or a landing, not to guard another building): it puts on Plate as it leaves, if some is kept there. */
 function plateGo(u) {
@@ -165,7 +167,7 @@ function plateWant(b) {
   const ask = garKeep(b, 'plate');
   if (!(tickTotal(b.owner, 'plate') > 0)) return ask;
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === b.owner && plateBare(u) && (u.inside === b.id || (u.task && u.task.type === 'garrison' && u.task.bld === b.id))) n++;
+  for (const u of S.bots) if (!u.dead && u.owner === b.owner && (u.inside === b.id || (u.task && u.task.type === 'garrison' && u.task.bld === b.id)) && plateBare(u)) n++;
   return Math.max(ask, Math.min(PLATE.barracks, n));
 }
 function plateNeeds(b, out) {
@@ -177,8 +179,8 @@ function plateNeeds(b, out) {
 function plateHash(int, num, str) {
   for (const u of S.bots) {
     const trip = u.task && u.task.plate;
-    if (u.pl === undefined && !trip) continue;
-    int(-151); int(u.id); num(u.pl); int(trip || 0);
+    if (u.pl === undefined && !trip && u.plT === undefined) continue;
+    int(-151); int(u.id); num(u.pl); int(trip || 0); num(u.plT ?? -1);
     if (trip) int((u.resume && u.resume.rally) || 0); // (what it goes back to)
   }
 }
@@ -187,6 +189,7 @@ function plateCheckSave(o, bad) {
   const on = o.mission ? !!o.mission.advanced : !!o.settings && o.settings.advanced === true;
   for (const u of o.bots) {
     if (u.pl != null && !(on && PLATE.who.includes(u.type) && Number.isFinite(u.pl) && u.pl > 0 && u.pl <= 2 * plateFull(u.type))) bad(); // (twice: the number may be lowered one day, and saves still open)
+    if (u.plT != null && !(on && Number.isFinite(u.plT) && u.plT >= 0)) bad();
     if (u.task && u.task.plate != null && !(on && u.task.plate === 1 && u.task.type === 'refill')) bad();
   }
 }
@@ -240,11 +243,11 @@ function plateBotLine(u) {
   return u.owner === ME && plateAny(ME) ? '<div class="kv"><span>Plate</span><span>none on</span></div>' : '';
 }
 
-/** On an army's card: how many of it wear Plate, once there is any. */
-function plateArmyLine(g) {
+/** On an army's card: how many of it wear Plate, once there is any. `short`: the number alone, beside "Your orders" or a warning about Ammo (there is no room for both in full). */
+function plateArmyLine(g, short) {
   const [on, of] = plateCount(agMembers(g));
   if (!of || (!on && !(goodTotal(g.owner, 'plate') > 0))) return '';
-  return `<span class="ag-plate${on < of ? '' : ' all'}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on} of ${of}</span>`;
+  return `<span class="ag-plate${on < of ? '' : ' all'}${short ? ' short' : ''}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on}${short ? '' : ` of ${of}`}</span>`;
 }
 
 /** The same as a row in army g's own panel ('' until there is any). */

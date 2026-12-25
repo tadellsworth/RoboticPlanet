@@ -8910,6 +8910,9 @@ function deserializeGame(json) {
   // A rival's railway (aiRail): its stations, its line's tiles (and where its loops are, Signals still to put up); a damaged one is forgotten.
   const tileList = (a) => Array.isArray(a) && a.length <= o.W * rows && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * rows);
   for (const P of o.players) if (P.rail != null && !(P.rail && typeof P.rail === 'object' && Number.isSafeInteger(P.rail.a) && Number.isSafeInteger(P.rail.b) && tileList(P.rail.line) && (P.rail.sigs == null || tileList(P.rail.sigs)) && (P.rail.at == null || (Array.isArray(P.rail.at) && P.rail.at.every(Number.isFinite))))) P.rail = null;
+  for (const P of o.players) if (P.overrun != null && !(Array.isArray(P.overrun) && P.overrun.every(Number.isSafeInteger))) delete P.overrun; // (a rival's forts under a bigger enemy band, aiWalkIn: a damaged one is forgotten)
+  for (const P of o.players) if (P.muster != null && !(typeof P.muster === 'object' && Number.isFinite(P.muster.seen))) P.muster = null; // (its army called to one flag, aiMuster: a damaged one is over)
+  for (const P of o.players) if (P.bands != null && !(typeof P.bands === 'object' && !Array.isArray(P.bands) && Object.values(P.bands).every((B) => B && typeof B === 'object' && [B.d, B.t, B.seen].every(Number.isFinite)))) delete P.bands; // (and the bands it watches come nearer: looked at afresh)
   for (const P of o.players) if (P.railWait != null && !Number.isFinite(P.railWait)) P.railWait = 0;
   // (and what it saves up for one on Long haul, aiRail: a damaged one is dropped)
   for (const P of o.players) if (P.railSave != null && !(P.railSave && typeof P.railSave === 'object' && Number.isFinite(P.railSave.t0) && Number.isFinite(P.railSave.at) && P.railSave.need && typeof P.railSave.need === 'object' && Object.values(P.railSave.need).every(Number.isFinite))) P.railSave = null;

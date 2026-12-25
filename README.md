@@ -2407,7 +2407,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the far end doesn't count. A stretch whose far end touches the player's road or a finished building of its (off the
   network too: paveMap's `tail`) grows from that end as well, so a crew works a long road from both ends, each end usable
   as it grows. A bridge or tunnel is built from the road beside it on that network: the home side. The tile goes to the free worker nearest it, and a worker still walking out from far
-  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer. A tile being paved counts as down already, so a second
+  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer (on the tile's own level: with caves, never between a cave and the ground above). A tile being paved counts as down already, so a second
   worker takes the next tile just past it (still growing outward, never past a bridge or tunnel going up), or another
   end or another road up to `PAVE_QUEUE` (8) tiles further off, so a crew spreads out rather than queue behind one tile. Before it sets off, a worker reckons up the walk there (its route, by road and off-road speeds), the paving and
   the walk back to the nearest charger it can reach (`paveShort`); if that would take it below `BATTERY.critical`
@@ -2595,7 +2595,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Highlight a resource** (`js/reshl.js`; the owner's request, Dec 20 2026: find where a resource lies on a big map, for
   planning; **Shift+X** from the map, `SHIFT_KEYS.x`, `rhlCycle`, or the **FIND** tag at the minimap's lower left, `#mm-res`,
   over the camera spots' pips): the picker (`#rhl-pick`, under the minimap; `rhlPicker`) lists every kind of deposit the
-  map has (`RHL_KINDS`: Ore, Crystal, Stone, Fiber, Bloom veins, Oil seeps, Uranium, Fertile soil, Scrap) with what's left
+  map has (`RHL_KINDS`: Ore, Crystal, Stone, Fiber, Bloom veins, Oil seeps, Uranium, Titanium, Fertile soil, Scrap) with what's left
   (`rhlTotals`: `S.amt` summed; found seams, `seamFound(s, ME)`, add to Ore and Crystal; fertile soil counts open tiles;
   scrap its Alloy). Picking one (`rhlSet`; picking it again, or **Esc** via `rhlEsc` in `escapeKey`, turns it off) groups
   that kind's tiles into fields (`rhlGroup`: tiles within 2 of each other; whose land, `foes(owner, ME)`), regrouped at
@@ -2605,8 +2605,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   map (`rhlOver`, before the command view): each deposit in view outlined with a pulsing glow (dashed red on a rival's
   land), each field tagged with what's left (zoomed out, or tilted by `natureTiltAt`, a ring instead of outlines), and
   up to `RHL_ARROWS` (4) arrows at the screen's edge to the nearest fields off it, with their distance, kept clear of the
-  bars and the minimap (`RHL.mmRect`); a click on one (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so
-  nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
+  bars and the minimap (`RHL.mmRect`), and beside the open list to those behind it (`RHL.pickRect`); a click on one
+  (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
   multiplayer and co-op). Mission: Frontier's second goal (`findres`, counted from `RHL.found`). Test:
   `node tools/reshl-e2e.js OUTDIR` (an Immense map in the browser: the picker, the minimap, the outlines, the arrows and
   their clicks, Shift+X and Esc, the state hash untouched, and the frame cost on and off).
@@ -5663,6 +5663,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   second Mortar Pit from 15 and, with three or more colonies, a second Bunker from 19 (through `P.defWant` at its Command
   Base, one a minute at most, `P.ringAt`, and only while no other `P.defWant` is open: the front's and a hit fort's
   come first, so in the three-way bench few rings were up by the time a base was stormed).
+  **The army meets a big band together** (Warlord and up, not on naval maps, `navalMap`, which
+  Grand Canyon is too: `aiMuster`, `AI_MUSTER`; Dec 25 2026, tests: `tools/ai-homeband-test.js`). `aiHomeFirst` calls the army 10 to 40 s before a storm goes in, and new warbots went on walking
+  out into it one by one. Now `n` (8) armed army robots of one foe in the open, a quarter of its army at least,
+  nearer this base than `way` (0.62) of the way between the two (`half`, 0.5, while still on their own land) start a muster (`P.muster`; `aiHomeFirst` and `aiSally` rest): the fit robots of its garrisons, on the
+  roads and at old flags come, nearest first, to one flag beside the base, `more` (1.25) times the band and 3, less its loaded guns
+  there. A march comes home only when the band alone outweighs those and the guns, one in a fight at its target too; not one
+  holding a capture clock, nor, while the band is over `hit` tiles out, a storm that has gone in or a march that has met that
+  band on the road. A raid comes home when they are fewer than wanted, and no new march sets off until enough stand there. Together with the guns in reach they go for what comes within `hit` (19) tiles once they beat
+  it by `edge` (1.15), and come back when they fall under `stay` (0.7) of it. Allies' bands count as one. A band that
+  comes no nearer for `still` (60) s, or `sit` (150) s when nearer than `close` (0.4) of the way, doesn't count until it does (`P.bands`;
+  with a robot within `hit` tiles a near one always counts): robots parked at half way kept an army home
+  for good. It ends 20 s after fewer than 6 are left. **Not one by one** (every map; `aiWalkIn`, `AI_WALKIN`): an Outpost or Keep with 3 or
+  more enemy army robots within 10 tiles, 1.15 times what is there of its own and its allies' (guns too), is overrun
+  (`P.overrun`): `goGarrison` sends nobody there from more than 4 tiles off, and a robot on its way turns for the nearest fort of
+  its own with room on its own side of the band, unless those it walks with make up the difference, it is within 3.5
+  tiles of an enemy already, or out of Ammo (it goes there to reload). Never for its Command Base: one robot at the
+  walls stops the capture clock. **Storms:** one under fire on its way or while it forms up (`aiStormFire`: Mortar Pits shot them to pieces
+  waiting for four in five) looks at once whether those who are together will do, and goes in, turns or comes home; what a base
+  takes counts its owner's army within `AI_ANSWER.base` (25) tiles; and a counter-raid that joined a march's or storm's flag
+  no longer takes it home when it is over (`old`). In the hash and checked on load. On 96 maps: IDEAS.md.
   **Holding a capture clock** (every level; `aiHoldClock`, `aiOnClock`): with a foe's Command Base or Keep beaten to 0
   and its clock the rival's, its march or storm there isn't called back for running long or thin (`aiStorm` keeps a
   storm with any armed robot left while its clock runs), and while fewer than `AI_HOLD.n` (4) of its armed robots
@@ -5681,7 +5701,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   it used to stop at 30 whatever the base took, and a base behind enough guns was never stormed) form up under a flag about 9 tiles out, on the side it comes from, where the
   fewest enemy guns reach with three tiles to spare (`aiStage`, on `DANGER.guns`); once three in five stand there the
   flag moves beside the base and they go in at the gun covering it first (`r.first`, the next one as each falls), then
-  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed.
+  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed (a Warlord's that has gone in only when those left
+  wouldn't be let in by now, `aiStormShort`, or none of them stands within 15 tiles of its flag).
   (The Storm Front's own look at the weather has its own clock, `P.wxT`: sharing `P.stormT`, every look put the four
   minutes back to the start, and the army kept massing for the base.)
   Against a crushed rival (twice its army and two more), it can storm a lightly defended base with a smaller force.
@@ -5896,7 +5917,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   of its Command Base or 8 of its core (or shooting at it): when its armed warbots in reach (every garrison's) and its
   guns over the spot beat theirs and their guns there by a third and one (a Bulwark counts 2, a Railgunner 1.3), it
   sends them all at the nearest (a flag that follows them), home after 90 s, once they're gone, or when they outnumber
-  it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
+  it by the flag; too strong, a Bulwark and a raid on their roads (neither while a Warlord's muster is on: `aiSally` rests then; the Mortar Pit for a parked army stands as before).
   **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
   **No surrender with a Foundry and an army:** see Ways to win (`fightsOn`).
@@ -5904,7 +5925,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Sizing attacks by what answers them, and coming home from a lost one** (Commander and Warlord: `aiAnswerNeed`,
   `AI_ANSWER`, `aiMarchLost` in `js/ai.js`; the owner's ask of Dec 5 2026, measured on `tools/warlord-bench.js`). Every
   attack, march and storm of the Command Base asks for at least every armed warbot its target's owner has within
-  `AI_ANSWER.r` (16) tiles, in its garrisons or out (the garrisons round a building that is hit send theirs, and a
+  `AI_ANSWER.r` (16) tiles (a Warlord 25 round a Command Base, `AI_ANSWER.base`, but not on naval maps), in its garrisons or out (the garrisons round a building that is hit send theirs, and a
   turtling player's whole home army comes out), a quarter more, and the guns that reach the target (`aiFire`), and two
   more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
   (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
@@ -6510,6 +6531,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, `tools/titanium-e2e.js` what the screen
     says of it (in the browser), and
     `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
+  - **What it costs a big game** (the numbers: IDEAS.md, "What Titanium costs a big game"): with it on, `tickTotal` counts every good of
+    every player in one walk over the buildings and robots the first time a step asks (`totalsAll`), where a walk for each good was
+    needed before; with it off each good is still counted when it is first asked for, as games there may not change. The buildings
+    that can run on Parts are listed (`partsAll`), and a field of a building or robot that is done with (`mpOn`, `mpT`, `pl` ...)
+    is set to `undefined`, never deleted: V8 keeps an object with a deleted field as a slow table from then on.
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
     a robot's Alloy and Chips; for the player it is always **Machine Parts**, in full. None of the three is for sale: not at the
@@ -6520,7 +6546,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     any Ore (5 on crowded maps), and the Resources setting changes nothing. An Ore Mine within 4 tiles digs it, one Mine to a deposit:
     20 s of work each (Ore 3.5), about 1.85 a minute, so a deposit lasts some two hours. A Mine keeps 6, and leaves it alone while 40
     are in store (`rest`), digging Ore if any is in reach. Nothing paves, clears, floods or digs a deposit away ("Titanium: too rare to
-    pave over."). A Mine stops while the deposit lies on an enemy's land, so an Outpost beside it takes it.
+    pave over."). The briefing card names the one nearest home on foot (`tiNearest`). A Mine stops while the deposit lies on an
+    enemy's land, so an Outpost beside it takes it.
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
@@ -6531,21 +6558,35 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     another building nor in a sortie to defend their own). Not within 9 tiles of an enemy or 8 s of a hit; on guard inside an Outpost,
     Bunker, Keep or Command Base they wear none. At most half an army is away for it at once, a third while it holds a line, and a
     commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. River ice
-    as it breaks, the edge of the Lance's beam and a nuclear blast go past it.
+    as it breaks, the edge of the Lance's beam and a nuclear blast go past it. An army's card counts it, "Plate 14 of 16"
+    (`plateArmyLine`): "Plate 14" beside "Your orders" or a warning about Ammo, and not at all beside Add, as the row has no room.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
     Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
     one in use and 2 more, brought by Haulers. At most 12 buildings a colony. Another one joins only with 4 in store, or half as many
     as already run if that is more, and takes 2: the first 6 fit two buildings. In order (`partsPlan`): High first, then the ones kept
-    staffed, the busiest, the nearest. A building that stands still uses none up; in the last minute of the last one a Worker is
+    staffed, the busiest, the nearest. A building that stands still uses none up (whether it stands at its stock limit is counted twice a second for
+    each, in its own turn, and at once when a round ends, a Part is about to go or the limit is changed: `partsLook`, `b.mpFull`, saved and
+    in the fingerprint; in every step it was half of what Titanium cost a big game); in the last minute of the last one a Worker is
     called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
     Bot Foundry: with every Worker gone, nothing could make one.
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first, and
-    brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`).
+    brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`), and one on High that stands still
+    because its box is full is emptied before any delivery but the emergencies (Fuel for an empty Fuel Station, Ammo for guards who run short:
+    `emptyBoxes` in `dispatch`, step 3): with every Hauler on one, nobody came for it.
+  - **Where Plate goes:** to the nearest store where robots can put it on (`PLATE.at`: a Command Base or Depot), past a nearer one where they
+    can't, unless that is set to fill first or there is no other (`storeFor`); what a train or a conveyor brought to such a store goes on to
+    one near it, all but its supply order (`dispatch`, step 5a). A rival's first Plate had lain in its Rail Station for nine minutes.
+    A Mill a far Rail Station serves, with no Depot or Command Base within 12 tiles, loads it there for the train as any good, on High
+    too (`outStore` in `dispatch`). With no Haulers its Workers take it only where they can walk (or ride a ferry or Ropeway).
   - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 12:00, then one Mill and Plate, a
-    stock limit of 10; no Machine Parts. A bare robot on the way to a post passes Plate in store that is 12 tiles or less out of its
-    way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`).
+    stock limit of 10; no Machine Parts. (A Mine put up earlier for Uranium or the Ring's drizzle may have Titanium in reach, and
+    digs it.) A bare robot on the way to a post (but a Bunker) passes Plate in store that is 12 tiles or less out of its
+    way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`); one who came back without any is let be for 90 s from when
+    it set out (`u.plT`, saved and in the fingerprint). The Mine's site, or that of the Outpost for it, is on High until it is built (`aiTiFirst`), and with
+    all of `MAX_SITES` taken the next place free is kept for it. The Mill's site with half its Alloy in isn't called off because a good stands at
+    zero (`aiMillStays`), unless it can't be finished: 20 minutes gone, no road, under an enemy gun, or on ground it lost. Test: `tools/titanium-rivals-test.js`.
   - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
     conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
     are laid by `newGame`), and says so.
@@ -7443,7 +7484,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   the clock and time of day stand still while the map takes input: `uiFrozen()` (paused and not planning) is what
   `onMapTap`, `onMapCommand`, `fieldUnits`, the cursor and the reach rings check now. A banner across the top
   (`#plan-banner`: **Paused**, **Menu**, **Resume**; `syncPlanBanner` every frame) and an amber pause button
-  (`body.plan-paused`) show it. Orders are applied at once as always in single player (`act`), so a placed site, a
+  (`body.plan-paused`) show it. `placeToasts` stands the bar at the head of the messages, so neither covers the other, a card,
+  an open panel or the armies' cards (`tools/paused-bar-e2e.js`); it is made shorter where there is little room. Two rare
+  cases: under so many cards that the messages would run off the screen they lie over the lowest cards (the bar stays where
+  it is), and beside a panel over the whole width (the Command Base's at 1280 and 1366) the newest message alone stands at
+  the left of the tools, the bar at the right (`#toasts.one`; in a window under about 1040 wide the messages wait under the
+  panel). It's worked out four times a second and when a message comes or goes (`UI.toastDue`), from what's on the screen only, never from
+  where they were: narrower they are taller, so each width is measured before it's taken, or they'd jump between two places.
+  Orders are applied at once as always in single player (`act`), so a placed site, a
   planned road or a warbot order is in `S` straight away: the next placement's preview and blocked tiles see it, saves
   and restore points keep it, and Haulers and Workers set off when the game resumes (nothing is queued, so lockstep,
   `hashState` and saves are untouched). **Space**, **Resume** on the banner or in the menu resume (clearing `UI.plan`);
@@ -8108,7 +8156,8 @@ clouds' drift (`natureCloudTime`).
   js/ui.js; the "cinematic Command Deck (M2)" block at the end of style.css). One card (`#menu-card`) with four views, in
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
-  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply;
+  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
+  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
@@ -8510,7 +8559,8 @@ tools/contingency-mp-e2e.js the same in two real browsers with the relay's own r
                           (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
                           beside an ally, three at once, against the Murmur, one that an error stops (stopped) (one part at a time; Playwright, serves itself)
 tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
-                          Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
+                          Enter, Esc and Mute in the game, a line said into a dead connection, another room starting afresh (Playwright,
+                          serves itself)
 tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
                           the number (list), Remove, mute, the word filter, a new host and one with a changed page (rude), a line that
                           drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
@@ -8522,7 +8572,7 @@ tools/host-settings-e2e.js everything a host can choose (every mode, map type, V
 tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
                           is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
 tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
-tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
+tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, one that hangs, chat said into a dead line, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
                            lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
@@ -8539,6 +8589,8 @@ tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's o
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
+tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
+                          still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
@@ -8593,11 +8645,13 @@ How it plays opens the whole of it) and taps
 - **Private or Public** (`#mp-vis`, relay `open` cap): private every time a lobby opens; the host's switch sends `public
   {on}`, up to the start, and the lobby's `pub` shows everyone which it is. **Places** (`settings.places`, for the list
   alone: `onlineSettings`, never part of the game's own settings) says how many people a public game is for: 2 to 4, by
-  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). Contingency (`settings.cg`) and resumed
+  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). With
+  more people in than that the switch shows their number, which is sent to nobody: the relay takes every Ready off when the
+  places change. Contingency (`settings.cg`) and resumed
   games (`settings.resume`) have no switch and the relay refuses them. The host is the person who has been in the lobby
   longest (`Room.host`, each seat's `n`): when the host leaves, a stranger who takes the free seat isn't put over those
   already waiting. A game is public by its host's own choice (`Room.pubBy`): when that host is gone it's private and off the
-  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name**. The new host's page sends its own settings round.
+  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name** (it no longer says *The host has left* once they are back in). The new host's page sends its own settings round.
   The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
   new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
   **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
@@ -8645,7 +8699,11 @@ How it plays opens the whole of it) and taps
   the foot, or Enter). There a line goes to everyone in the campaign, whoever is in which battle, under their name and in
   their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
   says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
-  a battle begins, the rest of it would be the game's keys.
+  a battle begins, the rest of it would be the game's keys. A line left half typed for more than 4 s goes too, but doesn't
+  open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`). The relay
+  keeps no chat, and a line that dies without closing is noticed only after 12 seconds, so `netSay` (`js/net.js`) keeps what
+  you say until something has come over the same line 4 seconds later or more; what isn't sure to have got through goes again
+  after the next `hello` with the same `id` (`NET.said`, five lines in 5 seconds at most), and whoever has it shows it once.
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
   (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
   teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or
@@ -8655,13 +8713,16 @@ How it plays opens the whole of it) and taps
   touch the game (`hashState`). `node tools/ping-test.js` checks it all in the browser, through the relay's Room.
 - If someone's connection drops, the others' games wait for it; after 12 seconds the computer runs that colony.
   The relay's presence (its `lobby` message, in a game too) marks who is reconnecting: the waiting banner says
-  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). The dropped device shows
+  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). It counts down to the computer
+  taking over once, then says *any moment now* (`MP.letGo`: whom this page has already asked the others to let go). On the page
+  whose own turns don't get through it says *Your connection is holding the game up*. The dropped device shows
   **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log, or, when
   the relay no longer has what it missed, gets the others' game (**Catching up with the others…**, `mpAsk`). It tries
   at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
   page again, or the network coming back, tries at once. A line that brings nothing for 12 s without closing is let go and
   opened again (`netTick`), but only once the page has read all that waited (`netQuiet`): with slow frames and somebody
-  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`.
+  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
+  through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
   was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
@@ -8672,7 +8733,7 @@ How it plays opens the whole of it) and taps
   start of a whole-second turn (lockstep's `MP.onPoint`, `mprPoint`), so the lockstep restarts cleanly on it. Other
   devices keep none. In the pause menu the host gets **Restore point** (`#p-mpr-group`: *3 min ago · 12:00 in game*)
   and **Ask to go back** (`mpRollAsk`): a numbered relay message `rq {id, who, time, ago}`, where `who` is the people
-  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
+  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back 3 minutes*, **Agree** / **Refuse**, 30 s,
   `LS.VOTE_S`; the host's card can **Call it off**) and answers `rv {id, yes}`. One refusal cancels it on every device;
   so does `rx` (the host's 30 s ran out, or it called it off), each with a line. When every yes is in, the host sends
   `roll {id, e, data}` (the saved game, in pieces like a snap); every device takes it at the same place in the relay's
@@ -9348,6 +9409,7 @@ node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, 
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-posts-e2e.js [OUTDIR]
 node tools/army-cards-e2e.js [OUTDIR]
+node tools/paused-bar-e2e.js [PAGE] [OUTDIR]   # Plan while paused: the bar, the messages, cards and panels clear of each other
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
 node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]
@@ -9443,7 +9505,9 @@ Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers,
 lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
 such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
-into the game and changes nothing else: the noise check. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
+into the game and changes nothing else: the noise check. `BENCH_TURTLER_X=1.5`
+(Dec 24 2026) runs the turtler's economy that many times as fast as its level's: the tougher test, since the rival wins
+nearly all of the plain set. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
 against Warlord) swaps the turtler's play for the owner's: no bench guns at home and no Warden walls, Outposts out to a
 line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a Repair Station, then a Keep, more Mortar
 Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),

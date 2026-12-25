@@ -57,9 +57,9 @@ function syncPlanBanner() {
   const on = planning() && $('screen-pause').hidden && !UI.photo;
   const el = $('plan-banner');
   if (el && el.hidden === on) el.hidden = !on;
+  if (document.body.classList.contains('plan-paused') === on) return;
   document.body.classList.toggle('plan-paused', on);
-  // (just under the top bar and the goal card, the messages moved down below it: body.plan-paused #toasts)
-  if (on && el) el.style.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px';
+  if (UI.inGame) placeToasts(); // (it heads the messages' column)
 }
 
 function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
@@ -3627,8 +3627,8 @@ function nowPlayingTick() {
   let on = !!title && AUDIO.on && AUDIO.music > 0 && !!ac && ac.state === 'running' && !UI.photo && nowPlayingDesk() && !nowPlayingCovered();
   let room = false;
   if (on) {
-    // Clear of the tools (in a game) and the menu's card (on the menu): the card needs room for its title.
-    const H = innerHeight, obs = [$('bottombar').getBoundingClientRect(), $('menu-card').getBoundingClientRect()];
+    // Clear of the tools and a message down there (in a game) and the menu's card (on the menu): the card needs room for its title.
+    const H = innerHeight, obs = [$('bottombar'), $('menu-card'), ...(UI.inGame && $('toasts').firstChild ? [$('toasts')] : [])].map((e) => e.getBoundingClientRect());
     room = obs.every((r) => !r.width || r.left >= 24 + 56 + el.lastElementChild.scrollWidth || r.bottom <= H - 64);
   }
   const shown = !el.hidden;
@@ -4276,34 +4276,76 @@ function barBottom() {
 }
 /**
  * Messages: near the top of the screen. On a wide screen they sit in the top row's gap, beside the goal card and short
- * of the minimap (and of a panel docked on the right), just under the goods; where that gap is too narrow, and on a
- * phone, just under the whole top bar. (Under the top bar they could land in the middle of the map when the goal, an
- * event's card and the Domination card stacked up there.)
+ * of the minimap (and of a panel docked on the right), just under the goods; where that gap is too narrow, under the goal
+ * card, beside an event's card; else, and on a phone, just under the whole top bar. (Under the top bar they could land in the
+ * middle of the map when the goal, an event's card and the Domination card stacked up there.) The Paused bar
+ * (syncPlanBanner) heads the same column: the two never lie over each other, a card, the armies' cards or an open panel.
+ * Two rare cases: the cards reach so far down that the messages would run off the screen (then they lie over the lowest
+ * cards), and a panel over the whole width (then the newest one stands beside the tools: #toasts.one).
+ * It's worked out several times a second, so the place may hang only on what's on the screen, never on where the messages were
+ * the last time: they are taller in a narrow place, and once went to and fro between two of them.
  */
 function placeToasts() {
-  const box = $('toasts'), st = box.style;
-  const under = () => {
-    st.left = st.width = st.transform = ''; st.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px';
-    // (beside the armies' cards, not half behind them: with a panel open they stand left of it)
-    const ac = isWide() && $('agcards'); if (!ac || ac.hidden || ac.classList.contains('row')) return;
-    const a = ac.getBoundingClientRect(), b = box.getBoundingClientRect(), w = Math.min(b.width, a.left - 20);
-    if (a.width && b.right > a.left - 8 && b.left < a.right && w > 200) { st.left = Math.round(a.left - 8 - w) + 'px'; st.width = Math.round(w) + 'px'; st.transform = 'none'; }
-  };
-  if (!isWide()) return under();
-  const goods = Math.max($('goods').getBoundingClientRect().bottom, document.querySelector('.toprow').getBoundingClientRect().bottom);
-  let left = 12;
-  for (const el of document.querySelectorAll('#topbar .objrow, #topbar > .event-card')) {
-    const r = el.getBoundingClientRect();
-    if (r.width && r.height && r.top < goods + 80) left = Math.max(left, r.right + 12);
+  const box = $('toasts'), st = box.style, bar = $('plan-banner'), plan = !!bar && !bar.hidden, W = window.innerWidth, H = window.innerHeight;
+  box.classList.remove('one');
+  const rect = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width && r.height ? r : null; };
+  const size = (w) => { for (const [c, v] of [['tight', 600], ['mini', 400], ['least', 250]]) bar.classList.toggle(c, w < v); }; // (its short words; none; no Menu)
+  const under = Math.round($('topbar').getBoundingClientRect().bottom + 6), barH = plan ? bar.offsetHeight + 6 : 0;
+  if (!(R.w >= 700 && R.h >= 520)) { // (a phone)
+    st.left = st.width = st.transform = ''; st.top = under + barH + 'px';
+    if (plan) { bar.style.left = bar.style.maxWidth = bar.style.visibility = ''; bar.style.top = under + 'px'; size(W - 32); }
+    return;
   }
-  let right = window.innerWidth - 12;
-  const mm = $('minimap'), sh = $('sheet');
-  if (mm && !mm.hidden) { const r = mm.getBoundingClientRect(); if (r.width) right = Math.min(right, r.left - 12); }
-  if (sh && !sh.hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.top < goods + 200 && r.left > left) right = Math.min(right, r.left - 12); }
-  const w = Math.min(460, right - left);
-  if (w < 320) return under();
-  st.top = Math.round(goods + (document.body.classList.contains('deck') ? 12 : 6)) + 'px';
-  st.left = Math.round(left + (right - left - w) / 2) + 'px'; st.width = Math.round(w) + 'px'; st.transform = 'none';
+  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), chip = FOLLOW.id ? 34 : 0;
+  // How far down it all reaches (the bar, the Following chip, the messages) with the messages w wide.
+  const reach = (w) => { st.width = w + 'px'; box.classList.toggle('slim', w < 300); return barH + chip + box.offsetHeight; };
+  const road = R.mode === 'road' ? rect($('banner')) : null; // (Paths' own panel is docked at the top)
+  const shL = sh && wide ? $('sheet').offsetLeft : W; // (where a panel comes to rest, not where its slide in has got to)
+  const left = [...document.querySelectorAll('#topbar .objrow, #topbar > .event-card')].map(rect).filter(Boolean);
+  const right = [rect($('minimap')), ac && !ac.classList.contains('row') && getComputedStyle(ac).visibility !== 'hidden' ? rect(ac) : null, sh && wide ? { left: shL, top: sh.top, bottom: sh.bottom } : null].filter(Boolean);
+  // The column from `top` down, between what stands there at the left and at the right, as near the middle c as fits: false if it's under `min` wide. (only: the messages alone, the bar stays where it is)
+  const lay = (top, min, want, L, to, c, only) => {
+    let l, r, w = want, high = 0;
+    for (let h = reach(w); h > high; h = reach(w)) { // (narrower, they reach further down, maybe to one thing more: again, until there's nothing new)
+      high = h;
+      const near = (q) => q.bottom > top && q.top < top + Math.max(130, high + 6);
+      l = Math.max(12, ...L.filter(near).map((q) => q.right + 12)); r = Math.min(to, ...right.filter(near).map((q) => q.left - 12));
+      if (r - l < min) return false;
+      w = Math.round(Math.min(want, r - l));
+    }
+    const m = c === undefined ? (l + r) / 2 : c;
+    st.top = Math.round(only ? top : top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.transform = 'none';
+    if (!plan || only) return true;
+    const most = Math.min(600, Math.floor(r - l));
+    size(most);
+    bar.style.maxWidth = most + 'px'; bar.style.top = Math.round(top) + 'px';
+    bar.style.left = Math.round(Math.min(m - l, r - m) * 2 >= most ? m : (l + r) / 2) + 'px';
+    bar.style.visibility = sh && !wide && sh.top < top + barH ? 'hidden' : ''; // (a panel across the bottom, up over it)
+    return true;
+  };
+  const goods = Math.max($('goods').getBoundingClientRect().bottom, document.querySelector('.toprow').getBoundingClientRect().bottom), all = road ? left.concat([road]) : left;
+  const free = (sh && wide ? shL - 12 : W) / 2; // (the middle of the map an open panel leaves)
+  if (wide && lay(goods + (document.body.classList.contains('deck') ? 12 : 6), 320, 460, all, W - 12)) return;
+  if (wide && left.length > 1 && lay(left[0].bottom + 6, 290, 440, all, W - 12, free)) return;
+  const bb = rect($('bottombar'));
+  if (road && lay(under, bb && road.bottom + 6 + reach(440) > bb.top ? 170 : 290, 440, left, road.left - 12)) return; // (narrower where they'd reach the tools under it)
+  if (lay(road ? Math.max(under, road.bottom + 6) : under, 200, 440, [], W - 12, free)) {
+    if (road || under + barH + chip + box.offsetHeight <= (bb ? bb.top : H - 6)) return;
+    // Off the bottom, or behind the tools: over the lowest cards for the few seconds they're up. The bar doesn't move.
+    const q = box.getBoundingClientRect(), end = bb && q.right > bb.left && q.left < bb.right ? bb.top : H - 6;
+    const up = () => Math.max(goods + 6, (plan ? under - 6 : end) - chip - box.offsetHeight);
+    if (q.bottom > end && lay(up(), 200, 440, [], W - 12, free, true)) st.top = Math.round(up()) + 'px'; // (narrower there, it can be higher)
+    return;
+  }
+  // A panel over the whole width: the newest message stands at the left of the tools, the bar at the right. With no room at the left the messages wait under the panel.
+  const w = Math.min(440, Math.floor(bb ? bb.left - 24 : 0)), one = w >= 240;
+  box.classList.toggle('one', one); box.classList.toggle('slim', one);
+  st.left = one ? '12px' : ''; st.width = one ? w + 'px' : ''; st.transform = one ? 'none' : '';
+  st.top = (one ? Math.round(Math.min(bb.top + 6, H - 6 - box.offsetHeight) - chip) : under) + 'px';
+  if (!plan) return;
+  const x = bb ? bb.right + 10 : W, room = Math.floor(W - 12 - x);
+  bar.style.visibility = room >= 190 ? '' : 'hidden'; size(room);
+  if (room >= 190) { bar.style.left = Math.round(x + room / 2) + 'px'; bar.style.maxWidth = room + 'px'; bar.style.top = Math.round((bb.top + bb.bottom - bar.offsetHeight) / 2) + 'px'; }
 }
 
 /** Keep the minimap just under the top bar, and make room for it beside the goal and messages. */
@@ -4505,8 +4547,8 @@ function startNewGame(again) {
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
-  if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home lies)
-    const L = getE(S.players[ME].lander), near = L ? tiSpots().reduce((a, s) => (!a || dist2(s.x, s.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? s : a), null) : null;
+  if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home on foot lies)
+    const L = getE(S.players[ME].lander), near = L ? tiNearest(L) : null;
     if (near) postMsg(ME, `Titanium: a rare metal lies in a few rich spots, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Ore Mines dig it. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
   }
   if (opts.weekly) weeklyBriefing(opts);
@@ -9995,15 +10037,15 @@ function advButtons(b) { return (typeof plateButtons === 'function' ? plateButto
 function advBind(b) { if (typeof plateBind === 'function') plateBind(b); if (typeof partsBind === 'function') partsBind(b); }
 /** A row in robot u's panel (html): plateBotLine. */
 function advBotLine(u) { return typeof plateBotLine === 'function' ? plateBotLine(u) : ''; }
-/** A few words on army g's card (html): plateArmyLine; a row in its own panel: plateArmyRow. */
-function advArmyLine(g) { return typeof plateArmyLine === 'function' ? plateArmyLine(g) : ''; }
+/** A few words on army g's card (html): plateArmyLine (`short`: the card has more to say in that row); a row in its own panel: plateArmyRow. */
+function advArmyLine(g, short) { return typeof plateArmyLine === 'function' ? plateArmyLine(g, short) : ''; }
 function advArmyRow(g) { return advOn() && typeof plateArmyRow === 'function' ? plateArmyRow(g) : ''; }
 
 function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
   R.selected = b.id; R.selTile = -1; UI.selBot = 0;
-  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : def.desc;
+  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
   if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first:</b> until then it holds at 1 armor.';
@@ -13404,7 +13446,7 @@ function toast(text, kind, x, y, ask) {
   }
   // (Under a press on a message the others wait: one added or taken away moves it from under the mouse.)
   const batch = UI.toastBatch || 0;
-  afterPress(box, () => toastUp(box, text, kind, where, x, y, ask, batch));
+  afterPress(box, () => { toastUp(box, text, kind, where, x, y, ask, batch); UI.toastDue = true; });
 }
 
 /** The message itself, put up in the stack (toast). */
@@ -13455,7 +13497,7 @@ function toastUp(box, text, kind, where, x, y, ask, batch) {
     box.removeChild(old);
   }
   const ms = ask ? 25000 : clamp(3800 + 60 * (text.length - 60), 3800, 12000);
-  setTimeout(() => afterPress(box, () => { el.classList.add('out'); setTimeout(() => afterPress(box, () => el.remove()), 450); }), lost ? Math.max(8000, ms) : ms);
+  setTimeout(() => afterPress(box, () => { el.classList.add('out'); setTimeout(() => afterPress(box, () => { el.remove(); UI.toastDue = true; }), 450); }), lost ? Math.max(8000, ms) : ms);
 }
 
 /** Something new for the Messages panel: made again if it's open, or after a press on it (refreshSheet). */
@@ -13600,6 +13642,7 @@ function uiTick(dt) {
   updateMapTip();
   UI.hudT -= dt;
   if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.toastDue) { UI.toastDue = false; placeToasts(); } // (a message came or went: they're in their place in the same frame)
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   statsTick(); // (lifetime stats: time played, robots and buildings built: js/stats.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();
