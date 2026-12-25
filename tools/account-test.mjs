@@ -221,6 +221,19 @@ test('a save changed on both devices is never overwritten: the player is asked, 
   assert.equal(b.ls.getItem('botfall.save.bak'), '{"v":1,"g":"auto-B"}');
 });
 
+test('on the menu it looks for the other devices\' changes every few minutes, but not in the background', async () => {
+  objs.clear();
+  const a = device('A9');
+  await a.signIn('9909', 'Cy');
+  await a.sync();
+  const hour = async () => { const was = requests; for (let k = 0; k < 360; k++) { now += 10e3; a.run('acctTick()'); do await new Promise((r) => setTimeout(r, 1)); while (a.run('!!ACCT.busy')); } return requests - was; };
+  a.run('document.hidden = true');
+  assert.equal(await hour(), 0, 'hidden: not once');
+  a.run('document.hidden = false');
+  const n = await hour();
+  assert.ok(n >= 5 && n <= 21, 'looked at: ' + n);
+});
+
 test('settings: the newer change wins when both devices changed one; in a game nothing comes in, it waits for the menu', async () => {
   objs.clear();
   const a = device('A3'), b = device('B3');

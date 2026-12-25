@@ -22,10 +22,11 @@
 <body>
 <main>
   <h1>Terrafall: privacy</h1>
-  <p class="muted">Last changed 18 December 2026. <a href="./">Back to the game</a></p>
+  <p class="muted">Last changed 25 December 2026. <a href="./">Back to the game</a></p>
 
   <p>Terrafall is a game that runs in your browser. Everything you do in it is kept on your own device (the browser's
-    storage) unless you choose one of the things below. There are no ads, no analytics and no tracking, and nothing
+    storage) unless you choose one of the things below. While it's open and you're online it is also connected to the
+    game's server, to count the players online (see Players online). There are no ads, no analytics and no tracking, and nothing
     is ever sold or shared.</p>
   <p>Terrafall is made and run by <b>Tad Ellsworth</b>. For anything about your data, write to
     <a href="mailto:Ellsworth.tad.ga@gmail.com">Ellsworth.tad.ga@gmail.com</a>.</p>
@@ -56,13 +57,25 @@
     <h2>Cloud saves (Save to the cloud)</h2>
     <p>A game you put in the cloud is kept on the game's server for 30 days after you last save it, under a code. The
       code is the only way to it; no account or name goes with it. To count requests (and stop floods) the server
-      uses a one-way hash of your internet address, never the address itself.</p>
+      keeps only a one-way hash of your internet address; a limit per minute uses the address and forgets it.</p>
+  </section>
+
+  <section>
+    <h2>Players online</h2>
+    <p>While Terrafall is open and you're online, the page keeps a connection to the game's server (Cloudflare, Inc. hosts
+      it), so the game can show how many people have it open and which public games are waiting for players. The server
+      only counts these connections. It uses your internet address to limit how many come from one place, and forgets it
+      within minutes of you closing the page: no name, no history, and nothing about what you do in the game.</p>
   </section>
 
   <section>
     <h2>Multiplayer</h2>
-    <p>The game's server passes moves between the players of a game, with the name you choose. Nothing is kept once
-      the game is over.</p>
+    <p>The game's server passes moves between the players of a game, with the name you choose. If you make a game public,
+      everyone online can see that name and the game's settings until it starts, fills up or closes, or you turn it
+      private. While a game's room is open the server remembers the game's settings, its players' names and
+      internet addresses, and codes their devices make up for that one room. It uses them to run the game, to let you
+      back in if your connection drops, to keep out someone the host removed, and to limit how many come from one
+      place. All of it is wiped within minutes of the last player leaving.</p>
   </section>
 
   <section>
@@ -86,7 +99,7 @@
   <section>
     <h2>Children</h2>
     <p>Signing in is for people with a Google account (Google sets the age for that in each country). The rest of the
-      game needs no account and sends nothing.</p>
+      game needs no account.</p>
   </section>
 
   <section>

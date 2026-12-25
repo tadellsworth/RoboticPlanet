@@ -143,7 +143,7 @@ if (want(7)) {
 // 8. Push at a target in a cave, and Harass.
 if (want(8)) {
   const r = run(mk(), `const o = {}; flat(); supply(24, 60); let us = put(0, 10, C.x - 8, C.y + 6, MIX), g = agById(give('push', us, [[C.x, C.y + k]])); o.t = sec(150, () => g.ord.ph === 'keep'); sec(10); o.say = agDoing(g); o.low = low(us); o.d = us.map((u) => dist(u.x, u.y, C.x, C.y + k));
-    for (const goal of ['push', 'harass']) { flat(); supply(24, 60); const D = addBuilding(1, 'depot', C.x, C.y + k - 1, true); ready(); us = put(0, 10, C.x - 8, C.y + 6, MIX); g = agById(give(goal, us, [[D.x, D.y, D.id]])); const q = o[goal] = { ok: !!g }; if (g) { let m = 0; q.t = sec(240, () => { m = Math.max(m, low(us)); return !getE(D.id) || getE(D.id).owner !== 1; }); q.low = m; q.say = agDoing(g); q.left = us.filter((u) => !u.dead).length; } } return o;`);
+    for (const goal of ['push', 'harass']) { flat(); supply(24, 60); const D = addBuilding(1, 'depot', C.x, C.y + k - 1, true); ready(); us = put(0, 10, C.x - 8, C.y + 6, MIX); g = agById(give(goal, us, [[D.x, D.y]])); const q = o[goal] = { ok: !!g }; if (g) { let m = 0; q.t = sec(240, () => { m = Math.max(m, low(us)); return !getE(D.id) || getE(D.id).owner !== 1; }); q.low = m; q.say = agDoing(g); q.left = us.filter((u) => !u.dead).length; } } return o;`);
   check('told to take a spot in the cave, they go down and hold it', r.t === true && r.low === 10 && r.d.filter((d) => d < 7).length >= 8, r);
   check('a rival\'s Depot down there is pushed at and falls', r.push.t === true && r.push.low >= 5 && r.push.left >= 9, r);
   check('and raided by a Harass commander', r.harass.t === true && r.harass.low >= 2, r);
