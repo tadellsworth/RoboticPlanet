@@ -1245,7 +1245,9 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   does, is not taken (`lineRisk`): that ship stands off by itself, beyond its reach. Holding, the ones with no enemy capital ship in reach of their
   place, while one is in reach of another's place in the row, close up to fire (`lineHelp`: 1.6 `apart` at most, beside one another, not into a
   turret's reach), stay while the one attacked is off to rearm, and go back after; it goes by their places, not by where they are, so none follows an enemy that sails off, and none
-  stays when ordered away. Each of these made up for something the row had lost against the old heap of ships in the same place (Dec 24 2026). With no Flagship, new ones line up by
+  stays when ordered away. Each of these made up for something the row had lost against the old heap of ships in the same place (Dec 24 2026).
+  What is left: four that only hold, attacked by four, fire about half their volleys in the first ten seconds and lose more often than the heap did
+  (35 of 48 fights, 12 then); ordered to attack as the enemy comes near, they win (64 of 96). With no Flagship, new ones line up by
   their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
