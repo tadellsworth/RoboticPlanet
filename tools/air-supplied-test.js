@@ -2,12 +2,13 @@
 // Mast whose far Mast is joined to home by road, with an Airship on the line, is not "No road to storage", nor is a
 // building joined to it by road out there; with no Airship on the line, both are. Same game twice: same hash.
 // Also (Dec 24 2026): an Ammo Plant with a stock limit, supplied by air from an Airfield that holds Ammo itself. Each asked
-// the other what it has to keep, round and round, and the game stopped ("Maximum call stack size exceeded").
+// the other what it has to keep, round and round, and the game stopped ("Maximum call stack size exceeded"). The same with
+// a Launch Pad (a Shuttle, space maps) and a Sub Pen (a Cargo Sub, the ocean floor), Ammo or Fuel.
 // Run: node tools/air-supplied-test.js
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders'];
+const files = ['util', 'defs', 'world', 'path', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'sim', 'ai', 'missions', 'orders'];
 const source = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 const mk = () => {
   const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
@@ -62,6 +63,22 @@ const scene = (ship) => `
   const r = run(mk(), game), r2 = run(mk(), game);
   check('a factory with a stock limit, supplied by air from an Airfield that holds the same good: the game goes on', !r.err && r.base && r.sup, r);
   check('and it comes out the same twice', r.h === r2.h, { a: r.h, b: r2.h });
+}
+for (const [name, shape, pad, craft, fac, good] of [
+  ['an Ammo Plant and a Launch Pad with Ammo', '(s) => s.vfleet', 'launchpad', 'shuttle', 'armory', 'ammo'],
+  ['a Refinery and a Launch Pad with Fuel', '(s) => s.vfleet', 'launchpad', 'shuttle', 'refinery', 'fuel'],
+  ['an Ammo Plant and a Sub Pen with Ammo', '(s) => s.ocean', 'subpen', 'cargosub', 'armory', 'ammo'],
+]) {
+  const r = run(mk(), `
+    newGame({ seed: 5, mode: 'versus', shape: SHAPE_PRESETS.findIndex(${shape}), size: 1, players: 2, humans: [0, 1], murmur: 'off' });
+    const L = getE(S.players[1].lander), A = preBuild(1, '${pad}', L.x, L.y, { reach: 30 }), M = preBuild(1, '${fac}', L.x + 3, L.y, { reach: 34 });
+    if (!A || !M) return { placed: false };
+    A.stock.${good} = 12; A.stock.fuel = Math.max(A.stock.fuel || 0, 8);
+    const u = addBot(1, '${craft}', A.x, A.y); u.home = A.id; u.inside = A.id;
+    let err = '';
+    try { applyOrder(1, 'airSupply', [M.id, true], 1); for (let k = 0; k < 200; k++) simStep(SIM_STEP); } catch (e) { err = String(e.message || e); }
+    return { placed: true, base: (airBaseNear(1, M.x, M.y) || {}).type, sup: !!M.airSupply, limit: stockLimit(M), err };`);
+  check(`${name}, supplied from it, with a stock limit: the game goes on`, r.placed && !r.err && r.base === pad && r.sup && r.limit > 0, r);
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

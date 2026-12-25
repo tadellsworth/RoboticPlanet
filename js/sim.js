@@ -354,8 +354,8 @@ function limitTotal(p, g) {
     let h = 0, part = false;
     for (const b of S.buildings) {
       if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].store || !(b.stock[g] > 0)) continue;
-      // (asked by a factory supplied by air, to tell what its Airfield is to keep for it: without what that Airfield keeps, or it'd go round and round)
-      const ask = airAsk && BDEFS[b.type].airfield;
+      // (asked by a factory supplied by air, to tell what its Airfield, Launch Pad or Sub Pen is to keep for it: without what those keep, or it'd go round and round)
+      const ask = airAsk && (BDEFS[b.type].airfield || BDEFS[b.type].pad);
       if (ask) part = true;
       h += Math.min(b.stock[g], ammoHeld(b, g) + (ask ? 0 : planeHeld(b, g)));
     }
