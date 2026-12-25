@@ -22,6 +22,24 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     check(tag + ': Home on load, no sideways scroll', await onHome() && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const homeIds = await p.evaluate(() => [...document.querySelectorAll('#menu-card button')].filter((x) => x.offsetParent).map((x) => x.id));
     check(tag + ': Home shows Play, the four tiles and the five small buttons', ['m-new', 'm-campaigns', 'm-customise', 'm-multi', 'm-daily', 'm-weekly', 'm-help', 'm-lore', 'm-settings', 'm-feedback', 'm-extras'].every((i) => homeIds.includes(i)), homeIds);
+    // A save, a multiplayer game to rejoin and one to resume from a restore point, all at once: every button clear of Play's bar.
+    if (tag === 'desktop') {
+      const ids = ['m-continue', 'm-saves', 'm-checkpoint-row', 'm-rejoin', 'm-mpresume'], bad = [];
+      for (const [width, height] of [[1024, 700], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
+        await p.setViewportSize({ width, height });
+        for (const on of [ids, ids.slice(0, 2).concat(ids.slice(3)), ids.slice(3), ids.slice(0, 3)]) bad.push(...await p.evaluate(([ids, on]) => {
+          const was = ids.map((i) => $(i).hidden), dock = $('m-dock').getBoundingClientRect(), rail = $('m-rail').getBoundingClientRect(), out = [];
+          for (const i of ids) $(i).hidden = !on.includes(i);
+          $('m-rejoin').textContent = 'Rejoin multiplayer game K7QXM'; $('m-mpresume-sum').textContent = 'Free-for-all, 3 players, minute 24, saved 10 minutes ago';
+          const r = on.map((i) => [i, $(i).getBoundingClientRect()]);
+          r.forEach(([i, q], k) => { if (!q.width || q.bottom > dock.top || q.right > rail.left) out.push(`${innerWidth}x${innerHeight}: ${i} of ${on.length}`); for (const [j, o] of r.slice(k + 1)) if (q.left < o.right && o.left < q.right && q.top < o.bottom && o.top < q.bottom) out.push(`${innerWidth}x${innerHeight}: ${i} over ${j}`); });
+          ids.forEach((i, k) => { $(i).hidden = was[k]; });
+          return out;
+        }, [ids, on]));
+      }
+      await p.setViewportSize(opt.viewport);
+      check(tag + ': Continue, Rejoin and Resume together lie clear of Play and of each other', !bad.length, bad);
+    }
     // The Daily and the Weekly Planet: one card, two buttons, both inside the rail with everything under them, whatever they say.
     const railFits = () => p.evaluate(() => {
       const say = (id, t) => { $(id).textContent = t; }, was = ['m-daily-line', 'm-daily-best', 'm-weekly-line', 'm-weekly-best'].map((i) => [i, $(i).innerHTML]);

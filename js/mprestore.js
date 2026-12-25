@@ -144,10 +144,10 @@ function mprTick() {
   if (!v) { MPR.card = ''; return; }
   const host = v.p === MP.me, voter = v.who.includes(MP.me), voted = v.yes.includes(MP.me) || v.mine;
   const left = Math.max(0, Math.ceil(LS.VOTE_S - (MP.clock - v.at)));
-  const where = `${v.ago < 1 ? 'just now' : `${v.ago} min ago`} (${fmtClock(v.time)} in game)`;
+  const back = `go back ${v.ago < 1 ? 'less than a minute' : v.ago === 1 ? 'a minute' : `${v.ago} minutes`}, to ${fmtClock(v.time)} in game`;
   const text = v.ok ? 'Everyone agreed: going back…'
-    : host ? `Asked to go back to ${where}: ${v.yes.length} of ${v.who.length} agreed so far.`
-      : `${mpWho(v.p)} (host) wants to go back to ${where}.${voted && !mpSpectator(MP.me) ? ' You agreed: waiting for the others.' : voter && !voted ? '' : ' Waiting for the players.'}`;
+    : host ? `You asked to ${back}: ${v.yes.length} of ${v.who.length} agreed so far.`
+      : `${mpWho(v.p)} (host) wants to ${back}.${voted && !mpSpectator(MP.me) ? ' You agreed: waiting for the others.' : voter && !voted ? '' : ' Waiting for the players.'}`;
   const key = text + '|' + left;
   if (key === MPR.card) return;
   MPR.card = key;

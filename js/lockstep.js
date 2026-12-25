@@ -59,6 +59,7 @@ const MP = {
   acc: 0,           // seconds of game time owed
   stalled: 0,       // seconds spent waiting for a packet
   waitFor: [],      // who we're waiting for (when stalled)
+  letGo: [],        // ...and whose colony I've asked to be handed to the computer meanwhile
   q: [],            // my orders not sent yet: [name, args, seq]
   seq: 0, cbs: new Map(), // my orders' callbacks, by seq
   packets: new Map(), // turn → Map(player → orders)
@@ -113,7 +114,7 @@ function mpStart(opts) {
   const n = Math.max(S.players.length, ...opts.humans.map((p) => p + 1)); // (people beyond the colonies: co-op partners)
   Object.assign(MP, {
     on: true, me: opts.me, humans: opts.humans.slice().sort((a, b) => a - b), send: opts.send, speed: opts.speed || 1,
-    turn: S.tick / LS.TURN | 0, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], seq: 0, cbs: new Map(),
+    turn: S.tick / LS.TURN | 0, begun: -1, acc: 0, stalled: 0, waitFor: [], letGo: [], q: [], seq: 0, cbs: new Map(),
     packets: new Map(), last: Array.from({ length: n }, () => -1), hashes: new Map(), sentTo: -1, ctl: new Map(), seen: 0,
     paused: false, pausedBy: -1, pausedAt: 0, pausedIdle: false, away: false, still: [], desyncs: 0, snapAt: -1, snapTo: null, snapFull: false, snapTurn: -1, snaps: 0, linkOK: true, rejoinT: -99,
     d: LS.DELAY, clock: 0, sentAt: new Map(), mine: new Map(), againT: -99, downT: -99, pastT: -99, odd: 0, askT: -99, rtt: 0, adaptT: 0, peerD: Array.from({ length: n }, () => LS.DELAY),
@@ -488,7 +489,7 @@ function mpApplyRoll(msg) {
   try { mpTake(msg.data); } catch (e) { S = prev; MP.vote = null; mpVoteEvent('failed'); return; }
   const T = Math.ceil(S.tick / LS.TURN), ai = MP.humans.filter(mpAINow);
   Object.assign(MP, {
-    epoch: msg.e | 0, turn: T, t0: T, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], packets: new Map(),
+    epoch: msg.e | 0, turn: T, t0: T, begun: -1, acc: 0, stalled: 0, waitFor: [], letGo: [], q: [], packets: new Map(),
     last: MP.last.map(() => -1), hashes: new Map(), ctl: new Map(), snapAt: -1, snapTo: null, snapFull: false, snapTurn: T - 1,
     sentAt: new Map(), mine: new Map(), vote: null, rollData: null, at: [],
   });
@@ -761,6 +762,7 @@ function mpFrame(dt) {
         // (just back on the line: what I missed is still coming in, so it's not the others who are late)
         if (MP.stalled > mpPatience() && MP.clock - MP.downT > 1 && !mpAINow(MP.me)) {
           for (const p of MP.waitFor) if (p !== MP.me) mpSend({ t: 'drop', p, e: MP.epoch });
+          MP.letGo = MP.waitFor;
           MP.stalled = LS.STALL_S / 2; // (and again in a while, if that didn't do it)
         }
         return;
@@ -771,7 +773,7 @@ function mpFrame(dt) {
     n++;
   }
   MP.acc = Math.min(MP.acc, SIM_STEP * LS.TURN);
-  MP.stalled = 0; MP.waitFor = [];
+  MP.stalled = 0; MP.waitFor = MP.letGo = [];
 }
 
 /** Pause (or go on) for everyone. idle: nobody's there (js/mpui.js mpIdleTick). */

@@ -3926,8 +3926,10 @@ function dispatch(p) {
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = ugMan(u.x, u.y, ti, tj);
+      const held = paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile, or the tile goes back up to one of those it was just taken from, and to and fro: 60 times in half a minute)
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
+        if (held && !ugSame(v.y, tj)) continue;
         if (d < wd && botZone(v) === z && (!v.base || baseLets(v, ti, tj))) { wd = d; w = m; }
       }
       const v = crew.splice(w, 1)[0];
@@ -4303,8 +4305,9 @@ function nextPaveTile(u, p, maxD) {
     const d = ugMan(i + 0.5, j + 0.5, ux, uy);
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
-    // (A Paver's, never: see doStaff.)
-    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
+    // (A Paver's, never: see doStaff. And only by one on the tile's own level: on another each of two saw the other as far off,
+    // and they took the tile off each other for good.)
+    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || !ugSame(j, uy) || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
     let s;
     if (M.join[k] || M.tail[k]) s = d;
     else if (next[k]) s = d + PAVE_QUEUE; // (rather another end, if one is about as near: the crew spreads out)
@@ -10310,7 +10313,7 @@ function goGarrison(u) {
     const to = ok(post) ? post : ok(L) ? L : null;
     if (to) { u.task = { type: 'garrison', bld: to.id }; to.garInc++; return; }
   }
-  const enemyL = getE(S.players[rivalOf(u.owner)].lander);
+  const enemyL = getE(S.players[rivalOf(u.owner)].lander), L0 = getE(S.players[u.owner].lander), over = S.players[u.owner].ai && S.players[u.owner].overrun && L0 && S.zone[tIdx(L0.x, L0.y)] === S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] ? S.players[u.owner].overrun : null; // (cut off from home, an overrun fort may be all it can reach)
   let best = null, bs = Infinity, spare = null, ss = Infinity;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].mil || evacuated(b)) continue;
@@ -10318,6 +10321,7 @@ function goGarrison(u) {
     const cap = BDEFS[b.type].garrison;
     const n = b.garrison.length + b.garInc;
     if (n >= cap) continue;
+    if (over && over.includes(b.id) && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) > 16) continue; // (a bigger enemy band stands there: aiWalkIn)
     const front = enemyL ? ugD(b.x, b.y, enemyL.x, enemyL.y) : 0;
     const keep = keepAt(b);
     // The player's garrison priority: High ones fill first, Low ones only when the rest are full; and
@@ -34025,6 +34029,7 @@ function hashState() {
   for (const P of S.players) if (P.refitT || P.logiT) { int(-80); int(P.id); num(P.refitT); str(P.refitNeed?.k); num(P.refitNeed?.t); num(P.logiT); } // (the rival's refits and freight upgrades: aiRefit, aiFreightUps)
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
+  for (const P of S.players) if (P.muster || P.bands || P.overrun) { int(-121); int(P.id); num(P.muster ? P.muster.seen : undefined); int(P.muster ? P.muster.q ?? -1 : -1); int((P.muster && P.muster.hit) || 0); for (const q in P.bands || {}) { const B = P.bands[q]; int(+q); num(B.d); num(B.t); num(B.seen); } int(-122); for (const id of P.overrun || []) int(id); int(P.homeRally || 0); num(P.homeFirst || 0); } // (the muster, the bands it watches, the forts under a bigger band: aiMuster, aiWalkIn)
   for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
   for (const P of S.players) if (P.fieldF || P.mvT) { int(-120); int(P.id); int(P.fieldF ? P.fieldF.id : 0); num(P.fieldF ? P.fieldF.since : 0); num((P.mvT && P.mvT.barracks) || 0); num((P.mvT && P.mvT.repair) || 0); num(P.mendT || 0); const w = P.mendWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); int(w.back || 0); } const q = P.fieldQ; if (q) { int(q.q); int(q.n); num(q.t); } } // (its Barracks and field Repair Station following the front: aiMoveUp, aiMend)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
