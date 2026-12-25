@@ -1034,11 +1034,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   all are aboard or `SPACE.gather` s pass; then the mission becomes a 'warbot' squad to the spot (landed under a flag as ever),
   or flies home, where they get out at the pad and go back to their posts (`callBack`). `P.stats.fetched` counts them (The
   Graveyard mission's last goal). On its panel, **Fetch the selected** (`#sh-sp-fetch`, `fetchSel`) starts the squad pick with
-  the selected robots. No new order: it is the `squad` and `command` orders as before.
+  the selected robots; its two **Land** buttons say how many would board now (`squadReady`, by `orderSquad`'s own rules), a Troop Sub's too. No new order: it is the `squad` and `command` orders as before.
 - **Gunship** (`BOTS.gunship`: `war`, 6 rounds of 2 Alloy and 2 Chips, 14 hit points). Army orders, not `army` (it is no warbot: no garrison,
   no march): the `command` order (js/orders.js) hands any craft in the selection to `spaceCommand` first: a rival building tapped → `attack`, a
   rival robot or craft → `hunt`, its own Launch Pad → home, any tile (the void too) → `hold` there (`orderGunships`; the panel's buttons and the
-  `gunships` order do the same). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
+  `gunships` order do the same; with nothing but spacecraft selected, the selection bar's tip is about them: `spaceSelHint`). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
@@ -8682,7 +8682,8 @@ How it plays opens the whole of it) and taps
   typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
   through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
-  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
+  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Once this device has
+  shown the game's end it is no longer offered (`showGameOver`; a campaign's battle aside: its year goes on). Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
 - **Leave the game** hands your colony to the computer for the rest of the game. A multiplayer game isn't saved for
   Continue.

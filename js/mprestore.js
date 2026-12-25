@@ -122,6 +122,8 @@ function mprVote(kind, v, x) {
   else if (kind === 'cancel') toast('The host called off going back: the game carries on.', 'info');
   else if (kind === 'failed') toast('That restore point couldn’t be loaded: the game carries on.', 'warn');
   else if (kind === 'rolled') {
+    if (UI.overShown) { UI.overShown = false; $('screen-over').hidden = true; netRemember(true); } // (it ended while they were asked: the game goes on)
+    if (UI.spaceAct) setMode('normal'); // (a landing or a target being picked for a craft that may not be there any more)
     UI.sel = []; if (typeof refreshSelection === 'function') refreshSelection();
     $('screen-pause').hidden = true;
     bakeMap();

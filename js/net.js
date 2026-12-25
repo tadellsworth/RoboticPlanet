@@ -328,7 +328,7 @@ function netIn(text) {
       NET.state = 'game'; NET.started = true; NET.startMsg = m;
       NET.players = m.players.map((P) => (P ? P.seat : -1));
       NET.me = m.players.findIndex((p) => p && p.seat === NET.seat);
-      netRemember(true);
+      netRemember(!(MP.on && S && S.winner >= 0 && !S.contingency)); // (the line back on the end screen: that game is over, nothing to rejoin)
       if (NET.onStart) NET.onStart(m);
       return;
     case 'pong':

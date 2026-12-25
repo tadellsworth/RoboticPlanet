@@ -341,7 +341,7 @@ function cgmStart() {
 }
 /** The start, from the relay (mpLaunch): every device makes the same campaign, or (a reloaded page) asks the others for it. */
 function cgmOnStart(m) {
-  if (CGP.G) return; // (a reconnect brings the start again)
+  if (CGP.G) { if (CGP.G.C && CGP.G.C.stage === 'over') netRemember(false); return; } // (a reconnect brings the start again; a campaign that is over has nothing to rejoin)
   const cg = m.settings.cg, me = NET.me, fresh = NET.fresh, back = cg && cg.resume;
   if (me < 0 || !cg || !(back ? Array.isArray(back.sides) : Array.isArray(cg.people))) return;
   UI.mpRejoining = false; UI.mpWasRejoin = false;
