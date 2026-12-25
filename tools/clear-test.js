@@ -89,13 +89,13 @@ const B = run(mk(), `
   const on = S.clrN;
   const r4 = applyOrder(0, 'paths', [{ clearDel: [t] }]);
   until(() => false, 20);
-  return { rival, r1, r2, r3, on, r4, after: S.clrN, still: S.res[t], bogus: applyOrder(0, 'paths', [{ clear: ['x', -5, 1e9, 2.5] }]).cleared };
+  return { rival, r1, r2, r3, on, r4, after: S.clrN, still: S.res[t], bogus: [applyOrder(0, 'paths', [{ clear: [-5, 1e9] }]).cleared, applyOrder(0, 'paths', [{ clear: ['x', 2.5, t] }]) ? 1 : 0, S.clrN] };
 `);
 check('a rival\'s land is refused', B.rival >= 0 && B.r1.cleared === 0 && /rival/i.test(B.r1.clearWhy), B);
 check('open ground (nothing to clear) is refused', B.r2.cleared === 0 && /nothing/i.test(B.r2.clearWhy), B);
 check('a Trade Post\'s ground is refused', !!B.r3, B.r3);
 check('a mark called off stays uncleared, its resource where it was', B.on === 1 && B.r4.unclear === 1 && B.after === 0 && B.still === 1, B);
-check('bad tiles in an order are ignored', B.bogus === 0, B);
+check('tiles off the map in an order are ignored, and one with a tile that is no number does nothing at all (ORDER_ARGS)', B.bogus.join() === '0,0,0', B);
 
 // ---- unreachable ground: a stalk tile walled in by Wall sites is tried a few times, not every tick
 const C = run(mk(), `

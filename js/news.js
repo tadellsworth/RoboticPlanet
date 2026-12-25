@@ -9,6 +9,11 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
+  { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['Open games', 'Switch a game you host to Public and anyone online can join it from the list in Multiplayer. The main menu shows how many people are online.'],
+    ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
+    ['Back in the game by itself', 'Your connection was down so long that you missed too much? You get the game from the others by itself, and play on.'],
+  ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
     ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.'],
     ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.'],
