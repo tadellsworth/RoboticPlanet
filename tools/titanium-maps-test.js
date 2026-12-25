@@ -153,7 +153,7 @@ function map(m, n, z, s) {
 const WORLD = +run('return SHAPE_PRESETS.findIndex((P) => P.world);'), walks = [];
 function war(v, s) {
   const opts = { mode: 'versus', shape: WORLD, size: 5, seed: s * 7919 + 3, players: 2, humans: [], rich: 2, rough: 2, difficulty: 'warlord', murmur: ['off', 'quiet', 'active'][s % 3], victory: ['territories', 'territories', 'capture'][s % 3],
-    supply: true, movingNight: true, localStorms: true, events: true, nuke: true, mega: true, ...(v ? { landing: v } : {}) };
+    supply: true, movingNight: true, localStorms: true, events: true, nuke: true, mega: true, caves: s % 2 === 1, ...(v ? { landing: v } : {}) };
   const name = `The Global War, ${v ? `landing sites ${v}` : 'the seed\'s own landing sites'}, seed ${opts.seed}`;
   run(`newGame(${JSON.stringify(opts)}); globalThis.OFF = serializeGame(); globalThis.OFF_L = { amt: S.amt.slice(), decor: S.decor.slice(), grow: S.grow.slice() };`);
   check(name + ': none with the switch off', run('return !advOn() && S.res.indexOf(R_TITANIUM) < 0;'));
@@ -192,7 +192,7 @@ function war(v, s) {
   const far = r.more.filter((x) => x.abroad), lean = far.reduce((n, x) => n + x.sea[0] - x.sea[1], 0) / Math.max(1, far.length);
   check(name + ': the ones over the sea lean to neither side together', Math.abs(lean) <= 5, far.map((x) => x.sea));
   const all = [...r.own, ...r.more], close = Math.min(...all.flatMap((a, i) => all.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
-  check(name + ': well apart, and far from both bases', close >= 12 && all.every((x) => Math.min(...x.line) >= 12), { close, line: all.map((x) => x.line) });
+  check(name + ': well apart, and far from both bases', close >= 12 && all.every((x) => Math.min(...x.line) >= 15), { close, line: all.map((x) => x.line) });
   check(name + ': all on open ground, off everything, room for a Mine and an Outpost', !r.bad.length, r.bad.slice(0, 4));
   check(name + ': nothing else has moved', !r.dif.length, r.dif);
   check(name + ': the same seed has the same, and so has a save', r.same && r.kept, [r.same, r.kept]);

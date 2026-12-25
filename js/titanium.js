@@ -387,7 +387,7 @@ function tiWorld(G) {
     const c = [];
     for (let t = 0; t < N; t++) {
       const d = q.home[t];
-      if (!(d >= K.least * 10 && d <= aim * 1.4) || !will(t, ore) || d > f.walk[t] * (1 - TITANIUM.own.near) || dst(t, q.t) > dst(t, f.t) * (1 - TITANIUM.own.near)) continue;
+      if (!(d >= K.least * 10 && d <= aim * 1.4) || !will(t, ore) || (ore > 1 && dst(t, q.t) < K.far) || d > f.walk[t] * (1 - TITANIUM.own.near) || dst(t, q.t) > dst(t, f.t) * (1 - TITANIUM.own.near)) continue;
       c.push([-Math.abs(d - aim) / 10 * (d > aim ? 1.4 : 1) - Math.max(0, d * K.clear - f.walk[t]) / 10 * 0.5 + plain(t) + h(t, 1) * 5, t]);
     }
     c.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
