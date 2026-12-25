@@ -121,10 +121,10 @@ const BULK = `${SETUP}
     const foe = addBot(1, 'freight', B.x, B.y - 1), w = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'worker');
     const twice = applyOrder(0, 'trains', [[ids[0], ids[0], foe.id, w.id, 999999], 'car', 'tank']);
     const none = applyOrder(0, 'trains', [ids, 'paint', '']), bad = applyOrder(0, 'trains', ['x', 'stream', '']), car = applyOrder(0, 'trains', [[ids[2]], 'car', 'caboose']);
-    return { twice, cars: Ts.map((u) => !!u.carOrder), foeOrder: !!foe.carOrder, none, bad, car, cement: playerGoods(0).cement };
+    return { twice, cars: Ts.map((u) => !!u.carOrder), foeOrder: !!foe.carOrder, odd: [none, bad, car].filter(Boolean), cement: playerGoods(0).cement };
   `);
   check('odd input: a train listed twice is ordered once (4 Cement paid); a rival\'s train, a Worker and a made-up id are refused', r.twice.n === 1 && r.twice.why.length === 3 && r.twice.why.every(([, w]) => w === 'That train is gone.') && !r.foeOrder && r.cement === 36 && JSON.stringify(r.cars) === '[true,false,false,false,false]', r);
-  check('odd input: an unknown action or a list that isn\'t one does nothing; an unknown car is refused', r.none.n === 0 && !r.none.why.length && r.bad.n === 0 && r.car.why[0][1] === 'No such car.', r);
+  check('odd input: an unknown action, a list that isn\'t one or an unknown car does nothing (ORDER_ARGS)', !r.odd.length, r);
 }
 
 // ---- 6. Lockstep and saves

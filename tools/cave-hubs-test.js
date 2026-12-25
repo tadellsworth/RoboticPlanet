@@ -131,7 +131,7 @@ if (want(3)) {
     o.ok = say(n0, mid(C)); o.twice = say(n0, mid(C)); o.busy = hubPlan(0, n0, mid(C) + 1).why;
     S.ug.c[0].kn[0] = 2; o.miss = hubPlan(0, n0, mid(S.ug.c[0])).miss.map((m) => m.k);
     const done = step(900, () => !S.hubs); o.done = done; o.again = say(n0, mid(C)); o.same = say(tIdx(inCave(C).x, inCave(C).y), mid(C) + 2 * W);
-    o.bad = [applyOrder(0, 'hubLink', ['x', null]).why, applyOrder(0, 'hubOff', [99]).why, applyOrder(0, 'hubLink', []).why];
+    o.bad = [applyOrder(0, 'hubLink', [5, 5]).why, applyOrder(0, 'hubOff', [99]).why]; o.odd = [applyOrder(0, 'hubLink', ['x', null]), applyOrder(0, 'hubLink', [])].filter(Boolean).length; // (ORDER_ARGS)
     mkGame(false); o.flat = applyOrder(0, 'hubLink', [near(), 5]).why;
     return o;
   `);
@@ -141,7 +141,7 @@ if (want(3)) {
   check('no Tunneler: it says so, with the button to build one, and still names the price', /no Tunneler/.test(r.none[0]) && r.none[1] === 'foundry' && r.shop[1] === 'bld' && r.priced.cement > 0, r);
   check('short of goods: it says of what, and may be ordered all the same', !r.poorWhy && r.poor.length === 1 && /^goods: Short of .*Cement/.test(r.poor[0]), r.poor);
   check('the same link twice, or once it stands: it says so; a busy Tunneler is only a wait', !r.ok[0] && r.ok[2] > 0 && /already/.test(r.twice[0]) && r.miss.includes('busy') && r.done && /linked by rail already/.test(r.again[0]) && /same cave/.test(r.same[0]), r);
-  check('nonsense orders and a map without caves: a plain no', r.bad.every((w) => w && typeof w === 'string') && /no caves/.test(r.flat), r);
+  check('nonsense orders and a map without caves: a plain no', r.bad.every((w) => w && typeof w === 'string') && !r.odd && /no caves/.test(r.flat), r);
 }
 
 /* ---- 4. Calling off */

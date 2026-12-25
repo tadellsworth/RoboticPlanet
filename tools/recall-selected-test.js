@@ -65,7 +65,7 @@ const SETUP = `newGame({ seed: 11, mode: 'versus', size: 1, rough: 0, rich: 3, e
     const nHome = applyOrder(0, 'recallBots', [[home.id]]);
     const nBad = applyOrder(0, 'recallBots', ['junk']);
     return { nFoe, nW, nHome, nBad, on: onFlag() };`);
-  check("others' warbots, Workers, warbots at home and junk are left alone", res.nFoe === 0 && res.nW === 0 && res.nHome === 0 && res.nBad === 0 && res.on === 6, res);
+  check("others' warbots, Workers, warbots at home and junk are left alone", res.nFoe === 0 && res.nW === 0 && res.nHome === 0 && res.nBad === undefined && res.on === 6, res);
 }
 {
   const play = () => { const c = mk(); return run(c, `${SETUP} applyOrder(0, 'recallBots', [[us[2].id]]); step(30); return hashState();`); };

@@ -13,7 +13,7 @@ const room = new Room(roomState(), {});
 const A = await connect(room, { id: 'a', name: 'Tad', create: '1' });
 const B = await connect(room, { id: 'b', name: 'Sam' });
 const C = await connect(room, { id: 'c', name: 'Kim' });
-assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume'], 'hello lists what this relay does');
+assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume', 'kick'], 'hello lists what this relay does');
 
 // Ready and colour: kept per seat, in the lobby's seats.
 B.say({ t: 'prefs', ready: true, color: 2 });
@@ -52,7 +52,7 @@ assert.equal(C.last('mark').x, 3); assert.equal(B.all('mark').length, 0);
 A.say({ t: 'cur', x: 1, y: 1 });
 assert.equal(B.all('cur').length, 1); assert.equal(C.all('cur').length, 1); assert.equal(A.all('cur').length, 0);
 // Game messages are still numbered and logged.
-A.say({ t: 'turn', turn: 1, o: [] });
+A.say({ t: 'turn', turn: 3, d: 3, o: [] });
 assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
 
 // A game resumed from the host's restore point: the lobby shows the place and game each device had; the start keeps an
@@ -75,8 +75,8 @@ assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
   assert.deepEqual(K.last('start').players[3], { seat, name: 'Kim2' });
   assert.deepEqual(H.last('lobby').players, [1, -1, 0, seat], 'everyone hears who plays each place');
   assert.equal((await connect(r, { id: 'k2', name: 'Kim', place: '3', rid: 'g1' })).last('error').why, 'started', 'taken: no longer open');
-  K.say({ t: 'rv', id: 'a', yes: true });
-  assert.equal(H.last('rv').by, seat, 'their messages carry their seat');
+  K.say({ t: 'want' });
+  assert.equal(H.last('want').by, seat, 'their messages carry their seat'); assert.equal(H.last('want').p, 3, '...and their place');
   // (by name, for a device that lost its place: and a start that seats nobody here but some other seat is refused)
   const r2 = new Room(roomState(), {});
   const H2 = await connect(r2, { id: 'h', name: 'Tad', create: '1' });
@@ -104,11 +104,11 @@ assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
   assert.equal(H.last('chat').text, 'still here?', 'a woken room still knows whose socket is whose');
   assert.equal(H.last('lobby').seats[1].ready, true); assert.equal(H.last('lobby').seats[1].color, 3);
   H.say({ t: 'start', settings: { mode: 'versus' } });
-  H.say({ t: 'turn', turn: 1, o: [] });
+  H.say({ t: 'turn', turn: 3, o: [] });
   const s1 = G.last('turn').seq;
   r = await sleep(r);
   assert.equal(r.started, true, 'a game under way survives a sleep');
-  G.say({ t: 'turn', turn: 1, o: [] });
+  G.say({ t: 'turn', turn: 3, o: [] });
   assert.ok(H.last('turn').seq > s1, 'numbers go on up after a sleep'); assert.equal(H.last('turn').p, 1);
   // A dropped device rejoins its seat (since: the log after its last message), after another sleep.
   G.drop();
@@ -120,12 +120,16 @@ assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
   // Replaced: the same device again (a second tab, a fast reconnect) takes over the seat; the old socket closes.
   const G3 = await connect(r, { id: 'g', name: 'Bo' }, { code: 'SLEEP', ip: '10.0.0.2' });
   assert.equal(G2.server.closed, true); assert.equal(G3.last('hello').seat, 1);
-  G2.say({ t: 'turn', turn: 9, o: [] });
-  assert.ok(!H.all('turn').some((m) => m.turn === 9), 'a replaced socket speaks for no-one');
+  G2.say({ t: 'turn', turn: 4, o: [] });
+  assert.ok(!H.all('turn').some((m) => m.turn === 4), 'a replaced socket speaks for no-one');
   // Everyone gone: the room is wiped once its empty time is up (the alarm), and then the code is free.
   H.drop(); G3.drop();
   assert.ok(ctx.alarm > Date.now(), 'an empty room sets its alarm');
-  await r.alarm();
+  // (when it's due; one set for something else, before they went, may ring first and is set again)
+  const real = Date.now, left = real(); let at = 0;
+  for (let k = 0; k < 3 && ctx.alarm; k++) { at = ctx.alarm; ctx.alarm = null; Date.now = () => at; await r.alarm(); }
+  Date.now = real;
+  assert.ok(at - left > 4.9 * 60e3 && at - left < 5.1 * 60e3, 'five minutes after the last one left');
   assert.equal(ctx.data.size, 0, 'storage wiped');
   assert.equal((await connect(r, { id: 'z', name: 'Late' }, { code: 'SLEEP' })).last('error').why, 'none', 'the game has ended');
   assert.ok((await connect(r, { id: 'n', name: 'New', create: '1' }, { code: 'SLEEP' })).last('hello'), 'and the code can be used again');
@@ -153,9 +157,10 @@ assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
   H.say({ t: 'start', settings: { mode: 'versus' } });
   H.sayText(JSON.stringify({ t: 'turn', pad: 'x'.repeat(1 << 20) }));
   assert.equal(F.all('turn').length, 0, 'over 1 MB: dropped');
-  for (let k = 0; k < 1000; k++) H.say({ t: 'turn', turn: k, o: [] }); // (a burst a reconnect could send: fine)
-  assert.equal(H.server.closed, false); assert.equal(F.all('turn').length, 1000);
+  for (let k = 3; k < 18; k++) H.say({ t: 'turn', turn: k, d: 15, o: [] }); // (a burst a reconnect could send: fine)
+  assert.equal(H.server.closed, false); assert.equal(F.all('turn').length, 15);
   for (let k = 0; k < 5000 && !F.server.closed; k++) F.say({ t: 'cur', x: k, y: 0 });
+  assert.ok(H.all('cur').length <= 41, 'cursors: a few of thousands get through');
   assert.equal(F.server.closed, true, 'a flood closes the socket'); assert.equal(F.server.code, 1008);
   assert.equal(H.last('lobby').seats[1].on, false, '...and the seat shows offline (it may come back)');
   const r2 = new Room(roomState(), {});

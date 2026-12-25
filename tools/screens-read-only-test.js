@@ -457,7 +457,7 @@ moment('turn', 'Two orders in one turn, an Outpost on an island demolished and a
 moment('turn', '  and where the game itself had looked there in its last step, but one device has just come back into the game and keeps nothing from it',
   ISLAND, "if (typeof gameMoves === 'function') gameMoves(true); else DANGER.on = true; canPlace(0, 'depot', TT[1], TT[2]); if (typeof gameMoves === 'function') gameMoves(false); else DANGER.on = false;", TURN);
 part('kept', () => {
-  // Every answer kept for a tick is let go each time the game begins to move or rests (tickForget): RS, the trains' step, and _xm, kept a second, look after themselves.
+  // Every answer kept for a tick is let go each time the game begins to move or rests (tickForget): RS, the trains' step, looks after itself (and S.xm, kept a second, is in the game).
   const names = new Set(), src = FILES.map((f) => fs.readFileSync(path.join(JS, f + '.js'), 'utf8')).join('\n');
   const own = (n) => new RegExp(`^(let|const) (.*, )?${n.replace('$', '\\$')} = `, 'm').test(src);
   for (const m of src.matchAll(/(?<![\w.$])([\w$]+)(?:\.\w+)? [!=]== S\.tick\b/g)) if (own(m[1])) names.add(m[1]);
