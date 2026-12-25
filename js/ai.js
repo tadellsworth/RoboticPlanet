@@ -5021,10 +5021,13 @@ function aiMillWant(p, me) {
 /**
  * Its Plate Mill's site, half its Alloy in, only waits for the last goods, mostly Chips: it is not called off for that
  * (after 420 s, whenever one good stood at zero, it was, and begun again from nothing by the next look: 3 to 7 minutes
- * lost). One that can't be finished is: on ground it lost, with no road to storage, or not up after AI_TI.mill s.
+ * lost). One that can't be finished is, as before: on ground it lost, with no road to storage, under an enemy gun, or not up
+ * after AI_TI.mill s. (aiThink asks only while all its places for sites are taken, and calls a site off only if a good it
+ * lacks stands at zero in store: with some there, or a place to spare, it stays wherever it is.)
  */
 function aiMillStays(p, b) {
-  return (b.stock.alloy || 0) >= siteCost(b).alloy / 2 && !b.unlinked && S.owner[tIdx(b.x, b.y)] === p && S.time - b.born < AI_TI.mill;
+  const t = tIdx(b.x, b.y);
+  return (b.stock.alloy || 0) >= siteCost(b).alloy / 2 && !b.unlinked && S.owner[t] === p && S.time - b.born < AI_TI.mill && !gunCovers(p, t);
 }
 /**
  * Its bare robots on the way to a post, new from the Bot Foundry or home from a march, pass by Plate that lies in store:

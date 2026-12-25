@@ -1,12 +1,15 @@
 // Rivals on Titanium (js/ai.js: aiMillStays, aiPlateUp; the Titanium switch on).
 //   1. Its Plate Mill's site, half its Alloy in, isn't called off after seven minutes because Chips stand at zero; one
-//      that can't be finished (no road, ground lost, twenty minutes gone) or has hardly been begun still is.
+//      that can't be finished (no road, ground lost, an enemy gun over it, twenty minutes gone) or has hardly been begun still is.
 //   2. A robot on its way to a Bunker walks on: it isn't sent for Plate, which is no use in there.
 //   3. One who came back without any isn't sent again at once, and one who got some may go again when it's shot off;
 //      when it was last sent is in the save and the fingerprint, and a broken one is refused.
 //   4. The site of its Titanium Mine, and of the Outpost for it, comes before everything on Normal, isn't called off after
 //      two minutes, and with every place for a site taken the next one free is kept for it.
-//   5. A Plate Mill on High that stands still because its box is full is emptied before any delivery, a person's too.
+//   5. A Plate Mill on High that stands still because its box is full is emptied before any delivery, a person's too, but
+//      after the Fuel for an empty Fuel Station: without that nothing moves.
+//   6. Plate goes to a store where robots can put it on, past a nearer one where they can't (a Rail Station); what lies in one
+//      goes on from there, but for its supply order. Set to fill first it gets the Plate all the same. A rival's and a person's.
 // Usage: node tools/titanium-rivals-test.js
 'use strict';
 const { game, run } = require('./titanium-colony.js');
@@ -31,6 +34,7 @@ console.log('1. the half-paid Plate Mill');
       P.siteCap = 1;
       if (o.cut) b.unlinked = true;
       if (o.lost) S.owner[tIdx(b.x, b.y)] = 0;
+      if (o.gun) { let g = null; for (let r = 2; r < 6 && !g; r++) for (let j = b.y - r; j <= b.y + r && !g; j++) for (let i = b.x - r; i <= b.x + r && !g; i++) if (inMap(i, j) && !S.bAt[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) g = addBuilding(0, 'turret', i, j, true); g.stock.crystal = 20; g.stock.ammo = 20; gameMoves(true); updateDanger(); if (!gunCovers(1, tIdx(b.x, b.y))) throw new Error('no gun over it'); }
       aiThink(1);
       return !b.dead;
     };`);
@@ -41,6 +45,8 @@ console.log('1. the half-paid Plate Mill');
   check(bare[0] && !bare[1], 'with less in it, 7 minutes as before', bare);
   const end = [stays({ age: 1210, alloy: 6 }), stays({ age: 430, alloy: 6, cut: 1 }), stays({ age: 430, alloy: 6, lost: 1 })];
   check(end.every((x) => !x), 'after 20 minutes, with no road to it, or on ground it lost, it is given up', end);
+  const gun = [stays({ age: 430, alloy: 6, gun: 1 }), stays({ age: 300, alloy: 6, gun: 1 })];
+  check(!gun[0] && gun[1], 'so it is after 7 minutes under an enemy gun, where nobody will build', gun);
 }
 
 console.log('2. robots on the way to a post');
@@ -148,6 +154,40 @@ console.log('5. a full Plate Mill');
   const high = [who(false, 'high'), who(true, 'high')], normal = who(false, '');
   check(high.every((h) => h.includes('platemill>lander')), 'on High, a Hauler fetches its Plate first, a person\'s and a rival\'s', high);
   check(normal.length === 2 && !normal.includes('platemill>lander'), 'on Normal, deliveries first, as ever', normal);
+  const dry = (n, type) => run(c, `
+    tiGame(5, 1); const P = S.players[0], L = getE(P.lander); P.ai = false;
+    for (const u of S.bots) if (u.owner === 0) u.dead = true;
+    const m = tiPut(0, '${type}', L.x + 5, L.y, 6), f = tiPut(0, 'charger', L.x - 5, L.y, 6); m.stock = { ${type === 'platemill' ? 'plate: 6' : 'mparts: 12'} }; m.prio = 'high'; f.stock = {}; f.energy = 0; if (!chargerDry(f)) throw new Error('not dry');
+    tiStock(0, 40); computeZones(); const hs = Array.from({ length: ${n} }, () => addBot(0, 'hauler', L.x + 0.5, L.y + 1.5));
+    dispatch(0); return hs.map((u) => (u.task && u.task.type === 'haul' ? getE(u.task.src).type + '>' + getE(u.task.dst).type : u.task ? u.task.type : 'none')).sort();`);
+  const one = [dry(1, 'platemill'), dry(1, 'machineshop')], two = dry(2, 'platemill');
+  check(one.every((h) => h[0] === 'lander>charger') && two.includes('lander>charger') && two.includes('platemill>lander'), 'the Fuel for an empty Fuel Station goes first, then the Mill', [one, two]);
+}
+
+console.log('6. where Plate goes');
+{
+  const c = game();
+  run(c, `
+    /** Colony 0 with a full Plate Mill, a Rail Station nearer to it than the Command Base, and four Haulers. */
+    globalThis.scene = (ai, o = {}) => {
+      tiGame(5, 1); const P = S.players[0], L = getE(P.lander); P.ai = ai; P.aiT = 1e9;
+      for (const u of S.bots) if (u.owner === 0) u.dead = true;
+      const m = tiPut(0, 'platemill', L.x + 6, L.y, 6), q = tiPut(0, 'station', m.x, m.y, 5), D = o.depot ? tiPut(0, 'depot', m.x, m.y, 8) : null;
+      if (dist2(m.x, m.y, q.x, q.y) >= dist2(m.x, m.y, L.x, L.y)) throw new Error('the Station is no nearer');
+      computeZones(); for (let k = 0; k < 4; k++) addBot(0, 'hauler', L.x + 0.5, L.y + 1.5).bat = 100;
+      return { P, L, m, q, D };
+    };`);
+  const full = (ai) => run(c, `const { L, m, q } = scene(${ai}); m.stock = { plate: 6 }; tiGo(60); return [L.stock.plate || 0, q.stock.plate || 0, m.stock.plate || 0];`);
+  const p = full(false), r = full(true);
+  check([p, r].every((g) => g[0] >= 5 && g[1] === 0), 'out of the Mill, past a Rail Station that is nearer, to the Command Base', [p, r]);
+  const lies = run(c, `const { L, q } = scene(false); q.stock.plate = 9; q.keep = { plate: 4 }; tiGo(90); return [L.stock.plate || 0, q.stock.plate || 0];`);
+  check(lies[0] === 5 && lies[1] === 4, 'what lies in the Station goes on to it, all but its supply order of 4', lies);
+  const fill = run(c, `const { L, m, q } = scene(false); m.stock = { plate: 6 }; q.smode = 'fill'; tiGo(90); return [L.stock.plate || 0, q.stock.plate || 0];`);
+  check(fill[0] === 0 && fill[1] >= 5, 'a Station set to fill first gets it, and keeps it', fill);
+  const other = run(c, `const { m, q } = scene(false); return ['cement', 'mparts', 'plate'].map((g) => storeFor(0, g, m.x + 0.5, m.y + 0.5, null, m).type);`);
+  check(other[0] === 'station' && other[1] === 'station' && other[2] === 'lander', 'other goods go to the nearest store, as ever', other);
+  const only = run(c, `const { L, m, q } = scene(false); L.reject = { plate: true }; m.stock = { plate: 6 }; tiGo(60); return [L.stock.plate || 0, q.stock.plate || 0];`);
+  check(only[0] === 0 && only[1] >= 5, 'with no such store to take it, to the nearest there is', only);
 }
 
 console.log(fails ? `${fails} FAILED (${Math.round((Date.now() - T0) / 1000)} s)` : `All passed (${Math.round((Date.now() - T0) / 1000)} s).`);

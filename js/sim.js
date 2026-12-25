@@ -262,14 +262,15 @@ function tankRoom(b) {
  * Where should a unit of good g go? Storage set to "fill first" wins, then the nearest storage
  * that takes the good. `except` is skipped (used when emptying a store out); with `from` set, only
  * storage linked to that building by road counts (or, out past the roads, a Mooring Mast on an Airship line close
- * enough for Workers to carry it over by hand: footNear).
+ * enough for Workers to carry it over by hand: footNear). Plate (with Titanium on) goes past any other store to one where
+ * robots can put it on (PLATE.at), if there is one: in a Rail Station by the Command Base it lay for minutes, of no use to anybody.
  */
 function storeFor(owner, g, x, y, except, from) {
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
     if (b.dead || b.owner !== owner || b === except || !storeTakes(b, g)) continue;
     if (from && !roadLinked(b, from) && !(BDEFS[b.type].mast && airLines().has(b.id) && footNear(from, b))) continue;
-    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : 0);
+    const d = ugD2(b.x + 0.5, b.y + 0.5, x, y) - (b.smode === 'fill' ? 1e6 : g === 'plate' && !PLATE.at.includes(b.type) ? -1e6 : 0);
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -3567,20 +3568,26 @@ function dispatch(p) {
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
   if (advOn() && typeof tiTurns === 'function') tiTurns(reqs); // (Titanium: its factories take turns)
-  // (A Plate Mill or Machine Shop on High that stands still because its box is full is emptied before any delivery. With
-  // every Hauler on one, nobody was left for step 4: the first Plate of a rival lay in its Mill for four minutes.)
-  if (advOn()) for (const b of blds) {
-    const def = BDEFS[b.type];
-    if (!def.adv || !def.make || b.prio !== 'high' || !b.built || !idle.length || !reachable(b)) continue;
-    for (const g in def.make) {
-      const n = supplyOf(b, g) - feedHold(b, g), store = n >= 2 && n + def.make[g] > def.out[g] ? storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b) : null;
-      const u = store && takeHaul(b, store);
-      if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
+  // (A Plate Mill or Machine Shop on High that stands still because its box is full is emptied before any delivery but the
+  // emergencies, `pri` under 0: Fuel for an empty Fuel Station, Ammo for guards who have none. With every Hauler on a
+  // delivery nobody was left for step 4: the first Plate of a rival lay in its Mill for four minutes.)
+  let boxes = advOn();
+  const emptyBoxes = () => {
+    boxes = false;
+    for (const b of blds) {
+      const def = BDEFS[b.type];
+      if (!def.adv || !def.make || b.prio !== 'high' || !b.built || !idle.length || !reachable(b)) continue;
+      for (const g in def.make) {
+        const n = supplyOf(b, g) - feedHold(b, g), store = n >= 2 && n + def.make[g] > def.out[g] ? storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b) : null;
+        const u = store && takeHaul(b, store);
+        if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
+      }
     }
-  }
+  };
   for (let pass = 0; pass < 4 && idle.length; pass++) {
     let any = false;
     for (const r of reqs) {
+      if (boxes && r.pri >= 0) emptyBoxes();
       if (!idle.length) break;
       if (r.n <= 0) continue;
       if (!reachable(r.b)) { r.n = 0; continue; }
@@ -3837,7 +3844,8 @@ function dispatch(p) {
         let store = storeFor(p, g, b.x + 0.5, b.y + 0.5, null, P.noHaulers ? null : b);
         if (!store) continue;
         // A building a far Rail Station serves sends its output there when it's about as near: the train takes it home.
-        if (b.railBy && store.id !== b.railBy && (!isLiquid(g) || tankLine(getE(b.railBy)))) {
+        // (Not Plate with a Depot or the Command Base near, where robots put it on: storeFor.)
+        if (b.railBy && store.id !== b.railBy && (!isLiquid(g) || tankLine(getE(b.railBy))) && !(g === 'plate' && PLATE.at.includes(store.type) && !farApart(b, store))) {
           const st = getE(b.railBy), near = Math.sqrt(dist2(store.x, store.y, b.x, b.y)) + 3;
           if (st && !st.dead && storeTakes(st, g) && dist2(st.x, st.y, b.x, b.y) <= near * near && roadLinked(st, b)) store = st;
         }
@@ -3917,6 +3925,17 @@ function dispatch(p) {
       const u = store && ((truckLinked(b, store) && take(b.x, b.y, 'truck', b, g)) || take(b.x, b.y, 'haul', b, g));
       if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
     }
+  }
+  // 5a) Plate that a train or a conveyor brought to a store where no robot can put it on (PLATE.at) goes on to one near it
+  //     where they can: all but what its supply orders ask for. Not from a far one whose line takes it home, nor from one set to
+  //     fill first.
+  if (advOn()) for (const b of blds) {
+    if (!idle.length) return;
+    if (!(b.stock.plate >= 1) || PLATE.at.includes(b.type) || !storeAccepts(b) || b.smode === 'fill' || !reachable(b) || lineTakesHome(b)) continue;
+    const n = Math.floor(keepSupply(b, 'plate')), store = n >= 1 ? storeFor(p, 'plate', b.x + 0.5, b.y + 0.5, b, P.noHaulers ? null : b) : null;
+    if (!store || !PLATE.at.includes(store.type) || farApart(b, store)) continue;
+    const u = takeHaul(b, store);
+    if (u) assignHaul(u, b, store, 'plate', canCarry(u, n, 'plate'));
   }
   // 5b) Passenger Town: Workers to the buildings the colony ordered stripped (townRun).
   if (S.town) townRun(p, idle);

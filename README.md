@@ -6535,14 +6535,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first, and
     brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`), and one on High that stands still
-    because its box is full is emptied before any delivery (`dispatch`, step 3): with every Hauler on one, nobody came for it.
+    because its box is full is emptied before any delivery but the emergencies (Fuel for an empty Fuel Station, Ammo for guards who run short:
+    `emptyBoxes` in `dispatch`, step 3): with every Hauler on one, nobody came for it.
+  - **Where Plate goes:** to the nearest store where robots can put it on (`PLATE.at`: a Command Base or Depot), past a nearer one where they
+    can't, unless that is set to fill first or there is no other (`storeFor`); what a train or a conveyor brought to such a store goes on to
+    one near it, all but its supply order (`dispatch`, step 5a). A rival's first Plate had lain in its Rail Station for nine minutes.
   - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 12:00, then one Mill and Plate, a
     stock limit of 10; no Machine Parts. (A Mine put up earlier for Uranium or the Ring's drizzle may have Titanium in reach, and
     digs it.) A bare robot on the way to a post (but a Bunker) passes Plate in store that is 12 tiles or less out of its
     way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`); one who came back without any is let be for 90 s from when
     it set out (`u.plT`, saved and in the fingerprint). The Mine's site, or that of the Outpost for it, is on High until it is built (`aiTiFirst`), and with
     all of `MAX_SITES` taken the next place free is kept for it. The Mill's site with half its Alloy in isn't called off because a good stands at
-    zero (`aiMillStays`), unless it can't be finished: 20 minutes gone, no road, or on ground it lost. Test: `tools/titanium-rivals-test.js`.
+    zero (`aiMillStays`), unless it can't be finished: 20 minutes gone, no road, under an enemy gun, or on ground it lost. Test: `tools/titanium-rivals-test.js`.
   - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
     conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
     are laid by `newGame`), and says so.
