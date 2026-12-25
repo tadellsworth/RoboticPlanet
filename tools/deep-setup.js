@@ -4,6 +4,7 @@
  * rules of js/deep.js themselves: the Survey, the dig, the ground it opens on. Loaded into a page with the game up (addScriptTag).
  *
  *   UCSET.cave()          the cave nearest your Command Base: open, and known to you
+ *   UCSET.mouth(c, p)     a tunnel of colony p's (yours) from beside its Command Base down into cave c (UCSET.cave()), open, with road all through it
  *   UCSET.open(tun)       Tunneler tun (its id; without, your first) hears the cavern and digs down to it, at once: { ms: what the two steps that open it took, ... }
  *   UCSET.at()            where it lies: { x0, y0, from, end } (the layout's corner; the way down's two ends, as grid tiles)
  *   UCSET.post(n)         a first post there: road from the way in to the nearest Crystal, n Crystal Taps on it with Workers, an Outpost, a Fuel Station, warbots
@@ -13,6 +14,14 @@ window.UCSET = {
   cave() {
     const L = getE(S.players[ME].lander), c = S.ug.c.filter((q) => !q.deep).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0];
     c.kn[ME] = 3; c.op = 1; return c;
+  },
+  mouth(c, p = ME) {
+    const W = S.W, L = getE(S.players[p].lander), at = (t) => [t % W, (t / W) | 0], z = S.zone[tIdx(L.x + 1, L.y + 2)], near = (x, y) => (a, b) => dist2(...at(a), x, y) - dist2(...at(b), x, y) || a - b;
+    const u = ugTiles(c).filter((t) => !tunEndWhy(t) && !ucDigAt(t) && !ugNatAt(t)).sort((a, b) => near(L.x, L.y)(ugFold(a), ugFold(b)) || a - b)[0], f = ugFold(u), l = [];
+    for (let t = 0; t < W * S.H; t++) if (!tunEndWhy(t) && S.zone[t] === z && !S.bAt[t] && dist2(...at(t), ...at(f)) > 9) l.push(t);
+    const s = l.sort(near(...at(f)))[0], way = [s], [gx, gy] = at(f); let [x, y] = at(s); while (x !== gx || y !== gy) { x += Math.sign(gx - x); y += Math.sign(gy - y); way.push(y * W + x); } way[way.length - 1] = u;
+    const a = addBuilding(p, 'portal', ...at(s), true), b = addBuilding(p, 'portal', ...at(u), true), T = { id: S.tunN = (S.tunN || 0) + 1, o: p, p: way, d: way.length, acc: 0, fu: 0, a: a.id, b: b.id, op: 1, rd: way.length - 2, rl: 0, cv: null, u: 0, sp: 0, h: {} };
+    a.tun = b.tun = T.id; a.end = 0; b.end = 1; S.tunnels = (S.tunnels || []).concat([T]); c.op = 1; ugLearn(p, c); computeTerritory(); tunChanged(); return T.id;
   },
   at() { const T = S.tunnels.find((t) => t.deep && t.by === ME) || S.tunnels.find((t) => t.deep); return { x0: S.uc.x0, y0: S.uc.y0, from: T.p[0], end: T.p[1] }; },
   open(tun) {

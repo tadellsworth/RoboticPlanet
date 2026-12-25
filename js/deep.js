@@ -391,6 +391,15 @@ function ucHurt(p) {
 /** Has colony p anything down there, a building or a robot? */
 function ucThere(p) { return ucHeld(p).length > 0 || S.bots.some((u) => u.owner === p && !u.dead && !u.deep && ucRow(u.y)); }
 
+/** Has colony p been in: is anything of its down there, or has it seen more than the foot of its own way shows? (The screen's: a game loaded right after the break-through.) */
+function ucBeenIn(p) {
+  if (ucThere(p)) return true;
+  const l = S.uc.seen && S.uc.seen[p]; if (!l) return false;
+  const K = ucBlocks(S.W, S.H), at = (v, o) => Math.floor((v - o) / UC.block), feet = ucWays().filter((T) => T.by === p).map((T) => [at(T.p[1] % S.W, S.uc.x0), at((T.p[1] / S.W) | 0, S.uc.y0)]), r = sq(UC.sight / UC.block);
+  for (let n = 0; n < K.w * K.h; n++) if ((l[n >> 5] >> (n & 31)) & 1 && feet.every(([a, b]) => dist2(n % K.w, (n / K.w) | 0, a, b) > r)) return true;
+  return false;
+}
+
 /* ------------------------------------------------------------------ hearing it, and the dig */
 
 /** What a colony's first robot in its first cave notices: the end of that message (ugBrokeIn, ugTick), '' if it isn't the first. Call it before the colony learns of cave c. */
@@ -888,15 +897,29 @@ function ucHushOrder(p, on) {
   for (const b of l) setPaused(b, !!on);
   return '';
 }
+/** Colony p's Outposts down there that no road joins to its base, nor to a Rail Station of its down there: the nearest to tile t first, four at most. */
+function ucBare(p, t) {
+  const l = ucHeld(p).filter((b) => b.type === 'outpost' && !onHomeNet(b)), W = S.W; if (!l.length) return l;
+  const st = ucHeld(p).filter((b) => b.built && BDEFS[b.type].station && !BDEFS[b.type].terminal), d = (b) => dist2(b.x, b.y, t % W, (t / W) | 0);
+  return l.filter((b) => !st.some((s) => roadLinked(s, b))).sort((a, b) => d(a) - d(b) || a.id - b.id).slice(0, 4);
+}
 /**
- * The road from the foot of way `id` (S.tunnels) up to colony p's own roads, as Lay road on a building down there would lay it: { why, list: the tiles, goods,
- * pending: tiles of it planned already }. An empty list with none pending: it runs through already.
+ * The road from the foot of way `id` (S.tunnels) up to colony p's own roads, as Lay road on a building down there would lay it, and on to the Outposts of its
+ * down there that have none (ucBare): { why, list: the tiles, goods, pending: tiles of it planned already, up: the way up itself has its road, laid or planned,
+ * posts: how many Outposts still want tiles of it }. An empty list with none pending: it runs through already.
  */
 function ucRoadPlan(p, id) {
-  const T = ucWays().find((o) => o.id === id), R = { why: '', list: [], goods: {}, pending: 0 }; if (!T) return { ...R, why: 'That way down is gone.' };
-  const t = T.p[1], l = roadRouteTo(p, { id: 0, owner: p, type: 'outpost', built: true, x: t % S.W, y: (t / S.W) | 0 });
+  const T = ucWays().find((o) => o.id === id), R = { why: '', list: [], goods: {}, pending: 0, up: false, posts: 0 }; if (!T) return { ...R, why: 'That way down is gone.' };
+  const W = S.W, t = T.p[1], ask = roadAsk(), l = roadRouteTo(p, { id: 0, owner: p, type: 'outpost', built: true, x: t % W, y: (t / W) | 0 }, false, false, ask);
   if (!l) return { ...R, why: ucRoadWhy(p, T) };
-  R.list = l; R.goods = l.goods || {}; R.pending = l.pending;
+  R.up = !l.length;
+  const on = new Set(l), wait = new Set(l.planned), last = l[l.length - 1], ends = []; for (const b of ucBare(p, t)) {
+    if (!ends.length && last !== t) on.delete(on.has(t) ? last : -1); // (the tile before the foot, where a road of its own would begin: this one goes on to the Outpost)
+    const m = roadRouteTo(p, b, false, false, ask, (u) => u === t || on.has(u)); if (!m) { if (!ends.length && last !== undefined) on.add(last); continue; }
+    ends.push(b); if (m.some((u) => !on.has(u))) R.posts++; for (const u of m) on.add(u); for (const u of m.planned) wait.add(u);
+  }
+  R.list = [...on]; R.pending = wait.size;
+  for (const u of R.list) { const c = roadTileCost(u, p); for (const g in c) R.goods[g] = (R.goods[g] || 0) + c[g]; }
   return R;
 }
 /** Why no road of colony p's gets down to the foot of way T, and what to do about it: its tunnel into the cave the way starts in, as it is now. */

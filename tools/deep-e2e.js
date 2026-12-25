@@ -14,6 +14,10 @@
 //            no enemy, creature or rock about to fall shows in the black, your armies' orders do;
 //            a warbot that walks across uncovers it, for good; a save, one from before there was any of this, a finished game and an Observer
 //   small    the smallest map, and a colony of two on the largest: the view reaches every edge of the cavern; a new game knows nothing of it
+//   next     the first steps as the card tells them: a game saved right after the break-through and loaded still says "You are through"; the cavern's name keeps clear of the messages at
+//            the top; the card's Outpost, then its Lay road, and the Outpost is built; a second one placed after the road: the card offers the few tiles missing
+//   two      two pages in one multiplayer game (served from here, the relay's own room on relay/test's stand-in; nothing leaves this computer): one hears it, digs down, builds an Outpost,
+//            lays the road and mends, all by clicks and keys; the other looks on, down there too; every fingerprint of some five minutes is the same on both
 //   mission  What Lies Under, from the menu to its last goal: Survey, Dig on, an Outpost, four Crystal Taps, two turrets, roads, warbots sent down, a waking lived through
 // Time is run forward by the rules' own steps (simStep); what takes an hour (the dig's 12 minutes, the hum) is set most of the way first. Pictures at 1440 x 900 go to outDir.
 // Usage: node tools/deep-e2e.js [outDir, or -] [part ...]
@@ -155,6 +159,37 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       const bw = await page.evaluate(() => ({ t: document.getElementById('toasts').innerText, n: UI.bore ? UI.bore.pts.length : -1 }));
       check('a Bore clicked down there: too deep, and no point is set', /Too deep for a Bore/.test(bw.t) && bw.n === 0, bw);
       await page.keyboard.press('Escape'); await page.evaluate(() => { setMode('normal'); closeSheet(); });
+    }
+
+    /* ---------------------------------------------------------------- next */
+    if (want('next')) {
+      await begin({ seed: 29, murmur: 'off' }); const again = () => page.evaluate(() => { const s = serializeGame(), h = hashState(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; for (const P of S.players) P.aiT = 1e9; return [h === hashState(), !!R.ug]; });
+      await page.evaluate(() => { const L = getE(S.players[ME].lander); for (const q in L.stock) L.stock[q] = 400; UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); }); const l1 = await again();
+      check('saved right after the break-through and loaded: the card still says that you are through, with Go', l1[0] && await says('uc-card', "You are through.*can't be shut again.*Go", 15000), { l1, t: await text('uc-card') });
+      // The name of the cavern, on the first look, while messages stand at the top; every frame of it is looked at.
+      await page.evaluate(() => {
+        window._name = { n: 0, under: 0, at: [], msgs: 0 }; const f = linkTags; linkTags = (...a) => { f(...a); const N = window._name, h = (R.linkHit || []).find((q) => q.c && q.c.deep), m = [...document.querySelectorAll('#toasts .toast:not(.out)')].map((e) => e.getBoundingClientRect()).filter((q) => q.height); if (!h || !dlAt()) return; N.n++; if (m.length) N.msgs++; N.at.push(Math.round(h.y)); if (m.some((q) => h.x < q.right && h.x + h.w > q.left && h.y < q.bottom && h.y + h.h > q.top)) N.under++; };
+        window._say = () => { document.getElementById('toasts').textContent = ''; toast('The first line of two that stand at the top while you look, long enough to be there for a good while and to run over two lines of it.', 'info'); toast('And the second, as after a dig: your Tunneler has come through, and Workers are on their way to it.', 'good'); };
+        _say(); UI.paused = false; UI.plan = false; // (as it is played, not paused: the messages stand higher then)
+      });
+      await page.evaluate(() => { window._fr0 = DP.frame; }); await page.click('#uc-card [data-ucgo]', { timeout: 9000 }).catch(() => page.evaluate(() => ucxGo())); await painted(); // (without the card's Go the rest is still looked at)
+      await page.evaluate(() => { _say(); _name.was = _name.msgs; }); // (and again now: painting the first look takes a busy computer longer than they stand there)
+      await until(() => _name.msgs > _name.was + 12, null, 15000); await shot('next-name');
+      const nm = await page.evaluate(() => { const N = _name, y = N.at.slice(-1)[0]; return { ...N, at: [...new Set(N.at)].slice(0, 8), y }; }); check('on the first look the name of the cavern is never under a message at the top', nm.msgs > nm.was + 5 && nm.under === 0, nm);
+      const gone = await until(() => !document.querySelector('#toasts .toast'), null, 40000); await wait(600); const nm2 = await page.evaluate(() => _name.at.slice(-1)[0]); await plan(); check('and it goes back up once they are gone', gone && nm2 < nm.y, { y: nm.y, nm2 });
+      // The card's Outpost, a few tiles from the foot; then its road.
+      await says('uc-card', 'Next: a foothold'); await page.click('#uc-card [data-ucplace]', { timeout: 9000 }).catch(() => page.evaluate(() => enterPlaceMode('outpost'))); await wait(300);
+      const spot = (d) => page.evaluate((d) => { const e = UCSET.at().end, W = S.W, x = e % W, y = (e / W) | 0, l = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === S.zone[e] && !S.plan[t] && !S.road[t] && canPlace(ME, 'outpost', t % W, (t / W) | 0).ok) l.push(t); const q = (t) => Math.abs(Math.sqrt(dist2(t % W, (t / W) | 0, x, y)) - d); const t = l.sort((a, b) => q(a) - q(b) || a - b)[0]; return [t % W, (t / W) | 0]; }, d);
+      const post = async (d) => { const at = await spot(d); await tile(...at); if (!(await until(([i, j]) => S.bAt[tIdx(i, j)] || !document.getElementById('banner-ok').hidden, at, 8000))) return 0; if (await page.evaluate(([i, j]) => !S.bAt[tIdx(i, j)], at)) { await page.click('#banner-ok'); await wait(300); } const id = await page.evaluate(([i, j]) => { setMode('normal'); closeSheet(); return S.bAt[tIdx(i, j)]; }, at); await run(0.5); return id; };
+      const p1 = await post(3.7), c1 = await says('uc-card', 'No road down yet.*from your Outpost up to your own.*Lay road: \\d+ tiles', 15000), t1 = await text('uc-card'); await shot('next-road');
+      check('with the Outpost placed the card says that it wants a road, from the Outpost up to your own', p1 > 0 && c1, { p1, t1 });
+      await page.click('#uc-card [data-ucroad]', { timeout: 9000 }).catch(() => {}); await wait(500); await run(1); const off = await until(() => !/Lay road/.test(document.getElementById('uc-card').hidden ? '' : document.getElementById('uc-card').innerText), null, 9000);
+      const b1 = await run(420, `getE(${p1}) && getE(${p1}).built`, true); check('its Lay road goes all the way: the card has nothing left to ask, and the Outpost is built', off && b1, { off, b1, t: await text('uc-card'), why: await page.evaluate((id) => (getE(id) || {}).status, p1) });
+      await page.evaluate(() => enterPlaceMode('outpost')); await wait(300); const p2 = await post(9), c2 = await says('uc-card', 'No road to your Outpost yet.*the rest, to your Outpost.*Lay road: \\d+ tile', 15000), t2 = await text('uc-card'); await shot('next-second');
+      check('one placed after the road: the card offers the few tiles missing', p2 > 0 && c2 && +(/Lay road: (\d+)/i.exec(t2) || [0, 99])[1] < 14, { p2, t2 });
+      const btn = await page.evaluate(() => { const c = document.getElementById('uc-card').getBoundingClientRect(); return [...document.querySelectorAll('#uc-card button')].every((b) => { const q = b.getBoundingClientRect(); return q.left >= c.left && q.right <= c.right && q.bottom <= c.bottom; }); });
+      await page.click('#uc-card [data-ucroad]', { timeout: 9000 }).catch(() => {}); await wait(400); await run(1); check('and then it is on its way too', btn && await page.evaluate((id) => { const b = getE(id); return ucRoadPlan(ME, S.tunnels.find((T) => T.deep).id).list.length === 0 && [1, -1, S.W, -S.W].some((d) => S.plan[tIdx(b.x, b.y) + d] || S.road[tIdx(b.x, b.y) + d]); }, p2), { btn });
+      const l2 = await again(); await wait(1200); check('loaded with something of yours down there, the card doesn\'t say that you are through', l2[0] && !/You are through/i.test(await text('uc-card')), { l2, t: await text('uc-card') });
     }
 
     /* ---------------------------------------------------------------- hum */
@@ -520,6 +555,50 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('in Territories it is said that only the surface counts, on its panel and by the count', /Territories only the surface counts/i.test(tt[0]) && /Only the surface counts/.test(tt[1]), tt); await page.evaluate(() => closeSheet());
       const hp = await page.evaluate(() => { const s = document.getElementById('hs-deep'); return { t: s && s.querySelector('h3').textContent, n: UC.name }; });
       check('How to play names it from the one constant', hp.t === hp.n, hp);
+    }
+
+    /* ---------------------------------------------------------------- two */
+    if (want('two')) {
+      const http = require('node:http'), root = path.join(__dirname, '..'), { world, connect } = await import('../relay/test/stand-in.mjs'), { Room, Board } = await import('../relay/src/index.js'), W = world(Room, Board), stop = W.run(), TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+      const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(q.url.split('?')[0])] || 'application/octet-stream' }); r.end(e ? '' : d); })); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+      let opening = Promise.resolve(); // (one socket at a time: the stand-in's WebSocketPair is a global)
+      const join = async (name, k) => {
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); p.setDefaultTimeout(LONG); p.on('pageerror', (e) => errors.push(`${name}: ${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
+        await ctx.addInitScript((n) => { window.BOTFALL_NO_SW = true; try { localStorage.setItem('terrafall.name', n); localStorage.setItem('terrafall.welcomed', '1'); localStorage.setItem('terrafall.graphics', 'saver'); } catch (e) { /* none */ } }, name);
+        await p.routeWebSocket(/relay\.test\//, async (ws) => {
+          const u = new URL(ws.url()), code = u.pathname.split('/')[2], held = [], ip = '10.0.1.' + k, out = { push: (t) => { if (!gone) ws.send(t); } }; let D = null, gone = false;
+          opening = opening.then(async () => { D = code ? await connect(W.room(code), Object.fromEntries(u.searchParams), { code, ip, out }) : await W.page({ ip, show: u.searchParams.get('show'), out }); D.server.room.ctx.getWebSocketAutoResponseTimestamp = (s) => s.pinged || null; for (const t of held) D.server.room.webSocketMessage(D.server, t); });
+          ws.onMessage((t) => { if (t === '{"t":"ping"}') { if (D) D.server.pinged = new Date(); out.push('{"t":"pong"}'); } else if (D) D.server.room.webSocketMessage(D.server, t); else held.push(t); }); ws.onClose(() => { gone = true; if (D) D.drop(); });
+        });
+        await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?relay=ws://relay.test`, { waitUntil: 'domcontentloaded', timeout: LONG }); await p.waitForFunction(() => typeof NET === 'object' && !!NET.onLobby && window.TERRAFALL_UP === true, null, { polling: 500 }); await p.addScriptTag({ path: path.join(__dirname, 'deep-setup.js') }); return { ctx, p };
+      };
+      const A = await join('Ada', 1), B = await join('Bo', 2), a = A.p, b = B.p, on = async (p, f, x, ms) => { try { await p.waitForFunction(f, x, { timeout: ms || 120000, polling: 200 }); return true; } catch (e) { return false; } }, both = (f, x) => Promise.all([a.evaluate(f, x), b.evaluate(f, x)]);
+      const card = (p) => p.evaluate(() => { const e = document.getElementById('uc-card'); return e.hidden ? '' : e.innerText.replace(/\s+/g, ' ').trim(); }), tells = (p, re, ms) => on(p, (re) => { const e = document.getElementById('uc-card'); return !e.hidden && new RegExp(re, 'i').test(e.innerText.replace(/\s+/g, ' ')); }, re, ms);
+      await a.evaluate(() => { Object.assign(UI.menu, { mode: 'versus', players: 2, shape: 0, shapeRnd: 0, biomeRnd: 0, size: 2, seed: 29, caves: 1, murmur: 'active' }); document.getElementById('m-multi').click(); }); await a.click('#mp-host'); await on(a, () => NET.state === 'lobby' && !!NET.settings); const code = await a.evaluate(() => NET.code);
+      await b.evaluate(() => document.getElementById('m-multi').click()); await b.fill('#mp-code', code); await b.click('#mp-join'); await on(b, () => NET.state === 'lobby'); await b.click('#mp-ready'); await on(a, () => NET.seats.length === 2 && NET.seats[1].ready); await a.click('#mp-start');
+      const up = await Promise.all([a, b].map((p) => on(p, () => UI.inGame && MP.on && MP.turn > MP.t0 + 5, null, LONG))); check('two pages in one game with caves', up.every(Boolean) && (await both(() => !!S.ug && MP.humans.length === 2 && ME)).join() === '0,1', [up, await both(() => [!!S.ug, MP.humans.length, ME])]);
+      // Each keeps the game's fingerprint every ten seconds. What takes an hour is set most of the way by both of them at one and the same step (`at`), as in the rest of this file.
+      await both(() => { closeBriefing(); MP.speed = 3; window._fp = {}; window._at = {}; const f = simStep; simStep = (dt) => { const g = _at[S.tick]; if (g) { delete _at[S.tick]; const me = ME; ME = 0; try { g(); } finally { ME = me; } window._did = S.tick; } f(dt); if (S.tick % 300 === 0) _fp[S.tick] = hashState(); }; });
+      const at = async (code) => { const t = Math.max(...await both(() => S.tick)) + 240; await both(([t, code]) => { window._did = 0; if (S.tick < t) _at[t] = new Function(code); }, [t, code]); const ok = await Promise.all([a, b].map((p) => on(p, (t) => window._did === t, t))); return ok.every(Boolean); };
+      const T0 = await a.evaluate(() => S.tick), s0 = await at(`const c = UCSET.cave(), k = S.ug.k; for (const p of [0, 1]) { const L = getE(S.players[p].lander); for (const q in L.stock) L.stock[q] = 400; c.kn[p] = 3; } UCSET.mouth(c, 0); window._T = addBot(0, 'tunneler', c.x + 0.5, c.y + k + 0.5).id; window._c = c.id;`);
+      const see = (p) => p.evaluate(() => { const u = getE(_T); if (!R.ug) ugFlip(true); centerOn(u.x + 2, u.y + 1); R.cam.z = 40; clampCam(); const q = worldToScreen(u.x, u.y); return [q.x, q.y]; }); await see(b); const q0 = await see(a); await a.mouse.click(...q0); await on(a, () => UI.sheetKind === 'bot' && UI.sheetFor === _T);
+      await a.keyboard.press('v'); const heard = await on(a, () => S.uc && S.uc.heard[0] && /Dig down/i.test(document.getElementById('sh-uc').innerText)); await a.keyboard.press('g'); const dug = await on(a, () => !!ucDigOf(0) && ucDigOf(0).st === 'dig');
+      check('one of them surveys and digs down, by the keys', s0 && heard && dug, { s0, heard, dug, t: await a.evaluate(() => document.getElementById('sheet').innerText.slice(0, 300)) });
+      const s1 = await at('const d = ucDigBy(0); d.w = UC.digSecs - 5; d.pd = UC.digSecs / UC.digStep;'); await a.click('#sheet-close').catch(() => {}); const thru = await Promise.all([a, b].map((p) => on(p, () => ucWays().length === 1))), said = await tells(a, 'You are through'), other = await card(b);
+      check('through, on both; the card says so to the one who dug, and not to the other', s1 && thru.every(Boolean) && said && !/through/i.test(other), { s1, thru, said, other });
+      await a.click('#uc-card [data-ucgo]'); await tells(a, 'Next: a foothold'); await a.click('#uc-card [data-ucplace]'); const pt = await a.evaluate(() => { const e = UCSET.at().end, W = S.W, l = []; for (let t = S.uc.y0 * W; t < S.ug.rows * W; t++) if (ucAt(t) && S.zone[t] === S.zone[e] && canPlace(0, 'outpost', t % W, (t / W) | 0).ok) l.push(t); const d = (t) => Math.abs(dist2(t % W, (t / W) | 0, e % W, (e / W) | 0) - 14), t = l.sort((a, b) => d(a) - d(b) || a - b)[0], x = t % W, y = (t / W) | 0; centerOn(x + 2, y + 1); R.cam.z = 40; clampCam(); const q = worldToScreen(x + 0.5, y + 0.5); return { t, x: q.x, y: q.y }; });
+      await a.mouse.move(pt.x, pt.y); await a.mouse.click(pt.x, pt.y); if (!(await on(a, (t) => S.bAt[t] || !document.getElementById('banner-ok').hidden, pt.t, 9000)) || !(await a.evaluate((t) => S.bAt[t], pt.t))) await a.click('#banner-ok').catch(() => {}); const put = await on(a, (t) => !!S.bAt[t], pt.t); await a.evaluate(() => { setMode('normal'); closeSheet(); });
+      const want1 = await tells(a, 'Lay road: \\d+ tiles'), roadT = await card(a); await a.click('#uc-card [data-ucroad]'); const laid = await on(b, () => { const p = ucRoadPlan(0, ucWays()[0].id); return !p.list.length && p.pending > 0; });
+      // The other one looks: down there, at its panel, with a warbot of its own picked, then at the surface: none of it may move the game on their side alone.
+      await at('ucCave().kn[1] = 3; const u = addBot(1, "warbot", (UCSET.at().from % S.W) + 1.5, ((UCSET.at().from / S.W) | 0) + 0.5); window._w = u.id;'); const look = await b.evaluate(() => { ucxGo(); openCaveSheet(ucCave()); selectBots([_w], false); return [dlAt(), document.getElementById('sheet').innerText.replace(/\s+/g, ' ').slice(0, 200)]; });
+      const built = await on(b, (t) => { const q = getE(S.bAt[t]); return q && q.built; }, pt.t, LONG); check('an Outpost and the road to it, by the card\'s buttons; it is built, on the other page too', put && want1 && laid && built, { put, want1, roadT, laid, built }); if (out) { await a.screenshot({ path: `${out}/two-a.png` }); await b.screenshot({ path: `${out}/two-b.png` }); }
+      // Beaten down to its last armor; Mend all.
+      const s2 = await at(`getE(S.bAt[${pt.t}]).armor = 1;`), hurt = await tells(a, 'Mend all: \\d+ Cement'), hurtT = await card(a); await a.click('#uc-card [data-ucmend]').catch(() => {}); const mended = await on(b, (t) => getE(S.bAt[t]).armor > 1, pt.t); check('beaten down, it is mended by Mend all, on both', s2 && hurt && mended, { s2, hurt, hurtT, mended });
+      await b.evaluate(() => { closeSheet(); ugFlip(false); }); const enough = await on(a, (t) => S.tick >= t + 5 * 60 * 30, T0, LONG); await b.evaluate(() => ucxGo());
+      const r = await both(() => ({ fp: _fp, des: MP.desyncs, snaps: MP.snaps, ai: MP.humans.some((q) => mpAINow(q)), broke: mpBroken(), state: NET.state, tick: S.tick })), same = Object.keys(r[0].fp).filter((t) => r[1].fp[t] !== undefined), bad = same.filter((t) => r[0].fp[t] !== r[1].fp[t]);
+      console.log(`  ${Math.round((r[0].tick - T0) / 30)} seconds of game, ${same.length} fingerprints compared; the other one's look: ${JSON.stringify(look)}`);
+      check('in step from the first to the last of it, nobody dropped or put right', enough && same.length >= 25 && !bad.length && r.every((q) => !q.des && !q.snaps && !q.ai && !q.broke && q.state === 'game'), { enough, n: same.length, bad: bad.slice(0, 4), r: r.map((q) => ({ ...q, fp: 0 })) });
+      for (const q of [A, B]) { await q.p.goto('about:blank').catch(() => {}); await q.ctx.close(); } stop(); srv.close();
     }
 
     /* ---------------------------------------------------------------- mission */

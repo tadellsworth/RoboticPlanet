@@ -7285,15 +7285,15 @@ function roadSides(owner, x, y) {
  * buildings by road: a list of tiles to pave (empty if it is already linked), or null if there is
  * no way through the owner's land. `.cost` is its price in road tiles (resources cost more); `.planned` the tiles on
  * the way already planned (waiting for Workers to pave them). `safe`: round ground its Workers won't pave now (see
- * roadSearch).
+ * roadSearch). `also(t)`: tiles it may end at as well (a road being planned along with it: ucRoadPlan).
  */
-function roadRouteTo(owner, b, join, safe, ask) {
+function roadRouteTo(owner, b, join, safe, ask, also) {
   const g = roadGoals(owner, b);
   if (!g.stores.length) return null;
   // (With join, b is a Command Base of ours on roads of its own, a captured one: the way to the others' roads.)
   if (join ? g.stores.some((s) => roadLinked(s, b)) : onHomeNet(b)) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
   const net = roadNet(owner);
-  let res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
+  let res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t] || (!!also && also(t)), safe, Infinity, ask);
   if (res.end < 0 && !join && S.ug && ugRow(b.y)) { // (down in a cave no road of ours leads out of: to its Rail Station, the trains take it from there)
     const c = ugCaveAt(tIdx(b.x, b.y)), s = S.buildings.filter((q) => !q.dead && q.built && q !== b && q.owner === owner && BDEFS[q.type].station && !BDEFS[q.type].terminal && ugRow(q.y) && ugCaveAt(tIdx(q.x, q.y)) === c);
     if (s.some((q) => roadLinked(q, b))) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }

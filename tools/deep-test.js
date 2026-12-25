@@ -24,11 +24,12 @@
 // 15. What each colony has seen of the ground (S.uc.seen, for the small map): it grows as a robot walks and stays when it has gone, is a colony's own and shared
 //     by allies, is saved and hashed, is the same on two devices, is filled in an older save that has none, and costs next to nothing.
 // 16. What two more testers found wrong: road down to a base below is finished; the only Tanker, low on battery, still fetches Fuel; robots cut off below
-//     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands.
+//     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands;
+//     Lay road from the way's foot goes on to the Outposts down there.
 // 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
 //     the same after a save. An army sent along a drawn path down there.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.6.
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.7.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -631,6 +632,25 @@ if (want(16)) {
       const nat = S.tunnels.find((x) => x.nat && !x.deep); o.nat = nat ? say(nat.p[0]) : null; const why = () => ucRoadPlan(0, T.id).why; o.ok = why(); S.road[M.p[0]] = 0; const L0 = ucRoadWhy(0, T); o.road = L0; destroyBuilding(getE(M.a)); step(1); o.gone = [tunOpen(M), ucRoadWhy(0, T)]; S.tunnels = S.tunnels.filter((x) => x !== M); tunChanged(); o.none = ucRoadWhy(0, T); return o;`);
     check('nothing is built on a way down, and it is called what it is at both ends', /way down to the Underway/.test(r.top) && /way up to the caves/.test(r.foot) && !/natural/.test(r.top + r.foot) && (r.nat === null || /natural opening/.test(r.nat)), r);
     check('why no road gets down names what is wrong: no road through the tunnel, its portal gone, no tunnel', r.ok === '' && /lay road through your tunnel/.test(r.road) && r.gone[0] === false && /new Tunnel Portal/.test(r.gone[1]) && /bore a tunnel into the cave/.test(r.none), r);
+  }
+  if (part(16, 7)) for (const [seed, first] of [[29, true], [29, false], [13, true]]) { // (the card's Outpost and its Lay road, in either order: the road stopped short of the Outpost, which was never built)
+    const r = run(c, `
+      const o = {}, ok = () => { for (const u of S.bots) if (u.owner === 0) u.bat = 100; }; mkGame({ seed: ${seed}, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 400, alloy: 300, stone: 300, steel: 300, asphalt: 300 }); mouth(0, 0); open(0); const T = way(0), e = T.p[1], [ex, ey] = XY(e), W = S.W, by = (b, l) => [1, -1, W, -W].some((d) => l.has(tIdx(b.x, b.y) + d));
+      const bare = ucRoadPlan(0, T.id), at = floor(0, ex, ey).find((t) => dist(...XY(t), ex, ey) >= 4 && canPlace(0, 'outpost', ...XY(t)).ok && !bare.list.includes(t)), site = () => { const id = applyOrder(0, 'place', ['outpost', ...XY(at)]); return S.buildings.find((b) => b.owner === 0 && b.type === 'outpost' && !b.dead && tIdx(b.x, b.y) === at); };
+      o.bare = [bare.list.length, bare.posts || 0, bare.up || false]; let b = ${first} ? site() : null; o.site = b ? b.built : null;
+      const P = ucRoadPlan(0, T.id), R = applyOrder(0, 'ucRoad', [T.id]); o.P = [P.list.length, P.posts, new Set(P.list).size === P.list.length, JSON.stringify(P.goods)]; o.goods = JSON.stringify(P.list.reduce((g, t) => { const q = roadTileCost(t, 0); for (const k in q) g[k] = (g[k] || 0) + q[k]; return g; }, {})); o.sum = P.list.length > 0 && Object.keys(P.goods).every((k) => Math.abs(P.goods[k] - JSON.parse(o.goods)[k]) < 1e-6); o.laid = R.laid; o.why = R.why; step(1, ok);
+      if (!b) { o.left0 = ucRoadPlan(0, T.id).list.length; b = site(); const Q = ucRoadPlan(0, T.id); o.more = [Q.why, Q.list.length, Q.posts, Q.up]; o.laid2 = applyOrder(0, 'ucRoad', [T.id]).laid; step(1, ok); }
+      const Z = ucRoadPlan(0, T.id); o.Z = [Z.why, Z.list.length, Z.posts, Z.pending > 0]; o.built = step(420, () => { ok(); return b.built; }) || b.status; o.home = onHomeNet(b); o.secs = Math.round(S.time);
+      step(1); const Y = ucRoadPlan(0, T.id); o.Y = [Y.list.length, Y.posts, Y.up]; // (one with its road is not asked for again)
+      // Three more, and one shut in by a rival's Walls: one road for the three, tile by tile all joined; the one no road can reach is left out, and is no reason to lay none.
+      const l = floor(0, ex, ey).filter((t) => [1, -1, W, -W].every((d) => !tunEndWhy(t + d) && !S.road[t + d] && !S.bAt[t + d])), pick = []; for (const t of l) if (pick.every((q) => dist(...XY(q), ...XY(t)) >= 4) && dist(...XY(t), ex, ey) > 5) { pick.push(t); if (pick.length === 4) break; }
+      const four = pick.map((t) => bld(0, 'outpost', t, false)); for (const d of [1, -1, W, -W]) bld(1, 'wall', pick[0] + d); computeTerritory(); const V = ucRoadPlan(0, T.id), v = new Set(V.list); o.four = [V.why, V.posts, V.list.length, by(four[0], v)];
+      const on = four.slice(1).map((q) => roadRouteTo(0, q).filter((t) => !v.has(t)).length); o.each = on; applyOrder(0, 'ucRoad', [T.id]); step(1, ok); const X = ucRoadPlan(0, T.id); o.X = [X.why, X.list.length, X.posts]; o.all = step(300, () => { ok(); return four.slice(1).every((q) => q.built); }); o.shut = !four[0].built; return o;`);
+    console.log('  ' + JSON.stringify(r));
+    const n = first ? r.P : r.more;
+    check(`the card's Lay road goes on to the Outpost it asked for, ${first ? 'placed before the road' : 'the few tiles missing when it came after'}, at the price of its tiles, and the Outpost is built (seed ${seed})`,
+      r.why === '' && r.bare[1] === 0 && (first ? n[0] > r.bare[0] && n[1] === 1 && n[2] && r.laid === n[0] : r.P[0] === r.bare[0] && r.left0 === 0 && n[1] > 0 && n[1] < 12 && n[2] === 1 && n[3] === true && r.laid2 === n[1]) && r.sum && r.Z.join() === ',0,0,true' && r.built === true && r.home && r.Y[0] === 0, r);
+    check(`several Outposts without a road get one together; one that no road can reach is no reason to lay none (seed ${seed})`, r.four[0] === '' && r.four[1] === 3 && r.four[2] > 3 && !r.four[3] && r.X.join() === ',0,0' && r.all && r.shut, r);
   }
   if (part(16, 6)) {
     const r = run(c, `

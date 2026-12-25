@@ -130,10 +130,15 @@ function ucxCardFor() {
   const near = v.known && (own > 0 || v.there || v.foe === ME || dlAt()), up = v.ph === 'hush' || v.ph === 'wake' || v.ph === 'loud';
   if (near && (up || v.stopped || v.broken || v.drills > free || (v.ph === 'rest' && v.left > 0) || (dlAt() && (v.drills || v.stir > 0))) && !(UI.sheetKind === 'cave' && ucxIsDeep(UI.sheetFor))) l.push('hum');
   if (ucDigOf(ME)) { UI.ucDug = S.ug; if (!panel) l.push('dig'); }
-  else if (UI.ucDug === S.ug && ucxWay() && UI.ucBeen !== S.ug) l.push('open');
-  else if (ucxWay()) { const N = UI.ucBeen === S.ug && !up && ucxNext(); if (N && (N.rail || UI.ucNext !== S.ug)) l.push('next'); }
+  else if (ucxWay() && !ucxBeen()) l.push('open');
+  else if (ucxWay()) { const N = !up && ucxNext(); if (N && (N.rail || UI.ucNext !== S.ug)) l.push('next'); }
   else if (ucxHeard() && !v.known && UI.ucLater !== S.ug && !panel) l.push('find');
   return l;
+}
+/** Have you been in? Once the view has been down there; in a game loaded since, or joined again, as the game itself shows it (ucBeenIn). */
+function ucxBeen() {
+  if (UI.ucBeen !== S.ug && UI.ucDug !== S.ug) { if (ucBeenIn(ME)) UI.ucBeen = S.ug; else UI.ucDug = S.ug; } // (looked at once)
+  return UI.ucBeen === S.ug;
 }
 function ucCard() {
   const el = $('uc-card'); if (!el) return;
@@ -152,7 +157,7 @@ function ucCard() {
   el.classList.toggle('amber', tone === 'amber'); el.classList.toggle('red', tone === 'red');
   el.hidden = false;
 }
-/** Your way down, and what is still to do there: { T, P: the road (ucxRoad), held: you have a building there } while that is a road or a first building; else null. */
+/** Your way down, and what is still to do there: { T, P: the road (ucxRoad), held: you have a building there } while that is a road (the way's own, or one to an Outpost there) or a first building; else null. */
 function ucxNext() {
   const T = S.tunnels && S.tunnels.find((o) => o.deep && o.by === ME); if (!T) return null;
   const held = ucxNow().held > 0, P = ucxRoad(T), rail = held && UI.ucNextRail !== S.ug ? ucxRailOn() : 0;
@@ -165,9 +170,9 @@ function ucxRailOn() {
   const C = ucCave(), N = C && linkNet().c, q = N && N[C.id] && N[C.id].to.find((e) => e[0] && N[e[0]]); if (!q) return 0;
   return N[q[0]].to.some((e) => !ucxIsDeep(e[0])) || linkLive().some((h) => h.ends.some((e) => e.cave === q[0]) && !h.ends.some((e) => ucxIsDeep(e.cave))) ? 0 : q[0];
 }
-/** The road from way T's foot to your own (ucRoadPlan), looked at again when roads, tunnels or buildings change, and every few seconds. */
+/** The road from way T's foot to your own, and to your Outposts there (ucRoadPlan), looked at again when roads, tunnels or buildings change, and every few seconds. */
 function ucxRoad(T) {
-  const Q = UI.ucRoad, k = `${T.id}:${S.roadVer || 0}:${S.planVer || 0}:${S.tunnels.length}:${S.territoryVer || 0}`;
+  const Q = UI.ucRoad, k = `${T.id}:${S.roadVer || 0}:${S.planVer || 0}:${S.tunnels.length}:${S.territoryVer || 0}:${ucHeld(ME).filter((b) => b.type === 'outpost').map((b) => b.id)}`;
   if (Q && Q.of === S && Q.k === k && Math.abs(S.time - Q.at) < 6) return Q.P;
   const P = ucRoadPlan(ME, T.id); UI.ucRoad = { of: S, k, at: S.time, P }; return P;
 }
@@ -175,14 +180,15 @@ function ucxRoad(T) {
 function ucxRoadBtn(T, P, main) {
   if (!P.list.length || watchingOnly()) return '';
   const can = canAffordRoad(ME, P.goods), n = P.list.length;
-  return `<button class="btn small${main ? ' primary' : ''}" data-ucroad="${T.id}"${can ? '' : ' disabled'} title="Road from the foot of the way, through it and on to your own roads. Free Workers pave it">Lay road: ${n} tile${n === 1 ? '' : 's'}, ${costText(P.goods)}</button>`;
+  return `<button class="btn small${main ? ' primary' : ''}" data-ucroad="${T.id}"${can ? '' : ' disabled'} title="${P.posts ? `Road to your Outpost${P.posts === 1 ? '' : 's'} down there${P.up ? '' : ', up the way and on to your own roads'}` : 'Road from the foot of the way, through it and on to your own roads'}. Free Workers pave it">Lay road: ${n} tile${n === 1 ? '' : 's'}, ${costText(P.goods)}</button>`;
 }
 /** You have been in, and have nothing there yet, or no road to it: what to do next. */
 function ucxNextHtml(N) {
-  const { T, P, held } = N, road = P.why ? P.why : P.list.length ? 'Haulers only drive on roads: lay one up to your own.' : P.pending ? `Workers are paving the road down: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go.` : 'Your road runs all the way down.';
+  const { T, P, held } = N, post = `your Outpost${P.posts > 1 ? 's' : ''}`, last = P.up && P.posts > 0; // (last: the way has its road, an Outpost there has none yet)
+  const road = P.why ? P.why : P.list.length ? `Haulers only drive on roads: lay ${last ? `the rest, to ${post}.` : P.posts ? `one from ${post} up to your own.` : 'one up to your own.'}` : P.pending ? `Workers are paving the road down: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go.` : 'Your road runs all the way down.';
   const foot = (b) => `<div class="lk-foot uc-many">${b}<button class="btn small" data-ucnext="${N.rail ? 'rail' : 1}" title="Put this away">Later</button></div>`; // (as many buttons as there are: they go on to a second line)
   if (N.rail) { const c = linkName(N.rail); return `<div class="ev-head"><b>Next: rail on to your base</b></div><div class="ev-desc uc-say">Your track from down here ends in ${esc(c)}. Link that cave with your base too, or what is dug down here piles up in the station.</div>${foot(`<button class="btn small primary" data-uclink="${N.rail}">Link ${esc(c)} by rail</button>`)}`; }
-  return `<div class="ev-head"><b>${held ? 'No road down yet' : 'Next: a foothold'}</b></div><div class="ev-desc uc-say">${held ? '' : 'Put an Outpost on the floor by the way up: it holds the ground round it and garrisons warbots. '}${esc(road)}</div>
+  return `<div class="ev-head"><b>${held ? (last ? `No road to ${post} yet` : 'No road down yet') : 'Next: a foothold'}</b></div><div class="ev-desc uc-say">${held ? '' : 'Put an Outpost on the floor by the way up: it holds the ground round it and garrisons warbots. '}${esc(road)}</div>
     ${foot(`${held ? '' : '<button class="btn small primary" data-ucplace="outpost">Outpost</button>'}${ucxRoadBtn(T, P, held)}`)}`;
 }
 /** A Survey has heard it: what that means, the price of the dig and its time, and Dig down with Tunneler u. */
