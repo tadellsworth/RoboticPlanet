@@ -12,18 +12,16 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
-**Next, in order (the owner, Dec 23 2026):**
-1. Cave hubs: caves linked by rail into a supply network under the map: built, rules and screen (Dec 23); a few calls to look at after the owner has played it (*Caves under the map*, *Next*).
-2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
-3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+**Next, in order (the owner, Dec 23 2026; the first of them, cave hubs, is in the game):**
+1. The deep, now called the Underway: the richest cavern, far under the caves, and what digging there wakes: being tested on its branch, not out yet (*Caves under the map*, *Next*).
+2. Leaderboards: on their branch, not out yet; the Weekly Planet is in the game (*Global leaderboards*, *Polish rounds 1 to 3*).
+
+Also on its way and not out yet: public games, which anyone can join.
 
 Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
-- Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
-  multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
-- Done Dec 23 2026: Custom Game in two steps (the owner's ask): a first screen with what most pick, and Advanced with every
-  tweak at once (*Two steps on one page* in README.md). Open: should Observer's setup get the same two steps? It keeps its one page for now.
+- Custom Game has its two steps (*Two steps on one page* in README.md). Open: should Observer's setup get the same two? It keeps its one page for now.
   For the owner: Rival (Versus) and Waves (Horde) share one kept level, so picking one changes the other, as it always did:
   keep them apart? And Reset takes this device's Time of day, Graphics and Weather along with the rest of Advanced (Undo
   brings them back): leave those out?
@@ -49,7 +47,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - A breakout to a Trade Post's ground (*The relentless rival*); idle landed bands pressing on on The Ring (*Rail on Long haul, and a Dropship*).
 - Rival Airships, Mooring Masts and Drop Outposts, and cutting a player's lines; rival Express lanes (*Airships and the rival*, *High-speed transit*).
 - Rival defences that aim (*Aiming defences*); a rival Roadworks (*Road crews*).
-- Free-for-all: ganging up on the leader; a passive rival that still trades and builds a Port (*Suggestions from the November review*, *Held for later*).
+- Free-for-all: a passive rival that still trades and builds a Port (*Held for later*).
 - Sky islands: guarding crossings, bombing Viaducts, Drop Outposts on the ore mesas; noticing napalmed farms (*Balance decisions*).
 - A Salvager rule for Murmur maps (*Balance audit*); a storm beaten once waits for what the base takes; an oil seep kept for a Hollow Deep Core (*The Hollow*, *AI stalemates*).
 - 1v1 games update colony 1's units first (*Economy balance audit to-do*).
@@ -63,8 +61,9 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
-- Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
-- The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
+- Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*). The armies' cards at the top right,
+  their orders on the map, Defend a front, Push to a line and a push's way drawn by hand are in (Dec 23-24 2026, README *Armies*); what they left open: *Global war and commanders*.
+- The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
 - The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, SAM, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*).
 - Veterans follow-ups (ranks are in: Dec 17 2026, `VET`): a rank kept by a recycled robot's parts, Aces named in the log, a rival that sends its Aces first (*Suggestions from the November review*).
 - Refits at the next dock (*Upgrades*).
@@ -84,16 +83,15 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: The Grey Sound, built Dec 23-24 2026. Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
+- War on the ocean floor: The Grey Sound is in the game (Dec 24 2026). Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
-- Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
-- Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
+- Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone. (Chat in the room, on the globe and in its battles: built Dec 23 2026.)
+- Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone.
   Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
 - Contingency's special units (CONTINGENCY.md, *Special units*; built Dec 23 2026), left: the losing looks (two a unit, in the scenes in `renderer/b/rob_*.js`) as skins.
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
@@ -108,15 +106,16 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Workforce: a ladder per Outpost area, a Workers graph, shared presets (*The Workforce panel*).
 - Road crews per foothold, Pavers from the Roadworks (*Road crews*).
 - Carriers: crawling round a short gap, a memory of enemy patrols, rival roads dearer; a Hauler that passes raiders (*Safe routes*, *Held for later*).
-- An ally asking for help (*Commands for an AI teammate*; its goods by real trucks: built Dec 11 2026).
+- An ally asking for help (*Commands for an AI teammate*).
 - Long-life Cells with a time effect (*Power Tools and Long-life Cells*).
 - Claiming roads across the border; arrows and rip-up by the same rule (*A rival's road outside its land*).
 - Co-op goods sending beyond the Argos scenario (*Co-op scenarios*).
 - Economy audit leftovers: a road cut held under guns; truck, rail and trade payback (*Economy balance audit to-do*).
 
 **Interface**
-- Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels; a What's new popup (*Polish and quality of life*). (Credits: built Dec 11 2026, the About · Credits screen.)
-- Multiplayer: chat mute per player, pings in a free-for-all (*Polish rounds 1 to 3*).
+- Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels (*Polish and quality of life*).
+- Multiplayer: pings in a free-for-all (*Polish rounds 1 to 3*).
+- Public games: what the last check left (*Public games, left after the last check*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
 - −N popups, one reach outline for a big selection (*Polish rounds 1 to 3*).
 - Terrain routes: a Ramp preview, air and sea origins, the walk over Viaducts and Ropeways (*Terrain routes view*).
@@ -126,8 +125,6 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Game-recording uploads (*Game recordings*).
 - Viaduct and Ropeway markings (*High-speed transit*, nicer one-way arrows).
 - Lifetime stats (built Dec 17 2026, README *Lifetime stats*), open (a Reset stats button since Dec 17 2026: a reset epoch the merge honours; games played on a device that hadn't heard of a reset yet go with it): signing in to a second account on the same device adds this device's counts to it too, as with records; stats on the end screen ("your 50th win").
-
-**The relay and accounts**
 
 **Art and sound**
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
@@ -149,7 +146,6 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Easter eggs (*Easter eggs*).
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
-- A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
 ## High Relay (built Dec 18 2026)
 
@@ -300,7 +296,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   - *Calls made while building, the owner's to change:* goods short don't stop the order, it builds as they come; the link is done, and leaves the list, once its first train runs; one that breaks later isn't mended by itself, the same order mends it; the first train is part of the price;
     no Missile or bomb reaches a tunnel from cave to cave (a Grader's Cave in does); a Tunneler can put a lost portal up again from inside.
   - *To look at after he has played it:* a new cave station goes where it is nearest the mines there and the spot clicked, not where the most Ore is; the train only starts for home with 10 Ore, so the first takes two to four minutes, and up to nine with one Worker who goes up to charge (the cave's panel now says so and names the Fuel Station); Workers trapped in a sealed cave have no charger. On an Immense map the order for a far natural opening costs one step of about 140 ms, nearly all of it the ordinary track planner run twice over the long way on the surface.
-- **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
+- **The deep** (the Underway; on its branch, not out yet)**:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
@@ -1496,9 +1492,19 @@ across here waits for the destroyer and coastal guns (see *Logistics plan*), whi
 
 ## Freezes: what is left (Dec 22 2026)
 
-- The simulation (README, *No long steps*; `node tools/step-time.js`): on a Planetary map the longest steps are now a
-  Warlord's march setting off (its squad's own ways, whether walls bar them, a ride by Troop Carrier: `sendToRally`), a
-  building spot looked for with ways to price in the same think, and several robots of a fight planning a way at once.
+- The simulation (README, *No long steps*; `node tools/step-time.js`; measured again Dec 24 2026, times on a busy
+  machine). On Planetary (Long haul seed 7, two Warlords, 32 minutes) the five longest steps
+  (160 to 178 ms) were a squad of up to 15 robots each looking for its own way across the map, 210,000 tiles in one step:
+  spread now (`ROUTE_GO`). What is
+  left there, and all of it late on Immense (four Warlords at minute 43), is the rival's think, 40 to 80 ms of one step: one
+  spot looked for for one building (`aiSearchSpot`, half of it `roadReach`) and the cheapest road with Ramps to each cut-off
+  site (`aiRoads`, `aiRampCut`, `pathRoute`: 12 ms a search).
+  *Not done, js/ai.js, and each lets a rival decide later, so it needs the Warlord bench:* (1) one think makes one spot
+  search with a map of road costs of its own: `aiFindSpot` counts them for the think (as `P.routeCache.w` does for ways),
+  and past the first says "next think" the way `AI_LATER` does, without writing `P.noSpot`; (2) `aiRoads` does not start
+  its Ramp searches in a think that has made such a spot search; (3) `aiMoveUp` and `aiMend` hand `aiFindSpot` the plan's
+  `spotMemo`, so that they share its road costs while nothing
+  has been put down or paved since (this one plays the same game).
 - The interface: baking a Planetary map (`bakeMap`) takes a second or more at once, on entering a game and again as
   late art comes in (`js/main.js` spaces those out). *Not tried:* baking it in strips over several frames.
 - *Tried and dropped:* the route budget (`ROUTE_WORK`) on every size of map. It only bit a few times a game on the
@@ -2122,7 +2128,6 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   bars, +N popups, panel ?, save slots, Continue card, Surrender and Rematch, multiplayer chat, ready-up, pings,
   reconnect, colour picker, the Daily Planet, replays). Left:
   - **Controls:** key rebinding; gamepad support.
-  - **Menus:** a "What's new" popup after an update; a credits screen (the owner: skip both for now).
   - **Accessibility:** subtitles for audio cues (alarms, the dusk warning); a high-contrast mode; colourblind-safe team
     patterns (partly there: charts keep colour-blind separation); fuller screen-reader labels.
   - **Bigger and optional:** translations.
@@ -2502,7 +2507,7 @@ features lean that way.
 **Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** (now **Defend a front**) and **Push at a target**, then
 **Requests** (it asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times raids by
 itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Dec 23: assigned from an
-army's card in three clicks, with **Defend a front** and **Push to a line** (README "Armies"). Kept for later:
+army's card in three clicks, with **Defend a front** and **Push to a line**; Dec 24: a push's way drawn on the map by hand (README "Armies"). Kept for later:
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
@@ -2533,8 +2538,8 @@ the blue of COBALT's land (the owner to say); nothing on a card says how many en
 the fronts' cards once did.
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
-are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
-first). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
+are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (15 of
+the Global War's 25). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
 own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
 all; a landing goal for commanders (Take and keep only walks). Known limits in the computer's own games, both from the set of 12 in
 README "Territories", with no winner at the 60-minute cap since rivals grow outward:
@@ -2973,6 +2978,52 @@ infrastructure and city-building game alongside the war.
 - **Questions for later:** a separate mode or a phase of Colony mode? Does the campaign end on the ship's arrival?
   How human do colonists look at game scale (the lore avoids humans on screen so far)? How many come, and do more
   ships follow?
+
+## Public games, left after the last check (Dec 24 2026)
+
+What two testers with changed pages, bad lines and old versions found and wasn't mended, or was mended only in part:
+
+- **A player slightly fast.** The player whose turns are furthest ahead can make the game run up to about 9% fast for everyone
+  (a changed page only). Nobody gains by it, and holding the pace on the relay would hurt honest pages after a stutter. Left.
+- **Just after the server is updated** in the middle of a game, its record of the turns may be a minute old, and for a minute and
+  a half it takes a waiting player's word for it that another has gone, three times and then once a minute. A changed page could use that to put
+  someone's colony in the computer's hands for a few seconds, until their page asks for it back. Update the server when nobody is playing.
+- **The one who is asked for the game.** Someone who comes back is given the game by the first player still in it. A changed
+  page that never sends it can leave them waiting (a page with a game on screen goes on with that after 20 seconds; a reloaded
+  one has none). A remedy: whoever is asked and doesn't send it within about a minute goes out of the game.
+- **Reloading the page after a long drop.** In a lobby that was public, someone whose place has gone gets back in by themselves
+  while their page is open. After a reload the relay doesn't know them, and the new host has to let people in with the code first.
+- **Whose game counts.** A host with a changed page decides the game the others have. So does whoever stays with a changed page while the other one's
+  line is gone for ten seconds or more (in a game that was never public, while they look at another tab too): whoever comes back is given theirs.
+  In a public game nobody who is connected can be brought back to another game unasked. Closing the rest means the room keeping the game itself.
+- **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
+  public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
+- **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
+- **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
+  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`. First: a host who picked Co-op with Titanium
+  still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
+- **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
+  game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
+  With the pause menu open, part of the banner is behind it. In a battle of a Contingency campaign *Withdraw* does nothing once an error has
+  stopped it: the way on is what the banner says, to reload the page and rejoin.
+- **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
+  *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
+  Ready off). A new host's line still says the host has left when they are back in.
+- **Small things in the game.** A Walls plan that stops at the 600 limit says only the first reason, which may be another one. *Planned 40 tiles before
+  running short* lies behind the open Paths panel. *Wants to go back to just now* reads oddly. On the main menu at 1280 by 720, with both *Rejoin* and
+  *Resume* there, *Resume* is half under *Play*. *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
+  connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
+  their own usual settings, not the map just played.
+- **Stopped games, more of them (the last look, Dec 25).** One false turn packet from a changed page makes the honest pages of a game that has
+  already stopped for everyone believe that the others play on, and they hand over their colonies (`mpReceive`, js/lockstep.js: it takes `some`
+  other past the stop; `every` would hold, at the price of about 12 seconds' wait when two of four devices stop alone). Someone who reloads
+  when another had reloaded in the last second before the stop isn't given the colony back. A refused going-back is never called off
+  while the lines ping, so the host can't ask again without a reload: count the 30 seconds from the first sending. Stopped and paused at once, with one
+  person closing the page: nobody lets them go until somebody presses Resume in the pause menu.
+- **Someone far behind on a slow computer** has 24 ms a frame to catch up in (`LS.CATCH_MS`): when a step takes longer, they get one step a frame, are
+  given their colony, lose it again and stay behind for long. A larger budget while far behind. The banner then says that the connection
+  dropped, though it was only the page that was slow. The countdown to the computer taking over can jump from 1 back to 12 seconds once.
+- **A half-typed chat line** is lost when the game starts more than four seconds after the last key (Ready pressed in between).
 
 ## Rail gun train (later)
 

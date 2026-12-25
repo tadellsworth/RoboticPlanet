@@ -4,8 +4,9 @@
 //     rock, raise and lower a level (within 0 to TERRA.top), add and delete a Ramp, every deposit kind and Remove
 //     deposit; nothing under a building; the zones, territory and road version worked out again; the game is helped.
 //  2. a save after painting hashes the same loaded on a fresh device, and both play on a minute in step;
-//  3. two devices over the lockstep (js/lockstep.js, a stand-in relay), each person painting every few seconds: the
-//     fingerprints (hashState) match all the way and neither device sees a desync.
+//  3. two devices over the lockstep (js/lockstep.js, a stand-in relay), each sending paint orders every few seconds, as
+//     only a changed page would (the painter is for a game of your own: ORDER_STATE in js/orders.js): nothing is painted,
+//     the fingerprints (hashState) match all the way and neither device sees a desync.
 // Usage: node tools/paint-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -131,7 +132,7 @@ while (a.getS().time < 60) a.simStep(1 / 30);
   const S0 = devs[0].getS();
   check(`lockstep: ${orders} paint orders, ${checks} fingerprints compared, ${bad} differ`, orders >= 40 && checks > 60 && bad === 0);
   check('lockstep: no desync seen by either device', devs.every((d) => d.MP.desyncs === 0), devs.map((d) => d.MP.desyncs));
-  check('lockstep: the painting happened', S0.painted > 0, S0.painted);
+  check('lockstep: nobody can paint there', devs.every((d) => !d.getS().painted), S0.painted);
 }
 console.log(fails ? `paint test: ${fails} FAILED` : 'paint test: OK');
 if (fails) process.exitCode = 1;

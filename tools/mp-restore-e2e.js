@@ -3,6 +3,7 @@
 // sends the other player's empty turn packets).
 //  - As the host: two restore points kept, the pause menu's Restore point lists them ("2 min ago · 1:00 in game"), and
 //    Ask to go back puts the question out (the host's card says it's waiting).
+//  - A step of the game that throws: the banner says so (stopped.png), and Ask to go back on it takes everyone on.
 //  - As a guest: the host's question shows the vote card (Agree / Refuse, the seconds left): vote.png.
 //  - The main menu with a stored point: Resume multiplayer game from a restore point, with its line: resume.png.
 // Usage: node tools/mp-restore-e2e.js [outDir]
@@ -28,7 +29,7 @@ async function mpGame(page, me) {
     window.__pump = () => {
       while (log.length) {
         const m = log.shift();
-        if (m.t === 'turn' && m.p === me) mpIn({ t: 'turn', p: other, turn: m.turn, d: 3, e: MP.epoch, o: [], seq: ++seq });
+        if (m.t === 'turn' && m.p === me) mpIn({ t: 'turn', p: other, turn: m.turn, d: m.d, e: MP.epoch, o: [], seq: ++seq });
         mpIn(m);
       }
     };
@@ -48,10 +49,12 @@ async function mpGame(page, me) {
   const newPage = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
+    page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+    await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
     await page.waitForTimeout(1200);
     return page;
   };
@@ -81,6 +84,22 @@ async function mpGame(page, me) {
   check('with everyone agreed the game goes back, the card and the pause menu close', rolled.e === 1 && rolled.t >= 120 && rolled.t < 125 && !rolled.card && !rolled.pause, rolled);
   const stored = await host.evaluate(() => { const r = mprRead(); return r && { what: r.what, time: Math.round(r.time), places: r.players.map((P) => P && P.name).join() }; });
   check('the latest point is stored for a resume', stored && stored.time === 180 && stored.places === 'Ada,Bo', stored);
+
+  // A step of the game that throws, on every device: the banner says so, and its button goes back to the last restore point.
+  await host.evaluate(() => { const bad = S, step = simStep; window.simStep = (dt) => { if (S === bad) throw new Error('a step that fails (this test)'); step(dt); }; });
+  await host.waitForTimeout(900);
+  const banner = () => host.evaluate(() => ({ shown: !document.getElementById('mp-banner').hidden, text: document.getElementById('mp-banner-text').textContent, btn: document.getElementById('mp-banner-btn').hidden ? '' : document.getElementById('mp-banner-btn').textContent, tick: S.tick, fits: document.getElementById('mp-banner-text').scrollWidth <= document.getElementById('mp-banner-text').clientWidth }));
+  const stop1 = await banner(); await host.waitForTimeout(700); const stop2 = await banner();
+  check('a step that fails: the game stands still, and the banner says so', stop1.shown && /^An error stopped the game for everyone\. Your last restore point: /.test(stop1.text) && stop1.fits && stop1.btn === 'Ask to go back' && stop1.tick === stop2.tick, [stop1, stop2]);
+  await host.screenshot({ path: path.join(out, 'stopped.png') });
+  await host.click('#mp-banner-btn');
+  await host.waitForTimeout(400);
+  const again = await host.evaluate(() => ({ vote: !!MP.vote, card: !document.getElementById('mp-vote').hidden }));
+  await host.evaluate(() => mpIn({ t: 'rv', p: 1, id: MP.vote.id, yes: true, seq: 999999 }));
+  await host.waitForTimeout(1500);
+  const on = await host.evaluate(() => ({ broken: mpBroken(), e: MP.epoch, t: S.time, text: document.getElementById('mp-banner').hidden ? '' : document.getElementById('mp-banner-text').textContent }));
+  await host.waitForTimeout(700);
+  check('its button asks to go back, and with everyone agreed the game goes on', again.vote && again.card && !on.broken && on.e === 2 && !/error/.test(on.text) && (await host.evaluate(() => S.time)) > on.t, [again, on]);
 
   // A guest: the host's question, and the vote card.
   const guest = await newPage();

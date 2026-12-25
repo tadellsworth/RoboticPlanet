@@ -13,11 +13,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] }) // (file://: building icons draw from local images);
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
   await page.click('#m-new');
   await page.waitForTimeout(800);
@@ -30,7 +32,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (let d = 4; d < 12 && !bar; d++) for (const [dx, dy] of [[d, 2], [-d, 2], [2, d], [2, -d]]) if (!bar) bar = preBuild(ME, 'barracks', Math.floor(L.x) + dx, Math.floor(L.y) + dy, { road: true });
     const us = [];
     for (let k = 0; k < 8; k++) { const u = addBot(ME, 'warbot', bar.x + 0.5, bar.y + 0.5); u.ammo = 10; u.bat = 100; enterBuilding(u, bar); u.post = bar.id; us.push(u); }
-    const t = deploySpot(ME, bar.x + 5, bar.y);
+    const t = deploySpot(ME, bar.x + 5, bar.y, S.zone[tIdx(L.x, L.y)]); // (ground they can walk to, not a cliff's: they stayed in then)
     applyOrder(ME, 'command', [us.slice(0, 3).map((u) => u.id), { i: t % S.W, j: (t / S.W) | 0 }]);
     for (const u of us) u.post = bar.id;
     centerOn(bar.x, bar.y);
@@ -53,7 +55,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const st2 = await page.evaluate((bid) => ({ n: UI.sel.length, allIn: UI.sel.every((id) => getE(id).inside === bid) }), ids.bar);
   check('Shift+click selects only the 5 inside', st2.n === 5 && st2.allIn, st2);
   // Right-click open ground: those inside come out.
-  const spot = await page.evaluate((bid) => { const b = getE(bid), t = deploySpot(ME, b.x - 4, b.y + 3); const p = worldToScreen((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); return p; }, ids.bar);
+  const spot = await page.evaluate((bid) => { const b = getE(bid), t = deploySpot(ME, b.x - 4, b.y + 3, S.zone[tIdx(getE(S.players[ME].lander).x, getE(S.players[ME].lander).y)]); const p = worldToScreen((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); return p; }, ids.bar);
   await page.mouse.click(spot.x, spot.y, { button: 'right' });
   await page.waitForTimeout(300);
   const st3 = await page.evaluate((bid) => ({ inside: getE(bid).garrison.length }), ids.bar);

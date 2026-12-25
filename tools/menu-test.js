@@ -10,7 +10,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     const ctx = await b.newContext(opt), p = await ctx.newPage(), errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(() => { window.BOTFALL_NO_SW = true; if (!sessionStorage.getItem('x')) { localStorage.clear(); sessionStorage.setItem('x', 1); } });
-    p.setDefaultTimeout(120000);
+    p.setDefaultTimeout(240000);
     await p.goto(URL, { timeout: 240000 }); await p.waitForTimeout(1500); // (a busy computer takes its time over the art)
     const view = () => p.evaluate(() => UI.menuView);
     const shown = (id) => p.evaluate((id) => !document.getElementById(id).hidden, id);

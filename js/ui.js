@@ -137,6 +137,7 @@ function initUI() {
   initQol(); // (camera spots, recent alerts, goods a minute, save slots: js/qol.js)
   initPolish(); // (health bars switch, Idle button, Surrender, Rematch: js/polish.js)
   initAlly(); // (commands for a computer ally: js/ally.js)
+  initOnline(); // (how many are online, open games, the lobby's Private / Public switch: js/online.js)
   initPolish3(); // (the Daily Planet, chat, team pings, Ready and colours in the lobby: js/polish3.js)
   initCloud(); // (cloud saves: Save to the cloud in the pause menu, Load from a code on the main menu, js/cloud.js)
   initAccount(); // (Sign in with Google: settings, progress and saves on every device, js/account.js)
@@ -4440,6 +4441,7 @@ function startNewGame(again) {
   UI.buildTab = 'gather'; // (a new game's build menu opens on Gather, the owner's call; picking another tab is remembered as before)
   clearSave();
   closePicker(false);
+  ME = 0; // (after a multiplayer game this was my place in it: here it's a computer's)
   // Random map type or biome: picked now (see resolveRandom); the menu keeps Random for next time.
   const pick = again ? null : resolveRandom();
   const horde = UI.menu.mode === 'horde';
@@ -8108,12 +8110,16 @@ function commitDraft() {
   // The whole plan goes as one order (ORDERS.paths): take up, then Ramps first (so the road or track planned over one
   // waits for it), Walls and Gates, road, track and pipe; it's paid for from storage as far as it goes, oldest plans first.
   const plan = { del: [...d.del], railDel: [...d.railDel], ramps: [...d.ramps], walls: [...d.walls], add: [...d.add], rail: [...d.rail], pipeDel: [...d.pipeDel], pipe: [...d.pipe], express: [...d.express], clearDel: [...d.clearDel], clear: [...d.clear] };
+  // (no order holds more: the sketch stays, and the panel says so, for it lies over the messages)
+  const n = orderLoad(plan);
+  if (n > ORDER_TILES) { sfx('error'); showRoadBanner(`This plan is too big for one go: it has ${n.toLocaleString()} tiles, and ${ORDER_TILES.toLocaleString()} is the most. Press Undo to take back what you drew last, then Build.`); return; }
   draftReset();
   act('paths', [plan], (r) => draftDone(r));
 }
 
 /** What the plan made in Paths came to (ORDERS.paths' counts): the messages, and back to the map if it all went down. */
 function draftDone(r) {
+  if (!r) { sfx('error'); toast('That plan couldn\'t be carried out: nothing of it was planned.', 'warn'); return; }
   const { removed, laid, ramps, walls, gates, why, wallWhy, rampWhy, rails, railsUp, railWhy, pipes, pipesUp, lanes } = r;
   const wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites;
   // Built: Paths closes, straight back to the map (unless something went wrong, to fix it).
@@ -11380,6 +11386,7 @@ function botActivity(u) {
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
   if (t && t.type === 'refuel') return 'Going to fill up with Fuel';
   if (t && t.type === 'staff' && (t.phase === 'toCharge' || t.phase === 'charging')) return t.phase === 'charging' ? 'Recharging its battery' : 'Going to recharge its battery';
+  if (!t && !u.carry && u.fillT > S.time - 2) return `Low on ${BOTS[u.type].truck ? 'Fuel: enemies are on the road to more' : 'charge: enemies are on the road to a charger'}, waiting for them to go`; // (fillBarred)
   if (!t) return u.carry ? `Looking for somewhere to store ${GOOD[u.carry].name}` : u.inside ? 'Resting in storage' : 'Waiting for a job';
   if (t.type === 'home') return 'Heading back to storage';
   if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for the ledger to take its run';

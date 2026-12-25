@@ -32,14 +32,17 @@ async function game(browser, Room, people, start) {
   for (let k = 0; k < people; k++) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage(), d = { k, ctx, page, q: [], errors: [] };
+    page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     page.on('pageerror', (e) => { if (!/setPointerCapture|Tainted canvases/.test(e.message)) d.errors.push(e.message); }); // (a synthetic touch pointer isn't a live one; file:// taints canvas exports)
     await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
     await page.exposeFunction('__up', (t) => d.conn.sayText(t));
     await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+    await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
     await page.evaluate(() => {
       NET.ws = { readyState: 1, send: (t) => window.__up(t), close() {} };
       NET.onLobby = null; NET.onChat = null; NET.onLink = null; NET.fresh = false;
+      // (the stand-in's line never goes quiet and can't be opened again: a page 12 s busy, as on a loaded machine, would hang up on it and the game stand still)
+      Object.defineProperty(NET, 'lastIn', { get: () => Date.now(), set() {} });
       NET.onStart = (m) => mpOnStart(m);
       // (every ping shown, kept here too: COOP.pings forgets one after COOP_PING_MS)
       const t0 = toast;
@@ -73,7 +76,7 @@ async function game(browser, Room, people, start) {
   await wait(300);
   const { settings, slots } = typeof start === 'function' ? await devs[0].page.evaluate(start) : start;
   devs[0].conn.say({ t: 'start', settings, slots });
-  for (const d of devs) await d.page.waitForFunction(() => UI.inGame && MP.on && MP.turn > MP.t0 + 3, null, { timeout: 60000 });
+  for (const d of devs) await d.page.waitForFunction(() => UI.inGame && MP.on && MP.turn > MP.t0 + 3, null, { timeout: 240000 });
   for (const d of devs) await d.page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); });
   await wait(500);
   return { devs, close: async () => { flushing = false; await pump; for (const d of devs) await d.ctx.close(); } };

@@ -16,6 +16,7 @@ function client() {
     const deserializeGame = (json) => { S = JSON.parse(json); };
     const simStep = () => { S.tick++; };
     const applyOrder = (p, name) => S.completed.push(name);
+    const orderCost = () => 1, ORDER_WORK = { room: 900, turn: 25 }; // (js/orders.js: what a turn has room for)
   ` + source, context);
   return (code) => vm.runInContext(code, context);
 }

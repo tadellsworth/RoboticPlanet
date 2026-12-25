@@ -70,7 +70,7 @@ check(Object.keys(cost).every((g) => near(have(g), before[g] - cost[g])), 'its c
 check(/Already refitting/.test(pre.applyOrder(0, 'refit', ['torch'])), 'one refit at a time');
 pre.applyOrder(0, 'cancelRefit', []);
 check(!P0.refit && Object.keys(before).every((g) => near(have(g), before[g])), 'Cancel gives all of it back');
-check(pre.applyOrder(0, 'refit', ['nonsense']) === 'Unknown refit.' && pre.applyOrder(0, 'refit', ['__proto__']) === 'Unknown refit.', 'an unknown refit is turned down');
+check(pre.applyOrder(0, 'refit', ['nonsense']) === undefined && pre.applyOrder(0, 'refit', ['__proto__']) === undefined && !P0.refit, 'an unknown refit does nothing');
 const progress = (secs) => { pre.applyOrder(0, 'refit', ['bulwark']); step(pre, secs); const t = P0.refit ? P0.refit.t : Infinity; pre.applyOrder(0, 'cancelRefit', []); return t; };
 const one = progress(30);
 check(one > 5, `a Worker goes into the Works and refits (${one.toFixed(1)} s of work in 30 s)`);

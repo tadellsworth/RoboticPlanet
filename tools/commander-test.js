@@ -101,7 +101,7 @@ function help() {
 {
   const c = mk();
   const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), en = put(1, 5, T[0] + 8, T[1]), I = ids(us), far = [];
-    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1), noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
+    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1) === undefined && 'does nothing (ORDER_ARGS)', noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
       long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]], [S.W - 3, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
     const n0 = S.agroups ? S.agroups.length : 0;
     const his = applyOrder(1, 'agNew', [ids(en)]), steal = ord('cmdSet', his, I, 'push', [T], 0, 1);
@@ -255,7 +255,7 @@ function help() {
     const id = ord('cmdSet', 0, ids(us), 'push', [T], b.id, 1), g = agById(id); let n = 0, last = 0;
     o.early = sec(12, () => !!g.ord.rq); o.asks = sec(60, () => !!g.ord.rq); const q = g.ord.rq; o.q = { ...q }; o.w = cmdAskWords(g); o.one = agList(0).filter((x) => x.ord.rq).length;
     const L2 = cmdLend(g, 99, q.k); o.lend = { res: L2.filter((e) => !e.g).length, quiet: L2.filter((e) => e.g === quiet).length, first: L2.slice(0, 3).every((e) => !e.g), no: L2.some((e) => e.u.post || e.u === sick || e.g === busy || e.g === other || us.includes(e.u)) };
-    o.wrong = [ord('cmdSend', id, q.id + 1), applyOrder(1, 'cmdSend', [id, q.id]), ord('cmdSend', quiet, q.id), ord('cmdSend', id, 'x')];
+    o.wrong = [ord('cmdSend', id, q.id + 1), applyOrder(1, 'cmdSend', [id, q.id]), ord('cmdSend', quiet, q.id), ord('cmdSend', id, 'x') === undefined ? -1 : 0];
     // (Ignore: quiet about it for a while; then it may ask again)
     const S0 = serializeGame(); o.ign = [ord('cmdIgnore', id, q.id), !!g.ord.rq]; const t0 = S.time; o.again = sec(300, () => !!agById(id).ord.rq) ? S.time - t0 : 0;
     deserializeGame(S0); const G = () => agById(id); o.sent = ord('cmdSend', id, q.id); o.now = [agMembers(G()).length, !!G().ord.rq, S.players[0].stats.cmdAsked, S.players[0].stats.cmdSent];
@@ -434,7 +434,7 @@ function help() {
     const tryIt = (n, f) => { const x = JSON.parse(save), g = x.agroups[0]; f(g.ord); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
     tryIt('fine', () => {}); tryIt('without', (q) => { delete q.dr; delete q.dw; delete q.dT; }); tryIt('many', (q) => { q.dr = many; }); tryIt('empty', (q) => { q.dr = []; }); tryIt('word', (q) => { q.dr = 'x'; }); tryIt('part', (q) => { q.dr[0] = [1.5, 2]; }); tryIt('off', (q) => { q.dr[0] = [1e6, 2]; }); tryIt('dw', (q) => { q.dw = 3; }); tryIt('dwAlone', (q) => { delete q.dr; q.dw = 1; }); tryIt('dT', (q) => { q.dT = 'x'; }); tryIt('goal', (q) => { q.goal = 'harass'; q.co = -1; q.ph = 'gather'; });
     return o;`);
-  check(`${Object.keys(P6.no).length} broken paths in an order are refused, and no army is made`, Object.values(P6.no).every((v) => typeof v === 'string' && v.length > 5) && P6.left === 0, P6);
+  check(`${Object.keys(P6.no).length} broken paths in an order are refused, and no army is made`, Object.entries(P6.no).every(([k, v]) => (['empty', 'far', 'minus', 'line'].includes(k) ? typeof v === 'string' && v.length > 5 : v === undefined)) && P6.left === 0, P6);
   check(`saved and loaded (${Object.keys(P6.phases).join(', ')}): the same fingerprint, and it goes on the same; the path is in the fingerprint`, Object.keys(P6.phases).length === 2 && Object.values(P6.phases).every(Boolean) && P6.felt, P6);
   { const { fine, without, ...bad } = P6.bad; check(`a save with a path loads, and one without; ${Object.keys(bad).length} broken ones are refused`, fine && without && Object.values(bad).every((v) => !v), P6.bad); }
   // (on natural ground: round the foot of a cliff the middle of the robots lies on top of it, and nothing there is closed)

@@ -14,6 +14,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] });
   const page = await (await browser.newContext({ viewport: { width: 1500, height: 940 } })).newPage(), errors = [];
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ }
