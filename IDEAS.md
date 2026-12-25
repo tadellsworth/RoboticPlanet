@@ -2880,7 +2880,8 @@ What two testers with changed pages, bad lines and old versions found and wasn't
   still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
 - **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
   game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
-  With the pause menu open, part of the banner is behind it.
+  With the pause menu open, part of the banner is behind it. In a battle of a Contingency campaign *Withdraw* does nothing once an error has
+  stopped it: the way on is what the banner says, to reload the page and rejoin.
 - **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
   *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
   Ready off). With three colonies the lobby's map shows two landing sites. A new host's line still says the host has left when they are back in.

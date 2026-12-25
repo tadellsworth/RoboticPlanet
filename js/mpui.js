@@ -1093,6 +1093,7 @@ function fallenTick() {
 /** The game stopped on an error (mpBroken in js/lockstep.js): the banner's words, and the host's button. */
 function mpBrokenSay() {
   if (mpBroken() === 'here') return ['An error stopped the game here; the others play on. Reload the page and choose Rejoin.', ''];
+  if (S.contingency) return ['An error stopped the battle for everyone. One of you: reload the page and choose Rejoin. About a minute later the battle begins again.', '']; // (js/contingency-mp-play.js)
   const said = 'An error stopped the game for everyone.', back = mpBrokenPoint();
   if (!mpIsHost()) return [`${said} ${mpWho(mpHost())} (host) can go back to a restore point.`, ''];
   return back ? [`${said} Your last restore point: ${mprAgo(back)}.`, MP.vote ? '' : 'Ask to go back'] : [`${said} There is no restore point on this device to go back to.`, ''];

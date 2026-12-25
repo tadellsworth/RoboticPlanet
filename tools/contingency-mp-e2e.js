@@ -6,6 +6,8 @@
 //  - A year: both plan, nobody is told what the other did, Ready taken back, the reveal, the battles, the report.
 //  - A page reloaded in the middle of a year comes back to its own orders; a person who leaves is covered, and is back.
 //  - against: a battle between the two, played: in step, the pause menu, a page reloaded in the middle, Withdraw.
+//  - stopped: a step of such a battle throws on both devices: each says so and what to do; one of them reloads the page and presses Rejoin,
+//    and the battle begins again by itself, for both.
 //  - alone: a battle one of them plays against the computer, on their own device: reloaded, left and gone back to, won.
 //  - kept: everyone stops while one plays such a battle: it waits aside, and goes on where it was when they're back.
 //  - beside: an ally asked, joining, sharing the base, out to the globe and back in.
@@ -14,10 +16,10 @@
 //    start and one after it; one leaves for good. soon: back within minutes, in the same room.
 //  - chat: in the room, on the globe and in a battle, whoever is where; to an ally alone; Mute; a half-typed line that goes along.
 //  - deals: a truce offered, seen, taken; one declined; an alliance in its last year; the Spend sheet and the card say the same.
-// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|alone|kept|beside|three|murmur|again|soon|deals|chat|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
+// Usage: node tools/contingency-mp-e2e.js [room|pairs|against|stopped|alone|kept|beside|three|murmur|again|soon|deals|chat|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['room', 'pairs', 'against', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon', 'deals', 'chat'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['room', 'pairs', 'against', 'stopped', 'alone', 'kept', 'beside', 'three', 'murmur', 'again', 'soon', 'deals', 'chat'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
@@ -148,6 +150,27 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('Tess has won it, on both', await A.evaluate(() => CGP.G.base.reports.length ? true : CGP.G.base.battles.some((b) => b.result && b.result.played && b.result.winner === 0)) && await same(A, B), await A.evaluate(() => CGP.G.base.battles.map((b) => b.result)));
       check('the campaign goes on: a year later', await (async () => { for (let k = 0; k < 40; k++) { for (const P of [A, B]) await P.evaluate(() => { const b = document.querySelector('[data-x="m-say"][data-w="auto"]'); if (b) b.click(); }); if (await A.evaluate(() => CGP.G.C.stage === 'plan')) return true; await wait(150); } return false; })(), [await where(A), await where(B)]);
       check('Riley\'s other battle was auto-resolved: one a year', await A.evaluate(() => { const R = CGP.G.base; return R.turn === 2 && R.mp.used.who.join() === '0,1'; }), await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.mp.used]));
+    };
+
+    /* a battle between them that an error stops */
+    const stopped = async () => {
+      const A = await device('Tess', false), B = await device('Riley', false);
+      check('stopped: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      await lay(A, 'against'); await lay(B, 'against'); await go(A); await go(B);
+      await until(A, () => CG.sheet === 'board' && CGP.G.C.stage === 'battles'); await until(B, () => CG.sheet === 'board');
+      await say(A, 'auto'); await until(B, () => /Tess has\./.test(document.getElementById('cg-sheet-box').textContent)); await say(B, 'play');
+      check('stopped: they are in the same match', await until(A, playing) && await until(B, playing) && await until(A, () => S.tick > 30) && await until(B, () => S.tick > 30), [await where(A), await where(B)]);
+      // (from the same tick on, a step of this match throws, on both. The match that comes after it is well)
+      const T = Math.max(await A.evaluate(() => S.tick), await B.evaluate(() => S.tick)) + 150, banner = (P) => txt(P, '#mp-banner');
+      for (const P of [A, B]) await P.evaluate((T) => { const step = simStep; window.simStep = (dt) => { if (CGW.e === 0 && S.tick >= T) throw new Error('a step that fails (this test)'); step(dt); }; }, T);
+      const both = await Promise.all([A, B].map((P) => until(P, () => /^An error stopped the battle for everyone\. One of you: reload the page and choose Rejoin/.test(document.getElementById('mp-banner-text').textContent) && !document.getElementById('mp-banner').hidden, null, 240000)));
+      check('stopped: both are told, and what to do (there is no restore point in a campaign)', both.every(Boolean) && await A.evaluate(() => document.getElementById('mp-banner-btn').hidden), [await banner(A), await banner(B)]);
+      await shot(A, 'stopped');
+      await reload(B);
+      const again = () => UI.inGame && MP.on && !MPJ.on && CGW.e === 1 && !mpBroken() && S.tick > 60 && !MP.humans.some(mpAINow);
+      check('one reloads the page and presses Rejoin: the battle begins again by itself, for both', await until(B, again, null, 240000) && await until(A, again, null, 60000), [await where(A), await where(B), await banner(A)]);
+      await wait(1500); check('...in step, with no word of the error left', await A.evaluate(() => MP.desyncs) === 0 && await B.evaluate(() => MP.desyncs) === 0 && !/error/.test(await banner(A) + await banner(B)), [await banner(A), await banner(B)]);
+      for (let k = errors.length; k--;) if (/a step that fails \(this test\)/.test(errors[k])) errors.splice(k, 1); // (thrown on purpose)
     };
 
     /* what they say to each other, all the way */
@@ -438,7 +461,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const P of [A, B]) await P.evaluate(() => cgEndTurn());
       check('the year turns, the same for both', await until(A, () => CGP.G.C.stage !== 'plan' || CGP.G.base.turn > 1) && (await wait(1500), await same(A, B)) && await A.evaluate(() => contAllies(CGP.G.base, 0).join() === '1'), await at());
     };
-    await Promise.all([['deals', deals], ['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['alone', alone], ['kept', kept], ['beside', beside], ['chat', chat]].filter(([k]) => want(k)).map(([, f]) => f()));
+    await Promise.all([['deals', deals], ['soon', soon], ['three', three], ['again', again], ['murmur', murmur], ['against', against], ['stopped', stopped], ['alone', alone], ['kept', kept], ['beside', beside], ['chat', chat]].filter(([k]) => want(k)).map(([, f]) => f()));
   }
 
   /* two against two: four people, the host picks the pairs */

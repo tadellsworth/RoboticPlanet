@@ -357,7 +357,8 @@ function mpReceive(msg) {
       mpDrop(msg.p);
       const server = mpLive().find((q) => q !== msg.p);
       if (server !== MP.me) return;
-      if ((MP.paused || mpBroken() === 'all') && S.winner < 0) {
+      // (a campaign's battle that has stopped isn't sent: it has no restore point, and nobody answering, it begins again: cgmFightBeat)
+      if ((mpBroken() === 'all' ? !S.contingency : MP.paused) && S.winner < 0) {
         // Send the frozen tick and its order cursor without running any simulation to make a snapshot.
         mpSendSnapshot(MP.turn, [msg.p], true, hashState());
         return;

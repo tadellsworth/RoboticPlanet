@@ -8435,7 +8435,7 @@ tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, 
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
                           reloaded, leaving and coming back (room), two against two (pairs), brought back another day
                           (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
-                          beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
+                          beside an ally, three at once, against the Murmur, one that an error stops (stopped) (one part at a time; Playwright, serves itself)
 tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
                           Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
 tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
@@ -8454,7 +8454,8 @@ tools/net-retry-test.js   the page and a server that's down, headless: tries fur
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
                            lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
 tools/net-broken-test.mjs a multiplayer game stopped by an error, headless, with the relay's own room: whoever closes, reloads or leaves the
-                           page, host or guest, 2 or 3 people, private or public: the others can go back to a restore point (Node)
+                           page, host or guest, 2 or 3 people, private or public: the others can go back to a restore point;
+                           a Contingency battle that has stopped is sent to nobody (Node)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
@@ -9062,8 +9063,11 @@ them.
   has got by its own packets), and hands its colony to the computer at once, so nobody waits for it (`mpStopped`). Where
   all stopped the relay's rules still hold, so each page sends some empty turns, someone whose page is gone is let go
   after the usual wait, and whoever comes back is given the game as it stopped, stopped too, and can agree; a host who
-  reloaded still has the latest restore point (`mprNewGame`). Left open, the room may sleep. Tests:
-  `node tools/net-broken-test.mjs`, `node tools/net-rest-test.mjs`, `node tools/mp-restore-test.js broken` and `reload`.
+  reloaded still has the latest restore point (`mprNewGame`). Left open, the room may sleep. A battle of a Contingency
+  campaign has no restore points: one that has stopped is sent to nobody, so when somebody reloads the page and rejoins,
+  it begins again on every device after 45 seconds (`cgmFightBeat`); the banner says so. Tests:
+  `node tools/net-broken-test.mjs`, `node tools/net-rest-test.mjs`, `node tools/mp-restore-test.js broken` and `reload`,
+  `node tools/contingency-mp-e2e.js stopped`.
 - **Lockstep** (`js/lockstep.js`): time is cut into turns of 3 ticks (a tenth of a second). An order is sent for a
   turn a little way ahead (each device picks how far from its own round trip to the relay), and a turn starts only
   once every player's orders for it are in, so every device carries them out at the same tick. Once a second each

@@ -10,7 +10,9 @@
 //  - alone:    the step throws on one device only: it says so at once, the others hardly wait and play on, it doesn't take its
 //              colony back while it stands still, and once its page is loaded again it plays on with them.
 //  - lied:     a changed page gives somebody the game and says that it has stopped, in some turn or other: no page floods or hangs.
-// Usage: node tools/net-broken-test.mjs [closed|reloaded|left|alone|lied]   PAGE=folder: another page's js/
+//  - battle:   a battle of a Contingency campaign, which has no restore points: one that has stopped is sent to nobody (so it begins
+//              again: tools/contingency-mp-e2e.js stopped), one that runs or is paused is.
+// Usage: node tools/net-broken-test.mjs [closed|reloaded|left|alone|lied|battle]   PAGE=folder: another page's js/
 import { fileURLToPath } from 'node:url';
 import { game, virtual } from '../relay/test/devices.mjs';
 import { Room } from '../relay/src/index.js';
@@ -110,6 +112,17 @@ for (const [broke, what] of [[2e5, 'far ahead'], ['turn', 'this one'], [-5, 'lon
   yes(D.eval('SENT') < 40 * 12, `their page sends no flood: ${D.eval('SENT')} messages in 40 s`);
   if (broke !== 'turn') yes(D.eval('MP.on && !MPJ.on && !mpBroken() && !mpAINow(2)'), 'and they play: ' + JSON.stringify(G.info()));
   yes(G.D[1].eval('!mpBroken() && !mpAINow(1) && S.tick') - a > 40 * 25 * 0.8, 'as does the other one: ' + JSON.stringify(G.info())); yes(!G.odd.length, 'the same game for all: ' + JSON.stringify(G.odd));
+});
+for (const people of [2, 3]) for (const stop of [true, false]) for (const paused of [false, true]) await test(`battle: ${people} players, ${stop ? 'stopped' : 'under way'}${paused ? ' and paused' : ''}, the last player loads the page again`, async () => {
+  const G = await game(Room, { page, Play, people }), D = G.D[people - 1]; G.D.forEach(arm); await G.run(20);
+  const T = Math.max(...G.D.map((X) => X.eval('S.tick'))) + 90;
+  for (const X of G.D) X.eval(`S.contingency = { sides: [] }; ${stop ? `S.boom = ${T}` : ''}`);
+  await G.run(12); if (paused) G.D[0].eval('mpPause(true)'); await G.run(2);
+  yes(G.D.every((X) => X.eval('mpBroken()') === (stop ? 'all' : '') && X.eval('MP.paused') === paused), 'every page as said: ' + JSON.stringify(G.info()));
+  D.reload(); arm(D); await G.run(40);
+  if (stop) yes(D.eval('MPJ.on && !MP.on'), 'nobody sends them the battle that has stopped: ' + JSON.stringify(G.info()));
+  else yes(D.eval('MP.on && !MPJ.on && !!S.contingency && MP.paused') === paused, 'they have the battle: ' + JSON.stringify(G.info()));
+  yes(!G.odd.length, 'the same game for all: ' + JSON.stringify(G.odd));
 });
 console.log(bad ? `${bad} NOT RIGHT` : `net broken: all ${n} passed`);
 process.exit(bad ? 1 : 0);
