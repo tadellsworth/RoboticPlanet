@@ -75,7 +75,9 @@ const STRIP = (o = {}) => `
 // ---- 2-4. The run, the drop, backing out when it's quiet
 const RUN = `${STRIP()}
   const ids = us.map((u) => u.id);
+  gameMoves(true); // (a fresh danger map, as within a step or an order: see dangerMap)
   const safe = !!railRoute(T, 6, 70), raw = !!railRoute(T, 6, 70, undefined, null);
+  gameMoves(false);
   const why = applyOrder(0, 'trainAssault', [T.id, 6, 70, ids]);
   const seen = {}; let most = 0, onFoe = 0;
   step(90, () => { const t = T.task; if (t && t.type === 'assault') { seen[t.ph] = seen[t.ph] || S.time; if (t.ph === 'run' && S.owner[tIdx(Math.floor(T.x), Math.floor(T.y))] === 1) onFoe = 1; } most = Math.max(most, ferryAboard(T).length); return seen.drop; });

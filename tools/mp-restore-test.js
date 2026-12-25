@@ -13,15 +13,18 @@
 //              size of a single-player save; Resume starts with the same places; the second device rejoins its own
 //              colony from the host's snapshot, and the fingerprints match over a minute of play.
 //  6. (in 5)   the third place is unfilled at the start: the computer runs it; its person joins later and gets it back.
+//  broken:     a step that throws (here, a robot of a kind there is none of) stops every device at the same tick; each
+//              says so, nobody is dropped, and the host's restore point takes them all on from there. One that throws on
+//              one device alone stops only that one: the others drop it and play on, and it says to reload.
 //  big:        a restore point on a Planetary map: the stored offer stays within a few KB of a single-player save.
-// Usage: node tools/mp-restore-test.js [agree|refuse|timeout|nonhost|resume|big]
+// Usage: node tools/mp-restore-test.js [agree|refuse|timeout|nonhost|resume|broken|big]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 const grab = (src, head) => { const a = src.indexOf(head); if (a < 0) throw new Error('not found: ' + head); return src.slice(a, src.indexOf('\n}\n', a) + 3); };
 const files = ['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js', 'lockstep.js', 'scenarios.js', 'net.js', 'mprestore.js'];
 const ui = read('ui.js'), mpui = read('mpui.js');
-const lobby = ui.split('\n').find((l) => l.startsWith('const docKeyOf')) + '\n' + grab(mpui, 'function mpGameOpts(') + grab(mpui, 'function mpWho(') + grab(ui, 'function checkpointAgo(');
+const lobby = ui.split('\n').find((l) => l.startsWith('const docKeyOf')) + '\n' + grab(mpui, 'function mpGameOpts(') + grab(mpui, 'function mpWho(') + grab(mpui, 'function mpBrokenSay(') + grab(mpui, 'function mpBrokenPoint(') + mpui.split('\n').find((l) => l.startsWith('function mpBrokenBack(')) + '\n' + grab(ui, 'function checkpointAgo(');
 // (the screens, as stand-ins: what the restore points' interface calls, doing nothing a test needs)
 const stubs = `
   const UI = { inGame: true }; const $ = () => ({ hidden: true, style: {}, textContent: '', value: '', classList: { toggle() {}, remove() {} }, replaceChildren() {}, set onclick(f) {} });
@@ -77,7 +80,7 @@ function start(R) {
 function play(R, sec, prints, each) {
   const end = R.devs[0].getS().time + sec;
   for (let n = 0; n < sec * 60 && R.devs[0].getS().time < end - 1e-6; n++) {
-    for (const d of R.devs) if (d.live) d.mpFrame(DT);
+    for (const d of R.devs) if (d.live) { try { d.mpFrame(DT); } catch (e) { d.threw = (d.threw || 0) + 1; } }
     R.deliver();
     if (each) each();
     if (prints) for (let k = 0; k < R.devs.length; k++) {
@@ -254,6 +257,37 @@ function resume() {
   return ok;
 }
 
+/** A step that throws: on every device, then on one alone. */
+function broken() {
+  const R = relay(), prints = fresh(3), spoil = 'S.bots.find((u) => !u.dead).type = "nosuch"', say = (d) => d.run('mpBroken() ? mpBrokenSay().join(" | ") : ""');
+  start(R);
+  play(R, 65, prints);
+  const at = R.devs[0].getS().tick;
+  // (spoilt at the same tick on each)
+  for (const d of R.devs) while (d.getS().tick < at + 30) { d.mpFrame(DT / 2); R.deliver(); }
+  for (const d of R.devs) d.run(spoil);
+  for (let n = 0; n < 60 * 25; n++) { for (const d of R.devs) { try { d.mpFrame(DT); } catch (e) { d.threw = (d.threw || 0) + 1; } } R.deliver(); }
+  const ticks = R.devs.map((d) => d.getS().tick), words = R.devs.map(say);
+  console.log(`broken: stopped at ticks ${ticks.join(', ')}, threw ${R.devs.map((d) => d.threw).join(', ')} times, 25 s ago; the host's banner: ${words[0]}; a guest's: ${words[1]}`);
+  let ok = ticks.every((t) => t === ticks[0]) && R.devs.every((d) => d.threw === 1 && d.run('mpBroken()') === 'all' && d.MP.humans.every((p) => !d.run(`mpAINow(${p})`))) && /Ask to go back$/.test(words[0]) && /Ada \(host\)/.test(words[1]);
+  R.devs[0].run('mpBrokenBack()'); R.deliver();
+  for (const d of R.devs.slice(1)) d.mpRollVote(true);
+  R.deliver();
+  play(R, 30, prints);
+  const [checks, bad] = compare(R, prints), on = R.devs.every((d) => d.MP.epoch === 1 && !d.run('mpBroken()') && d.threw === 1 && !d.MP.desyncs);
+  console.log(`  back at the restore point and on to ${Math.round(R.devs[0].getS().time)} s; fingerprints compared ${checks}, differing ${bad}`);
+  ok = ok && on && bad === 0 && R.devs[0].getS().time > 85;
+  // One device alone.
+  R.devs[2].run(spoil);
+  const t0 = R.devs[0].getS().tick;
+  for (let n = 0; n < 60 * 25; n++) { for (const d of R.devs) { try { d.mpFrame(DT); } catch (e) { d.threw++; } } R.deliver(); }
+  const alone = say(R.devs[2]), others = R.devs.slice(0, 2).every((d) => !d.run('mpBroken()') && d.run('mpAINow(2)') && d.getS().tick > t0 + 200);
+  console.log(`  on one device alone: it says: ${alone}; the others played on for ${Math.round((R.devs[0].getS().tick - t0) / 30)} s`);
+  ok = ok && /Reload/.test(alone) && others;
+  console.log(`  ${ok ? 'OK' : 'FAILED'}`);
+  return ok;
+}
+
 /** Big map: the stored offer is a single-player save and a few lines. */
 function big() {
   const R = relay();
@@ -278,5 +312,6 @@ let ok = true;
 for (const k of ['agree', 'refuse', 'timeout']) if (!only || only === k) ok = vote(k) && ok;
 if (!only || only === 'nonhost') ok = nonhost() && ok;
 if (!only || only === 'resume') ok = resume() && ok;
+if (!only || only === 'broken') ok = broken() && ok;
 if (!only || only === 'big') ok = big() && ok;
 if (!ok) process.exitCode = 1;

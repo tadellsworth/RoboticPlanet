@@ -60,10 +60,12 @@ function insMakers(g) {
   }
   return out;
 }
+/** What to build for good g, in words, of a `type` that makes it: an Ore Mine for Titanium has to stand by some ("Ore Mine beside Titanium"). */
+function insMakerName(type, g) { return BDEFS[type].name + (g === 'titanium' ? ' beside Titanium' : ''); }
 /** Could you put up a `type` in this game (it's in the build menu)? */
 function insCanBuild(type) {
   const d = BDEFS[type];
-  return !!d && BUILD_MENU.includes(type) && !(d.war && !warOn()) && !(d.nuke && !nukeOn()) && !(d.colony && !labOn()) && !(d.refit && !refitOn()) && !(d.naval && !navalOk());
+  return !!d && BUILD_MENU.includes(type) && !(d.war && !warOn()) && !(d.nuke && !nukeOn()) && !(d.colony && !labOn()) && !(d.refit && !refitOn()) && !(d.adv && !advOn()) && !(d.naval && !navalOk());
 }
 /** Is building b at work (or out gathering) right now? */
 function insWorking(b) { return !!b.working || /^(Working|Gathering|Cutting|Digging|Harvesting|Planting|Laying)/.test(b.status || ''); }
@@ -164,18 +166,20 @@ function makerWhy(p, depth, seen) {
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id }; }
-  if (foesAt(p) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its worker stays inside`, at: p.id };
+  if (foesAt(p) || /about: its worker waits/.test(st)) return { text: `enemy robots are about ${name}, so its ${noHand(p) ? 'machines stay in' : 'worker stays inside'}`, at: p.id };
+  if (p.depleted && advOn() && tiShut(p)) return { text: `the Titanium in reach of ${name} lies ${tiShut(p)}`, at: p.id };
   if (def.gather && !def.bedrock && (p.depleted || /left in reach|growing back/.test(st))) {
     const L = insLeft(p), res = RES[gatherRes(p.type)].name.toLowerCase() + 's';
     if (L.safe && !L.ripe) return { text: `the new ${res} in reach of ${name} are still growing`, at: p.id, ok: true };
     return { at: p.id, dry: true, text: !L.all ? `${name} ran dry${insAgo(p.dryAt)}` : !L.own ? `the last ${res} in reach of ${name} lie on a rival's land`
       : `enemy guns cover the ${res} in reach of ${name}` };
   }
+  if (/^Another Mine is digging/.test(st)) return { text: `another Mine is digging the Titanium by ${name}`, at: p.id };
   if (def.farm && /^No fertile/.test(st)) return { text: `${name} has no fertile soil left in reach`, at: p.id, dry: true };
   if (def.farm && /ripening/.test(st)) return { text: `${name}'s crops are still ripening`, at: p.id, ok: true };
   if (def.pump && pumpDry(p)) return { text: `${name}'s oil seep has run dry`, at: p.id, dry: true };
   if (/^Stopped/.test(st)) return { text: `${name} is stopped at its stock limit`, at: p.id };
-  if (def.staff && !p.staff) {
+  if (def.staff && !p.staff && !noHand(p)) {
     if (p.staffInc) return { text: `${name}'s ${def.crew ? BOTS[def.crew].name : 'worker'} is on the way`, at: p.id, ok: true };
     const w = workerWhy(def.crew);
     return { text: `${name} has no ${def.crew ? BOTS[def.crew].name : 'worker'}, and ${w.text}`, at: w.ok ? p.id : w.at || p.id, ok: w.ok };
@@ -219,11 +223,11 @@ function siteWhy(site, depth, seen) {
 function goodWhy(g, cons, depth, seen, who) {
   const have = goodTotal(ME, g);
   if (have >= 1 || (cons.inc?.[g] || 0) > 0) { const c = haulWhy(g, cons, have, who); return c && { ...c, have: true }; }
-  const types = insMakers(g), mine = insMine().filter((b) => types.includes(b.type));
+  const types = insMakers(g), mine = insMine().filter((b) => types.includes(b.type) && mineHas(b, g));
   const built = mine.filter((b) => b.built), sites = mine.filter((b) => !b.built);
   const main = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0];
   if (!main) return null;
-  const build = insCanBuild(main) ? main : null, pname = BDEFS[main].name;
+  const build = insCanBuild(main) ? main : null, pname = insMakerName(main, g);
   const full = siteCount(ME) >= MAX_SITES ? `, and you can't start one: all ${MAX_SITES} construction sites are taken` : '';
   if (!built.length) {
     if (sites.length) return siteWhy(sites[0], depth, seen);
@@ -322,6 +326,7 @@ function starvedGood(b) {
   if (!b || b.dead || !b.built || b.paused || b.cut) return null;
   for (const [g, n, keep] of needsOf(b)) {
     if (!(n >= 1) || ((b.inc && b.inc[g]) || 0) > 0) continue;
+    if (g === 'plate' && !garKeep(b, 'plate')) continue; // (a Barracks takes Plate when there is some: short of it only by your own order)
     if ((b.stock[g] || 0) - (keep ? (b.res[g] || 0) : 0) >= 1) continue;
     return g;
   }
@@ -349,7 +354,7 @@ const STARVE = { s: null, t: -99, since: new Map(), told: {}, last: -1e9 };
 function starveGood(b) {
   const def = BDEFS[b.type];
   if (def.inp && !def.pump) {
-    if (!b.staff || def.bots) return null; // (a factory with nobody in it says so already; a Foundry waits on its orders)
+    if ((!b.staff && !noHand(b)) || def.bots) return null; // (a factory with nobody in it says so already; a Foundry waits on its orders)
     const m = /^Waiting for ([A-Za-z ]+)/.exec(b.status || '');
     return m ? insGood(m[1]) : null;
   }

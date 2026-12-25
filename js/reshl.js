@@ -30,6 +30,7 @@ const RHL_KINDS = [
   { k: 'vein', name: 'Bloom veins', sub: 'Fiber', unit: 'Fiber', res: R_VEIN, col: '#d68cff' },
   { k: 'oil', name: 'Oil seeps', sub: 'Crude', unit: 'Crude', res: R_OIL, col: '#ffd45a' },
   { k: 'uranium', name: 'Uranium', unit: 'Uranium', res: R_URANIUM, col: '#9dff3a' },
+  { k: 'titanium', name: 'Titanium', unit: 'Titanium', res: R_TITANIUM, col: '#cddef6' },
   { k: 'fert', name: 'Fertile soil', sub: 'Bio Farms', unit: 'tiles', fert: true, col: '#c8d45a' },
   { k: 'scrap', name: 'Scrap', sub: 'Alloy', unit: 'Alloy', scrap: true, col: '#8ec3e6' },
 ];
@@ -232,10 +233,12 @@ function rhlOver(ctx, ox, oy, z) {
     }
     tag(c.x, tiles ? oy + F.y0 * z - 9 : c.y - r - 9, rhlAmtText(d, F) + (F.rival ? ' · rival land' : ''), col);
   }
-  // arrows at the screen's edge to the nearest fields off it, clear of the top bar, the bottom bar and the minimap
+  // arrows at the screen's edge to the nearest fields off it, clear of the top bar, the bottom bar and the minimap; and beside
+  // the open picker, to those that lie behind it
   RHL.arrows = [];
+  const pk = RHL.pickRect, on = (p, m) => !!pk && p.x > pk.left - m && p.x < pk.right + m && p.y > pk.top - m && p.y < pk.bottom + m;
   const cxS = R.w / 2, cyS = R.h / 2, wc = { x: (cxS - ox) / z, y: (cyS - oy) / z };
-  const off = D.fields.filter((F) => !onScreen(F)).map((F) => ({ F, d: Math.hypot(F.x - wc.x, F.y - wc.y) })).sort((a, b) => a.d - b.d);
+  const off = D.fields.filter((F) => !onScreen(F) || on(pt(F.x, F.y), 0)).map((F) => ({ F, d: Math.hypot(F.x - wc.x, F.y - wc.y) })).sort((a, b) => a.d - b.d);
   const top = Math.min(150, R.h * 0.25), bot = Math.max(top + 40, R.h - 128), lft = 40, rgt = Math.max(lft + 40, R.w - 40), mm = RHL.mmRect;
   for (const { F, d: dist } of off) {
     if (RHL.arrows.length >= RHL_ARROWS) break;
@@ -245,10 +248,12 @@ function rhlOver(ctx, ox, oy, z) {
     const k = Math.min(dx > 0 ? (rgt - cxS) / dx : dx < 0 ? (lft - cxS) / dx : Infinity, dy > 0 ? (bot - cyS) / dy : dy < 0 ? (top - cyS) / dy : Infinity);
     let ax = cxS + dx * k, ay = cyS + dy * k;
     if (mm && ax > mm.left - 24 && ay < mm.bottom + 24) ay = Math.min(bot, mm.bottom + 30); // (under the minimap, not over it)
+    const hid = on(p, 0), by = hid || on({ x: ax, y: ay }, 16);
+    if (by) { ax = pk.left - 22; if (hid) ay = p.y; if (ax < lft) continue; }
     if (RHL.arrows.some((a) => Math.hypot(a.x - ax, a.y - ay) < 44)) continue; // (one arrow a direction: the nearest)
-    const ang = Math.atan2(dy, dx), col = F.rival ? RHL_FOE : d.col;
+    const ang = hid ? 0 : Math.atan2(dy, dx), col = F.rival ? RHL_FOE : d.col;
     const text = `${rhlAmtText(d, F)} · ${Math.round(dist)} tiles`, hw = ctx.measureText(text).width / 2 + 10, side = Math.abs(Math.cos(ang)) > 0.7;
-    const lx = clamp(side ? ax : ax - Math.cos(ang) * 40, hw, R.w - hw), ly = side ? ay + 27 : clamp(ay - Math.sin(ang) * 28, top - 22, bot + 22); // (at a side: under the arrow)
+    const lx = by ? pk.left - 6 - hw : clamp(side ? ax : ax - Math.cos(ang) * 40, hw, R.w - hw), ly = side ? ay + 27 : clamp(ay - Math.sin(ang) * 28, top - 22, bot + 22); // (at a side: under the arrow)
     if (!tag(lx, ly, text, col)) continue;
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
     ctx.globalAlpha = 0.92;
@@ -318,7 +323,7 @@ function rhlPicker() {
     });
   }
   el.hidden = !show;
-  if (!show) return;
+  if (!show) { RHL.pickRect = null; return; }
   const r = document.getElementById('minimap').getBoundingClientRect();
   el.style.top = `${Math.round(r.bottom + 8)}px`;
   el.style.right = `${Math.round(window.innerWidth - r.right)}px`;
@@ -332,6 +337,9 @@ function rhlPicker() {
     `<div class="rhl-rows">${rows}</div>` +
     `<div class="rhl-foot">${RHL.on ? '<button type="button" class="btn small" data-act="off">Off</button> ' : ''}<kbd>Shift</kbd>+<kbd>X</kbd> next · <kbd>Esc</kbd> off · <span style="color:${RHL_FOE}">red</span>: a rival's land</div>`;
   liveHtml(el, html);
+  // For the arrows (a field behind it gets one): what it covers, and the army cards under it, which stand out a little to its left.
+  const q = el.getBoundingClientRect(), ag = document.getElementById('agcards'), a = ag && ag.getBoundingClientRect();
+  RHL.pickRect = { left: a && a.width && a.top < q.bottom && a.bottom > q.top ? Math.min(q.left, a.left) : q.left, top: q.top, right: q.right, bottom: q.bottom };
 }
 
 /** The minimap's hover tag (a mouse over a field: what it holds) and a click near a field centring on it. */

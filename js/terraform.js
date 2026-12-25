@@ -143,6 +143,7 @@ function tfConfirm() {
     if (!r || !r.placed) { sfx('error'); toast((r && r.why) || 'Nothing could be planned there.', 'warn'); return; }
     sfx('place'); haptic('order');
     toast(`${r.placed} Earthworks planned${r.fiber ? `: ${r.fiber} Fiber and ${r.stone} Stone to bring` : r.stone ? `: ${r.stone} Stone to bring` : ''}${r.yieldN ? `${r.stone ? ',' : ':'} ${r.yieldN} Stone to dig out` : ''}.${r.graders ? '' : ' Order a Grader at the Bot Foundry to do them.'}`, r.graders ? 'info' : 'warn');
+    if (r.placed < tiles.length && r.why === OPEN_WHY) toast(`The rest can't be planned yet: ${r.why}`, 'warn');
     if (S.mission) S.mission.tfPlanned = (S.mission.tfPlanned || 0) + r.placed;
     if (tool === 'flatten') { R.tfFlat = R.tfFlat || new Set(); for (const t of tiles) R.tfFlat.add(t); } // (drawn with Flatten's glyph: looks only)
     UI.tf = { tool, list: [], start: -1, end: -1, prev: null };

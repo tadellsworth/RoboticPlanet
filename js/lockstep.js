@@ -96,6 +96,7 @@ const MP = {
   vote: null,       // the vote under way: { id, p, who, yes: [], time, ago, at, ok, sent }
   rollData: null,   // (the host) the restore point asked for, sent once everyone agrees
   rolls: 0,         // rollbacks taken
+  broke: null,      // the game (S) that threw while it was run here, and so stands still (mpNet)
   onPoint: null,    // (the screens' hook: the start of a whole-second turn, where the host keeps a restore point)
   onVote: null,     // (the screens' hook: a vote asked, cast, refused, timed out, or the game gone back)
 };
@@ -207,6 +208,7 @@ function mpGiveUp() { MPJ.on = false; for (const m of MPJ.held.splice(0)) mpRece
 /** Every message from the relay comes in here. */
 function mpIn(msg) {
   if (!msg) return;
+  if (msg.t === 'turn') msg = mpPlain(msg);
   // A co-op partner's cursor or ping: drawn on this device only, never part of the game (nor of its fingerprint).
   if (msg.t === 'cur' || msg.t === 'mark') { if (MP.on && !MPJ.on && MP.onPeer) MP.onPeer(msg); return; }
   if (MPJ.on) {
@@ -282,6 +284,19 @@ function mpSend(msg) {
 
 /** The turn player p's next packet is for: the one after their last. (The first LS.DELAY turns need none.) */
 function mpNext(p) { return Math.max(MP.last[p] + 1, MP.t0 + LS.DELAY); }
+
+/**
+ * A turn's packet with only what an honest page can say in it. A turn that is no whole number counts for nothing: with one of
+ * "x" its sender's colony was to be the computer's from a turn that never comes, and everybody waited there for ever. A
+ * delay or a fingerprint's turn that can't be is left out: a delay of -1,000,000 had the others race after its sender.
+ */
+function mpPlain(m) {
+  const h = m.h, whole = Number.isInteger;
+  if (!whole(m.turn) || m.turn < 0) return { seq: m.seq };
+  if (!(whole(m.d) && m.d > 0 && m.d <= LS.DELAY_MAX)) m.d = undefined;
+  if (!(Array.isArray(h) && whole(h[0]) && h[0] >= 0 && h[0] <= m.turn && h[0] >= m.turn - LS.DELAY_MAX)) m.h = undefined;
+  return m;
+}
 
 /** A message from the relay (mine too), in the relay's order. */
 function mpReceive(msg) {
@@ -538,6 +553,43 @@ function mpSendSnapshot(turn, to, full, hash) {
   MP.snaps++;
 }
 
+/**
+ * A step of the game (or the start of a turn), with a net under it. One that throws is half done, and does so on every device
+ * alike: going on from there would be guesswork. So each stops at that tick, says so (mpBroken: js/mpui.js) and keeps listening:
+ * the host's restore point (mpRollAsk) puts another game in S on every device, and that one runs.
+ */
+function mpNet(f, dt) {
+  try { return f(dt); } catch (e) {
+    MP.broke = S;
+    throw e; // (js/main.js notes it, as any other error in a frame)
+  }
+}
+/** Has the game stopped for good, here ('here': the others play on) or on every device ('all')? '' if it runs. */
+function mpBroken() { return !MP.on || !S || MP.broke !== S ? '' : mpBehind() > LS.DELAY_MAX ? 'here' : 'all'; }
+
+/** Is there room for an order of player p's that costs `w` (ORDER_WORK in js/orders.js)? Then it's theirs to work off. */
+function mpAfford(p, w) {
+  const at = (S.spent && S.spent[p]) || 0;
+  if (at + w > ORDER_WORK.room) return false;
+  (S.spent = S.spent || {})[p] = at + w;
+  return true;
+}
+/** The end of a turn: everyone has worked off a little. */
+function mpWorkOff() {
+  for (const p in S.spent) if ((S.spent[p] -= ORDER_WORK.turn) <= 0) delete S.spent[p];
+  if (!Object.keys(S.spent).length) S.spent = undefined; // (not deleted: the browser keeps an object that has lost a property in a slower form, and every step reads S; a save leaves it out)
+}
+/** At turn T, my packet for turn `upto` about to go: the orders of mine there'll be no room for by then, taken out of MP.q (they go with the next ones). */
+function mpPace(T, upto) {
+  if (!MP.q.length) return [];
+  let at = (S.spent && S.spent[MP.me]) || 0, n = 0;
+  for (let k = T; k < upto; k++) { const m = MP.mine.get(k); for (const o of (m && m.o) || []) at += orderCost(o[0], o[1]); at = Math.max(0, at - ORDER_WORK.turn); }
+  while (n < MP.q.length && (at += orderCost(MP.q[n][0], MP.q[n][1])) <= ORDER_WORK.room) n++;
+  // (the same robots sent somewhere again and again: of the clicks that have to wait only the last counts, so it is never far off)
+  const wait = MP.q.splice(n), who = (o) => (o[0] === 'command' && o[1][1] && !o[1][1].queue ? String(o[1][0]) : ''), last = new Map(wait.map((o, k) => [who(o), k]));
+  return wait.filter((o, k) => { if (!who(o) || last.get(who(o)) === k) return true; MP.cbs.delete(o[2]); return false; });
+}
+
 /** Start turn MP.turn: the fingerprint (on a whole second), my packet for a few turns on, then everyone's orders. */
 function mpBeginTurn() {
   const T = MP.turn;
@@ -558,12 +610,14 @@ function mpBeginTurn() {
   // My packet for turn T + my delay (and any missed on the way: after a jump forward, or when the delay grows).
   const upto = T + MP.d;
   if (!mpAINow(MP.me)) {
+    const later = MP.sentTo < upto ? mpPace(T, upto) : [];
     while (MP.sentTo < upto) {
       MP.sentTo++;
       const last = MP.sentTo === upto;
       mpSend({ t: 'turn', p: MP.me, turn: MP.sentTo, d: MP.d, e: MP.epoch, o: last ? MP.q : [], h: last && h ? h : undefined, z: MP.away ? 1 : undefined });
       if (last) { MP.q = []; MP.sentAt.set(upto, MP.clock); }
     }
+    MP.q.push(...later);
     for (const k of MP.sentAt.keys()) if (k < T - LS.KEEP) MP.sentAt.delete(k);
   }
   if (h && !mpAI(MP.me, T)) mpHash(h[0], MP.me, h[1]); // (my own, for the comparison)
@@ -573,7 +627,7 @@ function mpBeginTurn() {
     for (const p of [...m.keys()].sort((a, b) => a - b)) {
       if (mpAI(p, T)) continue;
       for (const o of m.get(p)) {
-        if (!Array.isArray(o)) continue;
+        if (!Array.isArray(o) || !mpAfford(p, orderCost(o[0], o[1]))) continue;
         const c = mpOrderCol(p), r = applyOrder(c, o[0], o[1], p); // (a fallen teammate helping: the colony they help)
         if (MP.onOrder) { try { MP.onOrder(p, c, o[0], o[1], r); } catch (e) { /* (the screens' note of it: never the game's) */ } }
         if (p === MP.me && MP.cbs.has(o[2])) {
@@ -584,6 +638,7 @@ function mpBeginTurn() {
       }
     }
   }
+  if (S.spent) mpWorkOff();
   // (packets are kept a while: a game sent to put a device right starts a little way back)
   for (const k of MP.packets.keys()) if (k < T - LS.KEEP) MP.packets.delete(k);
   MP.begun = T;
@@ -666,10 +721,12 @@ function mpFrame(dt) {
   const t0 = mpNow();
   let n = 0;
   for (;;) {
+    if (MP.broke === S) { MP.acc = 0; return; } // (stopped: mpNet)
+    MP.broke = null;
     if (fast ? n >= LS.CATCH_STEPS || (n && mpNow() - t0 > LS.CATCH_MS) || mpBehind() <= 2 : MP.acc < SIM_STEP || n >= LS.MAX_STEPS) break;
     if (S.tick % LS.TURN === 0 && MP.begun !== S.tick / LS.TURN) {
       if (MP.turn !== S.tick / LS.TURN) MP.turn = S.tick / LS.TURN; // (in step with the game's own clock)
-      if (!mpBeginTurn()) {
+      if (!mpNet(mpBeginTurn)) {
         MP.waitFor = mpMissing(MP.turn);
         MP.stalled += dt;
         MP.acc = Math.min(MP.acc, SIM_STEP * LS.TURN);
@@ -682,7 +739,7 @@ function mpFrame(dt) {
         return;
       }
     }
-    simStep(SIM_STEP);
+    mpNet(simStep, SIM_STEP);
     if (!fast) MP.acc -= SIM_STEP;
     n++;
   }

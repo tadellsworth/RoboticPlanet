@@ -8,9 +8,10 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders'];
 const source = files.map((file) => read(`js/${file}.js`)).join('\n');
-const { missions, buildings, harbourSteps, airliftSteps, arterialRun } = vm.runInNewContext(source + `
+const { missions, held, buildings, harbourSteps, airliftSteps, arterialRun } = vm.runInNewContext(source + `
   ({
     missions: MISSIONS,
+    held: MISSIONS_HELD,
     buildings: BDEFS,
     harbourSteps() {
       const goal = MISSIONS.find((mission) => mission.id === 'harbour').goals[3];
@@ -74,9 +75,18 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy sealanes siege voidfleet greysound chain lance landingzone overcast hill masts descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready underglass spacefall graveyard bughunt groundwar hollowground hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool titanium convoy sealanes siege voidfleet greysound chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
+// Missions built and not shown yet: in no list, but written as the others are, and with a place to go to.
+for (const mission of held) {
+  assert.ok(!byId.has(mission.id), `${mission.id} is held and shown`);
+  assert.equal(byId.get(mission.after)?.chapter, mission.chapter, `${mission.id} goes after a mission of its own chapter`);
+  for (const [index, goal] of mission.goals.entries()) {
+    assert.ok(plain(goal.hint).length <= 110, `${mission.id} goal ${index + 1} exceeds 110 visible characters`);
+    if (goal.at !== undefined) assert.ok(Object.hasOwn(buildings, goal.at), `${mission.id} goal ${index + 1} must target a building type`);
+  }
+}
 
 const shipOrder = "#sh-yard .order-row[data-k='cargoship'] [data-d='1']";
 const alloyOrder = "#sh-keep .keep-cell[data-g='alloy'] [data-d='5']";

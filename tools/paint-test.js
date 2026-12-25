@@ -4,8 +4,9 @@
 //     rock, raise and lower a level (within 0 to TERRA.top), add and delete a Ramp, every deposit kind and Remove
 //     deposit; nothing under a building; the zones, territory and road version worked out again; the game is helped.
 //  2. a save after painting hashes the same loaded on a fresh device, and both play on a minute in step;
-//  3. two devices over the lockstep (js/lockstep.js, a stand-in relay), each person painting every few seconds: the
-//     fingerprints (hashState) match all the way and neither device sees a desync.
+//  3. two devices over the lockstep (js/lockstep.js, a stand-in relay), each sending paint orders every few seconds, as
+//     only a changed page would (the painter is for a game of your own: ORDER_STATE in js/orders.js): nothing is painted,
+//     the fingerprints (hashState) match all the way and neither device sees a desync.
 // Usage: node tools/paint-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -68,10 +69,14 @@ while (a.getS().time < 60) a.simStep(1 / 30);
   check('never below level 0', S.elev[mid] === 0);
   for (let k = 0; k < 9; k++) a.applyOrder(0, 'paint', ['raise', [mid]]);
   check('never above TERRA.top', S.elev[mid] === a.TERRA.top);
+  r = a.applyOrder(0, 'paint', ['titanium', [tiles[0]]]);
+  check('deposit: no Titanium in a game with Titanium off', r.n === 0 && !S.res[tiles[0]], r);
   for (const k of Object.keys(a.PAINT_RES)) {
+    if (k === 'titanium') S.settings.advanced = true; // (its own switch in Custom Game)
     r = a.applyOrder(0, 'paint', [k, [tiles[0]]]);
     check(`deposit: ${k}`, r.n === 1 && S.res[tiles[0]] === a.PAINT_RES[k] && S.amt[tiles[0]] > 0, r);
   }
+  delete S.settings.advanced;
   r = a.applyOrder(0, 'paint', ['unres', [tiles[0]]]);
   check('Remove deposit', r.n === 1 && !S.res[tiles[0]] && !S.amt[tiles[0]]);
   const L = a.getE(S.players[0].lander), lt = a.tIdx(L.x, L.y), was = [S.terrain[lt], S.elev[lt]];
@@ -127,7 +132,7 @@ while (a.getS().time < 60) a.simStep(1 / 30);
   const S0 = devs[0].getS();
   check(`lockstep: ${orders} paint orders, ${checks} fingerprints compared, ${bad} differ`, orders >= 40 && checks > 60 && bad === 0);
   check('lockstep: no desync seen by either device', devs.every((d) => d.MP.desyncs === 0), devs.map((d) => d.MP.desyncs));
-  check('lockstep: the painting happened', S0.painted > 0, S0.painted);
+  check('lockstep: nobody can paint there', devs.every((d) => !d.getS().painted), S0.painted);
 }
 console.log(fails ? `paint test: ${fails} FAILED` : 'paint test: OK');
 if (fails) process.exitCode = 1;

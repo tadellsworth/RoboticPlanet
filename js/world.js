@@ -4344,10 +4344,64 @@ function labOn() {
 /** Is the Refit Works in this game (the army's tiers: REFITS)? With the Upgrades setting on Full, or in a mission that teaches it (its own `refit` flag), and where there is an army. */
 function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings && S.settings.upgrades === 'full') && warOn(); }
 
-/** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
+/**
+ * Is Titanium in this game (settings.advanced: the "Titanium" switch of Custom Game, off unless it was turned on; a save
+ * without it: off)? In a mission only one that teaches it (its own `advanced` flag). With it off there is no Titanium on
+ * the map, no Plate Mill or Machine Shop to build, and its goods are in no list (liveGoods): the game is exactly the one
+ * it was before.
+ */
+function advOn() { return !!S && (S.mission ? !!S.mission.advanced : !!S.settings && S.settings.advanced === true); }
+/** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): the Global War's; The Grey Sound's (oceanOpts). */
+function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.world ? 'Not in the Global War yet' : P.ocean ? 'Not on this map' : ''; }
+/** Can the Plate Mill and the Machine Shop be built yet (ADV.at s into a free-play game; at once in a mission that teaches them)? */
+function advOpen() { return !!S && (!!S.mission || S.time >= ADV.at); }
+/** Why a Plate Mill or a Machine Shop can't be built now ('' if it can): the switch, then the hour. */
+function advBlocked(type) {
+  if (!advOn()) return S && S.mission ? `No ${BDEFS[type].name} in this mission.` : 'Titanium is off in this game (game setup).';
+  return advOpen() ? '' : `The ${BDEFS[type].name} opens ${Math.round(ADV.at / 60)} minutes into a game: in ${fmtSecs(Math.ceil(ADV.at - S.time))}.`;
+}
+/** Every good there is in this game: all of GOODS with Titanium on (no Plate in a mission without warbots), without its three (ADV_GOODS) with it off. */
+function liveGoods() { return !advOn() ? BASE_GOODS : warOn() ? GOODS : ADV_PEACE; }
+
+/*
+ * Where the three parts of the Titanium switch hang in the game: js/titanium.js (the land), js/plate.js (the armor) and
+ * js/parts.js (Machine Parts) each have their own functions of these, and nothing else calls them. All of it runs only
+ * with the switch on, but for the save check. (Many tests load a few files only: hence typeof.)
+ */
+/** Each step, before the robots are given work (simStep). */
+function advStep(dt) {
+  if (typeof tiStep === 'function') tiStep(dt);
+  if (typeof plateStep === 'function') plateStep(dt);
+  if (typeof partsStep === 'function') partsStep(dt);
+}
+/** What building b wants brought, added to `out` as needsOf has it ([good, n, supply order]). */
+function advNeeds(b, out) {
+  if (typeof plateNeeds === 'function') plateNeeds(b, out);
+  if (typeof partsNeeds === 'function') partsNeeds(b, out);
+}
+/** Their state in the game's fingerprint (hashState). */
+function advHash(int, num, str) {
+  int(-150);
+  if (typeof tiHash === 'function') tiHash(int, num, str);
+  if (typeof plateHash === 'function') plateHash(int, num, str);
+  if (typeof partsHash === 'function') partsHash(int, num, str);
+}
+/** Their fields in a save o (checkSaveIn): bad() refuses it. Asked of every save, with the switch on or off. */
+function advCheckSave(o, bad) {
+  const st = o.settings, M = o.mission;
+  if (st && st.advanced != null && typeof st.advanced !== 'boolean') bad();
+  if (M && M.advanced != null && typeof M.advanced !== 'boolean') bad();
+  for (const b of o.buildings || []) if (b && b.stock && typeof b.stock === 'object') for (const g of ADV_GOODS) { const n = b.stock[g]; if (n != null && !(typeof n === 'number' && n >= 0 && n <= 1e6)) bad(); } // (saves from before Titanium have none of the three)
+  if (typeof tiCheckSave === 'function') tiCheckSave(o, bad);
+  if (typeof plateCheckSave === 'function') plateCheckSave(o, bad);
+  if (typeof partsCheckSave === 'function') partsCheckSave(o, bad);
+}
+
+/** The resources a building of `type` gathers: its own, plus for Ore Mines uranium in a Nuclear race and Titanium where it is in the game (those first). */
 function gatherTypes(type) {
   const g = gatherRes(type);
   if (!g) return [];
+  if (type === 'mine' && advOn()) return nukeOn() ? [R_URANIUM, R_TITANIUM, g] : [R_TITANIUM, g];
   return type === 'mine' && nukeOn() ? [R_URANIUM, g] : [g];
 }
 
@@ -4444,6 +4498,9 @@ function layGame(opts) {
   if (opts.greenWin && opts.mode === 'colony' && !opts.mission) settings.greenWin = true; // (Terraforming stage 5: the Colony goal Made ready, GREEN.goal; set only when on, so older games and saves read as before)
   // The Great Uplink win (off unless the setup turned it on: gupWinOn), alongside any Victory. Not in Colony or the Hollow.
   if (opts.upWin && mode === 'versus' && !SHAPE_PRESETS[settings.shape].hollow && !SHAPE_PRESETS[settings.shape].caves) settings.upWin = true;
+  // Titanium (advOn): only when asked for, so older games, saves and replays read as before. Not in Horde, a co-op scenario,
+  // Contingency or the Global War (its landing sites are uneven: advWhyNot); a mission says for itself (S.mission.advanced).
+  if (opts.advanced === true && !horde && !opts.scen && !opts.contingency && !advWhyNot(settings.shape)) settings.advanced = true;
   settings.biome = biomeAllowed(opts.biome, settings.shape) && !(horde && !murmurGround(opts.biome)) ? opts.biome : 'desert'; // (Horde: never the silent moon)
   if (secondBiomeAllowed(opts.biome2, settings.biome, settings.size, settings.shape)) settings.biome2 = opts.biome2;
   if (SHAPE_PRESETS[settings.shape].hollow) settings.biome = 'hollow'; // (the Hollow has its own look, whatever the Biome setting)
@@ -4629,6 +4686,7 @@ function layGame(opts) {
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
   if (opts.caves === true && !opts.layout && typeof ugMake === 'function' && !ugWhyNot(settings.shape) && !S.horde && !S.scen && !opts.contingency) ugMake(seed); // (Caves under the map: js/caves.js; only when asked for, so older games and saves play as before)
+  if (settings.advanced && !opts.layout && !S.mission && typeof tiPlace === 'function') tiPlace(seed); // (Titanium's spots: js/titanium.js; last of all, so that nothing else moves for them)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
   const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
@@ -5814,6 +5872,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const def = BDEFS[type];
   if (!def || !def.cost) return { ok: false, reason: 'Cannot build that.' };
   if (def.mega) { const why = megaBlocked(owner, type); if (why) return { ok: false, reason: why }; }
+  if (def.adv) { const why = advBlocked(type); if (why) return { ok: false, reason: why }; }
   if (S.scen && typeof scenBan === 'function') { const why = scenBan(owner, type, i, j); if (why) return { ok: false, reason: why }; } // (a co-op scenario's seat without a factory: js/scenarios.js)
   // A megastructure: its own tile's checks, then every tile of its square has to be open, level ground of yours.
   if (def.foot && axis !== '_') return footPlace(owner, type, i, j, skipBlockCheck, axis);
@@ -5864,7 +5923,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.seedmast && S.buildings.some((e) => !e.dead && e.owner === owner && BDEFS[e.type].seedmast && dist2(e.x, e.y, i, j) < SEED.apart * SEED.apart)) return { ok: false, reason: `Too close to your other Seed Mast: keep them ${SEED.apart} tiles apart, so each has its own beds.` };
   if (def.pump) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
-  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
+  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: S.res[t] === R_TITANIUM ? TI_BUILD : 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (S.ug && ugNatAt(t)) return { ok: false, reason: 'A natural opening down to a cave: nothing is built on it. Guard it from beside it.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
@@ -6119,6 +6178,19 @@ function siteCount(owner) {
   return n;
 }
 
+/**
+ * How many more of the sites MAX_SITES leaves alone (Walls, Gates, Ramps, Viaducts, Earthworks) colony `owner` may have
+ * waiting to be built: MAX_OPEN at once, in a multiplayer game and for a person's colony. Every page works on everyone's
+ * sites at every step, and a page that asked for the whole map as Earthworks made the game five times as slow for good.
+ */
+function sitesLeft(owner) {
+  if (typeof MP === 'undefined' || !MP.on || S.players[owner].ai) return Infinity;
+  let n = MAX_OPEN;
+  for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && (BDEFS[b.type].prepaid || BDEFS[b.type].ramp || BDEFS[b.type].earthwork)) n--;
+  return Math.max(0, n);
+}
+const OPEN_WHY = `${MAX_OPEN} Walls, Gates, Ramps and Earthworks are waiting to be built, the most at once in multiplayer.`;
+
 /** What `owner` has on hand to spend of each good (storage and finished goods not already promised). */
 function spendable(owner) {
   const have = {};
@@ -6146,7 +6218,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   const chk = canPlace(owner, type, i, j, false, axis);
   if (!chk.ok) return chk;
   const def = BDEFS[type];
-  if (!def.prepaid && !def.ramp && siteCount(owner) >= MAX_SITES) return { ok: false, reason: `Maximum of ${MAX_SITES} construction sites reached.` };
+  if (def.prepaid || def.ramp ? !sitesLeft(owner) : siteCount(owner) >= MAX_SITES) return { ok: false, reason: def.prepaid || def.ramp ? OPEN_WHY : `Maximum of ${MAX_SITES} construction sites reached.` };
   // An Outpost on a road takes the road's place (its Cement comes back); the road runs through it. A Gate
   // holds the road it stands on (b.road): the road is laid again when the Gate goes (destroyBuilding), so its
   // Cement stays in it. A road only planned there is called off: there was no road, so none comes back.
@@ -6200,6 +6272,7 @@ function canRoad(owner, i, j, extra) {
   if (S.town && townRuinAt(t)) return false; // (Passenger Town's buildings: no road or tunnel through one, strip it)
   if (S.dam && typeof damAt === 'function' && damAt(t)) return false; // (The Dam: no road or tunnel through a dam)
   if (S.ewK && S.ewK[t]) return false; // (stage 4: an earthwork stands here)
+  if (S.res[t] === R_TITANIUM) return false; // (too rare to pave over: TI_KEEP)
   if (S.owner[t] === owner) return true;
   // No-one's ground your bots can reach: roads can run anywhere out there (a rival's ground is theirs).
   if (S.owner[t] < 0 && !crossTile(t) && reachZone(owner, t)) return true;
@@ -6245,7 +6318,7 @@ function roadTileMul(t, owner) {
 }
 
 /** Does a road laid on tile t clear a resource off it? Not an oil seep: the oil is underground, and stays there under the road (or track). */
-function roadClears(t) { return !!S.res[t] && S.res[t] !== R_OIL; }
+function roadClears(t) { return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_TITANIUM; } // (nor Titanium: no road goes there, canRoad)
 
 /** Is this a naval map (Islands, Lakes): Ports and ships, and long bridges cost more? */
 /** Can Ports and ships be used here: a naval map, or a map with a Reservoir's lake on it (S.rsvLake; rivals keep to navalMap)? */
@@ -6754,22 +6827,22 @@ function setPaveMark(owner, i, j, on, tier) {
 /**
  * Does `owner` have any road marked (or planned) as an Express lane? Looked up once a second, by the game; the screen gets
  * the game's last answer (its asking first used to settle it for that second on its device alone: see dangerMap). The
- * second begins as the game's own does, where a game is saved or sent to a device that comes back (js/lockstep.js): one
- * that has just loaded it looks this up at the same step as the rest.
+ * answer is kept in the game (S.xm: the second, and yes or no for each colony), so in a save too: a paused game goes to a
+ * device that comes back in the middle of a second, and with a lane marked in that second it answered yes at once there,
+ * and at the second's end everywhere else (Dec 24 2026).
  */
-const _xm = { of: null, at: -1, by: [] };
 function expressMarked(owner) {
-  const at = Math.ceil(S.tick / 30);
-  if (DANGER.on ? _xm.of !== S || _xm.at !== at : _xm.of !== S) {
+  const at = Math.ceil(S.tick / 30), xm = S.xm;
+  if (!xm || (DANGER.on && xm.at !== at)) {
     const by = S.players.map(() => false);
     for (let t = 0; t < S.W * mapRows(); t++) {
       if (S.paveMark[t] === 2 && S.road[t]) { const o = wayOwner(t); if (o >= 0) by[o] = true; }
       else if (S.xdir && S.xdir[t] && S.plan[t]) by[S.plan[t] - 1] = true;
     }
-    if (!DANGER.on) return !!by[owner]; // (the game has yet to ask)
-    _xm.of = S; _xm.at = at; _xm.by = by;
+    if (DANGER.on) S.xm = { at, by }; // (else the game has yet to ask)
+    return !!by[owner];
   }
-  return !!_xm.by[owner];
+  return !!xm.by[owner];
 }
 
 /* ------------------------------------------------------------------ road network */
@@ -7682,6 +7755,7 @@ function releaseBotsFrom(b, killInside) {
   b.staff = 0; b.staffInc = 0; b.builder = 0; b.garInc = 0;
   b.garrison.length = 0;
   b.inc = {}; b.res = {};
+  if ((b.mpDig || b.mpT > 0 || b.mpOn !== undefined || b.mpOff) && typeof partsGone === 'function') partsGone(b); // (Machine Parts: its machine's spot let go, js/parts.js)
 }
 
 /**
@@ -8026,6 +8100,8 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.exact != null && !(Number.isInteger(o.exact) && o.exact > 0)) bad(); // (SAVE_EXACT)
   // (the Mandate Array's holds: S.hj, a holder or -1 for each colony; S.hjA, the Array's id; S.hjImm, until when it can't be taken)
   for (const k of ['hj', 'hjA', 'hjImm']) if (o[k] != null && !(Array.isArray(o[k]) && o[k].length <= 16 && o[k].every((v) => Number.isFinite(v) && (k !== 'hj' || (Number.isInteger(v) && v >= -1 && v < 16))))) bad();
+  if (o.xm != null && !(obj(o.xm) && Number.isInteger(o.xm.at) && Array.isArray(o.xm.by) && o.xm.by.length <= 16 && o.xm.by.every((v) => typeof v === 'boolean'))) bad(); // (expressMarked)
+  if (o.spent != null && !(obj(o.spent) && Object.entries(o.spent).every(([p, v]) => /^\d{1,2}$/.test(p) && Number.isInteger(v) && v > 0 && v < 1e6))) bad(); // (ORDER_WORK: js/orders.js)
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
@@ -8469,6 +8545,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
     if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
+  advCheckSave(o, bad); // (Titanium: its switch, and what js/titanium.js, js/plate.js and js/parts.js keep)
   if (o.farWork !== undefined && o.farWork !== 1 && o.farWork !== 2) bad(); // (farWorks; a save from before has none)
   if (o.region != null || o.world != null) worldCheckSave(o, bad); // (Ithaca I: js/worldmap.js)
   if (o.mission) {
@@ -8578,7 +8655,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     const pt = (q) => Array.isArray(q) && q.length === 2 && int(q[0], 0, o.W - 1) && int(q[1], 0, o.H - 1);
     if (!Array.isArray(o.agroups) || o.agroups.length > AGROUP.max * o.players.length) bad();
     for (const g of o.agroups) {
-      if (!obj(g) || !id(g.id) || !owner(g.owner) || g.owner < 0 || !int(g.n, 1, AGROUP.max) || typeof g.name !== 'string' || g.name.length > AGROUP.nameMax || g.name !== agCleanName(g.name)) bad();
+      if (!obj(g) || !id(g.id) || !owner(g.owner) || g.owner < 0 || !int(g.n, 1, AGROUP.max) || typeof g.name !== 'string' || g.name.length > AGROUP.nameMax || /[<>";\u0000-\u001f]/.test(g.name)) bad(); // (not agCleanName again: one given on an older version, that lets other letters in, must not lock its game)
       if (!int(g.size, 1, AGROUP.maxSize) || ![0, 1].includes(g.paused) || !id(g.flag) || (g.pendT != null && !Number.isFinite(g.pendT))) bad();
       const h = g.home;
       if (!obj(h) || (h.b != null ? !id(h.b) : !(int(h.x, 0, o.W - 1) && int(h.y, 0, o.H - 1)))) bad();
@@ -9183,6 +9260,7 @@ function railBlocked(owner, t, resOk, extra) {
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
+  if (S.res[t] === R_TITANIUM) return TI_KEEP;
   if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)
   if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();
   if (scorched(t)) return 'This ground is still scorched.';
@@ -9194,11 +9272,11 @@ function railBlocked(owner, t, resOk, extra) {
 
 /**
  * Can `owner`'s planned track go over the resource on tile t, Workers clearing it first (as Paths → Clear does), the
- * track going down once it's gone? Not a Bio Farm's crop nor a Seed Mast's bed (clearWhy). Players' drags only: the
+ * track going down once it's gone? Not a Bio Farm's crop, a Seed Mast's bed nor Titanium (clearWhy). Players' drags only: the
  * rival plans its track round resources.
  */
 function railClearable(owner, t) {
-  return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_CROP && !(S.sbed && S.sbed[t]);
+  return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_CROP && S.res[t] !== R_TITANIUM && !(S.sbed && S.sbed[t]);
 }
 
 /** Lay (on) or take up (off) the track on tile t. */

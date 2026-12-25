@@ -45,7 +45,7 @@
  *              cliff  (the rock face below a higher level: a wide strip, about 128×48)
  *   Building:  ramp   (the Ramp's construction icon and site)
  *   Goods:     icon-fiber icon-stone icon-ore icon-crystal icon-alloy icon-chip icon-crude icon-fuel
- *              icon-cement icon-asphalt icon-ammo icon-warhead
+ *              icon-cement icon-asphalt icon-ammo icon-warhead icon-titanium icon-plate icon-mparts
  *              (small icons in the top bar and menus, 64x64)
  *   Turrets:   turret@0/@1 can be flat art (drawn gun-right; the game rotates it) or, with an
  *              anchor ('bottom' or [x, y]), a 3/4-view base only, plus head images turret-head-0@0 … turret-head-7@0
@@ -125,6 +125,8 @@ function leftoverSet(b) {
  * Hollow Boulders) have their light at night in -glow images. The Desert's set is resources/<key>.webp: also what a
  * biome without its own version (or before it has loaded) draws. Uranium (Batch 70) has a picture for 4, 3, 2 and 1 left;
  * its light (uranium-<left>-glow) is the same everywhere but on the Bloom and in the Hollow, whose caps are lit too.
+ * Titanium (Batch 76) has one for each quarter left, titanium-<4..1>, and its own -glow in every biome (the bare metal in
+ * the moonlight); these load only in a game with Titanium on (ensureTiArt in js/render.js).
  */
 const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'], seafloor: ['boulder', 'ore', 'crystal'] };
 function depositSet(b) {
@@ -135,17 +137,23 @@ function depositSet(b) {
     out[`uranium-${n}-${b}`] = `biomes/${b}/uranium-${n}.webp`;
     if (RES_GLOWS[b]) out[`uranium-${n}-glow-${b}`] = `biomes/${b}/uranium-${n}-glow.webp`;
   }
+  return { ...out, ...titaniumSet(b) };
+}
+/** Titanium's pictures on biome b ('' for the Desert's, every other's until its own are in). */
+function titaniumSet(b) {
+  const out = {}, dir = b ? `biomes/${b}` : 'resources', end = b ? '-' + b : '';
+  for (let n = 1; n <= 4; n++) for (const g of ['', '-glow']) out[`titanium-${n}${g}${end}`] = `${dir}/titanium-${n}${g}.webp`;
   return out;
 }
 
 /**
  * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
- * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium down there and no other water, so none of either.
+ * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
  */
 function seafloorSet() {
   const out = { ...biomeSet('seafloor'), ...depositSet('seafloor'), 'drifts-seafloor': 'biomes/seafloor/drifts.webp', 'bits-seafloor': 'biomes/seafloor/bits.webp' };
-  for (const k of Object.keys(out)) if (/^(water|uranium)-/.test(k)) delete out[k];
+  for (const k of Object.keys(out)) if (/^(water|uranium|titanium)-/.test(k)) delete out[k];
   // (three of each deposit: the first under the plain name, the others numbered)
   for (const k of RES_GLOWS.seafloor) for (const v of [1, 2, 3]) for (const g of ['', '-glow']) out[`${k}${v > 1 ? '-' + v : ''}${g}-seafloor`] = `biomes/seafloor/${k}-${v}${g}.webp`;
   return out;
@@ -246,6 +254,7 @@ const ART_MANIFEST = {
   crystal: 'resources/crystal.webp', 'crystal-glow': 'resources/crystal-glow.webp',
   // Uranium (Batch 70), by how much is left: the drawing in code's low dark rock and fan of lime shards, in the others' finish
   ...Object.assign({}, ...[1, 2, 3, 4].map((n) => ({ [`uranium-${n}`]: `resources/uranium-${n}.webp`, [`uranium-${n}-glow`]: `resources/uranium-${n}-glow.webp` }))),
+  ...titaniumSet(''), ...titaniumSet('lunar'), // (lunar: a silver-veined chunk, for Argos and the maps out in space; the ten other biomes' are in depositSet)
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
   ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
@@ -305,6 +314,18 @@ const ART_MANIFEST = {
   // The Refit Works (ART_GUIDE Batch 52, renderer/b/works.js): a refit hall with the gold Mk chevrons on its roof, a
   // hazard-striped gantry crane over a warbot hull on a cradle; the game adds the welding sparks (drawWorksMark).
   'works@0': B3D('buildings/refit-works@0.webp'), 'works@1': B3D('buildings/refit-works@1.webp'),
+  // Titanium's three goods in the top bar and on panels (the owner's looks B: three pale bars, a blue riveted plate, a cog and
+  // a spring). With the rest of Titanium's art these load only in a game with Titanium on (ADV_ART in js/render.js).
+  'icon-titanium': 'icons/titanium.svg', 'icon-plate': 'icons/plate.svg', 'icon-mparts': 'icons/mparts.svg',
+  // The Machine Shop (Titanium; ART_GUIDE Batch 74, renderer/b/machshop.js): whole, without its arm, and the arm alone on its way
+  // from the table to the belt (one set for every team, cropped to one square; drawMshopArm in js/render.js).
+  ...Object.fromEntries([0, 1].flatMap((t) => [[`machineshop@${t}`, B3D(`buildings/machine-shop@${t}.webp`)], [`machineshop-base@${t}`, B3D(`buildings/machine-shop-base@${t}.webp`)]])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => [`machineshop-work-${k}`, { src: `buildings/machine-shop-work-${k}.webp`, scale: 1.0664, anchor: [0.5, 0.5272] }])),
+  // The Plate Mill (Titanium; ART_GUIDE Batch 75, renderer/b/platemill.js): the big press over its pit; while it works, the
+  // empty pit goes over it and the table and the ram move in it (millDraw in js/plate.js), each cropped to a square of its own.
+  'platemill@0': B3D('buildings/plate-mill@0.webp'), 'platemill@1': B3D('buildings/plate-mill@1.webp'),
+  'platemill-bed@0': { src: 'buildings/plate-mill-bed@0.webp', scale: 0.5687, anchor: [0.4952, 0.2398] }, 'platemill-bed@1': { src: 'buildings/plate-mill-bed@1.webp', scale: 0.5687, anchor: [0.4952, 0.2398] },
+  'platemill-die': { src: 'buildings/plate-mill-die.webp', scale: 0.443, anchor: [0.5, 0.1165] }, 'platemill-ram': { src: 'buildings/plate-mill-ram.webp', scale: 0.3828, anchor: [0.5, 0.7134] },
 
   // Nuclear race: the Reactor and Nuclear Silo (team versions), the nuclear missile in flight (nose
   // right), the detonation (a 6×4 sheet of 24 frames, played once at 12 fps, ground zero at [0.5, 0.7])
