@@ -5,7 +5,8 @@
 // Following chip lie over neither each other nor any of those; the bar's buttons take a click; a counter's label in the
 // top bar lies over the bar. A plan that ran short says so where it can be read with Paths open. With a mission's long goal
 // card and three or four cards more the messages may lie over a card, but whole on the screen; beside a panel over the whole
-// width (the Command Base's at 1280 and 1366) the newest can be read.
+// width (the Command Base's at 1280 and 1366) the newest can be read. At seven sizes, paused and not, they stand still: one place for
+// one scene, whatever they looked like before.
 // Usage: node tools/paused-bar-e2e.js [index.html] [outDir for pictures]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -97,6 +98,42 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       if (out && !fit) await page.screenshot({ path: `${out}/paused-${w}-${name.replace(/\W+/g, '-')}.png` });
     }
     check(`${w}x${h}: the bar and the messages lie clear of each other, the cards and the panels`, !bad.length, bad);
+  }
+  // They stand still, paused or not: the same place each time it's worked out, whatever width they had before (the messages
+  // are taller where the column is narrow: beside a panel they once went to and fro between two places four times a second), and
+  // not behind the armies' cards or the panel, nor off the screen.
+  for (const [w, h] of [[1180, 700], [1280, 720], [1440, 789], [1440, 900], [1536, 730], [1680, 950], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
+    const bad = []; let n = 0;
+    for (const sheet of ['', 'build', 'army', 'upg', 'msgs', 'base']) {
+      await page.evaluate((q) => { scene({ msgs: 0, sheet: q === 'msgs' ? '' : q }); if (q === 'msgs') openMsgSheet(); placeMinimap(); refreshAgCards(); }, sheet); await page.waitForTimeout(280);
+      const r = await page.evaluate(() => {
+        const M = [['Enemy Graders have dug out one of your Ramps: the cliff there is a wall again. Plan a new Ramp in Paths (Ramps) to climb it.', 'bad'], ['An enemy tunnel broke out near your base! Shoot the exit down, or cave it in with a Grader (Build, 6, Cave in).', 'bad'],
+          ['Enemy fire is burning your groves. Reclaim the scorched ground (Build → Terraform) and the Nursery plants it again.', 'lost'], ['Your Smelter has had no Ore for a minute.', 'warn'], ['Your Outpost to the north-east was destroyed.', 'lost'], ['The dust comes down on the ridge again. Nobody has walked there since the landing.', 'narr']];
+        const box = document.getElementById('toasts'), bar = document.getElementById('plan-banner'), B = getE(S.players[0].lander), bad = [], sets = []; let n = 0;
+        for (let k = 1; k < 1 << M.length; k++) { const L = M.filter((m, q) => k >> q & 1); if (L.length < 4) sets.push(L); }
+        const at = () => [box, bar].map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width].map(Math.round).join(); }).join(' bar ');
+        for (const run of [0, 1]) {
+          UI.paused = UI.plan = !run; syncPlanBanner();
+          for (const L of sets) {
+            box.innerHTML = ''; placeToasts(); window.toastsStay = true;
+            for (const [t, k] of L) { UI.toastBatch++; toast(t, k, ...(k === 'narr' ? [] : [B.x, B.y])); }
+            window.toastsStay = false; n++; UI.hudT = 1; uiTick(0);
+            const seen = [at()]; // (the frame they come in, not the next look at the numbers)
+            for (const was of [0, 0, 440, 320, 200]) { if (was) { box.style.width = was + 'px'; box.classList.toggle('slim', was < 300); } placeToasts(); seen.push(at()); }
+            const name = `${run ? 'running' : 'paused'}, ${L.map((m) => M.indexOf(m) + 1).join('+')}`, places = [...new Set(seen)];
+            if (places.length > 1) bad.push(`${name}: ${places.join(' | ')}`);
+            const hit = (box.classList.contains('one') ? [] : ['agcards', 'sheet']).filter((id) => { const e = document.getElementById(id), a = e.getBoundingClientRect(); return !e.hidden && a.width && getComputedStyle(e).visibility !== 'hidden' && [...box.children].some((c) => { const q = c.getBoundingClientRect(); return q.left < a.right - 1 && a.left < q.right - 1 && q.top < a.bottom - 1 && a.top < q.bottom - 1; }); });
+            if (hit.length) bad.push(`${name}: behind ${hit}`);
+            if ([...box.children].some((c) => c.getBoundingClientRect().bottom > innerHeight)) bad.push(`${name}: off the screen`);
+          }
+        }
+        UI.paused = UI.plan = true; syncPlanBanner(); box.innerHTML = '';
+        return { bad, n };
+      });
+      n += r.n; bad.push(...r.bad.map((x) => `${sheet || 'no panel'}, ${x}`));
+    }
+    check(`${w}x${h}: the messages stand still, in ${n} scenes`, !bad.length, [bad.length, ...bad.slice(0, 8)]);
   }
   // A counter's label over the bar (put where the label comes down, as on a screen with a short goal card).
   await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);

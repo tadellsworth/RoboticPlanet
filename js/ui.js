@@ -4275,6 +4275,8 @@ function setMinimap(on) {
  * (syncPlanBanner) heads the same column: the two never lie over each other, a card, the armies' cards or an open panel.
  * Two rare cases: the cards reach so far down that the messages would run off the screen (then they lie over the lowest
  * cards), and a panel over the whole width (then the newest one stands beside the tools: #toasts.one).
+ * It's worked out several times a second, so the place may hang only on what's on the screen, never on where the messages were
+ * the last time: they are taller in a narrow place, and once went to and fro between two of them.
  */
 function placeToasts() {
   const box = $('toasts'), st = box.style, bar = $('plan-banner'), plan = !!bar && !bar.hidden, W = window.innerWidth, H = window.innerHeight;
@@ -4287,19 +4289,25 @@ function placeToasts() {
     if (plan) { bar.style.left = bar.style.maxWidth = bar.style.visibility = ''; bar.style.top = under + 'px'; size(W - 32); }
     return;
   }
-  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), chip = FOLLOW.id ? 34 : 0, high = barH + chip + box.offsetHeight; // (the bar, the Following chip, the messages)
+  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), chip = FOLLOW.id ? 34 : 0;
+  // How far down it all reaches (the bar, the Following chip, the messages) with the messages w wide.
+  const reach = (w) => { st.width = w + 'px'; box.classList.toggle('slim', w < 300); return barH + chip + box.offsetHeight; };
   const road = R.mode === 'road' ? rect($('banner')) : null; // (Paths' own panel is docked at the top)
   const shL = sh && wide ? $('sheet').offsetLeft : W; // (where a panel comes to rest, not where its slide in has got to)
   const left = [...document.querySelectorAll('#topbar .objrow, #topbar > .event-card')].map(rect).filter(Boolean);
   const right = [rect($('minimap')), ac && !ac.classList.contains('row') && getComputedStyle(ac).visibility !== 'hidden' ? rect(ac) : null, sh && wide ? { left: shL, top: sh.top, bottom: sh.bottom } : null].filter(Boolean);
   // The column from `top` down, between what stands there at the left and at the right, as near the middle c as fits: false if it's under `min` wide. (only: the messages alone, the bar stays where it is)
   const lay = (top, min, want, L, to, c, only) => {
-    const near = (r) => r.bottom > top && r.top < top + Math.max(130, high + 6);
-    const l = Math.max(12, ...L.filter(near).map((r) => r.right + 12)), r = Math.min(to, ...right.filter(near).map((q) => q.left - 12));
-    if (r - l < min) return false;
-    const w = Math.round(Math.min(want, r - l)), m = c === undefined ? (l + r) / 2 : c;
-    st.top = Math.round(only ? top : top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.width = w + 'px'; st.transform = 'none';
-    box.classList.toggle('slim', w < 300);
+    let l, r, w = want, high = 0;
+    for (let h = reach(w); h > high; h = reach(w)) { // (narrower, they reach further down, maybe to one thing more: again, until there's nothing new)
+      high = h;
+      const near = (q) => q.bottom > top && q.top < top + Math.max(130, high + 6);
+      l = Math.max(12, ...L.filter(near).map((q) => q.right + 12)); r = Math.min(to, ...right.filter(near).map((q) => q.left - 12));
+      if (r - l < min) return false;
+      w = Math.round(Math.min(want, r - l));
+    }
+    const m = c === undefined ? (l + r) / 2 : c;
+    st.top = Math.round(only ? top : top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.transform = 'none';
     if (!plan || only) return true;
     const most = Math.min(600, Math.floor(r - l));
     size(most);
@@ -4313,9 +4321,9 @@ function placeToasts() {
   if (wide && lay(goods + (document.body.classList.contains('deck') ? 12 : 6), 320, 460, all, W - 12)) return;
   if (wide && left.length > 1 && lay(left[0].bottom + 6, 290, 440, all, W - 12, free)) return;
   const bb = rect($('bottombar'));
-  if (road && lay(under, bb && road.bottom + 6 + high > bb.top ? 170 : 290, 440, left, road.left - 12)) return; // (narrower where they'd reach the tools under it)
+  if (road && lay(under, bb && road.bottom + 6 + reach(440) > bb.top ? 170 : 290, 440, left, road.left - 12)) return; // (narrower where they'd reach the tools under it)
   if (lay(road ? Math.max(under, road.bottom + 6) : under, 200, 440, [], W - 12, free)) {
-    if (road || under + high <= (bb ? bb.top : H - 6)) return;
+    if (road || under + barH + chip + box.offsetHeight <= (bb ? bb.top : H - 6)) return;
     // Off the bottom, or behind the tools: over the lowest cards for the few seconds they're up. The bar doesn't move.
     const q = box.getBoundingClientRect(), end = bb && q.right > bb.left && q.left < bb.right ? bb.top : H - 6;
     const up = () => Math.max(goods + 6, (plan ? under - 6 : end) - chip - box.offsetHeight);
@@ -13421,7 +13429,7 @@ function toast(text, kind, x, y, ask) {
   }
   // (Under a press on a message the others wait: one added or taken away moves it from under the mouse.)
   const batch = UI.toastBatch || 0;
-  afterPress(box, () => toastUp(box, text, kind, where, x, y, ask, batch));
+  afterPress(box, () => { toastUp(box, text, kind, where, x, y, ask, batch); UI.toastDue = true; });
 }
 
 /** The message itself, put up in the stack (toast). */
@@ -13472,7 +13480,7 @@ function toastUp(box, text, kind, where, x, y, ask, batch) {
     box.removeChild(old);
   }
   const ms = ask ? 25000 : clamp(3800 + 60 * (text.length - 60), 3800, 12000);
-  setTimeout(() => afterPress(box, () => { el.classList.add('out'); setTimeout(() => afterPress(box, () => el.remove()), 450); }), lost ? Math.max(8000, ms) : ms);
+  setTimeout(() => afterPress(box, () => { el.classList.add('out'); setTimeout(() => afterPress(box, () => { el.remove(); UI.toastDue = true; }), 450); }), lost ? Math.max(8000, ms) : ms);
 }
 
 /** Something new for the Messages panel: made again if it's open, or after a press on it (refreshSheet). */
@@ -13617,6 +13625,7 @@ function uiTick(dt) {
   updateMapTip();
   UI.hudT -= dt;
   if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.toastDue) { UI.toastDue = false; placeToasts(); } // (a message came or went: they're in their place in the same frame)
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   statsTick(); // (lifetime stats: time played, robots and buildings built: js/stats.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();

@@ -3036,6 +3036,11 @@ What two testers with changed pages, bad lines and old versions found and wasn't
 - **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
   *Join* is under the edge of the screen.
 - **New game on the end screen** gives a guest their own usual settings, not the map just played.
+- **A chat line lost all the same.** Said while both players' lines are down, by the one who is back first, or while only one's own way out is dead for some 8 seconds: the other never sees it and nobody is told. The relay would have to keep the last lines for those who are away.
+- **A chat line out of order.** One said into a dying connection is sent again after the next ones, so now and then (12 of 5,830 lines on very bad lines) it stands below a later one. The time it was said could go with it.
+- **Four messages at once, with much else open** (a story line and a lost building among them): while paused at 1280 by 720 with Economy or Workforce open under a goal and two cards, the Paused bar covers part of one; with Paths open under three cards the last runs off the bottom (`placeToasts`, js/ui.js).
+- **The newest message beside a panel over the whole width** (`#toasts.one`): one of four lines lies about 15 px over the panel's lower edge, and in multiplayer the Chat button covers its top left corner.
+- **A message over a card** takes the click meant for the card's button (*Call off*, say) and moves the camera there, until it goes after up to 12 seconds.
 - **Stopped games, more of them (the last look, Dec 25).** One false turn packet from a changed page makes the honest pages of a game that has
   already stopped for everyone believe that the others play on, and they hand over their colonies (`mpReceive`, js/lockstep.js: it takes `some`
   other past the stop; `every` would hold, at the price of about 12 seconds' wait when two of four devices stop alone). Someone who reloads

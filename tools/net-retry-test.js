@@ -85,7 +85,7 @@ test('a chat line said into a line gone dead goes again on the next one, and one
   for (const t of ['a', 'b', 'c', 'd', 'e', 'f']) say(t);
   go(1000); assert.equal(chat(W.socks[1]), '', 'not before the server says hello');
   hello = true; dead = false; W.socks[1].onmessage({ data: JSON.stringify(HELLO) }); assert.equal(chat(W.socks[1]), 'three a b c d', 'as many as the server takes at a time'); assert.equal(W.run('netSayWaits(x)'), false);
-  go(4500); assert.equal(chat(W.socks[1]), 'three a b c d'); go(1000); assert.equal(chat(W.socks[1]), 'three a b c d e f', 'and then the others');
+  go(5500); assert.equal(chat(W.socks[1]), 'three a b c d', 'nor sooner than it takes more, if the first were slow on the way'); go(1000); assert.equal(chat(W.socks[1]), 'three a b c d e f', 'and then the others');
   go(6000); assert.equal(W.run('NET.said.length'), 0);
 });
 

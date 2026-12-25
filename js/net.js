@@ -72,7 +72,7 @@ function relayUrl() {
  */
 function gameVersion() {
   if (NET.ver) return NET.ver;
-  const src = [simStep, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
+  const src = [simStep, dispatch, nextPaveTile, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
   let h = 2166136261;
   for (let k = 0; k < src.length; k++) h = Math.imul(h ^ src.charCodeAt(k), 16777619);
   NET.ver = (h >>> 0).toString(36);
@@ -227,7 +227,7 @@ function netSendFrame(text) {
  * (whoever has one already shows it once: chatIn), no faster than the relay takes them. Not in NET.outbox: when a silence ends
  * by itself, with no hello, the orders after it would wait there too.
  */
-const NET_SURE = 4000, NET_SAYS = 5; // (ms: a line slower than that counts as down, netLinkOK; and lines in 5 s: the relay lets six through)
+const NET_SURE = 4000, NET_SAYS = [5, 6000]; // (ms: a line slower than that counts as down, netLinkOK; and lines in that many ms. The relay drops a seventh in 5 s without a word, by when they reach it, so there is a second over for a slow way there)
 function netSay(msg) {
   const x = { text: JSON.stringify(msg), ws: null, at: 0 };
   NET.said.push(x);
@@ -243,9 +243,9 @@ function netSaid() {
   if (!NET.said.length || !netUp()) return;
   const now = Date.now();
   NET.said = NET.said.filter((x) => x.ws !== NET.ws || x.at > NET.heard - NET_SURE);
-  NET.saidAt = (NET.saidAt || []).filter((t) => t <= now && now - t < 5000);
+  NET.saidAt = (NET.saidAt || []).filter((t) => t <= now && now - t < NET_SAYS[1]);
   for (const x of NET.said) if (x.ws !== NET.ws) {
-    if (NET.saidAt.length >= NET_SAYS || !netRaw(x.text)) return;
+    if (NET.saidAt.length >= NET_SAYS[0] || !netRaw(x.text)) return;
     x.ws = NET.ws; x.at = now; NET.saidAt.push(now);
   }
 }

@@ -7431,7 +7431,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   cases: under so many cards that the messages would run off the screen they lie over the lowest cards (the bar stays where
   it is), and beside a panel over the whole width (the Command Base's at 1280 and 1366) the newest message alone stands at
   the left of the tools, the bar at the right (`#toasts.one`; in a window under about 1040 wide the messages wait under the
-  panel). Orders are applied at once as always in single player (`act`), so a placed site, a
+  panel). It's worked out four times a second and when a message comes or goes (`UI.toastDue`), from what's on the screen only, never from
+  where they were: narrower they are taller, so each width is measured before it's taken, or they'd jump between two places.
+  Orders are applied at once as always in single player (`act`), so a placed site, a
   planned road or a warbot order is in `S` straight away: the next placement's preview and blocked tiles see it, saves
   and restore points keep it, and Haulers and Workers set off when the game resumes (nothing is queued, so lockstep,
   `hashState` and saves are untouched). **Space**, **Resume** on the banner or in the menu resume (clearing `UI.plan`);
@@ -8525,8 +8527,8 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
-tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, and can be
-                          read under a long goal card and beside the widest panels (Playwright)
+tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
+                          still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
