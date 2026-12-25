@@ -43,14 +43,14 @@ function ecFmt(v) { const a = Math.abs(v); return a >= 10 ? String(Math.round(a)
 function ecSigned(v) { return (v > 0.05 ? '+' : v < -0.05 ? '−' : '±') + ecFmt(Math.abs(v) < 0.05 ? 0 : v); }
 
 /** The goods in play (those the top bar shows). */
-function ecGoods() { return GOODS.filter((g) => UI.goodEls && UI.goodEls[g] ? !UI.goodEls[g].hidden : (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g))); }
+function ecGoods() { return liveGoods().filter((g) => !ADV_GOODS.includes(g) && UI.goodEls && UI.goodEls[g] ? !UI.goodEls[g].hidden : (warOn() || !WAR_GOODS.includes(g)) && (nukeOn() || !NUKE_GOODS.includes(g))); }
 
 /** Does a building of type t use good g, and where does that take it ('make': into another good, or one of EC_SINKS)? */
 function ecUse(t, g) {
   const d = BDEFS[t];
   if (d.inp && d.inp[g]) return d.bots ? 'bots' : d.make ? 'make' : 'upkeep';
   if ((d.charger && d.charger.fuel && g === 'fuel') || (d.fuelCap && g === 'fuel') || (d.repair && g === 'alloy') || (d.roadworks && g === 'asphalt')) return 'upkeep';
-  if (d.ammo === g || (d.ammoStock && g === 'ammo') || (d.nukeSilo && NUKE.parts[g]) || (d.missile && g === 'warhead')) return 'guns';
+  if (d.ammo === g || (d.ammoStock && g === 'ammo') || (d.barracks && g === 'plate') || (d.nukeSilo && NUKE.parts[g]) || (d.missile && g === 'warhead')) return 'guns';
   return '';
 }
 /** The building types that use good g. */
@@ -73,8 +73,8 @@ function ecState(b) {
   if (def.staff && !b.staff && !b.staffInc && wantsStaff(b)) return { k: 'staff', s: `No ${def.crew ? BOTS[def.crew].name : 'Worker'}` };
   if (why) return { k: 'off', s: why };
   if (atLimit(b)) return { k: 'off', s: 'Stopped at its stock limit' };
-  if (pumpDry(b) || b.depleted) return { k: 'off', s: 'Ran dry' };
-  if (def.staff && !b.staff) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
+  if (pumpDry(b) || b.depleted) return { k: 'off', s: advOn() && tiShut(b) ? `Its Titanium lies ${tiShut(b)}` : 'Ran dry' };
+  if (def.staff && !b.staff && !noHand(b)) return { k: b.staffInc ? 'idle' : 'off', s: b.staffInc ? `Its ${def.crew ? BOTS[def.crew].name : 'Worker'} is on the way` : st || 'Idle' };
   if (insWorking(b)) return { k: 'work', s: st || 'Working' };
   // (a gun or a Fuel Station with its goods in is doing its job)
   if (!def.inp && !def.make && !def.gather) return { k: 'work', s: st || 'Stocked' };
@@ -131,7 +131,7 @@ function ecWork() {
       continue;
     }
     let s = null;
-    for (const g of madeGoods(b).concat(BDEFS[b.type].farm ? ['fuel'] : [])) if (gd[g]) { s = s || ecState(b); if (!gd[g].makers.includes(b)) gd[g].makers.push(b); }
+    for (const g of madeGoods(b).concat(BDEFS[b.type].farm ? ['fuel'] : [])) if (gd[g] && mineHas(b, g)) { s = s || ecState(b); if (!gd[g].makers.includes(b)) gd[g].makers.push(b); }
     for (const g of goods) if (ecUse(b.type, g)) { s = s || ecState(b); gd[g].users.push(b); if (s.k === 'wait' && s.g === g) gd[g].waitB.push(b); }
     if (s) st.set(b.id, s);
   }
@@ -205,7 +205,7 @@ function ecChain(d, g, seen) {
   const out = [`${goodN(g, 2)} ${D.have < 1 ? 'short' : 'low'}`];
   if (seen.size > 3) return out;
   const types = insMakers(g), mk = D.makers;
-  if (!mk.length) { const t = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0]; return out.concat(t ? [`no ${BDEFS[t].name}`] : []); }
+  if (!mk.length) { const t = MAIN_MAKER[g] && types.includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : types[0]; return out.concat(t ? [`no ${insMakerName(t, g)}`] : []); }
   const by = (k) => mk.filter((b) => d.st.get(b.id)?.k === k);
   const pl = (bs, words) => `${bs.length === 1 && mk.length === 1 ? BDEFS[bs[0].type].name : ecPl(bs[0].type, bs.length)} ${words}`;
   const staff = by('staff'), road = by('road'), wait = by('wait'), full = by('full');
@@ -218,7 +218,7 @@ function ecChain(d, g, seen) {
     return out;
   }
   if (full.length) return out.concat([pl(full, 'full: Haulers behind')]);
-  if (by('work').length) return out.concat([`every ${BDEFS[mk[0].type].name} busy: build another`]);
+  if (by('work').length) return out.concat([`every ${insMakerName(mk[0].type, g)} busy: build another`]);
   return out;
 }
 
@@ -411,7 +411,7 @@ function ecAction(k, v) {
     act('foundryOrder', [f.id, 'hauler', 3], () => { sfx('order'); toast('3 Haulers ordered at the Bot Foundry: they join your roads as they\'re built.', 'good'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'prio') {
     const order = wfLadder(wfAutoOrder(ME)).filter((r) => r !== v);
-    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${WF_ROW[v].name} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+K) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
+    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${wfRowName(v)} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+K) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'build') {
     if (!BDEFS[v] || !insCanBuild(v)) { sfx('error'); return; }
     sfx('click');
@@ -662,7 +662,7 @@ function refreshEconomy(now) {
   const pages = Math.max(1, Math.ceil(lines.length / page));
   EC.pg = Math.max(0, Math.min(pages - 1, EC.pg));
   const part = lines.slice(EC.pg * page, EC.pg * page + page);
-  const none = side === 'make' ? `Nothing of yours makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(BDEFS[MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0]].name)}` : ''}.` : `Nothing of yours uses ${G.name} yet.`;
+  const none = side === 'make' ? `Nothing of yours makes ${G.name}${insMakers(g).length ? `: build ${aOrAn(insMakerName(MAIN_MAKER[g] && insMakers(g).includes(MAIN_MAKER[g]) ? MAIN_MAKER[g] : insMakers(g)[0], g))}` : ''}.` : `Nothing of yours uses ${G.name} yet.`;
   set('ec-list', part.length ? part.join('') : `<p class="hint">${none}</p>`);
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);

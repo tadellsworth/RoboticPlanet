@@ -383,7 +383,8 @@ function fleetMinimap(ctx, sx, sy) {
 function capStatus(u) {
   const T = u.task, max = CAPITAL[u.type].sh, sh = u.cs <= 0 ? 'its shield down' : u.cs < max ? (S.time - (u.csT ?? -99) >= CAPITAL.wait ? 'its shield recharging' : 'its shield taking hits') : '';
   let s;
-  if (u.type === 'flagship') s = T && T.type === 'move' ? 'under way' : 'holding station';
+  if (evacAway(u)) s = 'keeping clear of the nuclear blast';
+  else if (u.type === 'flagship') s = T && T.type === 'move' ? 'under way' : 'holding station';
   else if (u.rearm) s = flagshipOf(u.owner) ? 'out of shells: rearming beside the Flagship' : 'out of shells: rearming over a Launch Pad';
   else if (T && (T.type === 'attack' || T.type === 'hunt')) { const g = lineGoal(u); s = g ? `closing to fire on ${g.ent === 'b' ? 'the enemy ' + BDEFS[g.type].name : 'an enemy ' + BOTS[g.type].name}` : 'looking for a target'; }
   else if (T && T.type === 'hold') s = 'holding its spot, firing at anything in reach';

@@ -175,7 +175,7 @@ how goods move.
   mission before then loads at the matching level, `lv5`), and the list marks the first unfinished one **Next up**. A mission is plain data: `chapter`, `brief`, `intro`
   lines for the briefing card, the planet (`seed`, `size`, `rough`, `biome`, `shape`, `players`), the rival (`rival`
   level per difficulty, `style`, `rivalBonus`, `passive`), `limit` (minutes per difficulty), switches for what
-  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`), `pressOn` (the rival's trade convoys keep to
+  missions otherwise leave out (`war`, `lab`, `events`, `wildlife`, `nuke`, `caves`, `advanced`: Titanium), `pressOn` (the rival's trade convoys keep to
   schedule whatever comes: Convoy's), `layout(m, W)` to edit the generated map
   (`placeField`, `placeFertile`, `mapTiles`, `mirrored`), `setup(S, diff)` and up to four `goals`. Built-in goal kinds
   count buildings, goods made, bots made or owned, road tiles, one-way tiles, lights, land, Outposts and the capture;
@@ -195,6 +195,11 @@ how goods move.
   `ownTiles(test)`. Goals once met stay met (`M.got`) unless they say `hold`. **Capture lock:** while any goal other
   than capturing the rival Command Base is open, that base holds at 1 armor against you (`captureLocked`, applied in
   `hitBuilding`; its panel says to finish the other goals first), so winning too soon can't lose a mission.
+  **Held missions** (`MISSIONS_HELD`, right after `MISSIONS`): built, but nothing lists, counts or starts them. None is there now.
+  One names in `after` the mission it comes behind; `showHeld(id)` puts it in the list for one page. To show it for good, move the
+  entry up into `MISSIONS` there, and add its id to `tools/mission-data-test.js` and its name to the guide's list.
+  *Titanium* (after *Motor Pool*: take the spot from a rival Outpost, dig, a Plate Mill, Plate on six robots, a Machine Shop, three
+  buildings with no Worker) is played through by `tools/titanium-mission-test.js`.
 - **Contingency** (`js/contingency.js`, the engine; `js/contingency-ui.js`, the screens; `js/contingency-setup.js`, New campaign and the Campaigns screen; CONTINGENCY.md, the plan): a
   replayable campaign on the globe of Ithaca I, opened by the main menu's **Contingency** button (`openContingency`, the
   one way in, for the menu's Campaigns area to take over). One turn is one year on the Arrival clock, T+1 to T+31. The
@@ -505,10 +510,10 @@ Bloom and Argos, the moon; scenery only, with plants that roads and buildings cl
 `RESOURCE_PRESETS` density 0.78, amount 0.8, which was Sparse until everything was lowered a notch: older saves,
 saved planets and missions move up one, `resLevelUp`), the **rival doctrine** (one for all, or one for each rival),
 and switches for the **Nuclear race** (on by default), **Megastructures** (on by default: the Lance of Corvane, the Sundering Ray, the
-Shield Dome, Arrival City, the Orbital Lift, the Deep Core, the Atmosphere Engine and the Great Uplink; `S.settings.mega`, `megaOn`; missions keep their own, `mega` in a mission; a save from before it loads with them off), the **Great Uplink win** (beside Victory, off by default, Versus only: a second way to win alongside any Victory, teams too; greyed out without Megastructures or on the Hollow; `UI.menu.upwin`, `S.settings.upWin`, `gupWinOn`; carried in the lobby's and lockstep's settings and in Observer mode; a mission's `upWin`; a save from before it loads with it off), **Planetary events** (off by default), **The Murmur** (Off, Quiet or
+Shield Dome, Arrival City, the Orbital Lift, the Deep Core, the Atmosphere Engine and the Great Uplink; `S.settings.mega`, `megaOn`; missions keep their own, `mega` in a mission; a save from before it loads with them off), the **Great Uplink win** (beside Victory, off by default, Versus only: a second way to win alongside any Victory, teams too; greyed out without Megastructures or on the Hollow; `UI.menu.upwin`, `S.settings.upWin`, `gupWinOn`; carried in the lobby's and lockstep's settings and in Observer mode; a mission's `upWin`; a save from before it loads with it off), **Titanium** (off by default: a rare metal, armor and Machine Parts; see Titanium below), **Planetary events** (off by default), **The Murmur** (Off, Quiet or
 Active, Active by default, for Versus and Colony; shown Off and greyed on Lunar; a map type's `murmur` sets it when picked),
 **Day and night** (Always day isn't offered while the Murmur are on) and **Unlimited resources** (a testing switch: `unlimitedTopUp` keeps your Command Base at
-`UNLIMITED_STOCK` of every good and fills whatever your buildings are waiting for, once a second). Resources come in separate
+`UNLIMITED_STOCK` of every good (Titanium too with that on, not Plate or Machine Parts) and fills whatever your buildings are waiting for, once a second). Resources come in separate
 fields: your landing zone has a little of everything, and the rich fields beyond it are worth fighting for. None lie on a
 Trade Post's pad (where nothing is built): a deposit the map put there is moved just off it, the same kind and amount
 (`clearPadGround`; see the Trade Terminal row).
@@ -1037,7 +1042,12 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
-  it takes the nearest enemy building within 6 tiles or holds where it is. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
+  it takes the nearest enemy building within 6 tiles or holds where it is. **Several sent to one place** keep `GUN_APART` (1.4) tiles apart:
+  on a `hold` order `gunSpots` gives each a place in a row across their course (five to a row, the next behind, then before it), clear of those
+  holding there already, of the map's edge and, where the spot tapped is, of asteroid lanes and enemy Point-Defence (`pdOver`); sent there
+  again (`u.task.to`) they keep their places while those are clear. On the way, and round a target, `gunApart` slides them apart each tick; those sent at a target
+  never nearer to such a turret that reaches them (unless it covers the target too). (Pikes have their own: `pikeApart`, `pikeAbreast`.) Tests: tools/gunship-row-test.js. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
+  Enemy warbots under it send no craft home and cancel none of its orders (`gunShy`: only what walks or drives gives way).
   Parked with no order, it is **on guard**: an enemy craft or armed robot within `SPACE.guard` (8) tiles of its pad and it goes up after it.
   It can join an **Army Group** (`agUnit`, `agGuns`: see The Void Fleet below), and one built on a Flagship's deck flies as its wing.
 - **Point-Defence Turret** (`BDEFS.pdturret`: `pd`, 7 tiles, Ammo; `updatePD`; in `DEFENCE_TYPES`, aimable like the other guns: `canFocus`):
@@ -1225,8 +1235,20 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   any goods a round names, and a yard with one on order asks for Fuel too, `yardGoods`). Built at a Launch Pad (`yard`: it lists `line`; it takes
   no room, `yardOpen`, and lifts off the pad and stays up, `padLaunchCapital`) or on the Flagship's deck (`flagLaunch`: it casts off beside it);
   `CAPITAL.line.most` (4) to a colony (`lineCount`). Orders as a Gunship's (`orderCapital`: 'attack', 'hunt', 'hold', 'home' to escort its
-  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). It stands off
-  `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
+  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). **Several sent
+  to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
+  very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
+  it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: bent so that each is as near,
+  but for four before a capital ship straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
+  the row's middle (`lineMates`, `lineTarget`), so that they still fire as one. Before a capital ship each lies back, 0.8 tiles at most, as its
+  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. A place that a live defence covers, or the way to which one
+  does, is not taken (`lineRisk`): that ship stands off by itself, beyond its reach. Holding, the ones with no enemy capital ship in reach of their
+  place, while one is in reach of another's place in the row, close up to fire (`lineHelp`: 1.6 `apart` at most, beside one another, not into a
+  turret's reach), stay while the one attacked is off to rearm, and go back after; it goes by their places, not by where they are, so none follows an enemy that sails off, and none
+  stays when ordered away. Each of these made up for something the row had lost against the old heap of ships in the same place (Dec 24 2026).
+  What is left: four that only hold, attacked by four, fire about half their volleys in the first ten seconds and lose more often than the heap did
+  (35 of 48 fights, 12 then); ordered to attack as the enemy comes near, they win (64 of 96). With no Flagship, new ones line up by
+  their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
   buildings and robots, small craft last; `cap` (9) off a capital ship, `bld` (6) off a building (`lineBld`, as a Gunship's laser:
@@ -1568,6 +1590,8 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Repair Station | Fixes damaged bots three at a time; 1 **Alloy** repairs 12 health (Versus) |
 | Nuclear Reactor | 2 Uranium → 1 **Enriched Uranium** (Nuclear race) |
 | Nuclear Silo | 6 Enriched Uranium + 4 Alloy + 2 Chips → one nuclear missile; fires 40 tiles (Nuclear race) |
+| Plate Mill | 8 Cement, 6 Alloy, 3 Chips, armor 10 (Titanium on, from 12 minutes in): 1 Alloy + 2 Titanium → 3 **Plate**, armor for warbots, in 30 s; keeps 4 of each on hand, holds 6, stock limit 20; a Worker runs it |
+| Machine Shop | 8 Cement, 6 Alloy, 3 Chips, armor 10 (Titanium on, from 12 minutes in): 1 Chip + 4 Titanium → 6 **Machine Parts** in 2 minutes; keeps 4 of each on hand, holds 12, stock limit 20; a Worker runs it |
 | Lance of Corvane | 40 Cement, 30 Alloy, 15 Chips, 10 Crystal, 3 × 3 tiles, one per colony (Megastructures): aimed at any spot, it charges 90 s (45 s on a Reactor, `LANCE.reactorCharge`; reload 4 min, 3 on a Reactor, `reactorReload`) and fires a beam across the whole map: a 2-tile core (`LANCE.width`) that destroys everything it touches, and a 1-tile scorched edge either side (`LANCE.edge`) that takes half the armor or health (`edgeDmg`) of what's there and destroys nothing; needs 2 Generators with Fuel or a Reactor within 4 tiles (see Megastructures below); with both, the Generators unless Use Reactor is on (`b.lUseR`, the order `lanceReactor`; a rival switches it on once it has chosen the Lance over the nukes); the charge's source and length are kept (`b.lSrc`, `b.lTime`; an older save's charge takes 90 s) |
 | Sundering Ray | 50 Cement, 30 Alloy, 12 Chips, 8 Crystal, 3 × 3 tiles, armor 90, one per colony (Megastructures), from 18 minutes in, everywhere (on Argos a Quake weapon only): winds up 60 s (40 on a Reactor; reload 5 min, 4) on 2 Generators with Fuel within 4 tiles or a Reactor with 1 Uranium a blow, then a ripple through the ground: Strike the Deep (anywhere, with the Murmur on) caves in every tunnel in a 16-tile circle, seals its exits for 2 nights, takes a third off its nests and stops their next raid; a Quake (within 30 tiles) takes 40% of full armor off every building in a 5-tile circle (never below 10%; a Command Base or Keep 20%), cracks their foundations (half speed until repaired), roads, track and Walls, stuns robots; a Shield Dome doesn't stop it; the Murmur come for it the next night (see Megastructures below) |
 | Shield Dome | 30 Cement, 24 Alloy, 12 Chips, 20 Crystal, 2 × 2 tiles, one per colony (Megastructures): a dome 9 tiles round it that stops Missiles, bombs, shells, Ringfall, canisters and a Lance shot from outside, and a nuke (the Dome itself is destroyed by it, everything under it saved: `domeHit`); 100 strength; a Crystal every 20 s and a Generator within 4 tiles; can be turned off (30 s to come back up) |
@@ -2336,7 +2360,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   preview are drawn as the road or track they will be, bends and junctions and all, see-through with lit edges (cyan and
   amber for a sketch, amber or orange for a plan, red for a rival's), not as squares. `R.sketch` names the tiles to count
   as laid while they are drawn; nothing in `S` changes. **Robots on bends** (`roadGlide`): a robot is drawn round the
-  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre.
+  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre. Joining
+  a road's lane, leaving it, stopping, or stepping up to a job, it slides over in `SLIDE_SECS` (0.35) s (`slideOver`).
   **Paving order** (`paveMap`, `nextPaveTile`): a planned road grows out from the network its workers belong to (home's,
   the roads joined to a Command Base on their ground; or, for workers posted on a foothold, the roads joined to its
   stores and garrisons), one joined tile after another, so each stretch is usable as soon as it's down. A tile joins
@@ -2919,7 +2944,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   factory gets up to `LONG_BUFFER` of each input), and storage to storage. With trucks around, Haulers take a long run
   only when the far building is about to run dry, or is a factory set to High with under two batches of a good held or
   coming (`urgent` in `dispatch`: half the Haulers at most, and not where the box holds under three batches, a Reactor's
-  Uranium or a Missile Factory's Alloy), and a far producer waits for a truck until its output is nearly full. Only what a truck can carry waits for one: a long supply run of Fuel or Crude (an Airfield's, a Fuel Tank's)
+  Uranium or a Missile Factory's Alloy; but a Plate Mill's or a Machine Shop's Titanium, whose box of 4 takes two
+  Haulers), and a far producer waits for a truck until its output is nearly full. Only what a truck can carry waits for one: a long supply run of Fuel or Crude (an Airfield's, a Fuel Tank's)
   goes by Hauler, one at a time, when no Tanker can make it (with one there Haulers stay off liquids: `take`); holding
   them back stranded an Airfield 12 tiles out at 1 Fuel for good while the Command Base had 80 (Nov 29 2026,
   `tools/bomber-supply-test.js`). A truck takes a supply order only for `TRUCK_KEEP_LOAD` (4) goods or more (or half the order, if smaller),
@@ -3546,7 +3572,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   patrol and home. Its task (`nmove`, `nhold`, `nattack`, `escort`, `patrol`, `nhome` with the order to `re`sume) is
   run by `updateDestroyer` / `navalOrder`, routing by `seaRoute` to a water tile picked by `navalSpot` (within gun range of
   a target, at its charge's side) no oftener than `DESTROYER.repath`. Its main gun (`destroyerGun`, `DESTROYER.gun`:
-  7 tiles, a shell every 2.4 s, 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
+  7 tiles, a shell every 2.4 s (heard as `shot`; a Coastal Battery's as `mortar`), 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
   `shellBuilding`) turns (`u.aim`) and picks targets with `navalPick` (warships, ships, armed robots, robots, then
   buildings, Coastal Batteries first); a magazine of `mag` 30 shells, refilled at a Port (`perAmmo` 5 an Ammo; a Port keeps
   `portAmmo` 4 Ammo and `PORT_FUEL` Fuel once its owner has Destroyers, held for them as an Airfield's for its planes:
@@ -6395,6 +6421,70 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   comes). `P.refitT`, `P.refitNeed`, `P.logiT` are hashed (`-80`) and checked. Bench: `tools/warlord-bench.js` takes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
+- **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
+  armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
+  a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
+  mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
+  Multiplayer (the host's, sent like the Great Uplink's); never in Horde, co-op, Contingency or the Daily and Weekly Planets, and
+  greyed for the Global War and The Grey Sound with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
+  has the switches of the surface off).
+  - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
+    any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
+    `tools/titanium-off-test.js` plays the old code and the new side by side, on every map type. `tools/plate-test.js`
+    and `tools/parts-test.js` check what each good does, `tools/titanium-mission-test.js` the Mission,
+    `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, `tools/titanium-e2e.js` what the screen
+    says of it (in the browser), and
+    `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
+  - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
+    them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
+    a robot's Alloy and Chips; for the player it is always **Machine Parts**, in full. None of the three is for sale: not at the
+    Trade Post, not by the Orbital Lift, not as a gift.
+  - **On the map** (`js/titanium.js`, `TITANIUM`, `R_TITANIUM` = 9): each side has a spot of its own, one deposit of 240, about 11, 15, 20,
+    25, 38 or 55 tiles' walk from home (Small to Planetary) and at least a quarter nearer to it than to anyone else; from Medium up
+    there are richer spots of two deposits as near to one side as to another (1, 1, 2, 2 and 3 for each side). They keep 9 tiles from
+    any Ore (5 on crowded maps), and the Resources setting changes nothing. An Ore Mine within 4 tiles digs it, one Mine to a deposit:
+    20 s of work each (Ore 3.5), about 1.85 a minute, so a deposit lasts some two hours. A Mine keeps 6, and leaves it alone while 40
+    are in store (`rest`), digging Ore if any is in reach. Nothing paves, clears, floods or digs a deposit away ("Titanium: too rare to
+    pave over."). A Mine stops while the deposit lies on an enemy's land, so an Outpost beside it takes it.
+  - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
+    Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
+  - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
+    any shield and before health, and is gone. They put it on by themselves: an army at rest, or robots round
+    a flag, send their bare ones to a Command Base, Depot or Barracks that holds some within 25 tiles (`plateStep`, `plateSend`), and those
+    inside a Barracks put it on there (it asks for up to 12). Those who wait in a Command Base put it on as they are sent out of it: an attack,
+    a flag, a move, an army, a landing, a rival's march or raid (`suitUp` in `js/sim.js`, called before the robot is out; not by those sent to guard
+    another building nor in a sortie to defend their own). Not within 9 tiles of an enemy or 8 s of a hit; on guard inside an Outpost,
+    Bunker, Keep or Command Base they wear none. At most half an army is away for it at once, a third while it holds a line, and a
+    commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. River ice
+    as it breaks, the edge of the Lance's beam and a nuclear blast go past it.
+  - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
+    Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
+    one in use and 2 more, brought by Haulers. At most 12 buildings a colony. Another one joins only with 4 in store, or half as many
+    as already run if that is more, and takes 2: the first 6 fit two buildings. In order (`partsPlan`): High first, then the ones kept
+    staffed, the busiest, the nearest. A building that stands still uses none up; in the last minute of the last one a Worker is
+    called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
+    Bot Foundry: with every Worker gone, nothing could make one.
+  - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
+    without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
+    `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first, and
+    brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`).
+  - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 12:00, then one Mill and Plate, a
+    stock limit of 10; no Machine Parts. A bare robot on the way to a post passes Plate in store that is 12 tiles or less out of its
+    way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`).
+  - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
+    conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
+    are laid by `newGame`), and says so.
+  - **The look** (display only; ART_GUIDE Batches 74 to 77): the Machine Shop has its own render, with an arm that works while it does (`MSHOP`,
+    `drawMshopArm` in `js/render.js`), the Plate Mill its own, with a press that does (`MILL`, `millDraw` in `js/plate.js`; test:
+    `tools/plate-mill-art-test.js`), and the three goods have their icons; the deposit has its own pictures in every land and in space (`ensureTiArt`). The rest of the art loads
+    only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
+    `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
+    colour on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
+    gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
+  - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
+    `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
+    measure and the last step (the Stevedore): IDEAS.md, "Titanium, Plate and Machine Parts".
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two
@@ -6581,7 +6671,11 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
   Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
-  `EVAC_MARGIN` out of it and holds jobs there until the blast: `startEvac`, `evacSweep`, `doFlee`) and wipes out every building, robot and road within 6 tiles, yours included, except
+  `EVAC_MARGIN` out of it and holds jobs there until the blast: `startEvac`, `evacSweep`, `doFlee`; spacecraft and
+  capital ships keep their orders: `evacCraft` gets those parked or landed in the ring off the ground (a job still loading is
+  called off), `evacAway` has `craftFly` and `capFly` take them out of it, or stop at its edge on a course into it, until the
+  blast; a Dropship's squad rides along; and `evacAfter` keeps them from coming down in the fallout: a craft whose pad went flies
+  to another, or lands on free ground, and a squad's landing moves clear of it; `tools/craft-evac-test.js`) and wipes out every building, robot and road within 6 tiles, yours included, except
   Arrival City (knocked down, `cityDown`); a Command Base survives with no
   garrison and 1 armor, unless the missile lands on an enemy's (within `NUKE.direct`, 2 tiles, of its centre, and `foes`): then it's
   destroyed and that colony is out, what's left of it going to the colony that fired (`eliminate(..., 'nuke')`), so the
@@ -7564,6 +7658,11 @@ every game and about 50 more with each biome, 80 with the Bloom or the Hollow): 
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
 at full size as it is dug, with one light at night (`uranium-<left>-glow`) for every biome but the Bloom and the Hollow;
 the drawing in code is still the fallback. Made by `renderer/tools/render_uranium.sh`.
+Titanium (ART_GUIDE Batch 76, the owner's pick B, about 860 KB, 145 of them loaded in a game with it) is bright silver
+slabs on a low dark rock, dressed for each biome the same way, with a silver-veined chunk for Argos and the space maps.
+A picture for 4, 3, 2 and 1 quarters left (`titanium-<left>-<b>`), each with its light at night (`-glow`), and nothing
+of it loaded unless the game has Titanium on (`ensureTiArt`; `biome-titanium.js` in the one-file copy). On the minimap
+and in FIND it is a silver dot, on the minimap in a dark ring. Made by `renderer/tools/render_titanium.sh`.
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
 composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays
@@ -8289,6 +8388,9 @@ js/ocean-pen-ui.js        ...and its Sub Pen's and Torpedo Turret's pictures: th
 js/ocean-ai.js            ...and how its rivals play it (part of the simulation)
 js/caves.js               Caves under the map: making them, who knows of them, surveys, warnings (part of the simulation)
 js/hubs.js                Cave hubs: caves linked by rail, the plan and the order that builds it (part of the simulation)
+js/titanium.js            Titanium, off unless a game turns it on: where it lies and what keeps it there (part of the simulation)
+js/plate.js               ...Plate, the armor warbots put on: who, where, what it stops (part of the simulation)
+js/parts.js               ...Machine Parts: which buildings run with no Worker, and for how long (part of the simulation)
 js/caves-ui.js            ...and their view: the switch, the three looks, light, openings, the minimap
 js/hubs-ui.js             Cave hubs' screen: Link by rail, the plan on both levels, the card, a cave's panel, the network drawn
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
@@ -8345,7 +8447,7 @@ tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
-                          played: LAZY_BIOMES), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
+                          played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
                           day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
@@ -8789,7 +8891,7 @@ them.
 - **The same game everywhere**: no `Math.random` or clocks in the game; exact maths for angles and distances
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone: `tools/lint.js` turns down
   `Math.sin`, `cos`, `tan`, `atan2`, `hypot`, `pow`, `exp` and `log` in the simulation files, a drawing-only line
-  marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
+  marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open; it also names any `sfx('…')` with no sound in js/audio.js); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
 - **A screen only reads**: each device draws when it can and asks the game's own functions as it does (is this Worker

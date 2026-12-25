@@ -259,7 +259,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, rumble: 2.5, eruption: 3, clank: 0.12
   bombhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
   planefall: 0.3, blimpfall: 0.3, aircrash: 0.3, aircrashnear: 0.3,
   flame: 0.45, jet: 0.25, shieldhit: 0.08, shieldbreak: 0.3, arc: 0.12, rail: 0.18, railcharge: 0.3,
-  lancecharge: 2, lancefire: 1, domehit: 0.12, domefall: 1, citychime: 2.5, cityclock: 3,
+  shot: 0.1, mortar: 0.15, lancecharge: 2, lancefire: 1, domehit: 0.12, domefall: 1, citychime: 2.5, cityclock: 3,
   liftclimb: 1.5, liftland: 1, liftgroan: 2, liftsnap: 2, liftimpact: 0.35,
   gupbegin: 2, guppulse: 1.2, gupecho: 1.2, gupanswer: 5,
   sundercharge: 2, sunderthud: 0.12, sunderfire: 1, sunderquake: 0.8,
@@ -280,6 +280,7 @@ const BLAST_SIZE = {
   survey: 0.8, breakin: 1.6, // (a Tunneler's Survey on screen; its bore breaking into a cave, near by)
   rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
   capture: 3, alert: 3, // (news, not noises: heard wherever you look)
+  shot: 0.9, mortar: 1.2, // (a warship's gun; a Coastal Battery's, heard further off screen)
   flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
   bombfall: 0.9, incoming: 1.2, nukefall: 3.2, nukelaunch: 2.8, // (a nuclear missile lifting off: heard far off)
   planefall: 0.9, blimpfall: 0.9, aircrash: 1.5, aircrashnear: 0.9, // (an aircraft shot down: its fall heard only on screen, its crash further off by those it concerns)
@@ -814,6 +815,20 @@ function sfx(name, dest, y, dur) {
       _noise(0.08, 0.2, { type: 'lowpass', freq: 1400, attack: 0.001, dest: D });
       _noise(1.1, 0.12, { type: 'lowpass', freq: 380, to: 90, attack: 0.01, delay: 0.02, dest: D });
       _tone(46, 0.7, 'sine', 0.16, 28, 0.0, D);
+      break;
+    // A warship's main gun: the crack of it, its thump, and a short roll over the water; and a Coastal Battery's, far heavier:
+    // a deep, slow boom and a long roll. (navalShell, js/sim.js: a shell coming down is 'shellhit'.)
+    case 'shot':
+      _noise(0.05, 0.15, { type: 'bandpass', freq: 1900, q: 0.6, attack: 0.001, dest: D });
+      _noise(0.26, 0.14, { type: 'lowpass', freq: 1300, to: 200, attack: 0.002, dest: D });
+      _tone(118, 0.24, 'sine', 0.14, 44, 0, D);
+      _noise(0.8, 0.035, { type: 'lowpass', freq: 460, to: 120, attack: 0.06, delay: 0.06, dest: D });
+      break;
+    case 'mortar':
+      _noise(0.07, 0.17, { type: 'lowpass', freq: 1700, attack: 0.001, dest: D });
+      _noise(0.5, 0.15, { type: 'lowpass', freq: 800, to: 110, attack: 0.003, dest: D });
+      _tone(76, 0.55, 'sine', 0.19, 29, 0, D);
+      _noise(1.6, 0.05, { type: 'lowpass', freq: 300, to: 80, attack: 0.1, delay: 0.1, dest: D });
       break;
     // The Mass Driver: its capacitor banks charging (a deep electric hum climbing, a thin capacitor whine over it, a
     // crackle building), then the shot: a hard electromagnetic crack and a heavy thump, the coils' ring, and the canister
@@ -1689,6 +1704,7 @@ const WORK_SOUNDS = {
   smelter: ['clank', 'furnace', 'press', 'clank', 'machine'], foundry: ['clank', 'ratchet', 'machine', 'press', 'clank', 'furnace', 'ratchet'],
   kiln: ['furnace', 'clank'], tarworks: ['furnace'], munitions: ['clank', 'beeps', 'machine'],
   fab: ['beeps', 'machine'], lab: ['beeps'], armory: ['clank', 'machine', 'ratchet'], mine: ['drill'], quarry: ['drill', 'chop'], harvester: ['chop'], pump: ['pumpthump'],
+  platemill: ['press', 'clank', 'machine'], machineshop: ['machine', 'ratchet', 'press'],
   refinery: ['pumpthump', 'furnace'], tap: ['pumpthump'], roadworks: ['clank'], generator: ['pumpthump'], repair: ['clank'],
 };
 
