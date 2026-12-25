@@ -57,9 +57,9 @@ function syncPlanBanner() {
   const on = planning() && $('screen-pause').hidden && !UI.photo;
   const el = $('plan-banner');
   if (el && el.hidden === on) el.hidden = !on;
+  if (document.body.classList.contains('plan-paused') === on) return;
   document.body.classList.toggle('plan-paused', on);
-  // (just under the top bar and the goal card, the messages moved down below it: body.plan-paused #toasts)
-  if (on && el) el.style.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px';
+  if (UI.inGame) placeToasts(); // (it heads the messages' column)
 }
 
 function randomSeed() { return 1 + Math.floor(Math.random() * 999998); }
@@ -4269,34 +4269,55 @@ function setMinimap(on) {
 
 /**
  * Messages: near the top of the screen. On a wide screen they sit in the top row's gap, beside the goal card and short
- * of the minimap (and of a panel docked on the right), just under the goods; where that gap is too narrow, and on a
- * phone, just under the whole top bar. (Under the top bar they could land in the middle of the map when the goal, an
- * event's card and the Domination card stacked up there.)
+ * of the minimap (and of a panel docked on the right), just under the goods; where that gap is too narrow, under the goal
+ * card, beside an event's card; else, and on a phone, just under the whole top bar. (Under the top bar they could land in the
+ * middle of the map when the goal, an event's card and the Domination card stacked up there.) The Paused bar
+ * (syncPlanBanner) heads the same column: the two never lie over each other, a card, the armies' cards or an open panel.
  */
 function placeToasts() {
-  const box = $('toasts'), st = box.style;
-  const under = () => {
-    st.left = st.width = st.transform = ''; st.top = Math.round($('topbar').getBoundingClientRect().bottom + 6) + 'px';
-    // (beside the armies' cards, not half behind them: with a panel open they stand left of it)
-    const ac = isWide() && $('agcards'); if (!ac || ac.hidden || ac.classList.contains('row')) return;
-    const a = ac.getBoundingClientRect(), b = box.getBoundingClientRect(), w = Math.min(b.width, a.left - 20);
-    if (a.width && b.right > a.left - 8 && b.left < a.right && w > 200) { st.left = Math.round(a.left - 8 - w) + 'px'; st.width = Math.round(w) + 'px'; st.transform = 'none'; }
-  };
-  if (!isWide()) return under();
-  const goods = Math.max($('goods').getBoundingClientRect().bottom, document.querySelector('.toprow').getBoundingClientRect().bottom);
-  let left = 12;
-  for (const el of document.querySelectorAll('#topbar .objrow, #topbar > .event-card')) {
-    const r = el.getBoundingClientRect();
-    if (r.width && r.height && r.top < goods + 80) left = Math.max(left, r.right + 12);
+  const box = $('toasts'), st = box.style, bar = $('plan-banner'), plan = !!bar && !bar.hidden, W = window.innerWidth;
+  const rect = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width && r.height ? r : null; };
+  const size = (w) => { for (const [c, v] of [['tight', 600], ['mini', 400], ['least', 250]]) bar.classList.toggle(c, w < v); }; // (its short words; none; no Menu)
+  const under = Math.round($('topbar').getBoundingClientRect().bottom + 6), barH = plan ? bar.offsetHeight + 6 : 0;
+  if (!(R.w >= 700 && R.h >= 520)) { // (a phone)
+    st.left = st.width = st.transform = ''; st.top = under + barH + 'px';
+    if (plan) { bar.style.left = bar.style.maxWidth = bar.style.visibility = ''; bar.style.top = under + 'px'; size(W - 32); }
+    return;
   }
-  let right = window.innerWidth - 12;
-  const mm = $('minimap'), sh = $('sheet');
-  if (mm && !mm.hidden) { const r = mm.getBoundingClientRect(); if (r.width) right = Math.min(right, r.left - 12); }
-  if (sh && !sh.hidden) { const r = sh.getBoundingClientRect(); if (r.width && r.top < goods + 200 && r.left > left) right = Math.min(right, r.left - 12); }
-  const w = Math.min(460, right - left);
-  if (w < 320) return under();
-  st.top = Math.round(goods + (document.body.classList.contains('deck') ? 12 : 6)) + 'px';
-  st.left = Math.round(left + (right - left - w) / 2) + 'px'; st.width = Math.round(w) + 'px'; st.transform = 'none';
+  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), high = barH + (FOLLOW.id ? 34 : 0) + box.offsetHeight; // (the bar, the Following chip, the messages)
+  const road = R.mode === 'road' ? rect($('banner')) : null; // (Paths' own panel is docked at the top)
+  const shL = sh && wide ? $('sheet').offsetLeft : W; // (where a panel comes to rest, not where its slide in has got to)
+  const left = [...document.querySelectorAll('#topbar .objrow, #topbar > .event-card')].map(rect).filter(Boolean);
+  const right = [rect($('minimap')), ac && !ac.classList.contains('row') && getComputedStyle(ac).visibility !== 'hidden' ? rect(ac) : null, sh && wide ? { left: shL, top: sh.top, bottom: sh.bottom } : null].filter(Boolean);
+  // The column from `top` down, between what stands there at the left and at the right, as near the middle c as fits: false if it's under `min` wide.
+  const lay = (top, min, want, L, to, c) => {
+    const near = (r) => r.bottom > top && r.top < top + Math.max(130, high + 6);
+    const l = Math.max(12, ...L.filter(near).map((r) => r.right + 12)), r = Math.min(to, ...right.filter(near).map((q) => q.left - 12));
+    if (r - l < min) return false;
+    const w = Math.round(Math.min(want, r - l)), m = c === undefined ? (l + r) / 2 : c;
+    st.top = Math.round(top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.width = w + 'px'; st.transform = 'none';
+    box.classList.toggle('slim', w < 300);
+    if (!plan) return true;
+    const most = Math.min(600, Math.floor(r - l));
+    size(most);
+    bar.style.maxWidth = most + 'px'; bar.style.top = Math.round(top) + 'px';
+    bar.style.left = Math.round(Math.min(m - l, r - m) * 2 >= most ? m : (l + r) / 2) + 'px';
+    bar.style.visibility = sh && !wide && sh.top < top + barH ? 'hidden' : ''; // (a panel across the bottom, up over it)
+    return true;
+  };
+  const goods = Math.max($('goods').getBoundingClientRect().bottom, document.querySelector('.toprow').getBoundingClientRect().bottom), all = road ? left.concat([road]) : left;
+  const free = (sh && wide ? shL - 12 : W) / 2; // (the middle of the map an open panel leaves)
+  if (wide && lay(goods + (document.body.classList.contains('deck') ? 12 : 6), 320, 460, all, W - 12)) return;
+  if (wide && left.length > 1 && lay(left[0].bottom + 6, 290, 440, all, W - 12, free)) return;
+  const bb = rect($('bottombar'));
+  if (road && lay(under, bb && road.bottom + 6 + high > bb.top ? 170 : 290, 440, left, road.left - 12)) return; // (narrower where they'd reach the tools under it)
+  if (lay(road ? Math.max(under, road.bottom + 6) : under, 200, 440, [], W - 12, free)) return;
+  // A panel over the whole width: the messages wait under it, and the bar stands beside the tools.
+  st.left = st.width = st.transform = ''; st.top = under + 'px';
+  if (!plan) return;
+  const x = bb ? bb.right + 10 : W, room = Math.floor(W - 12 - x);
+  bar.style.visibility = room >= 190 ? '' : 'hidden'; size(room);
+  if (room >= 190) { bar.style.left = Math.round(x + room / 2) + 'px'; bar.style.maxWidth = room + 'px'; bar.style.top = Math.round((bb.top + bb.bottom - bar.offsetHeight) / 2) + 'px'; }
 }
 
 /** Keep the minimap just under the top bar, and make room for it beside the goal and messages. */

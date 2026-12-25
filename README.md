@@ -7405,7 +7405,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   the clock and time of day stand still while the map takes input: `uiFrozen()` (paused and not planning) is what
   `onMapTap`, `onMapCommand`, `fieldUnits`, the cursor and the reach rings check now. A banner across the top
   (`#plan-banner`: **Paused**, **Menu**, **Resume**; `syncPlanBanner` every frame) and an amber pause button
-  (`body.plan-paused`) show it. Orders are applied at once as always in single player (`act`), so a placed site, a
+  (`body.plan-paused`) show it. `placeToasts` stands the bar at the head of the messages, so neither covers the other, a card,
+  an open panel or the armies' cards (`tools/paused-bar-e2e.js`); it is made shorter where there is little room. Orders are applied at once as always in single player (`act`), so a placed site, a
   planned road or a warbot order is in `S` straight away: the next placement's preview and blocked tiles see it, saves
   and restore points keep it, and Haulers and Workers set off when the game resumes (nothing is queued, so lockstep,
   `hashState` and saves are untouched). **Space**, **Resume** on the banner or in the menu resume (clearing `UI.plan`);
@@ -8498,6 +8499,7 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
+tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
@@ -9307,6 +9309,7 @@ node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, 
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-posts-e2e.js [OUTDIR]
 node tools/army-cards-e2e.js [OUTDIR]
+node tools/paused-bar-e2e.js [PAGE] [OUTDIR]   # Plan while paused: the bar, the messages, cards and panels clear of each other
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
 node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]
