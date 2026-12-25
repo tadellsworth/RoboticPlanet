@@ -2,8 +2,8 @@
 // padLaunchCapital; CAPITAL.line.apart in js/defs.js): together or one by one they hold side by side, one on the very spot,
 // the rest clear of enemy Point-Defence and Disruptors, of the map's edge and of their Flagship; the same order again moves
 // nobody; at a target they lie before it, all in reach, still beyond its defences, and fire as one, the one whose shield goes
-// lying back; attacked while they hold, the far ones close up to help and go back after; none zigzags; built with no Flagship
-// to escort they line up by the pad; and a save made on the way stays in step.
+// lying back; attacked while they hold, the far ones close up to help and go back after, following nobody; ordered away, they
+// go; none zigzags; built with no Flagship to escort they line up by the pad; and a save made on the way stays in step.
 // Run: node tools/line-row-test.js (JS_DIR: another js folder to check)
 const fs = require('node:fs');
 const path = require('node:path');
@@ -109,12 +109,24 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const at = []; go(4, () => { EF.hp = 1e6; for (const u of ls) if (u.cd > CAPITAL.line.reload - 0.05) { const g = lineTarget(u, lineGoal(u)); at.push(g.id); } }); return { at };`);
   check('Before several enemies all four fire at the same one', t.at && t.at.length >= 4 && new Set(t.at).size === 1, t);
 }
-// ---- 6. Built with no Flagship to escort (The Ring)
+// ---- 6. Not drawn off
+{
+  const setup = `game(SH_VF, 4); const foe = (x, y) => { const u = addCapital(1, 'line', x, y, 0); u.mag = 0; u.rearm = 0; u.maxHp = u.hp = 1e6; return u; };
+    const off = (w) => +Math.max(...ls.map((u, k) => dist(u.x, u.y, w[k][0], w[k][1]))).toFixed(1);`;
+  const r = run(`${setup} send({ i: mid[0], j: mid[1] }); go(60); const w = ls.map((u) => [u.x, u.y]), far = ls.slice().sort((a, b) => a.x - b.x), v = foe(far[0].x - 8, far[0].y); v.task = { type: 'hold', x: v.x, y: v.y }; let most = 0;
+    const keep = () => { v.mag = CAPITAL.line.mag; v.hp = 1e6; most = Math.max(most, off(w)); };
+    go(20, keep); const came = most; v.task.y -= 30; go(75, keep); return { came, most, end: off(w), foe: +dist(v.x, v.y, far[0].x, far[0].y).toFixed(1) };`);
+  check('An enemy that sails off is not followed: a few tiles from their places at most, and back on them', r.came > 1 && r.foe > 20 && r.most < 8 && r.end < 0.7, r);
+  const a = run(`${setup} EF.maxHp = EF.hp = 1e6; send({ foe: EF.id, i: Math.floor(EF.x), j: Math.floor(EF.y) }); go(80, () => { EF.hp = 1e6; }); const near = Math.min(...ls.map((u) => hullDist(EF, u.x, u.y) - CAPITAL.r.line));
+    const s = L.y > S.H / 2 ? 1 : -1, to = [Math.floor(EF.x), Math.floor(EF.y) + s * 30]; send({ i: to[0], j: to[1] }); go(75, () => { EF.hp = 1e6; for (const u of ls) u.cs = CAPITAL.line.sh; }); return { near: +near.toFixed(1), left: ls.filter((u) => !u.dead).length, off: ls.filter((u) => !u.dead).map((u) => +dist(u.x, u.y, u.task.x, u.task.y).toFixed(1)), foe: +Math.min(...ls.map((u) => dist(u.x, u.y, EF.x, EF.y))).toFixed(1), rearm: ls.filter((u) => u.rearm).length };`);
+  check('Ordered away from an enemy Flagship in reach, they go', a.near < 7 && a.left > 0 && a.off.every((d) => d < 0.7), a);
+}
+// ---- 7. Built with no Flagship to escort (The Ring)
 {
   const r = run(`game(SH_RING, 4); go(25); const a = { gap: gap(ls), near: near(ls, P.x + 1, P.y + 1), far: Math.max(...ls.map((u) => dist(u.x, u.y, P.x + 1, P.y + 1))) }; return a;`);
   check('Line Ships built with no Flagship line up by the pad, the first over it', r.gap >= 4.4 && r.near < 0.2 && r.far < 7, r);
 }
-// ---- 7. In step
+// ---- 8. In step
 {
   const r = run(`const two = () => { game(SH_VF, 4); send({ i: mid[0], j: mid[1] }, ids.concat(F.id)); go(20); send({ b: E.id, i: E.x, j: E.y }); go(8); return hashState(); };
     const a = two(), b = two(), text = serializeGame(); const on = () => { for (let k = 0; k < 30 * 40; k++) simStep(SIM_STEP); return hashState(); };

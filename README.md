@@ -1239,11 +1239,13 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
   very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
   it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: bent so that each is as near,
-  but for four before a ship or robot straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
+  but for four before a capital ship straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
   the row's middle (`lineMates`, `lineTarget`), so that they still fire as one. Before a capital ship each lies back, 0.8 tiles at most, as its
-  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. Holding, the ones none of whose reach an enemy capital ship is in,
-  while it is in that of one beside them, close up to fire (`lineHelp`) and go back after. Each of these made up for something the row had
-  lost against the old heap of ships in the same place (Dec 24 2026, hundreds of small fleet fights before and after: as even now as then). With no Flagship, new ones line up by
+  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. A place that a live defence covers, or the way to which one
+  does, is not taken (`lineRisk`): that ship stands off by itself, beyond its reach. Holding, the ones with no enemy capital ship in reach of their
+  place, while one is in reach of another's place in the row, close up to fire (`lineHelp`: 1.6 `apart` at most, beside one another, not into a
+  turret's reach) and go back after; it goes by their places, not by where they are, so none follows an enemy that sails off, and none
+  stays when ordered away. Each of these made up for something the row had lost against the old heap of ships in the same place (Dec 24 2026). With no Flagship, new ones line up by
   their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
