@@ -117,9 +117,8 @@ function partsLeave(b) { if (b.mpOn !== undefined) b.mpOn = undefined; if (b.mpA
 function partsFree(b) {
   const dig = b.mpDig;
   if (dig) b.mpDig = undefined; // (unstaff would call it off)
-  unstaff(b);
+  try { unstaff(b); } finally { if (dig) b.mpDig = dig; }
   delete b.wfBack;
-  if (dig) b.mpDig = dig;
 }
 
 /** The buildings of a kind that can run on Parts, of all players, in the order of S.buildings. (Listed anew when that one is: it only ever grows, or is made anew without the dead.) */

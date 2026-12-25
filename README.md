@@ -6440,7 +6440,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, `tools/titanium-e2e.js` what the screen
     says of it (in the browser), and
     `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
-  - **What it costs a big game** (at most 3% a step, about 235 robots and 175 buildings): with it on, `tickTotal` counts every good of
+  - **What it costs a big game** (the numbers: IDEAS.md, "What Titanium costs a big game"): with it on, `tickTotal` counts every good of
     every player in one walk over the buildings and robots the first time a step asks (`totalsAll`), where a walk for each good was
     needed before; with it off each good is still counted when it is first asked for, as games there may not change. The buildings
     that can run on Parts are listed (`partsAll`), and a field of a building or robot that is done with (`mpOn`, `mpT`, `pl` ...)
