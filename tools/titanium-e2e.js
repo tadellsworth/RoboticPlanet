@@ -2,7 +2,8 @@
 // from file://. Custom Game: the planet's preview says it doesn't draw Titanium, and The Grey Sound says it has none. The
 // briefing card says which way the nearest deposit lies. Picking the Plate Mill too early says when it opens; at 12:00 a message
 // does. FIND: a deposit behind the open list has an arrow beside the list, clear of the army cards. A button on a panel in two
-// columns stays with the words under it. An army's own panel counts its Plate. No page errors, no failed frames.
+// columns stays with the words under it. An army's own panel counts its Plate; so does its card, whose first row never runs over
+// its edge, whatever else it says. An Ore Mine's panel says it digs Titanium. No page errors, no failed frames.
 // Usage: node tools/titanium-e2e.js [outDir]        (outDir: screenshots)
 'use strict';
 const path = require('node:path');
@@ -37,11 +38,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // The start
   await page.evaluate(() => { startNewGame(); }); await page.waitForFunction(() => UI.inGame && S && S.settings.advanced === true); await page.waitForTimeout(1200);
   const start = await page.evaluate(() => {
-    const L = getE(S.players[0].lander), s = tiSpots().sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], li = [...document.querySelectorAll('#br-list li')].map((l) => l.textContent).filter((t) => /^Titanium:/.test(t));
+    const L = getE(S.players[0].lander), s = tiSpots().filter((q) => q.ts.length === 1).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0], li = [...document.querySelectorAll('#br-list li')].map((l) => l.textContent).filter((t) => /^Titanium:/.test(t));
     if (UI.briefing) closeBriefing();
     return [li, dirText(L, s)];
   });
-  check(`the briefing card says where the nearest deposit lies (${start[1]})`, start[0].length === 1 && start[0][0].includes('the nearest ' + start[1]), start);
+  check(`the briefing card says where the nearest deposit lies: your own spot, never one in the middle (${start[1]})`, start[0].length === 1 && start[0][0].includes('the nearest ' + start[1]), start);
   const early = await page.evaluate(() => { S.players[1].ai = null; enterPlaceMode('platemill'); const t = document.getElementById('banner-text').innerText; return t; });
   check('the Plate Mill picked too early: when it opens', /^The Plate Mill opens 12 minutes into a game/.test(early), early);
   await page.keyboard.press('Escape');
@@ -72,6 +73,26 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // Panels
   const row = await page.evaluate((id) => { openAgSheet(agById(id)); return [...document.querySelectorAll('#sheet .kv')].map((e) => e.textContent).filter((t) => /Plate/.test(t)); }, army);
   check("an army's own panel says how many of it wear Plate", row.length === 1 && /4 of 6 wear it/.test(row[0]), row);
+  const cards = await page.evaluate((id) => {
+    const L = getE(S.players[0].lander), g = agById(id), us = agMembers(g), was = us.map((u) => [u, u.ammo, u.pl]), more = [], loose = [], bad = [], said = {}, sel = [UI.sel, UI.selSet];
+    for (let k = 0; k < 42; k++) more.push(addBot(0, 'warbot', L.x + 0.5 + (k % 8) * 0.4, L.y + 4.5 + ((k / 8) | 0) * 0.4));
+    for (let k = 0; k < 28; k++) loose.push(addBot(0, 'warbot', L.x + 9 + (k % 7) * 0.5, L.y + 6 + ((k / 7) | 0) * 0.5));
+    const all = us.concat(more); for (const u of all) u.pl = plateFull(u.type);
+    for (const n of [6, 14, 28, 48]) for (const own of [0, 1]) for (const ammo of [99, 1, 0]) for (const add of [0, 9, 28]) { // (in the page only, the game standing still)
+      all.forEach((u, k) => { if (k < n) u.grp = g.id; else delete u.grp; u.ammo = ammo; }); if (own) g.paused = 1; else delete g.paused;
+      UI.sel = loose.slice(0, add).map((u) => u.id); UI.selSet = new Set(UI.sel); refreshAgCards();
+      const r = document.querySelector('#agcards .agcard.army .ag-r1'), c = r.querySelector('.ag-count'), q = r.getBoundingClientRect(), over = Math.max(...[...r.children].map((e) => e.getBoundingClientRect().right)) - (q.right - 8);
+      if (over > 0.5 || !c.getClientRects().length) bad.push([n, own, ammo, add, Math.round(over), r.textContent]);
+      if (n === 14) said[[own, ammo, add]] = r.textContent;
+    }
+    delete g.paused; for (const u of more.concat(loose)) { delete u.grp; killBot(u, true); } for (const [u, a, p] of was) { u.grp = g.id; u.ammo = a; if (p) u.pl = p; else delete u.pl; }
+    [UI.sel, UI.selSet] = sel; refreshAgCards(); return { bad, said };
+  }, army);
+  const say = cards.said;
+  check("an army's card in Plate: its first row never runs over the edge, with Your orders, a warning about Ammo or Add, up to 48 robots", !cards.bad.length, cards.bad.slice(0, 6));
+  check('and says Plate 14 of 14; Plate 14 beside Your orders or the warning; nothing of it beside Add 9', /Plate 14 of 14/.test(say['0,99,0']) && /Your ordersPlate 1414$/.test(say['1,99,0']) && /14 no AmmoPlate 1414$/.test(say['0,0,0']) && /Add 914$/.test(say['0,99,9']) && !/Plate/.test(say['0,99,9'] + say['1,99,9']), say);
+  const mineSays = await page.evaluate(() => { const L = getE(S.players[0].lander), b = addBuilding(0, 'mine', L.x + 3, L.y + 3, true); openBuildingSheet(b); const t = document.querySelector('#sheet p.desc').textContent; closeSheet(); destroyBuilding(b, true); return t; });
+  check("an Ore Mine's panel says it digs Titanium", /digs Ore from nearby veins.*Titanium/.test(mineSays), mineSays);
   const split = await page.evaluate(async () => {
     const L = getE(S.players[0].lander), s = [...Array(400).keys()].map((k) => [L.x - 10 + (k % 20), L.y - 10 + ((k / 20) | 0)]).find(([i, j]) => canPlace(0, 'platemill', i, j, true).ok), b = addBuilding(0, 'platemill', s[0], s[1], true);
     openBuildingSheet(b); await new Promise((r) => setTimeout(r, 800));

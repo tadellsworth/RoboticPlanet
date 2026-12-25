@@ -266,7 +266,7 @@ const ORDERS = {
   /** Machine Parts at one of p's mines or factories (b.mpOff: js/parts.js): on, as they come, it runs by itself while there are any; off, its Worker runs it. */
   selfRun(p, id, on) {
     const b = ownB(p, id); if (!b || !advOn() || !partsKind(b)) return false;
-    if (on) delete b.mpOff; else b.mpOff = 1;
+    b.mpOff = on ? undefined : 1;
     return !!on;
   },
   /** Run buildings on Machine Parts, for all of p's colony (P.mpOff). */
@@ -321,6 +321,7 @@ const ORDERS = {
   /** Its stock limit: d (+5 or -5) more, or (d 0) no limit / back to the usual one. */
   limit(p, id, d) {
     const b = ownB(p, id); if (!b) return;
+    if (typeof partsAsk === 'function') partsAsk(b); // (one that runs on Machine Parts goes by the new limit at once)
     if (!d) { b.limit = stockLimit(b) === Infinity ? BDEFS[b.type].limit || 20 : -1; return; }
     const cur = stockLimit(b), base = cur === Infinity ? (BDEFS[b.type].limit || 20) - d : cur;
     b.limit = clamp(Math.round((base + d) / 5) * 5, 5, 500);

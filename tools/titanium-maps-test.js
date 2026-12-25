@@ -3,7 +3,7 @@
 // The maps: every map type, size and number of players, several seeds each. Every colony has a spot of its own (one tile
 // of 240) and the middle has its sets (TITANIUM.mid: two tiles of 240 each, one spot for each side); they lie on open
 // ground off everything that may not be built on or beside; an Ore Mine fits within 4 tiles and an Outpost within 6;
-// a colony walks to its own on foot and no other is as near; the walks to the middle ones are as even as the map lets
+// a colony walks to its own on foot and no other is as near; the one the briefing card names is the nearest on foot; the walks to the middle ones are as even as the map lets
 // them be; and nothing else on the map has moved: the same game with the switch off is the same but for those tiles.
 // Then, on one map, that they last: no building, road, track, pylon, clearing, Terraform job, Leveller, Reservoir or
 // flood takes one. Then the digging: Titanium before Ore, one Mine to a deposit, rest at 40, a rival's border.
@@ -98,6 +98,8 @@ function map(m, n, z, s) {
       v.ore = ore;
       (s.ts.length === 1 ? out.own : out.mid).push(v);
     }
+    // (the one the briefing card names, for each colony as if it were the player's: how far it is on foot, and how far the nearest is)
+    out.named = L.map((q, a) => { const far = (s) => Math.min(...s.ts.map((t) => D[a][t])); return [far(tiNearest(q.b)), Math.min(...tiSpots().map(far))]; });
     // The rest of the map: this game with those tiles bare again and the switch off, beside the one that never had it.
     const a = JSON.parse(OFF), T = tiSpots().flatMap((s) => s.ts);
     for (const t of T) { S.res[t] = 0; S.amt[t] = 0; }
@@ -113,6 +115,7 @@ function map(m, n, z, s) {
   check(name + ': every colony has a spot of its own, one tile', r.own.length === r.n, { own: r.own.length, colonies: r.n });
   check(name + ': all on open ground, off everything, room for a Mine and an Outpost', !r.bad.length, r.bad.slice(0, 4));
   check(name + ': nothing else has moved', !r.dif.length, r.dif);
+  check(name + ': the briefing card names the nearest on foot', r.named.every(([a, b]) => b > 1e8 || a <= b + 0.01), r.named);
   // Whose is whose (one each, the least walking in all): on foot, and no foe is as near.
   let near = null, least = Infinity;
   const deal = (q, got, w) => { if (w >= least) return; if (q === r.n) { least = w; near = got.slice(); return; } for (const v of r.own) if (!got.includes(v)) deal(q + 1, [...got, v], w + Math.min(v.w[q], 1e6)); };

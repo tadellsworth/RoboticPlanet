@@ -73,10 +73,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.locator('#minimap').screenshot({ path: path.join(out, 'reshl-minimap.png') });
   check('the game state is untouched by it', (await page.evaluate(() => hashState())) === hashBefore);
 
-  // An arrow clicked: the camera goes to its field.
-  if (arrows.length) {
+  // An arrow clicked: the camera goes to its field. (Read again with the list shut: one that stood beside it is elsewhere now, or
+  // gone, its field being in view; and one with no message over it.)
+  const free = await page.evaluate(() => { render(1 / 60); return RHL.arrows.filter((a) => document.elementFromPoint(a.x, a.y) === $('game')).map((a) => ({ x: Math.round(a.x), y: Math.round(a.y) })); });
+  check('an arrow to click', free.length >= 1, arrows);
+  if (free.length) {
     const before = await page.evaluate(() => [R.cam.x, R.cam.y]);
-    await page.mouse.click(arrows[0].x, arrows[0].y);
+    await page.mouse.click(free[0].x, free[0].y);
     await page.waitForTimeout(300);
     const after = await page.evaluate(() => [R.cam.x, R.cam.y]);
     check('a click on an arrow takes the camera to the field', Math.hypot(after[0] - before[0], after[1] - before[1]) > 5, { before, after });

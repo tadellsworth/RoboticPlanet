@@ -5568,6 +5568,6 @@ body.photo .mm-orders { display: none; }
 
 /* ---- Plate (js/plate.js) ---- */
 /* How many of an army wear Plate, on its card: quiet, a line of its own words beside its count. */
-.ag-plate { flex: none; padding: 2px 5px; background: rgba(79, 163, 255, 0.16); color: #a9d2ff; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; }
+.ag-plate { flex: none; padding: 2px 5px; background: rgba(79, 163, 255, 0.16); color: #a9d2ff; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; } .ag-plate.short { padding-inline: 3px; }
 
 /* ---- Machine Parts (js/parts.js) ---- */

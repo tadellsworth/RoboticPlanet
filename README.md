@@ -2557,7 +2557,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Highlight a resource** (`js/reshl.js`; the owner's request, Dec 20 2026: find where a resource lies on a big map, for
   planning; **Shift+X** from the map, `SHIFT_KEYS.x`, `rhlCycle`, or the **FIND** tag at the minimap's lower left, `#mm-res`,
   over the camera spots' pips): the picker (`#rhl-pick`, under the minimap; `rhlPicker`) lists every kind of deposit the
-  map has (`RHL_KINDS`: Ore, Crystal, Stone, Fiber, Bloom veins, Oil seeps, Uranium, Fertile soil, Scrap) with what's left
+  map has (`RHL_KINDS`: Ore, Crystal, Stone, Fiber, Bloom veins, Oil seeps, Uranium, Titanium, Fertile soil, Scrap) with what's left
   (`rhlTotals`: `S.amt` summed; found seams, `seamFound(s, ME)`, add to Ore and Crystal; fertile soil counts open tiles;
   scrap its Alloy). Picking one (`rhlSet`; picking it again, or **Esc** via `rhlEsc` in `escapeKey`, turns it off) groups
   that kind's tiles into fields (`rhlGroup`: tiles within 2 of each other; whose land, `foes(owner, ME)`), regrouped at
@@ -2567,8 +2567,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   map (`rhlOver`, before the command view): each deposit in view outlined with a pulsing glow (dashed red on a rival's
   land), each field tagged with what's left (zoomed out, or tilted by `natureTiltAt`, a ring instead of outlines), and
   up to `RHL_ARROWS` (4) arrows at the screen's edge to the nearest fields off it, with their distance, kept clear of the
-  bars and the minimap (`RHL.mmRect`); a click on one (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so
-  nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
+  bars and the minimap (`RHL.mmRect`), and beside the open list to those behind it (`RHL.pickRect`); a click on one
+  (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
   multiplayer and co-op). Mission: Frontier's second goal (`findres`, counted from `RHL.found`). Test:
   `node tools/reshl-e2e.js OUTDIR` (an Immense map in the browser: the picker, the minimap, the outlines, the arrows and
   their clicks, Shift+X and Esc, the state hash untouched, and the frame cost on and off).
@@ -6493,6 +6493,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `tools/titanium-join-test.js` all of it at once from the ground up and a save in the middle, `tools/titanium-e2e.js` what the screen
     says of it (in the browser), and
     `tools/titanium-lockstep-test.js` two devices with a rejoin (both on the ready colony of `tools/titanium-colony.js`).
+  - **What it costs a big game** (the numbers: IDEAS.md, "What Titanium costs a big game"): with it on, `tickTotal` counts every good of
+    every player in one walk over the buildings and robots the first time a step asks (`totalsAll`), where a walk for each good was
+    needed before; with it off each good is still counted when it is first asked for, as games there may not change. The buildings
+    that can run on Parts are listed (`partsAll`), and a field of a building or robot that is done with (`mpOn`, `mpT`, `pl` ...)
+    is set to `undefined`, never deleted: V8 keeps an object with a deleted field as a slow table from then on.
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
     a robot's Alloy and Chips; for the player it is always **Machine Parts**, in full. None of the three is for sale: not at the
@@ -6503,7 +6508,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     any Ore (5 on crowded maps), and the Resources setting changes nothing. An Ore Mine within 4 tiles digs it, one Mine to a deposit:
     20 s of work each (Ore 3.5), about 1.85 a minute, so a deposit lasts some two hours. A Mine keeps 6, and leaves it alone while 40
     are in store (`rest`), digging Ore if any is in reach. Nothing paves, clears, floods or digs a deposit away ("Titanium: too rare to
-    pave over."). A Mine stops while the deposit lies on an enemy's land, so an Outpost beside it takes it.
+    pave over."). The briefing card names the one nearest home on foot (`tiNearest`). A Mine stops while the deposit lies on an
+    enemy's land, so an Outpost beside it takes it.
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
@@ -6514,21 +6520,35 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     another building nor in a sortie to defend their own). Not within 9 tiles of an enemy or 8 s of a hit; on guard inside an Outpost,
     Bunker, Keep or Command Base they wear none. At most half an army is away for it at once, a third while it holds a line, and a
     commander never waits for them. On a robot it is `u.pl`. Shooting Plate off earns no experience. River ice
-    as it breaks, the edge of the Lance's beam and a nuclear blast go past it.
+    as it breaks, the edge of the Lance's beam and a nuclear blast go past it. An army's card counts it, "Plate 14 of 16"
+    (`plateArmyLine`): "Plate 14" beside "Your orders" or a warning about Ammo, and not at all beside Add, as the row has no room.
   - **Machine Parts** (`js/parts.js`, `PARTS`): a Harvester, Quarry, Ore Mine, Crystal Tap, Oil Pump, Refinery, Smelter, Chip Fab, Cement
     Works, Asphalt Plant or Ammo Plant fitted with them runs with no Worker (`selfRun(b)`). One lasts 5 minutes; a building keeps the
     one in use and 2 more, brought by Haulers. At most 12 buildings a colony. Another one joins only with 4 in store, or half as many
     as already run if that is more, and takes 2: the first 6 fit two buildings. In order (`partsPlan`): High first, then the ones kept
-    staffed, the busiest, the nearest. A building that stands still uses none up; in the last minute of the last one a Worker is
+    staffed, the busiest, the nearest. A building that stands still uses none up (whether it stands at its stock limit is counted twice a second for
+    each, in its own turn, and at once when a round ends, a Part is about to go or the limit is changed: `partsLook`, `b.mpFull`, saved and
+    in the fingerprint; in every step it was half of what Titanium cost a big game); in the last minute of the last one a Worker is
     called. A machine digs at a Worker's pace. Off for a building or for the colony by the orders `selfRun` and `selfRunAll`. Never the
     Bot Foundry: with every Worker gone, nothing could make one.
   - **One Mine's worth** (sums, not measured): 1.85 Titanium a minute is Plate for an army of 25 every 9 minutes, or 12 buildings
     without a Worker, or half of each. A Mill and a Shop at the same priority take turns, the one that has had less first (`tiTurns`,
     `b.tiGot`, `TITANIUM.owe`), so each gets half while there isn't enough; **High** on one puts it first, and
-    brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`).
+    brings a far one Haulers as well as trucks (`urgent` in `dispatch`; `tools/high-haulers-test.js`), and one on High that stands still
+    because its box is full is emptied before any delivery but the emergencies (Fuel for an empty Fuel Station, Ammo for guards who run short:
+    `emptyBoxes` in `dispatch`, step 3): with every Hauler on one, nobody came for it.
+  - **Where Plate goes:** to the nearest store where robots can put it on (`PLATE.at`: a Command Base or Depot), past a nearer one where they
+    can't, unless that is set to fill first or there is no other (`storeFor`); what a train or a conveyor brought to such a store goes on to
+    one near it, all but its supply order (`dispatch`, step 5a). A rival's first Plate had lain in its Rail Station for nine minutes.
+    A Mill a far Rail Station serves, with no Depot or Command Base within 12 tiles, loads it there for the train as any good, on High
+    too (`outStore` in `dispatch`). With no Haulers its Workers take it only where they can walk (or ride a ferry or Ropeway).
   - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 12:00, then one Mill and Plate, a
-    stock limit of 10; no Machine Parts. A bare robot on the way to a post passes Plate in store that is 12 tiles or less out of its
-    way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`).
+    stock limit of 10; no Machine Parts. (A Mine put up earlier for Uranium or the Ring's drizzle may have Titanium in reach, and
+    digs it.) A bare robot on the way to a post (but a Bunker) passes Plate in store that is 12 tiles or less out of its
+    way, and some of those waiting in Outposts and Keeps go for it (`aiPlateUp`); one who came back without any is let be for 90 s from when
+    it set out (`u.plT`, saved and in the fingerprint). The Mine's site, or that of the Outpost for it, is on High until it is built (`aiTiFirst`), and with
+    all of `MAX_SITES` taken the next place free is kept for it. The Mill's site with half its Alloy in isn't called off because a good stands at
+    zero (`aiMillStays`), unless it can't be finished: 20 minutes gone, no road, under an enemy gun, or on ground it lost. Test: `tools/titanium-rivals-test.js`.
   - **What a Mine digs:** an Ore Mine makes two goods and has most often one of them in reach. `mineHas(b, g)` says which, for its
     conveyors, their preview, "why is this short" and the Economy panel. The setup's planet preview doesn't draw the deposits (it only asks `generateMap`; they
     are laid by `newGame`), and says so.

@@ -303,7 +303,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
 
 **Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
-74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
+74 to 77). They asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
 and far from the bases, becomes armor for warbots or lets mines and factories run with no Worker. There is never enough for both.
 
 **The owner's calls (Dec 23 2026):**
@@ -313,7 +313,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - The five names: Titanium, Plate, Plate Mill, Machine Parts, Machine Shop (LORE.md has them).
 - A big war machine at the top comes last, if the rest is fun.
 
-**Settled while planning, his to change:**
+**Settled while planning, theirs to change:**
 - A side's own spot is one deposit and so one Mine: enough for Plate or for Machine Parts, not both. A spot in the middle has two: the prize.
 - At most 12 buildings run on Machine Parts. The Bot Foundry never does: with no Workers left nothing could make one.
 - Warbots on guard in forts wear no Plate, so it helps whoever attacks. A commander never waits for it.
@@ -323,7 +323,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   High changed nothing there. 40 tiles out, 10 minutes, one truck: 54 Plate for 45, 24 Machine Parts for 18; with three trucks no difference to speak of.
 
 **It is live as an early version (the owner's word, Dec 24 2026: "put it on main and i will play it tonight"). Before it could be on by default, in this order:**
-1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
+1. **The owner plays it.** Do they notice when the Plate is gone, their own or a rival's? Do Machine Parts matter before 90 robots? They
    were not meant to: they free places for warbots late in a game.
 2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
 3. **Balance runs**, each beside a fresh main on the same seeds. Every number is a first guess (`TITANIUM`, `PLATE`, `PARTS` in `js/defs.js`). What must hold:
@@ -344,12 +344,37 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   sides made any, the first of it 15 to 29 minutes in. A third of their marches after 20:00 left before their side had one Plate; from 6
   minutes after the first, 9 marches of 11 were half in it. Tried and left out: asking for the Mill as soon as the Mine is a site. The first
   Plate came about a minute sooner (9 sides: 6 sooner, 2 the same, 1 later), but no more marches were half in it (6 of 23 against 7 of 24).
+  Mended Dec 25 2026, all of it plain faults: a rival tore down its own half-paid Mill after 7 minutes when any good stood at zero (one
+  game: no Plate at all in 36 minutes); the Mine's site stood last in line for its goods, or found no place among the sites; the Mill's box was
+  full and no Hauler came for it (one game: 4 minutes); a bare robot was sent to a Bunker's or an empty store's Plate again and again; Plate
+  went to a Rail Station near the Command Base, where nobody can put it on (one game: 9 minutes).
+  **It did not make their Plate come sooner or oftener.** 44 games of each code, 88 sides: worn by 22 sides before and 20 after, by 20:00 by 8
+  of 46 and 5 of 48 still playing. The Mine comes a little sooner, but the Mill's site then takes longer (done within 5 minutes: 84% before,
+  62% after). What takes the time now: that site waits behind the Foundry for Alloy and Chips. That stays, or their early strength would pay
+  for it.
+  **Nor stronger, as far as 92 games can tell.** At Warlord, each planet from both sides: 25 to 31 over 28 planets, and once main and the last mends
+  (Fuel for an empty Fuel Station before a full Mill, Plate past the Rail Station) were in, 19.5 to 16.5 over 18 others (5 to the new code, 3
+  to the old, 10 even; 3 draws of 36). Together 44.5 to 47.5, so even. Plate was worn by 17 sides of 36 with either code, at 22:40 and 23:20
+  on average. In the first 28 planets the new army was 2 robots smaller at 21:00, in the other 18 it was as big. More games would have to show a gain.
+- **A rival's Mill site with less than half its Alloy in** is still called off after 7 minutes when a good stands at zero (2 of 88 sides; one, on a Huge
+  planet, had no Mill by 27:00). Kept longer it would hold one of the places for sites; not tried.
+- **A rival's Mill site its robots can't walk to, though a road reaches it,** holds its Alloy (6 at most) and a place for sites for 20 minutes, not 7. Staged only, never seen in a game.
+- **What Titanium costs a big game** (Dec 25 2026; processor time of a step, 235 robots, 150 to 175 buildings, four colonies that all use
+  it, the least of 4 or 8 runs; against the same save with it off): minute 20 8.1% before, 4.0% now; minute 40 8.8% before, 6.1% now. With one person and
+  three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
+  The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
+  more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
+- **Plate goes to a Command Base or Depot however far** when no train serves the store beside the Mill: 66 tiles out, 4 Haulers spend 20 of 60 minutes on
+  it (10 before); over a Ferry line 13.5 (3.3 before), and a Container Ship there gets none. Before, it lay in that store. A limit, or as it is: their call.
+- **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
+  minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
+- **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
-- **On for everyone?** On by default, off by default, or on only in Versus: his call once he has played it. With it off, nothing changes for anybody.
+- **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
 **The last step: the Stevedore, a giant walking war robot** (the name is not approved yet; it needs a plan of its own, after the balance runs).
 - **What it is:** a dock machine that unloads ships, taller than anything else that walks, given a heavy gun. Its line: "Rated to unload an ark in

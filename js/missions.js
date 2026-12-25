@@ -2928,7 +2928,7 @@ const MISSIONS = [
         ui: "#btn-build, #build-tabs [data-g='make'], .bcard[data-t='machineshop']" },
       { kind: 'selfrun', n: 3, text: 'Run {n} buildings with no Worker', at: 'machineshop',
         count: (P, S) => (typeof selfRun === 'function' ? S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && selfRun(b)).length : 0),
-        hint: 'Six Parts are enough for two; a cog on the roof marks them. Set the Shop to <b>High</b>: it gets Titanium first.',
+        hint: 'Six Machine Parts are enough for two; a cog on the roof marks them. On <b>High</b> the Shop gets Titanium first.',
         ui: "#sh-prio [data-v='high']" },
     ],
   },
