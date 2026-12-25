@@ -25,11 +25,12 @@
 //     by allies, is saved and hashed, is the same on two devices, is filled in an older save that has none, and costs next to nothing.
 // 16. What two more testers found wrong: road down to a base below is finished; the only Tanker, low on battery, still fetches Fuel; robots cut off below
 //     don't search for a way home for ever; a broken way in a save; a fallen colony's dig; words at a way down and for a road that can't be; a bridge lands;
-//     Lay road from the way's foot goes on to the Outposts down there.
+//     Lay road from the way's foot goes on to the Outposts down there. What it needs of the rules for every game: a carrier too low for each job fills up,
+//     and not past enemies; one Worker keeps a tile; armies sent down there from the surface, and how much they look round for it.
 // 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
 //     the same after a save. An army sent along a drawn path down there.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.7.
+// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -581,7 +582,7 @@ if (want(16)) {
     var trail = (a, b) => { const was = new Map([[a, -1]]), q = [a]; for (let h = 0; h < q.length && !was.has(b); h++) for (const d of [1, -1, S.W, -S.W]) { const t = q[h] + d; if (!was.has(t) && (t === b || (ucAt(t) && S.terrain[t] === T_GROUND && !S.bAt[t]))) { was.set(t, q[h]); q.push(t); } } const l = []; for (let t = was.has(b) ? b : -1; t >= 0; t = was.get(t)) l.unshift(t); return l; };
   `;
   const c = mk(); vm.runInContext(HELP, c);
-  if (part(16, 1)) for (const [seed, size] of [[13, 2], [3, 3]]) { // (an Outpost down there: before, two Workers on two levels took the last tiles off each other for good)
+  if (part(16, 1)) for (const [seed, size] of [[13, 2], [3, 3], [5, 4], [11, 5]]) { // (an Outpost down there: before, two Workers on two levels took the last tiles off each other for good)
     const r = run(c, `
       const o = {}; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 300, alloy: 300, stone: 300, asphalt: 300 }); mouth(0, 0); open(0); const T = way(0);
       bld(0, 'outpost', floor(0, ...XY(T.p[1]))[6]); computeTerritory(); o.men = S.bots.filter((u) => u.owner === 0 && u.type === 'worker' && !u.dead).length;
@@ -591,15 +592,20 @@ if (want(16)) {
     check(`road down to a base below is finished by the colony's own Workers, several at once, none taking tiles off another (seed ${seed})`, r.why === '' && r.n > 20 && r.done && r.left === 0 && r.taken <= 5 && r.most >= 2, r);
   }
   if (part(16, 2)) { // (the only Tanker, far down, with less than an errand home and back used to want, and too much to go and fill up by itself)
+    for (const [seed, size, foe] of [[13, 3, 0], [3, 3, 0], [5, 4, 0], [13, 3, 1]]) {
     const bat = 53.5, r = run(c, `
-      const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 400, cement: 300, alloy: 300, stone: 300 }); mouth(0, 0); open(0); const T = way(0), e = T.p[1], F = floor(0, ...XY(e)), at = F.find((t) => trail(e, t).length > 9);
+      const o = {}; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off' }); quiet(); give(0, { fuel: 400, cement: 300, alloy: 300, stone: 300 }); mouth(0, 0); open(0); const T = way(0), e = T.p[1], F = floor(0, ...XY(e)), at = F.find((t) => trail(e, t).length > 9);
       bld(0, 'outpost', F[2]); const b = bld(0, 'charger', at); b.stock.fuel = 0; b.energy = 0; computeTerritory(); paved(0, [...ucRoadPlan(0, T.id).list, ...trail(e, at).slice(0, -1)]); o.home = onHomeNet(b);
       for (const u of S.bots) if (u.owner === 0 && BOTS[u.type].tanker) damageBot(u, 9999, null); // (none but this one, parked at a Depot down there)
       const l = trail(e, at), k = l.findIndex((t, q) => q > 3 && [t + 1, t - 1, t + S.W, t - S.W].some((v) => canPlace(0, 'depot', ...XY(v)).ok)), D = bld(0, 'depot', [l[k] + 1, l[k] - 1, l[k] + S.W, l[k] - S.W].find((v) => canPlace(0, 'depot', ...XY(v)).ok)), u = put(0, 'tanker', l[k]), d = cmdLeg(D.x, D.y, L(0).x, L(0).y);
       u.inside = D.id; u.x = D.x + 0.5; u.y = D.y + 0.5; u.bat = ${bat}; o.far = Math.round(d); o.free = L(0).stock.fuel;
-      o.went = step(60, () => u.y < S.H); o.at = [Math.round(u.x), Math.round(u.y), Math.round(u.bat), !!u.inside, u.task && u.task.type]; if (o.went) { o.back = step(240, () => (b.stock.fuel || 0) + (b.energy || 0) > 3); o.fuel = [b.stock.fuel, Math.round(b.energy || 0)]; o.charged = step(120, () => u.bat > 80); } o.dead = !!u.dead; return o;`);
+      let sets = 0, went = null; const look = () => { const k = u.task && (u.task.type === 'refuel' || u.task.type === 'charge') ? u.task : null; if (k && k !== went) sets++; went = k; }, guns = [];
+      if (${foe}) { const C = spots(cave(0)), up = XY(T.p[0]); C.sort((x, y) => dist2(...XY(x), ...up) - dist2(...XY(y), ...up)); for (let k = 0; k < 3; k++) guns.push(put(1, 'warbot', C[k * 2])); for (const v of guns) v.at = [v.x, v.y]; step(300, () => { look(); for (const v of guns) { v.bat = 100; v.hp = v.maxHp; v.task = null; v.path = null; [v.x, v.y] = v.at; } }); // (they stand there and don't go home)
+        o.stood = [sets, Math.round(u.bat), !u.dead, ucRow(u.y), guns.filter((v) => !v.dead).length]; for (const v of guns) v.dead = 1; S.bots = S.bots.filter((v) => !v.dead); }
+      o.went = step(120, () => { look(); return u.y < S.H; }); o.at = [Math.round(u.x), Math.round(u.y), Math.round(u.bat), !!u.inside, u.task && u.task.type]; if (o.went) { o.back = step(240, () => (b.stock.fuel || 0) + (b.energy || 0) > 3); o.fuel = [b.stock.fuel, Math.round(b.energy || 0)]; o.charged = step(180, () => { look(); return u.bat > 80; }); o.sets = sets; } o.dead = !!u.dead; return o;`);
     console.log('  ' + JSON.stringify(r));
-    check('the only Tanker, low and with nothing to charge at down there, goes for Fuel, brings it and charges', r.home && r.far > 20 && r.went && r.back && !r.dead && r.charged, r);
+    check(`the only Tanker, low and with nothing to charge at down there, goes for Fuel, brings it and charges (seed ${seed}${foe ? '; not while enemies stand at the way up' : ''})`, r.home && r.far > 20 && r.went && r.back && !r.dead && r.charged && r.sets <= 4 && (!foe || (r.stood[0] <= 4 && r.stood[1] > 20 && r.stood[2] && r.stood[3] && r.stood[4] === 3)), r);
+    }
     const q = run(c, `
       const o = {}; mkGame({ seed: 13, size: 3, murmur: 'off' }); quiet(); give(0, { fuel: 400, cement: 300 }); mouth(0, 0); open(0); const F = floor(0, ...XY(way(0).p[1])), H = L(0), z = S.zone[tIdx(H.x + 1, H.y + 2)], near = [];
       for (let t = 0; t < S.W * S.H; t++) if (S.zone[t] === z && !S.bAt[t] && !tunEndWhy(t)) near.push(t); near.sort((a, b) => dist2(...XY(a), H.x, H.y) - dist2(...XY(b), H.x, H.y) || a - b);
@@ -666,6 +672,41 @@ if (want(16)) {
     console.log('  ' + JSON.stringify(r));
     check('track drawn over a chasm goes over it and on, the same', !r.none && r.rail.every((x) => x === ''), r.rail);
     check('a road drawn over a chasm ends on the far side and goes on there, and Workers lay all of it', !r.none && r.alone === false && r.far === false && r.why.every((x) => x === '') && r.done && r.zone, r);
+  }
+  if (part(16, 8)) for (const [seed, size] of [[3, 3], [13, 2]]) { // (one tile left to pave in a cave, a Worker at the cave's far end and eleven above by the tunnel: each side saw the other as far off, and it went to and fro 60 times in half a minute)
+    const r = run(c, `
+      const o = {}; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off' }); quiet(); give(0, { fuel: 300, cement: 400, alloy: 300, stone: 300 }); const M = mouth(0, 0); open(0); const [a, b] = [M.p[0], M.p[M.p.length - 1]], D = new Map([[b, 0]]), q = [b];
+      for (let h = 0; h < q.length; h++) for (const d of [1, -1, S.W, -S.W]) { const t = q[h] + d; if (!D.has(t) && S.terrain[t] === T_GROUND && !S.bAt[t] && canStep(q[h], t)) { D.set(t, D.get(q[h]) + 1); q.push(t); } }
+      const l = q.slice(1).filter((t) => !tunEndWhy(t) && !ugNatAt(t)), t = l[6]; S.bots = S.bots.filter((u) => u.owner !== 0); paved(0, [a, b, ...l.slice(0, 6)]); o.e = buildRoad(0, ...XY(t)) || '';
+      const up = []; for (let x = 0; x < S.W * S.H; x++) if (S.zone[x] === S.zone[a] && !S.bAt[x] && !tunEndWhy(x)) up.push(x); up.sort((x, y) => dist2(...XY(x), ...XY(a)) - dist2(...XY(y), ...XY(a)) || x - y);
+      const men = []; for (let k = 0; k < 11; k++) men.push(put(0, 'worker', up[k * 2])); men.push(put(0, 'worker', l[l.length - 1])); o.off = D.get(l[l.length - 1]);
+      let had = 0; o.taken = 0; o.plan = planBy(t, 0); o.done = step(60, () => { const v = S.paveRes[t]; if (v !== had) { if (v && had) o.taken++; had = v; } return !!S.road[t]; }); return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check(`a road tile in a cave goes to one Worker and stays with it, with others free above (seed ${seed})`, r.plan && r.off >= 12 && r.done && r.taken <= 1, r);
+  }
+  if (part(16, 9)) for (const [seed, size, ways, secs] of [[5, 3, 1, 200], [13, 2, 2, 0], [7, 5, 2, 240]]) { // (armies sent down there from the surface)
+    const r = run(c, `
+      const o = {}, P0 = ROUTE_WORK.step; mkGame({ seed: ${seed}, size: ${size}, murmur: 'off', humans: [0, 1] }); quiet(); give(0, { fuel: 300, cement: 400, alloy: 300, stone: 300 }); give(1, { fuel: 300, cement: 400 }); mouth(0, 0); open(0); if (${ways} > 1) { mouth(0, 1); open(1, 1); } o.ways = ucWays().length;
+      const F = floor(0, ...XY(way(0).p[1])), H = L(0), z = S.zone[tIdx(H.x + 1, H.y + 2)], near = [], cv = [];
+      for (let t = 0; t < S.uc.y0 * S.W; t++) if (S.zone[t] === z && !S.bAt[t] && !tunEndWhy(t)) (t < S.H * S.W ? near : cv).push(t); near.sort((a, b) => dist2(...XY(a), H.x, H.y) - dist2(...XY(b), H.x, H.y) || a - b);
+      const us = []; for (let k = 0; k < 60; k++) { const u = put(0, ['warbot', 'warbot', 'bulwark', 'railgunner', 'torch'][k % 5], near[k]); u.bat = 100; us.push(u); } step(1); let r0 = 4711; const R = (n) => { r0 = (r0 * 1103515245 + 12345) % 2147483648; return Math.floor((r0 / 2147483648) * n); }, sets = [near, F, cv], any = () => { const q = sets[R(3)]; return q[R(q.length)]; };
+      // Who can go: as with a search each. leastSteps: never more than a way has. A commander's way in: the one that trying them all in turn gives.
+      o.same = 0; for (let k = 0; k < 6; k++) { const g = XY(F[R(F.length)]), known = { us, ways: [], shut: [] }; S.tick++; const a = us.map((u) => armyOrderRoute(u, ...g, false, known)); S.tick++; const b = us.map((u) => armyOrderRoute(u, ...g, false)); if (a.join() === b.join() && a.every(Boolean)) o.same++; }
+      const po = { who: 0, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true }; o.met = o.over = 0;
+      for (let k = 0; k < 30; k++) { const a = any(), gs = [any(), any(), any()], n = leastSteps(a, gs, 0); for (const g of gs) { const p = findPath(...XY(a), ...XY(g), undefined, po); if (p) { o.met++; if (!(n.get(g) <= p.length)) o.over++; } } }
+      const save = serializeGame(), real = leastSteps; o.cmd = o.found = 0;
+      for (let k = 0; k < 12; k++) { const T = XY(k % 3 === 2 ? any() : F[R(F.length)]), f = XY(k % 2 ? any() : near[R(near.length)]); for (let q = 0; q < 2; q++) { const w = F.filter((t) => !S.bAt[t] && !S.res[t] && dist2(...XY(t), ...T) < 36); if (w.length) { const b = bld(1, 'turret', w[R(w.length)]); b.stock.ammo = 9; b.crew = 1; } }
+        const g = { id: 0, owner: 0, ord: { k: 'cmd', goal: 'push', pts: [T], tb: 0, st: 1, ph: '' } }, way1 = () => JSON.stringify(cmdWayIn(g, us.slice(0, 12), f)); S.tick++; const a = way1(); leastSteps = (st, gs) => new Map(gs.map((t) => [t, -1e6])); const b = way1(); leastSteps = real; if (a === b) o.cmd++; if (a !== 'null') o.found++; }
+      if (!${secs}) return o;
+      // 60 of them sent there at once, on foot and by two commanders: how many tiles are looked round in a step, and that all get there.
+      const G = XY(F[Math.min(F.length - 1, 900)]), ids = us.map((u) => u.id), one = (deserializeGame(save), findPath(...XY(near[0]), ...G, undefined, { who: 0, offMul: WARBOT_OFFROAD, breach: true }), _pf.work), play = (order, lim, secs) => {
+        deserializeGame(save); ROUTE_WORK.step = lim; const v = { most: 0, off: 0, last: 0 }, from = new Map(ids.map((id) => [id, [getE(id).x, getE(id).y]])), gone = new Set(); order(); let k = 0;
+        v.all = step(secs, () => { v.most = Math.max(v.most, _pf.sum - n0); n0 = _pf.sum; k++; let there = 0; for (const id of ids) { const u = getE(id); if (!u || u.dead) continue; const f = from.get(id); if (!gone.has(id) && dist2(u.x, u.y, f[0], f[1]) > 0.04) { gone.add(id); v.last = k; } if (ucRow(u.y) && dist2(u.x, u.y, G[0] + 0.5, G[1] + 0.5) < 225) there++; } v.there = there; return there === ids.length; }); v.off = gone.size; ROUTE_WORK.step = P0; return v; };
+      let n0 = _pf.sum; const send = () => { applyOrder(0, 'command', [ids, { i: G[0], j: G[1] }]); n0 = _pf.sum; }, push = () => { for (const q of [0, 1]) { const id = applyOrder(0, 'agNew', [ids.slice(q * 30, q * 30 + 30)]); applyOrder(0, 'cmdSet', [id, [], 'push', [G], 0, 1]); } n0 = _pf.sum; };
+      o.one = one; o.rows = mapRows(); o.move = play(send, P0, ${secs}); o.was = play(send, Infinity, 8); o.push = play(push, P0, ${secs}); return o;`);
+    console.log('  ' + JSON.stringify(r));
+    check(`armies down to the cavern, ${r.ways} way${r.ways > 1 ? 's' : ''} down (seed ${seed}): who can go is what a search each says, leastSteps never says more than a way has, a commander's way is the one that trying them all gives`, r.ways === ways && r.same === 6 && r.met > 60 && !r.over && r.cmd === 12 && r.found >= 10, r);
+    if (secs) check(`60 robots sent down there from the surface all get there, on foot and with commanders, and no step looks round more than ${r.move.most} tiles (${r.was.most} with all of them at once)`, r.move.all && r.push.all && r.move.off === 60 && r.move.most <= 40000 + 4 * r.one && r.push.most <= 40000 + 4 * r.one && r.was.most > 2 * r.move.most && r.move.last <= r.was.last + 15, r);
   }
 }
 

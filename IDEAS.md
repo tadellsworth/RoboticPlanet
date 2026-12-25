@@ -293,8 +293,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   - *Calls made while building, the owner's to change:* goods short don't stop the order, it builds as they come; the link is done, and leaves the list, once its first train runs; one that breaks later isn't mended by itself, the same order mends it; the first train is part of the price;
     no Missile or bomb reaches a tunnel from cave to cave (a Grader's Cave in does); a Tunneler can put a lost portal up again from inside.
   - *To look at after he has played it:* a new cave station goes where it is nearest the mines there and the spot clicked, not where the most Ore is; the train only starts for home with 10 Ore, so the first takes two to four minutes, and up to nine with one Worker who goes up to charge (the cave's panel now says so and names the Fuel Station); Workers trapped in a sealed cave have no charger. On an Immense map the order for a far natural opening costs one step of about 140 ms, nearly all of it the ordinary track planner run twice over the long way on the surface.
-- **The deep** (the Underway; on its branch, not out yet)**:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
-  is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
+- **The deep** is built: see *The Underway* below.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
@@ -2915,4 +2914,6 @@ The great cavern far under the caves, built as the owner picked and named it (lo
 - **Rivals** never dig down or settle there, by plan. Should a rival that raids it often keep the way in for itself?
 - **The minimap** shows only the ground a colony or its allies have seen, and black for the rest: decided by the owner on Dec 24 2026, "so there's something to explore" (the main view hides nothing). `UC.sight`, 9 tiles, is how far they see: to tune by playing.
 - **To check on real machines:** how smooth the view of it is on the owner's graphics card (so far it was only drawn without one), and its hum with someone's ears.
+- **Small things known and left:** a save made after Go in *You are through*, but before any robot of yours went in, shows the card once more when it is loaded; with more than four Outposts down there without a road, one Lay road does the nearest four (`ucBare`), and the next ones once those have their road.
+- **For every game, at some later release:** a road tile in an ordinary cave can go to and fro between a Worker at the cave's far end and those above by the tunnel (seen in a test: 60 times in half a minute, and then it was paved all the same). With the cavern open it can't (`nextPaveTile`, `stepRoads`: only one on the tile's own level takes it over). Taking `S.uc.open` out of those two lines mends it in caves too, but games with caves then play a little differently from before.
 - Left out by plan: anything to win or attack at the mound, salvage from the robot parts, more than one cavern a map.

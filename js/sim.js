@@ -1842,13 +1842,16 @@ function routeWork() { return S.W * S.H >= ROUTE_WORK.big ? ROUTE_WORK.tiles : I
  * one step in `wait` in which it looks whatever the others have, so that nobody is put off for longer than that. ROUTE_GO:
  * the step now, and the tiles looked round in it so far. Only the steps themselves count and ask, never an order or a
  * screen, so it is the same on every page and after a load.
+ * With a way down to the great cavern open (js/deep.js) the rows of the caves and of the cavern count for how big the map is: a
+ * Huge one's searches then have 16 thousand tiles to look round instead of 5, and 60 robots sent down there from the surface
+ * looked round 180 thousand in one step (102 ms).
  */
 const ROUTE_GO = { s: null, tick: -1, n: 0 };
 function routeSpent(n) {
   if (ROUTE_GO.s !== S || ROUTE_GO.tick !== S.tick) { ROUTE_GO.s = S; ROUTE_GO.tick = S.tick; ROUTE_GO.n = 0; }
   ROUTE_GO.n += n;
 }
-function routeFull() { return ROUTE_GO.n >= ROUTE_WORK.step && ROUTE_GO.s === S && ROUTE_GO.tick === S.tick && S.W * S.H >= ROUTE_WORK.from; }
+function routeFull() { return ROUTE_GO.n >= ROUTE_WORK.step && ROUTE_GO.s === S && ROUTE_GO.tick === S.tick && S.W * (S.uc && S.uc.open ? S.ug.rows : S.H) >= ROUTE_WORK.from; }
 /**
  * Army unit u's route from tile `st` to (x, y), as findPath gives it (null: no way). Units ordered together from one
  * place to one goal share a single search: the routes planned this tick are kept (by start, goal, owner, kind of
@@ -3929,7 +3932,7 @@ function dispatch(p) {
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = ugMan(u.x, u.y, ti, tj);
-      const held = S.uc && S.uc.open && paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile)
+      const held = S.uc && S.uc.open && paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile, or the tile goes back up to one of those it was just taken from, and to and fro: 60 times in half a minute)
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
         if (held && !ugSame(v.y, tj)) continue;
@@ -4373,7 +4376,7 @@ function paveShort(u, t, stand) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].charger || S.zone[tIdx(b.x, b.y)] !== zone) continue;
     if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
-    back = Math.min(back, cmdLeg(b.x + 0.5, b.y + 0.5, sx, sy)); // (from a cave to one above: as on the plan and UG.cross more, not by the grid, where the levels lie 48 rows and more apart; from the great cavern by its way down)
+    back = Math.min(back, cmdLeg(b.x + 0.5, b.y + 0.5, sx, sy)); // (from a cave to one above: as on the plan and UG.cross more, not by the grid, where the levels lie 48 rows and more apart; from the great cavern by its way down, as it doesn't lie under the map: on the plan 97 tiles on foot came to 35, 41 to 187)
   }
   if (back === Infinity) return false;
   const v = WORKER_SPEED * speedMul(u), i = t % W;
