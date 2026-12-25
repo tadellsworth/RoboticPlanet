@@ -167,7 +167,7 @@ function plateWant(b) {
   const ask = garKeep(b, 'plate');
   if (!(tickTotal(b.owner, 'plate') > 0)) return ask;
   let n = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === b.owner && plateBare(u) && (u.inside === b.id || (u.task && u.task.type === 'garrison' && u.task.bld === b.id))) n++;
+  for (const u of S.bots) if (!u.dead && u.owner === b.owner && (u.inside === b.id || (u.task && u.task.type === 'garrison' && u.task.bld === b.id)) && plateBare(u)) n++;
   return Math.max(ask, Math.min(PLATE.barracks, n));
 }
 function plateNeeds(b, out) {

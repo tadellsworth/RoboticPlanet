@@ -305,7 +305,7 @@ function totalsAll(by) {
   let ways = null;
   for (let k = 0; k < U.length; k++) {
     const u = U[k];
-    if (!u.carry && !u.mix && !u.cargo) continue; // (most of them)
+    if (!u.carry && !u.cargo) continue; // (most of them; a mixed load has a first good)
     const m = by[u.owner], t = u.task;
     if (!m || u.dead) continue;
     if (u.cargo && (BOTS[u.type].airship || BOTS[u.type].magpod)) (ways = ways || []).push(u);

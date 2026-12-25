@@ -59,7 +59,7 @@ function partsIn(b) { return Math.max(0, (b.stock.mparts || 0) - ((b.res && b.re
 /** Is building b stopped, so that a Part's clock stops too: off, cut off, flooded, at its stock limit, resting, or an enemy gun over it? */
 function partsStill(b) {
   if (b.paused || b.cut || b.fldT > S.time) return true;
-  if (partsMayFill(b) && (b.mpFull === undefined ? partsFull(b) : b.mpFull === 1)) return true;
+  if (b.mpFull !== 0 && partsMayFill(b) && (b.mpFull === 1 || partsFull(b))) return true;
   return underGuns(b) && !braveB(b);
 }
 /** Could building b stand at its stock limit, or rest: between two rounds of a factory with a limit, or a gatherer that said it rests? */
@@ -86,7 +86,7 @@ function partsDry(b) { return !!b.depleted || pumpDry(b); }
 /** How many of player p's buildings have a place (at most PARTS.most). */
 function partsPlaces(p) {
   let n = 0;
-  for (const b of S.buildings) if (b.mpOn !== undefined && !b.dead && b.owner === p && b.built) n++;
+  for (const b of partsAll()) if (b.mpOn !== undefined && !b.dead && b.owner === p && b.built) n++;
   return n;
 }
 /** How many of player p's buildings run by themselves now, with no Worker wanted. */
@@ -123,9 +123,9 @@ function partsFree(b) {
 }
 
 /** The buildings of a kind that can run on Parts, of all players, in the order of S.buildings. (Listed anew when that one is: it only ever grows, or is made anew without the dead.) */
-const _partsKind = { of: null, n: 0, list: [] };
-function partsKind() {
-  const B = S.buildings, K = _partsKind;
+const PARTS_ALL = { of: null, n: 0, list: [] };
+function partsAll() {
+  const B = S.buildings, K = PARTS_ALL;
   if (K.of !== B || K.n !== B.length) { K.of = B; K.n = B.length; K.list = B.filter((b) => PARTS_SET.has(b.type)); }
   return K.list;
 }
@@ -133,7 +133,7 @@ function partsKind() {
 function partsStep(dt) {
   const places = {}; // (counted when first asked for)
   const full = (p) => (places[p] === undefined ? (places[p] = partsPlaces(p)) : places[p]) >= PARTS.most;
-  const B = partsKind();
+  const B = partsAll();
   for (let k = 0; k < B.length; k++) {
     const b = B[k];
     if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) { partsAsk(b); continue; } // (most of them, in every step: so this first)

@@ -6443,7 +6443,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **What it costs a big game** (at most 3% a step, about 235 robots and 175 buildings): with it on, `tickTotal` counts every good of
     every player in one walk over the buildings and robots the first time a step asks (`totalsAll`), where a walk for each good was
     needed before; with it off each good is still counted when it is first asked for, as games there may not change. The buildings
-    that can run on Parts are listed (`partsKind`), and a field of a building or robot that is done with (`mpOn`, `mpT`, `pl` ...)
+    that can run on Parts are listed (`partsAll`), and a field of a building or robot that is done with (`mpOn`, `mpT`, `pl` ...)
     is set to `undefined`, never deleted: V8 keeps an object with a deleted field as a slow table from then on.
   - **Goods:** `titanium`, `plate` and `mparts` stand last in `GOODS` (`ADV_GOODS`); what lists goods goes by `liveGoods()`, which leaves
     them out with the switch off (and Plate in a mission without warbots). The good is `mparts` in the code because `parts` there is
