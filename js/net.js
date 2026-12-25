@@ -147,8 +147,10 @@ function netOpen() {
   ws.onmessage = (e) => { if (NET.ws === ws) netIn(e.data); };
   ws.onclose = () => { if (NET.ws === ws) { NET.ws = null; netLink(); netRetry(); } };
   ws.onerror = () => { /* (onclose follows) */ };
+  setTimeout(() => { if (NET.ws === ws && ws.readyState === 0) netQuiet(ws); }, NET_TRY);
 }
 
+const NET_TRY = 10e3; // a try to connect that hasn't got through by now hangs: it's let go, and the next one begins (never two at once)
 /**
  * The connection dropped: try again soon (a little longer each time, up to 4 s), unless we've left. After NET_SOON of
  * that the server is down or out of reach, not a blip: every half a minute then, and after ten minutes every two (a page
@@ -406,13 +408,14 @@ function netResting() {
 /**
  * Socket `ws` has been quiet for long: is it dead, or has the page had no time to read it? With slow frames and somebody typing
  * a browser puts off everything else, for a minute and more. So the page first posts a message to itself, which waits behind
- * what the line has brought: if something was heard by the time it's read, the line is good (tools/net-busy-e2e.js).
+ * what the line has brought: if something was heard by the time it's read, the line is good (tools/net-busy-e2e.js). So for a
+ * try that seems to hang (netOpen): it may have got through while the page was busy.
  */
 function netQuiet(ws) {
   if (NET.asked === ws) return;
-  const heard = NET.heard, end = () => {
+  const heard = NET.heard, trying = ws.readyState === 0, end = () => {
     if (NET.asked === ws) NET.asked = null;
-    if (NET.ws !== ws || NET.heard !== heard) return;
+    if (NET.ws !== ws || NET.heard !== heard || (trying && ws.readyState === 1)) return; // (through after all)
     NET.ws = null;
     try { ws.close(); } catch (e) { /* gone */ }
     netLink(); netRetry();

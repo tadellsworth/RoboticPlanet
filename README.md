@@ -8483,7 +8483,7 @@ tools/host-settings-e2e.js everything a host can choose (every mode, map type, V
 tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
                           is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
 tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
-tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
+tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, one that hangs, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
                            lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
@@ -8622,7 +8622,8 @@ How it plays opens the whole of it) and taps
   at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
   page again, or the network coming back, tries at once. A line that brings nothing for 12 s without closing is let go and
   opened again (`netTick`), but only once the page has read all that waited (`netQuiet`): with slow frames and somebody
-  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`.
+  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
+  through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
   was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.

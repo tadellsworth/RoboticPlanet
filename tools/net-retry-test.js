@@ -24,7 +24,7 @@ function world() {
     window: { addEventListener: (k, f) => { (W.win[k] || (W.win[k] = [])).push(f); } }, $: () => el, UI: { inGame: true }, MP: { on: false }, S: {}, mpBroken: () => '', P3: { muted: new Map(), chat: [] }, performance: { now: () => W.now }, __now: () => W.now,
   });
   vm.runInContext(`Date.now = () => __now();\n${src('util.js')}\n${src('net.js')}\n${src('online.js')}`, ctx);
-  W.run = (code) => vm.runInContext(code, ctx);
+  W.ctx = ctx; W.run = (code) => vm.runInContext(code, ctx);
   W.run("NET.ver = 'v1'"); // (gameVersion reads the whole game)
   W.go = (ms) => { const end = W.now + ms; for (;;) { const t = W.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; W.now = Math.max(W.now, t.at); W.timers.splice(W.timers.indexOf(t), 1); if (t.every) W.timers.push({ ...t, at: W.now + t.every }); t.f(); } W.now = end; };
   W.fire = (k) => { for (const f of [...(W.doc[k] || []), ...(W.win[k] || [])]) f({}); };
@@ -54,6 +54,19 @@ test('a game cut off tries every few seconds for two minutes, then further and f
 test('never got in: four tries, then a word that says it may be the server', () => {
   const W = world(); W.serve = (s) => s.drop(); W.run("var why = []; NET.onError = (w) => why.push(w); netConnect('ABCDE', { create: true })"); W.go(60e3);
   assert.equal(W.socks.length, 4); assert.equal(W.run('why.join()'), 'unreachable');
+});
+
+test('a try that hangs is let go after ten seconds and the next one begins: never two lines at once', () => {
+  const W = world(); let hang = false; const open = () => W.socks.filter((s) => s.readyState < 2).length, most = [];
+  W.serve = (s) => { most.push(open()); if (!hang) s.open(HELLO); };
+  W.run("netConnect('ABCDE', { create: true, name: 'Ada' })"); W.go(1000);
+  hang = true; W.socks.at(-1).drop(); W.go(9e3); assert.equal(W.socks.length, 2, 'given its time'); W.go(2500); assert.equal(W.socks.length, 3); assert.equal(W.socks[1].readyState, 3, 'let go');
+  hang = false; W.go(11e3); assert.equal(W.run('NET.ws.readyState'), 1, 'and back with the next'); assert.equal(open(), 1); assert.deepEqual([...new Set(most)], [1]);
+  W.go(60e3); assert.equal(W.socks.length, 4, 'a good line is left alone');
+  // (through while the page was too busy to hear it: kept)
+  const Q = world(); let port = null; Q.serve = () => {}; Q.run("netConnect('ABCDE', { create: true, name: 'Ada' })");
+  Q.run('var MessageChannel'); Q.ctx.MessageChannel = class { constructor() { port = this.port1 = { close() {} }; this.port2 = { postMessage() {} }; } };
+  Q.go(10500); assert.ok(port, 'asked'); Q.socks[0].readyState = 1; port.onmessage(); Q.go(5000); assert.equal(Q.socks.length, 1); assert.equal(Q.socks[0].readyState, 1);
 });
 
 test('the free day used up: its own words, and no more tries', () => {
