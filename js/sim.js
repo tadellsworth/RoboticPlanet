@@ -1581,12 +1581,14 @@ function refuel(u, b) {
   bump(b.stock, 'fuel', -1);
   usedGood(u.owner, 'fuel', 1);
   u.bat = 100;
+  delete u.fillN; delete u.fillT; // (fillBarred)
   return true;
 }
 
 function goRefuel(u) {
   // Parked where there's Fuel: fill up on the spot.
   if (u.inside && refuel(u, getE(u.inside))) return true;
+  if (fillBarred(u)) return false;
   const c = findFuel(u);
   if (!c || !goTo(u, c.x, c.y)) {
     const P = S.players[u.owner];
@@ -1604,6 +1606,7 @@ function goRefuel(u) {
 
 function goCharge(u, maxWalk) {
   if (BOTS[u.type].truck || BOTS[u.type].sea) return goRefuel(u);
+  if (fillBarred(u, false, maxWalk)) return false;
   const c = findCharger(u, maxWalk);
   if (maxWalk !== undefined && !c) return false; // (a top-up: nowhere close enough, so it doesn't bother)
   if (!c || !goTo(u, c.x, c.y)) {
@@ -1618,17 +1621,51 @@ function goCharge(u, maxWalk) {
   return true;
 }
 
-/*
- * A carrier too low for the jobs that wait (CARRY_FILL): so far only in a game where the great cavern is open (js/deep.js), where the
- * way home is that long in ordinary play. (The same rule for every game is being made apart from this; till then no other game plays by it.)
+/**
+ * Enemies stand on the way carrier u takes to charge or fill up: it stays where it is, with what it has left. One that they
+ * turned back on that way (takeCover: u.fillN, how often in a row) looks again once its wait is over (u.fillT; it doubles with
+ * each turn-back, shyRoadWait), and sets off when no enemy is on the way as it then goes, nor FILL_CLEAR tiles beside it.
+ * The next nearest place to fill up will do as well (the nearest is passed over for a moment: u.failGoal).
+ * Until Dec 25 2026 it set off again every few seconds, a little lower each time, until it stood flat or was shot: 78 times
+ * in ten minutes past one Murmur nest. first: it hasn't been turned back yet, and only looks whether they are on the way now.
  */
+const FILL_CLEAR = 4;
+function fillBarred(u, first, maxWalk) {
+  if (S.time < u.fillT) return true;
+  if ((!u.fillN && !first) || !gunShy(u)) return false;
+  const i = Math.floor(u.x), j = Math.floor(u.y), goal = u.failGoal, until = u.failUntil;
+  for (let k = 0; k < 2; k++) {
+    const c = BOTS[u.type].truck ? findFuel(u) : findCharger(u, maxWalk);
+    if (!c) { if (k) break; return false; }
+    if (c.id === u.inside) return false;
+    const way = safeRoute(u, i, j, c.x, c.y, findPath(i, j, c.x, c.y, u.owner, routeOpts(u)), false);
+    if (!way || !foesOnWay(u, way, u.fillN ? FILL_CLEAR : 0)) return false; // (no way at all: goTo says so)
+    u.failGoal = tIdx(c.x, c.y); u.failUntil = S.time + 1;
+  }
+  u.failGoal = goal; u.failUntil = until;
+  u.fillT = S.time + SHY_WAIT;
+  return true;
+}
+/** Is there an enemy that bot u gives way to (foeSweep) on its way `way`, or one the way comes nearer to, within `pad` tiles of where u would turn back? */
+function foesOnWay(u, way, pad) {
+  const W = S.W, m = dangerMap(u.owner);
+  for (const t of way) if (m[t] & 4) return true;
+  if (pad) for (const v of S.bots) {
+    const r = foes(v.owner, u.owner) ? foeReach(v) : 0;
+    if (!r) continue;
+    const near = sq(Math.min(r + pad, Math.max(0, dhypot(u.x - v.x, u.y - v.y) - 1))); // (a tile nearer than it stands: out onto the road is no step towards them)
+    for (const t of way) if (dist2((t % W) + 0.5, ((t / W) | 0) + 0.5, v.x, v.y) < near) return true;
+  }
+  return false;
+}
+
 /** The charge (a truck's or ship's Fuel) carrier u needs for a job whose pickup is d tiles off: BATTERY.low and half a point a tile, never over CARRY_FILL.full up to CARRY_FILL.far tiles (but for a Worker carrying by hand: it is slow). */
 function carrierNeed(u, d) {
   const need = BATTERY.low + 0.5 * d;
-  return S.uc && S.uc.open && BOTS[u.type].haul && d <= CARRY_FILL.far ? Math.min(need, CARRY_FILL.full) : need;
+  return BOTS[u.type].haul && d <= CARRY_FILL.far ? Math.min(need, CARRY_FILL.full) : need;
 }
 /** Is carrier u too low for a job whose pickup is d2 (squared) tiles off, with somewhere to fill up? Never a train: it runs on the track's power. */
-function carrierLow(u, d2) { return !(S.uc && S.uc.open && BOTS[u.type].rail) && (u.bat ?? 100) < carrierNeed(u, Math.sqrt(d2)) && canTopUp(u); }
+function carrierLow(u, d2) { return !BOTS[u.type].rail && (u.bat ?? 100) < carrierNeed(u, Math.sqrt(d2)) && canTopUp(u); }
 /**
  * A job (`job`: the building it is for, an id) waits for idle carrier u, the nearest there is but too low for it, with
  * nobody else to go. Asked for CARRY_FILL.wait s on end, u goes to charge or fill up, wherever it can (on the spot, parked
@@ -1641,9 +1678,10 @@ function carrierWaits(u, job) {
   if (!(S.time - u.lowAt <= CARRY_FILL.gap)) u.lowT = S.time;
   u.lowAt = S.time;
   if (S.time - u.lowT < CARRY_FILL.wait || insideCharger(u)) return false;
+  const tank = BOTS[u.type].truck || BOTS[u.type].sea, here = tank && u.inside && refuel(u, getE(u.inside));
+  if (!here && fillBarred(u, true)) return false;
   delete u.lowT; delete u.lowAt;
-  const tank = BOTS[u.type].truck || BOTS[u.type].sea;
-  if (tank && u.inside && refuel(u, getE(u.inside))) return true;
+  if (here) return true;
   const c = tank ? findFuel(u) : findCharger(u);
   if (!c || !goTo(u, c.x, c.y)) return false; // (no way there: canTopUp leaves that one out for a while, and with nowhere else it goes as it is)
   u.task = { type: tank ? 'refuel' : 'charge', bld: c.id, job };
@@ -1794,8 +1832,23 @@ let ROUTES = { s: null, tick: -1, list: [], work: 0 };
  * every machine in a lockstep game and every replay does the same. Only on maps of ROUTE_WORK.big tiles or more
  * (Immense at its widest, and Planetary): on the smaller ones each search is short and they all go at once, as before.
  */
-const ROUTE_WORK = { tiles: 60000, big: 15000 };
+const ROUTE_WORK = { tiles: 60000, big: 15000, step: 40000, from: 9000, far: 30, wait: 60 };
 function routeWork() { return S.W * S.H >= ROUTE_WORK.big ? ROUTE_WORK.tiles : Infinity; }
+/**
+ * An army ordered across a big map (`from` tiles or more: Immense and Planetary) set off in one step, each of its robots
+ * looking for its own way: 60 of them 120 to 220 ms (Dec 24 2026). Now, once the ways looked for in a step have come to
+ * `step` tiles, an army robot whose goal is over `far` tiles off waits for the next step to look for its own (travel), and
+ * so does a commander's next plan (agTick): the last of two armies of 30 sets off a sixth of a second later for it. Each has
+ * one step in `wait` in which it looks whatever the others have, so that nobody is put off for longer than that. ROUTE_GO:
+ * the step now, and the tiles looked round in it so far. Only the steps themselves count and ask, never an order or a
+ * screen, so it is the same on every page and after a load.
+ */
+const ROUTE_GO = { s: null, tick: -1, n: 0 };
+function routeSpent(n) {
+  if (ROUTE_GO.s !== S || ROUTE_GO.tick !== S.tick) { ROUTE_GO.s = S; ROUTE_GO.tick = S.tick; ROUTE_GO.n = 0; }
+  ROUTE_GO.n += n;
+}
+function routeFull() { return ROUTE_GO.n >= ROUTE_WORK.step && ROUTE_GO.s === S && ROUTE_GO.tick === S.tick && S.W * S.H >= ROUTE_WORK.from; }
 /**
  * Army unit u's route from tile `st` to (x, y), as findPath gives it (null: no way). Units ordered together from one
  * place to one goal share a single search: the routes planned this tick are kept (by start, goal, owner, kind of
@@ -2616,7 +2669,10 @@ function driveSpeed(u, bt, vmax, lim, dt) {
 function travel(u, x, y, dt) {
   const goal = y * S.W + x;
   if (!u.path || u.goal !== goal) {
-    if (!goTo(u, x, y)) return null;
+    if (routeFull() && isArmy(u) && (S.tick + u.id) % ROUTE_WORK.wait && ugD2(u.x, u.y, x, y) > sq(ROUTE_WORK.far) && !(u.failGoal === goal && S.time < u.failUntil)) { u.vel = 0; return false; } // (it looks for its way next step: ROUTE_GO)
+    const n = _pf.sum, ok = goTo(u, x, y);
+    routeSpent(_pf.sum - n);
+    if (!ok) return null;
   }
   return moveAlong(u, dt);
 }
@@ -3027,7 +3083,6 @@ function dispatch(p) {
   // up if the job still waits in a while (carrierWaits), unless another is off filling up for it already.
   let filling = null;
   const askLow = (k, job) => {
-    if (!S.uc || !S.uc.open) return;
     if (!filling) { filling = new Set(); for (const v of S.bots) if (v.owner === p && !v.dead && v.task && v.task.job) filling.add(v.task.job); }
     if (filling.has(job) || !carrierWaits(idle[k], job)) return;
     idle.splice(k, 1);
@@ -3072,7 +3127,7 @@ function dispatch(p) {
       // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
       if (walkers) { walkers.push(k); continue; }
       // Only send a bot with enough charge (a truck, Fuel) for the trip there and back (unless there's nowhere to top up).
-      if (hauling ? carrierLow(u, d) : (u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) { if (hauling && d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
+      if (hauling ? carrierLow(u, d) : (u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) { if (hauling && d < ld && !(S.time < u.fillT) && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
       if (carriers) { carriers.push(k); continue; }
       // A Ramp can be built on either side. Rank eligible builders by the safe walk to a work tile.
       let score = d;
@@ -3227,7 +3282,7 @@ function dispatch(p) {
               }
               if (roadBound(u) && !botNets(u).some((n) => (bt.truck ? netsT : nets).includes(n))) continue;
               const d = ugD2(u.x, u.y, l.x + 0.5, l.y + 0.5);
-              if (carrierLow(u, d)) { if (d < ld && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
+              if (carrierLow(u, d)) { if (d < ld && !(S.time < u.fillT) && carrierNeed(u, Math.sqrt(d)) <= CARRY_FILL.full) { ld = d; low = k; } continue; }
               if (d < bd) { bd = d; chosen = k; }
             }
             if (chosen >= 0) break;
@@ -4318,7 +4373,7 @@ function paveShort(u, t, stand) {
   for (const b of S.buildings) {
     if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].charger || S.zone[tIdx(b.x, b.y)] !== zone) continue;
     if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
-    back = Math.min(back, S.uc && S.uc.open ? cmdLeg(b.x + 0.5, b.y + 0.5, sx, sy) : dist(b.x + 0.5, b.y + 0.5, sx, sy)); // (with the great cavern open: by its way down, not by the grid, where it lies 150 rows and more below)
+    back = Math.min(back, cmdLeg(b.x + 0.5, b.y + 0.5, sx, sy)); // (from a cave to one above: as on the plan and UG.cross more, not by the grid, where the levels lie 48 rows and more apart; from the great cavern by its way down)
   }
   if (back === Infinity) return false;
   const v = WORKER_SPEED * speedMul(u), i = t % W;
@@ -5018,7 +5073,7 @@ function updateWorker(u, dt) {
     else if (u.inside === c.id) {
       // (Out of Fuel: it waits for the Fuel on its way, if any is.)
       if (u.bat >= 99.5 || (chargerDry(c) && !((c.inc.fuel || 0) > 0)) || murmurCutOn(c)) { u.task = null; if (!BDEFS[c.type].store) exitBuilding(u); }
-    } else if (moveAlong(u, dt)) enterBuilding(u, c);
+    } else if (moveAlong(u, dt)) { enterBuilding(u, c); delete u.fillN; delete u.fillT; } // (it got there: fillBarred)
   } else if (t.type === 'haul') doHaul(u, t, dt);
   else if (t.type === 'ally') doAllyRun(u, t, dt); // (a supply run for a teammate: ai.js allyRuns)
   else if (t.type === 'dock') doDock(u, t);
@@ -11753,7 +11808,7 @@ function dangerMap(p) {
  * moves, no order asks it, and the screen draws the level crossings from it.
  */
 function tickForget() {
-  _rwy.tick = _megaOwe.tick = _totals.tick = ROUTES.tick = _walkFar.tick = _walkBack.tick = _tfHas.tick = KEEPS.tick = _rearMemo.tick = -1;
+  _rwy.tick = _megaOwe.tick = _totals.tick = ROUTES.tick = ROUTE_GO.tick = _walkFar.tick = _walkBack.tick = _tfHas.tick = KEEPS.tick = _rearMemo.tick = -1;
   MUR_GUNS.tick = MUR_POWER.tick = MUR_FAIR.tick = _cars.tick = _railAt.tick = _tcFree.tick = _railBots.tick = _craftDown.tick = -1;
   ATMOS_HOLD.tick = RAIN_HOLD.tick = _aiLL.tick = _aiWalk.tick = _navyHas.t = _ferryTick = _airTick = _ngTick = _cityT = -1;
   _buildZones.key = _paveM.key = _lay.key = ''; AIRW = null;
@@ -11949,6 +12004,7 @@ function takeCover(u, caught) {
       return;
     }
   }
+  if (t && (t.type === 'charge' || t.type === 'refuel') && BOTS[u.type].haul) { u.fillN = (u.fillN || 0) + 1; u.fillT = S.time + shyRoadWait(u.fillN); } // (a carrier on its way to fill up: fillBarred)
   // The building it was heading for: not worth trying again for a moment.
   if (!caught && t) {
     const id = t.type === 'haul' ? (t.phase === 'toSrc' ? t.src : t.dst) : t.type === 'build' ? t.site : t.type === 'staff' || t.type === 'fix' ? t.bld : 0;
@@ -14235,20 +14291,39 @@ function readyForOrder(u) {
   u.pi = 0; u.goal = -1;
 }
 
-/** Test the route with the movement options the new order will use, before abandoning the old order. */
-function armyOrderRoute(u, i, j, inRange) {
+/**
+ * Test the route with the movement options the new order will use, before abandoning the old order.
+ * known: what this order has found out so far, for all the robots it is given to ({ us, ways: [], shut: [] }), so that not
+ * every one of 60 looks for a way of its own across the map only to say that there is one (330 ms of a Planetary map in one go, Dec 24
+ * 2026). One that can step onto a way found for another (of a kind that walks the same) gets there too; and with no way from one
+ * place, there is none from any it can get to. The answers are the same as with a search each.
+ */
+function armyOrderRoute(u, i, j, inRange, known) {
   if (u.ferryWait?.ferry) return false;
   if (inRange) return true;
-  const ropeEnd = u.ride >= 0 && u.path?.[u.pi] === u.ride ? u.ride : null;
-  const start = ropeEnd ?? deckEnds(u)?.[0] ?? tIdx(Math.floor(u.x), Math.floor(u.y));
-  return !!squadRoute({ ...u, fight: 0, task: null }, start, i, j);
+  const from = (v) => { const ropeEnd = v.ride >= 0 && v.path?.[v.pi] === v.ride ? v.ride : null; return ropeEnd ?? deckEnds(v)?.[0] ?? tIdx(Math.floor(v.x), Math.floor(v.y)); };
+  const start = from(u), v = { ...u, fight: 0, task: null }, W = S.W, goal = j * W + i;
+  if (!known || S.ocean) return !!squadRoute(v, start, i, j);
+  const o = routeOpts(v), kind = [o.who, o.breach, o.noRope, o.noFerry, o.noAir, o.roadOnly, o.level, o.ew || 0].join(), plain = !o.safe && !o.roadOnly;
+  if (plain) for (const q of known.shut) if (q.kind === kind && q.at.has(start)) return false;
+  if (plain) for (const q of known.ways) {
+    if (q.kind !== kind) continue;
+    // (the tile of that way nearest it, of open ground: nothing about it hangs on where a robot is going)
+    let t = -1, bd = 145;
+    for (const c of q.p) { const d = dist2(c % W, (c / W) | 0, start % W, (start / W) | 0); if (d < bd && c !== goal && walkable(c) && !S.bAt[c] && !(S.over && S.over[c]) && !(S.fld && S.fld[c]) && !(S.ewK && S.ewK[c])) { bd = d; t = c; } }
+    if (t >= 0 && (t === start || findPath(start % W, (start / W) | 0, t % W, (t / W) | 0, undefined, { ...o, maxExpanded: 400 }))) return true;
+  }
+  const list = ROUTES.list, had = list.length, p = squadRoute(v, start, i, j), looked = ROUTES.list !== list || ROUTES.list.length > had;
+  if (p) known.ways.push({ kind, p });
+  else if (looked && _pf.work) known.shut.push({ kind, at: new Set(known.us.filter((w) => !w.deck).map(from).filter((t) => _pf.closed[t] === _pf.gen)) }); // (all it could get to: where the search has been)
+  return !!p;
 }
 
 /** Send selected warbots to a rally for one exact destination and order. */
 function orderMove(owner, ids, i, j, result, follow = 0) {
   if (!inMap(i, j) || !walkable(tIdx(i, j))) return 0;
   const armed = orderable(owner, ids).filter((u) => botArmed(u));
-  const bots = armed.filter((u) => armyOrderRoute(u, i, j, follow && armyInRange(u, getE(follow))));
+  const known = { us: armed, ways: [], shut: [] }, bots = armed.filter((u) => armyOrderRoute(u, i, j, follow && armyInRange(u, getE(follow)), known));
   if (result) result.blocked = armed.length - bots.length;
   if (!bots.length) return 0;
   let r = S.rallies.find((q) => q.owner === owner && !q.grp && !q.target && !q.raid && !q.first && !q.safe &&
@@ -14304,11 +14379,11 @@ function orderRepair(owner, ids, b) {
 /** Send selected warbots to attack an enemy building. Only armed ones go. */
 function orderAttack(owner, ids, target, result) {
   if (!target || target.dead || !foes(target.owner, owner)) return 0;
-  const armed = orderable(owner, ids).filter((u) => botArmed(u));
+  const armed = orderable(owner, ids).filter((u) => botArmed(u)), known = { us: armed, ways: [], shut: [] };
   const bots = armed.filter((u) => {
     const inReach = megaHeldBy(target, owner) ? footDist(target, u.x, u.y) <= MEGA.reach - 0.6 :
       dist2(u.x, u.y, target.x + 0.5, target.y + 0.5) <= sq(armyBldReach(u));
-    return armyOrderRoute(u, target.x, target.y, inReach);
+    return armyOrderRoute(u, target.x, target.y, inReach, known);
   });
   if (result) result.blocked = armed.length - bots.length;
   for (const u of bots) { suitUp(u); readyForOrder(u); u.task = { type: 'attack', target: target.id }; }
@@ -14365,11 +14440,11 @@ function standGround(u, t, dt, power) {
 function orderStation(owner, ids, to, result) {
   if (!to || !to.built || to.dead || to.owner !== owner || !BDEFS[to.type].mil) return 0;
   let room = garrisonRoom(to), sent = 0, blocked = 0;
-  const going = [];
-  for (const u of orderable(owner, ids)) {
+  const going = [], all = orderable(owner, ids), known = { us: all, ways: [], shut: [] };
+  for (const u of all) {
     if (room <= 0) break;
     if (u.inside === to.id || (u.task && u.task.type === 'garrison' && u.task.bld === to.id)) continue;
-    if (!armyOrderRoute(u, to.x, to.y)) { blocked++; continue; }
+    if (!armyOrderRoute(u, to.x, to.y, false, known)) { blocked++; continue; }
     readyForOrder(u);
     u.task = { type: 'garrison', bld: to.id };
     if (usesPosts(owner)) { u.post = to.type === 'lander' ? 0 : to.id; u.march = S.time + MARCH_MAX; } // stationed there from now on (marching there)
@@ -14917,7 +14992,8 @@ function agTick() {
     const r = agFlag(g), us = agMembers(g);
     if (!g.paused) {
       const O = AG_ORDERS[g.ord.k] || AG_ORDERS.hold;
-      const at = O.aim(g, r, us);
+      const n = _pf.sum, at = O.cmd && routeFull() && (S.tick + g.id * 10 + 3) % ROUTE_WORK.wait ? null : O.aim(g, r, us); // (another army has just looked for its way: this commander thinks next time, ROUTE_GO)
+      routeSpent(_pf.sum - n);
       if (at && (Math.abs(r.x - at[0]) > 0.01 || Math.abs(r.y - at[1]) > 0.01)) { r.x = at[0]; r.y = at[1]; }
       if (O.area && !O.raid) r.rad = g.ord.r || AGROUP.rad; else delete r.rad;
       if (!O.raid && !O.cmd) { delete r.safe; delete r.target; delete r.follow; delete r.raid; }
@@ -15573,7 +15649,7 @@ function cmdMuster(g, us, tx, ty) {
 function cmdWayIn(g, us, from) { return cmdAll(cmdWaySteps(g, us, from)); }
 /** Run a search in steps to its end: what it finds. */
 function cmdAll(it) { let r = it.next(); while (!r.done) r = it.next(); return r.value; }
-function* cmdWaySteps(g, us, from) {
+function* cmdWaySteps(g, us, from, kept) {
   const o = g.ord, T = cmdAim(g), z = S.zone[tIdx(from[0], from[1])], fx = from[0] + 0.5, fy = from[1] + 0.5;
   const guns = (dangerMap(g.owner), DANGER.guns[g.owner] || []).filter((q) => !q.b.dead && dist2(q.b.x, q.b.y, T.x, T.y) <= sq(q.r + 12)), pow = guns.map((q) => cmdGunPow(q.b));
   const foesT = S.bots.filter((v) => cmdFoe(g.owner, v) && dist2(v.x, v.y, T.x, T.y) <= 144);
@@ -15592,7 +15668,7 @@ function* cmdWaySteps(g, us, from) {
   const m = dangerMap(g.owner).slice(), W = S.W, wide = CMD.wide;
   for (const v of foesT) for (let j = Math.max(0, Math.floor(v.y - wide)); j <= Math.min(mapRows() - 1, Math.floor(v.y + wide)); j++) for (let i = Math.max(0, Math.floor(v.x - wide)); i <= Math.min(W - 1, Math.floor(v.x + wide)); i++) if (dist2(i + 0.5, j + 0.5, v.x, v.y) <= wide * wide) m[j * W + i] |= 1;
   const po = { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: m, ew: S.ewK && lead ? 3 : 0 };
-  const D = o.dr ? yield* cmdDrawnSteps(g, from, T, z, m, po) : null; // (the path drawn for it, from here to the target; null: none, or it can't be walked)
+  const D = o.dr ? yield* cmdDrawnSteps(g, from, T, z, m, po, kept) : null; // (the path drawn for it, from here to the target; null: none, or it can't be walked)
   for (const G of goals) for (let k = 0; k < (D ? 1 : CMD.sides); k++) {
     const a = a0 + (k * Math.PI * 2) / CMD.sides, ca = dcos(a), sa = dsin(a);
     let best = D ? cmdDrawnStage(D, G, T, riskAt, foesT.length > 2) : null;
@@ -15619,23 +15695,39 @@ function* cmdWaySteps(g, us, from) {
     opts.push({ s: best.s, k, G, r, loss, sc: G.b ? sc + (whole < Infinity ? whole - saves[G.k] : 0) + CMD.first : sc, e: best.e });
   }
   opts.sort((p, q) => p.sc - q.sc || p.k - q.k || p.G.x - q.G.x || p.G.y - q.G.y);
-  let win = null; const own = D ? opts.findIndex((c) => !c.G.b) : -1;
-  for (const c of own >= CMD.tries ? opts.slice(0, CMD.tries - 1).concat(opts[own]) : opts.slice(0, CMD.tries)) { // (a path drawn always gets its target tried)
-    if (win && c.sc >= win.sc) break;
-    yield;
-    // (the last stretch as they will walk it: a cliff or a lake between, and it's a long way round, or under other guns)
-    const q = D && !c.G.b ? D.slice(c.e + 1) : findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po);
-    if (!q || (D && c.G.b && cmdWalkLen(q) > dist(c.s[0], c.s[1], c.G.x, c.G.y) * CMD.drawn.bend[0] + CMD.drawn.bend[1])) continue; // (a gun over the lake from the path drawn: they don't go back round it)
-    let r2 = 0; for (const t of q) { const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (dist2(x, y, c.G.x, c.G.y) > reach * reach) r2 += riskAt(x, y, c.G.b); }
-    const far = away(from[0], from[1], c.s[0], c.s[1]), in2 = c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour;
-    if (win && in2 - far * 0.3 * CMD.perTile >= win.sc) continue; // (worse already, however short the walk to it: no need to look for that)
-    yield;
+  const own = D ? opts.findIndex((c) => !c.G.b) : -1, tries = own >= CMD.tries ? opts.slice(0, CMD.tries - 1).concat(opts[own]) : opts.slice(0, CMD.tries); // (a path drawn always gets its target tried)
+  // The last stretch of c as they will walk it (a cliff or a lake between, and it's a long way round, or under other guns): what c comes to with that, before the walk there; null: no way in.
+  const ins = new Map(), lastIn = (c) => {
+    if (ins.has(c)) return ins.get(c);
+    const q = D && !c.G.b ? D.slice(c.e + 1) : findPath(c.s[0], c.s[1], Math.floor(c.G.x), Math.floor(c.G.y), undefined, po); let v = null;
+    if (q && !(D && c.G.b && cmdWalkLen(q) > dist(c.s[0], c.s[1], c.G.x, c.G.y) * CMD.drawn.bend[0] + CMD.drawn.bend[1])) { // (a gun over the lake from the path drawn: they don't go back round it)
+      let r2 = 0; for (const t of q) { const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5; if (dist2(x, y, c.G.x, c.G.y) > reach * reach) r2 += riskAt(x, y, c.G.b); }
+      v = { far: away(from[0], from[1], c.s[0], c.s[1]), in2: c.sc + (r2 - (c.G.b ? 0 : c.r)) * LOSS + Math.max(0, q.length - dist(c.s[0], c.s[1], c.G.x, c.G.y) - 3) * CMD.detour };
+    }
+    ins.set(c, v);
+    return v;
+  };
+  // The walk to where c forms up, and what c comes to in all.
+  const walkTo = (c) => {
     let p = D ? D.slice(0, c.e + 1) : from[0] === c.s[0] && from[1] === c.s[1] ? [tIdx(from[0], from[1])] : findPath(from[0], from[1], c.s[0], c.s[1], undefined, { ...po, safe: m, maxExpanded: CMD.pathMax });
     let un = 0;
     if (!p) { p = findPath(from[0], from[1], c.s[0], c.s[1], undefined, po); if (p) for (const t of p) if (m[t] & 1) un++; }
-    if (!p) continue;
-    const sc = in2 + (p.length + cmdWayDown(p) - far) * CMD.perTile + un * 0.25;
-    if (!win || sc < win.sc - 1e-9) win = { sc, c, p };
+    const v = lastIn(c); return p ? { sc: v.in2 + (p.length + cmdWayDown(p) - v.far) * CMD.perTile + un * 0.25, c, p } : null;
+  };
+  // They are tried in turn, and the best of them taken. The walks there are what costs (six of them across a Planetary map: a tenth of a second), so first comes how
+  // little each could come to, by the fewest tiles its walk can have (leastSteps): the one that looks best by that is walked first, and when none before it can
+  // be better it is the best so far; those after it that can't be are left alone. (It is always the one that trying them all in turn would take.)
+  let win = null, k0 = 0, walked = -1, had = null; const least = [];
+  if (!D && tries.length > 1) {
+    yield; const far = leastSteps(tIdx(from[0], from[1]), tries.map((c) => tIdx(c.s[0], c.s[1])), g.owner);
+    tries.forEach((c, k) => { const n = far.get(tIdx(c.s[0], c.s[1])), v = n === undefined ? null : lastIn(c); least.push(v ? v.in2 + (n + cmdClimb(from[1], c.s[1]) - v.far) * CMD.perTile : Infinity); if (least[k] < (walked < 0 ? Infinity : least[walked])) walked = k; });
+    if (walked > 0) { yield; had = walkTo(tries[walked]); if (had && least.every((v, k) => k >= walked || v > Math.max(had.sc, had.c.sc) + 1e-6)) { win = had; k0 = walked + 1; } }
+  }
+  for (let k = k0; k < tries.length; k++) {
+    const c = tries[k]; if (win && c.sc >= win.sc) break;
+    yield; const v = lastIn(c); if (!v || (win && (D ? v.in2 - v.far * 0.3 * CMD.perTile : least[k] + 1e-9) >= win.sc)) continue; // (worse already, however short the walk to it: no need to look for that)
+    yield; const w = had && k === walked ? had : walkTo(c);
+    if (w && (!win || w.sc < win.sc - 1e-9)) win = w;
   }
   if (!win) return null;
   const way = D ? cmdStrides(win.p) : []; // (every CMD.leap tiles of it, and the end)
@@ -15681,6 +15773,8 @@ function cmdWayBy(ax, ay, bx, by) {
 function cmdToward(ax, ay, bx, by) { const T = cmdWayBy(ax, ay, bx, by); if (!T) return [bx, by]; const t = T.p[ugTier(ay) === 2 ? 1 : 0]; return [(t % S.W) + 0.5, ((t / S.W) | 0) + 0.5]; }
 /** How much longer walk p (tiles) is than it has steps, for the ways to the great cavern it takes: one step, a long climb. */
 function cmdWayDown(p) { if (!S.uc || !S.uc.open) return 0; const y = S.W * ucTop(); let d = 0; for (let k = 1; k < p.length; k++) if (p[k] >= y !== p[k - 1] >= y) d += UC.len; return d; }
+/** How much of that is in every walk between rows ay and by: a way down to the great cavern, when just one of them is in it. */
+function cmdClimb(ay, by) { return (ugTier(ay) === 2) !== (ugTier(by) === 2) ? UC.len : 0; }
 /** How long the walk L (tiles) is, the steps across corners as long as they are. */
 function cmdWalkLen(L) { const W = S.W; let d = 0; for (let k = 1; k < L.length; k++) d += L[k] % W !== L[k - 1] % W && ((L[k] / W) | 0) !== ((L[k - 1] / W) | 0) ? Math.SQRT2 : 1; return d + cmdWayDown(L); }
 /** The walk L (tiles) without its loops: where it comes back to a tile it was on, or to the next one, what lies between goes. */
@@ -15693,12 +15787,9 @@ function cmdUnloop(L) {
   }
   return out;
 }
-/**
- * The path drawn for commander g as it can be walked now, tile by tile, from tile `from` to the target T (cmdAim), over ground of area z; null: it can't be.
- * m: the ground to keep off on the way to where it begins, po: how armies walk (cmdWaySteps).
- */
-function* cmdDrawnSteps(g, from, T, z, m, po) {
-  const o = g.ord, K = CMD.drawn, W = S.W, P = [], free = { ...po, coverMap: null }, at0 = tIdx(from[0], from[1]);
+/** The path drawn for commander g over ground of area z, tile by tile, from its first point to the target T: cmdDrawnSteps, before the army comes onto it. Or null. */
+function* cmdDrawnFit(g, T, z, po) {
+  const o = g.ord, K = CMD.drawn, W = S.W, P = [], free = { ...po, coverMap: null };
   // The points it goes by: those drawn and others between them, a few tiles apart, each on the open ground nearest it.
   const put = (x, y, r) => { const s = cmdTile(g.owner, x, y, z, false, r), t = s ? tIdx(s[0], s[1]) : -1; if (t >= 0 && P[P.length - 1] !== t) P.push(t); };
   o.dr.forEach((p, k) => {
@@ -15711,11 +15802,18 @@ function* cmdDrawnSteps(g, from, T, z, m, po) {
   if (ed > (b ? 3.5 : 1)) { const s = cmdTile(g.owner, T.x + (ex - T.x) * b, T.y + (ey - T.y) * b, z, false, 4); if (!s) return null; P.push(tIdx(s[0], s[1])); }
   // From each to the next on foot. One that is a long way round, in a pocket or over the edge of a cliff, is passed over when one after it is nearer.
   const go = (a, c, most) => findPath(a % W, (a / W) | 0, c % W, (c / W) | 0, undefined, most ? { ...free, maxExpanded: most } : free);
+  // (Nothing is nearer on foot than it is on the plan, but for the ways across from a building; and a path that must come out longer than they can walk needn't be looked for.)
+  // (A way down to the great cavern comes out anywhere in it: one is nearer than on the plan for a walk down there or up again, two of them for any walk, down by one and up by the other.)
+  const over = S.buildings.some((q) => !q.dead && q.built && (q.type === 'viaduct' || q.type === 'portal' || q.type === 'ropeway' || BDEFS[q.type].saphead || BDEFS[q.type].sapexit)) || (!!S.uc && ucWays().length > 1);
+  const apart = (a, c) => (over || cmdClimb((a / W) | 0, (c / W) | 0) ? 0 : Math.max(Math.abs((a % W) - (c % W)), Math.abs(ugPlanY((a / W) | 0) - ugPlanY((c / W) | 0))));
+  if (P.length > 1) { const end = P[P.length - 1], n = leastSteps(P[0], [end], g.owner).get(end); yield; if (n === undefined || n + 1 + cmdClimb((P[0] / W) | 0, (end / W) | 0) > K.far * 1.25) return null; }
   let L = [P[0]], at = P[0], looks = 0;
   for (let k = 1; k < P.length;) {
     if (++looks % 6 === 0) yield;
     let p = go(at, P[k], K.look), n = k;
-    if (!p || p.length + cmdWayDown(p) > cmdPlanDist(at, P[k]) * K.bend[0] + K.bend[1]) for (let i = k + 1; i < P.length && i <= k + K.ahead; i++) { const q = go(at, P[i], K.look); if (q && (!p || q.length + cmdWayDown(q) < p.length + cmdWayDown(p))) { p = q; n = i; } }
+    // (None found: those after it that are over `walk` tiles off by the shortest way there is are left out too. A short look doesn't get that far, and five of them at the foot of every ridge were most of what a path cost.)
+    const off = p ? null : leastSteps(at, P.slice(k + 1, k + K.ahead + 1), g.owner, K.walk); let l = p ? p.length + cmdWayDown(p) : 0;
+    if (!p || l > cmdPlanDist(at, P[k]) * K.bend[0] + K.bend[1]) for (let i = k + 1; i < P.length && i <= k + K.ahead; i++) { if ((p && apart(at, P[i]) >= l) || (off && !off.has(P[i]))) continue; const q = go(at, P[i], K.look), m = q ? q.length + cmdWayDown(q) : 0; if (q && (!p || m < l)) { p = q; l = m; n = i; } }
     if (!p) { yield; p = go(at, P[k]); }
     if (!p && k < P.length - 1) { yield; n = P.length - 1; p = go(at, P[n]); }
     if (!p) return null;
@@ -15727,6 +15825,17 @@ function* cmdDrawnSteps(g, from, T, z, m, po) {
   // The last of it to the target must be on foot too: not from across a river, or from under a cliff.
   const z1 = L[L.length - 1], last = findPath(z1 % W, (z1 / W) | 0, Math.floor(T.x), Math.floor(T.y), undefined, free); if (!last) return null;
   if (last.length + cmdWayDown(last) > cmdPlanDist(z1, tIdx(Math.floor(T.x), Math.floor(T.y))) * K.bend[0] + K.bend[1] + 2) for (const t of last) if (walkable(t) && !S.bAt[t]) L.push(t);
+  return L;
+}
+/**
+ * The path drawn for commander g as it can be walked now, tile by tile, from tile `from` to the target T (cmdAim), over ground of area z; null: it can't be.
+ * m: the ground to keep off on the way to where it begins, po: how armies walk (cmdWaySteps). kept: what is the same from wherever they set off, for a second look at the same moment (cmdPushSteps).
+ */
+function* cmdDrawnSteps(g, from, T, z, m, po, kept) {
+  const o = g.ord, K = CMD.drawn, at0 = tIdx(from[0], from[1]), W = S.W, key = z + ':' + po.ew, had = kept && kept.key === key;
+  const L = had ? kept.L : yield* cmdDrawnFit(g, T, z, po);
+  if (kept && !had) { kept.key = key; kept.L = L; }
+  if (!L) return null;
   // Where the army comes onto it: near where it is, and near its beginning; on the march, where it is on it.
   const on = o.ph === 'go' || o.ph === 'strike'; let j = 0, bs = Infinity, lo = 0, hi = L.length - 1;
   if (on && o.dw === 1 && o.way) { // (between the marker behind it and the next one ahead that is still on it: not where the path comes by here again later)
@@ -15840,8 +15949,8 @@ function cmdMean(g, w) {
  * the mouse before that (js/warmap.js wmPlan), ask here. on: those of us that would be on its flag. (In steps: cmdWayIn.)
  */
 function* cmdPushSteps(g, us, on) {
-  const T = cmdAim(g), m = cmdMuster(g, us, T.x, T.y), go = m ? yield* cmdPressSteps(g, us, on, CMD.style[g.ord.st]) : null;
-  return go ? { m: null, w: go.w } : { m, w: m ? yield* cmdWaySteps(g, cmdArmed(us), m) : null };
+  const T = cmdAim(g), m = cmdMuster(g, us, T.x, T.y), kept = {}, go = m ? yield* cmdPressSteps(g, us, on, CMD.style[g.ord.st], kept) : null;
+  return go ? { m: null, w: go.w } : { m, w: m ? yield* cmdWaySteps(g, cmdArmed(us), m, kept) : null };
 }
 /** Those of us that can fire (none of them: all). */
 function cmdArmed(us) { const l = us.filter(botArmed); return l.length ? l : us; }
@@ -16108,7 +16217,7 @@ function cmdRing(go, A, d) {
 }
 
 /** A new goal, and the army stands together, fit, and well stronger than what is there: it goes at once from where it is, no trip to the muster first. { here (those that go), mine (their strength), w (the way) }, or null. (on: those on its flag. Nothing is changed.) */
-function* cmdPressSteps(g, us, on, K) {
+function* cmdPressSteps(g, us, on, K, kept) {
   const at = cmdMiddle(us), Q = CMD.press, here = on.filter((u) => botArmed(u) && dist2(u.x, u.y, at.x, at.y) <= 49);
   if (here.length < 3 || here.length < (us.length - cmdOff(us)) * 0.8) return null;
   let hp = 0, am = 0; for (const u of here) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
@@ -16117,7 +16226,7 @@ function* cmdPressSteps(g, us, on, K) {
   if (!fit && (hp < here.length * Q.hp2 || am < here.length * Q.ammo2)) return null;
   const T = cmdAim(g), mine = cmdStrength(here);
   if (cmdFoesAt(g.owner, T.x, T.y, CMD.near).p * K.odds * odds > mine) return null;
-  const c = cmdTile(g.owner, at.x, at.y, at.z, false, 3), w = c && (yield* cmdWaySteps(g, here, c));
+  const c = cmdTile(g.owner, at.x, at.y, at.z, false, 3), w = c && (yield* cmdWaySteps(g, here, c, kept));
   if (!w) return null;
   const f = cmdAgainst(g, w);
   return (f.p * K.odds + w.risk * K.guns) * odds > mine ? null : { here, mine, w };
@@ -33889,6 +33998,7 @@ function hashState() {
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
     if (u.lowT !== undefined || u.task?.job) { int(-139); num(u.lowT); num(u.lowAt); int(u.task?.job || 0); } // (a carrier too low for a job that waits: carrierWaits)
+    if (u.fillT !== undefined) { int(-138); int(u.fillN || 0); num(u.fillT); } // (enemies on its way to fill up: fillBarred)
     if (u.gPost || u.gJob || u.task?.type === 'gpark') { int(-71); int(u.gPost ? u.gPost.i : -1); int(u.gPost ? u.gPost.j : -1); int(u.gJob || 0); int(u.task?.type === 'gpark' ? u.task.i : -1); int(u.task?.type === 'gpark' ? u.task.j : -1); } // (a Grader under your orders: GRADER_HAND)
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)

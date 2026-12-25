@@ -542,10 +542,11 @@ function linkMark(ctx, x, y, r, kind) {
 /** Names over the map (render, over everything standing): each cave you know, with its state; the links under way; the breaks in your tunnels; supply lines below. */
 function linkTags(ctx, ox, oy, z, v0, v1) {
   R.linkHit = [];
-  if (R.clean || (typeof UI !== 'undefined' && !UI.inGame)) return;
-  const below = ugOn(), F = R.mode === 'hublink' ? UI.link : null, k = S.ug.k, N = linkNet(), live = linkLive();
+  if (R.clean >= 2 || (typeof UI !== 'undefined' && !UI.inGame)) return;
+  const below = ugOn(), F = R.mode === 'hublink' ? UI.link : null;
   if (below && S.terr && supOn() && ttyWide()) linkSupply(ctx, z, F && F.l);
-  const msgs = document.getElementById('toasts'), msg = msgs && msgs.lastElementChild; // (the messages: a new one, or the last one gone, is looked at right away)
+  if (R.clean) return; // (Observer mode: the supply lines only)
+  const k = S.ug.k, N = linkNet(), live = linkLive(), msgs = document.getElementById('toasts'), msg = msgs && msgs.lastElementChild; // (the messages: a new one, or the last one gone, is looked at right away)
   if (performance.now() - (R.linkTopAt || 0) > 1000 || R.linkMsg !== msg) { // (what lies over the map at the top: no name half under it)
     R.linkTopAt = performance.now(); R.linkMsg = msg;
     const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);

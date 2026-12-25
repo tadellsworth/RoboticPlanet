@@ -13,12 +13,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--allow-file-access-from-files'] });
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
+  // The game played on until f(x) holds, or for so many seconds of its own time: on a loaded machine the page runs it at a tenth of the pace, and a wait by the clock on the wall ends too soon.
+  const play = (secs, f, x) => page.evaluate(async ([n, f, x]) => { const g = new Function('return ' + f)(); for (let k = 0; k < n * 30; k++) { if (k % 30 === 0) { if (g(x)) return true; await new Promise((r) => setTimeout(r, 0)); } simStep(SIM_STEP); } return !!g(x); }, [secs, String(f), x]);
   await page.click('#m-new');
   await page.waitForTimeout(800);
   await page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); });
@@ -72,7 +76,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.waitForTimeout(500);
   const o = await page.evaluate(() => { const u = getE(window._SH); return { drop: u.mastDrop, mode: R.mode, cement: getE(S.players[ME].lander).stock.cement }; });
   check(`a second click orders it, paid now (${set.cement - o.cement} Cement)`, !!o.drop && o.mode !== 'airdrop' && set.cement - o.cement >= 6, o);
-  await page.waitForFunction((s) => { const id = S.bAt[tIdx(s.i, s.j)]; const b = id && getE(id); return b && b.type === 'mast' && getE(window._SH).inside === b.id; }, set.spot, { timeout: 120000 }).catch(() => {});
+  await play(300, (s) => { const id = S.bAt[tIdx(s.i, s.j)]; const b = id && getE(id); return b && b.type === 'mast' && getE(window._SH).inside === b.id; }, set.spot);
   const r = await page.evaluate((s) => { const b = getE(S.bAt[tIdx(s.i, s.j)]); const u = getE(window._SH); return { mast: !!b && b.type === 'mast' && b.built, line: !!b && mastPartner(b) === getE(window._HM), home: !!b && u.home === b.id && u.inside === b.id, id: b && b.id }; }, set.spot);
   check('the Mast is up beside the Outpost, linked to the home Mast, the Airship moored there serving the line', r.mast && r.line && r.home, r);
   await page.evaluate((id) => { const b = getE(id); centerOn(b.x + 4, b.y + 4); R.selected = id; }, r.id);

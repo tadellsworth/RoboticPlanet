@@ -28,7 +28,7 @@
 //     trace, that a panel says at every moment when an enemy gun covers its building, that a new game that fails lets go
 //     of the switch, and that a drawing which turns a robot for a moment turns it back even if it fails half way.
 //
-// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,back,territories,caves,deep,deepmap,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,throws,turned]
+// Usage: node tools/screens-read-only-test.js [--js DIR] [--only versus,back,territories,caves,deep,deepmap,armies,ocean,subs,battle,goals,posts,express,oneway,lanes,runway,flag,parts,evac,turn,kept,credit,gunline,veins,throws,turned]
 //   (a few minutes; --js DIR: the js/ in DIR, another version of the game)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -482,6 +482,21 @@ part('gunline', () => {
   run(B, `for (let k = 0; k < 150; k++) { ${step} }`);
   const l = Object.keys(said);
   check('A full Smelter under an enemy gun: its panel says so at every step of 5 s', ready && l.length === 1 && /covers it/.test(l[0]), said);
+  check('  and the two games are still alike', !alike(), alike());
+});
+// The same for the veins alone: an enemy gun over the last vein in an Ore Mine's reach, but not over the mine. Its Smelter's panel (whyIdle, as the screen asks it) names the gun, and lets it go within half a second once the gun is gone, however long the mine still says that no ore is left.
+part('veins', () => {
+  if (!fs.existsSync(path.join(JS, 'insight.js'))) return;
+  const ready = both(plain(`const free = (x, y) => inMap(x, y) && !S.bAt[tIdx(x, y)] && S.terrain[tIdx(x, y)] === T_GROUND, s = at(4, 16, (i, j) => canPlace(0, 'smelter', i, j).ok); if (!s) return 0;
+    const f = addBuilding(0, 'smelter', s[0], s[1], true), z = S.zone[tIdx(f.x, f.y)], m = at(4, 20, (i, j) => free(i, j) && dist2(i, j, f.x, f.y) > 9 && free(i + 4, j) && free(i + 8, j) && S.zone[tIdx(i, j)] === z && S.zone[tIdx(i + 4, j)] === z && dist2(i + 8, j, f.x, f.y) > 64); if (!m) return 0;
+    for (const b of S.buildings) if (b.owner === 0 && b.type === 'mine') b.dead = true;
+    const M = addBuilding(0, 'mine', m[0], m[1], true), v = tIdx(M.x + 4, M.y); for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (inMap(M.x + i, M.y + j) && S.res[tIdx(M.x + i, M.y + j)] === R_ORE) S.amt[tIdx(M.x + i, M.y + j)] = 0;
+    S.res[v] = R_ORE; S.amt[v] = 500; S.grow[v] = 1; const g = addBuilding(1, 'turret', M.x + 8, M.y, true); globalThis.VN = [f.id, M.id, g.id]; return 1;`));
+  const step = `const [f, m, g] = VN.map(getE), P = S.players[0]; f.armor = m.armor = 99; if (g && !g.dead) { g.armor = 99; g.stock.crystal = 9; } simStep(SIM_STEP); f.stock.ore = 0; for (const b of S.buildings) if (b.owner === 0) b.stock.ore = 0; f.unlinked = f.cut = m.unlinked = m.cut = false; f.status = 'Waiting for Ore'; m.status = 'No ore left in reach'; m.depleted = false; f.staff = f.staff || 1; m.staff = m.staff || 1;`;
+  const ask = (n) => run(A, `const o = []; for (let k = 0; k < ${n}; k++) { ${step} const w = whyIdle(f); o.push(w ? w.text : ''); } return o;`), rest = (n) => run(B, `for (let k = 0; k < ${n}; k++) { ${step} }`);
+  const on = ask(90); rest(90); both('destroyBuilding(getE(VN[2])); return 1;'); const off = ask(90); rest(90);
+  const gun = (t) => /enemy guns cover the ore veins/.test(t), late = off.map(gun).lastIndexOf(true) + 1;
+  check('An enemy gun over the last vein in reach: the panel says so, and no longer than half a second after the gun is gone', ready && on.slice(15).every(gun) && late <= 15, { on: [...new Set(on)], late, off: [...new Set(off)] });
   check('  and the two games are still alike', !alike(), alike());
 });
 part('throws', () => {

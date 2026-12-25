@@ -6,7 +6,7 @@
  * resource tiles are slower to cross.
  */
 
-const _pf = { n: 0, g: null, from: null, stamp: null, closed: null, pkS: null, pkD: null, tc: null, tcS: null, cls: null, work: 0, gen: 0, heap: new MinHeap() };
+const _pf = { n: 0, g: null, from: null, stamp: null, closed: null, pkS: null, pkD: null, tc: null, tcS: null, cls: null, work: 0, sum: 0, gen: 0, heap: new MinHeap() };
 
 function _pfEnsure(N) {
   if (_pf.n === N) return;
@@ -346,6 +346,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     }
   }
   _pf.work = expanded; // (tiles this search looked round: what it cost, the same on every machine)
+  _pf.sum += expanded; // (and all searches so far: only ever what was added since a moment ago is asked, see routeSpent)
   if (closed[goal] !== gen) return null;
   const path = [];
   for (let t = goal; t !== start;) {
@@ -361,6 +362,43 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   }
   path.reverse();
   return path;
+}
+
+/**
+ * At least how many tiles a way from tile `start` to each of `goals` has in it, by whatever costs it is looked for
+ * (findPath's list, for player who's robots): Map goal -> tiles; one it can't get to, or over `most` tiles off, is left out. One quick look round,
+ * step by step as findPath steps, but through every building and past every danger, so never more than the way there is.
+ * With it a search among several goals knows which can't do better than the one it has, and leaves those ways alone.
+ */
+function leastSteps(start, goals, who, most = 60000) {
+  const W = S.W, H = mapRows(), N = W * H, terrain = S.terrain, elev = S.elev, road = S.road, out = new Map(), want = new Set(goals), far = new Uint16Array(N), q = [start], jump = new Map();
+  for (const b of S.buildings) { // (the ways across from a building: a Viaduct, a tunnel, a Sap Head's sap, a Ropeway)
+    if (b.dead || !b.built || (b.type !== 'viaduct' && b.type !== 'portal' && b.type !== 'ropeway' && !BDEFS[b.type].saphead && !BDEFS[b.type].sapexit)) continue;
+    const t = b.y * W + b.x, l = [viaLink(t), ropeLink(t), who !== undefined ? sapLink(t, who) : -1], T = S.tunnels && who !== undefined ? tunAt(t, who) : null;
+    if (T) l.push(tunOther(T, t));
+    jump.set(t, l.filter((u) => u >= 0));
+  }
+  far[start] = 1; // (tiles and one)
+  for (let n = 0; n < q.length && want.size; n++) {
+    const c = q[n], i = c % W, j = (c / W) | 0, d = far[c] + 1;
+    if (want.delete(c)) { out.set(c, d - 2); if (!want.size) break; }
+    if (d - 2 >= most) continue;
+    const go = (t) => { if (!far[t]) { far[t] = d; q.push(t); } };
+    const flat = !road[c] && terrain[c] === T_GROUND, e = elev[c], l = i > 0, r = i < W - 1, a = j > 0, z = j < H - 1;
+    if (l && !far[c - 1] && walkable(c - 1) && canStep(c, c - 1)) go(c - 1);
+    if (r && !far[c + 1] && walkable(c + 1) && canStep(c, c + 1)) go(c + 1);
+    if (a && !far[c - W] && walkable(c - W) && canStep(c, c - W)) go(c - W);
+    if (z && !far[c + W] && walkable(c + W) && canStep(c, c + W)) go(c + W);
+    if (flat) for (let k = 0; k < 4; k++) {
+      const dx = k & 1 ? 1 : -1, dy = k & 2 ? W : -W;
+      if (!(k & 1 ? r : l) || !(k & 2 ? z : a)) continue;
+      const t = c + dx + dy;
+      if (!far[t] && !road[t] && terrain[t] === T_GROUND && elev[t] === e && terrain[c + dx] === T_GROUND && terrain[c + dy] === T_GROUND && elev[c + dx] === e && elev[c + dy] === e) go(t);
+    }
+    const o = S.ug ? ugOpening(c) : -1; if (o >= 0) go(o);
+    const m = jump.get(c); if (m) for (const t of m) go(t);
+  }
+  return out;
 }
 
 /*

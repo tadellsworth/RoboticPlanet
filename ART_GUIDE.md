@@ -4045,7 +4045,7 @@ redrawn as images:
 - **Water.** By day: short horizontal flecks of sun on the ripples, warmer in the morning and evening, thickest toward
   the top of the view. At night: Argos as a soft glow with a broken column of light under it, the Ring's band as a long
   streak of glitter, a few stars; all of it fixed on the screen, as reflections are. On every shore a soft line of foam
-  runs up and slides back.
+  runs up and slides back (one unbroken line round every bend where the region has a soft shore: Soft shores, below).
 - **Wet ground and frost.** After rain the land is a shade darker and cooler, roads glossy, puddles pale with the sky;
   at night lamps and lit buildings leave long streaks of their colour on the wet ground. Frost is small white six-armed
   crystals and pale patches over a cool tint, creeping in from the hollows of a noise field at dawn.
@@ -4399,6 +4399,35 @@ scenery, with water ripples and muted silhouettes at night. Lava moves: see Batc
 
 Generate the Shoals' (tropical) WebP assets with
 `python renderer/terrain/terrain_tropical.py art/biomes/tropical`.
+
+
+### Soft shores (drawn in code; no images)
+
+Since Dec 24 2026 three regions meet their water in one soft band, with no line and no square edge in it (`js/render.js`,
+"Soft shores"; the band's colours and width are the region's `shore` in `BIOME_LOOK`):
+
+| Region | The band, from the land out | Width (tiles) |
+|---|---|---|
+| The Shoals (`tropical`) | pale coral sand `220,220,167`, light green `161,215,180`, turquoise `60,201,184`, then the reef water | 0.60 to 0.86 |
+| Blackwater (`swamp`) | dark mud `40,40,24`, olive `46,50,31`, then the black water | 0.32 to 0.56 |
+| The Rust (`desert`) | wet sand `124,82,50`, darker `102,82,62`, then the river's blue | 0.26 to 0.42 |
+
+What it mended: the Shoals' shallows were a straight fade from each side of a tile that touched land, so a tile with land
+only at its corner stayed deep blue, a hard square in the sea; Blackwater and the Rust wore every region's pale aqua line
+(`159,217,208`) beside the foam, two lines along the water, and on the Rust's orange that line looked like a green seam.
+
+- **The band** is worked out from how far each point of the water is from the land, the rounded corners (`shoreRounds`,
+  `SHORE_R` 0.42) included, so it goes round every bend and runs on from tile to tile. Its width wanders a little along the
+  shore. It is part of the baked ground, so it is the same at every zoom.
+- **The foam** (`natSoftShore` in `js/nature.js`) is one thin line that follows the same bends, a little nearer the land or
+  further out as it runs up and slides back. It goes round the foot of a cliff that falls into the water.
+- **A new shore** for another region: give its look a `shore`, `depth` (narrowest and widest, in tiles) and `ramp` (how far
+  across the band, then red, green, blue, strength). Take the first colours from the region's own wet ground, never a line
+  lighter than both the land and the water, and let the last fade to nothing. The regions without one keep the pale line.
+- **Several regions on one map** (`shoreSoft`): a tile wears the band only where the land across the shore has one too, so
+  on Ithaca I, whose sea is the Rust's, the Bloom's and the springs' coasts keep the pale line.
+- **The Grand Canyon's meadows** (`meadowLay`, `paintMeadow`) fade the same way: the green of the watered floor is blended
+  from tile to tile, where each tile was a square of its own green along the river.
 
 
 ### Wildlife silhouettes

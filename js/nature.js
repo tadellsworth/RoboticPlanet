@@ -793,11 +793,12 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
 function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
   const land = (i, j) => inMap(i, j) && S.terrain[j * S.W + i] !== T_WATER;
   // (the foam by how strong it is now, and with several lights in view by how dark it is there, in eighths)
-  const mix = natMix(), by = new Map();
+  const mix = natMix(), by = new Map(), soft = new Map(), rnd = R.shoreRnd;
   let n = 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i;
     if (!natWaterTile(t) || S.road[t]) continue;
+    if (rnd && rnd[t] & 16) { n += natSoftShore(soft, rnd, i, j, ox, oy, z, T, mix ? Math.round(skyNight(mnClock(i + 0.5, j + 0.5)) * 8) / 8 : night); continue; } // (a soft shore's foam follows its bends)
     let buckets = null;
     for (const [dx, dy] of ARM_DIRS) {
       if (!land(i + dx, j + dy)) continue;
@@ -825,7 +826,78 @@ function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
       ctx.strokeStyle = `rgba(${c},${a * dim})`; ctx.lineWidth = Math.max(1, z * 0.045); ctx.stroke(buckets[b]);
     });
   }
+  ctx.lineCap = 'butt'; // (the pieces meet end to end)
+  for (const [q, buckets] of soft) {
+    const c = q > 0.5 ? '170,196,214' : '246,252,248', dim = 1 - 0.55 * q;
+    buckets.forEach((P, b) => {
+      const a = 0.1 + 0.46 * ((b + 0.5) / NAT_FOAM);
+      ctx.strokeStyle = `rgba(${c},${a * 0.35 * dim})`; ctx.lineWidth = Math.max(2, z * 0.16); ctx.stroke(P);
+      ctx.strokeStyle = `rgba(${c},${a * dim})`; ctx.lineWidth = Math.max(1, z * 0.045); ctx.stroke(P);
+    });
+  }
   ctx.restore();
+}
+
+/**
+ * The foam along one water tile of a soft shore (a region with a `shore`: "Soft shores" in js/render.js), added to its paths in
+ * `soft` (by how dark it is there, then by how strong the foam is, in NAT_FOAM steps). One line that follows the rounded
+ * corners as baked (R.shoreRnd) and is whole from tile to tile: how far up the beach it is comes from the corners the tiles
+ * share. Under a cliff it laps at the cliff's foot. Returns how many pieces it added.
+ */
+const NAT_FOAM = 6;
+/** How far down water tile t the cliff above it reaches (tiles, as drawCliffFace draws it), 0 where there's none, 1 where it's sheer. */
+function natCliffFoot(t) {
+  const u = t - S.W, d = u >= 0 && S.terrain[t] === T_WATER && S.terrain[u] === T_GROUND ? S.elev[u] - S.elev[t] : 0;
+  return d <= 0 ? 0 : d >= 3 ? 1 : Math.min(0.62, (14 / TP) * d);
+}
+const NAT_ENDS = [{}, {}]; // (used again for every piece: this runs each frame)
+function natSoftShore(soft, rnd, i, j, ox, oy, z, T, q) {
+  const W = S.W, H = S.H, ter = S.terrain, t = j * W + i, rr = SHORE_R, foot = natCliffFoot(t); // (foot: a cliff falling into the water from above; the foam laps at its foot)
+  if (foot === 1) return 0; // (its face is the whole tile)
+  const land = (a, b) => a >= 0 && b >= 0 && a < W && b < H && ter[b * W + a] !== T_WATER;
+  const bit = (u, dx, dy) => rnd[u] & (1 << ((dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0)));
+  let n = 0, buckets = null;
+  for (let k = 0; k < 4; k++) {
+    const dx = ARM_DIRS[k][0], dy = ARM_DIRS[k][1];
+    if (!land(i + dx, j + dy)) continue;
+    // A point of this side: s along it from its middle, o out from the land (tiles): x = bx + ax s - dx o, all in pixels.
+    const ax = dy ? z : 0, ay = dx ? z : 0, nx = dx * z, ny = dy * z, bx = ox + (i + 0.5 + dx / 2) * z, by = oy + (j + 0.5 + dy / 2) * z, sunk = dy < 0 ? foot : 0;
+    // Each end: how far along the straight piece goes (s, o), then a corner's curve (r wide round as, ao; `turn`, how far round and which way, from
+    // `from`, the way to the shore or away from it), then maybe on up a cliff's side (to ts, up).
+    for (let c = 0; c < 2; c++) {
+      const E = NAT_ENDS[c], e = c ? 1 : -1, ex = dy ? e : 0, ey = dx ? e : 0, vx = i + 0.5 + (dx + ex) / 2, vy = j + 0.5 + (dy + ey) / 2;
+      const ph = T * 0.32 + vx * 0.17 + vy * 0.23, f = Math.sin((ph - Math.floor(ph)) * Math.PI), off = 0.04 + 0.16 * (1 - f); // (up the beach and back, from the corner the tiles share)
+      const round = (dy ? -dy : dx) * e * Math.PI / 4;
+      E.f = f; E.s = 0.5 * e; E.o = off + sunk; E.r = 0; E.ts = 0;
+      if (land(i + ex, j + ey)) { // (the shore turns in: round the corner, tightly by a cliff's foot, or square)
+        const h = ey < 0 ? foot : 0, r = sunk || h ? off + 0.1 : bit(t, dx + ex, dy + ey) ? rr : 0;
+        E.s = (0.5 - h - (r || off)) * e;
+        if (r) { E.r = r - off; E.as = E.s; E.ao = sunk + r; E.from = Math.atan2(dy, dx); E.turn = round; }
+      } else if (land(i + dx + ex, j + dy + ey)) { // (it runs straight on; past the end of a cliff, up its side)
+        const h = sunk ? natCliffFoot(t + e) : 0;
+        if (h < sunk) { E.r = off; E.as = E.s; E.ao = sunk; E.from = Math.atan2(-dy, -dx); E.turn = -2 * round; E.ts = (0.5 + off) * e; E.up = h + off; }
+      } else { // (it turns out: round the land's corner, or down a cliff's side and round its foot)
+        const h = ey > 0 ? natCliffFoot(t + W + dx) : 0, o = h || sunk ? 0 : bit((j + dy) * W + i + dx, ex - dx, ey - dy) ? rr : 0;
+        E.s = (0.5 - o + (h < 1 ? h : 0)) * e;
+        E.r = o + off; E.as = E.s; E.ao = sunk - o; E.from = Math.atan2(-dy, -dx); E.turn = -round;
+      }
+    }
+    const A = NAT_ENDS[0], B = NAT_ENDS[1];
+    if (!buckets && !(buckets = soft.get(q))) soft.set(q, buckets = Array.from({ length: NAT_FOAM }, () => new Path2D()));
+    const P = buckets[Math.min(NAT_FOAM - 1, ((A.f + B.f) / 2) * NAT_FOAM | 0)];
+    if (A.r) {
+      const cx = bx + ax * A.as - nx * A.ao, cy = by + ay * A.as - ny * A.ao, a = A.from + A.turn;
+      if (A.ts) P.moveTo(bx + ax * A.ts - nx * A.up, by + ay * A.ts - ny * A.up); else P.moveTo(cx + Math.cos(a) * A.r * z, cy + Math.sin(a) * A.r * z);
+      P.arc(cx, cy, A.r * z, a, A.from, A.turn > 0);
+    } else P.moveTo(bx + ax * A.s - nx * A.o, by + ay * A.s - ny * A.o);
+    P.lineTo(bx + ax * B.s - nx * B.o, by + ay * B.s - ny * B.o);
+    if (B.r) {
+      P.arc(bx + ax * B.as - nx * B.ao, by + ay * B.as - ny * B.ao, B.r * z, B.from, B.from + B.turn, B.turn < 0);
+      if (B.ts) P.lineTo(bx + ax * B.ts - nx * B.up, by + ay * B.ts - ny * B.up);
+    }
+    n++;
+  }
+  return n;
 }
 
 /* ------------------------------------------------------------------ the planet view */

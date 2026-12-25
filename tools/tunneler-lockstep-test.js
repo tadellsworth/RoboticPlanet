@@ -82,7 +82,8 @@ for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step+
     for (let k = 0; k < devs.length; k++) {
       const d = devs[k];
       if (!d.live || !d.MP.on || d.MP.paused || d.fresh && !rejoined) continue;
-      const [name, args] = changes[Math.min(changes.length - 1, orders / 2 | 0)](d, d.getME());
+      // (No tunnel yet: the Bore again, as a person would. The first may be called off: a grove grew back on its exit as the Tunneler drove up.)
+      const turn = Math.min(changes.length - 1, orders / 2 | 0), [name, args] = changes[tun(d, d.getME()).length ? turn : 0](d, d.getME());
       d.MP.order(name, args);
       orders++;
     }

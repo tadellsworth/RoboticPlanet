@@ -11399,6 +11399,7 @@ function botActivity(u) {
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
   if (t && t.type === 'refuel') return 'Going to fill up with Fuel';
   if (t && t.type === 'staff' && (t.phase === 'toCharge' || t.phase === 'charging')) return t.phase === 'charging' ? 'Recharging its battery' : 'Going to recharge its battery';
+  if (!t && !u.carry && u.fillT > S.time - 2) return `Low on ${BOTS[u.type].truck ? 'Fuel: enemies are on the road to more' : 'charge: enemies are on the road to a charger'}, waiting for them to go`; // (fillBarred)
   if (!t) return u.carry ? `Looking for somewhere to store ${GOOD[u.carry].name}` : u.inside ? 'Resting in storage' : 'Waiting for a job';
   if (t.type === 'home') return 'Heading back to storage';
   if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for the ledger to take its run';

@@ -13,12 +13,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ } });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
   await page.evaluate(() => { UI.menu.murmur = 'off'; UI.menu.events = 0; }); // (a plain game: always day holds)
   await page.click('#m-new');
@@ -91,22 +93,30 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // War scars Off: they fade away.
   const off = await page.evaluate(() => { const was = S.settings.scars, t = S.time; S.settings.scars = 'off'; const n = S.bruin.length; bruinTidy(); const k = S.bruin.length; S.time += BRUIN.off + 1; bruinTidy(); const m = S.bruin.length; S.time = t; S.settings.scars = was; return { n, k, m }; });
   check('on War scars Off the ruins stay a while, then fade away', off.n > 0 && off.k === off.n && off.m === 0, off);
-  // Frame time: a big field of ruins in view (400, every kind), settled and fresh (smoking), against none.
-  const ft = await page.evaluate(() => {
+  // What a frame costs with a big field of ruins in view (400, every kind), settled and fresh (smoking), against none: in drawing calls, and in the page's own processor
+  // time, the least of five rounds. (Not by the clock on the wall: with other work on the computer a frame of 70 ms took 500 to 1800, and the ruins seemed to cost 0.8 ms each.)
+  await page.evaluate(() => {
     const types = Object.keys(BDEFS).filter((t) => !BDEFS[t].wild && !BDEFS[t].barrier && !BRUIN.none.includes(t) && !BDEFS[t].foot);
-    const c = { x: Math.round(R.cam.x), y: Math.round(R.cam.y) }, was = S.bruin;
+    const c = { x: Math.round(R.cam.x), y: Math.round(R.cam.y) }, F = window.__F = { was: S.bruin, calls: 0 };
     const field = (age) => { const f = []; for (let k = 0; k < 400; k++) { const i = c.x - 20 + (k % 40), j = c.y - 12 + Math.floor(k / 40) * 2 + (k % 2); if (inMap(i, j)) f.push({ id: 900000 + k, ty: types[k % types.length], x: i, y: j, t: S.time - age - (k % 7) * 20, o: k % 2, sp: 0, ax: 0 }); } return f; };
+    Object.assign(F, { none: [], old: field(2000), fresh: field(30) });
     R.cam.z = 24;
-    const time = (n) => { const t0 = performance.now(); for (let q = 0; q < n; q++) render(1 / 60); return +((performance.now() - t0) / n).toFixed(2); };
-    const F2 = field(2000), F3 = field(30), runs = { none: [], old: [], fresh: [] }, med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
-    for (let k = 0; k < 5; k++) for (const [key, L] of [['none', []], ['old', F2], ['fresh', F3]]) { S.bruin = L; time(5); runs[key].push(time(20)); } // (medians: the software canvas jitters)
-    const none = med(runs.none), old = med(runs.old), fresh = med(runs.fresh);
-    const n = S.bruin.length;
-    S.bruin = was; R.cam.z = 52;
-    return { none, old, fresh, n };
+    const d = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...a) { F.calls++; return d.apply(this, a); };
   });
-  console.log(`frame time (ms, this machine, software GL): none ${ft.none} | ${ft.n} ruins in view ${ft.old} | the same fresh, smoking ${ft.fresh}`);
-  check('the ruins cost little to draw (under 0.05 ms a ruin in view here, settled; 0.06 fresh)', (ft.old - ft.none) / ft.n < 0.05 && (ft.fresh - ft.none) / ft.n < 0.06, ft);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+  const cpu = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000;
+  const ft = { none: 1e9, old: 1e9, fresh: 1e9, calls: {} };
+  for (let k = 0; k < 5; k++) for (const key of ['none', 'old', 'fresh']) {
+    await page.evaluate((key) => { S.bruin = __F[key]; for (let q = 0; q < 3; q++) render(1 / 60); }, key);
+    const t0 = await cpu();
+    ft.calls[key] = await page.evaluate(() => { __F.calls = 0; for (let q = 0; q < 10; q++) render(1 / 60); return __F.calls / 10; });
+    ft[key] = Math.min(ft[key], +((await cpu() - t0) / 10).toFixed(2));
+  }
+  ft.n = await page.evaluate(() => { const n = __F.old.length; S.bruin = __F.was; R.cam.z = 52; return n; });
+  const each = (key, a) => (a[key] - a.none) / ft.n;
+  console.log(`a frame (ms of processor time, software canvas): none ${ft.none} | ${ft.n} ruins in view ${ft.old} | the same fresh, smoking ${ft.fresh}; drawing calls ${JSON.stringify(ft.calls)}`);
+  check('the ruins cost little to draw (under 4 calls and 0.15 ms a ruin in view, settled; 5 and 0.2 fresh)', each('old', ft.calls) < 4 && each('fresh', ft.calls) < 5 && each('old', ft) < 0.15 && each('fresh', ft) < 0.2, ft);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'all passed');

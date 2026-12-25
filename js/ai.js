@@ -8626,6 +8626,15 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
   const termAsk = type === 'terminal' && aiSharp(p), termHot = (c) => c.hot ?? (c.hot = aiTermHot(p, c.x, c.y));
   // Our own land first; only when there's no spot there, no-one's ground within reach (in AI-vs-AI games,
   // building out on open ground from the start left the economy short of Fiber and Alloy).
+  // (May it stand there, and can its Workers walk there: the dear questions, asked of the best spots only, best first, `fit`; of every one only till the
+  // map of their walks is made, so that it is made at the same moment as ever.)
+  const fits = (i, j) => {
+    if (!canPlace(p, type, i, j, true).ok) return false;
+    if (termAsk && aiTermPast(p, i, j)) return false; // (aiSharp: not out past the middle, nor beyond the foe's guns)
+    if (aiOverreach(p, i, j)) return false; // (not further than its Workers can walk on a charge, nor through a foe's land or guns)
+    if (spaceMap()) { const z = S.zone[j * S.W + i]; if (!wReach.has(z)) wReach.set(z, aiWorkersReach(p, z)); if (!wReach.get(z)) return false; } // (out in space: not where only warbots of ours stand, landed: no Worker of ours gets there)
+    return true;
+  }, fit = (c) => c.ok ?? (c.ok = fits(c.x, c.y)), walked = () => !diffAtLeast('medium') || (_aiWalk.S === S && _aiWalk.tick === S.tick && !!_aiWalk.maps[p * 2]);
   for (let pass = 0; pass < 2 && !cands.length; pass++)
   for (let j = 0; j < S.H; j++) {
     for (let i = 0; i < S.W; i++) {
@@ -8647,10 +8656,8 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (avoid.some((a) => dist2(a.x, a.y, i, j) < (a.r2 || 12))) continue;
       if (radAt(i + 0.5, j + 0.5, 1.5)) continue; // (nor in or right beside a radiation zone: RAD)
       if (nests.length && nests.some((n) => dist2(n.x, n.y, i, j) < nestClear2)) continue;
-      if (!canPlace(p, type, i, j, true).ok) continue;
-      if (termAsk && aiTermPast(p, i, j)) continue; // (aiSharp: not out past the middle, nor beyond the foe's guns)
-      if (aiOverreach(p, i, j)) continue; // (not further than its Workers can walk on a charge, nor through a foe's land or guns)
-      if (spaceMap()) { const z = S.zone[j * S.W + i]; if (!wReach.has(z)) wReach.set(z, aiWorkersReach(p, z)); if (!wReach.get(z)) continue; } // (out in space: not where only warbots of ours stand, landed: no Worker of ours gets there to build it, see footLanded)
+      let ok;
+      if (!walked()) { ok = fits(i, j); if (!ok) continue; }
       let rc = Infinity;
       // (a building two tiles square (def.foot: a Launch Pad) is linked by road at its own corner tile, from the west or
       // north: the tiles east and south of it are its own. Counted as road sides, they made a Pad's site look linked
@@ -8866,20 +8873,21 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (AI_FEED.has(type)) s += Math.min(2, feedPreview(p, type, i, j).length) * 3;
       s += jitter;
       if (out && type !== 'outpost') s -= AI_OUT_COST; // (our own land first)
-      cands.push({ x: i, y: j, s, gn, dropScore });
+      cands.push({ x: i, y: j, s, gn, dropScore, ok });
     }
-    if (j === S.H - 1 && termAsk && cands.length && cands.sort((a, b) => b.s - a.s).every(termHot)) cands.length = 0;
+    if (j === S.H - 1 && cands.length && cands.sort((a, b) => b.s - a.s).every((c) => !fit(c) || (termAsk && termHot(c)))) cands.length = 0;
   }
   // Only the best few spots get the (costly) checks that a building won't block a pass and that
   // a road can reach it.
-  cands.sort((a, b) => b.s - a.s);
   if (def.gather) {
     // A gatherer's best spots are walked (walkRes): groves on a clifftop two tiles off can be fifty tiles away on
     // foot, and a Harvester below them cut one Fiber every other minute. Best first, each scored again with the
     // nodes it can reach on a short walk, until no spot left could beat the best found (a walked score is never higher).
     let best = null;
-    for (let k = 0; k < Math.min(cands.length, 120) && !(best && cands[k].s <= best.s); k++) {
+    for (let k = 0, n = 0; k < cands.length && n < 120 && !(best && cands[k].s <= best.s); k++) {
       const c = cands[k];
+      if (!fit(c)) continue;
+      n++;
       let s = c.s;
       if (c.gn >= minDeposits || c.dropScore) {
         const resource = gatherRes(type);
@@ -8899,7 +8907,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
     return best;
   }
   for (let k = 0, n = 0; k < cands.length && n < 12; k++) {
-    if (termAsk && termHot(cands[k])) continue;
+    if (!fit(cands[k]) || (termAsk && termHot(cands[k]))) continue;
     n++;
     if (!wouldBlock(tIdx(cands[k].x, cands[k].y))) return cands[k];
   }

@@ -283,16 +283,30 @@ function armyColumnSee(el) {
   el.classList.toggle('below', el.scrollHeight - el.scrollTop - el.clientHeight > 12);
 }
 
-/** Under the minimap (or the top bar), down the right; beside an open panel that covers that edge; above a bottom panel. */
+/** The lowest edge of what the top bar has between x0 and x1 (its goals and event cards, on the left, come and go: a column they aren't over stays put). */
+function armyTopOver(x0, x1) {
+  let b = 0;
+  for (const q of document.querySelectorAll('#topbar > *, #mm-show')) { const r = q.getBoundingClientRect(); if (r.width && r.height && r.right > x0 && r.left < x1) b = Math.max(b, r.bottom); }
+  return b || $('topbar').getBoundingClientRect().bottom;
+}
+/**
+ * Under the minimap (or the top bar), down the right; above a bottom panel. A panel docked on the right covers that place:
+ * the cards stand beside it, at the height they had, or wait unseen where there is no room for them (a wide panel on a small screen).
+ */
 function armyColumnPlace(el) {
   const mm = $('minimap'), sh = $('sheet');
   const mr = mm && !mm.hidden ? mm.getBoundingClientRect() : null, sr = sh && !sh.hidden ? sh.getBoundingClientRect() : null;
   const top = barBottom() + 8;
   const tab = mr && $('mm-hide') ? $('mm-hide').getBoundingClientRect() : null; // (on a touch screen its hide tab hangs under it)
-  let t = mr && mr.height ? Math.max(mr.bottom, tab && tab.height ? tab.bottom : 0) + 8 : top, right = mr && mr.width ? window.innerWidth - mr.right : 12, bottom = window.innerHeight - 6;
+  let t = mr && mr.height ? Math.max(mr.bottom, tab && tab.height ? tab.bottom : 0) + 8 : 0, right = mr && mr.width ? window.innerWidth - mr.right : 12, bottom = window.innerHeight - 6;
+  if (!t) t = armyTopOver(window.innerWidth - right - 264, window.innerWidth - right) + 8;
+  let under = false; // (covered by a panel, with no room beside it)
   if (sr && sr.width) {
-    if (sr.left > window.innerWidth * 0.35 && sr.top < window.innerHeight * 0.5) { right = window.innerWidth - sr.left + 10; t = top; }
-    else bottom = Math.min(bottom, sr.top - 8);
+    if (isWide()) { // (offsetLeft: where the panel comes to rest, not where its slide in has got to)
+      const x = window.innerWidth - sh.offsetLeft + 10, left = window.innerWidth - x - 264;
+      under = left < 640 && sh.offsetWidth > 640;
+      if (!under) { right = x; if (!mr || !mr.height) t = Math.max(t, armyTopOver(left, left + 264) + 8); }
+    } else bottom = Math.min(bottom, sr.top - 8);
   }
   const bb = $('bottombar'), br = bb && bb.getClientRects().length ? bb.getBoundingClientRect() : null;
   if (br && br.right > window.innerWidth - right - 264 && br.top > t) bottom = Math.min(bottom, br.top - 8);
@@ -307,7 +321,7 @@ function armyColumnPlace(el) {
     el.style.visibility = sr && sr.width && sr.top < rt + 52 ? 'hidden' : '';
     return;
   }
-  el.style.visibility = '';
+  el.style.visibility = under ? 'hidden' : '';
   const at = Math.round(right) + 'px', moved = el.style.right !== at;
   el.style.top = Math.round(t) + 'px';
   el.style.right = at;
@@ -327,6 +341,8 @@ function initAgCards(el) {
   });
   el.addEventListener('contextmenu', (e) => { const c = cardAt(e); if (!c) return; e.preventDefault(); agCardPanel(+c.dataset.g); });
   el.addEventListener('scroll', () => armyColumnSee(el), { passive: true });
+  // (A panel or the minimap opens, closes or changes its width: to its new place in the same picture, not at the next quarter second.)
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (UI.inGame && !el.hidden) armyColumnPlace(el); }); for (const id of ['sheet', 'minimap']) if ($(id)) ro.observe($(id)); }
   el.addEventListener('pointerdown', (e) => {
     const c = cardAt(e); if (!c || (e.button !== undefined && e.button > 0) || e.target.closest('.cmd-ask')) return;
     const n = +c.dataset.g;
