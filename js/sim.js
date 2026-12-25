@@ -3987,8 +3987,10 @@ function dispatch(p) {
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
       if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = ugMan(u.x, u.y, ti, tj);
+      const held = paveBusy(t, p); // (taken over from another: by one on the tile's own level, as in nextPaveTile, or the tile goes back up to one of those it was just taken from, and to and fro: 60 times in half a minute)
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = ugMan(v.x, v.y, ti, tj);
+        if (held && !ugSame(v.y, tj)) continue;
         if (d < wd && botZone(v) === z && (!v.base || baseLets(v, ti, tj))) { wd = d; w = m; }
       }
       const v = crew.splice(w, 1)[0];
@@ -4364,8 +4366,9 @@ function nextPaveTile(u, p, maxD) {
     const d = ugMan(i + 0.5, j + 0.5, ux, uy);
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
-    // (A Paver's, never: see doStaff.)
-    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
+    // (A Paver's, never: see doStaff. And only by one on the tile's own level: on another each of two saw the other as far off,
+    // and they took the tile off each other for good.)
+    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || !ugSame(j, uy) || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
     let s;
     if (M.join[k] || M.tail[k]) s = d;
     else if (next[k]) s = d + PAVE_QUEUE; // (rather another end, if one is about as near: the crew spreads out)

@@ -15,7 +15,7 @@
 //  - line:  Global War on the list; Done pressed twice doesn't start the game, nor does Start before the others' Ready is known
 //           to be off; Share while the code lets nobody in; a line that drops in a public lobby, the guest's and the host's: what
 //           each is told, and that both come back; the number and the list back as soon as they're looked for; the pause button's
-//           words; New game on the end screen for someone who wasn't player one. At 1280x720, where a line too many was cut off.
+//           words; New game on the end screen for someone who wasn't player one. Titanium not named for a co-op game; Places with three in. At 1280x720, where a line too many was cut off.
 //  - twice: Done, and Back, pressed twice on a page busy for seconds; Share when every place is taken; leaving Ready and coming in again,
 //           and a line that drops under a Ready, aren't "the game has changed"; the way in named while the code is shut; a host back too late
 //           is told; a line that goes quiet without closing: the list says so and is back soon after; the first restore point; why the game
@@ -337,6 +337,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     // A message there, two lines long, and nothing half out of sight under it.
     const under = await c.evaluate(() => { mpMsg(MP_ERRORS.removed); const side = document.querySelector('.mp-side'), h = side.querySelector('.hint'), r = side.getBoundingClientRect(); const x = [h.offsetParent ? h.getBoundingClientRect().bottom - r.bottom : 0, side.scrollHeight - side.clientHeight]; mpMsg(''); return [...x, !!h.offsetParent]; });
     check('line: a message on the Multiplayer screen pushes nothing half out of view', under[0] < 1 && under[1] < 2, under);
+    // Co-op picked with Titanium still on, and nobody else in yet: a co-op game has none.
+    const titan = await a.evaluate(() => [0, 1].map((coop) => { Object.assign(UI.menu, { shape: 0, titan: 1, coop }); const st = mpMenuSettings(false); return [/Titanium/.test(st.sum), !!st.advanced]; }));
+    check('line: Titanium is in the lobby\'s words, but not for a host who picked Co-op, alone or not', titan.join('|') === 'true,true|false,false', titan); await a.evaluate(() => { Object.assign(UI.menu, { titan: 0, coop: 0 }); });
     // Done pressed twice: the second one lands where Start is.
     await a.evaluate(() => { UI.menu.shape = 0; mpSendSettings(); renderLobby(); }); await open(b); await until(b, () => document.querySelectorAll('#og-list .og-row').length === 1); await b.click('#og-list .og-join');
     await until(b, () => NET.state === 'lobby' && NET.seats.length === 2); await b.click('#mp-ready'); await until(a, () => NET.seats.length === 2 && NET.seats[1].ready);
@@ -360,8 +363,13 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('line: ...a guest\'s Share too, and who can change it', /lets nobody new in/.test(await said(b)) && /host/.test(await said(b)) && !/Copied|link/.test(await said(b)), await said(b));
     await a.click('#mp-left-code'); await until(a, () => !NET.shut); await a.click('#mp-share'); await a.waitForTimeout(500);
     check('line: let in, it gives the code and the link', /Copied|link/.test(await said(a)), await said(a));
+    // A third one in by the code, and public again: Places shows three, and nobody's Ready is off for it.
+    await c.fill('#mp-code', code); await c.click('#mp-join'); await until(a, () => NET.seats.length === 3); if (!(await b.evaluate(() => mpMe().ready))) await b.click('#mp-ready'); await until(a, () => NET.seats.some((s) => s.ready));
+    await a.click('#mp-vis button[data-v="1"]'); await until(a, () => NET.pub); await a.evaluate(() => renderLobby()); await a.waitForTimeout(800);
+    const three = await a.evaluate(() => [[...document.querySelectorAll('#mp-placeseg .on')].map((x) => x.dataset.v).join(), NET.seats.map((s) => !!s.ready).join(), document.querySelector('#mp-vis [data-v="1"] small').textContent]);
+    check('line: private, a third one in by the code, and public again: Places says 3, with Ready as it was', three[0] === '3' && /true/.test(three[1]) && /^Full/.test(three[2]), three); await shot(a, 'three-1280');
+    await c.click('#mp-leave'); await until(a, () => NET.seats.length === 2);
     // The guest's line drops.
-    await a.click('#mp-vis button[data-v="1"]'); await until(a, () => NET.pub); await a.evaluate(() => renderLobby());
     b.cut();
     check('line: a guest whose line drops is told, and Ready waits', await until(b, () => /^Reconnecting/.test(document.getElementById('mp-lmsg').textContent) && document.getElementById('mp-ready').disabled, null, 20000), await said(b)); await shot(b, 'reconnecting-1280');
     check('line: the host of a game for two, with nobody else to come in: waiting for them, and not "on the list"', await until(a, () => /Bo.*connection dropped/.test(document.getElementById('mp-lmsg').textContent) && !/list of open games|On the list/.test(document.getElementById('mp-lobby').innerText), null, 20000), await said(a));
@@ -373,7 +381,9 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('line: a host whose line drops is told, and Start waits', await until(a, () => /^Reconnecting/.test(document.getElementById('mp-lmsg').textContent) && document.getElementById('mp-start').disabled, null, 20000), [await said(a), await a.evaluate(() => document.getElementById('mp-start').disabled)]);
     check('line: the guest hears that, not that a game of his is on the list', await until(b, () => /The host's connection dropped: waiting for them to come back/.test(document.getElementById('mp-lmsg').textContent) && !/list of open games|On the list/.test(document.getElementById('mp-lobby').innerText), null, 20000), await said(b)); await shot(b, 'host-dropped-1280');
     check('line: half a minute later the game is his', await until(b, () => NET.host === NET.seat && NET.shut, null, 60000), await seat(b));
+    check('line: ...and he is told that the host has left', await until(b, () => /^The host has left: you're the host now, and the planet/.test(document.getElementById('mp-left-t').textContent) && !!document.getElementById('mp-left').offsetParent, null, 20000), await txt(b, '#mp-left-t'));
     a.mend(); check('line: and she is let back into it', await until(a, () => NET.state === 'lobby' && NET.seat !== NET.host && NET.seats.length === 2 && !NET.downAt, null, 30000), await seat(a));
+    check('line: ...and he is no longer told that she has left, only that the game is his', await until(b, () => /^You're the host now, and the planet/.test(document.getElementById('mp-left-t').textContent) && !!document.getElementById('mp-left').offsetParent, null, 20000), await txt(b, '#mp-left-t'));
     check('line: ...with her Ready to press', await a.evaluate(() => !document.getElementById('mp-ready').disabled && document.getElementById('mp-start').hidden));
     // The number and the list, after several drops in a row (the next try would be minutes away).
     c.cut(); await until(c, () => !ON.got, null, 30000); const far = () => c.evaluate(() => { ON.tries = 4; ON.next = Date.now() + 600e3; ON.since = Date.now() - 11e3; });

@@ -2369,7 +2369,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the far end doesn't count. A stretch whose far end touches the player's road or a finished building of its (off the
   network too: paveMap's `tail`) grows from that end as well, so a crew works a long road from both ends, each end usable
   as it grows. A bridge or tunnel is built from the road beside it on that network: the home side. The tile goes to the free worker nearest it, and a worker still walking out from far
-  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer. A tile being paved counts as down already, so a second
+  off hands its tile over to one `PAVE_TAKE` (8) tiles nearer (on the tile's own level: with caves, never between a cave and the ground above). A tile being paved counts as down already, so a second
   worker takes the next tile just past it (still growing outward, never past a bridge or tunnel going up), or another
   end or another road up to `PAVE_QUEUE` (8) tiles further off, so a crew spreads out rather than queue behind one tile. Before it sets off, a worker reckons up the walk there (its route, by road and off-road speeds), the paving and
   the walk back to the nearest charger it can reach (`paveShort`); if that would take it below `BATTERY.critical`
@@ -7444,7 +7444,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   the clock and time of day stand still while the map takes input: `uiFrozen()` (paused and not planning) is what
   `onMapTap`, `onMapCommand`, `fieldUnits`, the cursor and the reach rings check now. A banner across the top
   (`#plan-banner`: **Paused**, **Menu**, **Resume**; `syncPlanBanner` every frame) and an amber pause button
-  (`body.plan-paused`) show it. Orders are applied at once as always in single player (`act`), so a placed site, a
+  (`body.plan-paused`) show it. `placeToasts` stands the bar at the head of the messages, so neither covers the other, a card,
+  an open panel or the armies' cards (`tools/paused-bar-e2e.js`); it is made shorter where there is little room. Two rare
+  cases: under so many cards that the messages would run off the screen they lie over the lowest cards (the bar stays where
+  it is), and beside a panel over the whole width (the Command Base's at 1280 and 1366) the newest message alone stands at
+  the left of the tools, the bar at the right (`#toasts.one`; in a window under about 1040 wide the messages wait under the
+  panel). It's worked out four times a second and when a message comes or goes (`UI.toastDue`), from what's on the screen only, never from
+  where they were: narrower they are taller, so each width is measured before it's taken, or they'd jump between two places.
+  Orders are applied at once as always in single player (`act`), so a placed site, a
   planned road or a warbot order is in `S` straight away: the next placement's preview and blocked tiles see it, saves
   and restore points keep it, and Haulers and Workers set off when the game resumes (nothing is queued, so lockstep,
   `hashState` and saves are untouched). **Space**, **Resume** on the banner or in the menu resume (clearing `UI.plan`);
@@ -8109,7 +8116,8 @@ clouds' drift (`natureCloudTime`).
   js/ui.js; the "cinematic Command Deck (M2)" block at the end of style.css). One card (`#menu-card`) with four views, in
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
-  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply;
+  the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
+  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
@@ -8508,7 +8516,8 @@ tools/contingency-mp-e2e.js the same in two real browsers with the relay's own r
                           (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
                           beside an ally, three at once, against the Murmur, one that an error stops (stopped) (one part at a time; Playwright, serves itself)
 tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
-                          Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
+                          Enter, Esc and Mute in the game, a line said into a dead connection, another room starting afresh (Playwright,
+                          serves itself)
 tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
                           the number (list), Remove, mute, the word filter, a new host and one with a changed page (rude), a line that
                           drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
@@ -8520,7 +8529,7 @@ tools/host-settings-e2e.js everything a host can choose (every mode, map type, V
 tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
                           is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
 tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
-tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
+tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, one that hangs, chat said into a dead line, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
                            lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
@@ -8536,6 +8545,8 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
+tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
+                          still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
@@ -8590,11 +8601,13 @@ How it plays opens the whole of it) and taps
 - **Private or Public** (`#mp-vis`, relay `open` cap): private every time a lobby opens; the host's switch sends `public
   {on}`, up to the start, and the lobby's `pub` shows everyone which it is. **Places** (`settings.places`, for the list
   alone: `onlineSettings`, never part of the game's own settings) says how many people a public game is for: 2 to 4, by
-  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). Contingency (`settings.cg`) and resumed
+  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). With
+  more people in than that the switch shows their number, which is sent to nobody: the relay takes every Ready off when the
+  places change. Contingency (`settings.cg`) and resumed
   games (`settings.resume`) have no switch and the relay refuses them. The host is the person who has been in the lobby
   longest (`Room.host`, each seat's `n`): when the host leaves, a stranger who takes the free seat isn't put over those
   already waiting. A game is public by its host's own choice (`Room.pubBy`): when that host is gone it's private and off the
-  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name**. The new host's page sends its own settings round.
+  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name** (it no longer says *The host has left* once they are back in). The new host's page sends its own settings round.
   The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
   new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
   **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
@@ -8642,7 +8655,11 @@ How it plays opens the whole of it) and taps
   the foot, or Enter). There a line goes to everyone in the campaign, whoever is in which battle, under their name and in
   their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
   says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
-  a battle begins, the rest of it would be the game's keys.
+  a battle begins, the rest of it would be the game's keys. A line left half typed for more than 4 s goes too, but doesn't
+  open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`). The relay
+  keeps no chat, and a line that dies without closing is noticed only after 12 seconds, so `netSay` (`js/net.js`) keeps what
+  you say until something has come over the same line 4 seconds later or more; what isn't sure to have got through goes again
+  after the next `hello` with the same `id` (`NET.said`, five lines in 5 seconds at most), and whoever has it shows it once.
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
   (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
   teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or
@@ -8652,13 +8669,16 @@ How it plays opens the whole of it) and taps
   touch the game (`hashState`). `node tools/ping-test.js` checks it all in the browser, through the relay's Room.
 - If someone's connection drops, the others' games wait for it; after 12 seconds the computer runs that colony.
   The relay's presence (its `lobby` message, in a game too) marks who is reconnecting: the waiting banner says
-  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). The dropped device shows
+  *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). It counts down to the computer
+  taking over once, then says *any moment now* (`MP.letGo`: whom this page has already asked the others to let go). On the page
+  whose own turns don't get through it says *Your connection is holding the game up*. The dropped device shows
   **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log, or, when
   the relay no longer has what it missed, gets the others' game (**Catching up with the others…**, `mpAsk`). It tries
   at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
   page again, or the network coming back, tries at once. A line that brings nothing for 12 s without closing is let go and
   opened again (`netTick`), but only once the page has read all that waited (`netQuiet`): with slow frames and somebody
-  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`.
+  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
+  through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
   was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
@@ -8669,7 +8689,7 @@ How it plays opens the whole of it) and taps
   start of a whole-second turn (lockstep's `MP.onPoint`, `mprPoint`), so the lockstep restarts cleanly on it. Other
   devices keep none. In the pause menu the host gets **Restore point** (`#p-mpr-group`: *3 min ago · 12:00 in game*)
   and **Ask to go back** (`mpRollAsk`): a numbered relay message `rq {id, who, time, ago}`, where `who` is the people
-  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
+  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back 3 minutes*, **Agree** / **Refuse**, 30 s,
   `LS.VOTE_S`; the host's card can **Call it off**) and answers `rv {id, yes}`. One refusal cancels it on every device;
   so does `rx` (the host's 30 s ran out, or it called it off), each with a line. When every yes is in, the host sends
   `roll {id, e, data}` (the saved game, in pieces like a snap); every device takes it at the same place in the relay's
@@ -9345,6 +9365,7 @@ node tools/commander-caves-test.js [1,2,...]   # all of it on a map with caves, 
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-posts-e2e.js [OUTDIR]
 node tools/army-cards-e2e.js [OUTDIR]
+node tools/paused-bar-e2e.js [PAGE] [OUTDIR]   # Plan while paused: the bar, the messages, cards and panels clear of each other
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
 node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
 node tools/commander-front-bench.js [seeds=6] [only=open,pass,cliffs,lakes,river,lava]

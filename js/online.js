@@ -12,7 +12,7 @@
  * The relay's word on what it can do is hello's caps: 'open' (Public and the list), 'kick' (Remove).
  */
 
-const ON = { ws: null, got: false, n: 0, g: 0, games: new Map(), listed: false, v: -1, want: 0, askAt: 0, rows: new Map(), tries: 0, next: 0, lost: 0, since: 0, heard: 0, pingAt: 0, hidAt: 0, room: '', seen: null, ask: -1, left: '', title: '', vis: null, host: -1, wasPub: false, key: '', ready: false, again: false, had: false, mine: false, line: null, offAt: 0, noteTill: 0, held: false };
+const ON = { ws: null, got: false, n: 0, g: 0, games: new Map(), listed: false, v: -1, want: 0, askAt: 0, rows: new Map(), tries: 0, next: 0, lost: 0, since: 0, heard: 0, pingAt: 0, hidAt: 0, room: '', seen: null, ask: -1, left: '', title: '', vis: null, host: -1, hostName: '', hostWas: '', wasPub: false, key: '', ready: false, again: false, had: false, mine: false, line: null, offAt: 0, noteTill: 0, held: false };
 const ON_PING = 25e3;                 // the page's keepalive (some networks cut a line after 30 s of quiet; a tab in the background is held to one a minute by the browser)
 const ON_ASK = 3e3;                   // the list is asked for at most this often
 const ON_QUIET = 135e3;               // nothing heard for this long: the line is dead
@@ -213,7 +213,10 @@ function onlineWhy(why) {
 
 /** Is this lobby one that can be public (a relay that does it; not a game brought back from a restore point)? */
 function onlineLobbyOK() { return NET.state === 'lobby' && netCan('open') && !UI.mpResume && !(NET.settings && (NET.settings.resume || NET.settings.cg)); }
-/** How many people the game is for, for the list: the host's pick, or as the mode has it; never fewer than are here. */
+/**
+ * How many people the game is for, for the list: the host's pick, or as the mode has it. (More may be here, let in by the code:
+ * the lobby shows their number, but nobody sends it, as the relay takes everyone's Ready off when the places change.)
+ */
 function onlinePlaces(st) {
   const share = st.mode === 'colony' || (st.coop || []).length || (UI.menu.coop && !st.teams), most = st.scen ? 2 : share ? 4 : mpRoom(st), usual = st.scen || share ? 2 : st.players || 2;
   return { most, n: clamp(ON.places || usual, 2, most) };
@@ -224,7 +227,7 @@ function onlineSettings(st) { return { ...st, places: onlinePlaces(st).n }; }
 /** Another room (a Contingency one too): the places, the mutes, who's been greeted and who the host was start over. */
 function onlineRoom() {
   if (!NET.code || ON.room === NET.code) return;
-  Object.assign(ON, { room: NET.code, places: 0, ask: -1, left: '', seen: null, vis: null, host: -1, mine: false, line: null, wasPub: false, key: '', ready: false, again: false });
+  Object.assign(ON, { room: NET.code, places: 0, ask: -1, left: '', seen: null, vis: null, host: -1, hostName: '', hostWas: '', mine: false, line: null, wasPub: false, key: '', ready: false, again: false });
   P3.muted.clear();
 }
 
@@ -243,8 +246,9 @@ function onlineNews() {
  * from before that never says shut, and lets them in.)
  */
 function onlineHost() {
-  const mine = NET.seat === NET.host, was = ON.host, pub = ON.wasPub, had = ON.mine;
-  ON.host = NET.host; ON.wasPub = NET.pub; ON.mine = mine;
+  const mine = NET.seat === NET.host, was = ON.host, pub = ON.wasPub, had = ON.mine, H = NET.seats.find((s) => s.seat === NET.host);
+  if (was !== NET.host) ON.hostWas = ON.hostName; // (who it was before)
+  ON.host = NET.host; ON.wasPub = NET.pub; ON.mine = mine; ON.hostName = H ? H.name : '';
   if (!mine) { if (had) ON.left = 'late'; else if (ON.left !== 'late') ON.left = ''; return; } // (back after longer than the room waits for a host)
   if (NET.pub) ON.left = '';
   if (was < 0) return;
@@ -283,10 +287,12 @@ function onlineLobby() {
   const ok = onlineLobbyOK(), host = NET.seat === NET.host, el = $('mp-vis'), st = NET.settings;
   el.hidden = !ok;
   $('mp-places').hidden = !ok || !host || !NET.pub;
+  const back = ON.hostWas && NET.seats.some((s) => s.on && s.seat !== NET.seat && s.name === ON.hostWas); // (the host before is in again: only what's still true)
   const say = NET.state === 'lobby' && host && !UI.mpResume && !(st && (st.resume || st.cg)) ? (NET.shut && ON_LEFT[ON.left + 'Shut']) || ON_LEFT[ON.left]
     : NET.state === 'lobby' && !host && ON.left === 'late' ? `${(NET.seats.find((s) => s.seat === NET.host) || { name: 'Someone else' }).name} is the host now, and the planet and rules are theirs: your connection was down too long.` : '';
   $('mp-left').hidden = !say;
-  if (say && $('mp-left-t').textContent !== say) $('mp-left-t').textContent = say;
+  const said = back ? say.replace('The host has left: you\'re', 'You\'re') : say;
+  if (say && $('mp-left-t').textContent !== said) $('mp-left-t').textContent = said;
   $('mp-left-pub').hidden = !ok || ON.left !== 'pub';
   $('mp-left-code').hidden = !ok || !host || !NET.shut;
   if (!ok) return;
@@ -303,8 +309,8 @@ function onlineLobby() {
   const all = el.querySelector('[data-v="1"] small'), pub = onlineFull() ? 'Full: off the list for now' : 'Anyone online can see and join';
   if (all.textContent !== pub) all.textContent = pub;
   if (!st || !host) return;
-  const p = onlinePlaces(st);
-  for (const b of $('mp-placeseg').children) { const v = +b.dataset.v; b.hidden = v > p.most; b.classList.toggle('on', v === p.n); b.setAttribute('aria-checked', v === p.n ? 'true' : 'false'); }
+  const p = onlinePlaces(st), shown = Math.min(Math.max(p.n, NET.seats.length), p.most);
+  for (const b of $('mp-placeseg').children) { const v = +b.dataset.v; b.hidden = v > p.most; b.classList.toggle('on', v === shown); b.setAttribute('aria-checked', v === shown ? 'true' : 'false'); }
 }
 
 /** (the relay's note) The host of a public game has gone, and it's ours: private till we say otherwise, as our name would be on the list. */

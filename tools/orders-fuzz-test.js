@@ -378,10 +378,16 @@ if (!ONLY.length || ONLY.includes('sites')) {
       const L = getE(S.players[1].lander); T.sort((a, b) => dist2(a % S.W, (a / S.W) | 0, L.x, L.y) - dist2(b % S.W, (b / S.W) | 0, L.x, L.y));
       const flood = (f) => { let told = ''; for (let k = 0; k < T.length; k += 48) { const r = f(T.slice(k, k + 48)), w = (r && (r.why || r.wallWhy)) || ''; if (/multiplayer/.test(w)) told = w; } return [open(), told]; }, clear = () => { for (const b of S.buildings) if (!b.dead && b.owner === 1 && !b.built) destroyBuilding(b); step(30); };
       const kinds = [(l) => applyOrder(1, 'terraform', ['raise', l, 1], 1), (l) => applyOrder(1, 'paths', [{ walls: l.map((t) => [t, 'wall']) }], 1), (l) => { for (const t of l) { const r = applyOrder(1, 'place', ['wall', t % S.W, (t / S.W) | 0], 1); if (!r.ok && /multiplayer/.test(r.reason)) return { why: r.reason }; } }];
-      out.push(flood(kinds[0])); clear(); ${JOIN} for (const f of kinds) { out.push(flood(f)); clear(); } return [out, typeof MAX_OPEN === 'undefined' ? 0 : MAX_OPEN];`);
-    const [[alone, ...rest], most] = r;
+      out.push(flood(kinds[0])); clear(); ${JOIN} for (const f of kinds) { out.push(flood(f)); clear(); }
+      // (a plan whose first tile can't take a Wall, and which then runs into the limit: the limit is what is said)
+      flood(kinds[1]); const W2 = S.buildings.filter((b) => !b.dead && b.owner === 1 && !b.built).slice(0, 2).map((b) => (destroyBuilding(b), tIdx(b.x, b.y))), off = T.find((t) => S.terrain[t] === T_WATER), one = applyOrder(1, 'paths', [{ walls: [off, ...W2].map((t) => [t, 'wall']) }], 1).wallWhy;
+      flood(kinds[1]); destroyBuilding(S.buildings.find((b) => !b.dead && b.owner === 1 && !b.built));
+      const last = applyOrder(1, 'paths', [{ walls: [off, ...T.slice(0, 2500)].map((t) => [t, 'wall']) }], 1).wallWhy;
+      return [out, typeof MAX_OPEN === 'undefined' ? 0 : MAX_OPEN, one, last];`);
+    const [[alone, ...rest], most, one, last] = r;
     if (alone[0] <= most || !most) why = `in a game of your own: ${alone[0]}`; // (no limit there)
     else if (rest.some(([n, w]) => n > most || n < most - 60 || !w)) why = 'sites, and what was said of the limit: ' + JSON.stringify(rest);
+    else if (!one || /multiplayer/.test(one) || !/multiplayer/.test(last)) why = 'a plan with a tile that can\'t take a Wall says: ' + one + ' and, at the limit: ' + last;
   } catch (e) { why = said(e); }
   check('the whole map asked for as Earthworks or Walls: only so many wait to be built at once in multiplayer, and the order says so', !why, why);
 }

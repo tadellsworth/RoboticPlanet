@@ -304,7 +304,7 @@ function armyColumnPlace(el) {
   if (sr && sr.width) {
     if (isWide()) { // (offsetLeft: where the panel comes to rest, not where its slide in has got to)
       const x = window.innerWidth - sh.offsetLeft + 10, left = window.innerWidth - x - 264;
-      under = left < 640 && sh.offsetWidth > 640;
+      under = left < 640 && sh.offsetWidth > 540;
       if (!under) { right = x; if (!mr || !mr.height) t = Math.max(t, armyTopOver(left, left + 264) + 8); }
     } else bottom = Math.min(bottom, sr.top - 8);
   }

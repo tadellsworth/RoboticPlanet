@@ -34,6 +34,8 @@ const NET = {
   place: -1, gid: '', // (a resumed game: the place this device played in it, and that game's id: js/mprestore.js)
   seq: 0,            // the latest relay message taken in
   outbox: [],        // game messages waiting for the connection to come back
+  said: [],          // my own chat lines not sure to have got through (netSay)
+  hi: null,          // the socket the relay has said hello on
   tries: 0, timer: 0, lastIn: 0, pingT: 0, ping: 0, error: '', fresh: false, startMsg: null,
   pingSent: 0,       // when the latest keepalive went (performance.now(), this device's own clock); 0: answered
   heard: 0,          // when anything last came from the relay (Date.now(); unlike lastIn, never moved on)
@@ -70,7 +72,7 @@ function relayUrl() {
  */
 function gameVersion() {
   if (NET.ver) return NET.ver;
-  const src = [simStep, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
+  const src = [simStep, dispatch, nextPaveTile, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
   let h = 2166136261;
   for (let k = 0; k < src.length; k++) h = Math.imul(h ^ src.charCodeAt(k), 16777619);
   NET.ver = (h >>> 0).toString(36);
@@ -119,7 +121,7 @@ function netConnect(code, opts) {
   const o = opts || {};
   Object.assign(NET, {
     url: relayUrl(), code: String(code || '').toUpperCase(), id: o.id || netRandomId(), name: o.name || netName() || 'Player',
-    state: 'connecting', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false, seq: 0, outbox: [],
+    state: 'connecting', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false, seq: 0, outbox: [], said: [], hi: null,
     tries: 0, downAt: 0, error: '', fresh: !!o.fresh, create: !!o.create, open: !!o.open, pub: false, shut: false, joined: false, startMsg: null, parts: new Map(), caps: [],
     overAt: 0, heard: 0, lost: false,
     players: null, place: Number.isInteger(o.place) ? o.place : -1, gid: typeof o.gid === 'string' ? o.gid.slice(0, 24) : '',
@@ -147,8 +149,10 @@ function netOpen() {
   ws.onmessage = (e) => { if (NET.ws === ws) netIn(e.data); };
   ws.onclose = () => { if (NET.ws === ws) { NET.ws = null; netLink(); netRetry(); } };
   ws.onerror = () => { /* (onclose follows) */ };
+  setTimeout(() => { if (NET.ws === ws && ws.readyState === 0) netQuiet(ws); }, NET_TRY);
 }
 
+const NET_TRY = 10e3; // a try to connect that hasn't got through by now hangs: it's let go, and the next one begins (never two at once)
 /**
  * The connection dropped: try again soon (a little longer each time, up to 4 s), unless we've left. After NET_SOON of
  * that the server is down or out of reach, not a blip: every half a minute then, and after ten minutes every two (a page
@@ -216,6 +220,36 @@ function netSendFrame(text) {
   if (NET.state === 'game') { if (NET.outbox.length || !netRaw(text)) NET.outbox.push(text); } else netRaw(text);
 }
 
+/**
+ * Send a chat message (js/polish3.js; it has an id). The relay hands it on but doesn't keep it, and a connection that dies without
+ * closing is noticed only after a while (netTick): what was said into it would be lost without a word. So it's kept (NET.said)
+ * until something has come over the same socket well after it; after the next hello those not sure to have got through go again
+ * (whoever has one already shows it once: chatIn), no faster than the relay takes them. Not in NET.outbox: when a silence ends
+ * by itself, with no hello, the orders after it would wait there too.
+ */
+const NET_SURE = 4000, NET_SAYS = [5, 6000]; // (ms: a line slower than that counts as down, netLinkOK; and lines in that many ms. The relay drops a seventh in 5 s without a word, by when they reach it, so there is a second over for a slow way there)
+function netSay(msg) {
+  const x = { text: JSON.stringify(msg), ws: null, at: 0 };
+  NET.said.push(x);
+  netSaid();
+  return x;
+}
+/** Has the relay said hello on the line there is now? */
+function netUp() { return !!NET.ws && NET.hi === NET.ws && NET.ws.readyState === 1; }
+/** Does my chat line x wait for the connection? */
+function netSayWaits(x) { return !netUp() && NET.said.includes(x); }
+/** Send the chat lines that haven't gone over this line yet, and forget the ones that got through. */
+function netSaid() {
+  if (!NET.said.length || !netUp()) return;
+  const now = Date.now();
+  NET.said = NET.said.filter((x) => x.ws !== NET.ws || x.at > NET.heard - NET_SURE);
+  NET.saidAt = (NET.saidAt || []).filter((t) => t <= now && now - t < NET_SAYS[1]);
+  for (const x of NET.said) if (x.ws !== NET.ws) {
+    if (NET.saidAt.length >= NET_SAYS[0] || !netRaw(x.text)) return;
+    x.ws = NET.ws; x.at = now; NET.saidAt.push(now);
+  }
+}
+
 /** The lobby: my name, and (the host) the game's settings and the start. */
 function netLobbySend(msg) { netRaw(JSON.stringify(msg.settings ? { ...msg, settings: netTame(msg.settings) } : msg)); }
 
@@ -262,6 +296,7 @@ function netIn(text) {
     case 'hello':
       NET.lost = !!m.started && NET.seq > 0 && m.seq - NET.seq >= NET_SKIP && quiet > NET_REST - 20e3 && netMine();
       NET.seat = m.seat; NET.host = m.host; NET.started = m.started; NET.tries = 0; NET.downAt = 0; NET.joined = true;
+      NET.hi = NET.ws;
       NET.hosted = false; // (back in the lobby: whoever stood in as host may have set it otherwise: renderLobby)
       NET.caps = Array.isArray(m.caps) ? m.caps : [];
       if (!m.started) NET.state = 'lobby';
@@ -270,6 +305,7 @@ function netIn(text) {
         if (NET.fresh && !NET.seq) NET.seq = m.seq; // (a reloaded page: the game comes as a snap, not from the log)
         while (NET.outbox.length && netRaw(NET.outbox[0])) NET.outbox.shift();
       }
+      netSaid();
       netLink();
       return;
     case 'lobby':
@@ -406,13 +442,14 @@ function netResting() {
 /**
  * Socket `ws` has been quiet for long: is it dead, or has the page had no time to read it? With slow frames and somebody typing
  * a browser puts off everything else, for a minute and more. So the page first posts a message to itself, which waits behind
- * what the line has brought: if something was heard by the time it's read, the line is good (tools/net-busy-e2e.js).
+ * what the line has brought: if something was heard by the time it's read, the line is good (tools/net-busy-e2e.js). So for a
+ * try that seems to hang (netOpen): it may have got through while the page was busy.
  */
 function netQuiet(ws) {
   if (NET.asked === ws) return;
-  const heard = NET.heard, end = () => {
+  const heard = NET.heard, trying = ws.readyState === 0, end = () => {
     if (NET.asked === ws) NET.asked = null;
-    if (NET.ws !== ws || NET.heard !== heard) return;
+    if (NET.ws !== ws || NET.heard !== heard || (trying && ws.readyState === 1)) return; // (through after all)
     NET.ws = null;
     try { ws.close(); } catch (e) { /* gone */ }
     netLink(); netRetry();
@@ -432,6 +469,7 @@ function netTick() {
   // calling the socket quiet, rather than drop a good connection after a slow map bake)
   if (now - (NET.tickAt || now) > 2000) NET.lastIn = Math.max(NET.lastIn, now - 8000);
   NET.tickAt = now;
+  netSaid();
   if (now - NET.pingT > 4000) { NET.pingT = now; NET.pingSent = netClock(); netRaw(netPingText()); }
   // (a socket that went quiet without closing, as a phone's can: start again)
   if (NET.ws && NET.ws.readyState === 1 && now - NET.lastIn > 12000) netQuiet(NET.ws);
