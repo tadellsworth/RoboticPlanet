@@ -1118,6 +1118,24 @@ Forming up farther out and going in as one: +0.7 +/- 2.5 robots of lead at minut
 instead of 1.5: +1.0 +/- 2.4 over 22. No storm before minute 20: level over 12, but the switch leaked. None goes on. The games to work on are
 those with no early storm: 13 of the 16 not won.
 
+*Put together and played in full, Dec 25 2026 (neither shipped).* The storm fix and the muster, with and without the Mortar Pits at home,
+after two readers and two checkers had found about 20 faults in them, nearly all mended before these games. Marks written down first: 63.5
+points of 72, at least 60 wins, and 53 of the live Warlord's 56 wins kept. The turtler at 1.5 times its economy:
+
+| | games | live | the storm fix alone | with it |
+|---|---|---|---|---|
+| storm fix, muster and Mortar Pits | 24 | 19 | 21.5 | 18 won, 3 lost, 3 drawn: **19.5**, stopped |
+| storm fix and muster | 48 | 37, 9, 2: 38 | 40, 6, 2: 41 | 41, 6, 1: **41.5**, stopped |
+
+- The second lost four games live had won, one more than the mark allowed. More telling: the muster adds half a point in 48 to the storm fix alone
+  (+0.5 +/- 2.6), though in staged fights the same band defends far better with it. Coming home sooner doesn't win games by itself.
+- The pits made draws: on Long haul 17 the rival broke three pushes of 38, led 41 to 28, 41 to 23 and 31 to 2, and never finished.
+- **What the games not won have in common** (22 of them, against 73 won): about as many robots made, a lead at minute 10 as often as not,
+  then an army that shrinks from minute 10 to 20 with no big attack to show for it. The difference is robots killed *on their way to a garrison*:
+  19.5 by minute 30, to 7.8 in games won. In live's own 72 the middle win has 2 such deaths in all, the middle loss 17, and the six games with 30
+  or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a fort the enemy holds*) was
+  judged on average saves, where it is rare, so it is worth a full set on top of these two.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
