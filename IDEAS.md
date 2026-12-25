@@ -353,8 +353,8 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   game: no Plate at all in 36 minutes); the Mine's site stood last in line for its goods, or found no place among the sites; the Mill's box was
   full and no Hauler came for it (one game: 4 minutes); a bare robot was sent to a Bunker's or an empty store's Plate again and again. New
   against old at Warlord (one pair of the eight a step below), 16 games, each seed from both sides, draws at 36 minutes played on to 54: 7 won, 6 lost, 3 drawn. Where the old one
-  tore its Mill down, the first Plate was worn 13 minutes sooner; elsewhere about as before (12:50 for the Mine, 15 to 18 for the
-  Mill, 16 to 20 for the first robot in Plate). What takes the time now: the Mill's site waits behind the Foundry for Alloy and Chips. That stays, or
+  tore its Mill down, the first Plate was worn 13 minutes sooner; elsewhere about as before (the Mine 12 to 17 minutes
+  in, the Mill 15 to 21, the first robot in Plate 16 to 23). What takes the time now: the Mill's site waits behind the Foundry for Alloy and Chips. That stays, or
   their early strength would pay for it.
 - **What Titanium costs a big game** (Dec 25 2026; processor time of a step, 235 robots, 150 to 175 buildings, four colonies that all use
   it, the least of 4 or 8 runs; against the same save with it off): minute 20 8.1% before, 4.0% now; minute 40 8.8% before, 6.1% now. With one person and
