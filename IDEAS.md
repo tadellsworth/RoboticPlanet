@@ -56,7 +56,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Units and buildings**
 - Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
-  runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
+  runs, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
@@ -335,7 +335,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
 4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
-5. The Global War's spots, and co-op.
+5. Co-op. (The Global War has its spots since Dec 25 2026.)
 
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
@@ -364,8 +364,17 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
   The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
   more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
-- **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
-  even walks, one near each landing.
+- **The Global War** has its spots since Dec 25 2026 (README, *In the Global War*). Three games between Warlords with it on, up to 40 minutes: all
+  six sides started a Mine at their own spot, five of them by 24:00 and the sixth at 29:20; four finished it (13:00 to 30:40) and dug. Ash and steam
+  cost both sides theirs: a Destroyer shot one unfinished Mine from the sea, and the other was given up, its road over ground its Workers wouldn't
+  pave with five enemy warbots by it. Two sides wore Plate (16:10 and 36:10). On The Long Sea both waited for a Mill's 8 Cement: one had it at
+  39:00, the other never had more than 5 at once. Nobody went for the three spots between or overseas: rivals only ever go for their own
+  (`aiTiSpot`), so those are a person's to take. Three games are too few to say which landing gains by it. A step takes as long as with the switch off
+  (the first 15 minutes of two of these games, five at a time: 4.1, 5.6 and 7.4 ms with it, 4.1, 5.7 and 7.4 without).
+- **A march that can't get there** (seen Dec 25 2026 in one of those games, in code Titanium doesn't touch): a rival sent 30 warbots at an Outpost on
+  Palm Keys, an island, on foot. Its choice of a target goes by `S.zone`, which counts any ferry line as a way across, whoever runs it; their searches
+  for a way failed one after the other (3 or 4 a step), and a step went from 11 to 33 ms in the game's last five minutes. `walkZones()` would tell. Not
+  mended here: that would change games without Titanium too.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
