@@ -10,7 +10,7 @@
  */
 const NEWS = [
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
-    ['Titanium runs smoother', 'Big games with Titanium on run faster. Haulers take Plate where your warbots can put it on, no longer into a Rail Station.'],
+    ['Titanium runs smoother', 'Big games with Titanium on run faster. Haulers take Plate where your warbots can put it on, and no longer leave it lying in a Rail Station.'],
     ['Messages you can read', 'Planning while paused, the Paused bar and your messages no longer cover each other. In multiplayer, a try to reconnect that hangs starts over after ten seconds.'],
     ['Warlords defend together', 'March a big army at a Warlord\'s base and its robots gather to meet you as one, instead of walking in one at a time.'],
     ['Open games', 'Switch a game you host to Public and anyone online can join it from the list in Multiplayer. The main menu shows how many people are online.'],

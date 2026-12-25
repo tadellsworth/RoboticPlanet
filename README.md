@@ -6540,6 +6540,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Where Plate goes:** to the nearest store where robots can put it on (`PLATE.at`: a Command Base or Depot), past a nearer one where they
     can't, unless that is set to fill first or there is no other (`storeFor`); what a train or a conveyor brought to such a store goes on to
     one near it, all but its supply order (`dispatch`, step 5a). A rival's first Plate had lain in its Rail Station for nine minutes.
+    A Mill a far Rail Station serves, with no Depot or Command Base within 12 tiles, loads it there for the train as any good, on High
+    too (`outStore` in `dispatch`). With no Haulers its Workers take it only where they can walk (or ride a ferry or Ropeway).
   - **Rivals** (`AI_TI`, `aiTitanium` in `js/ai.js`; Commander and up): a Mine on their own spot from 12:00, then one Mill and Plate, a
     stock limit of 10; no Machine Parts. (A Mine put up earlier for Uranium or the Ring's drizzle may have Titanium in reach, and
     digs it.) A bare robot on the way to a post (but a Bunker) passes Plate in store that is 12 tiles or less out of its

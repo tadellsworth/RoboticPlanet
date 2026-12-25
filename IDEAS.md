@@ -364,6 +364,11 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   three rivals 9.3% and 7.0% before, 3.4% and none now. Measured again by someone else: 3.5%, 4.8%, 2.5% and none; the mean of the four 2.5%, down from 7.6%.
   The aim was 3%, so it is still missed when four people use it. Its own code is about 1.3% now; most of the rest is
   more robots under way at a time (minute 40: 137 for 124): fetching Plate, carrying Titanium, and paving, by Workers whose building runs by itself.
+- **Plate goes to a Command Base or Depot however far** when no train serves the store beside the Mill: 66 tiles out, 4 Haulers spend 20 of 60 minutes on
+  it (10 before); over a Ferry line 13.5 (3.3 before), and a Container Ship there gets none. Before, it lay in that store. A limit, or as it is: their call.
+- **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
+  minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
+- **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
 - **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
   even walks, one near each landing.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
