@@ -9,10 +9,14 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
+  { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['Open games', 'Switch a game you host to Public and anyone online can join it from the list in Multiplayer. The main menu shows how many people are online.'],
+    ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
+    ['Back in the game by itself', 'Your connection was down so long that you missed too much? You get the game from the others by itself, and play on.'],
+  ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
     ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.'],
     ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.'],
-    ['Open games', 'Switch a game you host to Public and anyone online can join it from the list in Multiplayer. The main menu shows how many people are online.'],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.'],
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
@@ -21,8 +25,6 @@ const NEWS = [
     ['Spacecraft hold their ground', 'Gunships and the rest keep their orders when enemy warbots are near.'],
     ['Gunships and Line Ships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out too, and Line Ships fire as one.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
-    ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
-    ['Back in the game by itself', 'Your connection was down so long that you missed too much? You get the game from the others by itself, and play on.'],
     ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [

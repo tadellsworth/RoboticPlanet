@@ -214,7 +214,7 @@ function renderPrefs() {
 /** A tag for a person's row: Ready (or not yet), on a relay that does it. */
 function mpReadyTag(s) { return netCan('prefs') && s.on && s.seat !== NET.host ? (s.ready ? 'ready' : 'not ready') : ''; }
 
-function mpReadyWords(wait) { return `${wait.map((s) => s.name).join(' and ')} ${wait.length > 1 ? 'aren\'t' : 'isn\'t'} ready yet: tap Start again to start anyway.`; }
+function mpReadyWords(wait) { return `${mpAnd(wait.map((s) => s.name))} ${wait.length > 1 ? 'aren\'t' : 'isn\'t'} ready yet: tap Start again to start anyway.`; }
 /** (the host) Start: everyone Ready, or a second tap within five seconds to start anyway. True: go ahead. */
 function mpReadyGate() {
   const wait = mpNotReady();

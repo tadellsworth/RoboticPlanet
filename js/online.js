@@ -300,6 +300,8 @@ function onlineLobby() {
   }
   const who = el.querySelector('[data-v="0"] small'), says = NET.shut ? 'Nobody new gets in' : 'Only people with the code';
   if (who.textContent !== says) who.textContent = says;
+  const all = el.querySelector('[data-v="1"] small'), pub = onlineFull() ? 'Full: off the list for now' : 'Anyone online can see and join';
+  if (all.textContent !== pub) all.textContent = pub;
   if (!st || !host) return;
   const p = onlinePlaces(st);
   for (const b of $('mp-placeseg').children) { const v = +b.dataset.v; b.hidden = v > p.most; b.classList.toggle('on', v === p.n); b.setAttribute('aria-checked', v === p.n ? 'true' : 'false'); }

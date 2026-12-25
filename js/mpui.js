@@ -229,7 +229,7 @@ function initMulti() {
   // A shared link (…?join=CODE) opens the Multiplayer screen with the code filled in.
   let code = '';
   try { code = (new URLSearchParams(location.search).get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); } catch (e) { /* no URL */ }
-  if (code) {
+  if (code.length === 5) { // (a shorter one is no room's)
     // (used once: a reload doesn't bring it up again)
     try { const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.toString()); } catch (e) { /* no history */ }
     const info = netRejoinInfo();
@@ -655,13 +655,13 @@ function renderLobby() {
   };
   $('mp-sum').textContent = st ? st.sum : host ? mpSummary() : 'The host is setting up the game…';
   if (typeof scenLobbyRow === 'function') scenLobbyRow(host, st); // (the co-op scenario picker: js/scenarios.js)
-  mpPlanet(st, hues);
+  mpPlanet(st && !colony && !st.horde && !st.scen && Number.isInteger(st.shape) ? { ...st, players: Math.min(maxPlayers(st.shape), snapPlayers(st.shape, total, true)) } : st, hues); // (more people in than Players asks for: the planet they'll get, as mpGameOpts counts)
   $('mp-settings').hidden = !host;
   $('mp-start').hidden = !host;
   const room = mpRoom(st || { shape: UI.menu.shape || 0, shapeRnd: UI.menu.shapeRnd });
   let why = '';
   const gone = NET.seats.filter((s) => !s.on), H = NET.seats.find((s) => s.seat === NET.host), lost = !host && H && !H.on ? 'The host\'s connection dropped: waiting for them to come back.' : '';
-  if (people.length < 2) why = lost || (gone.length ? `Waiting for ${gone.map((s) => s.name).join(' and ')} to come back: their connection dropped.${NET.pub && !onlineFull() ? ' The game is still on the list of open games.' : NET.shut ? '' : ` The room code is still ${NET.code}.`}` : '')
+  if (people.length < 2) why = lost || (gone.length ? `Waiting for ${mpAnd(gone.map((s) => s.name))} to come back: their connection dropped.${NET.pub && !onlineFull() ? ' The game is still on the list of open games.' : NET.shut ? '' : ` The room code is still ${NET.code}.`}` : '')
     || (NET.pub ? onlineWaiting() : NET.shut ? `Waiting for the others, but the room code lets nobody new in just now: press ${ON.left ? '“Let people in with the code”' : 'Private at the top'} to change that.` : `Waiting for the others: give them the room code ${NET.code}.`);
   else if (odd.length) why = 'You have different versions of the game: everyone refresh the page, then join again.';
   else if (st && st.scen && people.length !== 2) why = 'A co-op scenario is for two players: one of you has to leave, or pick None for a game with your own settings.';
@@ -670,7 +670,7 @@ function renderLobby() {
   $('mp-lmsg').classList.remove('ok');
   // (Ready, on a relay that does it: js/polish3.js. The host may still start, with a second tap.)
   const unready = mpNotReady();
-  if (!why && host && unready.length && performance.now() - P3.readyArm > 5000) why = `Waiting for ${unready.map((s) => s.name).join(' and ')} to be ready (or tap Start twice to start anyway).`;
+  if (!why && host && unready.length && performance.now() - P3.readyArm > 5000) why = `Waiting for ${mpAnd(unready.map((s) => s.name))} to be ready (or tap Start twice to start anyway).`;
   if (performance.now() - P3.readyArm > 5000) $('mp-start').textContent = 'Start game';
   if (host && !why && !unready.length) $('mp-lmsg').classList.add('ok');
   $('mp-lmsg').textContent = host && !why ? (unready.length ? mpReadyWords(unready) : 'All commanders ready. Start when you are.') : host || people.length < 2 || odd.length ? why : lost || (netCan('prefs') && !(mpMe() || {}).ready ? (ON.again ? 'The game has changed: look it over, then tap Ready again.' : 'Tap Ready when you are: the host starts the game.') : 'Waiting for the host to start the game…');
@@ -1025,9 +1025,9 @@ function mpOnStart(m) {
   const mates = coop ? coopMates().map(coopName) : [];
   if (S.scen && typeof scenBriefing === 'function') postMsg(ME, scenBriefing(), 0, 0, 'info'); // (a co-op scenario: my job, my partner's)
   else if (mates.length) {
-    const vs = [...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
-    postMsg(ME, `Co-op: you and ${mates.join(' and ')} run one colony together${S.mode === 'colony' ? '' : vs ? `, against ${vs}` : ''}. Either of you can build, order and change anything; your cursors show on each other's map, and . (or Ping) marks a spot for both of you.`, 0, 0, 'info');
-  } else postMsg(ME, `Multiplayer: you against ${[...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}${ally ? `, with ${ally.name || 'a computer ally, ' + callsign(ally.id, true) + ','} on your side` : ''}. Your bots have landed: build up fast!`, 0, 0, 'info');
+    const vs = mpAnd([...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean));
+    postMsg(ME, `Co-op: you and ${mpAnd(mates)} run one colony together${S.mode === 'colony' ? '' : vs ? `, against ${vs}` : ''}. Either of you can build, order and change anything; your cursors show on each other's map, and . (or Ping) marks a spot for both of you.`, 0, 0, 'info');
+  } else postMsg(ME, `Multiplayer: you against ${mpAnd([...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean))}${ally ? `, with ${ally.name || 'a computer ally, ' + callsign(ally.id, true) + ','} on your side` : ''}. Your bots have landed: build up fast!`, 0, 0, 'info');
   if (S.horde && !S.scen) postMsg(ME, hordeBriefing(), 0, 0, 'info'); // (Horde: the Maw, the first wave, the goal)
   doctrineLines();
   modsBriefing();
@@ -1062,6 +1062,8 @@ function mpEvent(kind, x) {
   else if (kind === 'desync' && typeof console !== 'undefined') console.warn('Terrafall: the games differed; the host is sending its game.', x);
 }
 
+/** Names in a line: A, B and C. */
+function mpAnd(names) { return names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and '); }
 /** Person p's name (a lockstep player): their own in co-op, else their colony's. */
 function mpWho(p) { return S && S.crew && S.crew[p] ? S.crew[p].n : playerName(p); }
 
@@ -1167,7 +1169,7 @@ function mpBannerTick() {
   else if (!MP.linkOK && NET.state === 'game' && NET.downAt && Date.now() - NET.downAt > NET_SOON) { text = 'No connection to the multiplayer server for a while: still trying, now and then.'; wait = true; }
   else if (!MP.linkOK && NET.state === 'game') { text = NET.tries > 1 ? `Reconnecting… (try ${NET.tries})` : 'Reconnecting…'; wait = true; }
   else if (MP.stalled > 0.8 && MP.waitFor.length) {
-    const names = MP.waitFor.map((p) => mpWho(p) + (mpReconnecting(p) ? ' (reconnecting)' : '')).join(' and ');
+    const names = mpAnd(MP.waitFor.filter((p, _, all) => p !== MP.me || all.length < 2).map((p) => mpWho(p) + (mpReconnecting(p) ? ' (reconnecting)' : '')));
     const left = Math.max(0, Math.ceil(mpPatience() - MP.stalled));
     const mates = MP.waitFor.every((p) => S.crew && mpCol(p) === ME); // (co-op: a partner gone leaves the colony with me)
     text = `Waiting for ${names}` + (MP.stalled > 4 ? (mates ? ` (carrying on without them in ${left} s)` : ` (the computer takes over in ${left} s)`) : '…');

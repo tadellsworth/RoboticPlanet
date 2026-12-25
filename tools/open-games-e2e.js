@@ -128,6 +128,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('list: a guest sees that it is public, and has no switch', await b.evaluate(() => { const v = [...document.querySelectorAll('#mp-vis button')].filter((x) => x.offsetParent); return v.length === 1 && v[0].disabled && /Public/.test(v[0].textContent); }));
     const d = await page('Dee'); await open(d);
     check('list: full (two of two), so it is not listed', await until(d, () => ON.got) && (await rows(d)).length === 0);
+    check('list: ...and the lobby says so', (await Promise.all([a, b].map((p) => until(p, () => /^Full/.test(document.querySelector('#mp-vis [data-v="1"] small').textContent), null, 20000)))).every(Boolean), await txt(a, '#mp-vis'));
     check('list: four online, and no open game', await until(d, () => /^4 online$/i.test(document.getElementById('mp-online').innerText.trim())), await txt(d, '#mp-online'));
     await b.click('#mp-leave');
     check('list: back at the list, the lobby\'s switch is gone and the number is there', await until(b, () => !document.getElementById('mp-connect').hidden) && !(await txt(b, '#mp-vis')) && !!(await txt(b, '#mp-online')));
@@ -136,6 +137,12 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('list: the host makes it a game for four', await until(d, () => /1 of 4/.test(document.querySelector('#og-list .og-row').textContent)), await rows(d));
     await d.click('#og-list .og-join'); await until(d, () => NET.state === 'lobby'); await d.click('#mp-ready');
     check('list: still listed, two of four', await until(b, () => /2 of 4/.test((document.querySelector('#og-list .og-row') || {}).textContent)), await rows(b));
+    // (a third in a game set for two: the lobby's planet is the one they'll get, with a place for each)
+    await b.click('#og-list .og-join');
+    const planet = await until(a, () => NET.seats.length === 3 && NET.settings.players === 2 && UI.mpPv && UI.mpPv.p.st.players === 3, null, 30000);
+    check('list: three in a game set for two: the lobby shows the planet with three places', planet, await a.evaluate(() => [NET.seats.length, NET.settings.players, UI.mpPv && UI.mpPv.p.st.players]));
+    await b.click('#mp-leave');
+    check('list: ...and with two again, the one for two', await until(a, () => NET.seats.length === 2 && UI.mpPv.p.st.players === 2, null, 30000) && await until(b, () => !document.getElementById('mp-connect').hidden));
     W.gone = 0; // (the relay's part timed by itself: two pages starting a game leave a busy computer little time for the third)
     const starting = (async () => { for (const end = Date.now() + 600e3; Date.now() < end;) { if (W.room(code).started) return Date.now(); await new Promise((r) => setTimeout(r, 5)); } return 0; })();
     await a.click('#mp-start');
