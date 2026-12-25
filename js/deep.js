@@ -507,7 +507,8 @@ function ucDigStep(u, t, dt) {
   u.drive = 0;
   if (!d || d.u !== u.id) { u.task = null; u.vel = 0; u.bStat = undefined; return; }
   const x = d.f % W, y = (d.f / W) | 0;
-  if (dist2(u.x, u.y, x + 0.5, y + 0.5) > 0.36) {
+  // (on the tile and not driving is there: with nowhere to drive to, one stopped in a corner of it would set out for ever)
+  if (dist2(u.x, u.y, x + 0.5, y + 0.5) > 0.36 && (u.path || botTile(u) !== d.f)) {
     u.bStat = 'On its way to the dig';
     if (!u.path) { if (t.went) t.went = 0; else if (goTo(u, x, y)) { t.went = 1; return; } u.task = null; u.vel = 0; u.bStat = undefined; ucDigStop(d, 'No way there'); postMsg(u.owner, 'Your Tunneler found no way to the dig.', x, y, 'bad'); return; }
     if (moveAlong(u, dt)) { u.path = null; t.went = 0; }
@@ -669,7 +670,7 @@ function ucStill(b, rock) {
 function ucLeft(p) {
   const H = ucHurt(p); if (!H.broken) return '';
   const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-  return `${H.still === H.broken ? `${n(H.broken, 'drill')} of yours ${H.broken === 1 ? 'is' : 'are'} broken` : H.still ? `${n(H.broken, 'building')} of yours are broken, ${n(H.still, 'drill')} among them` : `${n(H.broken, 'building')} of yours ${H.broken === 1 ? 'is' : 'are'} broken`}.${H.cost ? ` Mend all, on the card: ${H.cost} Cement.` : ' Workers are on their way to mend.'}`;
+  return `${H.still === H.broken ? `${n(H.broken, 'drill')} of yours ${H.broken === 1 ? 'is' : 'are'} broken` : H.still ? `${n(H.still, 'drill')} of yours ${H.still === 1 ? 'is' : 'are'} broken and ${n(H.broken - H.still, 'more building')} badly damaged` : `${n(H.broken, 'building')} of yours ${H.broken === 1 ? 'is' : 'are'} broken`}.${H.cost ? ` Mend all, on the card: ${H.cost} Cement.` : ' Workers are on their way to mend.'}`;
 }
 
 /** Its clock (tunTick, twice a second): the digs, then how loud the hum is and what comes of it. */

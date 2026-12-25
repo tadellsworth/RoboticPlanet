@@ -187,11 +187,11 @@ function ucxRoadBtn(T, P, main) {
 }
 /** You have been in, and have nothing there yet, or no road to it: what to do next. */
 function ucxNextHtml(N) {
-  const { T, P, held } = N, post = `your Outpost${P.posts > 1 ? 's' : ''}`, last = P.up && P.posts > 0; // (last: the way has its road, an Outpost there has none yet)
-  const road = P.why ? P.why : P.list.length ? `Haulers only drive on roads: lay ${last ? `the rest, to ${post}.` : P.posts ? `one from ${post} up to your own.` : 'one up to your own.'}` : P.pending ? `Workers are paving the road down: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go.` : 'Your road runs all the way down.';
+  const { T, P, held } = N, post = `your Outpost${P.posts > 1 ? 's' : ''}`, last = P.up && P.posts > 0, gap = !P.up && T.p.some((t) => S.road[t] && wayOwner(t) === ME); // (last: the way has its road, an Outpost there has none yet; gap: there is road of yours at the way, but it doesn't get to your own: a tile was torn up, or it was never finished)
+  const road = P.why ? P.why : P.list.length ? `Haulers only drive on roads: lay ${gap && !P.posts ? 'what is missing.' : last ? `the rest, to ${post}.` : P.posts ? `one from ${post} up to your own.` : 'one up to your own.'}` : P.pending ? `Workers are paving the road down: ${P.pending} tile${P.pending === 1 ? '' : 's'} to go.` : 'Your road runs all the way down.';
   const foot = (b) => `<div class="lk-foot uc-many">${b}<button class="btn small" data-ucnext="${N.rail ? 'rail' : 1}" title="Put this away">Later</button></div>`; // (as many buttons as there are: they go on to a second line)
   if (N.rail) { const c = linkName(N.rail); return `<div class="ev-head"><b>Next: rail on to your base</b></div><div class="ev-desc uc-say">Your track from down here ends in ${esc(c)}. Link that cave with your base too, or what is dug down here piles up in the station.</div>${foot(`<button class="btn small primary" data-uclink="${N.rail}">Link ${esc(c)} by rail</button>`)}`; }
-  return `<div class="ev-head"><b>${held ? (last ? `No road to ${post} yet` : 'No road down yet') : 'Next: a foothold'}</b></div><div class="ev-desc uc-say">${held ? '' : 'Put an Outpost on the floor by the way up: it holds the ground round it and garrisons warbots. '}${esc(road)}</div>
+  return `<div class="ev-head"><b>${held ? (last ? `No road to ${post} yet` : gap ? 'Your road down has a gap' : 'No road down yet') : 'Next: a foothold'}</b></div><div class="ev-desc uc-say">${held ? '' : 'Put an Outpost on the floor by the way up: it holds the ground round it and garrisons warbots. '}${esc(road)}</div>
     ${foot(`${held ? '' : '<button class="btn small primary" data-ucplace="outpost">Outpost</button>'}${ucxRoadBtn(T, P, held)}`)}`;
 }
 /** A Survey has heard it: what that means, the price of the dig and its time, and Dig down with Tunneler u. */

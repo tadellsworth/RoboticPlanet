@@ -7,7 +7,7 @@
 //   hum      drills at work: how many, how long; Stop drills and Start drills on the card and on the cavern's own panel (a click on its name); a press that a redraw falls into; then
 //            too many for too long: loud, the silence, they come up at the mound, a save loaded in the middle of it, they are gone; Mend all, Start all
 //   next     the first steps as the card tells them: a game saved right after the break-through and loaded still says "You are through"; the cavern's name keeps clear of the messages at
-//            the top; the card's Outpost, then its Lay road, and the Outpost is built; a second one placed after the road: the card offers the few tiles missing;
+//            the top; the card's Outpost, then its Lay road, and the Outpost is built; a tile of it torn up; a second one placed after the road: the card offers the few tiles missing;
 //            Later puts that away until one more stands there
 //   off      with the Murmur off: the strain, the roof groans, the rings, rock falls, it settles
 //   army     an army and its commander: sent there from the cave above in three clicks, its arrow on both sides of the way, black ground refused, its card and F, a path drawn there and
@@ -271,6 +271,12 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('with the Outpost placed the card says that it wants a road, from the Outpost up to your own', p1 > 0 && c1, { p1, t1 });
       await page.click('#uc-card [data-ucroad]', { timeout: 9000 }).catch(() => {}); await wait(500); await run(1); const off = await until(() => !/Lay road/.test(document.getElementById('uc-card').hidden ? '' : document.getElementById('uc-card').innerText), null, 9000);
       const b1 = await run(420, `getE(${p1}) && getE(${p1}).built`, true); check('its Lay road goes all the way: the card has nothing left to ask, and the Outpost is built', off && b1, { off, b1, t: await text('uc-card'), why: await page.evaluate((id) => (getE(id) || {}).status, p1) });
+      // One tile of that road torn up, by the surface portal: a gap, not 'no road yet', and the button mends it.
+      const whole = () => run(300, '!S.plan.some((v) => v) && ucRoadPlan(ME, S.tunnels.find((T) => T.deep).id).up', true), w0 = await whole();
+      const cut = await page.evaluate(() => { const T = S.tunnels.find((q) => q.o === ME && !q.nat), t = [1, -1, S.W, -S.W].map((d) => T.p[0] + d).find((v) => S.road[v]); if (t === undefined) return -1; wreckRoad(t, ME, ''); return t; }); await run(1);
+      const c5 = await says('uc-card', 'Your road down has a gap.*lay what is missing.*Lay road: 1 tile,', 15000), t5 = await text('uc-card'); await shot('next-gap');
+      await page.click('#uc-card [data-ucroad]', { timeout: 9000 }).catch(() => {}); await wait(400); const w1 = await whole() && await page.evaluate((t) => !!S.road[t], cut); await wait(500);
+      check('a tile of the road torn up: the card says that the road down has a gap, not that there is none, and its button closes it', w0 && cut >= 0 && c5 && w1 && !/gap|No road/i.test(await text('uc-card')), { w0, cut, t5, w1, t: await text('uc-card') });
       await page.evaluate(() => enterPlaceMode('outpost')); await wait(300); const p2 = await post(9), c2 = await says('uc-card', 'No road to your Outpost yet.*the rest, to your Outpost.*Lay road: \\d+ tile', 15000), t2 = await text('uc-card'); await shot('next-second');
       check('one placed after the road: the card offers the few tiles missing', p2 > 0 && c2 && +(/Lay road: (\d+)/i.exec(t2) || [0, 99])[1] < 14, { p2, t2 });
       const btn = await page.evaluate(() => { const c = document.getElementById('uc-card').getBoundingClientRect(); return [...document.querySelectorAll('#uc-card button')].every((b) => { const q = b.getBoundingClientRect(); return q.left >= c.left && q.right <= c.right && q.bottom <= c.bottom; }); });

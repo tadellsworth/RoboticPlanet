@@ -6,7 +6,7 @@
 //     a field's, and none on maps without caves.
 //  3. Finding it: a line of news with the first robot in a cave, a Survey down there; nothing from the surface, no Bore to it.
 //  4. The dig: 12 minutes, 48 Fuel and 24 Cement and no more, waiting for goods, stopped and gone on with, by another Tunneler, a second way
-//     by another colony, the Tunneler lost.
+//     by another colony, the Tunneler lost; Dig down pressed at any moment of a drive.
 //  5. The ground: what is built there and what is not (pillars, the mound, ports), bridges, earthworks, road and rail; robots and goods up and
 //     down, a cave linked to it by rail.
 //  6. The hum: 2 drills never wake them, more do in the time promised; stopping drills calms it; one order stops them all and starts them.
@@ -30,7 +30,7 @@
 // 17. With Titanium on (js/titanium.js): a drill on Machine Parts, with no Worker, is heard like any other; broken, it stands still and its Part's clock too;
 //     the same after a save. An army sent along a drawn path down there.
 // Run: node tools/deep-test.js [sections, all without]     (the lot takes about twelve minutes: 1 2, 3 4 5, 6 7, 8 9, 10 11, 12 13 14 15, 16 17 split it)
-// The long ones can be had in pieces: 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9.
+// The long ones can be had in pieces: 4.1 and 4.2, 7.1 to 7.6, 9.1 to 9.3, 10.1 to 10.12, 11.1 to 11.4, 12.1 and 12.2, 14.1 to 14.5, 15.1 to 15.4, 16.1 to 16.9.
 // SEEDS=<n>: layouts a size in section 1 (1). DEEP_JS=<a folder>: the game's code from there.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -190,7 +190,7 @@ if (want(3)) {
 }
 
 /* ---- 4. The dig */
-if (want(4)) {
+if (part(4, 1)) {
   const c = mk(), r = run(c, `
     const o = {}; mkGame(); quiet(); for (const b of S.buildings) if (b.owner === 0 && !b.dead) b.stock = {}; const u = hear(0, 0);
     // Nothing in store: it begins, and waits.
@@ -214,6 +214,31 @@ if (want(4)) {
   check('then the way is open, known to that colony alone, the dig is over; nothing is built on a dig', r.after[0] === null && r.after[1] === 1 && r.after[2] === 1 && r.after[3] === 3 && r.after[4] < 3 && !r.after[5] && r.said === 1 && /dig/i.test(r.why || ''), r);
   check('and its Tunneler drives off the hole and waits beside it', r.off[0] === 'park' && Math.hypot(r.off[1], r.off[2]) > 1.4 && Math.hypot(r.off[1], r.off[2]) < 6, r.off);
   check('another colony digs a way of its own into the same cavern; one is enough for each', r.p1 === '' && r.two[0] === 2 && r.two[1] && r.two[2] && r.two[3] && r.two[4] === 3 && !!r.again, r);
+}
+if (part(4, 2)) {
+  // Dig down pressed at any moment: while it drives, after a Stop or a Survey in mid-drive, in any corner of a tile. It is digging within half a minute.
+  const r = run(mk(), `
+    mkGame({ seed: 314 }); quiet(); const u = hear(0, 0), C = cave(0), l = spots(C).filter((t) => S.zone[t] === botZone(u)), o = { stuck: [] };
+    const off = () => Math.hypot(u.x - Math.floor(u.x) - 0.5, u.y - Math.floor(u.y) - 0.5) > 0.6;
+    const dig = (how) => { const at = [how, u.x, u.y], far = off(), why = applyOrder(0, 'ucDig', [u.id]).why; if (why || !step(30, () => ucDigBy(0).w > 0)) o.stuck.push([...at, why || u.bStat]); return far; };
+    for (const how of ['drive', 'stop', 'survey']) {
+      const m = o[how] = { n: 0, far: 0 };
+      for (let k = 0; k < 60; k++) {
+        const t = l[(k * 37) % l.length]; give(0, { fuel: 10, cement: 10 }); S.uc.digs = []; applyOrder(0, 'stop', [[u.id]]); applyOrder(0, 'command', [[u.id], { i: t % S.W, j: (t / S.W) | 0 }]); step(0.7 + (k % 23) * 0.13); if (!u.path) continue;
+        if (how === 'stop') { applyOrder(0, 'stop', [[u.id]]); step(1); } else if (how === 'survey') { applyOrder(0, 'survey', [u.id]); step(16, () => !u.task); }
+        m.n++; if (dig(how)) m.far++;
+      }
+    }
+    // In each corner, there and then; and stopped there, on with it.
+    o.here = 0; const [x, y] = XY(l.find((t) => [1, -1, S.W, -S.W, S.W + 1, S.W - 1, 1 - S.W, -1 - S.W].every((d) => l.includes(t + d))));
+    for (const [a, b] of [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98]]) {
+      give(0, { fuel: 10, cement: 10 }); S.uc.digs = []; applyOrder(0, 'stop', [[u.id]]); u.x = x + a; u.y = y + b; dig('corner'); if (ucDigBy(0).f === y * S.W + x) o.here++;
+      step(3); applyOrder(0, 'boreStop', [u.id]); step(1); const w = ucDigBy(0).w; applyOrder(0, 'ucDig', [u.id]); if (!step(5, () => ucDigBy(0).w > w)) o.stuck.push(['on', u.x, u.y, u.bStat]);
+    }
+    return o;
+  `);
+  console.log('  ' + ['drive', 'stop', 'survey'].map((k) => `${k}: ${r[k].n} times, ${r[k].far} of them far off the middle of a tile`).join('; '));
+  check('Dig down begins wherever the Tunneler stands when it is pressed: in mid-drive, stopped or after a Survey there, in the corner of a tile', !r.stuck.length && ['drive', 'stop', 'survey'].every((k) => r[k].n > 40 && r[k].far > 0) && r.here === 4, { stuck: r.stuck.length, of: r.stuck.slice(0, 4), here: r.here });
 }
 
 /* ---- 5. The ground */
@@ -502,7 +527,7 @@ if (want(14)) {
       o.back = step(240, () => { awake(); for (const b of B.taps) b.stock = {}; return ucView(0).drills === 6; }); const w = ucView(0); o.w = [w.broken, w.still, w.held]; o.at = B.taps.map((b) => [b.status, b.staff, b.armor, b.fixLeft || 0]); o.fires = !shorted(B.guns[0]); o.again = applyOrder(0, 'ucMend', []).why; return o;`);
     console.log('  ' + JSON.stringify(r.told));
     check('with everything broken they stay their time out all the same', r.stay[0] === 'wake' && r.stay[1] > 0 && r.over > 150, r);
-    check('the first broken drill is told of, and at the end what is broken and what mending it costs', r.one === 1 && /6 drills among them|7 buildings/.test(r.told) && /Mend all, on the card: \d+ Cement/.test(r.told) && r.v.still === 6 && r.v.broken >= 7, r);
+    check('the first broken drill is told of, and at the end what is broken and what mending it costs', r.one === 1 && r.told.includes(`6 drills of yours are broken and ${r.v.broken - r.v.still} more building`) && /Mend all, on the card: \d+ Cement/.test(r.told) && r.v.still === 6 && r.v.broken >= 7, r);
     check('a broken drill stands still and a broken gun is silent until it is mended, whatever is ordered', r.idle[0] === 0 && r.idle[1] && r.idle[2] && r.idle[3] && r.gun[0] && /until it is mended/.test(r.gun[1]), r);
     check('the Workers in broken drills live through it, and come out when they are gone', r.men === 6, r);
     check('Mend all mends what the Cement reaches to, drills first; mended, they go on by themselves', r.none[0] === 0 && /Cement/.test(r.none[1]) && r.some[0] === 2 && r.some[2] && r.rest[1] && r.back && r.w[0] === 0 && r.w[1] === 0 && r.fires && !!r.again, r);
