@@ -25,7 +25,7 @@ const NEWS = [
     ['Army cards stay put', 'Open a building\'s panel and your armies\' cards stand beside it at the same height, instead of jumping about.'],
     ['Supply lines in Observer mode', 'Watching a Territories game, zoom out to see each territory\'s name and every colony\'s supply lines.'],
     ['Enemy guns named at once', 'A building\'s panel says so the moment an enemy gun covers it, and stops as soon as the gun is gone.'],
-    ['Softer shores', 'In the Shoals, Blackwater and the Rust the water\'s edge follows every bend, with no hard squares or lines.'],
+    ['Softer shores', 'In the Shoals, Blackwater and the Rust the water fades softly into the ground and its edge follows every bend.'],
     ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
