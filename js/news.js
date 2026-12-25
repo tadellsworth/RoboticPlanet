@@ -9,10 +9,8 @@
  * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'Small things put right', items: [
-    ['Messages you can read', 'Planning while paused, the Paused bar and your messages no longer cover each other. In multiplayer, a try to reconnect that hangs starts over after ten seconds.'],
-  ] },
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['Messages you can read', 'Planning while paused, the Paused bar and your messages no longer cover each other. In multiplayer, a try to reconnect that hangs starts over after ten seconds.'],
     ['Warlords defend together', 'March a big army at a Warlord\'s base and its robots gather to meet you as one, instead of walking in one at a time.'],
     ['Open games', 'Switch a game you host to Public and anyone online can join it from the list in Multiplayer. The main menu shows how many people are online.'],
     ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
