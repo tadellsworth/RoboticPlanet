@@ -475,7 +475,7 @@ function acctTick() {
     if (!ACCT.seen[item.id]) ACCT.seen[item.id] = now;
     if (now - ACCT.seen[item.id] >= ACCT_SETTLE && (item.kind !== 'save' || now - (ACCT.sentAt[item.id] || 0) >= ACCT_SAVE_GAP)) ready = true;
   }
-  const pull = acctCanApply() && now - ACCT.pullAt > ACCT_PULL_GAP;
+  const pull = acctCanApply() && !document.hidden && now - ACCT.pullAt > ACCT_PULL_GAP; // (not in the background: looking at the page again pulls: acctStart)
   if (ready || pull || ACCT.state === 'off') acctSync(pull || ACCT.state === 'off');
 }
 

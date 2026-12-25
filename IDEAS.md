@@ -17,8 +17,7 @@ One line each; the section named holds the detail.
 2. The deep: the richest caves, lowest down, and what digging there wakes (the same section).
 3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
-Waiting: Global War for four players, until the owner has played the two-player one. Titanium (armor and Machine Parts), until he has
-played it with its switch on (*Titanium, Plate and Machine Parts*).
+Waiting: Global War for four players, until the owner has played the two-player one.
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
@@ -58,7 +57,7 @@ played it with its switch on (*Titanium, Plate and Machine Parts*).
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
-- Titanium, Plate and Machine Parts are built behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
+- Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
   runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
@@ -117,7 +116,8 @@ played it with its switch on (*Titanium, Plate and Machine Parts*).
 
 **Interface**
 - Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels; a What's new popup (*Polish and quality of life*). (Credits: built Dec 11 2026, the About · Credits screen.)
-- Multiplayer: chat mute per player, pings in a free-for-all (*Polish rounds 1 to 3*).
+- Multiplayer: pings in a free-for-all (*Polish rounds 1 to 3*).
+- Public games: what the last check left (*Public games, left after the last check*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
 - −N popups, one reach outline for a big selection (*Polish rounds 1 to 3*).
 - Terrain routes: a Ramp preview, air and sea origins, the walk over Viaducts and Ropeways (*Terrain routes view*).
@@ -305,7 +305,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
   is (LORE.md). Open: what guards it when the Murmur is off in the setup. A second level would be a second plan below the first in the same grid; the helpers (`ugFold`, `ugRow`, `R.ug`) assume one level now and would take the level's number.
 - Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
 
-## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; built behind a switch, off until he has played it)
+## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; live behind a switch since Dec 24 2026, off by default)
 
 **Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
 74 to 77). They asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
@@ -327,8 +327,8 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - High on a far Plate Mill or Machine Shop brings it Haulers too, though its box holds only two batches of Titanium or one: without that,
   High changed nothing there. 40 tiles out, 10 minutes, one truck: 54 Plate for 45, 24 Machine Parts for 18; with three trucks no difference to speak of.
 
-**Before it can go live, in this order:**
-1. **The owner plays it.** Does he notice when the Plate is gone, his or theirs? Do Machine Parts matter before he nears 90 robots? They
+**It is live as an early version (the owner's word, Dec 24 2026: "put it on main and i will play it tonight"). Before it could be on by default, in this order:**
+1. **The owner plays it.** Do they notice when the Plate is gone, their own or a rival's? Do Machine Parts matter before 90 robots? They
    were not meant to: they free places for warbots late in a game.
 2. **The pictures**: all picked and in the game (ART_GUIDE.md, Batches 74 to 77).
 3. **Balance runs**, each beside a fresh main on the same seeds. Every number is a first guess (`TITANIUM`, `PLATE`, `PARTS` in `js/defs.js`). What must hold:
@@ -339,8 +339,8 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
-4. **The Mission** *Titanium* is written and waits in `MISSIONS_HELD` (`js/missions.js`): shown only on his yes. How to show it: README, *Held missions*.
-5. The line in the update log (`js/news.js`), on the day it goes live and not before.
+4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
+5. The Global War's spots, and co-op.
 
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
@@ -2854,6 +2854,52 @@ infrastructure and city-building game alongside the war.
 - **Questions for later:** a separate mode or a phase of Colony mode? Does the campaign end on the ship's arrival?
   How human do colonists look at game scale (the lore avoids humans on screen so far)? How many come, and do more
   ships follow?
+
+## Public games, left after the last check (Dec 24 2026)
+
+What two testers with changed pages, bad lines and old versions found and wasn't mended, or was mended only in part:
+
+- **A player slightly fast.** The player whose turns are furthest ahead can make the game run up to about 9% fast for everyone
+  (a changed page only). Nobody gains by it, and holding the pace on the relay would hurt honest pages after a stutter. Left.
+- **Just after the server is updated** in the middle of a game, its record of the turns may be a minute old, and for a minute and
+  a half it takes a waiting player's word for it that another has gone, three times and then once a minute. A changed page could use that to put
+  someone's colony in the computer's hands for a few seconds, until their page asks for it back. Update the server when nobody is playing.
+- **The one who is asked for the game.** Someone who comes back is given the game by the first player still in it. A changed
+  page that never sends it can leave them waiting (a page with a game on screen goes on with that after 20 seconds; a reloaded
+  one has none). A remedy: whoever is asked and doesn't send it within about a minute goes out of the game.
+- **Reloading the page after a long drop.** In a lobby that was public, someone whose place has gone gets back in by themselves
+  while their page is open. After a reload the relay doesn't know them, and the new host has to let people in with the code first.
+- **Whose game counts.** A host with a changed page decides the game the others have. So does whoever stays with a changed page while the other one's
+  line is gone for ten seconds or more (in a game that was never public, while they look at another tab too): whoever comes back is given theirs.
+  In a public game nobody who is connected can be brought back to another game unasked. Closing the rest means the room keeping the game itself.
+- **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
+  public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
+- **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
+- **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
+  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`. First: a host who picked Co-op with Titanium
+  still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
+- **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
+  game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
+  With the pause menu open, part of the banner is behind it. In a battle of a Contingency campaign *Withdraw* does nothing once an error has
+  stopped it: the way on is what the banner says, to reload the page and rejoin.
+- **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
+  *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
+  Ready off). A new host's line still says the host has left when they are back in.
+- **Small things in the game.** A Walls plan that stops at the 600 limit says only the first reason, which may be another one. *Planned 40 tiles before
+  running short* lies behind the open Paths panel. *Wants to go back to just now* reads oddly. On the main menu at 1280 by 720, with both *Rejoin* and
+  *Resume* there, *Resume* is half under *Play*. *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
+  connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
+  their own usual settings, not the map just played.
+- **Stopped games, more of them (the last look, Dec 25).** One false turn packet from a changed page makes the honest pages of a game that has
+  already stopped for everyone believe that the others play on, and they hand over their colonies (`mpReceive`, js/lockstep.js: it takes `some`
+  other past the stop; `every` would hold, at the price of about 12 seconds' wait when two of four devices stop alone). Someone who reloads
+  when another had reloaded in the last second before the stop isn't given the colony back. A refused going-back is never called off
+  while the lines ping, so the host can't ask again without a reload: count the 30 seconds from the first sending. Stopped and paused at once, with one
+  person closing the page: nobody lets them go until somebody presses Resume in the pause menu.
+- **Someone far behind on a slow computer** has 24 ms a frame to catch up in (`LS.CATCH_MS`): when a step takes longer, they get one step a frame, are
+  given their colony, lose it again and stay behind for long. A larger budget while far behind. The banner then says that the connection
+  dropped, though it was only the page that was slow. The countdown to the computer taking over can jump from 1 back to 12 seconds once.
+- **A half-typed chat line** is lost when the game starts more than four seconds after the last key (Ready pressed in between).
 
 ## Rail gun train (later)
 

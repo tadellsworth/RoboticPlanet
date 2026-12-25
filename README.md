@@ -195,11 +195,11 @@ how goods move.
   `ownTiles(test)`. Goals once met stay met (`M.got`) unless they say `hold`. **Capture lock:** while any goal other
   than capturing the rival Command Base is open, that base holds at 1 armor against you (`captureLocked`, applied in
   `hitBuilding`; its panel says to finish the other goals first), so winning too soon can't lose a mission.
-  **Held missions** (`MISSIONS_HELD`, right after `MISSIONS`): built, but nothing lists, counts or starts them. One is there now:
-  *Titanium* (take the spot from a rival Outpost, dig, a Plate Mill, Plate on six robots, a Machine Shop, three buildings with no
-  Worker), held until the owner has played Titanium and says yes. `showHeld('titanium')` puts it in the list for one page, after its
-  `after` (*Motor Pool*). To show it for good, move the entry up into `MISSIONS` there, and add its id to
-  `tools/mission-data-test.js` and its name to the guide's list. `tools/titanium-mission-test.js` plays it through.
+  **Held missions** (`MISSIONS_HELD`, right after `MISSIONS`): built, but nothing lists, counts or starts them. None is there now.
+  One names in `after` the mission it comes behind; `showHeld(id)` puts it in the list for one page. To show it for good, move the
+  entry up into `MISSIONS` there, and add its id to `tools/mission-data-test.js` and its name to the guide's list.
+  *Titanium* (after *Motor Pool*: take the spot from a rival Outpost, dig, a Plate Mill, Plate on six robots, a Machine Shop, three
+  buildings with no Worker) is played through by `tools/titanium-mission-test.js`.
 - **Contingency** (`js/contingency.js`, the engine; `js/contingency-ui.js`, the screens; `js/contingency-setup.js`, New campaign and the Campaigns screen; CONTINGENCY.md, the plan): a
   replayable campaign on the globe of Ithaca I, opened by the main menu's **Contingency** button (`openContingency`, the
   one way in, for the menu's Campaigns area to take over). One turn is one year on the Arrival clock, T+1 to T+31. The
@@ -1042,7 +1042,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
-  it takes the nearest enemy building within 6 tiles or holds where it is. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
+  it takes the nearest enemy building within 6 tiles or holds where it is. **Several sent to one place** keep `GUN_APART` (1.4) tiles apart:
+  on a `hold` order `gunSpots` gives each a place in a row across their course (five to a row, the next behind, then before it), clear of those
+  holding there already, of the map's edge and, where the spot tapped is, of asteroid lanes and enemy Point-Defence (`pdOver`); sent there
+  again (`u.task.to`) they keep their places while those are clear. On the way, and round a target, `gunApart` slides them apart each tick; those sent at a target
+  never nearer to such a turret that reaches them (unless it covers the target too). (Pikes have their own: `pikeApart`, `pikeAbreast`.) Tests: tools/gunship-row-test.js. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
   Enemy warbots under it send no craft home and cancel none of its orders (`gunShy`: only what walks or drives gives way).
   Parked with no order, it is **on guard**: an enemy craft or armed robot within `SPACE.guard` (8) tiles of its pad and it goes up after it.
   It can join an **Army Group** (`agUnit`, `agGuns`: see The Void Fleet below), and one built on a Flagship's deck flies as its wing.
@@ -1231,8 +1235,20 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   any goods a round names, and a yard with one on order asks for Fuel too, `yardGoods`). Built at a Launch Pad (`yard`: it lists `line`; it takes
   no room, `yardOpen`, and lifts off the pad and stays up, `padLaunchCapital`) or on the Flagship's deck (`flagLaunch`: it casts off beside it);
   `CAPITAL.line.most` (4) to a colony (`lineCount`). Orders as a Gunship's (`orderCapital`: 'attack', 'hunt', 'hold', 'home' to escort its
-  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). It stands off
-  `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
+  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). **Several sent
+  to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
+  very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
+  it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: bent so that each is as near,
+  but for four before a capital ship straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
+  the row's middle (`lineMates`, `lineTarget`), so that they still fire as one. Before a capital ship each lies back, 0.8 tiles at most, as its
+  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. A place that a live defence covers, or the way to which one
+  does, is not taken (`lineRisk`): that ship stands off by itself, beyond its reach. Holding, the ones with no enemy capital ship in reach of their
+  place, while one is in reach of another's place in the row, close up to fire (`lineHelp`: 1.6 `apart` at most, beside one another, not into a
+  turret's reach), stay while the one attacked is off to rearm, and go back after; it goes by their places, not by where they are, so none follows an enemy that sails off, and none
+  stays when ordered away. Each of these made up for something the row had lost against the old heap of ships in the same place (Dec 24 2026).
+  What is left: four that only hold, attacked by four, fire about half their volleys in the first ten seconds and lose more often than the heap did
+  (35 of 48 fights, 12 then); ordered to attack as the enemy comes near, they win (64 of 96). With no Flagship, new ones line up by
+  their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
   buildings and robots, small craft last; `cap` (9) off a capital ship, `bld` (6) off a building (`lineBld`, as a Gunship's laser:
@@ -4322,8 +4338,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the tool can't go (`paintWhy`: under a building or site, a road, track or pipe, ground that stays as it is). Right
     or middle drag and the wheel still move the map; **Done**, **Esc** or **`** leaves it. Each stamp of the brush is
     an order, `paint` (`ORDERS.paint` → `paintTerrain` in `js/sim.js`), so saves and replays carry it; like the rest of
-    Boosts it's single player only (the order itself is deterministic, `tools/paint-test.js` runs it over the
-    lockstep). Rock goes on open ground only; Raise and Lower keep to levels 0 to `TERRA.top` (4); Add Ramp needs ground
+    Boosts it's single player only (in a multiplayer game the order does nothing, whoever sends it: `ORDER_STATE`;
+    `tools/paint-test.js`). Rock goes on open ground only; Raise and Lower keep to levels 0 to `TERRA.top` (4); Add Ramp needs ground
     a level up or down beside it (`tfRampHolds`), and a Ramp left leading nowhere goes; Delete Ramp takes its road and
     track with it; a deposit is as rich as the map's own (`RES` amount times the Resources setting's). Changed tiles are
     marked as the Graders' are (`S.tfTiles`, hashed and saved), redrawn, and `terrainChanged` works out the zones,
@@ -4641,6 +4657,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`js/render.js`, local only) draws the selected robots' queues: a dashed line from each robot to its step under way and
   on from step to step, a ring at each (red with a cross: attack or hunt; green: move; white: garrison or Repair
   Station). Supply Lines has a goal for it (`stats.queued`). Test: `node tools/order-queue-test.js`.
+- **An order's words** are checked where it is carried out (`js/orders.js`): a Foundry makes only what a Foundry can
+  (`foundryMakes`), a priority, a Storage's or a Pump's setting is one the panel offers, and a building goes on a whole tile
+  (`wholeTile`). In multiplayer an order may come from a changed page, and a word the game doesn't know would sit in the
+  colony and stop everyone's game later, or make it one that can't be saved. Test: `node tools/order-words-test.js`.
 - **Army orders:** tap **Army**, then a rival building to attack it with warbots or a missile, or open
   ground to send warbots there to hold the area under a rally flag. An Attack on a building no garrison is in reach of
   plants a flag beside it that targets it (`assault` sets `rally.target`): the warbots there shoot it first
@@ -6405,8 +6425,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   comes). `P.refitT`, `P.refitNeed`, `P.logiT` are hashed (`-80`) and checked. Bench: `tools/warlord-bench.js` takes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
-- **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; the owner has not played it yet, so it is
-  not in the update log). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
+- **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
@@ -8348,6 +8368,7 @@ js/qol.js                 interface helpers: camera spots, recent alerts (J), go
 js/polish.js              interface helpers: reach rings, health bars switch, +N popups, panel ?, Idle (,), Surrender, Rematch
 js/weekly.js              the Weekly Planet: its plans, card, briefing and results
 js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours in the lobby, who's reconnecting
+js/online.js              how many are online, the list of open games, the lobby's Private / Public switch, Remove and mute
 js/charts.js              line and bar charts for the statistics screen
 js/economy.js             the Economy panel: each good, the whole supply chain, bottlenecks, History; its map overlay
 js/routes.js              Terrain routes (Shift+R): walkable ground, cliffs, ramps; click for the way on foot from your base (looks only)
@@ -8417,9 +8438,27 @@ tools/lobby-safety-e2e.js a host with a changed game: settings that carry HTML, 
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
                           reloaded, leaving and coming back (room), two against two (pairs), brought back another day
                           (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
-                          beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
+                          beside an ally, three at once, against the Murmur, one that an error stops (stopped) (one part at a time; Playwright, serves itself)
 tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
                           Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
+tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
+                          the number (list), Remove, mute, the word filter, a new host and one with a changed page (rude), a line that
+                          drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
+                          step of the game that throws on one page or on both (stop), a game nobody touches (away), other versions, an old relay, none, or one at its limit for the day
+                          (other), the pictures at four sizes (look) (Playwright; serves itself)
+tools/host-settings-e2e.js everything a host can choose (every mode, map type, Victory, region, landing, scenario, switch), walked through in
+                          the browser's own menu and sent to the relay's rooms: none is refused or changed, a guest's page has it as it
+                          was sent, and the list, the lobby and the host's menu say the same (about a minute; Playwright, serves itself)
+tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
+                          is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
+tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
+tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
+                           limit's words, a resting game's pings, a token for each room
+tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
+                           lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
+tools/net-broken-test.mjs a multiplayer game stopped by an error, headless, with the relay's own room: whoever closes, reloads or leaves the
+                           page, host or guest, 2 or 3 people, private or public: the others can go back to a restore point;
+                           a Contingency battle that has stopped is sent to nobody (Node)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
@@ -8437,7 +8476,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
                           day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
-relay/                    the multiplayer relay and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
+relay/                    the multiplayer relay, the list of open games and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```
 
 Plain JavaScript, no build step and no dependencies. Balance tweaks mostly live in `js/defs.js`.
@@ -8456,7 +8495,8 @@ held (`mpLaunchHold`, asked by `netIn`) and taken in once the game is made. A re
 from a restore point and a page in the background go straight in.
 
 **Playing.** Main menu → **Multiplayer**. One person types their name and taps **Host a game**: the lobby shows a
-five-character room code, and **Share** sends it (with a link that opens the game straight to it). The others type
+five-character room code, and **Share** sends it (with a link that opens the game straight to it: *You're invited to
+game K7M2Q*, and one bright button, Join: `mpInvite` in `js/mpui.js`). The others type
 their name and the code and tap **Join**. The host can **Change settings** (the usual new-game screen: map type,
 biome, size, rules, how many colonies in all and how hard the computer rivals are), picks each computer place's
 **doctrine** from its card in the lobby (pointing at a card, or tapping it, says in a line how that doctrine plays, and
@@ -8465,10 +8505,61 @@ How it plays opens the whole of it) and taps
 
 - The menu button (top right) opens the menu without stopping the game; **Pause the game for everyone** pauses all
   of you (anyone can resume). The game runs at one speed for everyone.
+- **A game nobody touches** for 15 minutes (`IDLE`, `mpIdleTick` in `js/mpui.js`) pauses by itself, with the same pause:
+  no key, click or mouse move on any player's device. The banner says so, and any player's input goes on with it; moving
+  the mouse or the camera counts, so a game someone watches runs on. Each device marks its turn packets (`z`) while it has
+  had none, beside the orders and never one of them (not in `hashState` or a replay); when every player still playing
+  says so, the host's device sends `pause {on, idle}`.
+- **Open games** (`js/online.js`, `relay/src/board.js`): with a relay that has a Board, the Multiplayer screen (`#mp-connect.live`)
+  is a list of the public games waiting for players beside the usual Host and Join: map, region and size, host, mode,
+  places taken, how long it's been open (longest waiting first), **Join**. Lines keep their place as others come and go,
+  and a game goes at once when it fills, starts, empties or turns private. One from another `gameVersion` comes last and
+  says to refresh the page. No room code is shown there; Join passes `open=1`, which the room takes only while it's public
+  and has a place. A Global War is named as the lobby names it (`onlineWords`, `mpPlanet`).
+- **A line that drops in the lobby** (`mpDownLine`, `NET.onLink`): the bottom line says *Reconnecting…*, and Start and Ready
+  wait. The others see who is away and are told what they wait for: the host, or someone whose place is still kept. A public game with
+  every place taken, a dropped player's too, is off the list, and nobody is told it's on it (`onlineFull`).
+- **Private or Public** (`#mp-vis`, relay `open` cap): private every time a lobby opens; the host's switch sends `public
+  {on}`, up to the start, and the lobby's `pub` shows everyone which it is. **Places** (`settings.places`, for the list
+  alone: `onlineSettings`, never part of the game's own settings) says how many people a public game is for: 2 to 4, by
+  the map; at that many it's off the list and full (a relay from before Dec 2026's fixes still let in up to four by the code). Contingency (`settings.cg`) and resumed
+  games (`settings.resume`) have no switch and the relay refuses them. The host is the person who has been in the lobby
+  longest (`Room.host`, each seat's `n`): when the host leaves, a stranger who takes the free seat isn't put over those
+  already waiting. A game is public by its host's own choice (`Room.pubBy`): when that host is gone it's private and off the
+  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name**. The new host's page sends its own settings round.
+  The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
+  new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
+  **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
+  on **Private** or on **Share**, which copies nothing meanwhile and says why (nor in a public game with every place taken). A host back
+  after the relay has given the game to someone else is told who has it (`ON.left` `'late'`). `NET.seats` has the host first, and places are dealt in that order.
+- **One press is one join**: from Host or Join to the relay's answer (`mpBusy`) another press does nothing, and the button
+  pressed says *Making a room…* or *Joining…* (`mpGoing`, `mpDoors`; marked `aria-disabled`, so the keyboard's focus stays). Back
+  meanwhile leaves no empty seat: the line stays till the relay has answered, says `leave`, and closes (`netBye`).
+- **Someone joins** while the host is elsewhere in the menus (Change settings, the maps): a sound, and a line over every menu for seven
+  seconds (`onlineNote`, `#mp-note`), and the tab's title while the page is in the background.
+- **Players online** (`#m-online` on the Multiplayer tile, `#mp-online` on its screen): every page that is open and online,
+  games on your own included, and the open games waiting. Not there when the relay can't be reached: no message, no wait
+  (tried again after 5 s, 30 s, 2, 10 and 30 min, and starting over only once a line has held for two minutes; at once when the Multiplayer screen is opened or the relay
+  answers this page again, if the last try is over ten seconds ago: `onlineNudge`). While the list is on screen it is tried every 20 s
+  (`ON_LOOK`, for the first 20 tries), and a line that doesn't answer a ping, or a try that hangs, is given up after 12 s (`ON_ANSWER`): a
+  browser says nothing when only the way beyond the router is down. Where the number was, it says *Open games: no connection, trying
+  again…*. A page in the background for ten minutes with no multiplayer game is
+  let off the count until it's looked at.
+- **Remove and mute**: the host's ✕ on a card (`kick {seat}`, relay `kick` cap, asked once more on the card) empties the
+  seat and keeps that person out of the room, by address (the second time only, if someone else in the lobby shares it; never
+  the host's own) and by
+  `netRoomToken`, a random token the device makes up for that one room (`terrafall.rooms`, the last 20). The speech bubble on a card, or a click on a name in the
+  chat (lobby and game), hides that person's lines on this device (`P3.muted`, by seat, for that room); the open chat ends with a line for each
+  person muted, with **Unmute**.
 - **Your colour and Ready** (`js/polish3.js`, on a relay with the `prefs` cap): each player picks one of the four team
   colours in the lobby (`mp-colors`; one taken by someone else is disabled) and taps **Ready** (`mp-ready`); both go to
   the relay as `prefs {ready, color}` and come back in the lobby's seats. The host's **Start game** waits for everyone
-  here to be ready (`mpReadyGate`: a second tap within 5 s starts anyway). At the start the host turns the picks into
+  here to be ready (`mpReadyGate`: a second tap within 5 s starts anyway). Just after the host has changed the game a Ready still
+  showing was for the one before it, so it doesn't count till the relay has answered (`mpUnheard`); and Start and Back do nothing for a moment
+  after **Done** or **Back** in Change settings, as they stand where those stood (`mpTwice`: by when the press was made, which a busy page may
+  hear of seconds later).
+  When the host, the planet or the rules change (`onlineDeal`), a Ready given before goes off, and the guest is told to look
+  again (`onlineReady`; the relay takes it off, and the page itself on a relay that doesn't; not when it went with a line that was down, or by leaving). At the start the host turns the picks into
   `settings.look` (`mpLook`: by colony, a pick where it's free in seat order, then the usual colours), and every device
   applies it in `mpOnStart` before the game is made (`applyLook`: `PLAYER_COLORS`, `RIVAL_NAMES`, `CALLSIGNS` and
   `TEAM_ART`, so `artFor` picks the team art `@<artTeam(owner)>`). The game itself never reads it (not in `hashState`);
@@ -8494,7 +8585,12 @@ How it plays opens the whole of it) and taps
 - If someone's connection drops, the others' games wait for it; after 12 seconds the computer runs that colony.
   The relay's presence (its `lobby` message, in a game too) marks who is reconnecting: the waiting banner says
   *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). The dropped device shows
-  **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log.
+  **Reconnecting…** (with the try count) while `net.js` retries by itself, then catches up from the relay's log, or, when
+  the relay no longer has what it missed, gets the others' game (**Catching up with the others…**, `mpAsk`). It tries
+  at most every 4 s for two minutes, then every half a minute, and after ten minutes every two (`netWait`); looking at the
+  page again, or the network coming back, tries at once. A line that brings nothing for 12 s without closing is let go and
+  opened again (`netTick`), but only once the page has read all that waited (`netQuiet`): with slow frames and somebody
+  typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
   was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
@@ -8505,8 +8601,7 @@ How it plays opens the whole of it) and taps
   start of a whole-second turn (lockstep's `MP.onPoint`, `mprPoint`), so the lockstep restarts cleanly on it. Other
   devices keep none. In the pause menu the host gets **Restore point** (`#p-mpr-group`: *3 min ago · 12:00 in game*)
   and **Ask to go back** (`mpRollAsk`): a numbered relay message `rq {id, who, time, ago}`, where `who` is the people
-  still playing, worked out on the host's device (not the computer's colonies, not anyone whose colony is out and only
-  watching). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
+  still playing (not the computer's colonies). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
   `LS.VOTE_S`; the host's card can **Call it off**) and answers `rv {id, yes}`. One refusal cancels it on every device;
   so does `rx` (the host's 30 s ran out, or it called it off), each with a line. When every yes is in, the host sends
   `roll {id, e, data}` (the saved game, in pieces like a snap); every device takes it at the same place in the relay's
@@ -8515,6 +8610,12 @@ How it plays opens the whole of it) and taps
   go). Who the computer covered for is carried over. The fingerprints are compared from the first whole second after,
   and a device that differs gets the host's game, as always. Only the host asks, and only its rollback counts: a
   message's place comes from the relay's seat stamp (`by`, via the lobby's `players` in a game), not its own claim.
+  Its last word on a question (`roll` or `rx`), lost with a line that breaks, is said again once the line is back
+  (`mpVoteSay`), or the card would stay open; a second copy is ignored everywhere. Every device works out for itself who has
+  to say yes (everybody else still playing; someone who only watches says it by itself), so a changed host page can't leave
+  anyone out of the asking. In a game that has been public the relay doesn't pass the question on while someone is connected whose colony the
+  computer runs (looking at another tab): the host is told so (`note {why: 'away'}`). If the one who asked goes, the question goes too; a restore point that never comes round (the
+  relay restarted and forgot the question) is called off after `LS.VOTE_S`.
 - **If the whole game drops**, the host's latest point is also kept on its device (`terrafall.mpResume.v1`, a few lines:
   the game's id `settings.gid`, the room code, the start's settings, who played each place, the host's place; and the
   game itself under `terrafall.mpResume.v1.game`, as a single-player save is kept, so it's the same size). The main
@@ -8764,25 +8865,105 @@ script from using it up; `relay/src/index.js`, the top, has the details and the 
 - *Sleeping rooms.* A room takes its sockets with Cloudflare's WebSocket Hibernation API (`ctx.acceptWebSocket`,
   `webSocketMessage`/`webSocketClose`), so a quiet room can sleep (out of memory, not billed for time) with its
   players still connected. Each socket carries its seat (`serializeAttachment`), and the room (code, seats, lobby,
-  settings, the start, the message count) is kept in the Durable Object's storage when it changes, so a room that wakes
+  settings, the start, the message count) is kept in the Durable Object's storage when it changes (small changes gathered, at
+  most one write every 5 s, then 20 s, then a minute), so a room that wakes
   carries on. Only the game's message log lives in memory alone; a room that wakes without it numbers on a million
   higher, so no device takes an old number for a new message. A room nobody is connected to is wiped 5 minutes after
-  the last one left (an alarm). The wire protocol is unchanged. The runtime itself answers the exact text
+  the last one left (an alarm). A stored room always has an alarm, so after a restart nobody comes back from a lobby is gone
+  within 10 minutes and a game within 15. The same alarm lets go of a line that has died without a word: not heard from
+  (the runtime notes when it last answered a ping) for 4 minutes in a lobby, 10 in a game. That's about 15 requests and rows
+  an hour for a lobby and 6 for a game. The wire protocol is unchanged. The runtime itself answers the exact text
   `{"t":"ping"}` with `{"t":"pong"}` without waking the room, and that is the game's keepalive (every 4 s, `netPingText`
   in `js/net.js`) in a lobby, so a lobby where nobody does anything sleeps between pings; the device times the round
   trip itself (`performance.now()`, `NET.ping`), with no clock from the relay. In a game the ping carries a field
-  (`{"t":"ping","g":1}`), which the room answers itself, so a game stays awake, log and all, through a pause (its turns
-  keep it awake the rest of the time). Older copies of the game send `{"t":"ping","at":…}`, answered by the room as
+  (`{"t":"ping","g":1}`), which the room answers itself, so a game stays awake, log and all (its turns
+  keep it awake the rest of the time). A game that has stood still for two minutes (`NET_REST`), paused or over,
+  has nothing new to say: the bare ping goes out there too and the room sleeps, so a paused game or an end screen left open overnight
+  costs next to nothing, with everyone there or not (`netResting`). A player who comes back after that finds the room's numbers a million
+  on (`NET_SKIP`), so what they missed is gone: their page asks for the whole game, as a reloaded one does (`netCatchUp`; `netAnswer`
+  sends it in a game that is over). An older page can't ask, so for one of those that is away the room is kept awake as before; a
+  Contingency campaign's battles are too. Older copies of the game send `{"t":"ping","at":…}`, answered by the room as
   before, and an older relay answers the bare ping itself: any mix works.
 - *Limits per address* (the client's `CF-Connecting-IP`), checked in the Worker before a room is woken, with
   Cloudflare's Rate Limiting bindings (`[[ratelimits]]` in `relay/wrangler.toml`; free, counted per Cloudflare
-  location): 20 room connections and 6 new rooms a minute (over that a new connection gets the error `busy`, which the
-  game shows as "Something went wrong there: try again"; a reconnect in a game gets HTTP 429 and simply retries),
-  3 feedback reports, 10 sign-ins and 120 cloud save and account calls a minute (then 429 `{ ok: false, why: 'often' }`,
+  location): 20 room connections and 6 new rooms a minute (over that a new connection gets the error `busy`; a reconnect in a game gets HTTP 429 and simply retries),
+  20 pages' lines to the Board, 3 feedback reports, 10 sign-ins and 120 cloud save and account calls a minute (then 429 `{ ok: false, why: 'often' }`,
   which the game already explains). In a room: at most 6 open sockets from one address, messages up to 1 MB, and per
   socket 40 messages a second with bursts of 1,200 and 1 MB a second with bursts of 64 MB (real play sends about 10 a
-  second); a socket over that is closed (1008), and the game reconnects. The feedback Gate's 5 an hour and 20 a day and
+  second); a socket over that is closed (1008), and the game reconnects. In a lobby, 2 a second with bursts of 30: what's over
+  waits (the latest of each kind counts), and a socket 200 over is closed. The feedback Gate's 5 an hour and 20 a day and
   the save and account daily limits still apply behind these.
+- *The day's limit reached.* Cloudflare then fails every call to a Durable Object until 00:00 UTC, and with them multiplayer,
+  sign-in and cloud saves. The Worker catches a room that can't be reached: a new connection gets `busy` with
+  `day: true` when the error speaks of the free tier (`dayOver`), which the game puts in words (`MP_ERRORS.day`; an older
+  page shows its words for `busy`); a reconnect in a game, a page's line to the Board and any other failure (a room
+  restarted by a deploy) get HTTP 503, and the page tries again by itself. Pages then try further and further apart, and
+  nothing in single player waits for any of it.
+- *What strangers send.* The host's settings are shown on every player's page: the relay refuses any with `<`, `>` or `"` in
+  their words, or more than 8 players or colonies (`sane`); the page takes markup out going out and coming in (`netTame`) and
+  plays only maps, regions, modes and levels the game has (`mpKnown`). A room that has ever been public ignores a campaign's
+  or a resumed game's settings. Orders lose `<` and `>`; whole games are checked by each
+  device before it loads one (`checkSave`). In a lobby a host whose line has just dropped stays the host for 30 s, and nobody can
+  Start, Remove or go public meanwhile. Addresses count by place (`relay/src/addr.js`): an IPv6 one by its /64, and for the
+  public games also by its /56 and /48 (a home line may have hundreds of /64s).
+- *What a player may say in a game* (`relay/src/play.js`). The room knows who sent each message and passes on only what a page
+  that plays straight could have said just then: a turn right after their last one and no further ahead than their delay; that
+  someone has gone only once everyone has waited 9 s for them (or about oneself); a whole game only from the first player
+  still playing (in a game that stands still, the first who is connected), to someone who asked for it or whose fingerprint differs; the whole game asked for at most every 8 s, five
+  at once and then one every 40 s; a pause under the name of whoever pressed it, four at once and then one every 40 s (going on
+  is always allowed; over that they hear `note {why: 'pauses'}`); going back to a restore point only as the first player's
+  question, and only once all have said yes. In a game that has been public that waits until everyone connected can be asked: with someone
+  here whose colony the computer runs (looking at another tab, say) the first player hears `note {why: 'away'}`, or a stranger could bring
+  them back to a game of the stranger's own making. Someone who connects again with an old number is sent the whole game no more often than
+  one who asks for it (`mayAgain`). Anything else, and any other kind of message, goes nowhere. In a game that has
+  been public, someone who keeps the others waiting has about a minute of it in hand (a second back every five): then the
+  computer takes their colony. (Not while nobody else is connected.) In any game, someone whose page stands still but asks for the colony back again and again waits
+  40 seconds from the second time on, then longer, up to five minutes, unless they connect again. **A new kind of message in `js/lockstep.js` needs its line in `play.js`, and the relay deployed
+  first.** What the room can't see the page looks after itself (the top of `js/lockstep.js`): each device works out who has to say
+  yes before everyone goes back to a restore point, and one whose fingerprint differs takes only the first player's game.
+  The room must never be the reason a game stands still: if everyone still playing sends turns further on than it knows of, and
+  nothing has moved for 8 seconds, it's the room that is behind, and it starts from what they say (`behind`). While a game stands, turns
+  sent again go round again (the sender may have lost them, or takes a silent line for a dead one), and change nothing: whoever is gone has
+  kept the others waiting just as long. Someone who has stood still for 30 seconds (`STUCK_MS`) is believed about who has gone, if the room isn't
+  sure of its count or has no fewer turns from them than from the one they name.
+- *No logs.* `[observability]` is off in `relay/wrangler.toml`: a connection's address line holds the player's name.
+- *A restart* (each deploy is one) cuts every connection and loses a game's log. Paused games and waiting lobbies survive it. In a
+  game each page sends its latest turns again when it stands still (`mpAgain`), so whoever missed one has it a few seconds
+  later. If that didn't do it (the game still stands after 8 seconds, or goes on without someone, or is paused), the room compares
+  the last message each player had (`since`), and whoever differs from the first player starts again from that player's game, as a
+  reloaded page does (`Room.mend`). For the next minute and a half of play the room's own count of the turns is taken loosely, as
+  what it stored may be a minute old: each player's first turn may be up to `SLACK` further on, and one at a time from there. When turns
+  may be missing it can't always tell who waits for whom, so it takes a waiting player's word for it that someone has gone, three
+  times and then once a minute (`GUESSES`). None of that goes for a room that has only slept: a timer runs while anything of a game
+  isn't stored (`saveIn`), and no room sleeps while one does. Someone whose colony went to the computer while they were away, and who doesn't know it
+  (the log is gone), is told so again when they send a turn, and asks to come back.
+- *Back to nobody.* Someone who comes back after the others have left goes on with the game on their own screen (`netCatchUp`),
+  which may be a good deal older than the one the others left. Once they have been alone for 20 seconds and nothing has moved for
+  8, the room takes the game to be where they are; whoever returns after that is given that game. So too for the only one still
+  playing, whoever else is connected, once nothing has moved for 30 seconds.
+
+**The Board** (`relay/src/board.js`, Durable Object `Board`, binding `BOARD`, migration `v5`): one object for everyone. Each open
+page holds one hibernating WebSocket to `/online`, and players online is how many there are: the Board knows nothing else of
+a page, not what it has on screen. Every page hears the number and the list's version; one showing the list (`onlineListUp`)
+asks for it (`{t:'list'}`) when that has changed, which is answered and not noted. Public rooms tell it what the list shows (`Room.listing`: ids and small numbers, the
+host's name, never the host's own text) whenever that changes, and it asks each listed room again every 10 minutes. The
+number goes out at most every 10 s, word of a changed list every 3 s, a game that's gone at once; the keepalive (25 s) is answered by the
+runtime without waking it. A page that has gone without closing leaves the count after about 3 minutes (an alarm every two or
+three minutes while any page is open, however many: about 500 requests and rows a day). In storage: the public games and the
+addresses of the people waiting in them (for the limits), until the game starts, turns private or empties. Limits: 20 pages a
+minute (`RL_ONLINE`) and 40 at once from one address; 4 public games from one address (8 from a /56, 16 from a /48), 200 in
+all (when it's full, whoever has the most games gives up the one that has waited longest); seats in 3 public games at once
+(6, 12), asked of the Board at each new join (`/seat`), and 2 in one game. While a game is public its code counts as the list
+does; private again, the code lets nobody new in (`shut`) until the host says so (`public {on: false, code: true}`), but whoever had a seat and only lost their line may come back (`Room.lost`: the last eight, by the id
+their page made up for this room, until the start). In a
+public lobby a dropped player's seat is freed after 30 s (not while nobody at all is there), and at once if they came and went within 15 s without a word. Names and chat go through `relay/src/words.js`, a
+modest word list. *Free plan:* a visit costs one Worker request and one or two Durable Object requests, whatever its
+length, and next to no duration, of 100,000 of each a day; the games being played are what uses the allowance up (each
+player about 1,600 requests an hour: 8.5 messages a second, twenty to a request; and a game keeps its room awake while it runs, 461 of
+the day's 13,000 GB-s an hour, so about 28 hours of games a day in all). *Either order:* an older page on this relay and this page on an older relay both work
+as before (no `open` cap, no `/online`: the number, list and switch don't show). *Taking it back:* delete the `BOARD` binding
+alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must stay (that file says how). Tests: `node relay/test/board.test.mjs`,
+`node tools/net-retry-test.js`, `node tools/open-games-e2e.js`, `node tools/host-settings-e2e.js`, `node tools/net-busy-e2e.js`.
 
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),
@@ -8857,6 +9038,39 @@ them.
   `js/ui.js`, which runs one of the `ORDERS` (place a building, set a priority, send warbots, plan roads...). Each
   takes plain arguments (ids, numbers, tile lists), checks that what it's given belongs to the player who sent it,
   and gives back how it went; the screens say so in the callback. In a single-player game it runs at once.
+- **What an order may hold** (`ORDER_ARGS`, by `applyOrder`): in a public game an order comes from a stranger's page and
+  can hold anything, so before one is carried out it is held against its line there: one word an argument (`prio: 'id
+  low|normal|high'`, `place: 'building n n axis?'`), the words in `ORDER_KINDS` and `ORDER_TABLES`; the two that go by
+  the game as it stands are in `ORDER_STATE`. One that doesn't fit does nothing, the same on every page. That a thing is
+  the sender's, and possible now, stays with each order. An order gets as many arguments as its line has words
+  (`orderArgs`): how long a list a function can be handed differs between browsers, so what came after could part two
+  pages. A new order needs a line in `ORDER_ARGS` (without one it is refused) and its honest arguments in
+  `tools/orders-fuzz-test.js`. The longest an honest page makes is a plan in Paths: past `ORDER_TILES` (3,000) Build sends
+  nothing, keeps the sketch and says so in the panel (`commitDraft`; `node tools/big-plan-e2e.js`). An army's name is part of the game: `agCleanName` tells letters by their place in Unicode,
+  not by `\p{L}`, which goes by the browser's age. The packet the orders come in is looked at too (`mpPlain` in
+  `js/lockstep.js`): one for a turn that is no whole number counts for nothing, and a delay or a fingerprint's turn that
+  can't be is left out.
+- **What one player's orders may cost** (`ORDER_WORK`, `orderCost`): every page carries out everyone's orders, so a
+  page that sent thousands of heavy ones a turn would make all the others stutter. An order costs a point, one more for
+  each robot in it (or ten tiles), and some a fixed sum; a point is about the work of sending one robot across a big
+  map. A player may be 900 points behind and works off 25 a turn (`S.spent`, in the save and so the same for a device
+  that comes back); an order past that isn't carried out, on any page. An honest page never sends one: it holds its
+  orders back for the next turns by the same count (`mpPace`; of the clicks that wait to send the same robots somewhere
+  only the last goes). All of 120 robots sent somewhere is 121 points. What stays behind costs too: a person's colony has
+  at most `MAX_OPEN` (600) Walls, Gates, Ramps, Viaducts and Earthworks waiting to be built at once in multiplayer
+  (`sitesLeft`; the other sites have `MAX_SITES`), for every page works on everyone's sites at every step.
+- **A step that fails** (`mpNet` in `js/lockstep.js`): a step of the game that throws is half done, on every device alike.
+  Each stops at that tick, a banner says so (`mpBrokenSay` in `js/mpui.js`), and the host's has **Ask to go back**, to the
+  last restore point: once all agree the game goes on from there. If only one device stopped, the others play on, and it
+  says to reload and rejoin: it knows that by a turn of theirs past the one that threw (`mpBroken`: `MP.at`, how far each
+  has got by its own packets), and hands its colony to the computer at once, so nobody waits for it (`mpStopped`). Where
+  all stopped the relay's rules still hold, so each page sends some empty turns, someone whose page is gone is let go
+  after the usual wait, and whoever comes back is given the game as it stopped, stopped too, and can agree; a host who
+  reloaded still has the latest restore point (`mprNewGame`). Left open, the room may sleep. A battle of a Contingency
+  campaign has no restore points: one that has stopped is sent to nobody, so when somebody reloads the page and rejoins,
+  it begins again on every device after 45 seconds (`cgmFightBeat`); the banner says so. Tests:
+  `node tools/net-broken-test.mjs`, `node tools/net-rest-test.mjs`, `node tools/mp-restore-test.js broken` and `reload`,
+  `node tools/contingency-mp-e2e.js stopped`.
 - **Lockstep** (`js/lockstep.js`): time is cut into turns of 3 ticks (a tenth of a second). An order is sent for a
   turn a little way ahead (each device picks how far from its own round trip to the relay), and a turn starts only
   once every player's orders for it are in, so every device carries them out at the same tick. Once a second each
@@ -8866,12 +9080,14 @@ them.
   A packet lost on its way (a line that breaks for a moment, the relay restarted by a deploy) doesn't stop the game: each
   device keeps its latest packets and, once the game has stood waiting for a second with the line up, sends them again
   (`mpAgain`), and a player's packets count one after another (`mpNext`). A device only just back on the line drops nobody:
-  what it missed is still coming in. Test: `tools/line-drop-test.js`. (Someone cut off so long that the computer has their
-  colony when the relay restarts has missed what nobody has any more: they reload the page, and get the game from the
-  others.)
+  what it missed is still coming in. One that missed what nobody sends again (cut off so long that the computer has its
+  colony, and the relay restarted meanwhile) asks for the whole game, as a reloaded page does (`mpLost`, `mpAsk`): it stands
+  still while the others' packets are for turns well past its own, or its fingerprint goes on differing whatever the host
+  sends (the host's own game is the one that counts, so it doesn't ask over that). Nobody answering in 20 seconds, it goes on with its own. A host that wakes
+  long after it was dropped sends nobody a game from back then. Test: `tools/line-drop-test.js`.
 - **The relay** (`relay/src/index.js`): seats up to four players per room (up to eight places in a game: co-op
   partners come after the colonies), keeps the lobby, numbers every game message
-  and hands it to every device in one order (that shared order is what keeps the decisions above the same
+  that its sender may send just then (`relay/src/play.js`) and hands it to every device in one order (that shared order is what keeps the decisions above the same
   everywhere), and keeps a log so a dropped connection picks up what it missed. Rooms sleep between messages (the
   Hibernation API) and limit what one address can do (see **Sleeping rooms and limits per address** above). **The connection** (`js/net.js`)
   reconnects by itself and sends big messages (a whole game) in pieces; **the screens** are `js/mpui.js`.
@@ -8894,13 +9110,13 @@ them.
   both use follows it. A drawing that sets something of a robot's for a moment (its smoothed heading) puts it back in a
   `finally`, so one that fails leaves nothing changed.
 - **A device that comes back has only the save**: it is sent the game at the start of a turn on a whole second, before
-  that turn's orders. So what the game keeps beside `S` for longer than a tick must be worked out from `S` alone at the
-  same step on every device, or be saved. The road networks and their junctions are worked out again when a road is
-  turned one-way too (`roadTurned`), whether a colony has Express lanes marked is looked up as the second begins
-  (`expressMarked`), and the ways of the sea lanes in Territories are found again when the water changes (`supRoute`).
-  Anything that decides whether roads or track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and
-  changed ground (`completeRamp`, `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`).
-  Test: `tools/screens-read-only-test.js`.
+  that turn's orders; in a paused game, as it stands, in the middle of a second maybe. So what the game keeps beside `S`
+  for longer than a tick must be worked out from `S` alone at the same step on every device, or be saved. The road
+  networks and their junctions are worked out again when a road is turned one-way too (`roadTurned`), whether a colony
+  has Express lanes marked is looked up as the second begins and saved (`expressMarked`, `S.xm`), and the ways of the
+  sea lanes in Territories are found again when the water changes (`supRoute`). Anything that decides whether roads or
+  track join raises `S.roadVer` or `S.railVer` as it changes: a finished Ramp and changed ground (`completeRamp`,
+  `terrainChanged`) raise both, a Tunneler's first portal too (`tunChanged`). Test: `tools/screens-read-only-test.js`.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
   hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
@@ -8957,13 +9173,30 @@ nobody free, a pinned factory at its stock limit, the player's own presets), the
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
 
 ```bash
-node tools/line-drop-test.js                # about a minute; --only one,restart, --who 2, --games 200: more of some
+node tools/line-drop-test.js                # a minute or two; --only one,restart, --who 2, --games 200: more of some
 ```
 
 Multiplayer when a line breaks: two to four devices, co-op and a Contingency battle, on the relay's own room code, with
 made-up distances and time. One line cut, all of them, twice in a row, for long, for good, around a reload, a pause, a
-rollback and a resync, and the relay restarted: each game must go on, every colony back with its person, the fingerprints
-alike and no order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+rollback and a resync, the relay restarted (while someone's away, too), a host asleep as it owes someone its game, and a
+packet for a turn that isn't one: each game must go on, every colony back with its person, the fingerprints alike and no
+order lost. `--js DIR` plays another version of the game, `--mix DIR` that one against this.
+
+```bash
+node tools/orders-fuzz-test.js              # about 3 minutes; --only sea,fmode, --share 1: every wrong value in every game
+```
+
+Orders from a page that isn't honest: two copies of one game, given every order there is from both sides, first as an
+honest page sends it, then with each of its values replaced by wrong ones (another's building or robot, one that isn't
+there or is dead, `__proto__`, NaN, a fraction, a list, an object, nothing, far too much). In a Versus, Global War,
+caves, a sea map, The Void Fleet, one with Titanium and a Contingency battle nothing may throw, the copies must stay
+alike, the game must save and load to the same fingerprint, and nobody's things change but the sender's; and no honest
+order is refused. Then a Bot Foundry told to build a robot there is none of, a factory supplied by air with what its
+Airfield, Launch Pad or Sub Pen keeps, a flood of heavy orders, what isn't an order at all (a name that is an object,
+200,000 arguments), packets for a turn "x" or with a delay of -1,000,000, robots posted at a number nothing has had yet,
+army names, the whole map asked for as building sites, and a device that comes back into a game paused in the second an
+Express lane was marked in.
+`--js DIR` plays another version of the game, `--slow` finds the order that spoils a save.
 
 ```bash
 node tools/screens-read-only-test.js        # a few minutes; --only versus,goals, --js DIR: another version of the game
@@ -9325,7 +9558,10 @@ node tools/smoke-test.js http://localhost:8000/ .
 
 ```bash
 node relay/test/saves.test.mjs
+node relay/test/board.test.mjs    # public games, players online, Remove, the word filter
 node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the limits (stand-ins: relay/test/stand-in.mjs)
+node relay/test/play.test.mjs     # a stranger with a changed page in a game: whole games between make-believe devices (devices.mjs)
+node relay/test/strangers.test.mjs # ...in the lobby and on the list; restarts, dead lines, and what is written and kept
 node relay/test/accounts.test.mjs
 node tools/account-test.mjs
 node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google end to end (Google played locally)

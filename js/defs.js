@@ -14,6 +14,7 @@ const MAX_BOTS = 90;              // per player (versus)
 const MAX_BOTS_WORLD = 120;       // per player on Ithaca I, the Global War's map (the owner, Dec 22 2026)
 const MAX_BOTS_COLONY = 150;      // colony mode allows a bigger population
 const MAX_SITES = 6;              // simultaneous construction sites per player
+const MAX_OPEN = 600;             // (multiplayer) Walls, Gates, Ramps, Viaducts and Earthworks of one person's colony waiting to be built at once: sitesLeft
 const SITE_UNDO = 10;             // seconds after placing a construction site that it can be taken back in full (Undo, Ctrl+Z)
 const ATTACK_RANGE = 14;          // tiles from a garrison to a target it can attack
 const WORKER_SPEED = 1.2;         // tiles per second off roads: bots are unhurried, so roads matter
@@ -1806,11 +1807,13 @@ const VFLEET = { home: { hh: [0.2, 15, 22], hw: [0.6, 22, 34], berth: 5 }, rock:
  *             Keeps held at a third as a Gunship's lasers do), `mag` shells in its magazine (rearmed by the Flagship, or
  *             `padRearm` a second over a Launch Pad); `keep` the range it stands off at from a ship or robot; its light
  *             `pd`; `most` a colony; `siege` how far past a defence's reach it starts to stand off from it and shell it first
+ *   apart     how far from one another Line Ships sent to one place keep, and from their Flagship there (middle to middle:
+ *             clear hull to hull whichever way they turn; gunSpots, lineBeside)
  */
 const CAPITAL = { wait: 6, disrupt: 3, r: { flagship: 3.0, line: 2.2 }, turn: { flagship: 0.3, line: 0.45 },
-  flagship: { sh: 400, regen: 15, self: 1, pd: { range: 4.5, ground: 3, reload: 0.35, craft: 1.2, bot: 0.8 }, aura: 5.5, mend: 2, fuel: 6, rearm: 2, yard: ['line', 'gunship'], wing: 6, guard: 9,
+  flagship: { sh: 400, regen: 15, self: 1, pd: { range: 4.5, ground: 3, reload: 0.35, craft: 1.2, bot: 0.8 }, aura: 5.5, mend: 2, fuel: 6, rearm: 2, yard: ['line', 'gunship'], wing: 6, guard: 9, apart: 5.4,
     battery: { range: 5.5, reload: 5, cap: 8, at: [0.68, -0.68] } },
-  line: { sh: 140, regen: 9, range: 7, bldRange: 8, siege: 3, keep: 5.5, reload: 3, salvo: 2, cap: 9, craft: 3, bot: 4, bld: 6, mag: 30, padRearm: 1, pd: { range: 3, reload: 0.6, craft: 1, bot: 0.6 }, most: 4 } };
+  line: { sh: 140, regen: 9, range: 7, bldRange: 8, siege: 3, keep: 5.5, reload: 3, salvo: 2, cap: 9, craft: 3, bot: 4, bld: 6, mag: 30, padRearm: 1, pd: { range: 3, reload: 0.6, craft: 1, bot: 0.6 }, most: 4, apart: 4.7 } };
 const ORBITAL = { warn: 4, lift: 3, cool: 20, fail: 8, reach: 4, pad: 0.35, width: 3, mul: 1.25, oil: { home: 3, deck: 1, mid: 2 }, stone: HOME_STONE, field: { home: 5, soil: 8, deck: 4 }, ringfall: 4 };
 /** Does map type `shape` (or, with none given, the current game's) have the drawbridges (Orbital platforms)? */
 function orbitalShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.orbital); }

@@ -3,8 +3,22 @@ name = "terrafall-relay"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 
+# No request logs: a room connection's address line holds the player's name and room code, and privacy.html says those go.
+[observability]
+enabled = false
+
+# When to deploy. A deploy cuts every line at once. A page with the fix for lost turns (js/lockstep.js mpAgain) plays on a few
+# seconds later; a page still open from before it can stand still for good. So: at a moment when nobody is in a game.
+# How to see that: in Cloudflare's dashboard, under this Worker's Durable Objects, the graph of requests for the class
+# Room. A game being played makes hundreds of messages a minute for each player; people waiting in a lobby, or a paused
+# game, next to none. So a flat line for the last few minutes means no game is running. (Those are Cloudflare's own totals,
+# with no names or addresses, and there is no new record of anything.) The number of players online that the game shows
+# counts open pages, not games, and not pages from before it had a number: 0 or 1 (your own) is a good sign, no more.
+# The server doesn't say how many games are being played: it would have to start counting them for that.
+
 # One Durable Object per game room (the free plan needs the SQLite-backed kind). Rooms sleep between messages (the
-# WebSocket Hibernation API) and keep their lobby and seats in storage, wiped 5 minutes after the last player left.
+# WebSocket Hibernation API) and keep their lobby and seats in storage, wiped 5 minutes after the last player left (after a
+# restart nobody comes back from, or a line that died without a word: within 10 minutes, a game within 15).
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
@@ -40,6 +54,20 @@ class_name = "Accounts"
 tag = "v4"
 new_sqlite_classes = ["Accounts"]
 
+# The Board (src/board.js): one Durable Object that every open page holds a (sleeping) WebSocket to: how many players are
+# online, and the public games waiting for players.
+# To take public games back: delete only this [[durable_objects.bindings]] block and deploy. Rooms then work as before
+# them, and pages show no number, list or Public switch. Never remove a migration that has been deployed, nor its class:
+# a plain revert or the dashboard's Rollback past v5 is refused. (To put the whole old src/index.js back, keep this
+# file's v5, src/board.js, and index.js's import and export of Board.)
+[[durable_objects.bindings]]
+name = "BOARD"
+class_name = "Board"
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["Board"]
+
 # Limits per address (src/index.js, the top): Cloudflare's Rate Limiting bindings, counted per client address
 # (CF-Connecting-IP) at each Cloudflare location, free and with no storage. Periods can only be 10 or 60 seconds.
 # namespace_id: any number, unique to each limiter in the account.
@@ -67,3 +95,13 @@ simple = { limit = 10, period = 60 }
 name = "RL_API"         # cloud saves and account syncs, sign-outs and deletes
 namespace_id = "41005"
 simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_OPEN"        # joins from the list of open games
+namespace_id = "41007"
+simple = { limit = 8, period = 60 }
+
+[[ratelimits]]
+name = "RL_ONLINE"      # pages' sockets to the Board (one a page, held as long as it's open)
+namespace_id = "41006"
+simple = { limit = 20, period = 60 }
