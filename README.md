@@ -1235,8 +1235,13 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   any goods a round names, and a yard with one on order asks for Fuel too, `yardGoods`). Built at a Launch Pad (`yard`: it lists `line`; it takes
   no room, `yardOpen`, and lifts off the pad and stays up, `padLaunchCapital`) or on the Flagship's deck (`flagLaunch`: it casts off beside it);
   `CAPITAL.line.most` (4) to a colony (`lineCount`). Orders as a Gunship's (`orderCapital`: 'attack', 'hunt', 'hold', 'home' to escort its
-  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). It stands off
-  `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
+  Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). **Several sent
+  to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
+  very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
+  it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: straight before a ship or robot, bent
+  round a building so that each is in reach) and pick what to fire at from the row's middle (`lineMates`, `lineTarget`), so that they still fire as
+  one: spread out and each firing at what was nearest to itself, they lost a fleet fight they used to win (Dec 24 2026). With no Flagship, new ones line up by
+  their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
   ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
   buildings and robots, small craft last; `cap` (9) off a capital ship, `bld` (6) off a building (`lineBld`, as a Gunship's laser:
