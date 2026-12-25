@@ -33,13 +33,14 @@ function plateBare(u) { return !(u.pl > 0) && plateFull(u.type) > 0; }
 function plateHit(u, dmg) {
   const took = Math.min(u.pl, dmg);
   u.pl -= took;
-  if (u.pl <= 0.01) delete u.pl; // (gone)
+  if (u.pl <= 0.01) u.pl = undefined; // (gone; not deleted: that slows every use of the robot)
   return dmg - took;
 }
 
 /** Is an enemy robot (or creature) able to fight within PLATE.foe tiles of (x, y)? */
 function plateFoe(owner, x, y) {
-  for (const v of S.bots) if (cmdFoe(owner, v) && dist2(v.x, v.y, x, y) <= PLATE.foe * PLATE.foe) return true;
+  const U = S.bots, r = PLATE.foe * PLATE.foe;
+  for (let k = 0; k < U.length; k++) { const v = U[k]; if (v.owner !== owner && dist2(v.x, v.y, x, y) <= r && cmdFoe(owner, v)) return true; } // (how far first: hundreds are asked for each robot, and few are near)
   return false;
 }
 /** Is (x, y) on ground of owner's side that is out of supply (Territories with Supply lines)? */

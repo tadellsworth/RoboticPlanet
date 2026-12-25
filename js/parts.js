@@ -111,23 +111,33 @@ function partsStore(p) {
 }
 
 /** Building b gives up its place. What is left of the Part in use stays with it. */
-function partsLeave(b) { delete b.mpOn; delete b.mpAsk; delete b.mpIdle; }
+function partsLeave(b) { if (b.mpOn !== undefined) b.mpOn = undefined; if (b.mpAsk) b.mpAsk = undefined; if (b.mpIdle !== undefined) b.mpIdle = undefined; } // (set to nothing, never deleted: a building with a field deleted is slower in every use after that)
 
 /** Building b's Worker (or the one on his way) is free: its machine takes over. A machine's trip under way goes on. */
 function partsFree(b) {
   const dig = b.mpDig;
-  delete b.mpDig; // (unstaff would call it off)
+  if (dig) b.mpDig = undefined; // (unstaff would call it off)
   unstaff(b);
   delete b.wfBack;
   if (dig) b.mpDig = dig;
 }
 
+/** The buildings of a kind that can run on Parts, of all players, in the order of S.buildings. (Listed anew when that one is: it only ever grows, or is made anew without the dead.) */
+const _partsKind = { of: null, n: 0, list: [] };
+function partsKind() {
+  const B = S.buildings, K = _partsKind;
+  if (K.of !== B || K.n !== B.length) { K.of = B; K.n = B.length; K.list = B.filter((b) => PARTS_SET.has(b.type)); }
+  return K.list;
+}
+
 function partsStep(dt) {
   const places = {}; // (counted when first asked for)
   const full = (p) => (places[p] === undefined ? (places[p] = partsPlaces(p)) : places[p]) >= PARTS.most;
-  for (const b of S.buildings) {
-    if (b.dead || !b.built || !PARTS_SET.has(b.type)) continue;
-    if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) { partsAsk(b); continue; }
+  const B = partsKind();
+  for (let k = 0; k < B.length; k++) {
+    const b = B[k];
+    if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) { partsAsk(b); continue; } // (most of them, in every step: so this first)
+    if (b.dead || !b.built) continue;
     const P = S.players[b.owner];
     if (P) partsTick(b, dt, P, full, places);
   }
@@ -146,7 +156,7 @@ function partsTick(b, dt, P, full, places) {
     else if (still || (!(b.mpT > 0) && !(b.stock.mparts > 0) && !((b.inc.mparts || 0) > 0))) {
       b.mpIdle = (b.mpIdle || 0) + dt;
       if (b.mpIdle >= PARTS_HOLD && (S.tick + b.id) % 15 === 0 && (still || b.unlinked || !reachable(b) || !partsStore(b.owner))) partsLeave(b); // (twice a second is enough: it counts the whole store)
-    } else delete b.mpIdle;
+    } else if (b.mpIdle !== undefined) b.mpIdle = undefined;
     if (b.mpOn === undefined && places[b.owner] !== undefined) places[b.owner]--;
   } else if (b.mpT > 0 && !off && !dry && !still && !full(b.owner)) { b.mpOn = S.time; places[b.owner]++; }
   // The ones waiting in it go back to storage (as goods to fetch, b.loot) when it has no use for them; stopped, it keeps them.
@@ -163,7 +173,7 @@ function partsTick(b, dt, P, full, places) {
     } else {
       // (the last one doesn't give out in the middle of a round nobody is there to finish)
       if (!(b.mpT <= dt && b.timer > 0 && b.working && !(u && u.inside === b.id) && partsIn(b) < 1)) b.mpT -= dt;
-      if (b.mpT <= 0) { if (partsIn(b) >= 1) partsUse(b); else delete b.mpT; }
+      if (b.mpT <= 0) { if (partsIn(b) >= 1) partsUse(b); else b.mpT = undefined; }
     }
   }
   if (b.mpT > 0) {
@@ -214,7 +224,7 @@ function partsPlan(P) {
   cand.sort(first);
   let out = 0;
   for (const b of on) {
-    delete b.mpAsk;
+    if (b.mpAsk) b.mpAsk = undefined;
     if ((b.stock.mparts || 0) + ((b.inc && b.inc.mparts) || 0) > 0 || partsStill(b)) continue;
     const n = Math.min(PARTS.spare, store);
     if (n > 0) { b.mpAsk = n; store -= n; } else if (b.mpT > 0 && partsLow(b)) out++;
@@ -285,7 +295,7 @@ function partsDig(b, dt) {
   }
   switch (t.phase) {
     case 'in': {
-      if (!on) { delete b.mpDig; return false; }
+      if (!on) { b.mpDig = undefined; return false; }
       t.wait -= dt;
       if (t.wait > 0) return true;
       if (!brave && foesAt(b)) { b.status = `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : 'Enemies are'} about: its machines stay in until they've gone`; t.wait = 1; return true; }
@@ -340,10 +350,10 @@ function partsDigOff(b) {
   if (!t) return;
   if (t.node >= 0) S.resRes[t.node] = 0;
   if (t.good) bump(b.stock, t.good, t.n || 1);
-  delete b.mpDig;
+  b.mpDig = undefined;
 }
 /** Building b goes, or changes hands (releaseBotsFrom): its machine's spot is let go, its place and its old owner's switch with it. */
-function partsGone(b) { partsDigOff(b); partsLeave(b); partsAsk(b); delete b.mpOff; }
+function partsGone(b) { partsDigOff(b); partsLeave(b); partsAsk(b); if (b.mpOff) b.mpOff = undefined; }
 
 /** Seconds a Worker digging for building b walks along `path`, at the pace moveAlong has him go (no slower off the road: harvestTrip). */
 function partsWalk(b, path) {

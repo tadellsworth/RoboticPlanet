@@ -282,9 +282,40 @@ function storeFor(owner, g, x, y, except, from) {
  */
 let _totals = { of: null, tick: -1, by: [] };
 function tickTotal(p, g) {
-  if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; }
+  if (_totals.of !== S || _totals.tick !== S.tick) { _totals.of = S; _totals.tick = S.tick; _totals.by = []; if (advOn()) totalsAll(_totals.by); }
   const m = _totals.by[p] || (_totals.by[p] = {});
   return m[g] ?? (m[g] = goodTotal(p, g));
+}
+/**
+ * goodTotal of every good there is of any, for every player, in one walk over the buildings and robots. With Titanium on
+ * only: it pays for much of what Titanium costs a big game. (Without it a good is counted when it is first asked for, which
+ * may be later in the same tick, with a little more of it made: games there are to stay as they were, to the last digit.)
+ */
+function totalsAll(by) {
+  const B = S.buildings, U = S.bots, add = (m, g, n) => { m[g] = (m[g] || 0) + n; };
+  for (let p = 0; p < S.players.length; p++) { const m = by[p] = {}; for (const g of GOODS) m[g] = 0; }
+  for (let k = 0; k < B.length; k++) {
+    const b = B[k], m = by[b.owner];
+    if (!m || b.dead || !b.built) continue;
+    const def = BDEFS[b.type], st = b.stock, out = def.out, L = b.loot;
+    if (def.store) { for (const g in st) if (st[g]) add(m, g, st[g]); continue; }
+    if (out) for (const g in out) if (out[g] && st[g]) add(m, g, st[g]);
+    if (L) for (const g in L) if (L[g] && st[g] && !(out && out[g])) add(m, g, Math.min(L[g], st[g]));
+  }
+  let ways = null;
+  for (let k = 0; k < U.length; k++) {
+    const u = U[k], t = u.task;
+    if (!t && !u.cargo) continue;
+    const m = by[u.owner];
+    if (!m || u.dead) continue;
+    if (u.cargo && (BOTS[u.type].airship || BOTS[u.type].magpod)) (ways = ways || []).push(u);
+    if (!t || t.type !== 'haul' || !(u.carry || u.mix)) continue;
+    const dst = getE(t.dst);
+    if (!dst || !BDEFS[dst.type].store) continue;
+    if (u.carry) add(m, u.carry, u.carryN || 1);
+    if (u.mix) for (const g in u.mix) if (u.mix[g] && g !== u.carry) add(m, g, u.mix[g]);
+  }
+  if (ways) for (const u of ways) for (const g in u.cargo) if (u.cargo[g]) add(by[u.owner], g, u.cargo[g]); // (last, as goodTotal has them)
 }
 
 /**
@@ -2999,7 +3030,7 @@ function dispatch(p) {
     const site = role === 'build' ? getE(S.bAt[goal]) : null;
     const ramp = site && BDEFS[site.type].ramp ? site : null;
     const carriers = hauling && src ? [] : null, walkers = hauling || ramp ? null : [];
-    let farBased = null;
+    let farBased = null, srcOff; // (srcOff: is src off the home roads, asked once for all of them)
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k], bt = BOTS[u.type];
       if (u.failUntil > S.time && (u.failGoal === goal || (hauling && dst && u.failGoal === tIdx(dst.x, dst.y)))) continue;
@@ -3010,7 +3041,7 @@ function dispatch(p) {
         else if (role === 'sea') continue;
         else if (bt.tanker) { if (!tank || role === 'rail') continue; }
         else if (liq && (tank || role !== 'haul')) continue;
-        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && !onHomeNet(src) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
+        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && (srcOff ?? (srcOff = !onHomeNet(src))) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;

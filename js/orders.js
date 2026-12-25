@@ -266,7 +266,7 @@ const ORDERS = {
   /** Machine Parts at one of p's mines or factories (b.mpOff: js/parts.js): on, as they come, it runs by itself while there are any; off, its Worker runs it. */
   selfRun(p, id, on) {
     const b = ownB(p, id); if (!b || !advOn() || !partsKind(b)) return false;
-    if (on) delete b.mpOff; else b.mpOff = 1;
+    b.mpOff = on ? undefined : 1;
     return !!on;
   },
   /** Run buildings on Machine Parts, for all of p's colony (P.mpOff). */

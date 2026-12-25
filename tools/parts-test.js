@@ -18,6 +18,8 @@
 // 15. Whether it stands at its stock limit is counted twice a second for each building, not in every step (that slowed a
 //     big game by half of what Titanium may cost it), yet at once when it matters; the answer kept is in the save and the
 //     fingerprint, and a screen that asks changes nothing.
+// 16. What a colony has of every good is counted in one walk over the game (with Titanium on), the same as one by one,
+//     and a building or robot that is done with Parts or Plate keeps the field, empty (deleting it slows every later use).
 // Usage: node tools/parts-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -427,6 +429,30 @@ const MOVE = `
   const o = JSON.parse(s.save), f = field(); o.buildings.find((q) => q.mpFull !== undefined).mpFull = 7; f.SAVE = JSON.stringify(o);
   let let_ = true; try { run(f, 'deserializeGame(SAVE);'); } catch (err) { let_ = !/save/i.test(err.message); }
   check(!let_, 'an answer that is none is refused');
+}
+{
+  part(16, 'What the colony has, counted in one walk');
+  const r = run(field(), `
+    const k = put('kiln', -1, 0), m = put('kiln', 1, 0), shop = put('machineshop', -1, 3), mill = put('platemill', 1, 3), hs = bot('hauler', 4), a = S.players.length - 1;
+    const far = addBuilding(a, 'depot', L.x - 5, L.y - 20, true); far.owner = a; far.stock.titanium = 11;
+    L.stock.titanium = 7; L.stock.plate = 3; L.stock.mparts = 2.5; shop.stock.mparts = 4; shop.stock.titanium = 2; mill.stock.plate = 5; mill.stock.titanium = 3;
+    k.stock.mparts = 2; k.loot = { mparts: 1 }; m.stock.mparts = 2; // (one left over in the first; the other's are its own)
+    const to = (u, dst, x) => { u.task = { type: 'haul', src: shop.id, dst: dst.id, good: x.carry, n: 1, phase: 'toDst', path: [] }; Object.assign(u, x); };
+    to(hs[0], L, { carry: 'mparts', carryN: 3 }); to(hs[1], L, { carry: 'cement', carryN: 2, mix: { plate: 2, titanium: 1 } }); to(hs[2], k, { carry: 'mparts', carryN: 1 }); to(hs[3], L, { carry: 'ore', carryN: 2 });
+    const one = goodTotal; let by1 = 0; goodTotal = (p, g) => { by1++; return one(p, g); };
+    const got = []; let same = true;
+    tickForget(); for (const Q of S.players) for (const g of [...ADV_GOODS, 'cement', 'ore']) { const n = tickTotal(Q.id, g); if (Q.id === 0 || (Q.id === a && g === 'titanium')) got.push(n); if (n !== one(Q.id, g)) same = false; }
+    goodTotal = one; return { got, same, by1, two: a > 0 };`);
+  const g0 = r.got.slice(0, 5);
+  check(r.same && JSON.stringify(g0) === '[8,10,10.5,2,2]', 'in store, made and waiting, left over and on the way, for every player: as counted one by one', r.got);
+  check(r.by1 === 0, 'and never one by one', r.by1);
+  const q = run(field(), `
+    const k = put('kiln', -1, 0); FED = []; give(3); k.mpOn = S.time; k.mpT = 0.5; k.mpAsk = 1; k.mpOff = 1; partsStep(SIM_STEP); // (switched off: its place is gone)
+    const left = ['mpOn', 'mpT', 'mpAsk'].map((f) => f in k); delete k.mpOff;
+    applyOrder(0, 'selfRun', [k.id, false]); applyOrder(0, 'selfRun', [k.id, true]); left.push('mpOff' in k && !k.mpOff);
+    const u = bot('warbot', 1)[0]; u.pl = 2; plateHit(u, 5); left.push('pl' in u && u.pl === undefined);
+    return { left, on: k.mpOn ?? null, save: /"mpOn"|"pl":/.test(JSON.stringify([k, u])) };`);
+  check(q.left.every(Boolean) && q.on === null && !q.save, 'done with it, the field stays and is empty, and the save has none', q);
 }
 console.log(`${fails ? `${fails} FAILED` : 'All good'} (${Math.round((Date.now() - T0) / 1000)} s)`);
 process.exit(fails ? 1 : 0);
