@@ -146,6 +146,10 @@ console.log('6. what a Mine has in reach');
   check(r.ore === 'ore' && r.some[0] === 'titanium' && r.some[1] === 1, 'Ore to a Smelter, and Titanium from a Mine at the deposit, go by conveyor', [r.ore, r.some]);
   check(/you have no Ore Mine beside Titanium/.test(r.short) && /no Ore Mine beside Titanium/.test(r.chain) && r.made0 === 0, 'short of it with only ordinary Mines, you are told to put one beside Titanium', [r.short, r.chain]);
   check(JSON.stringify(r.made) === '[[true],[true]]' && r.dry[0] === 'ore' && r.dry[1] === 1, 'each Mine is counted for what it digs; one whose Ore ran out still for Ore', [r.made, r.dry]);
+  // (its Worker sent off for a rival's border over all it could dig; the border gone, it stays flagged for up to two seconds more)
+  const w = run(e, `const m = S.buildings.find((b) => b.type === 'mine' && tiReach(b.x, b.y).ts.length), own = (p) => { for (let t = 0; t < S.W * S.H; t++) if (dist2(t % S.W, Math.floor(t / S.W), m.x, m.y) < 50) S.owner[t] = p; };
+    const say = () => { const c = makerWhy(m, 0, new Set()); return [c ? c.text : '', !!(c && c.ok)]; }; m.depleted = true; own(1); const shut = say(); own(0); return [shut, say()];`);
+  check(/Titanium in reach of your Ore Mine lies inside a rival's border/.test(w[0][0]) && !w[0][1] && /goes back to work in a moment/.test(w[1][0]) && w[1][1], 'a panel says the Titanium lies inside a rival\'s border while it does, and no longer', w);
 }
 
 console.log('7. the factories open');

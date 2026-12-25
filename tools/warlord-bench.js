@@ -118,7 +118,9 @@ const game = new Function('sfx', source + `
       if (!RIVAL_OPP && process.env.BENCH_TURTLER_SITES === '2') P.siteCap = 2;
       if (RIVAL_OPP) P.mult = DIFFICULTY[OPP_LEVEL].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
       else if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
-      else P.mult = DIFFICULTY[OPP_LEVEL].mult;
+      // (BENCH_TURTLER_X=1.5: the turtler's economy that many times as fast as its level's: a tougher test since Dec 24 2026,
+      // when the rival won 46 of the 48 against the plain turtler, too many for a better one to show. The bench only.)
+      else P.mult = DIFFICULTY[OPP_LEVEL].mult * Number(process.env.BENCH_TURTLER_X || 1);
     }
     const r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const GUNS = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'keep']);

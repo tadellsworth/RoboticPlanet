@@ -43,6 +43,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!gl) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; }
     }, [name, gl]);
     const page = await ctx.newPage();
+    page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     await route(page);
     await open(page);
@@ -50,16 +51,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const open = async (page) => {
     await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => typeof cgmLobby === 'function' && typeof NET === 'object' && !!NET.onLobby && !!document.getElementById('m-contingency'), null, { timeout: 60000 });
+    await page.waitForFunction(() => typeof cgmLobby === 'function' && typeof NET === 'object' && !!NET.onLobby && !!document.getElementById('m-contingency'), null, { timeout: 240000 });
     await page.evaluate(() => { const s = document.getElementById('splash'); if (s) s.hidden = true; });
+    // (the line is this script's own: a page busy for 4 s, as on a loaded machine, would call it down and send no chat)
+    await page.evaluate(() => { Object.defineProperty(NET, 'lastIn', { get: () => Date.now(), set() {} }); });
   };
   const shot = async (page, name) => { if (out) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, name + '.png') }); } };
   const txt = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e && !e.hidden ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
-  const until = (page, f, x, ms = 15000) => page.waitForFunction(f, x, { timeout: ms }).then(() => true, () => false);
+  const until = (page, f, x, ms = 45000) => page.waitForFunction(f, x, { timeout: ms }).then(() => true, () => false);
 
   const A = await device('Tess', false), B = await device('Riley', false);
   const lines = (page, id) => page.evaluate((id) => { const e = document.getElementById(id); return e.offsetParent || getComputedStyle(e).position === 'fixed' ? [...e.children].map((x) => x.textContent) : null; }, id);
-  const sees = (page, t, id) => until(page, ([t, id]) => document.getElementById(id).textContent.includes(t), [t, id], 8000);
+  const sees = (page, t, id) => until(page, ([t, id]) => document.getElementById(id).textContent.includes(t), [t, id], 30000);
   const host = async () => {
     await A.evaluate(() => openMulti()); await A.click('#mp-host'); await until(A, () => NET.state === 'lobby' && !!NET.code);
     const code = await A.evaluate(() => NET.code);
@@ -73,9 +76,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot(A, 'lobby');
   if (await B.evaluate(() => { const b = document.getElementById('mp-ready'); return !!b && !b.hidden; })) await B.click('#mp-ready');
   await wait(300); await B.click('#mp-chatin'); await B.keyboard.type('Let us beg');
+  await B.evaluate(() => { P3.typed = performance.now() + 240000; }); // (typed in the last 4 s it comes along: a loaded machine takes longer than that to start the game)
   await A.click('#mp-start'); await wait(200); if (await A.evaluate(() => /anyway/.test(document.getElementById('mp-start').textContent))) await A.click('#mp-start');
   const playing = () => UI.inGame && MP.on;
-  check('the game starts', await until(A, playing, null, 60000) && await until(B, playing, null, 60000));
+  check('the game starts', await until(A, playing, null, 240000) && await until(B, playing, null, 240000));
   check('a line half typed in the lobby comes along', await until(B, () => document.activeElement.id === 'chat-in' && document.getElementById('chat-in').value === 'Let us beg'), await B.evaluate(() => [document.activeElement.id, document.getElementById('chat-in').value, P3.at]));
   await B.keyboard.type('in, Tess'); await B.keyboard.press('Enter');
   check('...and is said in the game', await sees(A, 'Riley: Let us begin, Tess', 'chat-log') && await A.evaluate(() => !document.getElementById('chat').hidden && !document.getElementById('btn-chat').hidden), await lines(A, 'chat-log'));

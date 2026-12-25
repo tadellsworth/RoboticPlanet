@@ -12,12 +12,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 (async () => {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })).newPage();
+  page.setDefaultTimeout(240000); // (a loaded machine is slow to open the page)
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
+  await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 240000 });
+  await page.evaluate(() => { UI.menu.seed = 21; }); // (the same planet every time: on some, what is set up below finds no room or no way)
   await page.waitForTimeout(1200);
   await page.click('#m-new');
   await page.waitForTimeout(800);
@@ -61,12 +63,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   });
   check('a pack near an Uplink answers its pulse', ans.answer === 1 && ans.beats >= 2, ans);
   // A Harrow just past the edge of the view (it breathes before it's seen), then the pack killed where it stands.
-  await page.evaluate(() => {
+  // (Zoomed in for it: this map is 40 tiles wide and was all in the picture, so it always came up in full view.)
+  const off = await page.evaluate(() => {
+    R.cam.z = 60; clampCam();
     const c = screenToWorld(R.w / 2, R.h / 2), e = screenToWorld(R.w + 60, R.h / 2);
-    const h = spawnHarrow(e.x + 4, c.y, ME);
+    const h = spawnHarrow(e.x + 4, c.y, ME), p = h && worldToScreen(h.x, h.y);
     MV.breathT = 0;
-    return !!h;
+    return p && { x: Math.round(p.x), y: Math.round(p.y), w: R.w, h: R.h, z: R.cam.z };
   });
+  check('a Harrow comes up out of sight', off && (off.x > off.w || off.y < 0 || off.y > off.h), off);
   await run(6);
   await page.evaluate(() => { for (const u of S.bots) if (!u.dead && u.type === 'scuttler') { const p = worldToScreen(u.x, u.y); if (p.x > 0 && p.y > 0 && p.x < R.w && p.y < R.h) damageBot(u, 999); } });
   await run(2);

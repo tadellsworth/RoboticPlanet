@@ -2,7 +2,7 @@
 // clicking as a person does: a card an army and every robot counted once; robots in no army on a line of their own; Add on
 // a card, New army, an empty army; a commander given in three clicks and Done (a front, a line of one's own, a push at a
 // building, a push to a line from robots in no army); the menu's keys and ways out; F and F then a number; a press that a
-// redraw falls into; a card dragged onto the map; Resume; a place renamed; the way of a push drawn with the mouse; five armies and a request at 1600x900.
+// redraw falls into; a card dragged onto the map; Resume; a place renamed; the way of a push drawn with the mouse; five armies and a request at 1600x900; a building's panel opened over the column's place.
 // Screenshots go to outDir. Usage: node tools/army-cards-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -10,12 +10,16 @@ const out = process.argv[2] || '.', url = 'file://' + path.join(__dirname, '..',
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--allow-file-access-from-files'] }); // (file://: a panel's icon draws from local images)
   const page = await (await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })).newPage(), errors = [];
-  page.setDefaultTimeout(90000);
+  page.setDefaultTimeout(240000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
-  await page.addInitScript(() => { window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ } });
+  await page.addInitScript(() => {
+    window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ }
+    // A card held 550 ms opens its army's panel: a slow machine mustn't make that of a press or a drag here.
+    const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 550 ? 60000 : ms, ...a);
+  });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'));
   await page.waitForTimeout(1200);
@@ -272,6 +276,25 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const fit = await page.evaluate(() => { const el = document.getElementById('agcards'), r = el.getBoundingClientRect(); return { cards: el.querySelectorAll('.agcard').length, ask: el.querySelectorAll('.cmd-ask').length, rows: el.querySelectorAll('.ar-row').length, bottom: r.bottom, over: el.scrollHeight - el.clientHeight, w: r.width, cut: [...el.querySelectorAll('.ag-goal span, .ag-doing, .ag-name, .ar-head, .ar-btns')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) }; });
   check('five armies, a request and the robots in no army all fit, nothing cut off', fit.cards === 5 && fit.ask === 1 && fit.rows >= 1 && fit.over <= 1 && fit.bottom <= 900 && fit.w <= 266 && !fit.cut.length, fit);
   await page.screenshot({ path: `${out}/army-cards-5-five.png` });
+
+  // A building's panel over their place: the cards stand beside it at the height they had, in one step, and stay there when the top bar gets longer; where a wide panel leaves no room they wait unseen. Closed: back where they were.
+  for (const [w, h] of [[1366, 768], [1600, 900], [2560, 1440]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
+    for (const type of ['lander', 'outpost']) {
+      const q = await page.evaluate(async (type) => {
+        const el = document.getElementById('agcards'), sh = document.getElementById('sheet'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = async () => { for (let k = 0; k < 2; k++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+        const at = () => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.bottom), getComputedStyle(el).visibility].join(); };
+        closeSheet(); await shown(); refreshAgCards(); refreshAgCards(); const home = at();
+        openBuildingSheet(getE(type === 'lander' ? S.players[0].lander : E2E.O)); await shown(); const first = at(); await wait(900); const open = at(), gap = sh.getBoundingClientRect().left - el.getBoundingClientRect().right;
+        const c = document.createElement('div'); c.className = 'event-card'; c.style.cssText = 'height:90px;width:300px'; document.getElementById('topbar').appendChild(c); await wait(700); const longer = at(); c.remove();
+        closeSheet(); await shown(); return { home, first, open, gap, longer, back: at() };
+      }, type);
+      const [H, O] = [q.home, q.open].map((v) => v.split(','));
+      check(`${w}x${h}, the ${type === 'lander' ? 'Command Base' : 'Outpost'}'s panel: the armies' cards keep their height and stay put, ${O[3] === 'hidden' ? 'unseen (no room beside it)' : 'beside it'}`,
+        H[3] === 'visible' && O[1] === H[1] && O[2] === H[2] && q.first === q.open && q.longer === q.open && q.back === q.home && (O[3] === 'hidden' ? w < 2000 : q.gap >= 4 && q.gap <= 16), q);
+    }
+  }
+  await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForTimeout(500);
 
   // A low screen: more cards than fit. They get smaller, the column says there is more below, and F brings each into view.
   await page.setViewportSize({ width: 1280, height: 640 }); await page.waitForTimeout(700);

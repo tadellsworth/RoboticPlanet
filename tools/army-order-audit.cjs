@@ -94,7 +94,7 @@ runInNewContext(source + `
     assert.equal(move.n, 12);
     for (const v of squad) updateWarbot(v, SIM_STEP);
     const firstSearches = searches.filter((q) => q.join(',') === '10,20,24,20').length;
-    assert.equal(firstSearches, 1);
+    assert.equal(firstSearches, 2); // (one for the order, one for the squad's setting off: nothing is kept from an order to a step, tickForget)
     let reversals = 0;
     for (let k = 0; k < 600 && Math.floor(u.x) !== dest; k++) {
       const x = u.x;
@@ -105,7 +105,7 @@ runInNewContext(source + `
     findPath = nativePath;
     assert.equal(Math.floor(u.x), dest);
     assert.equal(reversals, 0);
-    console.log('Open-ground control:', squad.length, 'units shared', firstSearches, 'initial route search;',
+    console.log('Open-ground control:', squad.length, 'units shared', firstSearches, 'initial route searches;',
       'first unit advanced', (u.x - start).toFixed(1), 'tiles with', reversals, 'backward steps.');
   }
 `, { assert, console, sfx() {} });

@@ -4208,7 +4208,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (the lists page; Bottlenecks drop their last lines into *and N more* while it would: `ecFit`).
 - **Why idle? (the bottleneck finder, `js/insight.js`):** a factory that isn't making anything (the Bot Foundry first,
   the Smelter, every factory with a recipe) shows **Why idle?** under its status (`whyIdle`, `refreshWhy`), worked out
-  for the open panel only, once a second. It follows the missing input back down the chain and stops at the first real
+  for the open panel only, each time the danger map is new (twice a second). It follows the missing input back down the chain and stops at the first real
   cause (`goodWhy`, `makerWhy`, `siteWhy`, at most three links down): is any in storage (then: no road, no Hauler or
   Tanker, storage no road joins to it, enemy guns, disconnected road carriers or reachable carriers busy: `haulWhy`)? Is there a building that makes it,
   and is it paused, cut off, under enemy guns, unstaffed (no free Worker: `workerWhy`), waiting for its own input
@@ -4216,7 +4216,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   rival's land, or all under guns; "ran dry N minutes ago" from `b.dryAt`, set in `updateDepleted`)? With none, is one
   going up (and why it isn't done), was one destroyed (from `S.log`), and are all `MAX_SITES` sites taken? A **Show**
   button opens the culprit's panel, **Build** places the missing building. The panel holds still: the box shows once the
-  building has waited `WHY_DELAY` (3) seconds (a panel opened on an idle building shows it at once), the room it took
+  building has waited `WHY_DELAY` (3) seconds (a panel opened on an idle building shows it at once, and so does an
+  enemy gun that covers it: `now`), the room it took
   stays while the panel is open, and a factory's progress bar stays, empty, while it waits. A Bot Foundry waiting on
   Chips used to move its buttons up to 120 px several times a minute. **The colony's shortage**
   (`insightColony`, once a second): the good gone longest without while something waits for it (`P.dry`, below), the
@@ -4428,6 +4429,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   tiles, the rest wait for the next think (`AI_LATER`: the choice of target is made then), and a march it settles on
   after such a think sets off in the next; `paceSquad` searches as many, the farthest garrisons first, and times the
   rest by the nearest way found (`paceBeside`).
+  *The road searches again* (Dec 24 2026; `roadReach`, one call of it for each spot a rival looks for, was up to a quarter of the longest steps of a
+  late game of four Warlords on Immense). `roadSearch` and `routeFrom` pass over a tile already reached as cheaply before
+  they ask the dear questions of it, `canRoad` asks whose ground it is first, and `buildZones` keeps its key as a
+  number: the same costs and ways in half the time. And `aiSearchSpot` asks whether a building may stand on a spot, and its Workers walk
+  there (`fits`), of the best-scored spots only, best first, not of every tile in reach: the same spot, half the time in all.
+  *Armies sent a long way* (Dec 24 2026; 60 robots ordered across a Planetary map took 330 ms in the order and 120 to 220
+  in the next step). In the order, what one robot finds out is kept for the rest (`armyOrderRoute`'s `known`: ways found,
+  and ground closed off; each robot's yes or no is the same as with a search of its own). A commander works out first how
+  little each way in could come to (`leastSteps`, js/path.js: the fewest tiles any way there has) and looks for the walks
+  that could win (`cmdWaySteps`, the same way in as trying them all), and a drawn path's short looks ahead leave out points too far
+  round to be reached by one (`CMD.drawn.walk`). And the setting off is spread, on maps of `ROUTE_WORK.from` (9000) tiles
+  or more (Immense, Planetary): once the ways looked for in a step come to `ROUTE_WORK.step` (40000) tiles, an army robot
+  bound for over `ROUTE_WORK.far` (30) tiles off looks for its own the step after (`travel`, `routeFull`), and so does a commander's
+  next plan (`agTick`); each has one step in `ROUTE_WORK.wait` (60) in which it looks whatever the others have. The last
+  of 60 is off 5 steps, a sixth of a second, later, and the order and the longest step after it come to 56 and 27 ms. A Warlord's squad of 15 setting off across Long haul: 42,000 tiles a step
+  for five steps, not 210,000 in one. Tests: `node tools/army-far-order-test.js`.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that
@@ -4570,7 +4587,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Trucks burn Fuel** (`TRUCK_BURN`): Freight Trucks, Road Trains and Tankers have a fuel tank instead of a battery,
   draining as they drive (a full tank lasts about 4 minutes of driving, a Road Train's under 3); low, they fill up at the
   nearest storage or Fuel Station holding Fuel (one Fuel fills the tank). With no Fuel anywhere they crawl at half
-  speed. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
+  speed. **Too low for the jobs that wait** (Dec 24 2026, `CARRY_FILL`): an idle carrier of any kind (Hauler, truck,
+  Container Ship; never a train) is given a pickup only with `BATTERY.low` + half a point a tile of the way there
+  (`carrierNeed`; one at `full`, 90, or more goes whatever that comes to, up to `far`, 200 tiles). One with less used to
+  stand there for good: it goes to fill up of itself only below 45 (a Hauler only beside a charger), so a colony's only
+  Tanker, left with 46 at a site 50 tiles out, never came back to the Command Base full of Fuel. Now the nearest one too
+  low for a job that nobody else can do goes to charge or fill up once the job has waited `wait` (8) s for it
+  (`carrierWaits`; parked where there is Fuel, on the spot), one carrier for each job (`task.job`), and does the job
+  after. With nowhere to fill up it goes as it is, as before. *Enemies on the way to fill up* (Dec 25 2026,
+  `fillBarred`): with enemies on the road there (where it would turn back) it stays put; one that was turned back on such a
+  trip (`u.fillN`) waits 5 s, doubling each time in a row up to 40 (`shyRoadWait`), and until none is within
+  `FILL_CLEAR` (4) tiles of that, or takes the next nearest place if the way there is clear. It used to try again every few
+  seconds, a little lower each time, until it stood flat or was shot. `node tools/carrier-fill-test.js`. A **Generator** (Build → Make) burns a Fuel every 40 s while anything in its reach is working, and makes every
   factory, Refinery, Oil Pump and Foundry within 4 tiles work a third faster. Selected (or while you place one) it
   shows its reach as an amber ring, with corner brackets and a lightning badge on every building it powers
   (`drawRanges`, `drawBoosted`).
@@ -4747,6 +4775,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `lsel`, `lnew`, `lcmd`, `lgive`. The button that gives one is **Assign a commander** wherever it stands. An army under an order of yours says **Your orders** beside its name, with Resume below. A commander has a face by its army's number (`cmdFace`: drawn in code). The loose
   lines drop to what fits above the bottom bar (`armyColumnPlace`, `AGK.room`); with more armies than fit the cards get smaller
   (`.tight`), then the column scrolls: to the army selected by itself (`armyColumnSee`), with **More below** over its foot.
+  It stands under the minimap (`armyColumnPlace`; without one, under what the top bar has over it, `armyTopOver`: the goal's and events' cards
+  on the left don't push it about). A panel docked on the right covers that place: the column stands beside it at the same height, at the
+  place where the panel comes to rest, in the picture the panel opens in (a `ResizeObserver` on the panel and the minimap), or waits
+  unseen where a wide panel leaves under 640 px to its left.
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
     (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
@@ -4799,7 +4831,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on islands at least 6 in 10 are on home islands. The caves and the space maps have none (`noTerrWhy`: Capture).
   - *Rules* (`ttyTick`, twice a second; `ttyClock`, once): army robots within `reach` 4 tiles for `take` 60 s; both sides
     there stop it; nobody there, it runs back. 1 Alloy a territory every 2 minutes. From `online` (10 min) a side
-    with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
+    with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026: 6 of 10, 15 of the Global War's 25) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
   - *An Outpost at a held mast* (the owner, Dec 23 2026: "yes let us build an outpost at a held mast"; `S.terr.post`, set in every new game with this Victory; a save
@@ -4867,8 +4899,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     go to their links first; free ground that no line reaches is left alone unless it links others or breaks a clock; one held across
     the water gets a Port (`ttyPort`: its Ferry founds it, the kit first, as in Long Haul: Seas), Supply lines on or off; `supNavy` sends a Destroyer into the
     lane that most hangs on, and meets one in its own. `cmdTerrLink` gives the commander's goal the same sense.
-  - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar, in the command view and on the
-    minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
+  - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar (`ttyWide`; every side's, and in Observer mode
+    too, `R.clean` 1, but not in photo mode, 2), in the command view and on the minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
     puts 3 of theirs out of supply", `supLoss`); Reload on a robot's panel.
   - *Measured* (Dec 22 2026, before rivals grew outward; the same 12 games with the switch on and off, computer against computer): 10 won by
     territories, 2 by capture, none at the 60-minute cap (off: 8, 2 and 2), 33 minutes on average (32). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
@@ -5228,8 +5260,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `biomePickRow` and `openPicker(kind, ctx)` (the map type and biome pickers, picking for `watchPickCtx`), `randomShape`,
   `terrainInfo`, `resourceInfo`, `MURMUR_INFO`, `VICTORY`, `MODS`. The setup (`watchSetup`, kept on this device in
   `terrafall.watch`; what an older one lacks comes as Observer mode always had it): `n` colonies (2, or the map type's
-  `minPlayers` to `maxPlayers`; Random: as asked), `teams` (2 vs 2 with four, Capture only: `watchTeams`), `victory`
-  (Capture, Domination, Uplinks; no Uplinks in the Hollow: `watchVictory`), `diff` (Normal by default; `humans: []`
+  `minPlayers` to `maxPlayers`; Random: as asked), `teams` (2 vs 2 with four, Capture or Territories: `watchTeams`), `victory`
+  (Capture, Domination, Uplinks or Territories; no Uplinks in the Hollow: `watchVictory`), `diff` (Normal by default; `humans: []`
   gives every colony, player 0 too, the level's head start and pace, and its building sites at a time (until Dec 10 2026
   player 0 was held to 2): `WATCH_DIFF_INFO`), `docs` (each colony's doctrine
   or Random: one no other colony has), `shape`/`shapeRnd`, `biome`/`biomeRnd` (Random by default; with the Murmur on, a
@@ -5593,6 +5625,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   second Mortar Pit from 15 and, with three or more colonies, a second Bunker from 19 (through `P.defWant` at its Command
   Base, one a minute at most, `P.ringAt`, and only while no other `P.defWant` is open: the front's and a hit fort's
   come first, so in the three-way bench few rings were up by the time a base was stormed).
+  **The army meets a big band together** (Warlord and up, not on naval maps, `navalMap`, which
+  Grand Canyon is too: `aiMuster`, `AI_MUSTER`; Dec 25 2026, tests: `tools/ai-homeband-test.js`). `aiHomeFirst` calls the army 10 to 40 s before a storm goes in, and new warbots went on walking
+  out into it one by one. Now `n` (8) armed army robots of one foe in the open, a quarter of its army at least,
+  nearer this base than `way` (0.62) of the way between the two (`half`, 0.5, while still on their own land) start a muster (`P.muster`; `aiHomeFirst` and `aiSally` rest): the fit robots of its garrisons, on the
+  roads and at old flags come, nearest first, to one flag beside the base, `more` (1.25) times the band and 3, less its loaded guns
+  there. A march comes home only when the band alone outweighs those and the guns, one in a fight at its target too; not one
+  holding a capture clock, nor, while the band is over `hit` tiles out, a storm that has gone in or a march that has met that
+  band on the road. A raid comes home when they are fewer than wanted, and no new march sets off until enough stand there. Together with the guns in reach they go for what comes within `hit` (19) tiles once they beat
+  it by `edge` (1.15), and come back when they fall under `stay` (0.7) of it. Allies' bands count as one. A band that
+  comes no nearer for `still` (60) s, or `sit` (150) s when nearer than `close` (0.4) of the way, doesn't count until it does (`P.bands`;
+  with a robot within `hit` tiles a near one always counts): robots parked at half way kept an army home
+  for good. It ends 20 s after fewer than 6 are left. **Not one by one** (every map; `aiWalkIn`, `AI_WALKIN`): an Outpost or Keep with 3 or
+  more enemy army robots within 10 tiles, 1.15 times what is there of its own and its allies' (guns too), is overrun
+  (`P.overrun`): `goGarrison` sends nobody there from more than 4 tiles off, and a robot on its way turns for the nearest fort of
+  its own with room on its own side of the band, unless those it walks with make up the difference, it is within 3.5
+  tiles of an enemy already, or out of Ammo (it goes there to reload). Never for its Command Base: one robot at the
+  walls stops the capture clock. **Storms:** one under fire on its way or while it forms up (`aiStormFire`: Mortar Pits shot them to pieces
+  waiting for four in five) looks at once whether those who are together will do, and goes in, turns or comes home; what a base
+  takes counts its owner's army within `AI_ANSWER.base` (25) tiles; and a counter-raid that joined a march's or storm's flag
+  no longer takes it home when it is over (`old`). In the hash and checked on load. On 96 maps: IDEAS.md.
   **Holding a capture clock** (every level; `aiHoldClock`, `aiOnClock`): with a foe's Command Base or Keep beaten to 0
   and its clock the rival's, its march or storm there isn't called back for running long or thin (`aiStorm` keeps a
   storm with any armed robot left while its clock runs), and while fewer than `AI_HOLD.n` (4) of its armed robots
@@ -5611,7 +5663,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   it used to stop at 30 whatever the base took, and a base behind enough guns was never stormed) form up under a flag about 9 tiles out, on the side it comes from, where the
   fewest enemy guns reach with three tiles to spare (`aiStage`, on `DANGER.guns`); once three in five stand there the
   flag moves beside the base and they go in at the gun covering it first (`r.first`, the next one as each falls), then
-  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed.
+  the base. It masses for it up to four minutes (`P.stormT`) and calls it off when under two in five are left armed (a Warlord's that has gone in only when those left
+  wouldn't be let in by now, `aiStormShort`, or none of them stands within 15 tiles of its flag).
   (The Storm Front's own look at the weather has its own clock, `P.wxT`: sharing `P.stormT`, every look put the four
   minutes back to the start, and the army kept massing for the base.)
   Against a crushed rival (twice its army and two more), it can storm a lightly defended base with a smaller force.
@@ -5826,7 +5879,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   of its Command Base or 8 of its core (or shooting at it): when its armed warbots in reach (every garrison's) and its
   guns over the spot beat theirs and their guns there by a third and one (a Bulwark counts 2, a Railgunner 1.3), it
   sends them all at the nearest (a flag that follows them), home after 90 s, once they're gone, or when they outnumber
-  it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
+  it by the flag; too strong, a Bulwark and a raid on their roads (neither while a Warlord's muster is on: `aiSally` rests then; the Mortar Pit for a parked army stands as before).
   **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
   **No surrender with a Foundry and an army:** see Ways to win (`fightsOn`).
@@ -5834,7 +5887,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Sizing attacks by what answers them, and coming home from a lost one** (Commander and Warlord: `aiAnswerNeed`,
   `AI_ANSWER`, `aiMarchLost` in `js/ai.js`; the owner's ask of Dec 5 2026, measured on `tools/warlord-bench.js`). Every
   attack, march and storm of the Command Base asks for at least every armed warbot its target's owner has within
-  `AI_ANSWER.r` (16) tiles, in its garrisons or out (the garrisons round a building that is hit send theirs, and a
+  `AI_ANSWER.r` (16) tiles (a Warlord 25 round a Command Base, `AI_ANSWER.base`, but not on naval maps), in its garrisons or out (the garrisons round a building that is hit send theirs, and a
   turtling player's whole home army comes out), a quarter more, and the guns that reach the target (`aiFire`), and two
   more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
   (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
@@ -8345,7 +8398,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   at most `RUINFX.smokeMost` ruins smoking in view: 12/36/48/64 by Graphics step) and embers after dark for
   `RUINFX.embers` (900 s). Zoomed far out, the ruin alone. `tools/ruins-test.js` checks the rules headless (made, saved,
   loaded in step, a bad save refused, cleared); `tools/ruins-e2e.js` checks it in the browser (a base
-  destroyed, save and load, building over, salvage, Off) and times a field of 320 ruins in view.
+  destroyed, save and load, building over, salvage, Off) and counts what a field of 320 ruins in view costs (calls, and the page's own processor time).
 - **Saves and lockstep.** `crater` and `ash` are saved sparse (`SPARSE_LAYERS`: tile and value pairs), the lists as they
   are; `checkSave` checks them all; `hashState` takes the blast count (`S.scarN`), every pile and the count of bones.
   `scarLevel()` is 0 for Off (no layers: `S.crater` and `S.ash` are null).
@@ -9383,7 +9436,9 @@ Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers,
 lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
 such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
-into the game and changes nothing else: the noise check. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
+into the game and changes nothing else: the noise check. `BENCH_TURTLER_X=1.5`
+(Dec 24 2026) runs the turtler's economy that many times as fast as its level's: the tougher test, since the rival wins
+nearly all of the plain set. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
 against Warlord) swaps the turtler's play for the owner's: no bench guns at home and no Warden walls, Outposts out to a
 line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a Repair Station, then a Keep, more Mortar
 Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),
