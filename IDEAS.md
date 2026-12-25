@@ -1138,6 +1138,26 @@ points of 72, at least 60 wins, and 53 of the live Warlord's 56 wins kept. The t
   and the six games with 30 or more score 0.17 a game. That may be a cause or only a sign of losing; the fix below (*Robots walking into a
   fort the enemy holds*) was judged on average saves, where it is rare, so it is worth a full set on top of these two.
 
+*Striking back after a broken push, Dec 25 2026 (no: 1 forced strike in 25 took the base).* When a big push has just died at the rival's gates
+its owner looks bare, and the rival never goes for that base. Played on from 21 saves, 12 minutes each, marks written first:
+
+- Sent at once or after 75 s of recharging: 25 strikes, **1 base taken**. 11 were broken up on the way (what is left of the enemy's army
+  stands in its forward Outposts), 8 turned at the gate with too few, 4 were beaten there, 1 was cut short by a missile that ended the game.
+- After a push the rival can send 18.7 robots on average and the base takes 31.3: a third of its own are flat, out of Ammo or hurt. Waiting till enough are fit: 2 saves in 21
+  ever had them within 4 minutes. The most a perfect rule could give is 1.5 points in 72 games.
+- *Is the count too strict?* No, if anything too loose. Of the storms that ran their course, those with up to 1.1 times what `aiTakeNeed` asks took
+  the base 0 times in 30, 1.1 to 1.3 times 2 in 10, 1.3 to 1.6 3 in 9, more 7 in 9; against guns worth 12 or more 0 in 15. (67
+  storms, several from the same save.) Far ahead and with no storm out, the rival had 1.3 times the need in only 9% of the
+  seconds; letting a storm go then without waiting for the march's clocks was 0 better, 1 worse, 2 level, and dropped.
+- *Two faults it did find.* A storm was called home when under two in five were left, whatever the base took by then: 9 left where 3 would do. And a small
+  counter-raid that happened to join a march's or a storm's flag took that whole flag home when it was over: 41 robots left a base with 4
+  enemy robots alive.
+- Mended ("a storm that can still win stays"): two readers played 17 pairs from the moment it parts from the live rival: 11 better by 3 minutes or more, 0 worse, 6
+  level. Bases fall 4 to 17 minutes sooner, but the live rival won those games too: one more game won, and that by luck. It acts in 1 fresh
+  game in 20. Good enough for a bundle, not for a full set of its own.
+- Trap: with that rule a storm no longer has the "two in five" backstop, so it must also count a teammate's or a third colony's robots at the base, and be
+  over when nobody of it is left there. (Staged with 18 robots of a third colony beside the base: it stayed 9 to 13 s and lost all 9.)
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
