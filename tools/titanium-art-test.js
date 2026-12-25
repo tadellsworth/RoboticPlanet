@@ -36,11 +36,12 @@ check('With it on all of it is, once each', on.on && on.want.length > 0 && on.go
 // 2. Every picture is there, by day and at the other times
 const files2 = run(mk(), `
   const src = (k) => { const e = ART_MANIFEST[k]; return e && (typeof e === 'string' ? e : e.src); };
-  return { day: Object.keys(ART_MANIFEST).filter(advArtKey).map((k) => [k, src(k)]), tod: ADV_TOD_KEYS.map((k) => [k, ...['morning', 'evening', 'night'].map((t) => todSrc(t, k))]) };
+  return { day: Object.keys(ART_MANIFEST).filter(advArtKey).map((k) => [k, src(k)]), tod: ADV_TOD_KEYS.map((k) => [k, ...['morning', 'evening', 'night'].map((t) => todSrc(t, k))]), rock: Object.keys(ART_MANIFEST).filter((k) => TI_ART.test(k)).map((k) => [k, src(k)]) };
 `);
 const there = (f) => !!f && fs.existsSync(path.join(ROOT, f.startsWith('art/') ? f : 'art/' + f));
 check('Every picture in the list is a file', files2.day.every(([, f]) => there(f)), files2.day.filter(([, f]) => !there(f)));
 check('And so is each one for morning, evening and night', files2.tod.every(([, ...f]) => f.every(there)), files2.tod.filter(([, ...f]) => !f.every(there)));
+check('And so is each one of the deposit, in every land; the ocean floor, which has none, lists none', files2.rock.length > 0 && files2.rock.length % 8 === 0 && files2.rock.every(([k, f]) => there(f) && !k.endsWith('-seafloor')), files2.rock.filter(([k, f]) => !there(f) || k.endsWith('-seafloor')));
 
 // 3. The one-file build
 const build = fs.readFileSync(path.join(__dirname, 'build-single.js'), 'utf8');

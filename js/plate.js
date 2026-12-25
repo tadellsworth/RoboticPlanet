@@ -240,11 +240,11 @@ function plateBotLine(u) {
   return u.owner === ME && plateAny(ME) ? '<div class="kv"><span>Plate</span><span>none on</span></div>' : '';
 }
 
-/** On an army's card: how many of it wear Plate, once there is any. */
-function plateArmyLine(g) {
+/** On an army's card: how many of it wear Plate, once there is any. `short`: the number alone, beside "Your orders" or a warning about Ammo (there is no room for both in full). */
+function plateArmyLine(g, short) {
   const [on, of] = plateCount(agMembers(g));
   if (!of || (!on && !(goodTotal(g.owner, 'plate') > 0))) return '';
-  return `<span class="ag-plate${on < of ? '' : ' all'}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on} of ${of}</span>`;
+  return `<span class="ag-plate${on < of ? '' : ' all'}${short ? ' short' : ''}" title="${on} of its ${of} warbots wear Plate. The others put it on while the army rests within ${PLATE.far} tiles of a Command Base, Depot or Barracks that holds some.">Plate ${on}${short ? '' : ` of ${of}`}</span>`;
 }
 
 /** The same as a row in army g's own panel ('' until there is any). */

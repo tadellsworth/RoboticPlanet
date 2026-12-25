@@ -308,7 +308,7 @@ whether the warnings come too often; a rival that would dig for a cave itself (t
 ## Titanium, Plate and Machine Parts (the owner, Dec 23 2026; built behind a switch, off until he has played it)
 
 **Built** (README, *Titanium: Plate and Machine Parts*; How to play and the guide, *Titanium*; the look: ART_GUIDE.md, Batches
-74 to 77). He asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
+74 to 77). They asked for a further level of goods, as in Anno. A rare metal on every map type, few and rich
 and far from the bases, becomes armor for warbots or lets mines and factories run with no Worker. There is never enough for both.
 
 **The owner's calls (Dec 23 2026):**
@@ -318,7 +318,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - The five names: Titanium, Plate, Plate Mill, Machine Parts, Machine Shop (LORE.md has them).
 - A big war machine at the top comes last, if the rest is fun.
 
-**Settled while planning, his to change:**
+**Settled while planning, theirs to change:**
 - A side's own spot is one deposit and so one Mine: enough for Plate or for Machine Parts, not both. A spot in the middle has two: the prize.
 - At most 12 buildings run on Machine Parts. The Bot Foundry never does: with no Workers left nothing could make one.
 - Warbots on guard in forts wear no Plate, so it helps whoever attacks. A commander never waits for it.
@@ -354,7 +354,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
-- **On for everyone?** On by default, off by default, or on only in Versus: his call once he has played it. With it off, nothing changes for anybody.
+- **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
 
 **The last step: the Stevedore, a giant walking war robot** (the name is not approved yet; it needs a plan of its own, after the balance runs).
 - **What it is:** a dock machine that unloads ships, taller than anything else that walks, given a heavy gun. Its line: "Rated to unload an ark in

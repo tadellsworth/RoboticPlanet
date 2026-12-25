@@ -413,7 +413,7 @@ function partsPanel(b, mine) {
   else if (selfRun(b)) say = `Runs by itself for ${partsSpan(left)} more, then its Worker takes over`;
   else if (b.mpOn !== undefined) say = here ? 'It starts on them once its Worker is back in' : inc ? `${inc} on the way` : 'None left: its Worker runs it';
   else if (partsPlaces(b.owner) >= PARTS.most) say = `${PARTS.most} of ${PARTS.most} buildings run on them already`;
-  else say = `None here yet: it waits its turn`;
+  else say = partsStore(b.owner) > 0 ? 'None here yet: it waits its turn' : 'None here, and none to spare';
   return [`<div class="kv"><span>Machine Parts</span><span>${say}</span></div>`];
 }
 

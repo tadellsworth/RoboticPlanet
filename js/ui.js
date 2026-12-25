@@ -4496,8 +4496,8 @@ function startNewGame(again) {
   terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
-  if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home lies)
-    const L = getE(S.players[ME].lander), near = L ? tiSpots().reduce((a, s) => (!a || dist2(s.x, s.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? s : a), null) : null;
+  if (advOn() && !S.mission) { // (a line of the briefing card: where the deposit nearest home on foot lies)
+    const L = getE(S.players[ME].lander), near = L ? tiNearest(L) : null;
     if (near) postMsg(ME, `Titanium: a rare metal lies in a few rich spots, the nearest ${dirText(L, near)} of your Command Base (FIND on the minimap shows them all). Ore Mines dig it. From ${Math.round(ADV.at / 60)} minutes in, a Plate Mill makes armor of it for your warbots, and a Machine Shop makes parts that let mines and factories run without a Worker.`, Math.floor(near.x), Math.floor(near.y), 'info');
   }
   if (opts.weekly) weeklyBriefing(opts);
@@ -9976,15 +9976,15 @@ function advButtons(b) { return (typeof plateButtons === 'function' ? plateButto
 function advBind(b) { if (typeof plateBind === 'function') plateBind(b); if (typeof partsBind === 'function') partsBind(b); }
 /** A row in robot u's panel (html): plateBotLine. */
 function advBotLine(u) { return typeof plateBotLine === 'function' ? plateBotLine(u) : ''; }
-/** A few words on army g's card (html): plateArmyLine; a row in its own panel: plateArmyRow. */
-function advArmyLine(g) { return typeof plateArmyLine === 'function' ? plateArmyLine(g) : ''; }
+/** A few words on army g's card (html): plateArmyLine (`short`: the card has more to say in that row); a row in its own panel: plateArmyRow. */
+function advArmyLine(g, short) { return typeof plateArmyLine === 'function' ? plateArmyLine(g, short) : ''; }
 function advArmyRow(g) { return advOn() && typeof plateArmyRow === 'function' ? plateArmyRow(g) : ''; }
 
 function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
   R.selected = b.id; R.selTile = -1; UI.selBot = 0;
-  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : def.desc;
+  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
   if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first:</b> until then it holds at 1 armor.';
