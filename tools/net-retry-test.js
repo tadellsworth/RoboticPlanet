@@ -21,7 +21,7 @@ function world() {
     location: { protocol: 'http:', hostname: 'localhost', search: '?relay=ws://relay.test' }, navigator: { onLine: true, webdriver: false },
     localStorage: { getItem: (k) => W.store.get(k) ?? null, setItem: (k, v) => W.store.set(k, String(v)), removeItem: (k) => W.store.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { hidden: false, visibilityState: 'visible', scripts: [], querySelectorAll: () => [], querySelector: () => null, addEventListener: (k, f) => { (W.doc[k] || (W.doc[k] = [])).push(f); } },
-    window: { addEventListener: (k, f) => { (W.win[k] || (W.win[k] = [])).push(f); } }, $: () => el, UI: { inGame: true }, MP: { on: false }, S: {}, P3: { muted: new Map(), chat: [] }, performance: { now: () => W.now }, __now: () => W.now,
+    window: { addEventListener: (k, f) => { (W.win[k] || (W.win[k] = [])).push(f); } }, $: () => el, UI: { inGame: true }, MP: { on: false }, S: {}, mpBroken: () => '', P3: { muted: new Map(), chat: [] }, performance: { now: () => W.now }, __now: () => W.now,
   });
   vm.runInContext(`Date.now = () => __now();\n${src('util.js')}\n${src('net.js')}\n${src('online.js')}`, ctx);
   W.run = (code) => vm.runInContext(code, ctx);
