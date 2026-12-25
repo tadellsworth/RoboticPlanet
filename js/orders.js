@@ -395,14 +395,14 @@ const ORDERS = {
         const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
         if (r.ok) out.ramps++;
         else if (xTiles.has(t) && /^Too far out/.test(r.reason)) rampLater.push(t); // (an Express lane's, out past reach: once its road is planned, RAMP_PLAN)
-        else if (!out.rampWhy) out.rampWhy = r.reason;
+        else if (!out.rampWhy || r.reason === OPEN_WHY) out.rampWhy = r.reason;
       }
     } finally { settleHold--; }
     for (const w of L(d.walls)) {
       const [t, kind] = Array.isArray(w) ? w : [];
       if ((kind !== 'wall' && kind !== 'gate') || !(t >= 0 && t < S.W * mapRows())) continue;
       const r = placeSite(p, kind, t % S.W, (t / S.W) | 0);
-      if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
+      if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy || r.reason === OPEN_WHY) out.wallWhy = r.reason; // (the limit that stopped the rest, before one tile's own reason)
     }
     // (A tunnel tile out on no-one's land needs a planned or owned tile beside it (tunnelHead): one sketched from the
     // far end in is tried again once the rest of the sketch is planned.)
