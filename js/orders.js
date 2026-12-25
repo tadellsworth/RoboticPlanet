@@ -1115,7 +1115,7 @@ function orderFits(p, name, args) {
  * as long as you like.
  */
 const ORDER_WORK = { room: 900, turn: 25, tiles: ['paths', 'terraform', 'sap', 'bore', 'levelRidge'],
-  heavy: { rally: 60, hunt: 60, assault: 60, sendAttack: 60, allyCmd: 30, cmdSet: 20, hubLink: 20, ferryLine: 20, ferryBack: 10, agResume: 10, wfRebalance: 10, recallAll: 10, layRoad: 10, deploy: 10, pipeToRefinery: 5, pipeToFuel: 5 } };
+  heavy: { rally: 60, hunt: 60, assault: 60, sendAttack: 60, allyCmd: 30, cmdSet: 20, hubLink: 20, ucRoad: 20, ferryLine: 20, ferryBack: 10, agResume: 10, wfRebalance: 10, recallAll: 10, layRoad: 10, deploy: 10, pipeToRefinery: 5, pipeToFuel: 5 } };
 /** How many things a list holds, or an object's lists together (Paths' plan). */
 function orderLoad(v) { return Array.isArray(v) ? v.length : isObj(v) ? Object.values(v).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0; }
 /** What order `name` costs, by what it holds alone: the same on every page, its sender's too. */
