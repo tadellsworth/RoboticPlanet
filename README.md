@@ -1185,7 +1185,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
   this map, so every other map's hash is as it was. Tests: `tools/graveyard-test.js` (the map at every size, symmetric and fair, landing on and
   building on a wreck, the relay kept clear, salvage towed in, the Arbiter taken, its salvage, jammed, Hold the Arbiter won, a debris lane's hits,
-  a save made mid-tow and two runs alike, the mission's setup); `map-audit` and `map-symmetry` take it in with every map.
+  a save made mid-tow and two runs alike, the mission's setup, a Ropeway from hulk to hulk); `map-audit` and `map-symmetry` take it in with every map.
 - **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the renderer's plating (`ground-grave-0` the dead hulls,
   `-1` torn up, `-2` the Arbiter's Accord white: one plate of a 4 by 4 sheet picked per tile), with a torn lip of buckled plate, rib ends and now
   and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
