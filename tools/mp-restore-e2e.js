@@ -29,7 +29,7 @@ async function mpGame(page, me) {
     window.__pump = () => {
       while (log.length) {
         const m = log.shift();
-        if (m.t === 'turn' && m.p === me) mpIn({ t: 'turn', p: other, turn: m.turn, d: 3, e: MP.epoch, o: [], seq: ++seq });
+        if (m.t === 'turn' && m.p === me) mpIn({ t: 'turn', p: other, turn: m.turn, d: m.d, e: MP.epoch, o: [], seq: ++seq });
         mpIn(m);
       }
     };

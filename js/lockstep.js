@@ -96,7 +96,11 @@ const MP = {
   vote: null,       // the vote under way: { id, p, who, yes: [], time, ago, at, ok, sent }
   rollData: null,   // (the host) the restore point asked for, sent once everyone agrees
   rolls: 0,         // rollbacks taken
-  broke: null,      // the game (S) that threw while it was run here, and so stands still (mpNet)
+  broke: null,      // the game (S) that threw while it was run here, and so stands still (mpNet),
+  brokeT: -1,       // ...in which turn,
+  brokeAt: 0,       // ...when (this device's clock, ms),
+  goneT: 0,         // ...and since when (MP.clock) somebody still playing has had their page closed (mpStopped)
+  at: [],           // per player: the latest turn their packets show they had begun
   onPoint: null,    // (the screens' hook: the start of a whole-second turn, where the host keeps a restore point)
   onVote: null,     // (the screens' hook: a vote asked, cast, refused, timed out, or the game gone back)
 };
@@ -113,7 +117,7 @@ function mpStart(opts) {
     packets: new Map(), last: Array.from({ length: n }, () => -1), hashes: new Map(), sentTo: -1, ctl: new Map(), seen: 0,
     paused: false, pausedBy: -1, pausedAt: 0, pausedIdle: false, away: false, still: [], desyncs: 0, snapAt: -1, snapTo: null, snapFull: false, snapTurn: -1, snaps: 0, linkOK: true, rejoinT: -99,
     d: LS.DELAY, clock: 0, sentAt: new Map(), mine: new Map(), againT: -99, downT: -99, pastT: -99, odd: 0, askT: -99, rtt: 0, adaptT: 0, peerD: Array.from({ length: n }, () => LS.DELAY),
-    epoch: 0, vote: null, rollData: null, rolls: 0,
+    epoch: 0, vote: null, rollData: null, rolls: 0, at: [],
   });
   MP.t0 = MP.turn;
   ME = mpCol(opts.me);
@@ -153,6 +157,7 @@ function mpStartFrom(msg, opts) {
   MP.askT = 0; // (one that turns out to be behind too: not asked again at once)
   MP.sentTo = MP.last[MP.me]; // (the server ran turn - 1 with my packets: everything after the last that reached it goes out from here)
   mpSetAI(MP.paused && MP.begun >= 0 ? MP.begun : MP.turn);
+  if (Number.isInteger(msg.broke)) Object.assign(MP, { broke: S, brokeT: msg.broke, brokeAt: Date.now(), goneT: MP.clock }); // (it has stopped for everyone: not a step of it here either)
   if (had && S.winner >= 0 && S.players[ME]) S.players[ME].ai = false; // (it ended while I was away: my colony all the same, for the end screen and the stats)
 }
 
@@ -318,6 +323,7 @@ function mpReceive(msg) {
       MP.last[p] = Math.max(MP.last[p], T);
       if (p === MP.me) MP.sentTo = Math.max(MP.sentTo, T); // (mine went out already)
       if (msg.d) MP.peerD[p] = msg.d;
+      MP.at[p] = Math.max(MP.at[p] ?? -1, T - (msg.d || LS.DELAY)); // (whoever sends turn T has begun the one their delay before it)
       MP.still[p] = !!msg.z;
       if (p === MP.me && MP.sentAt.has(T)) {
         // My own packet back from the relay: how long the trip took (the others' copies take about as long).
@@ -350,7 +356,7 @@ function mpReceive(msg) {
       mpDrop(msg.p);
       const server = mpLive().find((q) => q !== msg.p);
       if (server !== MP.me) return;
-      if (MP.paused && S.winner < 0) {
+      if ((MP.paused || mpBroken() === 'all') && S.winner < 0) {
         // Send the frozen tick and its order cursor without running any simulation to make a snapshot.
         mpSendSnapshot(MP.turn, [msg.p], true, hashState());
         return;
@@ -482,7 +488,7 @@ function mpApplyRoll(msg) {
   Object.assign(MP, {
     epoch: msg.e | 0, turn: T, t0: T, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], packets: new Map(),
     last: MP.last.map(() => -1), hashes: new Map(), ctl: new Map(), snapAt: -1, snapTo: null, snapFull: false, snapTurn: T - 1,
-    sentAt: new Map(), mine: new Map(), vote: null, rollData: null,
+    sentAt: new Map(), mine: new Map(), vote: null, rollData: null, at: [],
   });
   MP.cbs.clear();
   MP.rolls++;
@@ -548,6 +554,7 @@ function mpSendSnapshot(turn, to, full, hash) {
     t0: MP.t0, begun: MP.begun, paused: MP.paused, pausedBy: MP.pausedBy, pausedIdle: MP.pausedIdle,
     vote: MP.vote ? { id: MP.vote.id, p: MP.vote.p, who: MP.vote.who, yes: MP.vote.yes, time: MP.vote.time, ago: MP.vote.ago, ok: MP.vote.ok, sent: true } : null,
     packets: [...MP.packets].filter(([k]) => k >= turn).map(([k, m]) => [k, [...m]]),
+    broke: mpBroken() ? MP.brokeT : undefined,
   });
   mpSend(msg);
   MP.snaps++;
@@ -560,12 +567,29 @@ function mpSendSnapshot(turn, to, full, hash) {
  */
 function mpNet(f, dt) {
   try { return f(dt); } catch (e) {
-    MP.broke = S;
+    Object.assign(MP, { broke: S, brokeT: f === mpBeginTurn ? MP.turn : MP.begun, brokeAt: Date.now(), goneT: MP.clock });
     throw e; // (js/main.js notes it, as any other error in a frame)
   }
 }
-/** Has the game stopped for good, here ('here': the others play on) or on every device ('all')? '' if it runs. */
-function mpBroken() { return !MP.on || !S || MP.broke !== S ? '' : mpBehind() > LS.DELAY_MAX ? 'here' : 'all'; }
+/** Has the game stopped for good, here ('here': somebody has gone past that turn, so the others play on) or on every device ('all')? '' if it runs. */
+function mpBroken() { return !MP.on || !S || MP.broke !== S ? '' : mpLive().some((p) => p !== MP.me && MP.at[p] > MP.brokeT) ? 'here' : 'all'; }
+/**
+ * Every frame of a game that stopped that way. Only here: the others needn't wait for me, the computer has my colony until this
+ * page is loaded again. On every device: nobody is late any more, so whoever has closed their page would be playing for ever,
+ * and everybody has to agree to go back (only the host can ask, and it may be the host). So the computer takes theirs, after as
+ * long as in a game that runs. (The relay lets somebody go on the word of one who has sent no fewer turns than they have, and how
+ * far ahead that is goes by each one's line. So first everybody sends as many as anyone may.)
+ */
+function mpStopped() {
+  MP.acc = 0;
+  if (mpAINow(MP.me)) MP.goneT = MP.clock;
+  if (!MP.linkOK || mpAINow(MP.me)) return;
+  if (mpBroken() === 'here') { if (MP.clock - MP.goneT > 2) { MP.goneT = MP.clock; mpSend({ t: 'drop', p: MP.me, e: MP.epoch }); } return; }
+  if (Date.now() - MP.brokeAt > 1000) while (MP.sentTo < MP.brokeT + LS.DELAY_MAX) mpSend({ t: 'turn', p: MP.me, turn: ++MP.sentTo, d: LS.DELAY_MAX, e: MP.epoch, o: [] });
+  const gone = typeof netGone === 'function' ? mpLive().filter((p) => p !== MP.me && netGone(p)) : [];
+  if (!gone.length) MP.goneT = MP.clock;
+  else if (MP.clock - MP.goneT > mpPatience()) { MP.goneT += 5; for (const p of gone) mpSend({ t: 'drop', p, e: MP.epoch }); } // (and again in a while, if that didn't do it)
+}
 
 /** Is there room for an order of player p's that costs `w` (ORDER_WORK in js/orders.js)? Then it's theirs to work off. */
 function mpAfford(p, w) {
@@ -709,7 +733,7 @@ function mpFrame(dt) {
     else if (MP.vote.word.t === 'roll' && MP.clock - MP.vote.wordT > LS.VOTE_S) mpVoteSay(MP.vote, { t: 'rx', p: MP.me, id: MP.vote.id, why: 'host' });
   }
   // Back after being dropped (and caught up): take my colony back from the computer.
-  if (mpAINow(MP.me) && MP.autoRejoin !== false && !(S.players[ME] && S.players[ME].out && !S.players[ME].down) && mpBehind() <= 2 && MP.clock - (MP.rejoinT || -99) > 10) {
+  if (mpAINow(MP.me) && MP.autoRejoin !== false && mpBroken() !== 'here' && !(S.players[ME] && S.players[ME].out && !S.players[ME].down) && mpBehind() <= 2 && MP.clock - (MP.rejoinT || -99) > 10) {
     MP.rejoinT = MP.clock;
     mpRejoin();
   }
@@ -721,7 +745,7 @@ function mpFrame(dt) {
   const t0 = mpNow();
   let n = 0;
   for (;;) {
-    if (MP.broke === S) { MP.acc = 0; return; } // (stopped: mpNet)
+    if (MP.broke === S) { mpStopped(); return; }
     MP.broke = null;
     if (fast ? n >= LS.CATCH_STEPS || (n && mpNow() - t0 > LS.CATCH_MS) || mpBehind() <= 2 : MP.acc < SIM_STEP || n >= LS.MAX_STEPS) break;
     if (S.tick % LS.TURN === 0 && MP.begun !== S.tick / LS.TURN) {

@@ -8440,7 +8440,9 @@ tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no pack
 tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
-                           lets the room sleep; whoever comes back gets the game as it stands, in step (Node)
+                           lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
+tools/net-broken-test.mjs a multiplayer game stopped by an error, headless, with the relay's own room: whoever closes, reloads or leaves the
+                           page, host or guest, 2 or 3 people, private or public: the others can go back to a restore point (Node)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
@@ -8477,7 +8479,8 @@ held (`mpLaunchHold`, asked by `netIn`) and taken in once the game is made. A re
 from a restore point and a page in the background go straight in.
 
 **Playing.** Main menu → **Multiplayer**. One person types their name and taps **Host a game**: the lobby shows a
-five-character room code, and **Share** sends it (with a link that opens the game straight to it). The others type
+five-character room code, and **Share** sends it (with a link that opens the game straight to it: *You're invited to
+game K7M2Q*, and one bright button, Join: `mpInvite` in `js/mpui.js`). The others type
 their name and the code and tap **Join**. The host can **Change settings** (the usual new-game screen: map type,
 biome, size, rules, how many colonies in all and how hard the computer rivals are), picks each computer place's
 **doctrine** from its card in the lobby (pointing at a card, or tapping it, says in a line how that doctrine plays, and
@@ -9026,7 +9029,8 @@ them.
   the sender's, and possible now, stays with each order. An order gets as many arguments as its line has words
   (`orderArgs`): how long a list a function can be handed differs between browsers, so what came after could part two
   pages. A new order needs a line in `ORDER_ARGS` (without one it is refused) and its honest arguments in
-  `tools/orders-fuzz-test.js`. An army's name is part of the game: `agCleanName` tells letters by their place in Unicode,
+  `tools/orders-fuzz-test.js`. The longest an honest page makes is a plan in Paths: past `ORDER_TILES` (3,000) Build sends
+  nothing, keeps the sketch and says so in the panel (`commitDraft`; `node tools/big-plan-e2e.js`). An army's name is part of the game: `agCleanName` tells letters by their place in Unicode,
   not by `\p{L}`, which goes by the browser's age. The packet the orders come in is looked at too (`mpPlain` in
   `js/lockstep.js`): one for a turn that is no whole number counts for nothing, and a delay or a fingerprint's turn that
   can't be is left out.
@@ -9041,8 +9045,13 @@ them.
   (`sitesLeft`; the other sites have `MAX_SITES`), for every page works on everyone's sites at every step.
 - **A step that fails** (`mpNet` in `js/lockstep.js`): a step of the game that throws is half done, on every device alike.
   Each stops at that tick, a banner says so (`mpBrokenSay` in `js/mpui.js`), and the host's has **Ask to go back**, to the
-  last restore point: once all agree the game goes on from there. If only one device stopped, the others drop it and play
-  on, and it says to reload and rejoin. Test: `node tools/mp-restore-test.js broken`.
+  last restore point: once all agree the game goes on from there. If only one device stopped, the others play on, and it
+  says to reload and rejoin: it knows that by a turn of theirs past the one that threw (`mpBroken`: `MP.at`, how far each
+  has got by its own packets), and hands its colony to the computer at once, so nobody waits for it (`mpStopped`). Where
+  all stopped the relay's rules still hold, so each page sends some empty turns, someone whose page is gone is let go
+  after the usual wait, and whoever comes back is given the game as it stopped, stopped too, and can agree; a host who
+  reloaded still has the latest restore point (`mprNewGame`). Left open, the room may sleep. Tests:
+  `node tools/net-broken-test.mjs`, `node tools/net-rest-test.mjs`, `node tools/mp-restore-test.js broken` and `reload`.
 - **Lockstep** (`js/lockstep.js`): time is cut into turns of 3 ticks (a tenth of a second). An order is sent for a
   turn a little way ahead (each device picks how far from its own round trip to the relay), and a turn starts only
   once every player's orders for it are in, so every device carries them out at the same tick. Once a second each

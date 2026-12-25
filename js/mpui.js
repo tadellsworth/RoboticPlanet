@@ -24,6 +24,7 @@ function openMulti(code) {
   $('screen-mp').hidden = false; $('mp-note').hidden = true;
   $('mp-name').value = netName();
   if (code) $('mp-code').value = code;
+  mpInvite(code || '');
   mpView(NET.state === 'lobby' ? 'lobby' : 'connect');
   if (!relayUrl()) mpMsg(MP_ERRORS.norelay);
   else mpMsg('');
@@ -31,6 +32,20 @@ function openMulti(code) {
   setTimeout(() => (code ? $('mp-join') : NET.state === 'lobby' ? $('mp-start') : $('mp-host')).focus(), 0);
 }
 function closeMulti() { $('screen-mp').hidden = true; }
+/**
+ * Here by a friend's link, to the game with this code: the screen says so, and Join is its bright button (a private game isn't on
+ * the list, and "No open games" with two big Host buttons read as if there were none). '': not, or no longer.
+ */
+function mpInvite(code) {
+  if (UI.mpInvite === code) return;
+  UI.mpInvite = code;
+  $('mp-join-h').textContent = code ? 'You\'re invited' : 'Join a game';
+  $('mp-join-p').textContent = code ? `Press Join to get into game ${code}.` : 'Type the five-character room code the host gave you.';
+  $('og-none-h').textContent = code ? `You're invited to game ${code}` : 'No open games right now';
+  $('og-none-p').innerHTML = code ? 'You came by its link. Press Join to get in.' : 'Host one and switch it to <b>Public</b> in the lobby: it shows up here for everyone online.';
+  $('mp-join').classList.toggle('primary', !!code); $('mp-host').classList.toggle('primary', !code);
+  mpDoors();
+}
 
 function mpView(v) {
   for (const k of ['connect', 'lobby', 'joining']) $('mp-' + k).hidden = k !== v;
@@ -39,7 +54,7 @@ function mpView(v) {
   $('screen-mp').dataset.view = v;
   $('mp-codebox').hidden = v !== 'lobby';
   $('mp-eye-t').textContent = v === 'lobby' ? 'Uplink open · awaiting commanders' : v === 'joining' ? 'Uplink open · receiving' : 'Uplink ready';
-  if (v !== 'lobby') mpBackdrop('');
+  if (v !== 'lobby') mpBackdrop(''); else mpInvite('');
   mpDoors();
   if (v === 'connect') onlineNudge();
   onlineAsk(); // (the way in shows the open games: js/online.js)
@@ -62,7 +77,7 @@ function mpDoor(b, door, idle, going) {
 }
 function mpDoors() {
   mpDoor($('mp-host'), 'host', 'Host a game', 'Making a room…');
-  mpDoor($('og-host'), 'host', 'Host a game', 'Making a room…');
+  if (UI.mpInvite) mpDoor($('og-host'), 'join', `Join game ${UI.mpInvite}`, 'Joining…'); else mpDoor($('og-host'), 'host', 'Host a game', 'Making a room…');
   mpDoor($('mp-host-cg'), 'cg', 'Host a Contingency campaign', 'Making a room…');
   mpDoor($('mp-join'), 'join', 'Join', 'Joining…');
   for (const [code, li] of ON.rows) onlineDoor(li, code);
@@ -107,7 +122,7 @@ function initMulti() {
   $('mp-join').onclick = join;
   $('mp-host-cg').onclick = () => { if (mpBusy() || !mpName()) return; audioUnlock(); if (!relayUrl()) { mpMsg(MP_ERRORS.norelay); return; } cgmOpenRoom(); };
   $('mp-code').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') join(); });
-  $('mp-code').addEventListener('input', () => { const el = $('mp-code'); el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+  $('mp-code').addEventListener('input', () => { const el = $('mp-code'); el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); mpInvite(''); });
   $('mp-name').addEventListener('keydown', (e) => e.stopPropagation());
   $('mp-name').addEventListener('change', () => {
     const n = $('mp-name').value.replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 16);
@@ -192,6 +207,7 @@ function initMulti() {
     }
     if ($('screen-mp').hidden && !UI.inGame) openMulti();
     else if ($('screen-mp').dataset.view === 'lobby') mpView('connect'); // (removed by the host, or the room's gone: out of the lobby)
+    if (['none', 'full', 'started', 'removed', 'private'].includes(why)) mpInvite(''); // (that game won't have them; with the line at fault, Join stays the thing to press)
     mpMsg(why === 'none' && UI.mpWasRejoin ? 'That game has ended (or everyone left it).' : onlineWhy(why) || MP_ERRORS[why] || MP_ERRORS.bad);
     mpDoors();
     UI.mpWasRejoin = false;
@@ -1035,7 +1051,7 @@ function mpSnapLoaded() {
 
 /** Something happened to a player: tell everyone. */
 function mpEvent(kind, x) {
-  if (!UI.inGame) return;
+  if (!UI.inGame || (x && x.p === MP.me && mpBroken())) return; // (stopped by an error: the banner says how it stands with me)
   const who = x && x.p >= 0 ? mpWho(x.p) : '';
   // (co-op: a partner gone leaves the colony with the one still here; it's the computer's only once everyone's gone)
   const mate = x && x.p !== MP.me && S.crew && mpCol(x.p) === ME;
@@ -1079,7 +1095,7 @@ function mpBrokenSay() {
   if (mpBroken() === 'here') return ['An error stopped the game here; the others play on. Reload the page and choose Rejoin.', ''];
   const said = 'An error stopped the game for everyone.', back = mpBrokenPoint();
   if (!mpIsHost()) return [`${said} ${mpWho(mpHost())} (host) can go back to a restore point.`, ''];
-  return back ? [`${said} Your last restore point: ${mprAgo(back)}.`, MP.vote ? '' : 'Ask to go back'] : [`${said} There is no restore point to go back to.`, ''];
+  return back ? [`${said} Your last restore point: ${mprAgo(back)}.`, MP.vote ? '' : 'Ask to go back'] : [`${said} There is no restore point on this device to go back to.`, ''];
 }
 /** The host's latest restore point of this game, if there is one. */
 function mpBrokenPoint() { return S.contingency ? null : MPR.points.find((e) => e.time <= S.time + 1e-6) || null; }

@@ -307,9 +307,9 @@ function mprOnStart(m) {
 
 /** (mpOnStart, any other game) A newer multiplayer game replaces this device's offer. */
 function mprNewGame(s) {
-  const rec = mprRead();
-  if (rec && !(s && s.gid === rec.gid)) mprForget();
-  MPR.points = [];
+  const rec = mprRead(), same = !!(rec && s && s.gid === rec.gid);
+  if (rec && !same) mprForget();
+  MPR.points = same ? [{ time: rec.time, json: rec.json, at: rec.at }] : []; // (this same game, on a page loaded again: the latest point is still here)
   MPR.next = MPR_EVERY; // (the game itself isn't made yet: S is still the world behind the menu)
 }
 

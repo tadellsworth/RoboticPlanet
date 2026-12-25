@@ -16,8 +16,10 @@
 //  broken:     a step that throws (here, a robot of a kind there is none of) stops every device at the same tick; each
 //              says so, nobody is dropped, and the host's restore point takes them all on from there. One that throws on
 //              one device alone stops only that one: the others drop it and play on, and it says to reload.
+//  reload:     the game stopped like that, a guest and then the host load their pages again: each gets the game as it stopped,
+//              isn't left out of the asking, and the host still has its latest restore point (from its own storage) to go back to.
 //  big:        a restore point on a Planetary map: the stored offer stays within a few KB of a single-player save.
-// Usage: node tools/mp-restore-test.js [agree|refuse|timeout|nonhost|resume|broken|big]
+// Usage: node tools/mp-restore-test.js [agree|refuse|timeout|nonhost|resume|broken|reload|big]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -288,6 +290,44 @@ function broken() {
   return ok;
 }
 
+/** Stopped by a step that throws, and pages loaded again: a guest's, then the host's. */
+function reload() {
+  const R = relay(), prints = fresh(3), say = (d) => d.run('mpBroken() ? mpBrokenSay().join(" | ") : ""');
+  start(R);
+  play(R, 65, prints);
+  const at = R.devs[0].getS().tick + 45;
+  for (const d of R.devs) d.run(`{ const bad = S, step = simStep; simStep = (dt) => { if (S === bad && S.tick >= ${at}) throw new Error('a step that fails (this test)'); step(dt); }; }`);
+  const run = (sec) => { for (let n = 0; n < 60 * sec; n++) { for (const d of R.devs) { try { d.mpFrame(DT); } catch (e) { d.threw = (d.threw || 0) + 1; } } R.deliver(); } };
+  run(8);
+  let ok = R.devs.every((d) => d.run('mpBroken()') === 'all' && d.getS().tick === at);
+  const again = (k) => {
+    const d = device(R.devs[k].store);
+    d.run(`NET.code = 'ABCDE'; NET.me = ${k}; NET.fresh = true; NET.startMsg = ${JSON.stringify({ t: 'start', settings: SETTINGS, players: NAMES.map((n, q) => ({ seat: q, name: n })) })}; mprNewGame(NET.startMsg.settings);`);
+    R.devs[k] = d; d.live = true;
+    d.mpJoin({ me: k, send: R.send, speed: 1 });
+    run(8);
+    return d;
+  };
+  for (const k of [2, 0]) {
+    const d = again(k);
+    const as = d.run('({ on: MP.on && !MPJ.on, how: mpBroken(), out: MP.humans.filter(mpAINow), tick: S.tick })');
+    console.log(`reload: stopped at tick ${at}; place ${k} loads the page again: ${JSON.stringify(as)}, its banner: ${say(d)}`);
+    ok = ok && as.on && as.how === 'all' && !as.out.length && as.tick === at && !d.threw;
+  }
+  const H = R.devs[0];
+  ok = ok && /Ask to go back$/.test(say(H)) && H.MPR.points.length === 1 && Math.round(H.MPR.points[0].time) === 60 && R.devs.slice(1).every((d) => /Ada \(host\)/.test(say(d)));
+  H.run('mpBrokenBack()'); R.deliver();
+  for (const d of R.devs.slice(1)) d.mpRollVote(true);
+  R.deliver();
+  for (const m of prints) m.clear();
+  play(R, 25, prints);
+  const [checks, bad] = compare(R, prints);
+  console.log(`  back at the restore point and on to ${Math.round(H.getS().time)} s; fingerprints compared ${checks}, differing ${bad}`);
+  ok = ok && bad === 0 && checks > 30 && R.devs.every((d) => d.MP.epoch === 1 && !d.run('mpBroken()') && !d.MP.desyncs && !d.run('MP.humans.some(mpAINow)')) && H.getS().time > 80;
+  console.log(`  ${ok ? 'OK' : 'FAILED'}`);
+  return ok;
+}
+
 /** Big map: the stored offer is a single-player save and a few lines. */
 function big() {
   const R = relay();
@@ -313,5 +353,6 @@ for (const k of ['agree', 'refuse', 'timeout']) if (!only || only === k) ok = vo
 if (!only || only === 'nonhost') ok = nonhost() && ok;
 if (!only || only === 'resume') ok = resume() && ok;
 if (!only || only === 'broken') ok = broken() && ok;
+if (!only || only === 'reload') ok = reload() && ok;
 if (!only || only === 'big') ok = big() && ok;
 if (!ok) process.exitCode = 1;

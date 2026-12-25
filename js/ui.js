@@ -8110,13 +8110,16 @@ function commitDraft() {
   // The whole plan goes as one order (ORDERS.paths): take up, then Ramps first (so the road or track planned over one
   // waits for it), Walls and Gates, road, track and pipe; it's paid for from storage as far as it goes, oldest plans first.
   const plan = { del: [...d.del], railDel: [...d.railDel], ramps: [...d.ramps], walls: [...d.walls], add: [...d.add], rail: [...d.rail], pipeDel: [...d.pipeDel], pipe: [...d.pipe], express: [...d.express], clearDel: [...d.clearDel], clear: [...d.clear] };
+  // (no order holds more: the sketch stays, and the panel says so, for it lies over the messages)
+  const n = orderLoad(plan);
+  if (n > ORDER_TILES) { sfx('error'); showRoadBanner(`This plan is too big for one go: it has ${n.toLocaleString()} tiles, and ${ORDER_TILES.toLocaleString()} is the most. Press Undo to take back what you drew last, then Build.`); return; }
   draftReset();
   act('paths', [plan], (r) => draftDone(r));
 }
 
 /** What the plan made in Paths came to (ORDERS.paths' counts): the messages, and back to the map if it all went down. */
 function draftDone(r) {
-  if (!r) { sfx('error'); toast('That plan is too big for one go: nothing of it was planned.', 'warn'); return; } // (ORDER_TILES)
+  if (!r) { sfx('error'); toast('That plan couldn\'t be carried out: nothing of it was planned.', 'warn'); return; }
   const { removed, laid, ramps, walls, gates, why, wallWhy, rampWhy, rails, railsUp, railWhy, pipes, pipesUp, lanes } = r;
   const wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites;
   // Built: Paths closes, straight back to the map (unless something went wrong, to fix it).

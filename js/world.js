@@ -6189,7 +6189,7 @@ function sitesLeft(owner) {
   for (const b of S.buildings) if (!b.dead && b.owner === owner && !b.built && (BDEFS[b.type].prepaid || BDEFS[b.type].ramp || BDEFS[b.type].earthwork)) n--;
   return Math.max(0, n);
 }
-const OPEN_WHY = `${MAX_OPEN} Walls, Gates, Ramps and Earthworks are waiting to be built, the most at once in multiplayer.`;
+const OPEN_WHY = `${MAX_OPEN} Walls, Gates, Ramps, Viaducts and Earthworks are waiting to be built, the most at once in multiplayer.`;
 
 /** What `owner` has on hand to spend of each good (storage and finished goods not already promised). */
 function spendable(owner) {

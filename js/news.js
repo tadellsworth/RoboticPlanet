@@ -22,6 +22,7 @@ const NEWS = [
     ['Gunships line up', 'Send several to one spot and they hold it side by side instead of on top of each other. At a target they spread out round it.'],
     ['Evacuate works for spacecraft', 'Press it when a nuclear missile is coming: your spacecraft fly clear of the blast, then go back to their orders.'],
     ['Cheaters can\'t crash the game', 'A cheater\'s page can no longer crash a multiplayer game for everyone. If an error does stop one, the host can take everyone back to a restore point.'],
+    ['Back in the game by itself', 'Your connection was down so long that you missed too much? You get the game from the others by itself, and play on.'],
     ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
@@ -55,7 +56,7 @@ const NEWS = [
     ['Warlords play to win', 'They run a stronger economy, grow while they are ahead, come at you in one big wave from your weak side, and in a Nuclear race they really build the bomb and fire it.'],
     ['Fair turns in a free-for-all', 'With three or four colonies each rival below Sovereign takes its foes in turns, in a random order, you included. They no longer pick on the nearest or the weakest.'],
     ['Rivals move up with their front', 'They move their Barracks forward as they advance, as you can with M, and a Warlord its field Repair Station, instead of building more.'],
-    ['Multiplayer that keeps going', 'A dropped connection no longer freezes a game, and what you look at can\'t put it out of step. If you missed too much, you get the game from the others by itself.'],
+    ['Multiplayer that keeps going', 'A game no longer gets stuck when a connection drops for a moment, and what you look at can\'t put it out of step with the others.'],
     ['The red colony is RUBICON', 'It was VERMILION until today, too easy to mix up with VIRIDIAN. Only the name has changed.'],
     ['Warlords march as one', 'A Warlord\'s march now reaches you all together, not a few at a time, and it counts your guns again on the way in: too many, and it picks a weaker fort or goes home.'],
   ] },

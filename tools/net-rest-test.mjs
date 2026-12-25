@@ -3,8 +3,9 @@
 // touches, js/mpui.js) on made-up devices with a clock of their own, joined by the relay's real room (relay/src/index.js),
 // which goes to sleep after ten seconds without a message, as Cloudflare's does, and loses the game's messages with it.
 // Checks that a paused game with a player gone, and an end screen left open, let the room sleep; that whoever comes back
-// after that (the same page, or a reloaded one) gets the game as it stands and plays on in step; that a short drop is caught up
-// from the room's messages as ever; and that an older page, which can't ask, keeps the room awake as before.
+// after that (the same page, or a reloaded one) gets the game as it stands and plays on in step; the same for a game an error has
+// stopped; that a short drop is caught up from the room's messages as ever; and that an older page, which can't ask, keeps the
+// room awake as before.
 // Usage: node tools/net-rest-test.mjs
 import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert/strict';
 import { roomState, sleep } from '../relay/test/stand-in.mjs';
@@ -44,14 +45,14 @@ function world() {
       setTimeout: (f, ms) => { const t = { f }; X.timers.push(t); later(ms || 0, () => { if (!t.off && !X.closed) f(); }); return t; }, clearTimeout: (t) => { if (t) t.off = true; },
       performance: { now: () => NOW }, location: { protocol: 'http:', hostname: 'localhost', search: '?relay=ws://relay.test' }, localStorage: store, sessionStorage: store, navigator: { webdriver: false },
       window: { addEventListener: (k, f) => hear.push([k, f]) }, document: { addEventListener() {}, visibilityState: 'visible' },
-      UI: { inGame: true }, SIM_STEP: 1 / 30, GAME_PACE: 0.85, clamp: (a, b, d) => Math.max(b, Math.min(d, a)), ME: 0, S: null, allies: () => false, sfx() {},
+      UI: { inGame: true }, SIM_STEP: 1 / 30, GAME_PACE: 0.85, clamp: (a, b, d) => Math.max(b, Math.min(d, a)), ME: 0, S: null, allies: () => false, sfx() {}, ORDER_WORK: { room: 900, turn: 25 }, orderCost: () => 1, // (these two: js/orders.js)
     });
     c.fresh = () => { c.S = { tick: 0, time: 0, winner: -1, sum: 7, players: W.people.map((_, id) => ({ id })), msgs: [] }; };
     Object.assign(c, {
       hashState: () => c.S.tick * 1e6 + c.S.sum, simStep: () => { c.S.tick++; c.S.time += 1 / 30; c.S.sum = (c.S.sum * 31 + c.S.tick) % 999983; if (c.S.tick === W.endAt) c.S.winner = 0; },
       applyOrder: (p, n) => { c.S.sum = (c.S.sum + n * (p + 3)) % 999983; return true; }, serializeGame: () => JSON.stringify(c.S), deserializeGame: (t) => { c.S = JSON.parse(t); },
     });
-    vm.runInContext(CODE + ';globalThis.X = { NET, MP, MPJ, IDLE, mpLost, mpIsHost, netConnect, netTick, netSend, netClose, netLobbySend, netPingText, netRejoinInfo, mpStart, mpJoin, mpFrame, mpPause, mpIdleTick, mpAINow, mpStop };', c);
+    vm.runInContext(CODE + ';globalThis.X = { NET, MP, MPJ, IDLE, mpLost, mpIsHost, netConnect, netTick, netSend, netClose, netLobbySend, netPingText, netRejoinInfo, mpStart, mpJoin, mpFrame, mpPause, mpIdleTick, mpAINow, mpStop, mpBroken, mpRollAsk, mpRollVote };', c);
     Object.assign(X, c.X, { c, touch: () => { for (const [k, f] of hear) if (k === 'pointermove') f({}); } });
     X.NET.ver = 'v1';
     X.NET.onStart = () => {
@@ -134,6 +135,15 @@ await test('the end screen left open: asleep, with everyone there or not; a play
   await W.run(200); assert.ok(W.asleep); const r = await W.watch(3600); assert.deepEqual([r.said, r.woken], [0, 0], 'both on the end screen');
   const info = B.NET; B.shutPage(); const C = W.device('Bo'); C.netConnect('ABCDE', { id: info.id, fresh: true, name: 'Bo' }); await W.run(5);
   assert.ok(C.MP.on && C.c.S.winner === 0, 'reloaded on the end screen: the end screen again');
+});
+for (const gone of [false, true]) await test(`stopped by an error on every page and left open: asleep; and ${gone ? 'when one of them is closed after hours, the other' : 'asking to go back to a restore point'} goes on from there`, async (W) => {
+  const [A, B] = await W.start(), T = A.c.S.tick + 90, point = A.c.serializeGame(), time = A.c.S.time;
+  for (const X of [A, B]) { const frame = X.mpFrame, step = X.c.simStep, S = X.c.S; X.c.simStep = (dt) => { if (X.c.S === S && S.tick >= T) throw new Error('boom'); step(dt); }; X.mpFrame = (dt) => { try { frame(dt); } catch (e) { X.threw = (X.threw || 0) + 1; } }; }
+  await W.run(60); assert.deepEqual([A.mpBroken(), B.mpBroken(), A.threw, B.threw, W.asleep], ['all', 'all', 1, 1, false], 'stopped, awake at first');
+  await W.run(120); const q = await W.watch(7200); assert.deepEqual([q.said, q.woken, q.asleep], [0, 0, true], 'two hours of nothing');
+  if (gone) { A.shutPage(); await W.run(90); assert.ok(B.mpAINow(0) && B.mpIsHost(), 'the computer has their colony'); const r = await W.watch(3600); assert.deepEqual([r.said, r.asleep], [0, true], 'asleep again'); }
+  assert.ok((gone ? B : A).mpRollAsk(point, time)); await W.run(2); if (!gone) assert.ok(B.mpRollVote(true)); await W.run(5);
+  assert.deepEqual([B.mpBroken(), B.MP.epoch, A.MP.epoch], ['', 1, gone ? 0 : 1]); await W.inStep('gone back');
 });
 await test('a short drop is caught up from the messages, nothing asked for', async (W) => {
   const [A, B] = await W.start(); B.cut(); await W.run(90); B.mend(); await W.run(10); await W.inStep('back');

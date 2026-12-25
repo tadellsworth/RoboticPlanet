@@ -345,6 +345,8 @@ const NET_SKIP = 5e5; // (a room that wakes without its messages numbers on a mi
 function netMine() { return MP.on && !!S && !S.contingency && !(NET.startMsg && NET.startMsg.settings && NET.startMsg.settings.cg); }
 /** Is another player of this game connected (by place, or anyone)? */
 function netHere(p) { const L = NET.players || []; return NET.seats.some((s) => s.on && s.seat !== NET.seat && (p === undefined ? L.includes(s.seat) : L[p] === s.seat)); }
+/** Has the player at place p gone: their page closed, or their line? */
+function netGone(p) { return netMine() && NET.seats.length > 0 && !netHere(p); }
 
 /**
  * Back in a game whose messages are gone (NET.lost): take it as a reloaded page does, whole, from a player who has it
@@ -369,10 +371,11 @@ function netCatchUp() {
 
 /**
  * Player p has asked for the game. The lockstep answers in one that runs, and in a paused one if the first player in line
- * is here to do it; a game that is over stands still, so there it's this: the first of us who is connected sends it.
+ * is here to do it (and in one that an error has stopped for everyone: mpBroken); a game that is over stands still, so there
+ * it's this: the first of us who is connected sends it.
  */
 function netAnswer(p) {
-  if (!netMine() || MPJ.on || p === MP.me || !(MP.paused || S.winner >= 0)) return;
+  if (!netMine() || MPJ.on || p === MP.me || !(MP.paused || S.winner >= 0 || mpBroken() === 'all')) return;
   const live = mpLive().filter((q) => q !== p), first = [...live, ...MP.humans.filter((q) => q !== p)].find((q) => q === MP.me || netHere(q));
   if (first === MP.me && (S.winner >= 0 || live[0] !== MP.me)) mpSendSnapshot(MP.turn, [p], true, hashState());
 }
@@ -385,7 +388,7 @@ function netClock() { return typeof performance !== 'undefined' && performance.n
  * `{"t":"pong"}` without waking the room (relay/src/index.js AUTO_PING), so a lobby where nobody does anything sleeps.
  * In a game it carries a field, so the room itself answers it and stays awake: its message log lives only in memory,
  * for a dropped device to catch up from. (The game's own messages keep it awake the rest of the time. An older relay
- * answers both forms itself.) But a game that has stood still for NET_REST, paused or over, has nothing new to say, so
+ * answers both forms itself.) But a game that has stood still for NET_REST, paused, over or stopped by an error, has nothing new to say, so
  * there the room may sleep too: a paused game or an end screen left open overnight costs nothing. A player who is away
  * needs no log either if their page is as new as this one: back after that long it asks for the game itself (netCatchUp),
  * and their coming back wakes the room and reaches this page as any message does. (An older page can't: for one of those
@@ -396,7 +399,7 @@ function netPingText() { return NET.started && !netResting() ? '{"t":"ping","g":
 function netResting() {
   if (!MP.on || S.contingency || (typeof MPJ === 'object' && MPJ.on)) return false;
   if (!(S.winner >= 0)) NET.overAt = 0; else if (!NET.overAt) NET.overAt = Date.now();
-  const since = NET.overAt || (MP.paused ? MP.pausedAt : 0);
+  const since = NET.overAt || (MP.paused ? MP.pausedAt : mpBroken() ? MP.brokeAt : 0);
   return since > 0 && Date.now() - since > NET_REST && NET.seats.length > 0 && NET.seats.every((s) => s.on || s.v === gameVersion());
 }
 

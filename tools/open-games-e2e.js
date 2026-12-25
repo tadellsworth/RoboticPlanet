@@ -3,7 +3,7 @@
 // pages, each a person's device with an address of its own, and the real relay's rooms and Board (relay/src) run in this
 // script on the stand-in runtime of relay/test, the pages' sockets led to them by Playwright. Nothing leaves this computer.
 //  - list:  one hosts and goes public: another sees it appear by itself and joins, it's gone while full, back when a place
-//           opens, gone at the start, and a mute in the game. One hosts private and never shows. The number goes up and down, on the menu too.
+//           opens, gone at the start, and a mute in the game. One hosts private and never shows, and a friend's link leads there. The number goes up and down, on the menu too.
 //  - rude:  the host removes someone, who can't come back by the list or the code; a mute, in the lobby and by the chat
 //           name; a bad word in a name and in chat; a guest has no switch and no Remove. The host leaves and a stranger takes
 //           the free seat: the one who waited is host, and starts the game as the lobby shows it. A host with a changed
@@ -78,7 +78,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       ws.onMessage((t) => { if (p.deaf) return; if (t === '{"t":"ping"}') { if (D) D.server.pinged = new Date(); sink.push('{"t":"pong"}'); return; } if (D) D.server.room.webSocketMessage(D.server, t); else held.push(t); });
       ws.onClose(() => { lines.delete(cut); if (gone) return; gone = true; if (D) D.drop(); });
     });
-    await p.goto(base, { waitUntil: 'domcontentloaded', timeout: 300000 });
+    await p.goto(base + (o.q || ''), { waitUntil: 'domcontentloaded', timeout: 300000 });
     await p.waitForFunction(() => typeof NET === 'object' && !!NET.onLobby && typeof ON === 'object', null, { timeout: 300000 });
     p.close0 = async () => { await p.goto('about:blank').catch(() => {}); await ctx.close(); }; // (away from the page first: Playwright doesn't report the sockets of a context it closes)
     return p;
@@ -106,6 +106,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     check('list: a new lobby is private', await a.evaluate(() => !NET.pub && document.querySelector('#mp-vis .on b').textContent === 'Private'));
     await b.waitForTimeout(1500);
     check('list: two private lobbies, nothing on the list', (await rows(b)).length === 0);
+    // A friend's link to a private game: it's on no list, and the screen says where it leads, with one bright button to it.
+    const e = await page('Eve', { q: '&join=' + priv, w: 1280, h: 720 }), bright = () => e.evaluate(() => [...document.querySelectorAll('#mp-connect .btn.primary')].filter((x) => x.offsetParent).map((x) => x.textContent));
+    await until(e, () => ON.got && !document.getElementById('screen-mp').hidden); await shot(e, 'link-1280');
+    check('list: a friend\'s link says it is an invitation, and only Join is bright', (await txt(e, '#og-none')).includes(`invited to game ${priv}`) && !/No open games/.test(await txt(e, '#og-none')) && (await bright()).every((t) => /^Join/.test(t)) && (await bright()).length === 2, [await txt(e, '#og-none'), await bright()]);
+    await e.click('#og-host');
+    check('list: ...its big button joins that game', await until(e, (c) => NET.state === 'lobby' && NET.code === c && !document.getElementById('mp-lobby').hidden, priv), await e.evaluate(() => [NET.state, NET.code]));
+    await e.click('#mp-leave'); await until(e, () => !document.getElementById('mp-connect').hidden);
+    check('list: ...and out of it again, the screen is as for anyone', /No open games/.test(await txt(e, '#og-none')) && (await bright()).every((t) => /^Host/.test(t)) && (await bright()).length === 2, [await txt(e, '#og-none'), await bright()]);
+    await e.close0();
     await a.click('#mp-vis button[data-v="1"]');
     check('list: public, it appears by itself', await until(b, () => document.querySelectorAll('#og-list .og-row').length === 1), await rows(b));
     const r = (await rows(b))[0] || '';

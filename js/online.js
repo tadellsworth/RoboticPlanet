@@ -382,7 +382,7 @@ function initOnline() {
     renderLobby();
   }, true);
   $('og-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-join]'); if (b) { sfx('click'); onlineJoin(b.dataset.join); } });
-  $('og-host').onclick = () => $('mp-host').click();
+  $('og-host').onclick = () => $(UI.mpInvite ? 'mp-join' : 'mp-host').click(); // (here by a link: mpInvite in js/mpui.js)
   for (const id of ['chat-log', 'mp-chatlog', 'cg-chatlog']) $(id).addEventListener('click', (e) => { const b = e.target.closest('button[data-mute]'); if (b) onlineMute(+b.dataset.mute); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ON.title) { document.title = ON.title; ON.title = ''; } if (!document.hidden) { if (!ON.ws && ON.tries < 3) ON.next = 0; onlineTick(); } });
   window.addEventListener('online', () => { ON.next = 0; ON.tries = 0; });

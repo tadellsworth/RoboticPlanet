@@ -2859,8 +2859,6 @@ infrastructure and city-building game alongside the war.
 
 What two testers with changed pages, bad lines and old versions found and wasn't mended, or was mended only in part:
 
-- **Heavy orders.** A changed page can put hundreds of costly orders (long roads, big areas) into one turn, and everyone's
-  game stutters. Being done apart, with a check of every order's parts (branch `orders-checked`): a limit on how much one turn may ask for.
 - **A player slightly fast.** The player whose turns are furthest ahead can make the game run up to about 9% fast for everyone
   (a changed page only). Nobody gains by it, and holding the pace on the relay would hurt honest pages after a stutter. Left.
 - **Just after the server is updated** in the middle of a game, its record of the turns may be a minute old, and for a minute and
@@ -2877,10 +2875,18 @@ What two testers with changed pages, bad lines and old versions found and wasn't
 - **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
   public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
 - **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
-- **Small things in the lobby and on the list.** A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
+- **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
+  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`. First: a host who picked Co-op with Titanium
+  still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
+- **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
+  game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
+  With the pause menu open, part of the banner is behind it.
+- **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
   *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
   Ready off). With three colonies the lobby's map shows two landing sites. A new host's line still says the host has left when they are back in.
-- **Small things in the game.** *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
+- **Small things in the game.** A Walls plan that stops at the 600 limit says only the first reason, which may be another one. *Planned 40 tiles before
+  running short* lies behind the open Paths panel. *Wants to go back to just now* reads oddly. On the main menu at 1280 by 720, with both *Rejoin* and
+  *Resume* there, *Resume* is half under *Play*. *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
   connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
   their own usual settings, not the map just played.
 
