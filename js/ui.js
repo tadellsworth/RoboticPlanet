@@ -3626,8 +3626,8 @@ function nowPlayingTick() {
   let on = !!title && AUDIO.on && AUDIO.music > 0 && !!ac && ac.state === 'running' && !UI.photo && nowPlayingDesk() && !nowPlayingCovered();
   let room = false;
   if (on) {
-    // Clear of the tools (in a game) and the menu's card (on the menu): the card needs room for its title.
-    const H = innerHeight, obs = [$('bottombar').getBoundingClientRect(), $('menu-card').getBoundingClientRect()];
+    // Clear of the tools and a message down there (in a game) and the menu's card (on the menu): the card needs room for its title.
+    const H = innerHeight, obs = [$('bottombar'), $('menu-card'), ...(UI.inGame && $('toasts').firstChild ? [$('toasts')] : [])].map((e) => e.getBoundingClientRect());
     room = obs.every((r) => !r.width || r.left >= 24 + 56 + el.lastElementChild.scrollWidth || r.bottom <= H - 64);
   }
   const shown = !el.hidden;
@@ -4273,9 +4273,12 @@ function setMinimap(on) {
  * card, beside an event's card; else, and on a phone, just under the whole top bar. (Under the top bar they could land in the
  * middle of the map when the goal, an event's card and the Domination card stacked up there.) The Paused bar
  * (syncPlanBanner) heads the same column: the two never lie over each other, a card, the armies' cards or an open panel.
+ * Two rare cases: the cards reach so far down that the messages would run off the screen (then they lie over the lowest
+ * cards), and a panel over the whole width (then the newest one stands beside the tools: #toasts.one).
  */
 function placeToasts() {
-  const box = $('toasts'), st = box.style, bar = $('plan-banner'), plan = !!bar && !bar.hidden, W = window.innerWidth;
+  const box = $('toasts'), st = box.style, bar = $('plan-banner'), plan = !!bar && !bar.hidden, W = window.innerWidth, H = window.innerHeight;
+  box.classList.remove('one');
   const rect = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width && r.height ? r : null; };
   const size = (w) => { for (const [c, v] of [['tight', 600], ['mini', 400], ['least', 250]]) bar.classList.toggle(c, w < v); }; // (its short words; none; no Menu)
   const under = Math.round($('topbar').getBoundingClientRect().bottom + 6), barH = plan ? bar.offsetHeight + 6 : 0;
@@ -4284,20 +4287,20 @@ function placeToasts() {
     if (plan) { bar.style.left = bar.style.maxWidth = bar.style.visibility = ''; bar.style.top = under + 'px'; size(W - 32); }
     return;
   }
-  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), high = barH + (FOLLOW.id ? 34 : 0) + box.offsetHeight; // (the bar, the Following chip, the messages)
+  const wide = isWide(), sh = rect($('sheet')), ac = $('agcards'), chip = FOLLOW.id ? 34 : 0, high = barH + chip + box.offsetHeight; // (the bar, the Following chip, the messages)
   const road = R.mode === 'road' ? rect($('banner')) : null; // (Paths' own panel is docked at the top)
   const shL = sh && wide ? $('sheet').offsetLeft : W; // (where a panel comes to rest, not where its slide in has got to)
   const left = [...document.querySelectorAll('#topbar .objrow, #topbar > .event-card')].map(rect).filter(Boolean);
   const right = [rect($('minimap')), ac && !ac.classList.contains('row') && getComputedStyle(ac).visibility !== 'hidden' ? rect(ac) : null, sh && wide ? { left: shL, top: sh.top, bottom: sh.bottom } : null].filter(Boolean);
-  // The column from `top` down, between what stands there at the left and at the right, as near the middle c as fits: false if it's under `min` wide.
-  const lay = (top, min, want, L, to, c) => {
+  // The column from `top` down, between what stands there at the left and at the right, as near the middle c as fits: false if it's under `min` wide. (only: the messages alone, the bar stays where it is)
+  const lay = (top, min, want, L, to, c, only) => {
     const near = (r) => r.bottom > top && r.top < top + Math.max(130, high + 6);
     const l = Math.max(12, ...L.filter(near).map((r) => r.right + 12)), r = Math.min(to, ...right.filter(near).map((q) => q.left - 12));
     if (r - l < min) return false;
     const w = Math.round(Math.min(want, r - l)), m = c === undefined ? (l + r) / 2 : c;
-    st.top = Math.round(top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.width = w + 'px'; st.transform = 'none';
+    st.top = Math.round(only ? top : top + barH) + 'px'; st.left = Math.round(clamp(m - w / 2, l, r - w)) + 'px'; st.width = w + 'px'; st.transform = 'none';
     box.classList.toggle('slim', w < 300);
-    if (!plan) return true;
+    if (!plan || only) return true;
     const most = Math.min(600, Math.floor(r - l));
     size(most);
     bar.style.maxWidth = most + 'px'; bar.style.top = Math.round(top) + 'px';
@@ -4311,9 +4314,19 @@ function placeToasts() {
   if (wide && left.length > 1 && lay(left[0].bottom + 6, 290, 440, all, W - 12, free)) return;
   const bb = rect($('bottombar'));
   if (road && lay(under, bb && road.bottom + 6 + high > bb.top ? 170 : 290, 440, left, road.left - 12)) return; // (narrower where they'd reach the tools under it)
-  if (lay(road ? Math.max(under, road.bottom + 6) : under, 200, 440, [], W - 12, free)) return;
-  // A panel over the whole width: the messages wait under it, and the bar stands beside the tools.
-  st.left = st.width = st.transform = ''; st.top = under + 'px';
+  if (lay(road ? Math.max(under, road.bottom + 6) : under, 200, 440, [], W - 12, free)) {
+    if (road || under + high <= (bb ? bb.top : H - 6)) return;
+    // Off the bottom, or behind the tools: over the lowest cards for the few seconds they're up. The bar doesn't move.
+    const q = box.getBoundingClientRect(), end = bb && q.right > bb.left && q.left < bb.right ? bb.top : H - 6;
+    const up = () => Math.max(goods + 6, (plan ? under - 6 : end) - chip - box.offsetHeight);
+    if (q.bottom > end && lay(up(), 200, 440, [], W - 12, free, true)) st.top = Math.round(up()) + 'px'; // (narrower there, it can be higher)
+    return;
+  }
+  // A panel over the whole width: the newest message stands at the left of the tools, the bar at the right. With no room at the left the messages wait under the panel.
+  const w = Math.min(440, Math.floor(bb ? bb.left - 24 : 0)), one = w >= 240;
+  box.classList.toggle('one', one); box.classList.toggle('slim', one);
+  st.left = one ? '12px' : ''; st.width = one ? w + 'px' : ''; st.transform = one ? 'none' : '';
+  st.top = (one ? Math.round(Math.min(bb.top + 6, H - 6 - box.offsetHeight) - chip) : under) + 'px';
   if (!plan) return;
   const x = bb ? bb.right + 10 : W, room = Math.floor(W - 12 - x);
   bar.style.visibility = room >= 190 ? '' : 'hidden'; size(room);

@@ -274,10 +274,11 @@ function chatSend(text) {
   const msg = { t: 'chat', text, id };
   if (team) { msg.team = true; msg.to = chatMates(); }
   P3.seen.add(id);
-  // (in a game, a line said while the connection is down waits for it, as orders do; in the lobby it's now or never)
-  if (game) netSend(msg);
-  else if (!netRaw(JSON.stringify(msg))) { chatAdd({ sys: true, text: 'Not sent: the connection is down.' }); return false; }
-  chatAdd({ me: true, name: 'You', wait: game && NET.outbox.length > 0, text, team, k: at === 'lobby' ? -1 : chatSign(NET.seat) });
+  // (in a game, a line said while the connection is down waits for it, as orders do; in the lobby it's now or never.
+  // One said while it's silent but not known to be down goes again when it's back: netSay)
+  if (!game && !netUp()) { chatAdd({ sys: true, text: 'Not sent: the connection is down.' }); return false; }
+  const said = netSay(msg);
+  chatAdd({ me: true, name: 'You', said, wait: netSayWaits(said), text, team, k: at === 'lobby' ? -1 : chatSign(NET.seat) });
   return true;
 }
 /** The callsign of the person in a relay's seat, in a campaign or its room (-1: none), for their colour. */
@@ -344,7 +345,9 @@ function syncChat() {
   if (!box) return;
   if (at && NET.code !== P3.code) { P3.code = NET.code; P3.chat = []; P3.missed = 0; renderChat(); } // (another room: its own chat)
   if (at !== P3.at) chatMoved(at);
-  if (!NET.outbox.length && P3.chat.some((l) => l.wait)) { for (const l of P3.chat) l.wait = false; renderChat(); } // (the connection is back, and they went)
+  let turned = false; // (my own lines: the connection is gone and some may have gone with it, or it's back and they went)
+  for (const l of P3.chat) if (l.said && !!l.wait !== netSayWaits(l.said)) { l.wait = !l.wait; turned = true; }
+  if (turned) renderChat();
   const recent = P3.chat.some((l) => now - l.at < CHAT_FADE);
   box.hidden = at !== 'game' || (!P3.chatOpen && !recent);
   box.classList.toggle('open', P3.chatOpen);

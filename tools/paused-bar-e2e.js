@@ -3,7 +3,9 @@
 // (fitTopbar), with one to three cards at the top left (a storm's, a cave link's, an event's), one to four messages, the
 // armies' cards, the minimap open or shut, a unit followed, Paths and each kind of panel open: the bar, the messages and the
 // Following chip lie over neither each other nor any of those; the bar's buttons take a click; a counter's label in the
-// top bar lies over the bar. A plan that ran short says so where it can be read with Paths open.
+// top bar lies over the bar. A plan that ran short says so where it can be read with Paths open. With a mission's long goal
+// card and three or four cards more the messages may lie over a card, but whole on the screen; beside a panel over the whole
+// width (the Command Base's at 1280 and 1366) the newest can be read.
 // Usage: node tools/paused-bar-e2e.js [index.html] [outDir for pictures]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -30,12 +32,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const robots = S.bots.filter((u) => u.owner === 0 && u.type === 'warbot').map((u) => u.id);
     for (let k = 0; k < 5; k++) agNew(0, robots.splice(0, 3));
     planPause();
-    window.updateHubCard = () => {}; window.fitTopbar = () => {}; // (shown and set by hand here)
+    window.updateHubCard = () => {}; window.updateEventCard = () => {}; window.fitTopbar = () => {}; // (shown and set by hand here)
     if (!pics) window.render = () => {}; // (the map isn't looked at: a big window draws slowly without a graphics card)
     const later = window.setTimeout; window.toastsStay = false;
     window.setTimeout = (f, ms, ...a) => window.toastsStay && ms > 3000 ? 0 : later(f, ms, ...a); // (the messages stay up)
     const WORDS = [['The rival has built a Nuclear Silo. Find it before it fires.', 'bad', 1], ['Your Mine has run out of ground to dig: move it to another field, or send its Workers elsewhere.', 'warn', 1], ['Your Outpost to the north-east was destroyed.', 'lost', 1], ['The dust comes down on the ridge again. Nobody has walked there since the landing.', 'narr', 0]];
+    const goalWas = window.objectiveText, LONG = '<b>Goal:</b> Feed the Smelter.<br>Build an Ore Mine on a rich field and a road from it to the Smelter, then a second Smelter beside the first.<br>☐ Ore Mine on a rich field ☐ road to the Smelter ☐ 20 Metal in store<br>Hint: <b>Build</b> (B) → <b>Gather</b> (1) → <b>Ore Mine</b> (O), and then Paths (R) from its door to the Smelter; the Haulers find it by themselves.';
     window.scene = (o) => {
+      window.objectiveText = o.goal ? () => LONG : goalWas;
+      const ev = $q('event-card'); ev.hidden = !o.ev;
+      ev.innerHTML = '<div class="ev-head"><span class="ev-dot"></span><b>Meteor shower</b><span class="ev-time">1:20</span></div><div class="ev-desc">Rocks fall on open ground. Robots under them are hurt; Ore is left where they land.</div>';
       const storm = (id, dx) => ({ id, k: 'dust', x: B.x + dx, y: B.y - 12, vx: 0, vy: 0, r: 6, t0: S.time - 10, t1: S.time + 95 });
       S.ls = { list: o.storms ? [storm(1, 20), storm(2, -20)].slice(0, o.storms) : [] };
       const hub = $q('hub-card'); hub.hidden = !o.hub;
@@ -51,7 +57,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       window.toastsStay = false;
       updateHUD(); placeMinimap(); refreshAgCards(); placeMinimap(); if (o.follow) followChip();
     };
-    window.lies = () => {
+    window.lies = (o) => {
       const seen = (e) => { if (!e || e.closest('[hidden]') || getComputedStyle(e).visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 ? r : null; };
       const own = [], other = [];
       const add = (list, name, e) => { const r = seen(e); if (r) list.push([name, r]); };
@@ -59,14 +65,16 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       [...$q('toasts').children].forEach((e, k) => add(own, 'message ' + (k + 1), e));
       for (const [n, q] of Object.entries({ goal: '#objective', 'messages button': '#btn-msgs', goods: '#goods', counts: '#topbar .toprow', minimap: '#minimap', armies: '#agcards', panel: '#sheet', tools: '#bottombar', paths: 'body.mode-road #banner' })) add(other, n, document.querySelector(q));
       document.querySelectorAll('#topbar > .event-card').forEach((e) => add(other, e.id, e));
-      // (a panel over the whole width covers the goal, the cards and the messages: they wait under it, the bar stands beside the tools)
-      const P = other.find((o) => o[0] === 'panel'), full = P && (P[1].left < 212 || innerWidth < 1000);
+      // (a panel over the whole width covers the goal, the cards and, in a narrow window, the messages: they wait under it. The bar stands beside the tools, and so does the newest message)
+      const P = other.find((o) => o[0] === 'panel'), full = P && (P[1].left < 212 || innerWidth < 1000), one = $q('toasts').classList.contains('one');
       const bad = [], hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       own.forEach(([n, r], i) => {
-        if (full && n !== 'bar') return;
-        for (const [m, q] of own.slice(i + 1).concat(other)) if (!(full && /message|chip/.test(m)) && hit(r, q)) bad.push(`${n} over ${m}`);
+        const waits = (x) => full && (/chip/.test(x) || (!one && /message/.test(x)));
+        if (waits(n)) return;
+        for (const [m, q] of own.slice(i + 1).concat(other)) if (!waits(m) && !(o.goal && /message|chip/.test(n) && /goal|messages button|-card/.test(m)) && !(full && /goal|-card/.test(m)) && hit(r, q)) bad.push(`${n} over ${m}`);
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) bad.push(`${n} off the screen`);
       });
+      if (full && innerWidth >= 1280 && own.filter((x) => /message/.test(x[0])).length !== 1) bad.push('not just the newest message beside the panel');
       const bar = own.find((o) => o[0] === 'bar');
       if (!bar && P && innerWidth < 1000) { /* (a panel across the bottom has come up over it: it waits) */ } else if (!bar) bad.push('no bar');
       else for (const id of ['plan-resume', 'plan-menu']) { const e = $q(id), r = e.getBoundingClientRect(); if (id === 'plan-menu' && !r.width && bar[1].width < 250) continue; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (t !== e || r.right > bar[1].right) bad.push(`${id} can't be clicked`); }
@@ -76,13 +84,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const SIZES = [[960, 1000], [1000, 700], [1100, 720], [1280, 720], [1366, 768], [1440, 900], [1600, 900], [1920, 1080], [2560, 1440]];
   const scenes = { 'goal only': {}, 'a storm': { storms: 1 }, 'two storms, a cave link, four messages': { storms: 2, hub: 1, msgs: 4 }, 'a cave link, no minimap': { hub: 1, noMap: 1 }, 'following': { storms: 1, follow: 1 },
     Paths: { road: 1, msgs: 1 }, 'Paths, a storm, four messages': { road: 1, storms: 1, msgs: 4 }, Build: { sheet: 'build', storms: 1 }, Army: { sheet: 'army', storms: 1, msgs: 4 }, 'Command Base': { sheet: 'base' }, Economy: { sheet: 'econ', storms: 1 }, Workforce: { sheet: 'wf' }, Upgrades: { sheet: 'upg' }, 'Upgrades, a storm, four messages': { sheet: 'upg', storms: 1, msgs: 4 } };
+  for (const [name, sheet] of [['Army', 'army'], ['Command Base', 'base'], ['Economy', 'econ'], ['Workforce', 'wf']]) scenes[`${name}, a long goal and three cards, three messages`] = { sheet, goal: 1, ev: 1, storms: 1, hub: 1, msgs: 3 };
+  scenes['Workforce, a long goal and four cards, following'] = { sheet: 'wf', goal: 1, ev: 1, storms: 2, hub: 1, msgs: 3, follow: 1 };
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
     const bad = [];
     for (const [name, o] of Object.entries(scenes)) for (const fit of w < 1000 ? [0] : [0, 3, 5]) {
       await page.evaluate((q) => scene(q), { ...o, fit }); await page.waitForTimeout(o.sheet ? 260 : 30);
       await page.evaluate(() => { placeMinimap(); refreshAgCards(); placeMinimap(); if (FOLLOW.id) followChip(); });
-      const r = await page.evaluate(() => lies());
+      const r = await page.evaluate((q) => lies(q), o);
       if (r.bad.length) bad.push(`${name}, top bar step ${fit}: ${r.bad.join(', ')} (bar ${r.w} wide at ${r.at})`);
       if (out && !fit) await page.screenshot({ path: `${out}/paused-${w}-${name.replace(/\W+/g, '-')}.png` });
     }

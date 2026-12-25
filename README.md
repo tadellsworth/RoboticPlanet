@@ -7406,7 +7406,11 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   `onMapTap`, `onMapCommand`, `fieldUnits`, the cursor and the reach rings check now. A banner across the top
   (`#plan-banner`: **Paused**, **Menu**, **Resume**; `syncPlanBanner` every frame) and an amber pause button
   (`body.plan-paused`) show it. `placeToasts` stands the bar at the head of the messages, so neither covers the other, a card,
-  an open panel or the armies' cards (`tools/paused-bar-e2e.js`); it is made shorter where there is little room. Orders are applied at once as always in single player (`act`), so a placed site, a
+  an open panel or the armies' cards (`tools/paused-bar-e2e.js`); it is made shorter where there is little room. Two rare
+  cases: under so many cards that the messages would run off the screen they lie over the lowest cards (the bar stays where
+  it is), and beside a panel over the whole width (the Command Base's at 1280 and 1366) the newest message alone stands at
+  the left of the tools, the bar at the right (`#toasts.one`; in a window under about 1040 wide the messages wait under the
+  panel). Orders are applied at once as always in single player (`act`), so a placed site, a
   planned road or a warbot order is in `S` straight away: the next placement's preview and blocked tiles see it, saves
   and restore points keep it, and Haulers and Workers set off when the game resumes (nothing is queued, so lockstep,
   `hashState` and saves are untouched). **Space**, **Resume** on the banner or in the menu resume (clearing `UI.plan`);
@@ -8471,7 +8475,8 @@ tools/contingency-mp-e2e.js the same in two real browsers with the relay's own r
                           (again, soon, kept), offers (deals), the chat all the way (chat); battles played: against each other, alone,
                           beside an ally, three at once, against the Murmur, one that an error stops (stopped) (one part at a time; Playwright, serves itself)
 tools/chat-test.js        the chat of an ordinary multiplayer game in two real browsers: the lobby, a line half typed as the game starts,
-                          Enter, Esc and Mute in the game, another room starting afresh (Playwright, serves itself)
+                          Enter, Esc and Mute in the game, a line said into a dead connection, another room starting afresh (Playwright,
+                          serves itself)
 tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
                           the number (list), Remove, mute, the word filter, a new host and one with a changed page (rude), a line that
                           drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
@@ -8483,7 +8488,7 @@ tools/host-settings-e2e.js everything a host can choose (every mode, map type, V
 tools/net-busy-e2e.js     a page so busy (slow frames, somebody typing) that it reads nothing of its line for most of a minute: a good line
                           is kept, a dead one let go (a small page with the game's js/net.js; Playwright, serves itself)
 tools/socket-server.js    (a small WebSocket server for net-busy-e2e.js: no package needed)
-tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, one that hangs, the line to the Board, the
+tools/net-retry-test.js   the page and a server that's down, headless: tries further and further apart, one that hangs, chat said into a dead line, the line to the Board, the
                            limit's words, a resting game's pings, a token for each room
 tools/net-rest-test.mjs   a multiplayer game that stands still, headless, with the relay's own room: paused with someone away, or over, it
                            lets the room sleep; whoever comes back gets the game as it stands, in step; stopped by an error, the same (Node)
@@ -8499,7 +8504,8 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
-tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes (Playwright)
+tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, and can be
+                          read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
 tools/build-single.js     bundles the code into dist/terrafall.html, and every picture into bundles beside it (so the page,
@@ -8609,7 +8615,10 @@ How it plays opens the whole of it) and taps
   their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
   says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
   a battle begins, the rest of it would be the game's keys. A line left half typed for more than 4 s goes too, but doesn't
-  open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`).
+  open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`). The relay
+  keeps no chat, and a line that dies without closing is noticed only after 12 seconds, so `netSay` (`js/net.js`) keeps what
+  you say until something has come over the same line 4 seconds later or more; what isn't sure to have got through goes again
+  after the next `hello` with the same `id` (`NET.said`, five lines in 5 seconds at most), and whoever has it shows it once.
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
   (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
   teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or

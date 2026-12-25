@@ -253,6 +253,8 @@ body.mm-off .objrow { margin-right: 54px; }
 /* Beside a panel that leaves a narrow strip (placeToasts): without the time, and with a mouse without Go (a click anywhere on it goes there). */
 body.deck #toasts.slim .toast[data-t]::before { display: none; }
 @media (hover: hover) and (pointer: fine) { #toasts.slim .toast-go { display: none; } }
+/* A panel over the whole width: the newest alone, beside the tools. */
+#toasts.one .toast:not(:last-child) { display: none; }
 /* A message lets taps through to the map under it; only its Go chip (there when it has a place to show) takes them. */
 .toast {
   pointer-events: none; display: flex; align-items: center; gap: 8px; background: #252a36; border: 1px solid var(--line); border-left: 4px solid var(--accent);

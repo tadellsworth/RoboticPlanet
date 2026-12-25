@@ -34,6 +34,8 @@ const NET = {
   place: -1, gid: '', // (a resumed game: the place this device played in it, and that game's id: js/mprestore.js)
   seq: 0,            // the latest relay message taken in
   outbox: [],        // game messages waiting for the connection to come back
+  said: [],          // my own chat lines not sure to have got through (netSay)
+  hi: null,          // the socket the relay has said hello on
   tries: 0, timer: 0, lastIn: 0, pingT: 0, ping: 0, error: '', fresh: false, startMsg: null,
   pingSent: 0,       // when the latest keepalive went (performance.now(), this device's own clock); 0: answered
   heard: 0,          // when anything last came from the relay (Date.now(); unlike lastIn, never moved on)
@@ -119,7 +121,7 @@ function netConnect(code, opts) {
   const o = opts || {};
   Object.assign(NET, {
     url: relayUrl(), code: String(code || '').toUpperCase(), id: o.id || netRandomId(), name: o.name || netName() || 'Player',
-    state: 'connecting', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false, seq: 0, outbox: [],
+    state: 'connecting', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false, seq: 0, outbox: [], said: [], hi: null,
     tries: 0, downAt: 0, error: '', fresh: !!o.fresh, create: !!o.create, open: !!o.open, pub: false, shut: false, joined: false, startMsg: null, parts: new Map(), caps: [],
     overAt: 0, heard: 0, lost: false,
     players: null, place: Number.isInteger(o.place) ? o.place : -1, gid: typeof o.gid === 'string' ? o.gid.slice(0, 24) : '',
@@ -218,6 +220,36 @@ function netSendFrame(text) {
   if (NET.state === 'game') { if (NET.outbox.length || !netRaw(text)) NET.outbox.push(text); } else netRaw(text);
 }
 
+/**
+ * Send a chat message (js/polish3.js; it has an id). The relay hands it on but doesn't keep it, and a connection that dies without
+ * closing is noticed only after a while (netTick): what was said into it would be lost without a word. So it's kept (NET.said)
+ * until something has come over the same socket well after it; after the next hello those not sure to have got through go again
+ * (whoever has one already shows it once: chatIn), no faster than the relay takes them. Not in NET.outbox: when a silence ends
+ * by itself, with no hello, the orders after it would wait there too.
+ */
+const NET_SURE = 4000, NET_SAYS = 5; // (ms: a line slower than that counts as down, netLinkOK; and lines in 5 s: the relay lets six through)
+function netSay(msg) {
+  const x = { text: JSON.stringify(msg), ws: null, at: 0 };
+  NET.said.push(x);
+  netSaid();
+  return x;
+}
+/** Has the relay said hello on the line there is now? */
+function netUp() { return !!NET.ws && NET.hi === NET.ws && NET.ws.readyState === 1; }
+/** Does my chat line x wait for the connection? */
+function netSayWaits(x) { return !netUp() && NET.said.includes(x); }
+/** Send the chat lines that haven't gone over this line yet, and forget the ones that got through. */
+function netSaid() {
+  if (!NET.said.length || !netUp()) return;
+  const now = Date.now();
+  NET.said = NET.said.filter((x) => x.ws !== NET.ws || x.at > NET.heard - NET_SURE);
+  NET.saidAt = (NET.saidAt || []).filter((t) => t <= now && now - t < 5000);
+  for (const x of NET.said) if (x.ws !== NET.ws) {
+    if (NET.saidAt.length >= NET_SAYS || !netRaw(x.text)) return;
+    x.ws = NET.ws; x.at = now; NET.saidAt.push(now);
+  }
+}
+
 /** The lobby: my name, and (the host) the game's settings and the start. */
 function netLobbySend(msg) { netRaw(JSON.stringify(msg.settings ? { ...msg, settings: netTame(msg.settings) } : msg)); }
 
@@ -264,6 +296,7 @@ function netIn(text) {
     case 'hello':
       NET.lost = !!m.started && NET.seq > 0 && m.seq - NET.seq >= NET_SKIP && quiet > NET_REST - 20e3 && netMine();
       NET.seat = m.seat; NET.host = m.host; NET.started = m.started; NET.tries = 0; NET.downAt = 0; NET.joined = true;
+      NET.hi = NET.ws;
       NET.hosted = false; // (back in the lobby: whoever stood in as host may have set it otherwise: renderLobby)
       NET.caps = Array.isArray(m.caps) ? m.caps : [];
       if (!m.started) NET.state = 'lobby';
@@ -272,6 +305,7 @@ function netIn(text) {
         if (NET.fresh && !NET.seq) NET.seq = m.seq; // (a reloaded page: the game comes as a snap, not from the log)
         while (NET.outbox.length && netRaw(NET.outbox[0])) NET.outbox.shift();
       }
+      netSaid();
       netLink();
       return;
     case 'lobby':
@@ -435,6 +469,7 @@ function netTick() {
   // calling the socket quiet, rather than drop a good connection after a slow map bake)
   if (now - (NET.tickAt || now) > 2000) NET.lastIn = Math.max(NET.lastIn, now - 8000);
   NET.tickAt = now;
+  netSaid();
   if (now - NET.pingT > 4000) { NET.pingT = now; NET.pingSent = netClock(); netRaw(netPingText()); }
   // (a socket that went quiet without closing, as a phone's can: start again)
   if (NET.ws && NET.ws.readyState === 1 && now - NET.lastIn > 12000) netQuiet(NET.ws);

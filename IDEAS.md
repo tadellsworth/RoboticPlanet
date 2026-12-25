@@ -2879,6 +2879,8 @@ What two testers with changed pages, bad lines and old versions found and wasn't
 - **Slow on purpose.** Someone who sends a turn every second and a half to two seconds makes the game crawl and never uses up the patience of a
   public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
 - **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
+- **Dropped in the first 15 seconds of a public lobby**, a guest who comes back while the host's line is down too is told that the game is full: their
+  seat was given up (`JUST_MS`) and the game isn't on the list just then (`listing()`, `relay/src/index.js`). It needs the server.
 - **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
   out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`.
 - **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
