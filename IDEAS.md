@@ -1080,7 +1080,7 @@ five to arrive while Mortar Pits shot it to pieces, 31 lost for 11 and 16 for 4 
 - The wider count alone: +4.5 +/- 2.3 robots of lead at minute 15 (10 maps), -4.7 +/- 4.0 at minute 20 (7). The look alone: no gain on two
   saves. 25 tiles is often the whole army (18 of 30 saves), and the count also moves the army target.
 
-## The Command Base falls nearly undefended, Dec 24 2026 (three studies, none proven alone)
+## The Command Base falls nearly undefended, Dec 24 2026 (none proven alone; together 89.5 v 77.5 over 96 games: shipped Dec 25)
 
 In 72 games against the turtler at 1.5 and 1.3 times its economy the live Warlord won 56, lost 13 and drew 3. Every one of the 13 was
 the same end: a storm of 15 to 29 robots went in against 0 to 8 near the base and 0 to 3 guns. (Storms reached it 35 times and took it 13
@@ -1154,6 +1154,30 @@ its owner looks bare, and the rival never goes for that base. Played on from 21 
 - Trap: with that rule a storm no longer has the "two in five" backstop, so it must also count a teammate's or a third colony's robots at the base, and be
   over when nobody of it is left there. (Staged with 18 robots of a third colony beside the base: it stayed 9 to 13 s and lost all 9.)
 
+*All of it together, Dec 25 2026 (shipped).* The storm fix, the muster, not walking one by one into a bigger band (below, *Robots walking into a
+fort the enemy holds*, reworked) and a storm that can still win staying. Marks written first: 63.5 of 72, at least 60 wins, at most 5 draws;
+then 24 maps nobody had played, not below live there, and 8 points more over all 96.
+
+| games | live | with it |
+|---|---|---|
+| 48, turtler at 1.5 times its economy | 37 won, 9 lost, 2 drawn: 38 | 42, 2, 4: 44 |
+| 24, at 1.3 times | 19, 4, 1: 19.5 | 23, 1, 0: 23 |
+| 24 new maps, at 1.5 times | 20, 4, 0: 20 | 22, 1, 1: 22.5 |
+| all 96 | 76, 17, 3: **77.5** | 87, 4, 5: **89.5** |
+
+- +0.125 +/- 0.044 a game; 19 maps better, 6 worse. No part showed this alone (the storm fix +3.5 in 72, the muster +0.5 in 48 on top of it).
+- Robots killed on their way to a garrison: 5.1 a game over the first 48, 10.9 without that part.
+- The first 48 were played before the last mends (11 faults two bug checks had found, then a few in the mends themselves), the other 48 with them.
+- **What it costs:** the 70 games both won take 2.5 +/- 1.5 minutes longer (33.0 from 30.5), and it draws more (5, 3).
+  Three of the five draws it led by far at the end (24 robots to 9, 39 to 7, 35 to 8), one 34 to 20, one was level. Finishing won wars
+  is the next thing to look at.
+- *Traps found on the way.* A band of equal size sent in "because it is level" loses everyone: it takes 1.15 times. A robot turned back within
+  3.5 tiles of the enemy is shot in the back. The band's distance alone kept the army home for ever when somebody parked there. A muster for a player
+  whose line has dropped must not wipe the posts he gave his robots.
+- *Left open:* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and `aiGuards`), so with 6 inside it takes 20 enemies, not 13, to call it
+  overrun. Rare (14 of 43 saves have a Keep, none with 3 enemies near); the 96 games were played with it. The fix is one line:
+  `(aiDefReach(b) ? 0 : armedIn(b)) + guns(b.x, b.y)`.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
@@ -1185,7 +1209,7 @@ march was there and its middle robot 25 tiles behind; and in the 70 seconds from
   without a shot, or ran after a passing Hauler to its death; one robot ahead alone used up the look; a march sent to stop a win
   turned home. Anything that makes robots wait needs those cases tested first.
 
-## Robots walking into a fort the enemy holds, Dec 24 2026 (tried on saves, not shipped)
+## Robots walking into a fort the enemy holds, Dec 24 2026 (alone not shipped; reworked, part of what shipped Dec 25)
 
 Robots on their way to a garrison walk in one or two at a time, also where a bigger enemy band stands: 7.2 and 3.0 die so a game on
 the two sets against the turtler and 10.8 a game between two Warlords. Most of it is in a few games (10 of 48 hold 176 of 246
