@@ -42,6 +42,7 @@ const GAME = `
   function newGame(n) { S = { players: Array.from({ length: n }, (_, id) => ({ id, ai: false, out: false, x: id })), tick: 0, time: 0, winner: -1, sum: 1, msgs: [], pad: PAD }; }
   function simStep(dt) { S.tick++; S.time += dt; for (const P of S.players) P.x = (Math.imul(P.x, 31) + (P.ai ? 7 : 1)) | 0; }
   function applyOrder(c, name, args, by) { const P = S.players[c]; if (!P) return { ok: false }; P.x = (Math.imul(P.x, 33) + args[0]) | 0; S.sum = (Math.imul(S.sum, 65599) + args[0] + c * 7 + (by | 0)) | 0; return { ok: true }; }
+  const ORDER_WORK = { room: 900, turn: 25 }; function orderCost() { return 1; } // (what orders cost: js/orders.js, which js/lockstep.js counts by)
   function hashState() { let h = S.sum ^ S.tick; for (const P of S.players) h = (Math.imul(h, 16777619) + P.x + (P.ai ? 3 : 0)) | 0; return h; }
   function serializeGame() { return JSON.stringify(S); }
   function deserializeGame(t) { const o = JSON.parse(t); if (o.bad) throw new Error('Unsupported save'); S = o; }
