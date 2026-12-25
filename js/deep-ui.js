@@ -131,7 +131,7 @@ function ucxCardFor() {
   if (near && (up || v.stopped || v.broken || v.drills > free || (v.ph === 'rest' && v.left > 0) || (dlAt() && (v.drills || v.stir > 0))) && !(UI.sheetKind === 'cave' && ucxIsDeep(UI.sheetFor))) l.push('hum');
   if (ucDigOf(ME)) { UI.ucDug = S.ug; if (!panel) l.push('dig'); }
   else if (ucxWay() && !ucxBeen()) l.push('open');
-  else if (ucxWay()) { const N = !up && ucxNext(); if (N && (N.rail || UI.ucNext !== S.ug)) l.push('next'); }
+  else if (ucxWay()) { const N = !up && ucxNext(); if (N && (N.rail || !ucxPutAway())) l.push('next'); }
   else if (ucxHeard() && !v.known && UI.ucLater !== S.ug && !panel) l.push('find');
   return l;
 }
@@ -164,6 +164,9 @@ function ucxNext() {
   if (rail) return { T, P, held, rail };
   return held && !P.list.length && !P.why ? null : { T, P, held };
 }
+/** Your Outposts down there (their ids), and: is the next step put away (Later)? Until an Outpost stands there that didn't then: its road is a new question. */
+function ucxPosts() { return ucHeld(ME).filter((b) => b.type === 'outpost').map((b) => b.id); }
+function ucxPutAway() { const N = UI.ucNext; return !!N && N.of === S.ug && ucxPosts().every((id) => N.posts.includes(id)); }
 /** The cave above that your rail from down there ends in, while no track goes on from it to your base or anywhere else (its number; 0: none, or that link is under way). */
 function ucxRailOn() {
   if (S.watch || !S.hubs && !S.rail) return 0;
@@ -172,7 +175,7 @@ function ucxRailOn() {
 }
 /** The road from way T's foot to your own, and to your Outposts there (ucRoadPlan), looked at again when roads, tunnels or buildings change, and every few seconds. */
 function ucxRoad(T) {
-  const Q = UI.ucRoad, k = `${T.id}:${S.roadVer || 0}:${S.planVer || 0}:${S.tunnels.length}:${S.territoryVer || 0}:${ucHeld(ME).filter((b) => b.type === 'outpost').map((b) => b.id)}`;
+  const Q = UI.ucRoad, k = `${T.id}:${S.roadVer || 0}:${S.planVer || 0}:${S.tunnels.length}:${S.territoryVer || 0}:${ucxPosts()}`;
   if (Q && Q.of === S && Q.k === k && Math.abs(S.time - Q.at) < 6) return Q.P;
   const P = ucRoadPlan(ME, T.id); UI.ucRoad = { of: S, k, at: S.time, P }; return P;
 }
@@ -222,7 +225,7 @@ function ucxBind(el) {
   on('[data-ucmend]', () => act('ucMend', [], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(`Workers mend ${r.n} building${r.n === 1 ? '' : 's'} there: ${r.cost} Cement.${r.left ? ` ${r.left} more want Cement.` : ''}`, 'info'); after(); }));
   on('[data-ucroad]', (b) => act('ucRoad', [+b.dataset.ucroad], ({ laid, why }) => { UI.ucRoad = null; if (why) { no({ why }); return; } sfx('place'); toast(`Planned ${laid} road tile${laid === 1 ? '' : 's'}: free Workers pave them.`, 'info'); after(); }));
   on('[data-ucplace]', (b) => { sfx('click'); const T = S.tunnels.find((o) => o.deep && o.by === ME); if (T && !dlAt()) { const t = dlEnds(T).b; ucxGo((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); } enterPlaceMode(b.dataset.ucplace); });
-  on('[data-ucnext]', (b) => { sfx('click'); if (b.dataset.ucnext === 'rail') UI.ucNextRail = S.ug; else UI.ucNext = S.ug; ucCard(); });
+  on('[data-ucnext]', (b) => { sfx('click'); if (b.dataset.ucnext === 'rail') UI.ucNextRail = S.ug; else UI.ucNext = { of: S.ug, posts: ucxPosts() }; ucCard(); });
   on('[data-uclink]', (b) => linkStart(linkCaveTile(S.ug.c[+b.dataset.uclink - 1], -1)));
   on('[data-ucstop]', (b) => act('boreStop', [+b.dataset.ucstop], () => { sfx('order'); after(); }));
   on('[data-uchush]', (b) => { const stop = +b.dataset.uchush; act('ucHush', [stop], (r) => { if (r && r.why) { no(r); return; } sfx('order'); toast(stop ? 'Your drills down there stand still.' : 'Your drills down there are at work again.', 'info'); after(); }); });
