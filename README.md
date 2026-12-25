@@ -1042,7 +1042,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
-  it takes the nearest enemy building within 6 tiles or holds where it is. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
+  it takes the nearest enemy building within 6 tiles or holds where it is. **Several sent to one place** keep `GUN_APART` (1.4) tiles apart:
+  on a `hold` order `gunSpots` gives each a place in a row across their course (five to a row, the next behind, then before it), clear of those
+  holding there already, of the map's edge and, where the spot tapped is, of asteroid lanes and enemy Point-Defence (`pdOver`); sent there
+  again (`u.task.to`) they keep their places while those are clear. On the way, and round a target, `gunApart` slides them apart each tick; those sent at a target
+  never nearer to such a turret that reaches them (unless it covers the target too). (Pikes have their own: `pikeApart`, `pikeAbreast`.) Tests: tools/gunship-row-test.js. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
   Enemy warbots under it send no craft home and cancel none of its orders (`gunShy`: only what walks or drives gives way).
   Parked with no order, it is **on guard**: an enemy craft or armed robot within `SPACE.guard` (8) tiles of its pad and it goes up after it.
   It can join an **Army Group** (`agUnit`, `agGuns`: see The Void Fleet below), and one built on a Flagship's deck flies as its wing.
