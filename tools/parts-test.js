@@ -15,6 +15,9 @@
 // 12. An enemy gun over it: it stands still, but for Work under fire.
 // 13. A save made in the middle of a dig, of a Part and of a move loads to the same game, and it plays on the same.
 // 14. A computer's colony uses none; a broken save is refused; with the switch off nothing of it exists.
+// 15. Whether it stands at its stock limit is counted twice a second for each building, not in every step (that slowed a
+//     big game by half of what Titanium may cost it), yet at once when it matters; the answer kept is in the save and the
+//     fingerprint, and a screen that asks changes nothing.
 // Usage: node tools/parts-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -370,6 +373,60 @@ const MOVE = `
   const u = [true, false].map((on) => run(field(on), `unlimitedTopUp(0); return ['ore', 'titanium', 'plate', 'mparts'].map((g) => L.stock[g] || 0);`));
   check(JSON.stringify(u) === '[[500,500,0,0],[500,0,0,0]]', 'Unlimited resources stock Titanium with it on, never Plate or Machine Parts, and nothing new with it off', u);
   check(q.left === 12 && !q.any && !q.P.length && q.no[0] === false && q.no[1] === false, 'with Titanium off nothing of it happens', q);
+}
+{
+  part(15, 'At its stock limit: looked at twice a second');
+  // Eight Cement Works on Parts, out of Stone, each with a limit: the state that asked in every step.
+  const idle = `
+    const ks = []; for (let k = 0; k < 8; k++) { const b = put('kiln', k % 2 ? 1 : -1, (k >> 1) * 2); b.limit = 50; b.mpOn = S.time; b.mpT = 200 + k; b.stock.mparts = 1; ks.push(b); }
+    FED = []; L.stock.cement = 20; bot('worker', 2); go(2);`;
+  const c = field();
+  const r = run(c, idle + `
+    let n = 0, on = 0; const lt = limitTotal, pt = partsTick;
+    limitTotal = (...a) => { if (on) n++; return lt(...a); };
+    partsTick = (...a) => { on++; try { return pt(...a); } finally { on--; } };
+    go(10); limitTotal = lt; partsTick = pt;
+    const T = { asked: n, most: 8 * 2 * 10 + 8, run: partsRunning(0) }, k = ks[3], ticks = (f) => { let i = 0; while (!f() && i < 90) { step(); i++; } return i; };
+    // The colony's store passes the limit, and falls below it again: the clock stops and goes on within half a second.
+    const clock = () => { const t = k.mpT; step(); return k.mpT < t; };
+    L.stock.cement = 80; T.stop = ticks(() => !clock()); go(5); T.stays = !clock();
+    L.stock.cement = 20; T.go = ticks(clock);
+    // By the player's order: in the very next step.
+    L.stock.cement = 47; go(1); while ((S.tick + k.id) % 15 !== 1) step();
+    applyOrder(0, 'limit', [k.id, -5]); T.order = ticks(() => !clock()); while ((S.tick + k.id) % 15 !== 1) step();
+    applyOrder(0, 'limit', [k.id, 5]); T.again = ticks(clock);
+    // A round begun is finished, whatever is in store; with it over the clock stops in the next step.
+    k.stock.stone = 6; for (let i = 0; i < 90 && !(k.timer > 1); i++) step();
+    L.stock.cement = 80; T.busy = [k.timer > 0, clock(), k.mpFull === undefined]; for (let i = 0; i < 1800 && k.timer > 0; i++) step(); T.over = ticks(() => !clock());
+    return T;`);
+  check(r.run === 8 && r.asked > 0 && r.asked <= r.most, `eight that wait for Stone, ten seconds: the store counted ${r.asked} times for them (in every step: 2400)`, r.asked);
+  check(r.stop <= 15 && r.stays && r.go <= 15, 'the store passes the limit and falls below it: the clock stops and goes on within half a second', [r.stop, r.go]);
+  check(r.order === 0 && r.again === 0, 'the player sets the limit: at once', [r.order, r.again]);
+  check(r.busy.every(Boolean) && r.over === 0, 'a round begun is finished; with it over it stops at once', [r.busy, r.over]);
+  // About to begin a Part, or on its last: looked at again first, so none is begun at the limit.
+  const b = run(field(), `
+    const k = put('kiln', -1, 0); k.limit = 50; FED = []; k.mpOn = S.time; L.stock.cement = 20; k.mpT = 100; go(1); for (let i = 0; i < 15 && (S.tick + k.id) % 15 !== 0; i++) step();
+    const was = k.mpFull; delete k.mpT; k.stock.mparts = 1; L.stock.cement = 80; step(); const one = [k.mpT ?? null, k.stock.mparts];
+    L.stock.cement = 20; k.mpT = 100; for (let i = 0; i < 30 || (S.tick + k.id) % 15 !== 0; i++) step();
+    k.mpT = 1 / 60; L.stock.cement = 80; step();
+    return { was, one, two: [k.mpT, k.stock.mparts] };`);
+  check(b.was === 0 && b.one[0] === null && b.one[1] === 1 && b.two[0] === 1 / 60 && b.two[1] === 1, 'none is begun, and none used up, at the limit: that is looked at first', b);
+  // The answer kept is part of the game: in the save, in the fingerprint, the same for whoever loads it; asking changes nothing.
+  const d = field(), s = run(d, idle + `L.stock.cement = 80; go(3.2); const h = hashState(), k = ks[2], v = k.mpFull;
+    for (const b of ks) { noHand(b); partsStill(b); partsRests(b); partsHere(b); partsRow(b); } partsRunning(0); const read = hashState() === h && ks.every((b) => b.mpFull === v);
+    k.mpFull = 1 - v; const seen = hashState() !== h; k.mpFull = v;
+    delete k.mpFull; partsStill(k); noHand(k); const none = k.mpFull === undefined; k.mpFull = v;
+    return { v, read, seen, none, save: serializeGame(), h: hashState() };`);
+  check(s.v === 1 && s.read && s.none, 'a screen that asks changes nothing', [s.v, s.read, s.none]);
+  check(s.seen, 'the fingerprint tells one answer from the other');
+  const e = field(); e.SAVE = s.save;
+  const same = run(e, `deserializeGame(SAVE); L = getE(S.players[0].lander); P = S.players[0]; FED = []; return hashState();`) === s.h;
+  const each = `L.stock.cement = 20; const hs = []; for (let i = 0; i < 60; i++) { step(); hs.push(hashState()); } return hs;`;
+  const h1 = run(d, each), h2 = run(e, each);
+  check(same && JSON.stringify(h1) === JSON.stringify(h2), 'a save made half way between two looks loads to the same game and goes on step for step', [same, h1.findIndex((h, i) => h !== h2[i])]);
+  const o = JSON.parse(s.save), f = field(); o.buildings.find((q) => q.mpFull !== undefined).mpFull = 7; f.SAVE = JSON.stringify(o);
+  let let_ = true; try { run(f, 'deserializeGame(SAVE);'); } catch (err) { let_ = !/save/i.test(err.message); }
+  check(!let_, 'an answer that is none is refused');
 }
 console.log(`${fails ? `${fails} FAILED` : 'All good'} (${Math.round((Date.now() - T0) / 1000)} s)`);
 process.exit(fails ? 1 : 0);

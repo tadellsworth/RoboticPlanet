@@ -22,6 +22,7 @@
  * keeps its job in b.mpDig, as a Worker would in his task. The rival uses none (P.ai).
  *   b.mpAsk   how many Parts may be brought to it now (partsPlan: the first in line, while there are any)
  *   b.mpIdle  seconds it has held its place without running (stopped, or waiting for a Part nobody has)
+ *   b.mpFull  1 or 0: was its stock limit reached, or did it rest, when it was last looked at (partsLook: twice a second)
  *   P.mpSay, P.mpSpare  when the colony was last told that they ran out, that it has Workers to spare
  */
 const PARTS_SET = new Set(PARTS.types);
@@ -58,10 +59,27 @@ function partsIn(b) { return Math.max(0, (b.stock.mparts || 0) - ((b.res && b.re
 /** Is building b stopped, so that a Part's clock stops too: off, cut off, flooded, at its stock limit, resting, or an enemy gun over it? */
 function partsStill(b) {
   if (b.paused || b.cut || b.fldT > S.time) return true;
-  if (!b.timer && atLimit(b)) return true;
-  if (b.rest && !b.mpDig?.good && stallWhy(b)) return true; // (a Quarry with plenty of Stone about: BDEFS.quarry.bedrock.rest)
+  if (partsMayFill(b) && (b.mpFull === undefined ? partsFull(b) : b.mpFull === 1)) return true;
   return underGuns(b) && !braveB(b);
 }
+/** Could building b stand at its stock limit, or rest: between two rounds of a factory with a limit, or a gatherer that said it rests? */
+function partsMayFill(b) { return (!b.timer && stockLimit(b) < Infinity) || !!(b.rest && !b.mpDig?.good); }
+/** Does it? This counts the colony's whole store of what it makes, robots' loads too. (A Quarry rests with plenty of Stone about: BDEFS.quarry.bedrock.rest.) */
+function partsFull(b) { return (!b.timer && atLimit(b)) || !!(b.rest && !b.mpDig?.good && stallWhy(b)); }
+/**
+ * Building b's answer to that, kept on it (b.mpFull). Asked by every building that runs on Parts in every step, the count was
+ * half of what Titanium cost a big game; so it is taken twice a second, each building in its own turn, and at once when a
+ * round ends or a rest begins (there is no answer then), when a Part is about to be begun or used up, and when the player
+ * sets its limit (partsAsk). The rest of partsStill is cheap, and as true as ever in each step. Kept by the game alone, never by a screen
+ * that asks; it is in the save and the fingerprint, so everybody has the same one, whoever comes back into a game too.
+ */
+function partsLook(b) {
+  if (!partsMayFill(b)) { if (b.mpFull !== undefined) b.mpFull = undefined; return; } // (not deleted: that slows every use of the building)
+  const turn = b.mpFull === 0 && (b.mpT > 0 ? b.mpT <= SIM_STEP : partsIn(b) >= 1);
+  if (b.mpFull === undefined || turn || (S.tick + b.id) % 15 === 0) b.mpFull = partsFull(b) ? 1 : 0;
+}
+/** Building b's answer doesn't hold any more (an order set its stock limit): partsLook takes it anew, and until then whoever asks counts for himself. */
+function partsAsk(b) { if (b.mpFull !== undefined) b.mpFull = undefined; }
 /** Is there nothing left for building b to work: its ground empty, its oil seep dry? */
 function partsDry(b) { return !!b.depleted || pumpDry(b); }
 
@@ -109,7 +127,7 @@ function partsStep(dt) {
   const full = (p) => (places[p] === undefined ? (places[p] = partsPlaces(p)) : places[p]) >= PARTS.most;
   for (const b of S.buildings) {
     if (b.dead || !b.built || !PARTS_SET.has(b.type)) continue;
-    if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) continue;
+    if (b.mpOn === undefined && !(b.mpT > 0) && !b.mpDig && !(b.stock.mparts > 0) && !b.loot) { partsAsk(b); continue; }
     const P = S.players[b.owner];
     if (P) partsTick(b, dt, P, full, places);
   }
@@ -117,7 +135,9 @@ function partsStep(dt) {
 }
 
 function partsTick(b, dt, P, full, places) {
-  const off = !!b.mpOff || !!P.mpOff || !!P.ai, dry = partsDry(b), still = !off && !dry && partsStill(b);
+  const off = !!b.mpOff || !!P.mpOff || !!P.ai, dry = partsDry(b);
+  if (off || dry) partsAsk(b); else partsLook(b);
+  const still = !off && !dry && partsStill(b);
   if (b.mpDig && (b.paused || b.cut || dry)) partsDigOff(b);
   // Its place: given up at once when it is switched off or its ground is empty, and after a while when it stands still or
   // waits for a Part nobody has or can bring. With a Part in use it takes one back as soon as it can run and there is one.
@@ -323,7 +343,7 @@ function partsDigOff(b) {
   delete b.mpDig;
 }
 /** Building b goes, or changes hands (releaseBotsFrom): its machine's spot is let go, its place and its old owner's switch with it. */
-function partsGone(b) { partsDigOff(b); partsLeave(b); delete b.mpOff; }
+function partsGone(b) { partsDigOff(b); partsLeave(b); partsAsk(b); delete b.mpOff; }
 
 /** Seconds a Worker digging for building b walks along `path`, at the pace moveAlong has him go (no slower off the road: harvestTrip). */
 function partsWalk(b, path) {
@@ -347,8 +367,8 @@ function partsPace(b) { return speedMul({ x: b.x + 0.5, y: b.y + 0.5, owner: b.o
 
 function partsHash(int, num, str) {
   for (const b of S.buildings) {
-    if (b.mpOn === undefined && b.mpT === undefined && !b.mpOff && !b.mpDig && !(b.loot && b.loot.mparts)) continue;
-    int(-152); int(b.id); num(b.mpOn ?? -1); num(b.mpT ?? -1); num(b.mpIdle ?? -1); int(b.mpAsk || 0); int(b.mpOff || 0); num((b.loot && b.loot.mparts) || 0);
+    if (b.mpOn === undefined && b.mpT === undefined && !b.mpOff && !b.mpDig && b.mpFull === undefined && !(b.loot && b.loot.mparts)) continue;
+    int(-152); int(b.id); num(b.mpOn ?? -1); num(b.mpT ?? -1); num(b.mpIdle ?? -1); int(b.mpAsk || 0); int(b.mpOff || 0); int(b.mpFull ?? -1); num((b.loot && b.loot.mparts) || 0);
     const t = b.mpDig;
     if (t) { str(t.phase); int(t.node); num(t.timer); num(t.wait); num(t.walk ?? -1); str(t.good); num(t.n || 0); int(t.gtype || 0); int(t.tide ? 1 : 0); int(t.face ? 1 : 0); }
   }
@@ -365,6 +385,7 @@ function partsCheckSave(o, bad) {
     if (b.mpIdle != null && !num(b.mpIdle, 0, 1e9)) bad();
     if (b.mpAsk != null && !whole(b.mpAsk, 0, PARTS.spare)) bad();
     if (b.mpOff != null && b.mpOff !== 1) bad();
+    if (b.mpFull != null && b.mpFull !== 0 && b.mpFull !== 1) bad();
     const t = b.mpDig;
     if (t == null) continue;
     if (typeof t !== 'object' || !ownKey(BDEFS, b.type) || !BDEFS[b.type].gather || !['in', 'toNode', 'work', 'back', 'dig'].includes(t.phase)) bad();
