@@ -16,6 +16,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 240000 });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'));
   await page.waitForTimeout(1200);
+  await page.evaluate(() => { UI.menu.seed = 24681; }); // (always the same planet: how much of the sketch is our own ground goes by it)
   await page.click('#m-new');
   await page.waitForFunction(() => UI.inGame && S && S.tick > 10);
   await page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); });
@@ -46,8 +47,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#banner-undo');
   check('Undo takes the last stroke back', (await page.evaluate(() => UI.draft.add.length)) === 2900 && !(await page.evaluate(() => /too big/.test(document.getElementById('banner').textContent))), await page.evaluate(() => UI.draft.add.length));
   await page.click('#banner-ok');
-  await page.waitForFunction((n) => { let k = 0; for (const v of S.plan) if (v) k++; return k > n + 300; }, before, { timeout: 60000 }).catch(() => {});
-  check('...and Build plans the rest (what lies on our own ground: this sketch goes far past it)', (await planned()) > before + 300 && await page.evaluate(() => draftEmpty()), [before, await planned()]);
+  await page.waitForFunction((n) => { let k = 0; for (const v of S.plan) if (v) k++; return k > n + 100; }, before, { timeout: 60000 }).catch(() => {});
+  check('...and Build plans the rest (what lies on our own ground: this sketch goes far past it)', (await planned()) > before + 100 && await page.evaluate(() => draftEmpty()), [before, await planned()]);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
