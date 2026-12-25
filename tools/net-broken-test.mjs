@@ -9,7 +9,8 @@
 //  - left:     somebody presses Leave.
 //  - alone:    the step throws on one device only: it says so at once, the others hardly wait and play on, it doesn't take its
 //              colony back while it stands still, and once its page is loaded again it plays on with them.
-// Usage: node tools/net-broken-test.mjs [closed|reloaded|left|alone]   PAGE=folder: another page's js/
+//  - lied:     a changed page gives somebody the game and says that it has stopped, in some turn or other: no page floods or hangs.
+// Usage: node tools/net-broken-test.mjs [closed|reloaded|left|alone|lied]   PAGE=folder: another page's js/
 import { fileURLToPath } from 'node:url';
 import { game, virtual } from '../relay/test/devices.mjs';
 import { Room } from '../relay/src/index.js';
@@ -100,6 +101,15 @@ for (const w of WAYS) for (const who of ['the last player', 'the host']) await t
   D.reload(); arm(D); await G.run(25);
   yes(G.D.every((X) => X.eval('MP.on && !mpBroken() && !MP.humans.some(mpAINow)')), 'loaded again, it plays on with them: ' + JSON.stringify(G.info()));
   const a = G.turns(); await G.run(15); yes(G.turns().every((t, k) => t - a[k] > 15 * 8.5 * 0.8), 'at full pace'); yes(!G.odd.length, 'the same game for all: ' + JSON.stringify(G.odd));
+});
+for (const [broke, what] of [[2e5, 'far ahead'], ['turn', 'this one'], [-5, 'long gone'], ['"x"', 'no number']]) await test(`lied: a stranger gives somebody who comes back a game that runs, and says it stopped in a turn (${what})`, async () => {
+  const G = await game(Room, { page, Play, open: true, people: 3 }), D = G.D[2]; G.D.forEach(arm); await G.run(20);
+  G.D[0].eval(`{ const send = MP.send; MP.send = (m) => send(m.t === 'snap' && m.full ? { ...m, broke: ${broke === 'turn' ? 'm.turn' : broke} } : m); }`);
+  const a = G.D[1].eval('S.tick');
+  D.reload(); arm(D); D.eval('var SENT = 0; { const send = mpSend; mpSend = (m) => { SENT++; send(m); }; }'); await G.run(40);
+  yes(D.eval('SENT') < 40 * 12, `their page sends no flood: ${D.eval('SENT')} messages in 40 s`);
+  if (broke !== 'turn') yes(D.eval('MP.on && !MPJ.on && !mpBroken() && !mpAINow(2)'), 'and they play: ' + JSON.stringify(G.info()));
+  yes(G.D[1].eval('!mpBroken() && !mpAINow(1) && S.tick') - a > 40 * 25 * 0.8, 'as does the other one: ' + JSON.stringify(G.info())); yes(!G.odd.length, 'the same game for all: ' + JSON.stringify(G.odd));
 });
 console.log(bad ? `${bad} NOT RIGHT` : `net broken: all ${n} passed`);
 process.exit(bad ? 1 : 0);

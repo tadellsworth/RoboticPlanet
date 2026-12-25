@@ -157,7 +157,8 @@ function mpStartFrom(msg, opts) {
   MP.askT = 0; // (one that turns out to be behind too: not asked again at once)
   MP.sentTo = MP.last[MP.me]; // (the server ran turn - 1 with my packets: everything after the last that reached it goes out from here)
   mpSetAI(MP.paused && MP.begun >= 0 ? MP.begun : MP.turn);
-  if (Number.isInteger(msg.broke)) Object.assign(MP, { broke: S, brokeT: msg.broke, brokeAt: Date.now(), goneT: MP.clock }); // (it has stopped for everyone: not a step of it here either)
+  // (it has stopped for everyone: not a step of it here either. In the turn it is at, that is: a changed page can say any)
+  if (Number.isInteger(msg.broke) && Math.abs(msg.broke - S.tick / LS.TURN) <= 1) Object.assign(MP, { broke: S, brokeT: msg.broke, brokeAt: Date.now(), goneT: MP.clock });
   if (had && S.winner >= 0 && S.players[ME]) S.players[ME].ai = false; // (it ended while I was away: my colony all the same, for the end screen and the stats)
 }
 
@@ -585,7 +586,8 @@ function mpStopped() {
   if (mpAINow(MP.me)) MP.goneT = MP.clock;
   if (!MP.linkOK || mpAINow(MP.me)) return;
   if (mpBroken() === 'here') { if (MP.clock - MP.goneT > 2) { MP.goneT = MP.clock; mpSend({ t: 'drop', p: MP.me, e: MP.epoch }); } return; }
-  if (Date.now() - MP.brokeAt > 1000) while (MP.sentTo < MP.brokeT + LS.DELAY_MAX) mpSend({ t: 'turn', p: MP.me, turn: ++MP.sentTo, d: LS.DELAY_MAX, e: MP.epoch, o: [] });
+  const upto = MP.brokeT + LS.DELAY_MAX;
+  if (Date.now() - MP.brokeAt > 1000 && upto - MP.sentTo <= 2 * LS.DELAY_MAX) while (MP.sentTo < upto) mpSend({ t: 'turn', p: MP.me, turn: ++MP.sentTo, d: LS.DELAY_MAX, e: MP.epoch, o: [] });
   const gone = typeof netGone === 'function' ? mpLive().filter((p) => p !== MP.me && netGone(p)) : [];
   if (!gone.length) MP.goneT = MP.clock;
   else if (MP.clock - MP.goneT > mpPatience()) { MP.goneT += 5; for (const p of gone) mpSend({ t: 'drop', p, e: MP.epoch }); } // (and again in a while, if that didn't do it)

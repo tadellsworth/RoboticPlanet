@@ -22,6 +22,9 @@
 //           can't go back while someone is at another tab.
 //  - rest:  paused with one page closed, and the end screen left open: the room may sleep; and the one away, back after that,
 //           has the game as it stands, in step.
+//  - stop:  a step of the game that throws. On one page only: it says so at once, its colony goes to the computer once and isn't taken
+//           back while it stands still, the other one plays on, and Rejoin after a reload brings it back. On both: the guest reloads
+//           the page, is given the game as it stopped, agrees to go back to the restore point, and both play on in step.
 //  - away:  a game nobody touches pauses and says so, not while someone moves the mouse; the room sleeps through the
 //           pause; a key goes on with it, both in step.
 //  - other: a game of another version has no Join; a relay without a Board (today's) shows neither number, list nor
@@ -29,11 +32,11 @@
 //           server's limit for the day reached: Host and Join say so, and single player starts as ever.
 //  - look:  the pictures (with outDir): the menu, the list full and empty, the lobby as host and guest, at 1280, 1600, 1920
 //           and a phone: nothing runs off the screen or its tile, and the lobby's head stays on one row.
-// Usage: node tools/open-games-e2e.js [list|rude|press|line|twice|rest|away|other|look|all] [outDir] [width: that size of look alone]
+// Usage: node tools/open-games-e2e.js [list|rude|press|line|twice|rest|stop|away|other|look|all] [outDir] [width: that size of look alone]
 'use strict';
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const PARTS = ['list', 'rude', 'press', 'line', 'twice', 'rest', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const PARTS = ['list', 'rude', 'press', 'line', 'twice', 'rest', 'stop', 'away', 'other', 'look'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
 const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -479,6 +482,43 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     for (const p of [a, b]) await still(p, 121e3); check('rest: ...then the room may sleep, on both', await bare(a) && await bare(b));
     await b.close0(); await until(a, () => !NET.seats[1].on); check('rest: ...and with one page closed', await bare(a));
     await a.close0();
+  }
+
+  if (want('stop')) {
+    fresh();
+    const [a, b] = await Promise.all([page('Ada'), page('Bo', { w: 1280, h: 720 })]);
+    await hostGame(a, true); await open(b); await until(b, () => document.querySelectorAll('#og-list .og-row').length === 1); await b.click('#og-list .og-join');
+    await until(b, () => NET.state === 'lobby' && !!NET.settings); await b.click('#mp-ready'); await until(a, () => NET.seats.every((x) => x.ready || x.seat === NET.seat)); await a.click('#mp-start');
+    const playing = (ps, n) => Promise.all(ps.map((p) => until(p, (n) => UI.inGame && MP.on && !MPJ.on && !mpBroken() && !mpAINow(0) && !mpAINow(1) && MP.turn > n, n, 300000))).then((r) => r.every(Boolean));
+    check('stop: a game of two is under way', await playing([a, b], 30));
+    await Promise.all([a, b].map((p) => p.evaluate(() => { window.said = []; const o = MP.onEvent; MP.onEvent = (k, x) => { said.push(k + ':' + (x && x.p)); return o(k, x); }; })));
+    // (from tick T on, a step of the game this page has now throws)
+    const breaks = (p, T) => p.evaluate((T) => { const bad = S, step = simStep; window.simStep = (dt) => { if (S === bad && S.tick >= T) throw new Error('a step that fails (this test)'); step(dt); }; }, T);
+    const banner = (p) => p.evaluate(() => (document.getElementById('mp-banner').hidden ? '' : document.getElementById('mp-banner-text').textContent));
+    await breaks(b, 0);
+    check('stop: on one page only: it says that the others play on', await until(b, () => /^An error stopped the game here; the others play on\. Reload the page and choose Rejoin/.test(document.getElementById('mp-banner-text').textContent), null, 10000), await banner(b));
+    const t0 = await a.evaluate(() => MP.turn);
+    check('stop: ...and they do, the computer in charge of that colony', await until(a, (t) => mpAINow(1) && MP.turn > t + 150, t0, 60000), await a.evaluate(() => [MP.turn, MP.ai]));
+    const heard = await Promise.all([a, b].map((p) => p.evaluate(() => said.join(' '))));
+    check('stop: ...once: the page that stands still doesn\'t take it back', await a.evaluate(() => mpAINow(1)) && !/rejoin/.test(heard.join(' ')), heard); await shot(b, 'stop-here-1280');
+    const back = async () => { await b.goto(base, { waitUntil: 'domcontentloaded', timeout: 300000 }); await b.waitForSelector('#m-rejoin:not([hidden])'); await b.click('#m-rejoin'); };
+    await back();
+    check('stop: ...reloaded, Rejoin brings it back', await playing([a, b], t0 + 150), await b.evaluate(() => [UI.inGame, MP.on, mpBroken(), MP.turn]));
+    // On both, at the same step: a restore point first (one is due each game minute: asked for early here).
+    await a.evaluate(() => { MPR.next = 0; }); await until(a, () => MPR.points.length > 0);
+    const T = await a.evaluate(() => S.tick + 240); await Promise.all([a, b].map((p) => breaks(p, T)));
+    const all = await Promise.all([a, b].map((p) => until(p, () => /^An error stopped the game for everyone/.test(document.getElementById('mp-banner-text').textContent) && !document.getElementById('mp-banner').hidden, null, 120000)));
+    check('stop: on both: the banner says so on each, and the host has the button', all.every(Boolean) && await a.evaluate(() => document.getElementById('mp-banner-btn').textContent === 'Ask to go back' && !document.getElementById('mp-banner-btn').hidden), [all, await banner(a), await banner(b)]);
+    await back();
+    check('stop: ...reloaded meanwhile: given the game as it stopped, stopped too', await until(b, () => UI.inGame && MP.on && !MPJ.on && mpBroken() === 'all' && !mpAINow(1), null, 240000) && /for everyone/.test(await banner(b)), [await banner(b), await b.evaluate(() => [UI.inGame, MP.on, MPJ.on, mpBroken(), MP.ai, S.tick])]); await shot(b, 'stop-all-1280');
+    await until(a, () => NET.seats.every((x) => x.on)); await a.click('#mp-banner-btn');
+    check('stop: ...asked, they get the card', await until(b, () => !document.getElementById('mp-vote').hidden && !document.getElementById('mp-vote-yes').hidden), await a.evaluate(() => [!!MP.vote, [...document.querySelectorAll('.toast')].map((x) => x.textContent)]));
+    await b.click('#mp-vote-yes');
+    check('stop: ...agreed: both play on from the restore point', await until(a, () => MP.epoch === 1 && !mpBroken(), null, 60000) && await playing([a, b], 0) && await until(b, (t) => S.tick > t + 60, T, 240000), await Promise.all([a, b].map((p) => p.evaluate(() => [MP.epoch, mpBroken(), S.tick]))));
+    check('stop: ...in step', (await Promise.all([a, b].map((p) => p.evaluate(() => MP.desyncs)))).every((x) => !x) && !(await banner(a)));
+    // (the steps thrown on purpose are the only errors there may be)
+    for (let k = errors.length; k--;) if (/a step that fails \(this test\)/.test(errors[k])) errors.splice(k, 1);
+    await a.close0(); await b.close0();
   }
 
   if (want('away')) {

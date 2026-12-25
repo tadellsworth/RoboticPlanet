@@ -8441,7 +8441,7 @@ tools/chat-test.js        the chat of an ordinary multiplayer game in two real b
 tools/open-games-e2e.js   open games and players online in real browsers, with the relay's rooms and Board run beside them: the list and
                           the number (list), Remove, mute, the word filter, a new host and one with a changed page (rude), a line that
                           drops in the lobby, Done and Start pressed twice, Share, the pause button (line), a
-                          game nobody touches (away), other versions, an old relay, none, or one at its limit for the day
+                          step of the game that throws on one page or on both (stop), a game nobody touches (away), other versions, an old relay, none, or one at its limit for the day
                           (other), the pictures at four sizes (look) (Playwright; serves itself)
 tools/host-settings-e2e.js everything a host can choose (every mode, map type, Victory, region, landing, scenario, switch), walked through in
                           the browser's own menu and sent to the relay's rooms: none is refused or changed, a guest's page has it as it
