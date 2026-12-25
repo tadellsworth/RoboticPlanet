@@ -2880,20 +2880,14 @@ What two testers with changed pages, bad lines and old versions found and wasn't
   public game, which counts waits over two seconds. The others can leave. A lower limit would put out honest people on slow computers.
 - **A line that dies without a word** counts as connected for up to 10 minutes, so in a public game the host can't go back to a restore point meanwhile.
 - **Titanium on the list.** An open game's card doesn't say that Titanium is on (nor Nuclear race or Megastructures); the lobby does. The relay leaves it
-  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`. First: a host who picked Co-op with Titanium
-  still switched on sees *Titanium* in the lobby until the first guest is in, though a co-op game has none.
+  out (`card` in `relay/src/index.js`), so it needs the server and `onlineWords` in `js/online.js`.
 - **A game stopped by an error.** A page that stopped alone could ask for the game and go on by itself, without a reload. If even the stopped
   game can't be saved, nobody can be let back into it. Only the host keeps restore points: with the host gone for good, the others have none.
   With the pause menu open, part of the banner is behind it. In a battle of a Contingency campaign *Withdraw* does nothing once an error has
   stopped it: the way on is what the banner says, to reload the page and rejoin.
 - **Small things in the lobby and on the list.** Someone the host removed still sees that game with a *Join* that is always refused (it says why). A phone cuts a long host's name and a long mode short; a Share link on a phone fills the code in, but
-  *Join* is under the edge of the screen. After private and public again with three people in, *Places* still says 2 (raising it by itself would take everyone's
-  Ready off). A new host's line still says the host has left when they are back in.
-- **Small things in the game.** A Walls plan that stops at the 600 limit says only the first reason, which may be another one. *Planned 40 tiles before
-  running short* lies behind the open Paths panel. *Wants to go back to just now* reads oddly. On the main menu at 1280 by 720, with both *Rejoin* and
-  *Resume* there, *Resume* is half under *Play*. *Waiting for You…* reads oddly on the page whose own line went. On a busy page a chat line of one's own keeps *sent when the
-  connection is back* though it went at once. A try to connect to a game that hangs has no time limit, so one came back 16 seconds late. *New game* gives a guest
-  their own usual settings, not the map just played.
+  *Join* is under the edge of the screen.
+- **New game on the end screen** gives a guest their own usual settings, not the map just played.
 - **Stopped games, more of them (the last look, Dec 25).** One false turn packet from a changed page makes the honest pages of a game that has
   already stopped for everyone believe that the others play on, and they hand over their colonies (`mpReceive`, js/lockstep.js: it takes `some`
   other past the stop; `every` would hold, at the price of about 12 seconds' wait when two of four devices stop alone). Someone who reloads
@@ -2902,8 +2896,7 @@ What two testers with changed pages, bad lines and old versions found and wasn't
   person closing the page: nobody lets them go until somebody presses Resume in the pause menu.
 - **Someone far behind on a slow computer** has 24 ms a frame to catch up in (`LS.CATCH_MS`): when a step takes longer, they get one step a frame, are
   given their colony, lose it again and stay behind for long. A larger budget while far behind. The banner then says that the connection
-  dropped, though it was only the page that was slow. The countdown to the computer taking over can jump from 1 back to 12 seconds once.
-- **A half-typed chat line** is lost when the game starts more than four seconds after the last key (Ready pressed in between).
+  dropped, though it was only the page that was slow.
 
 ## Rail gun train (later)
 
