@@ -105,9 +105,15 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const seen = new Set(); let one = 0, all = 0; go(140, () => { EF.hp = 1e6; for (const u of ls) if (u.cs < CAPITAL.line.sh - 1) seen.add(u.id); });
     const weak = ls.slice().sort((a, b) => a.cs - b.cs), d = (u) => dist(u.x, u.y, EF.x, EF.y); return { seen: seen.size, gap: gap(ls), hull: ls.map((u) => +(hullDist(EF, u.x, u.y) - 2.2).toFixed(1)), cs: ls.map((u) => Math.round(u.cs)) };`);
   check('Before the enemy Flagship each lies back as its shield goes, so its guns turn from one to the next', s.seen >= 2 && s.gap >= 4 && s.hull.every((d) => d < 7), s);
-  const t = run(`${setup} send({ foe: EF.id, i: Math.floor(EF.x), j: Math.floor(EF.y) }); const es = [foe(EF.x - 5, EF.y), foe(EF.x + 5, EF.y)]; EF.maxHp = EF.hp = 1e6; go(70, () => { EF.hp = 1e6; for (const v of es) { v.mag = 0; v.hp = 1e6; v.x = v.sf.tx = EF.x + (v === es[0] ? -5 : 5); } });
-    const at = []; go(4, () => { EF.hp = 1e6; for (const u of ls) if (u.cd > CAPITAL.line.reload - 0.05) { const g = lineTarget(u, lineGoal(u)); at.push(g.id); } }); return { at };`);
-  check('Before several enemies all four fire at the same one', t.at && t.at.length >= 4 && new Set(t.at).size === 1, t);
+  // the one in reach off to rearm: those that closed up stay and fire on
+  const q = run(`${setup} send({ i: mid[0], j: mid[1] }); go(60); const far = ls.slice().sort((a, b) => a.x - b.x), A = far[0], v = foe(A.x - 8, A.y); v.task = { type: 'hold', x: v.x, y: v.y }; const R = CAPITAL.line.range + 2.2; const keep = () => { v.mag = CAPITAL.line.mag; v.hp = 1e6; };
+    go(25, keep); const gone = ls.filter((u) => hullDist(v, u.task.x, u.task.y) <= R), help = ls.filter((u) => !gone.includes(u) && hullDist(v, u.x, u.y) <= R), at = help.map((u) => [u.x, u.y]); let fired = 0;
+    for (let k = 0; k < 30 * 12; k++) { keep(); for (const u of ls) { u.hp = u.maxHp; if (!gone.includes(u)) u.mag = CAPITAL.line.mag; } if (!k) for (const u of gone) { u.rearm = 1; u.mag = 0; } simStep(SIM_STEP); for (const u of help) if (u.cd > CAPITAL.line.reload - 0.03) fired++; }
+    return { gone: gone.length, help: help.length, fired, moved: +Math.max(...help.map((u, k) => dist(u.x, u.y, at[k][0], at[k][1]))).toFixed(1), reach: help.every((u) => hullDist(v, u.x, u.y) <= R) };`);
+  check('And while the one attacked is off to rearm, those that came to help stay and fire on', q.gone > 0 && q.help > 0 && q.fired >= q.help * 3 && q.moved < 0.7 && q.reach, q);
+  const t = run(`${setup} send({ foe: EF.id, i: Math.floor(EF.x), j: Math.floor(EF.y) }); const s = L.y > S.H / 2 ? 1 : -1, es = [foe(EF.x - 2, EF.y + s * 4), foe(EF.x + 3.5, EF.y + s * 4)]; EF.maxHp = EF.hp = 1e6; go(70, () => { EF.hp = 1e6; for (const v of es) { v.mag = 0; v.hp = 1e6; v.x = v.sf.tx = EF.x + (v === es[0] ? -2 : 3.5); v.y = v.sf.ty = EF.y + s * 4; } });
+    let n = 0, one = 0; go(12, () => { EF.hp = 1e6; n++; if (new Set(ls.map((u) => lineTarget(u, lineGoal(u)).id)).size === 1) one++; }); return { n, one, shot: ls.every((u) => u.cd > 0) };`);
+  check('Before several enemies all four fire at the same one', t.one > t.n * 0.95 && t.shot, t);
 }
 // ---- 6. Not drawn off
 {

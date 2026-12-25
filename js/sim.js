@@ -40475,12 +40475,12 @@ function lineMates(u) {
  * Where Line Ship u, holding its place in a row, closes up to while no enemy capital ship is in reach of that place but one is
  * of another's in the row (their places, not where they are: ordered off, or the enemy gone, it goes to its own). The ones too
  * far off come just into reach, beside one another and those that needn't move, a few tiles at most and not into a turret's
- * reach. Null: its place.
+ * reach; and stay while the one attacked is off to rearm. Null: its place.
  */
 function lineHelp(u) {
   const T = u.task, R = CAPITAL.line.range + capR(u), gap = CAPITAL.line.apart, caps = !warOn() ? [] : S.bots.filter((v) => isCapital(v) && !v.dead && v.owner >= 0 && foes(v.owner, u.owner)), d = (m, v) => hullDist(v, m.task.x, m.task.y);
   if (!caps.some((v) => d(u, v) <= R + gap * 2.2) || caps.some((v) => d(u, v) <= R)) return null;
-  const us = S.bots.filter((v) => v.type === 'line' && !v.dead && v.owner === u.owner && !v.rearm && v.task && v.task.type === 'hold' && String(v.task.to) === String(T.to) && dist2(v.task.x, v.task.y, T.x, T.y) < sq(gap * 2.2));
+  const us = S.bots.filter((v) => v.type === 'line' && !v.dead && v.owner === u.owner && v.task && v.task.type === 'hold' && (!v.rearm || caps.some((c) => d(v, c) <= R)) && String(v.task.to) === String(T.to) && dist2(v.task.x, v.task.y, T.x, T.y) < sq(gap * 2.2));
   const on = us.filter((m) => caps.some((v) => d(m, v) <= R)), near = caps.filter((v) => on.some((m) => d(m, v) <= R)), at = on.map((m) => m.task);
   if (!on.length) return null;
   const come = us.filter((m) => !on.includes(m)).map((m) => [m, near.reduce((a, v) => (d(m, v) < d(m, a) ? v : a))]).sort((a, b) => d(a[0], a[1]) - d(b[0], b[1]) || a[0].id - b[0].id);
@@ -40542,7 +40542,7 @@ function lineRisk(u, x, y) {
 function lineBeside(u, goal, gx, gy, keep) {
   const own = datan2(u.y - gy, u.x - gx), gap = CAPITAL.line.apart, sets = [];
   const us = lineMates(u).map((v) => [v === u ? 0 : wrapAngle(datan2(v.y - gy, v.x - gx) - own), v]);
-  us.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).forEach(([a, v], k) => {
+  us.sort((a, b) => Math.round(a[0] * 200) - Math.round(b[0] * 200) || a[1].id - b[1].id).forEach(([a, v], k) => { // (as good as on one bearing: by id, the same for each)
     let q = { a: a - k * gap / keep, n: 1, k, u: v === u ? k : -1 }; // (each less the room those before it need: rows that would overlap become one)
     while (sets.length && sets[sets.length - 1].a > q.a) { const o = sets.pop(); q = { a: (o.a * o.n + q.a * q.n) / (o.n + q.n), n: o.n + q.n, k: o.k, u: Math.max(o.u, q.u) }; }
     sets.push(q);
