@@ -46,11 +46,11 @@ how goods move.
   (Rival doctrine: the Steward, balanced, by default, or Random, the Warden (turtle), Salvager (raider), Herald (rusher)
   or Architect (tycoon); with three or four players one for each rival if you like; see below).
   **Players: Free-for-all · 3** adds a second rival (red and green): a round planet with the three starts 120° apart
-  (player 0's third is generated and turned round onto the others, resources placed tile for tile so each third
+  (player 0's third is generated and turned around onto the others, resources placed tile for tile so each third
   has as many). Capturing a Command Base hands over everything its owner built (`eliminate`); the last colony
   standing wins. Standard, Islands, Crater, Plateaus and Sky islands maps (`ffa: true` in `SHAPE_PRESETS`), and The Wheel and
   Three Mesas, which are made for three (`minPlayers: 3`); the green team's
-  art is the red team's recoloured at run time (`recolorArt`), and each AI takes its foes
+  art is the red team's recolored at run time (`recolorArt`), and each AI takes its foes
   in turns, a person no more and no less than the others (`rivalOf`, `rivalTurns`, `RIVAL_TURN`; the owner, Dec 23 2026: "it
   should just be even or random"): about 8 minutes each, in an order drawn anew each round, whoever is nearest, weakest or
   strongest. Its marches, storms, attacks, raids, landings, air bands, Missiles, bombers and Port shelling go for that one (`aiFaces`), but for
@@ -60,7 +60,7 @@ how goods move.
   through first (3 minutes at most; a Settler's finishing march to its end), and a colony about to win draws everyone. Sovereign (the land leader), The Redoubt (`FORT_RIVAL`), teams and missions keep
   their own rules. `node tools/rival-turns-test.js`.
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
-  four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
+  four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays around
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **2 vs 2** (under Players) puts the two western colonies
   against the two eastern ones; on **Long Haul 2v2** (made for it: picking it turns Teams on) the two southern colonies
   against the two northern ones (see Multiplayer).
@@ -104,7 +104,7 @@ how goods move.
   down three lanes of waypoints (`hordeLanes`, `hordeMarch`); from wave 8 side tunnels open on the flanks partway down
   (`hordeSide`, `side.share` of each wave). The waves route through Walls, Gates, Outposts and Keeps (`routeOpts` breach)
   and bite through them (`hordeBreach`); Spitters go for guns (`murmurSpitStep` with `t.p`), Sappers dig under the first
-  defences they meet, Leeches drink a Fuel Station or Generator (`hordeLeech`). A wave cleared drops salvage crates by the
+  defenses they meet, Leeches drink a Fuel Station or Generator (`hordeLeech`). A wave cleared drops salvage crates by the
   front line (`hordeSalvage`). Lost when the Murmur batter the Command Base to `fall` (it takes `baseTakes` of their
   blows; a Harrow's floor for it is `fall` too). Won by clearing wave `HORDE.waves` (Fixed) or wrecking the Maw
   (`hordeMawDown`); Endless (and Warlord, always) never ends on the count, and the best wave per level is kept on the
@@ -139,7 +139,7 @@ how goods move.
   at `HORDE.fall`, the colony keeps everything: dispatch skips an out colony, so its robots idle; guns and warbots still
   fight), `hordeRetake` once a second: a partner's armed warbots within `FALLEN.retake.r` of the base and no Murmur that
   close fill `b.hRet` (`b.hBy` whose; `secs` s; Murmur stop it, nobody runs it back `decay` a second), drawn as a ring
-  (`drawFallenBase` in `js/render.js`; in Teams a pulsing ring in the fallen colony's colour round its held base). The
+  (`drawFallenBase` in `js/render.js`; in Teams a pulsing ring in the fallen colony's color around its held base). The
   team loses only when the last stands no more (`teamFallen` clears the others' `down`; `eliminate`'s end check counts a
   down person as still in). **Help command** (`ORDERS.lend(p, q, on)`, only from p's own people): the fallen colony's
   `P.help` = the survivor's; `mpOrderCol` (`js/lockstep.js`) sends a person's orders to the colony they help, and
@@ -218,7 +218,7 @@ how goods move.
   `contOrder`, truce offers `contOfferTruce` / `contAnswer` / `contBreakTruce`), then `contEndTurn` (the rivals spend
   and order, `contAiPlan` by doctrine in `CONT_AI`; all moves at once, `contMoves`; a battle for every contested
   territory), `battles` (yours wait for `contAutoResolve` or `contBattleResult`), `murmur` (`contMurmurSpread`:
-  spread into unguarded neighbours at `CONT.spread` × the meter, growth on unheld ground, surges from level 3 and at a
+  spread into unguarded neighbors at `CONT.spread` × the meter, growth on unheld ground, surges from level 3 and at a
   transmitting side's Uplinks), `surges`, and `report` (`contYearEnd`: megastructures act, truces run down, the next
   year's event, the win checks `contCheckWin`, the report in the log voice `contReport`); `contAdvance` moves on until
   the person has something to do. Auto-resolve (`contOdds`) weighs each side's strength (`contPower`: kit warbots by
@@ -242,7 +242,7 @@ how goods move.
   screens** (`js/contingency-setup.js`: New campaign `cgNewRun`, Campaigns, Replace; `CGS_SETUP`) fill the screen: a deck
   (`.cgs-deck`) on the left and the live globe, undimmed, on the right (`cgsRoom` places it; `cgsFit` sets `--u`, one
   design px of 1600 × 900, that every size there is in; under 1000 × 560 or upright, `.cgs-tall`: the deck scrolls over
-  the globe and the start sticks to the foot). They wear the picked callsign's colour (`cgsColour`: `--c`, the light
+  the globe and the start sticks to the foot). They wear the picked callsign's color (`cgsColour`: `--c`, the light
   behind the globe `#cg-wash` and the rim on its night side `#cg-rim`, two layers each that cross-fade). `CGN` keeps the
   choices, and `cgsPick` changes only what shows them (radio groups: arrows pick, one Tab stop). A callsign's banner
   comes from data: `CONT_CALLSIGNS` and `CONT_FACTIONS` through `CGS_PLATES` (the strength in battle, the weakness), and its
@@ -255,7 +255,7 @@ how goods move.
   transform on `#cg-gl`, `cgsFlyStep`); a key or press ends it (`cgShowEnd`), and with motion kept down there is none.
   Browser test: `tools/contingency-setup-test.js`. **The screens** draw
   Ithaca I as a planet seen from orbit (`js/contingency-draw.js`, only when something changes; turned by drag, swipe,
-  wheel or the arrow keys): over the stars (`#cg-stars`), a WebGL canvas just round the globe (`#cg-gl`, `cglRender`:
+  wheel or the arrow keys): over the stars (`#cg-stars`), a WebGL canvas just around the globe (`#cg-gl`, `cglRender`:
   one fragment shader samples `art/globe/ithaca-2048.webp`, or `ithaca-4096.webp` once the globe is over `CGL.hdAt`
   device px across, for a soft terminator from the upper-left light, the sea's glint off the picture's land mask, the
   clouds (thinner over land, `CGL.landCloud`, so the regions read), the haze at the limb, the halo and, on the night
@@ -270,13 +270,13 @@ how goods move.
   px of drift (at most every `cloudMinMs`); per pixel the shaded planet is kept without them (`CGS.f2`) and they are laid
   over it again (`cglClouds2d`) every `flatCloudMs` at most, `flatCloudRows` rows a frame, so no frame takes long. Each
   owner's territories are tinted (a soft fill, stronger at the edge, painted onto a 1024 × 512 picture of the globe by
-  `cglTint` when owners, the pick or the targets change) and outlined in their colour with a dark casing, the picked
+  `cglTint` when owners, the pick or the targets change) and outlined in their color with a dark casing, the picked
   territory in white and the move or weapon targets in yellow (dashed for a weapon), and the borders on land are thin
   pale lines, a little stronger between regions (`cglLines`): all smooth lines from `js/contingency-globe.js`
   (`CONT_RINGS`, `CONT_BORDERS`, written by `tools/atlas/lines.py`), and a tap picks the territory whose
   outline holds it (`cglPick`). Markers for Uplinks, homes, groups, forts and the Murmur, Argos as a little cratered
   moon beside it (`cglMoon`) with its two halves, and the orders as arcs; a group is moved by Move and a tap, or by dragging its
-  pill (or its territory's marker) onto a neighbour (`cgDown` picks it up, `cgUp` gives the order); a territory card (`cgCard`), the Spend panel, the battle
+  pill (or its territory's marker) onto a neighbor (`cgDown` picks it up, `cgUp` gives the order); a territory card (`cgCard`), the Spend panel, the battle
   card (its odds, a battle card to play, Play or Auto-resolve), the year report, offers and the end. **The layout** (the
   Command Deck look: ART_GUIDE.md, "Command Deck interface"; its CSS is the Contingency block of `style.css`): the top
   bar (`#cg-top`, filled by `cgSync`: callsign, Arrival clock with "ends T+31" when the turn cap is on, Reserve and its
@@ -284,11 +284,11 @@ how goods move.
   (`#cg-foot`: Spend, Report, Sealed orders (`#cg-file`), the orders listed by group in `#cg-orders`, the year and phase `#cg-phase`, End turn) are
   glass panels; the territory card docks on the right (a sheet across the bottom under 760 px). `cgSheet` gives
   `#cg-sheet` a class per kind (`cg-sheet-spend`, `cg-sheet-battle`...); Spend, the report and the Sealed orders (`CG_DOCK`) dock on the
-  left from 1000 px (`cg-dock`), and `cgResize` centres the globe between the docked panels and sets `--cg-top` and
+  left from 1000 px (`cg-dock`), and `cgResize` centers the globe between the docked panels and sets `--cg-top` and
   `--cg-foot` for the CSS; `cgFlags` marks which columns are taken (`cg-carded`, `cg-docked`) so the walkthrough and
   the weapons strip go in a free one. The battle card sits under its territory (`cgPlaceBattle` turns the globe so it
-  is just above the card), ringed in red by `cgReticle`; `cgBezel` draws the orbit ring with the view's centre. The panels
-  wear the player's callsign colour (`--c` on `#screen-contingency`). The campaign theme plays
+  is just above the card), ringed in red by `cgReticle`; `cgBezel` draws the orbit ring with the view's center. The panels
+  wear the player's callsign color (`--c` on `#screen-contingency`). The campaign theme plays
   at Contingency's place in the story (`MUSIC.loreLevel`). **Factions and sealed orders** (`js/contingency-orders.js`, the
   rules; `js/contingency-orders-ui.js`, the panel; CONTINGENCY.md, Factions): `CONT_FACTIONS` (each callsign's strengths,
   weakness, milestone and orders), `CONT_ORDERS` (the 24, two a tier: name, icon, what it does), `CONT_FX` (every number)
@@ -332,7 +332,7 @@ how goods move.
   their warbots, rank, refits and supply lines. `contPlayBattle` starts it with newGame (`contBattleOptions`: `setup`
   lands each kit with `contKit`, builds the defender's turrets, Keep, Mortar Pits and megastructure with `preBuild` at
   `aiFindSpot`, its line of Wall (`contWalls`) and its Shield Dome site (`placeSite`), and sets `S.contingency`: the run and battle, the seats' sides, the cap, the hold, the defender's seat,
-  and `look`, each seat in its callsign's colour, which `lookTick` applies); `contBattleCheck` runs from `simStep` every
+  and `look`, each seat in its callsign's color, which `lookTick` applies); `contBattleCheck` runs from `simStep` every
   30 ticks (the cap scored on land held, a close count going to the defender; the hold; the Hollow's mound; the Harrow
   six minutes in where the Murmur are at full strength late in a run). `showGameOver` hands a Contingency battle to
   `contBattleOver`, which sends the winner, its warbots left, a megastructure it finished and the fortifications
@@ -340,8 +340,8 @@ how goods move.
   retreat. The battle saves as any game does; its battle card's Play (or Continue) resumes it (`contSavedBattle`).
   **Cards in a battle** (plan stage 4): `S.contingency.hands` (each seat's in-battle cards, `CONT_IN_BATTLE`: Orbital
   Drop, Called Ringfall, Corvane Flare, the one played on the battle card first), `used` and `pre`, validated by
-  `checkSave`; played through the order `contCard` (js/orders.js → `contPlayCard`: 6 warbots on open ground round the
-  spot, five `meteorImpact`s round it, or every rival robot's battery down to 20), the computer's from `contAiCards`
+  `checkSave`; played through the order `contCard` (js/orders.js → `contPlayCard`: 6 warbots on open ground around the
+  spot, five `meteorImpact`s around it, or every rival robot's battery down to 20), the computer's from `contAiCards`
   (the Flare at 4 minutes, the Drop by its base at 5, the Ringfall on its foe's at 7). Road Standard lays road from the
   base toward its nearest Stone and Ore at the start (`contRoadStandard`); Foundry Surge doubles the seat's Foundries'
   work for 5 minutes (`contWork`, in `produce`); a flare year starts everyone's batteries at 40. The bar (`#cg-bar`,
@@ -396,13 +396,13 @@ how goods move.
   doctrine's `voice.surrender`); the run's numbers. Nothing names Earth's fate (`lh/contingency-test.js` checks).
   **Megastructures on the globe** (stage 6, `contYearEnd`, `contIncomeOf`, `contFortOf`, `contPower`, `contUseCard`,
   `contMovesFrom`, `contCardCost`, `contMurmurSpread`, `contUplinks`): the Lance strikes an enemy territory two
-  borders away every 3 years (−1 fortification, its groups −1 star); the Sundering Ray quakes a neighbour every 2
+  borders away every 3 years (−1 fortification, its groups −1 star); the Sundering Ray quakes a neighbor every 2
   (−1 Murmur, or −1 enemy fortification). Yours are aimed in the Spend phase (`contWeaponReady`, `contWeaponTargets`,
   `contAim` into `run.aims`, checked by `contValid`; `cgWeapons` and `cgPickTarget` on the globe, the range lit by
   `cgTargets`, the aim a red arc); Skip, a pick no longer in range, or a rival's weapon uses `contWeaponAuto` (the
   most fortified target; the Ray the Murmur first); the report logs the shot (", as ordered"); the Shield Dome turns enemy cards and both
   weapons away and adds a star's warbots to its defender; Arrival City +3 Reserve and fortification 3; the Orbital
-  Lift launches to Argos and back and halves Orbital Drops; the Atmosphere Engine +1 here and in your neighbours,
+  Lift launches to Argos and back and halves Orbital Drops; the Atmosphere Engine +1 here and in your neighbors,
   −1 in a rival's, and stops the Murmur spreading in; the Deep Core +3, and +1 Murmur next door each year; the Great
   Uplink counts twice. One finished in a played battle is kept (`contBattleOver` → `contSetMega`) and built at the start
   of the next battle there; taking the territory wrecks it, unless the winner seized it in a played battle
@@ -410,7 +410,7 @@ how goods move.
   **The atlas's landmarks** (`js/landmarks.js`; LORE.md, The atlas): a battle in a territory with one (`LM_AT`,
   `contLandmark`) gets it from its setup, before the kits land (`lmSetup`): outward from the middle of the line between
   the sides (`lmMiddle`) to the first spot where its tiles are open ground clear of everything (posts, Uplinks, nests,
-  roads, tides, lava, tunnels), what blocks the way on level ground with a ring of open ground round it, 7 tiles from
+  roads, tides, lava, tunnels), what blocks the way on level ground with a ring of open ground around it, 7 tiles from
   every base (then 5, then a compact shape: `lmShape`'s `small`), and every tile either base reached before is still
   reachable (`lmReach`); deterministic from the map and the battle's seed. `S.landmarks` (`id`, `x`, `y`, `v`, `solid`
   rock under its art, `area` nothing built: `lmNoBuild` in `canPlace` and `canRoad`, `water`, `rock`, and a geyser's `on`,
@@ -421,7 +421,7 @@ how goods move.
   is the avenue with its two blocks and the tram line; its lawns the garden's deer graze: `lmGarden`; its signs and some
   windows lit at night; a game saved before it was rebuilt, Dec 23 2026, keeps its 8 or 4 houses and their look, told by
   its saved tiles: `lmTownOld`; no landmark's water or rock is laid across another's open ground), the Ring
-  Shard Spire (3 × 3, blocks; Crystal round its foot at `LM_CRYSTAL` 1.5×), the Long Falls (a 5 × 2 cliff of rock, its
+  Shard Spire (3 × 3, blocks; Crystal around its foot at `LM_CRYSTAL` 1.5×), the Long Falls (a 5 × 2 cliff of rock, its
   pool and stream, which can be bridged), the Stone Forest (pillars never side by side; robots among them take
   `LM_COVER` 0.75 of the damage: `lmCover` in `damageBot`), Glass Lake (ice: crossed, not built on), the Clock Geyser
   (`LM_GEYSER`: from 45 s, every 90 s for 8 its vent turns to rock, `terrainChanged`, and robots within a tile and a
@@ -515,8 +515,8 @@ Bloom and Argos, the moon; scenery only, with plants that roads and buildings cl
 `RESOURCE_PRESETS` density 0.78, amount 0.8, which was Sparse until everything was lowered a notch: older saves,
 saved planets and missions move up one, `resLevelUp`), the **rival doctrine** (one for all, or one for each rival),
 and switches for the **Nuclear race** (on by default), **Megastructures** (on by default: the Lance of Corvane, the Sundering Ray, the
-Shield Dome, Arrival City, the Orbital Lift, the Deep Core, the Atmosphere Engine and the Great Uplink; `S.settings.mega`, `megaOn`; missions keep their own, `mega` in a mission; a save from before it loads with them off), the **Great Uplink win** (beside Victory, off by default, Versus only: a second way to win alongside any Victory, teams too; greyed out without Megastructures or on the Hollow; `UI.menu.upwin`, `S.settings.upWin`, `gupWinOn`; carried in the lobby's and lockstep's settings and in Observer mode; a mission's `upWin`; a save from before it loads with it off), **Titanium** (off by default: a rare metal, armor and Machine Parts; see Titanium below), **Planetary events** (off by default), **The Murmur** (Off, Quiet or
-Active, Active by default, for Versus and Colony; shown Off and greyed on Lunar; a map type's `murmur` sets it when picked),
+Shield Dome, Arrival City, the Orbital Lift, the Deep Core, the Atmosphere Engine and the Great Uplink; `S.settings.mega`, `megaOn`; missions keep their own, `mega` in a mission; a save from before it loads with them off), the **Great Uplink win** (beside Victory, off by default, Versus only: a second way to win alongside any Victory, teams too; grayed out without Megastructures or on the Hollow; `UI.menu.upwin`, `S.settings.upWin`, `gupWinOn`; carried in the lobby's and lockstep's settings and in Observer mode; a mission's `upWin`; a save from before it loads with it off), **Titanium** (off by default: a rare metal, armor and Machine Parts; see Titanium below), **Planetary events** (off by default), **The Murmur** (Off, Quiet or
+Active, Active by default, for Versus and Colony; shown Off and grayed on Lunar; a map type's `murmur` sets it when picked),
 **Day and night** (Always day isn't offered while the Murmur are on) and **Unlimited resources** (a testing switch: `unlimitedTopUp` keeps your Command Base at
 `UNLIMITED_STOCK` of every good (Titanium too with that on, not Plate or Machine Parts) and fills whatever your buildings are waiting for, once a second). Resources come in separate
 fields: your landing zone has a little of everything, and the rich fields beyond it are worth fighting for. None lie on a
@@ -532,7 +532,7 @@ Players can cut additional ramps or build crossings through Paths.
 **The Hard Crossing** (`SHAPE_PRESETS` `frost`, under Water, two to four players, `flat`, `std4`; the owner's pick of Dec 18
 2026) splits the planet with wide rivers, a bank for each colony, and freezes them in winter. `frostMap(st)` tells it.
 - **The map** (`generateMap`, laid over the finished land, step "The Hard Crossing"): an arm of river out from the middle of
-  the planet between each pair of neighbouring colonies, every arm the same in its own frame: two colonies, one river
+  the planet between each pair of neighboring colonies, every arm the same in its own frame: two colonies, one river
   right across (the half turn); three, three arms between the thirds of the round planet meeting in a pond; four, a
   cross along the middle lines between the corner quarters (Standard's four-corner layout, `std4`), meeting in a pond.
   An arm winds a little (`mid`) and is about 5 to 6.4 tiles wide (`wide`, a little more on a bigger planet). Each has a
@@ -543,7 +543,7 @@ Players can cut additional ramps or build crossings through Paths.
   one in nine of the Medium and Large ones for two, and one in nine a ford that led nowhere). The river is the map's
   `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every rule the Tidal flats' sandbars have),
   the fords its `ford` layer (open all year). With two and four colonies a tile is laid with its twins (exactly
-  symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships. Flood season never comes (a
+  symmetric); with three, tile by tile around the planet. Not naval: no Ports or ships. Flood season never comes (a
   `tidal` map).
 - **The seasons** (`FROST`, `S.sn` { w, next, n, warned, cl }, `updateSeason` in js/sim.js, started by
   `mapEventsStart`): summer until the first freeze, `FROST.first` (630 to 690 s) in, then winter (`FROST.winter`, 195
@@ -567,14 +567,14 @@ Players can cut additional ramps or build crossings through Paths.
 
 **The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
 or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a
-raised hill in the middle of the planet and every other colony round the edges. In multiplayer player 0 is the first
+raised hill in the middle of the planet and every other colony around the edges. In multiplayer player 0 is the first
 place, the host's. `fortMap(st)` tells it; `layoutSeats(st)` is the number of colonies its symmetry is laid out for: the
 edge sites only (2 for two or three players: the half turn, the edge sites at the two ends, the far one free with two;
 3 for four: the three-way turn of a round planet, square as for three players elsewhere). `generateMap` lays the edge
 sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on its own:
 - **The hill** (`fortR` = 0.31 of an edge site's distance to the middle, 10 to 17 tiles, wobbling a little with the
   layout's own harmonics: `fortEdge`) is the only ground on the top level (`L - 1`), with a terrace `FORT_T` (2.5) tiles
-  wide a level down round it and everything else kept below, stepping down at most a level a tile (`minE`, as round the
+  wide a level down around it and everything else kept below, stepping down at most a level a tile (`minE`, as around the
   Wheel's hub). Past the terrace a broken ring of crags (fbm, 1 to 3.2 tiles past it) with a gap in front of each ramp and
   on the way in from each edge site (a lane cleared from the site to the terrace).
 - **Its ramps** (`fortRamps`, step 6): the cliff's ramps are cleared, then one laid at each of `fortA`: with two edge
@@ -582,20 +582,20 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   cliff's foot within 1.2 tiles of the line out from the middle, at least the two nearest (three where they touch only at
   a corner), so two lanes wide however the cliff runs. With three edge sites they are laid again after the turn.
 - **Its fields**: nothing from the map's own fields lands on the hill or its terrace (`offHill`); once the map is done
-  the hill gets player 0's starter set round its landing site, a little bigger (three Fiber groves, two Stone fields,
+  the hill gets player 0's starter set around its landing site, a little bigger (three Fiber groves, two Stone fields,
   fertile soil, Ore and Crystal: none of an edge site's fields just past its border lie up there) and a second Ore and
   Crystal field, a tile in from the cliff and two from a ramp's foot. The contested fields are below it,
   between the ramps (Ore and Crystal on each flank, an oil seep out toward each edge site), richer for being far from
   every base. A Trade Post for each edge site (the free one too), the same spot on each side, as near the hill's Command
   Base as that site's (`placePosts`). No Teams (`noTeams`). `homeFieldFloor` runs for the edge sites by their symmetry and for the hill on its own (`solo`).
 - **Fair shares**: `fairShare`, `uplinkOrbit` and `homeFieldFloor` use the edge sites' symmetry; the Uplinks take no
-  middle relay (the hill) but two sets of the edge sites' twins (four with two or three colonies, six with four). Ringfall and the drizzle seek their near-home spots round player 1's Command Base
+  middle relay (the hill) but two sets of the edge sites' twins (four with two or three colonies, six with four). Ringfall and the drizzle seek their near-home spots around player 1's Command Base
   (`fairHome`), and a spot within `FORT_SHARE` (18) tiles of it strikes the hill too, at the same offset.
 - **The rival** treats the hill as a fortress (`fortressHome`, up to 14 ramp tiles off it, player 0's only): from midgame
   it may span the cliff with a Viaduct rather than come up a ramp it holds.
 - **No pile-on** (`rivalOf`, `FORT_RIVAL`; the owner's ask of Dec 18 2026, "soften the pile-on"): the hill is every edge
   site's nearest colony, so by distance alone every rival marched on it from the start (it fell in 8 of 9 benched games,
-  once at 5.6 minutes). An edge site's computer weighs the hill as no nearer than its nearest foe round the rim, and
+  once at 5.6 minutes). An edge site's computer weighs the hill as no nearer than its nearest foe around the rim, and
   `FORT_RIVAL.crowd` (1.4) times further while another edge site's computer is already set on it (`P.rival`,
   `P.rivalUntil`): the hill is still attacked, mostly by one at a time, and the edge sites fight each other too. A
   preference only: no bonus, no handicap, no timer, and with one rival (two colonies) it changes nothing.
@@ -671,7 +671,7 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
   what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
   screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.
 - **Night and storms** (see *Moving night and Local storms*): 200 tiles at 3.6 s each, so the night takes the whole day to cross and about 58 columns
-  (a little under a third of the planet) are dark at any time. A storm's kind is its ground's (`biomeAt`), two at once, and it stays on that ground as it drifts; the dusk's colours are each region's own.
+  (a little under a third of the planet) are dark at any time. A storm's kind is its ground's (`biomeAt`), two at once, and it stays on that ground as it drifts; the dusk's colors are each region's own.
 - **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
 - **Titanium**, with its switch on: one deposit for each side by the walks, three richer spots between them or overseas (`tiWorld`; see *Titanium: Plate and Machine Parts*).
 - **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
@@ -681,12 +681,12 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
 
 **High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
 Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
-Uplink, with narrow switchback roads up its sides") is a prize to take, not anyone's start. Every colony lands round the
+Uplink, with narrow switchback roads up its sides") is a prize to take, not anyone's start. Every colony lands around the
 edge with a usual start, laid out as on Standard (the half turn for two, a round planet for three, a corner each and the
 quarter turn for four: `quadMap`/`quadShape` take `summit` with four). `PEAK` (js/defs.js) holds its numbers.
-- **The peak** (`summitShape`, laid over the finished levels after step 6): its top `pkR` tiles round (6% of the
+- **The peak** (`summitShape`, laid over the finished levels after step 6): its top `pkR` tiles around (6% of the
   planet's diagonal, 5 to 9) on the top level (`L - 1`), `PEAK.climbs` (3) levels above its foot. Before step 6 the whole
-  planet is kept at or below the foot's level and the peak's ground and a skirt `PK_SKIRT` (4) tiles round it all at it,
+  planet is kept at or below the foot's level and the peak's ground and a skirt `PK_SKIRT` (4) tiles around it all at it,
   so step 6 joins the foot to every colony. Out to `pkD` everything is rock but the top and one road facing each colony
   (`pkA`: straight at its landing site): within `pkP` (`pkR` - 1) tiles of the road's middle line the tile's distance
   out along the road gives its ledge (`PEAK.ledge`, 2, tiles deep, a level down each), past `pkM` the apron at the foot.
@@ -720,13 +720,13 @@ bottom half with each tile's half-turn twin: `Tb` = 7.5% of the height (3 to 9) 
 up to two more where it wobbles, `Tc` = `Tb` + 1 at the crossings. No robot crosses it on foot but by its three ways
 (tools/spine-test.js walks every size, five seeds and three terrains, each way shut in turn). The half turn pairs a
 crossing on the west with one on the east, so the two flank crossings are each half one kind and half the other:
-- **The wide pass**, through the centre: level, `2k + 2` tiles wide (`k` = 5% of the width, 2 to 4), bending a tile
+- **The wide pass**, through the center: level, `2k + 2` tiles wide (`k` = 5% of the width, 2 to 4), bending a tile
   or two in the rock; on the middle line a basin two tiles wider each side holds Ore (west) and Crystal (east), and a
   Trade Post often lands there (`placePosts`: the fairest ground on the map).
 - **The high pass**, at a fifth of the width on each colony's left: a two-tile lane climbing two levels (a Ramp at each
   step) a tile across per row to the **neck**, one tile wide and two rows long on the crest, at the top level; on a
   map with room, a shelf of Crystal beside the lane on the middle level.
-- **The bore**, on each colony's right (the high pass's column turned half round): rock tiles straight up from a
+- **The bore**, on each colony's right (the high pass's column turned halfway around): rock tiles straight up from a
   portal at the foot to the middle line, where its far end meets the rival's neck. `newGame` lays a road on them
   (`S.spine.bore`: an old Accord tunnel, no one's till a colony's land takes it); the rock sits a level under the crest,
   so the tunnel's ends are within the two levels a tunnel may climb (`canStep`).
@@ -740,13 +740,13 @@ would block a mouth or crowd the neck with the deposits it moves off its ground.
 side's flank crossings from 4 minutes in (`aiSpineWalls`, from `aiWalls`): a Wall on the inner tile of its high
 pass's neck and one on its bore's portal (no Wall goes inside the tunnel), out on no-one's land too. A crossing its own
 warbots were in the tunnel of in the last 3 minutes (`AI_SPINE_GATE`) gets a Gate instead, its Wall coming down; a
-road or track there gets a Gate too. The wide pass it holds with its usual defences.
+road or track there gets a Gate too. The wide pass it holds with its usual defenses.
 
 **Passenger Town** (`SHAPE_PRESETS` `city`, under Divided, two to four players; LORE.md's empty town in Greenreach) is
 a flat map with the Pathfinder's town filling the middle. `townSetup` (js/world.js) lays a grid of blocks
 (`TOWN.blockX` 4 to 6 tiles wide, `blockY` 3 to 5 deep) with 2-tile streets between, by the map's symmetry:
 **two** colonies, a band across the map with a street down and across the middle, kept `TOWN.clear` rows short of each
-base (the town's ground is cleared bare and a row round it levelled, its deposits kept: the starter fields can reach it), laid on the south half and turned half round onto the north, tile for tile; **four** (a square map, `quadMap`), a
+base (the town's ground is cleared bare and a row around it leveled, its deposits kept: the starter fields can reach it), laid on the south half and turned halfway around onto the north, tile for tile; **four** (a square map, `quadMap`), a
 square town `TOWN.ring.four` of the map's side across (`townQuad`), each colony on an edge a little left of its middle
 (generateMap's `edge4`: its starter fields stay in its own quarter), the town square in the middle with the one civic
 tower, laid on the south-west quarter and turned a quarter at a time, tile for tile (2 vs 2: allies side by side);
@@ -756,7 +756,7 @@ third's block roles, sentries (`TOWN.sentry.per` a third), caches and arcades ma
 and each third's salvage scaled to the mean. **The avenues** (`S.town.av`) are old Accord roads laid at setup (`S.road`,
 surface `TOWN.avenue`: 1, plain road speed, `S.wown` -1: no one's until a colony's land takes them, `wayOwner`): with
 two, the middle street from end to end; with four, the street in front of each base right across the town (a #); with
-three, from the middle to each colony's side (straight down the middle street, the others 120° round, two tiles wide).
+three, from the middle to each colony's side (straight down the middle street, the others 120° around, two tiles wide).
 No building or arcade stands on one; they wear, are torn up and are removed like any road. Each block is the civic hall
 (nearest the middle, with a sentry), the civic tower (the next; with four, the one in the town square), the school, a
 parking lot with car hulks (`TOWN.lots`, 10%), a plaza (5%) or split into walk-up flats, shopfronts, apartment blocks
@@ -791,7 +791,7 @@ only for this map (`ensureTownArt`: `art/town/town-art.js` and the pictures of t
 `dist/town.js`), morning and evening made from day and night; of a lot's looks the one nearest the building's `hgt`
 (so `TOWN_KINDS` heights are the art's); a building whose picture covers one of your robots (or one selected) fades
 (`townHides`: the robot drawn before it, a point of its body on the building's solid pixels, `townSprite` and
-`artMask`, so never its neighbour); a tap picks a building by its picture too, upper floors and roof included, the
+`artMask`, so never its neighbor); a tap picks a building by its picture too, upper floors and roof included, the
 one in front where they overlap (`townAtTap`; a robot drawn in front of it first). The ground, shadows (one
 layer), lamps, sentries, haze and the name are drawn in code. The mission **Passenger Town** (First Contact)
 teaches it (and joining a road to the avenue). `node tools/city-test.js [--games n minutes] [--only k]` checks the
@@ -799,7 +799,7 @@ layouts for two, three and four (symmetry and fairness, joined, the avenues, the
 the Murmur), the save (and an older one) and AI games with two, three and four colonies.
 
 **The Walking Factory** (`SHAPE_PRESETS` `walker`, under Open ground, two to four players; flat) is an old Accord mobile
-works dormant in a cradle at the middle of the map. `walkerSetup` (js/world.js) lays its **yard** round the middle (its
+works dormant in a cradle at the middle of the map. `walkerSetup` (js/world.js) lays its **yard** around the middle (its
 loop of radius `R`, `WALKER.ring` of the way to a base, at least `WALKER.min` and `WALKER.gap` short of a base's landing
 zone, plus `WALKER.yard` tiles either side and everything inside: bare, level ground, no deposits; `walkerYard`), opens a
 lane `WALKER.lane` wide from each base to it, and keeps it clear of building (`canPlace`), Trade Posts, Uplinks and Murmur
@@ -808,7 +808,7 @@ turn. The rules (js/sim.js, `walkerTick`): armed robots within `WALKER.deck` (2.
 (`walkerAboard`, `walkerCrew`); from `WALKER.wake` (240) s into a game (at once in a mission: `walkerWakeAt`) one side (a colony, or a team) alone aboard claims it in `WALKER.capture` (15) s for one
 robot, `WALKER.more` faster for each more (at most `WALKER.most` times), and an enemy's hold has to be taken down to
 nothing first (`walkerLost`); two sides aboard: contested (`hot`), nothing changes; a claim nobody finished fades. Claimed
-(`walkerTaken`), it wakes and walks out a spur toward its holder's base, then round its loop at `WALKER.speed` tiles a
+(`walkerTaken`), it wakes and walks out a spur toward its holder's base, then around its loop at `WALKER.speed` tiles a
 second for good, turning toward each new holder (`walkerTurn`). Held and not contested, a Warbot every `WALKER.every`
 (50) s (`walkerBuild`; at most `WALKER.kids` alive per holder, never past the robot limit), on its holder's riding flag.
 A rally flag planted on its deck (an order to move there, a rally, its Warbots': `walkerFlag` in `sendToRally` and
@@ -818,10 +818,10 @@ recharge (`WALKER.charge`) and get a round of Ammo every `WALKER.ammo` s. It can
 it holds it (`WALKER.ai.guards` by difficulty, two more per enemy aboard) and sends a band (`WALKER.ai.band` at least) to
 claim or retake it. The look (js/walker.js): the yard, its worn ruts and footprints (at `WALKER_LOOK.reach`, 3.35 tiles
 either side of the loop, where the art's feet come down) and the cradle with the ground; the rendered sprite (ART_GUIDE,
-The Walking Factory: `art/walker`, loaded only on this map by `ensureWalkerArt`), straight down, centred on its deck
-(under the robots aboard) and turned to its heading (eased round for the eye, `walkerFace`; the sim's `h` is untouched),
+The Walking Factory: `art/walker`, loaded only on this map by `ensureWalkerArt`), straight down, centered on its deck
+(under the robots aboard) and turned to its heading (eased around for the eye, `walkerFace`; the sim's `h` is untouched),
 one of six walk frames by `od` (tiles walked; a leg cycle a 1.3 tiles) or its rest frame while dormant, for the time of
-day, with its holder's parts (a white layer) tinted to the holder's colour, or dim Accord amber; the chute's foot glowing
+day, with its holder's parts (a white layer) tinted to the holder's color, or dim Accord amber; the chute's foot glowing
 as the next Warbot nears, its stacks' smoke sorted with the items (while the art loads, or if it fails, the old drawing
 in code: legs, hull, deck, stacks, crane and a pennant); on top, the deck's ring, the claim's arc, the next
 Warbot's countdown, CONTESTED, its name and state. Tapped: its panel (`walkerSheet`) with **Send warbots aboard** (`E`:
@@ -861,7 +861,7 @@ no road, tunnel or building (`damAt` in canRoad and canPlace). Selected robots t
 (`ORDERS.command`). **The breach** (`damBreak`, at 0): the gap tiles become a rubble ramp at the shelf's level (a way up
 from the gorge to the lakebed), the rest of the wall stands. **The flood** (`damFlood`): the front runs at `DAM.speed`
 (3.5) tiles a second over `flood` (`damFloodReach`): a robot it reaches takes `DAM.botHit` (4), on the river it is
-carried to the nearest dry bank the flood won't reach; a building loses `DAM.hurt` (half) of its full armour, on the
+carried to the nearest dry bank the flood won't reach; a building loses `DAM.hurt` (half) of its full armor, on the
 river all of it (wrecked; a Command Base kept at 1); crops and Stalks wash away; road, track, pipes and plans on the
 river wash out; open ground goes under as shallows (`ford`: robots wade at FORD_SLOW; bridgeable). After `DAM.stay`
 (60) s the plain goes down over `DAM.recede` (20), the far end first, `DAM.silt` of it left fertile; the river stays
@@ -884,8 +884,8 @@ in space: asteroids with nothing between them. `ringMap` (js/world.js, called fi
 out whole and point-symmetric, every tile made to its twin and the outline noise read at each tile's canonical place, so both
 colonies get the same to the bit (`tools/map-symmetry-test.js` checks it). The map is 1.15 × 1.45 times the size's (46 × 82 at
 Medium). From the bottom: a **home asteroid** (`homeRx` a third of the width, `homeRy` a fifth, its Command Base a little below
-its middle), **stepping stones** along the middle line, and the **middle rock** at the centre (its own twin; `midRx` a fifth of the
-width). The space between neighbours is `RING.gap` (3½ to 6 tiles: a Viaduct spans one more), so the chain is a few stones of
+its middle), **stepping stones** along the middle line, and the **middle rock** at the center (its own twin; `midRx` a fifth of the
+width). The space between neighbors is `RING.gap` (3½ to 6 tiles: a Viaduct spans one more), so the chain is a few stones of
 half-height 3.3 to 5.5 chosen to fit the rows (none on Small, one on Medium and Large, two or three on Huge and up). A **side rock**
 lies to each side of the middle rock on the middle row, the same distance from both colonies, and from 40 tiles wide a **resource
 rock** beside each stone. Outlines wobble; two rocks never come nearer than `gap - 1.2` (about 2.3 tiles); specks under 14 tiles go.
@@ -915,9 +915,9 @@ Stone hold `RING.mul` (1.25) times the usual. **Trade Posts and Uplinks** use th
 the middle rock and the two side rocks (three Posts) and on the middle rock and the stones (Uplinks), all reachable by span. **The rival**
 crosses with Viaducts (`aiBridge` → `aiViaductSpot`; the void is no sea to bridge) and, Medium and up, flies warbots over in a Dropship (`aiAir` with `aiSpace`, see **Space** below); the map is laid out so every gap on the way is
 short enough (the longest span the sides' chain needs is 4 to 7 tiles, `RING.gap`). **The look** (js/ring.js, display only; ART_GUIDE.md, Batch 40): the space
-behind the map (`ringSpace`, drawn instead of the off-map land, `R.void`) is high orbit round Ithaca I, painted as pictures
+behind the map (`ringSpace`, drawn instead of the off-map land, `R.void`) is high orbit around Ithaca I, painted as pictures
 (`art/ring/`, made by `tools/ringsky/ringsky.py`): the deep sky (the galaxy's band, faint nebulae, a grain of far stars) with two
-tiles of brighter stars over it, Corvane with its glare and spikes, Ithaca I with the Ring round it (its face the Contingency
+tiles of brighter stars over it, Corvane with its glare and spikes, Ithaca I with the Ring around it (its face the Contingency
 globe's, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by and a streak of ringfall now and then.
 The backdrop follows the day (**Shadow pass**: the rocks go through the planet's shadow once a cycle): by day Corvane stands clear and
 the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night Corvane is behind it, a
@@ -954,14 +954,14 @@ haulers, a lowered one joins the two decks' roads. Every bridge starts **down**.
 **The order** `bridgeSet` (last in js/orders.js; `orbSet`): the colony holding either control box of the bridge, with the bridge idle and
 out of its rest, orders it up or down. **Raise**: a warning of `ORBITAL.warn` (4) s (the bridge is still walkable; lamps and the deck flash amber and the panel
 counts down), then the leaf swings up over `lift` (3) s and the tiles are void from that moment. A raise is **called off** if any robot on foot
-(any colony's) is on the strip at the end of the warning (and refused at the order if one is: `orbOccupied`, a robot's centre within `pad`
+(any colony's) is on the strip at the end of the warning (and refused at the order if one is: `orbOccupied`, a robot's center within `pad`
 0.35 tiles of the strip): no robot is ever lost to a raise, and a bridge that comes up drops the route of any bot that planned to cross it.
 **Lower**: the leaf swings down over `lift` s and the tiles become ground at the end of it. After any move the bridge rests `cool` (20) s (8 s
 after a called-off raise). **Control boxes** (`S.orb.bx`, two per bridge, one on each deck at each end, on clear ground beside the head): held by
 the colony with more armed robots (`isArmy`, on foot) within `reach` (4) tiles than any other; with none near, by the colony whose land it stands
 in; a tie, or no land, leaves it as it was (`orbBoxes`, once a second). Each colony starts holding the boxes on its own home deck, the rest are no
 one's. So you can always raise your own end, and the other end is yours only where you hold it. **Panel**: tap a bridge or a box: its state, who holds
-each box, and Raise or Lower (disabled with the reason), and Hold a box with warbots. The minimap shows a square at each box in the holder's colour
+each box, and Raise or Lower (disabled with the reason), and Hold a box with warbots. The minimap shows a square at each box in the holder's color
 and a red stripe on a raised bridge; a message says when a bridge moves or a box changes hands; `sfx('bridge')`.
 **Look and rules**: `newGame` sets the biome to Lunar (Argos's rules: no Murmur, no weather, no Arrival City or Atmosphere Engine), no dust storm, no
 plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only): `orbitalSky` (Ithaca I far below, painted: art/orbital, made by
@@ -970,7 +970,7 @@ a picture for day, dusk (mirrored at morning) and night with the colonies' light
 cloud drifting under the decks and the decks' shadow on the air drawn in code; slow parallax as the view pans; loaded only for this map,
 `ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
 pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (the Station panels art, `orb-deck`, a cell of its 4 by 4 sheet a tile with
-whole 2 by 2 panels kept together, then the kerb and railing in code, baked with the ground; a bridge's tiles the Armoured ramp's deck, `orb-seg`,
+whole 2 by 2 panels kept together, then the curb and railing in code, baked with the ground; a bridge's tiles the Armored ramp's deck, `orb-seg`,
 `orbSegCell`), `orbVoidPaint` (the Ribbed hull, `hull-orb-<1|2>-<column>`, under a deck's southern edge, fading and tapering in code),
 `orbitalBridges` (the swinging leaves of `orb-seg` cells, the hinge housing `orb-hinge`, the corner posts `orb-post` with their lamps lit in code,
 the RAISING / LOWERING word) and `drawOrbBox` (the Lever console, `obox` / `obox-up`, held `@T`, its state lamp and night screen light in code);
@@ -1035,8 +1035,8 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   for the AI is the Cargo Plane's (`u.mission.kind` 'warbot'). With a mouse, robots selected with a Dropship and a right-click on ground do it
   (`spaceCommand`). A Dropship parked on its pad is the one robot inside a building a click or a box picks (`parkedPick`, js/ui.js;
   Nov 29 2026): a click on the pad opens the pad and the same spot again the Dropship; Shift-click on the pad adds it to the
-  selection (its panel would cover the map for a second click); a box takes it with Shift, or round the pad with nothing
-  else of yours in it (a box round army and base leaves it out, or a right-click would load six aboard and leave the rest). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
+  selection (its panel would cover the map for a second click); a box takes it with Shift, or around the pad with nothing
+  else of yours in it (a box around army and base leaves it out, or a right-click would load six aboard and leave the rest). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
   can walk to its pad (army robots out in the field on other ground: a band stranded on a far hulk), the same order sends it out
   for them: `u.mission.kind` 'fetch' (`ids`, `px`/`py` the landing tile beside the most of them on one piece of ground, `x`/`y`
   the spot to land them, `home` when its own pad was tapped). It flies straight there, lowers its ramp and plants a flag at its
@@ -1055,7 +1055,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   it takes the nearest enemy building within 6 tiles or holds where it is. **Several sent to one place** keep `GUN_APART` (1.4) tiles apart:
   on a `hold` order `gunSpots` gives each a place in a row across their course (five to a row, the next behind, then before it), clear of those
   holding there already, of the map's edge and, where the spot tapped is, of asteroid lanes and enemy Point-Defence (`pdOver`); sent there
-  again (`u.task.to`) they keep their places while those are clear. On the way, and round a target, `gunApart` slides them apart each tick; those sent at a target
+  again (`u.task.to`) they keep their places while those are clear. On the way, and around a target, `gunApart` slides them apart each tick; those sent at a target
   never nearer to such a turret that reaches them (unless it covers the target too). (Pikes have their own: `pikeApart`, `pikeAbreast`.) Tests: tools/gunship-row-test.js. Below `SPACE.low` tank or `SPACE.hurt` of its hull it flies home.
   Enemy warbots under it send no craft home and cancel none of its orders (`gunShy`: only what walks or drives gives way).
   Parked with no order, it is **on guard**: an enemy craft or armed robot within `SPACE.guard` (8) tiles of its pad and it goes up after it.
@@ -1066,13 +1066,13 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   bursts an Ammo. A Gunship lasts about 2 seconds under one.
 - **Drifting asteroids** (`S.space.lanes`, the orbits, and `S.space.rocks`; `spaceSetup` in `newGame`, after the Trade Posts and Uplinks,
   from the seed's own `makeRng` stream so nothing else in the map changes). An orbit is an ellipse (`{ cx, cy, a, b, rot }`, at least
-  `DRIFT.thin` across its narrow way) round a point on colony 0's side, or now and then round the map's very middle (its own twin: the two
-  rocks on it go round half a turn apart). Every point of it lies on a tile at least `DRIFT.clear` (2) steps from any ground or drawbridge strip
-  (a Chebyshev clearance field, tried a fifth of a tile round each point, the points never a third of a tile apart) and `DRIFT.edge` (1.5) from
-  the map's edge. Where the whole ellipse fits it is a **loop** (`loop: 1`, `DRIFT.loop` 12 to 64 tiles round) the rock goes round and round;
+  `DRIFT.thin` across its narrow way) around a point on colony 0's side, or now and then around the map's very middle (its own twin: the two
+  rocks on it go around half a turn apart). Every point of it lies on a tile at least `DRIFT.clear` (2) steps from any ground or drawbridge strip
+  (a Chebyshev clearance field, tried a fifth of a tile around each point, the points never a third of a tile apart) and `DRIFT.edge` (1.5) from
+  the map's edge. Where the whole ellipse fits it is a **loop** (`loop: 1`, `DRIFT.loop` 12 to 64 tiles around) the rock goes around and around;
   where only a stretch does, the longest clear **arc** of it (`a0` to `a1`, `DRIFT.len` 8 to 26 tiles) it swings along and back, easing at each
   end. Loops are preferred, then rounder ones (`spaceSetup`'s score); an Ore or Crystal orbit passes within `DRIFT.reach - 2` of some ground.
-  Each orbit has its twin by the half turn (centre turned round, the same ellipse, `a0` and `a1` half a turn on; each rock its twin, in step),
+  Each orbit has its twin by the half turn (center turned around, the same ellipse, `a0` and `a1` half a turn on; each rock its twin, in step),
   so both colonies meet the same: `DRIFT.kinds` (The Ring: Ore, Crystal and two plain; Orbital platforms: Ore, Crystal and plain, each a pair;
   Orbital's narrow gaps between decks get more arcs, The Ring's open void mostly loops). A rock's place is worked out from the time alone
   (`rockPos` → `lanePoint`, `ellPoint`: at about `DRIFT.speed` tiles a second; deterministic trig), so drifting costs nothing a tick and nothing
@@ -1158,7 +1158,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   Chips) into the pad's store (`P.stats.towed`); it drifts back in `DRIFT.salvageBack` (150) s later. No new good.
 - **Dearer Viaducts**: `viaductCost` charges `GRAVE.via` a tile spanned here (4 Cement, 1.5 Alloy: three times the Alloy of `VIA_COST`),
   so the way to the Arbiter is paid for in salvage (AI-vs-AI games on Medium: about 19 to 34 minutes). The first home stalk grove holds at least `GRAVE.stalk` (10) tiles.
-- **Debris lanes**: `junk` rocks, `DRIFT.junkN` (3) shards an orbit spread round it (each with its twin), never towed or mined, a bigger size
+- **Debris lanes**: `junk` rocks, `DRIFT.junkN` (3) shards an orbit spread around it (each with its twin), never towed or mined, a bigger size
   (`DRIFT.r.junk`); `craftBumps` clips a craft that flies through, `SPACE.bump` (2) at most every `SPACE.bumpGap` (3) s.
 - **The Arbiter** (`graveTick`, once a second): its relay stands on `S.grave.core` (`GRAVE.arb.core`, 4 by 4, one wider on an odd width), bare
   ground where nothing is built (`canPlace`), laid (`canRoad`), spanned to (`viaductBlocked`), landed on (`craftLandable`) or broken up on, and no
@@ -1189,7 +1189,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   it) are fetched too. `P.fetched` logs each trip (for audits; `late-attack-audit.js` reports them as `fetched`). For its first
   `AI_GRAVE.home` s (22 minutes) it attacks, marches on, storms and flies bands at nothing on a rival's home hulk, a human player's
   as much as another rival's (`aiGraveHomeShut` looks only at whose home hulk it is, and a player is
-  never held back from theirs; the wrecks and the Arbiter are its war till then; raids, Gunships and its defence go on): the first warbots over the spans took a base still being
+  never held back from theirs; the wrecks and the Arbiter are its war till then; raids, Gunships and its defense go on): the first warbots over the spans took a base still being
   built in 13 to 20 minutes before. `aiAirFoes` counts The Graveyard as a map with gaps to fly over. On The Ring and Orbital platforms the rival's Shuttle lands a Drop Outpost too (`aiSpacePost`, `AI_SPACE_POST`):
   beside a derelict module it doesn't hold, on ground it can't walk to and no one holds, from 10 minutes in, once every 2 minutes, two at most.
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
@@ -1201,7 +1201,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
   (`graveVoidPaint`) shows snapped ribs, and under a southern edge the ship's flank going down (the Ribbed hull's wreck, `hull-grave-<1|2>-<column>`),
   fading out. Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
-  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring round the relay in its holder's colour,
+  (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring around the relay in its holder's color,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
   panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
 
@@ -1226,12 +1226,12 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   flies where told (order `capital` 'move'; `updateFlagship`, `capFly`: `CAPITAL.turn` rad/s, making way only near its heading, easing in).
   Its **deck** (`u.yard`, `flagYard`: `CAPITAL.flagship.yard`, Line Ships first, then Gunships; a round of a craft's parts every `YARD.work` s,
   taken from the colony's stores, `flagStores`: the Command Base first, then Depots and Launch Pads; order `fyard`). A Gunship built there flies
-  as its **wing** (`u.wing`, no pad: `wingHold` keeps it on a slot round the Flagship, `craftHome` brings it back there; `CAPITAL.flagship.wing`
+  as its **wing** (`u.wing`, no pad: `wingHold` keeps it on a slot around the Flagship, `craftHome` brings it back there; `CAPITAL.flagship.wing`
   at most; enemy craft or armed robots within `guard` of the hull send its idle wing up after them). Its **aura** (`flagAura`, every 10 ticks):
   its colony's craft within `aura` (5.5) of its hull mend `mend` a second, refuel `fuel` of the tank a second and a Line Ship rearms `rearm`
   shells a second. Its **point-defence** (`capPD`, `CAPITAL.flagship.pd`): a burst every `reload` s at the nearest enemy craft within `range`
   of its hull, Gunships first, else a robot on the ground within `ground`. Its **main battery** (`flagBattery`, `CAPITAL.flagship.battery`,
-  the owner's call, Nov 2026): two heavy turrets on its centreline (`at`: fractions of its reach fore and aft), a shell each every `reload` (5)
+  the owner's call, Nov 2026): two heavy turrets on its centerline (`at`: fractions of its reach fore and aft), a shell each every `reload` (5)
   s, `cap` (8) a shell, at the nearest enemy capital ship within `range` (5.5) of its hull, hull to hull (a little short of a Line Ship's 7):
   it beats a lone Line Ship, never an escorted fleet (three Line Ships destroy it alone; `tools/void-fleet-test.js`). Capital ships only; the
   rival's fires by itself. Its crews mend its hull `self` a second while nothing hits it. **Wings**: Gunships from Launch Pads join it too
@@ -1247,11 +1247,11 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   `CAPITAL.line.most` (4) to a colony (`lineCount`). Orders as a Gunship's (`orderCapital`: 'attack', 'hunt', 'hold', 'home' to escort its
   Flagship; `spaceCommand` hands it a right-click). With no order it escorts its Flagship on a slot of its own (`escortSpot`). **Several sent
   to one spot** hold side by side, `apart` (4.7) tiles from one to the next (`gunSpots` with `line`, as Gunships do: three to a row, one on the
-  very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; round their Flagship, its own `apart` 5.4 off, when
+  very spot, the others not in reach of Point-Defence or Disruptors, `capOver`, unless it is; around their Flagship, its own `apart` 5.4 off, when
   it goes there too). **Several sent at one target** from the same side lie in a row before it (`lineBeside`: bent so that each is as near,
-  but for four before a capital ship straight, so that its ends don't come round among the target's escorts) and pick what to fire at from
+  but for four before a capital ship straight, so that its ends don't come around among the target's escorts) and pick what to fire at from
   the row's middle (`lineMates`, `lineTarget`), so that they still fire as one. Before a capital ship each lies back, 0.8 tiles at most, as its
-  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. A place that a live defence covers, or the way to which one
+  shield goes: a Flagship's guns fire at the nearest, and so turn to the next. A place that a live defense covers, or the way to which one
   does, is not taken (`lineRisk`): that ship stands off by itself, beyond its reach. Holding, the ones with no enemy capital ship in reach of their
   place, while one is in reach of another's place in the row, close up to fire (`lineHelp`: 1.6 `apart` at most, beside one another, not into a
   turret's reach), stay while the one attacked is off to rearm, and go back after; it goes by their places, not by where they are, so none follows an enemy that sails off, and none
@@ -1260,7 +1260,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   (35 of 48 fights, 12 then); ordered to attack as the enemy comes near, they win (64 of 96). With no Flagship, new ones line up by
   their pad. `tools/line-row-test.js` checks it. It stands off `keep` (5.5) from its goal's hull and turns broadside on (`sf.face`). **Broadsides** (`lineFire`): `salvo` (2) shells every `reload` (3) s at
   what `lineTarget` picks within `range` (7) of its hull, measured to the target's hull (`bldRange` 8 to a building's footprint): enemy capital
-  ships first, its goal, the defences that can hit it back (`capGuard`: Point-Defence, Disruptors), other defences, armed robots, other
+  ships first, its goal, the defenses that can hit it back (`capGuard`: Point-Defence, Disruptors), other defenses, armed robots, other
   buildings and robots, small craft last; `cap` (9) off a capital ship, `bld` (6) off a building (`lineBld`, as a Gunship's laser:
   a Command Base or Keep held at its floor), `bot` (4) off a robot, `craft` (3) off a small craft. Its magazine (`u.mag`, `mag` 30); empty, it
   goes to rearm (`u.rearm`): by its Flagship (the aura), or with none over a Launch Pad (`padRearm` a second). Its light point-defence
@@ -1281,7 +1281,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   taken out of the group, it goes home (`agGunOff`).
 - **The rival** (`aiVoid`, `AI_VOID` in js/ai.js, from `aiThink` beside `aiSpace`): a Launch Pad from `AI_VOID.pad` once a Smelter stands
   (`aiPads`); Line Ships by the clock (`lines`: one from 7 minutes, four by 25), at a pad (its yard's hopper brings the parts) or on the
-  Flagship's deck when its Command Base has them spare; a wing later (`wing`). Point-Defence Turrets and Disruptor Towers round the spot over
+  Flagship's deck when its Command Base has them spare; a wing later (`wing`). Point-Defence Turrets and Disruptor Towers around the spot over
   its station where its Flagship holds (`aiVoidDefence`: `pd`, `dis`, one more Point-Defence once you have Line Ships). Short of Fuel from
   `fuelAt` (under `fuelLow`), its plan puts more Oil Pumps and a second Refinery first: Line Ships burn Fuel to build. Its Grove Planters go
   only where the deck still has `AI_PLANT_ROOM` (6) tiles they could plant (`aiPlantRoom`, in `aiFindSpot`, this map only): its station's
@@ -1289,7 +1289,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   it never rebuilt its Line Ships (seed 1, Nov 28 2026). Its home station's Crystal no Tap reaches (the far corner's field, the reserve) gets
   a Tap of its own (`aiVoidTap`: from `tapAt`, every `tapGap` s, one site past its limit) once its nearer fields are tapped (none untapped
   within `tapFar` tiles of its Command Base) and it holds under twice `tapLow`, or it is short (under `tapLow`); the spot whose reach takes in
-  the most of it (a tie: its twin's spot, turned half round). Its usual planning left the far corner's 49 Crystal to the last half of the
+  the most of it (a tie: its twin's spot, turned halfway around). Its usual planning left the far corner's 49 Crystal to the last half of the
   game or for good. On guard, its Flagship
   holds there and its Line Ships escort it, hunting any capital ship of yours within `near` of it or its Command Base; a Line Ship under
   `mend[0]` of its hull pulls back to be mended. It **strikes** (`P.vfStrike`) with `strikeLines` Line Ships and `edge` times your fleet
@@ -1313,9 +1313,9 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   night; ART_GUIDE Batch 68; in code while the art is missing, housings with a team band and twin barrels; muzzle flash and smoke, `capMuzzle`; the heavier
   shells `capshell` `big`), their engines' glow in code (longer and brighter
   under way), a shadow far below (the ship's own silhouette), the broadside's flashes and smoke and its shells (`drawCapShell`), the launch rail's streak, the ship breaking
-  up (`drawCapDie`); the **shield** (`drawCapShield`): the Shield Dome's pale blue (`120,200,255`) drawn round the hull, a faint fill brighter at
+  up (`drawCapDie`); the **shield** (`drawCapShield`): the Shield Dome's pale blue (`120,200,255`) drawn around the hull, a faint fill brighter at
   the rim, a crisp rim, a hexagon lattice with a shimmer over it, a flash and a spreading ring where a shot lands (the Disruptor's drain a blue
-  crackle all round), flickering under a quarter, breaking up as it fails, closing back round from the stern as it recharges, a soft blue spill
+  crackle all around), flickering under a quarter, breaking up as it fails, closing back around from the stern as it recharges, a soft blue spill
   under it at night; two bars over the ship (shield, then hull). Its panel (`capRows`, `capButtons`: the Flagship's Deck, Move, Hold here; a Line
   Ship's Attack and Escort), the Army panel's Space tab (`capArmyRows`), tapping anywhere on a hull (`capAtTap`), a bar on the minimap
   (`fleetMinimap`). Art: ART_GUIDE.md, Batch 45, in the lazy space-art bundle (`SPACE_ART`, `spaceArtKey`).
@@ -1328,7 +1328,7 @@ first, so no other map runs any of it. `S.ocean` (the bridges, vents and hiding 
 storms, the Murmur, the nuclear race, megastructures, the Great Uplink win, Made ready and caves under the map, plays any Victory but Domination as
 Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor`, not in the picker), with its own sea bed, light and plants.
 - **The map** (`oceanMap`, `OCEAN`): 1.2 × 1.3 the size's tiles (48 × 72 at Medium, 60 × 92 at Large; Small plays as Medium, `minSize`), every tile
-  laid with its twin half a turn round. A shelf at each end with a base .14 of the height from the edge; two **trenches** from edge to edge
+  laid with its twin half a turn around. A shelf at each end with a base .14 of the height from the edge; two **trenches** from edge to edge
   (`T_CHASM`, void as on The Ring: `voidTile`), 5 to 8 tiles wide and 10 to 12 at the ends; the **Middle Ground** between them. Over each trench two
   **natural bridges**, 5 and 3 tiles wide: ground with no one's road on it from the start, which nothing breaks, takes up, builds on or plans on
   (`seaKeepWhy`). A Viaduct spans a trench at the usual price. Deposits hold 1.25 times other maps' (`rich`): on Medium about 1,040 to 1,490 Ore on
@@ -1381,7 +1381,7 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
 - **Hot vents:** two, by the big cave. A Thermal Plant right beside one runs (`seaVent`, asked by `thermalHotTile`); the factories it powers still need
   glass or a cave.
 - **The rival** (js/ocean-ai.js, `AI_SEA`): broken glass raised first, then the factories mended; from minute 5 it keeps 8 Stone, its Cement Works resting
-  for it. Up to four Torpedo Turrets round its domes once an enemy has a Sub Pen or a Pike. Pioneer and up: a Pressure Dome from 10 minutes. Colonist and
+  for it. Up to four Torpedo Turrets around its domes once an enemy has a Sub Pen or a Pike. Pioneer and up: a Pressure Dome from 10 minutes. Colonist and
   up: a Sub Pen (8 minutes; Sovereign 5), 2 to 4 Pikes, and raids from 15 minutes (Sovereign 10) that gather off the side with the fewest turrets and
   go in together (`seaRaid`). It cuts its engines when a squid rises. Settler and Pioneer build no Pikes. It knows nothing of a hidden robot's place
   (`seaHid`; `aiCounterRaid` counts only the robots it can see). Commander and up now and then hide a party (`AI_SEA.hide`, `seaAmbush`): from minute 8
@@ -1407,12 +1407,12 @@ poles under a ceiling of ice. Everything of The Gray Sound but the trenches, bri
 `S.ocean.ice` (`plate` a plate's number for each tile, 0 under the lead; `thick`, `wall`, `lead`) never changes in a game; `S.ice` does: `cr` the
 cracks, `th` how thick (1 thin, 2 ordinary, 3 thick), `st` (0 whole, 1 about to fall, 2 a hole), `t` when the next thing happens to it, `by` who
 cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `falls`.
-- **The map** (`iceMap`, from `oceanMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base at the left end of each side; the **lead**, a
+- **The map** (`iceMap`, from `oceanMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn around. A base at the left end of each side; the **lead**, a
   winding open crack across the middle; an **ice wall** (`T_ROCK`, about 3 thick) 16.5 tiles from it on each side, gaps 5 and 3 wide; loose heaps; two
   sea caves, a hot vent and two patches of hiding kelp a side. About 145 plates at Medium and 235 at Large, 22 tiles each on average. Each base has 120 to
   168 Ore and 60 to 108 Crystal within 12 tiles; 1,610 to 2,180 Ore and 680 to 840 Crystal lie further out (eight seeds).
 - **Cracks** (`iceBlast`, from every explosion: `scarBlast`, torpedoes, robots and buildings that blow up; not in a cave or under whole glass): a plate comes
-  down after `need` blasts, 6 thin (5.5 tiles round the lead, and every hole that froze over), 12 ordinary, 24 thick (11 tiles round a Command Base).
+  down after `need` blasts, 6 thin (5.5 tiles around the lead, and every hole that froze over), 12 ordinary, 24 thick (11 tiles around a Command Base).
   A crack closes every `mend` (20) s without a blast.
 - **The fall** (`iceFall`), `warn` (5) s after the last crack: `hurt` (14) to every robot, submarine and building under it (the Command Base, Outposts, Keeps,
   Bunkers and Barracks stop at 1, as in a fuel blast), `glass` (80) to a dome's glass from a third of the plate over it, less for less; whole glass covers what is under it.
@@ -1438,7 +1438,7 @@ pick and rules, Dec 26 2026) is a land map in Greenreach under trees that hide w
 asked behind `S.forest`) holds the map and the rules, js/forest-ai.js the rival (`AI_WOOD`), js/forest-ui.js what is drawn, js/forest-orders-ui.js the
 buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch` the ravine's tiles, `caps` and `glades` never change; `st` (0 stands,
 1 about to fall, 2 down), `bare`, `hp`, `cut`, `fire` (when it began), `log` (the trunk on each tile), `lit` and the rest do.
-- **The map** (`forestMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base at the left end of each side with no tree within reach of it; a
+- **The map** (`forestMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn around. A base at the left end of each side with no tree within reach of it; a
   ravine across the middle with a natural crossing near each end; three glades a side. 40 to 50 trees at Medium, about 72 at Large, 114 at Huge, 312 at
   Planetary. A trunk is two tiles by two (`T_ROCK`), a crown 4 to 5 tiles from it (`woodCov`).
 - **Hiding** (`leafMiss`, `leafRoof`): a robot or building under a crown can't be seen or shot from more than `sight` (5) tiles off, nor aimed at by Mortar
@@ -1468,12 +1468,12 @@ numbers; asked behind `S.geode`) holds the map and the rules, js/geode-ai.js the
 buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way it points at first, kind]: `src` under a crack, `wall`, `turn`, `heart`) and
 `burst` (the heaps) never change; `a` (the way each points now, in eighths: 0 right, 2 down, 4 left, 6 up; -1 at the roof), `hp`, `gone` (when it broke), `hhp`,
 `open` and `due` do. `geodeOpts` forces what a closed roof does to a new game, `gemOff` says which buildings it rules out.
-- **The map** (`geodeMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round, a hollow with a wall of crystal. A base stands as far from its first beam
+- **The map** (`geodeMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn around, a hollow with a wall of crystal. A base stands as far from its first beam
   at either size. Little Ore, most of it by the Heart; plenty of Crystal (`rich`).
 - **Light** (`gemLight`, `gemRays`, `gemAt`): what reaches a crystal leaves it the way it points. Only rock, crystals and heaps stop it. A beam reaches `wide`
   (1.05) tiles to each side, the Heart's `broad` (1.8). A tile's light is one bit for each crack (`gemCount`).
 - **In one beam** (`gemSpeed`, `gemGrows`): work, guns and crops go `speed` (1.5) times as fast, and batteries gain `charge` (8) a second.
-- **In two**: `burn` (3) damage a second to every robot and building but a Command Base (`gemLightTick`). Idle robots walk out (`gemClear`), and paths go round
+- **In two**: `burn` (3) damage a second to every robot and building but a Command Base (`gemLightTick`). Idle robots walk out (`gemClear`), and paths go around
   it where they can (`gemCost`). Nothing can be built there (`gemPlaceWhy`).
 - **Turning** (order `gemTurn` [ids, k, a]; a `tideburn` task with `gem: 'turn'`): `turn` (8) s, the Heart `heart` (40) s, by any Worker or Warbot. The robots of
   either side can turn any of them. `gemWarn` tells whoever it concerns.
@@ -1483,7 +1483,7 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
 - **The rival**: it builds in the light (`gemSpotAi`) and points its crystals where its buildings gain the most (`gemMindOwn`). Commander and up: a party to the
   Heart or to one of yours (`gemRaid`), and a blast beside your robots (`gemAmbush`).
 - **Practice games** (rival against rival, Commander, 49 of them, 18 with the sides swapped): Medium 12 won by the colony at the bottom, 7 by the one at the
-  top, 7 with no winner by minute 25; Large 9, 7 and 7. The map is the same for both, turned half round: no sign that either side has an edge.
+  top, 7 with no winner by minute 25; Large 9, 7 and 7. The map is the same for both, turned halfway around: no sign that either side has an edge.
 - **Its animals** (js/geode-life-ui.js, `GEM_LIFE`; looks only, not on Saver): silk moths, one to 150 tiles of map, in swarms of three to six that keep to the
   beams, go to the nearest other one when theirs goes out, keep out of burning light, and settle on a crystal now and then; and glass crabs, one to 270 tiles,
   that eat at heaps, Crystal deposits and small points, most of all where something has blown up (`gemLifeFood`), walk sideways from one to the next and get
@@ -1498,7 +1498,7 @@ much weight over one spot breaks the crust. js/salt.js (`SALT`, its numbers; ask
 (`AI_SALT`), js/salt-ui.js what is drawn, js/salt-orders-ui.js the buttons, panels and tips. `S.salt`: `firm` (a number a tile: 0 crust, 1 firm ground, 2 deep
 brine) never changes; `w` (what a tile carries: [load, when, 1 once cracked]), `hole` (when each closes), `tr` (the trails), `hunts` (the groups following one)
 and `broke` do.
-- **The map** (`saltMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round. A base and its fields on firm ground, two islands a side and one in the
+- **The map** (`saltMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn around. A base and its fields on firm ground, two islands a side and one in the
   middle, and a firm ridge up each side from base to base. The Oil is out on the salt. Uplinks, planes and trains work as everywhere.
 - **The shimmer** (`u.kh`, as in the kelp of The Gray Sound: `seaUnseen`, `leafMiss`): a robot more than `sight` (8) tiles from everything of an enemy's is
   hidden from it: not drawn, not shot at, not known to the rival. Buildings, trains and aircraft never are.
@@ -1544,7 +1544,7 @@ the Random map pool leave this map out for three, and a 3 that arrives from a sa
 other maps do the same clamping), or **four** when three people sit in a lobby (everyone needs a place; the fourth is a computer rival). `playerCount` applies it to every game. The
 three-colony layout (an outside pair and one inside on the line) is **parked**, not removed: `cavesMap` still builds it, so an older three-player save loads and plays, and it takes one line to
 bring back (drop `evenOnly`). Each
-kind has its own kit of fields round its Command Base (`KIT` in `cavesMap`: stalks, fertile soil and Stone on the surface; Ore, Crystal and Stone
+kind has its own kit of fields around its Command Base (`KIT` in `cavesMap`: stalks, fertile soil and Stone on the surface; Ore, Crystal and Stone
 inside, and the oil seeps in both), alike for every colony of that kind to the bit. **Opening stock**: on top of `START_STOCK`, a colony that starts inside lands with
 `CAVES.stock.inside` (+140 Fiber, +30 Fuel, +12 Stone, +20 Cement) and one that starts outside with `CAVES.stock.outside` (+130 Ore, +60 Crystal, +30 Alloy, +30 Fiber: about the first eight minutes of building, as nothing on the surface makes Ore or Crystal, so it has to send Outposts and Mines in through a mouth by then; a colony inside has no Fiber source, and Alloy, Bio Farms and nearly every building need Fiber) (`newGame`; and a Worker takes the Agribot's place inside, as in the
 Hollow): enough for the first few minutes of what its side lacks, then it has to branch out through the mouths for it (Outposts claim ground across the wall's far side, and the
@@ -1592,7 +1592,7 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
   far portal is lost is opened again by a Tunneler from inside, or from the open where it stood (`boreResumable`'s `up`, `tunReopen`: a portal's goods, 6 s; whichever end was clicked, from the one it can get to): no Worker may be able to get there. The land it claims is the cave's alone. Nothing for the sky or for the sun (`caveBan`), no day, weather, Missile, bomb or fallout; nor into
   a tunnel from cave to cave (`tunDeep`), which only a Grader's Cave in reaches.
 - **Cave hubs** (Dec 23 2026, the owner's pick; `js/hubs.js`, part of the simulation): caves linked by rail, planned and built with one order. No new building and no new rule for a player to learn: a link is a Bore, Rail Stations, track,
-  track inside the tunnel, a Freight Train and road to the mines round the cave's station, each as it is without it.
+  track inside the tunnel, a Freight Train and road to the mines around the cave's station, each as it is without it.
   - *The plan:* `hubPlan(p, from, to)` for two tiles, one of them in a cave at least; it only reads the game (the shape of what it returns is at the top of the file: tiles of the bore, track, ramps, road and stations, portals to mend, the
     price item by item, what storage lacks, the time, or `why` not in plain words with the button that helps, `fix`). An end is the Rail Station of yours clicked, or one within `HUB.near` 12 tiles of the spot on that level, or a new one there (`hubSpot`: in a cave right
     beside a mine of yours if it can). It never works out the danger map (`dangerMap`: a plan is also looked at on one device alone): it reads the guns the game wrote down last (`hubGuns`, `S.dng`). A train already on the line is found wherever it is, in a tunnel or a station too (`hubTrainOn`, `hubTrains`), so a line is never sold a second one. In a cave of which it knows the inside, a rival's guns, buildings or the Murmur's nests are told in `miss` (`k: 'rival'`). The way between them (`hubCross`) is the cheapest of: a tunnel of yours there already (unfinished, caved in or with a portal lost too), a natural opening, or a new Bore, straight where it can be, that comes up within `HUB.leash` 12 tiles of
@@ -1623,15 +1623,15 @@ How to play and the mission *Hollow Ground*). Under most planets lie caves, mine
 `js/deep-ui.js`; How to play and the mission *What Lies Under*). One to a map with caves: a payoff for a long game, and a base to dig in and defend. Its name stands in `UC.name` and nowhere
 else in the code: the guide and the page take it from there.
 - **Made** by `ucLayout(seed, W, H, n)` from its own dice: a list of rows and what stands where, the same on every device. `ucSize`: 80 by 58 tiles at most, on smaller maps the map's width less 4 (Small 26 by 36, Medium 36 by 38, Large 46 by 48,
-  Huge 56 by 58). A mound in the middle, pillars on an even grid, two Crystal masses, parts in rows, eight main roots from the walls to the mound (one opening in the wall is by each), black lakes round four of them, chasms, a way in for each colony
-  (`necks`, opposite each other) with Crystal within 14 tiles of it, and the big fields and the Uranium cut off by water or a chasm no more than 8 tiles across. With two colonies one half is the other turned round. Every try is checked for all of
+  Huge 56 by 58). A mound in the middle, pillars on an even grid, two Crystal masses, parts in rows, eight main roots from the walls to the mound (one opening in the wall is by each), black lakes around four of them, chasms, a way in for each colony
+  (`necks`, opposite each other) with Crystal within 14 tiles of it, and the big fields and the Uranium cut off by water or a chasm no more than 8 tiles across. With two colonies one half is the other turned around. Every try is checked for all of
   that (up to 60 tries, nearly always the first does); about 10 to 40 ms of processor time, made in pieces while the dig runs (`ucWarm`). A game keeps the seed and `UC.v`, not the rows: **a layout that is out never changes**, a new one gets a new `v`.
 - **Where it lies.** Under the caves' rows of the grid: `UC.pad` 8 of rock, then its own, added when the first dig is through (`ucGrow`, `ugGrow`: every layer grows, `S.ug.rows` with it). It is a cave like the others then (`S.ug.c`, `deep: 1`,
   natural and open), so walking, mining, building, paving, rail, fighting, who knows of it and what is hidden all work as they do in those. `ugFold` gives the map's last row for its tiles, `ugD` measures it as lying as far south of the map as its rows do.
   Pillars, mound and walls stay (`ucHard`, `ucKeep`): no building, road, rail, earthwork or Quarry takes them, and no ships go on its lakes. No Bore starts or ends there.
 - **Finding it.** The first robot of a colony in any cave gets a line about a low hum (`ucHumLine`); a **Survey** made down in a cave hears it (`ucHeard`, which makes `S.uc`); from the surface nothing does.
 - **The dig** (**Dig down**, G on the Tunneler's panel, or the card's button; `ORDERS.ucDig`, `ucDigStep`): `UC.digSecs` 720 s from the cave's floor, a step of 30 s at a time, each paid as it begins (2 Fuel, 1 Cement: 48 and 24 in all). It waits when storage is short, keeps what is dug when stopped (`boreStop`) or when the Tunneler
-  is lost, and any Tunneler of the colony's goes on with it in that cave; in another cave it starts from nothing (`ucDigPlan().anew` says so first). Two colonies never dig on one tile (`ucDigOk(t, p)`), nothing is built and no Bore comes up on a dig, and one whose tile was taken all the same opens right beside it (`ucDigNear`). Then its way is a natural opening for good (`ucBreak`: a tunnel with `deep`, `len` 24, `by`), a colony one each, all into the same cavern; the Tunneler drives two tiles aside (`ucAside`). The ground at a dig or an open way, either end and a tile round it, can't be raised, lowered, banked or trenched (`ucRim`). `ucDigPlan` is what the button shows: it only reads the game. `ORDERS.ucRoad` (**Lay road** on the way's own panel) plans road from its foot to the colony's roads (`ucRoadPlan`) and on to each Outpost of the colony's down there, built or not, that no road reaches (`ucBare`: the nearest twelve; one no road can get to is left out), one list of tiles at one price; when none can get down, `ucRoadWhy` says what is wrong with the tunnel above (no road in it, a portal gone, caved in, none at all). A colony that has fallen leaves no dig behind. A Tunneler lost down in a cave is told of (`ucLost`).
+  is lost, and any Tunneler of the colony's goes on with it in that cave; in another cave it starts from nothing (`ucDigPlan().anew` says so first). Two colonies never dig on one tile (`ucDigOk(t, p)`), nothing is built and no Bore comes up on a dig, and one whose tile was taken all the same opens right beside it (`ucDigNear`). Then its way is a natural opening for good (`ucBreak`: a tunnel with `deep`, `len` 24, `by`), a colony one each, all into the same cavern; the Tunneler drives two tiles aside (`ucAside`). The ground at a dig or an open way, either end and a tile around it, can't be raised, lowered, banked or trenched (`ucRim`). `ucDigPlan` is what the button shows: it only reads the game. `ORDERS.ucRoad` (**Lay road** on the way's own panel) plans road from its foot to the colony's roads (`ucRoadPlan`) and on to each Outpost of the colony's down there, built or not, that no road reaches (`ucBare`: the nearest twelve; one no road can get to is left out), one list of tiles at one price; when none can get down, `ucRoadWhy` says what is wrong with the tunnel above (no road in it, a portal gone, caved in, none at all). A colony that has fallen leaves no dig behind. A Tunneler lost down in a cave is told of (`ucLost`).
 - **Roads, bridges and carriers there** (Dec 24 2026, what two testers found). With the cavern open: a Worker takes over a tile that another is on its way to pave only on that tile's own level (`nextPaveTile`, and `stepRoads` when it hands the tile out, `ugSame`; each of two on two levels saw the other as far off by the grid, and they took the last tiles off each other for good); a road or track drawn over a lake or a chasm may
   land on the ground beyond, where no robot gets to yet, and go on from there (`ucLanding`, `railBlocked`); a warbot cut off from every garrison stays where it is and searches no
   way to them (`goGarrison`); and with every Hauler down below and the road up gone (the portal above shot down), the Workers at the base carry goods by hand, as with no Hauler at all, until one is back (`ucHaulersCut`, in `dispatch` and `haulWhy`): before, the new portal waited for good for materials nobody up there might carry. All four only with `S.uc.open`: every other game plays as it did. The rest are the rules of every game, and only how far it is differs: a carrier too low for the jobs that wait fills up first, and not past enemies (`carrierWaits`, `fillBarred`: a dry Fuel Station down there gets its Fuel
@@ -1643,13 +1643,13 @@ else in the code: the guide and the page take it from there.
 - **The hum** (`ucTick`, twice a second). `S.uc.stir`, 0 to 100: each drill at work (`UC.drills`: Crystal Tap, Ore Mine, Quarry; anyone's, and with Titanium on those that run on Machine Parts too: `ucWorks`) adds 1.5 a minute, and it falls by 3 all the time, so two never wake them, 4 do in 33 minutes, 6 in 17, 8 in 11, 12 in 7. From 75 it is *loud* (a warning),
   at 100 comes the *hush*: 25 s of silence, then they are up (`wake`). `ORDERS.ucHush` stops all of one's drills there or starts them. (`S.uc.least`, a mission's: it never sinks below that until they have woken once.) Over, the meter is empty and stands still for 3 minutes.
 - **The waking.** `UC.waves` by the game's clock, sliding between: 14 Scuttlers and 3 Brutes at minute 30 or before, 22, 5 and 2 Spitters at 60, 32, 10 and 4 from 90 on; `UC.quiet` 0.6 of that on Quiet. They come up at the mound's foot over 8 s, along the root nearest the colony that dug most,
-  and go for drills, then guns, then the rest (Spitters for guns first), through a Wall if there is no way round (`ucStep`; creatures with `deep: 1`). Nothing there is ever torn down by them: a drill at its last armor is broken (`ucBroken`: it gives nothing, whatever is ordered; its Worker stays in until they are gone) and a gun silent (`ucMute`) until it is mended; then it goes on by itself. `ORDERS.ucMend` (**Mend all** on the card) mends all of one's own there, drills first, as far as the Cement goes. They sink back
+  and go for drills, then guns, then the rest (Spitters for guns first), through a Wall if there is no way around (`ucStep`; creatures with `deep: 1`). Nothing there is ever torn down by them: a drill at its last armor is broken (`ucBroken`: it gives nothing, whatever is ordered; its Worker stays in until they are gone) and a gun silent (`ucMute`) until it is mended; then it goes on by itself. `ORDERS.ucMend` (**Mend all** on the card) mends all of one's own there, drills first, as far as the Cement goes. They sink back
   after 3 minutes or when they are beaten, not because everything is broken already: leaving it so is no way out. Measured (4 fights each on Medium-Large maps, 6 drills at minute 30, 8 later): no guards, every drill stopped within a minute; 2 turrets and 4 warbots at 30 (16 fights) always win in under 40 seconds and lose no gun, up to all 4 warbots, and 1 to 6 of the 6 drills are broken, usually 3, mended for 10 Cement at most; 4 turrets, 12 warbots and 2 Bulwarks at 60 lose 2 to 9 warbots and the Bulwarks and keep the drills; 6, 20 and 4 at 90 lose 4 to 10 warbots, 3 or 4 Bulwarks and a drill at most; turrets alone keep 1 or 2 drills in 8 at 60.
 - **With the Murmur off** the same meter is the strain on the roof: at 100 it groans for 20 s with the spots marked (`S.uc.rocks`: by each drill at work, two elsewhere), then rock falls as in the Hollow (`rockfall`), half as hard on a drill that is stopped; what it breaks is broken in the same way.
 - **Rivals** never survey, dig or settle there. Each waking or fall of rock makes every colony know the cavern, its way in and the cave that starts in (`ucShake`); from then on they raid it or come in force as with any cave (`aiCaveSpots`, `aiCaveForce`): no rule of their own.
-- **Drawing it** (`js/deep-look.js`): the ground is painted once, in pieces of 8 by 8 tiles, a few milliseconds a frame, and a changed tile is painted again in its piece (`DP`). From halfway through the dig the pieces round the way in are painted ahead (`dpAhead`); the first look stays dark until all of what is in view is there, then the light comes up on it (`dlVeil`). Bridges of road and rail over its lakes and chasms are drawn into the pieces (`drawSpan`).
+- **Drawing it** (`js/deep-look.js`): the ground is painted once, in pieces of 8 by 8 tiles, a few milliseconds a frame, and a changed tile is painted again in its piece (`DP`). From halfway through the dig the pieces around the way in are painted ahead (`dpAhead`); the first look stays dark until all of what is in view is there, then the light comes up on it (`dlVeil`). Bridges of road and rail over its lakes and chasms are drawn into the pieces (`drawSpan`).
 - **Armies and commanders there** (`js/sim.js`). Three levels: `ugTier(y)` (0 the surface, 1 the caves, 2 the cavern once it is open), `ugSame`. A distance to the cavern or out of it goes by the nearest way down and counts its length (`cmdAway`; `cmdWalkLen` and `cmdDrawnLen` count
-  it in a walk), so Push, gathering, a drawn path (from a cave to the way's top and on from its foot) and Push to a line all plan with the 24 tiles of the climb. A line held there faces the mound's foot while the Murmur are on (`cmdMound`), else the way enemies come by. The black round the cavern, the rock over it and
+  it in a walk), so Push, gathering, a drawn path (from a cave to the way's top and on from its foot) and Push to a line all plan with the 24 tiles of the climb. A line held there faces the mound's foot while the Murmur are on (`cmdMound`), else the way enemies come by. The black around the cavern, the rock over it and
   a line begun on another level are refused in words (`cmdNowhere`, `cmdBlack`). A commander keeps to its goal when home is attacked, there as anywhere. On screen the place is a cave's (`frontWord`: "The Underway"); caves and cavern are one picture, so an order across the way has an arrow on each side of it, and nothing
   is drawn on the black (`wmLevels`, `dlClip`). `node tools/deep-commander-test.js [sections]`, and part `army` of `tools/deep-e2e.js`.
 - **The card's next step** (`ucxNext` in `js/deep-ui.js`): an Outpost, the road, then, with track down there that ends in the cave above, that cave's own rail link home (`ucxRailOn`); each has its own Later. With an Outpost there and the way paved it comes back while that Outpost has no road (`posts` and `up` of `ucRoadPlan`). Whether you have been in yet, and so "You are through" or the next step, the page knows by the view (`ucxBeen`); in a game loaded since, by the game: anything of yours there, or more seen than the way's foot shows (`ucBeenIn`), or on this device that the view was down there before (`ucxLooked`, `terrafall.underway` in localStorage, the last such game; the save holds nothing of it). The cavern's name on the map, like a cave's, keeps clear of the messages, the cards and the goods (two rows of them on a narrower screen) at the top while they stand there, moved beside the mound too (`R.linkTop` in `linkTags`; how wide it is: `linkPillWide`). A way's own name lies under it, over it or beside it, where it covers the fewest buildings (`ucxWayTags`): right by a tunnel's portal it took the clicks meant for the portal. The third part of the switch goes down and up, **CAVES** goes up from the cavern too.
@@ -1725,32 +1725,32 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
 | Chip Fab | Crystal + Alloy → **Chip** |
 | Bot Foundry | Alloy + Chip → a new **Worker**, **Warbot**, **Bulwark**, **Torch**, **Skirmisher**, **Arc Caster** or **Railgunner** (and the vehicles) |
-| Outpost | Holds a wide ring of land (buildings inside it can't be cut off; defences can go there) and garrisons Warbots |
+| Outpost | Holds a wide ring of land (buildings inside it can't be cut off; defenses can go there) and garrisons Warbots |
 | Pulse Turret | Turns to aim and shoots enemy bots, 5 tiles out, 5 a shot every 1.3 s, armor 20 (12 and 4 a shot before the November 2026 balance pass); uses Crystal as ammo (3 Cement, 3 Alloy) |
 | Bunker | A pillbox for 2 warbots who fire out (3½ tiles) with their own Ammo; armor 40 (was 32); claims no land; wrecked, not captured |
 | Disruptor Tower | 4 Cement, 3 Alloy (no Crystal since the November 2026 balance pass). A pulse every 2½ s jams enemy robots' guns within 4½ tiles for 2 s (`jam`) and drains 10 battery; kills nothing itself; 1 Fuel per 4 pulses |
 | Minigun Nest | 2 Cement, 2 Alloy (1 Alloy before the November 2026 balance pass: six of them were the cheapest wall of fire in the game). Spins up and hoses the nearest enemy robot within 3½ tiles, twelve rounds a second, pinning what it hits; Ammo, 60 rounds each |
 | Mortar Pit | Shells where enemies bunch up, 3–10 tiles out: 6 damage, 3 within 1½ tiles, up to 6 robots a shell (`most`); 3 shells per Ammo |
-| Keep | 14 Cement, 6 Alloy, 2 Chips: a fortified base with a roof cannon (Crystal, 6 tiles) that houses 25 warbots, 6 of them firing from cover (`slots`, 4 tiles); claims land; roads pass through it like an Outpost (`passTile`); captured, not wrecked. Within 7 tiles (`KEEP.aura`) Walls/Gates take damage ÷1.5 and mend after 8 s quiet, and defences get +1 range and ×0.8 reload (`auraRange`, `auraRate`); 16 tiles apart. AI: one (a Warden up to three) |
+| Keep | 14 Cement, 6 Alloy, 2 Chips: a fortified base with a roof cannon (Crystal, 6 tiles) that houses 25 warbots, 6 of them firing from cover (`slots`, 4 tiles); claims land; roads pass through it like an Outpost (`passTile`); captured, not wrecked. Within 7 tiles (`KEEP.aura`) Walls/Gates take damage ÷1.5 and mend after 8 s quiet, and defenses get +1 range and ×0.8 reload (`auraRange`, `auraRate`); 16 tiles apart. AI: one (a Warden up to three) |
 | Barracks | 6 Cement, 2 Fiber, 10 s: room for 25 warbots (and the rest of the army), who recharge and reload inside; a vehicle bay for 3 Troop Carriers (3 rounds of parts each); a little Ammo (2 a warbot, up to 8; supply orders up to 30); no guns, no aura, claims no land (anywhere inside your border); armor 20; wrecked, not captured, the robots inside walk out |
-| Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get round it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
-| Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defences, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
-| Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner or Arc Caster, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
-| Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit (2.6 on the ocean floor: `arcJump`), up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
-| Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defences). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
+| Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get around it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
+| Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defenses, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
+| Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs around to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner or Arc Caster, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off around a shield or closing on a foe over 2.5 tiles off |
+| Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit (2.6 on the ocean floor: `arcJump`), up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defenses). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed around it |
+| Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defenses). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
 | Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base, and **Hold at most** caps on goods so it doesn't hoard them; its panel shows its line traffic |
 | Maglev Terminal | 8 Cement, 6 Alloy, 3 Chips, one tile: storage at the end of a **Maglev line**, or a hub of up to three (Paths → Maglev: see Maglev lines below); its Pod bay builds Maglev Pods; a Generator within 4 tiles powers it |
-| Maglev Pylon | Not built by hand: one every 3 tiles along a Maglev line (over a road or track too, its feet at the side: the way stays open), 24 armour like a Wall; shot down it cuts the line until a Worker rebuilds it |
+| Maglev Pylon | Not built by hand: one every 3 tiles along a Maglev line (over a road or track too, its feet at the side: the way stays open), 24 armor like a Wall; shot down it cuts the line until a Worker rebuilds it |
 | Mass Driver | 12 Cement, 10 Alloy, 5 Chips, two tiles (east-west or north-south, R turns it as you place it): storage at one end of a line, aimed at another of your **Mass Drivers** or at a **Catcher** 12–50 tiles away (nothing else): two Drivers aimed at each other are a pair, canisters of 16 goods flying both ways over anything, every 8 s from each across a gap (10 s when a robot could walk between the ends); to a Catcher it is one way; a Driver is in one line at most; supplied automatically; a Driver fires only with a Generator within 4 tiles, half a Fuel a shot; it can throw a **Catcher kit** (the Catcher's cost) to open ground 12–50 tiles away, which assembles itself in 20 s and claims 3 tiles of land (see Mass Drivers below) |
-| Catcher | 8 Cement, 5 Alloy, 3 Chips, one tile: storage at the far end of a Mass Driver's one-way line: it only catches (never fires, needs no power); up to 2 Drivers deliver to it; out on an island it stocks what the buildings round it need; nothing goes back from it by canister |
+| Catcher | 8 Cement, 5 Alloy, 3 Chips, one tile: storage at the far end of a Mass Driver's one-way line: it only catches (never fires, needs no power); up to 2 Drivers deliver to it; out on an island it stocks what the buildings around it need; nothing goes back from it by canister |
 | Mooring Mast | 6 Cement, 3 Alloy, one tile: storage at one end of an **Airship line** (Link two: see Airships and Mooring Masts below); keeps 8 Fuel for its Airships, by Tanker or pipeline |
-| Trade Terminal | A standing trade route, docked 2 tiles from the centre of the neutral Trade Post (`S.posts`, `TRADE_POST`, `placePosts`: **one to a map** since Dec 11 2026, the owner's call, placed as fairly as the map allows, as near every colony as can be, in Colony about 24 tiles out, on ground every colony walks to where they walk to one another; only a map with no shared spot at all, home islands across open sea or a narrow valley in Teams, gets a set with its own symmetry; `nearPost`), one per post per colony, out past the usual reach; a rival's land round a post keeps you out. 8 Cement, 3 Alloy. **Only the colony holding the post trades** (`postHolder`, `postTrades`, `terminalOpen`: and its allies; with no war on, Colony mode, anyone): no one holds it at first; armed army robots of one side within `MEGA.reach` (3) tiles of its pad (`postReach`) for `MEGA.cap` (40) s with no foe's armed robots there take it (`postSeize`, every 5 ticks, the clock `post.cap` by `post.by`, the scan `seizeSide` shared with `megaSeize`: a foe's there too stops the clock, none runs it back at `MEGA.decay`; `postTaken`: `post.hold`, `P.stats.posts`, messages to the taker and the loser, and to the holder when a clock starts), and it stays theirs until a foe does the same. A Terminal at a post its colony doesn't hold asks for no run and makes none (`syncTerminalOrders`, `terminalReady`; its status says who holds it). Drawn: the dashed ring its takers stand in, in the holder's colour with their flag, filling in the taker's colour with a bar over the pad (`drawPostHold`); the minimap's diamond ringed in the holder's colour; the post's panel shows the holder, the capture bar, who has docked and the market board. The post itself is no building and can't be harmed; Terminals and convoys round it are ordinary targets. One route per Terminal (`b.route` `{ give, get }`, the `tradeRoute` order, `setTradeRoute`): send one good, bring back another, until changed. The post's ledger takes one run per Terminal every `TERMINAL.every` (120 s: `b.tnext`, its window); the Terminal asks for its run (`syncTerminalOrders`: a supply order of `routeLot`) a trip ahead of the window (`terminalLead`: `TERMINAL.lead`, 60 s, at first, then the last trip's time and 15 s, `b.lead`). A convoy (a Road Train from storage holding the whole run, or a Freight Train where track runs beside it; never Haulers or Freight Trucks) brings `TERMINAL.lot` (15) of the good, waits at the dock if early (task `dock`, inside the Terminal), and the run is made (`terminalRun`): it takes home what was bought, and anything else spare there, in a mixed load (`convoyHome`; `convoyAtDock`). Bought Fuel or Crude goes by Tanker (logistics step 4e) or Fuel by pipeline to storage (`updatePipes`). The **market board**, one for every colony (`S.market`, `market()`: `sat`, `dem`, `log`; `sellPrice`, `buyPrice` over `sellBase`, `buyBase`): a good sells for its worth (`TRADE_VALUE`) × `TERMINAL.sell` and costs its worth × `TERMINAL.buy`, raw goods (`TRADE_RAW`: Stone, Fiber, Ore, Crystal, Crude) 0.35 and 0.75, made goods 0.575 and 1, Fuel `fuelMarkup` (1.5) dearer; a run's size (`routeLot`) is worked out on a quiet board; a run brings back lot × sell(give) × `terminalBonus` (+1.5%/tile beyond 16 from the Command Base, max +25%) ÷ buy(get), its fraction carried to the next run (`b.tfrac`). 15 Stone → 2.4 Alloy, 15 Cement → 2 Alloy, 15 Alloy → 16.9 Crystal; a rich good goes out in fewer so a run brings back at most `carryBack` (30). No raw good for a raw good, no made good for its ingredients (`TRADE_MADE_FROM`), Cement only for made goods (`TRADE_MADE`), Crude and Fuel only bought (`tradePairWhy`). Each run any colony sells of a good knocks `TERMINAL.sat` (0.1) off its sell price for every colony (`S.market.sat`, down to `satMin` 0.5), each run any colony buys of a good puts `buyUp` (0.04) on what it costs for every colony (`S.market.dem`, up to `buyMax` 1.3), and each second both get back `recover` (0.3%) of the gap (`marketRecover`: about half in four minutes): one route on a good settles near 0.7, two colonies selling the same good drive it to the floor. The last `TERMINAL.log` (8) runs are on the board (`S.market.log`: `{ t, p, give, n, get, pay }`), and the panel (`renderBoard`, on the Terminal's panel and the post's) shows each price with its trend (▼ sold or bought in the last 30 s, ▲ coming back) and the last four runs ("Rival sold 15 Cement, bought 2 Chips"). The board and the posts' holders are in `hashState` and the save (`checkSave`); a save from before the shared board moves each colony's old `P.trade.sat` onto it, the lowest for each good (`marketFromColonies`), and keeps the posts it had (each taken and held on its own; none held at first). Tests: `node tools/market-test.js` (one post, taking it, holder-only runs, the shared board both ways, save and load, an older save), `node tools/market-e2e.js OUTDIR` (the Terminal's and the post's panels in the browser). Its goods can't be spent until a convoy takes them home (`terminalSpare`, never `supplyOf`). A convoy flies a gold pennant (`u.trade`, the Terminal's id, while it carries for it; `drawTradeFlag`), its lane is kept (`b.lane`, the path out) and drawn on the minimap with the convoys as gold dots, its owner is alerted when it's hit (`convoyHit`, every 20 s at most) and told when it's lost (`convoyLost`: the cargo spills as crates, `dropCarried`). Warbots holding a rally flag go after an enemy convoy passing within `TERMINAL.hunt` (6) tiles of it, wherever it is (`convoyNear`), not only in their own land as with other civilians, and raiders leave a rival's convoy lane be (`convoyLanes`: no road torn up there) to lie in wait for its convoys. A convoy with its escort near (`escorted`) doesn't give way to enemy warbots (`gunShy`); an unescorted one turns back like any hauler. (In a mission with `pressOn`, Convoy, the rival's Road Trains press on: `convoysPress` takes them off `gunShy`, so they never turn back and set out from a besieged Command Base, its run taken from storage enemy warbots are at.) **Escort** (`b.escort`, the `tradeEscort` order): `TERMINAL.escort` (2) armed warbots from the nearest garrisons within `escortReach` (24) tiles (the Command Base keeps its last) ride along with each convoy (task `escort`, `doEscort`: kept beside it as it drives), get off to fight armed enemies near it (the convoy holds back while they do, and at the start of a trip waits half a minute at most for them to get on: `convoyHolds`), wait beside the Terminal at the dock, and walk back once it's home. A Terminal holds no land round itself (`civClaims`: every other finished civilian building holds `CIV_CLAIM` tiles), so the post's ground stays open to everyone's roads; it still reaches out for building like one (`reachMap`). **No no-fire zone** (until Dec 11 2026, `calmAt` and `TRADE_POST.calm` kept 3 tiles round each post safe from all fire, with only a Terminal built there; the owner's call: the post is fought over now). Only the **pad** (`padAt`, `TRADE_POST.pad`: the post's tile and the 8 round it) stays bare: nothing is built there (`canPlace`) and **no deposit lies there**, where nothing could ever mine it (`clearPadGround`, at the start of a game once the posts, Uplinks and a mission's setup are in, and as a save loads, moves each one, the same kind and amount, to the nearest open tile just off the pad, `padSpill`/`padSpillOk`, on the same land if it can, the rest of a post's field of that kind gathering round where its first deposit went (`toward`); on a new Versus planet made from the seed the map's own symmetry is kept (`uplinkOrbit`): a deposit moves with its twins on every other colony's side, to a tile and its twins, one on a line of symmetry staying on it (Long haul 1 vs 2 has none to keep: each moves alone); an Energy crop just goes; no dice, the same on every device and on a rejoin), Ringfall's pieces that would land there lie just off it (`meteorImpact`), the drizzle keeps off it (`drizzleOk`), and Grove Planters and Bio Farms plant nothing there (`findPlantSpot`, `findCropSpot`). The rival takes the post once its own Terminal stands docked there (`aiPostHold`, `AI_POST`: when it doesn't hold it, or a foe's clock runs there or a foe's armed robots stand within 8 tiles, a band of 3, or twice the foes there and 2 more, under a flag by the pad, none against more than 2 of the foe's nor to a spot its guns cover; called home once the post is its own and quiet for 45 s, or after 240 s if it can't take it or its band is beaten off, then resting 240 s; never while starved and breaking out. A band of 8 from 7 minutes in, before any Terminal, cost a Warlord its first attack on the bench), docks a Terminal from `AI_TRADE_AT` (8 minutes; an Architect 7) and runs a route with Escort on (`aiTrade`, on the same board under the same rules: a route waits while its post is held by a foe without counting as stalled; a good sold below `AI_TRADE_FLOOR`, 60% of its price, isn't sent unless what comes back is wanted outright, and a route on one stops till the price comes back), stood down for ten minutes once two of its convoys are lost within ten (Pioneer and up: `AI_TRADE_LOSS`, `b.lostN`); the *Wren* keeps its one-off deals. |
+| Trade Terminal | A standing trade route, docked 2 tiles from the center of the neutral Trade Post (`S.posts`, `TRADE_POST`, `placePosts`: **one to a map** since Dec 11 2026, the owner's call, placed as fairly as the map allows, as near every colony as can be, in Colony about 24 tiles out, on ground every colony walks to where they walk to one another; only a map with no shared spot at all, home islands across open sea or a narrow valley in Teams, gets a set with its own symmetry; `nearPost`), one per post per colony, out past the usual reach; a rival's land around a post keeps you out. 8 Cement, 3 Alloy. **Only the colony holding the post trades** (`postHolder`, `postTrades`, `terminalOpen`: and its allies; with no war on, Colony mode, anyone): no one holds it at first; armed army robots of one side within `MEGA.reach` (3) tiles of its pad (`postReach`) for `MEGA.cap` (40) s with no foe's armed robots there take it (`postSeize`, every 5 ticks, the clock `post.cap` by `post.by`, the scan `seizeSide` shared with `megaSeize`: a foe's there too stops the clock, none runs it back at `MEGA.decay`; `postTaken`: `post.hold`, `P.stats.posts`, messages to the taker and the loser, and to the holder when a clock starts), and it stays theirs until a foe does the same. A Terminal at a post its colony doesn't hold asks for no run and makes none (`syncTerminalOrders`, `terminalReady`; its status says who holds it). Drawn: the dashed ring its takers stand in, in the holder's color with their flag, filling in the taker's color with a bar over the pad (`drawPostHold`); the minimap's diamond ringed in the holder's color; the post's panel shows the holder, the capture bar, who has docked and the market board. The post itself is no building and can't be harmed; Terminals and convoys around it are ordinary targets. One route per Terminal (`b.route` `{ give, get }`, the `tradeRoute` order, `setTradeRoute`): send one good, bring back another, until changed. The post's ledger takes one run per Terminal every `TERMINAL.every` (120 s: `b.tnext`, its window); the Terminal asks for its run (`syncTerminalOrders`: a supply order of `routeLot`) a trip ahead of the window (`terminalLead`: `TERMINAL.lead`, 60 s, at first, then the last trip's time and 15 s, `b.lead`). A convoy (a Road Train from storage holding the whole run, or a Freight Train where track runs beside it; never Haulers or Freight Trucks) brings `TERMINAL.lot` (15) of the good, waits at the dock if early (task `dock`, inside the Terminal), and the run is made (`terminalRun`): it takes home what was bought, and anything else spare there, in a mixed load (`convoyHome`; `convoyAtDock`). Bought Fuel or Crude goes by Tanker (logistics step 4e) or Fuel by pipeline to storage (`updatePipes`). The **market board**, one for every colony (`S.market`, `market()`: `sat`, `dem`, `log`; `sellPrice`, `buyPrice` over `sellBase`, `buyBase`): a good sells for its worth (`TRADE_VALUE`) × `TERMINAL.sell` and costs its worth × `TERMINAL.buy`, raw goods (`TRADE_RAW`: Stone, Fiber, Ore, Crystal, Crude) 0.35 and 0.75, made goods 0.575 and 1, Fuel `fuelMarkup` (1.5) dearer; a run's size (`routeLot`) is worked out on a quiet board; a run brings back lot × sell(give) × `terminalBonus` (+1.5%/tile beyond 16 from the Command Base, max +25%) ÷ buy(get), its fraction carried to the next run (`b.tfrac`). 15 Stone → 2.4 Alloy, 15 Cement → 2 Alloy, 15 Alloy → 16.9 Crystal; a rich good goes out in fewer so a run brings back at most `carryBack` (30). No raw good for a raw good, no made good for its ingredients (`TRADE_MADE_FROM`), Cement only for made goods (`TRADE_MADE`), Crude and Fuel only bought (`tradePairWhy`). Each run any colony sells of a good knocks `TERMINAL.sat` (0.1) off its sell price for every colony (`S.market.sat`, down to `satMin` 0.5), each run any colony buys of a good puts `buyUp` (0.04) on what it costs for every colony (`S.market.dem`, up to `buyMax` 1.3), and each second both get back `recover` (0.3%) of the gap (`marketRecover`: about half in four minutes): one route on a good settles near 0.7, two colonies selling the same good drive it to the floor. The last `TERMINAL.log` (8) runs are on the board (`S.market.log`: `{ t, p, give, n, get, pay }`), and the panel (`renderBoard`, on the Terminal's panel and the post's) shows each price with its trend (▼ sold or bought in the last 30 s, ▲ coming back) and the last four runs ("Rival sold 15 Cement, bought 2 Chips"). The board and the posts' holders are in `hashState` and the save (`checkSave`); a save from before the shared board moves each colony's old `P.trade.sat` onto it, the lowest for each good (`marketFromColonies`), and keeps the posts it had (each taken and held on its own; none held at first). Tests: `node tools/market-test.js` (one post, taking it, holder-only runs, the shared board both ways, save and load, an older save), `node tools/market-e2e.js OUTDIR` (the Terminal's and the post's panels in the browser). Its goods can't be spent until a convoy takes them home (`terminalSpare`, never `supplyOf`). A convoy flies a gold pennant (`u.trade`, the Terminal's id, while it carries for it; `drawTradeFlag`), its lane is kept (`b.lane`, the path out) and drawn on the minimap with the convoys as gold dots, its owner is alerted when it's hit (`convoyHit`, every 20 s at most) and told when it's lost (`convoyLost`: the cargo spills as crates, `dropCarried`). Warbots holding a rally flag go after an enemy convoy passing within `TERMINAL.hunt` (6) tiles of it, wherever it is (`convoyNear`), not only in their own land as with other civilians, and raiders leave a rival's convoy lane be (`convoyLanes`: no road torn up there) to lie in wait for its convoys. A convoy with its escort near (`escorted`) doesn't give way to enemy warbots (`gunShy`); an unescorted one turns back like any hauler. (In a mission with `pressOn`, Convoy, the rival's Road Trains press on: `convoysPress` takes them off `gunShy`, so they never turn back and set out from a besieged Command Base, its run taken from storage enemy warbots are at.) **Escort** (`b.escort`, the `tradeEscort` order): `TERMINAL.escort` (2) armed warbots from the nearest garrisons within `escortReach` (24) tiles (the Command Base keeps its last) ride along with each convoy (task `escort`, `doEscort`: kept beside it as it drives), get off to fight armed enemies near it (the convoy holds back while they do, and at the start of a trip waits half a minute at most for them to get on: `convoyHolds`), wait beside the Terminal at the dock, and walk back once it's home. A Terminal holds no land around itself (`civClaims`: every other finished civilian building holds `CIV_CLAIM` tiles), so the post's ground stays open to everyone's roads; it still reaches out for building like one (`reachMap`). **No no-fire zone** (until Dec 11 2026, `calmAt` and `TRADE_POST.calm` kept 3 tiles around each post safe from all fire, with only a Terminal built there; the owner's call: the post is fought over now). Only the **pad** (`padAt`, `TRADE_POST.pad`: the post's tile and the 8 around it) stays bare: nothing is built there (`canPlace`) and **no deposit lies there**, where nothing could ever mine it (`clearPadGround`, at the start of a game once the posts, Uplinks and a mission's setup are in, and as a save loads, moves each one, the same kind and amount, to the nearest open tile just off the pad, `padSpill`/`padSpillOk`, on the same land if it can, the rest of a post's field of that kind gathering around where its first deposit went (`toward`); on a new Versus planet made from the seed the map's own symmetry is kept (`uplinkOrbit`): a deposit moves with its twins on every other colony's side, to a tile and its twins, one on a line of symmetry staying on it (Long haul 1 vs 2 has none to keep: each moves alone); an Energy crop just goes; no dice, the same on every device and on a rejoin), Ringfall's pieces that would land there lie just off it (`meteorImpact`), the drizzle keeps off it (`drizzleOk`), and Grove Planters and Bio Farms plant nothing there (`findPlantSpot`, `findCropSpot`). The rival takes the post once its own Terminal stands docked there (`aiPostHold`, `AI_POST`: when it doesn't hold it, or a foe's clock runs there or a foe's armed robots stand within 8 tiles, a band of 3, or twice the foes there and 2 more, under a flag by the pad, none against more than 2 of the foe's nor to a spot its guns cover; called home once the post is its own and quiet for 45 s, or after 240 s if it can't take it or its band is beaten off, then resting 240 s; never while starved and breaking out. A band of 8 from 7 minutes in, before any Terminal, cost a Warlord its first attack on the bench), docks a Terminal from `AI_TRADE_AT` (8 minutes; an Architect 7) and runs a route with Escort on (`aiTrade`, on the same board under the same rules: a route waits while its post is held by a foe without counting as stalled; a good sold below `AI_TRADE_FLOOR`, 60% of its price, isn't sent unless what comes back is wanted outright, and a route on one stops till the price comes back), stood down for ten minutes once two of its convoys are lost within ten (Pioneer and up: `AI_TRADE_LOSS`, `b.lostN`); the *Wren* keeps its one-off deals. |
 | Ramp | Planned in Paths: cuts a slope into a one-level cliff so bots can climb it; counts as road |
 | Fuel Station | Recharges bots' batteries, four at a time (sharing the slots and what charge is left; a rival short of Fuel charges its Fuel makers' crews first: `crewFirst`, `fuelCrew`, `b.chCrew`); burns **Fuel** |
 | Bio Farm | A worker plants energy crops on fertile soil and harvests them into **Fuel** |
 | Oil Pump | Built on an oil seep; a worker pumps **Crude** until it runs dry (no stock limit unless you set one) |
 | Refinery | Crude → **Fuel**, one for one (stops at 30 unless you change its stock limit); explodes when destroyed |
-| Fuel Tank | Gather tab (T), 5 Cement + 2 Alloy: storage for **Crude and Fuel only**, up to 120 together (`tank`); **Keep at least** N Fuel / Crude (its supply orders, `b.keep`, shown on tanks since Nov 21 2026); the hub of an oil bloc: feeds up to 4 neighbours, a pipeline with one on it moves twice as much; a far bigger blast when destroyed full |
+| Fuel Tank | Gather tab (T), 5 Cement + 2 Alloy: storage for **Crude and Fuel only**, up to 120 together (`tank`); **Keep at least** N Fuel / Crude (its supply orders, `b.keep`, shown on tanks since Nov 21 2026); the hub of an oil bloc: feeds up to 4 neighbors, a pipeline with one on it moves twice as much; a far bigger blast when destroyed full |
 | Generator | Burns a Fuel every 40 s to make factories, Refineries, Oil Pumps and the Foundry within 4 tiles work a third faster |
 | Cement Works | 1 Stone → 2 **Cement**, the main building material (stops at 40 unless you change its stock limit) |
 | Asphalt Plant | Crude + Cement → 2 **Asphalt** |
@@ -1765,36 +1765,36 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Machine Shop | 8 Cement, 6 Alloy, 3 Chips, armor 10 (Titanium on, from 12 minutes in): 1 Chip + 4 Titanium → 6 **Machine Parts** in 2 minutes; keeps 4 of each on hand, holds 12, stock limit 20; a Worker runs it |
 | Lance of Corvane | 40 Cement, 30 Alloy, 15 Chips, 10 Crystal, 3 × 3 tiles, one per colony (Megastructures): aimed at any spot, it charges 90 s (45 s on a Reactor, `LANCE.reactorCharge`; reload 4 min, 3 on a Reactor, `reactorReload`) and fires a beam across the whole map: a 2-tile core (`LANCE.width`) that destroys everything it touches, and a 1-tile scorched edge either side (`LANCE.edge`) that takes half the armor or health (`edgeDmg`) of what's there and destroys nothing; needs 2 Generators with Fuel or a Reactor within 4 tiles (see Megastructures below); with both, the Generators unless Use Reactor is on (`b.lUseR`, the order `lanceReactor`; a rival switches it on once it has chosen the Lance over the nukes); the charge's source and length are kept (`b.lSrc`, `b.lTime`; an older save's charge takes 90 s) |
 | Sundering Ray | 50 Cement, 30 Alloy, 12 Chips, 8 Crystal, 3 × 3 tiles, armor 90, one per colony (Megastructures), from 18 minutes in, everywhere (on Argos a Quake weapon only): winds up 60 s (40 on a Reactor; reload 5 min, 4) on 2 Generators with Fuel within 4 tiles or a Reactor with 1 Uranium a blow, then a ripple through the ground: Strike the Deep (anywhere, with the Murmur on) caves in every tunnel in a 16-tile circle, seals its exits for 2 nights, takes a third off its nests and stops their next raid; a Quake (within 30 tiles) takes 40% of full armor off every building in a 5-tile circle (never below 10%; a Command Base or Keep 20%), cracks their foundations (half speed until repaired), roads, track and Walls, stuns robots; a Shield Dome doesn't stop it; the Murmur come for it the next night (see Megastructures below) |
-| Shield Dome | 30 Cement, 24 Alloy, 12 Chips, 20 Crystal, 2 × 2 tiles, one per colony (Megastructures): a dome 9 tiles round it that stops Missiles, bombs, shells, Ringfall, canisters and a Lance shot from outside, and a nuke (the Dome itself is destroyed by it, everything under it saved: `domeHit`); 100 strength; a Crystal every 20 s and a Generator within 4 tiles; can be turned off (30 s to come back up) |
+| Shield Dome | 30 Cement, 24 Alloy, 12 Chips, 20 Crystal, 2 × 2 tiles, one per colony (Megastructures): a dome 9 tiles around it that stops Missiles, bombs, shells, Ringfall, canisters and a Lance shot from outside, and a nuke (the Dome itself is destroyed by it, everything under it saved: `domeHit`); 100 strength; a Crystal every 20 s and a Generator within 4 tiles; can be turned off (30 s to come back up) |
 | Arrival City | 60 Cement, 30 Alloy, 15 Chips, 24 Fiber, 4 × 4 tiles, one per colony (Megastructures), from 12 minutes in, not on Argos: +20% work for factories, gatherers and builders within 8 tiles; holds 6 tiles of land that count twice in Domination; never destroyed (knocked out at 0, then seized by warbots at its walls for 40 s, as any megastructure: see Megastructures below); a Fuel a minute at night for its lights (see Megastructures below) |
 | Great Uplink | 50 Cement, 40 Alloy, 30 Chips, 24 Crystal, 3 × 3 tiles, armor 120, one per colony, only with the Great Uplink win on (and Megastructures), not in Colony or the Hollow: Begin transmission from 25 minutes in, with 3 Generators with Fuel within 4 tiles (a Fuel every 30 s each while it transmits), or a Nuclear Reactor and 1 Generator (a Uranium every 4 minutes); Stand down loses the transmission; 8 minutes of transmission make contact and win the game for its colony and team; an enemy warbot within 3 tiles jams it, and jammed or unpowered its clock runs back at half speed (see Megastructures below) |
 | Mandate Array | 60 Cement, 50 Alloy, 40 Chips, 30 Crystal, 3 × 3 tiles, armor 110, one per colony (Megastructures), from 20 minutes: locks onto a rival colony's command channel in 3½ minutes (2 Generators with Fuel within 4 tiles, a Fuel every 30 s each, and 3 Crystal and 1 Chip a minute from storage; an enemy warbot within 3 tiles jams it; the target's Disruptor Towers by its Command Base slow it), then holds it on its side, its army yours to command, for 4 Crystal and 2 Chips a minute (a quarter more every 5 minutes held, up to triple); 30 s without power or upkeep, or the Array lost, and it breaks free; every rival held for 2 minutes wins, 5 with a person's colony among them (see Megastructures below) |
 | Deep Core | 60 Cement, 40 Alloy, 20 Chips, 10 Crystal, 3 × 3 tiles, armor 100, one per colony (Megastructures), from 20 minutes in: a winding tower over a shaft that goes deeper while it has power (a Generator within 4 tiles, a Fuel a minute, or a Reactor, no Uranium): 6 Ore a minute; after 6 minutes 8 Ore and 3 Crystal; 10 minutes later 10 Ore, 4 Crystal and a Uranium every 4 minutes; never runs dry; 30 of each in its hoppers for Haulers; the Murmur raid it the night after each stage, and its open shaft is their exit once it's destroyed (see Megastructures below) |
-| Atmosphere Engine | 50 Cement, 40 Alloy, 24 Chips, 30 Crystal, 20 Fiber, 4 × 4 tiles, armor 100, one per colony (Megastructures), from 20 minutes in, not on Argos or in the Hollow: a cooling-tower shell venting a plume that changes the land round it while it has power (2 Generators within 4 tiles, a Fuel a minute from each, or a Reactor, a Uranium every 6 minutes): Calm at once (8 tiles, no dust storm), Rain after 6 minutes (12 tiles, the ground fertile, the Bloom held), Green 10 minutes later (16 tiles, crops a quarter faster, the Bloom withering), Garden 12 minutes after that (20 tiles, groves, no Bloom, no Murmur exit). The land changes for everyone in its circle, but the calm and the faster crops are its owner's (and allies'); from Rain enemy robots in it wade through mud at half speed, and while it has power enemy Torches can't burn there. From Rain its **Storm Front** (panel, F): a 5-tile storm set anywhere clear of its own circle and of other Engines' (moved a minute after), while it has power: enemy robots 60% speed, sites 60%, guns 75% reach under it; from Green their crops stop and wither after 3 minutes; at the Garden lightning on one of their buildings about once a minute (15% armor, never below 30%). No storm in any Engine's circle; it ends when its Engine falls. The Murmur go for it first; Sappers the night after each stage. Destroyed, the land stays changed; its hold fades over 10 minutes |
+| Atmosphere Engine | 50 Cement, 40 Alloy, 24 Chips, 30 Crystal, 20 Fiber, 4 × 4 tiles, armor 100, one per colony (Megastructures), from 20 minutes in, not on Argos or in the Hollow: a cooling-tower shell venting a plume that changes the land around it while it has power (2 Generators within 4 tiles, a Fuel a minute from each, or a Reactor, a Uranium every 6 minutes): Calm at once (8 tiles, no dust storm), Rain after 6 minutes (12 tiles, the ground fertile, the Bloom held), Green 10 minutes later (16 tiles, crops a quarter faster, the Bloom withering), Garden 12 minutes after that (20 tiles, groves, no Bloom, no Murmur exit). The land changes for everyone in its circle, but the calm and the faster crops are its owner's (and allies'); from Rain enemy robots in it wade through mud at half speed, and while it has power enemy Torches can't burn there. From Rain its **Storm Front** (panel, F): a 5-tile storm set anywhere clear of its own circle and of other Engines' (moved a minute after), while it has power: enemy robots 60% speed, sites 60%, guns 75% reach under it; from Green their crops stop and wither after 3 minutes; at the Garden lightning on one of their buildings about once a minute (15% armor, never below 30%). No storm in any Engine's circle; it ends when its Engine falls. The Murmur go for it first; Sappers the night after each stage. Destroyed, the land stays changed; its hold fades over 10 minutes |
 | Orbital Lift | 60 Cement, 44 Alloy, 26 Chips, 20 Crystal, 3 × 3 tiles, one per colony (Megastructures), not in the Hollow: calls a climber down from the Carrier (6 Warbots and 2 Bulwarks, 6 Workers and 2 Freight Trucks, 30 Alloy or 18 Chips; 45 s; then 6 minutes), 6 drops in the Carrier's reserve; 30 goods sent up put a drop back and make the next drop half again bigger (up to double); 2 Fuel a climb from a Generator within 4 tiles; destroyed by an enemy, its cable falls along the fall line set with R when placing (see Megastructures below) |
 | Research Lab | Researches colony-wide upgrades with Chips, Crystal and Alloy (Colony) |
 | Ropeway | Placed in Paths: two stations joined by a cable straight across cliffs, water or rock; light bots ride it |
 | Viaduct | Placed in Paths: a level bridge straight across a valley between two clifftops; every bot crosses it |
-| Pressure Dome | The Gray Sound and Under the Ice only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) round a one-tile Airlock, for factories to stand under |
+| Pressure Dome | The Gray Sound and Under the Ice only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) around a one-tile Airlock, for factories to stand under |
 | Sub Pen | The Gray Sound and Under the Ice only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
 | Torpedo Turret | The Gray Sound and Under the Ice only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
 
-**Aiming a defence** (focus fire: the `focus` order, `ORDERS.focus` in `js/orders.js`; `focusWhy`, `setFocus`,
+**Aiming a defense** (focus fire: the `focus` order, `ORDERS.focus` in `js/orders.js`; `focusWhy`, `setFocus`,
 `updateFocus`, `focusTarget` in `js/sim.js`). A Pulse Turret, Minigun Nest, Mortar Pit, Flak Gun, Bunker or Keep
 (`canFocus`) can be locked onto one enemy in its reach (`focusReach`: a Keep's the further of its cannon's and its gun
 slots'; a Mortar's 3-tile blind zone counts): its panel's **Aim** (`T`, then tap the enemy), or with a mouse a
-right-click on the enemy while its panel is open (Shift+right-click: every defence of yours that reaches it, in one
-order: the order takes a list of up to 64 ids). `b.focus` is the enemy's id; while it's in reach the defence fires at
+right-click on the enemy while its panel is open (Shift+right-click: every defense of yours that reaches it, in one
+order: the order takes a list of up to 64 ids). `b.focus` is the enemy's id; while it's in reach the defense fires at
 it and nothing else (the Keep's cannon and its slots alike, a Bunker's warbots). Out of reach (walked off, indoors, a
-plane landed) the defence picks its own targets and `b.focusOut` holds when it lost it: back within `FOCUS_GRACE` (4 s)
+plane landed) the defense picks its own targets and `b.focusOut` holds when it lost it: back within `FOCUS_GRACE` (4 s)
 the lock picks up again, otherwise it's dropped; dead, captured or no longer a foe, it's dropped at once (and a captured
-defence loses its old owner's aim). Turrets, Nests, Bunkers and Keeps aim at robots and vehicles on the ground, a Flak
+defense loses its old owner's aim). Turrets, Nests, Bunkers and Keeps aim at robots and vehicles on the ground, a Flak
 Gun only at aircraft in the air, a Mortar Pit at a robot or an enemy building (each shell does `mortar.bld`, 3, to it,
 through `shellBuilding`, on top of its usual splash on robots). A Disruptor Tower pulses at everything: it has no aim. A
 pick out of reach or of the wrong kind is refused with a reason (the order gives back `{ n, why }`). Both fields are in
 `hashState`, saves and `checkSave`. Drawn by `drawFocusAim`: a red reticle on each enemy one of yours is locked onto
-(faint while it's out of reach), a dashed line from the defence whose panel is open, and while aiming its reach and a
-ring round every enemy it can take. The rivals don't use it: their defences pick their own targets as before.
+(faint while it's out of reach), a dashed line from the defense whose panel is open, and while aiming its reach and a
+ring around every enemy it can take. The rivals don't use it: their defenses pick their own targets as before.
 Selecting several buildings at once isn't a thing in the game; Shift+right-click stands in for it. The armored
 Freight Train's guns pick their own targets (a train isn't a building and passes by too fast to aim).
 
@@ -1850,7 +1850,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   defs.js: Building sites, Repairs (mend, magfix, capshaft, dammend too), Bot Foundries, Crystal Taps, Ore Mines,
   Harvesters, Quarries, Smelters, Chip Fabs, Cement Works, Oil and Fuel, Asphalt Plants, Ammo and Missiles, Research
   Labs, Other buildings, Paving and clearing). While it's open `drawWorkerView` draws each Worker's line to its job in its
-  activity's colour and `wfDrawWants` a slashed worker over each building wanting one. Settings live in
+  activity's color and `wfDrawWants` a slashed worker over each building wanting one. Settings live in
   `P.wf = { order?, rows?: { row: { min?, cap?, pin? } } }` (saved, checked by `checkSave`, in `hashState` only when set)
   and change only by orders: `wfOrder` (a list: Manual; null: Back to Auto), `wfPreset` (`WF_PRESETS`: economy, war,
   build), `wfRow` (min, cap, pin), `wfRebalance`, and `keepStaff` (a building's Keep staffed). The player's own three
@@ -1882,7 +1882,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   fire: everywhere**). `braveB(b)` (either) makes `shunned(b)` false, so dispatch hands out its jobs and Haulers deliver
   to or fetch from it; `dangerSweep` leaves its worker and its jobs alone; `braveTask(u)` (a job at such a building, a
   crate job with crates under fire, or any job with everywhere on: not charging, cover or going home) skips `foeSweep`'s
-  turn-back and `safeRoute`'s refusal (routes still pay `DANGER_COST` to go round); a site's builder waits for goods
+  turn-back and `safeRoute`'s refusal (routes still pay `DANGER_COST` to go around); a site's builder waits for goods
   under fire (`siteWaitFoes`); gatherers pick nodes in danger; the AI's `dangerAt` memory doesn't hold it back.
   Workers sheltering in storage with foes outside (or just turned back) aren't idle (`isIdleWorker`); for a `b.uf` site or
   repair they are (`isIdleWorker(u, true)`: dispatch's `braveIdle` pass sends the nearest to it), and with `P.uf` they
@@ -1894,11 +1894,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   and one carrying a crate doesn't stop to fight on the way home. Rendering: a hard-hat badge (`drawUfMark`) on a `b.uf`
   building (and, with everywhere on, on one under a gun). The rival, Commander and Warlord (`aiUnderFire` in ai.js,
   `AI_UF`): with 5 Workers or more, its Command Base or a fort/gun within 12 tiles of it below 60% armor with enemies
-  within 8 tiles is put up for repair at once (Cement allowing) and, with its defence sites there whose goods are in,
+  within 8 tiles is put up for repair at once (Cement allowing) and, with its defense sites there whose goods are in,
   set to `b.uf` with `b.aiUf`, two at a time, Command Base first, never under an enemy gun (but the Command Base);
   cleared when the enemy has gone. Its flags don't use crates under fire (its own loot rules stand). `b.uf`, `b.aiUf`,
   `P.uf`, `P.ufc`, `P.ufLost` are saved, checked by `checkSave` and in `hashState` only when set (older saves load and
-  play on the same). Test: `tools/under-fire-test.js`. Measured in Horde (Hard, from minute 14, three defence sites 7 to
+  play on the same). Test: `tools/under-fire-test.js`. Measured in Horde (Hard, from minute 14, three defense sites 7 to
   13 tiles toward the Maw, two seeds): without it 27 s to 2¼ min and one site destroyed or left half-built; with it 19 to
   43 s, no robot lost.
 - **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
@@ -1942,9 +1942,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `haulerFree` in dispatch counts only Haulers whose base lets them take that run (Dec 10 2026, the owner's game: all
   six Haulers based out along the line, and the Smelters beside a Command Base full of Ore sat waiting while the idle
   trucks there left the run to them). Test: `tools/based-haulers-home-test.js`.
-  **Too few to go round** (`haulShares(p)`, the owner's ask, Dec 10 2026, for sprawling maps): `HAUL_BASE.home` = 2
+  **Too few to go around** (`haulShares(p)`, the owner's ask, Dec 10 2026, for sprawling maps): `HAUL_BASE.home` = 2
   Haulers stay unbased (or `HAUL_BASE.homeShare` = a quarter of all, if more; with fewer than 4, half), and the rest are
-  dealt out one at a time, round and round, to the bases nearest the Command Base first (then by id), each up to its
+  dealt out one at a time, around and around, to the bases nearest the Command Base first (then by id), each up to its
   `keepHl`. `crewDepots` lets a base over its share release first (idle ones, then the farthest out), then fills the
   short ones. Not saved: worked out each dispatch from the Haulers and orders. The panel says **Only N for now**. The
   rival never bases Haulers. Test: `tools/haul-shares-test.js`. Haulers ride Airship lines on any run
@@ -2009,7 +2009,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   them (`tileNets`, `laneComp`: see Junctions below), as in `findPath`. Each player's networks are numbered from
   `(who + 1) * RN_SPAN`, so ferry-line groups (`netGroups`) never mix players up; `roadNet()` (everyone's at once) is
   for drawing roads and junctions. A capture (or a colony knocked out) bumps `S.roadVer`.
-  Bots follow roads round corners (no diagonal shortcuts on or off a road).
+  Bots follow roads around corners (no diagonal shortcuts on or off a road).
 - **Your robots:** tap the robot counter in the top bar for every robot by type and what they're doing, and the
   spare Workers (`workersWanted`, `spareBots`) with **Recycle spare Workers**.
 - **Recycling** (`js/sim.js`, the recycling section; `RECYCLE_SHARE` and `RECYCLE_KEEP` in `js/defs.js`): a robot's
@@ -2052,7 +2052,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (from `dispatch`) sends each free Grader to the nearest one it can stand beside (`tfReady`, `tfApproach`), and
   `doBuild` works it (`graderWork`: it faces the tile and throws dust). On the map (looks only, `js/terraform.js`):
   each site in the road plans' language (`tfPlanTile`: a dashed amber outline, faint red for a rival's, the job's
-  glyph, a sparser orange dash and a Stone pip while `tfReady` says no, a grey bar and a rising tint as `b.progress`
+  glyph, a sparser orange dash and a Stone pip while `tfReady` says no, a gray bar and a rising tint as `b.progress`
   grows), the ground being worked drawn with the ground before the time-of-day grading (`tfGround`), and the Grader's
   rendered frames by `graderPose` (idle, driving, cutting, pushing, filling, finishing; ART_GUIDE Batch 35). While
   planning, `tfDrawPointer` marks the tile under the mouse (or a finger down, not yet dragging: `tfPointer`) with the job
@@ -2077,7 +2077,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Trade Posts, Uplinks, landmarks, the dam, Passenger Town's ruins, the Walking Factory's yard, runways, rock, chasms,
   lava, tidal flats, the fault, fallen Lift cable, near a Murmur nest, and anywhere no robot of its owner's could get
   beside; and no cliff steeper than a level (or than it already was). Done (`completeEarthwork`): the terrain and
-  `S.elev` change, a Ramp left leading nowhere is cleared, the tile and the two rings round it are repainted, and
+  `S.elev` change, a Ramp left leading nowhere is cleared, the tile and the two rings around it are repainted, and
   `terrainChanged` redoes the zones, territory, the sea (`seaNet`, `shoreDist`), road and plan versions and the minimap;
   robots on the tile step off (ships to water: `moveOff`), routes over it are dropped. The tiles changed are kept in
   `S.tfTiles` (1 or 2, see above) and hashed (`hashState`: their terrain, level and ramp; with each site's job), so a game with none hashes
@@ -2085,13 +2085,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel and Break Ramp, and last
   a Grader sent by hand (`P.stats.grHand`). Stage 2 adds the Grader's Spread soil (O) and Reclaim (E): see the next entry.
   - **Graders by hand** (`GRADER_HAND` in `js/sim.js`; the owner's ask, Dec 10 2026, for micro-managing): Graders are
-    `selectable` (a click; `Shift+J`/`nextGrader` in `js/ui.js` goes to each in turn, centring on the building one rests
-    in, selects it and opens its panel; **Your robots** lists each with where it rests and a Show button). A box round the
+    `selectable` (a click; `Shift+J`/`nextGrader` in `js/ui.js` goes to each in turn, centering on the building one rests
+    in, selects it and opens its panel; **Your robots** lists each with where it rests and a Show button). A box around the
     army leaves them out, as it does Workers. Right-click (`onMapCommand` sends the Graders in the selection
     `ORDERS.grader`, the rest the usual `command`): open ground, `orderGrader` sets `u.gPost` {i, j} and task `'gpark'`
     (`doGraderPark`): it drives there and waits (`graderToPost` from the idle branch of `updateWorker` brings it back
     after charging or taking cover), and `graderDispatch` skips it. One of your unbuilt Earthworks or Ramp sites
-    (`graderSite`): the nearest selected Grader gets `u.gJob` and `graderHandJob` (each dispatch) assigns it, cancelling
+    (`graderSite`): the nearest selected Grader gets `u.gJob` and `graderHandJob` (each dispatch) assigns it, canceling
     an automatic Grader (or Worker) already on it, but never one sent there by hand; it sets off only when
     `bat - BATTERY.critical` covers the drive and `graderBack` (else it charges first; a site out of reach even on a full
     charge is given up with a message), carries `task.back` so `headBack` sends it to charge mid-job, and with the site
@@ -2146,10 +2146,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (40 steps, 80 s), young below `GROVE.mature` (120, 4 minutes), then mature; a mature grove bears a Fiber every
     `GROVE.fiberEvery` (45 steps, 90 s: `S.grvF`), which the Agribot gathers (`GROVE.gatherTime` 3 s) into the Nursery's
     stock (`out.fiber` 6) for Haulers. A foe's ground robot in a grove moves at `GROVE.slow` [0.85, 0.7, 0.55] of its
-    speed by stage (`groveSlow`, in `speedMul`; the owner's and allies' at full speed; leaves swirl round it:
-    `t2SlowTell`). A rival's robots (`P.ai`; not the player's nor its allies') plan their routes round a foe's groves:
+    speed by stage (`groveSlow`, in `speedMul`; the owner's and allies' at full speed; leaves swirl around it:
+    `t2SlowTell`). A rival's robots (`P.ai`; not the player's nor its allies') plan their routes around a foe's groves:
     `routeOpts` sets `opts.grove` (only while `S.grove` exists) and `findPath` adds `GROVE.path` [0, 1, 2] a step by the
-    grove's stage (`groveCost` in `js/path.js`: saplings nothing, young 1, mature 2), so they go round where the way round
+    grove's stage (`groveCost` in `js/path.js`: saplings nothing, young 1, mature 2), so they go around where the way around
     is short and through where there is none; with no groves on the map nothing changes (seeded AI-vs-AI games hash as
     before). Building, a road, track or pipe on a grove clears it (`clearDecor`), and a Grader's earthworks there too.
     Napalm and a foe's Torch flame burn it (`groveBurn`): gone, the tile scorched (`S.burnt`). Napalm and Scorch the
@@ -2170,7 +2170,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     ash, scorched soil or a grove (`t2Scarred`), `SOIL.reclaimTime` (20) s, a mature grove's Fiber out as a crate
     (`t2Earthwork`: neither changes the ground's level, so no `terrainChanged`). An irrigation ditch is Dig channel.
   - **The biome shift** (`t2Shift`, every `SHIFT.every` 10 s): each ground tile scores a point for improving soil, one
-    for rich, one if wet and one with `SHIFT.cover` (2) young or mature groves on and round it (`t2Score`); with
+    for rich, one if wet and one with `SHIFT.cover` (2) young or mature groves on and around it (`t2Score`); with
     `SHIFT.need` (2) or more its `S.tform` rises by the score, and at `SHIFT.full` (240) it takes a step along
     `SHIFT.chain` from its own biome (`t2BaseBiome`: the map's, or the second biome's where they blend): the Rust,
     Cinderlands, the Bloom and Steamwells to the Long Grass, then Greenreach; the Long Grass to Greenreach; the Polar Caps
@@ -2194,14 +2194,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Seam Drill** (`BDEFS.seamdrill`, concept A "Derrick", accent orchid `#d94dff`; 6 Cement, 4 Alloy, 2 Chips; key I).
     Hidden seams (`S.seams`) don't exist until a drill first surveys: then `t3SeamsMake` makes them once from the map's
     seed (`hash2`, no use of the game's random numbers): in each `SEAM.cell` (12) square, with chance `SEAM.chance`
-    (0.6), a seam of `SEAM.size` (3 to 6) ground tiles round a point, Crystal `SEAM.crystalShare` (0.4) of them (never
+    (0.6), a seam of `SEAM.size` (3 to 6) ground tiles around a point, Crystal `SEAM.crystalShare` (0.4) of them (never
     on Argos), holding `SEAM.ore` (60) or `SEAM.crystal` (30), up to a fifth more. Each is `{ id, x, y, g, t, n, m, f }`
     (`f`: a bit per colony that found it), saved as is, checked by `checkSave` (ids in order, on the map, Ore or Crystal,
     tiles, amounts, bits) and hashed (`id`, `n`, `f`). A drill surveys `SEAM.survey[0]` (4) tiles the moment it stands
     (`b.svR`), a tile further every `SEAM.surveyEvery` (30) s of power out to `SEAM.survey[1]` (8) (`seamSurvey`: a ring
     effect, the seams in reach found for its colony, a message), and works the nearest found unspent seam in its survey
     (`seamOf`, `b.seam`) at `SEAM.rate` (2 Ore or 1 Crystal a minute), into its stock (`SEAM.cap` 12 of each) for
-    Haulers. A seam at 0 is worked out for good (it never refills: the owner, Nov 27 2026): grey, its mark crossed out, its owner told; the drill moves on. Slower than a
+    Haulers. A seam at 0 is worked out for good (it never refills: the owner, Nov 27 2026): gray, its mark crossed out, its owner told; the drill moves on. Slower than a
     Mine or Tap on a deposit (the economy audit measured 3.7 Ore and 2.2 Crystal a minute), and a Generator alone
     spends 1.5 Fuel a minute on it. Drawn (yours only: `seamFound(s, ME)`): cracks, orange or violet, inside a dashed
     outline, baked with the map (`t3PaintTile`) and glowing at night (`t3Glow`); the survey mark, the goods' icon and
@@ -2216,7 +2216,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     ordinary Crystal cluster (`S.res`), which a Crystal Tap in reach gathers; gathered, the bed is prepared again and
     seeded. Anyone's Tap in reach gathers it, a rival's too (the owner, Nov 27 2026: grown Crystal is Crystal on the
     ground; players defend their beds). Six beds net about 1.6 Crystal a minute, below one Tap on a deposit, so the late Chip and Crystal balance
-    stays the deposits' (IDEAS, the economy audit). Without power its beds starve (`S.sbS`, grey) and stop. Layers
+    stays the deposits' (IDEAS, the economy audit). Without power its beds starve (`S.sbS`, gray) and stop. Layers
     (`T3_LAYERS`, sparse in saves, hashed when present): `S.sbed` (1 prepared, 2.. growing, `SEED.ripe` + 1 ripe),
     `S.sbO` (owner + 1), `S.sbS` (starved). A bed built, paved or grown over, or hit by Ring Crystal while growing, is
     gone (`bedStands`); groves, stalks and humus keep off beds. Masts keep `SEED.apart` (5) tiles apart (`canPlace`);
@@ -2287,7 +2287,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     pouring `pour` 3 s, spreading `spread` 8 s, under water until `stay` 45 s after opening, then going down the far end
     first over `recede` 30 s, wet mud `mud` 40 s, dried silt `silt` 60 s, gone; `SLUICE.fert` of it fertile).
     `sluiceTick` (every `SLUICE.every` 10 ticks, only a flood's own tiles) writes `S.fld`; where the front arrives
-    (`sluiceReach`) robots take `botHit` (3), buildings lose `hurt` (35%) of their armour (a Command Base kept at 1) and
+    (`sluiceReach`) robots take `botHit` (3), buildings lose `hurt` (35%) of their armor (a Command Base kept at 1) and
     are knocked out (`b.fldT`: `updateBuilding` skips them) until the water goes down, crops and Stalks wash away. Under
     water nobody routes (`findPath` closes `S.fld` 3; a route already through it is dropped), a robot there wades at
     `slow.water` (0.3), mud `slow.mud` (0.6), the front `slow.pour` (0.5). It shuts by itself once its flood is out (or
@@ -2306,7 +2306,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `sapRide`: down at one end, `u.sapT` out of sight and out of reach (`aloft`), up at the other, or back where it went
     down if the far end is lost). The route is its owner's alone (`sapSeen`; drawn in `t4Marks`). The exit shot down or
     caved in (`sapExitLost`): the sap is dead; plan it again.
-  - Rivals don't terraform; they cope: their routes go round earthworks and floods, their heavy army robots shoot a way
+  - Rivals don't terraform; they cope: their routes go around earthworks and floods, their heavy army robots shoot a way
     through a foe's earthworks in their way, their forts answer a tremor. Saves: `checkSave` checks `b.fl` and `b.sap`;
     the layers are sparse; a warbot's `ewshoot` task (its tile, `go`, `acc` below 1, `miss`). Art (ART_GUIDE Batch 38): `renderer/walls/b/earthwork.js` (the pieces), `renderer/b/sluice.js`
     and `tunnel.js` (the Sluice and the Sap Head, the Sap Exit), `renderer/tools/render_t4.sh` then `install_t4.py`.
@@ -2365,14 +2365,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     mark `fuzz` (3) tiles off (`S.drills`, faded after `markFor`; a rival's `P.raided`), once per `alertEvery` (40) s a
     tunnel (`T.h`).
   - **Views** (`js/tunnel.js`): `tunMarks` (your tunnels faint and dashed, the traffic as dots, the face; the drilling
-    marks), `tunUnderView` (U or the minimap's UNDER, `R.under`: the screen greyed by a `saturation` fill and darkened
+    marks), `tunUnderView` (U or the minimap's UNDER, `R.under`: the screen grayed by a `saturation` fill and darkened
     to a third, building outlines, your tunnels lit with road or track, cave-ins, portals, traffic, the Tunneler's face;
     the Bore being planned), `tunSealedEnds`, `tunDrawPortal`, `tunDrawSpoil`, `drawTunneler`. Your robots moved to
     Shift+B (U was theirs). Terrain routes (`rtWalk`) take your open tunnels for Ground.
   - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 25 minutes, with 10 Fuel and its army
     at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry (a Warlord's only while it makes 8 Alloy and 5 Chips a minute with an army no smaller than the enemy's), at most 2 tunnels a game: one supply tunnel
     (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot runs under a foe's guns
-    (`detour` 0: none for a long way round alone, after the bench); road laid through it) or one raid (its army at 90% of its want; `aiTunnelRaid`: out 9 tiles short of the rival's Command
+    (`detour` 0: none for a long way around alone, after the bench); road laid through it) or one raid (its army at 90% of its want; `aiTunnelRaid`: out 9 tiles short of the rival's Command
     Base; on breaking through, `sendAttack` of 8 at the nearest building). It hunts foe portals within 14 tiles of its
     buildings (`aiPortalHunt`), guards where it hears drilling (`P.raided`), and has no Grader to cave anything in. The
     Warlord bench keeps it off for the turtler.
@@ -2388,7 +2388,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `levelStop`, `updateLeveller`, `lvlCommit`, `ridgeOk`, `ridgePlan`, `setLevelRidge`, `ridgePick`, `updateRidge`,
   `ridgeCommit`, `greenOpen`, `greenKind`, `greenOwner`, `greenRain`, `greenTick`,
   `greenShare`; the panels, the aim, the drawing, the meter, the Greening panel and the minimap layer in
-  `js/terraform5.js`). The player's alone: rivals never build them and only meet the lakes and the levelled ground (their
+  `js/terraform5.js`). The player's alone: rivals never build them and only meet the lakes and the leveled ground (their
   routes, zones and the sea follow `terrainChanged`). Seeded AI-vs-AI games keep their hashes.
   - **Reservoir** (`BDEFS.reservoir`, `rsv`, a megastructure on the Mega tab, key V; concept A "Dew Towers":
     condensation, never ice from orbit; accent basin teal `#0ad5d8`; 3 x 3; 50 Cement, 30 Alloy, 14 Chips, 16 Crystal;
@@ -2426,7 +2426,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     a line tile it can't raise (`ridgeOk`: water, rock, lava, tide or a fault, out of reach, `t5Blocked`, resources, a
     rival's land, already `TERRA.top`); each unbroken run wants `LVL.ridgeH` (2) levels above its own ground in its
     middle and a level less toward its ends; the ground it may raise is that and the open ground up to `LVL.ridgeSide`
-    (2) tiles out. The crest is capped by the ground round it that it can't raise (stage 1's rule: no step steeper than
+    (2) tiles out. The crest is capped by the ground around it that it can't raise (stage 1's rule: no step steeper than
     a level, or than it was; an upper bound relaxed over the tiles), then the shoulders rise only as far as the crest
     needs; a line tile left level says `no room for its slopes`. `b.rgLine`, `b.rgTs`/`b.rgTo` (the tiles and their
     levels, the line's first). Each level's `LVL.ridgeStone` (2) Stone is taken from storage before it is piled
@@ -2447,7 +2447,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Made ready** (Colony; `settings.greenWin`, the setup's Goal row, `UI.menu.cgoal`, `ready` by default, or `free`;
     `newGame` only sets it when asked, so older games and the tests read as before): at `GREEN.goal` (60%) of the open
     land `S.winner` 0, `S.endHow` `green` (not in missions, Contingency battles, Horde, or after Keep playing). In
-    **co-op Colony** the host's Goal goes round with the lobby's settings (`mpMenuSettings` `greenWin`, read back by
+    **co-op Colony** the host's Goal goes around with the lobby's settings (`mpMenuSettings` `greenWin`, read back by
     `mpGameOpts` on every device, so it is part of the game each device makes; a host from before it sent none: Free
     play); the shared colony is colony 0, so its green land counts as one colony's (whoever greened it), and every
     device runs colony 0 and sees the same VICTORY. Tested headless by `tools/coop-green-test.js` (two devices over the
@@ -2506,7 +2506,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   colony's Worker never cancels another's. Every check for a colony's own plan reads `planBy(t, p)` (routes, costs,
   `canPlace`, terraforming, Clear ground, the Paths drag and tap, the draft's cost); road searches cost another colony's
   plan as new road (`roadWeight(t, owner)`, `roadTileMul(t, owner)`), so a rival's route over yours is its own plan and
-  not a wait on yours, and `aiRoads` re-plans round a tile taken by a building (cut tile not pathable) or rides the
+  not a wait on yours, and `aiRoads` re-plans around a tile taken by a building (cut tile not pathable) or rides the
   road you paved there. Rivals plan no track or pipe. Your plans are drawn over a rival's on a shared tile. Tests:
   `node tools/plan-overlap-test.js`.
 - **Clear ground** (`CLEAR`, `clearWhy`, `setClr`, `clrJobs`, `assignClear`, `doClear`, `clearTile` in `js/defs.js` and
@@ -2534,8 +2534,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Sketches and plans** (`drawWaySketch`, js/render.js): a drag in Paths, a plan waiting to be laid and a Lay road
   preview are drawn as the road or track they will be, bends and junctions and all, see-through with lit edges (cyan and
   amber for a sketch, amber or orange for a plan, red for a rival's), not as squares. `R.sketch` names the tiles to count
-  as laid while they are drawn; nothing in `S` changes. **Robots on bends** (`roadGlide`): a robot is drawn round the
-  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre. Joining
+  as laid while they are drawn; nothing in `S` changes. **Robots on bends** (`roadGlide`): a robot is drawn around the
+  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile center to tile center. Joining
   a road's lane, leaving it, stopping, or stepping up to a job, it slides over in `SLIDE_SECS` (0.35) s (`slideOver`).
   **Paving order** (`paveMap`, `nextPaveTile`): a planned road grows out from the network its workers belong to (home's,
   the roads joined to a Command Base on their ground; or, for workers posted on a foothold, the roads joined to its
@@ -2558,7 +2558,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   spread from home to the far end (112 s against 92), who used to pave from both ends at once. A worker that just found no way somewhere (walled in on the Wall it built,
   say: `u.failUntil`) sits out the next building and paving rounds, and isn't counted as soon free (`nearSoon`), so
   the others still come; a tile nobody can reach is skipped for a while (`paveSkip`). Calling off a planned tile refunds it. Roads double a bot's speed. Dragging
-  plans roads round resources; tap a boulder, grove, ore or crystal tile to clear it for a road at 3× the Cement. A Roadworks' Pavers
+  plans roads around resources; tap a boulder, grove, ore or crystal tile to clear it for a road at 3× the Cement. A Roadworks' Pavers
   upgrade roads to asphalt (2.75×) with Asphalt, driving out along the roads joined to its Roadworks, however far.
 - **Paving and road wear:** Paths → **Pave** (E): drag along roads to mark them for asphalt (drag over marked road to
   clear it; a rival's road on your land or on no-one's can be marked too, which makes it yours: `roadClaimable`). Roadworks pave the marked roads joined to them (or, set to *Every joined road*, everything; the AI builds no Roadworks). Every bot driving onto asphalt wears it (`WEAR_BOT`, Freight Trucks `WEAR_TRUCK`, three times as much): past
@@ -2566,7 +2566,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   through it drops back to plain road. On a busy trunk road that's every 8–10 minutes. Tap any of your roads to see its
   wear and mark it. Removing a road refunds its Cement.
 - **Express highways** (`PAVE[3]`, `EXPRESS`, `laneSpeed` in `js/defs.js`; built Nov 2026 from the design sheet's
-  direction A, the Expressway, on B's mechanics): a road tier above asphalt, `S.pave` 3, a one-way motorway lane a tile
+  direction A, the Expressway, on B's mechanics): a road tier above asphalt, `S.pave` 3, a one-way highway lane a tile
   wide (always one-way: `setRoadDir` refuses two-way on it). Paths → **Express** (Shift+E, beside Pave): a drag lays a
   **pair** (the routed lane the drag's way, the lane on its left back, the outer lane filling a 2×2 bend:
   `expressLanes` in `js/ui.js`; the way itself is routed, see **Routing** below), Shift-drag or the banner's **Single
@@ -2585,14 +2585,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   such a bot has no wrong-way, oncoming, junction-crawl or junction-wait slowdown, doesn't queue (`queueRoom`) and counts
   no traffic delay (`trafficCost`); `countTraffic` leaves it out of the lane's traffic (so trucks never queue behind or
   slow for it) and its wear. It is drawn `SHOULDER_OFFSET` off the lane's middle toward the outer edge (`R.shoulder`,
-  eased), on a walkway of pale slabs baked over the lane art's outer kerb (`drawServicePath`, straight pieces only). The
+  eased), on a walkway of pale slabs baked over the lane art's outer curb (`drawServicePath`, straight pieces only). The
   lane's panel and the message when the colony's first lane is surfaced (`expressFootLine` in js/ui.js; `S.lore`, so
   not in `hashState`) say so. Old saves: nothing stored changes; their bots take the service path at once.
   **Routing** (the owner, Dec 21 2026: lanes were hard to lay on "super mountainy and rough terrain maps"; before, a
   drag laid straight lines, silently skipped cliff tiles and planned no Ramps): `expressDrag` drops a waypoint every
   `XR.anchor` (8) tiles on open ground (`UI.xanch`) and `expressRoute` finds the lane's way between them: Dijkstra with a
   distance guess over (tile, direction, pair or single) within `XR.pad` tiles of the two, the pair's partner lane
-  checked beside each tile (`xlMateOk`: layable, the same level) and round each bend (the 2×2 corner), a single lane
+  checked beside each tile (`xlMateOk`: layable, the same level) and around each bend (the 2×2 corner), a single lane
   costing `XR.single` a tile more and a switch `XR.swap` (so it narrows only where a pair can't pass, and widens after),
   weights as Route to's (`xlWeight`: a lane of yours that way next to nothing, your roads little, resources and
   bridges dear), a Ramp at each one-level step (`xlRamps`: on the same side for both lanes of a pair, `canPlace`), no
@@ -2611,20 +2611,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   ordinary road touching a lane's side is a ramp (a junction: give way); where a
   road crosses a lane (four roads on a lane tile) an overpass is planned for its owner (`expressJoins`, from `layRoad`
   and the paths order; the sketches count them, `draftOverpasses`); lanes never cross each other, nor a lane only planned (`S.xdir`: the paths order refuses the crossing
-  tile, and the Express tool's route goes round it or shows it red, `xlWhy` 'cross'). A lane runs under a Maglev pylon as a road does. The art is rendered
+  tile, and the Express tool's route goes around it or shows it red, `xlWhy` 'cross'). A lane runs under a Maglev pylon as a road does. The art is rendered
   (ART_GUIDE Batch 67: `xl-<piece>-<q>`, picked by `xlPiece` in `js/render.js`: pair, lone lane, ramp, an end narrowing
   onto a road, a stop where nothing lies beyond, bends in and out of a pair's corner, a tee where a lane runs into
   another's side and a junction of four; `laneMate` finds the partner lane; `drawExpress`'s code drawing is the fallback:
   median, barrier, amber and white lines, cat's-eyes, hazard aprons); at night the cat's-eyes, studs and a strip in the
-  owner's colour along the median shine from the night glow map (`roadGlowTile`; `drawRoadGlow` while the art is not
+  owner's color along the median shine from the night glow map (`roadGlowTile`; `drawRoadGlow` while the art is not
   in), and `streetLamps` puts the asphalt lamps on the median. Sign gantries (render-only, `expressGantries`/`drawGantry` in
   js/render.js): one every `GANTRY_GAP` (14) tiles along a straight stretch of a pair, never over an overpass or a bend, a
-  galvanised box truss across both carriageways with a blank green board over each lane on its oncoming side
+  galvanized box truss across both carriageways with a blank green board over each lane on its oncoming side
   (`gantry-<ew|ns>-<a|b>`, lifted, its shadow down-sun), its lamps lighting the boards at night. Under
   `EXPRESS.minLen` (8) tiles the tool says it's too short to pay. Rivals build none yet; raiders tear lanes up like roads.
   Allowed in the Hollow. **Arterial** in Roads and Traffic has two prepared strips, a stocked Roadworks and a survey
   Depot. Mark the pair, close both side gaps, let the Paver surface it, then use the Depot’s Cement supply order.
-  The mission counts completed Freight Truck deliveries that actually travelled along Express. `hashState` covers
+  The mission counts completed Freight Truck deliveries that actually traveled along Express. `hashState` covers
   `S.pave`, `S.paveMark`, `S.xdir` and Arterial’s delivery progress.
 - **Bridges and tunnels:** a road dragged out over water (or a canyon) in Roads carries on as a bridge, and through
   rocky crags as a tunnel, so there's no need to switch tools. The **Bridges** tool in Paths plans them too:
@@ -2632,7 +2632,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `bridgeable`; a Sky bridge over the old `T_CHASM` canyons, 3 Cement and half an Alloy, survives for old saves). Workers build them out from the shore or rock face (6–9 s a tile), and
   they join land on any level. A bridge is drawn as one level span at the height of the highest clifftop it lands on
   (`deckLevel` in `js/render.js`), ramping down at a lower end; its piers, end towers and suspension cables reach past
-  the tile, so `drawBridgeRigging` draws them each frame over the map. Lay road routes use them only when going round is much longer.
+  the tile, so `drawBridgeRigging` draws them each frame over the map. Lay road routes use them only when going around is much longer.
   A bridge can be pushed out over water past your border, a tile at a time from your land or a bridge (`bridgeHead`).
   A road or rail **tunnel** can go through rock on no-one's land too (never a rival's), a tile at a time from your land,
   your road, track or plan, a tunnel, or open ground your bots reach (`tunnelHead` in `canRoad` and `railBlocked`; Route to's search
@@ -2693,7 +2693,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Traffic map:** **Traffic map** in the Paths banner (or **T**) tints each road green to red by the driving time
   traffic costs there (`S.tdel`, below; red at `TDELAY.red` s a minute a tile), fainter where little passes, rings the
   spots where bots stand waiting, and tags your worst `TDELAY.labels` spots "−N s/min" (`trafficWorst`, js/render.js;
-  a spot is a road tile and the road tiles round it, `tdelSpot`). How busy each road has been (`HEAT.flow`, `countTraffic`)
+  a spot is a road tile and the road tiles around it, `tdelSpot`). How busy each road has been (`HEAT.flow`, `countTraffic`)
   is kept in the save (`S.heat`): the AI picks its raids by it (`aiRaid`), and a loaded game must raid the same.
 - **What traffic costs (`TDELAY`, `trafficCost` in js/sim.js):** each tick `moveAlong` compares how far a road robot
   went with how far it would have gone in free flow (no junction crawl, no oncoming slowdown, no waiting) and puts the
@@ -2712,17 +2712,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   crawl, an overpass the crawl and the waits, one-way the oncoming loss, asphalt the stretch's flow × (1 − 2/2.75).
 - **Rail network map:** **Rail network** in the Paths banner (`#banner-railnet`, **Shift+L**; shown on the Rail and
   Signals tools, or once you have a Rail Station; one of the three maps at a time, `setRoadMap('rail')`, `R.railMap`):
-  `drawRailNet` (js/render.js) colours your track by network (`railNet().comp`, the stretches trains run on, from
-  `railNetInfo`, kept a second at most and rebuilt when the track or the buildings change), others' track grey, and rings
-  each of your Rail Stations in the colour of each stretch at its platforms (`railComps`; two rings when it touches two),
+  `drawRailNet` (js/render.js) colors your track by network (`railNet().comp`, the stretches trains run on, from
+  `railNetInfo`, kept a second at most and rebuilt when the track or the buildings change), others' track gray, and rings
+  each of your Rail Stations in the color of each stretch at its platforms (`railComps`; two rings when it touches two),
   red and dashed when no track reaches its platform. The banner's key (`railNetKey`, js/ui.js) counts the stations each
   network joins and the ones alone or with no track. Looks only. To join two networks' stations: **Lay track to…** (T)
   on one's panel, then click the other (see Route to).
 - **Goods flow map:** **Goods flow** beside it in the Paths banner (or **Shift+T**; one of the two maps at a time,
   `setRoadMap`) draws what each road and track tile has carried over about the last minute: a line along the road,
-  wider the more goods went over it (five widths, `GFLOW_STEPS`: past 2, 5, 12 and 25 goods a minute), coloured by the
+  wider the more goods went over it (five widths, `GFLOW_STEPS`: past 2, 5, 12 and 25 goods a minute), colored by the
   good most of them were (`GOOD[g].color`), on a dark edge, red where bots stand in a jam (`HEAT.jam`, only read). A
-  dashed ring in a good's colour marks a factory of yours idle for want of it (`flowStarved`), and the banner's key
+  dashed ring in a good's color marks a factory of yours idle for want of it (`flowStarved`), and the banner's key
   (`goodsFlowKey`) lists the goods on the move and how many factories wait. It is display only and outside `S`
   (`R.gf`, not saved, never read by a rule): `sampleGoodsFlow` (in `render`, every few frames, while a game is on) adds
   the goods aboard each of your moving robots times the distance it went since the last look to its tile's count for
@@ -2738,12 +2738,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   that kind's tiles into fields (`rhlGroup`: tiles within 2 of each other; whose land, `foes(owner, ME)`), regrouped at
   most once a second while it shows (`rhlData`, `RHL_EVERY`; under 1 ms on an Immense map). The minimap (`rhlMini`, at
   the end of `minimapOverlay`): a dark veil over everything, the kind's tiles bright and enlarged, each field ringed (red
-  on a rival's land); hovering a field shows what it holds (`#rhl-tip`), and a click near one centres on its middle. The
+  on a rival's land); hovering a field shows what it holds (`#rhl-tip`), and a click near one centers on its middle. The
   map (`rhlOver`, before the command view): each deposit in view outlined with a pulsing glow (dashed red on a rival's
   land), each field tagged with what's left (zoomed out, or tilted by `natureTiltAt`, a ring instead of outlines), and
   up to `RHL_ARROWS` (4) arrows at the screen's edge to the nearest fields off it, with their distance, kept clear of the
   bars and the minimap (`RHL.mmRect`), and beside the open list to those behind it (`RHL.pickRect`); a click on one
-  (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
+  (`rhlGrab`, from `mapGrab`) centers on the field. No fog of war, so nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
   multiplayer and co-op). Mission: Frontier's second goal (`findres`, counted from `RHL.found`). Test:
   `node tools/reshl-e2e.js OUTDIR` (an Immense map in the browser: the picker, the minimap, the outlines, the arrows and
   their clicks, Shift+X and Esc, the state hash untouched, and the frame cost on and off).
@@ -2758,7 +2758,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     normal view (`rtPointing`), a left click on the map that isn't a drag sets the target tile (`rtPoint`, from
     `onPointerUp` in `js/input.js`; it selects, deselects and orders nothing, a left drag pans instead of boxing);
     right-click or Esc clears it (`rtClearTarget`). `rtWalk(me, goal)` is a plain breadth-first search from the tile of
-    your Command Base over `rtStep` (`walkable` and `canStep`, the four orthogonal neighbours): existing Ramps, fords,
+    your Command Base over `rtStep` (`walkable` and `canStep`, the four orthogonal neighbors): existing Ramps, fords,
     bridges and tunnels count, nothing is added or assumed, buildings are ignored, and any way found is shown (not the
     best one). No `findPath` and no army options. The way is a dashed yellow line with its length in tiles; no way, a red
     × on the target and "No way on foot from your base" on the card. Worked out again only when the target, your base's
@@ -2768,7 +2768,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Airfields and bases to your Command Base and (from the nearest origin) your Bot Foundry, Keep and megastructures (3
     targets at most), covered only by a Flak Gun. Ships: from rival Ports' docks over open water (`rtSeaRoute`) to the
     nearest water beside your land. **Back doors** (`rtEntry`): the first tile of a route in your land, and the
-    `RT_DEPTH` (6) tiles from 2 before it: covered by a defence in reach (`rtCoverMap`: for ships Pulse Turret, Keep,
+    `RT_DEPTH` (6) tiles from 2 before it: covered by a defense in reach (`rtCoverMap`: for ships Pulse Turret, Keep,
     Minigun Nest, Mortar Pit, Disruptor Tower, a manned Bunker; an amber warning if they have no ammo, `gunReach`), or a
     manned garrison other than the Command Base within `RT_GARRISON_R` (5). Otherwise a red warning; **Show** on the card
     steps through them (`rtShowNext`). Worked out at once on opening or switching, then at most every `RT_EVERY` (3)
@@ -2818,7 +2818,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `garrison` 25, `ammoStock` 8, `terr` 0, `mil` and `barracks`, Defend tab key C. A garrison everywhere a garrison
   counts (Station here, Keep here, When enemies come near, the rally point `rallyPostOf`, an Army Group's home
   `agHome`, supply orders up to 30 Ammo in `GARRISON_KEEP`, recharging and reloading, attack and rally sources, Repair
-  trips, Move building, Dismantle, the Army and Your robots views), and nowhere a land-holder or a defence:
+  trips, Move building, Dismantle, the Army and Your robots views), and nowhere a land-holder or a defense:
   `landFort(def)` (`mil` and `terr` > 0: the Command Base, Outposts, Keeps, Drop Outposts, a Crawler) is what claims a
   ring (`computeTerritory`), keeps 4 tiles from other forts (`canPlace`), can't be moved (`movable`), isn't cut off
   and is captured; the Bunker and Barracks are `wrecksFalling`: `captureBuilding` wrecks them and the robots inside
@@ -2851,7 +2851,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     flag, a garrison, an attack), back to it once out (`unCarry`; one no longer valid: home, `callBack`); `u.rode` keeps
     a robot out of rides for `TROOP.again` s. `cancelTask` cancels a carry's `keep` too; `rallyMembers` and
     `cleanRallies` count riders on their flag.
-  - *The decision* (`rideOffer(owner, us, tx, ty, gid, least)`): the robots round the one with most others within 10
+  - *The decision* (`rideOffer(owner, us, tx, ty, gid, least)`): the robots around the one with most others within 10
     tiles; their walk `W` (their own route, `squadRoute`) and its time at the slowest one's pace (`walkTime`, plus the
     column's length in single file); the drop: the last tile of `W` with nothing within `TROOP.pad` (2) on the danger map
     (`rideHot`: an enemy gun's reach with `DANGER_PAD`, enemy warbots, the Murmur; a rival's own danger spots) and no
@@ -2869,7 +2869,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `TROOP.foe` (8) or danger where it stands, or danger within `TROOP.look` (12) tiles of its route ahead (padded),
     and every carrier lets its riders out where it is (`rideShort`, `P.stats.tcShort`) and drives home; at the
     pick-up, danger calls the ride off. A group's flag moved nearer the convoy than the drop: out there. At the drop
-    each carrier lets its riders out round it (`carrierUnload`, `carrierSpots`) and goes home (`carrierOff`). Lost
+    each carrier lets its riders out around it (`carrierUnload`, `carrierSpots`) and goes home (`carrierOff`). Lost
     (`carrierLost` from `killBot`): its riders go down with it (`P.stats.tcLost`, `tcRiders`; a message, once in 20 s).
   - *Who asks*: an Army Group (`agRide` in `agTick`, every `TROOP.check` s, 3 times that after a no; any order but a
     Raid, not with `g.walk`: its panel's **Ride carriers**, order `agRide`): its units holding its flag, free, not
@@ -2919,7 +2919,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `botCarry` less `share` (14) a car, 56 → 42 → 28 (boxes 7 → 5 → 4). Drawn from 3D art (`drawTrainCarArt`, `trainCarAt`:
   the Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders,
   `TROOP_WINDOWS`; the Tank Car last, a silver tank with a dome ringed in team light, hoops, a hazard band and a gauge in
-  its load's colour drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
+  its load's color drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
   - *The Track Layer* (Dec 9 2026, the owner's design: plant a forward base by rail; sim.js "Track Layer";
     `TRAIN_CARS.layer`: 6 Alloy 6 Cement, `rate` 1.5 s a tile, hopper `hold` 30 Cement 8 Alloy 4 Fiber, `ramp` 5 s to put up a Ramp; `CAR_KINDS`, `CAR_NAME`,
     `TRAIN_UP_KS`). A third car, **Fit a Track Layer** `#sh-tlayer` **J** (a train can take all three: 14 goods), wagon 2
@@ -2945,7 +2945,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `trideSeats`: joining a ride, filling the band and boarding count seats, not riders). `haulerRide` (from
     `updateWorker`, like `workerRide`) offers a ride to a Hauler setting off empty for its base or a far pickup
     (`railRideOffer`, the same rule). A Hauler's doors are road tiles (`stationDoor(s, z, road)`), it is let out onto the
-    road round the drop (`trainUnload`), and with no road from it to where it's going its drive counts as endless
+    road around the drop (`trainUnload`), and with no road from it to where it's going its drive counts as endless
     (`tw` Infinity: every ride pays). `haulerOut`: a Hauler based at a station whose roads aren't joined to its own
     (`crewTo` bases it only if a Troop Car line joins the two; `goHome` asks again while it waits). Stats `trHl`,
     `trHlRode`. A rider walking to its station isn't idle for dispatch (`isIdleWorker`: `u.trr`). Test:
@@ -2963,12 +2963,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     lowest id on a tie; `stationStep` a unit a second, as the conveyor; the output step sends no Tanker for it, nor for
     a touching maker's). On the owner's Long haul save (minute 70, 8 minutes on) its 3 Tankers spent 97% of their time
     on the road, half of it empty, hopping 2 tiles from a pump to the far station from up to 58 tiles away; with the
-    hose 36%. A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
+    hose 36%. A station holding Fuel refills trucks and Fuel Stations around it as any store. Destroyed with a load
     (`killBot`): `fuelBlast` `BLAST.tankcar` (0.9 + 1.1 × how full; 6 to robots, 4 to buildings), its goods still spill;
     a loaded Tank Car in another blast goes up after (`blowAt`). `P.stats.tankMoved`.
   - *The Troop Car* (`seats` 24, army robots that walk, Workers, Agribots, Pavers, Graders, and empty Haulers, Freight
     Trucks and Tankers: `trainRider`; seats `trideSeat`: a Hauler or Paver 2, a Freight Truck, Tanker or Grader 4, others 1). `railRideOffer(owner, us, tx, ty, gid,
-    least)`: the robots round the one with most others near (as `rideOffer`); their walk (`riderRoute`, `riderTime`: a
+    least)`: the robots around the one with most others near (as `rideOffer`); their walk (`riderRoute`, `riderTime`: a
     Worker at `OFFROAD_SLOW` off the road; an army column's length on top); stations: the two nearest them and the two
     nearest where they're going, joined by track, the walks to and from them under 0.6 of the straight way; each pair
     with its waiting tiles (`stationDoor`), no danger at either (`rideHot`, mask 5, the drop padded) nor on the line
@@ -2985,7 +2985,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Rides are `S.trides` (saved, hashed, `checkSave`): `{ id, owner, g, tr, a, b, us, tx, ty, ph ('meet', 'go'), t0, tl,
     est, tw, tt, why, hl }`; a rider has `u.trr` and keeps its task: it walks to the station (`railRider`, from the main loop),
     boards when the train is in (`boardTrain`, aboard as on a Ferry: `ferryWait.car`, out of sight, dies with the train),
-    and once let out (`trainUnload`, round the station on the target's ground) carries on (`riderResume`: a Worker sets
+    and once let out (`trainUnload`, around the station on the target's ground) carries on (`riderResume`: a Worker sets
     off for its job again). The train runs task `pass` (`doPass`, `trideStep` three times a second): to the station,
     waits for riders (`TROOP.wait` s after it got there; stragglers walk), runs to the drop. Its watch (`trainDanger`):
     an armed enemy within `TROOP.foe` or danger where it stands, or danger `TROOP.look` tiles ahead, and it stops and lets
@@ -3043,7 +3043,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `brake` (2×) (`trainBt`: moveAlong and `trainAhead` drive with it; a Ramp still `RAIL_GRADE`); `wagons` (2) goods
   wagons off (`trainWagonsOff`, `botCarry`: 28, 14 with a car), `hp` (10) off its health (`trainMaxHp` keeps the share),
   no armor (`orderTrainArmor` refuses, and the reverse), `cars` (1) car at most. Drawn from 3D art, the owner's pick "Needle"
-  (`drawStreamlinerArt`: a graphite armoured dart with a knife-point nose tipped in hazard yellow and a team light spine,
+  (`drawStreamlinerArt`: a graphite armored dart with a knife-point nose tipped in hazard yellow and a team light spine,
   its goods cars and its own Troop Car and Tank Car 0.62 tiles apart, its headlights and brake lights; ART_GUIDE Batch
   50; `drawStreamliner` draws it in code while the art isn't in). Rides are timed at each train's own speed (`railTime(p, v)`, `trainSpeed`),
   and a train ride needs `TROOP.ratio` and `TROOP.gain` s saved, or a fifth of the walk on a trip under a minute
@@ -3061,7 +3061,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Trains panel starts `startAssaultPick` (mode `assault`): the army robots selected then (`assaultRiders`) ride, the next
   click on a track tile is the drop (`assaultPickAt`), right-click or Esc cancels. One lockstep order,
   `ORDERS.trainAssault(p, uid, i, j, ids)` → `orderAssault` (refusals: `assaultWhy`, also `trainActWhy(.., 'assault')`
-  for the greyed button: "Needs armor and a Troop Car first." and the like; `assaultDropWhy`: the drop is track that is
+  for the grayed button: "Needs armor and a Troop Car first." and the like; `assaultDropWhy`: the drop is track that is
   its owner's, on land it holds, or a foe's, joined to the train's line by `railRoute` with no danger map); the same
   button calls it off (`ORDERS.trainAssaultOff`, `assaultOff`: it backs out). The train runs task `{ type: 'assault', ph,
   x, y, home, us, at, dt, n0, quiet, cut, tg }` (`doAssault`): **gather** at its home station (`assaultHome`), the riders
@@ -3074,7 +3074,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   each given an Army attack order (`orderAttack`) on the enemy building nearest the drop within `ASSAULT.aim`, else
   `orderHunt` on the nearest enemy robot, else `orderMove` where it lands; **hold** till its health is under
   `ASSAULT.back` of its most or no enemy within `ASSAULT.near` for `ASSAULT.quiet` s; **back** to its home station (or the
-  nearest it reaches), where `assaultEnd` lets anyone left out and it returns to freight. Cancelling the task
+  nearest it reaches), where `assaultEnd` lets anyone left out and it returns to freight. Canceling the task
   (`cancelTask` case 'assault') ends it the same way. Riders aboard die with the train (`ferryPassenger`). A red pennant
   and a blinking red lamp mark it (`drawTrainArmor`). Track ownership: trains already ran on any track (`railNet` ignores
   owners; only the danger map kept them out of a foe's base), and track inside a captured military ring already becomes
@@ -3087,13 +3087,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   train's and a Rail Station's panel, `#sh-alltrains`; sheet kind `trains`, `openTrainsSheet`, `refreshTrainsSheet`;
   help topic `hs-trains`): every Freight Train of yours (Streamliners too; Road Trains and Maglev Pods take no upgrades,
   so they aren't listed), oldest first as **Train 1, 2…** (`myTrains`, `trainNo`). Each row: its line (the network of
-  track it runs on, numbered and coloured as on the Rail network map: `trainLine` over `railNetInfo`), where it is (in
+  track it runs on, numbered and colored as on the Rail network map: `trainLine` over `railNetInfo`), where it is (in
   the station so many tiles from the Command Base, between two stations, on the line to one: `trainWhere`), a state tag
   (`trainState`: Running, Loading/Unloading, Carrying riders, Assault run, Idle, Refit on order, Being refitted, Removal on order,
   Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
   fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
   each order it can still take (Streamliner, Long Train, Armor, + Troop Car, + Tank Car, Assault run: `startAssaultPick`, Remove …), faded with the reason as its
-  reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each greyed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
+  reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each grayed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
   rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L, **Make Long Trains** N,
   **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each
   showing how many of the ticked would take it now (`trainsWould`: the dry checks, counting what the ones before would
@@ -3160,7 +3160,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   by hand at the loose rate, and loose goods reaching a yard are handled loose. All automatic supply (supply orders,
   Rail Station and Depot auto supply, mixed loads, backhauls, trunk runs, Trade Terminal convoys) goes through
   `assignHaul`, so a run boxes whenever its pickup has a yard (`vehCap`: a yard's box capacity for the load). Measured
-  on a 50-tile line, shuttling flat out (`tools/containers-test.js` §4): a Freight Train turns round 5.3× faster at
+  on a 50-tile line, shuttling flat out (`tools/containers-test.js` §4): a Freight Train turns around 5.3× faster at
   two yards than at two plain ends (handling 1.3 s a round trip against 6.7), 101 goods a minute against 90 (+12.5%;
   before handling time: 105); a Road Train 4.9× (0.7 s against 3.6), 64 a minute against 54 (+18.5%; before: 60, its
   four boxes taking 32 to the loose 30); a yard at the
@@ -3168,7 +3168,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   tiles), Road Trains 10%, trucks 6%. Not yet (phases 2 and 3): Ports, Airfields and ships, aircraft; more cranes, a
   yard's stack and queues, raids on boxes; the rival building yards.
   **What the player sees and uses** (job 2): the building's panel has a **Container yard** section (`yardSection`,
-  `refreshYardSection` in `js/ui.js`): **Add container yard** (`#sh-cyard`, key **Y**; its cost, what it does, greyed
+  `refreshYardSection` in `js/ui.js`): **Add container yard** (`#sh-cyard`, key **Y**; its cost, what it does, grayed
   with what's short) until it has one, then *Going up: its crane works in N s* or *Working: N boxes handled so far*
   (`b.cyN`, counted in `holdToHandle` as boxes are craned on or off there; a count only, hashed and saved) and a line on
   what it does. A vehicle stopped to handle says so on its panel (`handlingText`: *Loading 7 boxes by crane at the Rail
@@ -3179,7 +3179,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   line's yard and share boxed, with the share for all lines on top. **Its art** (ART_GUIDE.md, Batch 48;
   `renderer/b/yard.js`; `drawYard`, `drawYardArt`, `yardTint`, `YARD_ART`, `drawBoxes`, `boxGoodsOf`, `yardWork`,
   `yardStack`, `yardCycle`, `yardCrane`, `yardPark`, `yardSlotBack`, `drawYardVehicle`, `yardTouches` in `js/render.js`): on the building's own tile, overlays in the buildings' frame: a stained concrete slab
-  with the crane's shadow, a stack of up to 8 boxes (one white box sprite coloured per good, its name stencilled on the
+  with the crane's shadow, a stack of up to 8 boxes (one white box sprite colored per good, its name stenciled on the
   side; one per 30 goods held, 60 at the Command Base), a yellow gantry crane over it whose boom reaches over the
   building, its trolley and spreader moved in code, lamps at night. **Loading and unloading are shown box by box**
   (drawing only, no sim state): the vehicle, inside the building in the sim, is drawn standing on the track or road
@@ -3187,14 +3187,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   runs one real cycle for every `yardPer()` boxes (`yardCycle`: one a cycle while a lift takes `YARD_CYCLE`, 0.18 s, or
   more, else two or more, stacked on the spreader, so the motion stays legible at 0.09 s a box), paced so all its boxes go
   across in its handling time (`task.hT`, `CONTAINER.lift` a box; `yardWork` runs the time on smoothly between sim steps): down onto the stack's top box, up,
-  out over the vehicle's slot, down, let go, back (unloading the other way round, its last box first). The boxes on the
+  out over the vehicle's slot, down, let go, back (unloading the other way around, its last box first). The boxes on the
   vehicle and on the stack change one at a time as each is lifted or set down (`boxGoodsOf` with `bxShow`; the load's
   boxes stand on top of the store's stack). A Freight Train (Long Trains too) or Road Train draws up a car at a time so
   the slot being worked is under the hook (`yardSlotBack`); when the vehicle stands beyond the girder's ends a yellow
   lattice arm runs out of the girder to over it. An amber lamp blinks on the trolley while it works, a puff of dust and
   a flash show where a box lands, and a quiet clank sounds when zoomed in close (`yardTouches`). Loose goods, and boxes
   unpacked by hand where there is no yard, show none of this (the vehicle stays inside); boxes on Freight Trucks (1), Road Train trailers (half each)
-  and Freight Train wagons (two each) from the same box seen from above, in their goods' colours, crates when loose.
+  and Freight Train wagons (two each) from the same box seen from above, in their goods' colors, crates when loose.
   Re-lit for morning, evening and night. Without the images it is all drawn in code as before. With 25 busy yards on
   screen (1440×900, zoom 30) the crane, stack, arm and touches cost what they did (yards over none: about 1 ms a frame
   by day and night); the 25 vehicles now drawn at them (12 of them Freight Trains), hidden inside before, add about
@@ -3239,7 +3239,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   road from home reaches the place (`onHomeNet`: a road, not a ferry line, the sea or a Rail Station's conveyor): then
   it switches itself off in `dispatch`, Drop Outposts and sites in their land too, and Haulers supply it (a finished
   building's owner is told; a site goes over quietly). Where a road from home already reaches, the `airSupply` order
-  can't switch it on (its On button is greyed out, `airSupplyRoad`). A building that changes hands loses it (it was its
+  can't switch it on (its On button is grayed out, `airSupplyRoad`). A building that changes hands loses it (it was its
   old owner's choice), a Drop Outpost apart. Only the places switched to it are looked at. The
   places take turns (`airSupplyRun`: the one served longest ago, `c.airAt`, or run dry of something, first; `c.airIn`
   is when crates last landed there). A
@@ -3261,7 +3261,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   of 24, and it never ran again).
   A flight (`flyStep`): it rolls down the runway from its head gathering speed (`ROLL_ACCEL`), lifts off at the far end,
   climbs (`PLANE_CLIMB` s) and turns at up to `PLANE_TURN` (never circling a spot it can't turn onto: `steerPlane`), drops
-  over the spot, flies a circuit round to line up with the runway (`headHome`), comes down on final, touches down at the
+  over the spot, flies a circuit around to line up with the runway (`headHome`), comes down on final, touches down at the
   far end and brakes (`ROLL_BRAKE`) back to the head. It burns `PLANE_BURN` of its tank a second (a full tank is about
   45 s of flight; `sortieFuel`, `planeReach`: it checks its range before it takes off); one Fuel at the Airfield puts
   back `PLANE_FILL[type]` of it (`planeFill`, `fuelPlane`): 20 for a Cargo Plane, whose long round trip so takes 4 to 6
@@ -3286,9 +3286,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   by itself (`shipFindLine`), otherwise its panel's **Line** buttons (`shipLine` order, `setShipLine`); `AIRSHIP.perLine`
   (2) to a line. Unarmed, 40 hit points, at half a Cargo Plane's speed, 24 goods and 6 seats.
   Moored, it is inside its Mast, its nose at the mooring cup and its body back along the line (`shipMooring`,
-  `AIRSHIP.nose`); it swings round when its Mast is linked anew. A crossing (`flyShip`): it rises off over `climb` (5) s,
+  `AIRSHIP.nose`); it swings around when its Mast is linked anew. A crossing (`flyShip`): it rises off over `climb` (5) s,
   turning about at `turn`, flies straight over anything, slows and settles onto the other Mast over the last `settle` tiles
-  (`u.alt`, so flak and the air layer treat it as any aircraft: `u.flight` is `{ ph: 'air', to, from }`), swings round to
+  (`u.alt`, so flak and the air layer treat it as any aircraft: `u.flight` is `{ ph: 'air', to, from }`), swings around to
   lie along the line and moors (`shipArrive`). Its tank drains `burn` (0.9) a second in the air; one Fuel puts back
   `PLANE_FILL.airship` (20); it fills up at either Mast (`fuelPlane`), and waits for Fuel there (`u.noFuel`, a message)
   before a crossing it can't make (`shipLegFuel`). Each Mast of a line with an Airship keeps `mastFuel` (8) Fuel
@@ -3312,7 +3312,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   carried by hand to a Mast on a line close by (`storeFor`).
   **A far base by air (Dec 9 2026, `tools/air-base-test.js`):** a trip carries at most `AIRSHIP.tank` (10) Fuel and Crude
   in all; the home Mast sends Fuel beyond its own `mastFuel` (so a far Generator, Fuel Station or Missile Factory stays
-  fuelled), and a Drop Outpost by a far Mast counts among the buildings it serves (`railPlan`: its charger's Fuel, its
+  fueled), and a Drop Outpost by a far Mast counts among the buildings it serves (`railPlan`: its charger's Fuel, its
   Ammo), the Mast handing over what it keeps for it (the dispatch's `sup` for a `railBy` keep). Haulers ride lines too
   (`routeOpts`, and path.js lets a road-only route step onto a Mast that starts a line), two of the six seats each
   (`trideSeat`); one based at a Mast or Depot its roads don't reach rides out (`airHaulOut`, from `haulerOut`). A Mooring
@@ -3334,7 +3334,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   its mooring at the new Mast worked out (`px`, `py`, `pf`) and `u.flight.drop` set. `flyShip` flies it there and
   `mastDropLand` puts the Mast up finished (`addBuilding`, beside the spot within 2 tiles if it was taken meanwhile; the
   goods back with a message if nowhere), links it (`setMastLine`), makes it the Airship's home and moors it: the line is
-  served at once, so `byAir`/`onFedG` count the buildings round it as connected. **Call off** (the `mastDropOff` order,
+  served at once, so `byAir`/`onFedG` count the buildings around it as connected. **Call off** (the `mastDropOff` order,
   key T again) refunds until it sets out; an Airship lost before that refunds too (`shipLost`), one lost on the way
   loses the kit. In `hashState` and `checkSave`; `P.stats.mastDrops` counts them (Mooring Lines' last goal). The rival
   doesn't use it (it builds no Masts).
@@ -3356,7 +3356,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (6) to `max` (40) tiles away in any direction: a clear spot where the far Terminal goes up, a Terminal site of yours
   (the line's cost goes onto it) or a finished Terminal (then the line's site is a pylon site on the first spot,
   `s.magFar`). The far end is previewed on hover and tap (`maglevPreview`, `R.ropeEnd`, `drawMaglevPreview`): the band
-  (red and dashed past the first blocked spot) and every pylon spot ringed in its colour (`MAG_SPOT`: green a pylon, blue
+  (red and dashed past the first blocked spot) and every pylon spot ringed in its color (`MAG_SPOT`: green a pylon, blue
   one over a road or track, yellow one shifted a tile with a tick back to its spot, white dashed a gap spanned, red with a
   cross where nothing can stand), the first blocked spot's reason written beside it (`magLabel`) and in the banner ("No
   line this way: a Depot stands where a pylon must go (9 tiles out)."). A far end tapped on a road or building snaps to a
@@ -3388,7 +3388,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   order plans the first line to the hub, and the hub's site carries the far end (`s.magNext`), planned from the hub by
   `magLineDone` once it stands. Pylon spots (`magSpotsAt`, `magSpotsChecked`): every `spacing` (3) tiles from the line's
   **key end**, none within 2 of the other; a spot over a road or track is kept there (`sp.road`, `magOverWay`: drawn as a portal over the
-  way, `drawMagPortal`, two legs on the kerb, `magPylonOffset`, either side of the deck and a striped crossbeam under
+  way, `drawMagPortal`, two legs on the curb, `magPylonOffset`, either side of the deck and a striped crossbeam under
   it; `passTile` lets every road user through, so the road works under it), and a blocked one shifts to a free shoulder tile (`sp.moved`). Its footing can't occupy a building,
   another line's pylon, slope, oil seep, runway, Trade Post or Uplink, scorched ground or a rival's land (`magSpotWhy`);
   a boulder or grove there is cleared when the pylon goes up (`magClearSpot`); a chasm or rock under a spot is `skip`
@@ -3417,16 +3417,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `b.magRelay`, `magRelaySwap`) a tree from its Terminal nearest the Command Base (`magRelayPlan`): every other
   Terminal's home is the one before it, so `shipLoad` lends a parent's goods to its child and sends a child's spare goods
   home to its parent, and each Terminal's demand rolls up to its parent (`railPlan`), so a hub keeps what the Terminals
-  beyond it want. Cancelling a new line site takes its pylons down (`magLineCancel`). Pylons claim no land (`civClaims`).
+  beyond it want. Canceling a new line site takes its pylons down (`magLineCancel`). Pylons claim no land (`civClaims`).
   **Pods** (`BOTS.magpod`: 16 goods, mixed, no riders; speed 3 × a Freight Train's, 4 × its acceleration and braking)
   are built at a Terminal's **Pod bay** (its yard: two rounds of `BOTS.magpod.round`, 2 Alloy and 1 Chip, so 4 and
   2 each), up to the network's cap (`magPodRoom`, `yardOpen`). Docked, a pod is inside its Terminal (`u.home`); running,
   `u.magFrom` and `u.magTo` are the two ends of the line it's on, `u.magS` how far along the line's path it is from
   `magFrom` and `u.x, u.y` its place there (`movePod`, `magLinePts`, `magPathAt`: accelerating and braking hard, slowing
-  to 0.6 of its top speed round a bend of 30° or more and to `corner` (0.35) round one of 75° or more, arriving
+  to 0.6 of its top speed around a bend of 30° or more and to `corner` (0.35) around one of 75° or more, arriving
   `podArrive`; a save from before `magS` places it by its position, `magPathProject`). Loads reuse the rail plan exactly as
   the Airship's do (`railPlan` counts the Terminals as a line's stations, `bulkLinked`; the far Terminal stocks what the
-  buildings round it need, `magRunning` standing in for a train on the line; `shipLoad` picks the mixed load,
+  buildings around it need, `magRunning` standing in for a train on the line; `shipLoad` picks the mixed load,
   `spareForHome` the backhaul; a pod sets out at `fill` (half) of its hold, with anything once the far side runs low,
   with `least` (2) after `wait` (60) s, or crosses empty to fetch a load waiting at the other end unless another pod is
   there or on its way: `podAtTerminal`, dwelling `dwell` (2.5) s). Goods on a pod count in the destination's `inc`
@@ -3440,7 +3440,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Fuel for the line. Without power the pods run at `WORKER_SPEED` (`u.crawl`) and the guideway's night glow dims. The
   Murmur: a running Terminal is worth a Generator to their tunnels (`chargeWorth`) and is on their cut list
   (`murmurPlan`); a cut Terminal is unpowered.
-  **Shot down**: a pylon is a building with a Wall's armour (24), so warbots, bombers, Missiles and the
+  **Shot down**: a pylon is a building with a Wall's armor (24), so warbots, bombers, Missiles and the
   rival's guns hit it as any building; the guideway can't be shot. `destroyBuilding` → `magPylonDown`: pods on its line
   (`podOnLine`) within `spacing` tiles of the pylon (the two spans it carried) are lost with their loads (a small blast),
   pods heading across the break turn back (`podReverse`: their load goes back into the Terminal they left), and the cut
@@ -3466,13 +3466,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   against the line's ends), the fallen pylon (`magpylon-cut@T`) in each cut, a straight band of the guideway tile
   (`magdeck@T`, one tile running east, repeated: `magBand`) from dock to dock `MAGLEV.head` (0.464) tiles up the screen
   (the Terminal art's `head` mark; a pylon's head is `MAGLEV.deck`, 0.343, over its foot), split at every cut
-  (`magSpans`), its night glow in the team colour (`magGlow`, dim unpowered), the pods (`magpod@T` loaded, `magpod-empty@T`
+  (`magSpans`), its night glow in the team color (`magGlow`, dim unpowered), the pods (`magpod@T` loaded, `magpod-empty@T`
   with the hatch shut) turned along their line at deck height with a shadow below (`drawMagPod`), one docked at each
   Terminal, a repair pod riding out, a suspended line broken, a line going up as far as it's got with the rest dashed,
-  and the placement preview (`drawMaglevPreview`, both lines of a Route via a hub with the hub labelled). Everything is
+  and the placement preview (`drawMaglevPreview`, both lines of a Route via a hub with the hub labeled). Everything is
   in `S` and hashed (`hashState`: the lines and hubs, keys, pods, sites, repairs and suspended lines) and checked on
   load (`checkSave`); nothing is baked. The Architect (`aiMaglev`, `AI_MAGLEV`) builds one line from its twelfth minute on Normal and up: from a Terminal by
-  its Command Base to its far working cluster (a Depot or Outpost 24 tiles out or more with three working buildings round
+  its Command Base to its far working cluster (a Depot or Outpost 24 tiles out or more with three working buildings around
   it, no Rail Station there), straight or with bends, once it holds the line's goods and 30 Alloy and 15 Chips besides
   (rare: it spends them as it makes them), then a Generator by each end and two pods; the other doctrines build none
   (the measurements are in IDEAS.md's git history). The mission **Phase 2** (Industry and
@@ -3485,7 +3485,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`b.mdAxis` 'ew') or south ('ns') of it (`longTile`), set as it's placed (R or the banner's Turn: `UI.mdAxis`,
   `mdTurn`; the `place` and `moveBuilding` orders take the axis); `S.bAt` holds it on both (`longClaim`, `longRelease`,
   `setLongAxis`), so the second tile blocks the way and building and a tap there picks it; `canPlace` checks both tiles
-  (level, the same rules each); `touching` looks round both, so conveyors join buildings at either; its door is its own
+  (level, the same rules each); `touching` looks around both, so conveyors join buildings at either; its door is its own
   tile; it's drawn over the middle of the two (`bCentre`); a save from before the two tiles lays it east-west. On the
   Driver's panel **Aim** (`startMdAim`, mode `mdaim`, `mdAimTap`, the `mdAim` order, `setMdAim`, `mdAimWhy`) sets
   `b.mdTo`: another Driver of yours (built) or a Catcher of yours `min` (12) to `max` (50) tiles away, nothing else
@@ -3498,7 +3498,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`mdDriversOf`: the first two built; `mdAimWhy` refuses a third, "That Catcher already takes 2 Mass Drivers"), all
   delivering to it. **The plan** (`mdPlan`, from `dispatch` every 2 s, nothing for a player with no ends): the end
   farther from the Command Base is the far end (`mdIsFar`, `b.mdFar`; a tie: the Catcher, or the higher id); where goods
-  fly to it (`mdFed`) it keeps what the buildings round it need
+  fly to it (`mdFed`) it keeps what the buildings around it need
   (`b.auto`, worked out as a far Rail Station's in `railPlan`: within `STATION_REACH`, nearer it than the Command Base
   by `STATION_NEARER`, touching it, by road or on foot (`footNear`); twice a working building's fill, a site's lack;
   Fuel too, never Crude), and Haulers leave its keep to the canisters (`dispatch`). Each Driver ships to its other end
@@ -3552,18 +3552,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Refinery or two Bio Farms: the Driver fires by a Generator), not the Alloy and Chips (they never sit in its storage:
   the sites ask for them), a Driver site 3–9 tiles from its Command Base facing it, a Generator by it, and, when its
   Workers and Haulers get to the foothold (the same `S.zone`), a second Driver site by it (`aiMdFarDriver`,
-  `aiMdFarSpots`) if mines or the like (an output, no input: `aiMdTwoWay`, `mines` 1) stand round it, goods both ways,
+  `aiMdFarSpots`) if mines or the like (an output, no input: `aiMdTwoWay`, `mines` 1) stand around it, goods both ways,
   else a Catcher site; where they can't, a Catcher kit once the Driver stands; the sites and the kit's load are High priority (`sitePrio`, `b.kitPrio`) and count as owed
   like a seized megastructure's fee (`megaFeeOwed`: its conveyors don't hand on what they need, its Ammo Plant and then
   its Foundry rest), and its usual 120 s give-up waits 420 s for them as for a Silo; then it aims the Driver (pairing the
   two), puts a Generator by a far Driver, and `mdPlan` runs the line. A line to a Catcher its Workers reach is upgraded
-  once mines stand round the Catcher: a Driver site beside it (`pair.up`), and once built the home Driver pairs with it
+  once mines stand around the Catcher: a Driver site beside it (`pair.up`), and once built the home Driver pairs with it
   (the Catcher stays, as storage). Lost, it tries again after 300 s. Not in the Hollow (`worldBan`). **Drawn**: the Driver's art points along its tiles toward its far end
   (`mdriver-<dir>@T`, e/w lying east-west, n/s north-south, `mdDir`; framed wide, `MD_FRAME`), the Catcher's arms swing
   in as one lands (`catcher-closed@T`, `mdArmsIn`); `drawMassDrivers` (in the air layer) lights the coils in sequence
   while it charges, with arcs crackling up the rail from the breech, the shot's flash, a faint guidance beam while a
   canister flies (from a muzzle to the cradle or the other Driver's muzzle: `mdPort`), the canister (a
-  stubby gunmetal cargo container, ribbed, with corner castings, a team-colour band and an amber running light, holding
+  stubby gunmetal cargo container, ribbed, with corner castings, a team-color band and an amber running light, holding
   its heading) with its streak and shadow, the coils' faint glow after dark, and the aiming preview (the reach, your
   Catchers and other Drivers ringed, the arc to the one under the pointer); a Driver catching one flashes at its muzzle
   and brakes it down the rail (a Catcher never fires: its arms swinging in are all it does); `MD_ART` holds
@@ -3604,20 +3604,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Napalm** (`NAPALM`, the bomber's other payload): picking a bomber's target the strike banner's **Payload** switch
   (`strikeSeg`, keys B and N, `UI.strikeKind`) chooses Bomb or Napalm; a building's panel has **Drop napalm** beside **Drop
   bomb**, and any fertile soil or crop tile **Drop napalm** (`napalmSection`, `refreshNapalmSection`: whenever you have a
-  Vulcan Bomber, whoever farms it; on your own (`soilHolder`) it reads **Drop napalm on your own farmland**, and greyed out
+  Vulcan Bomber, whoever farms it; on your own (`soilHolder`) it reads **Drop napalm on your own farmland**, and grayed out
   the hint says why: rearming, out on sorties, out of reach) (`napalmFromPanel`). The `napalm` order (`orderNapalm`,
   `napalmBlocked`: parked, any `T_GROUND` tile in reach) makes a `strike` mission with `napalm: 1` and the tile (`x`,
   `y`, no target). On the ground it takes no Ammo but `NAPALM.fuel` (3) Fuel on top of `BOMBER.fuel` and its tank
   (`bomberOnGround`: it waits, saying so, until all of it is there; `u.napalmLoad` goes back into the Airfield if it
   lands with it). Over the tile it drops a canister (`napalmDrop`, a `bomb` missile with `napalm`), and where it lands
-  (`napalmImpact`) every tile within `radius` 1.5 (`napalmTiles`: the tile and the eight round it) has its crops and
+  (`napalmImpact`) every tile within `radius` 1.5 (`napalmTiles`: the tile and the eight around it) has its crops and
   stalk groves burned and its fertile soil scorched for good (`scorchSoil`), and a fire (`S.fires`, `updateFires`,
   `napalmBurn`, every `tick` 0.5 s, saved with the game) burns for `burn` 6 s: `bot` 0.6 a second to enemy robots on
   those tiles and `bld` 0.6 a second to enemy buildings (`bombHit`, so forts stop at their floor). The aiming overlay
   (`drawNapalmPick`) shows the bomber's reach and the soil it would burn (`napalmSoil`). The AI (`aiNapalmSpot`, in
   `aiBomber`) napalms an enemy that gets its Fuel from Bio Farms (`AI_NAPALM_FARMS` (2) or more at work, no Oil Pump that
   isn't dry) while its own Fuel is at least `AI_NAPALM_FUEL` (12), at most every `AI_NAPALM_GAP` (480) s, on the tile
-  round one of its farms (no Flak covering it) where it scorches the most soil, `AI_NAPALM_SOIL` (3) patches at least.
+  around one of its farms (no Flak covering it) where it scorches the most soil, `AI_NAPALM_SOIL` (3) patches at least.
 - **Scorched earth** (`scorchSoil`): fertile soil burned by napalm or a Torch loses `S.fert` for good and is marked in
   `S.burnt` (tile → 1, saved; `burntSoil`), drawn as charred black earth (`drawBurnt`, a dark tile on the minimap) and
   repainted at once (`markDirty`); a crop on it burns; soil under a building is spared. The burner's tally:
@@ -3625,7 +3625,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   whose fields reach it, else the land's). A Bio Farm with no soil left says its fields were burned (`burntIn`).
   `hashState` covers `S.fert` and the fires.
 - **Forts taken out** (`fortTaken`, `stats.forts`: Siege Breakers' "Take out {n} Walls or turrets"): a foe's built
-  defence (`DEFENCE_TYPES` but the Silos) counts for whoever took it out, by any means: robots shooting, burning or
+  defense (`DEFENCE_TYPES` but the Silos) counts for whoever took it out, by any means: robots shooting, burning or
   capturing it (`captureBuilding`), or a Missile (direct or its blast), a nuclear one, a bomb or napalm
   wrecking it. Missiles and bombs used not to count. Played headless with the AI on your side plus the hints'
   steps (three starts each), every game is still won, and the goal comes a little sooner where it came last: on
@@ -3646,7 +3646,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `hash2`) and `glide` tiles of ground covered in all (Cargo Plane 7, bomber 8.5 in a tighter turn, Airship 2.4),
   slowing as it drops; worked out in `CRASH_STEPS` (24) even steps with the game's own trig (`dcos`, `dsin`), so every
   device brings it down on the same spot, kept inside the map. `crashLand` (from `landDrop`): a fireball where it hits
-  (`blast`) and two more as its tanks go up, the wreck skidding on `skid` tiles and slewing round (`slew`), fires along
+  (`blast`) and two more as its tanks go up, the wreck skidding on `skid` tiles and slewing around (`slew`), fires along
   the hull burning `fire` s (45, 35, 75), long scorch marks; the `aircrash` sound, heard far off by its owner, whoever
   shot it down and the land's owner (`aircrashnear`, on screen only, for anyone else). Harmless, as before: nothing is
   damaged. On open ground (`wreckGround`: ground, no building or site, road, track, pipe, lava, Trade Post or Uplink)
@@ -3722,7 +3722,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `more` over it), a plane ready and warbots to spare, it flies a band across like a beach landing (`aiBeach`): the target
   is the rival's Command Base (or, for a Salvager, the fort it takes fewest to take) and the landing spot (`aiAirSpot`) a
   ground tile of its area within `AI_AIR.reach` (22) tiles of it that a plane can drop on, out of every gun's reach and of
-  the sortie of the forts round it, and a plane's way there kept `Flak Gun range + 3` tiles clear of enemy Flak Guns
+  the sortie of the forts around it, and a plane's way there kept `Flak Gun range + 3` tiles clear of enemy Flak Guns
   (`aiAirFlak`: the first test flew both planes into the Flak), off the rival's land where it can be. Each plane brings two
   warbots a flight (`orderAirdrop`, `AI_AIR.flight`); the band gathers under the flag the drop leaves them at until it
   has `need` (what the target takes, `aiAirNeed`: `aiTakeNeed` and `AI_AIR.more` over, times the doctrine's `need`; 24
@@ -3747,7 +3747,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   patrol and home. Its task (`nmove`, `nhold`, `nattack`, `escort`, `patrol`, `nhome` with the order to `re`sume) is
   run by `updateDestroyer` / `navalOrder`, routing by `seaRoute` to a water tile picked by `navalSpot` (within gun range of
   a target, at its charge's side) no oftener than `DESTROYER.repath`. Its main gun (`destroyerGun`, `DESTROYER.gun`:
-  7 tiles, a shell every 2.4 s (heard as `shot`; a Coastal Battery's as `mortar`), 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
+  7 tiles, a shell every 2.4 s (heard as `shot`; a Coastal Battery's as `mortar`), 7 to a ship, 5 to a robot on the shore and 2 around it, 4 to a building through
   `shellBuilding`) turns (`u.aim`) and picks targets with `navalPick` (warships, ships, armed robots, robots, then
   buildings, Coastal Batteries first); a magazine of `mag` 30 shells, refilled at a Port (`perAmmo` 5 an Ammo; a Port keeps
   `portAmmo` 4 Ammo and `PORT_FUEL` Fuel once its owner has Destroyers, held for them as an Airfield's for its planes:
@@ -3756,7 +3756,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   round's Fuel too, `yardHeld`). Its laser (`destroyerLaser`, `DESTROYER.laser`: 4½ tiles, every
   0.35 s) takes an enemy Missile in flight out of `S.missiles` (it never lands) or burns an aircraft for 4
   (`hitAircraft`). Below `hurt` (30%) of its hit points, `fuel` 15 or with an empty magazine it sails to the nearest Port
-  (`navalLow`; out of shells, the nearest with Ammo to give if one on its water has any: `navalArmPort`) and takes up its order again once `ready` (after `wait` 60 s, a third of a magazine will do; from a Port with no Ammo it goes out empty, its laser still at work, and checks again `dry` 150 s on: `u.dryT`). It fills its tank there to `ready.fuel` 80 (above `SHIP_REFUEL`, where other ships stop: one tied up with 70 to 80 used to wait for ever), or, from a Port with no Fuel, goes after the wait with `fuel` × 2. The **Coastal Battery** (`BDEFS.coastal`, a defence:
+  (`navalLow`; out of shells, the nearest with Ammo to give if one on its water has any: `navalArmPort`) and takes up its order again once `ready` (after `wait` 60 s, a third of a magazine will do; from a Port with no Ammo it goes out empty, its laser still at work, and checks again `dry` 150 s on: `u.dryT`). It fills its tank there to `ready.fuel` 80 (above `SHIP_REFUEL`, where other ships stop: one tied up with 70 to 80 used to wait for ever), or, from a Port with no Fuel, goes after the wait with `fuel` × 2. The **Coastal Battery** (`BDEFS.coastal`, a defense:
   `DEFENCE_TYPES`; on the shore beside open water like a Port, naval maps only: `canPlace`) shells enemy ships out to 10
   tiles and robots on the shore within `coast.land` 6 (`updateCoastal`), 12 a shell to a ship every 2.6 s, Ammo 3 shells
   each, and can be aimed (`canFocus`). Naval shells fly as `S.missiles` entries with `nshell` (1 Destroyer, 2 Battery),
@@ -3792,7 +3792,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a Seed Mast's bed or an oil seep, which stays under the track as ever): each such tile is marked for Workers to clear
   (`setClr`, as Paths → Clear; `clearWhy` doesn't count the colony's own planned track as in the way), the plan waits in
   the queue (`planQ`) until the resource is gone and then pays and goes down; taking the plan up drops its mark. The
-  rival's track still routes round resources (`queueRail` without `clear`), so its games are unchanged. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
+  rival's track still routes around resources (`queueRail` without `clear`), so its games are unchanged. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
@@ -3807,13 +3807,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Electrified track** (drawing only, `js/render.js`; ART_GUIDE.md, "Electrified track" and Batch 66): overhead catenary
   over a lit guideway. The track art (ART_GUIDE Batch 66, the owner's pick C "Colony guideway") has the guideway in it:
   `drawRail` lays `rail-<piece>-<q>` (`railArtKey`: each turn its own render, unrotated; a staircase's curve
-  `rail-diag-<q>`), `drawTrackPower` its `-strip` mask in the owner's colour (`railStripTint`) and the catenary's shadows
+  `rail-diag-<q>`), `drawTrackPower` its `-strip` mask in the owner's color (`railStripTint`) and the catenary's shadows
   (`railCatShadow`), `railGlowTile` the tinted strip as a halo and line with the buffers' `rail-end-<q>-glow`, and the
   guideway's per-frame lit edges are left out (`railPowerChunk`). What follows is the code's drawing, kept while that art
-  is not in. Baked with the ground over the rail art (`drawTrackPower`, the centre line from `railCentre`/`railPowerSegs`:
+  is not in. Baked with the ground over the rail art (`drawTrackPower`, the center line from `railCentre`/`railPowerSegs`:
   straight, curves, tees, crosses, a buffer's end, stopping at a level crossing's road; on a staircase of curves,
   `railStair`, straight from edge to edge on a gravel bed of its own as `railGlide` runs the trains, `railBand`; on a
-  Viaduct's deck too): a dark guideway with polished running rails and a strip in the owner's colour, and the catenary's
+  Viaduct's deck too): a dark guideway with polished running rails and a strip in the owner's color, and the catenary's
   shadows and mast footings (`railMasts`: a portal gantry every third tile of a straight, a single mast on curves,
   diagonals and buffers). At dusk and night the strip, the guideway's edges, the masts' lamps and a Rail Station
   platform's feed are baked into the night glow map (`railGlowTile`, in `glowTiles`, laid on by `drawBiomeGlow`). Every
@@ -3824,7 +3824,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   chevrons, its pantograph's light; arcing at the ends of track torn up by raiders, `railCutWatch`: a player's `railCut`
   count going up as the track goes), and `drawCatenary` over the trains (gantries, masts, the contact wire and droppers,
   glowing at night; the wire lit over a train and arcs at its pantograph). Signals are fed from the wire (a feeder and a
-  light in the owner's colour at the post's foot); planned track shows the guideway's edges and the wire dashed. Nothing
+  light in the owner's color at the post's foot); planned track shows the guideway's edges and the wire dashed. Nothing
   of it is saved or read by the game.
 - **Rail signals, double track and level crossings** (`RAIL_SIG`, `SIGNAL_COST` in `js/defs.js`; `railBeside`,
   `railBlocks`, `railRoute` in `js/world.js`; `railTick`, `railScan`, `trainAhead`, `railJams`, `railRefuge`,
@@ -3833,7 +3833,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     across the way between them and neither line carries straight on beyond them (`railBeside`, inside `railStep`): a
     line dragged beside a line runs on its own and joins it only at its two ends (a passing loop; long, double track).
     A line running into a double track still crosses both; a one-tile gap in one line makes a crossover at each end of
-    the gap. A pure rule of the layout (nothing saved): older saves follow it. `setRail` repaints two tiles round.
+    the gap. A pure rule of the layout (nothing saved): older saves follow it. `setRail` repaints two tiles around.
   - *Track through a station* (Dec 7 2026, the owner's ask; `railThru`, `railThruSet`, `railOn`, `stationRail` in
     `js/world.js`), as a road runs through an Outpost: a built Rail Station (not a Trade Terminal) with track joining
     it (by level: `railLevel`) on two or more of its four sides has the track run across its own tile. `railStep` joins
@@ -3886,7 +3886,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
     locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
     Torch or siege gun 7, a Freight Truck or Tanker 9, a Road Train or Crawler 16 and `RAIL_SIG.stop` s stopped, `u.rstop`;
-    armour takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
+    armor takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
     **Never its own colony's or an ally's** (`railFriend`; the owner's report, Dec 10 2026, of a train running over the
     warbots it had just let out): `trainRoadAhead` brakes for them anywhere on the track ahead (`railBotsOn`, the robots on
     track tiles worked out once a tick), and one still there after `RAIL_SIG.stuck` s held (`u.fwait`), or met by a moving
@@ -3921,7 +3921,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     got there): it places both stations at once as High-priority sites (not while `P.homeCall`), lays the track's plan,
     and for `build` (600) s after keeps back what the track still to be laid costs and its first `AI_RAIL.trains` trains'
     parts (`P.railSave.need`: `aiAffordable` deducts it for anything but military buildings, and no second of a building
-    that costs Alloy goes up but defences and what it is starved of). Meanwhile its Bot Foundry rests (`P.railRest`) only
+    that costs Alloy goes up but defenses and what it is starved of). Meanwhile its Bot Foundry rests (`P.railRest`) only
     with a clear lead over its rival's army (`lead`: at least `min` 8, `more` 3 over it and `times` 1.25 it), never
     under attack, and while it rests the Ammo Plant and Chip Fab rest too with `ammo` (6) Ammo and `chip` (6) Chips in
     store. The bot-limit check stands, but for a Warlord (`aiRailRoom`, Dec 7 2026): in the owner's Long haul game (seed
@@ -3940,7 +3940,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   | 40 | 576 | 540 | 888 | 1560 | 1680 |
 
   Four trucks and a Road Train on plain road do worst of all (the Road Train holds up the trucks). The rail line ran
-  15% longer than the road in these tests (it went round obstacles), and costs `RAIL_COST` a tile plus two stations.
+  15% longer than the road in these tests (it went around obstacles), and costs `RAIL_COST` a tile plus two stations.
   The Freight Trains were measured at 6 rounds of parts each; they're 5 now, so two cost 10 rounds, not 12.
 - **Crawlers** (`updateCrawler`, `deployCrawler`, `packCrawler`): a slow tracked bot that drives off-road and deploys
   into the `crawlerbase` building (store, 4-slot charger burning its Fuel, Outpost territory, garrison 4). Packing up
@@ -3957,7 +3957,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   along the middle line, different every game (`chokeBand`; the mouths are kept in `S.choke`, see `chokePass`).
   **Islands** (a taller map) puts each base on its own island, with two or three medium islands in the middle (by the
   seed: a facing pair, or one in the middle and a pair out to the sides; one on a Small map; for a free-for-all, three
-  between the homes out toward the rim, sized to leave as much sea as a two-way map, round an islet in the middle) and
+  between the homes out toward the rim, sized to leave as much sea as a two-way map, around an islet in the middle) and
   a couple of little islets, at least `ISLE_GAP` (4) tiles of sea apart (5 to 10 bridge tiles), so a crossing is a
   long, dear bridge (`bridgeMul`) or a ship; the AI bridges toward its rival (`aiBridge`) and makes beach landings
   (`aiNaval`: its landed warbots march on once the beach is clear, of what the warbots holding the flag would shoot
@@ -3995,7 +3995,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Container Ship once an island Port holds 40 of anything. One Ferry keeps the line; landings use the others, and only once an island Port
   stands, and until 15 minutes (`AI_SEAS.land`) only onto the islands (an early landing on a rival's thin home ended
   games at 11 minutes, before either had crossed). Ore or Crystal counts as short only while some lies free on ground it can
-  reach (an Outpost every 40 seconds on spent home land only burnt its Cement), and it lays no railway (`aiRailHaul`) and
+  reach (an Outpost every 40 seconds on spent home land only burned its Cement), and it lays no railway (`aiRailHaul`) and
   no bridge (`aiBridge`) there. A home Port lost is put up again first.
   **Finishing across the sea** (Dec 5 2026; `aiSeaStrand`, `aiSeaFetch`, `aiSeaLead`): a landing band left with nothing to
   fight on an island it cleared goes home by its ferry line into the garrisons by its shipyard Port, or into a fort of
@@ -4012,7 +4012,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   get `SKY_RES_MUL` like the other mesa deposits.
   **Crater** sinks a crater one cliff below a rim in the middle, its floor holding rich fields (and Uranium in a
   Nuclear race), with one natural ramp in from each side. **Plateaus** stands each base on the top level, with a
-  terrace one level down all round and only two natural slopes off it. Both force at least three levels.
+  terrace one level down all around and only two natural slopes off it. Both force at least three levels.
   **Crossroads** (`cross`, `minLevels: 3`; its layout is `CM` in `generateMap`) stands a mesa in each corner of the
   planet, its top `CR_TOP` (2) levels above the lowland (0) and ringed by a terrace a level down about two tiles wide,
   its inner corner rounded and its outline wobbling with noise (less where the arms are narrow, so they stay open). The
@@ -4026,14 +4026,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   plaza. A crag-free rim along every mesa's top joins its slopes. With three or four the bottom-left quarter is laid
   out and turned onto the others, so the free mesa with three is a mesa like the rest; with two (a narrower planet) the
   bottom half holds the base's mesa and a smaller free one beside it, the arm between them right of the middle, turned
-  half round onto the top. A colony's richer fields lie down in the lowland in front of its slopes (Ore and Crystal
+  halfway around onto the top. A colony's richer fields lie down in the lowland in front of its slopes (Ore and Crystal
   past its two faces, Oil by the corner slope's foot), and the free mesas' rich fields on their tops, so expanding
   means coming down.
   Five more shapes are for two players (laid over the finished terrain by `shapeExtras`, each tile with its twin, from
   the shape's own random numbers so laying one again gives the same map): **Rift** cuts a chasm (`T_CHASM`, 4–8 tiles
   across) along the middle line, crossed only by natural rock arches, a pair with their twins and sometimes one down the
   middle (a Sky bridge is the slow way to open another); **Ring valley** fills the middle with a massif too steep to
-  climb, a valley running round it on each side (a long tunnel is the only shortcut; the massif stops short of each
+  climb, a valley running around it on each side (a long tunnel is the only shortcut; the massif stops short of each
   landing zone, so the starter fertile field is never buried); **Oases** is a barren,
   crag-strewn waste with nothing worth having outside the home ground and a few rich oases (three a side and one in the
   middle, fertile with two fields each) joined by narrow, winding passes; **Crossroads** (a wider map; its mesas are
@@ -4042,8 +4042,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Lakes** scatters many small lakes between the bases (the
   `naval` flag marks it, with Islands, for the ships to come). Each shape lists `links`, the places its base must reach
   by land (each arch, both valleys, the plaza and the outer ends of Crossroads' arms), and `linkBase` opens the cheapest way to each one
-  round the shape's own barrier (`wall`: a ford or a cut through crags, two tiles wide, only where there's no way
-  round), so the twin of every link reaches the other base and no river or crag can cut a way across off.
+  around the shape's own barrier (`wall`: a ford or a cut through crags, two tiles wide, only where there's no way
+  around), so the twin of every link reaches the other base and no river or crag can cut a way across off.
   **Sky islands** (`sky: true`) lays out a home island per side, a small middle one, a chain of stepping-stone
   mesas from each home island to the middle (so the sides can always meet) and a jittered grid of islands between
   (14-tile cells in 2-player, 12 in 3-player; about 11 mesas, or 13–16 with three sides; the same for every side; canyons
@@ -4065,19 +4065,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `LAZY_BIOMES`, `dist/biome-hollow.js` in the single file; ART_GUIDE Batch 16), and it is always night there (`alwaysNight` on the map type: `todForced` in `js/daynight.js`,
   looks only). `murmur: 'active'` is for the Murmur's night system. The map starts as solid rock (`T_ROCK`, level 1) and
   every change is made to a tile and its half-turn twin together (`put`), so both sides are exactly the same: a home
-  cavern round each base (its landing ground kept round), a **chasm hall** between home and the middle split across by
+  cavern around each base (its landing ground kept around), a **chasm hall** between home and the middle split across by
   a two-row chasm (`T_CHASM`) with one natural rock arch, a west and an east cavern (a black lake fed by a slow river,
   far under `SEA_MIN`, in the west one), a **flank cavern** on the middle line at each side (each the twin of the other),
   the **cathedral** in the middle, two side chambers, and winding passages between them (2 tiles wide, 3 from Medium
-  up). Anything the base can't walk to afterwards is joined by the cheapest way through rock or water (a sliver is
+  up). Anything the base can't walk to afterward is joined by the cheapest way through rock or water (a sliver is
   filled in; `joinAll`). `S.hollow` keeps what the game needs: `breaches` ([{x, y, r, home}]: one over each Command
   Base, radius `HOLLOW.breach.home`, and `HOLLOW.contested` (4) in the flank caverns, two each, radius `open`), `masses`,
   the Murmur's nest sites (`nests`, twin pairs, `HOLLOW.nests` a side by size, 4 to 7; `deep`, the middle of the
-  cathedral) and `pillars` (single rock tiles with open floor all round, so they never close a way: a ring round the
+  cathedral) and `pillars` (single rock tiles with open floor all around, so they never close a way: a ring around the
   Deep's mound and more by the Terrain setting). **No Trade Posts or Uplinks** (LORE.md: the Pathfinder, which built
-  them, never mapped the Hollow): `placePosts` places none, `worldBan` greys the Trade Terminal out with a reason, the
+  them, never mapped the Hollow): `placePosts` places none, `worldBan` grays the Trade Terminal out with a reason, the
   rival plans no Terminal where there is no post (so it never waits on trade for Crystal), and `newGame` turns an
-  Uplinks game on this map into Capture (the menu greys the Uplinks choice out and says so; a Random pick that lands
+  Uplinks game on this map into Capture (the menu grays the Uplinks choice out and says so; a Random pick that lands
   here says so in a message).
   - **Breach shafts.** Drawn as a pool of daylight on the night-graded ground: under its soft mask (`breach-light-hollow`)
     the baked ground shows as by day, warmed (`drawBreachLight`, `drawDayGround`), with a little pale gold on top; and a
@@ -4098,7 +4098,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Cutting one stamps the Harvester (`b.veinT`) where the Murmur are in the game (`wildOn`), and for `VEIN.lure` (120 s)
     `veinLure` draws them to it: a night pack's `murmurPrey` scores it 6 higher, from up to `VEIN.reach` (8) tiles further
     out, and the tunnels' `murmurGoals` count it 2 more charge. No stalks or fertile soil: `worldBan` bars Grove Planters and Bio Farms (and Airfields and Trade Terminals) with a
-    reason for `canPlace`, and the build menu greys them out (`ownedText`). Fuel comes from the oil seep in every home
+    reason for `canPlace`, and the build menu grays them out (`ownedText`). Fuel comes from the oil seep in every home
     cavern (on Small maps, two: the side caverns there are too cramped for more oil within reach). A Worker lands in the Agribot's place.
   - **Floating Crystal**: a platform two levels up (level 3) in a pocket of chasm, worn back until only chasm touches it,
     one in each chasm hall and from Medium up one in each east cavern; its Crystal holds `HOLLOW.crystal` (2.5) times a
@@ -4115,7 +4115,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     then `rockfall` takes `TREMOR.damage` (4) armor off every building within `TREMOR.r` (1.6) tiles (never below 1;
     `b.rocked`), `TREMOR.botDamage` (3) off robots, and leaves a boulder where the ground is clear. No dust storms or
     solar flares (`updateEvents` leaves them out; Ringfall and the *Wren* take turns).
-  - **The Murmur**: the most nests of any map, and at the centre the Deep's mound (`BDEFS.mound`: 160 armor, level
+  - **The Murmur**: the most nests of any map, and at the center the Deep's mound (`BDEFS.mound`: 160 armor, level
     `HOLLOW.deep.level` (3) from the start, `HOLLOW.deep.guards` more guards, `HOLLOW.deep.loot`; `placeHollowNests`,
     drawn by `drawMound`: the Burrow's level 4 art). Wrecking it (`clearNest`) spills its hoard and puts every other nest back to level 1 (its
     growth clock too). The nests come with the Murmur setting like everywhere else (the map's own default is `murmur:
@@ -4165,16 +4165,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Maps for three or four only** (`minPlayers` in `SHAPE_PRESETS`: the player choice can't go below it, Random only
   picks them for three or four, and Colony games on them leave the other colonies empty). **The Wheel** (`wheel`, three):
   rock spokes run out along the lines between the thirds from a raised hub (the only ground on the top level, the
-  richest fields) to a rim road of open ground round the outside; the hub's cliff has one ramp up from each third
+  richest fields) to a rim road of open ground around the outside; the hub's cliff has one ramp up from each third
   (`tryRamp` from the middle toward each base, the others cleared). **Three Mesas** (`mesas`, three): each third is a
-  mesa at level 3 (`mesaE`, from the sides of the third and the basin's edge), with terraces at 2 and 1 round it and
+  mesa at level 3 (`mesaE`, from the sides of the third and the basin's edge), with terraces at 2 and 1 around it and
   the canyon floor at 0: a basin in the middle holding the riches and a narrow canyon along each line between the
-  thirds, where neighbouring mesas come 9 tiles apart (a Viaduct's span). Every cliff is a mesa's, so all the ramps
+  thirds, where neighboring mesas come 9 tiles apart (a Viaduct's span). Every cliff is a mesa's, so all the ramps
   are cleared and one way down is laid from each base straight toward the basin, a ramp at each step, two lanes where
   the ground allows. The four-quarter maps (`quad4`, turned a quarter at a time like Crossroads, for three or four):
   **Four Isles** (`isles4`, `islands`, `flat`)
   cuts the bottom-left quarter into a home island, a quarter of the rich middle island and the islets on the lines to
-  its neighbours (where there's room for the sea round them), and in a team game (`cfg.teams`) lays a two-tile sandbar of
+  its neighbors (where there's room for the sea around them), and in a team game (`cfg.teams`) lays a two-tile sandbar of
   fords from each island to its ally's (half-turn twins: west pair and east pair); **Twin Valleys** (`twin`, four only)
   is the plain four-quarter terrain with a rock spine 4–6 tiles wide down the middle column, laid after the turns with
   its half-turn twin (`orbit` is the half turn there too), crossed by a south pass and its north twin with rich fields at
@@ -4189,7 +4189,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   everything laid with `put` stay the same for all four). Its own fields: the "beyond" fields squeezed into the
   colony's half of the width and stretched up the map, five more strung along the middle stretch (Crystal, Ore,
   Boulders, Oil, Ore, from about a fifth to three fifths of the way from the middle line to the base row), and Ore,
-  Crystal and Oil round a plaza of open, level ground at the very centre (`haul4Shape`, the ground round it kept within a
+  Crystal and Oil around a plaza of open, level ground at the very center (`haul4Shape`, the ground around it kept within a
   level, a way to it from the base carved open). The frontier riches peak there, so the rich deposits crowd the middle third
   of the length (on a Medium map about four times as many as in each end third). Its Trade Post: on the plaza, the same for both teams; its
   Uplinks: the middle and one for each colony, mirrored both ways; meteor showers fall mirrored both ways too.
@@ -4222,7 +4222,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   armed enemy is within 7 tiles. An Army Group's Raid weighs track as a target too (`agRaidPick`: 3, a junction 4). The
   rival's raids (`aiRaid`) score enemy track alongside roads (`aiRailSpots`, `AI_RAIL_RAID`: 6 a train on the stretch, up
   to 3; a junction 6 more and within 6 tiles of a station 4 more; the best three a stretch; kept clear of guns and
-  garrisons as road spots are). The rival raids your busiest road clear of your defences every few minutes (Easy
+  garrisons as road spots are). The rival raids your busiest road clear of your defenses every few minutes (Easy
   rarely, Hard often; a Salvager far more) once it has warbots to spare: out of reach of every gun (Pulse Turrets, Minigun
   Nests, Bunkers, Mortar Pits, Disruptor Towers, Keeps: `aiDefReach`, plus 3½ tiles for the raiders' spread) and of
   garrisons with two armed warbots in them, by a way in that crosses no gun's reach (`aiRouteHot`: the best four
@@ -4248,10 +4248,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   for trains), and nobody queues behind one, so a squad marching along a road or massing at a Gate it means to break
   down all keeps going (and all shoot). Chasing a foe, a warbot goes straight only when the whole line to it is
   walkable (`clearLine`); otherwise it follows a route (`viaT`: committed for 1.5 s, re-planned only when the foe moves
-  off its end), gives up on foes that are only reachable the long way round (more than 3 times the distance) or not at
+  off its end), gives up on foes that are only reachable the long way around (more than 3 times the distance) or not at
   all (left alone for 12 s, unless they come within shooting reach), and squads holding one spot edge apart
   (`spreadOut`) instead of stacking on a single point. On the march (not in a fight) warbots, Bulwarks and Torches
-  plan round enemy guns: a tile an enemy gun reaches (`dangerMap` bit 1, the map civilians keep clear of) costs
+  plan around enemy guns: a tile an enemy gun reaches (`dangerMap` bit 1, the map civilians keep clear of) costs
   `COVER_COST` (4) more (`routeOpts` sets `opts.cover`, see `findPath`), so a short detour beats walking through it.
   A nearby armed foe that can be hit takes priority over a quarry out of reach. Detours belong to the current
   target, and a long chase is rejected before moving. Torches advance into flame range before firing. Warbots
@@ -4268,17 +4268,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Safe routes for goods carriers** (the owner's Volcano report, Nov 23 2026: the rival joined its road to the far end
   of his, the short way to his far sites ran through its base, and his Haulers and trucks drove in and were shot). A
   civilian's route already paid `DANGER_COST` (24) a tile for the danger map (`findPath` with `avoidFor`), but with no
-  way round it drove through, and a route planned before a gun went up or was loaded was never looked at again. Now a
+  way around it drove through, and a route planned before a gun went up or was loaded was never looked at again. Now a
   goods carrier at work (`safeHaul`: `gunShy` robots, so Haulers, Freight Trucks, Tankers, Road Trains, Workers and
   Pavers, the rival AI's too; not one running for cover or on a task in `SAFE_FREE`) whose route still runs into a
   gun's reach (`hotStep`: `dangerMap` bit 1, past the first `SAFE_POCKET` (4) tiles out of a reach it starts in) is
   searched again with that ground closed (`safeRoute`, `findPath` `opts.safe`; only then, so it costs nothing on a
-  peaceful map). With no way round, it waits (`noSafeRoute`): the route isn't tried for `NOSAFE_WAIT` (10 s), nor
+  peaceful map). With no way around, it waits (`noSafeRoute`): the route isn't tried for `NOSAFE_WAIT` (10 s), nor
   is a job at the building there handed out (`unreachUntil`; not for storage, which stays open to the carriers that
   can reach it: two cut-off Haulers closed a rival's Command Base to six inside it for 40 minutes), the building's panel says *No safe route: enemy
-  defences in the way* (`b.noSafe`, in `hashState`) and its owner is told (every 45 s at most, `P.safeMsgAt`). Once a
+  defenses in the way* (`b.noSafe`, in `hashState`) and its owner is told (every 45 s at most, `P.safeMsgAt`). Once a
   second (`dangerSweep`) a carrier on its way whose route ahead now runs into a gun is flagged (`u.rv = -1`) so
-  `routeCheck` plans again, round it, or stops it where it is and drops the job (`haltUnsafe`: a load aboard stays,
+  `routeCheck` plans again, around it, or stops it where it is and drops the job (`haltUnsafe`: a load aboard stays,
   for `stashCarry`). The danger map is the cached one (per player, every 15 ticks), never rebuilt per search. Enemy
   warbots stay a cost and `foeSweep`'s turning back; how far robots keep from one is its real reach now (`foeReach`:
   a Railgunner's 5 tiles + 1.7, not `FOE_SHY` for all). Freight Trains also avoid covered track (`railRoute`), replan if guns cover a queued route, and release the delivery reservation while keeping cargo aboard if no safe detour exists.
@@ -4333,12 +4333,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   directly, and orders given with `hurry`, go at once. Army units ordered
   together share their route searches (`squadRoute`: the routes planned in the same tick, by start tile, goal, owner,
   kind, armed and fighting; each gets a copy), and a squad on its way to a flag makes for the flag tile itself until
-  it is within 4 tiles, then for its own spot round it, so a 20-warbot order costs one search, not twenty.
+  it is within 4 tiles, then for its own spot around it, so a 20-warbot order costs one search, not twenty.
 - **Routes looked over again** (`routeCheck`, from `moveAlong`): when the roads change or a building is put up
   (`routeVer`: `S.roadVer` and the newest building), a moving bot looks over the rest of its route. One that now
   crosses water or rock (a bridge or tunnel gone) plans again at once, and with no other way drops its job there (a
   load goes down in crates) instead of driving on over open water; a civilian bot also plans again when a new building
-  stands on its route, or (road-bound) when its road was taken up and the way round is quicker than crawling across
+  stands on its route, or (road-bound) when its road was taken up and the way around is quicker than crawling across
   the gap (`GAP_DETOUR`). Fighting units' routes are only cleared, so they plan their own way again.
 - **Traffic:** bots queue on roads, each waiting behind the bot ahead of it going the same way. On two-way roads each
   direction keeps to its own side, but passing oncoming traffic slows bots down. Switch the Paths banner to **Arrows** and
@@ -4378,7 +4378,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   This good the problem shows the gap's cost instead of the button, and the outline stays on the map (found once, a
   moment after the tab shows it, and again only when roads, plans, land or buildings change: `ecJoinFor`). While it's open the
   map draws the goods carried over the last minute (`R.gf`, the Goods flow map's counts) as lines along the roads with a
-  dash running along, in each good's colour, and a ring on each building that makes or uses goods in its state's colour
+  dash running along, in each good's color, and a ring on each building that makes or uses goods in its state's color
   (`ecDrawFlow`, `ecDrawStates`); on This good only that good's. On a desktop it sits to the right and never scrolls
   (the lists page; Bottlenecks drop their last lines into *and N more* while it would: `ecFit`).
 - **Why idle? (the bottleneck finder, `js/insight.js`):** a factory that isn't making anything (the Bot Foundry first,
@@ -4403,7 +4403,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   rules at the end of `style.css`):** every end screen (`showGameOver`, `showMissionOver`, `showHordeOver`, `watchOver`)
   shows itself through it: the word (`#o-title`, VICTORY / DEFEAT / CONTACT, COMPLETE / FAILED, HELD / OVERRUN, GAME
   OVER) flares in over the dimmed map in the main menu title's look (Chakra Petch, the coral gradient, its glow) with a
-  streak, a shine and a soft flash (`tone` 'win'; 'loss': grey, slower, a vignette, the map desaturated; 'neutral':
+  streak, a shine and a soft flash (`tone` 'win'; 'loss': gray, slower, a vignette, the map desaturated; 'neutral':
   Observer, no flash), holds ~1.9 s (2.3 s a loss), then a FLIP transition carries it onto the heading's own text box
   (a Range's rect) as the card fades in (`.flaring`, `.settling`); `#o-kicker` under the heading says how. A tap or a
   key (capture phase) skips to the dashboard, its buttons dead for 250 ms so the tap can't press one;
@@ -4467,12 +4467,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `window.BOTFALL_VOICE`, not for an Observer. **Settings → Voice lines** (`#p-voice`, `setVoiceOn`, `botfall.voice` in
   localStorage, on by default). Local display only: nothing reaches the simulation or the lockstep.
 - **Post-game report (`gameReport`, on the end screen, `#o-report`; missions too):** the moments that mattered
-  (`reportMoments`, the dozen weightiest, in order): your first robot and first defence, the first attack each way,
+  (`reportMoments`, the dozen weightiest, in order): your first robot and first defense, the first attack each way,
   runs of buildings lost or taken, every shortage of 45 s or more and how long it lasted (still going at the end
   too), Command Bases falling and surrenders, and the deciding moment (the last big run of losses before the fall, the
   fall itself, or the Domination or Uplinks hold); where your goods were lost (buildings destroyed or taken, their
   materials and the goods inside, goods on robots destroyed, crates still lying on your land); and one **Next time,
-  try** tip chosen from what happened (`reportTip`: an early rush, no defences, the longest shortage, raided supply
+  try** tip chosen from what happened (`reportTip`: an early rush, no defenses, the longest shortage, raided supply
   roads, heavy losses, or a harder rival after a win). It reads **`S.log`**, the game's story, written by the
   simulation with one-line hooks (`logEvent`, `logFirst`, `noteLost`, `noteGone`, `logTick` in `js/sim.js`): kinds
   `bot`, `def`, `hit`, `lost` (a run of losses, each within `LOG_RUN` 60 s of the last), `dry` (`LOG_GOODS`, checked
@@ -4569,12 +4569,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Storage:** tap your Command Base or a Depot. *Fill first* makes haulers bring finished goods there before
   any other storage; *Empty out* takes nothing new and moves what it holds elsewhere (handy before
   demolishing it). You can also switch individual goods off for that building.
-- **Minimap:** tap or drag it to jump around (its picture, `minimapDetail`: the land with its relief and shores, roads as light lines, borders as lines in each colony's colour, deposits as dots); red pulses mark buildings under attack; warbots are dots in a pale shade of
-  their colony's colour (`MM_WARBOT`: every rival its own). The × hides it (on a touch screen it is a 44 px tab hanging
+- **Minimap:** tap or drag it to jump around (its picture, `minimapDetail`: the land with its relief and shores, roads as light lines, borders as lines in each colony's color, deposits as dots); red pulses mark buildings under attack; warbots are dots in a pale shade of
+  their colony's color (`MM_WARBOT`: every rival its own). The × hides it (on a touch screen it is a 44 px tab hanging
   under the minimap, so a finger-sized button isn't lying over the map). Everything on it but the view's frame is drawn
   `MM_OVER_HZ` (15) times a second into a canvas of its own (`minimapOverlay`), laid on each frame under the frame.
 - **Drawing a big late game** (Dec 18 2026, the owner's saves): the Uplink's glowing ring is a blurred sprite made once
-  per colour and size step (`uplinkRing`), not a canvas shadow blur every frame; territory borders are kept per colony
+  per color and size step (`uplinkRing`), not a canvas shadow blur every frame; territory borders are kept per colony
   (`R.bordersBy`) and only the edges in view are stroked; effects that sit at one spot or run between two
   (`FX_CULL`, `FX_CULL_LINE`) are skipped off screen; the street lamps in view are listed once a frame (`streetLamps`);
   the sprites are sorted with each key worked out once (`sortItemsBy`); feed links are read from a list kept while no
@@ -4585,14 +4585,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `roadSearch` keeps each tile's `open`, road-likeness and weight for its run rather than asking `canRoad` again from
   every side; the searches of one think share one map of road costs until a site goes down (`aiFindSpot`'s `memo`,
   aiThink's `spotMemo`); the scan skips tiles beside no tile within the budget (`near`), and keeps clear of a rival's
-  land with a row-by-row count (`rivalNear`) instead of looking at every tile round each spot. The spots are the same,
+  land with a row-by-row count (`rivalNear`) instead of looking at every tile around each spot. The spots are the same,
   tick for tick (hashState every 300 ticks and the final save matched on both owner saves and on seeds 11, 22 and 33 at
   sizes 1 to 3). On a slow test machine a search on the Dec 16 Huge save went from 65 to 34 ms (median; the slowest from
   183 to 112), on the Dec 17 Immense save from 167 to 115 ms (the slowest from 280 to 178), and the worst tick of 5,400
   from 331 to 250 and from 386 to 261 ms.
 - **No long steps** (Dec 22 2026, the owner: "fix the freezes first"). A step has 33 ms; on a Planetary map some took
   a third of a second to over a second. `node tools/step-time.js` lists a game's longest steps. Work is only ever
-  measured in tiles looked round, never in time, so every machine in a multiplayer game does the same.
+  measured in tiles looked around, never in time, so every machine in a multiplayer game does the same.
   *The same play, less work* (hashState matched all through eight games): `findPath`, `walkTimes` and `routeSearch` ask
   each tile's cost, class and pace once a search; the heap (`MinHeap`) is on typed arrays; the searches for a road or
   rail from one start to several goals go on from each other (`routeFrom`, `roadRouteTo`: `aiRoads` shares one between
@@ -4614,7 +4614,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   and ground closed off; each robot's yes or no is the same as with a search of its own). A commander works out first how
   little each way in could come to (`leastSteps`, js/path.js: the fewest tiles any way there has) and looks for the walks
   that could win (`cmdWaySteps`, the same way in as trying them all), and a drawn path's short looks ahead leave out points too far
-  round to be reached by one (`CMD.drawn.walk`). And the setting off is spread, on maps of `ROUTE_WORK.from` (9000) tiles
+  around to be reached by one (`CMD.drawn.walk`). And the setting off is spread, on maps of `ROUTE_WORK.from` (9000) tiles
   or more (Immense, Planetary): once the ways looked for in a step come to `ROUTE_WORK.step` (40000) tiles, an army robot
   bound for over `ROUTE_WORK.far` (30) tiles off looks for its own the step after (`travel`, `routeFull`), and so does a commander's
   next plan (`agTick`; once a way down to the Underway is open, the caves' and the cavern's rows count as tiles of the map too, so on Large and Huge as well); each has one step in `ROUTE_WORK.wait` (60) in which it looks whatever the others have. The last
@@ -4633,7 +4633,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   no working time. **Who takes a job on foot** (a site, a building to run, a crew's building, a repair: dispatch's `take`
   → `walkPick`): the idle Worker (or crew bot) with the shortest *walk* to it, not the nearest in a straight line.
   `walkTimes` (js/path.js) searches out from the job's tile (Dijkstra, cheapest first) in seconds at `WORKER_SPEED`:
-  road at its surface's speed, off road at `OFFROAD_SLOW` (slower over resources, ramps and fords), round cliffs and
+  road at its surface's speed, off road at `OFFROAD_SLOW` (slower over resources, ramps and fords), around cliffs and
   water as robots step (`canStep`, no corner cutting, never along an Express lane), through no building but the
   goal and those a road runs through (and Viaduct and Ropeway links). The first candidate reached that has the charge
   to walk there and on to the nearest charger it could use (a Fuel Station with Fuel or Fuel coming, in reach of the
@@ -4657,7 +4657,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`walkField`) tells which jobs are too far for them, instead of one from every job (a lone Worker far out had each
   damaged building search the whole map, four times a second). A Ramp site keeps its own rule
   (`rampApproach`); Haulers and other carriers already rank by their planned route's time (`cargoPickupTime`).
-  (Owner, Nov 29 2026: Workers ran flat walking the long way round mountains to the straight-line-nearest job.)
+  (Owner, Nov 29 2026: Workers ran flat walking the long way around mountains to the straight-line-nearest job.)
   Fuel Stations burn Fuel (one Fuel is
   two full charges, `FUEL_ENERGY`). A Bio Farm makes about
   2–3 Fuel a minute (its Agribot keeps up with about 4 or 5 fertile tiles: more soil than that doesn't make more); an Oil Pump and Refinery up to 10 a minute until the seep runs dry (both stop at 30 by default).
@@ -4715,7 +4715,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   never fall to a blast (they keep 1 armor). Demolishing a Refinery is safe.
   **Pipelines** (Paths → **Pipes**, K) carry Crude and Fuel. Drag from an Oil Pump to a Refinery and the pipe routes itself
   (`pipeRoute`: inside your border, over roads and track, under buildings if it must, up cliffs, across water on stilts
-  and bored through rock at `PIPE_CROSS_COST` (1.2 Cement) a tile, weighed by price so it goes round only when that's
+  and bored through rock at `PIPE_CROSS_COST` (1.2 Cement) a tile, weighed by price so it goes around only when that's
   cheaper, with few bends); tap a
   pump to pipe it to the nearest Refinery, or **Pipe every Oil Pump** in the banner; an Oil Pump's panel has a one-tap
   **Lay a pipeline** too (to the nearest Refinery or Fuel Tank). Pipe costs 0.3 Cement a tile (`PIPE_COST`), laid at once when you tap Build (or as
@@ -4742,7 +4742,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Never past a Hold at most or a tank's size (`pipeStoreRoom`), never what an Airfield, Mast or Launch Pad keeps for its
   craft. Crude between stores is unchanged (`tools/pipe-fuel-test.js`). Tap a Fuel Station or Generator in Pipes, or
   **Pipe Fuel to it** on its panel, to pipe it to the nearest storage, Refinery or Bio Farm (`pipeToFuel`; refused, so not
-  offered, when a neighbour already feeds it Fuel by conveyor, `fuelFedNextDoor`: the same Fuel, as `pumpFeedsNextDoor`
+  offered, when a neighbor already feeds it Fuel by conveyor, `fuelFedNextDoor`: the same Fuel, as `pumpFeedsNextDoor`
   for a pump; its panel's Fuel comes row says by conveyor, Tankers topping it up); the rival
   pipes its own Fuel Stations and Generators that are within 10 tiles, and an Airfield with planes within 20. Raiders cut pipe (it counts like a road
   for them), missiles and fuel blasts break it; broken pipe is planned again at once and relaid when it's paid for.
@@ -4751,8 +4751,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `tankRoom`; `storeAccepts` leaves it out, so no other good is ever sent there, and it takes no supply orders). A pump's
   **Lay a pipeline** (`pipeToRefinery`) runs to the nearest Refinery or Fuel Tank. It appears when there are new pipe tiles to plan and no adjacent Refinery or Fuel Tank to take Crude directly. A line with a Fuel Tank
   on it moves `PIPE_RATE_TANK` (8) Crude and 8 Fuel a second instead of 4, and fills its Fuel Tanks before other storage
-  (`updatePipes`). It takes part in feed links (below): it feeds Crude, and Fuel, to up to `FEED_MAX_TANK` (4) neighbours
-  that use them, and takes in by conveyor only what a neighbour makes (an Oil Pump's Crude, a Refinery's Fuel; a
+  (`updatePipes`). It takes part in feed links (below): it feeds Crude, and Fuel, to up to `FEED_MAX_TANK` (4) neighbors
+  that use them, and takes in by conveyor only what a neighbor makes (an Oil Pump's Crude, a Refinery's Fuel; a
   Refinery's own Crude stays). Tankers and trucks fill up there like at any storage. Destroyed with Crude and Fuel in it,
   it goes up in `BLAST.fueltank` (1 tile, up to 3.8 when full; 8 damage to robots, 7 to buildings), setting off
   Refineries, other Fuel Tanks and loaded Tankers in it; its panel shows how full it is and how big the blast would be
@@ -4778,14 +4778,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   shows its reach as an amber ring, with corner brackets and a lightning badge on every building it powers
   (`drawRanges`, `drawBoosted`).
 - **Feed links** (`FEED_TIME`, `FEED_MAX`, `FEED_BOOST`; `feedTargets`, `feedStep`): a production building passes
-  what it makes straight to a neighbour (any of the 8 tiles round it) that uses it, one good every 2 s a link, by a
+  what it makes straight to a neighbor (any of the 8 tiles around it) that uses it, one good every 2 s a link, by a
   short raised conveyor (a pipe for Crude and Fuel), with no Hauler, and a building being fed works a tenth faster.
-  Each producer feeds at most two neighbours (side by side before corners); storage and walls never take part (but a
+  Each producer feeds at most two neighbors (side by side before corners); storage and walls never take part (but a
   Fuel Tank does: see Fuel, Tankers and pipelines), and a
   Refinery also passes Crude on from its intake. So Mine → Smelter → Chip Fab → Foundry, Quarry → Cement Works,
   Smelter + Cement Works → Ammo Plant, Refinery → Asphalt Plant → Roadworks, Missile Factory → Silo work as blocks.
   Haulers leave a fed factory's input to the conveyor: they bring only its next round's worth of that good
-  (`feedHaul`), never drive it over from the touching producer, and that producer keeps back for its neighbours what
+  (`feedHaul`), never drive it over from the touching producer, and that producer keeps back for its neighbors what
   they still need instead of sending it to storage (`feedHold`; not while it is paused or cut off).
   Placing a building shows the links it would make as green arrows (`feedPreview`); a building's panel lists what it
   feeds and what feeds it; the belts are drawn over the gap between buildings, a crate riding across with each good
@@ -4880,7 +4880,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   back this warbot** (C) while it's in the field. With nothing selected, C is Recall all.
 - **Army Groups** (`S.agroups`, the Army Groups section of `js/sim.js`; orders `agNew`, `agAdd`, `agLeave`, `agName`,
   `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards in `js/armies.js`, panel at the end of `js/ui.js`; "armies" on screen): up to
-  `AGROUP.max` (6) standing armies a person, each `{ id, owner, n (badge 1-6, colour AGROUP.colors), name, home ({ b } an
+  `AGROUP.max` (6) standing armies a person, each `{ id, owner, n (badge 1-6, color AGROUP.colors), name, home ({ b } an
   Outpost, Keep or Command Base, or { x, y }), size (target, 1 to AGROUP.maxSize 40), ord { k, pts, r, g, at, t, done },
   paused, flag }`, a player's in priority order. A unit belongs to one (`u.grp`; army units only, `isArmy`). Each group
   holds its own rally flag (`r.grp`; never reused by an order looking for a flag at a place, `!q.grp`; kept by
@@ -4914,10 +4914,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   for the AI a forming-up spot `sx, sy`. `agRaidPick` takes the best economy target in the circle (factories 7, Depots
   6, mines and the like 5, Haulers and trucks 5, Workers 3, roads 2, junctions 3; less for armor, distance and armed
   foes near) that no enemy gun covers (`gunCovers`, the danger map) and where armed foes don't outnumber the group;
-  never defences (`agRaidValue`). The flag goes to it with `r.target` (they shoot it first), `r.follow` (they chase
+  never defenses (`agRaidValue`). The flag goes to it with `r.target` (they shoot it first), `r.follow` (they chase
   it) or `r.raid` (they tear the road up, `sabotageRoads`); `followRallies` leaves group flags alone. `r.safe`: a
-  group unit on that flag, marching, routes with `opts.safe` (the goods carriers' way round the guns' reach; with no
-  way round, `squadRoute` falls back to the usual dear-through-cover route), both ways. It pulls out (`agRaidOut`:
+  group unit on that flag, marching, routes with `opts.safe` (the goods carriers' way around the guns' reach; with no
+  way around, `squadRoute` falls back to the usual dear-through-cover route), both ways. It pulls out (`agRaidOut`:
   flag home, units marching, `u.march`) on losses (40% of `n0`), armed foes within 7 tiles of the target
   outnumbering its armed units there, average health under 35%, half out of Ammo, 120 s at the targets, or nothing
   safe left; at home it rests until 70% health (10 to 60 s), then raids again or holds. **Behaviours** (`g.beh`
@@ -4956,7 +4956,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   unseen where a wide panel leaves under 640 px to its left.
   - *A commander* (`openCmdMenu`, `#cmdmenu`): a click on **Goal** (or **Assign a commander**) on a card, a goal (`CMD_MENU`; keys 1 to 5), then the map
     (`cmdStartPick`, mode `agpick`). **Defend a front**: `cmdFrontAt` finds the front under the mouse and it lights up
-    (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted round it); **Push to a line** is goal
+    (`cmdPickHover`); one click and Done (the button, Enter, or the same spot again) gives goal `front`, more clicks a `line` of your own (a point may be on water or rock: the line is fitted around it); **Push to a line** is goal
     `adv`; **Push at a target** is one click, or a drag with the mouse for a path of your own (`cmdPathGrab`, from `mapGrab`; under a few pixels it is a click; Esc ends the picking, the right button drops the drawing alone, and so does letting go over a panel or outside the window; at the window's edge `keyPan` moves the map on under it; `cmdPathPts` thins it for the order; only the main button, not touch); the banner puts what `cmdFit` found in words (`cmdFitWords`), and says when another army is on that line already. What
     the card says is in one place, `armySay` and `armyDoing` (the words in `CMD_BRIEF`): the label on the map, the banner in the command view (`cmdvWord`, its first words) and the panel use it too. About 24 letters fit on a card (the enemy Command Base is "their base", a long building name stands without "Push:"); too few for the guns there, it says how many robots more (`cmdGunMore`). Right-click takes a point back, Enter is Done. The style
     (Balanced unless changed) and, for a front's robots, which buildings' garrisons come too stand small in the same menu.
@@ -5015,7 +5015,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
     Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
     calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
-    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one: they work there and ride a
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn around if the site goes while they sail. An Outpost charges no one: they work there and ride a
     ferry line home to charge (`walkPick`, *Over a ferry or an Airship line* below). Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
     **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
     the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
@@ -5029,7 +5029,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Holding a mast alone doesn't stretch it. First to last: break an enemy's clock (an assault on the territory of its nearest
     its own front, massing for one if it must, everything it can spare in the last 4 minutes); help one of its own with
     enough to hold it, or leave it; take the free ones in reach with 2 scouts, who stand there while `ttySettle` puts up an
-    Outpost by the mast (what it builds after that follows on that land); with nothing free left, take a neighbour's, one
+    Outpost by the mast (what it builds after that follows on that land); with nothing free left, take a neighbor's, one
     strike at a time with at least `force` 5 and half as many again as what stands and shoots there and 2 more, gathering first (`gather` 90 s:
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
     hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
@@ -5098,7 +5098,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
     and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
     `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
-  - *The way in* (`cmdWayIn`): eight ways round the target and round each gun by it, each scored by the Warbots it should
+  - *The way in* (`cmdWayIn`): eight ways around the target and around each gun by it, each scored by the Warbots it should
     cost (seconds under each gun, and while the thing falls), the walk and how long the last stretch really is; the best
     few are path-found out of the guns' reach and clear of the enemy army. A gun on the outside is taken first when that
     is cheaper than running past it.
@@ -5119,7 +5119,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     to the target's own level (`findPath`'s `level`) and go through a cave only where there is no other way.
   - **Special units** (`special` in `BOTS`: no gun) are in an army and follow it, mended with the rest, but have no place in a line and are not counted for it (`cmdMen`). Alone they are offered no commander (`armyNoGun` in `js/armies.js`).
   - **Defend a front** (goals `line`, a line drawn, and `front`, the front picked; `cmdLine`): `cmdLay` lays out places along it by
-    how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), round the near
+    how much each open part needs watching (`w`: how near the enemy is to it on foot, and the attacks that came there), around the near
     end of each way in, long guns behind, off roads and sites; `cmdDeal` gives each robot one. An attack seen is met at the way in it
     makes for by `CMD.answer` times its strength, never by all; then back. A `front` looks every `look` s whether the border has moved
     (not in a fight, not away to nothing) and moves with it. Below the style's `fall` it gives up the line, mends and comes back.
@@ -5160,11 +5160,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the marker behind the army and the next one still on it, never where the path comes by again later) and
     gives the way in strides (`cmdStrides`); its end must reach the target on foot. Where they form up, and from where a gun by the target is taken first
     (`cmdDrawnStage`), is always on the last stretch, so the path is walked first;
-    they go in from its side too (`cmdDrawnIn`, `cmdPathIn`), leave a gun a long way round from it, over a lake say, alone (`cmdOffPath`), and on it don't walk round the enemy's guns (`cmdOnDrawn`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
+    they go in from its side too (`cmdDrawnIn`, `cmdPathIn`), leave a gun a long way around from it, over a lake say, alone (`cmdOffPath`), and on it don't walk around the enemy's guns (`cmdOnDrawn`); the guns by it (`cmdDrawnRisk`) count against `odds` only once the army was stopped there (`ord.more`). It is
     worked out again from `ord.dr` at every try, so the path outlives a retreat. `ord.dw` is 1 on the path, 2 when none of it can be walked and
     they pick their own way. On the march `cmdPathShut` looks at `CMD.drawn.legs` strides, from marker to marker as they were planned (`ord.way[0]` is where they set off): never from the middle of the
-    robots, which can lie on top of a cliff they walk round. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone round (and whether they come back onto it), broken
-    through (a wall with no way round it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
+    robots, which can lie on top of a cliff they walk around. A plan that still goes by there (`cmdGoesBy`) is not taken up again. `cmdOnPath` tells the owner once: gone around (and whether they come back onto it), broken
+    through (a wall with no way around it near), or no way by the path. The screen plans with the same code (`wmPathNow`, `cmdPushSteps`).
   - **An army wiped out** (`agFallen`, before the dead are cleared away; `g.dl`: how many fell, `AGROUP.fell` s apart at most) tells its owner once.
   - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
     (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
@@ -5186,7 +5186,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on a front offered by kind of building, one staying in each (`cmdFrontTakes`); its part of the army's panel, the requests
     at the end of `js/fronts.js`. `CMD_SAYS` is what the panel says, `CMD_BRIEF` the card.
   - *Orders on the map* (`js/warmap.js`, display only; its header explains the picture): every commander's order drawn
-    on the ground in its army's colour, under the buildings and robots (`warmapGround`, from `render()`), its label, the
+    on the ground in its army's color, under the buildings and robots (`warmapGround`, from `render()`), its label, the
     counts at the ways through and the territories' numbers over them (`warmapTop`), the same small on the minimap
     (`warmapMini`), and the order being given following the mouse (`wmPickMake`, from `UI.agPick`: what a click or Done there would give, a line shared with another
     army as it would be shared out). `wmMake` turns `g.ord`
@@ -5237,7 +5237,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   wings over the spot it flies above (drawn there, its shadow off down-sun; a spacecraft a little up the screen, as high
   as it is), a Freight Train or Road Train anywhere along its wagons (the trail the renderer lays them on), a capital
   ship's hull (`capAtTap`), a Harrow's bulk. A hit on a big hull ranks as a near miss on a robot (`0.3` of its
-  normalised distance), so a robot under the tap still comes first, and the rally flag and building under the tap still
+  normalized distance), so a robot under the tap still comes first, and the rally flag and building under the tap still
   come before any unit (tap again for the next). Units inside a building are picked only where they're drawn there
   (`parkedSpot`, kept in step with the drawing): the lead plane at the head of an Airfield's runway, the Troop Carriers in
   a Barracks' bay, the ship at a Port's dock, an Airship moored at its Mast, the pod docked at a Terminal, a spacecraft on
@@ -5250,7 +5250,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   army only). Checked in the browser by `tools/unit-pick-e2e.js`.
 - **Follow** (`FOLLOW`, `followCam` in `js/ui.js`): **Follow** on any single robot's panel (`#sh-follow`: yours, an
   ally's, a rival's or a creature's; trains, trucks, ships, planes, warbots, Workers), or **F** while that panel is open
-  (`SHEET_KEYS`; F is no robot panel's other button), keeps the camera centred on it, eased every frame (`1 − e^(−8·dt)`)
+  (`SHEET_KEYS`; F is no robot panel's other button), keeps the camera centered on it, eased every frame (`1 − e^(−8·dt)`)
   so a fast Streamliner or Maglev Pod doesn't jitter; zoom stays the player's. A train is followed where it's drawn
   (`railGlide`), a robot aboard a train, ship or Troop Carrier (`ferryWait.ferry` with it in the carrier's `aboard`) by
   the carrier, one inside a building (a Keep, a Barracks) by the building (`followSpot`). Selecting other things and
@@ -5262,7 +5262,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   lockstep and `hashState` never see it. Touchdown's last goal teaches it. Checks: `tools/follow-test.js` (headless),
   `tools/follow-e2e.js` (in a browser, from file://).
 - **Recent alerts** (`qolAlert`, `jumpAlert`): the last 8 warnings with a place; **J** goes to the newest, and again within
-  5 s to the one before, round the list, with a line in the middle of the screen (`qolFlash`) naming it.
+  5 s to the one before, around the list, with a line in the middle of the screen (`qolFlash`) naming it.
 - **Goods a minute and warnings** (`qolHudTick`, with the HUD every quarter second): `playerGoods` sampled once a game
   second over the last 60 s gives each good's net change a minute, shown after its count on a wide screen (hidden on a
   phone, where a tap opens the Economy panel and its rates) and in the counter's tooltip. A good whose producers' output
@@ -5270,7 +5270,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (at most every 3 minutes a good; it clears below 75%). At 90% of the robot limit the robot counter turns amber with
   the count against the limit, with a message at 90% and another at the limit.
 - **Polish round 2** (`js/polish.js`, interface only but for Surrender):
-  - **Reach rings**: pointing at any colony's defence (a building with `range` or `missile`) draws its `drawRanges` ring
+  - **Reach rings**: pointing at any colony's defense (a building with `range` or `missile`) draws its `drawRanges` ring
     at 55%; an armed robot hovered, the robot whose panel is open and the picked army (up to 12) get a faint ring of
     `unitReach` (an army robot's `range` or `WARBOT_RANGE`). A
     building picked or being placed keeps its own rings as before. None in photo mode.
@@ -5289,7 +5289,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `TOPIC_FIX`, else the section naming it most (bold counts triple); other panels use `PANEL_TOPICS`.
   - **Idle** (bottom bar in a war, **,**): `idleArmy` (your army robots out in the open with no task or
     a `hold`/`stand` one, not fighting or moving) grouped within 5 tiles, biggest first; each press picks the next group
-    (`selectBots`) and centres on it. The badge counts them (`polishHudTick`).
+    (`selectBots`) and centers on it. The badge counts them (`polishHudTick`).
   - **Surrender** (pause menu, tap twice; Versus only, not missions or Observer): the order `surrender` (js/orders.js)
     gives the colony up to `surrenderTo(p)` (`beatenBy`, as a computer rival's surrender) through `surrender`/`eliminate`,
     so in multiplayer it lands on every device on the same tick; the end screen reads "You surrendered to …".
@@ -5447,7 +5447,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   head start gives every colony the head start). Left out: Mode (always Versus), Unlimited resources (a player's own
   colony), the device's Time of day, Weather and Graphics (set in the pause menu, they apply to a watched game too).
   The scout report has nightfall, dawn and a nest or the Deep's mound wrecked as news (whoever has the most warbots
-  round it named as the wrecker), and with Domination or the Uplinks who takes or loses the lead (`watchEvents`).
+  around it named as the wrecker), and with Domination or the Uplinks who takes or loses the lead (`watchEvents`).
   **Start observing** (`watchStart`) is a normal game in which the computer plays every colony: `newGame` with
   `humans: []` (each gets the rival's difficulty settings and doctrine; COBALT's doctrine is set straight after, since
   `newGame` gives player 0 the Steward) and the setup's options. `ME`
@@ -5495,7 +5495,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Scout reports** (a switch in the pause menu's Settings), kept on the device (`terrafall.scouts`). Display only.
 - **Mouse cursor** (`js/cursor.js`): with a mouse (`any-pointer: fine`), the game draws its own cursors at start-up,
   sharp at 1× and 2× (`drawCursorImage`; `image-set` where the browser takes it): the owner's pick, "Midnight", in the app
-  icon's colours (navy, coral, cream; flat, no glow): a navy arrow with a cream rim and three thin coral stripes across
+  icon's colors (navy, coral, cream; flat, no glow): a navy arrow with a cream rim and three thin coral stripes across
   its tail; the arrow coral (shaded like the planet, its stripes navy) over what takes a click; a cream frame for
   placing and painting; a coral reticle for attacking and aiming, a cream one for landings and air drops; four cream
   arrows while a drag moves the map. `buildCursorSheet` reads every
@@ -5506,7 +5506,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`canvas#game[data-cur]`). **Custom cursor** (a switch in the pause menu's Settings, shown only with a mouse), kept
   on the device (`botfall.cursor`). Display only.
 - **Blueprints** (`js/blueprint.js`): off unless switched on (`bpOn`, `terrafall.blueprints.on`, the `#p-blueprints` Settings switch; off hides the `#build-bp` card and the box chip). Kept on the device (`terrafall.blueprints`, up to `BP_MAX` = 8, newest first,
-  each `{ name, b: [[type, dx, dy]...], r: [[dx, dy]...] }` round its middle; `bpList` drops anything damaged). Saving:
+  each `{ name, b: [[type, dx, dy]...], r: [[dx, dy]...] }` around its middle; `bpList` drops anything damaged). Saving:
   **Build → Blueprints** (`openBlueprints`, the `#build-bp` card shown on every tab) → **New blueprint** enters mode
   `bppick` (`UI.bpPick`: tap your buildings to pick or drop them, a mouse drag boxes several, `onSelectBox`), or with a
   mouse a selection box that catches no warbots but buildings of yours offers the `#bp-offer` chip for 8 s
@@ -5569,12 +5569,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Walls and Gates (Versus):** in Paths, **Walls** (**X**) sketches a wall line: a Wall on each tile (5 Cement, 40
   armor) and a Gate where it crosses a road (6 Cement + 2 Alloy, 32 armor; tap a planned Wall to make it a Gate).
   They're `prepaid` (paid from storage on Build, no Hauler or road, outside the site limit). A Worker builds a Wall
-  from beside it on the home side (`wallStands`: the free neighbour nearest the Command Base by walking, or a Wall
+  from beside it on the home side (`wallStands`: the free neighbor nearest the Command Base by walking, or a Wall
   site there, the inner row of a double wall, which then waits for the outer row), so nobody is left on top of it,
   walled out; a site with neither is built from its own tile. (Not the rival's: its lines always keep a Gate,
   `aiWallGate`, `aiTurtleWalls`, so its builders build on the tile as before.) Walls block every bot;
   Gates let their owner's bots and road through (`passTile(t, who)`). Armed enemy warbots plan through a Wall or
-  Gate as if it were `BREACH_COST + armor` tiles long, so they go round a short way or stop and shoot through
+  Gate as if it were `BREACH_COST + armor` tiles long, so they go around a short way or stop and shoot through
   (`breachHit`); a bot whose route gets walled off re-plans (`blockedStep`). An order whose squad can't shoot
   through the walls on its routes says so to the player who gave it (`squadBreach`, `breachCheck`: the armor to shoot
   away against what the squad carries, `breachShots`, counting one reload near the wall for an attack, see
@@ -5583,7 +5583,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   of each channel on its side on every difficulty but Easy (a Warden on Easy too: `aiWalls`). Its Gate goes on a mouth
   tile its bots can walk to from the Command Base without going through another mouth, and get on from to the middle
   of the map with Walls on the rest (`aiWallGate`, walking the ground with `aiFlood`): an existing Gate, its road
-  through, or the middle tile and outwards. The middle tile (or the road) could be a spur beside the one tile that
+  through, or the middle tile and outward. The middle tile (or the road) could be a spur beside the one tile that
   leads on, and the Wall there shut the colony's own warbots in. A mouth no Gate keeps open is left unwalled, and a
   Wall of its own that shuts one (an older save) comes down; mouths with every piece up are looked at again every 30 s
   (`P.gateChk`). On The Spine it walls its two flank crossings instead (`aiSpineWalls`: see The Spine).
@@ -5619,17 +5619,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Guards** (`garrisonDefense`): enemy warbots near a garrison bring out one more guard than there are of them, and
   the guards fight foes within `SORTIE_REACH` (6.5) of it. A guard lets a foe go (and leaves it alone 12 s) once it's
   more than `SORTIE_LEASH` (9) tiles from the fort and out of the guard's reach, so a passer-by can't lead the guards
-  off into its own side's guns. A fort with no enemy at its own walls also answers for the buildings round it: where
+  off into its own side's guns. A fort with no enemy at its own walls also answers for the buildings around it: where
   enemy warbots (or creatures) are hitting one of its owner's buildings within `AREA_DEFENCE` (14) tiles
   (`P.raided`, set in `hitBuilding`), it sends one guard more than there are raiders, never its last armed warbot
   (`task.ax`/`ay`: the guards' leash is measured from there, the spot follows the raid, and they go home after
-  `AREA_QUIET` (6) quiet seconds). A squad on a rally flag outside rival land guards the ground round it the same
+  `AREA_QUIET` (6) quiet seconds). A squad on a rally flag outside rival land guards the ground around it the same
   way (foes within 6.5 tiles of the flag, leash 9).
 - **Rival doctrines** (the lore's command doctrines, LORE.md; `PERSONALITIES` in `js/defs.js`, each player's `style`,
   applied by `aiStyle`/`aiLevel` in `js/ai.js`; the keys stay the old style words): each scales the difficulty's grace
   period, attack threshold, army growth and raid rate (the attack threshold stays between 3 and `AI_THRESHOLD_MAX`, 9:
   an Easy Warden's came to 11, more than its army ever grew to). The **Steward** (`balanced`) is the plain AI with a little more of everything (Nov 26 2026: `econ` 1.1, `army` 1.15, `armyFrom` 0.8; as the plain AI it won 4 of 16 doctrine games, its economy lasting but its army never catching up; see docs/economy-balance-audit.md). The **Warden** (`turtle`):
-  rare raids, a square ring of Walls and Gates six tiles round its Command Base (`aiTurtleWalls`: once it has
+  rare raids, a square ring of Walls and Gates six tiles around its Command Base (`aiTurtleWalls`: once it has
   `AI_TURTLE_KEEP` (3) Outposts, the side facing its rival first, at most `AI_TURTLE_WALLS` (12) pieces standing,
   Chokepoint mouths included; with the Murmur Active not before `AI_TURTLE_ACTIVE`, 20 minutes, and its `army` 1.15
   there, `AI_ACTIVE_STYLE` over its doctrine in `aiStyle`: the parity pass of Nov 2026, when it won 3 of 16 on Active
@@ -5643,7 +5643,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   games while it marched only on a push, kept a third of its army at home until then and put up six turrets, each
   ahead of its economy, with its first at two and a half minutes; 7 of 16 as it is. Walls and Keeps kept, the home
   third alone cost it about four wins.) Every doctrine fortifies (`AI_FORT`, `aiFort`):
-  up to `turrets` Pulse Turrets, one more every `every` seconds (round the Command Base on the side facing the rival,
+  up to `turrets` Pulse Turrets, one more every `every` seconds (around the Command Base on the side facing the rival,
   spread apart), a Minigun Nest or Bunker by its fort nearest the rival every six minutes from about ten minutes in (up to
   `front`, through `P.defWant`), and with chance `walls` (decided once a game from the seed) an arc of Wall seven tiles
   out on the side facing the rival, two pieces every 30 s from nine minutes, up to 16 (`aiFortWalls`); Easy halves it all.
@@ -5750,11 +5750,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   warbot for two (the gun may be over the Chip Fab the Foundry needs), every warbot goes, the Command Base's last one
   too (`attackAvailable(p, t, 'every')`), if that gives it a real chance (enough but for the margin of one), or its Bot
   Foundry is shut down anyway (none at work: it's that or nothing).
-  **Attacks into defences** (`aiGuards`, `aiFire`, `guardsNear`, `aiSpare`, `aiSquad`): before any attack the rival
-  counts, in warbots, the defences that would fire on the squad at its target (their reach plus two tiles): a Pulse Turret
+  **Attacks into defenses** (`aiGuards`, `aiFire`, `guardsNear`, `aiSpare`, `aiSquad`): before any attack the rival
+  counts, in warbots, the defenses that would fire on the squad at its target (their reach plus two tiles): a Pulse Turret
   or Mortar Pit 3 (a Mortar's shells burst among a squad bunched on its way in), a Minigun Nest or Disruptor Tower 2, a
   Bunker 2 for each armed warbot in it, a Keep 3 and 1.3 for each manned gun slot and 1 for each warbot past them (they
-  come out), a quarter more for a defence in a Keep's aura, the armed warbots of any other garrison close enough to
+  come out), a quarter more for a defense in a Keep's aura, the armed warbots of any other garrison close enough to
   sortie, and its owner's armed warbots in the field within 7 (not a Flak Gun, nor a gun that is cut off or switched
   off; a gun out of ammo still counts). A Bulwark at the head of the squad takes `AI_SHIELD_TAKES` (2.25, about a Pulse
   Turret; never more than three quarters of a gun) off the strongest gun firing straight at it (not a Mortar's shells or
@@ -5845,7 +5845,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Against a crushed rival (twice its army and two more), it can storm a lightly defended base with a smaller force.
   It still wants at least eight warbots, twice the enemy's whole army and two more, and three in five of its armed
   army outside Bunkers (or the full count, if that is less). Heavy gun cover requires the full estimated force.
-  If it cannot gather that many, it looks for a cheaper fort to take or a way to soften the defences. In the last fight of a free-for-all (three or four colonies, one rival left) that storm
+  If it cannot gather that many, it looks for a cheaper fort to take or a way to soften the defenses. In the last fight of a free-for-all (three or four colonies, one rival left) that storm
   draws on every garrison, front forts, Keeps and the Command Bases it took too (`aiSpare` with 'storm',
   `sendToRally` with rear 'all'; its own Command Base keeps its home guard): the colony that won the earlier fights
   holds two or three colonies' forts, nearly all in reach of the last rival and each keeping warbots back, and on a
@@ -5870,7 +5870,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   enemy army can walk to its base (on an island). A Salvager keeps the usual one, threatened or not (its doctrine's
   thin home guard: with two its first raid waited for a fifth warbot, four minutes late). With twice its rivals' warbots and two more its Outposts keep none
   back. A Normal or Hard rival (a Warden on any level) answers an army parked on its land, or within 14 tiles of its
-  Command Base, with a Mortar Pit: four or more enemy warbots there, while no other defence is on order, put one by its
+  Command Base, with a Mortar Pit: four or more enemy warbots there, while no other defense is on order, put one by its
   fort nearest them, 7 to 10 tiles from where they stand (`P.defWant.ax`/`ay`, see `aiSearchSpot`), up to three, one at
   most every three minutes (`P.parkAt`). It remembers where its civilians were shot down (`noteDanger`, `P.danger`):
   for 3 minutes, 3 more for each further death within 3 tiles, up to 15, its workers neither build, mend nor pave
@@ -5890,7 +5890,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (half as much again for each within 3 tiles, up to four), clear of every manned fort by 10 tiles and of the rival's
   warbots in the field by 8, and the band forms up on the way out of the rival's land (`aiRaidStage`: the first tile back
   toward home 4 tiles clear of it, `P.raid.to`) before its flag moves on to the road, so the rival's warbots aren't
-  waiting there (they answer a flag on their land). Its favourite of all is the road its rival's trade convoys run (the
+  waiting there (they answer a flag on their land). Its favorite of all is the road its rival's trade convoys run (the
   lanes of its Terminals, `aiConvoyLanes`: three times the score, and the raid waits a minute longer there for a convoy,
   `P.raid.convoy`), out of the guns' reach. Its attacks put a working building, Fuel
   Station or Depot that little guards ahead of a fort. The **Herald** (`rusher`): the fastest-growing army, raids now and then, few turrets. The **Architect** (`tycoon`): its bots work 15%
@@ -5898,7 +5898,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Harvester, a Grove Planter and a second Mine come first, straight after its Ammo Plant, and a second Bio Farm after
   its second Smelter: the economy audit of Nov 26 2026), turns them into an army that grows
   from early on (`army` 1.3, `armyFrom` 0.7, `grace` 1.0: it won 6 of 16 AI games at 0.9 and 1.15, 8 as it is) and goes for Missile Silos (up to
-  three) once its Bot Foundry runs: its programme (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
+  three) once its Bot Foundry runs: its program (`aiMissilePlan`) starts from eight minutes (`AI_MISSILE_FROM`), with its economy running (a Mine and a
   Harvester at work: Nov 26 2026), once its army is no more
   than `AI_MISSILE_GAP` (4) behind its rival's (four at least; two ahead, as it was, put its Silos at 24 minutes on
   average under pressure: November 2026 balance pass) and two workers to spare (none, once the Missile Factory stands); the Missile Factory and then each Silo (the next once
@@ -5916,9 +5916,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   could follow; nothing worth less, a Wall say, gets one. Under siege (`P.homeCall`) the doctrines answer in their own
   ways: a Salvager raids at once, a Warden starts no push, and an Architect on Normal or Hard fires its Missiles into the
   biggest knot of enemy warbots within 12 tiles of its Command Base (`aiMissileKnot`). The **Rival doctrine** buttons in Custom Game's Advanced set every computer player's (`UI.menu.style`: 0 Random, then
-  `PERSONALITY_ORDER`); with three or four players **Each rival** (a dropdown per colour) sets each computer player's own
+  `PERSONALITY_ORDER`); with three or four players **Each rival** (a dropdown per color) sets each computer player's own
   (`UI.menu.styles`, by player slot 0 to 3, null: as the chips), and in multiplayer the host picks each computer place's
-  in the lobby (sent round with the settings as `styles`, by player slot, so a choice stays with its colony when people
+  in the lobby (sent around with the settings as `styles`, by player slot, so a choice stays with its colony when people
   come and go or the teams change, and every device deals the same; the lobby lists exactly the places the game will
   have, `mpCpuSlots`: people away at the start get none). `newGame` takes `styles`, one per computer player in player
   order (`mpOnStart` turns the lobby's by-slot list into that), over `style` (all of them); Random deals one no other
@@ -5979,17 +5979,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   three others drawn), 6 games of 55 minutes or more → 3, mean 39.7 → 36.2 minutes; accepted on the whole (the owner,
   Dec 4 2026). See IDEAS, Long late games.
 - **The rival's roads and Ramps** (`aiRoads`, `aiRampCut` in `js/ai.js`): where its road to a site would run the long
-  way round a one-level cliff (8 tiles or more), or no slope leads there at all, it cuts up to two Ramps instead, as
+  way around a one-level cliff (8 tiles or more), or no slope leads there at all, it cuts up to two Ramps instead, as
   Route to does in Paths, when that way (each Ramp counted as 6 tiles) is at most 60% of the long road and 6 tiles
   shorter. The site's road waits for the Ramps (`P.rampWait`, 3 minutes at most) and then takes the short way.
   A road planned over ground its Workers won't pave (`paveHot`, or no way there: `P.paveSkip`) for
-  `AI_ROAD_DETOUR.wait` (45) s on end (`P.roadHot`, by id) is planned again round it (`aiRoadDetour`: `roadRouteTo`
+  `AI_ROAD_DETOUR.wait` (45) s on end (`P.roadHot`, by id) is planned again around it (`aiRoadDetour`: `roadRouteTo`
   with `safe`, where each such tile costs `ROAD_HOT_AVOID` (40) more; at most twice as long and 10 tiles more), the
-  blocked tiles it leaves called off (refunded); with no way round, a site waiting like that for two minutes, three
+  blocked tiles it leaves called off (refunded); with no way around, a site waiting like that for two minutes, three
   minutes old at least, is given up and its spot avoided for four (`AI_HOT_SITE`). Paving skipped such tiles, so on
   Standard seed 25 (Warlord, rival holding at 12) replacement Mines waited *No road to storage yet* with Workers idle. It
   cuts none for a Ramp, and none onto its own plateau or mesa home (`fortressHome`). It used to run a road forty
-  tiles round a low cliff to a site eight tiles away, and gave up sites no slope led to. A site waiting four minutes
+  tiles around a low cliff to a site eight tiles away, and gave up sites no slope led to. A site waiting four minutes
   with no construction or incoming deliveries can be abandoned even when the missing road is already on the books.
   That frees a build slot for work the colony can reach. A working building cut off from storage (a Kiln, Quarry,
   Smelter, Tap, Foundry or Fuel Station whose road was taken up) gets its road before new sites do: raids that took up
@@ -6004,7 +6004,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (Long haul, 12 games) its Haulers lost 24.3% of their road time to traffic against 26.2% (27.2% to 24.4% in the seven
   games where it had Alloy to spare), the score 9.5 against 9; on the owner's Versus save at minute 57 its two rivals
   (no lights, worst junctions at 23 and 141 s a minute) lit 9 and 11 junctions in ten minutes, none left above 12 s.
-  It sets no road one way: one-way pairs and a one-way ring round its Command Base were tried (Dec 11 2026, branch
+  It sets no road one way: one-way pairs and a one-way ring around its Command Base were tried (Dec 11 2026, branch
   `oneway-rival`) and not shipped: its roads have almost no parallel pairs, the ring didn't cut its road time lost, and
   the bench lost a win to two draws (IDEAS.md).
 - **The rival's think, kept light** (every level; the owner's Long haul save at minute 58.6, Dec 8 2026, where a
@@ -6022,16 +6022,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   march after a game is loaded, which prices every target once.
 - **Where the rival's Workers can walk** (`aiWalkMap`, `aiOverreach`, `aiFarSweep`, `AI_WALK` in `js/ai.js`): a map of
   how far its Workers walk, on foot, from its Command Base, Fuel Stations, forts and stores (a road tile counts half;
-  round cliffs and water; never through a foe's land, a foe's building or a gun's reach), worked out afresh from the
+  around cliffs and water; never through a foe's land, a foe's building or a gun's reach), worked out afresh from the
   game as it stands (Pioneer and up: a Settler keeps the plain rules, as do its cut-off buildings' roads and the idle
   sites below). Its sites go no further than `AI_WALK.site` (26) tiles of it on its home ground; a gatherer's,
   store's, Outpost's, Terminal's or Fuel Station's site with no work done that ends up past `AI_WALK.giveUp` (34) is
   given up and its spot avoided, and its road plans past `AI_WALK.plan` (38) are called off (not those only a gun
-  keeps it from: `aiRoadDetour` goes round those). Hard and Warlord hold the forward Outpost of a push (a big army with
+  keeps it from: `aiRoadDetour` goes around those). Hard and Warlord hold the forward Outpost of a push (a big army with
   nothing in reach) to it too, gun cover counting as open (the army goes with it). A site nothing has reached for five
   minutes (`AI_HOT_SITE.idle`) while the goods it lacks lie in store is given up as well, goods "on the way" or not
   (`aiHotSites`). (The owner's Long haul game, Warlord, Nov 28 2026: squeezed into the top of the map, the rival put an
-  Outpost 150 tiles' walk away in the player's half every minute, Mines and a Terminal 70 tiles round mountains, and
+  Outpost 150 tiles' walk away in the player's half every minute, Mines and a Terminal 70 tiles around mountains, and
   kept road plans 50 rows deep; its Workers ran flat on the way and were shot, and for 15 minutes it made one robot.
   `tools/ai-overreach-test.js` plays on from that save, `tools/fixtures/long-haul-warlord-min37.json.gz`.)
 - **Taking back what was taken** (`aiRetake`, `AI_RETAKE`): a fort captured from a Hard or Warlord rival (`b.takenFrom`,
@@ -6062,7 +6062,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Sizing attacks by what answers them, and coming home from a lost one** (Commander and Warlord: `aiAnswerNeed`,
   `AI_ANSWER`, `aiMarchLost` in `js/ai.js`; the owner's ask of Dec 5 2026, measured on `tools/warlord-bench.js`). Every
   attack, march and storm of the Command Base asks for at least every armed warbot its target's owner has within
-  `AI_ANSWER.r` (16) tiles (a Warlord 25 round a Command Base, `AI_ANSWER.base`, but not on naval maps), in its garrisons or out (the garrisons round a building that is hit send theirs, and a
+  `AI_ANSWER.r` (16) tiles (a Warlord 25 around a Command Base, `AI_ANSWER.base`, but not on naval maps), in its garrisons or out (the garrisons around a building that is hit send theirs, and a
   turtling player's whole home army comes out), a quarter more, and the guns that reach the target (`aiFire`), and two
   more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
   (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
@@ -6071,7 +6071,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `js/ai.js`; the owner's ask of Dec 6 2026 after their Long haul and Standard games: tough, efficient, fair, no bonuses;
   `MAX_BOTS` stays 90). An attack (aiThink step 5), a march (`aiMarch`'s `needAt`) and a storm of the Command Base also
   price the way there: the route a march takes (`squadRoute`, from the nearest garrison that could send warbots, else the
-  Command Base) and every enemy defence whose reach it crosses, valued as `aiGuards` values them, plus the enemy's armed
+  Command Base) and every enemy defense whose reach it crosses, valued as `aiGuards` values them, plus the enemy's armed
   army out within `AI_ROUTE.army` (6) tiles of it, a quarter more, and 2. Kept on the player as plain data by its start
   and the target's 4-tile block (`P.routeCache`, so a save plays on exactly), each way searched again `AI_ROUTE.ttl`
   (20) s after its own search, at most `AI_ROUTE.fresh` (2) a think (the rest go on with the way last found, dropped
@@ -6137,7 +6137,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     one Bio Farm lends its Agribot to an empty Grove Planter (Fiber for the Smelters) until Fuel is under 15 or there is
     an Agribot to spare. Farms with no soil left ask for none, and one it lacks is made even at its civilian limit.
   - *Attack what you meet* (`sweepGun`, `GUN_SWEEP` in `js/sim.js`; `rally.sweep`): each robot of a march breaks the nearest
-    gun still fit to fire within 4.5 tiles that it can walk to without a long way round, then goes on.
+    gun still fit to fire within 4.5 tiles that it can walk to without a long way around, then goes on.
   - *A nuclear missile that is fired* (`AI_NUKE`, `aiUranium`, `aiNukeForward`, `aiNukeFort`, `aiNukeFoe`, `aiNukeFly`,
     `aiFireNuke`): from minute 10 of a Nuclear race it digs until it has the 12 Uranium of a missile in hand and in reach,
     arms a Silo at home, the Foundry leaving it Alloy and Chips while its army holds, then moves the armed Silo (as a
@@ -6224,10 +6224,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **The story** (LORE.md is canon; text and presentation only, nothing in it changes a rule). **Callsigns**
   (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), RUBICON (red), VIRIDIAN (green) and
   TYRIAN (purple) wherever the game used to say "the Red rival" (`playerName`: 'You', a person's name in multiplayer,
-  'RUBICON (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the colour where it helps find them
+  'RUBICON (ally)' for a team-mate, 'Murmur' for the Murmur's slot), with the color where it helps find them
   ("RUBICON (red) to the north"); the setup's Each rival dropdowns and the lobby's computer places are named so too.
   **The narrator** (`NARRATOR`, `narrate(p, key, x, y, every)` in `js/world.js`): your Command AI's dry lines, as toasts
-  of kind `narr` (italic, a grey edge): the first road (`layRoad`), the first nightfall (`nightfallLine`, UI-side, with
+  of kind `narr` (italic, a gray edge): the first road (`layRoad`), the first nightfall (`nightfallLine`, UI-side, with
   the day/night cycle on), the first Uplink taken, a rival Command Base captured (or one changing hands between two
   others), and the landing line on the briefing card (`landingLog`: "Terrafall complete... Landing site: the Rust.")
   and the end screen's last line (`#o-log`: the region secured, or lost on the Uplinks, "another colony speaks for Ithaca
@@ -6239,12 +6239,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   so nothing here can split a multiplayer game. A save from before the narrator gets `S.lore` filled in on loading (the
   first road, Uplink and nightfall already said), the first nightfall is only said in the first game day, and a
   multiplayer resync keeps this device's own nightfall key. Never in missions (`loreDue`), which keep their own texts
-  (the *Wren*'s arrival line included). A story toast never counts towards the toast limit or pushes a warning out: it
+  (the *Wren*'s arrival line included). A story toast never counts toward the toast limit or pushes a warning out: it
   goes in under a newer warning (a phone on its side shows only the newest) and gives way only to a newer story line,
   the lines of one moment (a surrender's last words and the narrator's line after them) staying together.
   **Regions** (`BIOMES[k].region`, `regionName`): the Rust, Greenreach, the Polar Caps, Emberwood, the Long Grass, Blackwater,
-  Cinderlands, Steamwells, the Shoals and the Bloom, regions of Ithaca I, and Argos, its moon (Lunar), as flavour only (briefing, landing message, loading lines): the
-  setup keeps the plain biome names. **Panel flavour** (`FLAVOR`, `flavorLine`): one quiet italic line at the foot of
+  Cinderlands, Steamwells, the Shoals and the Bloom, regions of Ithaca I, and Argos, its moon (Lunar), as flavor only (briefing, landing message, loading lines): the
+  setup keeps the plain biome names. **Panel flavor** (`FLAVOR`, `flavorLine`): one quiet italic line at the foot of
   every building's and robot's panel (and the Trade Post's and Uplink's), below every button; the Command Base's is its
   Arrival clock (`ARRIVAL_CLOCK`), shown under its name. **Loading lines** (`SPLASH_LINES`, picked at first paint by an
   inline script in `index.html`, which keeps its own copy): one under the splash bar, which now stays about 2 s.
@@ -6283,9 +6283,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   owner slot (`wildOwner()`: Colony's empty second slot, `WILD_OWNER`; in Versus a slot of their own appended after the
   colonies, `S.wildSlot`, `absent` and `wild`, so `nColonies()` counts colonies without it), the tunnel layer and the
   nests. **None on a silent biome** (`BIOMES.lunar.silent`, `murmurGround`): on Lunar, Argos the moon, there are no nests
-  and no raids in any mode; the setup shows Off, greyed (the saved setting is kept for other biomes), and an old Lunar
+  and no raids in any mode; the setup shows Off, grayed (the saved setting is kept for other biomes), and an old Lunar
   save that has nests keeps them. **Nor on Sky islands or Four Isles** (`noMurmur` on their `SHAPE_PRESETS`, `murmurShape`):
-  no nest ever found ground there, and the dusk warning came every night with nothing after it; the setup greys it the
+  no nest ever found ground there, and the dusk warning came every night with nothing after it; the setup grays it the
   same way. Wherever no nest stands (none placed, or all wrecked) there is no dusk warning (`murmurTick`). Internally the creatures are `wildlife`, the nests type `'nest'`, tunnel exits type
   `'burrow'`; players see "the Murmur", "Murmur Nest", "Tunnel Exit", Scuttler and Brute. **Nobody's side**: the slot is
   `absent`, so it never counts for capture, surrender, Domination, the Uplinks or teams (`foes` with every colony; `isWild`).
@@ -6298,13 +6298,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     ("strike sites"); crowded out, a little closer, but only to have one set. Each keeps
     `guards + level` Scuttlers on guard (they go for what comes within 7 tiles of the nest in Colony, within `GUARD_VERSUS`
     (3) in Versus, and robots keep that far clear of them: `foeReach`; a nest beside a colony's way to its fields stopped
-    a rival's economy dead; in Versus the ground kept clear is that circle round the nest and a tile more, drawn once for
-    all its guards in `updateDanger`, not a circle round each guard, which reached 5 to 6 tiles out over roads they
+    a rival's economy dead; in Versus the ground kept clear is that circle around the nest and a tile more, drawn once for
+    all its guards in `updateDanger`, not a circle around each guard, which reached 5 to 6 tiles out over roads they
     never bite on, so Haulers on them turned back for good: the balance audit of Nov 22 2026) and grows a level every
     `WILD.grow` s (to 3). The rival builds no nearer a nest than
     `aiNestClear()` tiles (`aiSearchSpot`): `AI_NEST_CLEAR` (8) in Colony, `AI_NEST_CLEAR_VS` (6) in Versus, where the
     guards only reach 3 (on the Hollow the Ore off a colony's home ground can all lie that near nests), and in Versus its
-    roads keep out of that guarded circle where there's a way round (`roadNestAvoid`: `ROAD_NEST_AVOID`, 30 tiles' cost
+    roads keep out of that guarded circle where there's a way around (`roadNestAvoid`: `ROAD_NEST_AVOID`, 30 tiles' cost
     a tile; on Standard Large seed 31 on Active both rivals' only roads to their Crystal ran past nests, were never
     driven, and 6 of 8 games there ran to the cap). Nests send
     nothing by day (`updateNest` keeps the guards up and grows the nest), **in Colony as in Versus** (the owner's call,
@@ -6333,7 +6333,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     two minutes (`murmurGrow`, `murmurDig`: a tile at a time toward the goal, wandering a little, stopping 6 tiles short
     of it, under any ground, roads, buildings and Walls, not water, chasms, rock, lava or the tide); `exits` new exits
     open along it (`murmurOpenExit`: on open ground over a tunnel, not a road, building, resource, ramp or a Trade
-    Post's ground, on level open ground all round (`exitRoom`: never in a pass it would plug) that a colony's robots can
+    Post's ground, on level open ground all around (`exitRoom`: never in a pass it would plug) that a colony's robots can
     walk to (`murmurReach`), 4 tiles from another exit, clear of collapsed ones still shut, off the nest's own mound, at
     least `exitFromBase` (12) from a Command Base and `exitFromBld` (4) from any colony building, about six from the
     nearest, up to `maxExits` a nest), and `waves` packs come up (`murmurWave`, a minute in and again later): one
@@ -6352,12 +6352,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with `S.mur` and each nest's branches `b.br`) are drawn as raised ridges of heaved earth with violet root-veins, as
     smooth curves: each run of a network between its forks and ends is one curve through its tiles, each tile's point
     nudged off its middle so the ridges wander and then smoothed so they sweep across the grid instead of stepping
-    along it (`tunnelRuns`, `tunnelPoint`, `tunnelRun`), the earth in the ground's own colour, tapering where it's still
+    along it (`tunnelRuns`, `tunnelPoint`, `tunnelRun`), the earth in the ground's own color, tapering where it's still
     digging. Each layer (shadow, flanks, lit side; the veins' haze, glow and bright thread) is the filled outline of
     every run at once (`fillRuns`, `addRunOutline`), broken where a road, track or cliff lies over it (`runPieces`), so
     nothing beads where pieces meet. Zoomed in they're drawn live at the screen's resolution (`tunnelsLive`: past
     1.25 × `TUN_PX` device pixels a tile); zoomed out, and on the minimap, from layers baked at `TUN_PX` a tile (only
-    the `TUN_BLOCK` blocks round tiles that changed when `S.mur.ver` changes: `tunnelLayers`, `bakeTunnels`). Faint
+    the `TUN_BLOCK` blocks around tiles that changed when `S.mur.ver` changes: `tunnelLayers`, `bakeTunnels`). Faint
     by day and glowing at night with pulses flowing back to the nest along the curves (`drawTunnelGlow`), violet threads
     on the minimap (`minimapTunnels`); exits are art (`drawBurrow`: `tunnel-exit`, re-lit for the time of day), violet
     rings on the minimap, and collapsed ones a caved-in mound fading as it settles (`drawExitScar`:
@@ -6368,15 +6368,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     poses, `HARROW_POSES`: rearing and the slam, flinching, coming up; its body's motion on the frame, `harrowMotion`:
     breathing as it stands, its weight dipping as it walks, the bite's lunge (the `harrow-bite-f0` frame for half a second
     after a blow, read from `u.cd`), the slam's crouch, rise and impact; its walking frames fading into each other,
-    `L.blend`; its hindquarters following its shoulders round a turn, bent at the middle, `drawBent`; the Scuttlers on
+    `L.blend`; its hindquarters following its shoulders around a turn, bent at the middle, `drawBent`; the Scuttlers on
     its back drawn over it, `drawHarrowRiders`; its crater, the slam's broken ground
     (6 tiles, `HARROW_CRACKS`, the slam's reach) and its dead on the ground, `drawHarrowMarks`; its death,
     `HARROW_DEATH`, `drawHarrowDying` and `drawHarrowDeathFx`; its light pool 7.5 tiles, `L.light`; a pulsing violet ring
     on the minimap), with a shadow turned with it. **How they move** (`murmurGait`, `MURMUR_MOVE`, looks only): the
-    game moves a creature tile centre to tile centre 30 times a second, its heading snapping at each corner; what's
+    game moves a creature tile center to tile center 30 times a second, its heading snapping at each corner; what's
     drawn follows that eased (a critically damped follow, `smoothDamp`: the corners rounded, starts and stops eased,
     every frame between the game's steps moving; the Harrow about a quarter of a tile behind, the rest a tenth), its
-    heading swinging round eased at each form's own rate (the Harrow at most 1.4 radians a second), along the way it's
+    heading swinging around eased at each form's own rate (the Harrow at most 1.4 radians a second), along the way it's
     going while it walks and to where the game has it face when it stands. The walking frames go by the distance
     walked (`stride`, tiles a cycle), so the feet keep to the ground at any game speed, and settle on a stance when it
     stops; with each step its weight rolls side to side, its shoulders swing and it dips (`sway`, `yaw`, `bob`: a
@@ -6390,7 +6390,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     once). The sprites are rendered hungry; each has a glow image (`<key>-glow`) added over it as bright as it's charged
     (`u.charge`, 0..1; none kept, as in an older save: 0.75), stronger as the light goes, breathing slowly (the Leech's
     quick throb while it drinks, the Spitter's pouches flaring as it winds up, the heave's crystal chips glinting:
-    `murmurGlow`). At dusk and night each throws violet light on the ground round it, as bright as it's charged
+    `murmurGlow`). At dusk and night each throws violet light on the ground around it, as bright as it's charged
     (`drawMurmurLights`), and the lamps and the glow of a building a Leech drinks beside dim (`drunkLight`). A Sapper under
     the ground shows only where the colony on this device can see it (`colonySees`: within `SIGHT_R`, 6 tiles, of any of its
     or its allies' buildings, bots or streetlamps; watching with no colony of your own, everywhere), and so does the fresh
@@ -6403,13 +6403,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the page (`dist/murmur.js`). Fields the drawing reads and doesn't find (an older save, a Quiet game) fall back to
     today's walk.
   - **Counterplay.** Turrets, garrisons and warbots treat creatures as enemies; a creature battering a building marks it
-    raided (`P.raided`), so forts round it answer (`garrisonDefense`). Warbots **collapse an exit** (`MURMUR.exitArmor`, 30;
+    raided (`P.raided`), so forts around it answer (`garrisonDefense`). Warbots **collapse an exit** (`MURMUR.exitArmor`, 30;
     `collapseExit`: gone, nothing opens within 3 tiles for `MURMUR.shut`, 15 min, `S.mur.shut`; `stats.collapsed`) and
     **clear a nest** (`clearNest`: its hoard spills as loot, its creatures scatter, its exits close and its network dies
     back from the tips, `murmurDieback`). Nothing can be built within `WILD.clear` tiles of a nest. The exit's panel says
     what it is, whether its Murmur are up, where its nest is and how to deal with it.
   - **The rival AI** (`aiMurmur`): by night its Command Base keeps two warbots home; it collapses exits within
-    `AI_EXIT_NEAR` (12) tiles of its buildings (3 warbots and more for the creatures round it), and by day, with no night
+    `AI_EXIT_NEAR` (12) tiles of its buildings (3 warbots and more for the creatures around it), and by day, with no night
     due and its attack threshold and `AI_NEST_SPARE` (4) more warbots, strikes the nearest nest within `AI_NEST_REACH`
     (26) tiles (`aiMurmurStrike`: from the garrisons in reach, or from further off to a rally flag beside it that comes
     down with it, as the Army's Attack does). **A nest on what it's running out of comes first** (`aiNestRiches`): the
@@ -6439,7 +6439,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     pack can go early. A defender who was already there does not trigger the strike. The main pack otherwise
     proceeds once the feint ends or `feintWait` elapses.
     `murmurPlansTick` launches once all are physically at the rally, or after a wait with at least two-thirds
-    present. Stragglers go back down. `murmurLaunch` favors cuts to fuelled chargers that lack a backup, working
+    present. Stragglers go back down. `murmurLaunch` favors cuts to fueled chargers that lack a backup, working
     generators with dependent factories, and active Maglev Terminals. A Leech, Scuttler or Brute cuts power while
     the main group holds its position (`role: 'cut'`, `murmurCutStep`). When the first cut succeeds, the cutters
     are gone, or `cutWait` expires, Brutes batter the assigned target and Scuttlers spread out to hunt nearby.
@@ -6477,7 +6477,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Pits don't fire meanwhile, their panels say so). The Sapper (role `sap`, `murmurSapStep`) digs in where it stands
     (pose `dig`, `dig` s), goes under (pose `under`, `u.under`: `aloft` counts it out of reach, so `damageBot` does
     nothing, and `nearestEnemyBot`, `foeReach` and the guns' and warbots' targets leave it out) straight for a tile by
-    the target at `speed`, every tile it passes (that can be tunnelled) becoming its nest's tunnel (`S.tun`, so exits
+    the target at `speed`, every tile it passes (that can be tunneled) becoming its nest's tunnel (`S.tun`, so exits
     can open there), comes up (`up` s, pose `up`: open to a strike, not striking back) and then fights as a Brute
     does. Every form keeps `u.pose` ('walk' otherwise), `u.poseT` and `u.charge` (its glow); saved, checked by
     `checkSave`, in `hashState`. The drawing reads those fields (`drawCritter` with `MURMUR_LOOK`, `murmurFrame`,
@@ -6543,13 +6543,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     pack (`escort`: 6 Scuttlers, 2 Brutes) comes up raiding the Command Base; every colony is told, its target loudest
     (`sfx('harrow')`), and the music goes to Night Murmurs (`musicMood`). **Its walk** (task `harrow`: `p`, `tb`,
     `ph` 'up' | 'go' | 'slam', `path`/`pi`, `re`, `slamAt`, `born`): at `speed` (Worker × 0.45) along its own route
-    (`harrowPath`: A* over open ground and fords only, round cliffs, water and lava, through buildings), to what its
+    (`harrowPath`: A* over open ground and fords only, around cliffs, water and lava, through buildings), to what its
     colony holds the most charge (`harrowTarget`: `charge` per point of `chargeWorth`, the Command Base +2, less `far`
     a tile; re-picked every `repath` s; another colony's when its own has none); what stands on its route it batters
     (`harrowBatter`: `smash` armor every `every` s, a Wall or Gate twice that; it feeds, `feed` health back, on a
     building of charge 3 it wrecks); a Command Base, Keep, megastructure or Arrival City only down to `floor` (half)
     of its armor (`harrowSpares`, `harrowFloor`), then on to the next. A robot within `reach` (2.1) takes `bite` (10) every
-    `every` s. **The furrow** (`harrowFurrow`, each tile it enters): its tile and the 8 round it lose their road (not a
+    `every` s. **The furrow** (`harrowFurrow`, each tile it enters): its tile and the 8 around it lose their road (not a
     bridge or tunnel), track, pipe and plans, and become its nest's tunnel (`S.tun`). **The slam** (`harrowSlam`,
     `ph` 'slam', pose `slam`: rearing `rear` s, then the blow): every `slamEvery` s with `slamMin` of a colony's robots
     and buildings within `slamR` (3) tiles of a point 1.2 ahead of it: robots take `slamBot` (6) and are stunned
@@ -6591,8 +6591,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`{ key: kind, t }`) and `P.refits` (`{ kind: tiers done }`). `startRefit`/`cancelRefit`/`finishRefit`/`updateWorks` in
   `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × labPace`
   per staffed Works (two, twice as fast), staffed only while a refit is under way. A finished tier holds at once for
-  every robot of the kind (`finishRefit` adds the health it gains to those out, and the armor a defence gains to those
-  standing) and every one built after (`addBot` via `refitHp`; a defence's `armorMax`).
+  every robot of the kind (`finishRefit` adds the health it gains to those out, and the armor a defense gains to those
+  standing) and every one built after (`addBot` via `refitHp`; a defense's `armorMax`).
   **Tiers** (`REFITS`, `REFIT_MK`, `REFIT_COST`, `REFIT_TIME`, `REFIT_ORDER` in `js/defs.js`): each kind's `mk` list
   (Mk II 4 Chips, 6 Alloy, 4 Crystal, 75 s; Mk III 8, 10, 8, 120 s; the Warbot's Mk IV 10, 12, 10, 150 s) and each stat
   by tiers done, read by `refitVal(p, kind, stat)`: Warbot `hp` 12/15, `fire` (reload × 1/1.15 from Mk III: `gunCd`),
@@ -6615,7 +6615,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   loading. With the Lab only it stays the Lab's. **Hidden kinds**: `refitShown(k)` leaves a kind with a `yard` (Freight Trains:
   `station`, Aircraft: `airfield`, Ships: `port`) out of the Works' and the Upgrades panel's lists where that building
   can't be built (`bpAvail`, `worldBan`), unless it is already refitted or under way. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
-  tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defence, from 14 px tiles up (ART_GUIDE "Refit
+  tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defense, from 14 px tiles up (ART_GUIDE "Refit
   marks"). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
   last); a save without them has none. The rival builds and uses it too (below). Art: its own render
   (`renderer/b/works.js`, `buildings/refit-works@0/1.webp` and the re-lit versions, `works@0/1` in the manifest and
@@ -6636,17 +6636,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   then `AI_LAB.wait` s before it tries again. Never while starved, short of Fuel, called home or under half its rival's
   army (`aiLabCalm`). `P.labT`, `P.labNeed` are hashed and checked. Test: `tools/research-lockstep-test.js`.
   Its Lab (and Works) site goes up past the plan's cap on sites (`upCap` in `aiThink`: room for that one site alone; under
-  the cap it waited behind the colony's other sites to 10 to 12 minutes), is not cancelled as stuck for 7 minutes (as a
-  Silo's), and while it saves (`aiUpNeed`) no other site that costs Alloy or Chips goes up but its forts and defences
+  the cap it waited behind the colony's other sites to 10 to 12 minutes), is not canceled as stuck for 7 minutes (as a
+  Silo's), and while it saves (`aiUpNeed`) no other site that costs Alloy or Chips goes up but its forts and defenses
   (`aiAffordable`), and its Foundry makes no Bulwarks, Torches or answers (`labRest`).
   **The rival refits** on Full (`AI_REFIT`, `aiWorksWant`, `aiRefitPick`, `aiRefit`; not on Easy): from `AI_REFIT.from`
   with a Foundry and Chip Fab built (an Architect once its Lab stands), one Works as a plan entry; then the next kind
   `aiRefitPick` names, paid and saved for as research is (`P.refitNeed`; research and refits are saved for one at a
   time, whichever came first). Only kinds it fields (`AI_REFIT.fields`, and `refitShown`), only while settled and with an
   army of `AI_REFIT.army` and at least `AI_REFIT.even` of its rival's (`aiRefitCalm`). Counters first: against a Bulwark
-  clump (`aiBlob`) Arc Casters, then Railgunners; against a foe's Vulcan Bomber or Airfield its defences. Then its
+  clump (`aiBlob`) Arc Casters, then Railgunners; against a foe's Vulcan Bomber or Airfield its defenses. Then its
   doctrine's list (`AI_REFIT.order`; a kind listed n times is wanted up to Mk n+1): the Herald Warbots, the Salvager
-  Skirmishers, the Warden defences and Railgunners, the Architect Haulers, trucks, trains and Workers, the Steward army
+  Skirmishers, the Warden defenses and Railgunners, the Architect Haulers, trucks, trains and Workers, the Steward army
   and colony in turn. **Freight upgrades** (`AI_LOGI`, `aiFreightUps`, any Upgrades setting): once its railway runs and
   from `AI_LOGI.from`, while `aiRefitCalm`, a container yard on each of its two stations, then a Long Train for each of its
   trains that is not a Streamliner, one at a time, with the Crystal and Cement in hand (the yard takes the rest as it
@@ -6659,7 +6659,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
   Multiplayer (the host's, sent like the Great Uplink's); never in Horde, co-op, Contingency or the Daily and Weekly Planets, and
-  greyed for the two ocean floor maps with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
+  grayed for the two ocean floor maps with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
   has the switches of the surface off).
   - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
@@ -6694,7 +6694,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`worldTravel`), and together favor neither. By the straight line too each of the three is nobody's (`nobodys`: further off than a colony's own, or no
     nearer to it than to the other), or a computer colony would take it for its own once a road, a bridge or a ferry leads there (with the first version,
     Dec 25 2026, the Delta's could with Palm Keys, on 9 planets of 84 with the neck of land). None lies on the ice, on a landmark or within 2 tiles of one.
-    Over 24 planets, each pair both ways round:
+    Over 24 planets, each pair both ways around:
 
     | Landing sites | Walk to one's own (least, median, most) | The two apart (average, most) | Spots between the two homes | Overseas |
     |---|---|---|---|---|
@@ -6715,7 +6715,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
-    any shield and before health, and is gone. They put it on by themselves: an army at rest, or robots round
+    any shield and before health, and is gone. They put it on by themselves: an army at rest, or robots around
     a flag, send their bare ones to a Command Base, Depot or Barracks that holds some within 25 tiles (`plateStep`, `plateSend`), and those
     inside a Barracks put it on there (it asks for up to 12). Those who wait in a Command Base put it on as they are sent out of it: an attack,
     a flag, a move, an army, a landing, a rival's march or raid (`suitUp` in `js/sim.js`, called before the robot is out; not by those sent to guard
@@ -6759,7 +6759,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `tools/plate-mill-art-test.js`), and the three goods have their icons; the deposit has its own pictures in every land and in space (`ensureTiArt`). The rest of the art loads
     only in a game with the switch on (`ensureAdvArt`, `ADV_ART`, as a space map's does), its sets for the time of day with it (`ADV_TOD_KEYS`,
     `todAdvAdd`), and is a bundle of its own in the one-file build (`dist/titanium-art.js`). Drawn in code: the chest plate in its side's
-    colour on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
+    color on a robot in Plate (`plateDraw`, `PLATE_AT` in `js/plate.js`) and the cog lying on the roof of a building that runs by itself,
     gold once `partsLow` (`partsDraw`, `PARTS_COG` in `js/parts.js`). Test: `tools/titanium-art-test.js`.
   - **Where it hangs:** the three files fill in fixed hooks (each file's head lists its own), called by `advStep`, `advNeeds`, `advHash`,
     `advCheckSave` and `advPanel` with `typeof` guards, so a test that loads fewer files still runs. What is open, the numbers to
@@ -6772,7 +6772,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   shower, pieces of the planet's Ring; type `'meteor'`):
   `METEOR_HITS` strikes on each colony's share (mirrored with two players, turned with three: `meteorPlan`; in open space,
   The Ring and Orbital platforms, `spaceRingfall`: only pieces on a course for ground are planned, each on solid ground clear of
-  the edge (`ringfallSpaceOk`: ground all round, no drawbridge strip or control box within a tile, no Trade Post ground, for
+  the edge (`ringfallSpaceOk`: ground all around, no drawbridge strip or control box within a tile, no Trade Post ground, for
   the strike and its twin), half of them near the base; each strike on Orbital platforms leaves up to `ORBITAL.ringfall` (4)
   tiles; drawn streaking in long and low from the backdrop, white-hot, with misses burning up over the void, `drawSpaceRingfall`,
   and a ring of dust in place of smoke, fx `spacedust`), each
@@ -6804,7 +6804,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   buildings, `apart` (5) from each other, every tile open ground (`tideTileOk`: no building, deposit, slope, water,
   tidal flat, earthwork, drawbridge, Trade Post ground, Uplink, runway, nor an Atmosphere Engine's circle at Rain or
   later); roads and track may lie under it. A patch (`{ id, o, x, y, r, t0, cut, tiles }`) blocks building (`canPlace`,
-  `footPlace`), closes roads (`roadLike`, `roadLikeFor`: road-only traffic routes round, and its routes over newly covered
+  `footPlace`), closes roads (`roadLike`, `roadLikeFor`: road-only traffic routes around, and its routes over newly covered
   tiles are dropped, `tideChanged`, which bumps `roadVer`/`railVer`) and track (`railStep`), and halves walking speed
   (`tideSlow` in `speedMul`; `tileCost` charges it as off-road at half speed). Uncut, it grows a ring every `grow` (120 s)
   to `most` (5×5), never onto a building; it fades `life` (900 s) after it came, and its tiles over a road or track `roadLife` (300 s) after it came (Dec 12:
@@ -6888,7 +6888,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   colony's share as Ringfall's are (`fairShare`, which `meteorPlan` uses too), every copy on open ground no colony holds
   (`drizzleOk`: bare ground, no road, rail, pipe, plan, building, ramp, fertile soil, lava, ford, tide or fault, off a
   Trade Post's ground, an Uplink or a wreck; on Orbital platforms never a drawbridge's strip or a control box), or none falls this time (on The Ring and Orbital platforms
-it looks three times as long, `DRIZZLE_TRIES` × 3, since most of the ground round a base is void: on The Ring, a quarter
+it looks three times as long, `DRIZZLE_TRIES` × 3, since most of the ground around a base is void: on The Ring, a quarter
 hour in, one drizzle in eight found no spot before, one in sixty now). None in the Hollow (`drizzleOn`):
   it's underground, where only Ringfall reaches, through the breaches. It leaves `DRIZZLE_TILES` (2) tiles of Ore or Crystal (half and half) at
   `DRIZZLE_RICH` (0.4) times a Ringfall deposit's amount each, or in a Nuclear race now and then (`DRIZZLE_URANIUM`, 10%) a
@@ -6920,8 +6920,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   shooting a base at 0, which did nothing, ran dry, went home to reload, and the clock ran back: in the three-way bench
   one colony's band beat the same base to 0 eight times in 15 minutes and never took it.) Full, it's
   `captureBuilding` as before. Messages to its owner at the start (`… being captured by …: 15 s`) and with
-  `SIEGE.warn` seconds left; the side taking it hears how long to hold. A dashed ring round it (red pulsing while it's
-  being taken) fills in the taker's colour with their flag and the seconds left (`drawSiegeRing` in `js/render.js`),
+  `SIEGE.warn` seconds left; the side taking it hears how long to hold. A dashed ring around it (red pulsing while it's
+  being taken) fills in the taker's color with their flag and the seconds left (`drawSiegeRing` in `js/render.js`),
   and its panel has a bar and the rule (`ui.js`); its status line says the same. A mission's capture lock
   (`captureLocked`) still holds the base at 1, so its clock never starts. Murmur and wild damage take the old way.
   `tools/capture-clock-test.js` covers it (15 s held, contested stops it, runs back, a Keep's 15 s, a new foe from
@@ -6956,7 +6956,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   blast; a Dropship's squad rides along; and `evacAfter` keeps them from coming down in the fallout: a craft whose pad went flies
   to another, or lands on free ground, and a squad's landing moves clear of it; `tools/craft-evac-test.js`) and wipes out every building, robot and road within 6 tiles, yours included, except
   Arrival City (knocked down, `cityDown`); a Command Base survives with no
-  garrison and 1 armor, unless the missile lands on an enemy's (within `NUKE.direct`, 2 tiles, of its centre, and `foes`): then it's
+  garrison and 1 armor, unless the missile lands on an enemy's (within `NUKE.direct`, 2 tiles, of its center, and `foes`): then it's
   destroyed and that colony is out, what's left of it going to the colony that fired (`eliminate(..., 'nuke')`), so the
   AI aims for a rival's Command Base whenever one is in range. The ground stays scorched for 4 minutes: nothing can be built there. The AI races too.
   **The strike as it looks** (render only, `drawNukeFlight` in `js/render.js`; the game still just counts the 30 s down,
@@ -6974,21 +6974,21 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     A nuke's fallout (`radAdd(..., 'nuke')` in `nukeImpact`, after `domeCatch`: a nuke a Shield Dome stops leaves none)
     and a Nuclear Reactor destroyed by a foe (`reactorDown` from `destroyBuilding`: by force, and a foe hit its colony in
     the last 2 s, `liftKiller`; dismantled, moved or wrecked by its own side it shuts down safely) leave a zone in
-    `S.rads` (`{ id, x, y, r, cr, t0, life, k, o }`): 7 tiles round a nuke for 330 s, 4 round a Reactor for 300 s, its
+    `S.rads` (`{ id, x, y, r, cr, t0, life, k, o }`): 7 tiles around a nuke for 330 s, 4 around a Reactor for 300 s, its
     radius shrinking linearly to nothing (`cr`, set every half second by `updateRads`, so every reader sees the same
     circle on every device and after a load). In a zone: robots out in the open (not indoors or in the air) lose
     `RAD.hurt` (2%) of their full health a second at its middle, `RAD.edge` (half) of that at its rim (`radDose`): about
     10% walking through a Reactor's, dead in a minute standing at a nuke's middle; buildings work at `RAD.work` (half:
     `radWork` in `produce`, a gatherer's trip and a site going up; the panel says "slowed by radiation"); `findPath`
     adds `RAD.path` a tile (`radMap`) for robots that don't fight (`avoidFor`) and for a rival's army on the march
-    (`routeOpts` `rad`), so they go round where it's short and still go in when their job is inside; gatherers, Pavers
+    (`routeOpts` `rad`), so they go around where it's short and still go in when their job is inside; gatherers, Pavers
     and road crews take no node or tile in one (`radTile`); `canPlace` and `footPlace` refuse a building in one with how
     long until that ground clears (`radWhy`, `radClearIn`); the rival's site search keeps 1.5 tiles clear of one, and
     its nuke aim counts its own buildings in the fallout ring against a target. A breached Reactor leaves a ruin
-    (`S.ruins`, `{ id, x, y, t, o }`, up to `RAD.ruins`): drawn among the buildings as the Reactor's art greyed, its stack
+    (`S.ruins`, `{ id, x, y, t, o }`, up to `RAD.ruins`): drawn among the buildings as the Reactor's art grayed, its stack
     broken and dome holed, smoking, and at night casting a green and blue light column for `RAD.glow` s before it goes
     cold; it goes when something is built, laid or planned on its tile (`ruinTidy`). Zones and ruins are in `hashState`,
-    saves and `checkSave`; a save from before has none. On the ground (`drawRadGround`): the grass desaturated grey
+    saves and `checkSave`; a save from before has none. On the ground (`drawRadGround`): the grass desaturated gray
     (a plain wash on Saver), a green-yellow haze thickest at the rim with a slow flicker, a dashed ring at the edge and a
     trefoil on its north side; motes drifting up (`RADFX.motes`, by Graphics step), robots in a zone glowing green, and
     on the minimap a ringed disc (`drawRadMinimap`). With a robot selected in a zone, or the camera over one, a faint
@@ -7034,12 +7034,12 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     down and burns no Crystal; turned back on (`setPaused`) it stays down for `warm` (30) s, `b.dWarm`, as long as a
     nuke's flight, so it can't be raised on seeing a launch.
   - **Arrival City** (`BDEFS.city`, `CITY`; key C; 60 Cement, 30 Alloy, 15 Chips, 24 Fiber; 200 s; 4 × 4; the owner's
-    look A, Nov 2026; its look since Nov 21 the second sheet's A, Four Blocks round a Square). It opens `CITY.at` (12 min; 15 before the November 2026 balance pass) into a free-play game (`cityOpen`; a mission
+    look A, Nov 2026; its look since Nov 21 the second sheet's A, Four Blocks around a Square). It opens `CITY.at` (12 min; 15 before the November 2026 balance pass) into a free-play game (`cityOpen`; a mission
     with `mega`: at once) and is banned on Argos, the Lunar biome (`worldBan`). **Arrival drive** (`cityBoost(owner, x,
     y)`): its owner's work within `reach` (8) tiles of its middle goes `boost` (20%) faster: `produce` (factories, the
     Oil Pump, the Bot Foundry), the gather/farm/plant timer in `doStaff` and `doBuild`'s site progress; half that while
     it's dark at night for want of Fuel (`dark`), none while it's down. `cityList` caches the finished Cities per tick and
-    land change. **Land**: a military-rank claim of `land` (6) tiles round its middle in `computeTerritory` (`cityRing`,
+    land change. **Land**: a military-rank claim of `land` (6) tiles around its middle in `computeTerritory` (`cityRing`,
     `cityRingD`), so it is never cut off; in `updateDomination` every tile of every City's ring held by its owner counts
     once more (`cityLand`). **Lights** (`updateCity`): at night (`cityNight`: `murmurNight`, or always on an
     always-night map) a Fuel every `fuel` (60) s (`fuelCap` 6, Tankers bring it, `b.cFuel`); without it `b.cDry` (dark,
@@ -7051,15 +7051,15 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     **Seizing megastructures** below), with no Demolish it; taken, its land, boost and Domination count change sides
     (`P.stats.cities`, `logEvent` `city`). Saved whole with the building; `hashState` covers owner, down, Fuel and dark
     (the seize state with every megastructure's). Art: `renderer/b/city.js` (`tools/render_city.sh`, `tools/install_city.py`): four prefab panel blocks
-    of raw concrete round a square (lawns, deer, a fountain, the Arrival clock on a stele ringed like Ithaca I, an empty
+    of raw concrete around a square (lawns, deer, a fountain, the Arrival clock on a stele ringed like Ithaca I, an empty
     tram at its stop, WELCOME HOME on the north roof): `city@T`, `city-down@T` (every time of day: dark broken windows,
     cracked and fallen panels, a corner blown out, the C fallen) and four light layers `city-lit-0..3` that
     `drawCity`/`cityLights` add at dusk tier by tier on a timer (`cityLightLevel`: lamps, then the windows floor by
-    floor, the top floors, WELCOME HOME, the clock and the Ring last), `city-led` (the LED strips round its roofs, white,
-    tinted in the owner's colour once per colour and size: `cityLedTint`; on with the lamps), `city-lit-down` (what still
+    floor, the top floors, WELCOME HOME, the clock and the Ring last), `city-led` (the LED strips around its roofs, white,
+    tinted in the owner's color once per color and size: `cityLedTint`; on with the lamps), `city-lit-down` (what still
     burns on the wreck, WEL OME HOME and the clock, flickering; steady on Graphics Saver), a warm pool and
     a wide glow (`drawCityGlow`), its reach and land when placing or selected (`drawRanges`), a ring filling in the
-    taker's colour (`drawCityTaking`). Sound: `cityHum` (an empty-city drone on the Ambience volume, near one on screen),
+    taker's color (`drawCityTaking`). Sound: `cityHum` (an empty-city drone on the Ambience volume, near one on screen),
     `cityclock` (its clock striking now and then) and `citychime` (the station chime when it's taken or lit again).
   - **The Orbital Lift** (`BDEFS.lift`, `LIFT`; key O; 60 Cement, 44 Alloy, 26 Chips, 20 Crystal; 220 s; 3 × 3; armor
     90; the owner's look A, the Beacon Cable, Nov 2026). **Fall line**: placed with a direction, `b.lfDir` 0..7
@@ -7069,7 +7069,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     Post or Uplink (`liftLineWhy`, in `footPlace`). **Call down** (the `liftCall` order, `liftCall`, `liftCallWhy`): one
     of `LIFT.drops` (Security: 6 Warbots, 2 Bulwarks; Work crew: 6 Workers, 2 Freight Trucks; 30 Alloy; 18 Chips), times
     `liftMul` (1 + `boost` 0.5 per restock, `boostMax` 2); `climb` (45) s down (`b.lfMove` 1, `b.lfT`), every colony told
-    as it starts down (`logEvent` `liftCall`), then `liftLand`: robots out round the pad (`liftSpots`), goods into its
+    as it starts down (`logEvent` `liftCall`), then `liftLand`: robots out around the pad (`liftSpots`), goods into its
     stock as `b.loot` (Haulers take them to storage), `b.lfCd` = `cooldown` (360) s from the landing. The Carrier's
     reserve `b.lfRes` (`reserve` 6) goes down a drop a call. **Restock** (`liftSend`, `liftReserve` orders: `b.lfSend`
     {good: kept home}, up to `goods` 3 of `LIFT_GOODS`): Haulers and Tankers bring what's held beyond the reserve
@@ -7169,7 +7169,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     the Murmur, aircraft or ships; `atmosFoeAt`), and while it has power (`b.working`) a foe's Torches are rained out
     there (`atmosRainAt`): `scorchTileWhy(t, by)` refuses the tile, and their flames leave no burns (`scarBurn`) or fire.
     **Its Storm Front** (`STORM`): the order `atmosStorm` (`setAtmosStorm`; `atmosStormBlocked`: from Rain, with power,
-    on the map, `cd` (60) s after the last, the centre at least its stage's radius + `r` (5) from its middle, not inside
+    on the map, `cd` (60) s after the last, the center at least its stage's radius + `r` (5) from its middle, not inside
     another standing Engine's reach) sets `b.aeStorm` ([i, j]) and `b.aeStormT`; `atmosStormOff` calls it off. It is up
     while the Engine stands at Rain or later with power (`atmosStormOn`; listed in `atmosHolds` → `atmosStorms`), and
     over a spot for a foe of its owner unless the spot is in any Engine's hold (`stormOver`, `stormOverB`): robots
@@ -7182,7 +7182,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     never below `boltFloor` (0.3) (fx `stormbolt`, sound `stormbolt`, `P.stats.bolts`). Destroyed, `atmosGone` ends it
     and tells the colonies under it. Saved in `aeStorm`, `aeStormT`, `aeBolt`, `aeBoltN` and `S.drought` (checked by
     `checkSave`; a storm only on a Rain Engine, on the map) and hashed. Drawn by `drawAtmosStorms` (a dark cloud turning
-    over the spot from `wxCloud` billows, its shadow and dashed rim, rain under it; lit blue-grey at night; it rolls in
+    over the spot from `wxCloud` billows, its shadow and dashed rim, rain under it; lit blue-gray at night; it rolls in
     and breaks up over a few seconds) and, aiming, `drawStormAim`; the panel's **Storm Front** button (`sh-storm`, F)
     aims it through `startAim` (anywhere: the Engine's kept-clear circle shown), **Cancel Storm Front** (`sh-stormoff`,
     C); a building of yours under a rival's storm says so on its panel. The Murmur: `chargeWorth` 6 and `murmurPower` +3
@@ -7198,7 +7198,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     `renderer/b/atmos.js` (`tools/render_atmos.sh`, `tools/install_atmos.py`): `atmos@T` at every time of day, framed as
     Arrival City (`ATMOS_FRAME`); in code (`drawAtmosPlumes`, from `ATMOS_MARKS`): the plume (puffs rising from the throat
     and drifting east, thinner unpowered), at night lit cyan from the throat, the waist band's glow and the rim lamps'
-    blink, and from Rain a drizzle round it at night; its light pools. The changed land is drawn in the ground tiles
+    blink, and from Rain a drizzle around it at night; its light pools. The changed land is drawn in the ground tiles
     (`drawGreen`: Calm a little cleaner, Rain damp dark earth with sprouts, Green grass, Garden deep grass with flowers and
     young trees). Wildlife (`js/wildlife.js`): a cell with a dozen Garden tiles gets deer and songbirds (`hab.garden`),
     whatever its biome. Sound: `atmosHum` (the air through it on screen; rain from stage 2) and `atmosstage`. Rivals
@@ -7244,13 +7244,13 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     `gupAlert`, `b.gWarn`); `logEvent` `gup` and `contact`; `P.stats.gupTx`. Working while it transmits: it draws the
     Murmur (`murmurPower`, `chargeWorth` 3). Saved with the building (`gOn`, `gT`, `gBy`, `gJam`, `gPow`, `gWarn`,
     `gBest`, `gU`, `gSrc`), checked by `checkSave`; `hashState` covers them. **The banner** (`updateGupCard`, `#gup-card`): for every
-    colony and in Observer mode, the sender's callsign and colour, "transmitting · contact in m:ss", a bar, JAMMED or NO
+    colony and in Observer mode, the sender's callsign and color, "transmitting · contact in m:ss", a bar, JAMMED or NO
     POWER; tap to look at it (`gupLive` orders them). **The end screen**: *Contact!*, and under it what answered,
     `GUP_ANSWER` ("Signal acknowledged. Source unidentified. Further instructions to follow."), for winner and loser
     alike; Observer mode's end and the game report (the deciding moment) say so too. Art: `renderer/b/gup.js`
     (`tools/render_gup.sh`, `tools/install_gup.py`): `gup@T` and `gup-down@T` (below 30%) at every time of day, framed
     as the Lance (`GUP_FRAME`); in code (`drawGupSignals`, from `GUP_MARKS`): red rim lights blinking at night; while it
-    transmits a glow in its owner's colour swelling in the bowl each `GUP.pulse` (2.4) s (`gupPhase`, on the game's
+    transmits a glow in its owner's color swelling in the bowl each `GUP.pulse` (2.4) s (`gupPhase`, on the game's
     clock), a pale beam rising up the screen from the feed horn with the pulse climbing it, a ring spreading over the
     ground; jammed, all of it flickering and broken in red; without power a slow red blink. On the minimap, rings pulsing
     out from it. Sound (`js/audio.js`): `gupbegin` (heard by all), `guppulse` (its slow pulse, with it on screen), in the
@@ -7300,7 +7300,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   - **The Sundering Ray** (`BDEFS.sunder`, `SUNDER`; key Y, short name Ray; 50 Cement, 30 Alloy, 12 Chips, 8 Crystal;
     240 s; 3 × 3; armor 90; from `SUNDER.at`, 18 minutes, at once in a mission, `sunderOpen`; everywhere, the Hollow
     too). The owner's look B from the design sheet (the Piston Battery; drawn on the sheet as the Seismic Lance, renamed
-    Nov 21 2026) as the owner's plan in IDEAS.md has it: a phased array, three hydraulic rams in a concrete block round a
+    Nov 21 2026) as the owner's plan in IDEAS.md has it: a phased array, three hydraulic rams in a concrete block around a
     bore tower over a shot hole, and six ram plates in the ground. Its panel's **Strike the Deep** (F) and **Quake** (Q),
     then a tap (the `sunderAim` order with the blow, `setSunderAim`; `sunderStop` stands it down, the blow lost;
     `sunderReactor` its Use Reactor switch, `b.sUseR`). It winds up `charge` (60) s on `gens` (2) Generators with Fuel
@@ -7310,7 +7310,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     State on the building: `sMode` ('deep' or 'quake'), `sAim`, `sOn`, `sCharge`, `sTime`, `sSrc`, `sReactor`, `sReload`,
     `sShot`, `sLure`. A Quake's aim is fixed for the last `warn` (20) s, when its ring shows for everyone
     (`sunderLocked`); a Quake reaches `range` (30) tiles from the middle of the square, Strike the Deep anywhere but only
-    with the Murmur on (`sunderDeepOn`: greyed out on Argos). The blow is a ripple (`sunderFire`, S.sunders: `{ id, o,
+    with the Murmur on (`sunderDeepOn`: grayed out on Argos). The blow is a ripple (`sunderFire`, S.sunders: `{ id, o,
     b, m, x0, y0, x1, y1, t, at, f, done }`) running `speed` (10) tiles a second, between `travelMin` (1.5) and
     `travelMax` (6) s on the way, caving in the tunnels a tile either side of its path as it goes
     (`updateSunderWaves`), and landing at `at` (`sunderLand`): every tunnel in its circle caves in (`sunderCave`; the
@@ -7340,7 +7340,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     ripple, the far side from the aim first (`sunderOrder`); the ripple's bulge running through the ground with dust and
     a line of cracks behind it, the heave on landing, the cracks spreading through the circle and fading over `scar`
     (300) s (`drawSunderGround`), cracked roads, the Quake's ring (for everyone in its last 20 s; its own side sees the
-    aim all the way), cracks on cracked buildings and sparks round stunned robots (`drawSunderAir`); aiming draws the
+    aim all the way), cracks on cracked buildings and sparks around stunned robots (`drawSunderAir`); aiming draws the
     circle, a Quake's reach and the tunnels it would cave in (`drawSunderAim`). Sound (`js/audio.js`): `sundercharge`,
     `sunderthud` at every stroke of its rams (heard by everyone, in time with them), `sunderfire`, `sunderquake`.
     Flavor: "Piling rig for the arrival district’s foundations. Something under the district keeps time with it."
@@ -7371,7 +7371,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     Lance's shot destroy one as before (a City: knocked out). The panel (`megaParts` in `js/ui.js`): Knocked out (who is
     seizing it, how long left) or Bring it online (what it still needs), and an enemy one's **Demolish it** / **Seize it
     instead** (`sh-mwreck`, key D); the map (`drawMegaDark` in `js/render.js`) veils it dark, rings its seize reach dashed
-    and fills the ring in the seizer's colour with their flag, and blinks an amber lamp while it's knocked out or offline;
+    and fills the ring in the seizer's color with their flag, and blinks an amber lamp while it's knocked out or offline;
     its night lights stay out meanwhile (`megaOut`: `drawMegaArt` draws its graded day art, not its lit night art; no
     `megaNight` layer, pools, beacons or Lift cable lights) and come on again once it's back online. The rivals
     (`aiMegaHold`, `AI_SEIZE` in `js/ai.js`): every 5 s a rival without a seize band out sends one (its own: at least 4
@@ -7440,7 +7440,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     (`aiMegaSpot`, its goods first) with its 2 Generators going down with the site (again as any is lost), Use Reactor
     off. By day, after a night the Murmur raided it (or with their tunnels that close, or every `every` (2) nights while
     that nest is within 40 tiles of home: `P.sunderNight`), it strikes the deep over the nest closest to home; the night after a blow it keeps `guard` (6) warbots at the Ray (a rally); any rival with a Ray Quakes the spot
-    worth the most within reach (`aiQuakeSpot`: a foe's buildings, defences and roads in the circle, its own side's
+    worth the most within reach (`aiQuakeSpot`: a foe's buildings, defenses and roads in the circle, its own side's
     taken off, at least `worth` 5) when its next attack is due within the wind-up, so its army arrives while the Walls
     are cracked. From `domeAt`
     (17 min), or at once against a Lance going up, a rival threatened from afar (a Lance, a Missile or Nuclear Silo, an
@@ -7457,14 +7457,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   Silo's Missiles, a Nuclear Silo's finished missile as its parts, a Depot's whole stock) spills out in crates for the
   Haulers to collect.
 - **Land is influence** (`computeTerritory`): military buildings claim their ring (BDEFS `terr`: Command Base 8,
-  Outpost 7, Keep 6), every other finished building `CIV_CLAIM` (2) tiles round itself (`civClaims`), and a military
+  Outpost 7, Keep 6), every other finished building `CIV_CLAIM` (2) tiles around itself (`civClaims`), and a military
   claim outranks the small ones. You build on your own land or on no-one's within `BUILD_REACH` (10) 8-way steps of
-  your buildings, roads or track (`reachMap`, `inReach`, `landRule`), never on a rival's; defences (`DEFENCE_TYPES`)
+  your buildings, roads or track (`reachMap`, `inReach`, `landRule`), never on a rival's; defenses (`DEFENCE_TYPES`)
   only on your own land. Roads, track and pipes run on any ground no rival holds that your bots can reach
   (`reachZone`); roads and track have their own owner (`S.wown`, read through `wayOwner`), so raids, missiles,
   creatures, paving and junctions go by who laid them, not whose land they're on. A rival's road only holds you back
   while the rival holds the ground under it (owner, Nov 29 2026: roads left in no-man's land between your patches after
-  you took the Outposts round them stayed the rival's, so you couldn't pave them): `roadClaimable(p, t)` is another
+  you took the Outposts around them stayed the rival's, so you couldn't pave them): `roadClaimable(p, t)` is another
   colony's road on p's land, or an enemy's on no-one's (not under a building, not a town's, not the Murmur's), and
   marking it for asphalt or as an Express lane (`setPaveMark`, the `paveMark` and `paths` express orders) moves it to p
   first (`claimRoad`: its light and overpass too, the old mark dropped). It's read off the land as it stands, so taking
@@ -7489,7 +7489,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   running Smelter would burn the Fiber meant for the Harvester site). Not for a rival, which has its own Fiber rules:
   behind a Harvester site that never got built its Smelters went without for good. Capturing an enemy Outpost takes its land,
   and enemy buildings its ring now covers are cut off (see above).
-- **Controls:** drag to pan, pinch or scroll to zoom, tap anything to inspect it. Wheel deltas are normalised and capped
+- **Controls:** drag to pan, pinch or scroll to zoom, tap anything to inspect it. Wheel deltas are normalized and capped
   per event (smooth on a Magic Mouse or trackpad); a Ctrl + wheel pinch zooms faster, a sideways swipe or Shift + wheel
   pans, and Safari's trackpad pinch (`gesture*` events) zooms the map instead of the page. Drawing resolution is capped
   at `RENDER_BUDGET` pixels (about 4K; a 5K iMac at 2× would be four times the work) and `watchFrameRate` lowers it,
@@ -7508,12 +7508,12 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   lifts the pixel budget to 21 million (a 6K screen at 2×), switches to the sharper ground chunks as soon as the coarser
   ones would be stretched (`hdLevel`), keeps twice the chunk memory, and draws 1.5× the sparks and smoke. **Ultra**
   draws at the screen's full `devicePixelRatio` (budget 36 million), with twice the effects and weather, a finer city
-  haze and robots carrying a light in their colour at night (`drawUnitLights`). On High and Ultra `watchFrameRate` steps
+  haze and robots carrying a light in their color at night (`drawUnitLights`). On High and Ultra `watchFrameRate` steps
   down once most frames of 1.5 s have been slow (instead of after 120 frames), two steps at once under 25 frames a
   second, and counts frames of up to a second (Auto takes one over 250 ms for a hitch, so a picture too big to draw four
   times a second was never brought down); it climbs back no higher than the step allows.
 - **Phones and tablets (touch):** a touch on the map is only ever a touch there: the click a browser makes after it
-  is cancelled (`initInput`), so the tap that opens a panel can't also press a button that appears under the finger,
+  is canceled (`initInput`), so the tap that opens a panel can't also press a button that appears under the finger,
   and a tap on a tile beside a button doesn't press the button. Where panels open across the bottom of the screen
   they open at **half height** (`setSheetSize`), with the goal card out of the way, and the map glides so that what the
   panel is about sits in view above it (`sheetMoved`; the map may scroll further up past its last row for this,
@@ -7585,7 +7585,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   multiplayer, or people together against computers), `colony`, `horde`, `mission`, `cont` Contingency battles), with time
   per mode; missions completed (missions won), robots built (`stats.bots - startBots`), buildings completed
   (`stats.built`), rival Command Bases captured (`S.log` `out` events by you), the longest game and fastest win (game
-  clock; Versus or multiplayer, no help), the favourite map type. Stored in `terrafall.stats` as `{ v: 1, dev: { <id>:
+  clock; Versus or multiplayer, no help), the favorite map type. Stored in `terrafall.stats` as `{ v: 1, dev: { <id>:
   rec } }`: each device writes only its own rec (`terrafall.statsDevice`, never synced) with a rising `seq`, so two copies
   merge device by device (`statsMerge`, the higher seq) and the totals add the devices up (`statsSum`): signing in merges
   what was played signed out into the account once, and merging again never counts twice. Each game counts once:
@@ -7640,7 +7640,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   without scrolling at 390×664, 844×390 (laid out wider there, Settings in two columns) and on a computer. Settings
   also has **Menu background** (Classic, the default / Colony / Planet: see The main menu under Looks). **From the main menu**: the
   **Settings** button (`#m-settings`, a gear, in the bottom row with How to play, Lore, Feedback and More) opens the same view on its own
-  over the menu (`openMenuSettings`: `#screen-pause.from-menu`, in the menu's colours); every setting there is a device
+  over the menu (`openMenuSettings`: `#screen-pause.from-menu`, in the menu's colors); every setting there is a device
   setting, so all apply. **Back** or Esc closes it (`closeMenuSettings`) and the focus returns to the button.
 - **Plan while paused** (single player, missions and Contingency battles included; `planPause` in js/ui.js): the pause
   menu's **Plan while paused** (`#p-plan`, hidden in multiplayer and Observer by `mpSyncPauseMenu`), or **Shift+Space**
@@ -7774,7 +7774,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   screech). A Scuttler pack chitters and scrabbles while it runs and bites (one swarm voice from where they are,
   thicker the more are on screen, a rattling churr from 4 up; a snap at each bite); a Brute grunts and huffs at each
   smash, with a heavy thud when it's a building, and now and then growls as it charges; a Leech sucks as it latches on,
-  hums while it feeds (`mvHum`: climbing, brightening and quickening with its charge, as the lights round it dim) and
+  hums while it feeds (`mvHum`: climbing, brightening and quickening with its charge, as the lights around it dim) and
   crackles as it lets go; a Spitter clacks, spits, and the slurry hisses where it lands (a fizz from a gun it shorted);
   a Sapper grinds as it digs down, scrapes under the ground (panned only to the side of the view it's on, at one level:
   the way, not the spot) and the earth bursts as it comes up; a Harrow just out of sight (within 0.6 of a screen past
@@ -7795,7 +7795,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   it. The sheet pauses single-player games while open, and multiplayer play continues. **?** still opens **How to play**.
 - **Command Deck look (the game's interface):** `body.deck` (on by default in `index.html`) dresses the whole in-game
   interface in the Command Deck look in the app icon's coral (ART_GUIDE.md, "Command Deck interface"; the "Command Deck
-  in game" block of `style.css`, its `--dk-*` colours; the root `--accent` and `--danger` are coral and magenta-red too,
+  in game" block of `style.css`, its `--dk-*` colors; the root `--accent` and `--danger` are coral and magenta-red too,
   and `#screen-contingency` puts back the blue ones for Contingency): near-opaque navy glass panels with coral corner
   brackets and scanlines, labels and buttons in Chakra Petch, numbers in the system monospace, alarm red as a
   magenta-red (`#ff4d8a`) apart from the coral, the Missions' light in cyan. It reskins the top bar, goal card, minimap
@@ -7817,7 +7817,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   taller than the panel) goes wider, its sections in two columns (`#sheet.cols2`, three, `.cols3`, from 1800 px wide when
   it's very long), the panel's content wrapped in `.sheet-flow` (which lays out as nothing otherwise); Missions take four
   columns, Statistics' charts two across, and the end of a game a two-column dashboard (result and buttons, the report).
-  The Foundry's and the yards' orders are one compact line a type (▲ ▼ side by side, the count in grey). The good
+  The Foundry's and the yards' orders are one compact line a type (▲ ▼ side by side, the count in gray). The good
   Chips is `chip`, also the top bar buttons' class: `body i.gi.chip` undoes `.chip` for its icon. Second pass
   (`pinSheet`, `foldLong`): a panel's `.sheet-title` is lifted out of the `.sheet-flow` and sticks to the top on a wide
   screen (`--pin-h` is its height), the Army panel's `.ar-orders` sticks under it, and a building's last `.actions` row
@@ -7835,9 +7835,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   columns) and the end of a game (its numbers two pairs a line) tighter; a mouse gets 30 px buttons there, touch
   keeps 44 px.
 - **Desktop (RTS controls):** on a wide screen the top bar is one row, the tools sit in a small dock and panels open
-  on the right (the Build list three cards across in a wider panel from 1600 px wide). Drag a box to select warbots (Shift adds; a box round a garrison takes its spare warbots), right-click
-  ground to hold it, a rival building to attack, or your garrison to station them (with a defence's panel open instead,
-  right-click an enemy to aim it there; Shift+right-click, every defence that reaches it). With warbots selected,
+  on the right (the Build list three cards across in a wider panel from 1600 px wide). Drag a box to select warbots (Shift adds; a box around a garrison takes its spare warbots), right-click
+  ground to hold it, a rival building to attack, or your garrison to station them (with a defense's panel open instead,
+  right-click an enemy to aim it there; Shift+right-click, every defense that reaches it). With warbots selected,
   Shift+right-click queues the order instead (see Queued orders below). Ctrl/Shift+1–9 saves a control
   group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys (with Shift: `PAN_FAST` 2.5× faster; Shift+W/A/S/D always pan, no Shift shortcut uses a pan key: Workforce is Shift+K, Ally Shift+O), the window edge, or right/middle drag; hover for
   tooltips. Clicking the same spot again steps through what's piled there (a Crawler on a Foundry, workers at a site). A
@@ -7886,7 +7886,7 @@ of **Lantern Cane** drawn in code (`js/reedcane.js`; ART_GUIDE Batch 34): tall j
 a look for each growth stage (`reedState`: a quarter grown mostly pale stumps, then canes regrowing a joint at a time,
 then ripe with mint rings; a ripe clump being cut shows a third, then two thirds of its canes as stumps, from `S.amt`),
 one of three clumps a tile by its position (`reedVariant`), each look drawn once and cached (`REED.cache`) and baked with
-the ground after the tiles round it (`drawStalks`); at night the rings glow, a halo in the night glow map and, zoomed in,
+the ground after the tiles around it (`drawStalks`); at night the rings glow, a halo in the night glow map and, zoomed in,
 each ring's own light (`drawReedLights`), dimmer the less grown. An oil seep
 has no art at all: it is a puddle of crude made in code from its tiles (`js/seep.js`: one glossy black shape across the
 seep with a white rim light, sheen and droplets, baked with the ground and gleaming faintly at night; it recedes from a
@@ -7904,14 +7904,14 @@ walls only on its outer sides: `drawSlope`), fertile soil for every biome (`fert
 for the rest: `fertileArt`; on a two-biome map each tile takes its own region's, blended where the ground blends), the
 Red desert's small cliff faces (`cliff`) and the energy crop (`crop`, with its light at night, `crop-glow`, laid over
 it on screen: `drawResGlow`). Fertile fields have soft, natural edges
-(`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
+(`paintFertile`, `fertMask`): the farmland around each tile is blended between tile centers, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
-round a changed one are painted again when farmland comes or goes (`fertNear`).
+around a changed one are painted again when farmland comes or goes (`fertNear`).
 Batch 58 (the owner's picks): a River delta's fords are "stepping stones" on a gravel bar seen through the shallows
 (`ford`, see-through: `drawFord`), the Tidal flats wet sand with weed, shells and pools (`flat`: `drawFlat`; at high tide
 the same image at 40% under the water, in place of the old pale tint), both edged with the fertile soil's soft mask built
-from the fords, or flats, round each tile (`softOverlay`; an edge tile's masked image is kept, so the tide repainting the
-flats costs no more than before), and the lava banks' fumaroles a "sulphur cone" (`vent`: `lavaVentSprite`) whose
+from the fords, or flats, around each tile (`softOverlay`; an edge tile's masked image is kept, so the tide repainting the
+flats costs no more than before), and the lava banks' fumaroles a "sulfur cone" (`vent`: `lavaVentSprite`) whose
 throat's light (`vent-glow`) is added only as the light fades (by day it washed the ember out). Their steam stays in code.
 The Hard Crossing's river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIce`, soft-edged over a pale ice ground; its frost,
 cracks and the change drawn in code, `pevSeason`).
@@ -7924,20 +7924,20 @@ wildebeest, bison, deer and alligators redrawn realistic (Batch 71, `renderer/he
 The war's leftovers have art (ART_GUIDE Batch 62, the owner's picks, about 2 MB, the carpets and stumps loaded with their
 biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-flowers-<b>`, the shared `heal-order`, made by
 `renderer/terrain/heal_carpet.py`; `paintHealArt` in `js/warfx.js`), scrap the game's own robots fallen and charred with a
-`-team` mask tinted to the owner's colour (`scrap-*`, `scrapArt`), bones a bleached skeleton (`bones-<k>-<n>`), and burnt
-stumps charcoal stumps by tree family that sprout and leaf out as the ground heals (`stump-<v>-<stage>-<b>`); modelled in
+`-team` mask tinted to the owner's color (`scrap-*`, `scrapArt`), bones a bleached skeleton (`bones-<k>-<n>`), and burnt
+stumps charcoal stumps by tree family that sprout and leaf out as the ground heals (`stump-<v>-<stage>-<b>`); modeled in
 `renderer/b/leftovers.js` (`renderer/tools/render_leftovers.sh`, `install_leftovers.py`), the code drawing kept as the fallback.
 Boulders, Ore veins and Crystal clusters are dressed for each biome (ART_GUIDE Batch 64, the owner's go-ahead, about
 570 KB, each set loaded with its biome): one shape per resource everywhere, the biome's rock and what lies on it (snow,
-moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
+moss, ash, leaves, sulfur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
 Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `drawResGlow`, on screen at the
 screen's sharpness, not in the 16 px glow map, which blurred it up close; the plants
 that glow, the Bloom's, the Hollow's and the ash's, the same zoomed in, each leaning with its plant: `drawPlantGlow`). `resArt` takes
-the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
+the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modeled in
 `renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`). Argos (and so every space map:
-The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,
-Dec 21 2026: the resources there were grey and hard to see); through Argos's colourless dawn and dusk grade the deposits
-in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colours, and Argos's
+The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own gray one not loaded (the owner,
+Dec 21 2026: the resources there were gray and hard to see); through Argos's colorless dawn and dusk grade the deposits
+in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colors, and Argos's
 minimap Boulder dots are warm sandstone.
 Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
 every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
@@ -7950,23 +7950,23 @@ A picture for 4, 3, 2 and 1 quarters left (`titanium-<left>-<b>`), each with its
 of it loaded unless the game has Titanium on (`ensureTiArt`; `biome-titanium.js` in the one-file copy). On the minimap
 and in FIND it is a silver dot, on the minimap in a dark ring. Made by `renderer/tools/render_titanium.sh`.
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
-composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
+composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a center power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays
-top-left), each with a `-strip` mask tinted the owner's colour by day and in the night glow map, the buffers' lamps
-`rail-end-<q>-glow`; modelled in `renderer/b/railset.js` (`renderer/tools/render_rail.sh`, `install_rail.py`). The old
+top-left), each with a `-strip` mask tinted the owner's color by day and in the night glow map, the buffers' lamps
+`rail-end-<q>-glow`; modeled in `renderer/b/railset.js` (`renderer/tools/render_rail.sh`, `install_rail.py`). The old
 single track images (`rail-straight` … `rail-level-crossing` and their re-lit copies) are gone; the code's track and
 guideway draw while the art is not in.
 The roads are a rendered tileset (ART_GUIDE Batch 67, the owner's pick A "Kerb & blacktop", about 310 KB): Road pale
 cast concrete in slabs with sawn joints and polished wheel tracks, Asphalt near-black with a white edge line and
-pale-yellow centre dashes (none on a one-way road), both with a raised concrete kerb; the Express lane the dark motorway
+pale-yellow center dashes (none on a one-way road), both with a raised concrete curb; the Express lane the dark highway
 with shoulders, lines, cat's-eyes and a pair's jersey barrier; one render per piece and turn (`road-|asphalt-<straight|
 curve|tee|cross|end|dot|diag>-<q>`, `-1w` one-way, `xl-<piece>-<q>`; `roadPiece`, `xlPiece`, drawn unrotated by
 `drawRoadArt`), a dead end's turning bulb, a road on a diagonal as true diagonal pieces (`roadBendAt`, as `railStair`).
-Each tile lays its `-verge` mask first, tinted for the biome (`ROAD_VERGE`: dust, ploughed snow, ash), and a road up a
+Each tile lays its `-verge` mask first, tinted for the biome (`ROAD_VERGE`: dust, plowed snow, ash), and a road up a
 ramp is shaded toward its foot (`roadSloped`); wear, the one-way arrows, lights, congestion, paving marks and the overpass
-deck stay code (the marks from the same pieces: `drawPaveMarks`). At night the kerb's top (`-strip`, Road's masks serve Asphalt) lights in the owner's colour, following
+deck stay code (the marks from the same pieces: `drawPaveMarks`). At night the curb's top (`-strip`, Road's masks serve Asphalt) lights in the owner's color, following
 bends, and the Express's cat's-eyes and studs (`-glow`) shine, both baked in the night glow map (`roadGlowTile`). The sign
-gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modelled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
+gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modeled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
 `install_roads.py`); the code drawing (`drawRoad`, `drawExpress`, `drawGantry`, `drawRoadGlow`) is the fallback.
 The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
 "geode cage" of seven spires over the level-3 Burrow (`maw-mound`, its crystal light `-glow` breathing with the pulse; the
@@ -7974,9 +7974,9 @@ ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-
 art and re-lit sets), road and rail tunnels a cut-and-cover concrete lid with lit headwalls (`tunnel-road-*`,
 `tunnel-rail-*`, baked, their lamps in the night glow map), the runway an asphalt airstrip (`runway-end|aim|mid`),
 missiles, bombs, napalm and shells (`missile@T`, `bomb@T`, `bomb-napalm`, `shell@T`), loot a salvage crate with its lid in
-the good's colour (`loot-crate` + `-team`), loose cargo per good (`load-<good>`), feed links a troughed belt and pipe
+the good's color (`loot-crate` + `-team`), loose cargo per good (`load-<good>`), feed links a troughed belt and pipe
 (`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
-armoured trains riveted skirts with their guns (`armor-*`); modelled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
+armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
 `dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
@@ -7998,7 +7998,7 @@ or Reedcane shoots for the Grove Planter), the soil puffing up as each goes in. 
 drawn from the render clock and the job's own timer (`harvestTime` matches the simulation's), so nothing of it is in
 the simulation; the old up-and-down bob is left for the few jobs without a pose of their own.
 
-Weapon effects are drawn in code: muzzle flashes, tracers, gun smoke, dust kicks and bullet pockmarks round each
+Weapon effects are drawn in code: muzzle flashes, tracers, gun smoke, dust kicks and bullet pockmarks around each
 target (sparks on buildings), the Disruptor's arcs, and blasts with a fireball, flying debris, smoke and a scorch mark.
 A Mortar Pit's shot also lights its tube's muzzle (`mortar-flash-0…15`, the one for the tube's direction, fading over
 0.15 s), as a Bunker's firing slit flashes (`bunker-fire`).
@@ -8006,7 +8006,7 @@ A destroyed building shakes, leans and sinks into the ground in a dust cloud, wi
 Big blasts and quakes near the middle of the screen shake the view (`fxShake`), unless the device is set to reduce
 motion (`LESS_MOTION`). Each frame starts from a clean canvas state (no dash offset, line ends or text baseline left
 over from the last one), and a train's wagons start again behind it after it drove unseen (`trailOf`).
-Trains glide (drawing only: the simulation still runs them from tile centre to tile centre): a Freight Train or
+Trains glide (drawing only: the simulation still runs them from tile center to tile center): a Freight Train or
 Streamliner is drawn on the line through the middles of the tile edges it crosses (`railGlide`, js/world.js), so a
 curve is one smooth swing and track laid on a diagonal (a staircase of curves) is one straight diagonal run; its
 wagons follow where it was drawn, and every car, the locomotive too, is turned along the line between points a quarter
@@ -8037,9 +8037,9 @@ Ground marks fade over a minute or so (at most 350 at once). Each effect can be 
 
 ### Day and night
 
-The planet turns: morning, day, evening and night, 12 minutes of game time round (`TOD_CYCLE` in `js/defs.js`, read
+The planet turns: morning, day, evening and night, 12 minutes of game time in all (`TOD_CYCLE` in `js/defs.js`, read
 through `todPhase`), starting at dawn, with half-minute crossfades. It runs on game time, so it pauses with the game and
-is saved with it; the clock in the top bar shows a sun (coloured for dawn, day and dusk) or a moon. Turn it off in the
+is saved with it; the clock in the top bar shows a sun (colored for dawn, day and dusk) or a moon. Turn it off in the
 pause menu (Day and night; a display setting kept on the device, `todStored`), except in a game with the Murmur: they
 live by the night, so `todMode()` shows the cycle for Always day there (`todForced` 'murmur', `TOD.force` set by
 `js/ui.js`) and the pause menu says why under the button. With **Moving night** each place has its own hour: see below. A map type with `alwaysNight` (the Hollow) is night whatever
@@ -8065,12 +8065,12 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   towers and cables, Viaduct decks, level-crossing barriers) goes through `withTod`, like `drawArt`. Light overlays (brake lights, boost glow,
   lamps), the UI and nuke blasts are never graded.
 - **Evening and night:** vehicles' headlights (`drawHeadlights`, the kit's overlays at 3× the sprite), a glow in team
-  colour under every finished building (`lightPool`, all drawn in one additive pass; small ones along Walls, bigger at Gates), a searchlight
+  color under every finished building (`lightPool`, all drawn in one additive pass; small ones along Walls, bigger at Gates), a searchlight
   sweeping ahead of every Pulse Turret's gun as it turns (`drawSearchlight`), and bots' drop shadows lean left at dawn, right at dusk and
   fade at night (`todShadow`).
 - **Sunsets and sunrises** (`js/sunset.js`, render only: no sim state, saves or randomness). From 75 s before the day
   turns to evening until night is in (`DUSK_TIMES`, worked out from `TOD_CYCLE`), a golden-hour grade comes in, warms
-  through fire colours and deepens to magenta and violet; dawn runs the other way, gentler and cooler. Corvane sets in
+  through fire colors and deepens to magenta and violet; dawn runs the other way, gentler and cooler. Corvane sets in
   the west and rises in the east, so the ground is lit from that side of the screen and falls into a cool long shade on
   the far side, and robots' drop shadows stretch and turn violet (`duskShadowLength`, `duskShadowRgb`). Each biome has
   its palette and touches (`DUSK_BIOMES`): glints on water, motes (dust, spores, embers, pollen, ice), light shafts (off for now: the owner, Nov 21 2026),
@@ -8078,15 +8078,15 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   `duskSilTiles`), pink fog, heat haze easing off; the Bloom's glow and the Cinderlands' lava wake early (`duskWake`),
   Steamwells' steam is lit gold (`duskSteamRgb`), the tops of the war's smoke columns catch the low sun (`duskSmokeRgb`, read by `wfxSmoke` in js/warfx.js), Argos has a hard terminator sweeping east to west instead (bowed, its middle leading, as on a round world: `D.lineAt`, `duskNightPath`), and the
   Hollow has none. The Ring shows as a faint arc over the top of the view zoomed out. A storm, fog or dust storm mutes
-  it. Two passes: `duskGround` after `todGradeGround` (under the buildings, so team colours keep their light) and
-  `duskSky` after the sky's beacons (lighter, and fainter zoomed far in). Graphics Saver keeps just the colour grade;
+  it. Two passes: `duskGround` after `todGradeGround` (under the buildings, so team colors keep their light) and
+  `duskSky` after the sky's beacons (lighter, and fainter zoomed far in). Graphics Saver keeps just the color grade;
   with reduce motion nothing drifts or twinkles. **The light grade, Auto only** (`duskWatch`, called with each frame's
   ms from main.js; `DUSK_LITE`): while a dusk or dawn shows, frames are averaged over `win` (1) s; over `slow` (33 ms),
   or over `rise` (1.4) times the day's frames and `floor` (22 ms), the light grade is wanted, under `fast` (20 ms) the
   full one again; the day's frames are kept as a running average (`DUSK.lw.day`), and from `pre` (20 ms) the next dusk
   or dawn starts on the light grade (Nov 30 2026: the owner's game lagged at every dusk while Auto waited to change), a change at most every `dwell` (6) s (doubled, up
   to 8 times, when the last change was undone within 20 s), faded over `fade` (1.5) s (`DUSK.lite`, `D.lite`). Light:
-  one soft-light pass over the ground (`duskLiteGround`) in place of the soft light, colour dodge and multiply
+  one soft-light pass over the ground (`duskLiteGround`) in place of the soft light, color dodge and multiply
   (`duskFullGround`), no heat shimmer, and over everything standing one soft-light gradient on the sun's half in place
   of the tint and the glare (`duskGlare`). High and Ultra always draw the full grade, Saver its flat one. Measured
   (headless Chrome, software drawing, a 22-minute 2-colony save, the median frame drawn through to its pixels): desktop
@@ -8095,10 +8095,10 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   **Cheaper passes** (Nov 30 2026, the owner's 15-minute Colony save at 1920x1080, z20): the grade's gradients (the
   ground's three, the light grade's two, the glare) are painted into a canvas a quarter of the screen's size each way
   and laid over unsmoothed (`duskPaint`, `DUSK_Q`): without the graphics chip a gradient filling the screen cost twice
-  a flat colour, and four pixels apart these differ by under a shade (screenshots before and after differ by half a
+  a flat color, and four pixels apart these differ by under a shade (screenshots before and after differ by half a
   shade on average). The long shadows' layer (`duskCastLayer`) is kept from frame to frame (`DUSK.castC`), made again
   only when the buildings in view, the plants, the zoom, the screen, the shadows' length (steps of `lenStep`, 0.02 of a
-  building's height) or colour change, and covers `pad` (12%) more than the screen each side, so a pan within that only
+  building's height) or color change, and covers `pad` (12%) more than the screen each side, so a pan within that only
   lays it over where it now falls. A pass too faint to show (alpha under 0.004) isn't drawn.
   **The evening drawn for less** (Dec 2 2026; the same save, 1920x1080, z20): the evening (6:30 to 8:30 of the day) cost
   more than the night because it drew every one of the night's soft layers at full cost, with the sunset and the day's
@@ -8108,13 +8108,13 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   tiles are painted, `glowOcc`) and the long shadows are laid over only where there is something in them (`blitMarked`
   and `markBlocks` in js/render.js: the marked blocks' runs, each clipped to whole pixels, so the picture is the same to
   the pixel); where the night sky's light is the Ring's alone it is folded into the ground's grade (`natSkyFlat`, read
-  by `todGradeGround`: its colour at the screen's middle, a shade or two off at the screen's corners); and the land
+  by `todGradeGround`: its color at the screen's middle, a shade or two off at the screen's corners); and the land
   beyond the map is kept between frames (`NAT_OFF`, see **The planet view**). Median frame on Auto (headless, software
   drawing): day 29 → 19 ms, evening 77 → 54, night 52 → 29; the whole day and four more cases in IDEAS.md's git history ("A lighter
   dusk on slow devices").
 Ground light follows each structure’s footprint. Mass Drivers and Catchers have local status lights, and the checked megastructures and newer ground units have lights attached to their own art. Express gantries light their two lanes independently.
 
-- Every building and robot has a re-lit set (lit windows, beacons and team-colour glows; headlights on everything that
+- Every building and robot has a re-lit set (lit windows, beacons and team-color glows; headlights on everything that
   drives), including the 3D Pulse Turret and its heads, every Wall and Gate piece, the Viaduct's abutments and the
   moving parts of the Generator's and Oil Pump's working loops. Light loops (the Smelter's furnace, the Refinery's
   column lights, the turret's charge-up, the walls' sparks) are never graded.
@@ -8148,9 +8148,9 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade (`supShip`) holds unless it says 'sea' where its ship is.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`; as plain colours where the light is one over the whole height of the view: `skyRuns`). What glows on the
+  over the view (`skyGround`; as plain colors where the light is one over the whole height of the view: `skyRuns`). What glows on the
   ground at night goes straight on the screen, never by way of a smaller layer stretched over it, which blurs thin lines and small lamps: each thing
-  by itself as bright as the night is there (`skyWake`, `skyStateAt`: ore, plants, the Stalks' rings, the roads' kerb lines, street lamps,
+  by itself as bright as the night is there (`skyWake`, `skyStateAt`: ore, plants, the Stalks' rings, the roads' curb lines, street lamps,
   borders, the light on the water; use them for any new glow), and the pictures of the whole map (the night glow map, the tunnels' veins) by
   `skyLit`, which needs a layer, as sharp as the screen, only for the few tiles where the light changes. The long shadows are dimmed the same
   way on their own layer (`skyCast`). Lava, rails, Viaducts and Maglev lines go a strip at a time along the line (`skyEach`: dear, so few
@@ -8169,7 +8169,7 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
 Animals on the map, for looks only (`js/wildlife.js`): the Pathfinder's garden (LORE.md), Earth's animals in the green
 regions and, the hardiest, at their edges; small native creatures where the land is strange (Cinderlands has some of both); nothing on Argos. Nothing in
 the game reads them: they live in `FAUNA` (never in `S`, a save or an order), move by the frame's clock with
-`Math.random`, and two players needn't see the same ones. They can't be selected or tapped and carry no team colours.
+`Math.random`, and two players needn't see the same ones. They can't be selected or tapped and carry no team colors.
 
 - **Who** (`FAUNA_LIFE`, `FAUNA_KINDS`): deer and foxes in Greenreach and Emberwood, wildebeest and hares on the Long
   Grass, alligators and turtles in Blackwater, hares and arctic foxes in the Polar Caps, lizards and hares in the Rust,
@@ -8197,7 +8197,7 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   animals bed down a few at a time through the evening (each roster entry has its own threshold: `faunaActive`) and the
   night ones come out. Storms keep the birds down; rain puts the fireflies out.
 - **The war** (`faunaHear`): new effects in `S.fx` (read only) are heard within `FAUNA_FEAR` tiles: flocks lift and fly
-  off the view (with a soft flutter near the camera, `faunaFlutter`), herds bolt, small things hide. The cells round
+  off the view (with a soft flutter near the camera, `faunaFlutter`), herds bolt, small things hide. The cells around
   the noise stay empty until it has been quiet `FAUNA_QUIET` (40) game seconds; then the animals come back in from off
   the view. They step aside from robots and convoys, and a warbot on the move puts a herd to flight. No carrion birds come to wrecks
   (the owner, Nov 23 2026: robots leave nothing to eat); `faunaCarrion` is no longer called.
@@ -8218,7 +8218,7 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   circle streetlamps, buildings' lights and the Command Bases.
 - **Drawn** from two hooks in `render`: `faunaGround`, before the buildings and robots (walkers and waders seen side on,
   as the three-quarter view shows them, birds perched, tracks in the snow), and `faunaAir`, after the smoke and under
-  the aircraft (fliers seen from above with their shadows, and the glows). Colours follow the light (`faunaCol`, from
+  the aircraft (fliers seen from above with their shadows, and the glows). Colors follow the light (`faunaCol`, from
   `TOD.state`), night animals lifted a little so they still read. Sounds go through `AUDIO.natureBus`, under the
   ambience.
 - **Sprites** (ART_GUIDE Batch 60, `art/fauna`): the songbird and snowbird (in flight and perched), the hawk, the vulture,
@@ -8250,7 +8250,7 @@ crater turns slowly, the rivers run down the flanks away from it, a long lake or
 and other lakes churn slowly (`lavaLife` gives each body of lava its motion; `drawLavaFlow` moves the lava art itself,
 with the ground). Over it (`drawLavaLife`) its molten channels glow and pulse (strong at night), cracks in the dark crust
 open and close on the glow, highlights run with the flow and, zoomed in, bubbles swell
-and pop with a spark. Small fumaroles (cinder cones crusted with sulphur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
+and pop with a spark. Small fumaroles (cinder cones crusted with sulfur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
 Batch 58) stand on the banks here and there with steam rising off them on the wind, wisps
 rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
 what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
@@ -8299,13 +8299,13 @@ clouds' drift (`natureCloudTime`).
 - **The night sky** (`natNightSky`): the Ring's faint silver light on the land, its strength, angle and tint by planet
   (`natRing`), and on the Polar Caps, Argos and the Bloom a slow aurora's light drifting over the ground (not on Saver).
   Without an aurora (and outside Hollowgate's caves and The Ring) the Ring's light is folded into the ground's grade
-  instead of a pass of its own (`natSkyFlat`, `todGradeGround`: the gradient's colour at the screen's middle, as it
+  instead of a pass of its own (`natSkyFlat`, `todGradeGround`: the gradient's color at the screen's middle, as it
   spans the whole map and changes by a shade or two across a screen); elsewhere without one it's laid over unsmoothed.
 - **Water** (`natWater`): the sun's sparkle by day (thickest up the view, toward the sun), the Ring's band and Argos
   mirrored by night with stars on clear nights (fixed on the view, as reflections are), and small waves lapping along
   the shores (`natShores`). Not on lava or Argos; none of the sky in the Hollow.
 - **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on, mirrored, faded and
-  sinking into a haze of the biome's colour (`NATFX.haze`) that thickens outward. Zoomed far out (below
+  sinking into a haze of the biome's color (`NATFX.haze`) that thickens outward. Zoomed far out (below
   `NATFX.tilt.from` times the furthest zoom) the camera tilts a little (`natureTiltAt`, at most `NATFX.tilt.most`): the
   finished frame is redrawn in strips, each row as wide as its distance makes it (a true perspective: straight lines stay
   straight), under a depth haze thicker toward the far side, with a few stars through it at night. `screenToWorld` and
@@ -8393,7 +8393,7 @@ clouds' drift (`natureCloudTime`).
   Identity Services), and a thanks to players and testers. Back (`#ab-close`) or Esc closes it, the focus back on the
   link. Two settings in `ABOUT` (js/defs.js) drive it:
   - `ABOUT.creator`: who the credits name for design and development (`'Tad E.'` since Dec 12 2026; `'the Terrafall
-    team'` when empty; its first letter is capitalised on the screen), with `ABOUT.creatorTitle` (`'Terrafall
+    team'` when empty; its first letter is capitalized on the screen), with `ABOUT.creatorTitle` (`'Terrafall
     Developer'`) in small type under it (none when empty).
   - `ABOUT.tipUrl`: the tip jar, the game's Ko-fi page (https://ko-fi.com/terrafallgame, set Dec 12 2026). While it's `''` there is no tip button at all (nor its line). Set it to an
     `http(s)://` link, a page that takes tips, and a small **Support the game** button (`#ab-tip`) appears at the
@@ -8408,13 +8408,13 @@ clouds' drift (`natureCloudTime`).
   by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
   Rivals; The land, Building and research; Events, Murmur, night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
   buttons, without scrolling from 1366 by 768 up. `advTweaks` is the list of them: each one's row, its value in this game, its
-  default (the mode's or the map type's own where it has one), why it doesn't apply now (it stays in sight, greyed, the reason in
+  default (the mode's or the map type's own where it has one), why it doesn't apply now (it stays in sight, grayed, the reason in
   its row and in the bar; its stored value is kept), its name when changed and how to set it. A new tweak goes in the page's
   markup and in this list (and in `ADV_KEYS`, for Undo). `syncAdvanced` marks the changed ones, names them on the first screen
   (`#m-adv-chg`: a click goes to the tweak; a Victory that the map or 2 vs 2 can't have is named there too, as "Capture, not
-  Territories", but doesn't count as changed), and keeps the one Reset (`resetAdvanced`; the button is Undo afterwards until
+  Territories", but doesn't count as changed), and keeps the one Reset (`resetAdvanced`; the button is Undo afterward until
   Advanced is changed again, `UI.advUndo`; Time of day, Graphics and Weather, this device's own, go with it). What an option does is
-  told in Start's bar, wherever the mouse or the focus is, the buttons round the options too (`syncTell`, `#m-tell`, from each one's
+  told in Start's bar, wherever the mouse or the focus is, the buttons around the options too (`syncTell`, `#m-tell`, from each one's
   `data-info`, which starts with its name and a colon; three lines at most, so the long version belongs in How to play; between two
   options it waits a moment, then goes back to the one the keys are on or the game's own line); in Advanced the planet is drawn small beside it (`#m-mini`), as Terrain, Resources and Second biome change it.
   A Random map type shows as three map types fanned out like cards (`drawRandomMaps`). `syncMenu` shows and hides the rows before it
@@ -8432,7 +8432,7 @@ clouds' drift (`natureCloudTime`).
   the Rust toward you; its face is the atlas (LORE.md: The atlas):
   `art/lore/ithaca-map.webp`, the planet made small by `tools/atlas/make.py pack` (512×256, no labels or borders), its alpha the colonies' night lights (towns
   along the coasts and in the territories' hearts; `mplAtlas` reads it; inline as `window.ITHACA_MAP` in the one-file
-  build), drawn up smoothly into a 1024 × 512 map, its colour then sharpened from the Contingency globe's
+  build), drawn up smoothly into a 1024 × 512 map, its color then sharpened from the Contingency globe's
   `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build; till then the small atlas's own lights, softened: `mplSoften`). The clouds are the globe's
   (`mplClouds`), else made from a fixed seed (`mplMakeMap`, a few rows a frame at launch, at half the map's resolution), and so is a face of its own
   (the old coral patchwork) until the picture comes, at most `MPLANET.atlasWait` seconds, or if it can't be had (a page
@@ -8454,13 +8454,13 @@ clouds' drift (`natureCloudTime`).
   gradient, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
 - **Colony at night** (`js/menucolony.js`; a **Menu background**, `colony`, the default from Dec 10 to Dec 12 2026, when the owner put **Classic**, the demo game, back as the default): a still of the
-  core of a big colony round its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
+  core of a big colony around its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
   the game's own renderer, on its own canvas (`#menu-colony`, `.has-colony` shading the menu's edges a little deeper).
   Over it a light layer: 38 cars and 7 trains (`mcoMake`) moving tile by tile along the still's real roads and lines
   (`mcoStep`: trains keep straight and come back in from the far end of their line, cars turn at junctions now and then
   and keep right), each with headlights and a trail; the towers' beacons blinking; an Airship crossing every 70 s. Its
-  map (the grid, roads, rails, beacons and the core's centre) is `art/menu/colony-night.js` (`MENU_COLONY_MAP`, 4 KB).
-  The view pushes in and out over 2 minutes and drifts round the core, never past the still's edge (`mcoDraw`). 30
+  map (the grid, roads, rails, beacons and the core's center) is `art/menu/colony-night.js` (`MENU_COLONY_MAP`, 4 KB).
+  The view pushes in and out over 2 minutes and drifts around the core, never past the still's edge (`mcoDraw`). 30
   frames a second at most (15 on Graphics Saver; 13 to 16 ms a frame painted at 1920×1080 in a headless browser, against about 46 for the planet),
   near-still with reduced motion; started and stopped with the planet's watch (`mplWatch` calls `mcoWatch`): only while
   the menu shows and the tab is in front, so never during a game. `menuPlanetCovers` covers it too, so the demo game
@@ -8506,13 +8506,13 @@ load); they read the game's clock, seed, buildings and effects. Hooks: `drawRema
   of its own gets its outline broken in two, charred); then the growth over it, in patches along the hull (three, or
   five on the Airship's; a drift of snow, sand, ash or dust in two or three and laid a little thinner so the wreck
   still shows), never going back into the ground (`AMB.ruin.p`: growth from 60 s, full at 20 minutes, slower on
-  Argos). A fresh one smoulders (`ambSmoulder`: thin smoke off the hull for `AMB.ruin.smoulder` s, its embers glowing
+  Argos). A fresh one smolders (`ambSmoulder`: thin smoke off the hull for `AMB.ruin.smoulder` s, its embers glowing
   after dark for `AMB.ruin.embers` s). After dark every wreck is lit faintly so it shows (`ambWreckNight`, the owner's
   call): a few small flames along the hull, coming in as the embers die and dwindling to one as it overgrows, firelight
   on the ground and the hull, and a red light at one end blinking every 2.4 s. (No carrion birds come to it.)
 - **Beacons** (`drawBeacons`). From evening until dawn (`AMB.beam`, faded in over the evening crossfade and out at dawn,
   so never in Always day and always in Always night or the Hollow) every standing, finished Command Base, whoever holds
-  it, shines a short beam from its mast, up to four tiles or 16% of the view height, a hint of its owner's colour in it, with a soft halo, light
+  it, shines a short beam from its mast, up to four tiles or 16% of the view height, a hint of its owner's color in it, with a soft halo, light
   on its pad, and a slow pulse every beacon keeps in time (`AMB.pulse`). In the Hollow it goes up its breach (`breachAt`);
   a base under rock would only light the roof. When your own base's beacon comes on in view, a soft low hum
   (`ambHum`, through `sfx('beacon')` and `mapVoice`).
@@ -8535,8 +8535,8 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   robot going up (0.3, a heavy one 0.55), a bomb (1.1), a Missile (1.4), a fuel blast (its
   reach × 0.6, at least 0.7) and a crash (the aircraft's `blast`); `scarNuke` a nuclear blast (glass to 0.7 of its reach,
   ash beyond, craters scattered across it). From `SCARS.big` (0.7) up a blast leaves a big crater (another in it churns
-  it); below, a shell hole (Full only). Four or more holes in a tile churn into mud. Drawn: a rim of thrown earth round a
-  dark bowl, spilling onto the tiles round it (each tile draws its share, clipped); with rain, dark puddles in the big
+  it); below, a shell hole (Full only). Four or more holes in a tile churn into mud. Drawn: a rim of thrown earth around a
+  dark bowl, spilling onto the tiles around it (each tile draws its share, clipped); with rain, dark puddles in the big
   ones (`drawScarPuddles`, the only per-frame part). A tile with shell holes is torn earth, browner with each. Craters never slow anything.
 - **Scorch and ash** (`S.ash`, a byte a tile: 1 to `SCARS.light` a light scorch that steps back toward grass every
   `SCARS.step` s, about ten minutes in all, redrawn as it passes each third (`scarFade`); `SCARS.good` ash for good;
@@ -8545,7 +8545,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   decorative plants on ash, in a big crater or on a tile with two shell holes are drawn as charred stumps or burnt logs
   (`scarStump`, `drawStump`; `S.decor` is untouched), by the biome's tree family, sprouting and then leafing out as the
   ground heals (`warHeal` under 0.3, 0.67, then more: looks only). A Grove
-  Planter planting a grove clears the scars of the tile and the eight round it (`scarHeal`).
+  Planter planting a grove clears the scars of the tile and the eight around it (`scarHeal`).
 - **Scrap** (`S.scrap`: piles `{ id, x, y, n (Alloy in it), k (0 bits, 1 hull, 2 heavy wreck, 3 rubble), c (pieces),
   o (owner), a (its turn), cut, w }`, at most `SCARS.scrapMax`). `scarBotDown` (from `killBot`, not quiet ones) and
   `scarBuildingDown` (from `destroyBuilding` by force) add it with `scrapAdd`: on a road, track or building it lands on
@@ -8553,7 +8553,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   Worth: a Worker's, Hauler's or warbot's 0.5, a Torch's (or anything else of two rounds of parts) 1, a Bulwark's,
   vehicle's, train's or Crawler's parts / 2 (at least 1.5), a building's 1 + its Alloy cost / 2 (a Command Base's 4 more, at most 6). An aircraft wreck
   (`crashLand`, `S.wrecks`, drawn by `js/ambient.js`) gets a pile linked by `w`, worth parts / 2; cut up, the wreck goes.
-  Past the cap the smallest of the oldest forty piles joins its nearest neighbour within 3 tiles (`scrapSqueeze`). Built
+  Past the cap the smallest of the oldest forty piles joins its nearest neighbor within 3 tiles (`scrapSqueeze`). Built
   over (a building, road, track or pipe), a pile goes (`scrapTidy`). Murmur creatures leave none (they take their dead),
   ships sink. With scars on, `js/ambient.js` takes in no remains of robots and buildings (the scrap stands for them).
 - **Salvage** (`salvageRun`, last of `dispatch`'s jobs, every fourth round; `doSalvage`): an idle Hauler goes for a pile
@@ -8597,7 +8597,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   growing back until 80%, about nine minutes; a clump next to a torn one is battered. Its Fiber, and the hiding kelp, are untouched. The
   scorched floor is darkened, not painted over, so the silt's grain shows (`seaScars`). Tests: `tools/ocean-test.js scars`, `tools/sea-scars-e2e.js`.
 - **The land healing and the war in the air** (`js/warfx.js`, looks only: display state in `R.wfx`, never in `S`, saves
-  or the hash). Where no fighting has gone on in a 6-tile cell or the cells round it for `WARFX.heal.quiet` (150 s), its
+  or the hash). Where no fighting has gone on in a 6-tile cell or the cells around it for `WARFX.heal.quiet` (150 s), its
   scars green again over `WARFX.heal.grow` (480 s, in 6 baked steps, `wfxHeal`): the scorch and ash fade back into the
   ground under them (glass less), churned mud partly, and a carpet of grass creeps over them in patches, flowers from
   step 4, until the field is grassed over with the big craters' bowls left bare (`paintScarHeal`, `paintHealArt`: the
@@ -8608,18 +8608,18 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   buildings burned down, burning wrecks and big blasts, leaning with the clouds' wind, joining when close, lasting a few
   minutes (`WARFX.col`, at most 6/14/20/28 by Graphics step), thinner zoomed in and faint at their foot; **fires** that
   creep up to 2.4 tiles from a wreck over grass already scorched (trees burn higher) and die out, lighting the ground
-  and buildings round them at night (`drawLightPool`); **ash and embers** drifting over a fight's 6-tile cells and
+  and buildings around them at night (`drawLightPool`); **ash and embers** drifting over a fight's 6-tile cells and
   settling over about two minutes; **shockwaves** (a ring of dust and light along the ground, `WARFX.shock`) from blasts of
   reach 1.5 or more (a Missile, Ringfall, a fuel blast, a nuclear blast) and along the Lance's line, with a flash over the
   area (none with reduced motion, and a fainter, slower ring).
 - **Flames** (looks only): every fire is drawn with the burning oil's soft tongue (`fxTongue` in `js/fx.js`, cached,
-  feathered all round so no flame has a hard, flat foot). `fxFlames` draws a few flickering, swaying tongues sunk into
+  feathered all around so no flame has a hard, flat foot). `fxFlames` draws a few flickering, swaying tongues sunk into
   the fire with a soft white-hot glow low down, for a wreck's or burning building's fire, napalm and a fuel blast's
   burning ground (`drawFireFx`: 5 tongues, 3 on Graphics Saver), the grass and trees burning (`drawWfxFires`) and a
   fallen aircraft's small flames after dark (`ambWreckNight`); `fxTongueAt` turns one to stream back off a falling
   aircraft (`crashFlames`). A Torch's spray keeps its own cone. Their light at night is unchanged.
 - **Burning oil** (`js/warfx.js`, looks only). A building destroyed by force (`collapseFx` marks its collapse effect
-  `burn`) that is in `WARFX.oil` burns (`wfxOil`): an Oil Pump for 210 s (its last 35 guttering out) then smoulders 240 s;
+  `burn`) that is in `WARFX.oil` burns (`wfxOil`): an Oil Pump for 210 s (its last 35 guttering out) then smolders 240 s;
   a Refinery 100 s and 140 s; a Fuel Tank 120 s and 160 s. Drawn: a jet of flame from the wellhead (3.4 tiles high for a
   well, lower and wider for a tank), its own black smoke column pouring off the top of the flame (never joined with
   another), blackened ground and the building's own ruin, wrecked and charred (art: `oilwell-ruin`, `refinery-ruin`,
@@ -8628,7 +8628,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   minute after. At dusk and night two light pools, flickering (`drawWfxOilLight`). Sound: `oilRoar` in
   `js/audio.js`, one voice on the Effects bus for all of them (the loudest on screen, panned to it, a little louder with
   more, at most 1.3×). A building put up on the spot puts it out in 3 s; nothing stops a rebuild. Its ruin then stays
-  (see Ruins below: the burning-oil art is drawn as the building's ruin for good, not only while it smoulders).
+  (see Ruins below: the burning-oil art is drawn as the building's ruin for good, not only while it smolders).
 - **Ruins** (`BRUIN` in `js/defs.js`, `bruinAdd` in `js/sim.js`, drawn by `js/ruins.js`; the owner's wish, Dec 17 2026:
   "blow up an enemy's base and it leaves tons of visible ruins"). A building destroyed by force (`destroyBuilding` with
   `burn`, not quiet: not taken down, moved, captured, swallowed by a chasm or a flood) leaves its ruin where it stood,
@@ -8644,7 +8644,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   and the Command Base's, Keep's and Bot Foundry's own; the oil buildings' are their burning-oil ruins, which then stay
   for good), sized as the building was drawn (`ruinPlace`: its art's scale; a megastructure's to its square), fading in
   as the building sinks and, on Off, out over its last 90 s; under it (`drawRuinGround`, one stamp) soot and rubble
-  thrown out round it, from four cached sprites a time of day; thin smoke off its broken tops for `RUINFX.smoke` (300 s,
+  thrown out around it, from four cached sprites a time of day; thin smoke off its broken tops for `RUINFX.smoke` (300 s,
   at most `RUINFX.smokeMost` ruins smoking in view: 12/36/48/64 by Graphics step) and embers after dark for
   `RUINFX.embers` (900 s). Zoomed far out, the ruin alone. `tools/ruins-test.js` checks the rules headless (made, saved,
   loaded in step, a bad save refused, cleared); `tools/ruins-e2e.js` checks it in the browser (a base
@@ -8681,7 +8681,7 @@ js/blueprint.js           blueprints: a block of buildings and its roads kept on
 js/qol.js                 interface helpers: camera spots, recent alerts (J), goods a minute and warnings, save slots and Continue
 js/polish.js              interface helpers: reach rings, health bars switch, +N popups, panel ?, Idle (,), Surrender, Rematch
 js/weekly.js              the Weekly Planet: its plans, card, briefing and results
-js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours in the lobby, who's reconnecting
+js/polish3.js             the Daily Planet, multiplayer chat, Ready and colors in the lobby, who's reconnecting
 js/online.js              how many are online, the list of open games, the lobby's Private / Public switch, Remove and mute
 js/charts.js              line and bar charts for the statistics screen
 js/economy.js             the Economy panel: each good, the whole supply chain, bottlenecks, History; its map overlay
@@ -8740,7 +8740,7 @@ js/wildlife.js            the wildlife: animals on the map by biome and time of 
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
 js/warfx.js               the war on the land: smoke columns, creeping fires, ash and embers, shockwaves, the scars healing (looks only)
-js/ruins.js               buildings' ruins (S.bruin): their art among the buildings, the soot and rubble round them, smoke and embers (looks only)
+js/ruins.js               buildings' ruins (S.bruin): their art among the buildings, the soot and rubble around them, smoke and embers (looks only)
 js/input.js               touch and mouse controls
 js/ui.js                  HUD, build menu, info panels, objectives
 js/news.js                Recent updates: what is new, newest first, and which of it has a card on the main menu (its header says how to add to it)
@@ -8844,7 +8844,7 @@ Two to four people play one game, each on their own phone, tablet or computer (a
 in any places left over. Everyone sees the whole map.
 
 **The lobby's screen** (`#screen-mp`, the last block of `style.css`) fills the window over a blurred view of the chosen
-region (`mpBackdrop`): the commanders' cards (`renderLobby`: each colony's colour as the game will deal it, `mpLook`, and
+region (`mpBackdrop`): the commanders' cards (`renderLobby`: each colony's color as the game will deal it, `mpLook`, and
 its Command Base, `mpBases`), the co-op scenarios and the chat, the planet with its map and rules (`mpPlanet`), and Leave,
 Ready and Start along the bottom; one column under 900 px. **The countdown** (`mpLaunch`): each device shows the same 3-2-1
 when the start arrives, then makes the game (`mpOnStart`). It's outside the simulation: messages that come in meanwhile are
@@ -8885,7 +8885,7 @@ How it plays opens the whole of it) and taps
   games (`settings.resume`) have no switch and the relay refuses them. The host is the person who has been in the lobby
   longest (`Room.host`, each seat's `n`): when the host leaves, a stranger who takes the free seat isn't put over those
   already waiting. A game is public by its host's own choice (`Room.pubBy`): when that host is gone it's private and off the
-  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name** (it no longer says *The host has left* once they are back in). The new host's page sends its own settings round.
+  list, and the new one is told (`#mp-left`, `ON_LEFT`): the planet and rules are now yours, with **Make it public in your name** (it no longer says *The host has left* once they are back in). The new host's page sends its own settings around.
   The same line tells a host who turns a game private that people who saw it on the list may still have its code, so it lets nobody
   new in (the lobby's `shut`, `NET.shut`; a relay from before that lets them in, and the line says only the first half), with
   **Let people in with the code** (`public {on: false, code: true}`), and that a new game gets a new one. Closed with ×, it comes back
@@ -8911,7 +8911,7 @@ How it plays opens the whole of it) and taps
   chat (lobby and game), hides that person's lines on this device (`P3.muted`, by seat, for that room); the open chat ends with a line for each
   person muted, with **Unmute**.
 - **Your colour and Ready** (`js/polish3.js`, on a relay with the `prefs` cap): each player picks one of the four team
-  colours in the lobby (`mp-colors`; one taken by someone else is disabled) and taps **Ready** (`mp-ready`); both go to
+  colors in the lobby (`mp-colors`; one taken by someone else is disabled) and taps **Ready** (`mp-ready`); both go to
   the relay as `prefs {ready, color}` and come back in the lobby's seats. The host's **Start game** waits for everyone
   here to be ready (`mpReadyGate`: a second tap within 5 s starts anyway). Just after the host has changed the game a Ready still
   showing was for the one before it, so it doesn't count till the relay has answered (`mpUnheard`); and Start and Back do nothing for a moment
@@ -8919,7 +8919,7 @@ How it plays opens the whole of it) and taps
   hear of seconds later).
   When the host, the planet or the rules change (`onlineDeal`), a Ready given before goes off, and the guest is told to look
   again (`onlineReady`; the relay takes it off, and the page itself on a relay that doesn't; not when it went with a line that was down, or by leaving). At the start the host turns the picks into
-  `settings.look` (`mpLook`: by colony, a pick where it's free in seat order, then the usual colours), and every device
+  `settings.look` (`mpLook`: by colony, a pick where it's free in seat order, then the usual colors), and every device
   applies it in `mpOnStart` before the game is made (`applyLook`: `PLAYER_COLORS`, `RIVAL_NAMES`, `CALLSIGNS` and
   `TEAM_ART`, so `artFor` picks the team art `@<artTeam(owner)>`). The game itself never reads it (not in `hashState`);
   any other game wears the usual look (`lookTick`).
@@ -8931,7 +8931,7 @@ How it plays opens the whole of it) and taps
   `chatAt` says where it's open: `game`, `lobby`, and in a Contingency campaign with others its `room` and its `globe`
   (`#cg-chat`, `syncCgChat`; a panel that stays open in the room and at the end, `chatSide`; on the globe `#cg-chat-b` in
   the foot, or Enter). There a line goes to everyone in the campaign, whoever is in which battle, under their name and in
-  their callsign's colour (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
+  their callsign's color (`chatSign`), Team to your allies among the people (`chatMates`; when you have none any more it
   says so and goes back to All). What's half typed goes along from one place to the next (`chatMoved`): else, as a game or
   a battle begins, the rest of it would be the game's keys. A line left half typed for more than 4 s goes too, but doesn't
   open the chat. In a game, a line of yours that waits for the connection says so until it has gone (`wait`). The relay
@@ -8981,7 +8981,7 @@ How it plays opens the whole of it) and taps
   (`mpVoteSay`), or the card would stay open; a second copy is ignored everywhere. Every device works out for itself who has
   to say yes (everybody else still playing; someone who only watches says it by itself), so a changed host page can't leave
   anyone out of the asking. In a game that has been public the relay doesn't pass the question on while someone is connected whose colony the
-  computer runs (looking at another tab): the host is told so (`note {why: 'away'}`). If the one who asked goes, the question goes too; a restore point that never comes round (the
+  computer runs (looking at another tab): the host is told so (`note {why: 'away'}`). If the one who asked goes, the question goes too; a restore point that never comes around (the
   relay restarted and forgot the question) is called off after `LS.VOTE_S`.
 - **If the whole game drops**, the host's latest point is also kept on its device (`terrafall.mpResume.v1`, a few lines:
   the game's id `settings.gid`, the room code, the start's settings, who played each place, the host's place; and the
@@ -9057,7 +9057,7 @@ Command Base always pop up), never what they may do.
 - **Who did what** (`MP.onOrder` → `coopOrder`): a partner's site placed, plans, research and dismantling go in the
   message log ("Sam placed a Smelter site"), army orders (moves, attacks, rallies, Missiles) pop up as alerts, and a
   badge with their name shows where their plans and orders went for 5 s. Each construction site has a badge with the
-  placer's initial in their colour (`drawCoop`), and its panel says **Placed by**. **Dismantle** on something the
+  placer's initial in their color (`drawCoop`), and its panel says **Placed by**. **Dismantle** on something the
   partner placed less than `COOP_CONFIRM_S` (60 s of game time, from `b.born`) ago says who and asks for the second tap.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
@@ -9069,7 +9069,7 @@ different job, a small different head start, two goals of their own and one they
 lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None), lists who plays which seat and
 **Swap roles** (`UI.menu.scenSwap`); Change settings sets the level (`m.diff`). Start needs exactly two people.
 - **Settings and seats**: `mpScenSettings` sends `scen: { id, swap }` with the scenario's own map (seed, shape, size,
-  biome, players) round with the lobby's settings; `mpHostStart` seats seat 0 in place 0 and seat 1 in place 1 (the
+  biome, players) around with the lobby's settings; `mpHostStart` seats seat 0 in place 0 and seat 1 in place 1 (the
   host first unless swapped), the computer after; `mpGameOpts` passes `scen: { id }` to `newGame`, which takes the
   scenario's own options (`scenOpts`: its map, its rival's doctrine, no events, Capture), lands each place where its
   `layout(m, W, H)` puts it (`m.bases`, `scenSpot`: open level ground; `scenDry`: no deposits), makes `S.scen`
@@ -9290,7 +9290,7 @@ script from using it up; `relay/src/index.js`, the top, has the details and the 
   yes before everyone goes back to a restore point, and one whose fingerprint differs takes only the first player's game.
   The room must never be the reason a game stands still: if everyone still playing sends turns further on than it knows of, and
   nothing has moved for 8 seconds, it's the room that is behind, and it starts from what they say (`behind`). While a game stands, turns
-  sent again go round again (the sender may have lost them, or takes a silent line for a dead one), and change nothing: whoever is gone has
+  sent again go around again (the sender may have lost them, or takes a silent line for a dead one), and change nothing: whoever is gone has
   kept the others waiting just as long. Someone who has stood still for 30 seconds (`STUCK_MS`) is believed about who has gone, if the room isn't
   sure of its count or has no fewer turns from them than from the one they name.
 - *No logs.* `[observability]` is off in `relay/wrangler.toml`: a connection's address line holds the player's name.
@@ -9337,15 +9337,15 @@ alone in `relay/wrangler.toml` and deploy; the `v5` migration and the class must
 passes lobby `chat` lines to the others, and in a game passes `chat`, `mark` and `cur` unnumbered and unlogged, to the
 players in `to` when given (a team's chat and pings never reach a rival's device); chat is cleaned and limited to 6
 lines in 5 s a seat. Run **Deploy multiplayer relay** (or push a change to `relay/`) to put it live. Until then the game
-works as before on the old relay: with no `caps` it hides Ready, the colour picker and lobby chat (the host starts as
-before, everyone in their usual colours), and in-game chat goes as an ordinary numbered message (the old relay passes
+works as before on the old relay: with no `caps` it hides Ready, the color picker and lobby chat (the host starts as
+before, everyone in their usual colors), and in-game chat goes as an ordinary numbered message (the old relay passes
 anything in a game on), filtered for the team on each device. Old copies of the game on the new relay ignore the new
 fields and messages. Tests: `node relay/test/room.test.mjs`.
 
 **Player feedback.** The relay also takes the game's **Send feedback** form (`js/feedback.js`; see Send feedback above):
 `POST /feedback` (`relay/src/feedback.js`, whose header has the exact contract) with JSON `{ type, text, contact?, meta?,
 save?, shot?, website? }` answers 200 `{ ok: true, n }`, and each report becomes issue #n in a private GitHub repository,
-labelled by type and `from-game`; an attached save is committed to `saves/` there and linked from the issue (load it
+labeled by type and `from-game`; an attached save is committed to `saves/` there and linked from the issue (load it
 with Load a save file to play the bug back), and a picture of the map (a JPEG, PNG or WebP data URL up to 1 MB) to
 `shots/`, shown in the issue. CORS is open (`*`). Other answers: 503 `{ why: 'off' }` until it is set up,
 429 past 5 reports an hour or 20 a day from one address (counted by a hash of it, never stored), 400 for a text under
@@ -9458,7 +9458,7 @@ them.
   everywhere), and keeps a log so a dropped connection picks up what it missed. Rooms sleep between messages (the
   Hibernation API) and limit what one address can do (see **Sleeping rooms and limits per address** above). **The connection** (`js/net.js`)
   reconnects by itself and sends big messages (a whole game) in pieces; **the screens** are `js/mpui.js`.
-- **The same game everywhere**: no `Math.random` or clocks in the game; exact maths for angles and distances
+- **The same game everywhere**: no `Math.random` or clocks in the game; exact math for angles and distances
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone: `tools/lint.js` turns down
   `Math.sin`, `cos`, `tan`, `atan2`, `hypot`, `pow`, `exp` and `log` in the simulation files, a drawing-only line
   marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open; it also names any `sfx('…')` with no sound in js/audio.js); `ME` is the player at
@@ -9714,7 +9714,7 @@ node tools/ffa-bench.js show OUTDIR [OUTDIR2]
 The free-for-all knockout bench (the owner's three-way games, Dec 14 2026): three computer colonies, all rivals at the
 level given, to the capture win. It logs every assault on a Command Base (from one foe having 5 armed army robots
 within 10 tiles, to the base taken or 45 s with fewer than 3 there) and every knockout (seconds from the assault's
-start, from armor under half and from 0; the armies there and in all; the guns round the base). `show` sums a set:
+start, from armor under half and from 0; the armies there and in all; the guns around the base). `show` sums a set:
 games won outright and to the clock, knockouts a game, the first one's minute, arrival to capture, assault success.
 
 ```bash
@@ -9722,7 +9722,7 @@ node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced [git-ref|-]
 ```
 
 The Warlord bench (the owner's ask of Dec 5 2026: the rival against a player who turtles, then pushes). Colony 2 is the
-rival at the level and doctrine given; colony 1, "the turtler", runs the computer's own economy and local defence as a
+rival at the level and doctrine given; colony 1, "the turtler", runs the computer's own economy and local defense as a
 Warden at the rival's level rate (`TURTLER_RATE=human`: a person's plain rate and opening stock) and never strikes first
 (no raids, marches or forward Outposts; it does answer raids, guns over its buildings and an army at its gates); on top
 of the Warden's turrets, walls and Keeps it puts Mortar Pits, Bunkers and Minigun Nests at the way the rival comes
@@ -9732,7 +9732,7 @@ the winner and minutes; the rival's attacks (size, who sent them, what they hit,
 they broke in: a gun, fort or a building by the turtler's base taken); the turtler's pushes (size, the rival's army and
 guns at its base, how each ended); and the rival's waste (megastructure sites and whether they were finished, buildings
 taken down and their Alloy and Chips, its Bot Foundry's state every 10 s, Alloy and Chips piled, minutes dry of Ammo).
-`TERRAFALL_BENCH_DEATHS=1` adds where each of the rival's army fell and what stood round it. The set: Standard (Immense,
+`TERRAFALL_BENCH_DEATHS=1` adds where each of the rival's army fell and what stood around it. The set: Standard (Immense,
 `4 2`) and Long haul (Huge, `3 2`), seeds 3, 7, 11, 21, 25, Warlord, Steward, 75 minutes. Each game also reports
 steadier measures (`snaps` at 20, 30 and 45 minutes, `end` at its end), for both sides: the army, the Bot Foundry's
 10-second looks so far (at work, waiting for Alloy, for Chips, at the bot limit, without its Worker, turned off) and the
@@ -9754,7 +9754,7 @@ Warden turtler and from 20 minutes puts a Lance of Corvane's site down near its 
 outright, no Uranium needed), two Generators beside it once it stands, fired by the computer's own aim (`aiLanceAim`).
 (Dec 10 2026, from the owner's game where a forward base shredded the Warlord's armies) the fortress also builds a
 forward base 0.4 of the way to the rival the way the sealed line goes up (Outposts out to it, its sites first): one clump
-round a Barracks from 8 minutes, three Mortar Pits, two Pulse Turrets, two Minigun Nests, two Flak, a Bunker, a Disruptor
+around a Barracks from 8 minutes, three Mortar Pits, two Pulse Turrets, two Minigun Nests, two Flak, a Bunker, a Disruptor
 Tower and a Repair Station by 24 minutes, its army waiting there; it never moves up (its JSON lists what stands of it,
 `line`, and how far out, `lineAt`; `BENCH_FORT_FLAK=1`, Dec 10 2026: two Flak Guns more there at 25 and 26 minutes, four
 in all, so a rival's bombers meet a base they should leave alone). Every game also gives the Missiles each side's Silos fired (`rival.missiles`), all the
@@ -9869,7 +9869,7 @@ deeper survey without power, a Generator's Fuel making it drill at its rate and 
 spent; a Seed Mast preparing and seeding its beds, sprouting with power, starving without, ripening into Crystal a
 Crystal Tap gathers and the beds seeded again; a growing field drawing the Murmur; a Thermal Plant only beside hot
 ground, powering a drill with no Fuel, powering a Maglev Terminal and a Mass Driver (a shot on it drawing none of
-a fuelled Generator's Fuel; turned off, the Generator's half a Fuel a shot) and never a megastructure (an Orbital Lift
+a fueled Generator's Fuel; turned off, the Generator's half a Fuel a shot) and never a megastructure (an Orbital Lift
 not boosted, a Deep Core without power); no Seed Mast on Argos; a save mid-process playing on to the same hash, a damaged
 seam refused; and the same game twice giving the same hash.
 
@@ -9897,7 +9897,7 @@ node tools/terraform5-test.js
 Terraforming, stage 5: nothing of it in a game without it; a Reservoir only on the rim of a dry, closed, clear basin
 (not on flat ground, not with a road in it, not where it runs out lower down, one per colony, from 20 minutes); its
 basin filling in three stages at 2, 5 and 8 minutes of power, the deepest quarter first, on a Fuel a minute from each of
-two Generators; robots in the basin stepping ashore; a route across the dry basin going round the full lake; its banks
+two Generators; robots in the basin stepping ashore; a route across the dry basin going around the full lake; its banks
 wet and rich; a Port on the new shore and a ship on the lake; a Leveller aimed only at higher ground in reach, cutting a
 two-level mesa down to its own level a level every 6 s with no step of more than a level, 2 Stone a level into its
 hopper and a ramp left leading nowhere gone; its full hopper waiting and Haulers emptying it; the meter matching a count
@@ -9906,7 +9906,7 @@ second; the Colony goal won at 60% and not before, and not without the setting; 
 `checkSave` and playing on the same; the same game twice the same. The ridge: raised to its planned levels (2 up in the
 middle, 1 at the ends, shoulders beside it, none at an end on the plateau's edge), never a step of more than a level, a
 level every 4 s and one `terrainChanged` a batch of 4, 2 Stone a level from storage, a Worker on the line stepping aside
-and a route across it going round; left out on a road, resources, water, a rival's land and a building; refused too long,
+and a route across it going around; left out on a road, resources, water, a rival's land and a building; refused too long,
 broken, out of reach or by a rival; waiting for Stone without burning Fuel; a save mid-raise passing `checkSave`, in the
 hash, playing on the same; the same ridge twice the same.
 
@@ -9956,7 +9956,7 @@ node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google e
 
 The first two play complete AI-vs-AI games (or an AI colony) in a few seconds and print the economy
 each minute. The smoke test needs Playwright and a running local server. The relay ones test its cloud saves, its rooms' chat, Ready
-and colours, and accounts; the account ones the game's side of Sign in with Google (see Multiplayer, Cloud saves, Accounts).
+and colors, and accounts; the account ones the game's side of Sign in with Google (see Multiplayer, Cloud saves, Accounts).
 
 ## Ideas for next steps
 
