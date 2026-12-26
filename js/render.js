@@ -1259,7 +1259,7 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i, type = S.res[t];
     if (!type && !bed) continue;
-    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = a0 * k; // (Moving night: as dark as it is there)
+    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = (type === R_BOULDER && typeof landIs === 'function' && landIs(type, i, j) ? 0.8 * n : a0) * k; // (Moving night: as dark as it is there. window.NEWLAND: the moonlight on a stone holds still)
     if (k < 0.02) continue;
     const cx = ox + (i + 0.5) * z, cy = oy + (j + 0.5) * z;
     if (bed) { const g = t3BedGlow(t); if (g) { ctx.globalAlpha = a; drawArtRaw(ctx, g, cx, cy, z * 1.25); } }
