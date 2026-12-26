@@ -1,0 +1,147 @@
+"""The landmarks of nature, drawn as photographs of real places (js/landmarks.js, ART_GUIDE "Batch 32"): the Long Falls, the Clock Geyser, the
+Stone Forest, the Ring Shard Spire (solid shapes, traced by trace.c), Glass Lake and Silent Crater.
+
+usage: python3 nature/landmarks.py <out> [name ...] [spp=64] [size=1.0] [day]      pictures and a sheet of them on their ground
+       python3 nature/landmarks.py install <out> [name ...]                       into ../art as WebP, within MOST bytes
+names: falls geyser pillar-1 pillar-2 pillar-3 spire lake crater.   size: a share of full size, for a quick look.
+
+One trace gives the light of the sky and of the sun at three hours apart; HOURS mixes them (their colours only touched: the rest
+comes with the next step), and each hour is then brought to the light the game puts on the ground at that hour (GRADE: post/tod_post.py's), so a landmark lies in the same light as what is round it.
+"""
+import ctypes, os, subprocess, sys, time
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(HERE, '..', '..', 'art')
+F = np.ctypeslib.ndpointer(np.float32, flags='C')
+HOURS = {  # sun: which of the three, colour and strength; sky: colour and strength
+    'day': (0, (1.0, 0.93, 0.80), 2.75, (0.70, 0.82, 1.0), 0.80), 'morning': (1, (1.0, 0.90, 0.80), 2.7, (0.84, 0.90, 1.0), 0.80),
+    'evening': (2, (1.0, 0.82, 0.62), 2.8, (0.78, 0.82, 1.0), 0.66), 'night': (0, (0.92, 0.97, 1.0), 1.7, (0.86, 0.94, 1.0), 1.1)}
+GRADE = {'morning': ((1.0, 0.85, 0.79), (0.06, 0.05, 0.09)), 'evening': ((0.92, 0.64, 0.5), (0.01, 0, 0.02)), 'night': ((0.19, 0.23, 0.37), (0.008, 0.01, 0.025))}
+
+# name: scene, parameters, canvas px, tiles across, anchor, box low, box high, light the ground throws up, slant
+P = {
+    'falls': dict(sc=0, par=[], px=512, scale=4.3141, anchor=(0.5, 0.62), lo=(-1.75, -1.25, -0.05), hi=(1.75, 0.70, 2.0), gc=(0.07, 0.10, 0.07)),
+    'geyser': dict(sc=1, par=[], px=512, scale=4.0193, anchor=(0.5, 0.58), lo=(-1.95, -1.95, -0.30), hi=(1.95, 1.65, 0.85), gc=(0.36, 0.29, 0.20)),
+}
+
+
+def lib():
+    so = os.path.join(HERE, 'trace.so'); src = [os.path.join(HERE, f) for f in ('trace.c', 'scenes.h')]
+    if not os.path.exists(so) or any(os.path.getmtime(s) > os.path.getmtime(so) for s in src):
+        subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-shared', '-fPIC', '-fopenmp', src[0], '-o', f'{so}.{os.getpid()}', '-lm']); os.replace(f'{so}.{os.getpid()}', so)   # (a run under way keeps the one it has)
+    L = ctypes.CDLL(so); L.setup.argtypes = [ctypes.c_int, F, ctypes.c_int, F, F, ctypes.c_float, ctypes.c_float, F]
+    L.render.argtypes = [ctypes.c_int, ctypes.c_int] + [ctypes.c_float] * 3 + [ctypes.c_int, ctypes.c_int, F]; return L
+
+
+def f32(*a): return np.ascontiguousarray(np.array(a, np.float32).ravel())
+def srgb(x): x = np.clip(x, 0, 1); return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
+def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
+def tone(x, e=1.0):
+    """Light to picture: straight in the darks, a soft shoulder, so that white water keeps its shape."""
+    x = np.maximum(x, 0) * e; k = 0.62; return srgb(np.where(x < k, x, k + (1 - k) * (1 - np.exp(-(x - k) / (1 - k)))))
+
+
+def trace(name, spp, size):
+    p = P[name]; n = int(round(p['px'] * size)); ppt = n / p['scale']; L = lib(); t = time.time()
+    par = f32(*(p['par'] or [0])); pitch = p.get('pitch', 1.6 * p['scale'] / p['px'])
+    L.setup(p['sc'], par, len(par), f32(*p['lo']), f32(*p['hi']), pitch, p.get('k', 0.6494), f32(*p['gc']))
+    t1 = time.time(); o = np.zeros((n, n, L.nout()), np.float32)
+    L.render(n, n, ppt, -p['anchor'][0] * p['scale'], -p['anchor'][1] * p['scale'], spp, 7, o)
+    print(f'{name}: grid {t1 - t:.0f} s, light {time.time() - t1:.0f} s', flush=True); return o
+
+
+def picture(o, hour, p):
+    """One hour's picture (0 to 1, straight alpha)."""
+    s, sc, sk, yc, yk = HOURS[hour]; a = o[..., 0]; ex = p.get('exp', 1.0)
+    lit = o[..., 5 + 3 * s:8 + 3 * s] * np.array(sc) * sk + o[..., 2:5] * np.array(yc) * yk; em = o[..., 14:17] * p.get('em', {}).get(hour, 0)
+    col = tone((lit + em) / np.maximum(a, 1e-4)[..., None], ex * 0.60)
+    g = o[..., 17]; sun = SZ[s] * sk * np.mean(sc); sky = yk * np.mean(yc); left = (o[..., 19 + s] * sun + o[..., 18] * sky) / np.maximum(g, 1e-4) / (sun + sky)
+    return col, a, np.clip(1 - left, 0, 1) * g
+
+
+SZ = [15 / np.sqrt(49 + 42.25 + 225), 10.5 / np.sqrt(196 + 25 + 110.25), 8.2 / np.sqrt(196 + 16 + 67.24)]
+
+
+def compose(o, hour, p, shade=0.62, day=None, extra=None):
+    """The picture with its shadow, in that hour's light on the ground. extra(col, alpha, shadow, hour, p): a scene's own finish."""
+    col, a, sh = picture(o, hour, p)
+    if extra: col, a, sh = extra(col, a, sh, hour, p)
+    if hour != 'day':
+        m, b = (np.array(v) for v in GRADE[hour]); w = (a * (a > 0.5))[..., None]; want = ((day[0] * m + b) * w).sum((0, 1)) / w.sum(); 
+        for _ in range(4): col = np.clip(col, 0, 1) ** 1.0 * (want / np.maximum(((np.clip(col, 0, 1)) * w).sum((0, 1)) / w.sum(), 1e-4))
+        col = np.clip(col, 0, 1)
+    n = a.shape[0]; v = (np.arange(n) + 0.5) / n; w = smooth(0, 0.14, v) * smooth(0, 0.14, 1 - v); sh = sh * w * w[:, None]   # (a long shadow thins out before the canvas ends)
+    sh = np.clip(sh * shade * {'day': 1, 'morning': 0.95, 'evening': 0.95, 'night': 0.8}[hour], 0, 1) * (1 - a)
+    A = a + sh; ink = np.array({'day': (0.05, 0.045, 0.05), 'night': (0.01, 0.012, 0.03)}.get(hour, (0.05, 0.035, 0.05)))
+    rgb = (col * a[..., None] + ink * sh[..., None]) / np.maximum(A, 1e-4)[..., None]
+    return np.concatenate([rgb, A[..., None]], -1), (col, a)
+
+
+def grain(n, f, seed, o=4):
+    """Soft noise over n x n pixels, f waves across, about -1 to 1."""
+    r = np.random.default_rng(seed); z = np.zeros((n, n)); a = 1.0
+    for k in range(o):
+        m = int(f * 2 ** k) + 3; z += a * ndimage.zoom(r.uniform(-1, 1, (m, m)), n / m, order=3)[:n, :n]; a *= 0.5
+    return z
+
+
+def xy(n, p): s, (ax, ay) = p['scale'], p['anchor']; v = (np.arange(n) + 0.5) / n; return (v - ax) * s, ((v - ay) * s)[:, None]
+
+
+def falls_extra(col, a, sh, hour, p):
+    """The spray that hangs where the water lands; and no shadow on the map's own rock behind (it stands as high)."""
+    n = a.shape[0]; x, y = xy(n, p); sh = sh * smooth(-0.55, 0.0, y)
+    q = grain(n, 14, 5); u, v = (x - 0.05 + 0.05 * q) / 0.62, (y + 0.02 + 0.05 * grain(n, 14, 6)) / np.where(y < 0, 0.42, 0.26)
+    m = np.clip(0.80 * np.exp(-(u * u + v * v)) * (0.85 + 0.38 * grain(n, 9, 7)) + 0.35 * np.exp(-(((x + 0.9) / 0.2) ** 2 + ((y - 0.02) / 0.2) ** 2)), 0, 0.85)
+    c = np.array((0.90, 0.935, 0.935)); A = m + a * (1 - m); col = (c * m[..., None] + col * (a * (1 - m))[..., None]) / np.maximum(A, 1e-4)[..., None]
+    return col, A, sh * (1 - m)
+
+
+def flow(o, n):
+    """Where water falls, as a mask (white, its alpha how much): the game runs its moving threads through it (lmFallsRun, js/landmarks.js)."""
+    m = np.asarray(Image.fromarray(np.clip(o[..., 1], 0, 1).astype(np.float32)).resize((n, n), Image.BOX)); m = ndimage.gaussian_filter(m, 0.7)
+    return img(np.concatenate([np.ones((n, n, 3)), m[..., None]], -1))
+
+
+EXTRA = {'falls': falls_extra}
+
+
+def img(x): return Image.fromarray((np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+
+MOST = {'falls': 16500, 'falls-flow': 5000, 'geyser': 27500, 'pillar-1': 6500, 'pillar-2': 7000, 'pillar-3': 6500, 'spire': 60000, 'spire-glow': 40000, 'lake': 76000, 'crater': 44500}   # bytes
+
+
+def webp(src, dst, most):
+    """src as WebP in dst, as good as its size limit allows."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True); lo, hi = 30, 90
+    def go(q): subprocess.check_call(['cwebp', '-quiet', '-q', str(q), '-alpha_q', str(min(95, q + 12)), '-m', '6', '-sharp_yuv', src, '-o', dst]); return os.path.getsize(dst)
+    if go(hi) > most:
+        while hi - lo > 1:
+            m = (lo + hi) // 2
+            if go(m) > most: hi = m
+            else: lo = m
+        go(lo); hi = lo
+    return hi, os.path.getsize(dst)
+
+
+def install(out, names):
+    for n in names:
+        for h in ('day', 'morning', 'evening', 'night', 'glow', 'flow'):
+            src = f'{out}/{n}' + ('' if h == 'day' else '-' + h) + '.png'; key = f'lm-{n}' + ('-' + h if h in ('glow', 'flow') else '')
+            if os.path.exists(src): print(key, h, webp(src, os.path.join(ART, *(['tod', h] if h in GRADE else []), 'landmarks', key + '.webp'), MOST.get(key[3:], 20000)))
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == 'install': install(sys.argv[2], sys.argv[3:] or list(P)); sys.exit()
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); args = sys.argv[2:]; opt = dict(a.split('=') for a in args if '=' in a); names = [a for a in args if '=' not in a and a != 'day'] or list(P)
+    for name in names:
+        p = P[name]; o = trace(name, int(opt.get('spp', 64)), float(opt.get('size', 1))); np.save(f'{out}/{name}.npy', o)
+        if name == 'falls': flow(o, 256).save(f'{out}/falls-flow.png')
+        d, day = compose(o, 'day', p, extra=EXTRA.get(name)); img(d).save(f'{out}/{name}.png')
+        if 'day' not in args:
+            for h in ('morning', 'evening', 'night'): img(compose(o, h, p, day=day, extra=EXTRA.get(name))[0]).save(f'{out}/{name}-{h}.png')

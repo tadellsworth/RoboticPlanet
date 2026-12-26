@@ -463,51 +463,142 @@ function lmShaftGlow(ctx, x, y, z, t) {
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, z * 0.5, z * 0.38, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-/** The Long Falls: the cliff is the map's rock; the art is the water going over its edge into the pool. */
+/*
+ * What moves in the landmarks (looks only, from the frame's clock): threads of falling water, spray, foam, steam. Each is a few small
+ * soft pictures made once from the world's noise (scarNoise) and moved about, in the light of the hour; still with the device set to
+ * reduce motion.
+ */
+const _lmFx = { pic: {}, tint: new Map(), run: null };
+function lmStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
+function lmCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+/** A picture of w x h white pixels, `at(x, y)` its alpha (0 to 1). */
+function lmPic(w, h, at) {
+  const c = lmCanvas(w, h), g = c.getContext('2d'), img = g.createImageData(w, h);
+  for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) { img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = clamp(at(x, y), 0, 1) * 255; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+/** A puff of spray or steam (4 of them), ragged at its edge and thin in places; a patch of foam (3), all threads and holes. */
+function lmPuffPic(k) {
+  const T = scarNoise(), n = 72;
+  return _lmFx.pic['p' + k] || (_lmFx.pic['p' + k] = lmPic(n, n, (x, y) => {
+    const u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n * 2 - 1, a = T[((y * 2 + k * 61) & 255) * 256 + ((x * 2 + k * 97) & 255)], b = T[((y * 5 + k * 31) & 255) * 256 + ((x * 5 + k * 17) & 255)];
+    const r = Math.sqrt(u * u + v * v) + (a - 0.5) * 0.9, s = clamp((0.86 - r) / 0.8, 0, 1);
+    return s * s * (3 - 2 * s) * (0.45 + 0.9 * b) * clamp((1 - Math.sqrt(u * u + v * v)) * 5, 0, 1);
+  }));
+}
+function lmFoamPic(k) {
+  const T = scarNoise(), n = 64;
+  return _lmFx.pic['f' + k] || (_lmFx.pic['f' + k] = lmPic(n, n, (x, y) => {
+    const u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n * 2 - 1, a = T[((y * 3 + k * 83) & 255) * 256 + ((x * 3 + k * 41) & 255)], b = T[((y * 2 + k * 23) & 255) * 256 + ((x * 2 + k * 71) & 255)];
+    const edge = clamp((0.95 - Math.sqrt(u * u + v * v) - (b - 0.5) * 0.8) * 2.2, 0, 1);
+    return edge * clamp(1.15 - Math.abs(a - 0.5) * 9, 0, 1);
+  }));
+}
+/** Threads of water, coming round again from its foot to its head: 128 x 256 px. */
+function lmThreadPic() {
+  if (_lmFx.pic.t) return _lmFx.pic.t;
+  const w = 128, h = 256, A = new Float32Array(w * h);
+  for (let k = 0; k < 150; k++) {
+    const x0 = hash2(k, 1, 831) * w, y0 = Math.floor(hash2(k, 2, 831) * h), L = Math.floor(14 + 64 * hash2(k, 3, 831)), sig = 0.7 + 1.7 * hash2(k, 4, 831), a = 0.2 + 0.6 * hash2(k, 5, 831), lean = (hash2(k, 6, 831) - 0.5) * 0.08;
+    for (let j = 0; j < L; j++) {
+      const e = (j + 0.5) / L, f = a * 4 * e * (1 - e) * (0.4 + 0.6 * e), cx = x0 + lean * j;
+      for (let i = Math.floor(cx - 5); i <= cx + 5; i++) { const d = (i - cx) / sig; A[((y0 + j) % h) * w + ((i + w) % w)] += f / (1 + d * d * d * d); }
+    }
+  }
+  return (_lmFx.pic.t = lmPic(w, h, (x, y) => A[y * w + x]));
+}
+/** The colour of white water or steam in this hour's light (dim: its shaded side), in a few steps (so that what is tinted with it can be kept). */
+function lmWhite(dim = 1) {
+  const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : { mul: [1, 1, 1], add: [0, 0, 0] };
+  return [0.955 * dim, 0.975 * dim, dim < 1 ? 0.975 * dim + 0.05 : 0.975].map((v, i) => Math.round(clamp(v * st.mul[i] + st.add[i], 0, 1) * 15.9375) * 16).map((v) => Math.min(255, v)).join(',');
+}
+/** Picture `c` (white) in colour rgb: kept. */
+function lmTinted(c, id, rgb) {
+  const key = id + rgb;
+  let t = _lmFx.tint.get(key);
+  if (!t) {
+    if (_lmFx.tint.size > 60) _lmFx.tint.clear();
+    t = lmCanvas(c.width, c.height);
+    const g = t.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height);
+    _lmFx.tint.set(key, t);
+  }
+  return t;
+}
+/** The Long Falls: the cliff behind is the map's rock; the art is the bluff, the water going over it, and the froth it lands in. */
+const LM_RUN = [0.24, 0.26, 0.5, 0.44]; // (the part of the picture where water falls: x, y, width, height, in shares of it)
 function lmFalls(ctx, L, ox, oy, z, art) {
   const x = ox + (L.x + 0.5) * z, y = oy + L.y * z; // (the cliff's foot: the pool's top edge)
   if (art) drawArt(ctx, art, x, y, z);
-  if (typeof R === 'undefined' || R.inMap) return;
-  // the water moving: streaks running down the fall, and its spray over the pool
-  ctx.save();
-  const w = z * 1.3, top = y - z * 1.05;
-  ctx.beginPath(); ctx.rect(x - w / 2, top, w, z * 1.1); ctx.clip();
-  ctx.strokeStyle = 'rgba(240,250,255,0.55)'; ctx.lineWidth = Math.max(1, z * 0.04);
-  for (let k = 0; k < 9; k++) {
-    const sx = x - w / 2 + ((k + 0.5) / 9) * w, ph = (R.time * 1.6 + hash2(k, L.x, 823)) % 1;
-    ctx.beginPath(); ctx.moveTo(sx, top + ph * z * 1.1 - z * 0.25); ctx.lineTo(sx, top + ph * z * 1.1); ctx.stroke();
+  if (typeof R === 'undefined' || R.inMap || z < 14 || lmStill()) return;
+  const rgb = lmWhite(), ga = ctx.globalAlpha, now = R.time, flow = lmArt('lm-falls-flow');
+  if (art && flow && flow.img) { // the water running: threads sliding down, cut to where the picture has falling water
+    const [u, v, w, h] = LM_RUN, s = z * art.scale, W = 160, H = 141, t = lmThreadPic();
+    const run = _lmFx.run || (_lmFx.run = lmCanvas(W, H)), g = run.getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+    for (const [speed, dx, sc] of [[165, 0, 1], [118, 61, 0.8]]) {
+      const tw = 128 * sc, th = 256 * sc, off = (now * speed) % th;
+      for (let j = off - th; j < H; j += th) for (let i = -dx; i < W; i += tw) g.drawImage(t, i, j, tw, th);
+    }
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(flow.img, u * flow.img.width, v * flow.img.height, w * flow.img.width, h * flow.img.height, 0, 0, W, H);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, W, H);
+    ctx.globalAlpha = ga * 0.6;
+    ctx.drawImage(run, x - art.anchor[0] * s + u * s, y - art.anchor[1] * s + v * s, w * s, h * s);
   }
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha = 0.5;
-  for (let k = 0; k < 5; k++) {
-    const ph = (R.time * 0.4 + k / 5) % 1, sx = x + (hash2(k, L.y, 824) - 0.5) * z * 1.2;
-    ctx.fillStyle = `rgba(235,245,255,${0.35 * (1 - ph)})`;
-    ctx.beginPath(); ctx.arc(sx, y + z * 0.12 - ph * z * 0.4, z * (0.12 + ph * 0.25), 0, Math.PI * 2); ctx.fill();
+  for (let k = 0; k < 6; k++) { // foam, drifting out over the pool and coming apart
+    const life = now * 0.16 + k / 6, ph = life % 1, n = Math.floor(life), a = (hash2(k, n, 826) - 0.5) * 1.5, q = z * (0.24 + 0.34 * ph);
+    ctx.globalAlpha = ga * 0.75 * Math.min(1, ph * 5) * (1 - ph) * (1 - ph * 0.3);
+    ctx.drawImage(lmTinted(lmFoamPic(k % 3), 'f' + (k % 3), rgb), x + z * (a * (0.35 + 0.45 * ph) + 0.05) - q / 2, y + z * (0.16 + ph * (0.5 - 0.2 * Math.abs(a))) - q * 0.36, q, q * 0.72);
   }
-  ctx.restore();
+  for (let k = 0; k < 5; k++) { // spray, hanging where it lands and drifting off
+    const life = now * 0.22 + k / 5, ph = life % 1, n = Math.floor(life), q = z * (0.45 + 0.65 * ph);
+    ctx.globalAlpha = ga * 0.42 * 4 * ph * (1 - ph) * (1 - 0.35 * ph);
+    ctx.drawImage(lmTinted(lmPuffPic(k % 4), 'p' + (k % 4), rgb), x + z * ((hash2(k, n, 824) - 0.5) * 0.9 + 0.22 * ph) - q / 2, y + z * (0.06 - ph * 0.42) - q / 2, q, q * 0.85);
+  }
+  ctx.globalAlpha = ga;
 }
-/** The Clock Geyser's eruption: a column of steam and water, the rumble before it (drawn from the simulation's clock). */
+/** The geyser's water going up: a ragged jet, narrow at the vent, all threads (3 of them). */
+function lmJetPic(k) {
+  const T = scarNoise(), w = 72, h = 200;
+  return _lmFx.pic['j' + k] || (_lmFx.pic['j' + k] = lmPic(w, h, (x, y) => {
+    const v = 1 - (y + 0.5) / h, a = T[((y >> 1) + k * 43 & 255) * 256 + ((x * 2 + k * 89) & 255)], b = T[(((y / 5) | 0) + k * 71 & 255) * 256 + ((x * 7 + k * 29) & 255)];
+    const wide = 0.17 + 0.62 * v * v + 0.2 * v, u = Math.abs((x + 0.5) / w * 2 - 1 + (a - 0.5) * 0.3 * v) / wide;
+    return clamp((1.05 - u - (b - 0.5) * 1.1 * (0.3 + v)) * 1.8, 0, 1) * clamp((1.02 - v - (a - 0.5) * 0.7) * 2.6, 0, 1) * (0.62 + 0.75 * b);
+  }));
+}
+/**
+ * The Clock Geyser: a little steam always, its vent seething before it goes, then the eruption (from the simulation's clock, only read
+ * here): water thrown up and falling back, steam rolling off it downwind and hanging a while after. (x, y) the middle of its middle tile.
+ */
 function lmGeyserPlume(ctx, L, x, y, z) {
   if (typeof R === 'undefined' || R.inMap) return;
-  const tm = S.time, on = lmGeyserOn(tm), next = lmGeyserNext(tm);
-  const ga = ctx.globalAlpha;
-  if (!on && next < 3) { // (the vent seething before it goes)
-    ctx.fillStyle = `rgba(240,248,255,${0.25 * (1 - next / 3)})`;
-    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(x + (hash2(k, Math.floor(R.time * 6), 825) - 0.5) * z * 0.4, y - z * 0.2 - k * z * 0.12, z * 0.14, 0, Math.PI * 2); ctx.fill(); }
-    return;
+  const tm = S.time, on = lmGeyserOn(tm), next = lmGeyserNext(tm), since = tm < LM_GEYSER.first ? 1e9 : (tm - LM_GEYSER.first) % LM_GEYSER.every;
+  const ga = ctx.globalAlpha, now = lmStill() ? 40.3 : R.time, vy = y - z * 0.5, k = on ? Math.min(1, since / 0.8) * Math.min(1, (LM_GEYSER.burst - since) / 1.5) : 0;
+  const hang = on ? Math.min(1, since / 1.6) : clamp(1 - (since - LM_GEYSER.burst) / 5, 0, 1), stir = !on && next < 3 ? 1 - next / 3 : 0;
+  const lit = lmWhite(), dim = lmWhite(0.7), puff = (i, rgb) => lmTinted(lmPuffPic(i % 4), 'p' + (i % 4), rgb);
+  const put = (c, a, px, py, w, h) => { if (a < 0.01) return; ctx.globalAlpha = ga * Math.min(1, a); ctx.drawImage(c, px - w / 2, py - h / 2, w, h); };
+  if (hang > 0) put(puff(1, '18,20,24'), 0.3 * hang, x + z * 1.25, y + z * 0.5, z * 3.1, z * 1.5); // (its shadow, to the lower right)
+  if (z >= 14) for (let i = 0; i < 3; i++) { // the vent's breath
+    const life = now * 0.21 + i / 3, ph = life % 1, n = Math.floor(life), q = z * (0.2 + 0.55 * ph);
+    put(puff(i, lit), (0.34 + 0.4 * stir) * 4 * ph * (1 - ph) * (1 - 0.4 * ph), x + z * (0.3 * ph + (hash2(i, n, 825) - 0.5) * 0.12), vy - z * 0.7 * ph, q, q);
   }
-  if (!on) return;
-  const into = (tm - LM_GEYSER.first) % LM_GEYSER.every, k = Math.min(1, into / 0.8) * Math.min(1, (LM_GEYSER.burst - into) / 1.5), H = z * 3.6 * k;
-  const g = ctx.createLinearGradient(0, y - H, 0, y);
-  g.addColorStop(0, 'rgba(250,252,255,0)'); g.addColorStop(0.35, 'rgba(245,250,255,0.75)'); g.addColorStop(1, 'rgba(230,240,250,0.95)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x - z * 0.16, y - z * 0.1);
-  ctx.quadraticCurveTo(x - z * 0.35, y - H * 0.6, x - z * 0.55 + Math.sin(R.time * 3) * z * 0.08, y - H); // (drawing only: lint-ok)
-  ctx.lineTo(x + z * 0.55 + Math.sin(R.time * 2.6) * z * 0.08, y - H); // (drawing only: lint-ok)
-  ctx.quadraticCurveTo(x + z * 0.35, y - H * 0.6, x + z * 0.16, y - z * 0.1); ctx.closePath(); ctx.fill();
-  for (let n = 0; n < 7; n++) { // (billows at its head, drifting)
-    const a = hash2(n, Math.floor(tm), 826), sx = x + (a - 0.5) * z * 1.2, sy = y - H + (hash2(n, 3, 827) - 0.5) * z * 0.5;
-    ctx.fillStyle = 'rgba(245,250,255,0.5)'; ctx.beginPath(); ctx.arc(sx, sy, z * (0.25 + 0.2 * a) * k, 0, Math.PI * 2); ctx.fill();
+  if (stir > 0) for (let i = 0; i < 5; i++) { // seething: water jumping over the rim
+    const life = now * 1.6 + i / 5, ph = life % 1, n = Math.floor(life), q = z * (0.13 + 0.12 * ph);
+    put(puff(i, lit), 0.85 * stir * (1 - ph), x + z * (hash2(i, n, 826) - 0.5) * 0.5 * ph, vy - z * 0.55 * stir * 4 * ph * (1 - ph) * (0.4 + 0.6 * hash2(i, n, 827)), q, q * 1.3);
+  }
+  const H = z * 3.3;
+  for (let pass = 0; pass < 2 && hang > 0; pass++) { // the steam: its shaded side, then what the sun is on
+    for (let i = 0; i < 9; i++) {
+      const life = now * 0.24 + i / 9, ph = life % 1, n = Math.floor(life), q = z * (0.65 + 1.35 * ph) * (0.8 + 0.4 * hash2(i, n, 828)), up = 0.25 + 0.6 * hash2(i, n, 829);
+      const px = x + z * (0.12 + 1.5 * ph * ph + (hash2(i, n, 830) - 0.5) * 0.4), py = vy - H * up * (on ? Math.max(0.3, k) : 1) - z * 0.6 * ph, a = hang * Math.min(1, ph * 6) * (1 - ph);
+      if (pass) put(puff(i + n, lit), a * 0.62, px - q * 0.07, py - q * 0.09, q * 0.9, q * 0.86); else put(puff(i + n, dim), a * 0.6, px + q * 0.05, py + q * 0.07, q, q * 0.95);
+    }
+    if (pass || k <= 0) continue;
+    for (let i = 0; i < 2; i++) { const w = z * (0.95 + 0.12 * hash2(i, Math.floor(now * 9), 831)), h = H * k * (0.9 + 0.14 * hash2(i, Math.floor(now * 7), 832)); put(lmTinted(lmJetPic(i), 'j' + i, i ? lit : dim), 0.9, x + (i ? 0 : z * 0.05), vy + z * 0.06 - h / 2, w, h); }
+    for (let i = 0; i < 18; i++) { // gouts of water, up and over and down
+      const life = now * 0.95 + i / 18, ph = life % 1, n = Math.floor(life), top = H * k * (0.5 + 0.55 * hash2(i, n, 833)), q = z * (0.13 + 0.3 * ph);
+      put(puff(i, lit), 0.85 * (1 - ph * ph), x + z * (hash2(i, n, 834) - 0.5) * 1.7 * ph, vy - top * 4 * ph * (1 - ph) + z * 0.45 * ph * ph, q, q * (1.7 - 0.8 * Math.abs(2 * ph - 1) * ph));
+    }
   }
   ctx.globalAlpha = ga;
 }
