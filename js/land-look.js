@@ -36,6 +36,7 @@ const LAND = {
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
   moon: [0.12, 0.13, 0.17, 0.26], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
+  feel: [[0, 0], [0.35, 0], [-0.35, 0], [0.6, 0], [0, 0.24], [0, -0.24]], // where a ledge looks for a ramp: out from its edge and along it
   way: 0.5, worn: [0.87, 0.93], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
   look: {
     desert: { flat: [[152, 106, 72], [200, 150, 106], [86, 55, 36]], drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
@@ -1263,10 +1264,10 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
           const low = lv[out], d = mk.e - low;
           if (lv[inn] > mk.e || d <= 0 || k[out] === 1 || pit || (k[inn] !== 1 && k[inn] !== 2)) { end(k[out] === 1 ? 0 : 1); continue; } // (a higher level's edge at the same place has it)
           if (oy > 0.2 && A.rock) { let c = 0; for (let z = 0; z < 0.28 && !c; z += 1 / Q) { const o = at(x, y - z); if (k[o] === 1) c = o; else if (lv[o] < mk.e && z > 0.1) break; } if (c) { const f = F.f[7], dy = f[Math.max(0, c - 2 * n)] - f[Math.min(n * m - 1, c + 2 * n)], dx = f[Math.max(0, c - 2)] - f[Math.min(n * m - 1, c + 2)]; if (dy > 0.8 * Math.hypot(dx, dy) && dy > 0.02) { end(0); continue; } } } // (the crag's own face comes down over it, where it has one: not round its corner)
-          let into = 0; if (A.ramps.size) { let r = A.ramps.get(tile(x, y)); if (!r || r.e + 1 !== mk.e) r = A.ramps.get(tile(x - 0.35 * ox, y - 0.35 * oy)); if (r && r.e + 1 === mk.e) into = landRampIn(r, x, y) + 0.05 * noise(NS.A, y, x); } // (a ramp joins them: the ledge sinks into its side)
-          if (into > 0.28) { end(0); continue; }
+          let into = -1; if (A.ramps.size) for (const [z, w] of LAND.feel) { const r = A.ramps.get(tile(x + z * ox - w * oy, y + z * oy + w * ox)); if (r && r.e + 1 === mk.e) { const v = landRampIn(r, x, y); if (w && v > 0) continue; into = v + 0.05 * noise(NS.A, y, x); break; } } // (a ramp joins them: the ledge sinks toward its side)
+          if (into > 0.17) { end(0); continue; }
           if (oy < 0.3 && into < 0.13) { if (noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > -0.05) line(ox * 0.7 + oy < 0 ? lit : dim); }
-          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full * knoll * (into > 0 ? 1 - smoothstep01(into / 0.28) : 1); row = d >= 3 ? 'tall' : 'low';
+          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full * knoll * (into > -0.22 ? 1 - smoothstep01((into + 0.22) / 0.39) : 1); row = d >= 3 ? 'tall' : 'low';
           if (H > 0.05) {
             const y0 = Math.max(ay, by); // (never down over ground as high as its top, nor over rock)
             for (let z = 0.12; z < H; z += 1 / Q) { const c = at(x, y0 + z); if (k[c] === 1 || (k[c] === 2 && lv[c] > low)) { H = Math.max(0.1, z - 0.02); break; } }
