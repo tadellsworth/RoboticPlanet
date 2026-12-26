@@ -41,15 +41,15 @@ def split(r, x, y, w, h, out):
         split(r, x, y, w, c, out); split(r, x, y + c, w, h - c, out)
 
 
-def block(seed, T):
-    """One 8 x 8 tile block: (height px, colour, bare metal 0..1, grime 0..1)."""
+def block(seed, T, calm=False):
+    """One 8 x 8 tile block: (height px, colour, bare metal 0..1, grime 0..1). calm: fewer open trenches and no dark gratings (the Arbiter's)."""
     n, u, r = 8 * T, T // 2, hf.rng(seed)
     k = T / 96
     H = np.zeros((n, n), np.float32); C = np.zeros((n, n, 3), np.float32); bare = np.zeros((n, n), np.float32); dirt = np.zeros((n, n), np.float32)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
     plates = []
     # a cable trench or two across the block first, then the plates either side of it
-    ty = int(r.integers(4, 12)); trench = r.random() < 0.75
+    ty = int(r.integers(4, 12)); trench = r.random() < (0.45 if calm else 0.75)
     if trench:
         split(r, 0, 0, 16, ty, plates); split(r, 0, ty + 1, 16, 15 - ty, plates)
     else:
@@ -98,7 +98,7 @@ def block(seed, T):
             vw, vh = r.uniform(0.32, 0.5) * T, r.uniform(0.22, 0.34) * T
             vent(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.15, 0.15) * w, cy + r.uniform(-0.15, 0.15) * h, vw, vh, k)
         elif kind == 4 and pw * ph <= 12:                       # an open grating, pipes seen under it
-            grating(H, C, bare, dirt, xx, yy, x0 + 10 * k, y0 + 10 * k, x1 - 10 * k, y1 - 10 * k, k, r)
+            (mesh if calm else grating)(H, C, bare, dirt, xx, yy, x0 + 10 * k, y0 + 10 * k, x1 - 10 * k, y1 - 10 * k, k, r)
         elif kind in (5, 16, 21):                                        # a stiffening swage pressed into the plate
             for m in range(int(r.integers(1, 4))):
                 b = y0 + h * (m + 1) / 4 if w >= h else None
@@ -117,7 +117,7 @@ def block(seed, T):
             e = np.abs(yy[sl] - (y0 + y1) / 2 - o * k - 0.8 * k * np.sin(xx[sl] / (60 * k) + m)) / (w2 * k)
             m2 = e < 1; H[sl] = np.where(m2, -10 * k + w2 * k * 2 * np.sqrt(np.clip(1 - e * e, 0, 1)), H[sl]); C[sl] = np.where(m2[..., None], np.array(col), C[sl])
         for a in np.arange(T * 0.5, n, T * 1.0):                # straps over the pipes, a cover plate now and then
-            if r.random() < 0.3:
+            if r.random() < (0.8 if calm else 0.3):
                 m2 = (np.abs(xx[sl] - a) < T * 0.46) & (d > 3 * k); H[sl] = np.where(m2, 2.4 * k, H[sl]); C[sl] = np.where(m2[..., None], BASE * 0.98, C[sl]); bare[sl] = np.where(m2 & (np.abs(np.abs(xx[sl] - a) - T * 0.45) < 1.3 * k), 0.9, bare[sl])
             else:
                 m2 = (np.abs(xx[sl] - a) < 3.5 * k) & (d > 4 * k); H[sl] = np.where(m2, -1.0 * k, H[sl]); C[sl] = np.where(m2[..., None], BASE * 1.1, C[sl])
@@ -173,6 +173,16 @@ def grating(H, C, bare, dirt, xx, yy, x0, y0, x1, y1, k, r):
     H[bar] = 0.6 * k; C[bar] = BASE * 0.9; bare[bar] = 0.25
 
 
+def mesh(H, C, bare, dirt, xx, yy, x0, y0, x1, y1, k, r, col=None):
+    """A fine steel grating to walk on, in a flat frame: nearly as bright as the plates round it, what's below it only guessed at."""
+    col = BASE if col is None else col; d = np.minimum(np.minimum(xx - x0, x1 - xx), np.minimum(yy - y0, y1 - yy)); m = d > 0; fr = m & (d < 6 * k); inn = d >= 6 * k; along = x1 - x0 >= y1 - y0
+    u, v = (xx - x0, yy - y0) if along else (yy - y0, xx - x0); s = (u / (4.6 * k)) % 1; t = (v / (15 * k)) % 1; bar = inn & ((s < 0.60) | (t < 0.22)); hole = inn & ~bar; joint = inn & ((u % (0.5 * 96 * k)) < 2.4 * k)
+    H[hole] = -5 * k; C[hole] = col * 0.50; H[bar] = 0.2 * k + 1.0 * k * (t[bar] < 0.22); C[bar] = col * 0.97; H[joint] = 1.2 * k; C[joint] = col * 1.0; H[fr] = 2.4 * k * np.clip(d[fr] / (1.6 * k), 0, 1); C[fr] = col * 1.02
+    bare[inn] = 0; bare[fr] = 0.35 * np.exp(-((d[fr] - 2 * k) / (1.4 * k)) ** 2); dirt[inn] = 0.08; dirt[fr] = 0.05
+    for a in (x0 + 3.2 * k, x1 - 3.2 * k):                       # bolts at its corners and halfway
+        for b in (y0 + 3.2 * k, (y0 + y1) / 2, y1 - 3.2 * k): rivet(H, C, bare, a, b, 1.7 * k)
+
+
 def ridge(H, xx, yy, x0, y0, x1, y1, w, h):
     L = np.hypot(x1 - x0, y1 - y0) + 1e-3; t = np.clip(((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / L ** 2, 0, 1)
     d = np.hypot(xx - x0 - t * (x1 - x0), yy - y0 - t * (y1 - y0)); H += h * np.clip(1 - (d / w) ** 2, 0, 1)
@@ -196,16 +206,16 @@ def flake(C, H, seed, T):
     n, k = H.shape[0], T / 96
     a = hf.fbm(n, n, 150 * k, seed + 50, 6, 0.62) + 0.22 * np.clip(-(H - hf.blur(H, 9 * k)) / (2 * k), 0, 1) - 0.10 * (hf.fbm(n, n, 520 * k, seed + 51, 3) - 0.5)
     m = hf.smooth(0.745, 0.775, a); edge = np.clip(m - ndi.shift(m, (2 * k, 2 * k), order=1, mode='grid-wrap'), 0, 1)
-    return C * (1 - m[..., None]) + m[..., None] * np.array([0.57, 0.57, 0.56]) * (C.mean(2, keepdims=True) / 0.66), H - 1.3 * k * m, edge
+    return C * (1 - m[..., None]) + m[..., None] * np.array([0.655, 0.655, 0.645]) * (C.mean(2, keepdims=True) / 0.70), H - 0.8 * k * m, 0.6 * edge
 
 
-def finish(H, C, bare, dirt, seed, T):
-    """Scratches, grain, bare metal and grime over the plates, then the light."""
+def finish(H, C, bare, dirt, seed, T, worn=1.0):
+    """Scratches, grain, bare metal and grime over the plates (worn: how much of it), then the light."""
     n, k, r = H.shape[0], T / 96, hf.rng(seed + 900)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
     grain = hf.fbm(n, n, 5, seed + 1, 2); mott = hf.fbm(n, n, 44 * k, seed + 2, 5); big = hf.fbm(n, n, 260 * k, seed + 3, 4); streak = ndi.gaussian_filter1d(hf.rng(seed + 4).random((n, n)).astype(np.float32), 14 * k, axis=1, mode='wrap')
     streak = (streak - streak.mean()) / streak.std()
-    C = C * (1 + 0.10 * (grain - 0.5) + 0.42 * (mott - 0.5) + 0.40 * (big - 0.5) + 0.012 * streak)[..., None]
+    C = C * (1 + 0.10 * (grain - 0.5) + worn * 0.42 * (mott - 0.5) + worn * 0.40 * (big - 0.5) + 0.012 * streak)[..., None]
     H = H + 0.5 * (grain - 0.5) * k + 2.0 * (mott - 0.5) * k
     # scratches: thin, mostly along the ways things are dragged
     from PIL import Image, ImageDraw
@@ -215,10 +225,10 @@ def finish(H, C, bare, dirt, seed, T):
         L = r.exponential(34) * k + 6; c = int(r.uniform(40, 170)); bend = r.normal(0, 0.2)
         p = [(a + L * s * np.cos(t + bend * s), b + L * s * np.sin(t + bend * s)) for s in (0, 0.5, 1)]
         dr.line(p, fill=c, width=1 if r.random() < 0.85 else 2)
-    sc = np.asarray(im.resize((n, n), Image.BOX), np.float32) / 255
+    sc = worn * np.asarray(im.resize((n, n), Image.BOX), np.float32) / 255
     H = H - 0.8 * k * sc
     bare = np.clip(bare * (0.4 + 1.3 * hf.smooth(0.42, 0.6, mott)) + 0.75 * sc, 0, 1)
-    C = C * (1 - 0.62 * (dirt * (0.45 + 0.9 * hf.smooth(0.35, 0.65, mott)))[..., None] * np.array([0.86, 0.95, 1.0])) + bare[..., None] * np.array([0.17, 0.175, 0.18])
+    C = C * (1 - 0.62 * worn * (dirt * (0.45 + 0.9 * hf.smooth(0.35, 0.65, mott)))[..., None] * np.array([0.86, 0.95, 1.0])) + bare[..., None] * np.array([0.17, 0.175, 0.18])
     rust = hf.smooth(0.62, 0.8, hf.fbm(n, n, 70 * k, seed + 8, 5)) * np.clip(dirt * 1.4 + 0.12, 0, 1)
     C = C * (1 - 0.35 * rust[..., None]) + rust[..., None] * np.array([0.10, 0.052, 0.024])
     return hf.lit(H, np.clip(C, 0, 1), reach=26 * k, relief=1.0, sheen=0.07 + 0.10 * bare)
@@ -226,10 +236,9 @@ def finish(H, C, bare, dirt, seed, T):
 
 def pale(sheet, T):
     """The Arbiter's deck in the Accord's old warm white, a plain light ground for small dark robots: its paint raised, its seams let up a little."""
-    k = T / 96; v = sheet.mean(2); up = hf.smooth(0.20, 0.52, v); far = hf.blur(v, 22 * k)
-    v2 = v + 0.30 * np.clip(far - v, 0, 1) * (v < far)
-    g = (v2 / np.maximum(v, 0.02)) * (1 + 0.34 * up)
-    return np.clip(sheet * g[..., None] * (1 + up[..., None] * np.array([0.045, 0.0, -0.075])), 0, 0.93)
+    k = T / 96; v = sheet.mean(2); far = hf.blur(v, 22 * k); v2 = v + 0.52 * np.clip(far - v, 0, 1) * (v < far); up = hf.smooth(0.15, 0.45, v2)
+    g = (v2 / np.maximum(v, 0.02)) * (1 + 0.50 * up); p = sheet * g[..., None] * (1 + up[..., None] * np.array([0.045, 0.0, -0.070]))
+    return np.where(p > 0.80, 0.80 + 0.17 * np.tanh((p - 0.80) / 0.17), p)       # (the brightest let down softly: worn paint, not a lamp)
 
 
 def wear(n, tiles, seed):
@@ -263,14 +272,14 @@ if __name__ == '__main__':
     out = sys.argv[1]; T = int(sys.argv[2]) if len(sys.argv) > 2 else 96; arb = 'arb' in sys.argv
     os.makedirs(out, exist_ok=True)
     if arb:
-        BASE = np.array([0.700, 0.690, 0.655]); TONES = [(1, 1, 1), (0.94, 0.94, 0.95), (1.05, 1.05, 1.04), (0.97, 0.95, 0.91), (0.90, 0.91, 0.94), (1.02, 1.0, 0.96), (0.80, 0.82, 0.86), (1.08, 1.07, 1.05)]
+        BASE = np.array([0.700, 0.690, 0.655]); TONES = [(1, 1, 1), (0.97, 0.97, 0.975), (1.03, 1.03, 1.02), (0.985, 0.97, 0.94), (0.95, 0.955, 0.97), (1.02, 1.0, 0.97), (0.90, 0.91, 0.93), (1.04, 1.035, 1.025)]
     n = 8 * T; sheet = np.zeros((2 * n, 2 * n, 3), np.float32)
     parts = [np.zeros((2 * n, 2 * n) + s, np.float32) for s in ((), (3,), (), ())]
     for q in range(4):
-        for p, b in zip(parts, block((6200 if arb else 4100) + 17 * q, T)):
+        for p, b in zip(parts, block((6200 if arb else 4100) + 17 * q, T, arb)):
             p[(q // 2) * n:(q // 2 + 1) * n, (q % 2) * n:(q % 2 + 1) * n] = b
     if arb:
-        parts[1], parts[0], e = flake(parts[1], parts[0], 6277, T); parts[2] = np.maximum(parts[2], 0.4 * e); sheet = pale(finish(*parts, 6277, T), T)
+        parts[1], parts[0], e = flake(parts[1], parts[0], 6277, T); parts[2] = np.maximum(parts[2], 0.4 * e); sheet = pale(finish(*parts, 6277, T, 0.55), T)
         print('arb: mean', (sheet.mean((0, 1)) * 255).round(1), 'sd', round(float(sheet.mean(2).std() * 255), 1))
         hf.save(os.path.join(out, 'arb-plate.webp'), sheet, q=74); sys.exit()
     sheet = finish(*parts, 4177, T)

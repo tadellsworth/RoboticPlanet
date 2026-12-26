@@ -76,7 +76,7 @@ function gvRim(ctx, i, j, x, y) {
 function graveDeckPaint(ctx, i, j, x, y, t) {
   if (gvReady()) {
     const arb = gvArb(i, j), sheet = arb && ART['grave-arbdeck'] ? ART['grave-arbdeck'] : ART['grave-hulk'];
-    spDeck(ctx, i, j, x, y, sheet, arb ? 0.45 : 0.85);
+    spDeck(ctx, i, j, x, y, sheet, arb ? 0.35 : 0.6);
     if (S.terrain[t] === T_ROCK && !ART['grave-heap']) graveWreckage(ctx, i, j, x, y);
     gvStrewn(ctx, i, j, x, y);
     if (!arb) gvRim(ctx, i, j, x, y); else if (ART['orb-rim'] && ART['orb-cap']) spRim(ctx, i, j, x, y, orbVoidAt);

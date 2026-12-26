@@ -101,12 +101,34 @@ def hull(T, seed):
         e = (yy - y) / (rad * k); q = np.abs(e) < 1
         if a is not None: q &= np.abs(X(a)) < w / 2
         v = h * k + rad * k * np.sqrt(np.clip(1 - e * e, 0, 1)); q &= v >= H; H[q] = v[q]; C[q] = col; A[q] = 1; bare[q] = 0; dirt[q] = 0.1
+    soil, run = hf.fbm(m, n, 46 * k, seed + 61, 5, 0.6), ndi.gaussian_filter1d(hf.rng(seed + 62).random((m, n)).astype(np.float32), 26 * k, axis=0, mode='nearest'); run = (run - run.mean()) / run.std()
+
+    def plated(a, w, y0, y1):
+        """A hanging box made of plates: seams, rivets beside them, a hatch or a row of slots, a patch, rust run down from its bolts."""
+        u = X(a) + w / 2; on = (u > 0) & (u < w) & (yy > y0) & (yy < y1); at = [0.0]
+        while at[-1] < w - 0.62 * T: at.append(at[-1] + r.uniform(0.30, 0.62) * T)
+        for v, b in zip(at, at[1:] + [w]):                       # every plate its own shade, a little higher or lower than the next
+            q = on & (u >= v) & (u < b); rows = [y0 + (y1 - y0) * z for z in sorted(r.uniform(0.2, 0.8, int(r.choice([0, 1, 2], p=[0.35, 0.5, 0.15]))))]
+            for y2, y3 in zip([y0] + rows, rows + [y1]): c1 = q & (yy >= y2) & (yy < y3); C[c1] *= r.uniform(0.74, 1.22) * np.array([1, 1 + r.normal(0, 0.02), 1 + r.normal(0, 0.04)]); H[c1] += r.normal(0, 0.9) * k
+            for z in rows: c1 = q & (np.abs(yy - z) < 1.1 * k); H[c1] -= 3.0 * k; C[c1] *= 0.55; bare[c1] = 0
+        for v in at[1:]:
+            q = on & (np.abs(u - v) < 1.2 * k); H[q] -= 3.2 * k; C[q] *= 0.45; bare[q] = 0
+            for y2 in np.arange(y0 + 8 * k, y1 - 4 * k, 13 * k):
+                for o in (-6, 6): e = np.clip(1 - ((u - v - o * k) ** 2 + (yy - y2) ** 2) / (1.9 * k) ** 2, 0, 1) * on; H[:] += 1.5 * k * np.sqrt(e)
+        t, c1, y2 = r.random(), w * r.uniform(0.25, 0.75), y0 + (y1 - y0) * r.uniform(0.45, 0.75)
+        if t < 0.50:                                             # a hatch, its rim and hinges
+            d = np.minimum(0.13 * T - np.abs(u - c1), 0.10 * T - np.abs(yy - y2)); q = on & (d > 0); H[q] += np.where(d[q] < 2.2 * k, -3 * k, 2.4 * k); C[q] *= 1.16; q = on & (d > 5 * k) & (np.abs(yy - y2) < 1.6 * k); H[q] += 3 * k; C[q] = np.array([0.40, 0.33, 0.16])
+        elif t < 0.80:                                           # slots
+            d = np.minimum(0.17 * T - np.abs(u - c1), 0.09 * T - np.abs(yy - y2)); q = on & (d > 0); z = ((yy - y2) / (6 * k)) % 1; H[q] += np.where(z[q] < 0.5, -6 * k, 1.5 * k); C[q] *= np.where(z[q] < 0.5, 0.3, 1.1)[:, None]
+        q = on & (soil > 0.44); g = np.clip((soil - 0.44) * 4, 0, 1) * np.clip(0.5 + 0.35 * run, 0, 1); C[q] = C[q] * (1 - 0.62 * g[q])[:, None] + (g[q] * 0.055)[:, None] * np.array([1.0, 0.52, 0.26])
     # keel frames and a longeron: the lowest things, dark, their own outline against the sky
     x = 0
     while x < n - 0.4 * T:
         w = r.uniform(0.9, 2.2) * T; w = n - x if n - x - w < 0.8 * T else w; c = x + w / 2; dep = r.uniform(1.02, 1.75) * T
-        slab(c, w - 3 * k, 0.6 * T, dep, -16, STEEL * r.uniform(0.62, 0.8))
-        if r.random() < 0.6: slab(c + r.uniform(-0.2, 0.2) * w, w * r.uniform(0.25, 0.5), dep - 0.1 * T, min(1.97 * T, dep + r.uniform(0.1, 0.3) * T), -20, STEEL * 0.6)
+        slab(c, w - 3 * k, 0.6 * T, dep, -16, STEEL * r.uniform(0.80, 1.02)); s2 = r.random() < 0.6
+        if s2: a2, w2, d2 = c + r.uniform(-0.2, 0.2) * w, w * r.uniform(0.25, 0.5), min(1.97 * T, dep + r.uniform(0.1, 0.3) * T)
+        r2 = r; r = hf.rng(seed * 31 + int(x)); plated(c, w - 3 * k, 0.78 * T, dep); r = r2       # (its own dice, so what hangs where stays as it was)
+        if s2: slab(a2, w2, dep - 0.1 * T, d2, -20, STEEL * 0.7)
         if r.random() < 0.55:                                   # a mast or probe hanging below
             slab(c + r.uniform(-0.4, 0.4) * w, 4 * k, dep, min(1.98 * T, dep + r.uniform(0.2, 0.55) * T), -22, STEEL * 0.7, 1.5)
         x += w
@@ -123,7 +145,7 @@ def hull(T, seed):
                 if on: G[q] = np.array([1.0, 0.80, 0.52]) * r.uniform(0.6, 1.0) if r.random() < 0.8 else np.array([0.62, 0.84, 1.0]) * 0.8
         elif t < 0.72:                                           # tanks slung under the lip
             for u in np.arange(-w / 2 + 0.3 * T, w / 2 - 0.2 * T, 0.42 * T):
-                rad = 0.15 * T; e = X(c + u) / rad; f = np.clip((np.abs(yy - 0.52 * T) - 0.17 * T) / rad, 0, 1); q = (e * e + f * f < 1); v = 2 * k + rad * np.sqrt(np.clip(1 - e * e - f * f, 0, 1)); q &= v > H; H[q] = v[q]; C[q] = PALE * 0.84; bare[q] = 0; dirt[q] = 0.15
+                rad = 0.15 * T; e = X(c + u) / rad; f = np.clip((np.abs(yy - 0.52 * T) - 0.17 * T) / rad, 0, 1); q = (e * e + f * f < 1); v = 2 * k + rad * np.sqrt(np.clip(1 - e * e - f * f, 0, 1)); q &= v > H; H[q] = v[q]; g = np.clip(0.86 + 1.3 * (soil - 0.5) - 0.12 * np.clip(run, -1, 2), 0.5, 1.05); C[q] = (np.array([0.61, 0.605, 0.58]) * g[..., None])[q] + ((1 - np.clip(g, 0, 1))[..., None] * np.array([0.10, 0.055, 0.03]))[q]; bare[q] = 0; dirt[q] = 0.35
                 b = q & (np.abs(np.abs(yy - 0.52 * T) - 0.12 * T) < 2 * k); H[b] += 1.5 * k; C[b] = STEEL * 0.6
         elif t < 0.86:                                           # louvres
             q = (np.abs(X(c)) < w * 0.34) & (np.abs(yy - 0.45 * T) < 0.2 * T); s = (yy / (8 * k)) % 1; H[q] = (-6 * k + 8 * k * s[q]); C[q] = STEEL * 0.7; bare[q] = 0
@@ -144,7 +166,7 @@ def under(H, C, A, G, bare, dirt, seed, T, dim=0.5, fog=0.42):
     ao = hf.occlusion(np.maximum(H, -34 * k), (3, 8, 20), wrap=False); side = np.clip(-0.55 * nx + 0.30 * nz + 0.1, 0, 1); below = np.clip(0.85 * ny + 0.35 * nz, 0, 1)
     down = yy / m; lip = hf.smooth(0.0, 0.30, down); L = side[..., None] * np.array([0.62, 0.72, 0.92]) * 1.1 + below[..., None] * np.array([0.62, 0.50, 0.42]) * 0.75 + 0.10
     P = C * L * (ao * (0.30 + 0.70 * lip) * (1 - dim * hf.smooth(0.35, 1.0, down)))[..., None] * 1.7
-    haze = fog * hf.smooth(0.42, 1.0, down)[..., None]; P = P * (1 - haze) + np.array([0.075, 0.095, 0.14]) * haze
+    haze = fog * hf.smooth(0.42, 1.0, down)[..., None]; P = P * (1 - haze) + np.array([0.028, 0.036, 0.056]) * haze       # (down into the dark, not into a mist: there is no air)
     glow = sum(ndi.gaussian_filter(G, (s, s, 0)) * a for s, a in ((0.8 * k, 1.0), (4 * k, 1.5), (13 * k, 3.2)))
     P = P + glow * 0.62
     return P, ndi.gaussian_filter(A, 0.6), np.clip(glow, 0, 1)

@@ -168,7 +168,8 @@ function spTinted(key, lamps, px) {
   const all = SPL.tinted || (SPL.tinted = new Map()); let T = all.get(key); if (!T) all.set(key, T = { c: document.createElement('canvas') });
   if (T.id !== id) {
     T.id = id; const H = T.c; H.width = m.width; H.height = m.height; const g = H.getContext('2d');
-    g.drawImage(m, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${c.join()})`; g.fillRect(0, 0, H.width, H.height);
+    for (let n = 0; n < 6; n++) g.drawImage(m, 0, 0); // (over itself till its half-clear edges are solid: multiplied while they were half clear they'd come out pale, a light line round everything that hangs there)
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${c.join()})`; g.fillRect(0, 0, H.width, H.height);
     if (G) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + 0.75 * k; g.drawImage(G.img, 0, 0, H.width, H.height); g.globalAlpha = 1; }
     g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over';
   }
@@ -178,8 +179,8 @@ function spTinted(key, lamps, px) {
 
 /** Every rock adrift on the map: the tiles it's made of (a mask over its own box), found once. */
 function spRocks() {
-  if (SPL.rockFor === S) return SPL.rocks;
-  SPL.rockFor = S; SPL.rockAt = 0; const L = SPL.rocks = [], W = S.W, seen = new Uint8Array(W * S.H), rock = (t) => S.terrain[t] !== T_CHASM && !(R.vf && vfStationAt(t % W, (t / W) | 0));
+  if (SPL.isleFor === S) return SPL.isles;
+  SPL.isleFor = S; SPL.isleAt = 0; const L = SPL.isles = [], W = S.W, seen = new Uint8Array(W * S.H), rock = (t) => S.terrain[t] !== T_CHASM && !(R.vf && vfStationAt(t % W, (t / W) | 0));
   for (let t0 = 0; t0 < seen.length; t0++) {
     if (seen[t0] || !rock(t0)) continue;
     const Q = [t0]; seen[t0] = 1; let x0 = W, y0 = S.H, x1 = 0, y1 = 0;
@@ -223,8 +224,8 @@ function* spKeel(k) {
 /** The undersides in view, before the map is laid over them: in the hour's light, but for what lies where the ground's own light falls. They're made while the game goes on, some milliseconds a frame, more of them in a map's first seconds. */
 function spKeels(ctx, ox, oy, z, v0, v1) {
   if (!SPACE_NEW.keel || !R.land || R.land.of !== S || RSP.landFor !== S || !(ART['ground-nl-' + R.land.b] || ART['rock-nl-' + R.land.b])) return;
-  const L = spRocks(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.rockAt) SPL.rockAt = t0;
-  const till = t0 + (t0 - SPL.rockAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].map((t) => ((t / S.W) >> 3) * 4096 + ((t % S.W) >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet)
+  const L = spRocks(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.isleAt) SPL.isleAt = t0;
+  const till = t0 + (t0 - SPL.isleAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].map((t) => ((t / S.W) >> 3) * 4096 + ((t % S.W) >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet)
   while (performance.now() < till && (k = L.find((o) => !o.pic && seen(o) && made(o)) || L.find((o) => !o.pic && made(o)))) (k.work || (k.work = spKeel(k))).next();
   for (const k of L) {
     if (!k.pic || !seen(k)) continue; k.work = null;

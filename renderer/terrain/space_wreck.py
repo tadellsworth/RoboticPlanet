@@ -5,7 +5,7 @@
 A height map like the station's (space_deck.py, whose rivets, hatches and finish it uses). See ART_GUIDE.md, "Space: the shared look".
 writes
   wreck-plate.webp   16 x 16 tiles in four blocks of 8 x 8, as deck-plate.webp: long strakes of plate sunk between the frames
-                     under them, some gone (the frames and the floor below seen), gouges and holes from the old fight
+                     under them, a fine grating let into one here and there, gouges and shot holes from the old fight
   wreck-rim.webp     16 tiles long, four strips each half a tile deep (space beyond them to the north, south, west, east; the
                      last two lie on their side) of the torn edge's bent and burnt lip, and below them the four again: what of
                      the tile is gone, to be cut out of the deck
@@ -27,7 +27,7 @@ import space_deck as sd  # noqa: E402
 import space_hull as sh  # noqa: E402
 
 STEEL = np.array([0.560, 0.578, 0.598])       # the dead hulls' gunmetal, painted pale: the game's light makes it dark
-TONES = [(1, 1, 1), (0.90, 0.92, 0.95), (1.07, 1.06, 1.04), (1.02, 0.95, 0.87), (0.84, 0.87, 0.92), (1.0, 0.98, 0.95), (1.16, 1.14, 1.11), (0.95, 0.87, 0.80)]
+TONES = [(1, 1, 1), (0.95, 0.96, 0.975), (1.035, 1.03, 1.02), (1.01, 0.965, 0.91), (0.92, 0.935, 0.96), (1.0, 0.98, 0.95), (1.07, 1.06, 1.045), (0.97, 0.915, 0.865)]       # (close together: a deck, not a patchwork; the scorch and the frost tell the plates apart)
 
 
 def cuts(r, total, lo, hi):
@@ -57,7 +57,7 @@ def block(seed, T):
     for q, (px, py, pw, ph) in enumerate(plates):
         x0, y0, x1, y1 = px * u, py * u, (px + pw) * u, (py + ph) * u; sl = (slice(y0, y1), slice(x0, x1)); X, Y = xx[sl], yy[sl]
         d = np.minimum(np.minimum(X - x0, x1 - 1 - X), np.minimum(Y - y0, y1 - 1 - Y))
-        tone = np.array(TONES[int(r.integers(len(TONES)))]) * (1 + r.normal(0, 0.05)); lift = r.normal(0, 1.2) * k; g = r.uniform(1.0, 2.6) * k
+        tone = np.array(TONES[int(r.integers(len(TONES)))]) * (1 + r.normal(0, 0.022)); lift = r.normal(0, 1.2) * k; g = r.uniform(1.0, 2.6) * k
         v = lift + 1.8 * k * np.clip((d - g) / (3 * k), 0, 1) - sag[sl] * r.uniform(1.0, 5.0) * k * np.clip(d / (20 * k), 0, 1) + (w3[sl] - 0.5) * r.choice([8, 18, 46], p=[0.5, 0.3, 0.2]) * k + np.roll(fold, tuple(r.integers(0, n, 2)), (0, 1))[sl] * 4.5 * k
         # a corner sprung up off its frames
         if r.random() < 0.42:
@@ -69,8 +69,9 @@ def block(seed, T):
                 for b in (y0 + 8 * k, y1 - 8 * k):
                     if r.random() < 0.86: sd.rivet(H, C, bare, a, b, 2.2 * k)
         cx, cy, w, h = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
-        if q in gone:                                           # the plate is gone: its frames, and the floor below them
-            hole(H, C, bare, dirt, X, Y, sl, x0, y0, x1, y1, d, w2[sl], w1[sl], k, T, r)
+        if q in gone:                                           # a piece of it is a grating, two tiles at most (never an open hole: every tile here is walked on)
+            a, b = r.uniform(0.25, 0.75), r.uniform(0.25, 0.75); gw, gh = min(w - 24 * k, 1.9 * T if w >= h else 0.95 * T), min(h - 24 * k, 0.95 * T if w >= h else 1.9 * T); a, b = x0 + 12 * k + (w - 24 * k - gw) * a, y0 + 12 * k + (h - 24 * k - gh) * b
+            sd.mesh(H, C, bare, dirt, xx, yy, a, b, a + gw, b + gh, k, r, STEEL)
         elif r.random() < 0.13: sd.hatch(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.2, 0.2) * w, cy, r.uniform(0.34, 0.5) * T, r.uniform(0.3, 0.42) * T, k, r)
         elif r.random() < 0.10: sd.vent(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.2, 0.2) * w, cy, r.uniform(0.4, 0.6) * T, min(h - 20 * k, r.uniform(0.25, 0.4) * T), k)
         elif r.random() < 0.13: sd.patch(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.25, 0.25) * w, cy, r.uniform(0.3, 0.55) * T, r.uniform(0.2, 0.36) * T, r.uniform(-0.5, 0.5), k, r)
@@ -90,25 +91,14 @@ def block(seed, T):
     return H, C, bare, dirt
 
 
-def hole(H, C, bare, dirt, X, Y, sl, x0, y0, x1, y1, d, w2, w1, k, T, r):
-    """What a lost plate leaves: a ragged rest of it round the sides, curled up, and frames, stringers and pipes over a dim floor."""
-    rest = d - (4 + 30 * np.clip(w1 - 0.42, 0, 1) * 3 + 26 * (w2 - 0.5)) * k; m = rest > 0
-    f = np.full(X.shape, -15 * k, np.float32); c = np.tile(STEEL * 0.40, X.shape + (1,)); b = np.zeros(X.shape, np.float32); e = np.full(X.shape, 0.35, np.float32)
-    s = np.abs(((X - x0) / (T / 2) + 0.5) % 1 - 0.5) * T / 2; q = s < 5.0 * k; f[q] = -4.5 * k; c[q] = STEEL * 0.92; b[q] = 0.25; e[q] = 0; q = (s < 9 * k) & (s >= 5 * k); f[q] = -11 * k; c[q] = STEEL * 0.7       # frames, with a flange
-    for a in np.arange(y0 + 0.36 * T, y1 - 0.2 * T, 0.9 * T): q = np.abs(Y - a) < 3.6 * k; q &= f < -7 * k; f[q] = -7 * k; c[q] = STEEL * 0.8; b[q] = 0.2; e[q] = 0                    # stringers
-    for col, o, rad in (((0.40, 0.25, 0.15), r.uniform(0.25, 0.75), 4.5), ((0.30, 0.33, 0.37), r.uniform(0.2, 0.8), 3.2)):
-        z = np.abs(Y - (y0 + (y1 - y0) * o) - 7 * k * np.sin(X / (70 * k) + o * 9)) / (rad * k); q = (z < 1) & (f < -8 * k); f[q] = -13 * k + 1.6 * rad * k * np.sqrt(1 - z[q] ** 2); c[q] = col; e[q] = 0.1
-    H[sl] = np.where(m, f, H[sl] + np.exp(rest / (7 * k)) * 7 * k * (0.3 + 1.2 * w2)); C[sl] = np.where(m[..., None], c, C[sl]); bare[sl] = np.where(m, b, np.maximum(bare[sl], np.exp(-(rest / (2 * k)) ** 2))); dirt[sl] = np.where(m, e, np.maximum(dirt[sl], 0.7 * np.exp(rest / (16 * k))))
-
-
 def plates(out, T):
     n = 8 * T; parts = [np.zeros((2 * n, 2 * n) + s, np.float32) for s in ((), (3,), (), ())]
     for q in range(4):
         for p, b in zip(parts, block(5200 + 17 * q, T)): p[(q // 2) * n:(q // 2 + 1) * n, (q % 2) * n:(q % 2 + 1) * n] = b
     H, C, bare, dirt = parts; k = T / 96; N = 2 * n
     frost = hf.smooth(0.60, 0.80, hf.fbm(N, N, 210 * k, 5301, 6, 0.6)); soot = hf.smooth(0.56, 0.80, hf.fbm(N, N, 300 * k, 5302, 6, 0.58))
-    C = C * (1 - 0.55 * soot[..., None] * np.array([0.92, 0.97, 1.0])); C = C * (1 - 0.35 * frost[..., None]) + 0.35 * frost[..., None] * np.array([0.60, 0.65, 0.70]) * (0.7 + 0.6 * hf.fbm(N, N, 5, 5303, 2))[..., None]
-    s = sd.finish(H, C, bare, dirt, 5277, T); print('wreck: mean', (s.mean((0, 1)) * 255).round(1), 'sd', round(float(s.mean(2).std() * 255), 1))
+    C = C * (1 - 0.40 * soot[..., None] * np.array([0.92, 0.97, 1.0])); C = C * (1 - 0.35 * frost[..., None]) + 0.35 * frost[..., None] * np.array([0.60, 0.65, 0.70]) * (0.7 + 0.6 * hf.fbm(N, N, 5, 5303, 2))[..., None]
+    s = sd.finish(H, C, bare, dirt, 5277, T, 0.8); far = hf.blur(s.mean(2), 0.7 * T); s = s * (1.17 * (far.mean() / far) ** 0.42)[..., None]; s = np.where(s > 0.68, 0.68 + 0.14 * np.tanh((s - 0.68) / 0.14), s); print('wreck: mean', (s.mean((0, 1)) * 255).round(1), 'sd', round(float(s.mean(2).std() * 255), 1))
     hf.save(os.path.join(out, 'wreck-plate.webp'), s, q=74)
 
 
@@ -142,13 +132,13 @@ def rim(T, side, seed):
     n, m, k, r = 16 * T, T // 2, T / 96, hf.rng(seed)
     yy, xx = np.mgrid[0:m, 0:n].astype(np.float32); w = [hf.fbm(m, n, c * k, seed + q, 4) for q, c in ((3, 60), (4, 26), (5, 110))]
     d = yy - torn(n, T, seed, 0.03, 0.26)[None] - 5 * k * (w[1] - 0.5)
-    up = (w[2] - 0.40) * 60 * k; H = np.where(d > 0, np.clip(up, -9 * k, 15 * k) * np.exp(-np.maximum(d, 0) / (7 * k)), -26 * k); H += 3 * k * (w[1] - 0.5) * (d > 0)
+    up = (w[2] - 0.40) * 60 * k; H = np.where(d > 0, np.clip(up, 3 * k, 15 * k) * np.exp(-np.maximum(d, 0) / (7 * k)), -26 * k); H += 3 * k * (w[1] - 0.5) * (d > 0)
     C = np.tile(STEEL, (m, n, 1)) * (0.92 + 0.6 * (w[0] - 0.5))[..., None]; char = np.exp(-np.maximum(d, 0) / ((6 + 26 * np.clip(w[0] - 0.35, 0, 1)) * k)); C = C * (1 - 0.80 * char[..., None] * np.array([0.90, 0.96, 1.0]))
-    rust = hf.smooth(0.5, 0.7, w[1]) * char; C += rust[..., None] * np.array([0.10, 0.045, 0.015]); bright = np.exp(-(np.maximum(d, 0) / (2.6 * k)) ** 2) * (d > 0) * (0.35 + 0.9 * w[1]); C += bright[..., None] * np.array([0.42, 0.43, 0.44])
+    rust = hf.smooth(0.5, 0.7, w[1]) * char; C += rust[..., None] * np.array([0.10, 0.045, 0.015]); lip = np.exp(-(np.maximum(d, 0) / (7.0 * k)) ** 4) * (d > 0); C = C * (1 - 0.8 * lip[..., None]) + (lip * (0.62 + 0.5 * (w[1] - 0.5)))[..., None] * np.array([1.0, 0.985, 0.95])       # (its lip, turned up all along and worn bright: where the floor ends)
     A = np.clip((d + 0.5), 0, 1) * (1 - hf.smooth(9 * k, 24 * k, d + 14 * k * (w[1] - 0.5)))
     def light(H, C0, C1, C2):
         h, c0, c1, c2 = turn(side, H, C0, C1, C2); p = hf.lit(h, np.clip(np.dstack([c0, c1, c2]), 0, 1), reach=30 * k, wrap=False, sheen=0.06); s = hf.shadow(h, 30 * k, wrap=False); return back(side, p[..., 0], p[..., 1], p[..., 2], s)
-    p = wrapx((H, C[..., 0], C[..., 1], C[..., 2]), 60, light); S = 1 - p[3]; P = np.dstack(p[:3])
+    p = wrapx((H, C[..., 0], C[..., 1], C[..., 2]), 60, light); S = 1 - p[3]; P = np.dstack(p[:3]); P = P + np.clip(np.array([0.80, 0.80, 0.79]) * (0.88 + 0.5 * (w[1] - 0.5))[..., None] - P, 0, 1) * 0.72 * lip[..., None]       # (seen all round, in the shade as well)
     # (past the lip: only the shade it throws on the deck)
     far = (d > 0) * (1 - A) * S * 0.55 * (1 - hf.smooth(0.8, 1.0, yy / m)); P = P * (A / np.maximum(A + far, 1e-3))[..., None]; A = A + far
     cut = np.clip(0.5 - d, 0, 1); f = side in 'se'
@@ -181,7 +171,7 @@ def skirt(T, side, seed):
         o = {'n': 's', 'w': 'e', 'e': 'w'}[side]; h, c0, c1, c2 = turn(o, H, C0, C1, C2); g = np.gradient(ndi.gaussian_filter(h, 1.0)); p = hf.lit(h, np.clip(np.dstack([c0, c1, c2]), 0, 1), reach=80 * k, wrap=False, sheen=0.04, amb=0.36)
         p = p + np.clip((g[0] + g[1]) / 3, 0, 1)[..., None] * np.array([0.05, 0.065, 0.09]); return back(o, p[..., 0], p[..., 1], p[..., 2])
     P = np.dstack(wrapx((H, C[..., 0], C[..., 1], C[..., 2]), 90, light)); down = np.clip(-H / (60 * k), 0, 1)
-    P = P * (1 - 0.55 * down * hf.smooth(0.3, 1, yy / m))[..., None]; P = np.where((yy < e0)[..., None], P * 1.55, P)           # (inside the deck's side the ground's light is laid over it as well)
+    P = P * (1 - 0.55 * down * hf.smooth(0.3, 1, yy / m))[..., None] * 0.68; P = np.where((yy < e0)[..., None], P * 1.55, P)           # (inside the deck's side the ground's light is laid over it as well)
     A = ndi.gaussian_filter(A, 0.7, mode=('nearest', 'wrap')); return (np.flip(P, 0), np.flip(A, 0)) if side in 'nw' else (P, A)
 
 
@@ -218,7 +208,7 @@ def hull(T, seed):
     for _ in range(9):                                           # cables hanging out of it
         a, y0, L, b = r.uniform(0, n), r.uniform(0.3, 1.0) * T, r.uniform(0.5, 1.0) * T, r.normal(0, 0.3); c = X(a + b * (yy - y0) + 4 * k * np.sin(yy / (15 * k) + a)); lay((np.abs(c) < 1.8 * k) & (yy > y0) & (yy < y0 + L), -2 * k, np.array(((0.30, 0.18, 0.10), (0.12, 0.13, 0.15))[int(r.integers(2))]))
     P, A, G = sh.under(H, C, A, G, bare, dirt, seed, T, 0.62, 0.30)
-    P = P * (0.62 + 0.38 * hf.smooth(-0.02, 0.22, yy / T))[..., None]; P = np.where((yy < 0)[..., None], P * 1.55, P); return P, A, G
+    P = P * (0.62 + 0.38 * hf.smooth(-0.02, 0.22, yy / T))[..., None] * 0.78; P = np.where((yy < 0)[..., None], P * 1.55, P); return P, A, G
 
 
 def heap(seed, n=400):
