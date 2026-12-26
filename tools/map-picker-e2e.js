@@ -36,6 +36,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await open();
   const all = await get(() => { const live = SHAPE_PRESETS.map((P, i) => i).filter(shapeLive), v = [...document.querySelectorAll('#m-picker-body .pcard')].map((b) => +b.dataset.v), long = live.filter((i) => !SHAPE_PRESETS[i].line || SHAPE_PRESETS[i].line.length > 60 || !MAP_GROUPS.some((g) => g.key === SHAPE_PRESETS[i].group && g.kind === SHAPE_PRESETS[i].kind)); return { once: v.length === live.length && new Set(v).size === v.length && live.every((i) => v.includes(i)), long: long.map((i) => SHAPE_PRESETS[i].name) }; });
   check('every map is there once, in a group of its own kind, with a line of 60 characters or less', all.once && !all.long.length, all);
+  const said = await get(() => Object.keys(MAP_KINDS).map((k) => [+document.querySelector(`#mk-t-${k} i`).firstChild.data, SHAPE_PRESETS.filter((P, i) => shapeLive(i) && P.kind === k).length, document.querySelectorAll(`#mk-p-${k} .pcard`).length]));
+  check('each tab says how many maps it has', said.every(([n, a, b]) => n > 0 && n === a && n === b), said);
+  const late = await get(() => [...document.querySelectorAll('.mk-special .pgroup')].flatMap((g) => { const l = [...g.querySelectorAll('.pcard:not(.off)')].map((c) => SHAPE_PRESETS[+c.dataset.v]); return l.filter((P, k) => k && (P.added || '') > (l[k - 1].added || '')).map((P) => P.name); }));
+  check('the newest Special maps come first in their group', !late.length, late);
   check('the picker opens on Classic at first, and on the map picked now', await tab() === 'classic' && await at() === 'Standard', [await tab(), await at()]);
   for (const [w, h] of [[1280, 720], [1366, 768], [1600, 900], [1920, 1080]]) {
     await p.setViewportSize({ width: w, height: h });

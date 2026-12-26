@@ -1562,6 +1562,8 @@ function mapTabPref() { try { const v = localStorage.getItem(MAP_TAB_KEY); retur
 
 /** Does map type i take the game as it is set: `want` players (0: any map does), in 2 vs 2 (`teams`) or not? */
 const mapFits = (i, want, teams) => !want || (playersFit(i, want) && !(teams && want === 4 && SHAPE_PRESETS[i].noTeams));
+/** Is map type k marked New in the picker: live for less than two weeks (`added`)? */
+function mapNew(k, now = Date.now()) { const d = Date.parse((SHAPE_PRESETS[k] || {}).added || ''); return now - d < 14 * 864e5; }
 /** How many players map type i takes: '2 players', '2–4 players'. */
 function mapPlayers(i) {
   const P = SHAPE_PRESETS[i], a = minPlayers(i), b = maxPlayers(i);

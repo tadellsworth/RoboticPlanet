@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Keeps the in-game How to play (#screen-help in index.html) current with the game: every building a player can
 // build and every robot they can make is named in it, every contents link has its section, every section ends with
-// a "Back to top" link, and nothing quotes a fixed number of missions. And Recent updates and What's new, the main
-// menu's row of pictures (both js/news.js), below. Run: node tools/help-coverage-test.js
+// a "Back to top" link, and nothing quotes a fixed number of missions. And what the map picker needs of every map
+// (SHAPE_PRESETS in js/defs.js), and Recent updates and What's new, the main menu's row of pictures (both js/news.js),
+// below. Run: node tools/help-coverage-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { console, Math, JSON, Set, Map, Array, Object, Number, String };
 vm.createContext(ctx);
 vm.runInContext(['util.js', 'defs.js', 'news.js'].map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n') +
-  '\n;this.__ = { BDEFS, BOTS, BUILD_MENU, NEWS, NEWS_CARD, newsCards, SHAPE_PRESETS };', ctx);
-const { BDEFS, BOTS, BUILD_MENU, NEWS, NEWS_CARD, newsCards, SHAPE_PRESETS } = ctx.__;
+  '\n;this.__ = { BDEFS, BOTS, BUILD_MENU, NEWS, NEWS_CARD, newsCards, SHAPE_PRESETS, MAP_KINDS, MAP_GROUPS };', ctx);
+const { BDEFS, BOTS, BUILD_MENU, NEWS, NEWS_CARD, newsCards, SHAPE_PRESETS, MAP_KINDS, MAP_GROUPS } = ctx.__;
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const a = html.indexOf('<div id="screen-help"'), b = html.indexOf('id="h-close"', a);
@@ -45,6 +46,35 @@ check('every section ends with a Back to top link', !noTop.length, noTop);
 // No fixed count of missions (the campaign grows).
 check('no fixed number of missions is quoted', !/\b(eight|8) (set )?(missions|challenges)\b/.test(text));
 
+/** A WebP picture's width and height, from its first bytes. */
+function webpSize(b) {
+  const k = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? b.toString('latin1', 12, 16) : '';
+  if (k === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (k === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >>> 14) & 0x3fff) + 1]; }
+  return k === 'VP8X' ? [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1] : [0, 0];
+}
+
+// The map picker (js/ui.js) shows a map by its kind, group, line, picture and date: the comment over MAP_KINDS in js/defs.js says
+// what each is. Maps still being built (hidden) are looked at too, but for the picture, which needs the finished map.
+const PIC = { w: 800, h: 450, most: 60000 }, lacks = [], dated = SHAPE_PRESETS.findIndex((P) => P.added), pics = path.join(root, 'art/maps');
+SHAPE_PRESETS.forEach((P, k) => {
+  if (P.removed) return;
+  const no = (what) => lacks.push(`${P.name} (SHAPE_PRESETS in js/defs.js) ${what}`), special = P.kind === 'special', f = path.join(pics, `${P.pic}.webp`);
+  if (!MAP_KINDS[P.kind]) no(`has no kind: write kind: 'classic' (terrain only, any biome) or 'special' (a rule or setting of its own).`);
+  else if (!MAP_GROUPS.some((g) => g.key === P.group && g.kind === P.kind)) no(`has no group of its tab: write one of ${MAP_GROUPS.filter((g) => g.kind === P.kind).map((g) => `'${g.key}'`).join(', ')} (MAP_GROUPS).`);
+  if (!P.line) no('has no line: say what sets it apart in 60 characters at most.');
+  else if (P.line.length > 60 || !/[^.]\.$/.test(P.line)) no(`has a line of ${P.line.length} characters: 60 at most, with a full stop at its end.`);
+  if (k >= dated && !/^20\d\d-\d\d-\d\d$/.test(P.added || '')) no(`has no date: write added: 'YYYY-MM-DD', the day it goes live (Eastern time), so that it is marked New.`);
+  if (!special) return P.pic && no('has a picture, and a Classic map shows its drawn map: take pic out.');
+  if (P.hidden && !P.pic) return;
+  if (!P.pic || !fs.existsSync(f)) return no(`has no picture: write pic: '<name>', give it a row of that name in tools/map-cards.js and run node tools/map-cards.js <name>.`);
+  const b = fs.readFileSync(f), [w, h] = webpSize(b);
+  if (w !== PIC.w || h !== PIC.h || b.length > PIC.most) no(`has a picture of ${w} x ${h} and ${(b.length / 1000).toFixed(1)} KB, not a WebP of ${PIC.w} x ${PIC.h} and ${PIC.most / 1000} KB at most: take it again with node tools/map-cards.js ${P.pic}.`);
+});
+for (const f of fs.readdirSync(pics)) if (!SHAPE_PRESETS.some((P) => f === P.pic + '.webp')) lacks.push(`art/maps/${f} is no map's picture: delete it, or name it as a map's pic.`);
+check('the map picker: every map has its kind, group, line, picture and date', !lacks.length);
+for (const t of lacks) console.log('  -> ' + t);
+
 // Recent updates (js/news.js, on the About screen): newest first, every entry whole, each line short enough to skim.
 check('Recent updates: newest first, each day once', NEWS.length > 0 && NEWS.every((n, k) => /^20\d\d-\d\d-\d\d$/.test(n.at) && !isNaN(Date.parse(n.at)) && (!k || n.at < NEWS[k - 1].at)), NEWS.map((n) => n.at));
 const badNews = NEWS.flatMap((n) => (n.when && n.title && n.items.length ? n.items : [[n.at, '']])).filter((i) => i.length < 2 || i.length > 3 || !i[0] || !/[.!?]$/.test(i[1]) || i[1].length > 170 || /[<>]/.test(i[0] + i[1])).map((i) => i[0]);
@@ -65,13 +95,6 @@ for (const { at, title, text, mark } of marked) {
   if (early(`${title}. ${text}`) && !early(c.line)) todo.push(`The card "${c.name}" is of an early version ("${title}" says so): say it in its line too, in js/news.js. If it is finished, take it out of the item, or write "no longer an early version".`);
   if (early(c.line) && !early(`${title}. ${text}`)) todo.push(`The line of the card "${c.name}" says it is an early version, its item "${title}" doesn't: put "(early version)" after the item's name in js/news.js or, if it is finished, take it out of the line.`);
   if (c.focus !== undefined && !/^(\d\d?|100)% (\d\d?|100)%$/.test(c.focus)) todo.push(`The focus of the card "${c.name}" in js/news.js is not like '80% 50%' (0 to 100 each): put it right or leave it out.`);
-}
-/** A WebP picture's width and height, from its first bytes. */
-function webpSize(b) {
-  const k = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? b.toString('latin1', 12, 16) : '';
-  if (k === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
-  if (k === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >>> 14) & 0x3fff) + 1]; }
-  return k === 'VP8X' ? [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1] : [0, 0];
 }
 const cards = newsCards(), all = newsCards(Infinity), shots = path.join(root, 'art/news'), cut = (c) => `node tools/news-card.js <a screenshot of it> ${c}`;
 cards.forEach((c, k) => {

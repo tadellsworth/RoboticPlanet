@@ -100,6 +100,9 @@ const CARDS = {
   'tidal-flats': { map: 'Tidal flats', biome: 'tropical', x: 34, y: 38.6, wide: 19, hour: 209, run: 2, set: () => {
     for (let n = 0; n < 14; n++) { const k = n >> 1, a = n % 2 ? 0.42 : -0.42; crew('warbot', 30.6 + k * 1.05 + a * 0.6, 42.4 - k * 0.8 + a * 0.8, 1, { rag: 0.08, face: -0.65 }); } put('outpost', 27, 42); put('port', 27, 40);
   } },
+  'the-salt-mirror': { map: 'The Salt Mirror', x: 24.6, y: 45.3, wide: 15.5, hour: 209, run: 2, set: () => {
+    trek(crew('warbot', 0, 0, 9, { cols: 3 }), 1, 3, [32.6, 48.4], [29.6, 45.6], [26.4, 43.5], [21.4, 43]);
+  } },
   // On its own
   'ithaca-i': { map: 'Ithaca I', size: 5, rich: 0, x: 100, y: 50, wide: 177.7, hour: 209, run: 2 },
 };
@@ -140,6 +143,16 @@ function kit() {
       const u = addBot(p, type, x + (k % cols) * gap - 0.5 + (Math.random() - 0.5) * rag * 2, y + Math.floor(k / cols) * gap - 0.5 + (Math.random() - 0.5) * rag * 2);
       u.face = face + (Math.random() - 0.5) * rag; u.hold = 1; u.task = { type: 'hold', x: u.x, y: u.y }; if (o.more) Object.assign(u, o.more); l.push(u);
     }
+    return l;
+  };
+  /** The robots l walk the curve through pts, `cols` side by side and `gap` tiles apart, and stop at its end: on The Salt Mirror that lays their trails. */
+  window.trek = (l, gap, cols, ...pts) => {
+    const [a, b] = pts, at = [[2 * a[0] - b[0], 2 * a[1] - b[1]], ...pts, pts[pts.length - 1]], line = [];
+    for (let k = 1; k < at.length - 2; k++) for (let n = 0; n < 40; n++) { const t = n / 40, c = (i) => 0.5 * (2 * at[k][i] + (at[k + 1][i] - at[k - 1][i]) * t + (2 * at[k - 1][i] - 5 * at[k][i] + 4 * at[k + 1][i] - at[k + 2][i]) * t * t + (3 * at[k][i] - at[k - 1][i] - 3 * at[k + 1][i] + at[k + 2][i]) * t * t * t); line.push([c(0), c(1)]); }
+    const far = [0]; for (let k = 1; k < line.length; k++) far.push(far[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]));
+    const on = (d) => { let k = 1; while (k < far.length - 1 && far[k] < d) k++; const p = line[k - 1], q = line[k], m = far[k] - far[k - 1], f = (d - far[k - 1]) / m; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(q[1] - p[1], q[0] - p[0])]; }, end = far[far.length - 1];
+    const off = l.map((u, k) => [Math.floor(k / cols) * gap + Math.random() * 0.3, ((k % cols) - (cols - 1) / 2) * gap + (Math.random() - 0.5) * 0.25]);
+    for (let d = 0; d <= end; d += 0.2) { l.forEach((u, k) => { const [x, y, f] = on(d - off[k][0]); u.x = x - Math.sin(f) * off[k][1]; u.y = y + Math.cos(f) * off[k][1]; u.face = f; Object.assign(u.task, { x: u.x, y: u.y }); }); S.time += 0.16; if (S.salt) saltWalkTick(); }
     return l;
   };
   /** A road of player p's from point to point. */

@@ -473,7 +473,8 @@ New for two weeks, `mapNew`). Classic maps stand in the list's order, Special on
 `mapFits`), or in 2 vs 2 the free-for-all ones (`noTeams`), are dimmed, last in their group, and say who they are for; picking one still works. **Random** (`shapeRnd`: 0 a map, 1 any, 2 a
 Classic, 3 a Special; `randomShape(want, rnd)`) stands at the end of the tabs: Any leaves out the maps marked `noRandom`, a Special takes them too, and
 neither gives Ithaca I. A map is still stored as its index everywhere. The pictures load when the picker opens, from `dist/maps-art.js` in the
-one-file build. `tools/map-picker-e2e.js` checks it in a browser.
+one-file build. `tools/help-coverage-test.js` fails when a map has no kind, group, line, picture or date, and `tools/map-picker-e2e.js` checks the page in
+a browser.
 **Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
 links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
 no way at all between the two landing sites at low tide, sand about three tiles wide is laid where the least is missing, with its
@@ -8826,6 +8827,7 @@ tools/menu-test.js        the main menu: every destination opens (two taps at mo
 tools/map-picker-e2e.js   the map picker: every map in its tab once, nothing cut off at four sizes and on a phone, players that don't fit, New, Random,
                           the keys, Observer's (Playwright)
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
+tools/map-cards.js        takes the pictures on the Special maps' cards in the map picker, a row for each map (ART_GUIDE.md; Playwright)
 tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
@@ -8835,7 +8837,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set), news-art.js (What's new's, once the menu is up) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
+                          day's re-lit set), news-art.js (What's new's, once the menu is up), maps-art.js (the Special maps', once the map picker opens) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay, the list of open games and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```
