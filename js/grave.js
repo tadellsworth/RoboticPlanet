@@ -153,8 +153,9 @@ function graveVoidPaint(ctx, i, j, x, y) {
 function drawArb(ctx, cx, cy, z) {
   const A = S.grave, held = arbHolder(), F = GRAVE_LOOK.arbFrame * z;
   const art = held >= 0 ? artFor('grave-arb', held) : ART['grave-arb'];
-  spaceShadow(ctx, art, cx, cy, F, 0, F * 0.04, F * 0.06, 0.32); // (its own shape on the deck, down-sun)
-  if (art) drawArt(ctx, art, cx, cy, F, 0);
+  const C0 = A.core, wx = (C0.x0 + C0.x1 + 1) / 2, wy = (C0.y0 + C0.y1 + 1) / 2;
+  spaceCast(ctx, 'grave-arb', art, wx, wy, 0.3, cx - wx * z, cy - wy * z, z, F, 0, 0.55); // (its own shape on the deck, down-sun)
+  if (drawLit(ctx, 'grave-arb', held, cx, cy, F, 0)); else if (art) drawArt(ctx, art, cx, cy, F, 0);
   else {
     ctx.fillStyle = '#c9c5ba'; ctx.fillRect(cx - F * 0.3, cy - F * 0.1, F * 0.5, F * 0.2);
     ctx.beginPath(); ctx.arc(cx + F * 0.3, cy, F * 0.17, 0, Math.PI * 2); ctx.fill();
@@ -163,10 +164,9 @@ function drawArb(ctx, cx, cy, z) {
   // its beacon, still answering: a slow pulse (brighter, in the holder's colour, once held)
   const pulse = 0.5 + 0.5 * Math.sin((R.time || 0) * (held >= 0 ? 2.4 : 1.1));
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.35 + 0.25 * pulse);
-  const g = ctx.createRadialGradient(cx, cy - z * 0.55, 0, cx, cy - z * 0.55, br * 2);
-  g.addColorStop(0, `rgba(255,248,230,${0.45 + 0.35 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.35 * pulse)); g.addColorStop(1, hexA(bc, 0));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy - z * 0.55, br * 2, 0, Math.PI * 2); ctx.fill();
+  const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.42 + 0.2 * pulse), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, br); // (on its own lamp, amidships)
+  g.addColorStop(0, `rgba(255,248,230,${0.5 + 0.4 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.45 * pulse)); g.addColorStop(1, hexA(bc, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, br, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   if (R.clean) return;
   // the holder's ring round the core, dashed (red, flashing, while jammed)
@@ -195,7 +195,9 @@ function drawGraveRock(ctx, r, ox, oy, z) {
     }
   }
   const fr = d * (tow ? GRAVE_LOOK.towFrame : r.k === 'salvage' ? GRAVE_LOOK.salvageFrame : GRAVE_LOOK.junkFrame);
-  spaceShadow(ctx, art, x, y, fr, a, d * 0.25, d * 0.36, 0.28); // (its own shape on the void below, faint)
+  const key = r.k === 'junk' ? 'grave-junk' : `grave-salvage-${r.id % 2}${tow ? '-tow' : ''}`;
+  spaceCast(ctx, key, art, p.x, p.y, 0.5, ox, oy, z, fr, a, 0.45); // (its own shape on the deck it's towed over)
+  if (drawLit(ctx, key, -1, x, y, fr, a)) return true;
   if (art) { drawArt(ctx, art, x, y, fr, a); return true; }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   if (r.k === 'salvage') { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(-d * 0.35, -d * 0.25, d * 0.7, d * 0.5); ctx.fillStyle = '#23272b'; ctx.fillRect(-d * 0.45, -d * 0.15, d * 0.3, d * 0.3); }
