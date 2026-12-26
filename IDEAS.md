@@ -1247,9 +1247,85 @@ then 24 maps nobody had played, not below live there, and 8 points more over all
 - *Traps found on the way.* A band of equal size sent in "because it is level" loses everyone: it takes 1.15 times. A robot turned back within
   3.5 tiles of the enemy is shot in the back. The band's distance alone kept the army home for ever when somebody parked there. A muster for a player
   whose line has dropped must not wipe the posts he gave his robots.
-- *Left open:* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and `aiGuards`), so with 6 inside it takes 20 enemies, not 13, to call it
-  overrun. Rare (14 of 43 saves have a Keep, none with 3 enemies near); the 96 games were played with it. The fix is one line:
-  `(aiDefReach(b) ? 0 : armedIn(b)) + guns(b.x, b.y)`.
+- *Left open then, tried Dec 26 and dropped:* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and `aiGuards`), so with 6 inside it takes 20
+  enemies, not 13, to call it overrun. Counted once it loses more Keeps: see "Storms that break the guns and never take the base" below.
+
+## Storms that break the guns and never take the base, Dec 25-26 2026 (tried with three more changes, not shipped: 87 v 89.5 over 96 games)
+
+**In short.** Three changes together: a small team takes the empty base while the rest break guns, Troop Carriers no longer counted as Freight
+Trucks, and a Worker sent at once to a finished missile's new Silo site. Each gained on saved positions. Over the 96 full games they scored 87
+(86 won, 8 lost, 2 drawn) to the live rival's 89.5 (87, 4, 5). The marks set beforehand were 89.5 with at most 5 draws and shorter wins, or 92.5:
+not shipped. The games both won were 1.53 +/- 0.96 minutes shorter (1.6 standard errors). The live Warlord wins 93 in 100 of these games, so
+the set hardly shows a gain any more: a tougher opponent comes first, then these are worth another look there.
+
+Of 40 storms by the live Warlord (saved as they set off, 12 minutes played on) 22 took the Command Base and 18 did not. In most of the
+18 the base stood empty while the whole band went on from gun to gun until it was spent. One robot within 3 tiles of a base with no
+armor left runs its 15 s capture clock, so the band needn't all be there, and need not all be at the guns.
+
+| who goes for the empty base | 40 saved storms: taken / robots lost | 318 staged storms: taken | defenders walking back in (60) |
+|---|---|---|---|
+| nobody till the guns are down (live) | 22 / 504 | 290 | 60 |
+| everyone | 28 / 478 | 251 | |
+| a fifth of the band, 4 at least, at once | 30 / 479 | 292 | 48 |
+| the same, once 0.75 of the band is within 8 tiles | 28 / 471 | 292 | 58 |
+| the same, once 0.6 is within 7 tiles | **29 / 473** | **293** | 58 |
+
+- *Everyone at the base:* robots on the clock stand still and shoot nothing, so two or three Mortar Pits that reach the base kill the band
+  (22 of 24 staged storms won live, 6 of 24 with it). A second bug check found it with 24 of its 96 games played: stopped, 22 points to live's 22.5.
+  Its other faults: a lone passer-by turned the band to and fro, and robots hidden in the kelp counted as defenders.
+- *A small team at once:* it walked into the ring in ones and twos while the rest were on their way to the first gun: 8 lost by second 18 where live lost 1.
+- *Waiting while enemies are near* (12, 20 or 25 tiles): worse, the waiting costs more than the walk.
+- A bigger team (5, or 0.3 of the band): 54 of 60 with defenders walking back.
+- *The team wasn't marked* (the last row above): when a gun falls, `holdRally` gives everybody the base as target until the next one is named, and
+  all of those skipped `sweepGun`. In staged storms 0.5 to 0.9 of the band stood at the base with guns up. Marked, the 40 saved storms
+  play out robot for robot the same (29 / 473), so it hardly happens in real games; staged with defenders walking in, 1.3 to 2.6 more robots are left.
+- *A Mortar Pit next:* the unmarked whose target is the base go for the Pit. 299 of 318 staged storms (live 290), and 116 of 120 on a checker's own
+  scenes (live 94, marked only 97). The same for every kind of gun spreads the band out and loses to defenders walking back in.
+- *Storms of under 10* send no team: with 5 robots and one Pit live keeps 5, the team form 2.7.
+- 17 more storms from 11 maps not used before: 12 taken by live, 12 by this. All 57: 41 to 34, 7 gained and none lost.
+- *Known weak spots:* one or two defenders walking back in every 8 s under three Pits and three turrets (55 seeds: live 33, this 29), and a lone team
+  under five or six Pits is wiped out in any form.
+
+*Keep crew counted once (dropped Dec 26).* `aiWalkIn` counts a Keep's own warbots twice (`armedIn` and the Keep's guns), so one with six inside takes 20 enemies
+to be called overrun, not 13. Alone, such a Keep does fall to 14 or 15. But counted once, the robots on their way to it are turned back, and they are the ones who
+save it: 33 of 48 staged Keeps lost, 18 with the double count. In 22 saved games played on, and 118 Keeps in 234 saves, the two counts never disagreed. Left as it is.
+
+*Marches: which gun first, and from where, Dec 25 2026 (dropped).* A march goes for the first gun on its straight line, sometimes one it can't take. Choosing
+the gun by what covers it, or the way round it, from 16 saved marches: +0.25 +/- 0.96 robots net, and staged marches lose clearly. The straight line is simple and keeps the band together.
+
+*Far ahead: roll on, Dec 25 2026 (dropped).* A march that has broken its fort goes on to the next one instead of home, and guns at the edge count as
+targets when no fort is left. From 44 positions where the rival is far ahead, 15 minutes each: won 34 in both forms, 33 without; mean time to the end 6.41 and 6.43 minutes,
+from 6.31; about 2 more robots lost.
+
+*Why games it leads by far don't end, Dec 25 2026.* Eleven positions with 35 to 43 robots against 5 to 12, looked at one by one:
+
+- **Troop Carriers counted as Freight Trucks** (js/sim.js, the dispatcher's `vans`): with a Troop Carrier and no Freight Truck, Haulers left runs of 12
+  tiles and more to a truck that wasn't there until the building had run dry. The Reactor got 1 Uranium at a time and the missile stood unfinished from minute 20 to 70 on Long haul 51.
+- **A finished missile waits for a Worker** at the Silo's new site near the front (`aiNukeForward`): 13 minutes in one game, 5 in another.
+- Storms that go in with barely the price fail: under 1.4 times `aiTakeNeed` 8 of 19 took the base, over it 20 of 21. Asking 1.4 of every storm
+  is no fix: it stops storming. Storming again at once while the enemy is bled: 1 more win in 8 positions.
+- *First try at the Worker:* one that never turned back to charge. No player can have that, so it was dropped.
+- *Second try:* the nearest free Worker with 60 % charge. A bug check found two faults. It walked 73 tiles, built for a second and left to charge
+  (9 of 20 sites were left unfinished so); and sent in the same look as the site's clock was read, it counted as on its way, so a spot nobody could reach was
+  held 420 s, not 210 (Long haul 87: the missile 4.0 minutes later than before).
+- *The form tested last:* `aiNukeHand` does what a player's Call a builder does: one who runs a building may be taken too, the walk is counted against the charge, nobody goes
+  while enemies are by the site, and it is called as the move is ordered, or after the clock is read. Only free Workers, called at the order: no gain in 15 orders.
+- A second bug check: one who had just turned back from enemies near the site was passed over for a few seconds, and one 23 to 40 tiles off was sent instead (three of the
+  four orders that came out later); and one who ran a building was taken off it though there was no way to the site. Both mended. 24 saved orders: the missile flies
+  1.01 +/- 0.30 minutes sooner than with the second try (14 sooner, 2 later, 0.13 at worst). Against the live game, 22 orders where both fire: 1.34 minutes sooner
+  (the form before the last mends). Sending nobody into the ring of an enemy missile on its way: no gain
+  (one order 2 minutes later), left out; those sent there turn back in a second or two.
+- *44 far-ahead positions, 15 minutes each:* live won 31. Truck count and Worker (first try): 37, 0.95 +/- 0.29 minutes sooner, none lost.
+  Each part by itself, on the same 44 positions: the truck count alone 34 won, 0.50 minutes sooner (1.9 standard errors); the truck
+  count and the Worker (second try) 36 won, 0.88 minutes sooner (3.1), nobody lost, and 0.38 minutes sooner than the count alone (2.3). The truck count changes every colony, players' too; the owner said yes to that if the full games pass (Dec 26).
+- Staged: a far Smelter with six Haulers made 51 Alloy in 5 minutes, 27 with one Troop Carrier about (as it is live), 51 again with the count mended.
+  In the same test one Freight Truck alone makes it 42: with a truck the Haulers hold back, and one truck can't carry it all. Not looked into yet.
+
+**Full games**, 96 (turtler at 1.3 and 1.5 times, Standard and Long haul), points new / live: 23.5 / 22.5, 20 / 21.5, 23 / 23, 20.5 / 22.5.
+Better on Long haul 9, 51 and Standard 25, 75 (draws won); worse on Long haul 43, 75, 83 and Standard 55, 87. 21 games were identical.
+
+*Left open:* an army far ahead is held to about 35 warbots by the robot limit (45 to 51 civilians), 11 to 18 of them sit in forts, and storms go in with
+about 20; after a failed storm it marches bands of 5 to 20 at Outposts for minutes though a storm is affordable.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
