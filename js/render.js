@@ -11567,7 +11567,7 @@ function render(dtReal) {
   drawAirLayer(ctx, ox, oy, z, inView);
   skyBack();
   if (!ug && typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
-  if (!ug && !(R.void && SPACE_NEW.light) && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
+  if (!ug && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
   if (S.ug && typeof linkPlanDraw === 'function') linkPlanDraw(ctx, ox, oy, z, v0, v1); // (caves linked by rail: the plan, and what is still to bore; js/hubs-ui.js)
   if (typeof tunView === 'function' && tunView()) tunUnderView(ctx, ox, oy, z, v0, v1); // (the Underground view: the surface faded, your tunnels lit, js/tunnel.js)
   if (z >= 14 && R.clean < 2) for (const t of hangarTags) drawHangarTag(ctx, ox + (t.b.x + 0.5) * z, oy + (t.b.y + 0.08) * z, z, t.n);

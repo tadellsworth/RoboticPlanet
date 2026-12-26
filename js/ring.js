@@ -194,7 +194,7 @@ function rspFar(A, day, W, H, d) {
   const Lo = rspLayout(A, day, W, H), P = A['planet-day'];
   // Corvane first (the planet hides it when it's behind): its wide glare and its picture
   g.globalCompositeOperation = 'lighter';
-  { const r = Lo.pr * 2.4; g.globalAlpha = 0.3; g.drawImage(rspSprite('corona', '255,150,80'), Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
+  { const r = Lo.pr * 1.5; g.globalAlpha = 0.10; g.drawImage(rspSprite('corona', '255,150,80'), Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
   const cv = ringImg('corvane');
   if (cv) { const r = Lo.pr * A.layout.sunSize; g.globalAlpha = 1; g.drawImage(cv, Lo.sx - r, Lo.sy - r, r * 2, r * 2); }
   g.globalCompositeOperation = 'source-over';
@@ -245,10 +245,10 @@ function ringSpace(ctx, ox, oy, z) {
   if (Lo.clear > 0.01) {
     const flare = still ? 0 : Math.max(0, Math.sin((T / 37) * Math.PI * 2)) ** 12, rs = Lo.pr * 0.1, cr = rspSprite('core', '255,214,160', true);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    if (flare > 0.01) { const r = Lo.pr * 1.6; ctx.globalAlpha = 0.35 * flare * Lo.clear; ctx.drawImage(rspSprite('corona', '255,150,80'), sx - r, sy - r, r * 2, r * 2); }
-    ctx.globalAlpha = (0.2 + 0.12 * flare) * Lo.clear; ctx.drawImage(cr, sx - rs * 22, sy - rs * 0.2, rs * 44, rs * 0.4);
+    if (flare > 0.01) { const r = Lo.pr * 1.6; ctx.globalAlpha = 0.16 * flare * Lo.clear; ctx.drawImage(rspSprite('corona', '255,150,80'), sx - r, sy - r, r * 2, r * 2); }
+    ctx.globalAlpha = (0.10 + 0.14 * flare) * Lo.clear; ctx.drawImage(cr, sx - rs * 16, sy - rs * 0.12, rs * 32, rs * 0.24);
     if (!saver) {
-      for (const [f, s, a, rgb] of [[0.3, 0.9, 0.05, '255,170,110'], [0.55, 0.35, 0.08, '150,200,255'], [0.8, 0.6, 0.04, '190,255,210'], [1.3, 1.5, 0.035, '255,150,80']]) {
+      for (const [f, s, a, rgb] of [[0.3, 0.9, 0.025, '255,170,110'], [0.55, 0.35, 0.045, '150,200,255'], [0.8, 0.6, 0.02, '170,210,235'], [1.3, 1.5, 0.018, '255,150,80']]) {
         const gx = sx + (W / 2 - sx) * f, gy = sy + (H / 2 - sy) * f, gr = rs * s * 3;
         ctx.globalAlpha = a * Lo.clear * (1 + flare); ctx.drawImage(rspSprite('ghost' + rgb, rgb), gx - gr, gy - gr, gr * 2, gr * 2);
       }
@@ -263,10 +263,13 @@ function ringSpace(ctx, ox, oy, z) {
       const h = (j) => hash2(i, j, 5151), par = 0.08 + 0.22 * h(1), sz = (10 + 34 * h(2) ** 2) * (0.6 + par * 2) * (mn / 900 + 0.4);
       const vx = (h(3) - 0.5) * 7, vy = (h(4) - 0.35) * 4, fw = W + 2 * m, fh = H + 2 * m;
       const x = ((((h(5) * fw - camx * par + T * vx) % fw) + fw) % fw) - m, y = ((((h(6) * fh - camy * par + T * vy) % fh) + fh) % fh) - m;
-      const rot = h(7) * 6.28 + T * (h(8) - 0.5) * 0.12, ci = i % (A.rocks.n || 8);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-      ctx.drawImage(rk.img, ci * cell, 0, cell, cell, -sz / 2, -sz / 2, sz, sz);
-      if (dark > 0.01) { ctx.globalAlpha = dark; ctx.drawImage(rk.dark, ci * cell, 0, cell, cell, -sz / 2, -sz / 2, sz, sz); }
+      // (its picture nearest this turn, the next one fading in over it: the light stays on its own side as it turns)
+      const nt = A.rocks.turns || 1, st = (Math.PI * 2) / nt, rot = h(7) * 6.28 + T * (h(8) - 0.5) * 0.12, tn = Math.floor(rot / st), f = rot / st - tn, ci = i % (A.rocks.n || 8);
+      ctx.save(); ctx.translate(x, y);
+      for (const [img, al] of dark > 0.01 ? [[rk.img, 1], [rk.dark, dark]] : [[rk.img, 1]]) for (const [k, turn, a] of [[tn, f * st, 1], [tn + 1, (f - 1) * st, f]]) {
+        if (a * al < 0.02) continue;
+        ctx.save(); ctx.rotate(turn); ctx.globalAlpha = a * al; ctx.drawImage(img, (((k % nt) + nt) % nt) * cell, ci * cell, cell, cell, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+      }
       ctx.restore();
     }
   }

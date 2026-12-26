@@ -102,6 +102,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const b = B.getContext('2d'); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;
   b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, w, h);
   const P = spPatches(); b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q);
+  duskLineLight(b, k, ox, oy, z); // (dusk and dawn: the line between day and night sweeping over the land, js/sunset.js)
   b.globalCompositeOperation = 'screen';
   const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
   for (const [x, y, r, a] of spFixed()) put(x, y, r, a, C.warm);
