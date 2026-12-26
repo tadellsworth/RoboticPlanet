@@ -538,6 +538,9 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   mission, four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Geode.** The inside of a hollow crystal. Beams of light bounce off its walls; a building in a beam works faster, and turning or breaking a
   crystal sends the beam elsewhere. A big crystal shatters when hit enough and sets off those beside it. Crystal is everywhere, Ore is scarce.
+  **Plan page made Dec 26 2026, waiting for the owner's yes** (https://claude.ai/artifact/98N2gXQ6Ki6m4zWQ5U6jTV): a map that can be tried on the page, the
+  rules with starting numbers, three looks for the crystals (Amethyst, Selenite, Tourmaline; model `renderer/b/crystal.js`), new story lines and the
+  changes in shared files. The main rule there: one beam makes a building 1.5 times as fast, two beams in the same place burn whatever is in them.
 - **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
