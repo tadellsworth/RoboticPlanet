@@ -1451,7 +1451,7 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
 - **What it draws**: roughly 1.3 to 2 times as long a frame as The Grey Sound (measured with slow software drawing).
 - **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
-  `node tools/forest-test.js [part] [share]`. Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
+  `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -8722,6 +8722,7 @@ tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown
 tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
 tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mushrooms, cutting and falling, trunks, fire, rivals, the mission, saves (the same way)
+tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: Cut Tree, Clear the Trunk, Burn Tree, Shoot a Tree Down, a road onto a tree
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
