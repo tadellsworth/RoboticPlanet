@@ -67,12 +67,13 @@ function saltMap(seed, W, H, cfg) {
   for (let j = by - 2; j <= by + 2; j++) for (let i = bx - 2; i <= bx + 2; i++) both(j * W + i, (q) => { firm[q] = 1; terrain[q] = T_GROUND; });
   // 2) The deposits, each with its twin: all on firm ground but the Oil.
   const TYPE = { ore: R_ORE, crystal: R_CRYSTAL, stalk: R_STALK, stone: R_BOULDER, oil: R_OIL };
+  const byEye = (t) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (firm[t + j * W + i] === 2) return true; return false; }; // (beside the deep brine, an oil puddle would be cut off along its edge)
   for (const [kind, u, v, n] of O.fields) {
     const x = u * kx, y = v * ky, near = [];
     for (let j = Math.floor(y - 6); j <= y + 6; j++) for (let i = Math.floor(x - 6); i <= x + 6; i++) {
       if (i < 1 || j < 1 || i > W - 2 || j > H - 2) continue;
       const t = j * W + i, d = gap(i + 0.5, j + 0.5, x, y);
-      if (d < 5 * more && terrain[t] === T_GROUND && !res[t] && !fert[t] && (kind === 'oil' ? firm[t] === 0 : firm[t] === 1) && gap(i, j, bx, by) >= 3.4 && t !== N - 1 - t) near.push([d + rng() * 0.9, t]);
+      if (d < 5 * more && terrain[t] === T_GROUND && !res[t] && !fert[t] && (kind === 'oil' ? firm[t] === 0 && !byEye(t) : firm[t] === 1) && gap(i, j, bx, by) >= 3.4 && t !== N - 1 - t) near.push([d + rng() * 0.9, t]);
     }
     near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [, t] of near.slice(0, Math.round(n * more))) if (!res[t] && !fert[t]) both(t, (q) => {

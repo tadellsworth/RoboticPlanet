@@ -26,5 +26,7 @@ C = np.zeros((3 * 288, 10 * 288, 3), 'float32'); A = np.zeros(C.shape[:2], 'floa
 for n in range(3):
     for k in range(10): c, a = cut(f'hole-{n + 1}-{k}'); r = np.s_[n * 288:n * 288 + 288, k * 288:k * 288 + 288]; C[r] = c[16:304, 16:304]; A[r] = a[16:304, 16:304]
 put('break', C, A, 80)
+for n in ('life-stand', 'life-stand-far', 'life-go', 'life-go-far', 'life-fly', 'life-shade', 'life-shrimp', 'life-shrimp-shade'): # (its animals: install_salt_life.py)
+    if os.path.exists(f'{OUT}/{n}.webp'): names[n] = 1
 open(f'{OUT}/salt-art.js', 'w').write("'use strict';\n/* The Salt Mirror's pictures (renderer/tools/install_salt.py writes this list; js/salt-ui.js reads it). */\nwindow.SALT_ART = " + json.dumps({n: names[n] for n in sorted(names)}) + ';\n')
 print({n: os.path.getsize(f'{OUT}/{n}.webp') // 1024 for n in names}, sum(os.path.getsize(f'{OUT}/{n}.webp') for n in names) // 1024, 'KB')

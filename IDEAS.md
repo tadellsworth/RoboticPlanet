@@ -547,9 +547,9 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
   **Built, Dec 26 2026** ("Do sky mirror, and your recs for the rest", to the plan page, https://claude.ai/artifact/Sb9r3nWVZ4PiGVgvWkzefr). The rules as they are
   now: README, *The Salt Mirror*, and How to play. The numbers are the plan's. The main rule: a rival's robots more than 8 tiles from all of yours are hidden,
-  and their trails are not. Still open: its two animals (wading birds that fly up when any robot comes near, even a hidden one, and shelled shrimp in the brine),
-  three looks each on a page, waiting for the owner's pick (https://claude.ai/artifact/RNot4Ec1qrZrHJFvma6bKw; the models are `renderer/b/salt_bird.js` and
-  `renderer/b/salt_shrimp.js`, and they don't move yet); four players, Random, the Daily and Weekly Planets, Contingency.
+  and their trails are not. Its two animals are in too ("do salt flamingo
+  and salt shrimp", from https://claude.ai/artifact/RNot4Ec1qrZrHJFvma6bKw): flamingos that fly up when any robot comes near, even a hidden one, and shrimp in
+  the brine. Still open: four players, Random, the Daily and Weekly Planets, Contingency.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
 - **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
