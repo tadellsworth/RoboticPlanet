@@ -4631,7 +4631,7 @@ Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
 
 What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a flooded factory is drawn dark and blue
 (`TOD_TIMES.drowned`), both in `seaLight`. The breaking (falling shards, then a wall of foam closing in) is drawn in code
-(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`); in the one-file build `dist/sea-art.js`. To make them again:
+(`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`), and all of it ahead of the rest of the game's pictures (`tools/sea-first-e2e.js`); in the one-file build `dist/sea-art.js`. To make them again:
 `renderer/tools/render_pdome.sh` (about three minutes).
 
 ### The Grey Sound: the sea bed and its light (installed, Dec 24 2026)

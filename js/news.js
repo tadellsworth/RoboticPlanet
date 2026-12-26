@@ -11,6 +11,7 @@
 const NEWS = [
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
     ['War scars on The Grey Sound', 'Blasts kill fish, which sink and leave their bones on the sea bed. Kelp is torn and goes dark, then grows back. Torpedoes leave small craters.'],
+    ['Faster start', 'On a first visit, the Command Base and the first robots show sooner on every map. On The Grey Sound, so do the dome, the kelp and the fish.'],
     ['Titanium in the Global War', 'With Titanium on, each side has a deposit of its own. Three richer ones, overseas or between you, are for whoever takes them.'],
     ['Ropeways on The Graveyard', 'Ropeways can be built on The Graveyard now: a cheap way from ship to ship for Workers, Haulers and warbots.'],
     ['Buttons that count', 'A Dropship\'s and a Troop Sub\'s Land buttons say how many robots can go right now, and with spacecraft selected the tip on screen is about them.'],
