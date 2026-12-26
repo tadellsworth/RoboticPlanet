@@ -289,6 +289,8 @@ function* spTop(k) {
 }
 /** The same into the light's picture b (spaceBedLight), under the lamps: x0, y0, q: the map's corner and a tile in it. amb: the hour's light (in the dark there is little to catch). */
 function spTops(b, x0, y0, q, amb) {
+  const A = SPACE_NEW.tops && R.grave && S.grave && S.grave.hulks.find((h) => h.kind === 'arb'), up = Math.min(1, (amb[0] + amb[1] + amb[2]) / 1.9);
+  if (A) { b.globalAlpha = 0.50 * up * up; b.fillStyle = 'rgb(255,236,206)'; b.fillRect(x0 + (A.x0 - 1) * q, y0 + (A.y0 - 1) * q, (A.x1 - A.x0 + 3) * q, (A.y1 - A.y0 + 3) * q); b.globalAlpha = 1; } // (the Arbiter still keeps its own light on its deck by day: small dark robots stand on pale paint)
   const c = SPL.tops; if (!SPACE_NEW.tops || !c || SPL.isleFor !== S || R.orbital || R.grave) return;
   const W = c.width / 2, H = c.height, w = S.W * q, h = S.H * q, k = Math.min(1, (amb[0] + amb[1] + amb[2]) / 1.9);
   b.globalCompositeOperation = 'source-over'; b.globalAlpha = 0.35 + 0.65 * k; b.drawImage(c, W, 0, W, H, x0, y0, w, h); b.globalAlpha = k; b.drawImage(c, 0, 0, W, H, x0, y0, w, h); b.globalAlpha = 1; b.globalCompositeOperation = 'screen';

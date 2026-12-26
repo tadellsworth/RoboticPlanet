@@ -96,7 +96,7 @@ def block(seed, T, calm=False):
             hatch(H, C, bare, dirt, xx, yy, ax, ay, s, s * r.uniform(0.7, 1.0), k, r)
         elif kind in (2, 13):                                   # a vent: slots over the dark
             vw, vh = r.uniform(0.32, 0.5) * T, r.uniform(0.22, 0.34) * T
-            vent(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.15, 0.15) * w, cy + r.uniform(-0.15, 0.15) * h, vw, vh, k)
+            vent(H, C, bare, dirt, xx, yy, cx + r.uniform(-0.15, 0.15) * w, cy + r.uniform(-0.15, 0.15) * h, vw, vh, k, *((0.72, 1.8) if calm else ()))
         elif kind == 4 and pw * ph <= 12:                       # an open grating, pipes seen under it
             (mesh if calm else grating)(H, C, bare, dirt, xx, yy, x0 + 10 * k, y0 + 10 * k, x1 - 10 * k, y1 - 10 * k, k, r)
         elif kind in (5, 16, 21):                                        # a stiffening swage pressed into the plate
@@ -111,14 +111,15 @@ def block(seed, T, calm=False):
     if trench:
         y0, y1 = ty * u, (ty + 1) * u
         sl = (slice(y0, y1), slice(0, n)); d = np.minimum(yy[sl] - y0, y1 - 1 - yy[sl])
-        H[sl] = np.where(d < 7 * k, 1.8 * k, -11 * k); C[sl] = np.where((d < 7 * k)[..., None], BASE * 1.05, BASE * 0.42)
+        low = 2 if calm else 11                                 # (calm: the pipes' channel shallow and light, or it's a black bar behind the robots)
+        H[sl] = np.where(d < 7 * k, 1.8 * k, -low * k); C[sl] = np.where((d < 7 * k)[..., None], BASE * 1.05, BASE * (0.78 if calm else 0.42))
         bare[sl] = np.where(np.abs(d - 6 * k) < 1.4 * k, 0.9, 0)
         for m, (o, w2, col) in enumerate([(-9.5, 4.2, (0.42, 0.40, 0.37)), (-0.5, 3.4, (0.30, 0.33, 0.37)), (7, 2.4, (0.42, 0.25, 0.13)), (11.6, 1.7, (0.16, 0.18, 0.21))]):
             e = np.abs(yy[sl] - (y0 + y1) / 2 - o * k - 0.8 * k * np.sin(xx[sl] / (60 * k) + m)) / (w2 * k)
-            m2 = e < 1; H[sl] = np.where(m2, -10 * k + w2 * k * 2 * np.sqrt(np.clip(1 - e * e, 0, 1)), H[sl]); C[sl] = np.where(m2[..., None], np.array(col), C[sl])
+            m2 = e < 1; H[sl] = np.where(m2, (1 - low) * k + w2 * k * (0.8 if calm else 2) * np.sqrt(np.clip(1 - e * e, 0, 1)), H[sl]); C[sl] = np.where(m2[..., None], np.array(col) * 0.5 + BASE * 0.4 if calm else np.array(col), C[sl])
         for a in np.arange(T * 0.5, n, T * 1.0):                # straps over the pipes, a cover plate now and then
-            if r.random() < (0.8 if calm else 0.3):
-                m2 = (np.abs(xx[sl] - a) < T * 0.46) & (d > 3 * k); H[sl] = np.where(m2, 2.4 * k, H[sl]); C[sl] = np.where(m2[..., None], BASE * 0.98, C[sl]); bare[sl] = np.where(m2 & (np.abs(np.abs(xx[sl] - a) - T * 0.45) < 1.3 * k), 0.9, bare[sl])
+            if r.random() < (0.9 if calm else 0.3):
+                m2 = (np.abs(xx[sl] - a) < T * (0.488 if calm else 0.46)) & (d > 3 * k); H[sl] = np.where(m2, 2.4 * k, H[sl]); C[sl] = np.where(m2[..., None], BASE * 0.98, C[sl]); bare[sl] = np.where(m2 & (np.abs(np.abs(xx[sl] - a) - T * (0.478 if calm else 0.45)) < 1.3 * k), 0.9, bare[sl])
             else:
                 m2 = (np.abs(xx[sl] - a) < 3.5 * k) & (d > 4 * k); H[sl] = np.where(m2, -1.0 * k, H[sl]); C[sl] = np.where(m2[..., None], BASE * 1.1, C[sl])
     # dents and one or two hard knocks
@@ -157,11 +158,11 @@ def hatch(H, C, bare, dirt, xx, yy, cx, cy, w, h, k, r):
     b = box(xx, yy, cx, cy + h * 0.24, w * 0.34, 4 * k, 0, 2 * k); H[b > 0] = 4.6 * k; C[b > 0] = np.array([0.52, 0.43, 0.20]); bare[b > 0] = 0.35
 
 
-def vent(H, C, bare, dirt, xx, yy, cx, cy, w, h, k):
+def vent(H, C, bare, dirt, xx, yy, cx, cy, w, h, k, dark=0.18, deep=10):
     o = box(xx, yy, cx, cy, w + 9 * k, h + 9 * k, 0, 4 * k); i = box(xx, yy, cx, cy, w, h, 0, 2 * k); m = o > 0
     H[m] = 2.2 * k; C[m] = BASE * 0.95; bare[m] = np.exp(-((o[m] - 1.6 * k) / (1.2 * k)) ** 2) * 0.7
     s = ((yy - cy + h / 2) / (8.5 * k)) % 1; m = i > 0; op = m & (s > 0.42)
-    H[m] = np.where(s[m] > 0.42, -10 * k, 1.8 * k - 3 * k * s[m]); C[op] = BASE * 0.18; bare[op] = 0
+    H[m] = np.where(s[m] > 0.42, -deep * k, 1.8 * k - 3 * k * s[m]); C[op] = BASE * dark; bare[op] = 0
     dirt[:] = np.maximum(dirt, 0.75 * np.exp(-np.maximum(-o, 0) / (10 * k)) * (yy > cy - h / 2) * (o < 0))
 
 

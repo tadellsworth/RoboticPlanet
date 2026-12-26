@@ -5072,7 +5072,17 @@ under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (
 **What hangs in space.** Hulls, girders, torn strips and the asteroids' undersides are drawn each frame before the map, since the map's light
 doesn't reach them: `spaceHull` with `spTinted` (a picture in the hour's color, kept till the hour moves on). An asteroid's underside is no
 picture: `spKeel` lets its own outline down step by step in the land's rock, a few milliseconds a frame while the game starts, so a new map
-shape gets its own. Its sunlit shoulder is in the baked land (`landAdrift`, `js/land-look.js`).
+shape gets its own. Its sides go in and out from the rim down (`rag`), and only the rows of tiles that show are drawn (`k.runs`). Its sunlit
+shoulder is in the baked land (`landAdrift`, `js/land-look.js`). Right after it `spTop` works out the rock's top: broad swells, a few large
+craters, a ridge, dust in the hollows, lit from the upper left into `SPL.tops`, which `spTops` lays into the ground's light. To make the tops
+stronger or calmer, change the two alphas at the end of `spTop`; craters keep clear of what is built at the start. `SPACE_NEW.tops` turns it off.
+
+**Floor must look like floor.** On The Graveyard every hole you see is a real one: `space_wreck.py` and `space_deck.py` paint fine gratings (`mesh`)
+where a deck is open, at least 70% as bright as the plates and two tiles long at most, with no torn lip. The bright bent lip (`rim`) belongs to the
+true edge alone. Scorching and the plates' own brightness stay soft, so that robots stand out. The Arbiter's paint is warm white with
+shallow, light channels and vents, and by day it keeps some light of its own (`spTops`): robots are dark, so its deck must be the palest ground there. What hangs in space (`space_hull.py`, `plated`)
+gets seams, a hatch and rust, and goes dark toward the bottom. A picture with half-clear edges is tinted through `spTinted`, which first lays it
+over itself until its edge is firm; a plain multiply leaves a pale line there.
 
 **From far off.** A sheet drawn at 24 px a tile shows its seams as a net. `spCalm` gives the ground's own sharpness a copy whose dark lines let up
 toward the plates beside them; close up the seams are as painted.
