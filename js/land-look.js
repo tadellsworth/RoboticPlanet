@@ -23,6 +23,7 @@ const LAND = {
   crag: 0.5,     // how high rock stands over its ground (tiles)
   beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
+  slab: 6,       // how large the slabs are that keep a massif's rock from repeating, tiles (landRock)
   piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
@@ -425,6 +426,33 @@ function landTiles(ctx, c, per, i0, j0, i1, j1) {
     ctx.drawImage(c, (a - x) * n, (b - y) * n, w * n, h * n, a, b, w, h);
   }
 }
+/**
+ * The rock over tiles i0..i1 x j0..j1. Its picture comes round again every 8 tiles, which a broad massif seen from far out would show as a grid: so slabs
+ * of the same rock from elsewhere in it lie over it, each in a place of its own (by the place alone, so every piece of the work has the same).
+ */
+function landRock(ctx, px, i0, j0, i1, j1) {
+  landTiles(ctx, landScaled('rock', 8 * px, 8 * px), 8, i0, j0, i1, j1); const D = LAND.slab, P = D * 0.68, h = D / 2;
+  for (let b = Math.floor((j0 - h) / P) - 1; b * P < j1 + h; b++) for (let a = Math.floor((i0 - h) / P) - 1; a * P < i1 + h; a++) {
+    const x = Math.round((a + hash2(a, b, 6351)) * P * 32) / 32 - h, y = Math.round((b + hash2(a, b, 6352)) * P * 32) / 32 - h, u = Math.max(i0, x), v = Math.max(j0, y), w = Math.min(i1, x + D) - u, z = Math.min(j1, y + D) - v; if (w <= 0 || z <= 0) continue;
+    ctx.drawImage(landSlab(px, Math.floor(hash2(a, b, 6353) * 3)), (u - x) * px, (v - y) * px, w * px, z * px, u, v, w, z);
+  }
+}
+/** One of three slabs of the rock, LAND.slab tiles across: a piece from elsewhere in it, two of them turned over (along the light's own way, so it still falls right), some a little darker (tone). It ends along its own cracks: its stones hold out furthest. */
+function landSlab(px, k) {
+  return landPic(`slab${px}|${k}`, () => {
+    const n = LAND.slab * px, c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), im = landScaled('rock', 8 * px, 8 * px), m = 8 * px, [ox, oy, tone] = [[3.25, 5.5, 0.07], [1.5, 6.25, 0.16], [6.75, 2.5, 0.03]][k];
+    if (k) g.setTransform(0, 1, 1, 0, 0, 0); for (let y = -oy; y < LAND.slab; y += 8) for (let x = -ox; x < LAND.slab; x += 8) g.drawImage(im, x * px, y * px, m, m); g.setTransform(1, 0, 0, 1, 0, 0);
+    if (tone) { g.fillStyle = `rgba(0,0,0,${tone})`; g.fillRect(0, 0, n, n); }
+    let L = null, sum = 0; try { L = g.getImageData(0, 0, n, n).data; } catch (e) { L = null; } if (L) { for (let q = 0; q < n * n * 4; q += 4) sum += L[q] + L[q + 1] + L[q + 2]; sum = Math.max(1, sum / (n * n)); }
+    const e = landCanvas(n, n), f = e.getContext('2d'), A = f.createImageData(n, n), d = A.data, N = landNoise(), nn = N.n, s = LAND.Q / px;
+    for (let y = 0, q = 0; y < n; y++) for (let x = 0; x < n; x++, q++) {
+      const u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n * 2 - 1, r = Math.sqrt(u * u + v * v); if (r >= 0.99) continue; if (r < 0.4) { d[q * 4 + 3] = 255; continue; }
+      const w = 3.4 * (0.76 - r) + 0.55 * N.A[((y * s | 0) + 40 * k) % nn * nn + ((x * s | 0) + 90 * k) % nn] + (L ? 0.4 * clamp((L[q * 4] + L[q * 4 + 1] + L[q * 4 + 2]) / sum - 1, -0.7, 0.7) : 0);
+      d[q * 4 + 3] = 255 * smoothstep01(clamp(w / 0.36 + 0.5, 0, 1)) * Math.min(1, (0.99 - r) * 12);
+    }
+    f.putImageData(A, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(e, 0, 0); return c;
+  });
+}
 
 /* ------------------------------------------------------------------ painting */
 
@@ -605,7 +633,7 @@ function landAheadPics() {
   for (const [l, n] of W.had) {
     if (n > 31 || !G.looks[l].in || !ART['ground-nl-' + G.looks[l].b]) continue;
     const at = [G.b, G.L, G.reg]; landUse(l); let k = n, made = false;
-    while (k < 32 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) landCliff(px, k - 2); else if (k === 6) landScaled('bits', px * 5, px * 2.5); else landBedAhead(k - 7, px); k++; made = LAND.pics.get(G.b).size > had; }
+    while (k < 32 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) { landCliff(px, k - 2); if (k < 5) landSlab(px, k - 2); } else if (k === 6) landScaled('bits', px * 5, px * 2.5); else landBedAhead(k - 7, px); k++; made = LAND.pics.get(G.b).size > had; }
     [G.b, G.L, G.reg] = at; W.had.set(l, k); if (made) return;
   }
 }
@@ -615,7 +643,7 @@ function landWarm(id) {
   for (let j = (id >> 12) * n; j < Math.min(G.H, (id >> 12) * n + n); j++) for (let i = id % 4096 * n; i < Math.min(G.W, id % 4096 * n + n); i++) if (G.at) { const t = j * G.W + i; on.add(G.at[t]); if (G.mx[t]) on.add(G.ot[t]); } else on.add(0);
   for (const l of on) while (W[l] < 33) {
     const k = W[l]++, at = [G.b, G.L, G.reg]; landUse(l); const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0;
-    if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) landCliff(32, k - 2); else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else landBedAhead(k - 8, 32);
+    if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) { landCliff(32, k - 2); if (k < 5) landSlab(32, k - 2); } else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else landBedAhead(k - 8, 32);
     [G.b, G.L, G.reg] = at; if (LAND.pics.get(G.looks[l].b).size > had) return true;
   }
   return false;
@@ -824,7 +852,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     else landFlat(ctx, B, i0, j0, i1, j1, px);
     ctx.restore();
   }
-  if (B.rock) { ctx.save(); if (B.crag) ctx.clip(B.crag); landTiles(ctx, landScaled('rock', 8 * px, 8 * px), 8, i0, j0, i1, j1); ctx.restore(); }
+  if (B.rock) { ctx.save(); if (B.crag) ctx.clip(B.crag); landRock(ctx, px, i0, j0, i1, j1); ctx.restore(); }
   if (l.light) {
     const q = B.q, c = l.light; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; if (G.deck) ctx.globalCompositeOperation = 'source-atop'; // (a crag's shade falls on its deck, not on the sky)
     ctx.drawImage(c, 0.5, 0.5, c.width - 1, c.height - 1, B.x - q, B.y - q, (c.width - 1) * q, (c.height - 1) * q); // (sample x stands at tile B.x + (x - 1) / Q)
@@ -917,7 +945,7 @@ function landVary(ctx, i0, j0, i1, j1) {
 }
 /** The crag over a railway's bore through tile (i, j) (nb: the sides it runs out by), in place of the whole tile's rock. */
 function landLid(ctx, i, j, nb) {
-  landUseAt(tIdx(i, j)); const px = landPx(ctx.hdScale || 1), c = landScaled('rock', 8 * px, 8 * px), a = 5 / 32, b = 27 / 32, at = (x, y, u, v) => landTiles(ctx, c, 8, i + x, j + y, i + u, j + v);
+  landUseAt(tIdx(i, j)); const px = landPx(ctx.hdScale || 1), a = 5 / 32, b = 27 / 32, at = (x, y, u, v) => landRock(ctx, px, i + x, j + y, i + u, j + v);
   ctx.save(); ctx.scale(TP, TP); at(a, a, b, b);
   if (nb[0]) at(a, 0, b, a); if (nb[1]) at(b, a, 1, b); if (nb[2]) at(a, b, b, 1); if (nb[3]) at(0, a, a, b);
   ctx.restore();
@@ -929,7 +957,7 @@ function landLid(ctx, i, j, nb) {
  * before open ground with no road there yet, its mouth shows too.
  */
 function landRoof(ctx, i, j, nb, out) {
-  landUseAt(tIdx(i, j)); const L = R.land.L, px = landPx(ctx.hdScale || 1), c = landScaled('rock', 8 * px, 8 * px), a = 0.2, b = 0.8, N = landNoise(), nn = N.n, E = [];
+  landUseAt(tIdx(i, j)); const L = R.land.L, px = landPx(ctx.hdScale || 1), a = 0.2, b = 0.8, N = landNoise(), nn = N.n, E = [];
   const arm = nb.indexOf(true), end = (arm + 2) & 3, ei = i + ROAD_SIDES[end][0], ej = j + ROAD_SIDES[end][1];
   if (arm >= 0 && nb.lastIndexOf(true) === arm && inMap(ei, ej) && terrAt(ei, ej) !== T_ROCK && landFirm(tIdx(ei, ej)) && canStep(tIdx(i, j), tIdx(ei, ej))) {
     const m = ART['tunnel-road-portal-' + SIDE_NAMES[end]]; if (m) { ctx.drawImage(artMip(m, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), i * TP, j * TP, TP, TP); nb = nb.slice(); out = out.slice(); nb[end] = out[end] = true; }
@@ -946,7 +974,7 @@ function landRoof(ctx, i, j, nb, out) {
   ctx.save(); ctx.scale(TP, TP); ctx.beginPath(); ctx.rect(i, j, 1, 1); ctx.clip(); ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
   const near = new Path2D(), far = new Path2D(), rock = new Path2D(); for (const e of E) { line(e, e[0] === 0 || e[0] === 3 ? near : far); line(e, rock, true); }
   for (const [w, q] of [[0.36, 0.16], [0.2, 0.24], [0.09, 0.4]]) { ctx.lineWidth = w; ctx.strokeStyle = `rgba(${L.shade.join()},${q})`; ctx.stroke(near); ctx.lineWidth = w * 0.7; ctx.stroke(far); } // (deeper under the sides toward the light)
-  ctx.save(); ctx.clip(rock); landTiles(ctx, c, 8, i, j, i + 1, j + 1); ctx.restore();
+  ctx.save(); ctx.clip(rock); landRock(ctx, px, i, j, i + 1, j + 1); ctx.restore();
   const bits = landImg('bits'), Z = bits.width / 8; for (let q = 0; q < 4; q++) { const h = (z) => hash2(i * 5 + q + 41 * z, j * 7 - q, 6341), z = 0.16 + 0.16 * h(1), s = h(2) < 0.5 ? -1 : 1, e = 0.5 + s * (0.16 + 0.1 * h(3)), u = h(6), v = nb[0] || nb[2]; if (h(4) < 0.5) ctx.drawImage(bits, Math.floor(h(5) * 8) * Z, (q ? 2 : 1) * Z, Z, Z, i + (v ? e : u) - z / 2, j + (v ? u : e) - z / 2, z, z); }
   ctx.restore();
 }
