@@ -836,9 +836,9 @@ const ART_MANIFEST = {
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
   'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.5, 0.8] },
-  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 2.381, anchor: [0.5, 0.8] },
-  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 2.381, anchor: [0.5, 0.8] },
+  'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-2': { src: 'landmarks/lm-pillar-2.webp', scale: 3.5716, anchor: [0.5, 0.58] },
+  'lm-pillar-3': { src: 'landmarks/lm-pillar-3.webp', scale: 3.5716, anchor: [0.5, 0.58] },
   'lm-falls': { src: 'landmarks/lm-falls.webp', scale: 4.3141, anchor: [0.5, 0.62] },
   'lm-falls-flow': { src: 'landmarks/lm-falls-flow.webp', scale: 4.3141, anchor: [0.5, 0.62] }, // (a mask: where the water falls, for its moving threads)
   'lm-geyser': { src: 'landmarks/lm-geyser.webp', scale: 4.0193, anchor: [0.5, 0.58] },

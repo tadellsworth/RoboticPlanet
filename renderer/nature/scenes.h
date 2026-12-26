@@ -74,17 +74,18 @@ static V falls_gnd(float x, float y, float *a, float *aux) {
 static float gout(float x, float y) { float a = atan2f(y, x), c = cosf(a), s = sinf(a); return 1.40f + 0.16f * s + 0.10f * c + 0.24f * n3(c * 1.5f + 3, s * 1.5f, 1) + 0.12f * n3(c * 3.6f, s * 3.6f + 5, 2) + 0.05f * n3(c * 9, s * 9, 3); }
 static float grun(float x, float y, float *age) { /* the run-off: four streams, each winding and splitting as it goes */
   static const float A[4] = {0.62f, 2.35f, 3.55f, -0.95f}, W[4] = {1, 0.85f, 0.6f, 0.55f}; float r = hypotf(x, y), a = atan2f(y, x), best = 0; *age = r / 1.9f;
-  for (int i = 0; i < 4; i++) { float d = a - A[i] - 0.34f * n3(r * 1.9f, i * 5.f, 4) - 0.10f * n3(r * 6, i * 5.f, 5); d = atan2f(sinf(d), cosf(d)); float w = (0.085f + 0.10f * r) * W[i], off = d * r; float fork = (0.11f + 0.10f * r) * sm(0.7f, 1.5f, r) * (0.7f + 0.5f * n3(i, r * 2, 9)); float e = fminf(fabsf(off - fork), fabsf(off + fork * 0.8f)); best = fmaxf(best, (1 - sm(w * 0.25f, w * 1.05f, e + 0.05f * n3(x * 7, y * 7, 6))) * sm(0.20f, 0.42f, r) * W[i]); }
+  for (int i = 0; i < 4; i++) { float d = a - A[i] - 0.34f * n3(r * 1.9f, i * 5.f, 4) - 0.10f * n3(r * 6, i * 5.f, 5); d = atan2f(sinf(d), cosf(d)); float w = (0.09f + 0.155f * r) * W[i], off = d * r; float fork = (0.11f + 0.10f * r) * sm(0.7f, 1.5f, r) * (0.7f + 0.5f * n3(i, r * 2, 9)); float e = fminf(fabsf(off - fork), fabsf(off + fork * 0.8f)); best = fmaxf(best, (1 - sm(w * 0.25f, w * 1.05f, e + 0.05f * n3(x * 7, y * 7, 6))) * sm(0.20f, 0.42f, r) * W[i]); }
   return best;
 }
 static float gterr(float x, float y, float *f, int *lv) {
   float r = hypotf(x, y), R = gout(x, y), u = 1 - r / R, a = atan2f(y, x), lobe = 0.35f - fabsf(n3(x * 3.1f + 7, y * 3.1f, 7)) * 0.9f, lobe2 = 0.3f - fabsf(n3(x * 7.5f, y * 7.5f + 3, 8)) * 0.9f; (void)a;
   u += 0.12f * n3(x * 1.3f, y * 1.3f, 9) * sm(0, 0.3f, u) + 0.075f * lobe * sm(-0.02f, 0.2f, u) + 0.022f * lobe2; float q = powf(fmaxf(u, 0), 0.85f) * 6.2f; int i = (int)floorf(q); *lv = u <= 0 ? -1 : i; *f = q - i; float hold = 0.6f + 0.8f * h01(i, 3, 9);
-  if (u <= 0) return u * 0.2f; float st = i + sm(0.0f, 0.20f, *f) - 1 + 0.18f * expf(-(*f - 0.24f) * (*f - 0.24f) / 0.006f); return 0.006f + 0.060f * st * (i > 0 ? 1 : 0.5f) + 0.012f * hold * (*f > 0.2f ? 1 : *f / 0.2f)
+  if (u <= 0) return u * 0.2f; float tw = 0.15f + 0.85f * sm(-0.16f, 0.16f, n3(x * 1.05f + 2.6f, y * 1.05f, 30)); /* (terraces in some places, a plain apron in others) */
+  float st = mx(q - 1, i + sm(0.0f, 0.20f + 0.38f * sm(0.35f, -0.25f, y), *f) - 1 + 0.18f * sm(-0.4f, 0.2f, y) * expf(-(*f - 0.24f) * (*f - 0.24f) / 0.006f), tw); return 0.006f + 0.060f * st * (i > 0 ? 1 : 0.5f) + 0.012f * hold * (*f > 0.2f ? 1 : *f / 0.2f)
     + 0.017f * sm(-0.05f, 0.3f, n3(x * 1.6f + 3, y * 1.6f, 17)) * ({ float e = q * 4.3f + 1.1f * n3(x * 5, y * 5, 18); e -= floorf(e); sm(0, 0.3f, e) - e * 0.9f; });   /* (little steps on the steps) */
 }
 static float gpool(float x, float y, float f, int lv) { /* (a lens behind the rim, its ends running out to nothing; 1 where deep) */
-  if (lv < 1 || lv > 4) return 0; float a = atan2f(y, x), r = hypotf(x, y), h = 1.5f * n3(cosf(a) * 1.25f + lv * 3.7f, sinf(a) * 1.25f + 2, 24) + 0.10f * n3(x * 5, y * 5, 26) - 0.10f, w = (f - 0.66f) / 0.36f + 0.22f * n3(x * 7, y * 7, 27);
+  if (lv < 1 || lv > 4) return 0; float a = atan2f(y, x), r = hypotf(x, y), h = 1.5f * n3(cosf(a) * 1.25f + lv * 3.7f, sinf(a) * 1.25f + 2, 24) + 0.10f * n3(x * 5, y * 5, 26) - 0.04f, w = (f - 0.66f) / 0.36f + 0.22f * n3(x * 7, y * 7, 27);
   return cl((h * 2.6f - w * w) * 1.6f, 0, 1) * sm(0.52f, 0.64f, r);
 }
 static float gheight(float x, float y) {
@@ -102,12 +103,12 @@ static float geyser_shape(V p) {
 }
 static void geyser_mat(V p, V n, M *m) {
   float x = p.x, y = p.y, f, age, r = hypotf(x, y); int lv; gterr(x, y, &f, &lv); float run = grun(x, y, &age), v = hypotf(x, y * 1.12f), a = fbm(v3(x * 3, y * 3, 2), 4), g = fbm(v3(x * 22, y * 22, 3), 3), ed = 1 - r / gout(x, y);
-  V c = mxv(hex(0x857b69), hex(0xb9ad95), sm(-0.4f, 0.45f, a)); c = mxv(c, hex(0xc9bea8), 0.50f * sm(0.60f, 0.25f, r)); c = mxv(c, hex(0x6f6556), 0.6f * sm(0.05f, 0.5f, -g + 0.4f * a)); c = mul(c, 1 + 0.22f * g);
+  V c = mxv(hex(0x8b7d64), hex(0xc0ae8d), sm(-0.4f, 0.45f, a)); c = mxv(c, hex(0xcfc2a6), 0.50f * sm(0.60f, 0.25f, r)); c = mxv(c, hex(0x6f6556), 0.6f * sm(0.05f, 0.5f, -g + 0.4f * a)); c = mul(c, 1 + 0.22f * g);
   c = mxv(c, hex(0x8f6c42), 0.50f * sm(0.0f, 0.5f, n3(x * 1.7f, y * 1.7f, 20) + 0.4f * g) * sm(0.3f, 0.7f, r));      /* old iron stain */
-  c = mul(c, 1 - 0.38f * (1 - sm(0.0f, 0.2f, f)) * (lv > 0 ? 1 : 0) * (0.6f + 0.8f * fabsf(n3(atan2f(y, x) * 14, r * 2, 29))));  /* the risers, darker and streaked */
+  c = mul(c, 1 - 0.38f * sm(0.93f, 0.75f, n.z) * (r > 0.55f ? 1 : 0.3f) * (0.6f + 0.8f * fabsf(n3(atan2f(y, x) * 14, r * 2, 29))));  /* the risers, darker and streaked */
   /* mats of living colour where the warm water runs: pale by the vent, then ochre, rust, brown, drawn out along the flow */
   float an = atan2f(y, x), st = 0.55f + 0.9f * n3(an * 13, r * 2.4f, 21) + 0.6f * n3(an * 30, r * 5, 22) + 0.4f * g, t = cl(age * 1.25f + 0.30f * n3(x * 3, y * 3, 23), 0, 1);
-  V mt = mxv(mxv(hex(0xa88a4c), hex(0x7d481f), sm(0.22f, 0.50f, t)), hex(0x3f2a1b), sm(0.50f, 0.90f, t)); float ma = cl(run * 1.6f * st + 0.45f * run, 0, 1) * sm(0.24f, 0.48f, r); c = mxv(c, mt, 0.90f * ma); m->f0 = 0.035f * sm(0.2f, 0.7f, run); m->rough = 0.25f;
+  V mt = mxv(mxv(hex(0xb8913e), hex(0x8a4a1c), sm(0.22f, 0.52f, t)), hex(0x46291a), sm(0.52f, 0.95f, t)); float ma = cl(run * 2.1f * st + 0.22f * run, 0, 1) * sm(0.24f, 0.48f, r); c = mxv(c, mt, 0.90f * ma); m->f0 = 0.035f * sm(0.2f, 0.7f, run); m->rough = 0.25f;
   /* pools held behind the rims: clear and blue-green, darker where deep, a stained edge */
   float pool = gpool(x, y, f, lv);
   if (pool > 0.01f) { float dp = sm(0.15f, 1.0f, pool); V w = mxv(hex(0x8f9778), hex(0x24606a), dp * (0.85f + 0.35f * a)); w = mxv(w, hex(0x8b6330), 0.70f * (1 - sm(0.05f, 0.40f, pool))); c = mxv(c, w, 0.95f * sm(0.0f, 0.22f, pool)); if (pool > 0.2f) { m->f0 = 0.03f; m->rough = 0.10f; } }
@@ -121,7 +122,41 @@ static V geyser_gnd(float x, float y, float *a, float *aux) { /* the crust and t
   *a = 1 - (1 - pale) * (1 - ma); return mxv(mul(hex(0xa39680), 1 + 0.30f * g), mt, *a > 0.01f ? cl(ma / *a, 0, 1) : 0);
 }
 
+/* ------------------------------------------------------------------ 2: the Stone Forest, a pillar at a time */
+/* PR: height, half width, how far its cap stands out, seed, lean. Drums of red sandstone, evenly bedded, cut by the wind, the soft beds deepest. */
+#define PH PR[0]
+#define PW PR[1]
+#define PC PR[2]
+#define PS ((int)PR[3])
+#define PL PR[4]
+static float pdrum(float z, int *k) { float u = z / 0.205f + 0.10f * sinf(z * 7 + PS) + 100; *k = (int)floorf(u); return u - *k; }
+static float pwide(float z, float *gr) { /* its half width at height z; *gr: how deep in the groove between two drums */
+  int k; float u = pdrum(z, &k), t = cl(z / PH, 0, 1.05f), soft = h01(k, 7, PS); *gr = 1 - sm(0.0f, 0.13f + 0.10f * soft, u) * sm(1.0f, 0.90f, u);
+  float w = PW * (1.16f - 0.34f * t + 0.10f * n3(z * 1.7f, 3, PS)) + 0.030f * h3(k, 5, PS) - 0.045f * *gr - 0.045f * (soft > 0.66f ? 1 : 0) - 0.035f * expf(-(z - 0.24f) * (z - 0.24f) / 0.012f);
+  w += 0.045f * sm(0.10f, 0.0f, z); float c = sm(PH - 0.40f, PH - 0.30f, z); return w + PC * c * (1 - 0.25f * sm(PH - 0.12f, PH, z)); }
+static float pbank(float x, float y) { float r = hypotf(x * 0.92f - 0.03f, y - 0.03f); return 0.15f * expf(-powf(fmaxf(0, r + 0.055f * n3(x * 3.1f, y * 3.1f, PS + 41)) / (PW + 0.095f), 3.2f)) * (1 + 0.35f * n3(x * 5, y * 5, PS + 40)) - 0.014f + 0.004f * n3(x * 30, y * 30, PS); } /* sand banked round its foot */
+static V ptalus(int i, float *s) { float a = 0.8f + PS + (i % 3) * 1.9f + 0.95f * h3(i, 1, PS), r = PW + 0.05f + 0.24f * h01(i, 2, PS); *s = 0.016f + 0.05f * powf(h01(i, 3, PS), 3) + (i < 3 ? 0.03f + 0.02f * h01(i, 4, PS) : 0); return v3(r * cosf(a) + 0.02f, r * sinf(a) * 0.95f + 0.03f, *s * 0.35f + 0.03f); }
+static float pillar_shape(V p) {
+  float gr, z = p.z, w = pwide(z, &gr), x = p.x - PL * z - 0.03f * n3(z * 1.3f, 1, PS), y = p.y - 0.4f * PL * z * h3(1, 1, PS), a = atan2f(y, x), c = cosf(a), s = sinf(a); int k; pdrum(z, &k);
+  w *= 1 + 0.16f * n3(c * 1.3f + PS, s * 1.3f, 41) + 0.10f * n3(c * 2.6f + k * 0.55f, s * 2.6f, 42); V q = v3(p.x, p.y, z * 0.62f + 0.31f * h01(k, 8, PS));
+  float r = brk(q, 4.2f, 0.30f, 0.10f, 0.13f, 43 + PS, 0) + brk(p, 10, 0.34f, 0.14f, 0.07f, 44, 0) * 0.9f + 0.010f * fbm(v3(p.x * 14, p.y * 14, z * 30), 3);
+  float top = PH - 0.05f + 0.06f * n3(p.x * 4, p.y * 4, PS) - 0.10f * fmaxf(0, x) , d = smax(hypotf(x, y * 1.05f) - w, z - top, 0.05f) - r; d = fmaxf(d, fmaxf(z - top - 0.004f, hypotf(x, y) - w - (z > PH - 0.25f ? 0.012f : 0.045f)));
+  d = smin(d * 0.72f, (z - pbank(p.x, p.y)) * 0.7f, 0.035f);
+  if (z < 0.25f) for (int i = 0; i < 17; i++) { float sz; V b = ptalus(i, &sz); q = v3(p.x - b.x, p.y - b.y, p.z - b.z); if (dot(q, q) > 0.04f) continue; float t = i * 1.7f, ct = cosf(t), st = sinf(t); q = v3(q.x * ct + q.y * st, -q.x * st + q.y * ct, q.z); V e = v3(fabsf(q.x) * 0.85f, fabsf(q.y), fabsf(q.z) * 1.35f); d = fminf(d, (fmaxf(fmaxf(e.x + 0.3f * e.y, e.y + 0.25f * e.z), fmaxf(e.z + 0.2f * e.x, len(q) * 0.9f)) - sz - brk(p, 16, 0.35f, 0.1f, 0.04f, 45, 0)) * 0.7f); }
+  return d;
+}
+static void pillar_mat(V p, V n, M *m) {
+  static const unsigned B[6] = {0x9c4a2c, 0x7a3522, 0xac5a36, 0x8a4029, 0xc08358, 0x662e20}; int k; float u = pdrum(p.z + 0.012f * n3(p.x * 6, p.y * 6, 1), &k), a = fbm(mul(p, 5), 4), g = fbm(mul(p, 30), 3), cr = 0; brk(v3(p.x, p.y, p.z * 0.62f + 0.31f * h01(k, 8, PS)), 4.2f, 0.3f, 0.1f, 0.1f, 43 + PS, &cr);
+  V c = hex(B[(int)(h01(k, 9, PS) * 5.99f)]); float fine = n3(p.x * 2 + 5, p.y * 2, p.z * 46 + 3 * n3(p.x * 3, p.y * 3, 6)); c = mul(c, 1 + 0.26f * a + 0.22f * g + 0.20f * fine); c = mxv(c, hex(0xc9a07a), 0.35f * sm(0.72f, 0.86f, u) * h01(k, 4, PS));
+  c = mul(c, 1 - 0.5f * cr); float an = atan2f(p.y, p.x), streak = sm(0.05f, 0.40f, n3(an * 5, p.z * 0.7f, 50) + 0.5f * n3(an * 14, p.z * 1.6f, 51)) * sm(0.55f, 0.1f, fabsf(n.z)); c = mxv(c, hex(0x3b2219), 0.55f * streak * sm(0.15f, 0.5f, p.z / PH)); /* desert varnish */
+  float dust = sm(0.55f, 0.90f, n.z + 0.25f * g) * 0.75f; c = mxv(c, hex(0xb0714a), dust); float bank = pbank(p.x, p.y), sand = sm(0.030f, 0.004f, p.z - bank); c = mxv(c, mul(hex(0x95623e), 1 + 0.22f * g + 0.22f * a), sand);
+  m->alb = c; m->f0 = 0; float r = hypotf(p.x * 0.92f - 0.03f, p.y - 0.03f); m->a = sand > 0.5f ? sm(PW + 0.19f, PW + 0.01f, r + 0.09f * n3(p.x * 4, p.y * 4, 60) + 0.05f * n3(p.x * 13, p.y * 13, 61)) : 1;
+}
+static V pillar_gnd(float x, float y, float *a, float *aux) { /* red grit fallen from it */
+  float r = hypotf(x * 0.95f, y), g = fbm(v3(x * 8, y * 8, PS), 4); *aux = 0; *a = 0.55f * sm(0.62f, 0.20f, r + 0.26f * g + 0.12f * n3(x * 3, y * 3, PS)) + 0.5f * sm(0.42f, 0.5f, n3(x * 26, y * 26, PS + 3) - 0.35f * sm(0.35f, 0.7f, r)); *a = cl(*a, 0, 0.8f); return mul(hex(0x9a5e3b), 1 + 0.35f * g);
+}
+
 /* ------------------------------------------------------------------ which */
-static float shape(V p) { switch (SC) { case 0: return falls_shape(p); case 1: return geyser_shape(p); } return 9; }
-static void mat(V p, V n, M *m) { switch (SC) { case 0: falls_mat(p, n, m); break; case 1: geyser_mat(p, n, m); break; } }
-static V gnd(float x, float y, float *a, float *aux) { *a = 0; *aux = 0; switch (SC) { case 0: return falls_gnd(x, y, a, aux); case 1: return geyser_gnd(x, y, a, aux); } return GCOL; }
+static float shape(V p) { switch (SC) { case 0: return falls_shape(p); case 1: return geyser_shape(p); case 2: return pillar_shape(p); } return 9; }
+static void mat(V p, V n, M *m) { switch (SC) { case 0: falls_mat(p, n, m); break; case 1: geyser_mat(p, n, m); break; case 2: pillar_mat(p, n, m); break; } }
+static V gnd(float x, float y, float *a, float *aux) { *a = 0; *aux = 0; switch (SC) { case 0: return falls_gnd(x, y, a, aux); case 1: return geyser_gnd(x, y, a, aux); case 2: return pillar_gnd(x, y, a, aux); } return GCOL; }

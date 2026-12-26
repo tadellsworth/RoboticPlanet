@@ -166,9 +166,9 @@ void render(int W, int H, float ppt, float x0, float y0, int spp, int seed, floa
     float *q = out + ((size_t)j * W + i) * NO; memset(q, 0, NO * sizeof(float)); Rn r = {(hs(i, j, seed) | 1u)}; int g = (int)(sqrtf((float)spp) + 0.5f);
     for (int s = 0; s < g * g; s++) {
       float sx = x0 + (i + (s % g + rn(&r)) / g) / ppt, sy = y0 + (j + (s / g + rn(&r)) / g) / ppt; V o = v3(sx, sy + K * top, top); float w = 1.f / (g * g);
-      float tg = top / -dir.z, t = cast(o, dir, tg, 1), left = 1; 
+      float tg = top / -dir.z, t = cast(o, dir, tg, 1), left = 1; V low = v3(sx, sy, 0); /* (where the ground is seen: on top of what thins out over it) */
       if (t >= 0) {
-        V p = add(o, mul(dir, t)), n = normal(p, EPS); if (dot(n, dir) > 0) n = mul(n, -1); M m; memset(&m, 0, sizeof m); m.a = 1; m.rough = 1; mat(p, n, &m); float a = cl(m.a, 0, 1); q[0] += w * a; q[1] += w * m.aux; left = (1 - a) * (1 - m.in);
+        V p = add(o, mul(dir, t)), n = normal(p, EPS); if (dot(n, dir) > 0) n = mul(n, -1); M m; memset(&m, 0, sizeof m); m.a = 1; m.rough = 1; mat(p, n, &m); float a = cl(m.a, 0, 1); q[0] += w * a; q[1] += w * m.aux; left = (1 - a) * (1 - m.in); if (a < 1) low = add(p, mul(n, 0.004f));
         if (a > 0) {
           Lt L; memset(&L, 0, sizeof L); V T = v3(1, 1, 1); L.em = m.emit; V po = p; if (m.lift > 0) { n = nrm(mxv(n, v3(-0.25f, 0.10f, 0.9f), m.lift * 0.75f)); p = add(p, v3(0, m.lift * 0.45f, m.lift * 0.1f)); }
           for (int k = 0; k < 3; k++) { V l = jig(SUN[k], WIDE[k], &r); float c = dot(n, l), v = c > 0 ? sunon(p, n, l, &r) : 0; if (v > 0) { L.sun[k] = add(L.sun[k], mul(m.alb, c)); if (m.f0 > 0) { V h = nrm(sub(l, dir)); float nh = fmaxf(0, dot(n, h)), e = 2 / (m.rough * m.rough) + 1, F = m.f0 + (1 - m.f0) * powf(1 - fmaxf(0, dot(h, l)), 5), sp = F * (e + 8) / 25.f * powf(nh, e) * c; L.sun[k] = add(L.sun[k], v3(sp, sp, sp)); } }
@@ -180,7 +180,7 @@ void render(int W, int H, float ppt, float x0, float y0, int spp, int seed, floa
         }
       }
       if (left > 0.002f) { /* the ground: its shadow, and what lies on it */
-        V p = v3(sx, sy, 0), n = v3(0, 0, 1); float a = 0, ax = 0; V c = gnd(sx, sy, &a, &ax); float se[4]; V d = around(n, rn(&r), rn(&r)); float ht = cast(v3(sx, sy, 0.012f), d, 12, 0); se[0] = ht < 0 ? sky(d) / 1.05f : 0.22f; for (int k = 0; k < 3; k++) { V l = jig(SUN[k], WIDE[k], &r); se[k + 1] = sunon(p, n, l, &r); }
+        V p = low, n = v3(0, 0, 1); float a = 0, ax = 0; V c = gnd(sx, sy, &a, &ax); float se[4]; V d = around(n, rn(&r), rn(&r)); float ht = cast(add(p, v3(0, 0, 0.012f)), d, 12, 0); se[0] = ht < 0 ? sky(d) / 1.05f : 0.22f; for (int k = 0; k < 3; k++) { V l = jig(SUN[k], WIDE[k], &r); se[k + 1] = sunon(p, n, l, &r); }
         float wa = w * left * a; q[1] += w * left * ax; q[0] += wa; q[2] += wa * c.x * se[0]; q[3] += wa * c.y * se[0]; q[4] += wa * c.z * se[0]; for (int k = 0; k < 3; k++) { float f = wa * se[k + 1] * SUN[k].z; q[5 + 3 * k] += f * c.x; q[6 + 3 * k] += f * c.y; q[7 + 3 * k] += f * c.z; }
         wa = w * left * (1 - a); q[17] += wa; for (int k = 0; k < 4; k++) q[18 + k] += wa * se[k];
       }

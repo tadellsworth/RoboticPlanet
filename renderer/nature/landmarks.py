@@ -24,6 +24,9 @@ GRADE = {'morning': ((1.0, 0.85, 0.79), (0.06, 0.05, 0.09)), 'evening': ((0.92, 
 P = {
     'falls': dict(sc=0, par=[], px=512, scale=4.3141, anchor=(0.5, 0.62), lo=(-1.75, -1.25, -0.05), hi=(1.75, 0.70, 2.0), gc=(0.07, 0.10, 0.07)),
     'geyser': dict(sc=1, par=[], px=512, scale=4.0193, anchor=(0.5, 0.58), lo=(-1.95, -1.95, -0.30), hi=(1.95, 1.65, 0.85), gc=(0.36, 0.29, 0.20)),
+    'pillar-1': dict(sc=2, par=[2.15, 0.235, 0.00, 11, 0.03], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 2.32), gc=(0.38, 0.20, 0.10), shade=0.82),
+    'pillar-2': dict(sc=2, par=[1.70, 0.275, 0.03, 23, -0.04], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 1.88), gc=(0.38, 0.20, 0.10), shade=0.82),
+    'pillar-3': dict(sc=2, par=[1.55, 0.190, 0.13, 37, 0.02], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 1.72), gc=(0.38, 0.20, 0.10), shade=0.82),
 }
 
 
@@ -70,6 +73,7 @@ def compose(o, hour, p, shade=0.62, day=None, extra=None):
     """The picture with its shadow, in that hour's light on the ground. extra(col, alpha, shadow, hour, p): a scene's own finish."""
     col, a, sh = picture(o, hour, p)
     if extra: col, a, sh = extra(col, a, sh, hour, p)
+    shade *= p.get('shade', 1)
     if hour != 'day':
         m, b = (np.array(v) for v in GRADE[hour]); w = (a * (a > 0.5))[..., None]; want = ((day[0] * m + b) * w).sum((0, 1)) / w.sum(); 
         for _ in range(4): col = np.clip(col, 0, 1) ** 1.0 * (want / np.maximum(((np.clip(col, 0, 1)) * w).sum((0, 1)) / w.sum(), 1e-4))
