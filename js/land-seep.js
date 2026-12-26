@@ -1,0 +1,159 @@
+'use strict';
+/*
+ * Oil seeps on the natural land look (R.land: js/land-look.js; with the look off nothing here runs and js/seep.js draws them as it always
+ * has; the Grey Sound has its own). Where a seep lies, how full it is and how it draws back from a pump is js/seep.js's own (its field, SEEP_G
+ * cells a tile): this is only what it looks like. Crude oil welling up: thick and black, thin and brown at its margin, a low swell where it
+ * comes out of the ground, the sky lying in it, a glint along the side toward the sun, broken, a trace of colour where it is a mere film; and
+ * round it the ground it has soaked, uneven, darkest beside the oil, with spatters. On a station's deck nothing soaks in: a thin film.
+ *
+ * A seep is one picture (landSeepArt), made once for each fineness it is asked for and again when its amount crosses a step (sp.sig). It is laid
+ * on the ground before any road, track, deposit or building, so none of them cuts it square; it ends at the cliff's, the shore's or the
+ * rock's natural outline (landSeepOn). Under a road a little of it shows through (landSeepUnder). Drawing only.
+ */
+const LAND_SEEP = {
+  rise: 0.085, lip: 0.075,       // how high the oil stands and how soon it is that high in from its edge (tiles): what the light plays on
+  soak: 0.36, film: 0.24,        // how far the ground round it is soaked, how strong the colours of its film
+  sun: [-0.436, -0.303, 0.848],  // toward the sun: right, down (the screen's), up
+  // sky: how brightly the sky lies in it; brown: its thin margin; earth, wet: the ground it soaked, dried and still wet, with how dark; gleam: its light at night, and how much
+  look: {
+    desert: { sky: 1, brown: [74, 40, 15], earth: [30, 18, 10], dark: 0.62, gleam: [176, 196, 245], k: 1 },
+    jungle: { sky: 1.05, brown: [66, 42, 16], earth: [20, 15, 8], dark: 0.66, gleam: [176, 196, 245], k: 1 },
+    polar: { sky: 1.05, brown: [70, 44, 22], earth: [34, 25, 18], dark: 0.60, gleam: [176, 200, 250], k: 0.9 },
+    autumn: { sky: 1.15, brown: [84, 48, 18], earth: [18, 12, 7], dark: 0.68, gleam: [176, 196, 245], k: 1.05 },
+    savanna: { sky: 1, brown: [74, 44, 16], earth: [28, 18, 9], dark: 0.62, gleam: [176, 196, 245], k: 1 },
+    tropical: { sky: 1, brown: [80, 52, 24], earth: [44, 31, 18], dark: 0.58, gleam: [176, 200, 250], k: 0.95 },
+    springs: { sky: 1, brown: [80, 48, 22], earth: [40, 27, 16], dark: 0.60, gleam: [176, 196, 245], k: 1 },
+    swamp: { sky: 1.5, brown: [84, 54, 24], earth: [14, 10, 5], dark: 0.72, gleam: [184, 200, 250], k: 1.25 },
+    volcanic: { sky: 1.6, brown: [84, 50, 27], earth: [20, 13, 9], dark: 0.72, gleam: [200, 208, 250], k: 1.35 },
+    lunar: { sky: 1.2, brown: [92, 58, 28], earth: [28, 22, 18], dark: 0.66, gleam: [184, 200, 255], k: 1.1 },
+    alien: { sky: 1.4, brown: [84, 48, 40], earth: [16, 9, 16], dark: 0.70, gleam: [198, 206, 255], k: 1.6 },
+    hollow: { sky: 1.7, brown: [92, 58, 46], earth: [12, 8, 16], dark: 0.72, gleam: [205, 150, 255], k: 1.8 },
+  },
+  glint: null,
+};
+function landSeepLook() { return LAND_SEEP.look[R.biome] || LAND_SEEP.look.desert; }
+
+/**
+ * The distances a seep's picture is made from, on its field's own grid: for every point its field (how surely it is oil), how far in from the
+ * oil's edge it lies, how far out of it, and how far out of the ground the seep covered when it was full (tiles). Kept till its amount changes.
+ */
+function landSeepField(sp) {
+  if (sp.lf && sp.lf.sig === sp.sig) return sp.lf;
+  const G = SEEP_G, nx = sp.W * G + 1, ny = sp.H * G + 1, n = nx * ny, out = new Float32Array(n * 4), w = sp.wetV, f = sp.fullV || w;
+  const far = (of, want) => { // chamfer 3-4, then smoothed: how far from where (of >= 0.5) === want
+    const d = new Float32Array(n); for (let k = 0; k < n; k++) d[k] = of[k] >= 0.5 === want ? 0 : 1e4;
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x; let m = d[k]; if (!m) continue; if (x) m = Math.min(m, d[k - 1] + 3); if (y) { m = Math.min(m, d[k - nx] + 3); if (x) m = Math.min(m, d[k - nx - 1] + 4); if (x < nx - 1) m = Math.min(m, d[k - nx + 1] + 4); } d[k] = m; }
+    for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--) { const k = y * nx + x; let m = d[k]; if (!m) continue; if (x < nx - 1) m = Math.min(m, d[k + 1] + 3); if (y < ny - 1) { m = Math.min(m, d[k + nx] + 3); if (x < nx - 1) m = Math.min(m, d[k + nx + 1] + 4); if (x) m = Math.min(m, d[k + nx - 1] + 4); } d[k] = m; }
+    for (let q = 0; q < 2; q++) for (let y = 1; y < ny - 1; y++) for (let x = 1, k = y * nx + 1; x < nx - 1; x++, k++) d[k] = (d[k] * 4 + d[k - 1] + d[k + 1] + d[k - nx] + d[k + nx]) / 8;
+    return d;
+  };
+  const a = far(w, false), b = far(w, true), c = f === w ? b : far(f, true), s = 1 / 3 / G;
+  for (let k = 0; k < n; k++) { out[k * 4] = w[k]; out[k * 4 + 1] = Math.min(9, a[k] * s); out[k * 4 + 2] = Math.min(9, b[k] * s); out[k * 4 + 3] = Math.min(9, c[k] * s); }
+  return (sp.lf = { sig: sp.sig, nx, ny, f: out });
+}
+/** The soft noise at (u, v), smooth between its points (it is stretched out here: the lights that lie on the oil). */
+function landSeepSky(a, u, v) {
+  const x = Math.floor(u), y = Math.floor(v), p = u - x, q = v - y, r = (y & 255) << 8, s = (y + 1 & 255) << 8, i = x & 255, j = x + 1 & 255;
+  return (a[r + i] * (1 - p) + a[r + j] * p) * (1 - q) + (a[s + i] * (1 - p) + a[s + j] * p) * q;
+}
+/** Seep sp's picture in the look in hand, P pixels a tile over its box: { day, night } (night: what gleams of it, in the light map). */
+function landSeepArt(sp, P) {
+  const deck = landDeck(sp.tiles[0]), key = `${R.biome}:${P}`; if (!sp.la || sp.la.sig !== sp.sig) sp.la = { sig: sp.sig, art: new Map() };
+  let o = sp.la.art.get(key); if (!o) sp.la.art.set(key, (o = landSeepMake(sp, P, deck))); return o;
+}
+function landSeepMake(sp, P, deck) {
+  const t0 = performance.now(), C = LAND_SEEP, L = landSeepLook(), FL = landSeepField(sp), { nx, ny, f } = FL, W = sp.W * P, H = sp.H * P, N = W * H, [soft, grit] = landGrain(), F = sp.F;
+  const c = landCanvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, c2 = landCanvas(W, H), g2 = c2.getContext('2d'), im2 = g2.createImageData(W, H), e = im2.data;
+  const V = [new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N), new Float32Array(N)], [A, I, O, B, HT, SK] = V, G = SEEP_G, q = 64 / P, sx0 = (sp.seed & 63) + sp.ox * 64, sy0 = (sp.seed >> 6 & 63) + sp.oy * 64;
+  // where it wells up: one place, or two or three in a big seep, on its own tiles
+  const wells = []; for (const s of sp.sheen) { if (wells.length < 1 + (sp.tiles.length >> 2) && wells.every((w) => Math.hypot(w[0] - s[0], w[1] - s[1]) > 0.9)) wells.push([s[0], s[1], 0.13 + 0.07 * hash2(sp.seed & 1023, wells.length, 6401)]); }
+  for (let y = 0, k = 0; y < H; y++) { const v = sy0 + y * q; for (let x = 0; x < W; x++, k++) {
+    const u = sx0 + x * q, n1 = landSeepSky(soft, u, v), n2 = landSeepSky(soft, u * 1.7 + 37, v * 1.7 + 91), g1 = grit[((v & 255) << 8) + (u & 255)];
+    let gx = (x + 0.5) / P * G + n1 * 1.1 + g1 * 0.5, gy = (y + 0.5) / P * G + n2 * 1.1 - g1 * 0.4; gx = gx < 0 ? 0 : gx > nx - 1.001 ? nx - 1.001 : gx; gy = gy < 0 ? 0 : gy > ny - 1.001 ? ny - 1.001 : gy;
+    const ix = gx | 0, iy = gy | 0, a = gx - ix, b = gy - iy, p = (iy * nx + ix) * 4, r = p + nx * 4, w00 = (1 - a) * (1 - b), w10 = a * (1 - b), w01 = (1 - a) * b, w11 = a * b;
+    A[k] = f[p] * w00 + f[p + 4] * w10 + f[r] * w01 + f[r + 4] * w11; const din = I[k] = f[p + 1] * w00 + f[p + 5] * w10 + f[r + 1] * w01 + f[r + 5] * w11;
+    O[k] = f[p + 2] * w00 + f[p + 6] * w10 + f[r + 2] * w01 + f[r + 6] * w11; B[k] = f[p + 3] * w00 + f[p + 7] * w10 + f[r + 3] * w01 + f[r + 7] * w11;
+    if (A[k] < 0.3) continue;
+    let h = C.rise * (0.6 + 0.4 * F) * (1 - Math.exp(-din / C.lip)); // it stands a little over the ground, its rim rounded
+    // slow folds in it, drawn out along the way it creeps; and the swells, with a ring or two running out from them
+    h += 0.020 * n1 * Math.min(1, din * 6) + 0.010 * n2 * Math.min(1, din * 8);
+    for (const w of wells) { const X = (x + 0.5) / P - w[0], Y = ((y + 0.5) / P - w[1]) * 1.25, l = Math.sqrt(X * X + Y * Y); if (l < 0.7) h += F * (0.055 * Math.exp(-l * l / (w[2] * w[2])) + 0.0042 * Math.cos(l * 58) * Math.exp(-l / 0.17) * (l > 0.10 ? 1 : l * 10)); }
+    HT[k] = h; SK[k] = landSeepSky(soft, u * 0.55 + n2 * 9 + 170, v * 1.35 + n1 * 6 + 11);
+  } }
+  const S0 = C.sun, hl = Math.hypot(S0[0], S0[1] + 0.34, S0[2] + 0.94), hx = S0[0] / hl, hy = (S0[1] + 0.34) / hl, hz = (S0[2] + 0.94) / hl, sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), dry = 1 - F, [er, eg, eb] = L.earth, [br, bg, bb] = L.brown;
+  const reach = deck ? 0.16 : C.soak, gain = 7 * (P >= 64 ? 1 : P / 64 + 0.2), [nr, ng, nb] = L.gleam;
+  for (let y = 0, k = 0, o = 0; y < H; y++) { const v = sy0 + y * q; for (let x = 0; x < W; x++, k++, o += 4) {
+    const u = sx0 + x * q, out = O[k]; if (B[k] > reach * 1.7 && out > 0.4) continue;
+    const g1 = grit[((v & 255) << 8) + (u & 255)], n2 = soft[((v * 1.7 + 91 & 255) << 8) + (u * 1.7 + 37 & 255)], n3 = soft[((v * 3.1 + 57 & 255) << 8) + (u * 3.1 + 129 & 255)];
+    // the soaked ground: raggedly out from where the seep lay when it was full; darker, and wet, right beside the oil
+    const s = sat(1 - (B[k] + 0.13 * n3 + 0.05 * g1) / (reach * (0.75 + 0.55 * n2))), wet = out > 0.6 ? 0 : Math.exp(-out / 0.065);
+    let a0 = s * s * (3 - 2 * s) * (deck ? 0.34 : L.dark * (0.80 + 0.22 * g1 + 0.18 * dry)); a0 += (1 - a0) * wet * (deck ? 0.45 : 0.62);
+    let r = er * (1 - 0.6 * wet) + br * (deck ? 0.45 : 0.16) * (1 - wet), gr = eg * (1 - 0.6 * wet) + bg * (deck ? 0.45 : 0.16) * (1 - wet), b = eb * (1 - 0.6 * wet) + bb * (deck ? 0.45 : 0.16) * (1 - wet), a = sat((A[k] - 0.5) * gain + 0.5), lum = 0;
+    // a film of colour: on the wet ground at its edge and just inside it, here and there
+    const din = I[k], thin = a > 0 ? Math.exp(-din / 0.05) : wet * 0.8, fs = C.film * thin * sat(n2 * 2.2 + 0.25) * (0.5 + 0.5 * F), ph = (a > 0 ? din * 26 : -out * 26) + n3 * 2.5;
+    if (a > 0) {
+      const t = 1 - Math.exp(-(din + 0.012) / 0.045), body = a * (0.72 + 0.28 * t);
+      let R1 = br + (9 - br) * t, G1 = bg + (8 - bg) * t, B1 = bb + (10 - bb) * t;
+      const kx = x && x < W - 1 ? (HT[k + 1] - HT[k - 1]) * P * 0.5 : 0, ky = y && y < H - 1 ? (HT[k + W] - HT[k - W]) * P * 0.5 : 0, m = 1 / Math.sqrt(1 + kx * kx + ky * ky);
+      // the sky in it: long soft lights, bent by its folds; a glint where it leans to the sun, broken up
+      const cl = sat((SK[k] - kx * 1.3 + ky * 1.6 + 0.02) * 1.7), sky = (0.10 + 0.90 * cl * cl * (3 - 2 * cl)) * (0.4 + 0.6 * t) * L.sky * (0.55 + 0.45 * F), sp1 = Math.pow(Math.max(0, (-kx * hx - ky * hy + hz) * m), 110) * sat(0.35 + 1.5 * n2 + 0.5 * n3) * (0.45 + 0.55 * F);
+      R1 += 56 * sky + 235 * sp1; G1 += 60 * sky + 232 * sp1; B1 += 67 * sky + 222 * sp1;
+      const na = body + a0 * (1 - body); r = (R1 * body + r * a0 * (1 - body)) / na; gr = (G1 * body + gr * a0 * (1 - body)) / na; b = (B1 * body + b * a0 * (1 - body)) / na; a0 = na;
+      lum = body * (0.09 + 0.42 * cl * cl * t + 0.85 * sp1 + 0.26 * Math.exp(-din / 0.045));
+    }
+    if (fs > 0.004) { r += 255 * fs * (0.55 + 0.45 * Math.sin(ph)); gr += 255 * fs * (0.50 + 0.42 * Math.sin(ph + 2.1)); b += 255 * fs * (0.55 + 0.45 * Math.sin(ph + 4.2)); }
+    d[o] = r; d[o + 1] = gr; d[o + 2] = b; d[o + 3] = 255 * a0;
+    if (lum > 0.01) { e[o] = nr; e[o + 1] = ng; e[o + 2] = nb; e[o + 3] = Math.min(255, 255 * lum * 0.62 * L.k * (0.55 + 0.45 * F)); }
+  } }
+  g.putImageData(im, 0, 0); g2.putImageData(im2, 0, 0);
+  // spatters: small drops thrown out round it, each soaked in, the bigger ones still shining
+  const rng = makeRng(sp.seed ^ 0x51ee), n = Math.round(sp.tiles.length * 9 + 8), T = sp.tiles;
+  for (let k = 0; k < n; k++) {
+    const t = T[Math.floor(rng() * T.length)], X = t % S.W + 0.5 - sp.ox + (rng() + rng() - 1) * 1.35, Y = Math.floor(t / S.W) + 0.5 - sp.oy + (rng() + rng() - 1) * 1.2, r = 0.009 + 0.026 * rng() ** 3, sq = 0.7 + 0.25 * rng(), dark = 0.5 + 0.45 * rng(), ix = Math.round(X * G), iy = Math.round(Y * G);
+    if (ix < 1 || iy < 1 || ix > nx - 2 || iy > ny - 2) continue; const o = f[(iy * nx + ix) * 4 + 2]; if (o < 0.05 || o > 0.55) continue;
+    g.fillStyle = `rgba(${er >> 1},${eg >> 1},${eb >> 1},${0.30 * dark})`; g.beginPath(); g.ellipse(X * P, Y * P, r * 2.1 * P, r * 2.1 * sq * P, 0, 0, 7); g.fill();
+    g.fillStyle = `rgba(10,8,8,${dark})`; g.beginPath(); g.ellipse(X * P, Y * P, r * P, r * sq * P, 0, 0, 7); g.fill();
+    if (r > 0.018 && P >= 64) { g.fillStyle = 'rgba(200,205,215,0.55)'; g.beginPath(); g.ellipse((X - r * 0.35) * P, (Y - r * 0.4 * sq) * P, r * 0.26 * P, r * 0.16 * P, -0.6, 0, 7); g.fill(); }
+  }
+  SEEP.time += performance.now() - t0;
+  return { day: c, night: c2 };
+}
+
+/**
+ * May seep sp show on tile (i, j)? On open ground of its own level, whatever stands there (that is drawn over it). Its natural outline is
+ * clipped to: the oil stops at the cliff's, the shore's or the rock's, not at the side of a tile.
+ */
+function landSeepOn(ctx, sp, i, j) {
+  const t = tIdx(i, j), own = sp.set.has(t); if (S.terrain[t] !== T_GROUND || (typeof pillarAt === 'function' && pillarAt(t))) return own;
+  let e0 = 99, e1 = 0; for (const u of sp.tiles) { e0 = Math.min(e0, S.elev[u]); e1 = Math.max(e1, S.elev[u]); } // (one that lies on two levels runs down over the edge between them)
+  if (!own && landDeck(t)) return landDeck(sp.tiles[0]);
+  const B = landHere(i, j); if (!B || B.one >= 0 || S.ramp[t]) return own || (S.elev[t] >= e0 && S.elev[t] <= e1 && !(S.tidal && S.tidal[t]));
+  const lo = B.levels.find((l) => l.e === e0), hi = B.levels.find((l) => l.e === e1 + 1);
+  if (lo && !lo.C) return false;
+  ctx.scale(TP, TP); if (B.land) ctx.clip(B.land); if (lo) ctx.clip(lo.C); if (hi) ctx.clip(hi.P, 'evenodd'); if (B.bare) ctx.clip(B.bare, 'evenodd'); ctx.scale(1 / TP, 1 / TP);
+  return true;
+}
+/** What lies of the seeps on tile (i, j), in the ground's bake or (glow) in the night's light map. */
+function landSeepTile(ctx, i, j, t, glow) {
+  let list = SEEP.byTile.get(t);
+  if (S.res[t] === R_OIL && !(list && list.some((sp) => sp.set.has(t)))) { seepIndexBuild(); list = SEEP.byTile.get(t); } // (oil put down after the map was made: tests)
+  if (!list) return; const road = S.road[t] || (S.rail && S.rail[t]); if (glow && (road || S.bAt[t])) return;
+  for (const sp of list) {
+    const a = i - sp.ox, b = j - sp.oy; if (a < 0 || b < 0 || a >= sp.W || b >= sp.H || !sp.wetV) continue;
+    ctx.save(); ctx.beginPath(); ctx.rect(i * TP, j * TP, TP, TP); ctx.clip();
+    if (landSeepOn(ctx, sp, i, j)) { const P = glow ? 32 : clamp((ctx.hdScale || 1) * TP, 32, 96), o = landSeepArt(sp, P); ctx.imageSmoothingEnabled = true; ctx.drawImage(glow ? o.night : o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); }
+    ctx.restore();
+  }
+}
+/** Over a road or a track laid on a seep: the oil below shows through a little, in its own shape. */
+function landSeepUnder(ctx, i, j, t) {
+  const P = clamp((ctx.hdScale || 1) * TP, 32, 96), was = ctx.globalAlpha; ctx.globalAlpha = was * 0.30;
+  for (const sp of SEEP.byTile.get(t) || []) { const a = i - sp.ox, b = j - sp.oy; if (sp.wetV && a >= 0 && b >= 0 && a < sp.W && b < sp.H && sp.elev === S.elev[t]) ctx.drawImage(landSeepArt(sp, P).day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); }
+  ctx.globalAlpha = was;
+}
+/** The light that comes and goes on it each frame (drawSeepShimmer): a few long soft streaks. */
+function landSeepGlint() {
+  if (LAND_SEEP.glint) return LAND_SEEP.glint; const c = landCanvas(96, 96), g = c.getContext('2d');
+  for (const [x, y, rx, ry, a] of [[48, 44, 40, 7, 0.75], [38, 56, 24, 4, 0.5], [62, 34, 20, 3.5, 0.45], [50, 48, 46, 22, 0.16]]) { g.save(); g.translate(x, y); g.rotate(-0.10); g.scale(rx, ry); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, `rgba(226,234,250,${a})`); f.addColorStop(0.45, `rgba(214,224,245,${a * 0.5})`); f.addColorStop(1, 'rgba(210,220,245,0)'); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore(); }
+  return (LAND_SEEP.glint = c);
+}

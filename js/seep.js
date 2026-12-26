@@ -304,10 +304,10 @@ function seepGeometry(sp, first) {
   if (first) {
     const fullShapes = seepShapes(sp, true);
     seepPlaceDrops(sp, fullShapes, nz);
-    sp.full = seepContour(sp, fullShapes, nz).path;
+    const c0 = seepContour(sp, fullShapes, nz); sp.full = c0.path; sp.fullV = c0.v;
   } else if (moved) sp.full = seepContour(sp, seepShapes(sp, true), nz).path;
   const c = seepContour(sp, seepShapes(sp, false), nz);
-  sp.wet = c.path;
+  sp.wet = c.path; sp.wetV = c.v; // (the fields themselves: js/land-seep.js)
   sp.sheen = seepSheenSpots(sp, c);
   SEEP.time += performance.now() - t0;
   return true;
@@ -447,15 +447,15 @@ function seepCanCover(sp, u) {
 
 /** The puddles of every seep whose box covers tile (i, j), clipped to the tile: called by paintTile, and by glowTiles for the night. (`under`: on the Grey Sound, a road's or track's tile before that is laid.) */
 function drawSeepTile(ctx, i, j, x, y, t, glow, under) {
+  if (R.land) { landSeepTile(ctx, i, j, t, glow); return; } // (window.NEWLAND: js/land-seep.js)
   let list = SEEP.byTile.get(t);
   if (S.res[t] === R_OIL && !(list && list.some((sp) => sp.set.has(t)))) { seepIndexBuild(); list = SEEP.byTile.get(t); } // (oil put down after the map was made: tests)
   if (!list) return;
   let clipped = false;
   for (const sp of list) {
     // (the Grey Sound's lies under whatever is beside it, a field, a building's plot or a road, and draws back from it by its own shape, seaSeepHold: cut at the tile it had straight edges)
-    if (S.ocean ? S.terrain[t] !== T_GROUND || !(S.road[t] || (S.rail && S.rail[t])) !== !under : !R.land && !seepCanCover(sp, t)) continue;
+    if (S.ocean ? S.terrain[t] !== T_GROUND || !(S.road[t] || (S.rail && S.rail[t])) !== !under : !seepCanCover(sp, t)) continue;
     if (!clipped) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); clipped = true; }
-    if (R.land) { ctx.save(); if (landSeep(ctx, sp, i, j)) { if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp); } ctx.restore(); continue; } // (window.NEWLAND: js/land-look.js)
     if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp);
   }
   if (clipped) ctx.restore();
@@ -569,6 +569,7 @@ function drawSeepShimmer(ctx, ox, oy, z, v0, v1) {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     SEEP.sprite = c;
   }
+  const spr = R.land ? landSeepGlint() : SEEP.sprite; // (window.NEWLAND: long soft streaks, js/land-seep.js)
   ctx.save();
   for (const sp of SEEP.list) {
     if (!(sp.F > 0) || !sp.sheen.length || sp.ox + sp.W < v0.x || sp.ox > v1.x || sp.oy + sp.H < v0.y || sp.oy > v1.y) continue;
@@ -578,7 +579,7 @@ function drawSeepShimmer(ctx, ox, oy, z, v0, v1) {
       if (a < 0.08) continue;
       const rx = s[2] * z * 1.15, ry = s[3] * z * 1.15;
       ctx.globalAlpha = 0.2 * a * k;
-      ctx.drawImage(SEEP.sprite, ox + (sp.ox + s[0]) * z - rx, oy + (sp.oy + s[1]) * z - ry, rx * 2, ry * 2);
+      ctx.drawImage(spr, ox + (sp.ox + s[0]) * z - rx, oy + (sp.oy + s[1]) * z - ry, rx * 2, ry * 2);
     }
   }
   ctx.restore();

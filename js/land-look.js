@@ -725,7 +725,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
       for (const v of B.levels) { ctx.fillStyle = `rgba(${L.dark},${landDim(v.e)})`; ctx.fill(v.P, 'evenodd'); }
       for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.ramp[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) landClimb(ctx, i, j, px);
     }
-    if (S.fert) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
+    if (S.fert && !landSoil(ctx, i0, j0, i1, j1, px)) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
     if (S.green || S.soil || S.wet || S.rsvBank || S.burnt) landGrown(ctx, i0, j0, i1, j1, px);
   }
   if (!G.void) for (const v of B.open) {
@@ -799,7 +799,7 @@ function landGrown(ctx, i0, j0, i1, j1, px) {
   const go = (E, of, draw) => landPatches(ctx, i0, j0, i1, j1, px, E, of, draw), fill = (c) => (g) => { g.fillStyle = c; g.fillRect(0, 0, TP, TP); };
   const has = (f) => { for (let j = Math.max(0, j0 - 2); j < Math.min(S.H, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i < Math.min(S.W, i1 + 2); i++) if (f(j * S.W + i)) return true; return false; };
   const soil = (t) => (S.soil && S.soil[t] && !S.fert[t] ? 0.34 + 0.66 * Math.min(1, S.soil[t] / SOIL.rich) : 0), wet = (t) => ((S.wet && S.wet[t]) || (S.rsvBank && S.rsvBank[t]) ? 1 : 0);
-  if (S.soil && has(soil)) go(LAND_PATCH.soil, soil, fill(`rgba(${T2_COL.humus.join()},0.5)`));
+  if (S.soil && has(soil)) go(LAND_PATCH.soil, soil, landSoilFill(px, 0.72, `rgba(${T2_COL.humus.join()},0.5)`));
   if ((S.wet || S.rsvBank) && has(wet)) { go({ ...LAND_PATCH.wet, cut: 0.34 }, wet, fill('rgba(26,34,18,0.20)')); go(LAND_PATCH.wet, wet, landOther('jungle', px, 0.5, T2_COL.wet.join())); }
   if (S.green) for (let n = 1; n <= 4; n++) { const f = (t) => (S.green[t] >= n ? 1 : 0); if (!has(f)) break; go(LAND_PATCH.green, f, n === 1 ? fill('rgba(40,46,38,0.12)') : n === 2 ? fill('rgba(52,42,26,0.28)') : landOther('jungle', px, n === 3 ? 0.62 : 0.8, '98,152,60')); }
   if (S.burnt) { const f = (t) => (S.burnt[t] && !(S.fert && S.fert[t]) ? 1 : 0); if (has(f)) go(LAND_PATCH.burnt, f, landChar); }
@@ -952,19 +952,6 @@ const _landShift = [0, 0], _landStill = [0, 0];
 function landShift(k, i, j) {
   if (!R.land || R.land.of !== S || !landBedOf(k) || i == null) return _landStill;
   _landShift[0] = (hash2(i, j, 6281) - 0.5) * 0.15; _landShift[1] = (hash2(j, i, 6282) - 0.5) * 0.13; return _landShift;
-}
-/**
- * Keep the crude of seep sp, on tile (i, j), to its own ground as it's drawn: it stops at the cliff's, the shore's or the
- * rock's natural outline, not at the side of a tile. False where none of it can show.
- */
-function landSeep(ctx, sp, i, j) {
-  const t = tIdx(i, j); if (S.road[t] || (S.rail && S.rail[t]) || S.bAt[t] || S.ramp[t] || (S.res[t] && !sp.set.has(t))) return !!(sp.set.has(t) && !S.road[t] && !(S.rail && S.rail[t]));
-  const B = landHere(i, j); if (!B) return sp.set.has(t); if (B.one >= 0) return sp.set.has(t) || (B.dry && sp.tiles.some((u) => S.elev[u] === S.elev[t]));
-  let e0 = 99, e1 = 0; for (const u of sp.tiles) { e0 = Math.min(e0, S.elev[u]); e1 = Math.max(e1, S.elev[u]); } // (one that lies on two levels runs down over the edge between them)
-  const lo = B.levels.find((l) => l.e === e0), hi = B.levels.find((l) => l.e === e1 + 1);
-  if (lo && !lo.C) return false;
-  ctx.scale(TP, TP); if (B.land) ctx.clip(B.land); if (lo) ctx.clip(lo.C); if (hi) ctx.clip(hi.P, 'evenodd'); if (B.bare) ctx.clip(B.bare, 'evenodd'); ctx.scale(1 / TP, 1 / TP);
-  return true;
 }
 /** A ramp's ground: it climbs from one level's colour to the next. */
 function landClimb(ctx, i, j, px) {
