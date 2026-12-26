@@ -260,7 +260,7 @@ function landWith(C, fn) { landSwap(C); LANDR.in = C; try { return fn(); } final
 function landChangeStart() {
   if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) { bakeMap(); return; } // (a phone has no room for two whole maps)
   if (S.dirtyTiles.length) flushDirtyTiles(); // (so that both begin with the land as it is)
-  applyBiome(); const old = R.land, C = { of: S, r: { land: old, roadPc: new Map() }, l: {}, seen: new Set(), shared: false, n: 0, wait: 0 }, px = R.mapPx, big = R.map;
+  applyBiome(); const old = R.land, C = { of: S, r: { land: old, roadPc: new Map() }, l: {}, seen: new Set(), shared: false, full: 0 }, px = R.mapPx, big = R.map;
   landWith(C, () => {
     R.map = document.createElement('canvas'); R.mapPx = px; R.map.width = big.width; R.map.height = big.height; const g = R.mapCtx = R.map.getContext('2d'), k = px / TP; g.setTransform(k, 0, 0, k, 0, 0); g.hdScale = k;
     R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; R.lavaRndBaked = true; R.shoreRnd = new Uint8Array(S.W * S.H); R.shoreAt = null;
@@ -272,14 +272,15 @@ function landChangeStart() {
 }
 /**
  * (landTick) A little more of it, till `till`: the whole map first; then what changed on the map meanwhile (landSeen), here as there; then what is
- * in view. Where the land never stops changing, or the view never stands still, it takes its place all the same, and the rest follows as ever.
+ * in view. Five seconds after the whole map was painted it takes its place all the same, however much still changes, and the rest follows as ever.
  */
 function landChangeStep(C, till) {
   if (C.of !== S) { landQuit(C); return; }
   const all = landWith(C, () => {
-    while (landStep()) if (performance.now() > till) return false;
-    if (C.seen.size && C.n < 4) { C.n++; landAgain(C); return false; }
-    return landView(till) || ++C.wait > 120;
+    const late = () => !!C.full && performance.now() - C.full > 5000;
+    while (landStep()) if (performance.now() > till) return late();
+    C.full = C.full || performance.now(); if (C.seen.size) { landAgain(C); return late(); }
+    return landView(till) || late();
   });
   if (all) landChangeEnd(C);
 }
