@@ -305,7 +305,12 @@ function* landField(i0, j0, i1, j1) {
     const f = F.f[0], many = open & (open - 1), only = many ? 0 : Math.log2(open);
     for (let q = 0; q < N; q++) if (f[q] <= 0.5) {
       let o = only; if (many) { let b = -1; for (let c = O_WATER; c <= O_FLAT; c++) if (open & 1 << c && F.f[8 + c][q] > b) { b = F.f[8 + c][q]; o = c; } }
-      k[q] = o === O_WATER ? 0 : 1 + o; lv[q] = o === O_CHASM ? lo : Lv[(Math.min(h - 1, (q / n / Q) | 0) + 1) * mw + Math.min(w - 1, ((q % n) / Q) | 0) + 1];
+      k[q] = o === O_WATER ? 0 : 1 + o; if (o === O_CHASM) { lv[q] = lo; continue; }
+      let x = Math.min(w - 1, ((q % n) / Q) | 0), y = Math.min(h - 1, (q / n / Q) | 0), t = (y + 1) * mw + x + 1;
+      if (K[t] !== 0) { // (it reaches a little over the land's tile: as high as the open tile it comes from, or a cliff's face stops short over it)
+        const u = (q % n) / Q - x - 0.5, v = ((q / n) | 0) / Q - y - 0.5, a = u < 0 ? -1 : 1, b = v < 0 ? -mw : mw, c = Math.abs(u) > Math.abs(v); t = K[t + (c ? a : b)] === 0 ? t + (c ? a : b) : K[t + (c ? b : a)] === 0 ? t + (c ? b : a) : K[t + a + b] === 0 ? t + a + b : t;
+      }
+      lv[q] = Lv[t];
     }
   }
   if (rock) { const f = F.f[7]; for (let q = 0; q < N; q++) if (f[q] > 0.5) k[q] = 1; }
@@ -1242,7 +1247,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         const ln = skin(x - ox * 0.12, y - oy * 0.12, k[inn]), an = a2, bn = n2, lit = lits[ln], dim = dims[ln], line = (p) => { p.moveTo(ax, ay); p.lineTo(bx, by); };
         const pit = k[out] === 4; // (a chasm's rim)
         if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (k[inn] === 2) { if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
-        const full = smoothstep01(clamp((oy - 0.22) / 0.4, 0, 1)); // (a face thins out where its edge turns away)
+        const full = smoothstep01(clamp((oy - 0.24) / 0.62, 0, 1)); // (a face thins out where its edge turns away)
         let H = 0, top = 0, row = 'low', foot = 1, pd = 0; // (pd: it goes down into a chasm)
         if (mk.id === 0) { // (a chasm's far side: its face, down into the dark or to the near rim)
           H = G.void ? clamp(1.12 + 0.6 * noise(NS.A, x * 0.55, 3.1) + 0.4 * noise(NS.B, x, 7.3), 0.6, 1.5) : 1.75; row = 'tall'; foot = 0; pd = 1; const y0 = Math.max(ay, by); // (adrift in space: an underside as ragged as the rock itself)
@@ -1257,7 +1262,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         } else {
           const low = lv[out], d = mk.e - low;
           if (lv[inn] > mk.e || d <= 0 || k[out] === 1 || pit || (k[inn] !== 1 && k[inn] !== 2)) { end(k[out] === 1 ? 0 : 1); continue; } // (a higher level's edge at the same place has it)
-          if (oy > 0.2 && A.rock) { let c = 0; for (let z = 0; z < 0.46 && !c; z += 1 / Q) { const o = at(x, y - z); if (k[o] === 1) c = o; else if (lv[o] < mk.e && z > 0.1) break; } if (c) { const f = F.f[7], dy = f[Math.max(0, c - 2 * n)] - f[Math.min(n * m - 1, c + 2 * n)], dx = f[Math.max(0, c - 2)] - f[Math.min(n * m - 1, c + 2)]; if (dy > 0.45 * Math.hypot(dx, dy) && dy > 0.02) { end(0); continue; } } } // (the crag's own face comes down over it)
+          if (oy > 0.2 && A.rock) { let c = 0; for (let z = 0; z < 0.28 && !c; z += 1 / Q) { const o = at(x, y - z); if (k[o] === 1) c = o; else if (lv[o] < mk.e && z > 0.1) break; } if (c) { const f = F.f[7], dy = f[Math.max(0, c - 2 * n)] - f[Math.min(n * m - 1, c + 2 * n)], dx = f[Math.max(0, c - 2)] - f[Math.min(n * m - 1, c + 2)]; if (dy > 0.8 * Math.hypot(dx, dy) && dy > 0.02) { end(0); continue; } } } // (the crag's own face comes down over it, where it has one: not round its corner)
           let into = 0; if (A.ramps.size) { let r = A.ramps.get(tile(x, y)); if (!r || r.e + 1 !== mk.e) r = A.ramps.get(tile(x - 0.35 * ox, y - 0.35 * oy)); if (r && r.e + 1 === mk.e) into = landRampIn(r, x, y) + 0.05 * noise(NS.A, y, x); } // (a ramp joins them: the ledge sinks into its side)
           if (into > 0.28) { end(0); continue; }
           if (oy < 0.3 && into < 0.13) { if (noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > -0.05) line(ox * 0.7 + oy < 0 ? lit : dim); }
