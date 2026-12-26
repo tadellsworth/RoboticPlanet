@@ -34,7 +34,24 @@ function landVariant(i, j) {
 function landDeposit(k, b, i, j, glow) {
   if (!window.NEWLAND || !LAND_RES.includes(b)) return undefined;
   const v = i != null && (i || j) ? landVariant(i, j) + 1 : 1;
-  return ART[`${k}-${v}-${b}`] ? (glow ? ART[`${k}-${v}-glow-${b}`] || null : ART[`${k}-${v}-${b}`]) : undefined;
+  const art = ART[`${k}-${v}-${b}`]; if (!art) return undefined;
+  if (glow) return ART[`${k}-${v}-glow-${b}`] || null;
+  if (!art.far && k === 'ore') landFar(art);
+  return art;
+}
+/**
+ * Ore's small sizes (artMip), worked up: brought down to a tile of 32 pixels its orange and its black run together into brown, on
+ * the Rust the ground's own colour. So the smaller it is, the darker its dark and the brighter its bright are kept.
+ */
+function landFar(art) {
+  art.far = true; if (!art.img || !(art.img.width >= 128)) return;
+  artMip(art, 1); // (makes them)
+  if (art.mips) art.mips.forEach((c, n) => {
+    const a = c.width <= 32 ? 1 : c.width <= 64 ? 0.45 : 0; if (!a) return;
+    const g = c.getContext('2d'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0);
+    g.globalCompositeOperation = 'overlay'; g.globalAlpha = a; g.drawImage(o, 0, 0); // (over itself: darks darker, brights brighter, and its colours stronger)
+    g.globalCompositeOperation = 'source-over';
+  });
 }
 
 /** Its own size on tile (i, j), 0.97 to 1.03, so that a field isn't a grid of one size (resArtScale); 1 for what has no such pictures. */

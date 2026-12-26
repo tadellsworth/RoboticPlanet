@@ -7,7 +7,9 @@
   land-cliff    1536 px over 16 tiles, joins up left to right, alpha; three strips one above the other (CLIFF_ROWS):
                 the tall face, the low ledge, and the rubble that lies along the foot of both.
   land-bits     640 x 320, 8 x 4 cells of 80 px, alpha: boulders, stones, gravel, and small growth or cracks.
-  land-ramp     480 x 480, 4 x 4 cells of 120 px (1.25 tiles, the tile in the middle), alpha: the trodden way up a ramp. Across:
+  (land-ramp)   not used any more: js/land-look.js builds its ramps itself, of each biome's own ground and rock (landRampPic), so
+                no biome needs one; ramp() stays only until every biome's set is joined up. It was
+                480 x 480, 4 x 4 cells of 120 px (1.25 tiles, the tile in the middle), alpha: the trodden way up a ramp. Across:
                 uphill to the north, east, south, west. Down: on its own; another ramp to its left; to its right; to both
                 (left and right as seen walking up).
 
