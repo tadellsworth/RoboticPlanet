@@ -18,7 +18,7 @@ const LANDR = {
   most: 3400,  // how long a start waits for its pictures, ms
   all: 4600,   // and how long it may take in all, with the painting of what is in view
   say: 500,    // the cover's words come up after this long
-  slice: 26,   // ms of painting a frame under the cover
+  slice: 40,   // ms of painting a frame under the cover
   late: 4, still: 16, // ms of a change-over a frame, while the game is played and while it stands still
   gap: 15000,  // on a slow line: a change-over with what has come, no more often than this
   hold: null,  // the start under way: { of: S, t0, near: its biomes, baked, done }
@@ -115,7 +115,7 @@ function landWant(b, nuke, titan) {
 /** The same for a game's options: { shape, biome, biome2, nuke, advanced } (a biome or a map type that isn't settled yet: null). */
 function landWantFor(o) {
   const P = o.shape == null ? {} : SHAPE_PRESETS[o.shape] || {}; if (P.world || P.ocean || P.graveyard) return;
-  const own = o.shape == null ? '' : mapLook(o.shape), b = own || o.biome; if (!b || !BIOMES[b]) return;
+  const own = o.shape == null ? '' : mapLook(o.shape), b = own || (o.biome && !biomeAllowed(o.biome, o.shape || 0) ? BIOME_ORDER[0] : o.biome); if (!b || !BIOMES[b]) return; // (as resolveRandom)
   landWant(b, o.nuke, o.advanced); if (P.caves) landWant('hollow', o.nuke, o.advanced); else if (!own && o.biome2 && BIOMES[o.biome2]) landWant(o.biome2, o.nuke, o.advanced);
 }
 /** A few times a second in the menus: which game is most likely started next, by what is open on the screen. */
@@ -126,10 +126,12 @@ function landGuess() {
   if (open('screen-mp') && typeof NET === 'object' && NET.settings) { const s = NET.settings; landWantFor({ shape: s.shape, biome: s.biome, biome2: s.biome2, nuke: s.nuke, advanced: s.advanced === true }); return; }
   if (open('screen-missions')) { const c = loadCampaign(), k = UI.msSel != null ? UI.msSel : MISSIONS.findIndex((m) => !(c.done[m.id] || []).some(Boolean)); if (MISSIONS[k]) landWantFor(missionOptions(k, UI.msDiff ?? MISSION_DIFF_DEFAULT)); return; }
   if (open('screen-watch') && WATCH.setup) { const w = WATCH.setup; landWantFor({ shape: w.shapeRnd ? null : w.shape, biome: w.biomeRnd ? null : BIOME_ORDER[w.biome], biome2: chosenSecondBiome(w, w.size), nuke: w.nuke !== 0 }); return; }
+  if (open('screen-welcome')) { landWantFor(missionOptions(0, UI.msDiff ?? MISSION_DIFF_DEFAULT)); return; } // (a first game: most take the tutorial)
   if (!open('screen-menu')) return;
-  const m = UI.menu; if (UI.menuView === 'setup') { landWantFor({ shape: m.shapeRnd ? null : m.shape || 0, biome: m.biomeRnd ? null : BIOME_ORDER[m.biome || 0], biome2: chosenSecondBiome(m, menuSize()), nuke: !!m.nuke, advanced: menuTitan() }); return; }
-  // (the main menu: the game Continue goes on with, once everything else is in)
-  if (LANDR.save === null && !artPending()) { LANDR.save = 1; const g = readSaveMeta().auto; if (g && hasSave() && g.biome && !/Ithaca I$/.test(g.map)) landWant(g.biome); }
+  const m = UI.menu, own = () => landWantFor({ shape: m.shapeRnd ? null : m.shape || 0, biome: m.biomeRnd ? null : BIOME_ORDER[m.biome || 0], biome2: chosenSecondBiome(m, menuSize()), nuke: !!m.nuke, advanced: menuTitan() });
+  if (UI.menuView === 'setup') { own(); return; }
+  // (the main menu: the game Continue goes on with, or New game's when there is none, once everything else is in)
+  if (LANDR.save === null && !artPending()) { LANDR.save = 1; const g = hasSave() ? readSaveMeta().auto : null; if (!g) own(); else if (g.biome && !/Ithaca I$/.test(g.map)) landWant(g.biome); }
 }
 
 /* Ithaca I: ten looks, about two megabytes each. */
