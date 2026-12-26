@@ -29,8 +29,8 @@ Object.assign(TOD_TIMES, {
  */
 const _seaArt = { state: '', img: new Map(), first: null };
 // What is in view all at once as a game starts, in the order it's sent for: whole domes and their locks; the trenches, bridges, caves
-// and vents, and the kelp; the first robots' suits; the submarines, their pens and turrets; then the menus' small pictures, the domes hurt and a fight's own.
-const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-(h|\d-\d[ab]?(-|$)))/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(icon-|dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
+// and vents, the kelp and the fish; the first robots' suits; the submarines, their pens and turrets; then the menus' small pictures, the domes hurt and a fight's own.
+const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-(h|\d-\d[ab]?(-|$))|life-(?!.*dead))/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(icon-|dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
 
 function ensureSeaArt() {
   if (_seaArt.state || typeof document === 'undefined') return;
@@ -40,13 +40,14 @@ function ensureSeaArt() {
     _seaArt.state = 'in'; _seaArt.first = [];
     if (S && S.ocean) for (const b of S.buildings) { // (a game loaded with cracked or broken domes: theirs before all)
       const st = !b.dead && b.gl ? domeLook(b) : 'whole', t = artTeam(b.owner) & 1;
-      if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n, true); _seaArt.first.push(n); }
+      if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n); _seaArt.first.push(n); }
     }
-    SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name, true); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
+    SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
   const s = document.createElement('script');
   s.src = window.SEA_BUNDLE ? 'sea-art.js' : 'art/sea/sea-art.js';
+  s.fetchPriority = 'high'; // (on a first visit nearly 3,000 other pictures are waiting: the list that names these goes ahead of them)
   s.onload = go;
   s.onerror = () => { _seaArt.state = 'failed'; }; // (no pictures: the dome's outline)
   document.head.appendChild(s);
@@ -61,8 +62,8 @@ function seaSoon(ctx, cx, cy, w, h, a = 0) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(c, -w * 0.62, -h * 0.62, w * 1.24, h * 1.24); ctx.restore();
 }
 
-/** Picture `name` (art/sea/<name>.webp), loading it the first time (`soon`: ahead of the rest); null till it's in. */
-function seaImg(name, soon) {
+/** Picture `name` (art/sea/<name>.webp), loading it the first time, ahead of the rest of the game's; null till it's in. */
+function seaImg(name) {
   let e = _seaArt.img.get(name);
   if (!e) {
     ensureSeaArt();
@@ -70,7 +71,7 @@ function seaImg(name, soon) {
     e = { img: null };
     _seaArt.img.set(name, e);
     const d = window.SEA_ART.data;
-    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (/^(airlock|icon-|dome-whole|glass-whole)/.test(name) && typeof UI !== 'undefined') seaIconsIn(); }, () => { e.lost = true; }, soon); // (the Build menu's picture of it is made again: js/ocean-pen-ui.js)
+    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (/^(airlock|icon-|dome-whole|glass-whole)/.test(name) && typeof UI !== 'undefined') seaIconsIn(); }, () => { e.lost = true; }, true); // (the Build menu's picture of it is made again: js/ocean-pen-ui.js)
   }
   return e.img;
 }
