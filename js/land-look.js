@@ -36,6 +36,7 @@ const LAND = {
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
   moon: [0.12, 0.13, 0.17, 0.26, 0], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth, and how much more of it lies on each higher level (landMoon; a dark biome's look has a `moon` of its own)
+  grains: 64,    // and how fine that edge is in a sharp picture, points a tile (landGrains)
   lip: [0.16, 0.9, 0.10, 0.38], // the bare rock along a rim that shows no face: how wide (tiles), how dark the ground just below it, how much light lies on it, and on its edge toward the light
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
   feel: [[0, 0], [0.35, 0], [-0.35, 0], [0.6, 0], [0, 0.24], [0, -0.24]], // where a ledge looks for a ramp: out from its edge and along it
@@ -703,16 +704,38 @@ function landMasks(B, A, i0, j0, i1, j1) {
   // (twice as fine as it was worked out, and broken up by the grain of the ground: leaves on the snow, sand among the grass, not a haze. Rock and water as they are)
   const [soft, grit] = landGrain(), W = (i1 - i0) * Q + 3, H = (j1 - j0) * Q + 3;
   on.forEach((z, a) => {
-    if (!a) return; const l = B.looks[a], f = F[z], c = l.mask = landCanvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, on2 = new Float32Array(N);
+    if (!a) return; const l = B.looks[a], f = F[z], c = l.mask = landCanvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, on2 = new Float32Array(N), M = l.at = new Uint8Array(W * H), K = l.soil = new Uint8Array(W * H); // (at, soil: the same by number, and where it's ground: landGrains)
     for (let q = 0; q < N; q++) { const s = sum[q] += f[q]; on2[q] = s > 0 ? f[q] / s : 0; }
     for (let y = 0, o = 3; y < H; y++) { const gy = (y + 1) / D, r = Math.min(h - 2, gy | 0), fy = gy - r, Y = j0 * Q + y - 1; for (let x = 0; x < W; x++, o += 4) { // (sample x stands at i0 + (x - 1) / Q; the coarse one u at i0 + (u - 1) * D / Q)
-      const gx = (x + 1) / D, u = Math.min(w - 2, gx | 0), fx = gx - u, p = r * w + u; let s = (on2[p] * (1 - fx) + on2[p + 1] * fx) * (1 - fy) + (on2[p + w] * (1 - fx) + on2[p + w + 1] * fx) * fy;
-      if (s > 0.004 && s < 0.996 && !S.caves && k[clamp((j0 - A.j0) * Q + y - 1, 0, A.m - 1) * A.n + clamp((i0 - A.i0) * Q + x - 1, 0, A.n - 1)] === 2) { const X = i0 * Q + x - 1, v = 0.62 * grit[(Y * 5 & 255) * 256 + (X * 5 & 255)] + 0.5 * soft[((Y * 7 + X) & 255) * 256 + ((X * 7 - Y) & 255)]; s = smoothstep01(clamp((s + 0.62 * v * Math.min(1, 6 * s * (1 - s)) - 0.5) / 0.42 + 0.5, 0, 1)); }
-      d[o] = 255 * s + 0.5;
+      const gx = (x + 1) / D, u = Math.min(w - 2, gx | 0), fx = gx - u, p = r * w + u, z2 = y * W + x; let s = (on2[p] * (1 - fx) + on2[p + 1] * fx) * (1 - fy) + (on2[p + w] * (1 - fx) + on2[p + w + 1] * fx) * fy;
+      if (s > 0.004 && s < 0.996 && !S.caves && k[clamp((j0 - A.j0) * Q + y - 1, 0, A.m - 1) * A.n + clamp((i0 - A.i0) * Q + x - 1, 0, A.n - 1)] === 2) { K[z2] = 1; const X = i0 * Q + x - 1, v = 0.62 * grit[(Y * 5 & 255) * 256 + (X * 5 & 255)] + 0.5 * soft[((Y * 7 + X) & 255) * 256 + ((X * 7 - Y) & 255)]; s = smoothstep01(clamp((s + 0.62 * v * Math.min(1, 6 * s * (1 - s)) - 0.5) / 0.42 + 0.5, 0, 1)); }
+      M[z2] = d[o] = 255 * s + 0.5;
     } }
     g.putImageData(im, 0, 0);
     if (S.caves) { for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) V[(j0 - A.j0) * Q * A.n + (y - 1) * D * A.n + (i0 - A.i0) * Q + (x - 1) * D] = f[y * w + x]; l.path = landCut(A, 8, [i0, j0, i1, j1]).path; } // (the same edge as a line, for the caves' light: landCaves)
   });
+}
+/**
+ * Where look l of block B shows on tiles x0..x1 x y0..y1, for a sharp picture: four times as fine as its mask, which close up would be seen for
+ * the blurry squares it is made of. The mask is read a little to one side and the other, by the finest grain, and cut sharper: crumbs of one
+ * ground on the other. It has a border of one sample round it. (Made as it's painted, a border's blocks alone, and not kept.)
+ */
+function landGrains(B, l, x0, y0, x1, y1) {
+  const Q = LAND.Q, F = LAND.grains, k = F / Q, W = (x1 - x0) * F + 2, H = (y1 - y0) * F + 2, n = l.mask.width, m = l.mask.height, A = l.at, K = l.soil, [, N] = landGrain(), g = landSheet(2, W, H), im = g.createImageData(W, H), d = im.data;
+  const c0 = Math.floor((x0 - B.x) * Q) - 1, r0 = Math.floor((y0 - B.y) * Q) - 1, at = (r, c) => A[(r < 0 ? 0 : r >= m ? m - 1 : r) * n + (c < 0 ? 0 : c >= n ? n - 1 : c)];
+  for (let r = r0; r * k < (y1 - B.y) * F + 1; r++) for (let c = c0; c * k < (x1 - B.x) * F + 1; c++) { // (one cell of the mask at a time, k x k points of the finer one: those of sample (c + 1, r + 1), which stands in their middle)
+    const s0 = at(r + 1, c + 1); let same = true; for (let b = -1; b <= 3 && same; b++) for (let a = -1; a <= 3; a++) if (at(r + b, c + a) !== s0) { same = false; break; }
+    if (same && !s0) continue;
+    const X0 = (B.x * Q + c) * k, Y0 = (B.y * Q + r) * k, soil = K[clamp(r + 1, 0, m - 1) * n + clamp(c + 1, 0, n - 1)];
+    for (let y = 0; y < k; y++) { const py = Y0 + y - y0 * F + 1; if (py < 0 || py >= H) continue; for (let x = 0; x < k; x++) {
+      const px = X0 + x - x0 * F + 1; if (px < 0 || px >= W) continue; const o = (py * W + px) * 4 + 3; if (same) { d[o] = s0; continue; }
+      const X = X0 + x, Y = Y0 + y, e = soil ? 1 : 0, u = c + 1 + (x + 0.5) / k + e * 1.1 * N[(Y & 255) * 256 + (X & 255)], v = r + 1 + (y + 0.5) / k + e * 1.1 * N[(X + 71 & 255) * 256 + (Y + 137 & 255)], a = Math.floor(u), b = Math.floor(v), fx = u - a, fy = v - b;
+      let s = (at(b, a) * (1 - fx) + at(b, a + 1) * fx) * (1 - fy) + (at(b + 1, a) * (1 - fx) + at(b + 1, a + 1) * fx) * fy;
+      if (e) s = 255 * smoothstep01(clamp((s / 255 - 0.5 + 0.16 * N[(Y * 3 + 19 & 255) * 256 + (X * 3 + 83 & 255)]) / 0.34 + 0.5, 0, 1));
+      d[o] = s + 0.5;
+    } }
+  }
+  g.putImageData(im, 0, 0); return g.canvas;
 }
 /** The station decks among tiles i0..i1 x j0..j1 and the hull under them, as they're painted without this look (js/orbital.js). */
 function landDecks(ctx, i0, j0, i1, j1) {
@@ -750,7 +773,8 @@ function landPaint(ctx, B, i0, j0, i1, j1) {
     const u = TP * k, W = (x1 - x0) * u, H = (y1 - y0) * u, g = landSheet(0, W, H), c = g.canvas;
     g.hdScale = k; g.setTransform(u, 0, 0, u, -x0 * u, -y0 * u);
     g.save(); g.beginPath(); if (l.clip) g.clip(l.clip); landUnder(g, B, l, x0, y0, x1, y1, px); g.restore();
-    if (l.mask) { const q = l.q || B.q, o = l.q ? 0.5 : 0, m = l.mask; g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, 0.5, 0.5, m.width - 1, m.height - 1, B.x - q + o, B.y - q + o, (m.width - 1) * q, (m.height - 1) * q); }
+    if (l.at && px >= LAND.grains && !S.caves) { const F = LAND.grains, m = landGrains(B, l, x0, y0, x1, y1), w1 = (x1 - x0) * F + 2, h1 = (y1 - y0) * F + 2; g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, 0, 0, w1, h1, x0 - 1 / F, y0 - 1 / F, w1 / F, h1 / F); }
+    else if (l.mask) { const q = l.q || B.q, o = l.q ? 0.5 : 0, m = l.mask; g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, 0.5, 0.5, m.width - 1, m.height - 1, B.x - q + o, B.y - q + o, (m.width - 1) * q, (m.height - 1) * q); }
     ctx.drawImage(c, 0, 0, W, H, x0, y0, x1 - x0, y1 - y0);
   }
   if (G.void && !G.deck && B.water) landAdrift(ctx, B, i0, j0, i1, j1, px);
