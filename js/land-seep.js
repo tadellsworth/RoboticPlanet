@@ -24,11 +24,11 @@ const LAND_SEEP = {
     savanna: { sky: 1, brown: [74, 44, 16], earth: [28, 18, 9], dark: 0.62, gleam: [176, 196, 245], k: 1 },
     tropical: { sky: 1, brown: [80, 52, 24], earth: [44, 31, 18], dark: 0.58, gleam: [176, 200, 250], k: 0.95 },
     springs: { sky: 1, brown: [80, 48, 22], earth: [40, 27, 16], dark: 0.60, gleam: [176, 196, 245], k: 1 },
-    swamp: { sky: 1.5, brown: [84, 54, 24], earth: [14, 10, 5], dark: 0.72, gleam: [184, 200, 250], k: 1.25 },
-    volcanic: { sky: 1.6, brown: [84, 50, 27], earth: [20, 13, 9], dark: 0.72, gleam: [200, 208, 250], k: 1.35 },
+    swamp: { sky: 1.5, brown: [84, 54, 24], earth: [14, 10, 5], dark: 0.72, gleam: [184, 200, 250], k: 1.1 },
+    volcanic: { sky: 1.6, brown: [84, 50, 27], earth: [20, 13, 9], dark: 0.72, gleam: [200, 208, 250], k: 1.15 },
     lunar: { sky: 1.2, brown: [92, 58, 28], earth: [28, 22, 18], dark: 0.66, gleam: [184, 200, 255], k: 1.1 },
-    alien: { sky: 1.4, brown: [84, 48, 40], earth: [16, 9, 16], dark: 0.70, gleam: [198, 206, 255], k: 1.6 },
-    hollow: { sky: 1.7, brown: [92, 58, 46], earth: [12, 8, 16], dark: 0.72, gleam: [205, 150, 255], k: 1.8 },
+    alien: { sky: 1.4, brown: [84, 48, 40], earth: [16, 9, 16], dark: 0.70, gleam: [198, 206, 255], k: 1.35 },
+    hollow: { sky: 1.7, brown: [92, 58, 46], earth: [12, 8, 16], dark: 0.72, gleam: [205, 150, 255], k: 1.35 },
   },
   glint: null,
 };
@@ -108,7 +108,7 @@ function landSeepMake(sp, P, deck) {
       const cl = sat((SK[k] - kx * 1.3 + ky * 1.6 + 0.02) * 1.7), sky = (0.10 + 0.90 * cl * cl * (3 - 2 * cl)) * (0.4 + 0.6 * t) * L.sky * (0.55 + 0.45 * F), sp1 = Math.pow(Math.max(0, (-kx * hx - ky * hy + hz) * m), 110) * sat(0.35 + 1.5 * n2 + 0.5 * n3) * (0.45 + 0.55 * F);
       R1 += 56 * sky + 235 * sp1; G1 += 60 * sky + 232 * sp1; B1 += 67 * sky + 222 * sp1;
       const na = body + a0 * (1 - body); r = (R1 * body + r * a0 * (1 - body)) / na; gr = (G1 * body + gr * a0 * (1 - body)) / na; b = (B1 * body + b * a0 * (1 - body)) / na; a0 = na;
-      lum = body * (0.09 + 0.42 * cl * cl * t + 0.85 * sp1 + 0.26 * Math.exp(-din / 0.045));
+      lum = body * (0.035 + 0.30 * cl * cl * cl * t + 0.85 * sp1 + 0.36 * Math.exp(-din / 0.032)); // (at night: black still, but for its rim, its glints and the lightest of the sky in it)
     }
     if (fs > 0.004) { r += 255 * fs * (0.55 + 0.45 * Math.sin(ph)); gr += 255 * fs * (0.50 + 0.42 * Math.sin(ph + 2.1)); b += 255 * fs * (0.55 + 0.45 * Math.sin(ph + 4.2)); }
     d[o] = r; d[o + 1] = gr; d[o + 2] = b; d[o + 3] = 255 * a0;

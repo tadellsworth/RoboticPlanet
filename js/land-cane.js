@@ -52,7 +52,8 @@ function landCaneCut(key, x, y, n, b, lay = 1) {
 function landCane(v, st, kind) {
   const day = kind === 'art'; if (!ART[day ? 'cane-nl' : 'cane-nl-light']) return null;
   const C = LAND_CANE, [b, k] = landCaneOf(v), s = st.s < 3 ? st.s : 3 + st.c, key = `${kind}:${day ? b : ''}:${k}:${s}`; let a = C.cache.get(key); if (a) return a;
-  const n = C.px * C.scale, q = n / 4, at = k * 6 + s, im = day ? landCaneCut('cane-nl', s * n, k * n, n, b) : kind === 'lights' ? landCaneCut('cane-nl-light', s * n, k * n, n) : landCaneCut('cane-nl-light', (at % 24) * q, C.kinds * n + Math.floor(at / 24) * q, q);
+  const n = C.px * C.scale, q = n / 4, at = k * 6 + s, im = day ? landCaneCut('cane-nl', s * n, k * n, n, b) : kind !== 'glow' ? landCaneCut('cane-nl-light', s * n, k * n, n) : landCaneCut('cane-nl-light', (at % 24) * q, C.kinds * n + Math.floor(at / 24) * q, q);
+  if (kind === 'deep') { const g = im.getContext('2d'), h = landCane(v, st, 'glow').img; g.globalCompositeOperation = 'lighter'; g.drawImage(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(h, 0, 0, n, n); }
   a = { img: im, scale: C.scale, anchor: C.anchor, key: 'reedcane' }; if (kind === 'lights') reedCrop(a);
   C.cache.set(key, a); return a;
 }

@@ -240,7 +240,7 @@ function drawStalks(ctx, i0, j0, i1, j1, glow) {
       if (glow && under) continue;
       const P = reedVariant(i, j), x = (i + 0.5 + P.dx) * TP, y = (j + 0.5 + P.dy) * TP;
       const st = reedState(S.grow[t], S.amt[t]);
-      if (glow) { drawArt(ctx, reedArt(P.v, st, 'glow'), x, y, TP); continue; }
+      if (glow) { drawArt(ctx, reedArt(P.v, st, R.land && S.hollow ? 'deep' : 'glow'), x, y, TP); continue; } // (deep: the Hollow's, always dark, have the lights at their joints in it too: js/land-cane.js)
       if (under) ctx.globalAlpha = 0.4;
       drawArt(ctx, reedArt(P.v, st, 'art'), x, y, TP);
       ctx.globalAlpha = 1;
