@@ -52,11 +52,11 @@ const run = world();
 const is = (code, what) => { if (!mine()) return; let r; try { r = run(`const bad = [], say = (yes, what) => { if (!yes) bad.push(what); }; ${code}; return bad.join('; ');`); } catch (e) { r = 'threw ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | '); } ok(!r, `${what}: ${r}`); };
 
 part('map', () => {
-  for (const [size, seeds] of [[1, [1, 5, 7, 11, 23, 42, 99, 1234]], [2, [5, 11, 21, 77]]]) for (const seed of seeds) is(`
+  for (const [size, seeds] of [[1, [1, 5, 7, 11, 23, 42, 99, 1234]], [2, [5, 11, 21, 77]], [3, [5, 9]], [4, [9]], [5, [3]]]) for (const seed of seeds) is(`
     start({ size: ${size}, seed: ${seed} }); const N = S.W * S.H, mir = (t) => N - 1 - t, T = F().trees, b0 = at(base(0)), b1 = at(base(1));
     say(b1 === mir(b0), 'bases are no twins'); say(S.settings.biome === 'jungle', S.settings.biome);
     for (let t = 0; t < N; t++) if (['terrain', 'res', 'amt', 'fert', 'elev'].some((k) => S[k][t] !== S[k][mir(t)]) || woodCov(t) !== woodCov(mir(t))) { say(false, 'halves differ at ' + xyOf(t)); break; }
-    say(T.length >= (${size} === 1 ? 38 : 64) && T.length <= (${size} === 1 ? 50 : 86), T.length + ' trees');
+    say(T.length >= ${[0, 38, 64, 100, 200, 270][size]} && T.length <= ${[0, 50, 86, 130, 270, 350][size]}, T.length + ' trees');
     say(T.every(([x, y]) => [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]].every(([i, j]) => S.terrain[tIdx(i, j)] === T_ROCK)), 'a tree with no trunk'); let rock = 0; for (let t = 0; t < N; t++) if (S.terrain[t] === T_ROCK) rock++; say(rock === T.length * 4, 'other rock');
     say(!woodCov(b0) && !woodCov(b1), 'a base under a tree'); say(Math.min(...T.map(([x, y]) => dist(x, y, base(0).x + 0.5, base(0).y + 0.5))) > 8, 'a trunk by a base');
     const walk = flood(b0, (t) => walkable(t) || S.bAt[t]); say(walk.has(b1), 'the bases are not joined on foot'); let lost = 0, cov = 0, un = 0; for (let t = 0; t < N; t++) { if (S.res[t] && !walk.has(t)) lost++; if (S.terrain[t] === T_GROUND && !walk.has(t)) un++; if (woodCov(t)) cov++; } say(!lost, lost + ' deposits out of reach'); say(un < N * 0.01, un + ' tiles out of reach'); say(cov > N * 0.5 && cov < N * 0.85, 'covered ' + (cov / N).toFixed(2));

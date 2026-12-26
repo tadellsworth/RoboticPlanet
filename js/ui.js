@@ -1492,7 +1492,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
   }
   if (wood) {
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
-    row.dataset.info = `The Giant Forest is always in ${name}: ${BIOMES[bk].desc} (The biome you pick here is for other maps.)`;
+    row.dataset.info = `${SHAPE_PRESETS[shape].look} (The biome you pick here is for other maps.)`;
   }
   // (The Ring is on Argos's ground, in space: its look and its rules.)
   if (ring) {

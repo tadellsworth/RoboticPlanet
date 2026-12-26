@@ -81,6 +81,9 @@ function woodAimDraw(ctx, ox, oy, z) {
   const text = (s, x, y, col, big = 1) => { ctx.font = `700 ${Math.max(12, Math.min(17, z * 0.4)) * big}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(6,14,10,0.88)'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); };
   const ring = (k, col) => { const [x, y, r] = F.trees[k]; ctx.beginPath(); ctx.arc(ox + x * z, oy + (y - WOOD_UI.up) * z, r * z, 0, 6.283); ctx.fillStyle = col + '1c'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, z * 0.06); ctx.setLineDash([z * 0.4, z * 0.22]); ctx.lineDashOffset = -T * z * 0.4; ctx.stroke(); ctx.setLineDash([]); };
   ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  // (The mission The Giant Forest marks the tree its next goal wants down: S.mission.gap, S.mission.fell.)
+  const M = S.mission, mark = M && M.gap !== undefined ? (F.st[M.gap] === 0 && !M.fire ? M.gap : F.st[M.fell] === 0 && S.players[0].stats.treeBridges ? M.fell : -1) : -1;
+  if (mark >= 0 && !(A && A.k !== undefined)) { ring(mark, '#38d4ff'); text('Marked tree', ox + F.trees[mark][0] * z, oy + (F.trees[mark][1] - WOOD_UI.up) * z, '#c4f2ff'); }
   if (A) {
     const P = woodPointer(A);
     if (A.k !== undefined && F.st[A.k] === 0) {

@@ -7,14 +7,14 @@
 // squid comes at every crossing. Halfway the second device reloads: a fresh one asks for the game, takes the host's
 // snapshot and plays on. Every whole second the two games' fingerprints (hashState) must match, and neither device may see
 // a mismatch (MP.desyncs).
-// Usage: node tools/ocean-lockstep-test.js [minutes] [ice]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
-// and Torches cutting a wall, in place of the squid.
+// Usage: node tools/ocean-lockstep-test.js [minutes] [ice|forest]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
+// and Torches cutting a wall, in place of the squid. forest: the same on The Giant Forest (js/forest.js): trees cut down, set on fire and shot, trunks cut and cleared.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') + `
 ;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, iceWallAt, iceMid };`;
-const ICE_MAP = process.argv.includes('ice'), minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
+const ICE_MAP = process.argv.includes('ice'), WOOD_MAP = process.argv.includes('forest'), minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
 
 function device(send) {
   const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
@@ -29,7 +29,7 @@ function device(send) {
 }
 
 const pre = device(() => {});
-pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => p.ocean && !!p.ice === ICE_MAP) });
+pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, ...(WOOD_MAP ? { humans: [] } : {}), mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => (WOOD_MAP ? p.forest : p.ocean && !!p.ice === ICE_MAP)) });
 while (pre.getS().time < 540 && pre.getS().winner < 0) pre.simStep(1 / 30);
 for (const P of pre.getS().players) { P.ai = false; delete P.triage; }
 while (pre.getS().time < 545 && pre.getS().winner < 0) pre.simStep(1 / 30);
@@ -45,7 +45,7 @@ function spot(d, p, type, x, y) {
 for (const p of [0, 1]) {
   const S = pre.getS(), L = pre.getE(S.players[p].lander);
   Object.assign(L.stock, { stone: 80, cement: 80, alloy: 80, chip: 80, fuel: 60, ammo: 40 });
-  for (const kinds of [['pike', 'pike'], ['troopsub', 'cargosub']]) {
+  if (!WOOD_MAP) for (const kinds of [['pike', 'pike'], ['troopsub', 'cargosub']]) {
     const at = spot(pre, p, 'subpen', L.x, L.y + (L.y < S.H / 2 ? 7 : -7));
     if (!at) continue;
     const pen = pre.addBuilding(p, 'subpen', at[0], at[1], true);
@@ -53,8 +53,9 @@ for (const p of [0, 1]) {
     for (const k of kinds) { const u = pre.addBot(p, k, pen.x + 0.5, pen.y + 0.5); u.home = pen.id; u.gas = 100; if (k === 'pike') u.torp = 6; pre.enterBuilding(u, pen); }
   }
   for (let k = 0; k < 6; k++) { const u = pre.addBot(p, 'warbot', L.x + 0.5, L.y + 0.5); u.bat = 100; }
-  if (ICE_MAP) for (let k = 0; k < 2; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
-  pre.seaBreak(L, 0);
+  if (WOOD_MAP) { const at = spot(pre, p, 'mortar', L.x, L.y + (L.y < S.H / 2 ? 6 : -6)); if (at) pre.addBuilding(p, 'mortar', at[0], at[1], true).stock.ammo = 8; L.stock.ammo = 90; }
+  if (ICE_MAP || WOOD_MAP) for (let k = 0; k < 4; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
+  if (!WOOD_MAP) pre.seaBreak(L, 0);
 }
 const snap = pre.serializeGame();
 
@@ -93,7 +94,18 @@ const changes = [
 if (ICE_MAP) changes.splice(2, 0,
   (d, col) => { const S = d.getS(), L = lander(d, 1 - col), I = S.ocean.ice.plate, k = [...new Set(I)].filter((q) => q && !S.ice.st[q] && S.ice.th[q] < 3).sort((a, b) => { const A = d.iceMid(a), B = d.iceMid(b); return (A.x - L.x) ** 2 + (A.y - L.y) ** 2 - (B.x - L.x) ** 2 - (B.y - L.y) ** 2; })[0], c = d.iceMid(k), us = mineOf(d, col, 'pike').map((u) => u.id); return us.length ? ['iceShot', [us, Math.floor(c.x), Math.floor(c.y)]] : null; },
   (d, col) => { const S = d.getS(), L = lander(d, col), t = S.ocean.ice.wall.filter((q) => d.iceWallAt(q)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2)[0]; return ['iceCut', [mineOf(d, col, 'torch').map((u) => u.id), t % S.W, (t / S.W) | 0]]; });
-const prints = [new Map(), new Map()], seen = { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
+// The Giant Forest: a tree by its base cut down, another set on fire, one shot by a Mortar Pit, the trunk cut through and cleared, warbots under the trees.
+const trees = (d, col) => { const S = d.getS(), L = lander(d, col), T = S.forest.trees; return T.map((_, k) => k).filter((k) => S.forest.st[k] === 0 && !S.forest.fire[k]).sort((a, b) => (T[a][0] - L.x) ** 2 + (T[a][1] - L.y) ** 2 - (T[b][0] - L.x) ** 2 - (T[b][1] - L.y) ** 2 || a - b); };
+const flames = (d, col) => mineOf(d, col, 'torch').map((u) => u.id), logs = (d, col) => { const S = d.getS(), L = lander(d, col); return Object.keys(S.forest.log).map(Number).filter((t) => !d.walkable(t)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2 || a - b); };
+if (WOOD_MAP) changes.splice(0, changes.length,
+  (d, col) => { const k = trees(d, col)[0], T = d.getS().forest.trees[k], L = lander(d, col); return ['treeCut', [flames(d, col), k, ((Math.round(Math.atan2(T[1] - L.y, T[0] - L.x) * 32 / Math.PI) % 64) + 64) % 64]]; },
+  (d, col) => { const T = d.getS().forest.trees[trees(d, col)[1]]; return ['command', [arms(d, col, 4), { i: Math.floor(T[0]) - 2, j: Math.floor(T[1]) }]]; },
+  (d, col) => { const m = d.getS().buildings.filter((b) => !b.dead && b.owner === col && b.type === 'mortar').map((b) => b.id); return m.length ? ['treeShoot', [m, trees(d, col).find((k) => { const T = d.getS().forest.trees[k], b = d.getE(m[0]); return (T[0] - b.x) ** 2 + (T[1] - b.y) ** 2 > 16; })]] : null; },
+  (d, col) => { const l = logs(d, col); return l.length ? ['trunkCut', [flames(d, col), l[l.length > 4 ? 4 : 0]]] : null; },
+  (d, col) => { const l = logs(d, col); return l.length ? ['trunkClear', [l[0]]] : null; },
+  (d, col) => ['treeBurn', [flames(d, col).slice(0, 1), trees(d, col)[2]]],
+  (d, col) => { const L = lander(d, 1 - col); return ['command', [arms(d, col, 9), { i: L.x, j: L.y + (L.y < d.getS().H / 2 ? 12 : -12) }]]; });
+const prints = [new Map(), new Map()], seen = WOOD_MAP ? { hidden: 0, lit: 0, cut: 0, falls: 0, trunk: 0, gap: 0, cleared: 0, fire: 0, spread: 0 } : { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
 let checks = 0, bad = 0, reloaded = -1, orders = 0, rejoined = false;
 const t0 = devs[0].getS().tick, ticks = minutes * 60 * 30, turn = [0, 0];
 for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step++) {
@@ -118,11 +130,17 @@ for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step+
   if (devs[1].fresh && devs[1].MP.on && !rejoined && !devs[1].MP.ctl.get(1).slice(-1)[0].ai) { rejoined = true; console.log(`  t=${(devs[0].getS().time / 60).toFixed(2)}m: device 2 is back`); }
   const S0 = devs[0].getS();
   if (S0.tick % 15 === 0) {
+    if (WOOD_MAP) {
+      const F = S0.forest, on = (w) => S0.bots.some((u) => !u.dead && u.task && u.task.type === 'tideburn' && u.task.wood === w && u.task.on);
+      if (S0.bots.some((u) => !u.dead && u.kh === 1)) seen.hidden++; if (F.lit.some((t) => t > S0.time)) seen.lit++; if (on('cut')) seen.cut++; if (on('gap')) seen.gap++; if (F.falls) seen.falls++;
+      if (Object.keys(F.log).length) seen.trunk++; if (F.trees.some((_, k) => F.st[k] === 2 && !Object.values(F.log).includes(k))) seen.cleared++; const n = F.fire.filter((v) => v > 0).length + F.bare.filter((v) => v).length; if (n) seen.fire++; if (n > 2) seen.spread++;
+    } else {
     if (ICE_MAP) { if (S0.ice.cr.some((n) => n > 0)) seen.cracks++; if (S0.ice.falls) seen.falls++; if (S0.ice.dug.length) seen.wall++; } else if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
     if (S0.bots.some((u) => !u.dead && devs[0].seaHid(u))) seen.hidden++;
     if (S0.bots.some((u) => !u.dead && u.quiet && u.sf)) seen.quiet++;
     if (S0.sea.tp.length) seen.torp++;
     if ([0, 1].some((p) => { const L = lander(devs[0], p); return L && L.gl && L.gl.up; })) seen.raised++;
+    }
   }
   for (let k = 0; k < devs.length; k++) {
     const d = devs[k];
@@ -138,7 +156,7 @@ for (const [t, h] of prints[1]) {
   if (prints[0].get(t) !== h) { bad++; if (bad < 4) console.log(`  MISMATCH at tick ${t}: ${prints[0].get(t)} vs ${h}`); }
 }
 const S = devs[0].getS(), desyncs = devs.map((d) => d.MP.desyncs);
-console.log(`  ran to ${(S.time / 60).toFixed(1)}m, ${orders} orders; seen (half seconds): ${JSON.stringify(seen)}; submarines left ${S.bots.filter((u) => !u.dead && devs[0].BOTS[u.type].sub).length}`);
+console.log(`  ran to ${(S.time / 60).toFixed(1)}m, ${orders} orders; seen (half seconds): ${JSON.stringify(seen)}; ${WOOD_MAP ? 'Torches' : 'submarines'} left ${S.bots.filter((u) => !u.dead && devs[0].BOTS[u.type][WOOD_MAP ? 'flame' : 'sub']).length}`);
 console.log(`  fingerprints compared ${checks}, differing ${bad}; desyncs seen by the devices ${desyncs.join('/')}`);
 const all = Object.entries(seen).filter(([, n]) => !n).map(([k]) => k);
 if (all.length) console.log(`  never happened, so not tested: ${all.join(', ')}`);
