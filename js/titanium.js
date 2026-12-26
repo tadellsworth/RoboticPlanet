@@ -80,7 +80,7 @@ function tiLand() {
     if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.ford && S.ford[t]) || river[t]) continue;
     if (near(posts, i, j, 2) || near(ups, i, j, 1) || near(mouths, i, j, 0) || near(nests, i, j, WILD.clear) || near(halls, i, j, 1) || orbTile(t) || orbBoxTile(t)) continue;
     if ((S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.town && townRuinAt(t)) || (S.dam && damAt(t)) || (S.walker && walkerYard(i, j))) continue;
-    if ((S.space && spaceModAt(t)) || (S.grave && graveCoreAt(t)) || (S.ocean && seaKeepWhy(t)) || evBuildWhy(t)) continue;
+    if ((S.space && spaceModAt(t)) || (S.grave && graveCoreAt(t)) || (S.ocean && seaKeepWhy(t)) || (S.forest && woodKeepWhy(t)) || evBuildWhy(t)) continue;
     site[t] = 1;
   }
   const P = S.summit, breaches = S.hollow ? S.hollow.breaches : [];

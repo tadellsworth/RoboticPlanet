@@ -102,7 +102,7 @@ function allyAimTap(i, j, wx, wy) {
     if (b && b.owner >= 0 && foes(b.owner, ME)) tid = b.id;
     else {
       let bd = 1.5 * 1.5;
-      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME) && dist2(u.x, u.y, wx, wy) < bd && !(S.ocean && seaUnseen(u))) { bd = dist2(u.x, u.y, wx, wy); tid = u.id; }
+      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, ME) && dist2(u.x, u.y, wx, wy) < bd && !(u.kh === 1 && seaUnseen(u))) { bd = dist2(u.x, u.y, wx, wy); tid = u.id; }
     }
   }
   setMode('normal');

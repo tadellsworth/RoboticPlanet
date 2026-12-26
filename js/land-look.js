@@ -162,6 +162,7 @@ const O_WATER = 1, O_LAVA = 2, O_CHASM = 3, O_FLAT = 4;
  * Crossing's river: its outline is the same wet or dry, frozen or not, so the tide and the seasons change its paint alone).
  */
 function landOpen(t) {
+  if (S.forest) return 0; // (The Giant Forest: its ravine is a picture of its own, laid over the ground, as its trunks are: js/forest-ui.js)
   const k = S.terrain[t]; if (S.tidal && S.tidal[t]) return O_FLAT;
   if (R.void && landDeck(t)) return R.orbital ? 0 : O_CHASM;
   return k === T_WATER ? ((S.lava && S.lava[t]) || (R.land && R.land.at ? R.land.looks[R.land.at[t]].b : R.primaryRegion.biome) === 'volcanic' ? O_LAVA : O_WATER) : k === T_CHASM ? O_CHASM : 0;
@@ -172,7 +173,7 @@ function landOpen(t) {
  */
 function landDeck(t) { return !!(R.orbital || (R.vf && vfStationAt(t % S.W, (t / S.W) | 0))); }
 /** What a tile is to the outline: 0 water, 1 rock, 2 + its level on open ground, 20 + what it is where it's lava, a chasm or a flat; 32 more where the ground was built level (a building, a ramp) or the rock is bored through (a tunnel of road or rail: its mouth stands at the side of its tile, so the rock must too). */
-function landKind(t) { const o = landOpen(t); return o ? (o === O_WATER ? 0 : 20 + o) : R.orbital ? (S.terrain[t] === T_ROCK ? 1 : 2) : S.terrain[t] === T_ROCK && !pillarAt(t) ? 1 : 2 + S.elev[t]; } // (pillarAt: what stands on the ground as a thing of its own, the Hollow's pillars, a landmark, a dam's wall)
+function landKind(t) { const o = landOpen(t); return o ? (o === O_WATER ? 0 : 20 + o) : R.orbital ? (S.terrain[t] === T_ROCK ? 1 : 2) : S.terrain[t] === T_ROCK && !pillarAt(t) && !S.forest ? 1 : 2 + S.elev[t]; } // (pillarAt: what stands on the ground as a thing of its own, the Hollow's pillars, a landmark, a dam's wall; and the Giant Forest's trunks)
 function landHard(t) { return S.ramp[t] || S.bAt[t] || (S.terrain[t] === T_ROCK && (S.road[t] || (S.rail && S.rail[t]))); }
 function landSig(t) { const o = landOpen(t); return landKind(t) | (landHard(t) ? 32 : 0) | (o && o !== O_CHASM ? S.elev[t] << 6 & 192 : 0); }
 /** Is tile t open ground (land, not rock, whatever the tide)? */

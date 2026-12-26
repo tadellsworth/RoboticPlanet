@@ -11,7 +11,7 @@ const { webcrypto: crypto } = require('crypto');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = process.argv[2] || '.';
+const OUT = path.resolve(process.argv[2] || '.'); // (whole: the relay runs in relay/, and would write its files there)
 const P0 = +process.env.E2E_PORT || 8791, WEB = P0, RELAY = P0 + 1, CERTS = P0 + 2; // (E2E_PORT: another base port when 8791-8793 are taken)
 const CLIENT_ID = '108641087540-22v6g1t3jd0dd30dkpdtj3a5sem12if4.apps.googleusercontent.com';
 let fails = 0;
@@ -41,14 +41,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // The relay.
   const persist = path.join(OUT, 'wrangler-state');
   fs.rmSync(persist, { recursive: true, force: true });
-  const wr = spawn('npx', ['--yes', 'wrangler@4.40.0', 'dev', '--port', String(RELAY), '--ip', '127.0.0.1', '--persist-to', persist, '--var', `GOOGLE_CERTS_URL:http://127.0.0.1:${CERTS}/certs`], { cwd: path.join(ROOT, 'relay'), env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+  const wr = spawn('npx', ['--yes', 'wrangler@4.40.0', 'dev', '--port', String(RELAY), '--ip', '127.0.0.1', '--persist-to', persist, '--var', `GOOGLE_CERTS_URL:http://127.0.0.1:${CERTS}/certs`], { cwd: path.join(ROOT, 'relay'), detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
   let log = '';
   wr.stdout.on('data', (d) => { log += d; });
   wr.stderr.on('data', (d) => { log += d; });
   let up = false;
   for (let i = 0; i < 120 && !up; i++) { await sleep(1000); try { up = (await (await fetch(`http://127.0.0.1:${RELAY}/`)).text()).includes('relay: ok'); } catch (e) { /* not yet */ } }
   check('wrangler dev runs the relay', up, log.slice(-800));
-  const done = async () => { wr.kill('SIGINT'); certs.close(); web.close(); await sleep(500); fs.rmSync(persist, { recursive: true, force: true }); };
+  const done = async () => { try { process.kill(-wr.pid, 'SIGINT'); } catch (e) { /* it has stopped */ } certs.close(); web.close(); await sleep(500); fs.rmSync(persist, { recursive: true, force: true }); };
   if (!up) { await done(); process.exit(1); }
   process.on('uncaughtException', async (e) => { console.error(e); await done(); process.exit(1); });
   process.on('unhandledRejection', async (e) => { console.error(e); await done(); process.exit(1); });

@@ -29,6 +29,7 @@ function ugWhyNot(shape) {
   if (P.hollow || P.caves) return `${P.name} is caves already.`;
   if (P.asteroids || P.orbital || P.graveyard || P.vfleet) return `No ground to dig in on ${P.name}.`;
   if (P.ocean) return `Nothing digs under the sea bed on ${P.name}.`;
+  if (P.forest) return `The giant trees' roots fill the ground under ${P.name}.`;
   return '';
 }
 

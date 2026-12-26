@@ -1,14 +1,17 @@
-// THE GIANT TREES of the Giant Forest map (IDEAS.md; concepts for the owner to choose from, nothing here is installed yet).
+// THE GIANT TREES of the Giant Forest map (the owner's pick, look b, is in the game: tools/render_forest.sh).
 // One unit is one tile. Straight down for the crown (the treetop as the game sees it from above); the fallen
 // one is seen as the terrain is (heights shifted up the screen by cot 57 degrees).
 //   ?v=a  Elder Oak      a broad, heavy crown of leafy boughs, moss-green and gold; grey bark with moss
 //   ?v=b  Great Redwood  one star of layered branches round a single top, deep green with pale new needles; rust-red bark
 //   ?v=c  Lampwood       Ithaca's own: broad leaves as big as a truck, overlapping like tiles, their veins lit from within
 //   ?c=crown&n=1..3      10.4 x 10.4 tiles of picture, the crown itself about 9 across
+//   ?c=crown&layer=k&of=8  one eighth of look b's crown, from the bottom up (0 the lowest boughs), each lit on its own:
+//                        drawn over each other, further and further apart along the trunk they are the tree as it falls (js/forest-ui.js)
+//   ?c=bare&n=1..2       the same tree burnt: black boughs, no needles (look b)
 //   ?c=leaves            14 x 7 tiles: what is left of the crown of a fallen one, over bigtrunk.js c=log
 // Passes: col, mask, light (what glows).
 const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', C = Q.get('c') || 'crown', NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 128);
-const [TW, TH] = { crown: [10.4, 10.4], leaves: [14, 7] }[C];
+const LAYER = Q.has('layer') ? +Q.get('layer') : -1, OF = +(Q.get('of') || 8), [TW, TH] = { crown: [10.4, 10.4], bare: [10.4, 10.4], leaves: [14, 7] }[C];
 import { BOUGHS } from './bigtrunk.js';
 export const config = { pad: false, lights: false, w: Math.round(TW * PPT), h: Math.round(TH * PPT) };
 export default async function (L) {
@@ -56,25 +59,38 @@ vec2 veins(vec3 l){ float r = l.x, a = l.y, w = .012 / max(r, .12); float m = sm
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('lf', new THREE.Float32BufferAttribute(lf, 2)); G.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 1)); G.setIndex(idx); G.computeVertexNormals(); const mt = lampMat.clone(); mt.onBeforeCompile = lampMat.onBeforeCompile; mt.color = tone; const m = new THREE.Mesh(G, mt); m.rotation.set(0, -a, tilt, 'YXZ'); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
 
   // -------------------------------------------------------------- what is in the picture
-  const lamps = [];
+  const lamps = []; let WH = -1; if (LAYER >= 0) { const push = nd.push; nd.push = function (e) { e.wh = WH; return push.call(nd, e); }; }
   if (C === 'crown') {
     if (V === 'a') { // boughs in three rings, each a head of leaves made of smaller heads
       const heads = [[0, 2.6, 0, 1.35]]; for (const [n, d, y, r] of [[6, 1.72, 2.05, 1.12], [11, 3.0, 1.2, 0.98], [15, 3.92, 0.35, 0.70]]) for (let k = 0; k < n; k++) { const a = (k + R(-0.28, 0.28)) / n * 6.283 + d, q = d * R(0.90, 1.06); heads.push([Math.cos(a) * q, y + R(-0.45, 0.5), Math.sin(a) * q, r * R(0.8, 1.15)]); }
       for (const [x, y, z, r] of heads) { const hue = R(0, 1); const m = Math.round(7 + r * 4); oakLobe(x, y - 0.1, z, r * 0.72, hue, 0.9); for (let k = 0; k < m; k++) { const a = k * 2.4 + R(-0.3, 0.3), d = r * 0.78 * Math.sqrt((k + 0.6) / m); oakLobe(x + Math.cos(a) * d, y + 0.42 * r * (1 - (d / r) ** 2) + R(-0.12, 0.12), z + Math.sin(a) * d, r * R(0.30, 0.46), hue + R(-0.25, 0.25)); } }
     }
-    if (V === 'b') { const whorls = 15; for (let w = 0; w < whorls; w++) { const t = w / (whorls - 1), len = 0.5 + 3.95 * Math.pow(t, 0.82), y = 6.2 * (1 - t), n = Math.round(6 + 5 * t); for (let k = 0; k < n; k++) { const a = (k + R(-0.2, 0.2)) / n * 6.283 + w * 1.37, l = len * R(0.86, 1.1); pine(Math.cos(a) * 0.08, y + R(-0.08, 0.08), Math.sin(a) * 0.08, a, l, R(0.65, 1.2), 0.24); } } }
+    if (V === 'b') { const whorls = 15, odd = NO > 3 ? NO : 0, lean = odd ? R(0, 6.283) : 0; for (let w = 0; w < whorls; w++) { WH = w; const t = w / (whorls - 1), len = 0.5 + 3.95 * Math.pow(t, odd ? [0.72, 0.95, 0.82][odd % 3] : 0.82), y = 6.2 * (1 - t), n = Math.round(6 + 5 * t); for (let k = 0; k < n; k++) { const a = (k + R(-0.2, 0.2)) / n * 6.283 + w * (odd % 2 ? -1.71 : 1.37) + odd * 2.1, l = len * R(odd ? 0.74 : 0.86, 1.1) * (odd ? 1 + 0.10 * Math.cos(a - lean) : 1); pine(Math.cos(a) * 0.08, y + R(-0.08, 0.08), Math.sin(a) * 0.08, a, l, R(0.65, 1.2), 0.24); } } }
     if (V === 'c') { const n = 92; for (let k = n - 1; k >= 0; k--) { const t = (k + 0.4) / n, a = k * 2.39996 + R(-0.22, 0.22), d = 4.55 * Math.pow(t, 0.56) * R(0.93, 1.07), s = 0.62 + 0.62 * Math.sin(Math.min(1, t * 1.2) * 1.9) * R(0.78, 1.18), y = 3.6 * (1 - Math.pow(t, 1.25)) + R(-0.12, 0.12); const g = R(0, 1), tone = col(0.020 + 0.018 * g, 0.115 + 0.05 * g, 0.098 + 0.03 * (1 - g)).multiplyScalar(R(0.8, 1.25)); lamps.push(lampLeaf(Math.cos(a) * d * 0.72, y, Math.sin(a) * d * 0.72, a, s, 0.42 - 0.72 * t + R(-0.12, 0.12), tone)); }
       for (const [m, z, y, tl] of [[7, 1.15, 3.15, 0.02], [5, 0.82, 3.55, 0.16], [3, 0.5, 3.85, 0.34]]) for (let k = 0; k < m; k++) { const a = (k + R(-0.12, 0.12)) / m * 6.283 + z * 7; lamps.push(lampLeaf(Math.cos(a) * 0.05, y, Math.sin(a) * 0.05, a, z * R(0.92, 1.1), tl, col(0.026, 0.14, 0.112).multiplyScalar(R(0.9, 1.25)))); } } // (the young leaves in the middle)
   }
   if (C === 'leaves') for (const [bx, s, l] of BOUGHS) { const one = Math.abs(s) === 1, ex = bx + l * (one ? 0.72 : 1), ez = s * l * (one ? 0.95 : 1.6), a = Math.atan2(ez, ex - bx), m = 11; for (let k = 0; k < m; k++) { const t = 0.42 + 0.75 * (k + rnd()) / m, side = R(-0.62, 0.62) * (1.15 - 0.4 * t), x = bx + (ex - bx) * t - Math.sin(a) * side, z = ez * t + Math.cos(a) * side; if (x > 6.3 || Math.abs(z) > 2.95) continue; // (the broken crown: what is left on each bough of bigtrunk.js, and round it)
     if (V === 'a') oakLobe(x, R(0.25, 0.75), z, R(0.26, 0.5), R(0, 0.8), 0.95); if (V === 'b') pine(x - Math.cos(a) * 0.3, R(0.3, 0.8), z - Math.sin(a) * 0.3, a + R(-0.8, 0.8), R(0.7, 1.15), R(0.6, 1), 0.2); if (V === 'c') lamps.push(lampLeaf(x - 0.2, R(0.25, 0.8), z, a + R(-1.2, 1.2), R(0.55, 0.95), R(-0.25, 0.15), col(0.022, 0.125, 0.105).multiplyScalar(R(0.7, 1.15)))); } }
-  const lists = [oak[0], oak[1], nd].filter((l) => l.length); if (lists.length) deepen(lists, { a: 2.1, b: 1.9, c: 1 }[V]);
-  if (oak[0].length) { const m = leafMat({ rough: 0.6 }); inst(oakTuft[0], m, oak[0]); inst(oakTuft[1], m, oak[1]); } if (nd.length) inst(needle, leafMat({ rough: 0.7 }), nd);
+  // (one layer of look b's crown: only its own boughs, lit as if the ones above were gone)
+  const mine = (e) => LAYER < 0 || OF - 1 - Math.min(OF - 1, Math.floor(e.wh * OF / 15)) === LAYER;
+  if (C === 'bare') { // the burnt tree: the trunk's top and whorls of black, broken boughs with a few twigs, ash along their backs
+    const bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }); bark.envMapIntensity = 0;
+    const spar = (a, m, b, r0, r1) => { const n = 14, k = 7, pos = [], cl = [], idx = [], P = (t) => { const u = 1 - t; return V3(a.x * u * u + 2 * m.x * u * t + b.x * t * t, a.y * u * u + 2 * m.y * u * t + b.y * t * t, a.z * u * u + 2 * m.z * u * t + b.z * t * t); }, sd = rnd() * 50;
+      for (let i = 0; i <= n; i++) { const t = i / n, p = P(t), d = P(Math.min(1, t + 0.02)).sub(P(Math.max(0, t - 0.02))).normalize(), u = V3(0, 1, 0).cross(d).normalize(), v = d.clone().cross(u), w = (r0 + (r1 - r0) * Math.pow(t, 0.7)) * (0.85 + 0.35 * fbm(t * 9 + sd, 3)); for (let j = 0; j < k; j++) { const q = j / k * 6.283, c = Math.cos(q), s = Math.sin(q), h = w * (0.82 + 0.36 * h2(i * 3 + sd, j)); const o = p.clone().addScaledVector(u, c * h).addScaledVector(v, s * h); pos.push(o.x, o.y, o.z); const ash = Math.pow(Math.max(0, v.y * s + u.y * c), 1.5) * sm(0.35, 0.7, fbm(t * 6 + sd, j * 0.7)); const g = 0.012 + 0.020 * h2(i + sd, j * 5) + 0.20 * ash; cl.push(g * 1.06, g * 0.98, g * 0.95); } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const A = i * k + j, B = i * k + (j + 1) % k; idx.push(A, A + k, B, B, A + k, B + k); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); G.setIndex(idx); G.computeVertexNormals(); const M = new THREE.Mesh(G, bark); M.castShadow = M.receiveShadow = true; root.add(M); return P; };
+    bark.side = THREE.DoubleSide; spar(V3(0, 0, 0), V3(0.04, 4, 0.03), V3(0.02, 6.6, 0), 0.62, 0.10);
+    const whorls = 13; for (let w = 0; w < whorls; w++) { const t = w / (whorls - 1), len = 0.4 + 3.7 * Math.pow(t, 0.86), y = 6.1 * (1 - t) + 0.2, n = Math.round(3 + 3 * t); for (let k = 0; k < n; k++) { if (rnd() < 0.14) continue; const a = (k + R(-0.3, 0.3)) / n * 6.283 + w * 1.37, l = len * (rnd() < 0.25 ? R(0.35, 0.6) : R(0.75, 1.1)), dir = (q, d) => V3(Math.cos(q) * d, 0, Math.sin(q) * d), b = a + R(-0.16, 0.16), droop = R(0.08, 0.2) * l;
+      const P = spar(V3(0, y, 0).add(dir(a, 0.1)), V3(0, y + 0.10 * l, 0).add(dir(a, l * 0.5)), V3(0, y - droop, 0).add(dir(b, l)), 0.045 + 0.030 * l, 0.012); const tw = Math.round(1.5 + l * 1.7); for (let q = 0; q < tw; q++) { const u = R(0.3, 0.95), s = rnd() < 0.5 ? -1 : 1, p = P(u), e = b + s * R(0.5, 1.0), g = l * R(0.10, 0.24) * (1.25 - u * 0.6); spar(p, p.clone().add(dir(e, g * 0.5)).add(V3(0, 0.04, 0)), p.clone().add(dir(e - s * 0.25, g)).add(V3(0, -0.05, 0)), 0.026, 0.008); } } }
+  }
+  const lists = [oak[0], oak[1], nd].filter((l) => l.length); if (lists.length) deepen(LAYER < 0 ? lists : lists.map((l) => l.filter((e) => mine(e))), LAYER < 0 ? { a: 2.1, b: 1.9, c: 1 }[V] : 0.7);
+  if (oak[0].length) { const m = leafMat({ rough: 0.6 }); inst(oakTuft[0], m, oak[0]); inst(oakTuft[1], m, oak[1]); } if (nd.length) {
+    inst(needle, leafMat({ rough: 0.7 }), nd.filter(mine));
+  }
 
   // -------------------------------------------------------------- light and camera
   const sun = new THREE.DirectionalLight(0xfff1d8, 5.2); sun.position.set(-7, 10.5, -8); sun.castShadow = true; const sc = sun.shadow.camera; sc.left = sc.bottom = -8; sc.right = sc.top = 8; sc.near = 1; sc.far = 32; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; scene.add(sun); scene.add(sun.target);
   scene.add(new THREE.HemisphereLight(0x9ec4d8, 0x1a2a16, 1.5)); const fill = new THREE.DirectionalLight(0x86b6d6, 0.55); fill.position.set(6, 7, 7); scene.add(fill);
-  const cam = new THREE.OrthographicCamera(-TW / 2, TW / 2, TH / 2, -TH / 2, 0.1, 60); if (C === 'crown') { cam.up.set(0, 0, -1); cam.position.set(0, 30, 0); cam.lookAt(0, 0, 0); } else { cam.up.set(0, 0, -1); cam.position.set(0, 30, 0); cam.lookAt(0, 0, 0); const K = 1 / Math.tan(57 * Math.PI / 180); const sh = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -K, 1, 0, 0, 0, 0, 1); root.applyMatrix4(sh); root.matrixAutoUpdate = false; root.matrix.copy(sh); }
+  const cam = new THREE.OrthographicCamera(-TW / 2, TW / 2, TH / 2, -TH / 2, 0.1, 60); if (C === 'crown' || C === 'bare') { cam.up.set(0, 0, -1); cam.position.set(0, 30, 0); cam.lookAt(0, 0, 0); } else { cam.up.set(0, 0, -1); cam.position.set(0, 30, 0); cam.lookAt(0, 0, 0); const K = 1 / Math.tan(57 * Math.PI / 180); const sh = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -K, 1, 0, 0, 0, 0, 1); root.applyMatrix4(sh); root.matrixAutoUpdate = false; root.matrix.copy(sh); }
   L.useCamera(cam); const r = L.getRenderer(), snap = (n) => { r.render(scene, cam); L.extra[n] = r.domElement.toDataURL('image/png'); }; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0x000000, 0); scene.background = null;
   snap('col'); const white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; scene.overrideMaterial = white; snap('mask'); scene.overrideMaterial = null;

@@ -37,7 +37,7 @@ const LIFE = {
   big: { body: 0.92, pace: 0.2, beat: 0.36, turn: 0.26, wide: 1.104, high: 1.104, px: 160, tall: 160, from: 0.083, to: 0.917 },
   tone: [0.5, 0.68, 0.86, 1], // how bright a small fish is, deep in the dark to full in a lamp's light (and last, a flash as it turns)
   sizes: [8, 12, 16, 24, 32, 48, 64], // pixels a small fish's picture is kept at
-  fear: { torphit: 6, seabreak: 11, boom: 6, flash: 6, muzzle: 4, collapse: 7, quake: 9, crater: 8, tracer: 3.5, railshot: 5, chain: 4, arc: 3.5, flame: 4, pulsebeam: 5, pulsehit: 4, flak: 5, nuke: 30, domefall: 9 }, // how far (tiles) what goes off is felt
+  fear: { torphit: 6, seabreak: 11, boom: 6, flash: 6, muzzle: 4, collapse: 7, quake: 9, crater: 8, tracer: 3.5, railshot: 5, chain: 4, arc: 3.5, flame: 4, pulsebeam: 5, pulsehit: 4, flak: 5, nuke: 30, domefall: 9, icefall: 9, icebreak: 4 }, // how far (tiles) what goes off is felt
   of: null, t: 0, rate: 0, last: 0, was: 0, seed: 1, k: -1, shoals: [], sharks: [], bigs: [], domes: [], things: [], subs: [], seen: new WeakSet(), land: null, landAt: -1, pics: new Map(), at: -1,
 };
 
@@ -209,7 +209,7 @@ function lifeThings(x0, y0, x1, y1) {
   }
   for (const q of (S.sea && S.sea.sq) || []) if (q.ph) add(q.x, q.y, 1.3, 1.8, 2, 0);
   for (const m of (S.sea && S.sea.tp) || []) { const k = clamp(m.t / m.dur, 0, 1); add(m.x0 + (m.x1 - m.x0) * k, m.y0 + (m.y1 - m.y0) * k, 0.1, 1.3, 3, 0); }
-  for (const q of LIFE.sharks) for (const l of [0.62, 0.2, -0.25]) add(q.x + Math.cos(q.a) * l, q.y + Math.sin(q.a) * l, 0.22, 1.5, 2, 0);
+  for (const q of lifeHunters()) for (const l of [0.62, 0.2, -0.25]) add(q.x + Math.cos(q.a) * l, q.y + Math.sin(q.a) * l, 0.22, 1.5, 2, 0);
   for (const q of LIFE.bigs) add(q.x, q.y, 0.34, 0.4, 0.8, 0);
 }
 
@@ -221,6 +221,7 @@ function lifeHear() {
     const r = LIFE.fear[f.type], dies = seaKills(f);
     if (!r) continue;
     if (dies) seaDie(f.x, f.y, dies); // (War scars: js/ocean-scars-ui.js)
+    if (S.ice) iceLifeHear(f.x, f.y, r);
     for (const G of LIFE.shoals) {
       const d = Math.hypot(G.x - f.x, G.y - f.y);
       if (d > r + G.span + 1) continue;
@@ -239,6 +240,9 @@ function lifeStartle(q, x, y, r) {
 
 /* ------------------------------------------------------------------ how they move */
 
+/** The sharks, and under the ice the seals (js/ocean-ice-life-ui.js). */
+function lifeHunters() { return S.ice && ICE_LIFE.of === S ? LIFE.sharks.concat(ICE_LIFE.seals) : LIFE.sharks; }
+
 /** The guide of shoal G goes on by dt: to the place it's making for, round what is in the way, and on to another. */
 function lifeGuide(G, dt) {
   const K = G.K, t = LIFE.t;
@@ -246,7 +250,7 @@ function lifeGuide(G, dt) {
   G.flee = Math.max(0, G.flee - dt * 0.6);
   let wx = G.to[0] - G.x, wy = G.to[1] - G.y; const l = Math.hypot(wx, wy) || 1; wx /= l; wy /= l;
   if (G.flee > 0.2) { wx = Math.cos(G.fa); wy = Math.sin(G.fa); }
-  for (const o of LIFE.sharks) { // (a wide way round a shark)
+  for (const o of lifeHunters()) { // (a wide way round a shark, or a seal)
     const dx = G.x - o.x, dy = G.y - o.y, d = Math.hypot(dx, dy);
     if (d < 4.5 && d > 0.01) { const k = (1 - d / 4.5) * 2.4; wx += (dx / d) * k; wy += (dy / d) * k; if (d < 2.6) G.flee = Math.max(G.flee, 0.5), G.fa = Math.atan2(dy, dx); }
   }
@@ -444,6 +448,7 @@ function lifeTick(v0, v1) {
     for (const G of L.shoals) { lifeGuide(G, h); if (G.awake) lifeSwim(G, h); }
     for (const o of L.sharks) lifeShark(o, h);
     for (const o of L.bigs) lifeBig(o, h);
+    if (S.ice) iceLifeTick(h);
   }
 }
 
@@ -572,6 +577,7 @@ function drawLife(ctx, ox, oy, z, v0, v1, pass) {
     ctx.globalAlpha = al;
   }
   if (pass === 1) return;
+  if (S.ice) drawIceLife(ctx, ox, oy, z, v0, v1, pass);
   for (const kind of ['big', 'shark']) for (const o of L[kind + 's']) {
     const B = L[kind], r = B.wide * 0.75;
     if (o.x < v0.x - r || o.x > v1.x + r || o.y < v0.y - r - 0.4 || o.y > v1.y + r) continue;

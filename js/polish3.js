@@ -65,6 +65,7 @@ function dailySetup(date) {
 function planetBiome(o) {
   const SH = SHAPE_PRESETS[liveShape(o.shape)];
   if (SH.hollow || SH.ocean || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world) return '';
+  if (SH.forest) return 'jungle'; // (The Giant Forest is Greenreach's)
   return biomeAllowed(o.biome, liveShape(o.shape)) ? o.biome : 'desert';
 }
 /** The day's planet in a line: "Crater · Jungle · 2 rivals: the Warden and the Raider". */

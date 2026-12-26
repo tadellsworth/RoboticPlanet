@@ -26,9 +26,9 @@ const LONG = words.includes('long'), WORD = words.filter((a) => a !== 'long').jo
 const BASE = arg('base', '4ae612f6'), [PART, OF] = arg('part', '1/1').split('/').map(Number);
 const MIN = +arg('min', LONG || WORD ? 10 : 1 / 15);
 
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'titanium', 'plate', 'parts',
   'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
-const NEW = ['titanium', 'plate', 'parts', 'ocean-ice']; // (not there before)
+const NEW = ['titanium', 'plate', 'parts', 'ocean-ice', 'forest', 'forest-ai']; // (not there before)
 const script = (name, read) => new vm.Script(FILES.map(read).join('\n'), { filename: name });
 const OLD = script('main.js', (f) => { try { return execFileSync('git', ['show', `${BASE}:js/${f}.js`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { if (NEW.includes(f)) return ''; throw e; } });
 const NOW = script('now.js', (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'));

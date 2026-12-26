@@ -697,6 +697,12 @@ const ORDERS = {
   /** Under the Ice: Pikes and Mortar Pits `ids` shoot the ice over tile (i, j), or the ice wall there; Torches `ids` cut through the wall at it. { n, why } */
   iceShot(p, ids, i, j) { return S.ice && Array.isArray(ids) ? iceShot(p, ids, i | 0, j | 0) : { n: 0, why: 'There is no ice here.' }; },
   iceCut(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.ice ? iceCutOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There is no ice here.' }; },
+  /** The Giant Forest: Torches `ids` cut tree k, to fall the way `a` (64ths of a turn). { n, why } */
+  treeCut(p, ids, k, a) { agManual(p, ownIds(p, ids).map(getE)); return S.forest ? woodCutOrder(p, ownIds(p, ids), k | 0, a | 0) : { n: 0, why: 'There are no giant trees here.' }; },
+  treeBurn(p, ids, k) { agManual(p, ownIds(p, ids).map(getE)); return S.forest ? woodBurnOrder(p, ownIds(p, ids), k | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Torches set tree k alight)
+  trunkCut(p, ids, t) { agManual(p, ownIds(p, ids).map(getE)); return S.forest ? woodGapOrder(p, ownIds(p, ids), t | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Torches cut through the fallen trunk on tile t)
+  treeShoot(p, ids, k) { return S.forest && Array.isArray(ids) ? woodShoot(p, ids, k | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Mortar Pits shoot tree k down)
+  trunkClear(p, t) { return S.forest ? woodClearOrder(p, t | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (a Worker clears the fallen trunk on tile t)
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
   /**
    * Graders by hand (GRADER_HAND): spec { i, j } drive there and wait; { site } work that Earthworks or Ramp site;
@@ -1073,7 +1079,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

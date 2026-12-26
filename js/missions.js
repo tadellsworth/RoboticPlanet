@@ -24,7 +24,7 @@
  * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures, Titanium's two buildings: its layout puts the Titanium there), pressOn (the rival's
  * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), caves (caves under the map: js/caves.js), under(S) (its setup down in them, after setup: the caves are made last), murmur ('quiet' or
  * 'active': the Murmur, with their nests, tunnels and nights; the older wildlife: true is Active), layout(m, W) (edits the generated map), setup(S, diff) (after the landing; S.mission already exists), goals
- * (1 to 4, met in any order, shown one at a time as the next goal) }.
+ * (1 to 4, met in any order, shown one at a time as the next goal), tick(S, M) (once a second, before the goals are counted) }.
  * A goal: { kind, n (one number or [Settler, Colonist, Commander]), hint (how to do it, shown while it's the next goal: the
  * real button names in <b> and keys in <kbd>), ui (CSS selector of the button(s) to light up meanwhile; when none is
  * on screen the button that opens them lights up, and for a panel button a ring pulses on the building to tap: `at`,
@@ -339,6 +339,37 @@ function seaRising(S, g) { const L = S.buildings.filter((b) => !b.dead && b.owne
 function seaVolley(S) {
   const P = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'pike'), D = S.buildings.reduce((a, b) => (!b.dead && b.owner === 1 && b.gl && b.gl.up && (!a || b.gl.hp < a.gl.hp) ? b : a), null);
   return { P, D, ok: !!D && P.reduce((n, u) => n + (u.torp || 0), 0) * SUB.pike.dome >= D.gl.hp };
+}
+
+/** The Giant Forest: the tree by Command Base L that joins the trees next to the base to the rest of the wood ({ gap }), and where a fire that comes its way starts, two trees further on ({ lit }). */
+function woodGapTree(S, L) {
+  const T = S.forest.trees, far = (k) => dist(T[k][0], T[k][1], L.x + 0.5, L.y + 0.5), by = (k) => T.map((_, q) => q).filter((q) => q !== k && woodTouch(k, q));
+  const part = (from, no) => { const on = [from]; for (const a of on) for (const b of by(a)) if (b !== no && !on.includes(b)) on.push(b); return on; };
+  let best = null, bv = -Infinity;
+  T.forEach((_, k) => {
+    if (far(k) < 9 || far(k) > 15) return;
+    for (const q of by(k)) {
+      const P = part(q, k), home = by(k).filter((h) => !P.includes(h)), lit = by(q).find((h) => h !== k && P.includes(h) && !by(k).includes(h));
+      if (P.length < 6 || lit === undefined || !home.length || Math.min(...P.map(far)) < 12) continue;
+      const v = home.length * 4 - far(k) + Math.min(...P.map(far)) * 0.5;
+      if (v > bv) { bv = v; best = { gap: k, lit }; }
+    }
+  });
+  return best || { gap: 0, lit: 1 };
+}
+/** The Giant Forest: a spot in the open for a Turret of the colony at Command Base E, and a tree that comes down on it: { t, k }, or null. */
+function woodTurretSpot(S, E) {
+  const T = S.forest.trees, mid = S.H / 2; let best = null, bv = -Infinity;
+  T.forEach(([x, y], k) => {
+    if (y > mid - 4 || dist(x, y, E.x, E.y) < 10) return;
+    for (let a = 0; a < 64; a += 2) {
+      const t = woodLine(k, (a * Math.PI) / 32)[7];
+      if (t === undefined || woodCov(t) || S.res[t] || S.road[t] || S.bAt[t] || !walkable(t) || !canPlace(1, 'turret', t % S.W, (t / S.W) | 0, true).ok) continue;
+      const d = dist(t % S.W, (t / S.W) | 0, E.x, E.y), v = -Math.abs(d - 9.5) - (dist(x, y, E.x, E.y) < d + 3 ? 20 : 0); // (out in front of the base, the tree further out)
+      if (v > bv) { bv = v; best = { t, k }; }
+    }
+  });
+  return best;
 }
 
 /** Under the Ice: the plate nearest (x, y) with nothing but open floor under it, no dome and no building (`th`: only one this thick). */
@@ -3348,6 +3379,68 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-select' },
     ],
   },
+  // The Giant Forest (js/forest.js): warbots under a tree, a fire that stops at the gap one felled tree leaves, a trunk
+  // across the ravine and one on a Turret. (setup: S.mission.gap, that tree, and S.mission.lit, where the fire starts once
+  // it is down: tick; S.mission.turret, and S.mission.fell, a tree that reaches it.)
+  {
+    id: 'giantforest', name: 'The Giant Forest', chapter: 'War',
+    brief: 'A rival colony holds the far side of a ravine, under giant trees. Hide your warbots, stop a forest fire, bridge the ravine, and drop a tree on a Turret.',
+    intro: [
+      '<b>The treetops hide what is under them.</b> Nothing there can be seen or shot from more than 5 tiles away, and planes and Mortar Pits can\'t aim there.',
+      '<b>Mushrooms</b> light up where a robot moves, and both sides see it. Robots that stand still leave them dark.',
+      '<b>Torches cut trees down.</b> You choose which way a tree falls. The trunk crushes what it lands on, blocks the way, or bridges the ravine.',
+      '<b>Fire</b> spreads from a burning tree to every tree that touches it. A gap stops it.',
+      'Two Torches cut a tree in half the time.',
+    ],
+    mode: 'versus', seed: 9, size: 1, rough: 1, rich: 3, biome: 'jungle', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.forest),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45],
+    setup(S, diff) {
+      kit(S, KIT8, 4);
+      const L = getE(S.players[0].lander), E = getE(S.players[1].lander), M = S.mission;
+      L.stock.stone += 20; L.stock.cement += 20; L.stock.alloy += mPick([40, 32, 26], diff); L.stock.chip += mPick([32, 26, 20], diff); L.stock.fuel += 24; L.stock.ammo = (L.stock.ammo || 0) + 30;
+      for (let n = 0; n < mPick([3, 2, 2], diff); n++) { const u = addBot(0, 'torch', L.x, L.y); u.gel = botTank('torch', 0).cap; enterBuilding(u, L); }
+      // Warbots on a flag out in the open, by the base.
+      const f = nearestTile(tIdx(L.x + 4, L.y - 3), (t) => walkable(t) && !woodCov(t) && !S.road[t] && !S.bAt[t]), r = { id: S.nextId++, owner: 0, x: (f % S.W) + 0.5, y: ((f / S.W) | 0) + 0.5 };
+      S.rallies.push(r);
+      for (let n = 0; n < mPick([6, 5, 4], diff); n++) { const u = addBot(0, 'warbot', (f % S.W) + 0.2 + 0.3 * (n % 3), ((f / S.W) | 0) + 0.3 + 0.35 * ((n / 3) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      Object.assign(M, woodGapTree(S, L)); // (gap, lit)
+      // The rival's Turret, in the open, where a tree comes down on it.
+      const o = woodTurretSpot(S, E);
+      M.turret = 0; M.fell = -1;
+      if (o) { const b = addBuilding(1, 'turret', o.t % S.W, (o.t / S.W) | 0, true); b.stock.ammo = 6; M.turret = b.id; M.fell = o.k; }
+      computeTerritory();
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The marked tree is down: a fire starts two trees further on. It is over (fire 2) once it has burned beside the gap too long to jump it. */
+    tick(S, M) {
+      const F = S.forest;
+      if (!M.fire && (F.st[M.gap] === 2 || F.bare[M.gap])) { M.fire = 1; woodLight(M.lit, 1); postMsg(0, 'A rival Torch set the forest on fire.', F.trees[M.lit][0], F.trees[M.lit][1], 'bad'); }
+      if (M.fire === 1 && !F.trees.some((_, k) => F.fire[k] > 0 && S.time - F.fire[k] < FOREST.spread + 2)) M.fire = 2;
+    },
+    goals: [
+      { kind: 'hide', n: [3, 4, 4], text: 'Hide {n} warbots under the trees',
+        count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u) && u.kh === 1).length,
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && isArmy(v) && !BOTS[v.type].flame && !v.inside && v.khT === undefined); return u && !UI.sel.length ? { e: u, ui: '' } : null; },
+        hint: 'Drag a box round your warbots, then <b>right-click</b> under a giant tree.',
+        ui: '#btn-attack' },
+      { kind: 'firebreak', n: 1, text: 'Cut down the marked tree to stop a fire',
+        count: (P, S) => (S.mission.fire === 2 ? 1 : 0),
+        focus: (S) => { const T = S.forest.trees[S.mission.gap]; return S.forest.st[S.mission.gap] === 0 && woodTorches(UI.sel).length ? { e: { x: T[0] - 0.5, y: T[1] - 0.5 }, ui: '' } : null; },
+        now(S) { const F = S.forest, k = S.mission.gap; return S.mission.fire ? 'Watch the fire: it goes from tree to tree, and stops at the gap you cut.' : F.st[k] === 1 ? 'The tree is coming down: keep clear of the marked strip.' : S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.k === k) ? 'Your Torches are on it. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''; },
+        hint: 'Select your <b>Torches</b> → <b>Cut Tree</b>, click the marked tree north of your base, then click the way it falls.',
+        ui: '#btn-attack, #sel-cut' },
+      { kind: 'treebridge', n: 1, text: 'Drop a tree across the ravine',
+        count: (P, S) => P.stats.treeBridges || 0,
+        hint: 'Select your <b>Torches</b> → <b>Cut Tree</b>, click a tree at the edge of the ravine, then click the far side.',
+        ui: '#btn-attack, #sel-cut' },
+      { kind: 'treeturret', n: 1, text: 'Drop a tree on the rival\'s Turret',
+        count: (P, S) => { const b = getE(S.mission.turret); return !b || b.dead ? 1 : 0; },
+        focus: (S) => { const T = S.forest.trees[S.mission.fell]; return T && S.forest.st[S.mission.fell] === 0 && woodTorches(UI.sel).length ? { e: { x: T[0] - 0.5, y: T[1] - 0.5 }, ui: '' } : null; },
+        now(S) { return S.mission.fell >= 0 && S.forest.st[S.mission.fell] === 2 ? 'That tree is down, and the Turret stands: pick another tree in reach of it (10 tiles), or attack it with warbots.' : ''; },
+        hint: 'Send your <b>Torches</b> over your bridge → <b>Cut Tree</b>, click the marked tree by the Turret, then click the Turret.',
+        ui: '#btn-attack, #sel-cut' },
+    ],
+  },
   {
     id: 'chain', name: 'Chain Reaction', chapter: 'War',
     brief: 'Green Uranium glows near your base. Enrich it, build a Nuclear Silo and launch.',
@@ -3809,6 +3902,8 @@ function terrWait() {
 function checkMission() {
   const M = S.mission;
   if (!M || M.result) return;
+  const def = missionDef(M);
+  if (def && def.tick) def.tick(S, M);
   const states = missionStates(M);
   if (states.every((s) => s.done)) { M.result = 'won'; S.winner = 0; return; }
   if (M.limit && S.time >= M.limit) { M.result = 'lost'; M.why = 'time'; S.winner = 1; }

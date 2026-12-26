@@ -590,7 +590,7 @@ function wmLook() {
       const w = agWhere(u), v = u.inside ? { id: u.id, x: w[0], y: w[1] } : u; // (riding a Troop Carrier: where that is)
       q.on.push(v); if (u.task && u.task.go) q.go.push(v); if (u.fight) q.fight.push(v);
       if (ran) { const p = q.A.was.get(u.id); if (p) { if ((v.x - p[0]) * (v.x - p[0]) + (v.y - p[1]) * (v.y - p[1]) > 0.002) q.mv++; p[0] = v.x; p[1] = v.y; } else q.A.was.set(u.id, [v.x, v.y]); }
-    } else if (u.owner !== ME && foe.length < 300 && cmdFoe(ME, u) && !(S.ocean && seaUnseen(u)) && !(S.ug && ugRow(u.y) && ugHides(ME, tIdx(Math.floor(u.x), Math.floor(u.y))))) foe.push(u); // (none in a cave you don't know)
+    } else if (u.owner !== ME && foe.length < 300 && cmdFoe(ME, u) && !(u.kh === 1 && seaUnseen(u)) && !(S.ug && ugRow(u.y) && ugHides(ME, tIdx(Math.floor(u.x), Math.floor(u.y))))) foe.push(u); // (none in a cave you don't know)
   }
   const on = WM.on2; on.length = 0; for (const u of foe) on.push(u.x, u.y);
   for (const q of by.values()) {
@@ -1006,7 +1006,7 @@ function wmPickMake(P, h, zz) {
   const hp = h >= 0 ? [h % S.W, (h / S.W) | 0] : null, pts = P.pts || [], n = Q.n, G = { zz, arrows: [], land: [], dots: pts, Q, say: '', bad: '' }, at = [Math.floor(Q.x), Math.floor(Q.y)], w = clamp(WARMAP.wide[0] + n / 16, WARMAP.wide[0], WARMAP.wide[1]);
   if (P.cmd === 'push' || P.cmd === 'harass') {
     if (!hp) return G;
-    const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
+    const id = S.bAt[h], b = id ? getE(id) : null, T = b && b.owner >= 0 && foes(b.owner, ME) && !(b.kh === 1 && seaUnseen(b)) ? b : null, c = T ? bCentre(T) : { x: hp[0] + 0.5, y: hp[1] + 0.5 }, r = T ? 0.5 * (BDEFS[T.type].foot || 1) + 0.45 : 0.95;
     if (P.cmd === 'push') {
       G.aim = { x: c.x, y: c.y, r }; G.say = T ? `take the ${BDEFS[T.type].name}` : 'take this spot';
       const t = T || (walkable(h) && !b) ? hp : b ? null : agSpot(hp[0], hp[1]), dr = P.path && P.path.length > 1 ? cmdPathPts(P.path) : null, long = !!dr && cmdDrawnLen(dr) > CMD.drawn.far, W0 = Q.k && t && !long ? wmPlan(P, Q, T, t, dr) : null; // (as a click here takes it: js/armies.js cmdPickTap; or the way being drawn, let go here)

@@ -490,6 +490,7 @@ function mpPlanet(st, places) {
   $('mp-sum').hidden = known;
   const own = known && !st.shapeRnd ? mapLook(st.shape) : ''; // (the map's look, whatever the biome picked)
   if (own === 'seafloor') ensureSeaArt();
+  if (own === 'jungle') ensureForestArt(); // (The Giant Forest)
   mpBackdrop(known && (own || !st.biomeRnd) && ownKey(BIOMES, own || st.biome) ? own || st.biome : ''); // (a region of the game's own, nothing else a host may send: it becomes a picture's address)
   if (!known) return;
   const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[own || st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
@@ -505,7 +506,7 @@ function mpPlanet(st, places) {
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
     ['Victory', scen || st.mode === 'colony' ? '' : (sea && st.victory !== 'domination' ? VICTORY.capture : VICTORY[st.victory] || VICTORY.capture).name],
     ['Landing', war ? landingName(st.landing) : ''],
-    ['Size', P.world ? '' : SIZE_PRESETS[st.size].name], ['Terrain', sea ? '' : TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
+    ['Size', P.world ? '' : SIZE_PRESETS[st.size].name], ['Terrain', sea || own === 'jungle' ? '' : TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
     ['The Murmur', sea ? 'None here' : MURMUR_NAMES[st.murmur] || ''], ['Upgrades', st.upgrades === 'off' ? 'Off' : st.upgrades === 'full' ? 'Lab and Refit Works' : 'Research Lab'],
     ['Also on', extra.join(', ')], ['Challenge', mods.join(', ')],
   ].filter((f) => f[1]);
