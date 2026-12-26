@@ -3,6 +3,8 @@
    Ore and Crystal, <name>.rich.png (only the glints of a rich one), and
    <name>.light.png (only what glows and what its light falls on; the Stone's: the moonlight on it), 1024 px a tile.
    --night: the light alone, the day's pictures left as they are.
+   --again <picture ...>: AGAIN, below, done to finished pictures in art/ (their renders are gone): Argos' and the Shoals' Stone and its moonlight were toned
+   so once, Dec 26 2026, and are in art/ as they came out. Not a second time. A new render has it done to it here, with the rest.
   <name>.webp        256 px, one tile: the day's picture, brought down in linear light and a touch sharpened
   <name>-glow.webp   256 px: the light alone with its soft halo, RGB its colour and alpha its strength; the game adds it at night
   <name>-rich.webp   256 px: the glints of an Ore or a Crystal, the same way; the game adds them on a rich one
@@ -13,7 +15,8 @@ from PIL import Image
 from scipy import ndimage as nd
 
 NIGHT = '--night' in sys.argv
-d, *names = [a for a in sys.argv[1:] if a != '--night']
+REDO = '--again' in sys.argv
+d, *names = [a for a in sys.argv[1:] if not a.startswith('--')]
 HALO = {'ore': (.10, .16), 'crystal': (.05, .13), 'boulder': (.10, .22)}   # the near and the wide halo's strength
 GAIN = {'ore': .92, 'crystal': 1.0, 'boulder': .9}                         # (as strong as the game adds it at midnight)
 LIT = ('alien', 'hollow')                                                  # (whose Stone has growth on it that shines)
@@ -22,6 +25,10 @@ LIT = ('alien', 'hollow')                                                  # (wh
 TONE = {'desert': (1.00, 1.01, 1.03, 1.20, .03), 'jungle': (1.03, 1.00, .95, 1.12, .05), 'polar': (1.02, .99, .94, 1.18, -.07), 'autumn': (1.00, 1.01, 1.00, 1.14, .04),
         'savanna': (1.00, 1.02, 1.06, 1.20, .05), 'tropical': (1.04, .99, .92, 1.15, -.04), 'springs': (1.04, .99, .92, 1.10, .01), 'swamp': (1.06, 1.00, .92, 1.12, .10),
         'volcanic': (1.03, 1.00, .95, 1.13, .09), 'lunar': (1.02, 1.00, .96, 1.10, .02), 'alien': (1.04, 1.12, .92, 1.16, .07), 'hollow': (1.05, 1.13, .94, 1.16, .08)}
+# And after that, where it wasn't enough: (its own colour kept, red, green, blue, contrast, lift, more light and dark in its detail, and in its broad shapes, the
+# lightness from which it is let be: the sand round it). Argos' came out cream, like sandstone: it is a neutral grey, paler than its ground, neither sand nor
+# Titanium's cool silver. The Shoals' was one dull grey-brown: its sunny faces are lit now, and its shaded ones dark.
+AGAIN = {'lunar': (.07, 1.0, 1.0, 1.0, 1.25, -.13, 0, 0, 9), 'tropical': (1.0, 1.0, 1.0, 1.0, 1.0, -.005, .22, 1.15, .62)}
 # How strong the moonlight on the Stone is, by how light its ground lies at night: found as easily as the rest in every biome.
 MOON = {'desert': 1.45, 'jungle': 1.6, 'polar': 1.35, 'autumn': 1.6, 'savanna': 1.7, 'tropical': 2.0, 'springs': 1.60, 'swamp': 1.6, 'volcanic': 0.62, 'lunar': 1.8}
 
@@ -46,6 +53,37 @@ def step(a, b, v):
     return v * v * (3 - 2 * v)
 
 
+def again(c, a, bio):
+    if bio not in AGAIN: return c
+    own, r, g, b, con, lift, fine, form, keep = AGAIN[bio]
+    L = (c * np.array([.30, .59, .11], np.float32)).sum(-1, keepdims=True)
+    let = 1 - step(keep, keep + .18, L)
+    q = L + (c - L) * own
+    if fine or form:
+        s = a * (a > .6)
+        near = lambda s, r: (nd.gaussian_filter((L * s)[..., 0], r) / np.maximum(nd.gaussian_filter(s[..., 0], r), 1e-3))[..., None]
+        q = q + fine * (L - near(s, 9)) + form * (near(s * let, 4) - .47)
+    q = np.clip((q * np.array([r, g, b], np.float32) - .45) * con + .45 + lift, .03, 1)
+    return c + step(.04, .22, c.mean(-1, keepdims=True)) * let * (q - c)
+
+
+def again_light(rgb, bio):                                                 # (the moonlight on it, as grey as it is now)
+    if bio not in AGAIN: return rgb
+    m = rgb.mean(-1, keepdims=True)
+    q = m + (rgb - m) * AGAIN[bio][0]
+    return q / np.maximum(q.max(-1, keepdims=True), 1e-3)
+
+
+if REDO:
+    for f in [d, *names]:
+        p = np.asarray(Image.open(f).convert('RGBA')).astype(np.float32) / 255
+        bio, c, a = f.split('/')[-2], p[..., :3], p[..., 3:]
+        c = again_light(c, bio) if f.endswith('-glow.webp') else again(c, a, bio)
+        Image.fromarray((np.concatenate([c, a], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f, quality=88 if '-glow' in f else 92, method=6)
+        print('toned again', f)
+    sys.exit()
+
+
 # What is faint (a shadow on the ground, the last of the light on it) dies away long before the edge, so no tile shows as a square;
 # what is solid or bright is kept to the rim.
 def faint(v, a, b, far):
@@ -67,6 +105,7 @@ for n in names:
             t = TONE[bio]
             w = step(.04, .22, c.mean(-1, keepdims=True))                  # (not its shadow on the ground)
             c = c + w * (np.clip((c * np.array(t[:3], np.float32) - .45) * t[3] + .45 + t[4], .04, 1) - c)
+            c = again(c, a, bio)
         a = a * faint(a, .55, .85, 34)
         out = (np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8)
         Image.fromarray(out, 'RGBA').save(f'{d}/{n}.webp', quality=90, method=6)
@@ -83,5 +122,6 @@ for n in names:
     g = enc(np.clip(g * faint(g.max(-1, keepdims=True), .02, .14, 52), 0, 1)) * RIM
     ga = g.max(-1, keepdims=True)
     rgb = np.where(ga > 1e-3, g / np.maximum(ga, 1e-3), 0)
+    if moon: rgb = again_light(rgb, bio)
     Image.fromarray((np.concatenate([rgb, ga], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}-glow.webp', quality=88, method=6)
     print('finished', n, 'glow')
