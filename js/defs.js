@@ -74,13 +74,15 @@ const BIOMES = {
   // The Gray Sound's sea bed (js/ocean.js): forced by its map type (SHAPE_PRESETS ocean), never offered by the biome picker.
   // The Geode's own look (js/geode.js): forced by its map type (SHAPE_PRESETS geode), never offered by the biome picker.
   geode: { name: 'The Geode', kind: 'Hollow crystal', region: 'the Geode', plants: 0, silent: true, desc: 'The inside of a hollow stone, lined with purple crystal. Daylight comes in through cracks in the roof, and big crystals pass it on.' },
+  // The Salt Mirror's own look (js/salt.js): forced by its map type (SHAPE_PRESETS salt), never offered by the biome picker.
+  salt: { name: 'The Salt Mirror', kind: 'Salt flat', region: 'the Salt Mirror', plants: 0.1, silent: true, desc: 'A salt flat under an inch of water that mirrors the sky and the Ring. Desert islands, cacti, and pools of deep brine.' },
   seafloor: { name: 'The Gray Sound', kind: 'Ocean floor', region: 'the Gray Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: grey sand, kelp that glows, sea caves and hot vents, and trenches the Pathfinder never sounded.' },
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
  * line per biome, e.g. { hollow: 'alien' } while the Hollow wore the Bloom's.
  */
-const BIOME_ART = { geode: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js)
+const BIOME_ART = { geode: 'desert', salt: 'desert' }; // (the Geode's floor and rock are its own, laid over the ground: js/geode-ui.js; so is the Salt Mirror's salt: js/salt-ui.js)
 /** The biome whose art draws biome b. */
 function artBiome(b) { return BIOME_ART[b] || b; }
 // (New biomes go on the end: the new-game screen saves the choice as its place in this list.)
@@ -90,7 +92,7 @@ function biomeAllowed(key, shape) {
 }
 /** Mixed scenery belongs on the largest surface maps on Ithaca I. Argos is a separate world. */
 function secondBiomeAllowed(key, primary, size, shape) {
-  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
+  return (size === IMMENSE_SIZE || size === PLANETARY_SIZE) && !SHAPE_PRESETS[shape]?.hollow && !SHAPE_PRESETS[shape]?.ocean && !SHAPE_PRESETS[shape]?.forest && !SHAPE_PRESETS[shape]?.geode && !SHAPE_PRESETS[shape]?.salt && !SHAPE_PRESETS[shape]?.world && primary !== 'lunar' && primary !== 'hollow' &&
     key !== primary && key !== 'lunar' && BIOME_ORDER.includes(key) && biomeAllowed(key, shape);
 }
 const PLANT_KINDS = 6; // decorative plant varieties per biome
@@ -1375,6 +1377,10 @@ const SHAPE_PRESETS = [
   { name: 'The Geode', group: 'heights', blurb: 'Inside a hollow crystal with a closed roof. Daylight comes in through cracks, and big crystals pass it on. Buildings in a beam work faster. Where two beams meet, everything burns. Workers and Warbots turn the crystals.', w: 1.2, h: 1.3, geode: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true,
     look: 'The inside of a purple geode, lit by daylight through cracks in the roof.',
     tip: 'The Geode: a building in a beam of light works 1.5 times as fast, and robots in it recharge. Where two beams meet, everything burns. Send a Worker or a Warbot to a big crystal to turn it. Orange heaps blow up when shot. Nothing flies here.' },
+  // The Salt Mirror (js/salt.js, SALT): a salt flat under an inch of water. Two colonies; Medium or Large. Always its own look.
+  { name: 'The Salt Mirror', group: 'open', blurb: 'A salt flat under an inch of water. A shimmer hides robots from a distance, but every robot leaves a trail on the salt. Too much weight over one spot breaks the crust: spread out, build roads, or take the firm ridge up each side.', w: 1.2, h: 1.3, salt: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true, hidden: true,
+    look: 'A salt flat that mirrors the sky, with desert islands.',
+    tip: 'The Salt Mirror: a rival\'s robot more than 8 tiles from all your robots and buildings is hidden, and yours are hidden from it the same way. Trails on the salt show where robots went. Too much weight over one spot breaks the crust: the robot there is stuck for 10 seconds. Use Spread Out, build roads, or take the ridge.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }

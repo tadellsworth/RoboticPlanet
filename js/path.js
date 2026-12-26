@@ -35,6 +35,7 @@ function tileCost(t, dx, dy, offMul, lane) {
   if (S.ice) { const c = iceCost(t); if (c) return offMul * c; } // (Under the Ice: broken ice at half speed, and not where more is about to fall)
   if (S.forest) { const c = woodCost(t); if (c) return offMul * c; } // (The Giant Forest: not under a tree on fire, if there is another way)
   if (S.geode) { const c = gemCost(t); if (c) return offMul * c; } // (The Geode: not through burning light, if there is another way)
+  if (S.salt) { const c = saltCost(t); if (c) return offMul * c; } // (The Salt Mirror: around cracked salt)
   const r = S.road[t];
   if (r) {
     // (An Express lane's service path, for a bot barred from the lane: either way, at Asphalt speed: onShoulder.)

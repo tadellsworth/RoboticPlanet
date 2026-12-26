@@ -31,6 +31,7 @@ function ugWhyNot(shape) {
   if (P.ocean) return `Nothing digs under the sea bed on ${P.name}.`;
   if (P.forest) return `The giant trees' roots fill the ground under ${P.name}.`;
   if (P.geode) return `The floor of ${P.name} is solid crystal.`;
+  if (P.salt) return `There is only brine under the crust of ${P.name}.`;
   return '';
 }
 

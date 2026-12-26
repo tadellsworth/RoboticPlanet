@@ -72,6 +72,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).forest) return forestMap(seed, W, H, cfg); // (The Giant Forest: see js/forest.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).salt) return saltMap(seed, W, H, cfg); // (The Salt Mirror: see js/salt.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -4586,6 +4587,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Gray Sound: its own sea bed)
   if (SHAPE_PRESETS[settings.shape].forest) { settings.biome = 'jungle'; delete settings.biome2; } // (The Giant Forest: Greenreach)
   if (SHAPE_PRESETS[settings.shape].geode) { settings.biome = 'geode'; delete settings.biome2; } // (The Geode: its own look)
+  if (SHAPE_PRESETS[settings.shape].salt) { settings.biome = 'salt'; delete settings.biome2; } // (The Salt Mirror: its own look)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -4652,6 +4654,7 @@ function layGame(opts) {
   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
   if (m.forest) forestStart(m.forest); // (The Giant Forest: its trees, ravine and mushrooms: js/forest.js)
   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
+  if (m.salt) saltStart(m.salt); // (The Salt Mirror: its crust: js/salt.js)
   if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
@@ -5980,6 +5983,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
   if (S.forest) { const why = woodKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a tree, or a fallen trunk)
   if (S.geode) { const why = gemPlaceWhy(t); if (why) return { ok: false, reason: why }; } // (The Geode: a crystal, or where the light burns)
+  if (S.salt) { const why = saltKeepWhy(t); if (why) return { ok: false, reason: why }; } // (The Salt Mirror: deep brine, or a hole)
   if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -6355,6 +6359,7 @@ function canRoad(owner, i, j, extra) {
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
   if (S.forest && woodKeepWhy(t)) return false; // (The Giant Forest: no road through a tree or a fallen trunk)
   if (S.geode && gemKeepWhy(t)) return false; // (The Geode: nor where a crystal stands or grows back)
+  if (S.salt && saltKeepWhy(t)) return false; // (The Salt Mirror: nor over deep brine or a hole)
   if (S.ocean && (seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner)))) return false; // (a natural bridge has its road; none through a hot vent, hiding kelp or a rival's dome)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
@@ -6740,6 +6745,7 @@ function pipeBlocked(owner, t) {
   if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
+  if (S.salt) { const why = saltKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner) ? 'That is under a rival\'s dome.' : ''); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
@@ -8308,6 +8314,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
   if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
+  if (o.salt != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).salt) saltCheckSave(o, bad); // (The Salt Mirror: its crust and trails)
   if (o.ocean != null) oceanCheckSave(o, bad); // (The Gray Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }
@@ -9359,6 +9366,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (S.uc && ucHard(t)) return 'This rock is too hard for a tunnel.'; // (the great cavern's walls, its pillars, the mound: js/deep.js)
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
+  if (S.salt) { const why = saltKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? 'No track under a dome or through its wall.' : ''); if (why) return why; } // (The Gray Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
