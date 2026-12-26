@@ -424,24 +424,24 @@ def ramp(b):
         for k in range(4):
             ys, xs = np.mgrid[0:Z, 0:Z].astype(float) + 0.5
             u = (xs - pad) / T; v = 1 - (ys - pad) / T                                  # across, and the way up (0 foot .. 1 top)
-            w = 0.018 * np.sin(v * TAU + 0.8) + 0.008 * np.sin(2 * v * TAU)             # (the wheels' lines meet the next ramp's)
-            rut = lambda c: np.exp(-((u - c - w - 0.012 * lo) / 0.06) ** 2) - 0.3 * np.exp(-((u - c - w - 0.12) / 0.06) ** 2) - 0.3 * np.exp(-((u - c - w + 0.12) / 0.06) ** 2)
-            R2 = (rut(0.30) + rut(0.70)) * (0.75 + 0.25 * no)
-            s = v * 6 + 0.35 * np.sin(u * TAU) + 0.22 * lo; st = s - np.floor(s)        # small washed-out steps across it
-            H = -3.4 * R2 + 1.5 * smoothstep(0, 0.75, st) * (1 - smoothstep(0.8, 1, st)) + 0.6 * no + 0.3 * fi
+            w = 0.024 * np.sin(v * TAU + 0.8) + 0.010 * np.sin(2 * v * TAU)             # (the wheels' lines meet the next ramp's)
+            rut = lambda c, r: np.exp(-((u - c - w - 0.016 * lo) / r) ** 2)
+            R2 = (rut(0.31, 0.034) + rut(0.41, 0.026) * 0.45 + rut(0.69, 0.034) + rut(0.60, 0.024) * 0.35) * np.clip(0.7 + 0.45 * lo, 0.15, 1.2)
+            gully = np.exp(-((u - 0.5 - 0.05 * np.sin(v * TAU * 0.5 + 1.1) - 0.05 * lo) / 0.03) ** 2) * smoothstep(0.75, 0.1, v)   # rain has washed a groove down it
+            H = -3.6 * R2 - 1.6 * gully + 0.9 * lo + 0.42 * no + 0.22 * fi
             L, Rt = row & 1, row >> 1
             H = np.rot90(H, -k); lam = lambert(normals_from_height(ndimage.gaussian_filter(H, 0.6), 0.46), 225, 45) / np.sin(np.radians(45))
             tone = [0.93, 1.05, 1.08, 0.96][k]
-            c0, c1 = (C('#8f6440'), C('#c0925f')) if not J else (C('#6c6340'), C('#978a5e'))
-            col = mix(c0, c1, np.clip(0.5 + 0.2 * np.rot90(no, -k) + 0.15 * np.rot90(lo, -k), 0, 1)) * (tone * np.clip(lam, 0.35, 1.6))[..., None]
-            a = smoothstep(-0.12, 0.10, v + 0.05 * no) * smoothstep(1.12, 0.92, v + 0.05 * no) * (0.80 if J else 0.84)
-            if not L: a = a * smoothstep(0.0, 0.16, u + 0.05 * no)
-            if not Rt: a = a * smoothstep(1.0, 0.84, u + 0.05 * no)
+            c0, c1 = (C('#85573a'), C('#c08e60')) if not J else (C('#5e5236'), C('#8f8058'))
+            col = mix(c0, c1, np.clip(0.55 + 0.2 * np.rot90(no, -k) + 0.2 * np.rot90(lo, -k) - 0.45 * np.rot90(np.clip(R2 + 0.6 * gully, 0, 1), -k), 0, 1)) * (tone * np.clip(lam, 0.35, 1.6))[..., None]
+            a = smoothstep(-0.14, 0.16, v + 0.07 * no + 0.07 * lo) * smoothstep(1.14, 0.84, v + 0.07 * no - 0.07 * lo) * (0.84 if J else 0.86)
+            if not L: a = a * smoothstep(0.02, 0.26, u + 0.07 * no + 0.05 * lo)
+            if not Rt: a = a * smoothstep(0.98, 0.74, u + 0.07 * no - 0.05 * lo)
             du = np.maximum(0, np.where(u < 0.5, 0 if L else 0.5 - u, 0 if Rt else u - 0.5) - 0.12) / 0.40; dv = np.maximum(0, np.abs(v - 0.5) - 0.20) / 0.44
             a = a * smoothstep(1.05, 0.55, np.hypot(du, dv) + 0.07 * no + 0.05 * lo)              # (its corners are round)
             if L: a = a * (u >= 0)
             if Rt: a = a * (u < 1)
-            if J: a = a * (1 - 0.62 * smoothstep(0.17, 0.05, np.abs(u - 0.5) + 0.05 * no) * smoothstep(-0.6, 0.9, no + 0.3))  # (grass down the middle)
+            if J: a = a * (1 - 0.75 * smoothstep(0.15, 0.03, np.abs(u - 0.5) + 0.06 * no + 0.05 * lo) * smoothstep(-0.5, 0.8, no + 0.3)) * (1 - 0.7 * smoothstep(0.5, 1.6, no - 0.4 * lo))  # (grass down the middle, and coming back in patches)
             cell = np.zeros((Z, Z, 4)); cell[..., :3] = np.clip(col, 0, 1); cell[..., 3] = np.rot90(a, -k)
             rng = np.random.default_rng(9310 + 5 * row + k)
             for side, open_ in ((0.06, not L), (0.94, not Rt)):                          # stones pushed to its open sides

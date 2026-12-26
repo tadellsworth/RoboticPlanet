@@ -1030,13 +1030,14 @@ function flushTiles() {
   }
   if (!S.dirtyTiles.length) return;
   MM.dirty = true;
-  if (R.land) landChanged(S.dirtyTiles);
+  const moved = R.land && landChanged(S.dirtyTiles);
   const seen = new Set();
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
     repaintTile(t);
   }
+  if (moved) for (const t of moved) if (!seen.has(t)) repaintTile(t);
   roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
@@ -1261,7 +1262,9 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
     if (!g) continue;
     const grow = S.grow[t];
     ctx.globalAlpha = type === R_CROP && grow < 1 ? a * (0.2 + 0.5 * grow) : a; // (a crop's pods glow dimmer until it is ripe)
-    drawArtRaw(ctx, g, cx, cy, z * resArtScale(type, S.amt[t], grow, i, j));
+    const at = typeof landShift === 'function' ? landShift(type, i, j) : null, s = z * resArtScale(type, S.amt[t], grow, i, j), more = typeof landGlowMore === 'function' ? landGlowMore(type, i, j) : 0;
+    drawArtRaw(ctx, g, cx + (at ? at[0] * z : 0), cy + (at ? at[1] * z : 0), s);
+    if (more) { ctx.globalAlpha = a * more; drawArtRaw(ctx, g, cx + at[0] * z, cy + at[1] * z, s); }
   }
   ctx.restore();
 }
@@ -1640,7 +1643,8 @@ function paintTile(ctx, i, j, other, blend) {
     }
     if (S.res[t] === R_STALK) return; // (a clump of cane stands up over the tiles round it: drawn after their ground, drawStalks)
     if (under) { ctx.save(); ctx.globalAlpha = 0.4; }
-    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP / 2, y + TP / 2, TP, i, j);
+    const at = typeof landShift === 'function' ? landShift(S.res[t], i, j) : null; // (window.NEWLAND: a little off the middle)
+    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP * (0.5 + (at ? at[0] : 0)), y + TP * (0.5 + (at ? at[1] : 0)), TP, i, j);
     if (under) ctx.restore();
     else if (richRes(t)) drawGlint(ctx, x, y, i, j);
   }
@@ -2050,6 +2054,7 @@ function drawGrain(ctx, i, j, x, y) {
 
 /** A rich deposit sparkles: two little four-pointed stars. */
 function drawGlint(ctx, x, y, i, j) {
+  if (typeof landGlint === 'function' && landGlint(ctx, x, y, i, j)) return; // (window.NEWLAND: js/landres.js)
   ctx.fillStyle = 'rgba(255,250,215,0.95)';
   for (let k = 0; k < 2; k++) {
     const cx = x + 6 + hash2(i, j, 70 + k) * (TP - 12), cy = y + 5 + hash2(j, i, 80 + k) * (TP - 14), r = k ? 2.5 : 3.5;

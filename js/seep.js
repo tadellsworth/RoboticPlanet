@@ -453,8 +453,9 @@ function drawSeepTile(ctx, i, j, x, y, t, glow, under) {
   let clipped = false;
   for (const sp of list) {
     // (the Grey Sound's lies under whatever is beside it, a field, a building's plot or a road, and draws back from it by its own shape, seaSeepHold: cut at the tile it had straight edges)
-    if (S.ocean ? S.terrain[t] !== T_GROUND || !(S.road[t] || (S.rail && S.rail[t])) !== !under : !seepCanCover(sp, t)) continue;
+    if (S.ocean ? S.terrain[t] !== T_GROUND || !(S.road[t] || (S.rail && S.rail[t])) !== !under : !R.land && !seepCanCover(sp, t)) continue;
     if (!clipped) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); clipped = true; }
+    if (R.land) { ctx.save(); if (landSeep(ctx, sp, i, j)) { if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp); } ctx.restore(); continue; } // (window.NEWLAND: js/land-look.js)
     if (glow) drawSeepGlow(ctx, sp); else drawSeepPuddle(ctx, sp);
   }
   if (clipped) ctx.restore();

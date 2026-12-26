@@ -25,9 +25,11 @@ const LAND = {
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
   look: {
     desert: { drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
-      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186' },
+      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186',
+      bed: { 2: [[224, 202, 166], 0.50, '#d8c6a8', 0.55], 3: [[50, 25, 14], 0.62, '#38241b', 0.44, 0.28], 4: [[70, 42, 48], 0.46, '#57434f', 0.42] } },
     jungle: { drift: 0.7, dark: '16,30,10', step: [0, 0.25, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.19, pale: 'rgba(238,255,206,0.07)', deep: [0.34, 0.32], shade: [10, 18, 10], shadeA: 0.50, sun: [240, 250, 190], sunA: 0.26,
-      wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186' },
+      wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186',
+      bed: { 2: [[124, 112, 82], 0.62, '#a2a398', 0.5], 3: [[46, 30, 18], 0.80, '#3a2c22', 0.40], 4: [[62, 50, 50], 0.68, '#5a505a', 0.38] } },
   },
 };
 const _landArt = {};
@@ -281,8 +283,8 @@ function landMake(i0, j0, i1, j1) {
   const far = e1 - e0 >= 2 ? 1 : 0, A = landField(i0 - LAND.side - 2 * far, j0 - LAND.up - far, i1 + LAND.down + far, j1 + LAND.down + far), cuts = {};
   for (const mk of A.masks) if (mk.any && !mk.all) cuts[mk.id] = landCut(A, mk.id);
   const but = (c) => { const P = new Path2D(); P.rect(A.i0 - 1, A.j0 - 1, A.w + 2, A.h + 2); if (c) P.addPath(c.path); return P; }; // (all but what lies inside: filled 'evenodd')
-  const B = { one, wet: A.wet, dry: A.dry, rock: A.rock, hi: A.hi, levels: [], water: cuts[0] ? but(cuts[0]) : null, shore: cuts[0] ? cuts[0].lines : null, crag: cuts[7] ? cuts[7].path : null };
-  if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]) });
+  const B = { one, wet: A.wet, dry: A.dry, rock: A.rock, hi: A.hi, levels: [], water: cuts[0] ? but(cuts[0]) : null, land: cuts[0] ? cuts[0].path : null, open: cuts[7] ? but(cuts[7]) : null, shore: cuts[0] ? cuts[0].lines : null, crag: cuts[7] ? cuts[7].path : null };
+  if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
   landRelief(B, A, i0, j0, i1, j1);
   landFaces(B, A, cuts, i0, j0, i1, j1);
   return B;
@@ -296,6 +298,7 @@ function landPaint(ctx, B, i0, j0, i1, j1) {
   ctx.beginPath(); ctx.rect(i0, j0, w, h); ctx.clip();
   if (B.dry && B.one !== 1) {
     landTiles(ctx, landGround(px), 16, i0, j0, i1, j1);
+    landBeds(ctx, i0, j0, i1, j1, px);
     // Each level under the top one is a step darker (so a level always has the same colour, whatever is beside it).
     if (landDark(B.hi)) { ctx.fillStyle = `rgba(${L.dark},${landDark(B.hi)})`; ctx.fillRect(i0, j0, w, h); }
     if (B.levels) { for (const l of B.levels) { ctx.fillStyle = `rgba(${L.dark},${landDim(l.e)})`; ctx.fill(l.P, 'evenodd'); } each(0, landClimb); }
@@ -348,6 +351,56 @@ function landFords(ctx, x0, y0, x1, y1, px) {
   }
   g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, q, q, w * q, h * q, x0, y0, w, h);
   ctx.drawImage(c, x0, y0, w, h);
+}
+/**
+ * The ground Stone, Ore and Crystal come out of: bare, stained and strewn with their own rubble, reaching a little past their
+ * tiles, so a field is one outcrop in the land and its colour shows from far out (R_BOULDER 2, R_ORE 3, R_CRYSTAL 4: LAND.look's bed).
+ */
+function landBeds(ctx, i0, j0, i1, j1, px) {
+  const G = R.land;
+  for (let j = Math.max(0, j0 - 1); j < Math.min(G.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(G.W, i1 + 1); i++) {
+    const t = j * G.W + i, k = S.res[t]; if (!k || !G.L.bed[k] || S.road[t] || (S.rail && S.rail[t]) || S.terrain[t] !== T_GROUND) continue;
+    const c = landBed(k, Math.floor(hash2(i, j, 6260) * 5), px), [dx, dy] = landShift(k, i, j);
+    ctx.drawImage(c, i + 0.5 + dx - 0.95, j + 0.54 + dy - 0.95, 1.9, 1.9);
+  }
+}
+/** One such bed, 1.9 tiles a side, the v-th of five; from farther out some are darker and wider (bed's fifth number: the Rust's Ore is nearly the colour of its ground). */
+function landBed(k, v, px) {
+  return landPic(`bed${k}|${v}|${px}`, () => {
+    const G = R.land, [rgb, a0, dust, da, more] = G.L.bed[k], far = (more || 0) * (px <= 32 ? 1 : px <= 64 ? 0.45 : 0), a = a0 + far, n = Math.round(1.9 * px), c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, N = landNoise().A, nn = LAND.noise.n;
+    for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
+      const u = (x + 0.5) / px - 0.95, w = (y + 0.5) / px - 0.95, at = (q, f) => N[((((w + 3 + q) * LAND.Q * f | 0) + 131 * v) % nn) * nn + (((u + 3 - q) * LAND.Q * f | 0) + 77 * v + 53 * k) % nn];
+      const r = Math.hypot(u, w * 1.12), m = smoothstep01(clamp((0.70 + 0.6 * far + 0.26 * at(0, 1) + 0.10 * at(1, 3) - r) / 0.44, 0, 1)), e = 0.86 + 0.34 * at(2, 4);
+      d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255 * clamp(a * m * e, 0, 1) * smoothstep01(clamp((0.94 - Math.max(Math.abs(u), Math.abs(w))) / 0.12, 0, 1));
+    }
+    g.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high';
+    // its rubble, in its own rock's colour: thick by the deposit, thin farther out
+    const tint = landPic(`dust${k}`, () => { const s = ART['bits-nl-' + G.b].img, q = landCanvas(s.width, s.height), f = q.getContext('2d'); f.drawImage(s, 0, 0); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = da; f.fillStyle = dust; f.fillRect(0, 0, q.width, q.height); return q; }), Z = tint.width / 8;
+    for (let q = 0; q < 26; q++) {
+      const h = (z) => hash2(q * 7 + v, k * 31 + z, 6270), th = (q + h(1)) * 2.4, rr = 0.26 + 0.50 * h(2) ** 1.3, row = q < 3 ? 0 : q % 3 ? 2 : 1, s = (row ? 0.20 + 0.30 * h(3) ** 1.6 : 0.16 + 0.16 * h(3)) * (1.2 - 0.6 * rr);
+      g.drawImage(tint, Math.floor(h(4) * 8) * Z, row * Z, Z, Z, (0.95 + Math.cos(th) * rr - s / 2) * px, (0.95 + Math.sin(th) * rr * 0.86 - s / 2) * px, s * px, s * px);
+    }
+    return c;
+  });
+}
+const _landShift = [0, 0], _landStill = [0, 0];
+/** How far a deposit of kind k lies from the middle of tile (i, j), in tiles: a little, so a field isn't a grid. The same by day and for its light at night. */
+function landShift(k, i, j) {
+  if (!R.land || R.land.of !== S || !R.land.L.bed[k] || i == null) return _landStill;
+  _landShift[0] = (hash2(i, j, 6281) - 0.5) * 0.15; _landShift[1] = (hash2(j, i, 6282) - 0.5) * 0.13; return _landShift;
+}
+/**
+ * Keep the crude of seep sp, on tile (i, j), to its own ground as it's drawn: it stops at the cliff's, the shore's or the
+ * rock's natural outline, not at the side of a tile. False where none of it can show.
+ */
+function landSeep(ctx, sp, i, j) {
+  const t = tIdx(i, j); if (S.road[t] || (S.rail && S.rail[t]) || S.bAt[t] || S.ramp[t] || (S.res[t] && !sp.set.has(t))) return !!(sp.set.has(t) && !S.road[t] && !(S.rail && S.rail[t]));
+  const B = landBlock(i >> 3, j >> 3); if (B.one >= 0) return sp.set.has(t) || (B.dry && sp.tiles.some((u) => S.elev[u] === S.elev[t]));
+  let e0 = 99, e1 = 0; for (const u of sp.tiles) { e0 = Math.min(e0, S.elev[u]); e1 = Math.max(e1, S.elev[u]); } // (one that lies on two levels runs down over the edge between them)
+  const lo = B.levels.find((l) => l.e === e0), hi = B.levels.find((l) => l.e === e1 + 1);
+  if (lo && !lo.C) return false;
+  ctx.scale(TP, TP); if (B.land) ctx.clip(B.land); if (lo) ctx.clip(lo.C); if (hi) ctx.clip(hi.P, 'evenodd'); if (B.open) ctx.clip(B.open, 'evenodd'); ctx.scale(1 / TP, 1 / TP);
+  return true;
 }
 /** A ramp's ground: it climbs from one level's colour to the next. */
 function landClimb(ctx, i, j, px) {
@@ -484,7 +537,7 @@ function landFaces(B0, A, cuts, i0, j0, i1, j1) {
         const yy = (P[((q - 3 + e * 8) % e) * 2 + 1] + P[((q + 4) % e) * 2 + 1] + P[((q - 6 + e * 8) % e) * 2 + 1] + P[((q + 7) % e) * 2 + 1]) / 4;
         if (!run) { run = []; run.len = 0; }
         run.len += bx - ax;
-        run.push({ ax, ay: ay - top, bx, by: by - top, H: Math.max(H * 0.7, H + clamp((yy - y) * 0.7, -0.12, 0.12)), lit: ox < -0.35 ? 0 : ox < 0.3 ? 1 : ox < 0.7 ? 2 : 3, row, foot });
+        run.push({ ax, ay: ay - top, bx, by: by - top, H: Math.max(H * 0.7, H + clamp((yy - y) * 0.7, -0.12, 0.12)), lit: ox < -0.35 ? 0 : ox < 0.3 ? 1 : ox < 0.7 ? 2 : 3, turn: ox < -0.35 ? 1 : ox < 0.3 ? 0 : -1, row, foot });
       }
       end();
     }
@@ -499,9 +552,10 @@ function landHang(ctx, B, px, i0, j0, i1, j1) {
   ctx.lineCap = 'round'; ctx.lineWidth = 0.04; ctx.strokeStyle = `rgba(${L.shade.join()},0.34)`; ctx.stroke(B.dim); ctx.lineWidth = 0.024; ctx.strokeStyle = `rgba(${L.rim},0.30)`; ctx.stroke(B.lit);
   const draw = (p, dy, row, top, H, shade) => {
     const dx = p.bx - p.ax; if (dx < 0.003 || p.bx < i0 || p.ax > i1 || Math.min(p.ay, p.by) - 0.2 > j1 || Math.max(p.ay, p.by) + p.H + 0.6 < j0) return;
-    const c = landCliff(px, shade), u = c.k, [ry, rh] = LAND.rows[row], sw = c.width, sx = ((p.ax * u) % sw + sw) % sw, hh = Math.min(H + top, rh / LAND.face);
+    // (where the edge runs on a diagonal the rock is taken along the edge, not straight across the map: else it smears)
+    const c = landCliff(px, shade), u = c.k, [ry, rh] = LAND.rows[row], sw = c.width, sx = (((p.ax + p.turn * p.ay) * u) % sw + sw) % sw, sl = Math.max(0.35 * dx, dx + p.turn * (p.by - p.ay)), hh = Math.min(H + top, rh / LAND.face);
     ctx.save(); ctx.transform(1, clamp((p.by - p.ay) / dx, -6, 6), 0, 1, p.ax, p.ay + dy - top);
-    ctx.drawImage(c, sx, ry * u / LAND.face, Math.min(sw - sx, dx * u + 0.6), hh * u, 0, 0, dx + 0.6 / u, hh); ctx.restore();
+    ctx.drawImage(c, sx, ry * u / LAND.face, Math.min(sw - sx, sl * u + 0.6), hh * u, 0, 0, dx + 0.6 / u, hh); ctx.restore();
   };
   for (const p of list) draw(p, 0, p.row, LAND.rim, p.H, p.lit);
   const fh = LAND.rows.foot[1] / LAND.face;
@@ -534,13 +588,17 @@ function landBits(ctx, i0, j0, i1, j1, px) {
 
 /* ------------------------------------------------------------------ changes */
 
-/** The changed tiles whose shape changed (ground dug away, a building beside a cliff): what the outline reaches round them is painted again. */
+/** The changed tiles whose shape changed (ground dug away, a building beside a cliff): what the outline reaches round them is painted again. Returns the tiles whose plant stands elsewhere now, to be painted again too. */
 function landChanged(tiles) {
-  if (R.land.of !== S) return;
-  const G = R.land, W = G.W; let A = null;
+  if (R.land.of !== S) return null;
+  const G = R.land, W = G.W, P = G.plants, moved = new Set(), at = [0, 0, 0]; let A = null;
   for (const t of tiles) {
     if (t >= G.sig.length) continue;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = t + b * W + a; if (u >= 0 && u < G.sig.length) G.plants[u * 3 + 2] = -1; } // (the plants round it may stand elsewhere now)
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { // (the plants round it may stand elsewhere now)
+      const u = t + b * W + a; if (u < 0 || u >= G.sig.length) continue;
+      const x = P[u * 3], y = P[u * 3 + 1], z = P[u * 3 + 2]; P[u * 3 + 2] = -1;
+      if (z >= 0 && S.decor && S.decor[u]) { landPlant(u % W, (u / W) | 0, at); if (P[u * 3] !== x || P[u * 3 + 1] !== y || P[u * 3 + 2] !== z) moved.add(u); }
+    }
     const s = landSig(t); if (s === G.sig[t]) continue;
     const i = t % W, j = (t / W) | 0, was = G.sig[t]; G.sig[t] = s;
     let edge = (s ^ was) & 223; // (only its being built on changed: that matters by an edge alone)
@@ -550,9 +608,10 @@ function landChanged(tiles) {
     for (let b = Math.max(0, j - 3) >> 3; b <= (j + 5) >> 3; b++) for (let a = Math.max(0, i - 3) >> 3; a <= (i + 5) >> 3; a++) { G.blocks.delete(b * 4096 + a); G.shores.delete(b * 4096 + a); } // (as far as a tile's shape reaches: landMake's margins)
     (A = A || []).push([i - 1, j - 1, i + 2, j + 3]);
   }
-  if (!A) return;
+  if (!A) return moved;
   for (let k = 0; k < A.length; k++) for (let q = k + 1; q < A.length; q++) { const a = A[k], b = A[q]; if (b[0] <= a[2] + 1 && b[2] >= a[0] - 1 && b[1] <= a[3] + 1 && b[3] >= a[1] - 1) { a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]); A.splice(q, 1); q = k; } }
   for (const [a, b, c, d] of A) redrawRegion(a, b, c, d);
+  return moved;
 }
 
 /* ------------------------------------------------------------------ plants and foam */
@@ -614,7 +673,7 @@ function landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
   }
   if (!any) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const c = night > 0.5 ? '170,196,214' : '240,248,244', dim = 1 - 0.55 * night;
+  const c = night > 0.5 ? '170,196,214' : '240,248,244', dim = 1 - 0.36 * night;
   by.forEach((P, k) => { const a = [0.13, 0.26, 0.42][k] * dim; ctx.strokeStyle = `rgba(${c},${a * 0.4})`; ctx.lineWidth = Math.max(1.5, z * 0.11); ctx.stroke(P); ctx.strokeStyle = `rgba(${c},${a})`; ctx.lineWidth = Math.max(0.8, z * 0.032); ctx.stroke(P); });
   ctx.restore();
 }

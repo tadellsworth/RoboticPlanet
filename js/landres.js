@@ -42,3 +42,21 @@ function landSize(type, i, j) {
   if (!window.NEWLAND || (type !== R_BOULDER && type !== R_ORE && type !== R_CRYSTAL) || i == null || !inMap(i, j) || !LAND_RES.includes(renderBiomeAt(tIdx(i, j)))) return 1;
   return 0.97 + 0.02 * Math.floor(hash2(i, j, 6172) * 4);
 }
+
+/** Is tile (i, j)'s deposit one of these? */
+function landIs(type, i, j) { return !!window.NEWLAND && (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) && LAND_RES.includes(renderBiomeAt(tIdx(i, j))); }
+/** How much more light Ore and Crystal give at night than their pictures alone (drawResGlow): theirs is finer drawn than the old one, so it needs more to be seen as far. */
+function landGlowMore(type, i, j) { return landIs(type, i, j) ? (type === R_ORE ? 0.85 : 0.6) : 0; }
+/** The glints on a rich one (drawGlint): two fine sparks of light, where the old stars covered it. */
+function landGlint(ctx, x, y, i, j) {
+  if (!landIs(S.res[tIdx(i, j)], i, j)) return false;
+  for (let k = 0; k < 2; k++) {
+    const cx = x + 6 + hash2(i, j, 70 + k) * (TP - 12), cy = y + 5 + hash2(j, i, 80 + k) * (TP - 14), r = k ? 2.5 : 3.5, w = r * 0.13, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.8);
+    g.addColorStop(0, 'rgba(255,250,224,0.85)'); g.addColorStop(0.35, 'rgba(255,246,214,0.32)'); g.addColorStop(1, 'rgba(255,246,214,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    ctx.fillStyle = 'rgba(255,252,232,0.95)'; ctx.beginPath();
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx + w, cy - w); ctx.lineTo(cx + r, cy); ctx.lineTo(cx + w, cy + w); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - w, cy + w); ctx.lineTo(cx - r, cy); ctx.lineTo(cx - w, cy - w);
+    ctx.closePath(); ctx.fill();
+  }
+  return true;
+}
