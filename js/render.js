@@ -206,7 +206,7 @@ function biomeRegion(key) {
     ensureBiomeArt(biome);
     if (nl) { ensureLandArt(biome); ensureLandMetal(biome); landFetch('ground-nl-' + biome, `biomes/${biome}/land-ground.webp`); } else {
       if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
-      if (typeof landOld === 'function' && window.NEWLAND) landOld(biome); // (a map that keeps the old ground)
+      if (typeof landOld === 'function' && window.NEWLAND) { landOld(biome); ensureLandArt(biome); ensureLandMetal(biome); } // (a map that keeps the old ground; what lies on it is the new)
     }
   }
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };

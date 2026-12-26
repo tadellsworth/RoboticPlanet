@@ -12,7 +12,7 @@ const LAND_DEP = { col: [], row: [], in: {} };
  * is (LAZY_BIOMES), and no other biome draws these. (In the one-file game every biome's: they are in its bundle land-<biome>.js.)
  */
 const LAND_DEP_KEY = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/;
-const landArtKey = (key) => { const m = LAND_DEP_KEY.exec(key); return !!m && (m[1] === 'desert' || (typeof window !== 'undefined' && !!window.BIOME_BUNDLE)); };
+const landArtKey = (key) => { const m = LAND_DEP_KEY.exec(key); return !!m && (m[1] === 'desert' || typeof window !== 'undefined' && !!window.BIOME_BUNDLE && LAND_RES.includes(m[1])); };
 function ensureLandArt(b) {
   if (LAND_DEP.in[b] || !window.NEWLAND) return;
   LAND_DEP.in[b] = true;
