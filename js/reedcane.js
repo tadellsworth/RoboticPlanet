@@ -49,6 +49,7 @@ function reedState(grow, amt) {
 
 /** Which clump stands on tile (i, j), and how far it's nudged off the tile's middle (in tiles). */
 function reedVariant(i, j) {
+  if (R.land) return landCaneAt(i, j); // (window.NEWLAND: js/land-cane.js)
   return { v: Math.floor(hash2(i, j, 5179) * REED.variants.length), dx: (hash2(i, j, 5183) - 0.5) * 0.12, dy: (hash2(i, j, 5189) - 0.5) * 0.07 };
 }
 
@@ -57,6 +58,7 @@ function reedVariant(i, j) {
  * 'lights' (its rings' crisp lights, drawn live). An art entry as drawArt takes it.
  */
 function reedArt(v, st, kind) {
+  if (window.NEWLAND && !S.ocean) { const n = landCane(v, st, kind); if (n) return n; v = (v & 7) % REED.variants.length; } // (js/land-cane.js; till its pictures are in, these)
   const key = `${kind}:${v}:${st.s}:${st.c}`;
   let a = REED.cache.get(key);
   if (!a) {
@@ -238,7 +240,7 @@ function drawStalks(ctx, i0, j0, i1, j1, glow) {
       if (glow && under) continue;
       const P = reedVariant(i, j), x = (i + 0.5 + P.dx) * TP, y = (j + 0.5 + P.dy) * TP;
       const st = reedState(S.grow[t], S.amt[t]);
-      if (glow) { drawArt(ctx, reedArt(P.v, st, 'glow'), x, y, TP); continue; }
+      if (glow) { drawArt(ctx, reedArt(P.v, st, R.land && S.hollow ? 'deep' : 'glow'), x, y, TP); continue; } // (deep: the Hollow's, always dark, have the lights at their joints in it too: js/land-cane.js)
       if (under) ctx.globalAlpha = 0.4;
       drawArt(ctx, reedArt(P.v, st, 'art'), x, y, TP);
       ctx.globalAlpha = 1;
@@ -269,7 +271,7 @@ function drawReedLights(ctx, ox, oy, z, v0, v1) {
   if (n < 0.02 || zf <= 0 || (typeof gfxStep === 'function' && gfxStep() === 'saver')) return;
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1);
   const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 2);
-  const a0 = n * zf, T = S.time, s = z * REED.scale;
+  const a0 = n * zf, T = S.time;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
@@ -278,10 +280,10 @@ function drawReedLights(ctx, ox, oy, z, v0, v1) {
     if (S.res[t] !== R_STALK || reedUnder(t)) continue;
     const k = mix ? skyWake(i + 0.5, j + 0.5) : 1;
     if (k < 0.02) continue;
-    const P = reedVariant(i, j), L = reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'lights');
+    const P = reedVariant(i, j), L = reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'lights'), s = z * L.scale;
     if (L.empty) continue;
     // (the sprite's foot at the tile's middle, as drawArt places it, and only its trimmed part drawn)
-    const x = ox + (i + 0.5 + P.dx) * z - REED.anchor[0] * s + L.fx * s, y = oy + (j + 0.5 + P.dy) * z - REED.anchor[1] * s + L.fy * s;
+    const x = ox + (i + 0.5 + P.dx) * z - L.anchor[0] * s + L.fx * s, y = oy + (j + 0.5 + P.dy) * z - L.anchor[1] * s + L.fy * s;
     ctx.globalAlpha = a0 * k * (0.82 + 0.18 * Math.sin(T * 1.1 + hash2(i, j, 5197) * 6.283));
     ctx.drawImage(artMip(L, L.fw * s * (R.drawScale || 1)), x, y, L.fw * s, L.fh * s);
   }

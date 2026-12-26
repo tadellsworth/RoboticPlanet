@@ -337,7 +337,7 @@ const ART_WAIT = new Set(); // (which those are, by key: js/land-ready.js)
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(cane|crop)-nl(-light)?$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -1255,7 +1255,7 @@ function glowOcc(G, i0, j0, i1, j1) {
  * drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
  */
 function resGlowArt(type, amt, i, j) {
-  if (type === R_CROP) return (ART.crop && ART['crop-glow']) || null;
+  if (type === R_CROP) return landCropOn() ? landCrop(S.grow[tIdx(i, j)], i, j, true) : (ART.crop && ART['crop-glow']) || null;
   if (type === R_VEIN) return ART['vein-glow-hollow'] || null;
   return biomeRes(type) ? resArt(type, i, j, true, amt) : null;
 }
@@ -1663,6 +1663,7 @@ function paintTile(ctx, i, j, other, blend) {
   const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
   if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t) && !(R.land && !ctx.over && landScarred())) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
   if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
+  if (R.land) drawSeepTile(ctx, i, j, x, y, t, false); // (window.NEWLAND: the oil lies under everything that is built or grows there)
   if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
   if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
   if (S.rail && S.rail[t]) {
@@ -1675,12 +1676,13 @@ function paintTile(ctx, i, j, other, blend) {
   } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
   // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
   // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
-  drawSeepTile(ctx, i, j, x, y, t, false);
+  if (!R.land) drawSeepTile(ctx, i, j, x, y, t, false);
+  else if (terr === T_GROUND && (S.road[t] || (S.rail && S.rail[t]))) landSeepUnder(ctx, i, j, t);
   if (S.res[t]) {
     // An oil seep under a road or track stays underground: it shows through faintly, a stain on the surface.
     const under = S.road[t] || (S.rail && S.rail[t]);
     if (S.res[t] === R_OIL) {
-      if (under) {
+      if (under && !R.land) {
         ctx.fillStyle = 'rgba(20,14,10,0.3)';
         ctx.beginPath(); ctx.ellipse(x + TP / 2, y + TP / 2, TP * 0.38, TP * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
       }
@@ -5034,7 +5036,7 @@ const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in
 function resArtScale(type, amt, grow, i, j) {
   if (type === R_URANIUM || type === R_TITANIUM) return 1;
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
-  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv) * (typeof landSize === 'function' ? landSize(type, i, j) : 1);
+  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? (landCropOn() ? 1 : 0.35 + 0.65 * grow) : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv) * (typeof landSize === 'function' ? landSize(type, i, j) : 1);
 }
 
 /**
@@ -5063,10 +5065,11 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
   if (type === R_STALK && S.ocean && typeof kelpIcon === 'function' && kelpIcon(ctx, cx, cy, s)) return; // (The Grey Sound's is Lantern Kelp)
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
-  const art = (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
+  const crop = type === R_CROP && landCropOn() ? landCrop(grow, i, j) : null; // (window.NEWLAND: js/land-cane.js)
+  const art = crop || (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
     (type === R_VEIN ? ART['vein-hollow'] : null); // (each biome's own deposits; the Bloom veins' art comes with the Hollow's)
   if (art) {
-    ctx.globalAlpha = (type === R_STALK || type === R_CROP || type === R_VEIN) && grow < 1 ? 0.85 : 1;
+    ctx.globalAlpha = (type === R_STALK || (type === R_CROP && !crop) || type === R_VEIN) && grow < 1 ? 0.85 : 1;
     drawArt(ctx, art, cx, cy, s * resArtScale(type, amt, grow, i, j));
     ctx.globalAlpha = 1;
     return;
