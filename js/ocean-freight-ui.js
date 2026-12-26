@@ -327,7 +327,7 @@ function subPlace(u) {
 }
 /** A small picture of a submarine for a panel's row (`cls`: its class), or nothing. */
 function subPicture(type, owner, cls = 'sub-pic') {
-  const name = `icon-${type === 'pike' ? 'pike' : FREIGHT[type] ? FREIGHT[type].pic : ''}@${artTeam(owner) & 1}`, A = typeof window !== 'undefined' && window.SEA_ART;
-  if (!S.ocean || !A || !A[name]) return '';
-  return `<img class="${cls}" src="${A.data && A.data[name] ? A.data[name] : `art/sea/${name}.webp`}" width="${A[name][2]}" height="${A[name][3]}" alt="" draggable="false">`;
+  const name = `icon-${type === 'pike' ? 'pike' : FREIGHT[type] ? FREIGHT[type].pic : ''}@${artTeam(owner) & 1}`, A = typeof window !== 'undefined' && window.SEA_ART, src = S.ocean && A && A[name] ? seaIcon(name) : ''; // (js/ocean-pen-ui.js)
+  if (!src) return '';
+  return `<img class="${cls}" src="${src}" width="${A[name][2]}" height="${A[name][3]}" alt="" draggable="false">`;
 }

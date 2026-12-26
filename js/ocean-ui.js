@@ -29,8 +29,8 @@ Object.assign(TOD_TIMES, {
  */
 const _seaArt = { state: '', img: new Map(), first: null };
 // What is in view all at once as a game starts, in the order it's sent for: whole domes and their locks; the trenches, bridges, caves
-// and vents, and the kelp; the first robots' suits; the submarines, their pens and turrets; then the domes hurt and a fight's own.
-const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-)/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
+// and vents, and the kelp; the first robots' suits; the submarines, their pens and turrets; then the menus' small pictures, the domes hurt and a fight's own.
+const SEA_FIRST = [/^(dome-whole|glass-whole|gate-)/, /^(deep-|bridge-|cave-|vent|kelp-)/, /^(airlock-whole|suit-(worker|hauler|warbot|tools|silt))/, /^(pike|barge|sledge|pen-|torp)/, /^(icon-|dome|glass|gateoff|airlock|sea-burst|sea-jet)/];
 
 function ensureSeaArt() {
   if (_seaArt.state || typeof document === 'undefined') return;
@@ -70,7 +70,7 @@ function seaImg(name, soon) {
     e = { img: null };
     _seaArt.img.set(name, e);
     const d = window.SEA_ART.data;
-    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (name.startsWith('airlock') && typeof UI !== 'undefined') UI.icons = {}; }, () => { e.lost = true; }, soon); // (the Build menu's picture of it is made again)
+    loadImg(d && d[name] ? d[name] : `art/sea/${name}.webp`, (img) => { e.img = img; if (/^(airlock|icon-|dome-whole|glass-whole)/.test(name) && typeof UI !== 'undefined') seaIconsIn(); }, () => { e.lost = true; }, soon); // (the Build menu's picture of it is made again: js/ocean-pen-ui.js)
   }
   return e.img;
 }
