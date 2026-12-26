@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The natural ground of the Rust and Greenreach (looks only; behind window.NEWLAND, read when a map is baked: off, all is
+ * The natural ground of every land biome and map (looks only; behind window.NEWLAND, read when a map is baked: off, all is
  * painted as before). The pictures are art/biomes/<biome>/land-*.webp (renderer/terrain/land_look.py).
  *
  * - The rules know square tiles. What is drawn is an outline laid through them: every edge of a level, of water and of rock is
@@ -1565,11 +1565,11 @@ function landShore(a, b) {
 }
 /** Foam along the natural shores, each frame: thin broken lines that run up the beach and slide back, in the colours of the look they lie by. */
 function landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
-  const G = R.land, sets = [], NS = landNoise(), nn = NS.n, Q = LAND.Q;
+  const G = R.land, sets = [], NS = landNoise(), nn = NS.n, Q = LAND.Q, by4 = 4 * (z < 22 ? 3 : z < 48 ? 2 : 1); // (far out fewer points along it do)
   for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let a = i0 >> 3; a <= i1 >> 3; a++) for (const q of landShore(a, b)) {
     if (!q.length) continue; const l = G.at && !S.caves ? G.at[clamp(q[1] | 0, 0, G.H - 1) * G.W + clamp(q[0] | 0, 0, G.W - 1)] : 0, by = sets[l] || (sets[l] = [new Path2D(), new Path2D(), new Path2D()]);
     let last = -1;
-    for (let k = 0; k < q.length; k += 4) {
+    for (let k = 0; k < q.length; k = k + by4 < q.length || k === q.length - 4 ? k + by4 : q.length - 4) {
       const x = q[k], y = q[k + 1], ph = T * 0.22 + x * 0.19 + y * 0.27, f = Math.sin((ph - Math.floor(ph)) * Math.PI), v = NS.A[(((y * Q | 0) % nn + nn) % nn) * nn + ((x * Q | 0) % nn + nn) % nn];
       const s = f * 0.75 + 0.5 * v, c = s > 0.62 ? 2 : s > 0.34 ? 1 : s > 0.06 ? 0 : -1, o = 0.03 + 0.15 * (1 - f), X = ox + (x + q[k + 2] * o) * z, Y = oy + (y + q[k + 3] * o) * z;
       if (last >= 0) by[last].lineTo(X, Y);
@@ -1581,7 +1581,7 @@ function landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   sets.forEach((by, l) => {
     const [cd, cn, ad, an] = G.looks[l].L.foam || LAND.foam, c = cd.map((v, k) => Math.round(v + (cn[k] - v) * night)).join(), dim = ad + (an - ad) * night;
-    by.forEach((P, k) => { const a = Math.min(0.85, [0.13, 0.26, 0.42][k] * dim); ctx.strokeStyle = `rgba(${c},${a * 0.4})`; ctx.lineWidth = Math.max(1.5, z * 0.11); ctx.stroke(P); ctx.strokeStyle = `rgba(${c},${a})`; ctx.lineWidth = Math.max(0.8, z * 0.032); ctx.stroke(P); });
+    by.forEach((P, k) => { const a = Math.min(0.85, [0.13, 0.26, 0.42][k] * dim); if (z < 40) { ctx.strokeStyle = `rgba(${c},${a * 0.8})`; ctx.lineWidth = Math.max(1.3, z * 0.06); ctx.stroke(P); return; } /* (far out one line does for its two) */ ctx.strokeStyle = `rgba(${c},${a * 0.4})`; ctx.lineWidth = Math.max(1.5, z * 0.11); ctx.stroke(P); ctx.strokeStyle = `rgba(${c},${a})`; ctx.lineWidth = Math.max(0.8, z * 0.032); ctx.stroke(P); });
   });
   ctx.restore();
 }
