@@ -5,22 +5,23 @@
 //   new    from when the new look stood for good, and `old` how long the old one was in view before that: FAIL if at all;
 //   sharp  from when the picture was as good as the last one, taken when all in view was painted (its ground's fine detail too: till then it is the look's own draft);
 //   stall  the longest frame after the map came into view.
-// `old` is asked two ways: of the game (R.land), and of the pictures (their colours, in patches, against those of the last one).
-// Run: node tools/land-start-e2e.js [port] [--one-file] [--only=jungle,world] [--cold | --warm] [--line=40] [--dir=<folder for the pictures>] [--menu]
+// `old` is asked two ways: of the game (R.land, and the drawn crystals of the old frost), and of the pictures (their colors, in patches, against those of the last one).
+// Run: node tools/land-start-e2e.js [port] [--one-file] [--only=jungle,world] [--cold | --warm] [--line=40] [--without=<part of a file's name>] [--dir=<folder for the pictures>] [--menu]
 //   regions: BIOME_ORDER's, hollow (Hollowgate) and world (Ithaca I); --one-file: dist/terrafall.html (node tools/build-single.js first);
 //   --offline: with the service worker (sw.js) on, the first region is played twice, then the server stops; the page is opened again and every region of
 //   the list started: the first from what was kept, the others with nothing but the small pictures that come with the code;
+//   --without=land-frost: no file with that in its name is to be had;
 //   --line: a line of so many Mbit/s, 40 ms away (else as fast as this machine goes); --menu: the main menu's backdrop, over the first 12 s, too.
 // Playwright; about 15 s a start, so about a minute for `--only=` four starts. Give each run a machine that isn't busy.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const arg = (k) => { const a = process.argv.find((x) => x.startsWith('--' + k)); return a ? a.split('=')[1] || true : null; };
-const ROOT = path.join(__dirname, '..', arg('one-file') ? 'dist' : ''), HOME = arg('one-file') ? 'terrafall.html' : 'index.html', PORT = +process.argv[2] || 8677, LINE = +arg('line') || 0, DIR = arg('dir');
+const ROOT = path.join(__dirname, '..', arg('one-file') ? 'dist' : ''), HOME = arg('one-file') ? 'terrafall.html' : 'index.html', PORT = +process.argv[2] || 8677, LINE = +arg('line') || 0, WITHOUT = arg('without'), DIR = arg('dir');
 const MIME = { html: 'text/html', js: 'application/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', json: 'application/json', svg: 'image/svg+xml', woff2: 'font/woff2' };
 const srv = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]), f = path.normalize(path.join(ROOT, u === '/' ? HOME : u));
   fs.stat(f, (e, st) => {
-    if (e || !f.startsWith(ROOT)) { r.writeHead(404); r.end(); return; }
+    if (e || !f.startsWith(ROOT) || WITHOUT && f.includes(WITHOUT)) { r.writeHead(404); r.end(); return; }
     const tag = `"${st.size}-${st.mtimeMs}"`, head = { 'content-type': MIME[f.split('.').pop()] || 'application/octet-stream', etag: tag, 'cache-control': 'max-age=600' }; // (as the published site has it)
     if (q.headers['if-none-match'] === tag) { r.writeHead(304, head); r.end(); return; }
     r.writeHead(200, head); fs.createReadStream(f).pipe(r);
@@ -30,9 +31,10 @@ const srv = http.createServer((q, r) => {
 function watchIt([each, menu]) {
   const W = 320, H = 200, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), LS = window.LS = { t0: performance.now(), pics: [], old: 0, first: 0, stall: 0, last: 0, looks: null }; c.width = W; c.height = H;
   let at = -1e9; const draw = window.render;
+  const rime = natFrostLayers; natFrostLayers = () => { LS.rime = !!R.land; return rime(); }; // (the crystals of the old look's morning frost: over the new land they are the old look, too)
   window.render = function (dt) {
-    draw(dt); if (window.LS !== LS || !menu && !UI.inGame) return;
-    const t = performance.now(), el = document.getElementById('land-cover'), hid = !!el && !el.hidden && el.className !== 'off' || document.getElementById('game').classList.contains('veil'), wears = !!S && landNew(), old = wears && !R.land;
+    LS.rime = false; draw(dt); if (window.LS !== LS || !menu && !UI.inGame) return;
+    const t = performance.now(), el = document.getElementById('land-cover'), hid = !!el && !el.hidden && el.className !== 'off' || document.getElementById('game').classList.contains('veil'), wears = !!S && landNew(), old = wears && (!R.land || LS.rime);
     if (!hid) { if (!LS.first) LS.first = t; else LS.stall = Math.max(LS.stall, t - LS.last); LS.last = t; if (old) { LS.oldAt = LS.oldAt || t; LS.oldTill = t; } }
     if (t - at < each) return; at = t; g.drawImage(R.canvas, 0, 0, W, H);
     LS.pics.push({ t: t - LS.t0, hid, old, d: g.getImageData(0, 0, W, H).data, cam: [R.cam.x, R.cam.y, R.cam.z].map((v) => v.toFixed(2)).join() });

@@ -15,7 +15,7 @@
  *   What is out of view follows over the next frames, the nearest first; until then its colours are there (landWash, js/land-look.js).
  * - What comes later (landLate) is painted in where it belongs, a region at a time once all of that region's are in (landRenew): the sharp
  *   chunks in view are made beside those on the screen and change places with them in one go, the rest follows a block at a time.
- * - The old pictures that these replace (landSpare) are fetched only for a map that keeps the old ground (landOld): The Graveyard, The Grey Sound.
+ * - The old pictures that these replace (landSpare) are fetched only for a map that keeps the old ground (landOld): The Graveyard. (The Gray Sound and The Geode have ground of their own.)
  *
  * A NEW KIND OF LAND PICTURE takes three steps, and all of the above holds for it too:
  *   1. The file is art/biomes/<biome>/land-<name>.webp. (The one-file game: tools/build-single.js puts every land-*.webp in the biome's bundle.)
@@ -52,7 +52,7 @@ function landSmallRead(then) {
   im.onload = () => { ART_WAIT.delete('land-small'); LANDR.small = im; then(); }; im.onerror = () => { ART_WAIT.delete('land-small'); then(); }; im.src = LAND_SMALL.src; return true;
 }
 /** How large a small picture is made, where the painter goes by its size: [width, height] by its kind. */
-const LAND_SIZE = { ground: [512, 512], rock: [512, 512], drifts: [512, 512], fertile: [576, 576], water: [512, 512], cliff: [1536, 360], lava: [512, 512], cane: [1152, 960], crop: [384, 288] };
+const LAND_SIZE = { ground: [512, 512], rock: [512, 512], drifts: [512, 512], fertile: [576, 576], water: [512, 512], cliff: [1536, 360], lava: [512, 512], cane: [1152, 960], crop: [384, 288], frost: [512, 512] };
 /** The small picture `key` of the sheet, drawn as large as its own would be: a joined-up one runs on past its sides (lava: a quarter of it each way, four times over), the cliffs' strip is laid end to end, turned round each time. */
 function landSmallPic(key) {
   const [x, y, w, h] = LAND_SMALL.at[key], kind = key.split('-')[0], size = LAND_SIZE[kind] && (key === 'crop-nl-light' ? [384, 312] : LAND_SIZE[kind]), im = LANDR.small; if (!size) { const c = landCanvas(w, h); c.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); return c; }
@@ -60,7 +60,7 @@ function landSmallPic(key) {
   if (kind === 'cane' || kind === 'crop') { g.drawImage(im, x, y, w, h, 0, 0, W, H); return c; }
   if (kind === 'cliff') { const k = h / H; for (let n = 0; n < 4; n++) { g.setTransform(n & 1 ? -1 : 1, 0, 0, 1, (n + (n & 1)) * W / 4, 0); for (const r of Object.values(LAND.rows)) g.drawImage(im, x, y + r[0] * k, w, r[1] * k, 0, r[0], W / 4, r[1]); } return c; }
   const one = landCanvas(w, h); one.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); const p = g.createPattern(one, 'repeat'); const k = key === 'water-nl-volcanic' ? 4 : 1; p.setTransform(new DOMMatrix([W / w / k, 0, 0, H / h / k, 0, 0])); g.fillStyle = p; g.fillRect(0, 0, W, H);
-  if (kind === 'ground' || kind === 'rock' || kind === 'fertile') { g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(landGrit(), 'repeat'); g.globalAlpha = kind === 'ground' ? 0.5 : 1; g.fillRect(0, 0, W, H); } // (a fine grain, or it would look out of focus)
+  if (kind === 'ground' || kind === 'rock' || kind === 'fertile' || kind === 'frost') { g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(landGrit(), 'repeat'); g.globalAlpha = kind === 'ground' ? 0.5 : 1; g.fillRect(0, 0, W, H); } // (a fine grain, or it would look out of focus)
   return c;
 }
 /** Fine grain as a grey picture, joined up at its sides: what a small picture has lost. */
@@ -125,7 +125,7 @@ function landSoon(key) { return /-nl(-|$)/.test(key) || /^(boulder|ore|crystal)-
 /** Picture `key` of the natural land: is it in, or will it never come (then the small one stands in for good)? */
 function landGot(key) { return landIn(key) || LANDR.lost.has(key); }
 /** (loadArtKey) Picture `key` could not be fetched from `src`, twice. */
-function landLost(key, src) { if (!window.NEWLAND || !landSoon(key)) return; LANDR.lost.set(key, src); landLate(key); }
+function landLost(key, src) { if (!window.NEWLAND || !landSoon(key)) return; LANDR.lost.set(key, src); if (bakedArt(key)) landLate(key); }
 /** (landEnter) A new start: what could not be fetched is asked for once more. */
 function landAskAgain() { for (const [key, src] of [...LANDR.lost]) if (src && !/^data:/.test(src)) { LANDR.lost.delete(key); loadArtKey(key, { src }); } }
 /** What landImg has when there is no picture at all: nothing to be seen (pebbles, drifts). */
@@ -435,7 +435,7 @@ function landRenewEnd() {
 function landJobOff() { const J = LANDR.job; LANDR.job = null; if (J) for (const ch of J.made.values()) ch.c.width = 0; }
 /** The canvases of the land G let go, once no map is painted from it any more (shared: its blocks are in use by another). */
 function landLetGo(G, shared) {
-  const drop = (v) => { if (v && v.getContext) v.width = 0; }; for (const k in G) drop(G[k]); for (const k in G.lakes) drop(G.lakes[k]); if (G.rime) drop(G.rime.c); // (js/land-water.js)
+  const drop = (v) => { if (v && v.getContext) v.width = 0; }; for (const k in G) drop(G[k]); for (const k in G.lakes) drop(G.lakes[k]); for (const F of [G.rime, G.rimeWas]) if (F) drop(F.c); // (js/land-water.js)
   for (const O of G.over.values()) for (const p of O) landFree(p.B); if (!shared) for (const B of G.blocks.values()) landFree(B);
 }
 

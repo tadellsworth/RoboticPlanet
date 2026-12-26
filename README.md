@@ -7921,16 +7921,16 @@ armoured trains riveted skirts with their guns (`armor-*`); modelled in `rendere
 **The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
-page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
-Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
-- **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 246 KB
-  for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colours and shapes, only softer.
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray
+Sound and The Geode keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
+- **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
+  for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
 - A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
-  frames, the nearest first. Until a piece is painted its colours are there (`landWash`), or, where whoever plays is looking, a draft.
+  frames, the nearest first. Until a piece is painted its colors are there (`landWash`), or, where whoever plays is looking, a draft.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
   Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on. And before that, when the pointer rests for a moment, or the keys
   stop, on something that starts a game (`landPoint`): the Daily or the Weekly Planet, a mission, a map type or a biome, a saved game, Continue, Play. For
-  the Global War they are those round its landing sites (`landWantWorld`). In the menus' idle moments the likeliest map's ground, rock,
+  the Global War they are those around its landing sites (`landWantWorld`). In the menus' idle moments the likeliest map's ground, rock,
   cliffs and beds are made ahead too, a few ms at a time (`landIdle`).
 - A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 2.6
   seconds at most (`LANDR.most`), less where nothing comes in. The land's outlines, which need no pictures, are worked out meanwhile. Then what is in view is painted and finished,
@@ -8271,7 +8271,8 @@ clouds' drift (`natureCloudTime`).
   buildings (`natWetNight`). The spells are the weather's (`weatherAt`), so it needs no state.
 - **Frost** (`natureFrost`): on the Polar Caps and Argos, and lightly on Emberwood (toned down: the owner, Nov 21), rime creeps over the land in the last of the night,
   is thickest at dawn and melts by midday, following the time of day as shown. Four layers of crystals, each with more
-  than the last; not on open water, not on Saver.
+  than the last; not on open water, not on Saver. On the natural land it is one film of ice instead (`lakeFrost`, js/land-water.js), from the
+  region's `land-frost` picture, or its small copy until that is in; those crystals belong to the old look alone.
 - **The night sky** (`natNightSky`): the Ring's faint silver light on the land, its strength, angle and tint by planet
   (`natRing`), and on the Polar Caps, Argos and the Bloom a slow aurora's light drifting over the ground (not on Saver).
   Without an aurora (and outside Hollowgate's caves and The Ring) the Ring's light is folded into the ground's grade

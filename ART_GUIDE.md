@@ -4049,7 +4049,8 @@ redrawn as images:
   runs up and slides back (one unbroken line round every bend where the region has a soft shore: Soft shores, below).
 - **Wet ground and frost.** After rain the land is a shade darker and cooler, roads glossy, puddles pale with the sky;
   at night lamps and lit buildings leave long streaks of their colour on the wet ground. Frost is small white six-armed
-  crystals and pale patches over a cool tint, creeping in from the hollows of a noise field at dawn.
+  crystals and pale patches over a cool tint, creeping in from the hollows of a noise field at dawn (the old look; the natural land's is a
+  film of ice from `land-frost`).
 - **The night sky on the land.** The Ring's light is silver and faint, a little stronger on one side of the map; its tint
   and angle differ by planet (`NATFX.ring`). Auroras: green, sky blue and violet on the Polar Caps, violet and rose in the
   Bloom, pale blue and teal on Argos.
@@ -4480,7 +4481,8 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
-open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard and The Grey Sound.
+open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound and
+The Geode have ground of their own.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -4494,7 +4496,7 @@ open the page with `?oldland`. The old pictures stay in the repository: `?oldlan
   others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
   `LAND_METAL_ART` in `art/art-manifest.js`.)
 - **After replacing one, run `python3 tools/land-small.py`** and commit `js/land-small.js` with it. That is one sheet with a very small copy of each picture the land
-  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40; 246 KB in
+  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40, frost 64; 251 KB in
   all). It comes with the code, so it is there before anything is fetched, and stands in until the picture itself is in: a map opens in its own look at once,
   only softer. `--check` says whether the sheet is up to date, `--see sheet.png` saves it to look at.
 - **If one is missing** nothing breaks: its small copy stands in for the whole game, or another of the
@@ -4502,7 +4504,7 @@ open the page with `?oldland`. The old pictures stay in the repository: `?oldlan
 - **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:
   `land-<b>.js` (`LAND_DATA`: the land and the Stone, Ore and Crystal, 1.2 to 2.4 MB), `metal-<uranium|titanium>-<b>-<left>.js`
   (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only by The
-  Graveyard and The Grey Sound or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
+  Graveyard or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
   biomes show it; the Desert's is in `art-other.js`. The build takes every `land-*.webp` it
   finds, and the deposits from the lists above.
 - **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.

@@ -20,7 +20,7 @@ LAND = [('ground-nl-{b}', 'land-ground', 112, 112, 1), ('rock-nl-{b}', 'land-cra
         ('water-nl-{b}', 'land-water', 48, 48, 1), ('cliff-nl-{b}', 'land-cliff', 96, 90, 0)] # (the cliffs' strips: a quarter of their length, laid end to end again in the game: landSmall)
 THINGS = [(f'{k}-1-{{b}}', f'{k}-1', 40, 40, 0) for k in ('boulder', 'ore', 'crystal', 'uranium-4', 'titanium-4')] + [(f'plant-{{b}}-{n}', f'plant-{n}', 36, 36, 0) for n in range(1, 7)] # (of three shapes of a deposit the first stands for all)
 ONE = [('cane-nl', 'cane', 'art/resources/land-cane.webp', 216, 180), ('crop-nl', 'crop', 'art/resources/land-crop.webp', 96, 72), ('crop-nl-light', 'crop', 'art/resources/land-crop-light.webp', 96, 78)]
-ALONE = [('water-nl-ice', 'polar', 'art/biomes/polar/land-ice.webp', 48, 48, 1), ('lava-life-nl', 'volcanic', 'art/biomes/volcanic/land-lava-life.webp', 48, 48, 1)]
+ALONE = [('water-nl-ice', 'polar', 'art/biomes/polar/land-ice.webp', 48, 48, 1), ('lava-life-nl', 'volcanic', 'art/biomes/volcanic/land-lava-life.webp', 48, 48, 1)] + [(f'frost-nl-{b}', b, f'art/biomes/{b}/land-frost.webp', 64, 64, 1) for b in ('polar', 'lunar', 'autumn')]
 WIDE = 368 # the width of a region's column of cells
 PAD = 4 # round each picture in the sheet its own edge goes on a little (one joined up: from its other side), so that the neighbour's colour doesn't bleed into it
 QUALITY, ALPHA = 48, 50
