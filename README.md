@@ -1659,7 +1659,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 |---|---|
 | Harvester | A worker cuts teal stalk groves into **Fiber** |
 | Quarry | A worker breaks boulders into **Stone**; with none left it cuts Stone from a rock face in reach, or digs it (never runs out) |
-| Ore Mine | A worker digs **Ore** from dark veins, two at a time (`dig`) |
+| Ore Mine | A worker digs **Ore** from dark rocks with bright orange veins, two at a time (`dig`) |
 | Crystal Tap | A worker taps violet clusters for **Crystal** |
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
