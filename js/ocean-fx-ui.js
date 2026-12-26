@@ -1,6 +1,6 @@
 'use strict';
 /*
- * What rises, blows up and drifts in the open water of The Grey Sound (looks only). Nothing burns or smokes down there:
+ * What rises, blows up and drifts in the open water of The Gray Sound (looks only). Nothing burns or smokes down there:
  * chimneys and exhausts let out bubbles, wheels raise silt that hangs and settles, a fire is a stream of bubbles and dark,
  * ink-like smoke, and the greatest blast of all is a flash and a bubble that swells and falls in on itself, then spray and a
  * cloud of silt. (Shots and the other blasts: suitFx, js/ocean-robots-ui.js, which is asked first.) Under whole glass and in

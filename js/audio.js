@@ -17,7 +17,7 @@
  * water, a volcano's rumble, the weather (rain and thunder, storms, embers), and near a nest or a tunnel exit (and at
  * night over their tunnels), the Murmur in the ground, and the Murmur themselves, each form with a voice of its own
  * (MURMUR_VOICES, murmurVoices); and at night (nightSounds) a cricket chorus, owls, night birds,
- * peepers and frogs, the leaves stirring and the dry wind. On the ocean floor (The Grey Sound) there is none of the open
+ * peepers and frogs, the leaves stirring and the dry wind. On the ocean floor (The Gray Sound) there is none of the open
  * air: a low swell, bubbles, creaks and something calling far off (seaSounds), the submarines' engines (subHum), and all
  * of it heard through water (AUDIO.waterLP).
  *
@@ -110,7 +110,7 @@ function buildAudioGraph(ac) {
   comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
   A.master.connect(comp).connect(ac.destination);
 
-  // What The Grey Sound is heard through: one lowpass over the effects and the land's sounds together, wide open on every
+  // What The Gray Sound is heard through: one lowpass over the effects and the land's sounds together, wide open on every
   // other map (at half the sample rate it changes nothing). See SEA_HEARD.
   A.waterLP = ac.createBiquadFilter();
   A.waterLP.type = 'lowpass'; A.waterLP.Q.value = -6; A.waterLP.frequency.value = ac.sampleRate / 2;
@@ -298,7 +298,7 @@ const BLAST_SIZE = {
   deepstage: 1.8, // (a Deep Core reaching a new depth: heard off screen, near by)
   atmosstage: 1.8, // (an Atmosphere Engine reaching a new stage: heard off screen, near by)
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
-  torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
+  torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Gray Sound: a torpedo's hit is a gun's 1)
   icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   treecreak: 2.2, treefall: 2.4, treefire: 1.2, treeburn: 0.6, logbreak: 0.6, // (a giant tree about to fall, down, catching fire, burning; a gap cut in its trunk)
   gemblow: 1.8, gemturn: 1.4, gemgrow: 0.6, // (a big crystal or a heap blowing up, one turned, one grown back)
@@ -643,7 +643,7 @@ function sfxReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.c
 /** As sfxReady, for the land's own sounds: the Ambience volume, not the Effects one. */
 function natureReady() { return AUDIO.on && !AUDIO.suppress && AUDIO.ctx && AUDIO.ctx.state === 'running' && AUDIO.amb > 0; }
 
-/** What the shared code's sounds of the open air are on The Grey Sound ('': nothing; a submarine casting off is seaCraftSounds'). */
+/** What the shared code's sounds of the open air are on The Gray Sound ('': nothing; a submarine casting off is seaCraftSounds'). */
 const SEA_SFX = { takeoff: '', planefall: 'subsink', drizzle: 'seastone' };
 
 /**
@@ -1250,7 +1250,7 @@ function sfx(name, dest, y, dur) {
       o.start(t0); o.stop(t0 + 4.9);
       break;
     }
-    // The Grey Sound. A torpedo leaving its tube: a thud of air, the water rushing in after it, its screw whirring off.
+    // The Gray Sound. A torpedo leaving its tube: a thud of air, the water rushing in after it, its screw whirring off.
     case 'torpfire':
       _tone(110, 0.32, 'sine', 0.13, 52, 0, D);
       _noise(0.1, 0.16, { freq: 620, to: 180, attack: 0.002, dest: D });
@@ -1694,7 +1694,7 @@ function oilRoar(k, pan, n) {
 }
 
 /*
- * Submarines under way on screen (The Grey Sound): the soft hum of their motors, and the screw's slow beat in it, faster
+ * Submarines under way on screen (The Gray Sound): the soft hum of their motors, and the screw's slow beat in it, faster
  * and a little higher the faster the nearest one goes (v 0..1), panned to it (pan -1..1) and as loud as it is near the
  * camera (k 0..1; 0 stops it: none on screen, or their engines are off). One voice for them all, as the trains', a little
  * more with more of them (n). On the Effects volume.
@@ -1863,7 +1863,7 @@ const WORK_SOUNDS = {
   refinery: ['pumpthump', 'furnace'], tap: ['pumpthump'], roadworks: ['clank'], generator: ['pumpthump'], repair: ['clank'],
 };
 
-/** How far down The Grey Sound's water dulls what is heard, in Hz: everything on the map and its interface (AUDIO.waterLP), and the music less. */
+/** How far down The Gray Sound's water dulls what is heard, in Hz: everything on the map and its interface (AUDIO.waterLP), and the music less. */
 const SEA_HEARD = { all: 3000, music: 6500 };
 
 /** Every frame: the music's mood, and the sounds of what's on screen (a few times a second). */
@@ -1876,7 +1876,7 @@ function audioTick(dt) {
   const inGame = typeof UI !== 'undefined' && UI.inGame && S;
   // Paused: the music sounds far away.
   const muffle = !!(inGame && UI.paused), under = !!(inGame && S.ocean);
-  if (under !== !!WORLD.under) { // (The Grey Sound: through water, all of it; and not any more)
+  if (under !== !!WORLD.under) { // (The Gray Sound: through water, all of it; and not any more)
     const f = AUDIO.waterLP.frequency, t = ac.currentTime;
     WORLD.under = under; WORLD.muffled = null; WORLD.subs = WORLD.groan = null; // (nor is that game held on to)
     f.cancelScheduledValues(t); f.setTargetAtTime(under ? SEA_HEARD.all : ac.sampleRate / 2, t, 0.3);
@@ -1955,7 +1955,7 @@ function audioTick(dt) {
       if (k > ok) { ok = k; op = (p.x / R.w) * 2 - 1; }
     }
     oilRoar(ok, op, on);
-    // Submarines under way on screen, their engines on (The Grey Sound): their hum, from the one nearest the middle.
+    // Submarines under way on screen, their engines on (The Gray Sound): their hum, from the one nearest the middle.
     let uk = 0, up = 0, uv = 0, un = 0;
     if (live && S.ocean) for (const u of S.bots) {
       if (u.dead || !BOTS[u.type].sub || u.inside || u.quiet || !subUp(u)) continue;
@@ -2171,7 +2171,7 @@ function at(u, name, vol, dur) {
 }
 
 /**
- * The Grey Sound, with each look at the screen (audioTick; on(x, y): is that spot on it?): everyone's submarines there
+ * The Gray Sound, with each look at the screen (audioTick; on(x, y): is that spot on it?): everyone's submarines there
  * casting off, coming in and setting down, and their engines going off and on, told from how each was the last time;
  * the hull creaking of one a squid has hold of; and a squid's groan breaking off when it sinks away before it got there.
  */
@@ -2606,7 +2606,7 @@ function ucxHumBed(live, dt, zl) {
 }
 
 /**
- * The sea floor (The Grey Sound), over the swell: every few seconds a few bubbles let go, or something creaks far off in the
+ * The sea floor (The Gray Sound), over the swell: every few seconds a few bubbles let go, or something creaks far off in the
  * dark; and once in a minute or two, a long way away, something large calls. Quiet, all of it, and never the same twice.
  */
 const SEA_AIR = { t: 3, call: 35 };

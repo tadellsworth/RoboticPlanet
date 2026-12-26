@@ -889,7 +889,7 @@ function aiThink(p) {
   if (S.sn) aiFrost(p, lvl); // (The Hard Crossing: cross the ice while it bears, off it before the thaw, FROST)
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.terr) ttyAi(p, lander); // (Territories: its bands at the relay masts, js/territories.js)
-  if (S.ocean) seaAi(p, me, lander, lvl); // (The Grey Sound: its domes, its submarines, js/ocean-ai.js)
+  if (S.ocean) seaAi(p, me, lander, lvl); // (The Gray Sound: its domes, its submarines, js/ocean-ai.js)
   if (S.forest) woodAi(p, lander); // (The Giant Forest: its ambushes, its Torches at the trees, js/forest-ai.js)
   if (S.geode) geodeAi(p, lander); // (The Geode: its light, the Heart, blasts, js/geode-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
@@ -1050,7 +1050,7 @@ function aiThink(p) {
   const airN = aiAirFields(p, me);
   if (airN && (counts.airfield || 0) < airN) plan = [['airfield', airN]].concat(plan.filter(([t]) => t !== 'airfield'));
   // Out in space: Launch Pads for its craft, and Point-Defence against Gunships (aiSpace).
-  if (S.ocean) plan = seaPlan(p, me, counts, plan); // (The Grey Sound: Torpedo Turrets, a Sub Pen)
+  if (S.ocean) plan = seaPlan(p, me, counts, plan); // (The Gray Sound: Torpedo Turrets, a Sub Pen)
   if (S.space) {
     const padN = aiPads(p, me, counts), pdN = aiPDs(p);
     if (padN && (counts.launchpad || 0) < padN) plan = [['launchpad', padN]].concat(plan.filter(([t]) => t !== 'launchpad'));

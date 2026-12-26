@@ -1,4 +1,4 @@
-// A first visit to The Grey Sound over a slow link, in the real page: what the map starts with is sent for ahead of the rest
+// A first visit to The Gray Sound over a slow link, in the real page: what the map starts with is sent for ahead of the rest
 // of the game's pictures (nearly 3,000 of them). Before, its list (art/sea/sea-art.js) waited behind them, and the dome, the
 // kelp and the fish came in last. It goes by the order the server is asked in, not by the clock:
 //   the list of the sea's pictures (just behind the map's ground), then the domes, the kelp, the first suits, the submarines and the fish, all before most

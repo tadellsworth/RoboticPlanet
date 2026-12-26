@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's submarines (the map's own rules are in js/ocean.js; their look and panels in js/ocean-subs-ui.js).
+ * The Gray Sound's submarines (the map's own rules are in js/ocean.js; their look and panels in js/ocean-subs-ui.js).
  * They take the place of planes: a Sub Pen (BDEFS.subpen) builds them and is home to two, and they go straight over
  * trenches, Walls and rock. They are spacecraft underneath (BOTS craft: js/sim.js, "spacecraft"): the same way of casting
  * off, sailing, setting down, refuelling and mending, and the same jobs. What is theirs alone is here:

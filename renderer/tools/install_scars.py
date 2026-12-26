@@ -1,4 +1,4 @@
-"""The war scars of the Grey Sound's sea life (tools/render_scars.sh) into the game:
+"""The war scars of the Gray Sound's sea life (tools/render_scars.sh) into the game:
 python3 tools/install_scars.py <renders> <../art/sea>     (js/ocean-scars-ui.js and js/ocean-kelp-ui.js draw them)
   life-silver-dead, life-lantern-dead   a small fish rolling over, 8 pictures of 64 px, four by two; its fifth is it on its side
   life-big-dead                         the big one, 12 pictures of 160 px, four by three; its tenth is it on its side

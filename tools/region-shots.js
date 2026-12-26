@@ -36,7 +36,7 @@ const SHOTS = {
   tropical: { seed: 8178, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 49, y: 14, z: 72, hour: 209, wx: 0, run: 2, dice: 4, clock: 500 },
   alien: { seed: 9157, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 14.8, y: 57.3, z: 82, hour: 470, wx: 0, run: 2, dice: 2 },
   lunar: { seed: 10398, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 34.5, y: 50.4, z: 100, hour: 209, wx: 0, run: 2, dice: 1 },
-  seafloor: { seed: 21, shape: 'The Grey Sound', size: 1, rough: 2, rich: 0, x: 19, y: 41, z: 84, hour: 120, wx: 0, run: 3, dice: 3 },
+  seafloor: { seed: 21, shape: 'The Gray Sound', size: 1, rough: 2, rich: 0, x: 19, y: 41, z: 84, hour: 120, wx: 0, run: 3, dice: 3 },
 };
 
 /* Where to look for each region, and what makes a good picture of it (see `measure` below for what q holds). */

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Grey Sound over the lockstep (js/ocean*.js), headless, on the harness of tools/workforce-lockstep-test.js: two devices (each a whole game: js/sim.js and
+// The Gray Sound over the lockstep (js/ocean*.js), headless, on the harness of tools/workforce-lockstep-test.js: two devices (each a whole game: js/sim.js and
 // the rest, with js/lockstep.js) play one Versus game on the ocean floor through a stand-in for the relay (every message to
 // every device, numbered, in one order). Rivals play it for a while first (domes, pens and an army), then each device's
 // person takes a colony and gives the sea's own orders in turn: a flooded dome raised and mended, a Pressure Dome placed,

@@ -300,7 +300,7 @@ function voidFoothold(S, L) {
 }
 
 /**
- * The Grey Sound: a Pressure Dome of `owner`'s, up, on open floor by its Command Base (the spot with the most free tiles
+ * The Gray Sound: a Pressure Dome of `owner`'s, up, on open floor by its Command Base (the spot with the most free tiles
  * under it; `front`: on the side toward the other colony), with the factories `types` finished under it and joined to its
  * roads. Returns the dome (its Airlock), or null.
  */
@@ -1930,10 +1930,10 @@ const MISSIONS = [
     ],
   },
 
-  // The Grey Sound (js/ocean.js), in peace: a Pressure Dome and what needs one, a Sub Pen, a Cargo Sub over the trench. (No squid: it asks warOn, off in a mission in peace.)
+  // The Gray Sound (js/ocean.js), in peace: a Pressure Dome and what needs one, a Sub Pen, a Cargo Sub over the trench. (No squid: it asks warOn, off in a mission in peace.)
   {
     id: 'underglass', name: 'Under Glass', chapter: 'Sea and Sky',
-    brief: 'The Grey Sound is the floor of the southern sea, and it is always dark. Raise a dome, put factories under it, and send a submarine over the trench.',
+    brief: 'The Gray Sound is the floor of the southern sea, and it is always dark. Raise a dome, put factories under it, and send a submarine over the trench.',
     intro: [
       'Your Command Base came down with a glass <b>dome</b> of its own, and your first factories stand under it.',
       '<b>Factories need air</b>: Cement Works, Smelters, Chip Fabs, the Bot Foundry and the rest work under whole glass or in a sea cave. Mines, Quarries, Crystal Taps, Harvesters and Bio Farms work in the open.',
@@ -3269,12 +3269,12 @@ const MISSIONS = [
         ui: '#cap-atk' },
     ],
   },
-  // The Grey Sound (js/ocean.js) at war, after The Void Fleet: a broken dome raised and its factories mended, warbots hidden
+  // The Gray Sound (js/ocean.js) at war, after The Void Fleet: a broken dome raised and its factories mended, warbots hidden
   // in the kelp, Pikes against a dome, and a Command Base under glass, against a rival that only defends itself. (No goal is
   // the squid's: it comes by chance.)
   {
-    id: 'greysound', name: 'The Grey Sound', chapter: 'War',
-    brief: 'A rival colony holds the far shelf of the Grey Sound, and your outer dome is broken and flooded. Raise its glass, then break theirs.',
+    id: 'greysound', name: 'The Gray Sound', chapter: 'War',
+    brief: 'A rival colony holds the far shelf of the Gray Sound, and your outer dome is broken and flooded. Raise its glass, then break theirs.',
     intro: [
       '<b>Versus</b>: this rival only defends itself, but its army grows: order warbots from the start. Red is theirs, blue is yours. Whole glass keeps enemy robots out and stops every shot, in or out.',
       'Your <b>Pressure Dome</b> is broken, and the Ammo Plant and Smelter under it are flooded. Raise the glass for 8 Stone, then Workers mend the factories free.',

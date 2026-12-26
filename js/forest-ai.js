@@ -3,7 +3,7 @@
  * How a rival plays The Giant Forest (js/ai.js runs the rest of it, and asks here for what this map alone has, js/forest.js):
  *   - It doesn't know of robots or buildings hidden under the trees (kh: js/ai.js leaves them out where it counts them).
  *   - Its raids meet, and its storms form up, under the trees (woodShade; aiSides and aiStage favour them). From Commander
- *     up it lays ambushes there: those of The Grey Sound's kelp (seaAmbush, js/ocean-ai.js), a tree for each patch.
+ *     up it lays ambushes there: those of The Gray Sound's kelp (seaAmbush, js/ocean-ai.js), a tree for each patch.
  *   - Mushrooms that light up near its buildings with nobody to be seen there: a few robots go and look (woodLook). So do
  *     they when Torches cut a tree that would fall on its buildings.
  *   - From Commander up, its Torches cut down a tree that falls on an enemy's guns or forts (woodDropPick), or across

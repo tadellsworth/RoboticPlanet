@@ -1,6 +1,6 @@
 // Under the Ice's own animals (js/ocean-ice-life-ui.js), in the real game: node tools/ice-life-e2e.js
 // They are there, keep to open water, and the seals come up in the daylight; they never touch the game itself; an
-// explosion sends them off; none on Saver, and none on The Grey Sound.
+// explosion sends them off; none on Saver, and none on The Gray Sound.
 'use strict';
 const path = require('node:path'), { chromium } = require('playwright');
 const PAGE = 'file://' + path.join(__dirname, '..', 'index.html');
@@ -39,7 +39,7 @@ let bad = 0; const say = (ok, what, more) => { if (!ok) bad++; console.log((ok ?
   say(r.ms < 0.25, 'and they cost next to nothing', `${r.ms.toFixed(3)} ms a step`);
   await A.p.evaluate(() => { S.speed = 1; setGfxStep('saver'); });
   await A.p.waitForFunction(() => gfxStep() === 'saver' && LIFE.k === 0 && ![...SEA_BED.shine].some(([k, l]) => String(k).startsWith('jelly') && R.time - l.t < 0.5), null, { timeout: 15000 }).then(() => say(true, 'none on Saver graphics'), () => say(false, 'none on Saver graphics'));
-  const g = await B.p.evaluate(() => [ICE_LIFE.of === S, lifeHunters() === LIFE.sharks]); say(!g[0] && g[1], 'none on The Grey Sound');
+  const g = await B.p.evaluate(() => [ICE_LIFE.of === S, lifeHunters() === LIFE.sharks]); say(!g[0] && g[1], 'none on The Gray Sound');
   say(!A.errs.length && !B.errs.length, 'no page errors', A.errs.concat(B.errs).slice(0, 2).join(' | '));
   await b.close(); console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('ERR', e.message.slice(0, 500)); process.exit(1); });

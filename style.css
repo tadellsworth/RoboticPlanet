@@ -353,7 +353,7 @@ kbd {
   padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.45);
 }
 #banner-text { font-size: 14px; margin-bottom: 8px; }
-/* The Grey Sound: a squid after one of your submarines (js/ocean-squid-ui.js) */
+/* The Gray Sound: a squid after one of your submarines (js/ocean-squid-ui.js) */
 #sea-alarm {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 92px); z-index: 9; width: min(94vw, 440px); font-size: 14px; line-height: 1.45;
   background: rgba(38,14,16,0.94); border: 1px solid #e07a62; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.5);
@@ -1270,7 +1270,7 @@ body.painting #game { cursor: crosshair; }
 .army-row { align-items: center; gap: 6px 8px; flex-wrap: wrap; }
 .army-row > span:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: 0 1 auto; margin-left: auto; }
 .army-row > span:first-child { flex: 1 1 160px; min-width: 0; }
-.sub-pic { width: 44px; height: auto; vertical-align: middle; margin: -3px 7px -3px 0; } /* (a submarine's picture on The Grey Sound's panels: subPicture) */
+.sub-pic { width: 44px; height: auto; vertical-align: middle; margin: -3px 7px -3px 0; } /* (a submarine's picture on The Gray Sound's panels: subPicture) */
 .yard-row .sub-pic { float: left; margin: 3px 8px 3px 0; }
 #sheet .sheet-title img.sub-pic.big { width: 70px; height: auto; margin: 0 0 0 6px; flex: none; }
 #sheet .sheet-title:has(> .sub-pic) { flex-wrap: nowrap; }

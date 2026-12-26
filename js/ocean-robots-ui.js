@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's robots on screen: each in its Dry Suit (pictures: art/sea/suit-<kind>…, renderer/tools/render_drysuit.sh),
+ * The Gray Sound's robots on screen: each in its Dry Suit (pictures: art/sea/suit-<kind>…, renderer/tools/render_drysuit.sh),
  * the headlamps every robot throws over the silt, the silt and bubbles it leaves behind it, what a working one carries and
  * holds, and what shots, fire and blasts look like under water. Looks only: nothing here is part of the simulation, and nothing of it runs on another map.
  */
@@ -747,7 +747,7 @@ function seaDecal(art) {
 
 /* ------------------------------------------------------------------ what's left lying on the floor, and what comes down to it */
 
-/** The scrap of robots that fell on the Grey Sound: broken Dry Suits half in the silt (pictures: sea-wreck-<kind>-<n>@<0|1>, renderer/b/dry_wreck.js), laid
+/** The scrap of robots that fell on the Gray Sound: broken Dry Suits half in the silt (pictures: sea-wreck-<kind>-<n>@<0|1>, renderer/b/dry_wreck.js), laid
  * out as scrapArt lays the land's. It's drawn twice: into the ground before that's graded (over false), so the headlamps light it as they do the silt round
  * it; and over it as it looks in the dark, as far as no lamp shines on it (under whole glass: once, by the dome's lamps). A stripped frame is the land's, half sunk. */
 const SEA_SCRAP = { n: { bits: 2, hull: 2, wreck: 2, rubble: 2 }, tiles: { bits: 0.95, hull: 1, wreck: 1.12, rubble: 1.4 }, most: 5, dark: 0.8, wide: 2.6, px: 232, keep: 64 };

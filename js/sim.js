@@ -25,7 +25,7 @@ function simStep(dt) {
   if (S.tick % 30 === 26) dangerSweep();
   if (S.forest) forestTick(); // (The Giant Forest: trees fall and burn, and hide what is under them: js/forest.js)
   if (S.geode) geodeTick(); // (The Geode: light charges and burns, crystals blow up and grow back: js/geode.js)
-  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Gray Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
@@ -1789,7 +1789,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
     if (ux * ux + uy * uy > far2) continue;
     if (u.dead || !foes(u.owner, owner) || u.inside || u.dropping || u.under || BOTS[u.type].air || (BOTS[u.type].craft && (u.alt || 0) > 0.3)) continue; // nothing shoots aircraft yet (nor a Sapper underground; spacecraft in flight: Point-Defence and Gunships, craftNear)
     if (land && BOTS[u.type].sea) continue; // warbots can't go after ships (guns on the shore can)
-    if (S.ocean && seaMiss(u)) continue; // (The Grey Sound: safe under glass, or hidden in the kelp)
+    if (S.ocean && seaMiss(u)) continue; // (The Gray Sound: safe under glass, or hidden in the kelp)
     if (S.forest && leafMiss(u, x, y)) continue; // (The Giant Forest: out of sight under the trees)
     if (ownLand && !isArmy(u) && foes(S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], owner)) continue;
     const br = BOTS[u.type].behemoth ? HARROW.r : 0, d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
@@ -1841,7 +1841,7 @@ function routeOpts(u) {
 function blockedStep(u, t) {
   return (S.bAt[t] > 0 && t !== u.path[u.path.length - 1] && !passTile(t, u.owner) && !((ferryLink(t) >= 0 || airLink(t) >= 0) && getE(S.bAt[t]).owner === u.owner)) ||
     ((S.ewK || S.fld) && t4Blocks(u, t)) || // (stage 4: an earthwork or a flood shut it since the route was planned)
-    (!!S.ocean && !!seaShut(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y)), t)); // (The Grey Sound: a foe's whole glass)
+    (!!S.ocean && !!seaShut(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y)), t)); // (The Gray Sound: a foe's whole glass)
 }
 
 /**
@@ -2661,7 +2661,7 @@ function moveAlong(u, dt) {
       if (breachable(t, u.owner) && isArmy(u) && botArmed(u)) { breachHit(u, getE(S.bAt[t])); spreadOut(u, dt); return false; }
       if (u.hw && breachable(t, u.owner)) { hordeBreach(u, getE(S.bAt[t])); return false; } // (Horde's waves bite their way through)
       if (S.ewK && !S.bAt[t] && ewFoeBlock(u, t) && isArmy(u) && botArmed(u)) { ewBreachHit(u, t); spreadOut(u, dt); return false; } // (stage 4: a heavy robot shoots through a foe's earthwork)
-      if (S.ocean && isArmy(u) && botArmed(u) && seaShut(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y)), t)) { seaGlassShot(u, t); spreadOut(u, dt); return false; } // (The Grey Sound: it breaks the glass)
+      if (S.ocean && isArmy(u) && botArmed(u) && seaShut(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y)), t)) { seaGlassShot(u, t); spreadOut(u, dt); return false; } // (The Gray Sound: it breaks the glass)
       const g = u.path[u.path.length - 1], keep = u.path, pi = u.pi;
       if (goTo(u, g % S.W, (g / S.W) | 0)) { u.blockT = 0; return false; }
       u.path = keep; u.pi = pi;
@@ -5070,7 +5070,7 @@ function callWorker(owner, b) {
   if (cur && !cur.dead) return { why: 'It already has its worker.' };
   if (b.depleted) return { why: 'There\'s nothing left in its reach to gather: build one beside a fresh field.' };
   if (noHand(b)) return { why: 'It runs by itself on Machine Parts: turn those off for it first, further down here.' };
-  if (b.sunk) return { why: `${b.status || 'It is flooded'}.` }; // (The Grey Sound)
+  if (b.sunk) return { why: `${b.status || 'It is flooded'}.` }; // (The Gray Sound)
   if (b.paused) return { why: 'It\'s paused: unpause it first.' };
   if (b.cut) return { why: 'It\'s cut off by a rival\'s border: take the land back first.' };
   if (atLimit(b)) return { why: 'Its store is full: haulers need a road to it, to take its goods to storage.' };
@@ -6651,7 +6651,7 @@ function t3Powered(b) { return b.boostUntil > S.time && !murmurCutOn(b); }
 
 /** Is tile t hot: lava, or the hot water of the Cinderlands or the Steamwells, or a Steamwells vent? */
 function thermalHotTile(t) {
-  if (S.ocean) return seaVent(t); // (The Grey Sound: its hot vents)
+  if (S.ocean) return seaVent(t); // (The Gray Sound: its hot vents)
   if (S.terrain[t] === T_WATER) return !!(S.lava && S.lava[t]) || ['volcanic', 'springs'].includes(t2BaseBiome(t));
   return S.terrain[t] === T_GROUND && (S.decor[t] === 4 || S.decor[t] === 6) && t2BaseBiome(t) === 'springs';
 }
@@ -8227,7 +8227,7 @@ function findNode(b, type, radius) {
  */
 function nodeOpen(b, t) {
   if (S.owner[t] >= 0 && S.owner[t] !== b.owner) return false; // don't harvest on enemy land
-  if (S.ocean && seaFoes(b.owner, t)) return false; // (The Grey Sound: nor under a foe's whole glass)
+  if (S.ocean && seaFoes(b.owner, t)) return false; // (The Gray Sound: nor under a foe's whole glass)
   return !(hotFor(b.owner, t) && !braveB(b)) && !radTile(t);
 }
 
@@ -9415,7 +9415,7 @@ function updateBuilding(b, dt) {
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
   if (S.uc && ucBroken(b)) { b.working = false; b.chg = 0; b.status = 'Broken: it stands still until it is mended, then it goes on by itself'; return; } // (a drill far under the caves, beaten to its last armor: js/deep.js)
-  if (S.ocean && seaIdle(b)) return; // (The Grey Sound: a flooded factory, an Airlock)
+  if (S.ocean && seaIdle(b)) return; // (The Gray Sound: a flooded factory, an Airlock)
   if (b.paused) {
     if (def.dome) b.dUp = 0;
     if (def.deepcore) { deepHeld(b); deepWarn(b); } // (turned off, a raid it has already called still comes)
@@ -10764,7 +10764,7 @@ function arcHit(v, sx, sy, dmg) {
   damageBot(v, dmg);
 }
 
-/** How far (tiles) an Arc Caster's bolt jumps on from a robot it hit: further through sea water (The Grey Sound). */
+/** How far (tiles) an Arc Caster's bolt jumps on from a robot it hit: further through sea water (The Gray Sound). */
 function arcJump() { return S.ocean ? OCEAN.arc : ARC.jump; }
 /**
  * An Arc Caster's bolt at robot `foe` (`bld`: at a building instead): ARC.dmg to it, then on to the nearest enemy robot
@@ -11574,7 +11574,7 @@ function unclaimCrate(l, g, n) {
 
 /** Is anything hostile to player p about: an enemy robot within r tiles of (x, y), or an enemy gun in range of it? */
 function foesNear(p, x, y, r) {
-  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r && u.kh !== 1) return true; // (The Grey Sound: no one knows of a robot hidden in the kelp; nor under the trees of The Giant Forest)
+  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r && u.kh !== 1) return true; // (The Gray Sound: no one knows of a robot hidden in the kelp; nor under the trees of The Giant Forest)
   for (const b of S.buildings) {
     if (b.dead || !b.built || !foes(b.owner, p) || !BDEFS[b.type].range) continue;
     const rr = BDEFS[b.type].range + 1;
@@ -13476,7 +13476,7 @@ function strikeBuilding(u, b, dt, power, still) {
     return travel(u, b.x, b.y, dt);
   }
   const bt = BOTS[u.type], reach = armyBldReach(u); // (a Bulwark goes in closest, in front of its group)
-  if (S.ocean && seaPent(u, b.x, b.y)) return travel(u, b.x, b.y, dt); // (The Grey Sound: no shot leaves whole glass, so it walks out first)
+  if (S.ocean && seaPent(u, b.x, b.y)) return travel(u, b.x, b.y, dt); // (The Gray Sound: no shot leaves whole glass, so it walks out first)
   const covered = !still && firingCover(u, b.x + 0.5, b.y + 0.5, reach, dt);
   if (dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= reach * reach) {
     u.path = null;
@@ -13964,7 +13964,7 @@ function raidRoadsLeft(r, owner) {
     const i = ri + di, j = rj + dj;
     if (!inMap(i, j) || di * di + dj * dj > SABOTAGE_RANGE * SABOTAGE_RANGE + 0.01) continue;
     const t = tIdx(i, j);
-    if (S.ocean && seaFoes(owner, t)) continue; // (The Grey Sound: under whole glass)
+    if (S.ocean && seaFoes(owner, t)) continue; // (The Gray Sound: under whole glass)
     if (S.road[t] && !crossTile(t) && wayOwner(t) >= 0 && foes(wayOwner(t), owner) && !lanes.has(t)) { r.roadsLeft = true; break; }
     if (railRaidable(t, owner)) { r.roadsLeft = true; break; } // (and track: rail raids)
     if (S.pipe[t] && foes(S.pipe[t] - 1, owner)) { r.roadsLeft = true; break; }
@@ -13997,7 +13997,7 @@ function sabotageRoads(u, r, dt, range = SABOTAGE_RANGE) {
     const i = ri + di, j = rj + dj;
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j);
-    if (S.ocean && seaFoes(u.owner, t)) continue; // (The Grey Sound: under whole glass)
+    if (S.ocean && seaFoes(u.owner, t)) continue; // (The Gray Sound: under whole glass)
     const pipe = S.pipe[t] && foe(S.pipe[t] - 1); // a pipeline is worth cutting too
     const rail = !pipe && !(S.road[t] && foe(wayOwner(t)) && !crossTile(t)) && railRaidable(t, u.owner); // (track: rail raids, on a tile with no enemy road to cut first)
     if (!pipe && !rail && (!S.road[t] || !foe(wayOwner(t)) || crossTile(t))) continue; // bridges and tunnels are too solid to tear up (a Missile can crater them)
@@ -14533,7 +14533,7 @@ function orderStand(owner, us) {
 /** A held robot's turn with no enemy robot to shoot (warbotAct): an enemy building it can reach from its tile, or back onto its tile. */
 function standGround(u, t, dt, power) {
   if (botArmed(u) && !(S.ocean && seaLurk(u, null))) {
-    const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u)) && !(S.ocean && seaPent(u, e.x, e.y)); // (The Grey Sound: no shot leaves whole glass)
+    const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u)) && !(S.ocean && seaPent(u, e.x, e.y)); // (The Gray Sound: no shot leaves whole glass)
     let b = t.target ? getE(t.target) : null;
     if (!inReach(b)) {
       b = null; delete t.target;
@@ -15422,7 +15422,7 @@ function agRaidPick(g, n) {
   };
   for (const b of S.buildings) {
     if (b.dead || b.owner < 0 || !foes(b.owner, g.owner)) continue;
-    if (S.ocean && seaFoes(g.owner, tIdx(b.x, b.y))) continue; // (The Grey Sound: safe under whole glass)
+    if (S.ocean && seaFoes(g.owner, tIdx(b.x, b.y))) continue; // (The Gray Sound: safe under whole glass)
     const v = agRaidValue(b);
     if (v) consider('b', b.id, b.x + 0.5, b.y + 0.5, v, b.armor || 0);
   }
@@ -22296,7 +22296,7 @@ function drizzleOk(t) {
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
   if (S.forest && woodKeepWhy(t)) return false;
   if (S.geode && gemKeepWhy(t)) return false;
-  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
+  if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Gray Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
 
@@ -23850,7 +23850,7 @@ function orbBridgeAt(t) {
   return _orbIdx.idx[t];
 }
 /** Is tile t on a drawbridge's strip, up or down (nothing is built, laid or dropped on it)? */
-function orbTile(t) { return !!(S && S.orb ? orbBridgeAt(t) >= 0 : S && S.ocean ? seaBridge(t) : S && S.forest && woodSpan(t)); } // (The Grey Sound's natural bridges keep the same rules: js/ocean.js; and a trunk across The Giant Forest's ravine: js/forest.js)
+function orbTile(t) { return !!(S && S.orb ? orbBridgeAt(t) >= 0 : S && S.ocean ? seaBridge(t) : S && S.forest && woodSpan(t)); } // (The Gray Sound's natural bridges keep the same rules: js/ocean.js; and a trunk across The Giant Forest's ravine: js/forest.js)
 /** The deck's name for messages: South, North, West, East, South-west..., Middle. */
 function orbDeckName(i) {
   const P = S.orb.plats[i], cx = (P.x0 + P.x1 + 1) / 2 / S.W, cy = (P.y0 + P.y1 + 1) / 2 / S.H;
@@ -34256,7 +34256,7 @@ function hashState() {
   }
   if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.geode) geodeHash(int, num); // (The Geode: its crystals, js/geode.js)
-  if (S.ocean) seaHash(int, num, str); // (The Grey Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
+  if (S.ocean) seaHash(int, num, str); // (The Gray Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
   if (S.grave) { int(S.grave.owner); int(S.grave.jam); num(S.grave.held || 0); num(S.grave.acc || 0); int(S.grave.paid || 0); } // (The Graveyard: the Arbiter)
@@ -39005,7 +39005,7 @@ function craftSpeed(u) {
 
 /** Can a craft come down on tile t: flat, free ground (no building, slope, drawbridge, derelict or deposit in the way) where no craft has landed? */
 function craftLandable(t, self, bare) {
-  if (t < 0 || S.terrain[t] !== T_GROUND || !walkable(t) || S.bAt[t] || S.ramp[t] || orbTile(t) || S.res[t] || spaceModAt(t) || (S.grave && graveCoreAt(t)) || (S.ocean && seaNoLand(t))) return false; // (The Grey Sound: not in a cave nor under glass)
+  if (t < 0 || S.terrain[t] !== T_GROUND || !walkable(t) || S.bAt[t] || S.ramp[t] || orbTile(t) || S.res[t] || spaceModAt(t) || (S.grave && graveCoreAt(t)) || (S.ocean && seaNoLand(t))) return false; // (The Gray Sound: not in a cave nor under glass)
   if (S.tidal && S.tidal[t]) return false;
   if (bare) return true; // (`bare`: the ground alone, whoever is on it)
   const D = craftDownAt(t);
@@ -39831,7 +39831,7 @@ function craftNear(owner, x, y, range) {
 
 /** A Point-Defence Turret, each tick: enemy craft in reach first (Gunships first), else enemy robots close by, tracer bursts at them. */
 function updatePD(b, def, dt) {
-  if (def.torp) { torpTurret(b, def, dt); return; } // (The Grey Sound's Torpedo Turret: js/ocean-subs.js)
+  if (def.torp) { torpTurret(b, def, dt); return; } // (The Gray Sound's Torpedo Turret: js/ocean-subs.js)
   if (shorted(b)) { b.status = shortWhy(b); return; }
   const cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
   b.scanT = (b.scanT || 0) - dt;

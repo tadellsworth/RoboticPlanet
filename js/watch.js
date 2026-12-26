@@ -100,8 +100,8 @@ const watchTeams = (w, n = watchCount(w)) => !!w.teams && n === 4;
 /** The map type is the Hollow (no Uplinks there; it has its own look and Murmur). */
 /** Is Titanium on for this setup (never under the sea: advWhyNot, js/world.js)? */
 const watchTitan = (w) => !!w.titan && !(!w.shapeRnd && advWhyNot(w.shape || 0));
-const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, Hollowgate's caves, or The Grey Sound)
-/** The map type is The Grey Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
+const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, Hollowgate's caves, or The Gray Sound)
+/** The map type is The Gray Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
 const watchSea = (w) => !w.shapeRnd && !!SHAPE_PRESETS[w.shape].ocean;
 /** The map type is flat, whatever the Terrain setting: the sea bed, or The Giant Forest. */
 const watchFlat = (w) => watchSea(w) || (!w.shapeRnd && !!(SHAPE_PRESETS[w.shape].forest || SHAPE_PRESETS[w.shape].geode));

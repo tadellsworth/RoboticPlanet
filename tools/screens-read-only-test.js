@@ -319,7 +319,7 @@ part('armies', () => {
   check(`Two people's armies under commanders (${end[1]}): alike to the end (${end[0]} s, ${end[2]} armies, ${end[4]} on a line, ${end[3]} robots)`, !why && ['adv', 'front', 'harass', 'line', 'push'].every((g) => end[1].includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
-// The ocean floor (The Grey Sound): domes and a factory under each, armies who break the glass; mended, raised again, the flooded factories mended, one taken down.
+// The ocean floor (The Gray Sound): domes and a factory under each, armies who break the glass; mended, raised again, the flooded factories mended, one taken down.
 const SEA_ORDERS = (s, asks) => `{
   let q = ${s * 3571 + 23}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0];
   for (let k = 0; k < 4; k++) {
@@ -341,7 +341,7 @@ part('ocean', () => {
   check(`The ocean floor, domes broken, flooded and mended: alike to the end (${end[0]} s, ${end[1]} domes; seen: ${end[2]})`, !why && end[2].includes('flood') && end[2].includes('broken'), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
-// The Grey Sound with the computer playing both sides (its subs, its pens, its Torpedo Turrets, the giant squid), and orders to the submarines besides: out to attack, to hold, home, engines off and on.
+// The Gray Sound with the computer playing both sides (its subs, its pens, its Torpedo Turrets, the giant squid), and orders to the submarines besides: out to attack, to hold, home, engines off and on.
 const SUB_ORDERS = (s, asks) => `{
   let q = ${s * 2749 + 31}; const rnd = () => (q = (q * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, pick = (l) => l[(rnd() * l.length) | 0];
   for (let k = 0; k < 4; k++) {
@@ -358,9 +358,9 @@ part('subs', () => {
     for (const p of [0, 1]) { const L = getE(S.players[p].lander); Object.assign(L.stock, { stone: 200, alloy: 120, chip: 60, cement: 120, ammo: 40 }); const put = (type) => { let b = -1, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const d = dist2(t % S.W, (t / S.W) | 0, L.x, L.y); if (d < bd && canPlace(p, type, t % S.W, (t / S.W) | 0, true).ok) { bd = d; b = t; } } return b < 0 ? null : addBuilding(p, type, b % S.W, (b / S.W) | 0, true); };
       const T = put('torpturret'); if (!T) return 'no Torpedo Turret'; T.stock = { ammo: 6 };
       for (let n = 0; n < 2; n++) { const pen = put('subpen'); if (!pen) return 'no Sub Pen'; pen.stock = { fuel: 20, ammo: 24 }; for (const kind of n ? ['pike', 'cargosub'] : ['pike', 'pike']) { const u = addBot(p, kind, pen.x + 1, pen.y + 1); u.home = pen.id; u.inside = pen.id; u.bat = 100; if (kind === 'pike') u.torp = 6; } } } return '';`);
-  if (has) { check('The Grey Sound: set up', false, has); return; }
+  if (has) { check('The Gray Sound: set up', false, has); return; }
   const why = playOn(+arg('secs', 150), SUB_ORDERS), end = run(A, 'return [Math.round(S.time), S.bots.filter((u) => !u.dead && BOTS[u.type].sub).length, Object.keys(globalThis.SUBS || {}).sort().join(", ")];');
-  check(`The Grey Sound, the computer playing and orders to the submarines (${end[2]}): alike to the end (${end[0]} s, ${end[1]} submarines)`, !why && ['attack', 'hold', 'quiet', 'torpedoes'].every((g) => end[2].includes(g)), why || end);
+  check(`The Gray Sound, the computer playing and orders to the submarines (${end[2]}): alike to the end (${end[0]} s, ${end[1]} submarines)`, !why && ['attack', 'hold', 'quiet', 'torpedoes'].every((g) => end[2].includes(g)), why || end);
   const w = changed(); check('  and the questions by themselves change nothing in the game', !w.length, 'they change S.' + w.join(', S.'));
 });
 part('battle', () => {

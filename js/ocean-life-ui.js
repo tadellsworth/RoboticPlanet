@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's animals (the owner's picks, Dec 2026; ART_GUIDE, The Grey Sound): shoals of small silver fish over the
+ * The Gray Sound's animals (the owner's picks, Dec 2026; ART_GUIDE, The Gray Sound): shoals of small silver fish over the
  * open ground, lantern fish by the trenches and in the kelp, now and then one big slow old fish, and a few lantern sharks,
  * each with its line of green lights. Pictures from models (renderer/tools/render_life.sh, art/sea/life-…).
  *

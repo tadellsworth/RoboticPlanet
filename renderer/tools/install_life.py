@@ -1,4 +1,4 @@
-"""The Grey Sound's fish and sharks (b/sea_fish.js looks A and B, b/sea_shark.js look B) into the game:
+"""The Gray Sound's fish and sharks (b/sea_fish.js looks A and B, b/sea_shark.js look B) into the game:
 python3 tools/install_life.py <renders> <../art/sea>     (js/ocean-life-ui.js draws them)
 Each animal's sixteen pictures of a stroke, seen from straight above with its head to the right, go in one picture, four by four:
   life-silver, life-lantern, life-lantern-light (only the lights it gives itself, so that they stay lit in the dark)   64 px each

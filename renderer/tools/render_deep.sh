@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Grey Sound's trenches, natural bridges, sea caves and hot vents, made again from nothing: the scenes of
+# The Gray Sound's trenches, natural bridges, sea caves and hot vents, made again from nothing: the scenes of
 # renderer/b/seadeep.js, the caves' dry floor (terrain/terrain_seadeep.py), then post/ocean/deep_post.py, into art/sea.
 # About three minutes. Needs numpy, scipy and Pillow. Run in renderer/: sh tools/render_deep.sh [<out>] [<game>/art]
 set -e

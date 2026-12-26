@@ -224,7 +224,7 @@ function reedUnder(t) { return !!(S.road[t] || (S.rail && S.rail[t])); }
  * a repaint near it redraws the tiles round it too (redrawAround).
  */
 function drawStalks(ctx, i0, j0, i1, j1, glow) {
-  if (!S.res || S.ocean) return; // (The Grey Sound's is Lantern Kelp, drawn as it moves: js/ocean-kelp-ui.js)
+  if (!S.res || S.ocean) return; // (The Gray Sound's is Lantern Kelp, drawn as it moves: js/ocean-kelp-ui.js)
   if (!R.reedAt || R.reedAt.length !== S.W * S.H) R.reedAt = new Uint8Array(S.W * S.H);
   const prev = R.drawScale;
   R.drawScale = ctx.hdScale || 1;

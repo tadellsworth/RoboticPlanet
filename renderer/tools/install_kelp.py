@@ -1,4 +1,4 @@
-"""The Grey Sound's Lantern Kelp (b/kelp.js look c, ?view=game) into the game: python3 tools/install_kelp.py <renders> <../art/sea>
+"""The Gray Sound's Lantern Kelp (b/kelp.js look c, ?view=game) into the game: python3 tools/install_kelp.py <renders> <../art/sea>
 Reads what tools/render_kelp.sh renders and writes, for each of three clumps v:
   kelp-<v>-<0|1|2|3|3a|3b>   the plants: just cut, shoots, half grown, full grown, and full grown with a third and two thirds cut
   …-light, …-shade           their lanterns' light (laid over with 'screen') and their shadow on the floor, small and soft
