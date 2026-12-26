@@ -152,11 +152,10 @@ Waiting: Global War for four players, until the owner has played the two-player 
 The new look of all twelve regions on land is built and approved (README, *The natural land*; ART_GUIDE.md, *The natural land: how it is drawn and
 made*). It settles two older questions: rock no longer stands in squares, and lava, water and rock follow one outline. Open:
 
-- **The landmarks redrawn for it** (Contingency's and the missions') come in from branches of their own. When they are in, look at each on its own
-  ground, at noon and at midnight.
+- **The landmarks redrawn for it** (Contingency's and the missions') are in. Look at each on its own ground, at noon and at midnight.
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
-- **The Graveyard, The Gray Sound and The Geode** keep their own ground, and so do the metal decks of the space maps.
+- **The Graveyard, The Gray Sound, Under the Ice, The Geode and The Salt Mirror** keep their own ground, and so do the metal decks of the space maps.
 - **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
   stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
   any more, the switch can go, and with it every old picture those maps don't use.

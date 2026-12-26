@@ -4552,8 +4552,8 @@ mangrove, giant taro), named in its note in the script. `NIGHT` holds how strong
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
-open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound and
-The Geode have ground of their own.
+open the page with `?oldland`. The old pictures stay in the repository: `?oldland` draws them, and The Graveyard does. The Gray Sound,
+Under the Ice, The Geode and The Salt Mirror have ground of their own.
 
 | Files, in `art/biomes/<b>/` | What for | Fetched |
 | --- | --- | --- |
@@ -5130,7 +5130,7 @@ The owner's pick of three looks: **A, Sky Mirror**, white salt in wide plates un
 
 | Picture (`art/salt/`) | Size | What it is |
 |---|---|---|
-| `soil`, `white` | 1024 and 512 px, seamless | The firm ground of the islands and the ridge, and the rim of salt round it. |
+| `soil`, `white` | 1024 and 512 px, seamless | The firm ground of the islands and the ridge, and the rim of salt around it. |
 | `dry-1`…`4`, `wet-1`…`4` | 1152 px over 12 × 12 tiles, alpha | The crust and the lines between its plates, dry and under water. |
 | `sky`, `cloud` | 512 and 2048 px over 48 × 48 tiles, seamless | What the water shows by day: the blue, and the clouds that drift through it. |
 | `ring` | 2560 × 400, alpha | The Ring in the water. |

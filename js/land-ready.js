@@ -82,7 +82,7 @@ function landStandIn(b) {
 
 /** Does the map in S wear the natural ground (once its pictures are in: landStart)? */
 function landNew() {
-  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || graveShape()) return false; // (S.geode: a floor of its own, js/geode-ui.js)
+  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || S.salt || graveShape()) return false; // (floors of their own: S.geode, js/geode-ui.js; S.salt, js/salt-ui.js)
   return !!S.region || landBiomes().every((b) => LAND.look[b]);
 }
 /** The biomes of the map in S (not Ithaca I's: worldLook's order). */
@@ -160,8 +160,8 @@ function swatchArt(b) {
 
 /** Biome b is about to be played: all the pictures its land needs (nuke, titan: its Uranium and Titanium too, as most maps start with them: three quarters, and whole). */
 function landWant(b, nuke, titan) {
-  b = artBiome(b); if (!b || !window.NEWLAND || !LAND.look[b]) return;
-  landArt(b); ensureLandArt(b); ensureBiomeArt(b);
+  const own = !!BIOME_ART[b]; b = artBiome(b); if (!b || !window.NEWLAND || !LAND.look[b]) return; // (own: The Geode and The Salt Mirror keep the ground they have, and only what lies on it is the land's)
+  if (!own) landArt(b); ensureLandArt(b); ensureBiomeArt(b);
   if (nuke) loadLandMetal('uranium', b, 3); if (titan) loadLandMetal('titanium', b, 4);
 }
 /** The same for a game's options: { shape, biome, biome2, nuke, advanced } (a biome or a map type that isn't settled yet: null). */

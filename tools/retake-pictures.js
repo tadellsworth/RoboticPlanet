@@ -66,7 +66,7 @@ function stagecraft() {
     /** The game played on for `min` minutes. */
     play(min) { const n = Math.round(min * 60 * 30); for (let k = 0; k < n; k++) simStep(1 / 30); return S.time; },
   };
-  window.rtQuiet = () => artPending() === 0 && !LANDR.hold && !LANDR.change && !LANDR.due;
+  window.rtQuiet = () => artPending() === 0 && !LANDR.hold && !LANDR.job && !LANDR.fresh.size;
   /** The picture: x, y the middle (tiles), z px a tile, hour the light (209 noon), run the seconds the scene stands before the shutter. */
   window.rtFrame = (s) => {
     if (s.seed) { aim(s); sharpen(); aim(s); return; } // (a row of region-shots')
