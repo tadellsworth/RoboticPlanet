@@ -513,6 +513,8 @@ function landPicsNear() {
 /** The pixels a tile the pictures come in: 32, 64 or 128. */
 function landPx(k) { return k <= 1.01 ? 32 : k <= 2.01 ? 64 : 128; }
 /** The ground with its drifts laid in, over 16 x 16 tiles. */
+/** How many pictures are made for biome `b`: none where they were let go a moment ago (its own came in) and the step at hand has nothing to make. */
+function landMade(b) { const M = LAND.pics && LAND.pics.get(b); return M ? M.size : 0; }
 function landGround(px) {
   return landPic('ground' + px, () => {
     const G = R.land, n = 16 * px, c = landCanvas(n, n), g = c.getContext('2d'), im = landImg('ground'), dr = landImg('drifts'); g.imageSmoothingQuality = 'high';
@@ -756,7 +758,7 @@ function landAheadPics() {
   for (const [l, n] of W.had) {
     if (n > 31 || !G.looks[l].in || !ART['ground-nl-' + G.looks[l].b]) continue;
     const at = [G.b, G.L, G.reg]; landUse(l); let k = n, made = false;
-    while (k < 32 && !made) { const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0; if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) { landCliff(px, k - 2); if (k < 5) landSlab(px, k - 2); } else if (k === 6) landScaled('bits', px * 5, px * 2.5); else landBedAhead(k - 7, px); k++; made = LAND.pics.get(G.b).size > had; }
+    while (k < 32 && !made) { const had = landMade(G.b); if (k === 0) landGround(px); else if (k === 1) landScaled('rock', 8 * px, 8 * px); else if (k < 6) { landCliff(px, k - 2); if (k < 5) landSlab(px, k - 2); } else if (k === 6) landScaled('bits', px * 5, px * 2.5); else landBedAhead(k - 7, px); k++; made = landMade(G.b) > had; }
     [G.b, G.L, G.reg] = at; W.had.set(l, k); if (made) return;
   }
 }
@@ -765,9 +767,9 @@ function landWarm(id) {
   const G = R.land, W = G.warm || (G.warm = G.looks.map((l) => (l.in ? 0 : 99))), n = LAND.piece, on = new Set(); if (W.every((k) => k > 32)) return false; // (W: how many each look has; what stands in for pictures on their way is made as it's needed)
   for (let j = (id >> 12) * n; j < Math.min(G.H, (id >> 12) * n + n); j++) for (let i = id % 4096 * n; i < Math.min(G.W, id % 4096 * n + n); i++) if (G.at) { const t = j * G.W + i; on.add(G.at[t]); if (G.mx[t]) on.add(G.ot[t]); } else on.add(0);
   for (const l of on) while (W[l] < 33) {
-    const k = W[l]++, at = [G.b, G.L, G.reg]; landUse(l); const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0;
+    const k = W[l]++, at = [G.b, G.L, G.reg]; landUse(l); const had = landMade(G.b);
     if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) { landCliff(32, k - 2); if (k < 5) landSlab(32, k - 2); } else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else landBedAhead(k - 8, 32);
-    [G.b, G.L, G.reg] = at; if (LAND.pics.get(G.looks[l].b).size > had) return true;
+    [G.b, G.L, G.reg] = at; if (landMade(G.looks[l].b) > had) return true;
   }
   return false;
 }
