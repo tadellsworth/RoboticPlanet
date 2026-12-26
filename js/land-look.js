@@ -18,7 +18,7 @@ const LAND = {
   Q: 16, D: 2,   // samples a tile (the relief's); the outlines use every D-th
   inn: 0.12,     // how far to either side of an edge it's looked what lies there
   reach: 0.8, reachRock: 0.6, core: 0.26, coreHard: 0.03, thin: 0.12, // (thin: of what is one tile wide)
-  wander: 0.32, sway: [0.27, 0.34], // how far a long edge wanders, slowly; and how far all its unevenness may carry it (of levels and shores, of rock): short of LAND.core
+  wander: 0.40, sway: [0.40, 0.46], // how far a long edge wanders, slowly; and how far all its unevenness may carry it (of levels and shores, of rock): short of LAND.core
   step: 0.42,    // how high a level stands, for the shade (tiles)
   crag: 0.5,     // how high rock stands over its ground (tiles)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
@@ -194,7 +194,7 @@ function landNoise() {
   for (let k = 0; k < n * n; k++) B[k] = 1.1 * B[k] + 0.6 * a[k] + 0.12 * c[k];
   // S: how a long edge wanders, over two tiles, four and eight, about -1 .. 1. V: how uneven it is there, about 0.1 .. 1.5 (some stretches are worn smooth, some broken: no regular wave).
   const S1 = vn(0.25, 7121), S2 = vn(0.5, 7122), S3 = vn(1, 7124), V1 = vn(0.5, 7123), S = new Float32Array(n * n), V = new Float32Array(n * n);
-  for (let k = 0; k < n * n; k++) { S[k] = 1.5 * S1[k] + 1.5 * S2[k] + 0.8 * S3[k]; V[k] = clamp(0.8 + 2 * V1[k], 0.12, 1.5); }
+  for (let k = 0; k < n * n; k++) { S[k] = 1.3 * S1[k] + 1.8 * S2[k] + 1.2 * S3[k]; V[k] = clamp(0.8 + 2 * V1[k], 0.12, 1.5); }
   return (LAND.noise = { n, A, B, S, V });
 }
 /** How much of the ground round a point `r` tiles wide lies up to u r from it (a soft triangle, not a box). */
@@ -216,7 +216,7 @@ function landWeights(r) {
  */
 function landSoft(f, M, rock, A, amps) {
   const Q = LAND.Q, { i0, j0, w, h, n, mw, O, Hd } = A, NS = landNoise(), nn = NS.n, mask = nn - 1, ww = rock ? LAND.w2 || (LAND.w2 = landWeights(LAND.reachRock)) : LAND.w1 || (LAND.w1 = landWeights(LAND.reach));
-  const lim = rock ? LAND.sway[1] : LAND.sway[0], slow = LAND.wander, fine = rock ? 0.22 : 0.08, near = A.near || (A.near = O.map((o) => (o && o !== O_CHASM ? 1 : 0)));
+  const lim = rock ? LAND.sway[1] : LAND.sway[0], slow = LAND.wander, fine = rock ? 0.22 : 0.08, near = A.near || (A.near = O.map((o) => (o && o !== O_CHASM ? 1 : 0))), NA = NS.A, NB = NS.B, NV = NS.V, NW = NS.S, turn = 1.3 / lim;
   for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) {
     const tj = Math.min(j, h - 1), ti = Math.min(i, w - 1); if (tj !== j && ti !== i && !(j === h && i === w)) continue;
     const q = (tj + 1) * mw + ti + 1, own = M[q], xe = i === w ? 1 : Q, ye = j === h ? 1 : Q, half = own === 0.5;
@@ -231,23 +231,26 @@ function landSoft(f, M, rock, A, amps) {
     const hard = Hd[q] === 1 || Hd[q - 1] === 1 || Hd[q + 1] === 1 || Hd[q - mw] === 1 || Hd[q + mw] === 1, rd = Hd[q] === 1 ? 0.08 : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
     // Rock that touches rock at a corner alone is joined there by a low neck (nobody gets through between them).
     let neck = 0; if (rock) for (const [z, a, b, c] of [[1, -1, -mw, -mw - 1], [2, 1, -mw, 1 - mw], [4, -1, mw, mw - 1], [8, 1, mw, mw + 1]]) { const at = (u) => (q + u >= 0 && q + u < M.length ? M[q + u] : own); if (own ? !at(a) && !at(b) && at(c) : at(a) && at(b) && !at(c)) neck |= z; }
-    const loose = hard ? 0 : 0.13, rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
+    const even = rock ? 0.4 : wet ? 0.26 : 0, rest = rock ? 0.6 : wet ? 0.52 : 0.9, loose = hard ? 0 : 0.13, rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
+    const at = (z) => (z >= 0 && z < M.length ? M[z] : own), of = (z) => (z >= 0 && z < near.length ? near[z] : 0);
+    let a0, a1, a2, b0, b1, b2, c0, c1, c2, u0 = 0, u1 = 0, u2 = 0, v0 = 0, v1 = 0, v2 = 0, x0 = 0, x1 = 0, x2 = 0;
     for (let y = 0; y < ye; y++) {
       const wy = (edge && j === h ? Q : y), yk = wy === Q ? 0 : wy, sh = wy === Q ? mw : 0;
       const A = ww[yk * 3], B = ww[yk * 3 + 1], C = ww[yk * 3 + 2], dA = ww[(Q + yk) * 3], dB = ww[(Q + yk) * 3 + 1], dC = ww[(Q + yk) * 3 + 2], sx = i === w ? 1 : 0, p = q + sh + sx;
-      const at = (z) => (z >= 0 && z < M.length ? M[z] : own), a0 = at(p - mw - 1), a1 = at(p - mw), a2 = at(p - mw + 1), b0 = at(p - 1), b1 = at(p), b2 = at(p + 1), c0 = at(p + mw - 1), c1 = at(p + mw), c2 = at(p + mw + 1);
+      if (y === 0 || wy === Q || sx) { a0 = at(p - mw - 1); a1 = at(p - mw); a2 = at(p - mw + 1); b0 = at(p - 1); b1 = at(p); b2 = at(p + 1); c0 = at(p + mw - 1); c1 = at(p + mw); c2 = at(p + mw + 1); if (wet) { u0 = of(p - mw - 1); u1 = of(p - mw); u2 = of(p - mw + 1); v0 = of(p - 1); v1 = of(p); v2 = of(p + 1); x0 = of(p + mw - 1); x1 = of(p + mw); x2 = of(p + mw + 1); } }
       const r0 = A * a0 + B * b0 + C * c0, r1 = A * a1 + B * b1 + C * c1, r2 = A * a2 + B * b2 + C * c2, d0 = dA * a0 + dB * b0 + dC * c0, d1 = dA * a1 + dB * b1 + dC * c1, d2 = dA * a2 + dB * b2 + dC * c2;
-      let t0 = 0, t1 = 0, t2 = 0; if (wet) { const of = (z) => (z >= 0 && z < near.length ? near[z] : 0); t0 = A * of(p - mw - 1) + B * of(p - 1) + C * of(p + mw - 1); t1 = A * of(p - mw) + B * of(p) + C * of(p + mw); t2 = A * of(p - mw + 1) + B * of(p + 1) + C * of(p + mw + 1); }
+      let t0 = 0, t1 = 0, t2 = 0; if (wet) { t0 = A * u0 + B * v0 + C * x0; t1 = A * u1 + B * v1 + C * x1; t2 = A * u2 + B * v2 + C * x2; }
       const o = (Y0 + y) * n + X0, ny = (((by + y) % nn) + nn) % nn * nn;
       const bn = ((bx % nn) + nn) % nn; // (a tile never runs over the noise's edge: it is whole tiles wide)
       for (let x = 0; x < xe; x++) {
         const w0 = ww[x * 3], w1 = ww[x * 3 + 1], w2 = ww[x * 3 + 2]; let s = w0 * r0 + w1 * r1 + w2 * r2;
-        if (s > 0.02 && s < 0.98) {
+        const way = 14 * (s * (1 - s) - 0.045); // (nearer to the tiles' middles nothing can carry the edge there)
+        if (way > 0) {
           // (the noise is read where this point comes to on the edge itself, straight across: what it does to the edge it does all the way)
-          const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2, g = (s - 0.5) / (gx * gx + gy * gy + 0.08), far = Math.max(1, Math.abs(g * gx) / 0.45, Math.abs(g * gy) / 0.45);
-          const z = (Math.round(by + y - (g * gy * Q) / far) & mask) * nn + (Math.round(bx + x - (g * gx * Q) / far) & mask), z0 = ny + bn + x;
-          let v = ampB * NS.B[z]; if (wet) { const near = Math.min(1, 3 * (w0 * t0 + w1 * t1 + w2 * t2)); v += (ampA * NS.A[z] - v) * near; }
-          v = v * (rock ? 0.4 + 0.6 * NS.V[z0] : wet ? 0.26 + 0.52 * NS.V[z0] : 0.9 * NS.V[z0]) + slow * NS.S[z0]; s += (lim * Math.sin(clamp(1.3 * v / lim, -4, 4)) + fine * NS.A[z]) * Math.min(1, 6.4 * s * (1 - s)); // (what would carry it too far turns back: held at its furthest it would run straight again)
+          const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2; let g = (s - 0.5) / (gx * gx + gy * gy + 0.08); const far = 2.2 * Math.max(Math.abs(g * gx), Math.abs(g * gy)); g *= far > 1 ? Q / far : Q;
+          const z = ((by + y - g * gy + 65536.5) & mask) * nn + ((bx + x - g * gx + 65536.5) & mask), z0 = ny + bn + x, a = NA[z], uneven = NV[z0];
+          let v = ampB * NB[z]; if (wet) { const near = 3 * (w0 * t0 + w1 * t1 + w2 * t2); v = near >= 1 ? ampA * a : v + (ampA * a - v) * near; }
+          v = turn * (v * (even + rest * uneven) + slow * NW[z0]); if (v > 2.8) v = 2.8; else if (v < -2.8) v = -2.8; const by1 = lim * v * (1 - 0.135 * v * v) + fine * a; s += way < 1 ? by1 * way : by1; // (what would carry it too far turns back: held at its furthest it would run straight again)
         }
         if (half) { f[o + x] = s; continue; }
         const fx = x / Q, fy = y / Q, gx = 1 - fx, gy = 1 - fy, u = Math.min(fx - sw, gx - se), v = Math.min(fy - sn, gy - ss);
