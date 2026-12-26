@@ -160,6 +160,7 @@ function startSpaceMode(kind, uid, extra) {
 }
 function showSpaceBanner(problem) {
   const A = UI.spaceAct, u = A && getE(A.uid);
+  if (A && A.kind === 'gem') { gemBanner(problem ? `<span class="err">${problem}</span> ` : ''); return; } // (Turn Crystal, Shoot Crystal: js/geode-orders-ui.js)
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
   if (A.kind === 'ice') { iceBanner(err); return; } // (Shoot the Ice: js/ocean-ice-ui.js)
@@ -212,6 +213,7 @@ function modAtTap(wx, wy) {
 }
 function spaceTap(i, j, wx, wy) {
   const A = UI.spaceAct, u = A && getE(A.uid);
+  if (A && A.kind === 'gem') { gemAimTap(A, i, j, wx, wy); return; }
   if (!u || u.dead) { setMode('normal'); return; }
   if (A.kind === 'ice') { iceAimTap(A, i, j); return; }
   if (A.kind === 'wood') { woodAimTap(A, i, j, wx, wy); return; }
