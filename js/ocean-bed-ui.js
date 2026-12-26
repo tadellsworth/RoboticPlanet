@@ -603,23 +603,27 @@ function seaSwatch(ctx, w, h) {
 
 /** The map picker's little picture of The Grey Sound: a shelf at each end, the two trenches with their bridges, kelp and fields, and each base under its dome (`D`: drawShapeThumb's own tools). */
 function seaThumb(D) {
-  const { ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd } = D, rgb = (c, k = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join(',')})`, M = BIOME_LOOK.seafloor.mm;
+  const { P, ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd } = D, rgb = (c, k = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join(',')})`, M = BIOME_LOOK.seafloor.mm;
   const dot = (u, v, r, c) => { for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(a), Y(b), Math.max(1, U * r), 0, 7); ctx.fill(); } };
   ctx.fillStyle = rgb(M.ground); ctx.fillRect(x0, y0, mw, mh);
   ctx.globalAlpha = 0.5;
   for (let k = 0; k < 4; k++) blob(0.15 + rnd() * 0.7, 0.52 + rnd() * 0.42, 0.16 + rnd() * 0.12, 0.04 + rnd() * 0.04, rgb(M.ground, k % 2 ? 1.25 : 0.75), null, true);
   ctx.globalAlpha = 1;
-  // The trenches: near black, a paler lip along the far side; two bridges of rock over each, one wide and one narrow.
-  const at = [[0, 0.655], [0.2, 0.67], [0.42, 0.64], [0.62, 0.66], [0.82, 0.64], [1, 0.655]];
-  for (const P of [at, at.map(([u, v]) => [1 - u, 1 - v])]) { line(P.map(([u, v]) => [u, v - 0.012]), rgb(M.ramp, 0.75), Math.max(2, mh * 0.075)); line(P, rgb(M.chasm), Math.max(2, mh * 0.07)); }
-  for (const [u, w] of [[0.3, 0.1], [0.76, 0.05]]) for (const [a, b] of [[u, 0.655], [1 - u, 0.345]]) { ctx.fillStyle = rgb(M.ground, 1.2); ctx.fillRect(X(a - w / 2), Y(b - 0.055), w * mw, 0.11 * mh); }
-  for (const [u, v] of [[0.36, 0.5], [0.4, 0.545]]) blob(u, v, 0.05, 0.03, rgb(M.rock), rgb(M.rock, 2), true);
-  for (const [u, v] of [[0.12, 0.55], [0.86, 0.8]]) for (let k = 0; k < 7; k++) dot(u + (rnd() - 0.5) * 0.12, v + (rnd() - 0.5) * 0.06, 0.02, '#3f8f6e');
-  for (const [u, v, k] of [[0.24, 0.84, 1], [0.7, 0.92, 2], [0.62, 0.575, 1], [0.26, 0.45, 2], [0.8, 0.5, 3]]) { dot(u, v, 0.028, THUMB.res[k]); dot(u + 0.06, v + 0.012, 0.022, THUMB.res[k]); }
+  const mid = P.ice ? ICE.base : [0.5, 0.88]; // (where a base's dome stands)
+  if (P.ice) iceThumb(D, dot);
+  else {
+    // The trenches: near black, a paler lip along the far side; two bridges of rock over each, one wide and one narrow.
+    const at = [[0, 0.655], [0.2, 0.67], [0.42, 0.64], [0.62, 0.66], [0.82, 0.64], [1, 0.655]];
+    for (const P of [at, at.map(([u, v]) => [1 - u, 1 - v])]) { line(P.map(([u, v]) => [u, v - 0.012]), rgb(M.ramp, 0.75), Math.max(2, mh * 0.075)); line(P, rgb(M.chasm), Math.max(2, mh * 0.07)); }
+    for (const [u, w] of [[0.3, 0.1], [0.76, 0.05]]) for (const [a, b] of [[u, 0.655], [1 - u, 0.345]]) { ctx.fillStyle = rgb(M.ground, 1.2); ctx.fillRect(X(a - w / 2), Y(b - 0.055), w * mw, 0.11 * mh); }
+    for (const [u, v] of [[0.36, 0.5], [0.4, 0.545]]) blob(u, v, 0.05, 0.03, rgb(M.rock), rgb(M.rock, 2), true);
+    for (const [u, v] of [[0.12, 0.55], [0.86, 0.8]]) for (let k = 0; k < 7; k++) dot(u + (rnd() - 0.5) * 0.12, v + (rnd() - 0.5) * 0.06, 0.02, '#3f8f6e');
+    for (const [u, v, k] of [[0.24, 0.84, 1], [0.7, 0.92, 2], [0.62, 0.575, 1], [0.26, 0.45, 2], [0.8, 0.5, 3]]) { dot(u, v, 0.028, THUMB.res[k]); dot(u + 0.06, v + 0.012, 0.022, THUMB.res[k]); }
+  }
   // The domes over the two bases, warm inside.
-  for (const v of [0.88, 0.12]) {
-    const r = U * 0.13, g = ctx.createRadialGradient(X(0.5), Y(v), 0, X(0.5), Y(v), r);
+  for (const [u, v] of [mid, mid.map((a) => 1 - a)]) {
+    const r = U * 0.13, g = ctx.createRadialGradient(X(u), Y(v), 0, X(u), Y(v), r);
     g.addColorStop(0, 'rgba(255,226,176,0.9)'); g.addColorStop(0.85, 'rgba(214,190,150,0.45)'); g.addColorStop(1, 'rgba(180,230,236,0.9)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(0.5), Y(v), r, 0, 7); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(u), Y(v), r, 0, 7); ctx.fill();
   }
 }

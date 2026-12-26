@@ -371,7 +371,7 @@ const SEA_WORDS = [
 function seaWords(s) {
   if (typeof s !== 'string') return s;
   for (const [a, b] of SEA_WORDS) if (s.includes(a)) s = s.split(a).join(b);
-  return s;
+  return iceWords(s);
 }
 
 /** The submarines, their torpedoes and turrets, for hashState. */

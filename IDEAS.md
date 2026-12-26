@@ -518,12 +518,28 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
-**Next map: Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on". Not started; ask before building).**
+**Next map: Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on"; "Do your recs for all", the same day: being built).**
 A second underwater map: a dark sea beneath a frozen ceiling.
 - Blasts crack holes in the ice. A hole lets light in, and drops ice on whatever is below it.
 - So the ceiling changes how you fight: what you shoot, and what you build under, matters.
 - Open: how much a blast cracks, how long the warning is before ice falls, what it does to a dome's glass, whether a hole freezes
   over again, and how rivals use it. Setting: LORE.md's Polar Caps cover both poles.
+
+**Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps; none picked, none started: ask before building).**
+Each is dark or lit from within, with one big thing that changes how you fight. All numbers are open.
+- **The Giant Forest** (suggested first: the least like any map there is). Trees far taller than any building, glowing plants on a dark floor.
+  Treetops hide what stands under them from the other side. A tree cut or shot down falls the way it was hit: it crushes what is under it, blocks a
+  road, or bridges a ravine. Fire goes from tree to tree. Felled ground is open to the sky, so guns and planes see it.
+- **The Geode.** The inside of a hollow crystal. Beams of light bounce off its walls; a building in a beam works faster, and turning or breaking a
+  crystal sends the beam elsewhere. A big crystal shatters when hit enough and sets off those beside it. Crystal is everywhere, Ore is scarce.
+- **The Salt Mirror.** A white salt flat under an inch of water that reflects the sky and the Ring. Nothing to hide behind. Every robot leaves a
+  trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
+- **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
+  without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
+- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Grey Sound. The tide goes out and
+  comes back on a clock: reefs that are walls at low water are open to submarines at high water.
+- **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
+  Ore where they did. Factories beside one work faster until it goes off.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 

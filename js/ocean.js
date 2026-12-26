@@ -253,6 +253,7 @@ function seaOff(type) {
   if (d.space) return `The ${d.name} is for space: The Ring and Orbital platforms.`;
   if (d.saphead || d.sapexit || d.portal) return 'Nothing digs under the sea bed.';
   if (d.t2 || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
+  if (type === 'viaduct' && S && S.ice) return 'No Viaducts under the ice: there is no trench to cross.';
   return '';
 }
 /** Is robot type `kind` not on the ocean floor (spaceBotOff asks)? */

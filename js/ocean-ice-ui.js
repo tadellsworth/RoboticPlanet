@@ -191,7 +191,7 @@ function iceFloor(ctx, ox, oy, z, v0, v1, core) {
 }
 /** About to fall: a ring round what it will land on, quicker as it comes. */
 function iceWarn(ctx, k, ox, oy, z) {
-  const left = Math.max(0, S.ice.t[k] - S.time), T = natStill() ? 0 : R.time, on = 0.72 + 0.28 * Math.sin((ICE.warn - left) * (5 + 9 * (1 - left / ICE.warn)));
+  const left = clamp(S.ice.t[k] - S.time, 0, ICE.warn), T = natStill() ? 0 : R.time, on = 0.72 + 0.28 * Math.sin((ICE.warn - left) * (5 + 9 * (1 - left / ICE.warn)));
   ctx.save(); ctx.globalAlpha = 1; iceEdge(ctx, k, ox, oy, z); ctx.fillStyle = `rgba(255,110,50,${(0.10 * on).toFixed(3)})`; ctx.fill();
   ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = `rgba(255,150,84,${(0.95 * on).toFixed(3)})`; ctx.lineWidth = Math.max(1.6, z * 0.05); ctx.setLineDash([z * 0.34, z * 0.2]); ctx.lineDashOffset = -T * z * 0.5; ctx.stroke(); ctx.restore();
 }
@@ -316,4 +316,16 @@ function refreshIceMortar(b) {
   const el = $('sh-ice-hint'); if (!el) return;
   const on = b.iceT !== undefined, says = on ? 'Shooting the ice: it fires at nothing else till it is down.' : `Its shells crack the ice overhead: a shell counts as ${ICE.aimed} explosions. Reach ${BDEFS.mortar.minRange} to ${Math.round((BDEFS.mortar.range + auraRange(b)) * 10) / 10} tiles.`;
   $('sh-ice-stop').disabled = !on; if (el.textContent !== says) el.textContent = says;
+}
+
+/** The map picker's little picture (seaThumb): the open crack across the middle, an ice wall with its two gaps before each base, kelp and fields. */
+function iceThumb(D, dot) {
+  const { X, Y, U, mh, mw, line } = D, turn = (L) => L.map(([u, v]) => [1 - u, 1 - v]);
+  const lead = [[0, 0.385], [0.2, 0.42], [0.42, 0.485], [0.58, 0.515], [0.8, 0.58], [1, 0.615]];
+  for (const [c, w] of [['rgba(120,206,216,0.16)', 0.2], ['rgba(120,206,216,0.2)', 0.14], ['rgba(140,220,226,0.24)', 0.08]]) line(lead, c, Math.max(1, mh * w)); // (daylight, not ice)
+  const wall = [[[0, 0.665], [0.12, 0.69]], [[0.26, 0.675], [0.4, 0.67], [0.52, 0.71], [0.62, 0.79], [0.68, 0.815]], [[0.77, 0.835], [0.9, 0.86], [1, 0.9]]];
+  for (const P of [...wall, ...wall.map(turn)]) { line(P, '#4f96b6', Math.max(2, mh * 0.056)); line(P.map(([u, v]) => [u, v - 0.01]), '#d8f3fc', Math.max(1, mh * 0.026)); }
+  for (const [u, v, r] of [[0.56, 0.665, 0.02], [0.93, 0.745, 0.018], [0.05, 0.585, 0.018]]) for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { D.ctx.fillStyle = '#a9dcf0'; D.ctx.beginPath(); D.ctx.ellipse(X(a), Y(b), Math.max(1, U * r * 2), Math.max(1, U * r), 0.4, 0, 7); D.ctx.fill(); }
+  for (const [u, v] of [[0.51, 0.785], [0.12, 0.485]]) for (let k = 0; k < 6; k++) dot(u + (hash2(k, 3, 97) - 0.5) * 0.1, v + (hash2(k, 4, 97) - 0.5) * 0.05, 0.02, '#3f8f6e');
+  for (const [u, v, k] of [[0.18, 0.78, 1], [0.4, 0.8, 2], [0.7, 0.91, 1], [0.32, 0.58, 2], [0.74, 0.7, 3], [0.62, 0.62, 1]]) { dot(u, v, 0.028, THUMB.res[k]); dot(u + 0.05, v + 0.012, 0.022, THUMB.res[k]); }
 }

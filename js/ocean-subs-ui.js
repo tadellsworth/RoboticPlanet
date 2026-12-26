@@ -289,7 +289,7 @@ function subRows(u) {
 const SEA_CARGO_SAYS = 'Cargo Subs work by themselves, between your Sub Pens and the places on Supply by sub. To set down a Drop Outpost, open one\'s panel.';
 function seaSelHint(ids) {
   const us = ids.map(getE), all = (k) => us.length > 0 && us.every((u) => u && BOTS[u.type].sub && (!k || u.type === k));
-  return !all() ? '' : (all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Shift-click the robots to carry as well (or Shift-drag a box round them), then right-click where to land them.'
+  return !all() ? '' : iceWords(all('cargosub') ? SEA_CARGO_SAYS : all('troopsub') ? 'Shift-click the robots to carry as well (or Shift-drag a box round them), then right-click where to land them.'
     : 'Right-click a rival building, dome or submarine and Pikes attack it; open floor or a trench, and they hold there.') + ' Right-click a Sub Pen of yours to send them home to load and mend. Esc clears.';
 }
 const SEA_PIKE_HINT = 'Select a <b>Pike</b> and right-click this. While a dome\'s glass is whole over a building, the glass takes the hits: break it first. Command Bases and Keeps can\'t be taken by torpedoes: robots have to.';
@@ -362,5 +362,5 @@ function refreshSubTab() {
   const T = of('troopsub'), C = of('cargosub');
   h += '<div class="section-label">Troop Subs <span class="label-note">squads over the trenches</span></div>' + (T.length ? T.map((u) => row(u, at(u) ? `${warOn() ? `<button class="btn small" data-act="spsquad" data-k="warbot" data-id="${u.id}">${squadSays(u, 'warbot')}</button>` : ''}<button class="btn small" data-act="spsquad" data-k="worker" data-id="${u.id}">${squadSays(u, 'worker')}</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Troop Sub above). It lands up to ${seats} robots on open floor anywhere.`));
   h += '<div class="section-label">Cargo Subs <span class="label-note">goods and Drop Outposts</span></div>' + (C.length ? C.map((u) => row(u, at(u) ? `<button class="btn small" data-act="sppost" data-id="${u.id}">Drop Outpost</button>` : '')).join('') : none(`None yet: order one at a Sub Pen (+ Cargo Sub above). It keeps the places you switch to Supply by sub stocked, ${BOTS.cargosub.carry} goods a run.`));
-  $('ar-body').innerHTML = h;
+  $('ar-body').innerHTML = iceWords(h);
 }

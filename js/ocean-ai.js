@@ -57,7 +57,7 @@ const AI_SEA = {
   // that a fall counts for when it lives through one; `bot`: each enemy robot under it. A way through a wall: the first from
   // `from` s, `gap` s between looks, for one that takes `gain` tiles off the way to the enemy (so its army goes that way, and not by the gaps the enemy watches), no more than `deep` tiles of ice,
   // with no enemy gun within its reach and `clear` tiles more; `army` and as many robots that fight as it needs to use it.
-  ice: { from: { hard: 540, warlord: 420, sovereign: 360 }, keep: 0.3, bot: 0.4, gap: 60, gain: 3, deep: 5, clear: 2, army: 10, torches: 2 },
+  ice: { from: { hard: 540, warlord: 420, sovereign: 360 }, keep: 0.3, bot: 0.4, gap: 60, gain: 3, deep: 5, clear: 2, army: 10, torches: 2, close: 2 },
 };
 /** What a raid is worth on each kind of building outside a dome (the rest: 2). A dome: `dome`, and `dry` for each factory under it. */
 const AI_SEA_VALUE = { dome: 6, dry: 2.5, subpen: 8, torpturret: 5, mine: 5, tap: 5, pump: 4, charger: 4, harvester: 4, farm: 4, quarry: 3, depot: 3, outpost: 3 };
@@ -208,9 +208,9 @@ function seaRaidPick(p, L, n) {
 /**
  * Under the Ice: what `n` Pikes of rival p's bring the ice down on: { b (the best thing under it), t (a tile to shoot at),
  * a, x, y (where they gather), s (its worth, on seaRaidPick's scale) }, or null. Nothing with a building of its own or an
- * ally's under it, nor more ice than they have torpedoes for.
+ * ally's under it, nor more ice than their `shots` torpedoes bring down, with AI_SEA.ice.close cracks closed again on the way.
  */
-function seaIcePick(p, L, n) {
+function seaIcePick(p, L, n, shots = n * SUB.pike.tubes) {
   const I = S.ice, plate = S.ocean.ice.plate, on = new Map(), A = AI_SEA.ice, no = new Set(), worth = (k, v, b) => { const q = on.get(k) || { v: 0, b: null, bv: 0 }; q.v += v; if (b && v > q.bv) { q.b = b; q.bv = v; } on.set(k, q); };
   const dry = new Map();
   for (const b of S.buildings) if (!b.dead && b.built && SEA_DRY.has(b.type) && !b.sunk) { const d = seaOver(b); if (d) dry.set(d.id, (dry.get(d.id) || 0) + 1); }
@@ -230,7 +230,7 @@ function seaIcePick(p, L, n) {
   for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && !BOTS[u.type].craft && !seaHid(u)) { const k = iceOver(u); if (on.has(k)) worth(k, A.bot); }
   let best = null, bs = 0.5;
   for (const [k, q] of on) {
-    if (no.has(k) || !q.b || I.st[k] || Math.ceil((ICE.need[I.th[k]] - I.cr[k]) / ICE.aimed) > n * SUB.pike.tubes) continue;
+    if (no.has(k) || !q.b || I.st[k] || Math.ceil((ICE.need[I.th[k]] - Math.max(0, I.cr[k] - A.close)) / ICE.aimed) > shots) continue;
     const c = iceMid(k), most = q.v - dist(c.x, c.y, L.x, L.y) * 0.04;
     if (most <= bs) continue;
     const H = iceHang(p, k, L.x + 0.5, L.y + 0.5);
@@ -240,7 +240,7 @@ function seaIcePick(p, L, n) {
   return best;
 }
 /** Is tile t under ice too far gone to build there (aiSearchSpot)? */
-function seaThin(t) { const I = S.ice, k = S.ocean.ice.plate[t]; return !!k && !S.cave[t] && (I.st[k] === 1 || (!I.st[k] && I.cr[k] >= ICE.need[I.th[k]] * AI_SEA.ice.keep)); }
+function iceWeak(t) { const I = S.ice, k = S.ocean.ice.plate[t]; return !!k && !S.cave[t] && (I.st[k] === 1 || (!I.st[k] && I.cr[k] >= ICE.need[I.th[k]] * AI_SEA.ice.keep)); }
 /**
  * Under the Ice, every think, from Commander up: a way of rival p's own through an ice wall, the one that takes the most off
  * its army's way to the enemy's Command Base (AI_SEA.ice), where no enemy gun reaches. Its Torches at home cut it, or two
@@ -319,7 +319,7 @@ function seaRaid(p, me, L) {
   if (!set.length) { P.seaWait = 0; return; }
   if (!P.seaWait) P.seaWait = S.time;
   if (set.length < Math.max(2, all.length) && (set.length < 2 || S.time - P.seaWait < A.ready)) return; // (together: they wait for one another to load)
-  const G = seaRaidPick(p, L, set.length), K = S.ice && AI_SEA.ice.from[lv] ? seaIcePick(p, L, set.length) : null;
+  const G = seaRaidPick(p, L, set.length), K = S.ice && AI_SEA.ice.from[lv] ? seaIcePick(p, L, set.length, set.reduce((n, u) => n + (u.torp || 0), 0)) : null;
   if (K && (!G || K.s > G.s)) {
     P.seaWait = 0;
     P.seaRaid = { ids: set.map((u) => u.id), tgt: K.b.id, a: 0, ph: 'go', x: K.x, y: K.y, t: S.time, ice: K.t };

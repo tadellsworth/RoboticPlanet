@@ -341,6 +341,18 @@ function seaVolley(S) {
   return { P, D, ok: !!D && P.reduce((n, u) => n + (u.torp || 0), 0) * SUB.pike.dome >= D.gl.hp };
 }
 
+/** Under the Ice: the plate nearest (x, y) with nothing but open floor under it, no dome and no building (`th`: only one this thick). */
+function icePlateBy(S, x, y, th) {
+  let best = 0, bd = Infinity;
+  for (let k = 1; k < S.ice.st.length; k++) {
+    const T = iceTiles(k), c = T.length ? iceMid(k) : null;
+    if (T.length < 14 || (th && S.ice.th[k] !== th) || S.ice.st[k] || T.some((t) => S.bAt[t] || S.cave[t] || iceWallAt(t) || seaGlass(t) || !walkable(t))) continue;
+    const d = dist2(c.x, c.y, x, y);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+
 /** The same feature at (x, y) and at its mirror image, so both sides stay fair in Versus. */
 function mirrored(W, H, x, y, fn) { fn(x, y); fn(W - 1 - x, H - 1 - y); }
 
@@ -3272,6 +3284,67 @@ const MISSIONS = [
       { kind: 'capture',
         // (Select all, not All → Attack: that one takes warbots from your garrisons alone, and leaves the ones in the kelp.)
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), right-click the Command Base. Bring 20 or more, and the Pikes.',
+        ui: '#btn-attack, #ar-select' },
+    ],
+  },
+  // Under the Ice (js/ocean-ice.js): warbots under a plate about to fall, a way cut through an ice wall, and the ice brought
+  // down on two Mortar Pits, against a rival that only defends itself. (setup: S.mission.ice, that plate; S.mission.pits, those pits.)
+  {
+    id: 'underice', name: 'Under the Ice', chapter: 'War',
+    brief: 'A rival colony holds the other side of a frozen sea. Cut through the ice wall, bring the ice down on its Mortar Pits, then take its base.',
+    intro: [
+      'The sea here has a <b>ceiling of ice</b>. Explosions crack it. When it cracks through, it falls 5 seconds later on everything under it. A ring marks where.',
+      'Robots with nothing to do walk out from under it. The ones you gave orders stay: <b>your warbots north of the base stand under ice that is about to fall</b>.',
+      '<b>Ice walls</b> block robots. Torches cut through them, explosions break them, and submarines go over them.',
+      '<b>Shoot the Ice</b>: a Pike\'s six torpedoes bring down the ice over most of the map. Over a base it takes two Pikes.',
+      'The hole lets in <b>daylight</b> until it freezes over: kelp and Bio Farms grow twice as fast in it.',
+    ],
+    mode: 'versus', seed: 5551, size: 1, rough: 1, rich: 3, biome: 'seafloor', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.ice),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 45],
+    setup(S, diff) {
+      kit(S, [...KIT8, 'subpen'], 4);
+      const L = getE(S.players[0].lander), pen = S.buildings.find((b) => b.owner === 0 && b.type === 'subpen');
+      L.stock.stone += 20; L.stock.cement += 20; L.stock.alloy += mPick([44, 36, 30], diff); L.stock.chip += mPick([36, 30, 26], diff); L.stock.fuel += 20; L.stock.ammo = (L.stock.ammo || 0) + 30;
+      enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the pen's Fuel)
+      for (let k = 0; k < mPick([10, 8, 6], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
+      if (pen) { // a Pike in it, loaded
+        pen.stock.fuel = SPACE.padFuel; pen.stock.ammo = 12;
+        const u = addBot(0, 'pike', pen.x + 1, pen.y + 1);
+        u.home = u.inside = pen.id; u.bat = 100; u.torp = SUB.pike.tubes;
+      }
+      // Warbots on a flag north of the base, with the ice over them about to fall; two Torches by them, clear of it.
+      const k = icePlateBy(S, L.x + 3, L.y - 8), c = iceMid(k), i = Math.floor(c.x), j = Math.floor(c.y);
+      const r = { id: S.nextId++, owner: 0, x: i + 0.5, y: j + 0.5 };
+      S.rallies.push(r);
+      for (let n = 0; n < mPick([3, 4, 5], diff); n++) { const u = addBot(0, 'warbot', i + 0.2 + 0.3 * (n % 3), j + 0.3 + 0.35 * ((n / 3) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      S.ice.st[k] = 1; S.ice.t[k] = S.time + mPick([120, 90, 60], diff); S.mission.ice = k;
+      for (let n = 0; n < 2; n++) enterBuilding(addBot(0, 'torch', L.x, L.y), L);
+      // The rival's two Mortar Pits, by the gap in its ice wall, under one plate.
+      const R = getE(S.players[1].lander), q = icePlateBy(S, R.x - 9, R.y + 9, 2), at = iceTiles(q).filter((t) => !S.bAt[t] && !S.res[t] && !S.road[t] && walkable(t));
+      S.mission.pits = at.length < 6 ? [] : [at[(at.length / 3) | 0], at[((2 * at.length) / 3) | 0]].map((t) => { const b = addBuilding(1, 'mortar', t % S.W, (t / S.W) | 0, true); b.stock.ammo = 4; return b.id; });
+      computeTerritory();
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'clearout', n: 1, text: 'Move your warbots out from under the ice',
+        count: (P, S) => (S.ice.st[S.mission.ice] !== 1 || !S.bots.some((u) => u.owner === 0 && isArmy(u) && iceUnder(u, S.mission.ice)) ? 1 : 0),
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && isArmy(v) && iceUnder(v, S.mission.ice)); return u ? { e: u, ui: '' } : null; },
+        hint: 'Drag a box round the warbots inside the orange ring, then <b>right-click</b> outside it.',
+        ui: '#btn-attack' },
+      { kind: 'cutice', n: 2, text: 'Cut a way through the ice wall',
+        count: (P, S) => S.ice.dug.filter((t) => t >= S.W * (S.H >> 1)).length, // (your half of the map)
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && BOTS[v.type].flame); return u && !UI.sel.length ? u.inside ? { e: u, ui: `button[data-bot="${u.id}"], #btn-attack` } : { e: u, ui: '' } : null; },
+        now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.type === 'tideburn' && u.task.ice) ? 'Your Torches are cutting it: 4 seconds a tile. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''; },
+        hint: 'Select your 2 <b>Torches</b>, then <b>right-click</b> the ice wall north of your base.',
+        ui: '#btn-attack' },
+      { kind: 'dropice', n: 2, text: 'Bring the ice down on {n} Mortar Pits', at: 'subpen',
+        count: (P, S) => (S.mission.pits || []).filter((id) => { const b = getE(id); return !b || b.dead; }).length + (2 - (S.mission.pits || []).length),
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'pike' && (v.torp || 0) > 0 && !v.task); return u && !(UI.spaceAct && UI.spaceAct.kind === 'ice') ? seaOpen(u, '#sh-ice') : null; },
+        now(S) { const us = S.bots.filter((v) => !v.dead && v.owner === 0 && v.type === 'pike'); return us.some((v) => v.task && v.task.type === 'ice') ? 'Your Pike is on its way: six torpedoes bring that ice down.' : us.length && us.every((v) => !(v.torp > 0) || v.sf) ? 'Your Pike is going home to load six more torpedoes.' : ''; },
+        hint: 'Open your <b>Pike</b> in its Sub Pen → <b>Shoot the Ice</b> (<kbd>I</kbd>), then tap the Mortar Pits by the rival\'s ice wall.',
+        ui: "#sh-ice, #sh-yard .order-row[data-k='pike'] [data-d='1']" },
+      { kind: 'capture',
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), right-click the Command Base. Bring 20 or more, and the Pike.',
         ui: '#btn-attack, #ar-select' },
     ],
   },

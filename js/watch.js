@@ -296,7 +296,7 @@ function syncWatch() {
 function watchPickRows() {
   const w = WATCH.setup;
   shapePickRow($('w-shape'), w.shapeRnd, w.shape, watchCount(w), 'when the game starts');
-  biomePickRow($('w-biome'), w.biomeRnd, w.biome, biomeForced(w.shapeRnd, w.shape), 'when the game starts');
+  biomePickRow($('w-biome'), w.biomeRnd, w.biome, biomeForced(w.shapeRnd, w.shape), 'when the game starts', w.shape);
   syncSecondBiome('w', w, watchSize(w));
 }
 
