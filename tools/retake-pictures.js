@@ -328,10 +328,18 @@ pic('guide-land', 'wall', { key: 'shot_wall', w: 760, h: 450, kb: 68.1,
   async shoot(P, take) {
     await P.stage({ biome: 'jungle', seed: 12, mode: 'versus' }, (L, G) => {
       const x = L.x + 1, y = L.y - 9; G.clear(x - 9, y - 6, x + 9, y + 6); G.noPlants.push([x - 2, y - 5, x + 2, y + 3]);
-      for (let j = y - 6; j <= y + 3; j++) { const a = Math.round(Math.sin(j * 1.7) * 0.6); G.ground(T_ROCK, x - 9, j, x - 3 - (j === y ? 0 : Math.max(0, a)), j); G.ground(T_ROCK, x + 3 + (j === y ? 0 : Math.max(0, -a)), j, x + 9, j); }
+      // (a pass that narrows to the wall: the rock closes in just above and below its ends, so no grass shows beside them)
+      for (let j = y - 6; j <= y + 3; j++) { const d = Math.abs(j - y), a = d < 2 ? -d : Math.round(Math.sin(j * 1.7) * 0.6); G.ground(T_ROCK, x - 9, j, x - 3 - (d < 2 ? a : Math.max(0, a)), j); G.ground(T_ROCK, x + 3 + (d < 2 ? a : Math.max(0, -a)), j, x + 9, j); }
       G.road([[x, y - 6], [x, y + 5]]);
-      for (const i of [-2, -1, 1, 2]) G.build('wall', x + i, y); const g = G.build('gate', x, y); g.armor *= 0.55; g.lastHit = S.time;
-      for (const [a, b] of [[0.5, -1.2], [0.5, -2.2], [0.45, -3.2], [-0.6, -1.7], [1.6, -1.8]]) G.bot('warbot', x + a, y + b, 90, null, 1);
+      for (const i of [-2, -1, 1, 2]) G.build('wall', x + i, y); const g = G.build('gate', x, y);
+      for (const [a, b] of [[0.5, -0.9], [0.5, -1.9], [0.5, -2.9], [0.5, -3.9]]) G.bot('warbot', x + a, y + b, 90, null, 1);
+      window.rtGate = g.id;
+    });
+    // (the game's own attack on the Gate, till it has lost a third of its strength; the picture is of a moment with a shot in the air)
+    await P.run(() => { const g = getE(rtGate), us = S.bots.filter((u) => u.owner === 1 && u.type === 'warbot' && dist2(u.x, u.y, g.x, g.y) < 40); orderAttack(1, us.map((u) => u.id), g); });
+    await P.run(() => {
+      const g = getE(rtGate), a = g.armor, shots = () => S.fx.filter((f) => f.type === 'tracer' && f.t >= 0 && f.t < f.life * 0.6).length;
+      for (let n = 0; n < 1200 && (g.armor > a * 0.65 || shots() < 2); n++) simStep(1 / 30);
     });
     const L = await P.base();
     await take(0, { x: L.x + 1.5, y: L.y - 9.3, z: 88 }, 760, 450);
@@ -402,10 +410,10 @@ pic('guide-war', 'wild', { key: 'shot_wild', w: 1316, h: 340, kb: 80, n: 3, boxe
   } });
 
 /* The guide: whole planets, played for a while by the computer on both sides. */
-/** The map from its south edge up, as much of it as a panel w x h shows across its whole width (all of it: h left out). */
-const whole = async (P, take, k, w, h) => {
-  const L = await P.base(), rows = h ? Math.min(L.H, L.W * h / w) : L.H, z = Math.min(VIEW.width * DPR / L.W, VIEW.height * DPR / rows);
-  await take(k, { x: L.W / 2, y: L.H - rows / 2, z, whole: true }, Math.floor(L.W * z), Math.floor(rows * z));
+/** The whole map, as large as it fits the page. */
+const whole = async (P, take, k) => {
+  const L = await P.base(), z = Math.min(VIEW.width * DPR / L.W, VIEW.height * DPR / L.H);
+  await take(k, { x: L.W / 2, y: L.H / 2, z, whole: true }, Math.floor(L.W * z), Math.floor(L.H * z));
 };
 /** A game with options o played for min minutes, in which your Command Base still stands: the next planet number, if it has fallen. */
 const played = async (P, o, min) => {
@@ -414,8 +422,8 @@ const played = async (P, o, min) => {
     if (await P.run(() => { S.fx = []; const L = getE(rtMine); return !!L && L.owner === 0 && getE(S.players[0].lander) === L; })) return;
   }
 };
-pic('guide-maps', 'shapes', { key: 'shot_shapes', w: 1500, h: 512, kb: 157.6, n: 3, gap: 12,
-  async shoot(P, take) { for (const [k, o] of [{ shape: 'Islands', biome: 'jungle', seed: 21 }, { shape: 'Crater', biome: 'desert', seed: 21 }, { shape: 'Plateaus', biome: 'polar', seed: 21 }].entries()) { await played(P, o, 9); await whole(P, take, k, 492, 512); } } });
+pic('guide-maps', 'shapes', { key: 'shot_shapes', w: 1200, h: 592, kb: 157.6, n: 3, boxes: [[0, 0, 332, 592], [343, 0, 423, 592], [777, 0, 423, 592]], // (whole maps, both bases in view)
+  async shoot(P, take) { for (const [k, o] of [{ shape: 'Islands', biome: 'jungle', seed: 21 }, { shape: 'Crater', biome: 'desert', seed: 37 }, { shape: 'Plateaus', biome: 'polar', seed: 21 }].entries()) { await played(P, o, 9); await whole(P, take, k); } } });
 pic('guide-maps', 'newmaps', { key: 'shot_newmaps', w: 600, h: 300, kb: 54.6, n: 2,
   async shoot(P, take) {
     await played(P, { shape: 'Volcano', biome: 'desert', seed: 21 }, 0); await P.run(() => { S.time = S.volcano.next - 1; for (let k = 0; k < 30 * 9; k++) simStep(1 / 30); });
@@ -460,8 +468,8 @@ icon('oil', 11, (g, n, L) => { seepIndexBuild(); const sp = SEEP.byTile.get(tIdx
 /* The menu's cards (320 x 320): a landing on the Rust, with marks drawn over it (rtOver). */
 pic('menu', 'menu-missions', { file: 'art/menu/missions.webp', w: 320, h: 320, kb: 26.5, near: true,
   async shoot(P, take) {
-    await P.stage({ biome: 'desert', seed: 12 }, (L, G) => { G.clear(L.x - 4, L.y - 6, L.x + 7, L.y + 4); G.bot('worker', L.x + 2.5, L.y - 0.3, -48); });
-    const L = await P.base(); await take(0, { x: L.x + 2.2, y: L.y - 0.6, z: 200, hour: 290, over: 'goal' }, 860, 860);
+    await P.stage({ biome: 'desert', seed: 12 }, (L, G) => { G.clear(L.x - 4, L.y - 6, L.x + 7, L.y + 4); G.bot('worker', L.x + 1.9, L.y, -58); });
+    const L = await P.base(); await take(0, { x: L.x + 1.74, y: L.y - 0.22, z: 325, hour: 290, over: 'goal' }, 860, 860); // (close: the Worker is what the card is about)
   } });
 pic('menu', 'menu-coop', { file: 'art/menu/coop.webp', w: 320, h: 320, kb: 27, near: true,
   async shoot(P, take) {
