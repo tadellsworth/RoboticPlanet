@@ -73,14 +73,14 @@ if (want(2)) { // 2. Local time.
   check('on a Planetary map some of the planet is always dark, and some always light', r.sizes[3].always && r.sizes[3].part > 0.1, r.sizes[3]);
 }
 
-if (want(3)) { // 3. The Murmur only where it is dark.
+if (want(3)) { // 3. The Murmur only where it is dark. (A few of a night attack wait just outside the night's edge, seconds before dusk there; none may be out in the day.)
   const r = run(mk(), `newGame({ shape: 0, seed: 7, size: 4, rough: 2, players: 2, humans: [], mode: 'versus', difficulty: 'normal', murmur: 'active', events: false, biome: 'desert', movingNight: true });
     let all = 0, light = 0, far = 0; const zs = new Set(), w = [];
     for (let k = 0; k < 1300 * 30 && S.winner < 0; k++) { simStep(SIM_STEP); if (S.tick % 30) continue;
       for (const z of S.mur.z || []) if (z.night) zs.add(z.z);
       for (const u of S.bots) if (!u.dead && u.task && u.task.night) { all++; if (!darkAt(u.x, u.y)) { light++; const c = mnClock(u.x, u.y); if (c < NIGHT_FROM - 45 || (c > NIGHT_TO + 60 && c < TOD_LEN - 1)) { far++; if (w.length < 5) w.push([u.type, Math.round(c), u.task.type]); } } } }
     return { all, light, far, bands: zs.size, w };`);
-  check(`the Murmur at night: ${r.all} creature-seconds, ${r.light} of them in the light, ${r.far} well into the day, in ${r.bands} bands`, r.all > 500 && r.light < r.all * 0.06 && r.far < r.all * 0.02 && r.bands >= 2, r);
+  check(`the Murmur at night: ${r.all} creature-seconds, ${r.light} of them in the light, ${r.far} well into the day, in ${r.bands} bands`, r.all > 500 && r.light < r.all * 0.08 && !r.far && r.bands >= 2, r);
 }
 
 if (want(4)) { // 4. The guns in the dark.

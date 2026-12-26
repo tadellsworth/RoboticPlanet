@@ -25,6 +25,7 @@ const NEWS = [
     ['Seals and jellyfish', 'Ringed seals swim under the ice and come up in the daylight to breathe. Glowing jellyfish drift in the dark.', 'small'],
     ['Native and sown', 'The Lore guide now says which plants and animals came from Earth and which were on Ithaca I first. Every region has its own mixture.', 'small'],
     ['A way across', 'On The Hard Crossing every ford now leads all the way across, and on Tidal flats there is always a way over at low tide. On some planets there was none.', 'small'],
+    ['No more black ground', 'On planets with caves, the land along the bottom edge no longer turns to black rock when something is built or cleared there.', 'small'],
   ] },
   { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.', { card: 'underway', name: 'The Underway', line: 'A vast cavern under the caves, and it hums' }],

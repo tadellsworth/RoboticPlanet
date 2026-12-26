@@ -106,6 +106,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
         if (box.hidden) { if (R($('m-dock')).top - R($('m-home')).bottom - (msg ? $('m-import-msg').offsetHeight + 8 : 0) > 52) out.push(at + ': not there'); } else { // (with no room left it stays away)
           if (Math.abs(a.bottom - R($('m-dock')).top) > 1.5 || a.height < 40) out.push(at + `: ${a.height} high, not on the dock`);
           for (const e of [...document.querySelectorAll('#screen-menu .m-status, #screen-menu .logo, #screen-menu .tagline'), ...kids.map($), $('m-rail')]) { const q = R(e); if (q.width && q.left < a.right && q.right > a.left && q.top < a.bottom - 0.5 && q.bottom > a.top) out.push(`${at}: over ${e.id || e.className}`); }
+          if (box.classList.contains('low')) window._slim = (window._slim || 0) + 1; // (one of the thin forms, counted while these buttons are up)
           const words = (e) => { const g = document.createRange(); g.selectNodeContents(e); return R(g); }, h = words(box.querySelector('.wnew-h')), n = words(WNEW.tiles[0].querySelector('.wnew-n'));
           for (const b of WNEW.tiles) for (const e of b.querySelectorAll('.wnew-n, .wnew-l')) { if (!e.getClientRects().length) continue; const q = words(e), t = R(b); if (q.right > t.right - 2 || q.bottom > t.bottom - 2) out.push(`${at}: "${e.textContent}" sticks out`); }
           if (h.right > n.left && h.bottom > n.top + 6) out.push(`${at}: "What's new" lies on the first name`);
@@ -151,12 +152,13 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
         odd.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more')); odd.push(...await deal(5, 'no-such-picture-'));
       }
       check('desktop: fewer cards, the longest words allowed and a missing picture all leave a whole row', !odd.length && real === 5, [odd, real]);
-      const thin = []; let slim = 0; // (the thin forms of the row, in a low or a narrow window)
+      const thin = []; await p.evaluate(() => { window._slim = 0; }); // (the thin forms of the row, in a low or a narrow window)
       await p.setViewportSize({ width: 1280, height: 720 }); thin.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more'));
       for (const width of [900, 960, 1024, 1100, 1180, 1280, 1366]) for (const height of [600, 640, 680, 720, 768]) {
         await p.setViewportSize({ width, height });
-        for (const on of [all.slice(0, 2), all.slice(0, 4), all]) { thin.push(...await place(on, false)); if (await p.evaluate(() => !$('m-wnew').hidden && $('m-wnew').classList.contains('low'))) slim++; }
+        for (const on of [all.slice(0, 2), all.slice(0, 4), all]) thin.push(...await place(on, false));
       }
+      const slim = await p.evaluate(() => window._slim);
       check('desktop: ...and the longest names fit in its thin forms too', !thin.length && slim > 5, [slim, thin]);
       await p.setViewportSize(opt.viewport); await deal(5);
       check('desktop: ...and the row is as it was', await p.evaluate(() => WNEW.tiles.length === 5 && !$('m-wnew').hidden));
