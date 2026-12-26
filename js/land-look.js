@@ -23,6 +23,7 @@ const LAND = {
   crag: 0.5,     // how high rock stands over its ground (tiles)
   beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
+  facet: 0.4, turn: [1, 0, -1, -1], // a stretch of cliff narrower than this looks the way its neighbors do (tiles: landFacing); and which way the rock of each facing is taken along its edge (landSlice)
   slab: 6, slabIn: 0.6, // how large the slabs are that keep a massif's rock from repeating, tiles, and how far in their edge may run (landRock)
   pond: 6,       // water of so many tiles or fewer is a pond, and one a tile wide all along a pool (landPonds)
   /* a ford's stepping stones and the gravel round them under the water, per look (landFordPic) */
@@ -1586,7 +1587,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         const yy = D > 3 ? (P[((q - 3 + e * 8) % e) * 2 + 1] + P[((q + 4) % e) * 2 + 1] + P[((q - 6 + e * 8) % e) * 2 + 1] + P[((q + 7) % e) * 2 + 1]) / 4 : (P[((q - 2 + e * 8) % e) * 2 + 1] + P[((q + 3) % e) * 2 + 1]) / 2;
         if (!run) { run = []; run.len = 0; run.cut = cut; }
         run.len += bx - ax;
-        run.push({ ax, ay: ay - top, bx, by: by - top, top, H: Math.max(H * 0.7, H + clamp((yy - y) * 0.7, -0.12, 0.12)), lit: ox < -0.35 ? 0 : ox < 0.3 ? 1 : ox < 0.7 ? 2 : 3, turn: ox < -0.35 ? 1 : ox < 0.3 ? 0 : -1, row, foot, pd, n: ln, n2: bn, a2: an });
+        run.push({ ax, ay: ay - top, bx, by: by - top, top, H: Math.max(H * 0.7, H + clamp((yy - y) * 0.7, -0.12, 0.12)), lit: ox < -0.35 ? 0 : ox < 0.3 ? 1 : ox < 0.7 ? 2 : 3, row, foot, pd, n: ln, n2: bn, a2: an });
       }
       end();
       landRims(rims, lips);
@@ -1612,6 +1613,21 @@ function landRims(rims, lips) {
     }
   }
 }
+/**
+ * Which way each piece of a run of faces looks (lit: 0 toward the light .. 3 away from it): the middle one of all that lies within LAND.facet of it. A
+ * narrower stretch that looks another way than both its neighbors is no face of its own: cut from another place in the strip and in another shade, it
+ * would be an upright bar in the rock. A corner that turns step by step stays as it is.
+ */
+function landFacing(run) {
+  const W = LAND.facet, lits = run.map((p) => p.lit); if (lits.every((l) => l === lits[0])) return;
+  for (let k = 0; k < run.length; k++) {
+    const x = (run[k].ax + run[k].bx) / 2, sum = [0, 0, 0, 0]; let all = 0;
+    const add = (q) => { const o = run[q], w = o && Math.min(o.bx, x + W) - Math.max(o.ax, x - W); if (!(w > 0)) return false; sum[lits[q]] += w; all += w; return true; };
+    for (let q = k; add(q); q--); for (let q = k + 1; add(q); q++);
+    let l = 0; for (let z = sum[0]; l < 3 && z < all / 2; z += sum[l]) l++;
+    if (all) run[k].lit = l;
+  }
+}
 /** The faces along one edge, run by run, tidied into `list`: no scraps, no sudden steps in how far they hang down, and ends that thin out. */
 function landRuns(runs, rock, list, dims, i0, j0, i1, j1) {
   const n = runs.length, by = (a, b) => { const p = a[a.length - 1], o = b[0]; return Math.hypot(o.ax - p.bx, o.ay + o.top - p.by - p.top) < 0.45; };
@@ -1622,6 +1638,7 @@ function landRuns(runs, rock, list, dims, i0, j0, i1, j1) {
     for (let z = 1; z < n && next[b]; z++) { b = (b + 1) % n; if (b === q) break; len += runs[b].len; }
     if (len <= (rock ? 0.3 : 0.7)) { if (!rock) for (const p of run) { const dim = dims[p.n]; dim.moveTo(p.ax, p.ay + p.top); dim.lineTo(p.bx, p.by + p.top); } continue; } // (a scrap of cliff reads as nothing: the edge's own line will do)
     const c0 = run.cut && !next[(q - 1 + n) % n], c1 = run.end && !next[q];
+    landFacing(run);
     const drop = (p, o) => { p.H = Math.min(p.H, o.H + 0.02 + Math.max(0.8, 1.5 * p.H) * (p.bx - p.ax)); }; // (how far it hangs down changes by a slope, not a step)
     for (let k = 1; k < run.length; k++) drop(run[k], run[k - 1]);
     for (let k = run.length - 2; k >= 0; k--) drop(run[k], run[k + 1]);
@@ -1643,7 +1660,7 @@ function landSlice(ctx, p, dy, row, top, H, shade, n, px, i0, j0, i1, j1) {
   const dx = p.bx - p.ax; if (dx < 0.003 || p.bx < i0 || p.ax > i1 || Math.min(p.ay, p.by) - 0.2 > j1 || Math.max(p.ay, p.by) + p.H + 0.6 < j0) return;
   if (R.land.at) landUse(n);
   // (where the edge runs on a diagonal the rock is taken along the edge, not straight across the map: else it smears)
-  const c = landCliff(px, shade), u = c.k, [ry, rh] = LAND.rows[row], sw = c.width, sx = (((p.ax + p.turn * p.ay) * u) % sw + sw) % sw, sl = Math.max(0.35 * dx, dx + p.turn * (p.by - p.ay)), hh = Math.min(H + top, rh / LAND.face);
+  const c = landCliff(px, shade), u = c.k, turn = LAND.turn[p.lit], [ry, rh] = LAND.rows[row], sw = c.width, sx = (((p.ax + turn * p.ay) * u) % sw + sw) % sw, sl = Math.max(0.35 * dx, dx + turn * (p.by - p.ay)), hh = Math.min(H + top, rh / LAND.face);
   ctx.save(); ctx.transform(1, clamp((p.by - p.ay) / dx, -6, 6), 0, 1, p.ax, p.ay + dy - top);
   ctx.drawImage(c, sx, ry * u / LAND.face, Math.min(sw - sx, sl * u + 0.6), hh * u, 0, 0, dx + 0.6 / u, hh); ctx.restore();
 }

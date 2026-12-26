@@ -4391,6 +4391,10 @@ columns, dripstone. The crag picture is 8 tiles across and would show as a grid 
 slabs from elsewhere in the picture over it, each in its own place and ending along its own cracks. A slab may be turned over along the light's way
 (across the line from the north-west), never otherwise, or its light comes from the wrong side.
 
+**Cliffs** are slices of the look's strip (`landSlice`), in one of four shades for the way each piece of the edge faces, and that also says where along
+the strip it is cut. A piece narrower than `LAND.facet` that faces another way than both its neighbors takes their side (`landFacing`): on its own it is
+an upright bar in the rock. Corners that turn step by step keep their steps.
+
 **Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
 sky on it. A dry land's water is no exception (the Long Grass: dark blue-gray waterholes with a damp bank, never olive or straw).
 - A pond of up to six tiles (`LAND.pond`) lies on one level, the one most of the ground beside its sides has (`landPonds`; a corner tile lower down never
