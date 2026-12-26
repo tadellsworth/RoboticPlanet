@@ -186,8 +186,9 @@ LIGHTS = {
 
 
 def photo(H, env, out=None, size=256, ss=4, at=(128, 128), tau=(0.30, 0.30, 0.12), sun_k=3.3, sky_k=0.5, ground_k=0.35, nsky=44, nsun=10,
-          contact=0.32, quick=False, elev=ELEV, **dev):
+          contact=0.32, quick=False, elev=ELEV, op=None, soft=0.8, **dev):
     """Take the picture. `at`: where the world's (0, 0, 0) falls in it. `tau`: the share (r, g, b) of light that gets past one leaf.
+    `op`, `soft`: how dark the sun's shadow on the ground is, if not the region's own, and how soft its edge.
     What was caught is kept beside `out` as .npy, so that develop() can be tried again without taking it anew; `dev` goes to develop()."""
     if quick:
         nsky, nsun, ss = 16, 4, 2
@@ -268,8 +269,8 @@ def photo(H, env, out=None, size=256, ss=4, at=(128, 128), tau=(0.30, 0.30, 0.12
     sh = np.clip(Np @ half, 0, 1) ** 26 * Sp
     col += (s_top.max(1) * sh)[:, None] * Lsun * sun_k + (Sp * 0.16)[:, None] * eu * sky_k
     # --- the ground's shadow
-    dim = 1 - (1 - (1 - gs) * E['op']) * (1 - contact * (1 - gsky / gtot))
-    dim = ndimage.gaussian_filter(dim.reshape(gn, gn), 0.8)
+    dim = 1 - (1 - (1 - gs) * (E['op'] if op is None else op)) * (1 - contact * (1 - gsky / gtot))
+    dim = ndimage.gaussian_filter(dim.reshape(gn, gn), soft)
     big = np.kron(dim, np.ones((ss, ss)))
     img = np.zeros((n * n, 4))
     img[:, :3] = lin(E['shadow']) * big.ravel()[:, None]
@@ -287,12 +288,13 @@ def photo(H, env, out=None, size=256, ss=4, at=(128, 128), tau=(0.30, 0.30, 0.12
     return develop(img, E['shadow'], out, **dev)
 
 
-def develop(img, shadow, out=None, expo=1.0, sat=1.0, clarity=0.7, fine=4.0, wide=30.0, knee=0.72, tint=(1, 1, 1), soft=0.0):
+def develop(img, shadow, out=None, expo=1.0, sat=1.0, clarity=0.7, fine=4.0, wide=30.0, knee=0.72, tint=(1, 1, 1)):
     """From the light that was caught to the finished picture. clarity: how far the boughs' own light and dark is brought out over the leaves'
     glitter (a photograph's local contrast), so that a crown still has its shape when it is 40 pixels wide."""
     size = img.shape[0]
     rgb, a, c = img[..., :3].astype(float), img[..., 3:4].astype(float), img[..., 4:5].astype(float)
     dark = lin(shadow) * (a - c)  # (the ground's shadow in it)
+    sh = np.maximum(a - c - 0.07 * (1 - c), 0) / 0.93  # (its faint far end left out: it would show as a square round the plant)
     leaf = np.maximum(rgb - dark, 0) * expo * np.asarray(tint)
     g = leaf @ np.array([0.30, 0.59, 0.11])
     blur = lambda x, s: ndimage.gaussian_filter(x, s)
@@ -304,9 +306,7 @@ def develop(img, shadow, out=None, expo=1.0, sat=1.0, clarity=0.7, fine=4.0, wid
     u = leaf / np.maximum(c, 1e-4)
     # (the brightest leaves roll off as film does)
     u = np.where(u > knee, knee + (1 - knee) * (1 - np.exp(-(u - knee) / (1 - knee))), u)
-    img = np.concatenate([u * c + dark, a], -1)
-    if soft:
-        img = ndimage.gaussian_filter(img, (soft, soft, 0))
+    img = np.concatenate([u * c + lin(shadow) * sh, c + sh], -1)
     a = img[..., 3:4]
     rgb = np.where(a > 1e-4, img[..., :3] / np.maximum(a, 1e-4), 0)
     rgb = np.clip(rgb, 0, 1) ** (1 / 2.2)
