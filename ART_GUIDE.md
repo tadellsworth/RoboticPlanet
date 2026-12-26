@@ -1799,13 +1799,27 @@ with a landmark (`ensureLandmarkArt`; in the single file, `dist/landmarks.js` be
 evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670 KB in all, and Passenger Town's own
 (`lm-pt-*`, about 520 KB) on top, only in a game with that town.
 
+**The landmarks of nature** (the Spire, the Stone Forest, the Long Falls, the Clock Geyser, Glass Lake, Silent Crater) were
+redrawn on Dec 26 2026 to look like photographs of real places, as the natural land does (NATURE, `js/nature.js`); the old and the new land show the
+same pictures. They come from `renderer/nature/landmarks.py`, not from `landmark.js` any more:
+`cd renderer && python3 nature/landmarks.py <out> geyser`, look at `<out>/geyser-*.png`, then
+`python3 nature/landmarks.py install <out> geyser` (WebP into `art/landmarks` and `art/tod`, each within its byte limit in `MOST`).
+The standing ones are solid shapes in `scenes.h` (a height or distance function and a material each), lit by a small path
+tracer (`trace.c`, built by the script with `cc`) with the sun at the upper left and their own soft shadow in the picture; one trace gives day,
+morning, evening and night, each brought to the light the game puts on the ground then. The lake and the crater are height fields
+seen straight down (`flat.py`), by day only. What to keep to when one is changed: its anchor and scale (the solid tiles stand
+under its rock); earth, scree or snow run up against its foot, thinning out to nothing, never a hard edge; quieter than a deposit, and no colour
+that could be Ore, Crystal, Uranium, Titanium or Stone unless it is that; look at it in the game at 24, 40, 72 and 110 px a tile, by day
+and at night, before looking at the picture itself. What moves is in `js/landmarks.js`, made of a few small soft pictures drawn once from noise
+(`lmPuffPic`, `lmFoamPic`, `lmThreadPic`, `lmJetPic`) and tinted to the hour (`lmWhite`), still under reduced motion (`lmStill`).
+
 | Key | What | How it's drawn |
 | --- | --- | --- |
 | `lm-hull` | The Pathfinder's hull: the long white joint lander lying half-buried, its Accord stripe faded, the seed vault's hatch open, drift sand banked along it | 7.96 tiles, its middle on the line between the two rows of its 5 × 2 tiles; the Seed Vault mission's and Pathfinder salvage's hull too (loaded there as well, drawn the same way over its tile) |
-| `lm-spire` (+ `lm-spire-glow`) | The Ring Shard Spire: a curved slab of the Ring driven in, a tall lilac crystal spire out of it, crystals and rubble round its foot | 5.54 tiles, anchor [0.5, 0.8]; its glow added, breathing, faint by day and full at night |
-| `lm-pillar-1…3` | The Stone Forest: banded red sandstone columns, worn and faceted; 3 a hoodoo with its cap | 2.38 tiles, one on each pillar tile |
-| `lm-falls` | The Long Falls: the lip of the cliff, the water going over it and the foam in the pool | 4.31 tiles at the cliff's foot (the cliff is the map's rock, the pool and stream its water); streaks and spray animated in code |
-| `lm-geyser` | The Clock Geyser: the sinter cone and its terraces, cream to rust, warm pools stepping down, the dark vent | 4.02 tiles; the eruption (a column of steam, the seething before it) drawn in code from the simulation's clock |
+| `lm-spire` (+ `lm-spire-glow`) | The Ring Shard Spire: a split shard of grey moon rock leaning out of the ground it heaved up, violet crystal growing in its cracks and in clumps round its foot | 5.54 tiles, anchor [0.46, 0.66]; its glow (the crystals and what they light on the rock) added, breathing, faint by day and full at night |
+| `lm-pillar-1…3` | The Stone Forest: red sandstone columns, layered, cracked and undercut by the wind, sand and fallen blocks round the foot; 3 a hoodoo with its cap | 3.57 tiles (384 px; wider than the first ones, 2.38, so that the shadow is whole; the rock itself is as large as it was), anchor [0.5, 0.58], one on each pillar tile |
+| `lm-falls` (+ `lm-falls-flow`) | The Long Falls: a wet, mossy bluff, the water coming over it in strands and breaking on ledges, froth in the pool | 4.31 tiles at the cliff's foot (the pool and stream are the map's water); threads of water sliding down inside `lm-falls-flow` (a mask: where water falls), foam and spray in code (`lmFalls`) |
+| `lm-geyser` | The Clock Geyser: a sinter cone on low terraces, shallow pools held by their rims, thin gold and rust streaks where the hot water runs off | 4.02 tiles, drawn under the robots walking on it, its cone (`LM_CONE`, cut out of the same picture) again in front of them; its breath of steam, the seething before it goes, the eruption and the steam that hangs after it in code (`lmGeyserPlume`) from the simulation's clock |
 | `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small bungalows, gable roofs (red, slate, green), porch, door, hedge, mailbox; the windows lit at night | 1.72 tiles, on each house tile |
 | `lm-sign` (+ `lm-sign-glow`) | The welcome sign: WELCOME TO ITHACA, PASSENGER TOWN, a flower bed; lit at night | 1.82 tiles; its lettering's glow added after dark, flickering now and then |
 | `lm-town`, `lm-town-s` | The ground under those houses: mown lawns, the street with its faded centre line and grass in the cracks, sidewalks, walks | 9 tiles square, straight down, with the ground (the compact town: one row of houses) |
@@ -1814,8 +1828,8 @@ evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670
 | `lm-pt-stele`, `-tram` | The clock with the Ring round its top, on the square (as Arrival City's); two tram cars waiting at a glass shelter, grass round the wheels | 2 and 2.6 tiles, on 1 × 1 and 2 × 1 |
 | `lm-pt-ground`, `-ground-s` | The town's ground: old lawns, the avenue and side street cracked and overgrown, sidewalks, two tram tracks, the paved square (`-s`: the compact one's three rows) | 11 tiles square, straight down, by day only: the ground's light grades it |
 | `lm-pt-shade-n`, `-shade-s` | The shadows its buildings throw on the ground, black and see-through: the avenue's north side, and the rest | 13 tiles square, straight down, one for each time of day (the sun moves; the low morning and evening ones are shortened) |
-| `lm-lake` | Glass Lake: clear ice, dark over the deep, bubbles, cracks, snow drifted at its rim | 12 tiles square, straight down, with the ground |
-| `lm-crater` | Silent Crater: the bowl, its rim and central peak, scattered rocks, fading into the ground | 8 tiles square, straight down, with the ground |
+| `lm-lake` | Glass Lake: ice clear to its bed, dark over the deep, cracks going down into it, bubbles frozen in stacks, a ridge of broken plates from shore to shore, stones and drifted snow at its rim | 12 tiles square, straight down, with the ground |
+| `lm-crater` | Silent Crater: a slumped wall in steps, a floor with a central peak and small later craters, rock thrown out round it | 8 tiles square, straight down, with the ground; mostly light and shadow laid over it, so the ground's own grain goes on across it |
 | `lm-shaft` | A shaft of the Breach Fields: a hole down into the Hollow, its lip of heaved earth crusted with violet crystal, root-veins running over the edge | 1.61 tiles; a violet breath of light over it in code |
 | `lm-wreck-kestrel`, `-survey`, `-halvard` | The failed landings, half-buried, the hatch toward you: the *Kestrel* (a boxy cargo lander broken in two, in the reeds), the *Ninth Survey* (a slim craft, its antenna mast and dish, under ash), the *Halvard* (a relay tender nose-down, red-gold leaves in its open bay) | 4.94 tiles over its 3 × 2 tiles; a ring fills at the hatch while it's held |
 

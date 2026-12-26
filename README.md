@@ -433,7 +433,8 @@ how goods move.
   won or lost, and a later battle there has `got` 2. Hover or tap: `lmSheet`; the names in faded atlas lettering zoomed
   out and over the one hovered (`lmLabels`). Art: `lm-*` keys, loaded only in a battle with a landmark
   (`ensureLandmarkArt`; one-file: `dist/landmarks.js`), Passenger Town's own (`lm-pt-*`) only in a game with that town,
-  ART_GUIDE Batch 32. Headless tests: `lh/contingency-landmark-test.js`, and `node tools/landmark-town-test.js [seeds]`
+  ART_GUIDE Batch 32 (the natural ones drawn by `renderer/nature/landmarks.py`; what moves in the falls and the geyser,
+  `lmFalls` and `lmGeyserPlume`, looks only and still under reduced motion). Headless tests: `lh/contingency-landmark-test.js`, and `node tools/landmark-town-test.js [seeds]`
   (Passenger Town: its shape, its place on Ithaca I from the seed, robots driving through, saves from before it was rebuilt).
   Browser test: `lh/contingency-bridge-test.js`. Headless test: `lh/contingency-test.js` in the test kit (50
   whole runs auto-resolved, determinism, saves).

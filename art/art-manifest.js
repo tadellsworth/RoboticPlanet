@@ -834,6 +834,7 @@ const ART_MANIFEST = {
 
   // The atlas landmarks in a Contingency battle (renderer/b/landmark.js, renderer/tools/install_landmarks.py; ART_GUIDE
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
+  // (The spire, pillars, falls, geyser, lake and crater: renderer/nature/landmarks.py.)
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
   'lm-spire': { src: 'landmarks/lm-spire.webp', scale: 5.5432, anchor: [0.46, 0.66] },
   'lm-pillar-1': { src: 'landmarks/lm-pillar-1.webp', scale: 3.5716, anchor: [0.5, 0.58] },
