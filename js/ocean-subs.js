@@ -116,9 +116,9 @@ function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inM
 
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
+  if (m.k > 2) { iceTorp(m); return; } // (fired at the ice on purpose: Under the Ice)
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('torphit', m.x1, m.y1);
-  if (m.k > 2) { iceTorp(m); return; } // (fired at the ice on purpose: Under the Ice)
   if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
   if (S.ice) iceBlast(m.x1, m.y1, SUB.pike.scar, m.o);
   if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) { torpScar(m); return; } // (nothing left to hit: into the floor)

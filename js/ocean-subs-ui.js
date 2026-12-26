@@ -200,9 +200,9 @@ function seaDrawAir(ctx, ox, oy, z, inView) {
   for (const m of S.sea ? S.sea.tp : []) {
     const k = clamp(m.t / m.dur, 0, 1), x = m.x0 + (m.x1 - m.x0) * k, y = m.y0 + (m.y1 - m.y0) * k;
     if (!inView(x, y, 2)) continue;
-    const e = getE(m.tgt), up = 0.35 * ((m.k === 1 ? 1 - k : 0) + (e && subUp(e) ? k : 0)), sx = ox + x * z, sy = oy + (y - up) * z;
+    const e = getE(m.tgt), top = m.k === 3, up = top ? 0.35 + 1.85 * k * k : 0.35 * ((m.k === 1 || m.k === 4 ? 1 - k : 0) + (e && subUp(e) ? k : 0)), sx = ox + x * z, sy = oy + (y - up) * z;
     const off = m.k === 2 && typeof torpOff === 'function' ? torpOff(m) : [0, 0]; // (a turret's leaves from its tube)
-    ctx.save(); ctx.translate(sx + off[0] * z, sy + off[1] * z); ctx.rotate(Math.atan2(m.y1 - m.y0, m.x1 - m.x0));
+    ctx.save(); ctx.translate(sx + off[0] * z, sy + off[1] * z); ctx.rotate(Math.atan2(m.y1 - m.y0 - (top ? 3.7 * k : 0), m.x1 - m.x0)); if (top) { ctx.scale(1 + 0.45 * k, 1 + 0.45 * k); ctx.globalAlpha *= 1 - 0.6 * k * k; } // (up at the ice: nearer the eye, and into its glare)
     ctx.save(); ctx.translate(-z * 0.17, 0); ctx.save(); ctx.globalAlpha *= 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(subWash(), -z * 0.9, -z * 0.07, z * 0.9, z * 0.14); ctx.restore(); subStream(ctx, (m.o + 1) * 31 + (Math.round(m.x0 * 7) & 63), 34, z * 0.95, z * 0.02, 1, z); ctx.restore();
     if (!seaPic(ctx, `torpedo@${artTeam(m.o) & 1}`, 0, 0, z) && seaPicLost(`torpedo@${artTeam(m.o) & 1}`)) { ctx.fillStyle = '#cfdadf'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.18, z * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
@@ -260,6 +260,7 @@ function subStatus(u) {
     if (!F) return n < SUB.pike.tubes ? `in its pen, loading torpedoes (${n} of ${SUB.pike.tubes})${t ? ', then off' : ''}` : u.bat < SPACE.low + 20 || u.hp < u.maxHp * (SPACE.hurt + 0.3) ? 'in its pen, refuelling and mending' : t ? 'casting off' : 'on guard in its pen: it goes out after enemy submarines near it';
     if (u.rl) return t ? 'heading home to load, then off again' : `heading home to ${n <= 0 ? 'load torpedoes' : 'refuel and mend'}`;
     if (t && (t.type === 'attack' || t.type === 'hunt') && g) return t.guard ? `out after ${what} near its pen` : `attacking ${what}`;
+    if (t && t.type === 'ice') return iceWallAt(t.t) || t.line ? 'shooting through the ice wall' : 'shooting the ice';
     if (t && t.type === 'hold') return 'holding its spot, firing at enemies in reach';
     return 'heading home';
   }
@@ -300,7 +301,7 @@ function subButtons(u) {
   const qHint = `<b>Engines off</b>: under way, it hangs still and burns no Fuel, and after ${SUB.hush} seconds guns and enemy submarines lose it unless they are within ${SUB.near} tiles. It can't fire till they are on again; any order starts them.`;
   if (u.type === 'cargosub') return `<div class="actions"><button class="btn primary" id="sh-sp-post">Set down a Drop Outpost</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint"><b>Set down a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open floor nobody holds. It also keeps places you switch to <b>Supply by sub</b> stocked by itself. ${qHint}</p>`;
   if (u.type === 'troopsub') { const n = fetchSel().length, seats = BOTS.troopsub.seats; return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${squadSays(u, 'warbot')}</button><button class="btn" id="sh-sp-sq-k">Land ${squadSays(u, 'worker')}</button></div><div class="actions"><button class="btn" id="sh-sp-fetch"${n ? '' : ' disabled'}>Fetch the selected${n ? ` (${Math.min(n, seats)})` : ''}</button>${q}</div><button class="btn" id="sh-sp-home">Call back</button><p class="hint">Then tap where: open floor, never in a sea cave or under a dome. With a mouse, select robots with this Troop Sub and right-click there. ${qHint}</p>`; }
-  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${q}<p class="hint">Tap an enemy building, dome or submarine: it fires at nothing on the way, and then at the next enemy building close by. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It heads home by itself to load, refuel and mend. ${qHint}</p>`;
+  return `<div class="actions"><button class="btn primary" id="sh-sp-gun">Attack: tap a target</button><button class="btn" id="sh-sp-home">Come home</button></div>${S.ice ? '<button class="btn" id="sh-ice">Shoot the Ice</button>' : ''}${q}<p class="hint">Tap an enemy building, dome or submarine: it fires at nothing on the way, and then at the next enemy building close by. Tap open floor to hold there and fire at enemies in reach, or its Sub Pen to come home. With a mouse, select it and right-click, as for warbots. It heads home by itself to load, refuel and mend. ${qHint}</p>`;
 }
 /** Turn the engines of your subs `ids` off, or on (`off` false), and say so. */
 function subQuietAct(ids, off) {
@@ -311,11 +312,12 @@ function subQuietAct(ids, off) {
     refreshSelection();
   });
 }
-function bindSubButtons(u) { if ($('sh-sub-quiet')) $('sh-sub-quiet').onclick = () => { const v = getE(u.id); if (v) subQuietAct([v.id], !v.quiet); }; }
+function bindSubButtons(u) { if ($('sh-ice')) $('sh-ice').onclick = () => startIceAim([u.id]); if ($('sh-sub-quiet')) $('sh-sub-quiet').onclick = () => { const v = getE(u.id); if (v) subQuietAct([v.id], !v.quiet); }; }
 /** The panel's Engines button as the sub is now (refreshSheet). */
 function refreshSubButton(u) { const el = $('sh-sub-quiet'); if (!el) return; el.disabled = !subQuietable(u); const t = u.quiet ? 'Engines on' : 'Engines off'; if (el.textContent !== t) el.textContent = t; }
 /** The selection bar's Engines button: shown with submarines of yours under way in the selection. */
 function refreshSubSel() {
+  refreshIceSel(); // (Under the Ice)
   const el = $('sel-quiet'), us = S.ocean && UI.sel.length ? UI.sel.map(getE).filter((u) => u && !u.dead && u.owner === ME && BOTS[u.type].sub && subQuietable(u)) : [];
   if (!el) return;
   el.hidden = !us.length || !!UI.watch;

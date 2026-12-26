@@ -414,6 +414,21 @@ function iceMark(T, x, y) {
   const k = S.ocean.ice.plate[t];
   return k && !S.ice.st[k] ? { t, wall: 0 } : null;
 }
+/** For submarines of p's from (hx, hy): the tile of plate k to shoot at and the spot (x, y) to do it from that the fewest enemy Torpedo Turrets reach, the nearest of those ((sx, sy): the way it faces). */
+function iceHang(p, k, hx, hy) {
+  let best = null;
+  for (const t of iceTiles(k)) {
+    if (S.cave[t]) continue;
+    const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
+    for (let a = 0; a < 16; a++) {
+      const sx = dcos(a * Math.PI / 8), sy = dsin(a * Math.PI / 8), r = ICE.reach - 0.5, ax = x + sx * r, ay = y + sy * r;
+      if (ax < 1 || ay < 1 || ax > S.W - 1 || ay > S.H - 1 || S.ocean.ice.plate[tIdx(Math.floor(ax), Math.floor(ay))] === k) continue;
+      const n = seaGuns(p, ax, ay), d = dist2(ax, ay, hx, hy);
+      if (!best || n < best.n || (n === best.n && d < best.d)) best = { t, x: ax, y: ay, n, d, sx, sy };
+    }
+  }
+  return best;
+}
 /** Pike u on its order T to shoot the ice (pikeTick): where it goes and whether it fires. False when there is nothing left to shoot. */
 function icePike(u, T) {
   const M = iceMark(T, u.x, u.y);
@@ -425,6 +440,7 @@ function icePike(u, T) {
     while (d < ICE.reach - ICE.off) { const i = Math.floor(x + dcos(T.a) * d), j = Math.floor(y + dsin(T.a) * d); if (!inMap(i, j) || S.ocean.ice.plate[tIdx(i, j)] !== k) break; d += 0.25; }
     d += k > 0 ? ICE.off : 0;
     T.at = M.t; T.x = clamp(x + dcos(T.a) * d, 0.5, S.W - 0.5); T.y = clamp(y + dsin(T.a) * d, 0.5, S.H - 0.5);
+    if (k > 0 && seaGuns(u.owner, T.x, T.y)) { const H = iceHang(u.owner, k, u.x, u.y); if (H) { const da = ((u.id % 3) - 1) * 0.6; T.t = T.at = M.t = H.t; T.x = clamp(H.x - H.sy * da, 0.5, S.W - 0.5); T.y = clamp(H.y + H.sx * da, 0.5, S.H - 0.5); } } // (out of the Torpedo Turrets' reach, where it can be)
   }
   const F = u.sf;
   if (dist2(u.x, u.y, T.x, T.y) > 0.36) { F.tx = T.x; F.ty = T.y; if (F.ph === 'hold') F.ph = 'go'; }
@@ -447,7 +463,8 @@ function icePikeFire(u, T, dt) {
 }
 /** A torpedo fired at the ice gets there (torpHit): k 3 the ceiling over it, 4 an ice wall. */
 function iceTorp(m) {
-  if (m.k === 4) { iceBlast(m.x1, m.y1, 0, m.o); return; }
+  if (m.k === 4) { addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 }); sfx('torphit', m.x1, m.y1); iceBlast(m.x1, m.y1, 0, m.o); return; }
+  addFx('icehit', m.x1, m.y1, { life: 1.3, seed: S.tick % 97 }); sfx('icehit', m.x1, m.y1);
   iceCrack(tIdx(Math.floor(m.x1), Math.floor(m.y1)), ICE.aimed, m.o);
 }
 /** Mortar Pit b, told to shoot the ice (b.iceT): it fires at that and nothing else till it is done. True if that is what it does (updateMortar). */
@@ -468,9 +485,9 @@ function iceMortar(b, def) {
 }
 /** ...and its shell gets there (shellImpact). */
 function iceShell(m) {
-  addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
-  sfx('shellhit', m.x1, m.y1);
-  if (m.ice === 2) iceBlast(m.x1, m.y1, 0, m.owner); else iceCrack(tIdx(Math.floor(m.x1), Math.floor(m.y1)), ICE.aimed, m.owner);
+  if (m.ice === 2) { addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 }); sfx('shellhit', m.x1, m.y1); iceBlast(m.x1, m.y1, 0, m.owner); return; }
+  addFx('icehit', m.x1, m.y1, { life: 1.3, seed: S.tick % 97 }); sfx('icehit', m.x1, m.y1);
+  iceCrack(tIdx(Math.floor(m.x1), Math.floor(m.y1)), ICE.aimed, m.owner);
 }
 
 /** Player `owner`'s Torches among `ids` cut a way through the ice wall at tile (i, j). { n, why } */

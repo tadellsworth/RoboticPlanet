@@ -10159,7 +10159,7 @@ function setFocus(b, t) {
   if (st) st.aimed = (st.aimed || 0) + 1; // (a mission goal counts it: Hold the Line)
 }
 /** Back to picking its own targets. */
-function clearFocus(b) { delete b.focus; delete b.focusOut; }
+function clearFocus(b) { delete b.focus; delete b.focusOut; if (b.iceT !== undefined) { delete b.iceT; delete b.iceL; } }
 /** Once a tick, before it fires: keep, pause or drop defence b's lock (see above). */
 function updateFocus(b) {
   const t = getE(b.focus);

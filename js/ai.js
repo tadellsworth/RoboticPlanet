@@ -9060,6 +9060,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         s = (S.ocean ? seaSpot(p, type, i, j, dHome, ex, ey) : undefined) ?? -dHome;
       }
       s -= Math.min(rc, 30) * (far ? 0.05 : 0.35);
+      if (S.ice && seaThin(tIdx(i, j))) s -= 30; // (Under the Ice: the ice over it is well cracked)
       // Feed links: a factory beside the building that makes its input (or uses its output) is worth a few tiles.
       if (AI_FEED.has(type)) s += Math.min(2, feedPreview(p, type, i, j).length) * 3;
       s += jitter;

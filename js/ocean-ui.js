@@ -42,6 +42,7 @@ function ensureSeaArt() {
       const st = !b.dead && b.gl ? domeLook(b) : 'whole', t = artTeam(b.owner) & 1;
       if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n); _seaArt.first.push(n); }
     }
+    if (S && S.ice) for (const name in window.SEA_ART) if (name.startsWith('ice-')) { seaImg(name); _seaArt.first.push(name); } // (Under the Ice)
     SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
@@ -478,8 +479,9 @@ function seaGlassTap(i, j) {
 function seaWays(s) { for (const [a, b] of SEA_WAYS) s = s.replace(a, b); return s; }
 /** What lies on tile t of the sea floor, for the hover text (updateMapTip): [key, name, a few words], or null. */
 function seaTip(t) {
-  const k = seaAt(t);
-  return k === SEA_HIDE ? ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
+  const k = seaAt(t), ice = S.ice && !k ? iceTip(t) : null;
+  if (ice) return ice; // (Under the Ice: what is overhead, or lies there)
+  return k === SEA_HIDE ? S.ice && iceDay(t) ? ['hideday', 'Hiding kelp', 'In daylight it hides nothing'] : ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
     : k === SEA_VENT ? ['vent', 'Hot vent', 'A Thermal Plant right beside it speeds up factories, with no Fuel']
     : k === SEA_BRIDGE ? ['bridge', 'Natural bridge', 'Its road is anyone\'s; nothing breaks it']
     : S.terrain[t] === T_CHASM ? ['trench', 'Trench', 'Only submarines cross it, or a Viaduct']
