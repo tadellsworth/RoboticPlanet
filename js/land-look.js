@@ -1363,7 +1363,7 @@ function landFlow(B0, A, i0, j0, i1, j1) {
 }
 /**
  * The living lava's shape in one chunk of its own (js/fx.js, lavaLife: LAVA_CHUNK tiles a side), from the outlines of the blocks in it:
- * ch.parts, for each body of lava what it fills, and ch.clip, the tiles that are its (where two bodies meet, or a bridge crosses).
+ * ch.parts, for each body of lava what it fills, and ch.clip, what is its (where two bodies meet, or a bridge crosses: landSeam).
  * Made when it's first seen; a block whose outlines aren't worked out yet stands in with plain tiles.
  */
 function landMolten(L, ch) {
@@ -1383,8 +1383,23 @@ function landMolten(L, ch) {
   }
   const whose = (i, j) => { const t = j * W + i; if (L.body[t] >= 0) return L.body[t]; for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (inMap(i + a, j + b) && L.body[t + b * W + a] >= 0) return L.body[t + b * W + a]; return -1; };
   for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const t = j * W + i, g = whose(i, j); if (g >= 0) own.add(g); if (L.body[t] >= 0 && span(t)) cut = 1; }
-  if (own.size > 1 || cut) { ch.clip = new Map(); for (const g of own) ch.clip.set(g, new Path2D()); for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const g = whose(i, j); if (g >= 0 && !(S.terrain[j * W + i] === T_WATER && span(j * W + i))) ch.clip.get(g).rect(i, j, 1, 1); } }
+  if (own.size > 1 || cut) { ch.clip = new Map(); for (const g of own) ch.clip.set(g, new Path2D()); for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const g = whose(i, j); if (g >= 0 && !(S.terrain[j * W + i] === T_WATER && span(j * W + i))) landSeam(ch.clip.get(g), i, j, g, whose); } }
   for (const g of own) ch.parts.set(g, P);
+}
+/** Tile (i, j) of body g into its clip (landMolten): a side where another body begins runs along a line that wanders, the same one for both. */
+function landSeam(P, i, j, g, whose) {
+  const other = (a, b) => { if (!inMap(a, b)) return false; const o = whose(a, b); return o >= 0 && o !== g; };
+  const s = [other(i, j - 1), other(i + 1, j), other(i, j + 1), other(i - 1, j)];
+  const far = (a, b) => { let v = -1; for (const [x, y] of [[a - 1, b - 1], [a, b - 1], [a - 1, b], [a, b]]) { const o = inMap(x, y) ? whose(x, y) : -1; if (o < 0) continue; if (v < 0) v = o; else if (o !== v) return true; } return false; };
+  const at = (a, b) => (far(a, b) ? [a + 0.66 * (hash2(a, b, 1471) - 0.5), b + 0.66 * (hash2(a, b, 1473) - 0.5)] : [a, b]);
+  if (!s[0] && !s[1] && !s[2] && !s[3] && !far(i, j) && !far(i + 1, j) && !far(i, j + 1) && !far(i + 1, j + 1)) { P.rect(i, j, 1, 1); return; }
+  const c = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], N = 7; P.moveTo(...c[0]);
+  for (let k = 0; k < 4; k++) {
+    const flip = k > 1, a = c[flip ? (k + 1) & 3 : k], b = c[flip ? k : k + 1], L = [], key = k & 1 ? 1481 : 1483, u = k === 1 ? i + 1 : i, v = k === 2 ? j + 1 : j; // (each side from its own west or north end, so that both tiles draw the same)
+    if (s[k]) for (let n = 1; n < N; n++) { const q = n / N, w = 0.2 * (hash2(u * 8 + n, v * 8, key) - 0.5) * Math.min(1, 4 * q * (1 - q) + 0.3), dx = b[0] - a[0], dy = b[1] - a[1]; L.push([a[0] + dx * q - dy * w, a[1] + dy * q + dx * w]); }
+    if (flip) { L.reverse(); L.push(a); } else L.push(b); for (const p of L) P.lineTo(...p);
+  }
+  P.closePath();
 }
 /** The Hollow's big pieces over tiles i0..i1 x j0..j1, or their glow (hollowDecor, js/render.js): a hanging Crystal mass wherever the floor isn't (its own platform and the chasm round it), a chamber's floor on open ground alone. */
 function landDecor(ctx, B, i0, j0, i1, j1, glow) {
