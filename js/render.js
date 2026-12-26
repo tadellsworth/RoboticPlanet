@@ -1625,7 +1625,7 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
   const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
-  if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
+  if (terr === T_CHASM && R.void) { if (R.land) landTile(ctx, i, j); else drawVoidTile(ctx, i, j, x, y); return; }
   const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
   if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER && !R.land) drawFord(ctx, i, j, x, y); // (R.land: landFords)
