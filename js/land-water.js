@@ -163,9 +163,11 @@ function lakeAfloat(b) {
     for (let j = 0, t = 0; j < H; j++) for (let i = 0; i < W; i++, t++) if (F[t] > 0.6 && D[t] > 0.02 && h(i, j, 7) < 0.45) { const x = i + h(i, j, 5), y = j + h(i, j, 6); if (lakeAt(x, y) > 0.6 && free(x, y, 0.16)) put(x, y, 0.55 + 0.35 * h(i, j, 8), 3, h(i, j, 9)); } // (the broken ice between them)
     return M;
   }
+  // (on Ithaca I the wide water is the sea: weed and lilies keep to its rivers, creeks and ponds, where no water within a few tiles is far from land)
+  const sea = R.world && b !== 'autumn' ? (t) => { const x = t % W, y = (t / W) | 0; for (let j = Math.max(0, y - 4); j <= Math.min(H - 1, y + 4); j++) for (let i = Math.max(0, x - 4); i <= Math.min(W - 1, x + 4); i++) if (F[j * W + i] > 2) return true; return false; } : null;
   const leaf = b === 'autumn', lily = b === 'jungle' ? 0.30 : 0.14, sparse = leaf ? 0.10 : b === 'swamp' ? 0.13 : 0.17;
   for (let j = 0, t = 0; j < H; j++) for (let i = 0; i < W; i++, t++) {
-    if (F[t] < 0) continue;
+    if (F[t] < 0 || (sea && (G.at && G.looks[G.at[t]].b !== b || sea(t)))) continue;
     for (let q = 0; q < 2; q++) {
       const x = i + h(i, j, 20 + q * 10), y = j + h(i, j, 21 + q * 10), u = h(i, j, 22 + q * 10), v = h(i, j, 23 + q * 10), s = h(i, j, 24 + q * 10), k = D[t] + 0.13 * Math.exp(-Math.max(0, F[t] - 0.5) / 2.2) - sparse;
       if (leaf) { if (u < 3.2 * k) put(x, y, 0.9 + 0.5 * s, k > 0.17 ? (u < 0.3 ? 0 : 1) : 2, v); else if (u > 0.93) put(x, y, 1, 3, v); continue; }
