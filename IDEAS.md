@@ -1392,10 +1392,11 @@ the first Grove Planter stood at 1:25. Meanwhile Ore, Crystal and Cement pile up
 *Three reviews of it* (the listed tests; 67 openings on 14 other maps, five doctrines, Sovereign, Territories; the later game). Over the 67 maps at minute 10:
 army standing 16.2 to 19.5, made 17.0 to 22.4, Alloy +25 +/- 3. 60 early rushes took the base 19 times, 28 live. The faults, none of them in the tests:
 
-- **The Ring:** 3 of 24 colonies had made 14 Chips or fewer by minute 10, none live. For three minutes the Chip Fab stood without a Worker while Harvesters,
-  Planters and Quarries had theirs.
+- **The Ring:** 3 of 40 colonies had made 14 Chips or fewer by minute 10, none live (25 or fewer: 5, live 7). In one the Smelter and Chip Fab stood without a Worker for three
+  minutes with 60 Ore, 80 Crystal and 50 Fiber in store, while the Mines, Taps and Harvesters had theirs: the game takes a Worker off a building by itself
+  only at 150 of what it makes (`RICH_STOCK`). On Standard this is rare: 1 to 3 % of a Smelter's or Chip Fab's time.
 - **Saving for a Viaduct or Ropeway** rests the Chip Fab, the Ammo Plant and the Bot Foundry until all of the price is in store, also when only Cement is short (an old rule, live too).
-  Resting them only while Alloy is short: 5.0 +/- 1.2 more fighting robots at minute 10 on 12 maps of The Ring, up on 9 and down on none; +1.2 +/- 0.7 on 9 other maps with crossings.
+  Resting them only while Alloy is short: 3.3 +/- 0.9 more fighting robots at minute 10 on 20 maps of The Ring, up on 12 and down on none; +1.2 +/- 0.7 on 9 other maps with crossings.
 - **Fewer guns at home** at minute 10: 3.0 to 2.2, most of it on The Ring (5.7 to 2.9).
 - The Ammo Plant comes 46 s later, and in one colony of about 280 never: its building places were taken.
 - 43 Fiber in store at minute 10, from 19: more Harvesters than it needs by then.
