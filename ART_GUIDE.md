@@ -4504,6 +4504,9 @@ terraces have bright carbonate lips and darker seams, with the same upper-left l
 other terrain. The 512 px textures tile seamlessly. The six centered transparent scenery sprites
 show baths, stacked pools, a geyser cone, a dry sulfur shelf and vents. The geyser and vents use
 the same tile offsets for their animated steam. The Sky islands use layered limestone canyon art.
+On the natural land look the baths, the stacked pools and the vents' eyes have fallen dry: `landDry` (`js/land-look.js`) turns
+whatever is blue or green in those sprites to cream, sulfur and rust with cracks in it, once, as the picture is first drawn. Nothing
+that may be walked on or built on shows open water there: the only blue on Steamwells is water that blocks.
 The bison are rendered sheets (Batch 71); the code shapes in `js/wildlife.js`, drawn until they load, have a tall shoulder hump, a low bearded head and short
 upswept horns. Those shapes carry the silhouette at game zoom. The fur accents appear only closer in.
 
