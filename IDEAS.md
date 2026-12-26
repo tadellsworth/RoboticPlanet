@@ -1417,7 +1417,42 @@ for what the Alloy would buy. (On the few games past minute 40 it was behind, 5 
 
 *What the civilians do at the limit* (19 saved positions, both colonies, minutes 15 to 40): of 26 Workers a third run a building, a quarter sit in one that
 can't work, mostly for a full store (Harvesters, Quarries, Crystal Taps, Cement Works), and one in seven has nothing to do or takes cover. The owner ran 47 buildings
-with 15 Workers. So the next try is a smaller crew at the limit, with this opening and its faults mended.
+with 15 Workers. The next try was a smaller crew at the limit (the next section).
+
+*The faults mended* (four fixes, on top of the opening): a crossing rests the Chip Fab, Ammo Plant and Bot Foundry only while Alloy is short; a colony with no Ammo Plant by minute 5
+puts one next, behind a missing Smelter, Chip Fab or Bot Foundry; the extra Harvester waits for those three; and with no spot for an Ammo Plant the Bot Foundry works on without one (a live rival
+was seen standing off for good over that, with 28 Alloy in store). At minute 10 against the opening without them: The Ring, 20 maps, +3.0 +/- 0.8 fighting robots;
+10 new ones, +3.3 +/- 1.3; 12 Standard and Long haul maps, the same game. Dropped: calling a Worker from a building with plenty of its goods in store to an empty Smelter or Chip Fab.
+It added nothing on The Ring (-0.0 +/- 0.9) and cost 1.6 +/- 0.9 Alloy on the other 12.
+
+## A smaller crew at the robot limit, Dec 26 2026 (four versions, not shipped)
+
+*The idea:* a Warlord at the limit of 90 has about 45 civilians, and a third of its Workers sit in full buildings or have nothing to do. So for every 15 s
+at the limit it keeps one civilian fewer (12 at most), recycles Workers with nothing to do for 10 s, then those in buildings that haven't worked for 20 s, and makes warbots in their place.
+
+*How it was tested:* saved Warlord games played on for 10 minutes, once live and once with the rule for each colony in turn. Changes from live at +10 minutes:
+
+| version | positions | fighting robots | Alloy made | Ammo in store |
+|---|---|---|---|---|
+| 1: as above, 3 Workers at a time | minutes 20 and 30, 28 pairs (stopped) | +2.7 +/- 1.5 | -3.6 +/- 3.2 | |
+| 2: the next 3 only once it is back at the limit | minutes 25 and 35, 40 pairs | +3.4 +/- 1.3 | -3.1 +/- 2.0 | -3.4 +/- 1.1 |
+| 2, where the crew shrank by 6 or more | 17 of those | +6.1 +/- 2.6 | -8.8 +/- 3.9 | -6.9 +/- 1.7 |
+| 4: with the faults below fixed | the same 17 | +6.8 +/- 2.0 | -1.1 +/- 4.5 | +3.0 +/- 1.6 |
+| **4, positions not used before** | minutes 40 and 45, 28 pairs | **+0.2 +/- 1.2** | -1.6 +/- 2.4 | +0.6 +/- 1.0 |
+
+The mark was 2 SE over 0 on the new positions, so it was dropped. It had begun its full games with the faster opening (3.5 of 8), and they were stopped with it.
+Late in a war most colonies are under the limit and the rule does nothing: in 20 of 36 the crew never shrank. Where it did, the army went from 10 robots more to 20
+fewer. In two positions (minutes 20 and 40) the live rival took the base within the 10 minutes and the one with the smaller crew hadn't yet.
+
+*The faults three readers and three checkers found* (useful for any rule that cuts Workers):
+
+- **The Ammo Plant is the first to stand empty.** It is Low priority and nothing counts Ammo as wanted (`goodsWanted`), so with fewer Workers than places nobody goes: 13 of the 17 had no Ammo
+  10 minutes on. High priority with under 8 in store fixed it. Keep staffed did not always: the rival pauses the plant at 18 Ammo, and a pause sends the Worker out.
+- **Workers shot in a raid weren't made again.** The other civilians filled their share, so warbots came first until under 8 Workers were left and the colony did nothing but make
+  Workers: 6 shot, and no warbots for about 3 minutes. Workers must come first below the number the rule keeps.
+- **After losing its army** it built back more slowly in 2 of 3 staged scenes (3 warbots in 7 minutes against 17 in 5): out of Chips, with nobody in a Chip Fab that could work. Not solved.
+- Lowering the rivals' level in the pause menu left the smaller crew, and with it a Warlord's army, on a Settler.
+- The rival's own checks for missiles ask for more Workers than places, which a smaller crew never has.
 
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
