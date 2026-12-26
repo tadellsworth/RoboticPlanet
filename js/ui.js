@@ -3379,7 +3379,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-cut" hidden>Cut Tree</button><button class="btn small" id="sel-burn" hidden>Burn Tree</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3827,6 +3827,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
   if (S.ice && !foe && !b && iceWallOrder(rest, i, j, done)) return; // (Under the Ice: Torches cut a way through an ice wall, Pikes shoot one)
+  if (S.forest && !foe && !b && woodCommand(rest, i, j, done)) return; // (The Giant Forest: Torches cut a tree down, or a gap in a fallen trunk)
   // The Bloom tide under the cursor (BLOOM_TIDE): the Torches in the selection go to burn it back; the rest take the order as always.
   const tideP = !foe && !b && S.bt && inMap(i, j) ? tideAt(tIdx(i, j)) : null;
   const tIds = tideP ? rest.filter((id) => { const v = getE(id); return v && v.owner === ME && BOTS[v.type] && BOTS[v.type].flame; }) : [];
@@ -4039,7 +4040,7 @@ function updateMapTip() {
   if (!b0) {
     let bd = 0.3;
     for (const u of S.bots) {
-      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
+      if (u.dead || u.inside || (u.under && !murmurInSight(u)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight, nor a robot hidden in the kelp)
       const d = dist2(u.x, u.y, w.x, w.y);
       if (d < bd) { bd = d; bot = u; }
     }
@@ -4057,6 +4058,10 @@ function updateMapTip() {
       `<em>Health ${Math.ceil(bot.hp)}/${bot.maxHp}${bot.owner === ME ? ` · ${S.ocean && BOTS[bot.type].sub ? 'Fuel' : 'battery'} ${Math.round(bot.bat ?? 100)}%` : ''}</em>`;
   } else if (S.ocean && inMap(i, j) && seaTip(tIdx(i, j))) {
     const [k, name, says] = seaTip(tIdx(i, j));
+    key = k;
+    html = `<b>${name}</b><em>${says}</em>`;
+  } else if (S.forest && inMap(i, j) && woodTip(i, j, w.x, w.y)) {
+    const [k, name, says] = woodTip(i, j, w.x, w.y);
     key = k;
     html = `<b>${name}</b><em>${says}</em>`;
   } else if (inMap(i, j) && S.res[tIdx(i, j)]) {
@@ -6821,7 +6826,7 @@ function focusFoeAt(b, i, j, wx, wy) {
   const air = !!BDEFS[b.type].flak, x = wx ?? i + 0.5, y = wy ?? j + 0.5;
   let best = null, bd = 1.3 * 1.3, any = null, ad = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (S.ocean && seaUnseen(u))) continue;
+    if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under || (u.kh === 1 && seaUnseen(u))) continue;
     const d = dist2(u.x, u.y, x, y), flying = !!(BOTS[u.type].air && u.flight);
     if (flying === air && d < bd) { bd = d; best = u; }
     if (d < ad) { ad = d; any = u; }
@@ -7508,7 +7513,8 @@ function buildingAtTap(i, j, wx, wy) {
   }
   // A tall one's upper floors and roof (its picture above its tiles): it, when it stands in front of what's on the tile.
   const up = wx === undefined ? null : buildingUpperAt(wx, wy);
-  return up && (!at || bldSortY(up) > bldSortY(at)) ? up : at;
+  const b = up && (!at || bldSortY(up) > bldSortY(at)) ? up : at;
+  return b && b.kh === 1 && seaUnseen(b) ? null : b; // (The Giant Forest: nothing says that one is hidden there)
 }
 
 /** Where building b sorts among the robots and buildings as they're drawn (render.js's sortY): further down is in front. */
@@ -7523,7 +7529,7 @@ const UPPER_HEADS = new Set(['turret', 'mortar', 'keep', 'flak', 'minigun', 'lan
 function buildingUpperAt(wx, wy) {
   let best = null;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4) continue;
+    if (b.dead || !b.built || wy >= b.y || wy < b.y - 3 || wx < b.x || wx > b.x + 4 || (b.kh === 1 && seaUnseen(b))) continue;
     const d = BDEFS[b.type];
     if (!d || ['crawlerbase', 'wall', 'gate', 'magpylon', 'viaduct', 'ramp', 'city', 'lift', 'gup', 'sunder', 'deepcore', 'atmos', 'reservoir', 'leveller'].includes(b.type)) continue; // (drawn in code, or low)
     const w = d.foot || (d.long && b.mdAxis !== 'ns' ? 2 : 1);
@@ -7930,6 +7936,7 @@ function onMapTap(i, j, wx, wy) {
   if (inMap(i, j) && postAt(tIdx(i, j))) { sfx('click'); openPostSheet(postAt(tIdx(i, j))); return; }
   if (S.terr && inMap(i, j) && ttyMastAt(tIdx(i, j))) { sfx('click'); openTerrSheet(ttyMastAt(tIdx(i, j))); return; } // (a territory's relay mast: js/territories-ui.js)
   if (inMap(i, j) && uplinkAt(tIdx(i, j))) { sfx('click'); openUplinkSheet(uplinkAt(tIdx(i, j))); return; }
+  if (S.forest && woodTapped(i, j, wx, wy)) return; // (a giant tree or a fallen trunk: js/forest-orders-ui.js)
   if (inMap(i, j) && S.orb && orbTapped(i, j, wx, wy) >= 0) { sfx('click'); openBridgeSheet(orbTapped(i, j, wx, wy)); return; } // (a drawbridge or one of its control boxes: Orbital platforms)
   if (inMap(i, j) && typeof lmAt === 'function' && lmAt(tIdx(i, j))) { sfx('click'); lmSheet(lmAt(tIdx(i, j))); return; } // (a landmark: js/landmarks.js)
   if (inMap(i, j) && S.town && typeof townSheet === 'function' && townRuinAt(tIdx(i, j))) { sfx('click'); townSheet(townRuinAt(tIdx(i, j))); return; } // (a building of Passenger Town: js/city.js)
@@ -7971,7 +7978,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (S.ocean && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
+    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME)) || (u.kh === 1 && seaUnseen(u))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
     // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
     const at = !u.inside ? (BOTS[u.type].wild && typeof murmurDrawnAt === 'function' && murmurDrawnAt(u)) || u : parkedPick(u) ? u : parkedSpot(u); // (a Murmur creature: where its body is drawn, murmurGait)
@@ -9524,7 +9531,7 @@ function sheetCols() {
  */
 const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
-  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', cave: 'Under the map', bridge: 'Orbital platforms', space: 'Neutral · Space' };
+  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', cave: 'Under the map', wood: 'The forest', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
   const head = $('sheet-body').querySelector('.sheet-title'), h3 = head && head.querySelector('h3');
   if (!h3 || head.querySelector('.sh-eye')) return;
@@ -9571,6 +9578,7 @@ function sheetSpot() {
   if (k === 'rally') { const r = rallyById(id); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'agroup') { const g = agById(id), r = g && rallyById(g.flag); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'move' || k === 'res' || k === 'road' || k === 'soil' || k === 'post' || k === 'uplink') return { x: (id % S.W) + 0.5, y: ((id / S.W) | 0) + 0.5 };
+  if (k === 'wood') { const T = S.forest && id >= 0 ? S.forest.trees[id] : null; return T ? { x: T[0], y: T[1] } : { x: ((-1 - id) % S.W) + 0.5, y: (((-1 - id) / S.W) | 0) + 0.5 }; } // (js/forest-orders-ui.js)
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
   if (k === 'ucway') { const T = (S.tunnels || []).find((o) => o.id === id), t = T ? T.p[UI.ucWay && !UI.ucWay.up ? 0 : 1] : -1; return t >= 0 ? { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 } : null; } // (js/deep-ui.js)
@@ -10238,6 +10246,7 @@ function openBuildingSheet(b) {
     if (canFocus(def) && b.built) html += `<div class="section-label">Aim</div><div class="kv"><span>Aiming at</span><span id="sh-focus-txt"></span></div>
       <div class="btn-row"><button class="btn" id="sh-focus">Aim</button><button class="btn ghost" id="sh-focus-clear">Clear aim</button></div><p class="hint" id="sh-focus-hint"></p>`;
     if (S.ice && def.mortar && b.built) html += iceMortarSection();
+    if (S.forest && def.mortar && b.built) html += woodMortarSection();
     if (def.lab && b.built) html += '<div class="section-label">Research</div><div id="sh-research"></div>';
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
@@ -10426,6 +10435,7 @@ function openBuildingSheet(b) {
     if ($('sh-hold')) for (const btn of $('sh-hold').children) btn.onclick = () => set('hold', btn.dataset.v === '1');
     if ($('sh-focus')) $('sh-focus').onclick = () => startFocusAim(b);
     if (S.ice) bindIceMortar(b);
+    if (S.forest) bindWoodMortar(b);
     if ($('sh-focus-clear')) $('sh-focus-clear').onclick = () => act('focus', [[b.id], 0], () => { sfx('click'); toast(`The ${def.name} picks its own targets again.`, 'info'); refreshSheet(); });
     if ($('sh-sortie')) $('sh-sortie').onclick = () => {
       sfx('click');
@@ -10971,6 +10981,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-rallypost')) { const on = S.players[ME].rallyPost === b.id; $('sh-rallypost').textContent = on ? '⚑ Rally point for new warbots (tap to clear)' : 'Make this the rally point for new warbots'; $('sh-rallypost').classList.toggle('primary', on); }
   if ($('sh-keepw')) for (const btn of $('sh-keepw').children) btn.classList.toggle('on', btn.dataset.v === (b.keepW === undefined ? 'auto' : String(b.keepW)));
   if (S.ice) refreshIceMortar(b);
+  if (S.forest) refreshWoodMortar(b);
   if ($('sh-focus-txt')) {
     const t = b.focus ? getE(b.focus) : null, R2 = focusReach(b);
     $('sh-focus-txt').innerHTML = t && !t.dead ? `<b>${focusName(t)}</b>${b.focusOut !== undefined ? ' (out of reach)' : ''}` : 'Auto: its own pick';
@@ -11407,7 +11418,8 @@ function botActivity(u) {
   if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
-  if (S.ocean && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Grey Sound's hiding kelp: js/ocean-hide-ui.js)
+  if (S.forest && woodActivity(u, t)) return woodActivity(u, t); // (at a tree or a trunk: js/forest-orders-ui.js)
+  if ((S.ocean || S.forest) && typeof hideStatus === 'function' && hideStatus(u)) return hideStatus(u); // (The Grey Sound's hiding kelp, The Giant Forest's trees: js/ocean-hide-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].destroyer) return navalStatus(u); // (a warship: sim.js "Warships")
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
@@ -11800,6 +11812,7 @@ function openBotSheet(u) {
     <div class="actions"><button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button><button class="btn ghost" id="sh-home" hidden></button></div>
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
+    ${S.forest && u.owner === ME && BOTS[u.type].flame ? woodTorchSection() : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
     ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Drop bomb</button>' : ''}
     ${u.owner === ME && BOTS[u.type].ferry ? `<button class="btn big" id="sh-fout"${u.inside && !u.landing ? '' : ' hidden'}>Sail out of the Port</button>
@@ -11886,6 +11899,7 @@ function openBotSheet(u) {
     });
   };
   if ($('sh-strike')) $('sh-strike').onclick = () => { if (strikeWaiting(u)) { callOffStrike(u.id); return; } const why = u.mission || u.flight ? 'It\'s already out on a sortie.' : ''; if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); startStrike(u); };
+  if (S.forest) bindWoodTorch(u);
   if ($('sh-scorch')) $('sh-scorch').onclick = () => {
     const us = scorchGroup(u).filter(scorchReady);
     if (!us.length) { sfx('error'); toast(`It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): let it refill with Fuel first.`, 'warn'); return; }
@@ -12387,7 +12401,7 @@ function showArmyCmdBanner(note) {
 function enemyBotAtTap(i, j) {
   let best = null, bd = 1.3 * 1.3;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (S.ocean && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
+    if (u.dead || u.inside || !foes(u.owner, ME) || u.owner < 0 || u.dropping || (BOTS[u.type].air && u.flight) || u.under || (u.kh === 1 && seaUnseen(u))) continue; // (a Sapper underground: nothing reaches it)
     const d = dist2(u.x, u.y, i + 0.5, j + 0.5);
     if (d < bd) { bd = d; best = u; }
   }
@@ -12963,6 +12977,8 @@ function refreshSheet() {
       (u.jam ? `<div class="kv"><span>Jammed</span><span class="err">${u.jam - 1 === 0 ? 'by your warbots' : 'by ' + playerName(u.jam - 1, true) + '\'s warbots'}</span></div>` : '') +
       (S.time < UPLINK.online ? `<div class="kv"><span>Online in</span><span>${fmtClock(UPLINK.online - S.time)}</span></div>` : '') +
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, u)}</span></div>` : '');
+  } else if (UI.sheetKind === 'wood') {
+    refreshWoodSheet(UI.sheetFor); // (js/forest-orders-ui.js)
   } else if (UI.sheetKind === 'terr') {
     refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'cave') {

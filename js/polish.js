@@ -44,11 +44,11 @@ function reachHover() {
   const w = screenToWorld(R.mouse.x, R.mouse.y);
   let best = 0, bd = 0.2;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !unitReach(u) || (S.ocean && seaUnseen(u))) continue;
+    if (u.dead || u.inside || !unitReach(u) || (u.kh === 1 && seaUnseen(u))) continue;
     const d = dist2(u.x, u.y, w.x, w.y);
     if (d < bd) { bd = d; best = u.id; }
   }
-  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, mapRows() - 1))]); if (b && !b.dead && b.built && armedBuilding(b)) best = b.id; }
+  if (!best) { const b = getE(S.bAt[tIdx(clamp(Math.floor(w.x), 0, S.W - 1), clamp(Math.floor(w.y), 0, mapRows() - 1))]); if (b && !b.dead && b.built && armedBuilding(b) && !(b.kh === 1 && seaUnseen(b))) best = b.id; }
   return (POL.hover = best);
 }
 

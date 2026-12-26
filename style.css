@@ -941,7 +941,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .selbar .sel-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 .selbar .sel-tools::-webkit-scrollbar { display: none; }
 .selbar .sel-tools .btn { flex: none; white-space: nowrap; }
-.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup):not(#sel-hold):not(#sel-quiet):not(#sel-ice) { display: none; }
+.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup):not(#sel-hold):not(#sel-quiet):not(#sel-ice):not(#sel-cut):not(#sel-burn) { display: none; }
 .selbar .sel-tools #selbar-group { margin-top: 0; }
 .selbar .ok { color: var(--good); }
 .selbar.touch { left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); max-width: 520px; padding: 8px 10px 9px 12px; }

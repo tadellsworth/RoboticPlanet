@@ -105,6 +105,14 @@ function woodView() {
   });
   return V;
 }
+/** Draw or sound a frame (`f`) with the enemy's buildings that this side can't see left out of the list of them. */
+function woodVeil(f) {
+  const G = S, all = G && G.forest ? G.buildings : null;
+  if (!all || !all.some((b) => b.kh === 1 && seaUnseen(b))) return f();
+  const seen = all.filter((b) => !(b.kh === 1 && seaUnseen(b))), n = seen.length;
+  G.buildings = seen;
+  try { return f(); } finally { G.buildings = all; if (seen.length > n) all.push(...seen.slice(n)); }
+}
 /** Once a frame, before any of it is drawn. */
 function woodFrame() {
   const V = woodView(), F = S.forest, T = natStill() ? 0 : R.time;
@@ -114,6 +122,11 @@ function woodFrame() {
   if (V.n !== F.n) { V.n = F.n; V.logs.clear(); if (typeof MM !== 'undefined') MM.dirty = true; }
   // The mushrooms wake at once and dim slowly.
   for (let q = 0; q < V.cap.length; q++) { const w = F.lit[q] > S.time ? 0.94 + 0.06 * Math.sin(T * 3 + q) : WOOD_UI.rest; V.cap[q] += (w - V.cap[q]) * Math.min(1, V.dt * (w > V.cap[q] ? 7 : 0.9)); }
+  // A fire on the screen crackles while it burns.
+  if (on && sfxReady() && Math.abs(R.time - (V.crack ?? -9)) > 0.8 && F.fire.some((v) => v > 0)) {
+    V.crack = R.time; const a = screenToWorld(0, 0), b = screenToWorld(R.vw || window.innerWidth, R.vh || window.innerHeight), l = V.order.filter((k) => F.fire[k] && F.trees[k][0] > a.x - 2 && F.trees[k][0] < b.x + 2 && F.trees[k][1] > a.y - 2 && F.trees[k][1] < b.y + 2);
+    if (l.length) { const [x, y] = F.trees[l[Math.floor(Math.random() * l.length)]]; at({ x, y }, 'treeburn', Math.min(1, 0.6 + l.length * 0.1)); }
+  }
   // The treetops over what you may see.
   if (R.time - V.wantAt > 0.16 || V.wantAt > R.time) {
     V.wantAt = R.time; V.want.fill(0);
@@ -147,6 +160,12 @@ function forestPlant(i, j) { return hash2(i, j, 88) <= 0.22 && !S.forest.trees.s
 
 /** Is all the ground round tile (i, j) as high as it: no cliff to draw there? (The ravine's edge is in its own picture.) */
 function woodLevel(i, j) { const e = S.elev[tIdx(i, j)]; for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && S.elev[tIdx(a, b)] !== e) return false; return true; }
+
+/** Is (x, y) under the thick of a closed treetop, where nothing of it shows? */
+function woodRoofed(V, x, y) {
+  const F = S.forest, l = V.over.get(tIdx(Math.floor(x), Math.floor(y))); if (!l) return false;
+  return l.some((k) => F.st[k] === 0 && V.open[k] < 0.02 && !F.bare[k] && !F.fire[k] && dist2(x, y, F.trees[k][0], F.trees[k][1] - WOOD_UI.up) < sq(F.trees[k][2] * 0.5));
+}
 
 /* ------------------------------------------------------------------ the ground */
 
@@ -227,15 +246,15 @@ function forestUnder(ctx, ox, oy, z, v0, v1) {
   const rv = woodRavine(V); if (rv.y < v1.y + 1 && rv.y + rv.h > v0.y - 1) ctx.drawImage(rv.img, ox, oy + rv.y * z, S.W * z, rv.h * z);
   if (v0.x < 0 || v1.x > S.W) for (const right of [false, true]) if (right ? v1.x > S.W : v0.x < 0) ctx.drawImage(woodRavinePast(rv, right), right ? ox + S.W * z : ox - 9 * z, oy + rv.y * z, 9 * z, rv.h * z);
   if (z >= 9) for (const [x, y, n, s, t, a] of woodFerns(V)) {
-    if (!inV(x, y, 1) || !woodClearTile(t)) continue;
+    if (!inV(x, y, 1) || !woodClearTile(t) || woodRoofed(V, x, y)) continue;
     const e = woodPic(n); if (!e) continue;
     const w = U.fern * s; ctx.save(); ctx.translate(ox + x * z, oy + y * z); ctx.rotate(a + 0.025 * Math.sin(T * 0.9 + x * 1.7 + y)); woodPut(ctx, e, 0, 0, w, w, z, true); ctx.restore();
   }
   F.caps.forEach((t, q) => {
-    const [x, y, s, n] = woodCapAt(t); if (!inV(x, y, 1) || !woodCapOn(q)) return;
+    const [x, y, s, n] = woodCapAt(t); if (!inV(x, y, 1) || !woodCapOn(q) || woodRoofed(V, x, y)) return;
     const e = woodPic('cap-' + n); if (e) woodPut(ctx, e, ox + x * z, oy + y * z, U.cap * s, U.cap * s, z, true);
   });
-  for (const k of V.order) if (inV(F.trees[k][0], F.trees[k][1], 4)) woodFoot(ctx, k, ox, oy, z, true);
+  for (const k of V.order) if (inV(F.trees[k][0], F.trees[k][1], 4) && !woodRoofed(V, F.trees[k][0], F.trees[k][1])) woodFoot(ctx, k, ox, oy, z, true);
   for (const k of V.order) if (F.st[k] === 2 && inV(F.trees[k][0], F.trees[k][1], FOREST.long + 3)) woodLogDraw(ctx, V, k, ox, oy, z, true);
   ctx.restore();
 }
@@ -359,7 +378,7 @@ function forestOver(ctx, ox, oy, z, v0, v1) {
   // The mushrooms' own light.
   ctx.globalCompositeOperation = 'lighter';
   F.caps.forEach((t, q) => {
-    const [x, y, s, n] = woodCapAt(t), a = V.cap[q]; if (!inV(x, y, 2) || !woodCapOn(q)) return;
+    const [x, y, s, n] = woodCapAt(t), a = V.cap[q]; if (!inV(x, y, 2) || !woodCapOn(q) || woodRoofed(V, x, y)) return;
     const e = woodPic(`cap-${n}-light`), w = U.cap * s * z; if (e) { ctx.globalAlpha = Math.min(1, 0.95 * a + 0.06); ctx.drawImage(artMip(e, w * (R.drawScale || 1)), ox + x * z - w / 2, oy + y * z - w / 2, w, w); }
     const r = (0.7 + 0.8 * a) * z; ctx.globalAlpha = 0.4 * a; ctx.drawImage(woodGlow('50,205,198'), ox + x * z - r, oy + y * z - r, 2 * r, 2 * r);
   });
@@ -377,8 +396,25 @@ function forestOver(ctx, ox, oy, z, v0, v1) {
   for (const k of V.order) if (F.st[k] !== 0 && inV(F.trees[k][0], F.trees[k][1], FOREST.long + 6)) woodFalling(ctx, V, k, ox, oy, z, T);
   for (const k of V.order) if (F.fire[k] && inV(F.trees[k][0], F.trees[k][1] - 2, F.trees[k][2] + 5)) woodFlames(ctx, k, ox, oy, z, T);
   if (T && z >= 20 && !natSaver()) woodNeedles(ctx, ox, oy, z, T);
-  if (typeof woodAimDraw === 'function') woodAimDraw(ctx, ox, oy, z); // (an order being aimed: js/forest-orders-ui.js)
+  if (typeof woodAimDraw === 'function' && !R.clean) woodAimDraw(ctx, ox, oy, z); // (an order being aimed: js/forest-orders-ui.js)
+  if (z >= 17 && !R.clean) woodTags(ctx, inV, ox, oy, z);
   ctx.restore();
+  hideLetGo(); // (the panel of an enemy that goes out of sight closes: js/ocean-hide-ui.js)
+}
+/** By each group of your robots under the trees: how many are hidden, and how many an enemy can see. (In a game being watched, everyone's.) */
+function woodTags(ctx, inV, ox, oy, z) {
+  const at = [];
+  for (const u of S.bots) {
+    if (u.khT === undefined || u.dead || (u.owner !== ME && !(typeof UI !== 'undefined' && UI.watch)) || !inV(u.x, u.y, 2)) continue;
+    let g = at.find((q) => q.o === u.owner && dist2(q.x / q.n, q.y / q.n, u.x, u.y) < 9);
+    if (!g) at.push(g = { o: u.owner, x: 0, y: 0, n: 0, hid: 0, low: -Infinity });
+    g.x += u.x; g.y += u.y; g.n++; g.low = Math.max(g.low, u.y); if (u.kh === 1) g.hid++;
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 ${Math.max(10, Math.min(15, Math.round(z * 0.27)))}px ${typeof FONT === 'string' ? FONT : 'sans-serif'}`;
+  for (const g of at) {
+    const seen = g.n - g.hid, says = !seen ? (g.n > 1 ? `${g.n} hidden` : 'hidden') : !g.hid ? (g.n > 1 ? `${g.n} seen` : 'seen') : `${g.hid} hidden, ${seen} seen`, w = ctx.measureText(says).width, h = Math.max(13, Math.min(20, z * 0.36)), X = ox + (g.x / g.n) * z, Y = oy + (g.low + 0.62) * z;
+    ctx.fillStyle = 'rgba(8,18,14,0.72)'; ctx.beginPath(); ctx.roundRect(X - w / 2 - 6, Y - h / 2, w + 12, h, h / 2); ctx.fill(); ctx.fillStyle = seen ? '#ffc38a' : '#a9e4c4'; ctx.fillText(says, X, Y + 0.5);
+  }
 }
 /** The trees past the map's edge, its own mirrored there as the land is (natureOffMap): [tree, x, y, how much of it shows]. */
 function woodPast(V) {
@@ -403,7 +439,7 @@ function woodCrown(ctx, V, k, ox, oy, z, T) {
     if (full && dim > 0.02 && o < 0.99) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.09 * dim * leaf * (1 - o); woodPut(ctx, full, 0, 0, w, w, z, true); ctx.globalCompositeOperation = 'source-over'; } // (the Ring's light on it at night)
   }
   ctx.restore();
-  sh((1 - o) * leaf * (0.03 * (sd * 3 % 5) + (fire >= 0 ? 0.6 * woodEase(fire / 0.35) : 0)), 0, 0, 1); // (no two alike; and burning, it chars)
+  if (fire >= 0) sh((1 - o) * leaf * 0.6 * woodEase(fire / 0.35), 0, 0, 1); // (burning, it chars)
   ctx.globalAlpha = 1;
 }
 /** Tree k on its way down, and just after: the trunk swings over, its crown in eight layers strung out along it. */
