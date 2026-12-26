@@ -464,6 +464,11 @@ js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size**
 Planetary). On Standard, Huge is 60×84 tiles, Immense is 84×118, and Planetary is 120×168. Planetary supports up to
 two colonies, including solo Colony play. Long and wide shapes preserve their proportions within the 20,160-tile
 Planetary budget. Matches with three or four colonies can use Immense.
+**Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
+links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
+no way at all between the two landing sites at low tide, sand about three tiles wide is laid where the least is missing, with its
+twin (before Dec 26 2026 that was one map in forty: 44 of 1800); every other map is as it was. `tools/winter-rivers-test.js`
+checks it on 43 maps.
 **Starter fields** (every map, Nov 27 2026): each colony's starter Ore field and starter Crystal field hold at least
 `HOME_FIELD` (4) tiles. The plain stamp (`field` in `generateMap`, a 1.3-tile radius) comes to one to five tiles, and on maps whose
 richer fields beyond lie over water, down a mesa or out of walking reach (Oases, Crossroads, Ring valley, Lakes, Passenger

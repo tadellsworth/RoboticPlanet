@@ -2406,6 +2406,36 @@ function generateMap(seed, W, H, cfg) {
       for (let k = 0; k < spots.length && have < target; k++) { res[spots[k]] = R_BOULDER; amt[spots[k]] = per; have += per; }
     }
   }
+  // The tiles reached from `from` (a list of tiles, marked too) over neighbours that `ok` lets through.
+  const flood = (from, ok) => {
+    const m = new Uint8Array(N), q = from.slice();
+    for (const t of q) m[t] = 1;
+    for (let h = 0; h < q.length; h++) orth(q[h], (u) => { if (!m[u] && ok(u)) { m[u] = 1; q.push(u); } });
+    return m;
+  };
+  // Is tile t on the map's outermost row or column?
+  const rim = (t) => { const i = t % W, j = (t / W) | 0; return i < 1 || j < 1 || i > W - 2 || j > H - 2; };
+  // The cheapest way from the tiles `from` to a tile of `goal`, as a list from its end back. `step(u)` is what tile u costs:
+  // 1 as it lies, more if it must be made passable (40 more again at the map's edge), 0 for never. Tiles wait in a list
+  // for each cost: whole numbers only, so it is the same in every browser.
+  const cheapWay = (from, goal, step) => {
+    const cost = new Int32Array(N).fill(-1), prev = new Int32Array(N).fill(-1), list = [from], way = [];
+    for (const t of from) cost[t] = 0;
+    let end = -1;
+    for (let c = 0; c < list.length && end < 0; c++) for (const t of list[c] || []) {
+      if (cost[t] !== c) continue;
+      if (goal[t]) { end = t; break; }
+      orth(t, (u) => {
+        const s = step(u), v = c + s + (s > 1 && rim(u) ? 40 : 0);
+        if (!s) return;
+        if (cost[u] >= 0 && cost[u] <= v) return;
+        cost[u] = v; prev[u] = t;
+        (list[v] = list[v] || []).push(u);
+      });
+    }
+    for (let t = end; t >= 0; t = prev[t]) way.push(t);
+    return way;
+  };
   // Tidal flats: sandbars join the islands, laid like the cheapest set of links that joins them all
   // (shortest first), each 2 tiles wide and laid with its twin. They're sea at high tide and sand at low
   // tide (see updateTide); nothing can be built on them.
@@ -2457,6 +2487,17 @@ function generateMap(seed, W, H, cfg) {
       const ma = comp[mir(e.ta)], mb = comp[mir(e.tb)];
       if (ma >= 0 && mb >= 0) { const r1 = find(ma), r2 = find(mb); if (r1 !== r2) parent[r1] = r2; }
     }
+    // A crag in a sandbar's way, or a sandbar setting off slantwise from a corner of the shore, can still leave no way
+    // between the landing sites even at low tide. Then sand is laid where the least is missing, about three tiles wide,
+    // with its twin (round a crag sooner than through it); every other map stays as it is.
+    const sand = (t) => ground(t) || tidalA[t] > 0, met = flood([id(bx, by)], sand);
+    if (!met[mir(id(bx, by))]) {
+      const from = [], goal = new Uint8Array(N), gap = [];
+      for (let t = 0; t < N; t++) { if (met[t]) from.push(t); goal[t] = met[mir(t)]; }
+      const cost = (t) => (sand(t) ? 1 : (terrain[t] === T_WATER ? 8 : 30) + Math.floor(trng() * 3)); // (a little by chance: it winds)
+      for (const t of cheapWay(from, goal, cost)) if (!sand(t)) { gap.push(t); orth(t, (u) => { if (!rim(u) && !sand(u) && (terrain[u] === T_WATER || terrain[t] === T_ROCK)) gap.push(u); }); }
+      for (const t of gap) if (terrain[t] === T_WATER) flag(tidalA, t); else for (const u of orbit(t)) { terrain[u] = T_GROUND; res[u] = R_NONE; amt[u] = 0; elev[u] = 0; }
+    }
     for (let t = 0; t < N; t++) if (tidalA[t]) { res[t] = R_NONE; amt[t] = 0; elev[t] = 0; }
   }
   // The Hard Crossing (SHAPE_PRESETS frost): wide rivers between the colonies' banks, laid over the finished land. One arm
@@ -2502,16 +2543,9 @@ function generateMap(seed, W, H, cfg) {
     // Every ford leads across. The river lies over finished land, so a lake or crags can stand where a ford comes out and
     // leave its end cut off. There a neck of open ground, about three tiles wide, is laid from the ford's end to the
     // nearest ground its colony walks to from its landing site (`home`), through as little lake and rock as can be, never
-    // over the river. Where every ford leads on already nothing is touched. Whole numbers only, so it is the same in every
-    // browser. Laid on player 0's bank and copied with each tile's twins (with three, on each colony's own).
-    const flood = (from, ok) => {
-      const m = new Uint8Array(N), q = from.slice();
-      for (const t of q) m[t] = 1;
-      for (let h = 0; h < q.length; h++) orth(q[h], (u) => { if (!m[u] && ok(u)) { m[u] = 1; q.push(u); } });
-      return m;
-    };
-    const dry = (t) => !tidalA[t] && !fordA[t], onIt = (t) => np !== 3 || inDisc(t % W, (t / W) | 0);
-    const rim = (t) => { const i = t % W, j = (t / W) | 0; return i < 1 || j < 1 || i > W - 2 || j > H - 2; };
+    // over the river. Where every ford leads on already nothing is touched. Laid on player 0's bank and copied with each
+    // tile's twins (with three, on each colony's own).
+    const dry = (t) => !tidalA[t] && !fordA[t], land = (t) => dry(t) && ground(t);
     const ways = []; // (each ford's tiles; a loose tile or two at a slanting ford's corner is no way)
     const got = new Uint8Array(N);
     for (let t = 0; t < N; t++) {
@@ -2522,32 +2556,16 @@ function generateMap(seed, W, H, cfg) {
       if (q.length >= 4) ways.push(q);
     }
     for (const b of np === 3 ? bases : bases.slice(0, 1)) {
-      const at = [id(b.x, b.y)], bank = flood(at, (t) => dry(t) && onIt(t));
-      let home = flood(at, (t) => dry(t) && terrain[t] === T_GROUND);
+      const at = [id(b.x, b.y)], bank = flood(at, (t) => dry(t) && (np !== 3 || inDisc(t % W, (t / W) | 0)));
+      let home = flood(at, land);
       for (const way of ways) {
-        const ends = [];
-        for (const t of way) orth(t, (u) => { if (bank[u] && terrain[u] === T_GROUND && !ends.includes(u)) ends.push(u); });
+        const ends = [], cut = [];
+        for (const t of way) orth(t, (u) => { if (bank[u] && ground(u) && !ends.includes(u)) ends.push(u); });
         if (!ends.length || ends.some((t) => home[t])) continue;
-        // The cheapest way there: a step over open ground 1, through lake or rock 8 to 10 (so it winds a little), at the
-        // map's edge 40 more. Tiles wait in a list for each cost.
-        const cost = new Int32Array(N).fill(-1), prev = new Int32Array(N).fill(-1), list = [ends];
-        for (const t of ends) cost[t] = 0;
-        let end = -1;
-        for (let c = 0; c < list.length && end < 0; c++) for (const t of list[c] || []) {
-          if (cost[t] !== c) continue;
-          if (home[t]) { end = t; break; }
-          orth(t, (u) => {
-            if (!bank[u]) return;
-            const v = c + (terrain[u] === T_GROUND ? 1 : 8 + Math.floor(fr() * 3) + (rim(u) ? 40 : 0));
-            if (cost[u] >= 0 && cost[u] <= v) return;
-            cost[u] = v; prev[u] = t;
-            (list[v] = list[v] || []).push(u);
-          });
-        }
-        const cut = [];
-        for (let t = end; t >= 0; t = prev[t]) if (terrain[t] !== T_GROUND) { cut.push(t); orth(t, (u) => { if (bank[u] && !rim(u) && terrain[u] !== T_GROUND) cut.push(u); }); }
+        const cost = (t) => (!bank[t] ? 0 : ground(t) ? 1 : 8 + Math.floor(fr() * 3)); // (a little by chance: it winds)
+        for (const t of cheapWay(ends, home, cost)) if (!ground(t)) { cut.push(t); orth(t, (u) => { if (bank[u] && !rim(u) && !ground(u)) cut.push(u); }); }
         for (const t of cut) for (const u of np === 3 ? [t] : orbit(t)) { terrain[u] = T_GROUND; res[u] = R_NONE; amt[u] = 0; fert[u] = 0; ramp[u] = 0; elev[u] = baseLevel; }
-        home = flood(at, (t) => dry(t) && terrain[t] === T_GROUND);
+        home = flood(at, land);
       }
     }
   }

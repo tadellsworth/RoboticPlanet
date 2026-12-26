@@ -3,10 +3,11 @@
 // winter. Covers the map (2 to 4 colonies, several sizes and seeds: each colony on its own bank, joined only by the
 // fords in summer and anywhere over the ice, the same map from the same settings, the twins of every river and ford
 // tile with two and four), every ford leading from one colony's bank to its neighbour's on 300 more maps (some once
-// ended on an islet or in crags) with a warbot's way from base to base over them, the clock (from the seed, the first freeze 10.5 to 11.5 minutes in), a freeze and a thaw
-// (the warnings, the ice walkable and unbuildable, a bridge only over open water, the closing, a robot left on the ice
-// thrown ashore and hurt but alive, a rival's rally moved off the ice), and a save made in winter that loads with the
-// same hash and plays on in step through the thaw.
+// ended on an islet or in crags) with a warbot's way from base to base over them, a way at low tide on Tidal flats,
+// the clock (from the seed, the first freeze 10.5 to 11.5 minutes in), a freeze and a thaw (the warnings, the ice
+// walkable and unbuildable, a bridge only over open water, the closing, a robot left on the ice thrown ashore and
+// hurt but alive, a rival's rally moved off the ice), and a save made in winter that loads with the same hash and
+// plays on in step through the thaw.
 // Run: node tools/winter-rivers-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -93,6 +94,18 @@ const START = (players, seed, size = 1, extra = '') => `newGame({ shape: SHAPE_P
     run(c, START(2, seed, size).replace('rough: 2', `rough: ${rough}`));
     check(`seed ${seed}: a warbot has a way from base to base in summer, over a ford`, J(c, 'const [a, b] = S.players.map((P) => getE(P.lander)), p = findPath(a.x, a.y, b.x, b.y, undefined, { who: 0 }); return !!p && p.some((t) => S.ford[t] === 1) && !p.some((t) => S.tidal[t] === 1);'));
   }
+  // Tidal flats, the other map with a `tidal` layer: at low tide its sandbars join the two landing sites (on the first
+  // three maps a crag once stood in a sandbar's way).
+  const tb = J(c, `const bad = [], shape = SHAPE_PRESETS.findIndex((p) => p.name === 'Tidal flats'), at = [[4, 1, 2], [45, 1, 2], [55, 3, 2]];
+    for (let k = 0; k < 40; k++) at.push([700 + 31 * k, k % 4, k % 5]);
+    for (const [seed, size, rough] of at) {
+      const st = { shape, size, players: 2, rough, rich: 2 }, { W, H } = mapDims(st), N = W * H, m = generateMap(seed, W, H, st), a = new Uint8Array(N), q = [m.bases[0].y * W + m.bases[0].x];
+      a[q[0]] = 1;
+      for (let h = 0; h < q.length; h++) { const t = q[h], i = t % W; for (const u of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (u >= 0 && u < N && !a[u] && (m.terrain[u] === T_GROUND || m.tidal[u])) { a[u] = 1; q.push(u); } }
+      if (!a[m.bases[1].y * W + m.bases[1].x]) bad.push([seed, size, rough]);
+    }
+    return bad;`);
+  check('Tidal flats: a way between the landing sites at low tide on 43 maps', !tb.length, tb);
 }
 
 // 2. The clock.
