@@ -4572,7 +4572,7 @@ buildings' camera, 57 degrees down, and drawn by `js/ocean-pen-ui.js`. `@0` and 
 | `torp-head…` | a sheet of 16, 148 by 128 px each | The head at sixteen headings (0 points right, then clockwise from above), both tubes empty. |
 | `torp-nose` | a sheet of 96, 36 px each | A torpedo's nose in its tube, about the tube's mouth: a row a heading, tube 0 deep in it, coming up, loaded, then tube 1. |
 | `torp-shade` | a sheet of 16 | The head's shadow, on the emplacement and the ground. |
-| `icon-pen@…`, `icon-torp@…` | 192 px square | The Build menu's cards and the panels. |
+| `icon-pen@…`, `icon-torp@…` | 192 px square | The Build menu's cards and the panels. (The Pressure Dome's is made in the game from `dome-whole` and `glass-whole`: `penIcon`; `tools/sea-icons-e2e.js` checks them.) |
 
 **The Sub Pen, bottom to top:** silt (with the ground), `pen-under`, the hull being built or the submarines, `pen-over`; then the
 game's own bars and signs. A submarine lies on the middle line of its berth, .42 of a tile above or below the pen's middle
