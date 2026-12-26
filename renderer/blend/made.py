@@ -1,6 +1,6 @@
 """The landmarks people made, as they lie there now (js/landmarks.js, LORE.md: the atlas): the three wrecks, the Pathfinder's hull, the
-shafts of the Breach Fields, the welcome sign, the small empty houses and their street, and The Dam's walls (js/dam.js), whole and burst, for
-each way they face. Built and lit with kit.py (Blender's Cycles; `pip install bpy`); the street is numpy alone.
+shafts of the Breach Fields, the welcome sign, the small empty houses and their street, and The Dam's walls (js/dam.js), whole and burst, and
+the rim of the basin under their spillway, for each way they face. Built and lit with kit.py (Blender's Cycles; `pip install bpy`); the street is numpy alone.
 
     python made.py <outDir> [name,name...] [day,morning,evening,night] [quick]
 
@@ -409,7 +409,7 @@ def hull():
     buried; its nose at the right; sand has blown up its flanks and over its back. The stripe along it has faded to grey."""
     sand = '#93653f'
     sp = span('hull')
-    E = K.Earth(*sp[:2], 'desert', n=1000, seed=24, colour='#7e5234', middle=sp[2])
+    E = K.Earth(*sp[:2], 'desert', n=1000, seed=24, colour='#8a5b3a', middle=sp[2])
     steel = K.stuff('steel', '#7b776f', 0.6, 0.6, rust=0.25, dust=(sand, 0.45))
     dark = K.stuff('dark', '#26231f', 0.8, 0.3, rust=0.2, dust=(sand, 0.4))
     B = Place((-0.04, 0.10, 0.20), yaw=-3.5, pitch=2.2, roll=3)
@@ -485,7 +485,7 @@ def hull():
     E.h = np.maximum(E.h, 0.86 * tail)
     over = np.exp(-(((E.x + 1.55 + 0.35 * (E.y - 0.2)) / 0.34) ** 2)) * smooth(-0.30, 0.45, E.y) * smooth(1.05, 0.55, E.y) * (1 + 0.3 * E.N(2.2, 3, 62))
     E.h = np.maximum(E.h, 0.90 * over * smooth(0.0, 0.5, over))
-    E.own = np.clip(np.maximum(1.5 * np.exp(-(np.maximum(low, 0) / (0.66 + 0.12 * E.N(0.8, 3, 63))) ** 2), 1.6 * tail), 0, 1)
+    E.own = np.clip(np.maximum(1.5 * np.exp(-(np.maximum(low, 0) / (0.70 + 0.16 * E.N(0.8, 3, 63))) ** 1.6), 1.6 * tail), 0, 1)
     turn = E.x * 0.45 + E.y * 1.0 + 0.10 * E.N(0.9, 3, 64)
     E.h += (0.010 * np.sin(turn * 52 + 2.2 * E.N(1.6, 3, 65)) * smooth(0.0, 0.25, E.own) + 0.030 * E.N(1.7, 4, 66) * E.own) * (1 - 0.5 * way)
     E.tint(sand, 0.65 * smooth(0.02, 0.30, E.h))
@@ -509,21 +509,34 @@ def hull():
 # ------------------------------------------------------------------------------------------------- the dam
 
 # How each of its six ways is turned (degrees: where its valley lies), and how much of its height is hidden below the ground in front of it.
-DAMS = {'s': (0, 0.0), 'n': (180, 0.80), 'e': (90, 0.42), 'w': (-90, 0.42), 'ne': (120, 0.62), 'nw': (-120, 0.62)}
+DAMS = {'s': (0, 0.0), 'n': (180, 0.80), 'e': (90, 0.42), 'w': (-90, 0.42), 'ne': (120, 0.30), 'nw': (-120, 0.30)}
+# How far each reaches from its middle: past its tiles and into the crag at both ends (and longer the more it runs away from us, where a tile looks shorter).
+REACH = {'s': 3.34, 'n': 3.34, 'e': 3.74, 'w': 3.74, 'ne': 3.30, 'nw': 3.30}
 
 
 def dam(way, burst):
     """The Pathfinder's dam, Reservoir 4 (js/dam.js): six tiles of old poured concrete, a road on its crest, a spillway with three gates in its
     middle, a gatehouse, an intake tower on the lake's side. Its valley side slopes; seen from the lake only its crest stands out of the water.
+    Both ends run ragged into the rock, under stone that has come down on them. The basin its water falls into is a picture of its own (`pool`).
     burst: two tiles of its middle gone, the ends broken ragged with their steel hanging out, blocks of it lying in the gap and down the valley."""
     yaw, sink = DAMS[way]
     H = 1.12
     B = Place((0, 0, -sink), yaw=yaw)
+    X1 = REACH[way]
     y0, y1, ye, yt = 0.555, 0.565 - 0.44, 0.10, -0.52 # (the lake's edge, the crest's valley edge, where the slope starts, its toe)
     steel, rail = K.stuff('steel', '#5c5f5c', 0.6, 0.6, rust=0.45), K.stuff('rail', '#777870', 0.55, 0.6, rust=0.3)
     black = K.stuff('black', '#0a0a09', 1, bump=0, vary=0)
-    raw = K.stuff('raw', '#857f71', 0.95, vary=0.5, grain=30, bump=0.02)
+    raw = K.stuff('raw', '#a39c8c', 0.95, vary=0.45, grain=30, bump=0.02)
+    rock, chunk = K.rubble('rock'), K.rubble('chunk', '#a29b8b', 12)
+    cast = lambda name, c='#8d887a': K.stuff(name, c, 0.95, vary=0.42, grain=9, bump=0.010, dust=('#4c5038', 0.22)) # (small things poured of it)
     R = np.random.default_rng(5)
+
+    def bite(k, y, z, seed):
+        """How far a broken end stands out or in at (y, z): it goes in steps, block by block, as poured concrete does, with crumbled edges."""
+        y, z = np.asarray(y, float), np.asarray(z, float)
+        w = 0.07 * noise(y * 4, z * 4, seed=seed + 60 + k, octaves=2)
+        i, j = np.floor((y + w) / 0.21).astype(int), np.floor((z + w) / 0.17).astype(int)
+        return 0.13 * np.random.default_rng(seed + 7 * k).uniform(-1, 1, (32, 32))[i % 32, j % 32] + 0.05 * noise(y * 3, z * 3, seed=seed + 70 + k, octaves=3) + 0.018 * noise(y * 14, z * 14, seed=seed + 80 + k, octaves=2)
 
     def sweep(name, prof, x0, x1, maps, seed=0, torn=(0, 0), shift=0.0):
         """A piece of it from x0 to x1: the profile (y, z) carried along; torn: its left or right end broken."""
@@ -533,23 +546,21 @@ def dam(way, burst):
         y, z = np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1])
         n = max(30, int((x1 - x0) * 60))
         u = np.linspace(0, 1, n)[:, None]
-        jag = lambda k: 0.16 * noise(y * 3.1 + 5 * k, z * 3.1, seed=seed + 60 + k, octaves=4) + 0.05 * noise(y * 12, z * 12, seed=seed + 70 + k, octaves=2)
-        a, b = x0 + (jag(1) if torn[0] else 0 * y), x1 + (jag(2) if torn[1] else 0 * y)
+        a, b = x0 + (bite(1, y, z, seed) if torn[0] else 0 * y), x1 + (bite(2, y, z, seed) if torn[1] else 0 * y)
         X = a + (b - a) * u
         V = np.stack([X, np.broadcast_to(y, X.shape), np.broadcast_to(z, X.shape) + 0.006 * noise(X * 2, y * 3 + z, seed=seed, octaves=3)], -1)
         U = np.stack([(X - x0 + shift) / maps['L'], np.broadcast_to(1 - q / maps['G'], X.shape)], -1)
         K.mesh(name, B(V.reshape(-1, 3)), K.quads(n, 90)[:, ::-1], K.painted(name, maps, 0.02, back=None), uv=U.reshape(-1, 2))
         # the broken end itself: a rough face from the crest down
         for k, on in enumerate(torn):
-            if not on:
+            if not on or not burst or abs(x0 if k == 0 else x1) > 2: # (its far ends are in the rock)
                 continue
             g, m = 60, 60
             yy = np.linspace(y0 - 0.005, yt + 0.02, g)
             top = np.interp(-yy, -y[np.argsort(-y)], np.maximum.accumulate(z[np.argsort(-y)][::-1])[::-1])
             t = np.linspace(0, 1, m)
             Y, Z = np.broadcast_to(yy[:, None], (g, m)), top[:, None] * (1 - t[None])
-            e = (x0 if k == 0 else x1) + 0.16 * noise(Y * 3.1 + 5 * (k + 1), Z * 3.1, seed=seed + 61 + k, octaves=4) + 0.05 * noise(Y * 12, Z * 12, seed=seed + 71 + k, octaves=2) \
-                + (1 if k else -1) * (0.16 * t[None] ** 1.5 + 0.07 * noise(Y * 7, Z * 7, seed=seed + 5, octaves=4))
+            e = (x0 if k == 0 else x1) + bite(k + 1, Y, Z, seed) + (1 if k else -1) * (0.20 * t[None] ** 1.5 + 0.05 * noise(Y * 7, Z * 7, seed=seed + 5, octaves=4))
             F = K.quads(g, m)
             K.mesh(name + 'end', B(np.stack([e, Y, Z], -1).reshape(-1, 3)), F if k else F[:, ::-1], raw)
             for i in range(16): # (its steel)
@@ -557,23 +568,28 @@ def dam(way, burst):
                 zz = R.uniform(0.15, 1.0) * float(np.interp(-yy_, -y[np.argsort(-y)], z[np.argsort(-y)]))
                 d = 1 if k else -1
                 x = (x1 if k else x0) - d * 0.04
-                K.tube('bar', B([[x, yy_, zz], [x + d * 0.12, yy_ + R.uniform(-0.02, 0.02), zz], [x + d * R.uniform(0.18, 0.30), yy_ + R.uniform(-0.06, 0.06), zz - R.uniform(-0.03, 0.12)]]), 0.007, steel, 5)
+                K.tube('bar', B([[x, yy_, zz], [x + d * 0.14, yy_ + R.uniform(-0.02, 0.02), zz], [x + d * R.uniform(0.22, 0.38), yy_ + R.uniform(-0.09, 0.09), zz - R.uniform(-0.05, 0.16)]]), 0.007, steel, 5)
+            q = [] # (blocks of it still hanging on or fallen against it)
+            for i in range(26):
+                yy_ = R.uniform(yt, y0)
+                h = float(np.interp(-yy_, -y[np.argsort(-y)], z[np.argsort(-y)]))
+                zz, r = R.uniform(0, 1) ** 1.5 * h * 0.96, R.uniform(0.035, 0.10)
+                q.append((*B([(x1 if k else x0) + (1 if k else -1) * (0.02 + 0.30 * (1 - zz / H) * R.uniform(0, 1)), yy_, zz]), r))
+            K.quarry(name + 'hang', q, chunk, 31 + k)
     wing = [(y0, 0), (y0, H), (y1, H), (ye, H - 0.13), (yt, 0)]
     G = 3.2
     top = H / G # (where on the picture its crest begins)
 
     def signs(alb, S, T, W):
-        alb = mix(alb, lin('#e6dfc8'), W('RESERVOIR 4', (1.08, H + 0.44 + 0.36), 0.20, gap=0.10) * np.clip(0.62 + 0.45 * noise(S * 3, T * 3, seed=9, octaves=4), 0.22, 0.85))
+        alb = mix(alb, lin('#e6dfc8'), W('RESERVOIR 4', (X1 - 2.0, H + 0.44 + 0.36), 0.20, gap=0.10) * np.clip(0.62 + 0.45 * noise(S * 3, T * 3, seed=9, octaves=4), 0.22, 0.85))
         on = smooth(0.01, 0, np.abs(T - (H + 0.24)) - 0.14)
         alb = mix(alb, lin('#5f5b51'), 0.45 * on * np.clip(0.8 + 0.3 * noise(S * 2, T * 9, seed=10, octaves=4), 0, 1)) # (the road worn into the crest)
         return mix(alb, lin('#b9a24a'), 0.40 * smooth(0.006, 0, np.abs(T - (H + 0.24)) - 0.008) * ((S / 0.24) % 1 < 0.55) * smooth(-0.1, 0.5, noise(S * 4, T, seed=11, octaves=3)))
     cut = 1.02 if burst else 0.76
-    L = K.concrete(3.2, G, seed=71, base='#a8a293', stain=0.62, moss=0.32, foot=0.5, marks=signs, wear=0.5)
-    Rr = K.concrete(3.2, G, seed=75, base='#a8a293', stain=0.66, moss=0.36, foot=0.5, marks=lambda a, S, T, W: signs(a, S, T, lambda *q, **k: 0), wear=0.5)
-    sweep('left', wing, -3.08, -cut, L, 1, torn=(0, burst))
-    sweep('right', wing, cut, 3.08, Rr, 2, torn=(burst, 0))
-    for x in (-3.08, 3.08): # (its ends, where no crag stands against them)
-        K.mesh('cap', B([[x, y, z] for y, z in wing]), [[0, i, i + 1] if x < 0 else [0, i + 1, i] for i in range(1, 4)], raw, soft=False)
+    L = K.concrete(X1 + 0.12, G, seed=71, base='#a8a293', stain=0.62, moss=0.32, foot=0.5, marks=signs, wear=0.5)
+    Rr = K.concrete(X1 + 0.12, G, seed=75, base='#a8a293', stain=0.66, moss=0.36, foot=0.5, marks=lambda a, S, T, W: signs(a, S, T, lambda *q, **k: 0), wear=0.5)
+    sweep('left', wing, -X1, -cut, L, 1, torn=(1, burst))
+    sweep('right', wing, cut, X1, Rr, 2, torn=(burst, 1))
     par = K.painted('parapet', K.concrete(3.0, 0.4, seed=78, stain=0.7, moss=0.25, lift=0.4, bay=0.4, foot=0.02), 0.01, back=None)
 
     def wall(name, x0, x1, y, high=0.12, wide=0.055):
@@ -585,13 +601,13 @@ def dam(way, burst):
         V = np.stack([np.stack([x, y + a + w, H - 0.005 + b], -1) for a, b in pr], 1)
         K.mesh(name, B(V.reshape(-1, 3)), K.quads(n, 4), par, uv=np.stack([np.repeat(x[:, None] / 3 % 1, 4, 1), np.broadcast_to([0, 0.35, 0.65, 1], (n, 4))], -1).reshape(-1, 2), soft=False)
         for q in (x0, x1):
-            K.box('cap', (q, y, H + 0.055), (0.05, wide, 0.115), par, B)
-    e = 0.10 if burst else 0.0
-    for a, b in ((-3.05, -cut - e), (cut + e, 3.05)):
+            K.box('cap', (q, y, H + 0.055), (0.05, wide, 0.115), post, B)
+    e, post = 0.10 if burst else 0.0, cast('post')
+    for a, b in ((-X1 + 0.12, -cut - e), (cut + e, X1 - 0.12)):
         wall('par-lake', a, b, y0 - 0.03)
         wall('par-valley', a, b, y1 + 0.03)
     # the gatehouse on its crest, the lamps, the intake tower standing in the lake
-    hut = K.painted('hut', K.concrete(1.4, 0.4, seed=81, stain=0.8, moss=0.2, bay=0.35, base='#9a9486'), 0.01, back=None)
+    hut = cast('hut', '#928d80')
     K.box('hut', (1.62, 0.335, H + 0.15), (0.40, 0.27, 0.30), hut, B)
     K.box('hut-roof', (1.62, 0.335, H + 0.315), (0.46, 0.33, 0.035), hut, B)
     K.box('hut-hatch', (1.70, 0.36, H + 0.345), (0.12, 0.10, 0.03), steel, B)
@@ -601,7 +617,7 @@ def dam(way, burst):
     for x in (-2.55, -1.55, 2.55):
         K.tube('lamp', B([[x, y0 - 0.03, H + 0.1], [x, y0 - 0.03, H + 0.42], [x, y0 - 0.10, H + 0.46], [x, y0 - 0.16, H + 0.455]]), 0.009, rail, 5)
         K.box('lamp-head', (x, y0 - 0.17, H + 0.45), (0.03, 0.06, 0.016), rail, B)
-    tower = K.painted('tower', K.concrete(1.4, 1.2, seed=83, stain=0.8, moss=0.35, bay=0.4, lift=0.25, foot=0.6), 0.015, back=None)
+    tower = cast('tower', '#7f7a6c')
     K.box('intake', (-1.62, y0 + 0.13, 0.62), (0.40, 0.27, 1.36), tower, B)
     K.box('intake-top', (-1.62, y0 + 0.13, 1.315), (0.46, 0.32, 0.04), tower, B)
     K.lathe('wheel', [0, 0.012, 0.014], [0.075, 0.075, 0.0], steel, Place((-1.70, y0 + 0.14, 1.40), pitch=90, inside=B), 20)
@@ -616,7 +632,8 @@ def dam(way, burst):
         chute = [(y0, 0), (y0, lip - 0.05), (0.40, lip), (0.20, lip)] + [(0.20 - 0.70 * t, lip - (lip - 0.05) * t ** 1.45) for t in a[1:]] + [(-0.62, 0.035), (-0.80, 0.03)]
         c = K.concrete(1.52, 3.0, seed=85, stain=0.8, moss=0.42, foot=0.6, wet=(0.12, 1.40), lift=0.35, bay=0.5)
         sweep('chute', chute, -0.76, 0.76, c, 3)
-        pier = K.painted('pier', K.concrete(0.9, 0.6, seed=87, stain=0.8, moss=0.3), 0.01, back=None)
+        pier = cast('pier')
+        K.box('lakewall', (0, y0 - 0.005, H / 2 - 0.01), (1.54, 0.03, H - 0.02), cast('lakeface', '#6d6a5e'), B)
         for x in (-0.76, -0.27, 0.27, 0.76):
             out = abs(x) > 0.5
             K.box('pier', (x, 0.20, H - 0.20), (0.085, 0.62 if not out else 0.70, 0.44), pier, B)
@@ -631,50 +648,68 @@ def dam(way, burst):
             K.box('gate', (x, 0.17, lip + 0.13), (0.46, 0.03, 0.30), gate, B)
             K.box('gate-rib', (x, 0.145, lip + 0.20), (0.46, 0.03, 0.022), steel, B)
             K.box('hoist', (x, 0.17, H + 0.05), (0.13, 0.10, 0.09), steel, B)
-        K.box('deck', (0, 0.42, H - 0.03), (1.56, 0.29, 0.06), par, B)
+        K.box('deck', (0, 0.42, H - 0.03), (1.56, 0.29, 0.06), post, B)
         K.box('beam', (0, 0.17, H + 0.0), (1.56, 0.05, 0.045), steel, B)
         wall('par-mid', -0.76, 0.76, y0 - 0.03)
         for z in (0.07, 0.13):
             K.tube('handrail', B([[-0.76, 0.28, H + z], [0.76, 0.28, H + z]]), 0.007, rail, 5)
         for x in np.linspace(-0.70, 0.70, 8):
             K.box('tooth', (x, -0.70, 0.07), (0.085, 0.10, 0.11), pier, B)
-    # what lies at its foot: broken stone along the toe and at both its ends, moss between; burst: blocks of it, down the valley
-    if way == 's':
-        toe = lambda x, y: float(np.exp(-((y + 0.62) / 0.10) ** 2) * (abs(x) > 0.86) + 0.9 * np.exp(-((abs(x) - 0.98) / 0.12) ** 2 - ((y + 0.80) / 0.16) ** 2))
-        xy = K.scatter(170, 6.2, 1.4, toe, 7, 0.018, 0.075, middle=(0, -0.7))
-        K.stones('riprap', [(*B([x, y, 0])[:2], r) for x, y, r in xy], K.stuff('riprap', '#69665c', 0.95, dust=('#46502c', 0.4), bump=0.008), None, 7, sink=0.5)
-    for sgn in (-1, 1):
-        for face in (0.62, -0.62):
-            if face < 0 and way not in ('s', 'e', 'w'):
+    # what lies at its foot, in heaps with gaps between them and not in a row: fallen stone of every size, thrown together, biggest lowest
+    front = way in ('s', 'e', 'w')
+
+    def heap(x, y, wide, deep, high, n, seed, most=0.19, lean=None, near=None):
+        """A spill of rock, its middle at x along the wall, y across it, `high` in the middle. lean(y): the slope it lies against. near: at the end toward us, beyond the wall."""
+        Q, q = np.random.default_rng(seed), []
+        for i in range(n):
+            u, v = Q.normal(0, 0.42, 2)
+            k = math.hypot(u, v)
+            if k > 1:
                 continue
-            q = [(sgn * 3.0 + R.normal(0, 0.11), face + R.normal(0, 0.10), R.uniform(0.03, 0.12)) for _ in range(20)]
-            K.stones('end', [(*B([x, y, 0])[:2], r) for x, y, r in q], K.stuff('endstone', '#5f5d56', 0.95, dust=('#46502c', 0.35), bump=0.01), None, 9 + sgn, sink=0.5)
+            r = most * (0.16 + 0.84 * Q.uniform() ** 2.6) * (1.05 - 0.55 * k)
+            px, py = x + u * wide, y + v * deep
+            z = high * max(0.0, 1 - k * 1.15) * Q.uniform(0.45, 1) + 0.12 * r
+            if lean is not None:
+                z = max(z, lean(py) + 0.15 * r)
+            if abs(px) + r < X1 + (0.14 if near is None else 0.30):
+                q.append((*B([px, py, 0])[:2], z, r)) # (lying on the ground as we see it, whatever of the wall is below that)
+        if q:
+            K.quarry('heap', q, rock, seed)
+    slope = lambda y: max(0.0, float(np.interp(y, [yt, ye], [H - 0.13, 0][::-1])) - sink)
+    for g, sgn in enumerate((-1, 1)):
+        x = sgn * (X1 - 0.12)
+        q = [] # (and on its crest, where the road runs into the rock)
+        for i in range(15):
+            u, v, r = abs(R.normal(0, 0.17)), R.uniform(y1 - 0.06, y0 + 0.02), R.uniform(0.02, 0.13) * (0.7 if i > 5 else 1)
+            q.append((*B([x + sgn * (0.06 - u), v, 0])[:2], H - sink + 0.25 * r, r * max(0.35, 1 - 1.6 * u)))
+        K.quarry('fall', q, rock, 36 + g)
+        if front: # (against its valley side, up to where the crag takes over)
+            heap(x - sgn * 0.06, yt - 0.02, 0.40, 0.26, 0.24, 46, 40 + g, 0.20)
+            heap(x + sgn * 0.02, yt + 0.26, 0.17, 0.42, 0.30, 34, 44 + g, 0.17, slope)
+            heap(sgn * 1.95 + 0.2 * g, yt - 0.10, 0.52, 0.10, 0.06, 26, 48 + g, 0.12)
+            heap(sgn * 1.12, yt - 0.10, 0.22, 0.12, 0.10, 22, 52 + g, 0.13)
+        else:
+            heap(x, yt + 0.55, 0.26, 0.42, 0.34, 30, 46 + g, 0.17, slope)
+        if sgn * math.sin(math.radians(yaw)) < -0.1: # (the end that looks our way: stone right over it, so that nothing of it stands open)
+            K.mesh('cap', B([[sgn * (X1 - 0.10), y, z] for y, z in wing]), [[0, i, i + 1] if sgn < 0 else [0, i + 1, i] for i in range(1, 4)], raw, soft=False)
+            for i, (y, deep, high) in enumerate(((0.36, 0.34, 0.66), (0.02, 0.34, 0.56), (-0.32, 0.26, 0.26), (0.2, 0.55, 0.30))):
+                heap(sgn * (X1 + (0.02 if i < 3 else 0.12)), y, 0.20, deep, high, 40, 70 + i, 0.21, None, True)
+        if way != 's':
+            heap(x, y0 + 0.10, 0.30, 0.24, 0.36, 40, 56 + g, 0.20, lambda y: 0.0)
     a = math.radians(yaw)
     here = lambda E: (E.x * math.cos(a) + E.y * math.sin(a), -E.x * math.sin(a) + E.y * math.cos(a)) # (along it, across it)
-    if way != 's': # (tipped stone along the lake's side, down into the water: the shore under a wall is never lawn)
-        band = lambda x, y: float(np.exp(-((y - 0.74) / 0.17) ** 2) * (0.75 + 0.25 * math.sin(x * 5)) * (0.15 if burst and abs(x) < 0.95 else 1))
-        q = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(420, 6.3, 1.1, band, 21, 0.025, 0.105, middle=(0, 0.75))]
-        K.stones('tipped', q, K.stuff('tipped', '#5b5a52', 0.9, vary=0.45, dust=('#3f4630', 0.35), bump=0.01), None, 22, sink=0.45)
-    if way in ('s', 'e', 'w') and not burst: # (where the spillway's water lands: a shallow stony pool scoured in the mud, wet round it)
-        c = B([0, -1.06, 0])
-        E = K.Earth(3.2 if way == 's' else 2.0, 2.0 if way == 's' else 3.2, None, n=300, seed=91, colour='#4a4433', middle=(c[0], c[1]))
-        X, Y = here(E)
-        q = np.hypot(X / 1.02, (Y + 1.02) / 0.40) + 0.20 * E.N(1.9, 4, 1)
-        E.own = smooth(1.25, 0.95, q) + 0.6 * smooth(1.02, 0.85, q)
-        E.h = 0.05 * np.exp(-((q - 1.0) / 0.16) ** 2) - 0.10 * smooth(0.95, 0.55, q)
-        E.crumbs(0.9, 11)
-        E.shade(smooth(1.15, 0.8, q), 0.55)
-        E.lay('pool', soft=0.5, border=0.05)
-        E.water(-0.018, '#33402f', 0.08)
-        near = lambda x, y: float(np.exp(-((math.hypot(x / 1.02, (y + 1.02) / 0.40) - 0.95) / 0.16) ** 2) + 0.10)
-        q = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(150, 2.7, 1.2, near, 23, 0.015, 0.060, middle=(0, -1.02))]
-        K.stones('cobbles', q, K.stuff('cobble', '#6c6859', 0.8, vary=0.4, bump=0.006), E.height, 24, sink=0.45, detail=2)
+    if way != 's': # (tipped stone along the lake's side, down into the water, thick in places: the shore under a wall is never lawn)
+        for i in range(11):
+            x = -X1 + 0.35 + (2 * X1 - 0.7) * (i + R.uniform(0.2, 0.8)) / 11
+            if burst and abs(x) < 1.25:
+                continue
+            heap(x, y0 + 0.13 + R.uniform(-0.02, 0.05), R.uniform(0.24, 0.42), R.uniform(0.13, 0.22), 0.05, int(R.uniform(14, 30)), 60 + i, R.uniform(0.10, 0.19))
     if burst:
         lie = lambda x, y: float(np.exp(-(max(abs(x) - 0.75, 0) / 0.35) ** 2 - ((y + 0.35) / 0.62) ** 2) * (0.35 + 0.65 * min(1, abs(x) / 0.9)))
-        big = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(34, 3.4, 3.4, lie, 11, 0.07, 0.19, 1.6, middle=(0, -0.4))]
-        K.stones('blocks', big, raw, None, 12, flat=0.75, sink=0.45, rough=0.2)
+        big = [(*B([x, y, 0])[:2], 0.22 * r, r) for x, y, r in K.scatter(38, 3.4, 3.4, lie, 11, 0.06, 0.20, 1.6, middle=(0, -0.4))]
+        K.quarry('blocks', big, chunk, 12, flat=0.75)
         small = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(330, 4.4, 4.0, lambda x, y: float(np.exp(-(x / 1.05) ** 2 - ((y + 0.55) / 0.85) ** 2)), 13, 0.012, 0.055, middle=(0, -0.5))]
-        K.stones('crumbs', small, K.stuff('crumb', '#7b7568', 0.95, vary=0.5, bump=0.006), None, 14, sink=0.35, detail=2)
+        K.quarry('crumbs', [(x, y, 0.2 * r, r) for x, y, r in small], chunk, 14, 2)
         for i in range(9):
             x, y = R.uniform(-1.0, 1.0), R.uniform(-1.3, 0.3)
             a = R.uniform(0, TAU)
@@ -682,11 +717,43 @@ def dam(way, burst):
     return '#5c5a48'
 
 
+POOL = {w: -0.98 + 0.5 * g for w, (_, g) in DAMS.items()} # (how far out its middle lies)
+
+
+def pool(way):
+    """The basin under its spillway: a rim of thrown-up mud and broken stone, wet inside, with nothing where the water lies: the game lays the
+    region's own water under it (js/dam.js, damPool), and none where the lake is lava."""
+    yaw, sink = DAMS[way]
+    yc = POOL[way]
+    a, B, c = math.radians(yaw), Place((0, 0, 0), yaw=yaw), Place((0, 0, 0), yaw=yaw)([0, POOL[way], 0])
+    E = K.Earth(3.6, 3.6, None, n=560, seed=91, colour='#4b463a', middle=(c[0], c[1]))
+    X, Y = E.x * math.cos(a) + E.y * math.sin(a), -E.x * math.sin(a) + E.y * math.cos(a)
+    q = np.hypot(X / 1.02, (Y - yc) / 0.40) + 0.20 * E.N(1.9, 4, 1)
+    E.own = smooth(1.42, 1.02, q + 0.10 * E.N(4, 3, 2)) * smooth(0.62, 0.82, q)
+    E.h = 0.07 * np.exp(-((q - 1.06) / 0.17) ** 2) * np.clip(0.8 + 0.8 * E.N(3, 3, 3), 0.1, 2) - 0.08 * smooth(0.95, 0.65, q)
+    E.crumbs(0.9, 11)
+    E.shade(smooth(1.10, 0.85, q), 0.5)
+    E.lay('pool', soft=0.45, border=0.05)
+    R, rock, s = np.random.default_rng(17), K.rubble('rock'), []
+    for n, most, away in ((90, 0.045, 0.16), (46, 0.085, 0.10), (13, 0.15, 0.05)): # (thick on both sides, thin along its far edge, none before the chute)
+        for i in range(n):
+            t = R.uniform(0, TAU)
+            k = 1.03 + abs(R.normal(0, away))
+            x, y = 1.02 * k * math.cos(t), yc + 0.40 * k * math.sin(t)
+            if R.uniform() > 0.25 + 0.75 * abs(math.cos(t)) ** 1.5 or (y > yc + 0.12 and abs(x) < 0.80):
+                continue
+            p = B([x, y, 0])
+            r = most * R.uniform(0.45, 1)
+            s.append((p[0], p[1], E.height(p[0], p[1]) + 0.2 * r, r))
+    K.quarry('rim', s, rock, 24)
+    return '#5c5a48'
+
+
 # ------------------------------------------------------------------------------------------------- the shafts of the Breach Fields
 
 def shaft(which):
     """A shaft straight down into the Hollow: the ground broken away in a ragged mouth, slabs of it heaved up round the edge, the rock's
-    layers going down into the dark; a thin violet druse on the lip, roots hanging over it. Three of them (`which`: 1, 2, 3)."""
+    layers going down into the dark; two or three clumps of dull violet crystal on the lip, roots hanging over it, a crack or two running out from it. Three of them (`which`: 1, 2, 3)."""
     sp = (1.6129, 1.6129 / SL, (0, 0.05 * 1.6129 / SL))
     E = K.Earth(*sp[:2], 'alien', n=560, seed=80 + which, colour='#38284d', middle=sp[2], off=(0.2 * which, 0.35 * which))
     R = np.random.default_rng(90 + which)
@@ -704,9 +771,11 @@ def shaft(which):
     a, t = np.meshgrid(np.linspace(0, TAU, m), np.linspace(0, 1, n) ** 1.5, indexing='xy')
     d = 2.4 * t
     r = edge(a, d)
-    layers = noise(a * 0, d * 0, d * 16, seed=5, octaves=2)
-    col = mix(lin('#7a6a92'), lin('#3d3054'), smooth(-0.6, 0.7, layers + 0.5 * noise(np.cos(a) * 4, np.sin(a) * 4, d * 5, seed=6, octaves=4)))
-    col = col * (1 + 0.35 * noise(np.cos(a) * 14, np.sin(a) * 14, d * 14, seed=7, octaves=3))[..., None] * np.exp(-0.5 * d)[..., None]
+    wavy = d + 0.03 * noise(np.cos(a) * 2, np.sin(a) * 2, d, seed=8, octaves=3)
+    layers = noise(a * 0, d * 0, wavy * 11, seed=5, octaves=2) # (pale beds and dark ones, that show from high up)
+    col = mix(lin('#a795ab'), lin('#40334f'), smooth(-0.35, 0.40, layers + 0.35 * noise(np.cos(a) * 4, np.sin(a) * 4, d * 5, seed=6, octaves=4)))
+    side = 0.75 + 1.05 * smooth(-0.35, 0.8, np.cos(a - 0.9)) # (the upper left sun reaches in on the right; the wall we see best)
+    col = col * (1 + 0.35 * noise(np.cos(a) * 14, np.sin(a) * 14, d * 14, seed=7, octaves=3))[..., None] * (side * 1.9 * np.exp(-1.9 * d))[..., None]
     V = np.stack([mid[0] + r * np.cos(a), mid[1] + r * np.sin(a), 0.03 - d], -1)
     rock = K.stuff('rock', '#808080', 0.9, attr=True, vary=0.2, bump=0.010, grain=30)
     K.mesh('wall', V.reshape(-1, 3), K.quads(n, m), rock, col=np.clip(col.reshape(-1, 3), 0.002, 0.9), soft=False)
@@ -714,13 +783,19 @@ def shaft(which):
     ea = np.arctan2(E.y - mid[1], E.x - mid[0])
     er = np.hypot(E.x - mid[0], E.y - mid[1])
     out = er - edge(ea)
-    E.own = smooth(0.34, 0.10, out + 0.13 * E.N(2.6, 4, 1))
-    E.h = 0.075 * np.exp(-(np.maximum(out, 0) / 0.10) ** 2) * np.clip(0.7 + 1.0 * E.N(1.8, 3, 2), 0, 2)
+    # (wide on one side, next to nothing on another: `lob`, how much of a rim there is in that direction)
+    lob = np.clip(0.55 + 0.75 * np.cos(ea - (0.6, 3.6, 5.2)[which - 1]) + 0.55 * noise(np.cos(ea) * 1.6, np.sin(ea) * 1.6, seed=75 + which, octaves=3), 0.08, 1.5)
+    run = np.zeros_like(out) # (cracks that run out into the ground)
+    for g, long_ in (((0.35, 0.42), (2.5, 0.30)), ((3.75, 0.40),), ((5.35, 0.36), (1.9, 0.33)))[which - 1]:
+        off = (ea - g + 0.30 * noise(er * 5, er * 0 + g, seed=77 + which, octaves=3) * smooth(0, 0.3, out) + math.pi) % TAU - math.pi
+        run = np.maximum(run, smooth(1, 0.35, np.abs(off) * er / (0.004 + 0.022 * np.clip(1 - out / long_, 0, 1))) * (out < long_) * (np.abs(off) < 1))
+    E.own = np.maximum(smooth(0.34 * lob, 0.08 * lob, out + 0.11 * E.N(2.6, 4, 1)), 0.9 * run)
+    E.h = 0.085 * np.exp(-(np.maximum(out, 0) / (0.03 + 0.08 * lob)) ** 2) * np.clip(lob * (0.7 + 1.0 * E.N(1.8, 3, 2)), 0, 2) - 0.05 * run
     ring = 0.5 + 0.5 * np.sin((out + 0.05 * E.N(4, 3, 3)) * 46)
-    crack = smooth(0.10, 0.02, ring) * smooth(0.26, 0.05, out) + smooth(0.05, 0.015, np.abs(E.N(3.4, 3, 4))) * smooth(0.30, 0.04, out)
+    crack = smooth(0.10, 0.02, ring) * smooth(0.26, 0.05, out) + smooth(0.05, 0.015, np.abs(E.N(3.4, 3, 4))) * smooth(0.30, 0.04, out) + run
     E.h -= 0.03 * np.clip(crack, 0, 1)
     E.crumbs(0.8, 13)
-    E.tint('#4a3d5c', 0.75 * smooth(0.22, 0.02, out))
+    E.tint('#645078', 0.60 * smooth(0.24, 0.02, out))
     E.shade(np.clip(crack, 0, 1), 0.45)
     E.lay('lip', soft=0.35)
     hole = out < 0.004
@@ -728,28 +803,34 @@ def shaft(which):
     K.FLOOR['but'] = (x, y, np.maximum(al, ndimage_grow(hole)))
     cut_hole('lip', E, hole)
     # slabs of it tilted up along the lip, and rubble
-    slabs = []
-    for i in range(21):
+    slabs, much = [], lambda g: float(np.clip(0.55 + 0.75 * math.cos(g - (0.6, 3.6, 5.2)[which - 1]), 0.05, 1.3))
+    for i in range(24):
         q = TAU * (i + R.uniform(-0.45, 0.45)) / 21
-        r0 = float(edge(np.array(q))) + R.uniform(0.02, 0.09)
-        slabs.append((mid[0] + r0 * math.cos(q), mid[1] + r0 * math.sin(q), R.uniform(0.03, 0.075)))
-    slab = K.stuff('slab', '#4d4160', 0.92, vary=0.55, bump=0.014, grain=30, dust=('#35274a', 0.5))
+        if R.uniform() > 0.25 + much(q):
+            continue
+        r0 = float(edge(np.array(q))) + R.uniform(0.01, 0.09)
+        slabs.append((mid[0] + r0 * math.cos(q), mid[1] + r0 * math.sin(q), R.uniform(0.03, 0.055) + 0.03 * much(q)))
+    slab = K.stuff('slab', '#6b5b7d', 0.92, vary=0.55, bump=0.014, grain=30, dust=('#4f3d66', 0.4))
     K.stones('slabs', slabs, slab, E.height, 3 + which, flat=0.42, sink=0.45, rough=0.55, detail=3, soft=False)
     near = lambda x, y: float(np.exp(-((math.hypot(x, y - 0.02) - 0.44) / 0.10) ** 2))
     K.stones('rubble', K.scatter(110, 1.5, 1.4, near, 5 + which, 0.006, 0.026), slab, E.height, 6, sink=0.4, detail=2, soft=False)
-    # the druse: a crust of dull little points along the inner lip, thick in places, bare in others
+    # the druse: a few clumps of dull points on the inner lip, no two of a size, a thin crust between them here and there
     pts, F, C, k = [], [], [], 0
-    vio = [lin(c) for c in ('#8a63c4', '#9d7fd0', '#6d4aa0', '#b3a0d6')]
-    for i in range(1500):
-        q = R.uniform(0, TAU)
-        if noise(np.array(math.cos(q) * 2.2), np.array(math.sin(q) * 2.2), seed=33 + which, octaves=2) < R.uniform(-0.55, 0.45):
-            continue
-        z = 0.06 - abs(R.normal(0, 0.10))
+    vio = [lin(c) for c in ('#7f6a9e', '#9282ae', '#5f4d7c', '#aa9dbd', '#7c7390')]
+    clumps = (((0.75, 0.30, 1.0), (2.35, 0.17, 0.6), (5.7, 0.12, 0.7)), ((1.35, 0.26, 0.9), (4.3, 0.16, 0.75)), ((0.35, 0.20, 0.75), (1.9, 0.33, 1.0), (3.5, 0.10, 0.5)))[which - 1]
+    for i in range(620):
+        g, wide_, big_ = clumps[R.choice(len(clumps), p=np.array([c[1] for c in clumps]) / sum(c[1] for c in clumps))]
+        off = R.normal(0, wide_)
+        crust = i > 470
+        q = R.uniform(0, TAU) if crust else g + off
+        big = 0.45 if crust else big_ * math.exp(-(off / wide_) ** 2 / 2)
+        z = 0.055 - abs(R.normal(0, 0.05 + 0.06 * big))
         r0 = float(edge(np.array(q), np.array(max(0.0, -z)))) + (R.uniform(0, 0.05) if z > 0.015 else 0.0)
         base = np.array([mid[0] + r0 * math.cos(q), mid[1] + r0 * math.sin(q), z])
         dr = np.array([-math.cos(q), -math.sin(q), 0]) * R.uniform(0.2, 1.0) + [0, 0, R.uniform(0.5, 1.2)] + R.normal(0, 0.25, 3)
         dr /= np.linalg.norm(dr)
-        h, w = R.uniform(0.012, 0.046), R.uniform(0.005, 0.012)
+        h = (0.018 + 0.085 * R.uniform() ** 2.2) * (0.35 + 0.8 * big)
+        w = h * R.uniform(0.16, 0.28) + 0.002
         u = np.cross(dr, [0.3, 0.8, 0.2])
         u /= np.linalg.norm(u)
         v = np.cross(dr, u)
@@ -759,16 +840,16 @@ def shaft(which):
         f = [[j, (j + 1) % 5, 5 + (j + 1) % 5] for j in range(5)] + [[j, 5 + (j + 1) % 5, 5 + j] for j in range(5)] + [[5 + j, 5 + (j + 1) % 5, 10] for j in range(5)]
         pts.append(P)
         F.append(np.array(f) + k)
-        C.append(np.repeat((vio[R.integers(4)] * R.uniform(0.7, 1.15))[None], 11, 0))
+        C.append(np.repeat((vio[R.integers(5)] * R.uniform(0.6, 1.25))[None], 11, 0))
         k += 11
-    dr = K.stuff('druse', '#808080', 0.28, attr=True, vary=0.1, bump=0, spec=0.6, glow=('#8a5cff', {'night': 0.16, 'evening': 0.03}.get(K.HOUR, 0.0)) if K.HOUR in ('night', 'evening') else None)
+    dr = K.stuff('druse', '#808080', 0.62, attr=True, vary=0.4, bump=0, spec=0.22, glow=('#7560b8', 0.026) if K.HOUR == 'night' else None)
     K.mesh('druse', np.concatenate(pts), np.concatenate(F), dr, col=np.clip(np.concatenate(C), 0, 1), soft=False)
     # roots: out of the ground, over the lip, down
     root = K.stuff('root', '#4b2f49', 0.75, vary=0.4, bump=0.004)
-    for i in range(8):
+    for i in range(6):
         q = R.uniform(0, TAU)
         r0 = float(edge(np.array(q)))
-        w = R.uniform(-0.25, 0.25)
+        w = R.uniform(-0.45, 0.45)
         line = []
         for j, (dr_, z) in enumerate(((0.30, -0.02), (0.18, 0.02), (0.07, 0.05), (-0.01, 0.045), (-0.035, -0.10), (-0.05, -0.30), (-0.05, -0.55))):
             g = q + w * (dr_ + 0.05) * 3 + R.normal(0, 0.05)
@@ -811,28 +892,18 @@ GREENS = ['#4c6a2a', '#5d7a34', '#3c5722', '#6d8440', '#48602c']
 
 def sign(lit=False):
     """The first thing a passenger was to see: an enamelled board on two posts over a bed of flowers, WELCOME TO ITHACA; thirty years on the
-    enamel is chipped, a creeper has one corner and the bed has gone wild. lit: its letters' light alone (lm-sign-glow)."""
+    enamel is chipped, a creeper has one corner and the bed has gone to dry stalks and stones. lit: the same thing, all of it black but the light of
+    its letters, worn and patchy, and its two lamps' faint wash on the board (lm-sign-glow)."""
     W, H = 1.24, 0.46
     tilt = Place((0.0, 0.06, 0.47), yaw=2, roll=-36) # (leaning back a little, so that it is read from above)
     ppt = 420
-    if lit:
-        S = (int(H * ppt), int(W * ppt))
-        t = K.words(S, 'WELCOME TO ITHACA', (W / 2, 0.155), 0.075, ppt) + K.words(S, 'PASSENGER TOWN', (W / 2, 0.315), 0.070, ppt, gap=0.14)
-        A = np.clip(t, 0, 1)
-        P = K.stuff('l', '#000000', 1, bump=0, vary=0)
-        # (each letter's cells as little plates that give the light)
-        ys, xs = np.nonzero(A > 0.5)
-        c = np.array([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) / ppt
-        V = np.stack([(xs[:, None] / ppt - W / 2 + c[None, :, 0]), np.full((len(xs), 4), -0.03), (H / 2 - ys[:, None] / ppt + c[None, :, 1])], -1).reshape(-1, 3)
-        K.mesh('letters', tilt(V), np.arange(len(V)).reshape(-1, 4), K.stuff('light', '#ffd9a0', 1, bump=0, vary=0, glow=('#ffc478', 1.0)), soft=False)
-        return '#000000'
-    E = K.Earth(1.8182, 1.8182 / SL, 'jungle', n=500, seed=61, colour='#576a2d', middle=(0, 0.18 * 1.8182 / SL))
+    words = lambda W_: W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.069) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.0645, gap=0.14)
+    E = K.Earth(1.8182, 1.8182 / SL, None, n=500, seed=61, colour='#6d5f42', middle=(0, 0.18 * 1.8182 / SL))
     steel = K.stuff('steel', '#5b5f5a', 0.6, 0.6, rust=0.5)
 
     def face(alb, S, T, W_):
         alb = mix(alb, lin('#cfc7ad'), smooth(0.004, 0, np.abs(np.maximum(np.abs(S - W / 2) - W / 2, np.abs(T - H / 2) - H / 2) + 0.022) - 0.005) * 0.8)
-        a = W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.075) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.070, gap=0.14)
-        return mix(alb, lin('#fffaea'), np.clip(a, 0, 1) * 0.97)
+        return mix(alb, lin('#fffaea'), np.clip(words(W_), 0, 1) * 0.97)
     m = K.skin(W, H, ppt=ppt, seed=62, paint='#7fb4bd', panel=(0.62, 0.50), marks=face, wear=0.34, rust=0.28, dirt=0.18, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
     V = np.array([[-W / 2, -0.022, -H / 2], [W / 2, -0.022, -H / 2], [W / 2, -0.022, H / 2], [-W / 2, -0.022, H / 2]])
     K.mesh('face', tilt(V), [[0, 1, 2, 3]], K.painted('face', m, 0.006, back=None), uv=[[0, 0], [1, 0], [1, 1], [0, 1]], soft=False)
@@ -843,7 +914,7 @@ def sign(lit=False):
         K.box('post', (x, 0.13, 0.14), (0.065, 0.065, 0.56), K.stuff('post', '#77735f', 0.9, vary=0.4, dust=('#4c5a2c', 0.4)))
         K.tube('lamp', [tilt([x, -0.02, H / 2]), tilt([x, -0.10, H / 2 + 0.07]), tilt([x, -0.17, H / 2 + 0.05])], 0.009, steel, 5)
         K.box('head', (x, -0.18, H / 2 + 0.04), (0.10, 0.035, 0.03), steel, tilt)
-    if K.HOUR in ('evening', 'night'): # (its two lamps still come on)
+    if K.HOUR in ('evening', 'night') and not lit: # (its two lamps still come on)
         import bpy
         for x in (-0.46, 0.46):
             L = bpy.data.lights.new('lamp', 'POINT')
@@ -853,21 +924,22 @@ def sign(lit=False):
             bpy.context.scene.collection.objects.link(o)
     # the bed: a ring of stones round it, dark soil, what still flowers, the grass that has come in
     q = np.hypot(E.x / 0.80, (E.y + 0.12) / 0.34)
-    E.own = smooth(1.12, 0.80, q + 0.16 * E.N(3, 4, 1))
-    E.h = 0.05 * smooth(1.0, 0.6, q)
-    E.crumbs(0.7, 11)
-    E.tint('#33291a', 0.8 * smooth(1.05, 0.75, q))
+    E.own = 0.62 * smooth(1.05, 0.45, q + 0.30 * E.N(3, 5, 1))
+    E.h = 0.035 * smooth(1.0, 0.5, q)
+    E.crumbs(0.8, 11)
+    E.tint('#7a684a', 0.45 * smooth(0.95, 0.5, q + 0.2 * E.N(4, 3, 3)))
     E.lay('bed', soft=0.35)
     R = np.random.default_rng(9)
-    ring = [(0.79 * math.cos(a) + R.normal(0, 0.012), -0.12 + 0.335 * math.sin(a) + R.normal(0, 0.010), R.uniform(0.022, 0.042)) for a in np.arange(0, TAU, 0.115) if R.uniform() > 0.16]
-    K.stones('ring', ring, K.stuff('ring', '#7d786a', 0.95, dust=('#4f5d2e', 0.45), bump=0.006), E.height, 4, sink=0.35, detail=2)
+    ring = [(0.79 * math.cos(a) + R.normal(0, 0.012), -0.12 + 0.335 * math.sin(a) + R.normal(0, 0.010), R.uniform(0.022, 0.042)) for a in np.arange(0, TAU, 0.115) if noise(np.array(math.cos(a) * 2), np.array(math.sin(a) * 2), seed=19) > R.uniform(-0.45, 0.1)]
+    ring += [(0.80 * r * math.cos(a), -0.12 + 0.34 * r * math.sin(a), R.uniform(0.008, 0.03)) for a, r in zip(R.uniform(0, TAU, 70), np.sqrt(R.uniform(0.1, 1.35, 70)))]
+    K.stones('ring', ring, K.stuff('ring', '#8f8877', 0.95, vary=0.5, dust=('#6b6146', 0.35), bump=0.006), E.height, 4, sink=0.35, detail=2, soft=False)
     leaf = K.stuff('leaf', '#808080', 0.6, attr=True, vary=0.15, bump=0)
-    roots = [(x, y) for x, y in R.uniform([-0.78, -0.44], [0.78, 0.14], (900, 2)) if math.hypot(x / 0.74, (y + 0.12) / 0.30) < 1 and noise(np.array(x * 5), np.array(y * 7), seed=12) > -0.25]
-    K.blades('weeds', roots, leaf, ['#7d9a3e', '#94a24a', '#5f8236', '#a8a65a'], (0.08, 0.20), 0.010, 0.55, 3, E.height)
+    roots = [(x, y) for x, y in R.uniform([-0.78, -0.44], [0.78, 0.14], (900, 2)) if noise(np.array(x * 5), np.array(y * 7), seed=12) > -0.55 + 1.15 * math.hypot(x / 0.76, (y + 0.12) / 0.32) ** 3 - 0.35 * R.uniform()][:300]
+    K.blades('weeds', roots, leaf, ['#cdbf86', '#ddcd98', '#aca968', '#95a053', '#e6d8a8'], (0.06, 0.16), 0.009, 0.7, 3, E.height)
     # (the flowers small, dull and scattered: planted once in rows, seeding themselves since)
     fl, cols = [], ['#e2bd48', '#c4708e', '#ece6d0', '#d0743c']
-    for x, y in roots[::3]:
-        if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > -0.15:
+    for x, y in roots[::5]:
+        if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > -0.05:
             fl += [(x + R.normal(0, 0.008), y + R.normal(0, 0.008), E.height(x, y) + R.uniform(0.10, 0.17)) for _ in range(3)]
     leaves_on('flowers', fl, cols, (0.015, 0.028), 5)
     # the creeper over its right corner
@@ -880,7 +952,29 @@ def sign(lit=False):
     for i in range(90):
         vine.append((0.47 + R.normal(0, 0.05), 0.05 + R.normal(0, 0.03), R.uniform(0.04, 0.35)))
     leaves_on('vine', vine, GREENS, (0.018, 0.034), 6)
-    return '#576a2d'
+    if lit:
+        import bpy
+        black = K.stuff('black', '#000000', 1, bump=0, vary=0, spec=0)
+        for o in bpy.data.objects:
+            if o.type == 'MESH':
+                o.data.materials.clear()
+                o.data.materials.append(black)
+        S, T = np.meshgrid((np.arange(int(W * ppt)) + 0.5) / ppt, (np.arange(int(H * ppt)) + 0.5) / ppt)
+        old = np.clip(0.72 + 0.55 * noise(S * 4, T * 5, seed=44, octaves=4) + 0.25 * noise(S * 22, T * 22, seed=45, octaves=2), 0.12, 1)
+        t = np.clip(words(lambda text, at, high, **k: K.words(S.shape, text, at, high, ppt, **k)), 0, 1)
+
+        def plates(A, step, y, name, top=1.0): # (little plates that give the light, in eight strengths up to `top`)
+            for lv in range(1, 9):
+                ys, xs = np.nonzero(np.clip(np.round(A / top * 8), 0, 8) == lv)
+                if len(xs):
+                    c = np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * step / ppt
+                    V = np.stack([xs[:, None] * step / ppt - W / 2 + c[None, :, 0], np.full((len(xs), 4), y), H / 2 - ys[:, None] * step / ppt - c[None, :, 1]], -1).reshape(-1, 3)
+                    K.mesh(name, tilt(V), np.arange(len(V)).reshape(-1, 4)[:, ::-1], K.stuff('light', '#000000', 1, bump=0, vary=0, glow=('#ffffff', top * lv / 8)), soft=False)
+        plates(t * old, 1, -0.0235, 'letters')
+        wash = sum(np.exp(-((S - W / 2 - x) / 0.17) ** 2 - ((T - 0.02) / 0.20) ** 2) for x in (-0.46, 0.46)) * np.clip(0.85 + 0.5 * noise(S * 6, T * 6, seed=46, octaves=3), 0.3, 1.2)
+        plates((0.15 * wash)[::3, ::3], 3, -0.0228, 'wash', 0.18)
+        return '#000000'
+    return '#6d5f42'
 
 
 def house(which):
@@ -929,11 +1023,10 @@ def house(which):
     K.box('door', (dx, -Y - 0.004, 0.115), (0.13, 0.012, 0.23), K.stuff('hollow', '#080706', 1, bump=0, vary=0) if which != 2 else K.stuff('doorw', '#5a4634', 0.9, vary=0.5), B)
     if which != 2:
         K.box('leaf', (dx - 0.065, -Y - 0.055, 0.115), (0.012, 0.11, 0.22), K.stuff('doorw', '#5f4b38', 0.9, vary=0.5), Place((0, 0, 0), 0, inside=B))
-    # (nobody has ever lived there, and a lamp still comes on at dusk)
-    lit = K.stuff('lit', '#5a4a30', 0.5, bump=0, vary=0.3, glow=('#ffb765', {'evening': 0.35, 'night': 0.75}[K.HOUR])) if K.HOUR in ('evening', 'night') else black
+    # (nobody has ever lived there; a lamp still comes on at dusk in some: the game lights the right-hand pane, js/landmarks.js, LM_PANES)
     xs = ((-0.24, 0.20), (-0.22, 0.27), (0.08, 0.26))[which - 1]
     for x in xs:
-        K.box('pane', (x, -Y - 0.004, 0.185), (0.115, 0.010, 0.10), lit if x == max(xs) else black, B)
+        K.box('pane', (x, -Y - 0.004, 0.185), (0.115, 0.010, 0.10), black, B)
         for a, b, c, d in ((0, 0.055, 0.135, 0.014), (0, -0.055, 0.135, 0.014), (-0.062, 0, 0.012, 0.11), (0.062, 0, 0.012, 0.11), (0, 0, 0.007, 0.10)):
             K.box('sash', (x + a, -Y - 0.010, 0.185 + b), (c, 0.014, d), frame, B)
     K.box('step', (dx, -Y - 0.10, 0.02), (0.24, 0.17, 0.05), K.stuff('step', '#87826f', 0.95, vary=0.4, dust=('#4c5a2c', 0.45)), B)
@@ -983,9 +1076,10 @@ def town(small):
     # the lawns gone rough: only a darker, taller growth here and there
     half = 3.4
     lawn = smooth(half + 0.1, half - 1.0, np.abs(y) + 0.8 * big) * smooth(4.4, 3.4, np.abs(x) + 0.7 * N(1.1, 3, 4)) * (y < 0.4 if small else 1)
-    put(lawn * smooth(-0.6, 1.6, big + 0.5 * mid) * 0.30, np.broadcast_to(lin('#31461a'), col.shape), 0 * y)
+    tuft = 0.5 + 0.5 * noise(x * 46 + 7 * mid, y * 21, seed=161, octaves=3)
+    put(lawn * smooth(0.10, 0.85, 0.55 * big + 0.5 * mid + 0.5 * N(9, 4, 15)) * smooth(0.36, 0.62, tuft + 0.15 * fine) * 0.55, lin('#46602a') * (0.35 + 1.05 * tuft)[..., None], 0 * y)
     # the asphalt
-    ends = smooth(4.25, 3.6, np.abs(x) + 0.5 * N(1.7, 5, 5))
+    ends = smooth(0.30, 0.52, smooth(4.45, 3.25, np.abs(x) + 0.55 * N(1.7, 5, 5)) + 0.34 * N(6, 5, 16) + 0.12 * N(20, 3, 17)) # (it goes to pieces over the last tile)
     road = smooth(0.375, 0.345, np.abs(y) + 0.05 * N(2.2, 5, 6)) * ends
     tar = lin('#6a675f') * (1 + 0.10 * big + 0.09 * mid + 0.07 * fine + 0.10 * N(45, 2, 7))[..., None]
     patch = smooth(0.02, 0, np.maximum(np.abs(x - 1.72) - 0.42, np.abs(y + 0.13) - 0.13) + 0.02 * mid) + smooth(0.02, 0, np.maximum(np.abs(x + 2.55) - 0.27, np.abs(y - 0.12) - 0.16) + 0.02 * mid)
@@ -999,14 +1093,16 @@ def town(small):
         i = np.floor(u / long).astype(int)
         R = np.random.default_rng(seed)
         T, Z, G = R.uniform(-1, 1, 64)[i % 64], R.uniform(0, 1, 64)[i % 64], R.uniform(0, 1, 64)[i % 64] < lose
-        tip = R.uniform(-1, 1, 64)[i % 64] * (u / long - i - 0.5) + R.uniform(-1, 1, 64)[(i + 9) % 64] * v / wide * 0.6
+        tip = (R.uniform(-1, 1, 64) ** 3 * 2.2)[i % 64] * (u / long - i - 0.5) + R.uniform(-1, 1, 64)[(i + 9) % 64] * v / wide * 0.6
+        q = (R.uniform(-1, 1, 64) ** 3)[(i + 5) % 64] # (some have turned and slid a little out of line)
+        u, v = u + 0.12 * q * v, v + 0.16 * q * (u - (i + 0.5) * long) + 0.022 * R.uniform(-1, 1, 64)[(i + 3) % 64]
         e = np.minimum(long / 2 - np.abs(u - (i + 0.5) * long), wide / 2 - np.abs(v)) # (how far in from its edge)
         m = smooth(0.004, 0.016, e - 0.018 * np.clip(N(5, 5, 9), 0, 1) - 0.05 * G)
         m = m * np.where(G, smooth(0.1, 0.5, N(4, 5, 10)), 1)
         put(m * ends, lin(c) * (1 + 0.10 * T + 0.12 * mid + 0.10 * fine + 0.08 * N(45, 2, 7))[..., None], 0.05 + 0.02 * Z + 0.02 * tip)
     side = (-1,) if small else (-1, 1)
     for s in (-1, 1):
-        slabs(x + 9, y - s * 0.455, 0.36, 0.145, 3 + s)
+        slabs(x + 9, y - s * 0.455, 0.36, 0.145, 3 + s, lose=0.24)
     for q in (-3, -1, 1, 3):
         for s in side:
             on = (np.abs(y) > 0.55) & (np.abs(y) < (1.52 if s < 0 else 1.42)) & (np.sign(y) == s)
@@ -1056,8 +1152,12 @@ for _w in DAMS:
         _n = f'dam-{_w}' + '-burst' * _b
         PIECES[_n] = (lambda w, b: lambda: dam(w, b))(_w, _b)
         FRAMES[_n] = (8, (0.5, 0.5), 768, None)
+    PIECES[f'dam-pool-{_w}'] = (lambda w: lambda: pool(w))(_w)
+    FRAMES[f'dam-pool-{_w}'] = (4, (0.5, 0.5), 288, None)
 # the part of the picture that is kept (tiles from its middle: left, up, right, down)
 CROP = {'dam-s': (-3.5, -1.5, 3.5, 1.75), 'dam-n': (-3.5, -1.75, 3.5, 1.5), 'dam-e': (-1.5, -4, 2.25, 3.5), 'dam-w': (-2.25, -4, 1.5, 3.5), 'dam-ne': (-3.25, -3, 3.25, 3.5), 'dam-nw': (-3.25, -3, 3.25, 3.5)}
+CROP.update({'dam-pool-s': (-1.65, 0.30, 1.65, 1.55), 'dam-pool-n': (-1.65, -1.20, 1.65, 0.10), 'dam-pool-e': (0.10, -1.50, 1.50, 1.50), 'dam-pool-w': (-1.50, -1.50, -0.10, 1.50),
+             'dam-pool-ne': (-0.60, -1.85, 2.0, 1.10), 'dam-pool-nw': (-2.0, -1.85, 0.60, 1.10)})
 
 
 def main():
@@ -1076,26 +1176,39 @@ def main():
             K.clean()
             K.HOUR = h
             ground = PIECES[n]()
+            K.SOFT[0] = 4.5 if n.startswith(('house', 'sign')) and h in ('morning', 'evening') else 1.0
             K.light(h, ground or '#6a6050')
             K.eye_at(sc, an)
             t1 = time.time()
-            im = K.shoot(px, 24, 1 if quick else 2)
+            part = CROP.get(n.replace('-burst', ''))
+            K.PART[0] = part and [min(1, max(0, q / sc + 0.5 + (-0.01 if i < 2 else 0.01))) for i, q in enumerate(part)]
+            im = K.shoot(px, 14 if n.startswith('dam') else 24 if n.startswith('wreck') else 16, 1 if quick else 2)
             if n.replace('-burst', '') in CROP:
                 k = px / sc
                 a, b, c, d = CROP[n.replace('-burst', '')]
                 im = im.crop(tuple(int(round(q * k + px / 2)) for q in (a, b, c, d)))
-                A = np.array(im)
-                y, x = np.mgrid[0:A.shape[0], 0:A.shape[1]]
-                th = math.radians(DAMS[n.split('-')[1]][0])
-                v = np.abs(((x + 0.5) / k + a) * math.cos(th) - ((y + 0.5) / k + b) / SL * math.sin(th))
-                A[..., 3] = np.where(A[..., 3] < 236, A[..., 3] * smooth(3.65, 3.05, v), A[..., 3]).astype(np.uint8) # (its shadow lets go at the ends, where crags stand)
-                im = Image.fromarray(A)
+                way = n.split('-')[1]
+                if way in DAMS:
+                    A = np.array(im)
+                    y, x = np.mgrid[0:A.shape[0], 0:A.shape[1]]
+                    th = math.radians(DAMS[way][0])
+                    v = np.abs(((x + 0.5) / k + a) * math.cos(th) - ((y + 0.5) / k + b) / SL * math.sin(th))
+                    A[..., 3] = np.where(A[..., 3] < 236, A[..., 3] * smooth(REACH[way] + 0.10, REACH[way] - 0.30, v), A[..., 3]).astype(np.uint8) # (its shadow lets go at the ends, where crags stand)
+                    im = Image.fromarray(A)
+            if n.startswith(('house', 'shaft', 'sign')) and n != 'sign-glow' and h in ('morning', 'evening'): # (a low sun's shadow: violet, and gone before the picture ends)
+                A = np.array(im, float)
+                w = A.shape[1]
+                u = (np.arange(w) + 0.5) / w
+                shade = np.clip(1 - A[..., :3].max(-1) / 26, 0, 1) * (A[..., 3] < 236)
+                A[..., 3] *= 1 - shade * (1 - (smooth(0.99, 0.77, u) if h == 'evening' else smooth(0.01, 0.23, u))[None])
+                A[..., :3] += np.array([30, 14, 44]) * shade[..., None]
+                im = Image.fromarray(np.clip(A, 0, 255).astype(np.uint8), 'RGBA')
             if n == 'sign-glow': # (light and nothing else, with a little halo round it)
                 from scipy import ndimage
                 A = np.array(im, float)
-                A[..., 3] *= A[..., :3].max(-1) > 60
-                L = A[..., 3] / 255
-                halo = np.maximum(L, 0.75 * ndimage.gaussian_filter(L, 3) + 0.55 * ndimage.gaussian_filter(L, 9))
+                L = A[..., :3].max(-1) / 255 * (A[..., 3] / 255)
+                L = np.where(L > 0.03, L, 0)
+                halo = np.maximum(L, 0.35 * ndimage.gaussian_filter(L, 2.5) + 0.30 * ndimage.gaussian_filter(L, 8))
                 im = Image.fromarray(np.dstack([np.broadcast_to([255, 204, 132], A.shape[:2] + (3,)), 255 * np.clip(halo, 0, 1)]).astype(np.uint8), 'RGBA')
             os.makedirs(f'{out}/{h}', exist_ok=True)
             im.save(f'{out}/{h}/{n}.png')

@@ -1806,9 +1806,9 @@ evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670
 | `lm-pillar-1…3` | The Stone Forest: banded red sandstone columns, worn and faceted; 3 a hoodoo with its cap | 2.38 tiles, one on each pillar tile |
 | `lm-falls` | The Long Falls: the lip of the cliff, the water going over it and the foam in the pool | 4.31 tiles at the cliff's foot (the cliff is the map's rock, the pool and stream its water); streaks and spray animated in code |
 | `lm-geyser` | The Clock Geyser: the sinter cone and its terraces, cream to rust, warm pools stepping down, the dark vent | 4.02 tiles; the eruption (a column of steam, the seething before it) drawn in code from the simulation's clock |
-| `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small shelters nobody ever lived in, ribbed sheet roofs (red, slate, green) rusted, patched and slipping, a porch, weeds to the sills, a creeper up one corner; a lamp in one window after dark | 1.72 tiles, on each house tile |
-| `lm-sign` (+ `lm-sign-glow`) | The welcome sign: a chipped enamel board leaning back on two posts, WELCOME TO ITHACA, PASSENGER TOWN, a creeper over one corner, its flower bed gone wild in a ring of stones; its two lamps still come on | 1.82 tiles; its lettering's light added after dark, flickering now and then |
-| `lm-town`, `lm-town-s` | The street in front of those houses: cracked asphalt with grass come through it, a worn centre line, pavements and paths of slabs heaved or lost. The lawns are the game's own ground, only darker growth here and there | 9 tiles square, straight down, by day only, with the ground (the compact town: one row of houses) |
+| `lm-house-1…3` | Passenger Town's houses in a game saved before Dec 23 2026 (`lmTownOld`): small shelters nobody ever lived in, ribbed sheet roofs (red, slate, green) rusted, patched and slipping, a porch, weeds to the sills, a creeper up one corner, every window dark | 1.72 tiles, on each house tile, each moved and scaled a little on its own; after dark a lamp in one house in three, drawn in code on its right-hand pane (`lmPane`; `LM_PANES` has the pane's corners in each picture, so a house reshaped needs them anew) |
+| `lm-sign` (+ `lm-sign-glow`) | The welcome sign: a chipped enamel board leaning back on two posts, WELCOME TO ITHACA, PASSENGER TOWN, a creeper over one corner, its flower bed gone to dry stalks and loose stones, so that it suits sand, snow and grass; its two lamps still come on | 1.82 tiles; `-glow` is the same scene, all of it black but the worn letters and the lamps' wash on the board, added after dark, flickering now and then |
+| `lm-town`, `lm-town-s` | The street in front of those houses: cracked asphalt with grass come through it, a worn centre line, going to pieces over its last tile, pavements and paths of slabs heaved, turned or lost. The lawns are the game's own ground, a few darker tufts on them | 9 tiles square, straight down, by day only, with the ground (the compact town: one row of houses) |
 | `lm-pt-welcome`, `-home` | Passenger Town, the owner's look B, "the district" (`renderer/b/ptown.js`; `renderer/tools/render_ptown.sh`, then `renderer/tools/install_ptown.py`): the avenue's north side, two prefab blocks six storeys high with loggias, the second with a tower of ten, WELCOME and HOME in red letters on their roofs. All of the town is Arrival City's concrete and windows, neutral and long empty: moss, ivy, long grass, street trees grown big; after dark the letters and about a quarter of the windows are lit | 3.94 tiles, each on its 3 × 1 |
 | `lm-pt-flats`, `-school` | A low L of flats, a mosaic on its gable; the school, its yellow trim, painted court, swing and climbing dome | 2.95 tiles, each on its 2 × 2 |
 | `lm-pt-stele`, `-tram` | The clock with the Ring round its top, on the square (as Arrival City's); two tram cars waiting at a glass shelter, grass round the wheels | 2 and 2.6 tiles, on 1 × 1 and 2 × 1 |
@@ -1816,7 +1816,7 @@ evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670
 | `lm-pt-shade-n`, `-shade-s` | The shadows its buildings throw on the ground, black and see-through: the avenue's north side, and the rest | 13 tiles square, straight down, one for each time of day (the sun moves; the low morning and evening ones are shortened) |
 | `lm-lake` | Glass Lake: clear ice, dark over the deep, bubbles, cracks, snow drifted at its rim | 12 tiles square, straight down, with the ground |
 | `lm-crater` | Silent Crater: the bowl, its rim and central peak, scattered rocks, fading into the ground | 8 tiles square, straight down, with the ground |
-| `lm-shaft`, `-2`, `-3` | A shaft of the Breach Fields (three, so that no two beside each other are alike): the ground broken away in a ragged mouth, slabs heaved up round it, layers of rock going down into the dark, a thin dull violet druse on the lip, roots over the edge | 1.61 tiles; in code a little violet far down in it after dark, and a breath of pale air out of it and in again (`lmShaftGlow`), still under reduced motion |
+| `lm-shaft`, `-2`, `-3` | A shaft of the Breach Fields (three, so that no two beside each other are alike): the ground broken away in a ragged mouth, slabs heaved up on one side of it, a crack or two running out, pale and dark layers of rock on the wall the sun reaches, black below, two or three clumps of dull crystal on the lip, roots over the edge | 1.61 tiles; in code a faint violet low on one wall after dark, and a breath of pale air out of it and in again (`lmShaftGlow`), still under reduced motion. Never more light than that: a bright ring round each reads as a Crystal deposit |
 | `lm-wreck-kestrel`, `-survey`, `-halvard` | The failed landings, the hatch toward you: the *Kestrel* (a boxy cargo lander broken in two, half under the marsh, reeds grown up round it), the *Ninth Survey* (a slim craft burnt and banked with ash, its antenna mast and dish down), the *Halvard* (a relay tender nose-down at the end of its furrow, its open cargo bay full of leaves) | 4.94 tiles over its 3 × 2 tiles; a ring fills at the hatch while it's held |
 
 **The landmarks people made** (the hull, the wrecks, the shafts, the sign, the old houses and their street) were redrawn on Dec 26 2026 to
@@ -1832,7 +1832,7 @@ tiles stay under it; nothing whole and nothing straight that has lain there thir
 it on every side, never a clean outline; one thing to know it by at 24 px a tile (the split in the *Kestrel*, the *Halvard*'s wings, the hull's drifts);
 only what would really give light glows after dark. Look at it in the game at 24, 40, 72 and 110 px a tile, by day and at night, before the picture itself.
 The game draws a wreck and the hull in two layers: the whole picture on the ground (`lmApron`, under the robots, with roads, tracks and oil
-showing through and a covered deposit drawn again on top), then the craft alone standing up in front (`lmDraw`, cut to its outline in `LM_BODY`,
+showing through ragged gaps in it, `lmTorn`, and a covered deposit drawn again on top), then the craft alone standing up in front (`lmDraw`, cut to its outline in `LM_BODY`,
 in tiles from the anchor). Move or reshape the craft in the art and its outline has to follow. The shafts are holes, so they are all on the ground.
 
 ### Batch 31: the Harrow, the behemoth (installed)
@@ -3912,19 +3912,27 @@ riders' heads up through eight roof ports. Each has `load=0|1`, the four driving
 
 The Dam map's walls are pictures since Dec 26 2026, made like the landmarks people made (Batch 32: `renderer/blend/made.py`, pieces
 `dam-<way>` and `dam-<way>-burst`): old poured concrete, its lifts and joints stained and mossed, the road on its crest, a gatehouse, an intake tower on
-the lake's side, three gates over a spillway and the pool it has scoured, RESERVOIR 4 worn thin on its face; burst, two tiles of the middle gone, the
+the lake's side, three gates over a spillway, RESERVOIR 4 worn thin on its face, its ends run into the crags under broken rock; burst, two tiles of the middle gone, the
 broken ends with their steel hanging out, blocks down the valley. One picture for each way a dam can face (`damWay`: `s`, `n`, `e`, `w`, and with three
 colonies `ne`, `nw`), six tiles long (a five-tile wall draws it a little shorter; a three-tile breach draws its halves apart), by day only: the hour's
-light is laid on in the game. Keys `lm-dam-*`, 12 pictures, about 280 KB, loaded only on that map (`ensureLandmarkArt`). Until they are in, the wall is
+light is laid on in the game. Keys `lm-dam-*`, 12 pictures, and the rim of the basin each spillway has scoured (`dam-pool-<way>`, 6 small ones, a hole in the middle),
+about 350 KB together, loaded only on that map (`ensureLandmarkArt`). Until they are in, the wall is
 drawn from its corners as before.
 
-In code (`js/dam.js`), looks only and still under reduced motion: the water down the spillway and its foam (`damRunning`, `damFoam`, two small
-pictures made once), up to 12 cracks (the same for a dam every time) spreading as it weakens, wet streaks from them below half, chips flying
-while it's hit, a strength bar while it's hurt, your order as a dashed outline (red: demolish; green: reinforce); burst, the lake pouring
-through the breach (`damTorrent`: brown water streaked white, fading as the lake drains). `damSpot` puts a spot of the wall (along, across, high) on
-the screen the way the pictures have it: change one with the other. The picture is laid on the ground whole (`damLow`, with the foam in
-the pool), and the wall alone is drawn again in front of who walks behind it (`damDraw`, cut to `damBody`). The flood and the lakebed are one small canvas a dam (`damSoak`, 8 px a tile): silty
-water with a foaming front, then wet silt and puddles as it goes down, dark mud where the lake was, drying to a faint stain.
+One set of pictures serves every region: `DAM_LAND` (`js/dam.js`) has what each makes of it, and `damDressed` lays it into the picture once
+(snow, ash, sand or dust on what lies flat, more or less moss, the broken rock at its ends in the colour of the crags). A new region needs a row there.
+The water in the basin is the region's own (`damPool`), and so are the flood's silt and the mud it leaves. Where the lakes are lava nothing runs over the
+spillway, the basin is a scorched hollow, and what comes through the breach is lava that skins over, cracks and cools.
+
+In code, looks only and still under reduced motion: moving water is a veil of threads or foam (`DAM_VEILS`, `damTint`) run on under a shape that stays where it
+is (`DAM_FLOWS`, `damFlow`): `fall` down the three bays, `foam` over the basin, `jet` through the breach (thick with silt, white only on its crests).
+Up to 12 cracks (`damCracks`, the same for a dam every time: a dark split, a lit lip, hairs, chips) spreading as it weakens, wet stains under them below half,
+chips flying while it's hit, a strength bar while it's hurt, your order as a dashed outline (red: demolish; green: reinforce). `damGeo` has how a dam's
+picture lies on its tiles: `at` puts a spot of the wall (along, across, high) on the screen and `skin` a spot on its face, the way the pictures have it (change one with the
+other), and a dam on the slant is turned a little to the steps its tiles make on that map. The picture is laid on the ground whole (`damLow`), and the wall alone is
+drawn again in front of who walks behind it (`damDraw`, cut to `damBody`). The flood and the lakebed are one small canvas a dam (`damSoak`, 16 px a tile,
+worked out again only for the tiles that changed): silty water drawn out along its flow with a foaming front, then wet silt and puddles as it goes down, dark mud where the
+lake was, drying to a faint stain.
 
 ### Weather (drawn in code; no images)
 

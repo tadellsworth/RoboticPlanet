@@ -414,7 +414,7 @@ const LM_BODY = {
 };
 /**
  * What lies low round the wrecks and the hull, and the shafts: on the ground, under whatever walks there (the craft stand up again
- * in front: lmDraw). Roads, tracks and oil show through it, and a deposit it would cover is drawn again on top. Looks only.
+ * in front: lmDraw). Roads, tracks and oil show through gaps torn in it, and a deposit it would cover is drawn again on top. Looks only.
  */
 function lmApron(ctx, ox, oy, z, inView) {
   const own = pathfinderHull(); // (Seed Vault, Pathfinder salvage)
@@ -425,13 +425,38 @@ function lmApron(ctx, ox, oy, z, inView) {
     if (L.id === 'breach') L.solid.forEach((t, n) => lmShaft(ctx, L, t, n, ox, oy, z));
     else if (art) {
       const w = wreck ? 2 : 3, x0 = L.x - w, x1 = L.x + w, y0 = L.y - 2, y1 = L.y + 2;
-      ctx.save(); lmBare(ctx, x0, y0, x1, y1, ox, oy, z);
-      drawArt(ctx, art, ox + (L.x + 0.5) * z, oy + L.y * z, z);
-      ctx.restore();
+      const gaps = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = inMap(x, y) ? tIdx(x, y) : -1; if (t >= 0 && (lmWay(t) || S.res[t] === R_OIL)) gaps.push(x - L.x, y + 0.5 - L.y, lmWay(t) ? 1 : 1.25); }
+      withTod(ctx, art, (e) => drawArtRaw(ctx, lmTorn(e, gaps), ox + (L.x + 0.5) * z, oy + L.y * z, z));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = tIdx(x, y); if (inMap(x, y) && S.res[t] && S.res[t] !== R_OIL && !lmWay(t)) lmDeposit(ctx, t, ox, oy, z); }
     }
     skyBack();
   }
+}
+/** Picture e with ragged gaps in it, each about a tile wide: gaps, [x, y (tiles from its anchor), size, …]. Kept as long as the picture has the same gaps. */
+const _lmTorn = new WeakMap();
+function lmTorn(e, gaps) {
+  if (!gaps.length || !Array.isArray(e.anchor)) return e;
+  const key = gaps.join(), was = _lmTorn.get(e.img);
+  if (was && was.of === key && was.made === R.gpuResets) return was;
+  const w = e.img.width, h = e.img.height, c = document.createElement('canvas'), g = (c.width = w, c.height = h, c.getContext('2d')), k = w / e.scale;
+  g.drawImage(e.img, 0, 0); g.globalCompositeOperation = 'destination-out';
+  for (let q = 0; q < gaps.length; q += 3) { const r = 0.95 * gaps[q + 2] * k; g.drawImage(lmGap(q % 9 / 3), e.anchor[0] * w + gaps[q] * k - r, e.anchor[1] * h + gaps[q + 1] * k - r, r * 2, r * 2); }
+  const torn = { img: c, scale: e.scale, anchor: e.anchor, key: e.key, of: key, made: R.gpuResets };
+  _lmTorn.set(e.img, torn);
+  return torn;
+}
+/** A gap: whole over its tile, its edge eaten away unevenly (3 of them, made once). */
+function lmGap(k) {
+  const key = 'gap' + k;
+  if (TOD.poolTint[key]) return TOD.poolTint[key];
+  const n = 96, T = scarNoise(), c = document.createElement('canvas'), g = (c.width = c.height = n, c.getContext('2d')), im = g.createImageData(n, n);
+  for (let y = 0, i = 3; y < n; y++) for (let x = 0; x < n; x++, i += 4) {
+    const u = Math.abs((x + 0.5) / n * 2 - 1), v = Math.abs((y + 0.5) / n * 2 - 1), a = T[((y + k * 71) & 255) * 256 + ((x + k * 53) & 255)], b = T[((y * 3 + k * 31) & 255) * 256 + ((x * 3 + k * 17) & 255)];
+    im.data[i] = 255 * clamp((0.72 - (u ** 4 + v ** 4) ** 0.25 + (a - 0.5) * 0.85 + (b - 0.5) * 0.4) / 0.16, 0, 1) * clamp((1 - Math.max(u, v)) / 0.08, 0, 1);
+  }
+  g.putImageData(im, 0, 0);
+  return (TOD.poolTint[key] = c);
 }
 /** Is there a road or a track on tile t? */
 function lmWay(t) { return !!(S.road[t] || (S.rail && S.rail[t])); }
@@ -461,7 +486,10 @@ function lmShaft(ctx, L, t, n, ox, oy, z) {
 /** A standing piece (lmItems). */
 function lmDraw(ctx, e, ox, oy, z) {
   const L = e.L, cx = ox + (e.part === 'house' || e.part === 'stone' || e.part === 'breach' ? e.x + 0.5 : L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
-  if (e.part === 'house') { const t = L.solid[e.n], x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z, art = lmArt('lm-house-' + (1 + ((e.n + L.v) % 3))); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.8, 0.55, '#d8d0c2', '#8a3e2e'); return; }
+  if (e.part === 'house') {
+    // (put down by hand: each a touch off its spot and larger or smaller than the next; after dark a lamp still comes on in some)
+    const t = L.solid[e.n], k = 1 + (e.n + L.v) % 3, u = 0.96 + 0.09 * hash2(t, 2, 828), x = ox + ((t % S.W) + 0.5 + (hash2(t, 3, 828) - 0.5) * 0.12) * z, y = oy + (((t / S.W) | 0) + 0.5 + (hash2(t, 4, 828) - 0.5) * 0.09) * z, art = lmArt('lm-house-' + k);
+    if (art) { drawArt(ctx, art, x, y, z * u); if (lmHouseLit(t)) lmPane(ctx, x, y, z * u, k); } else lmBox(ctx, x, y, z, 0.8, 0.55, '#d8d0c2', '#8a3e2e'); return; }
   if (e.part === 'block') {
     const [k, x0, x1, y0, y1, h] = e.B, x = ox + (L.x + (x0 + x1 + 1) / 2) * z, y = oy + (L.y + (y0 + y1 + 1) / 2) * z, art = lmArt('lm-pt-' + k);
     if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, x1 - x0 + 0.8, h, '#8f8d80', '#b9b4a6');
@@ -488,6 +516,24 @@ function lmDraw(ctx, e, ox, oy, z) {
   else if (e.part === 'wreck') lmBox(ctx, cx, cy - z * 0.5, z, 2.8, 0.9, '#8d8a84', '#4c4842');
   if (e.part === 'spire') lmSpireGlow(ctx, cx, cy, z);
   if (e.part === 'wreck' && !L.got && L.hold > 0) lmHoldRing(ctx, L, ox, oy, z);
+}
+/** Does a lamp still come on at dusk in the small house on tile t? */
+function lmHouseLit(t) { return hash2(t, 1, 828) < 0.35; }
+/** The panes that light up in the houses' pictures: four corners each, [x, y] in tiles from the middle of its tile (renderer/blend/made.py: house). */
+const LM_PANES = { 1: [0.158, 0.138, 0.273, 0.133, 0.273, 0.180, 0.158, 0.185], 2: [0.190, 0.157, 0.305, 0.164, 0.305, 0.211, 0.190, 0.204], 3: [0.213, 0.139, 0.328, 0.135, 0.328, 0.182, 0.213, 0.185] };
+/** The one lit window of house picture k, dim and warm behind its dirty glass. */
+function lmPane(ctx, x, y, z, k) {
+  const a = lmNight(), P = LM_PANES[k];
+  if (a < 0.02 || typeof R === 'undefined' || R.inMap) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const mx = (P[0] + P[2] + P[4] + P[6]) / 4, my = (P[1] + P[3] + P[5] + P[7]) / 4, g = ctx.createLinearGradient(x + P[0] * z, y + P[1] * z, x + P[4] * z, y + P[5] * z);
+  g.addColorStop(0, 'rgb(150,92,40)'); g.addColorStop(0.55, 'rgb(208,140,66)'); g.addColorStop(1, 'rgb(112,66,28)');
+  for (const s of [-1, 1]) { // (its two halves either side of the sash)
+    const at = (i, f) => { const j = f ? (i ^ 2) : i; return [x + P[j] * z, y + P[j + 1] * z]; }, mid = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f], A = at(0), B = at(2), C = at(4), D = at(6), l = s < 0 ? 0.06 : 0.55, r = s < 0 ? 0.45 : 0.94;
+    ctx.globalAlpha = a * (s < 0 ? 0.62 : 0.8); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...mid(A, B, l)); ctx.lineTo(...mid(A, B, r)); ctx.lineTo(...mid(D, C, r)); ctx.lineTo(...mid(D, C, l)); ctx.fill();
+  }
+  ctx.globalAlpha = a * 0.5; const r = z * 0.26; ctx.drawImage(lmSpot('pane', '255,176,96', 0.42, 1.8), x + mx * z - r, y + my * z - r * 0.8, r * 2, r * 1.6);
+  ctx.restore();
 }
 /** A plain block (no art yet): a top and a front face. */
 function lmBox(ctx, x, y, z, w, h, top, side) {
@@ -535,13 +581,13 @@ function lmWisp(k) {
   g.putImageData(im, 0, 0);
   return (TOD.poolTint[key] = c);
 }
-/** A shaft of the Breach Fields: a little violet far down in it after dark, and the air that moves in and out of it like breath (still, with less motion). Looks only. */
+/** A shaft of the Breach Fields: a little violet low on one wall of it after dark, and the air that moves in and out of it like breath (still, with less motion). Looks only. */
 function lmShaftGlow(ctx, x, y, z, t) {
   if (typeof R === 'undefined' || R.inMap || typeof TOD === 'undefined' || z < 14) return;
   const night = lmNight(), still = typeof natStill === 'function' && natStill(), ga = ctx.globalAlpha, ph = still ? 0.3 : (R.time / 7 + hash2(t, 5, 829)) % 1; // (drawing only: lint-ok)
-  const deep = 0.08 + 0.12 * night * (0.7 + 0.3 * Math.sin(ph * Math.PI * 2)); // (drawing only: lint-ok)
-  const w = z * 0.74, h = z * 0.5, glow = lmSpot('deep', '122,84,214', 0.75, 1.5);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * deep; ctx.drawImage(glow, x - w / 2, y - h * 0.36, w, h); ctx.restore();
+  const deep = (0.03 + 0.07 * night) * (0.7 + 0.3 * Math.sin(ph * Math.PI * 2)); // (drawing only: lint-ok)
+  const w = z * 0.40, h = z * 0.24, side = hash2(t, 6, 829) < 0.5 ? -0.11 : 0.09, glow = lmSpot('deep', '112,86,186', 0.7, 1.6);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * deep; ctx.drawImage(glow, x + side * z - w / 2, y - h * 0.5, w, h); ctx.restore();
   if (z < 24) return;
   // (out for the first part of a breath: it rises over the lip, spreads and thins; then in, quickly, close to the hole)
   const out = ph < 0.68, u = out ? ph / 0.68 : (ph - 0.68) / 0.32, k = out ? Math.sin(Math.PI * Math.min(1, u * 1.02)) : 0.35 * Math.sin(Math.PI * u), s = out ? 0.55 + 0.75 * u : 1.0 - 0.6 * u; // (drawing only: lint-ok)
@@ -655,9 +701,9 @@ function lmLights(pool, ox, oy, z, inView) {
     if (L.id === 'town') lmDimPool();
     if (L.id === 'town') pool(ox + (L.x - 3.5) * z, oy + (L.y - 0.2 + lmSignAt(L)) * z, z * 1.3, LM_DIM);
     if (L.id === 'town' && !lmTownOld(L)) { for (const [x, y, r] of LM_TOWN_LIGHTS) if (y < 0 || !(L.v & 4)) pool(ox + (L.x + 0.5 + x) * z, oy + (L.y + 0.5 + y) * z, z * r, LM_DIM); }
-    else if (L.id === 'town') { for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.8, LM_DIM); }
+    else if (L.id === 'town') { for (const t of L.solid) if (lmHouseLit(t)) pool(ox + ((t % S.W) + 0.72) * z, oy + (((t / S.W) | 0) + 0.86) * z, z * 0.7, LM_DIM); }
     else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.5) * z, z * 5, '#b88cff');
-    else if (L.id === 'breach') { lmSpot('breach', '132,92,220', 0.17, 1.6); for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.15, 'breach'); }
+    else if (L.id === 'breach') { lmSpot('breach', '124,98,190', 0.06, 1.6); for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 0.95, 'breach'); }
   }
 }
 

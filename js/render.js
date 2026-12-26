@@ -811,6 +811,7 @@ function gpuReset() {
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
+  if (typeof damForget === 'function') damForget(); // (js/dam.js)
   empty(WORK_TOOLS); empty(GOODS_CRATES); CITY_LED.clear(); _megaNightLayers = new WeakMap();
   if (typeof MM === 'object') { zap(MM, 'tiles', 'base', 'baseCtx'); MM.dirty = true; }
   // The time of day's (js/daynight.js), the sunset's (js/sunset.js) and the land beyond the map's (js/nature.js).

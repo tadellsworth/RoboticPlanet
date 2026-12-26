@@ -1,6 +1,6 @@
 """The pictures made.py makes, into the game's art as WebP:  python install_made.py <outDir> [name,name...]
 
-    art/landmarks/lm-<name>.webp, art/tod/<hour>/landmarks/lm-<name>.webp, and lm-sign-glow.webp (its lettering's light alone)
+    art/landmarks/lm-<name>.webp, art/tod/<hour>/landmarks/lm-<name>.webp, and lm-sign-glow.webp (its lettering's light alone, by day only)
 
 Each keeps to about twice the bytes of the picture it took the place of (MOST, KB): the quality comes down till it does. Needs cwebp (Debian's `webp`).
 A long shadow that would be cut by the picture's edge fades out before it.
@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 ART = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'art')
-MOST = {'hull': 36, 'wreck-survey': 28, 'wreck-kestrel': 34, 'wreck-halvard': 40, 'shaft': 12, 'sign': 7, 'house': 6, 'dam': 26, 'town': 27}
+MOST = {'hull': 36, 'wreck-survey': 28, 'wreck-kestrel': 34, 'wreck-halvard': 40, 'shaft': 12, 'sign': 7, 'house': 6, 'dam-pool': 7, 'dam': 28, 'town': 27}
 
 
 def let_go(png):

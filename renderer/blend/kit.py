@@ -764,6 +764,83 @@ def stones(name, xyr, mat, height=None, seed=0, flat=0.7, sink=0.3, rough=0.35, 
         return mesh(name, np.concatenate(Vs), np.concatenate(Fs), mat, soft=soft)
 
 
+def quarry(name, xyzr, mat, seed=0, detail=4, flat=0.8, cuts=15):
+    """Broken quarry stone and fallen crag: (x, y, z, size) each, z where its middle stands. Struck into flat faces that meet in sharp edges,
+    split along a bed or two, no two alike: long ones, slabs, wedges. All in one mesh; `rubble` is what they are made of."""
+    import bmesh
+    me = bpy.data.meshes.new('ico')
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=1)
+    V0 = np.array([v.co[:] for v in bm.verts])
+    F0 = np.array([[v.index for v in f.verts] for f in bm.faces])
+    bm.free()
+    bpy.data.meshes.remove(me)
+    R = np.random.default_rng(seed)
+    Vs, Fs, Cs, n = [], [], [], 0
+    for i, (x, y, z, r) in enumerate(xyzr):
+        V = V0 * 1.35
+        bed = R.normal(size=3) * [0.35, 0.35, 1]
+        bed /= np.linalg.norm(bed)
+        for k in range(cuts): # (its faces: three pairs nearly square to each other, as rock breaks, then odd corners)
+            d = bed if k < 2 else R.normal(size=3)
+            if 2 <= k < 6:
+                d = d - bed * (d @ bed)
+            d = d / np.linalg.norm(d) * (1 if k % 2 else -1)
+            e = V @ d
+            V = V - np.maximum(e - R.uniform(0.48, 0.80), 0)[:, None] * d
+        q = V @ bed
+        V = V * (1 - 0.05 * (np.abs((q * R.uniform(2.0, 3.2) + R.uniform()) % 1 - 0.5) > 0.44))[:, None] # (a crack along its bed)
+        V = V * (1 + 0.045 * noise(V[:, 0] * 3 + i * 7.7, V[:, 1] * 3, V[:, 2] * 3, seed=seed, octaves=4))[:, None]
+        V = V * np.array([R.uniform(0.85, 1.5), R.uniform(0.75, 1.1), flat * R.uniform(0.75, 1.2)]) @ rot(R.uniform(0, 360), R.uniform(-28, 28), R.uniform(-28, 28)).T
+        Vs.append(V * r + [x, y, z])
+        Fs.append(F0 + n)
+        Cs.append(np.full((len(V), 3), R.uniform(0.72, 1.22)) * [1, R.uniform(0.97, 1.01), R.uniform(0.92, 1.02)])
+        n += len(V)
+    if Vs:
+        return mesh(name, np.concatenate(Vs), np.concatenate(Fs), mat, col=np.concatenate(Cs), soft=False)
+
+
+def rubble(name, colour='#74726d', grain=26.0, wet=0.0):
+    """What `quarry` is made of: neutral grey rock, each stone its own tone, fine cracks through it, dust in the hollows."""
+    M = Mat(name)
+    p, co = M.n('BsdfPrincipled'), M.n('NewGeometry')
+    p.inputs['Roughness'].default_value, p.inputs['Specular IOR Level'].default_value = 0.92 - 0.4 * wet, 0.3
+    n1, n2, vo = M.n('TexNoise'), M.n('TexNoise'), M.n('TexVoronoi', feature='DISTANCE_TO_EDGE')
+    n1.inputs['Scale'].default_value, n1.inputs['Detail'].default_value = grain * 0.45, 8
+    n2.inputs['Scale'].default_value, n2.inputs['Detail'].default_value = grain * 3, 4
+    vo.inputs['Scale'].default_value = grain * 0.27
+    for t in (n1, n2):
+        M.l(co.outputs['Position'], t.inputs['Vector'])
+    wob = M.n('VectorMath', operation='MULTIPLY_ADD') # (the cracks wander)
+    wob.inputs[1].default_value = (0.06, 0.06, 0.06)
+    M.l(n1.outputs[1], wob.inputs[0])
+    M.l(co.outputs['Position'], wob.inputs[2])
+    M.l(wob.outputs[0], vo.inputs['Vector'])
+    cr, tone = M.n('MapRange'), M.n('MapRange')
+    cr.inputs[1].default_value, cr.inputs[2].default_value, cr.inputs[3].default_value = 0.0, 0.030, 0.35
+    M.l(vo.outputs[0], cr.inputs[0])
+    tone.inputs[1].default_value, tone.inputs[2].default_value, tone.inputs[3].default_value, tone.inputs[4].default_value = 0.3, 0.7, 0.62, 1.28
+    M.l(n1.outputs[0], tone.inputs[0])
+    mul = M.n('Math', operation='MULTIPLY')
+    M.l(cr.outputs[0], mul.inputs[0])
+    M.l(tone.outputs[0], mul.inputs[1])
+    at, a, b = M.n('VertexColor', layer_name='Col'), M.n('VectorMath', operation='SCALE'), M.n('VectorMath', operation='MULTIPLY')
+    M.l(at.outputs[0], a.inputs[0])
+    M.l(mul.outputs[0], a.inputs['Scale'])
+    M.l(a.outputs[0], b.inputs[0])
+    b.inputs[1].default_value = tuple(lin(colour) * (1 - 0.5 * wet))
+    M.l(b.outputs[0], p.inputs['Base Color'])
+    h, bu = M.n('Math', operation='MULTIPLY_ADD'), M.n('Bump')
+    h.inputs[1].default_value = 0.35
+    M.l(n2.outputs[0], h.inputs[0])
+    M.l(cr.outputs[0], h.inputs[2])
+    bu.inputs['Distance'].default_value = 0.012
+    M.l(h.outputs[0], bu.inputs['Height'])
+    M.l(bu.outputs[0], p.inputs['Normal'])
+    M.l(p.outputs[0], M.out.inputs[0])
+    return M.m
+
+
 def scatter(n, wide, deep, where, seed=0, small=0.012, big=0.05, power=2.2, middle=(0, 0)):
     """Up to n spots (x, y, size) by chance, thickest where where(x, y) is near 1; many small, few big."""
     R = np.random.default_rng(seed)
@@ -870,7 +947,7 @@ def light(hour, ground='#6a6050'):
     L = bpy.data.lights.new('sun', 'SUN')
     k = math.pi / d[2]
     m = max(sun)
-    L.energy, L.color, L.angle = float(m * k), tuple(float(q) for q in sun / m), 0.02 if hour == 'day' else 0.05
+    L.energy, L.color, L.angle = float(m * k), tuple(float(q) for q in sun / m), (0.02 if hour == 'day' else 0.05) * SOFT[0]
     o = bpy.data.objects.new('sun', L)
     from mathutils import Vector
     o.rotation_euler = Vector(d).to_track_quat('Z', 'Y').to_euler()
@@ -904,11 +981,18 @@ def eye_at(scale, anchor):
     bpy.context.scene.camera = o
 
 
+SOFT = [1.0] # (how much softer the sun's shadows are than the plain ones)
+PART = [None] # (left, top, right, bottom, 0 to 1: the only part of the picture that is worked out, where the rest is cut away after)
+
+
 def _shoot(px, samples, noisy=False):
     s = bpy.context.scene
     r = s.render
     r.resolution_x = r.resolution_y = px
     r.film_transparent = True
+    r.use_border, r.use_crop_to_border = PART[0] is not None, False
+    if PART[0]:
+        r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = PART[0][0], 1 - PART[0][1], PART[0][2], 1 - PART[0][3]
     r.threads_mode, r.threads = 'FIXED', int(os.environ.get('THREADS', 3))
     r.image_settings.file_format, r.image_settings.color_mode, r.image_settings.color_depth = 'OPEN_EXR', 'RGBA', '32'
     s.cycles.samples, s.cycles.use_adaptive_sampling = samples, False

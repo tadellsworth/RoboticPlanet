@@ -879,6 +879,12 @@ const ART_MANIFEST = {
   'lm-dam-ne-burst': { src: 'landmarks/lm-dam-ne-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
   'lm-dam-nw': { src: 'landmarks/lm-dam-nw.webp', scale: 6.5, anchor: [0.5, 0.4615] },
   'lm-dam-nw-burst': { src: 'landmarks/lm-dam-nw-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-pool-s': { src: 'landmarks/lm-dam-pool-s.webp', scale: 3.3, anchor: [0.5, -0.24] },
+  'lm-dam-pool-n': { src: 'landmarks/lm-dam-pool-n.webp', scale: 3.3, anchor: [0.5, 0.9231] },
+  'lm-dam-pool-e': { src: 'landmarks/lm-dam-pool-e.webp', scale: 1.4, anchor: [-0.0714, 0.5] },
+  'lm-dam-pool-w': { src: 'landmarks/lm-dam-pool-w.webp', scale: 1.4, anchor: [1.0714, 0.5] },
+  'lm-dam-pool-ne': { src: 'landmarks/lm-dam-pool-ne.webp', scale: 2.6, anchor: [0.2308, 0.6271] },
+  'lm-dam-pool-nw': { src: 'landmarks/lm-dam-pool-nw.webp', scale: 2.6, anchor: [0.7692, 0.6271] },
   // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
   // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x
   // zoom), `anchor` the body's centre (the feet, perched). -shadow: the fliers' ground shadow; -glow: a seam's light. A
