@@ -405,6 +405,58 @@ function lmSignAt(L) { return lmTownOld(L) ? 0 : 0.62; }
 /** Landmark art for key k (with the green and purple's fallbacks not needed: none is team-coloured). */
 function lmArt(k) { return (typeof ART !== 'undefined' && ART[k]) || null; }
 
+/** The craft themselves in the wrecks' pictures and the hull's: their outline, in tiles from the picture's anchor. The rest (earth, sand, mud, loose plates) lies low: lmApron. */
+const LM_BODY = {
+  'lm-wreck-kestrel': [-1.75, -0.25, -1.45, -0.72, -1.42, -1.08, -0.95, -1.12, -0.72, -0.95, -0.1, -0.95, 0, -0.6, 0.4, -0.8, 0.95, -0.95, 1.35, -1, 1.95, -0.85, 1.95, -0.55, 1.8, -0.4, 1.65, 0.15, 1.2, 0.2, 0.4, 0.2, 0, 0.05, -0.55, 0.2, -0.6, 0.5, -1.2, 0.55, -1.3, 0.2, -1.65, 0.1],
+  'lm-wreck-halvard': [-1.35, -0.05, -1.2, -0.35, -0.55, -0.6, -0.62, -0.78, 0.5, -1.02, 0.95, -1.42, 1.25, -1.42, 1.32, -1.12, 1.48, -1.15, 1.45, -0.85, 1.68, -0.85, 1.75, -0.55, 1.6, -0.15, 1.55, 0.3, 0.55, 0.12, -0.4, 0.25, -1, 0.2, -1.3, 0.15],
+  'lm-wreck-survey': [-1.8, -0.28, -1.55, -0.5, -1.7, -1, -1.45, -1, -1.33, -0.72, -1.2, -0.98, -0.7, -1, -0.45, -0.85, -0.5, -1.55, -0.22, -1.52, 0.1, -0.6, 0.5, -0.55, 0.58, -0.72, 0.7, -0.5, 1.1, -0.35, 1.6, -0.02, 1.4, 0.15, 0.9, 0.22, 0.2, 0.12, -0.15, 0.1, -0.65, 0.35, -0.6, 0.05, -1, -0.1, -1.5, -0.2],
+  'lm-hull': [-3.05, -0.95, -2.78, -1.02, -1.7, -1, 0.55, -0.92, 0.35, -1.3, 0.7, -1.3, 0.95, -0.85, 1.6, -0.78, 2.1, -0.55, 2.35, -0.2, 2.2, 0.1, 1.95, 0.2, 1.7, 0.55, 0.95, 0.5, 0.3, 0.4, 0.35, 0.85, 0, 0.85, -0.3, 0.4, -1, 0.32, -1.5, 0.1, -2.75, 0.15, -3.05, 0.15],
+};
+/**
+ * What lies low round the wrecks and the hull, and the shafts: on the ground, under whatever walks there (the craft stand up again
+ * in front: lmDraw). Roads, tracks and oil show through it, and a deposit it would cover is drawn again on top. Looks only.
+ */
+function lmApron(ctx, ox, oy, z, inView) {
+  for (const L of S.landmarks) {
+    const wreck = LANDMARKS[L.id].wreck, art = lmArt(wreck ? 'lm-wreck-' + wreck : 'lm-hull');
+    if ((!wreck && L.id !== 'hull' && L.id !== 'breach') || !inView(L.x, L.y, 8)) continue;
+    skyAt(L.x + 0.5, L.y + 0.5); // (Moving night: the time it is there)
+    if (L.id === 'breach') L.solid.forEach((t, n) => lmShaft(ctx, L, t, n, ox, oy, z));
+    else if (art) {
+      const w = wreck ? 2 : 3, x0 = L.x - w, x1 = L.x + w, y0 = L.y - 2, y1 = L.y + 2;
+      ctx.save(); lmBare(ctx, x0, y0, x1, y1, ox, oy, z);
+      drawArt(ctx, art, ox + (L.x + 0.5) * z, oy + L.y * z, z);
+      ctx.restore();
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = tIdx(x, y); if (inMap(x, y) && S.res[t] && S.res[t] !== R_OIL && !lmWay(t)) lmDeposit(ctx, t, ox, oy, z); }
+    }
+    skyBack();
+  }
+}
+/** Is there a road or a track on tile t? */
+function lmWay(t) { return !!(S.road[t] || (S.rail && S.rail[t])); }
+/** Clips to all but the roads, tracks and oil among the tiles x0..x1, y0..y1 (they show through what is drawn next). */
+function lmBare(ctx, x0, y0, x1, y1, ox, oy, z) {
+  let any = false;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!inMap(x, y) || !(lmWay(tIdx(x, y)) || S.res[tIdx(x, y)] === R_OIL)) continue;
+    if (!any) { ctx.beginPath(); ctx.rect(ox + (x0 - 6) * z, oy + (y0 - 6) * z, (x1 - x0 + 13) * z, (y1 - y0 + 13) * z); any = true; }
+    ctx.rect(ox + x * z, oy + y * z, z, z);
+  }
+  if (any) ctx.clip('evenodd');
+}
+/** The deposit on tile t, again, as the ground has it (js/render.js, bakeTile; js/reedcane.js, drawStalks). */
+function lmDeposit(ctx, t, ox, oy, z) {
+  const i = t % S.W, j = (t / S.W) | 0, type = S.res[t];
+  if (type === R_STALK) { const P = reedVariant(i, j); drawArt(ctx, reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + P.dx) * z, oy + (j + 0.5 + P.dy) * z, z); return; }
+  const at = typeof landShift === 'function' ? landShift(type, i, j) : null;
+  drawResource(ctx, type, S.amt[t], S.grow[t], ox + (i + 0.5 + (at ? at[0] : 0)) * z, oy + (j + 0.5 + (at ? at[1] : 0)) * z, z, i, j);
+}
+/** Shaft n of the Breach Fields, on tile t. */
+function lmShaft(ctx, L, t, n, ox, oy, z) {
+  const x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z, art = lmArt(['lm-shaft', 'lm-shaft-2', 'lm-shaft-3'][(n + L.v) % 3]) || lmArt('lm-shaft');
+  if (art) drawArt(ctx, art, x, y, z); else { ctx.fillStyle = '#120a1a'; ctx.beginPath(); ctx.ellipse(x, y, z * 0.42, z * 0.32, 0, 0, Math.PI * 2); ctx.fill(); }
+  lmShaftGlow(ctx, x, y, z, t);
+}
 /** A standing piece (lmItems). */
 function lmDraw(ctx, e, ox, oy, z) {
   const L = e.L, cx = ox + (e.part === 'house' || e.part === 'stone' || e.part === 'breach' ? e.x + 0.5 : L.x + 0.5) * z, cy = oy + (L.y + 0.5) * z;
@@ -415,18 +467,22 @@ function lmDraw(ctx, e, ox, oy, z) {
     return;
   }
   if (e.part === 'sign') { const x = ox + (L.x - 3.5) * z, y = oy + (L.y - 0.5 + lmSignAt(L)) * z, art = lmArt('lm-sign'); if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.9, 0.35, '#e9e2cf', '#3a6e9a'); lmSignGlow(ctx, x, y, z); return; }
-  if (e.part === 'stone' || e.part === 'breach') {
+  if (e.part === 'breach') return; // (holes: lmApron)
+  if (e.part === 'stone') {
     const t = L.solid[e.n], x = ox + ((t % S.W) + 0.5) * z, y = oy + (((t / S.W) | 0) + 0.5) * z;
-    const art = lmArt(e.part === 'stone' ? 'lm-pillar-' + (1 + (hash2(t, L.v, 821) * 3 | 0)) : ['lm-shaft', 'lm-shaft-2', 'lm-shaft-3'][(e.n + L.v) % 3]) || (e.part === 'breach' ? lmArt('lm-shaft') : null);
-    if (art) { drawArt(ctx, art, x, y, z); if (e.part === 'breach') lmShaftGlow(ctx, x, y, z, t); return; }
-    if (e.part === 'stone') lmBox(ctx, x, y, z, 0.6, 1.6, '#b0583a', '#7a3622'); else { ctx.fillStyle = '#120a1a'; ctx.beginPath(); ctx.ellipse(x, y, z * 0.42, z * 0.32, 0, 0, Math.PI * 2); ctx.fill(); lmShaftGlow(ctx, x, y, z, t); }
+    const art = lmArt('lm-pillar-' + (1 + (hash2(t, L.v, 821) * 3 | 0)));
+    if (art) drawArt(ctx, art, x, y, z); else lmBox(ctx, x, y, z, 0.6, 1.6, '#b0583a', '#7a3622');
     return;
   }
   const key = e.part === 'wreck' ? 'lm-wreck-' + LANDMARKS[L.id].wreck : 'lm-' + e.part, art = lmArt(key);
   if (e.part === 'falls') { lmFalls(ctx, L, ox, oy, z, art); return; }
   if (e.part === 'geyser') { if (art) drawArt(ctx, art, cx, cy, z); else lmBox(ctx, cx, cy, z, 1.4, 0.3, '#e9dcc0', '#c8a868'); lmGeyserPlume(ctx, L, cx, cy, z); return; }
   if (e.part === 'hull' && !art && typeof drawPathfinderHull === 'function') { lmBox(ctx, cx, cy - z * 0.5, z, 4.6, 1.0, '#e8e4da', '#9a948a'); return; }
-  if (art) drawArt(ctx, art, cx, cy - (e.part === 'hull' || e.part === 'wreck' ? z * 0.5 : 0), z);
+  if (art && LM_BODY[key] && S.landmarks && S.landmarks.includes(L)) { // (the craft alone: the rest lies under what walks there, lmApron; a mission's hull is drawn whole)
+    const P = LM_BODY[key], y = cy - z * 0.5;
+    ctx.save(); ctx.beginPath(); for (let k = 0; k < P.length; k += 2) ctx.lineTo(cx + P[k] * z, y + P[k + 1] * z);
+    ctx.clip(); drawArt(ctx, art, cx, y, z); ctx.restore();
+  } else if (art) drawArt(ctx, art, cx, cy - (e.part === 'hull' || e.part === 'wreck' ? z * 0.5 : 0), z);
   else if (e.part === 'spire') { lmBox(ctx, cx, cy, z, 2.6, 0.6, '#6b5e66', '#3d343a'); ctx.fillStyle = '#c9a8ff'; ctx.beginPath(); ctx.moveTo(cx - z * 0.4, cy); ctx.lineTo(cx, cy - z * 3.6); ctx.lineTo(cx + z * 0.45, cy); ctx.fill(); }
   else if (e.part === 'wreck') lmBox(ctx, cx, cy - z * 0.5, z, 2.8, 0.9, '#8d8a84', '#4c4842');
   if (e.part === 'spire') lmSpireGlow(ctx, cx, cy, z);
@@ -482,7 +538,7 @@ function lmWisp(k) {
 function lmShaftGlow(ctx, x, y, z, t) {
   if (typeof R === 'undefined' || R.inMap || typeof TOD === 'undefined' || z < 14) return;
   const night = lmNight(), still = typeof natStill === 'function' && natStill(), ga = ctx.globalAlpha, ph = still ? 0.3 : (R.time / 7 + hash2(t, 5, 829)) % 1; // (drawing only: lint-ok)
-  const deep = 0.08 + 0.36 * night * (0.7 + 0.3 * Math.sin(ph * Math.PI * 2)); // (drawing only: lint-ok)
+  const deep = 0.08 + 0.12 * night * (0.7 + 0.3 * Math.sin(ph * Math.PI * 2)); // (drawing only: lint-ok)
   const w = z * 0.74, h = z * 0.5, glow = lmSpot('deep', '122,84,214', 0.75, 1.5);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * deep; ctx.drawImage(glow, x - w / 2, y - h * 0.36, w, h); ctx.restore();
   if (z < 24) return;
@@ -600,7 +656,7 @@ function lmLights(pool, ox, oy, z, inView) {
     if (L.id === 'town' && !lmTownOld(L)) { for (const [x, y, r] of LM_TOWN_LIGHTS) if (y < 0 || !(L.v & 4)) pool(ox + (L.x + 0.5 + x) * z, oy + (L.y + 0.5 + y) * z, z * r, LM_DIM); }
     else if (L.id === 'town') { for (const t of L.solid) if (hash2(t, 1, 828) < 0.35) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.9) * z, z * 0.8, LM_DIM); }
     else if (L.id === 'spire') pool(ox + (L.x + 0.5) * z, oy + (L.y + 0.5) * z, z * 5, '#b88cff');
-    else if (L.id === 'breach') { lmSpot('breach', '132,92,220', 0.36, 1.6); for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.15, 'breach'); }
+    else if (L.id === 'breach') { lmSpot('breach', '132,92,220', 0.17, 1.6); for (const t of L.solid) pool(ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z, z * 1.15, 'breach'); }
   }
 }
 
