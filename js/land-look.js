@@ -18,6 +18,7 @@ const LAND = {
   Q: 16, D: 2,   // samples a tile (the relief's); the outlines use every D-th
   inn: 0.12,     // how far to either side of an edge it's looked what lies there
   reach: 0.8, reachRock: 0.6, core: 0.26, coreHard: 0.03, thin: 0.12, // (thin: of what is one tile wide)
+  wander: 0.32, sway: [0.27, 0.34], // how far a long edge wanders, slowly; and how far all its unevenness may carry it (of levels and shores, of rock): short of LAND.core
   step: 0.42,    // how high a level stands, for the shade (tiles)
   crag: 0.5,     // how high rock stands over its ground (tiles)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
@@ -33,14 +34,15 @@ const LAND = {
   adrift: { rag: 0.3, chip: 0.27, rugged: 0.55 }, // (rock adrift in space, seen against the sky: long worn edges, no frills)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
-  moon: [0.12, 0.13, 0.17, 0.075], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's lanes (landMoon)
-  rockGain: 1.6, // (how much a ramp's rock sides may be brightened)
+  moon: [0.12, 0.13, 0.17, 0.22], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
+  slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
+  way: 0.5, worn: [0.80, 0.92], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks])
   look: {
     desert: { flat: [[152, 106, 72], [200, 150, 106], [86, 55, 36]], drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
-      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186', way: [[108, 68, 42], [188, 136, 92]], vary: [[232, 192, 142, 0.13], [122, 50, 28, 0.13]],
+      wet: [74, 44, 26], wetA: 0.62, shoal: [150, 128, 96], shoalA: 0.62, abyss: [6, 34, 46], abyssA: 0.24, rag: 0.42, chip: 0.42, rugged: 0.55, bits: 1, rim: '255,226,186', way: [[232, 192, 148], [100, 64, 42]], vary: [[232, 192, 142, 0.13], [122, 50, 28, 0.13]],
       bed: { 2: [[224, 202, 166], 0.50, '#d8c6a8', 0.55], 3: [[36, 24, 20], 0.40, '#2a2220', 0.62, 0.10], 4: [[70, 42, 48], 0.46, '#57434f', 0.42] } },
     jungle: { flat: [[114, 94, 64], [158, 136, 98], [56, 45, 30]], drift: 0.7, dark: '16,30,10', step: [0, 0.25, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.19, pale: 'rgba(238,255,206,0.07)', deep: [0.34, 0.32], shade: [10, 18, 10], shadeA: 0.50, sun: [240, 250, 190], sunA: 0.26,
-      wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186', way: [[62, 50, 32], [128, 106, 72]], vary: [[164, 142, 66, 0.30], [10, 46, 28, 0.26]],
+      wet: [44, 40, 22], wetA: 0.60, shoal: [104, 122, 88], shoalA: 0.52, abyss: [6, 26, 34], abyssA: 0.24, rag: 0.45, chip: 0.36, rugged: 0.5, bits: 1, rim: '226,236,186', way: [[150, 122, 82], [78, 58, 36]], vary: [[164, 142, 66, 0.30], [10, 46, 28, 0.26]],
       bed: { 2: [[124, 112, 82], 0.62, '#a2a398', 0.5], 3: [[46, 30, 18], 0.80, '#3a2c22', 0.40], 4: [[62, 50, 50], 0.68, '#5a505a', 0.38] } },
   },
 };
@@ -168,7 +170,7 @@ function landLevel(t) {
 
 function landNoise() {
   if (LAND.noise) return LAND.noise;
-  if (LAND.Q < 16) { const o = LAND.held.noise, k = 16 / LAND.Q, n = o.n / k, thin = (T) => { const a = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] = T[y * k * o.n + x * k]; return a; }; return (LAND.noise = { n, A: thin(o.A), B: thin(o.B) }); } // (a draft's: every fourth point)
+  if (LAND.Q < 16) { const o = LAND.held.noise, k = 16 / LAND.Q, n = o.n / k, thin = (T) => { const a = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] = T[y * k * o.n + x * k]; return a; }; return (LAND.noise = { n, A: thin(o.A), B: thin(o.B), S: thin(o.S), V: thin(o.V) }); } // (a draft's: every fourth point)
   const Q = LAND.Q, P = 32, n = P * Q, A = new Float32Array(n * n), B = new Float32Array(n * n);
   const vn = (f, seed) => { // (value noise on f points a tile, joined up)
     const m = P * f, g = new Float32Array(m * m), ix = new Int32Array(n), fx = new Float32Array(n), o = new Float32Array(n * n);
@@ -190,56 +192,69 @@ function landNoise() {
   // (the blocks' corners worn: two soft passes, joined up)
   const C = new Float32Array(n * n), rr = 2; for (let q = 0; q < 2; q++) { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (let z = -rr; z <= rr; z++) v += B[y * n + (x + z + n) % n]; C[y * n + x] = v / (2 * rr + 1); } for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (let z = -rr; z <= rr; z++) v += C[((y + z + n) % n) * n + x]; B[y * n + x] = v / (2 * rr + 1); } }
   for (let k = 0; k < n * n; k++) B[k] = 1.1 * B[k] + 0.6 * a[k] + 0.12 * c[k];
-  return (LAND.noise = { n, A, B });
+  // S: how a long edge wanders, over two tiles, four and eight, about -1 .. 1. V: how uneven it is there, about 0.4 .. 1.3 (some stretches are worn smooth, some broken: no regular wave).
+  const S1 = vn(0.25, 7121), S2 = vn(0.5, 7122), S3 = vn(1, 7124), V1 = vn(0.5, 7123), S = new Float32Array(n * n), V = new Float32Array(n * n);
+  for (let k = 0; k < n * n; k++) { S[k] = 1.5 * S1[k] + 1.5 * S2[k] + 0.8 * S3[k]; V[k] = clamp(0.85 + 1.3 * V1[k], 0.35, 1.3); }
+  return (LAND.noise = { n, A, B, S, V });
 }
 /** How much of the ground round a point `r` tiles wide lies up to u r from it (a soft triangle, not a box). */
 function landCdf(u) { return u <= -1 ? 0 : u >= 1 ? 1 : u < 0 ? (1 + u) * (1 + u) / 2 : 1 - (1 - u) * (1 - u) / 2; }
-/** The weights of the tile before, a tile and the one after, at each of its Q steps. */
+/** The weights of the tile before, a tile and the one after, at each of its Q steps; and (from Q * 3 on) how fast each changes there, a tile. */
 function landWeights(r) {
-  const Q = LAND.Q, w = new Float32Array(Q * 3);
-  for (let k = 0; k < Q; k++) for (let a = -1; a <= 1; a++) w[k * 3 + a + 1] = landCdf((a + 1 - k / Q) / r) - landCdf((a - k / Q) / r);
+  const Q = LAND.Q, w = new Float32Array(Q * 6), tri = (u) => Math.max(0, 1 - Math.abs(u)) / r;
+  for (let k = 0; k < Q; k++) for (let a = -1; a <= 1; a++) { w[k * 3 + a + 1] = landCdf((a + 1 - k / Q) / r) - landCdf((a - k / Q) / r); w[(Q + k) * 3 + a + 1] = tri((a - k / Q) / r) - tri((a + 1 - k / Q) / r); }
   return w;
 }
 
 /* ------------------------------------------------------------------ the outlines */
 
 /**
- * One mask (M: 1 or 0 for each tile, one tile more each way) made into the field its edge is cut from, in f: the tiles softened, worn
- * uneven and held to their middles. rock: as crags break; by water worn smooth, by dry land and chasms in blocks. (Hd: what's built stands square.)
+ * One mask (M: 1 or 0 for each tile, one tile more each way; a half where a ramp climbs over that edge, so it bends into the ramp and out again)
+ * made into the field its edge is cut from, in f: the tiles softened, worn uneven and held to their middles. The edge is moved in and out along
+ * itself, so it never breaks up into islands and holes: far and slowly (LAND.wander), so that no edge runs straight for long, and in small,
+ * rougher here and smoother there: by water worn (A), by dry land and chasms in blocks (B), rock always so. (Hd: what's built stands square.)
  */
 function landSoft(f, M, rock, A, amps) {
-  const Q = LAND.Q, { i0, j0, w, h, n, mw, O, Hd } = A, NS = landNoise(), nn = NS.n, ww = rock ? LAND.w2 || (LAND.w2 = landWeights(LAND.reachRock)) : LAND.w1 || (LAND.w1 = landWeights(LAND.reach));
+  const Q = LAND.Q, { i0, j0, w, h, n, mw, O, Hd } = A, NS = landNoise(), nn = NS.n, mask = nn - 1, ww = rock ? LAND.w2 || (LAND.w2 = landWeights(LAND.reachRock)) : LAND.w1 || (LAND.w1 = landWeights(LAND.reach));
+  const lim = rock ? LAND.sway[1] : LAND.sway[0], slow = LAND.wander, fine = rock ? 0.22 : 0.08, near = A.near || (A.near = O.map((o) => (o && o !== O_CHASM ? 1 : 0)));
   for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) {
     const tj = Math.min(j, h - 1), ti = Math.min(i, w - 1); if (tj !== j && ti !== i && !(j === h && i === w)) continue;
-    const q = (tj + 1) * mw + ti + 1, own = M[q], xe = i === w ? 1 : Q, ye = j === h ? 1 : Q;
+    const q = (tj + 1) * mw + ti + 1, own = M[q], xe = i === w ? 1 : Q, ye = j === h ? 1 : Q, half = own === 0.5;
     const s8 = M[q - mw - 1] + M[q - mw] + M[q - mw + 1] + M[q - 1] + own + M[q + 1] + M[q + mw - 1] + M[q + mw] + M[q + mw + 1];
     const X0 = i * Q, Y0 = j * Q;
     if (s8 === 0 || s8 === 9) { for (let y = 0; y < ye; y++) { const o = (Y0 + y) * n + X0; f.fill(own, o, o + xe); } continue; }
-    // (by water the edge is worn smooth, by dry land it breaks in blocks)
-    let near = 0; if (!rock) for (const u of [q, q - 1, q + 1, q - mw, q + mw, q - mw - 1, q - mw + 1, q + mw - 1, q + mw + 1]) if (O[u] && O[u] !== O_CHASM) near = 1;
-    const amp = rock ? amps.rugged : near ? amps.rag : amps.chip, T = near ? NS.A : NS.B, bx = (i0 + i) * Q, by = (j0 + j) * Q;
-    // How near the closest tile of the other kind is: beyond LAND.core from it (LAND.coreHard where one of the two is a building or a ramp) a point is what its tile is.
-    const o9 = (u) => (u >= 0 && u < M.length && M[u] !== own ? (Hd[q] | Hd[u] ? LAND.coreHard : LAND.core) : -9), n9 = o9(q - mw), e9 = o9(q + 1), s9 = o9(q + mw), w9 = o9(q - 1), tv = n9 > 0 && s9 > 0 ? LAND.thin : 1, th = e9 > 0 && w9 > 0 ? LAND.thin : 1, sn = Math.min(n9, tv), ss = Math.min(s9, tv), se = Math.min(e9, th), sw = Math.min(w9, th), dne = sn < 0 && se < 0 ? o9(q - mw + 1) : -9, dse = ss < 0 && se < 0 ? o9(q + mw + 1) : -9, dsw = ss < 0 && sw < 0 ? o9(q + mw - 1) : -9, dnw = sn < 0 && sw < 0 ? o9(q - mw - 1) : -9;
-    const rd = Hd[q] ? 0.08 : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
+    // (by water the edge is worn smooth, by dry land it breaks in blocks: wet, 1 where any lies round it, and how much of each it is changes over smoothly)
+    let wet = 0; if (!rock) for (const u of [q, q - 1, q + 1, q - mw, q + mw, q - mw - 1, q - mw + 1, q + mw - 1, q + mw + 1]) if (near[u]) wet = 1;
+    const ampB = rock ? 1.3 * amps.rugged : amps.chip, ampA = amps.rag, bx = (i0 + i) * Q, by = (j0 + j) * Q;
+    // How near the closest tile of the other kind is: beyond LAND.core from it (LAND.coreHard where one of the two is a building) a point is what its tile is.
+    const o9 = (u) => (u >= 0 && u < M.length && M[u] !== own ? (Hd[q] === 1 || Hd[u] === 1 ? LAND.coreHard : LAND.core) : -9), n9 = o9(q - mw), e9 = o9(q + 1), s9 = o9(q + mw), w9 = o9(q - 1), tv = n9 > 0 && s9 > 0 ? LAND.thin : 1, th = e9 > 0 && w9 > 0 ? LAND.thin : 1, sn = Math.min(n9, tv), ss = Math.min(s9, tv), se = Math.min(e9, th), sw = Math.min(w9, th), dne = sn < 0 && se < 0 ? o9(q - mw + 1) : -9, dse = ss < 0 && se < 0 ? o9(q + mw + 1) : -9, dsw = ss < 0 && sw < 0 ? o9(q + mw - 1) : -9, dnw = sn < 0 && sw < 0 ? o9(q - mw - 1) : -9;
+    const rd = Hd[q] === 1 ? 0.08 : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
     // Rock that touches rock at a corner alone is joined there by a low neck (nobody gets through between them).
     let neck = 0; if (rock) for (const [z, a, b, c] of [[1, -1, -mw, -mw - 1], [2, 1, -mw, 1 - mw], [4, -1, mw, mw - 1], [8, 1, mw, mw + 1]]) { const at = (u) => (q + u >= 0 && q + u < M.length ? M[q + u] : own); if (own ? !at(a) && !at(b) && at(c) : at(a) && at(b) && !at(c)) neck |= z; }
-    const rough = own && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
-    let r0 = 0, r1 = 0, r2 = 0;
+    const rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
     for (let y = 0; y < ye; y++) {
       const wy = (edge && j === h ? Q : y), yk = wy === Q ? 0 : wy, sh = wy === Q ? mw : 0;
-      const A = ww[yk * 3], B = ww[yk * 3 + 1], C = ww[yk * 3 + 2], sx = i === w ? 1 : 0, p = q + sh + sx;
-      const at = (z) => (z >= 0 && z < M.length ? M[z] : own);
-      r0 = A * at(p - mw - 1) + B * at(p - 1) + C * at(p + mw - 1); r1 = A * at(p - mw) + B * at(p) + C * at(p + mw); r2 = A * at(p - mw + 1) + B * at(p + 1) + C * at(p + mw + 1);
+      const A = ww[yk * 3], B = ww[yk * 3 + 1], C = ww[yk * 3 + 2], dA = ww[(Q + yk) * 3], dB = ww[(Q + yk) * 3 + 1], dC = ww[(Q + yk) * 3 + 2], sx = i === w ? 1 : 0, p = q + sh + sx;
+      const at = (z) => (z >= 0 && z < M.length ? M[z] : own), a0 = at(p - mw - 1), a1 = at(p - mw), a2 = at(p - mw + 1), b0 = at(p - 1), b1 = at(p), b2 = at(p + 1), c0 = at(p + mw - 1), c1 = at(p + mw), c2 = at(p + mw + 1);
+      const r0 = A * a0 + B * b0 + C * c0, r1 = A * a1 + B * b1 + C * c1, r2 = A * a2 + B * b2 + C * c2, d0 = dA * a0 + dB * b0 + dC * c0, d1 = dA * a1 + dB * b1 + dC * c1, d2 = dA * a2 + dB * b2 + dC * c2;
+      let t0 = 0, t1 = 0, t2 = 0; if (wet) { const of = (z) => (z >= 0 && z < near.length ? near[z] : 0); t0 = A * of(p - mw - 1) + B * of(p - 1) + C * of(p + mw - 1); t1 = A * of(p - mw) + B * of(p) + C * of(p + mw); t2 = A * of(p - mw + 1) + B * of(p + 1) + C * of(p + mw + 1); }
       const o = (Y0 + y) * n + X0, ny = (((by + y) % nn) + nn) % nn * nn;
       const bn = ((bx % nn) + nn) % nn; // (a tile never runs over the noise's edge: it is whole tiles wide)
       for (let x = 0; x < xe; x++) {
-        let s = ww[x * 3] * r0 + ww[x * 3 + 1] * r1 + ww[x * 3 + 2] * r2;
-        if (s > 0.02 && s < 0.98) s += amp * T[ny + bn + x] * Math.min(1, 4 * s * (1 - s) * 1.6);
+        const w0 = ww[x * 3], w1 = ww[x * 3 + 1], w2 = ww[x * 3 + 2]; let s = w0 * r0 + w1 * r1 + w2 * r2;
+        if (s > 0.02 && s < 0.98) {
+          // (the noise is read where this point comes to on the edge itself, straight across: what it does to the edge it does all the way)
+          const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2, g = (s - 0.5) / (gx * gx + gy * gy + 0.08), far = Math.max(1, Math.abs(g * gx) / 0.45, Math.abs(g * gy) / 0.45);
+          const z = (Math.round(by + y - (g * gy * Q) / far) & mask) * nn + (Math.round(bx + x - (g * gx * Q) / far) & mask), z0 = ny + bn + x;
+          let v = ampB * NS.B[z]; if (wet) { const near = Math.min(1, 3 * (w0 * t0 + w1 * t1 + w2 * t2)); v += (ampA * NS.A[z] - v) * near; }
+          v = v * (rock ? 0.4 + 0.6 * NS.V[z0] : NS.V[z0]) + slow * NS.S[z0]; s += (lim * Math.sin(clamp(1.4 * v / lim, -4, 4)) + fine * NS.A[z]) * Math.min(1, 6.4 * s * (1 - s)); // (what would carry it too far turns back: held at its furthest it would run straight again)
+        }
+        if (half) { f[o + x] = s; continue; }
         const fx = x / Q, fy = y / Q, gx = 1 - fx, gy = 1 - fy, u = Math.min(fx - sw, gx - se), v = Math.min(fy - sn, gy - ss);
         // (an outer corner is round, not square; nearly square where it is built on)
         const c = Math.min(u < rd && v < rd ? rd - Math.hypot(rd - u, rd - v) : Math.min(u, v), Math.max(gx, fy) - dne, Math.max(gx, gy) - dse, Math.max(fx, gy) - dsw, Math.max(fx, fy) - dnw);
         if (own) { const z = 0.5 + (rough ? c - rough * clamp(0.45 + 0.8 * NS.B[ny + bn + x], 0, 1) : c) * 1.3; if (s < z) s = z; } else { const z = 0.5 - c * 1.3; if (s > z) s = z; }
-        if (neck) { const nk = (a, b) => (own && a + b < 1 ? Math.abs(a - b) * 0.707 : Math.hypot(a, b)), d = Math.min(neck & 1 ? nk(fx, fy) : 9, neck & 2 ? nk(gx, fy) : 9, neck & 4 ? nk(fx, gy) : 9, neck & 8 ? nk(gx, gy) : 9), z = 0.5 + (0.21 + 0.05 * T[ny + bn + x] - d) * 1.6; if (s < z) s = z; }
+        if (neck) { const nk = (a, b) => (own && a + b < 1 ? Math.abs(a - b) * 0.707 : Math.hypot(a, b)), d = Math.min(neck & 1 ? nk(fx, fy) : 9, neck & 2 ? nk(gx, fy) : 9, neck & 4 ? nk(fx, gy) : 9, neck & 8 ? nk(gx, gy) : 9), z = 0.5 + (0.21 + 0.05 * NS.B[ny + bn + x] - d) * 1.6; if (s < z) s = z; }
         f[o + x] = s;
       }
     }
@@ -251,11 +266,11 @@ function landSoft(f, M, rock, A, amps) {
  */
 function* landField(i0, j0, i1, j1) {
   const G = R.land, W = G.W, H = G.H, Q = LAND.Q, w = i1 - i0, h = j1 - j0, n = w * Q + 1, m = h * Q + 1, N = n * m;
-  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2));
+  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2)), Rp = new Uint8Array(mw * (h + 2)); // (Rp: a ramp's upper level)
   let lo = 99, hi = 0, dry = 0, rock = 0, sea = 99, open = 0; // (open: which kinds, as bits)
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
     const t = clamp(j0 + j, 0, H - 1) * W + clamp(i0 + i, 0, W - 1), q = (j + 1) * mw + i + 1, o = O[q] = landOpen(t), k = o ? 0 : landKind(t);
-    K[q] = k > 1 ? 2 : k; Hd[q] = landHard(t) ? 1 : 0;
+    K[q] = k > 1 ? 2 : k; Hd[q] = S.ramp[t] ? 2 : landHard(t) ? 1 : 0; if (S.ramp[t] && !o && k > 1) { const d = slopeDir(t % W, (t / W) | 0); if (d) Rp[q] = landFoot(t % W, (t / W) | 0, d) + 1; }
     if (!o) { const e = Lv[q] = landLevel(t); if (e < lo) lo = e; if (e > hi) hi = e; dry = 1; } else { const e = Lv[q] = S.elev[t]; if (e < sea && o !== O_CHASM) sea = e; open |= 1 << o; }
     if (k === 1) rock = 1;
   }
@@ -264,17 +279,17 @@ function* landField(i0, j0, i1, j1) {
   // the masks: 0 land (or open), 1 .. each level above the lowest, 7 rock; where more than one kind of open ground lies side by side, 8 + each kind
   const masks = [], wet = open ? 1 : 0;
   if (wet) masks.push({ id: 0, is: (q) => K[q] !== 0 });
-  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => K[q] !== 0 && Lv[q] >= e }); 
+  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => K[q] !== 0 && (Rp[q] ? (Rp[q] === e ? 0.5 : Rp[q] > e) : Lv[q] >= e) });
   if (rock) masks.push({ id: 7, rock: 1, is: (q) => K[q] === 1 });
   if (open & (open - 1)) {
     // (under the land each kind runs on as what lies open beside it)
     const U = new Uint8Array(O.length); for (let q = 0; q < O.length; q++) { if (O[q]) { U[q] = O[q]; continue; } const c = [0, 0, 0, 0, 0], x = q % mw; let b = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const p = q + v * mw + u; if (x + u < 0 || x + u >= mw || p < 0 || p >= O.length || !O[p]) continue; c[O[p]] += u && v ? 1 : 2; if (c[O[p]] > c[b]) b = O[p]; } U[q] = b; }
     for (let o = O_WATER; o <= O_FLAT; o++) if (open & 1 << o) masks.push({ id: 8 + o, open: o, is: (q) => U[q] === o });
   }
-  const M = new Uint8Array(mw * (h + 2)), A = { i0, j0, w, h, n, m, F, masks, lo, hi, wet, open, dry, rock, K, Lv, O, Hd, mw };
+  const M = new Float32Array(mw * (h + 2)), A = { i0, j0, w, h, n, m, F, masks, lo, hi, wet, open, dry, rock, K, Lv, O, Hd, Rp, mw };
   for (const mk of masks) {
     const f = F.f[mk.id]; let any = 0, all = 1;
-    for (let q = 0; q < M.length; q++) { const v = M[q] = mk.is(q) ? 1 : 0; any |= v; all &= v; }
+    for (let q = 0; q < M.length; q++) { const v = M[q] = +mk.is(q); if (v) any = 1; if (v !== 1) all = 0; }
     mk.any = any; mk.all = all;
     if (!any || all) { f.fill(any, 0, N); continue; }
     yield; landSoft(f, M, mk.rock, A, G.void ? LAND.adrift : G.looks.length > 1 && !S.caves ? LAND.amps : G.looks[0].L);
@@ -579,7 +594,7 @@ function landKeep(id, B) {
   if (G.blocks.size >= LAND.keep) for (const [k, o] of G.blocks) if (!G.over.has(k) && !G.redo.has(k)) { landFree(o); G.blocks.delete(k); break; }
   G.blocks.set(id, B); if (G.redo.delete(id)) { G.over.delete(id); G.caves = G.firm = null; if (G.shores.has(id)) G.stale.add(id); if (G.any & 1 << O_LAVA && (B.flow || was && was.flow)) R.lavaRndVer = (R.lavaRndVer || 0) + 1; } // (the living lava takes its shape again: js/fx.js)
 }
-function landFree(o) { for (const c of [o.gloom, o.fray, ...o.looks.flatMap((l) => [l.light, l.mask])]) if (c) c.width = 0; }
+function landFree(o) { for (const c of [o.gloom, o.fray, ...o.looks.flatMap((l) => [l.light, l.mask]), ...(o.ramps || []).flatMap((r) => r.dark)]) if (c) c.width = 0; }
 /** Lay the changed piece B of tiles r over the blocks it lies in, till they're worked out again. */
 function landOver(r, B) {
   const G = R.land, p = { i0: r[0], j0: r[1], i1: r[2], j1: r[3], B };
@@ -622,6 +637,7 @@ function* landSteps(i0, j0, i1, j1) {
   if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
   if (cuts[0]) B.firm = landCut(A, 0, [i0, j0, i1, j1]).path; // (the land in these tiles alone, closed at their sides: landFirmPath)
   if (looks.length > 1) { if (rough) landVeils(B, i0, j0, i1, j1); else landMasks(B, A, i0, j0, i1, j1); if (one >= 0 && B.looks.length < 2) return plain(B.looks); }
+  if (landRamps(A).size) { const G = R.land, at = [G.b, G.L, G.reg]; B.ramps = [...A.ramps.values()].filter((r) => r.i >= i0 && r.i < i1 && r.j >= j0 && r.j < j1); for (const r of B.ramps) r.dark = B.looks.map((l) => { landUse(l.n); return landClimb(r); }); [G.b, G.L, G.reg] = at; }
   yield; yield* landRelief(B, A, i0, j0, i1, j1);
   yield; yield* landFaces(B, A, cuts, i0, j0, i1, j1, all);
   if (A.open & 1 << O_LAVA && !rough) landFlow(B, A, i0, j0, i1, j1);
@@ -722,8 +738,13 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     // Each level under the top one is a step darker (so a level always has the same colour, whatever is beside it).
     if (landDark(B.hi)) { ctx.fillStyle = `rgba(${L.dark},${landDark(B.hi)})`; ctx.fillRect(i0, j0, w, h); }
     if (B.levels) {
-      for (const v of B.levels) { ctx.fillStyle = `rgba(${L.dark},${landDim(v.e)})`; ctx.fill(v.P, 'evenodd'); }
-      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.ramp[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) landClimb(ctx, i, j, px);
+      for (const v of B.levels) {
+        const on = B.ramps ? B.ramps.filter((r) => r.e + 1 === v.e && r.i >= i0 && r.i < i1 && r.j >= j0 && r.j < j1) : []; ctx.fillStyle = `rgba(${L.dark},${landDim(v.e)})`;
+        if (!on.length) { ctx.fill(v.P, 'evenodd'); continue; } // (a ramp goes over from one level to the next: landClimb)
+        const but = new Path2D(); but.rect(i0 - 1, j0 - 1, w + 2, h + 2); for (const r of on) but.rect(r.i, r.j, 1, 1);
+        ctx.save(); ctx.clip(but, 'evenodd'); ctx.fill(v.P, 'evenodd'); ctx.restore();
+        ctx.imageSmoothingEnabled = true; for (const r of on) { const c = r.dark[B.looks.indexOf(l)]; ctx.drawImage(c, 0.5, 0.5, c.width - 1, c.height - 1, r.i, r.j, 1, 1); }
+      }
     }
     if (S.fert) { const own = R.biome; R.biome = G.b; ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j) && !(G.void && landDeck(tIdx(i, j)))) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); R.biome = own; }
     if (S.green || S.soil || S.wet || S.rsvBank || S.burnt) landGrown(ctx, i0, j0, i1, j1, px);
@@ -890,6 +911,37 @@ function landSand(px) {
 /** How much darker level e is than the one above it, and all told than the top. */
 function landDim(e) { const L = R.land.L, l = e + (R.levelOffset || 0); return (R.skyFloor && l > 0 && l <= 2 ? L.deep[2 - l] : L.step[Math.min(6, l)]) || 0; }
 function landDark(e) { let a = 1; for (let l = e + 1; l <= R.land.top; l++) a *= 1 - landDim(l); return 1 - a; }
+/**
+ * The ramps among tiles I.. x J.. (w x h) of field A, by their tile: { i, j, d (which way it climbs), e (the level at its foot), l, r (which of its
+ * sides, walking up, lie open; the others run on into the ramp beside it, or into rock), h: how far up it each sample lies, 0 .. 1 }. Along its
+ * open sides it is as high as the ledge it is laid against is drawn there, and slumps to its own slope over a quarter of a tile.
+ */
+function landRamps(A) {
+  const { n, i0: I, j0: J, w, h, Rp } = A, Q = LAND.Q, { lv, k } = A.F, all = A.ramps = new Map(), N = landNoise(), mask = N.n - 1;
+  for (let j = Math.max(0, J); j < Math.min(S.H, J + h); j++) for (let i = Math.max(0, I); i < Math.min(S.W, I + w); i++) {
+    const up = Rp[(j - J + 1) * A.mw + i - I + 1]; if (!up) continue; const d = slopeDir(i, j), e = up - 1, l = landRampSide(i + d[1], j - d[0], d, e), r = landRampSide(i - d[1], j + d[0], d, e), H = new Float32Array((Q + 1) * (Q + 1));
+    for (let y = 0, o = 0; y <= Q; y++) for (let x = 0; x <= Q; x++, o++) {
+      const X = x / Q - 0.5, Y = y / Q - 0.5, u = 0.5 - X * d[1] + Y * d[0], t = 0.5 + X * d[0] + Y * d[1], q = ((j - J) * Q + y) * n + (i - I) * Q + x; // (u: across, from the left; t: up)
+      const near = Math.min(l === 1 ? u : 9, r === 1 ? 1 - u : 9), at = near > 1 ? 1 : smoothstep01(clamp((near + 0.09 * N.A[((j * Q + y) & mask) * N.n + ((i * Q + x) & mask)] * Math.min(1, 6 * near)) / 0.26, 0, 1)), bin = lv[q] > e ? 1 : 0;
+      H[o] = bin + (0.4 * t + 0.6 * smoothstep01(t) - bin) * at;
+    }
+    all.set(j * S.W + i, { i, j, d, e, l, r, h: H });
+  }
+  return all;
+}
+/** What lies along the side of a ramp toward tile (a, b): 1 it's open, 0 the next ramp goes up beside it the same way (or the map ends), 2 rock. */
+function landRampSide(a, b, d, e) {
+  if (!inMap(a, b)) return 0; const t = tIdx(a, b); if (S.terrain[t] === T_ROCK) return 2; if (S.terrain[t] !== T_GROUND || !S.ramp[t]) return 1;
+  const q = slopeDir(a, b); return q && q[0] === d[0] && q[1] === d[1] && landFoot(a, b, q) === e ? 0 : 1;
+}
+/** How deep in ramp r point (x, y) lies, from its nearest open side (tiles; 9: it has none). */
+function landRampIn(r, x, y) { const u = 0.5 - (x - r.i - 0.5) * r.d[1] + (y - r.j - 0.5) * r.d[0]; return Math.min(r.l === 1 ? u : 9, r.r === 1 ? 1 - u : 9); }
+/** The levels' shade on ramp r in the look in hand: it goes over from one level's to the next's as the ramp climbs. (Laid exactly on its tile; the level's own is left out there.) */
+function landClimb(r) {
+  const n = LAND.Q + 1, c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, rgb = R.land.L.dark.split(',').map(Number), a = 255 * landDim(r.e + 1);
+  for (let k = 0, o = 0; k < n * n; k++, o += 4) { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = a * (1 - r.h[k]) + 0.5; }
+  g.putImageData(im, 0, 0); return c;
+}
 /** The level at the foot of ramp (i, j), which climbs toward d. */
 function landFoot(i, j, d) { const e = S.elev[tIdx(i, j)], up = groundElev(i + d[0], j + d[1]); return up !== null && up > e ? e : e - 1; }
 /** The fords in the water of tiles x0..x1 x y0..y1: their gravel and stepping stones run up to the shore as it's drawn, and out into the deeper water unevenly. */
@@ -966,25 +1018,16 @@ function landSeep(ctx, sp, i, j) {
   ctx.scale(TP, TP); if (B.land) ctx.clip(B.land); if (lo) ctx.clip(lo.C); if (hi) ctx.clip(hi.P, 'evenodd'); if (B.bare) ctx.clip(B.bare, 'evenodd'); ctx.scale(1 / TP, 1 / TP);
   return true;
 }
-/** A ramp's ground: it climbs from one level's colour to the next. */
-function landClimb(ctx, i, j, px) {
-  const d = slopeDir(i, j); if (!d) return;
-  const e = landFoot(i, j, d), L = R.land.L, g = ctx.createLinearGradient(i + 0.5 - d[0] / 2, j + 0.5 - d[1] / 2, i + 0.5 + d[0] / 2, j + 0.5 + d[1] / 2);
-  g.addColorStop(0, `rgba(${L.dark},${landDark(e)})`); g.addColorStop(1, `rgba(${L.dark},${landDark(e + 1)})`);
-  landTiles(ctx, landGround(px), 16, i, j, i + 1, j + 1); ctx.fillStyle = g; ctx.fillRect(i, j, 1, 1);
-}
 /**
- * The way up it, as it is built: a graded ramp of packed earth laid against the ledge, darker than the ground, with two worn
- * lanes and low bars across it that hold the rain off. Its open sides fall away in broken rock (highest at the top of the
- * climb), a side cut into higher ground shows the cut (highest at the foot). Ramps side by side facing the same way are one wide ramp.
+ * The way up a ramp: the ground itself, worn into a slope (its lie, its shade and its light are the land's own: landRamps, landRelief). Bare
+ * earth trodden through what grows or lies there, ragged at its sides, run out thin over the ground at its head and foot; two uneven
+ * wheel tracks that come and go; loose stones along its crumbling sides. Ramps side by side facing the same way are one wide ramp.
  */
-function landRamp(ctx, i, j, px) {
+function landRamp(ctx, i, j, px, moon) {
   const d = slopeDir(i, j); if (!d) return;
-  const small = (ctx.hdScale || 1) * TP < 20, e = landFoot(i, j, d), side = (a, b) => { // 0 open ground lower down (or water), 1 higher ground, 2 another ramp beside it, or rock
-    if (!inMap(a, b)) return 2; const t = tIdx(a, b); if (S.terrain[t] === T_ROCK) return 2; if (S.terrain[t] !== T_GROUND) return 0;
-    if (S.ramp[t]) { const q = slopeDir(a, b); return q && q[0] === d[0] && q[1] === d[1] ? 2 : S.elev[t] > e ? 1 : 0; } return S.elev[t] > e ? 1 : 0; };
-  const k = d[1] < 0 ? 0 : d[0] > 0 ? 1 : d[1] > 0 ? 2 : 3, c = landRampPic(k, side(i + d[1], j - d[0]), side(i - d[1], j + d[0]), clamp(e, 0, R.land.top), small ? 0 : Math.floor(hash2(i, j, 6301) * 3), small ? 16 : px); // (small: a draft's)
-  ctx.drawImage(c, i - 0.25, j - 0.25, 1.5, 1.5);
+  const t = tIdx(i, j), small = (ctx.hdScale || 1) * TP < 20, e = landFoot(i, j, d), k = d[1] < 0 ? 0 : d[0] > 0 ? 1 : d[1] > 0 ? 2 : 3;
+  const c = landRampPic(k, landRampSide(i + d[1], j - d[0], d, e), landRampSide(i - d[1], j + d[0], d, e), clamp(e, 0, R.land.top), small ? 0 : Math.floor(hash2(i, j, 6301) * 4), small && !moon ? 16 : px, S.road[t] || (S.rail && S.rail[t]) ? 1 : 0, moon), m = LAND.way; // (small: a draft's)
+  ctx.drawImage(c, i - m, j - m, 1 + 2 * m, 1 + 2 * m);
 }
 /** Fine noise, 256 x 256 and joined up, about -1 .. 1: [soft lumps, grit]. */
 function landGrain() {
@@ -993,60 +1036,60 @@ function landGrain() {
     for (let y = 0; y < n; y++) { const b = y / w, r = Math.floor(b), v = smoothstep01(b - r), A = r * m, B = ((r + 1) % m) * m; for (let x = 0; x < n; x++) { const c = x / w, q = Math.floor(c), u = smoothstep01(c - q), z = (q + 1) % m; o[y * n + x] += a * ((g[A + q] * (1 - u) + g[A + z] * u) * (1 - v) + (g[B + q] * (1 - u) + g[B + z] * u) * v); } } } return o; };
   return (LAND.grain = [make([[64, 0.5], [32, 0.5], [16, 0.35]], 6311), make([[8, 0.5], [4, 0.45], [2, 0.4], [1, 0.25]], 6312)]);
 }
-/** The ground's and the rock's own colours, 1.5 tiles a side at `per` pixels a tile, for what is built of them. */
+/** How light each point of the ground is beside the whole of it, over a ramp's picture at `per` pixels a tile. */
 function landStuff(per) {
   return landPic('stuff' + per, () => {
-    const G = R.land, n = 1.5 * per, read = (im, per, x, y) => { const c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), q = im.width / per; g.imageSmoothingQuality = 'high'; g.drawImage(im, x * q, y * q, 1.5 * q, 1.5 * q, 0, 0, n, n); try { return g.getImageData(0, 0, n, n).data; } catch (e) { return new Uint8ClampedArray(n * n * 4).fill(118); } }; // (plain, where a picture can't be read: a page opened from a file)
-    const mean = (d) => { const o = [0, 0, 0]; for (let k = 0; k < d.length; k += 4) { o[0] += d[k]; o[1] += d[k + 1]; o[2] += d[k + 2]; } return o.map((v) => Math.max(1, v / (d.length / 4))); };
-    const earth = read(landImg('ground'), 4, 0.3, 0.4), rock = read(landImg('rock'), 8, 2, 3), sum = (p, v) => p + v;
-    return { earth, rock, even: 1 / mean(earth).reduce(sum, 0), rockGain: Math.min(G.L.rockGain || LAND.rockGain, 354 / Math.max(120, mean(rock).reduce(sum, 0))) };
+    const im = landImg('ground'), w = 1 + 2 * LAND.way, n = Math.round(w * per), q = im.width / 4, c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), o = new Float32Array(n * n).fill(1); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0.3 * q, 0.4 * q, w * q, w * q, 0, 0, n, n);
+    let d; try { d = g.getImageData(0, 0, n, n).data; } catch (e) { return o; } // (plain, where a picture can't be read: a page opened from a file)
+    let sum = 0; for (let k = 0; k < n * n; k++) sum += o[k] = d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]; sum = Math.max(1, sum / (n * n)); for (let k = 0; k < n * n; k++) o[k] /= sum; return o;
   });
 }
-/** A ramp's picture, 1.5 tiles a side with the tile in its middle: k which way it climbs (north, east, south, west), l and r what lies along its left and right as seen walking up (landRamp), e the level at its foot, v one of three. */
-function landRampPic(k, l, r, e, v, px) {
-  return landPic(`ramp${k}${l}${r}|${e}|${v}|${px}`, () => {
-    const per = px >= 128 ? 128 : px >= 32 ? 64 : 32; if (px === 32) { // (worked up a little when it's small, so that it's still seen from far out)
-      const s = landRampPic(k, l, r, e, v, 64), n = Math.round(1.5 * px), c = landCanvas(n, n), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n, n); return c;
+/**
+ * A ramp's picture (landRamp), its tile in the middle and LAND.way more each way: k which way it climbs (north, east, south, west), l and r whether
+ * its left and right lie open as seen walking up, e the level at its foot, v one of four; road: one runs up it, so no wheel tracks. moon: what
+ * the moonlight picks out of it, in place of its colours.
+ */
+function landRampPic(k, l, r, e, v, px, road, moon) {
+  return landPic(`ramp${k}${l}${r}|${moon ? 'm' : e}|${v}|${px}|${road}`, () => {
+    const per = px >= 128 ? 128 : px >= 32 ? 64 : 32, m0 = LAND.way; if (px === 32) { // (worked up a little when it's small, so that it's still seen from far out)
+      const s = landRampPic(k, l, r, e, v, 64, road, moon), n = Math.round((1 + 2 * m0) * px), c = landCanvas(n, n), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n, n); return c;
     }
-    const L = R.land.L, n = 1.5 * per, F = 128 / per, N = n * n, H = new Float32Array(N), M = new Uint8Array(N), A = new Float32Array(N), U = new Float32Array(N), [soft, grit] = landGrain(), T = landStuff(per), st = LAND.step;
-    const ox = 37 * v + 61 * k + 11 * l, oy = 83 * v + 29 * k + 17 * r, no = (a, x, y) => a[((y * F + oy) & 255) * 256 + ((x * F + ox) & 255)];
-    // How wide each side's rock is where it is highest: a face toward the south shows more of itself.
-    const south = [k === 3, k === 1], north = [k === 1, k === 3], wide = (s, up) => (up ? (north[s] ? 0.30 : 0.13) : (south[s] ? 0.24 : 0.17));
+    const L = R.land.L, n = Math.round((1 + 2 * m0) * per), F = 128 / per, N = n * n, H = new Float32Array(N), A = new Float32Array(N), U = new Float32Array(N), [soft, grit] = landGrain(), T = moon ? null : landStuff(per);
+    const ox = 37 * v + 61 * k + 11 * l, oy = 83 * v + 29 * k + 17 * r, no = (a, x, y) => a[((y + oy) & 255) * 256 + ((x + ox) & 255)], P = (z) => (hash2(v * 7 + z, k * 3 + l * 2 + r, 6321) - 0.5) * 2, at = [0.32 + 0.05 * P(1), 0.70 + 0.05 * P(2)], one = P(11) > 0 ? 1 : 0, force = [one ? 1 : 0.62 + 0.25 * P(12), one ? 0.62 + 0.25 * P(12) : 1]; // (at, force: where its two tracks run, and one is worn deeper)
     for (let y = 0, q = 0; y < n; y++) for (let x = 0; x < n; x++, q++) {
-      const X = (x + 0.5) / per - 0.75, Y = (y + 0.5) / per - 0.75; // (from the tile's middle)
-      const a = k === 0 ? X : k === 1 ? Y : k === 2 ? -X : -Y, b = k === 0 ? -Y : k === 1 ? X : k === 2 ? Y : -X; // (a: to the right, b: up)
-      const u = a + 0.5, w = b + 0.5, s0 = no(soft, x, y), g0 = no(grit, x, y), t = clamp(w, 0, 1);
-      let h = t * st, m = 1, al = 1;
-      for (let s = 0; s < 2; s++) {
-        const kind = s ? r : l; if (kind === 2) { if ((s ? 1 - u : u) < 0) al = 0; continue; }
-        const f = s ? 1 - u : u, ro = 0.030 * s0 + 0.012 * g0;
-        if (kind === 0) { const edge = 0.115 + ro, z = 0.035 + wide(s, 0) * t; if (f < edge) { const c = clamp(1 - (edge - f) / z, 0, 1); h *= c; m = 2; if (f < edge - z) al = 0; else al = Math.min(al, smoothstep01(clamp((f - edge + z) / 0.022, 0, 1))); } }
-        else { const z = 0.03 + wide(s, 1) * (1 - t) + 0.6 * ro; if (f < 0) al = 0; else if (f < z) { h = h + (st - h) * smoothstep01(1 - f / z); m = 3; } }
+      const X = (x + 0.5) / per - m0 - 0.5, Y = (y + 0.5) / per - m0 - 0.5; // (from the tile's middle)
+      const u = 0.5 + (k === 0 ? X : k === 1 ? Y : k === 2 ? -X : -Y), w = 0.5 + (k === 0 ? -Y : k === 1 ? X : k === 2 ? Y : -X); // (u: to the right, w: up)
+      if ((!l && u < 0) || (!r && u > 1)) continue; // (the next ramp's, or rock)
+      const s0 = no(soft, x * F, y * F), g0 = no(grit, x * F, y * F), s1 = no(soft, y * F * 2 + 91, x * F * 2 + 17), a = u * 128, b = w * 128;
+      // The trodden earth: ragged, wider at the foot, thin at both ends. (By the next ramp its edge is even, so that the two join.)
+      const open = u < 0.5 ? l : r, side = Math.abs(u - 0.5), calm = open ? 1 : smoothstep01(clamp((0.5 - side) / 0.22, 0, 1)), z = (0.20 * s0 + 0.13 * s1 + 0.07 * g0) * calm;
+      const c = open ? side / (0.48 + 0.06 * (1 - w) + 0.05 * P(u < 0.5 ? 3 : 4)) : 0, f = Math.abs(w - 0.5) / (0.82 + 0.16 * no(soft, a * 0.7 + 23, w > 0.5 ? 31 : 171) * calm), far = (c ** 2.5 + f ** 2.5) ** 0.4;
+      const earth = smoothstep01(clamp((1 - far + z) / 0.36, 0, 1));
+      // The tracks: each wanders, widens and fades on its own.
+      let lane = 0, lip = 0; if (!road) for (const q of [0, 1]) {
+        const wob = 0.045 * Math.sin(w * (2.6 + P(5 + q)) + 3 * P(7 + q)) + 0.030 * no(soft, b * 0.5 + 40 * q, 13 + 60 * q), wide = 0.066 + 0.024 * no(soft, b * 0.8 + 90 + 50 * q, 77), t = Math.abs(u - at[q] - wob) / wide, on = clamp(0.74 + 0.7 * no(soft, b + 31 + 70 * q, 140 + 30 * q) + 0.3 * s1, 0.08, 1) * force[q] * smoothstep01(clamp((1.52 + 0.12 * P(9 + q) - Math.abs(w - 0.5) * 1.62) / 0.6, 0, 1));
+        lane = Math.max(lane, Math.exp(-t * t * t * t) * on * (0.88 + 0.22 * g0)); lip = Math.max(lip, Math.exp(-((t - 1.75) ** 2) * 2.2) * on);
       }
-      const wob = 0.016 * Math.sin(w * 6.283 + 0.8) + 0.020 * s0, ln = (x) => Math.exp(-(((u - x - wob) / (0.078 + 0.016 * s0)) ** 2)), lane = Math.max(ln(0.31), ln(0.69)) * clamp(0.92 + 0.35 * s0 + 0.10 * g0, 0, 1);
-      if (m === 1) { // the packed bed: two lanes worn into it, the marks of tracks on them, and low bars across, washed out here and there
-        const c = (w * 10 + 10) % 1, bar = Math.exp(-((((w * 2 + 3.4 + 0.22 * s0 + 0.5 * (u - 0.5) * (u - 0.5)) % 1 - 0.5) / 0.075) ** 2)) * clamp(0.75 + 0.9 * s0, 0.1, 1);
-        h += -0.022 * lane + 0.012 * lane * (Math.abs(c - 0.5) < 0.24 ? 1 : 0) * clamp(0.6 + s0, 0, 1) + 0.024 * bar * (1 - 0.75 * lane) + 0.007 * g0 + 0.012 * s0;
-        U[q] = lane;
-      } else { h += 0.030 * g0 + 0.030 * s0; }
-      // Its foot runs out into the ground round and ragged, its top wears into the edge; the lanes run on a little at both ends.
-      const mid = Math.abs(2 * u - 1), r3 = l === 2 && u < 0.5 || r === 2 && u >= 0.5 ? 0 : mid * mid * mid, e0 = 0.13 * s0 + 0.05 * g0, foot = m === 1 ? 0.24 : 0.12;
-      const bed = smoothstep01(clamp((w + 0.10 - 0.16 * r3 + e0) / foot, 0, 1)) * smoothstep01(clamp((1.05 - 0.10 * r3 + 0.8 * e0 - w) / 0.17, 0, 1));
-      al *= m === 1 ? Math.max(bed, 0.85 * lane * smoothstep01(clamp((w + 0.25 + 0.4 * e0) / 0.34, 0, 1)) * smoothstep01(clamp((1.16 + 0.4 * e0 - w) / 0.24, 0, 1))) : bed;
-      H[q] = h; M[q] = m; A[q] = al;
+      // (washed and slumped across the climb, never in bars)
+      H[q] = -0.034 * lane + 0.012 * lip + 0.030 * no(soft, a * 0.45 + 60, b * 1.5) * calm + 0.012 * s0 + 0.008 * g0;
+      U[q] = lane; A[q] = Math.max(earth * clamp(0.86 + 0.22 * s1, 0, 1), 0.9 * lane);
     }
-    const c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(n, n), o = im.data, fall = 1 / per, C = new Float32Array(N), [sr, sg, sb] = L.shade, [lr, lg, lb] = L.sun, [W0, W1] = L.way || [L.wet.map((w, k) => w * 0.88 + L.sun[k] * 0.12), L.wet.map((w, k) => w * 0.62 + L.sun[k] * 0.38)]; // (way: loose earth, worn lanes)
-    for (let y = 0, q = 0; y < n; y++) for (let x = 0; x < n; x++, q++) {
-      const z = A[q] > 0 ? H[q] : 0; C[q] = x && y ? Math.max(z, 0.42 * C[q - 1] + 0.58 * C[q - 1 - n] - fall * 0.9) : z;
-      const xl = x ? q - 1 : q, xr = x < n - 1 ? q + 1 : q, yt = y ? q - n : q, yb = y < n - 1 ? q + n : q, gx = (H[xr] - H[xl]) * per / 2, gy = (H[yb] - H[yt]) * per / 2, il = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-      const lit = Math.max(0, (0.5 * gx + 0.5 * gy + 0.707) * il) / 0.707, over = clamp((C[q] - z) * 14, 0, 1), m = M[q], p = q * 4;
-      let R1, G1, B1, al = A[q];
-      if (m === 1) { const lane = Math.min(1, U[q] * 1.05), f = (T.earth[p] + T.earth[p + 1] + T.earth[p + 2]) * T.even * (0.42 + 0.58 * Math.min(1.5, lit)); R1 = (W0[0] + (W1[0] - W0[0]) * lane) * f; G1 = (W0[1] + (W1[1] - W0[1]) * lane) * f; B1 = (W0[2] + (W1[2] - W0[2]) * lane) * f; }
-      else { const f = T.rockGain * (0.50 + 0.62 * Math.min(1.5, lit)); R1 = T.rock[p] * f; G1 = T.rock[p + 1] * f; B1 = T.rock[p + 2] * f; if (lit > 1.05) { const a1 = Math.min(0.30, (lit - 1.05) * 0.8); R1 += (lr - R1) * a1; G1 += (lg - G1) * a1; B1 += (lb - B1) * a1; } }
-      const sh = over * 0.55; R1 += (sr - R1) * sh; G1 += (sg - G1) * sh; B1 += (sb - B1) * sh;
-      o[p] = clamp(R1, 0, 255); o[p + 1] = clamp(G1, 0, 255); o[p + 2] = clamp(B1, 0, 255); o[p + 3] = 255 * al;
+    const c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), o = im.data, [W0, W1] = L.way;
+    for (let y = 0, q = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, q++, p += 4) {
+      const al = A[q]; if (al <= 0) continue; const lane = U[q];
+      if (moon) { o[p] = 176; o[p + 1] = 190; o[p + 2] = 216; o[p + 3] = 255 * al * (0.55 + 0.45 * lane); continue; }
+      const xl = x ? q - 1 : q, xr = x < n - 1 ? q + 1 : q, yt = y ? q - n : q, yb = y < n - 1 ? q + n : q, gx = (H[xr] - H[xl]) * per / 2, gy = (H[yb] - H[yt]) * per / 2, lit = Math.max(0, (0.5 * gx + 0.5 * gy + 0.707) / Math.sqrt(1 + gx * gx + gy * gy)) / 0.707;
+      const f = (0.45 + 0.55 * T[q]) * (0.46 + 0.54 * Math.min(1.6, lit));
+      for (let z = 0; z < 3; z++) o[p + z] = clamp((W0[z] + (W1[z] - W0[z]) * lane) * f, 0, 255); o[p + 3] = 255 * al * (LAND.worn[0] + (LAND.worn[1] - LAND.worn[0]) * lane);
     }
-    g.putImageData(im, 0, 0);
+    g.putImageData(im, 0, 0); if (moon) return c;
+    // Loose stones: a few big ones by the foot, gravel along the sides that lie open.
+    const bits = landImg('bits'), Z = bits.width / 8; g.imageSmoothingQuality = 'high';
+    for (let q = 0; q < 22; q++) {
+      const h = (z) => hash2(q * 5 + v, k * 31 + z + l * 7 + r * 13, 6331), s = q & 1; if (!(s ? r : l) && q > 3) continue; const row = q < 3 ? 0 : q % 3 ? 2 : 1, size = row === 0 ? 0.20 + 0.10 * h(1) : 0.16 + 0.22 * h(1) ** 1.5;
+      const edge = q % 5 ? -0.05 + 0.17 * h(2) : 0.1 + 0.3 * h(2), u = (s ? 1 - edge : edge), w = q < 3 ? 0.30 * h(3) - 0.06 : -0.12 + 1.15 * h(3), X = k === 0 ? u : k === 1 ? w : k === 2 ? 1 - u : 1 - w, Y = k === 0 ? 1 - w : k === 1 ? u : k === 2 ? w : 1 - u;
+      g.drawImage(bits, Math.floor(h(4) * 8) * Z, row * Z, Z, Z, (X + m0 - size / 2) * per, (Y + m0 - size / 2) * per, size * per, size * per);
+    }
     // It climbs from one level's shade to the next.
     const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][k], gr = g.createLinearGradient(n / 2 - per / 2 * d[0], n / 2 - per / 2 * d[1], n / 2 + per / 2 * d[0], n / 2 + per / 2 * d[1]);
     gr.addColorStop(0, `rgba(${L.dark},${landDark(e)})`); gr.addColorStop(1, `rgba(${L.dark},${landDark(e + 1)})`); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, n, n);
@@ -1077,12 +1120,10 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
   for (let q = 0; q < N; q++) Z[q] = (lv[q] - A.lo) * st + (k[q] === 1 ? LAND.crag * clamp((rk[q] - 0.5) * 3.2, 0.55, 1) : k[q] === 4 ? -OFF[4] : 0);
   if (A.open & ~(1 << O_CHASM)) { const G = R.land, wl = (i, j) => G.wl[clamp(j, 0, G.H - 1) * G.W + clamp(i, 0, G.W - 1)];
     for (let y = 0, q = 0; y < m; y++) for (let x = 0; x < n; x++, q++) { if (k[q] === 1 || k[q] === 2 || k[q] === 4) continue; const u = I + x / Q - 0.5, v = J + y / Q - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; Z[q] = ((wl(i, j) * (1 - a) + wl(i + 1, j) * a) * (1 - b) + (wl(i, j + 1) * (1 - a) + wl(i + 1, j + 1) * a) * b - A.lo) * st - OFF[k[q]]; } }
-  // (a ramp climbs; it is never a step)
-  for (let j = Math.max(0, J); j < Math.min(S.H, J + h); j++) for (let i = Math.max(0, I); i < Math.min(S.W, I + w); i++) {
-    const t = tIdx(i, j); if (!S.ramp[t] || S.terrain[t] !== T_GROUND) continue;
-    const d = slopeDir(i, j); if (!d) continue;
-    const base = landFoot(i, j, d) - A.lo;
-    for (let y = 0; y <= Q; y++) for (let x = 0, q = ((j - J) * Q + y) * n + (i - I) * Q; x <= Q; x++, q++) Z[q] = (base + (d[0] ? (d[0] > 0 ? x : Q - x) : d[1] > 0 ? y : Q - y) / Q) * st;
+  // (a ramp climbs; it is never a step. rp: where one is, 0 at its head and foot .. 1)
+  let rp = null; for (const r of A.ramps.values()) {
+    if (!rp) { rp = F.rp && F.rp.length >= N ? F.rp : (F.rp = new Float32Array(N)); rp.fill(0, 0, N); }
+    for (let y = 0, o = 0; y <= Q; y++) for (let x = 0, q = ((r.j - J) * Q + y) * n + (r.i - I) * Q; x <= Q; x++, q++, o++) { if (k[q] !== 2) continue; Z[q] = (r.e - A.lo + r.h[o]) * st; const u = Math.min(1, 2 * (r.d[0] ? Math.min(x, Q - x) : Math.min(y, Q - y)) / Q); rp[q] = smoothstep01(Math.min(1, 1.6 * u)); }
   }
   // the shade: carried along from the upper left, sinking as it goes, and spreading a little
   const fall = 0.95 / Q;
@@ -1116,7 +1157,7 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
     if (y && y % 66 === 0) yield; const Y = clamp(y0 + y, 2, m - 3) * n, ny = ((((J * Q + y0 + y) % nn) + nn) % nn) * nn;
     for (let x = 0; x < W; x++, o += 4) {
       const q = Y + row[x], z = Z[q], K = k[q] === 5 && river ? 0 : k[q], low = B[q] - z, over = C[q] - z, v = wf ? wf[q] : 1; // (v: 1 deep in the land, 0 far out in the water)
-      if (over <= 0 && low < 0.004 && low > -0.004 && v > 0.999) continue; // (flat ground)
+      const tilt = rp && rp[q] && K === 2 ? rp[q] * LAND.slope * clamp((0.8 * (Z[q + e2] - Z[q - e2]) + Z[q + e2 * n] - Z[q - e2 * n]) * Q / (2 * e2 * st), -1.7, 1.7) : 0; if (over <= 0 && low < 0.004 && low > -0.004 && v > 0.999 && !tilt) continue; // (flat ground)
       const nz = T[ny + nx[x]]; // (about -1 .. 1)
       r = g = b = a = 0;
       if (K === 4) { // (a chasm's sides: the one that looks up at the light, and the one that doesn't)
@@ -1132,6 +1173,7 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
         if (K === 0) { const d = clamp(1 - 2 * v + nz * 0.10, 0, 1), s = 1 - d; if (s > 0) lay(hr, hg, hb, L.shoalA * s * s * s); if (d > 0.55) lay(ar, ag, ab, L.abyssA * Math.min(1, (d - 0.55) * 2.2)); }
         else if ((K === 2 || K === 5) && v < 1) { const s = clamp(2 - 2 * v + nz * 0.16, 0, 1); if (s > 0) { if (K === 2 && has(hot, q)) lay(20, 13, 11, 0.74 * s * (0.4 + 0.6 * s)); else if (K === 2 && has(deep, q)) lay(sr, sg, sb, 0.16 * s * s); else lay(wr, wg, wb, L.wetA * s * s); } }
       }
+      if (tilt > 0) lay(lr, lg, lb, Math.min(0.5, tilt * L.sunA)); else if (tilt < 0) lay(sr, sg, sb, Math.min(0.5, -tilt * L.shadeA)); // (a ramp's slope, toward the light or away from it)
       const s = clamp(over * 6, 0, 1), dark = (L.shadeA * s + (low > 0 && K && K !== 3 ? Math.min(0.42, low * 1.15) * (1 - 0.6 * s) : 0)) * (K === 3 ? 0.4 : 1);
       if (dark > 0) lay(sr, sg, sb, Math.min(0.72, dark) * (K === 1 ? 0.45 : 1));
       if (low < 0 && K && K !== 3) {
@@ -1196,10 +1238,10 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
           const low = lv[out], d = mk.e - low;
           if (lv[inn] > mk.e || d <= 0 || k[out] === 1 || pit || (k[inn] !== 1 && k[inn] !== 2)) { end(k[out] === 1 ? 0 : 1); continue; } // (a higher level's edge at the same place has it)
           if (oy > 0.2 && A.rock) { let c = 0; for (let z = 0; z < 0.46 && !c; z += 1 / Q) { const o = at(x, y - z); if (k[o] === 1) c = o; else if (lv[o] < mk.e && z > 0.1) break; } if (c) { const f = F.f[7], dy = f[Math.max(0, c - 2 * n)] - f[Math.min(n * m - 1, c + 2 * n)], dx = f[Math.max(0, c - 2)] - f[Math.min(n * m - 1, c + 2)]; if (dy > 0.45 * Math.hypot(dx, dy) && dy > 0.02) { end(0); continue; } } } // (the crag's own face comes down over it)
-          const tIn = tile(x - ox * 0.35, y - oy * 0.35), tOut = tile(x + ox * 0.35, y + oy * 0.35);
-          if (d === 1 && (S.ramp[tIn] || S.ramp[tOut]) && canStep(tIn, tOut)) { end(0); continue; } // (a ramp joins them)
-          if (oy < 0.3) { if (noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > -0.05) line(ox * 0.7 + oy < 0 ? lit : dim); }
-          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full * knoll; row = d >= 3 ? 'tall' : 'low';
+          let into = 0; if (A.ramps.size && d === 1) { const r = A.ramps.get(tile(x, y)); if (r && r.e + 1 === mk.e) into = landRampIn(r, x, y) + 0.05 * noise(NS.A, y, x); } // (a ramp joins them: the ledge sinks into its side)
+          if (into > 0.28) { end(0); continue; }
+          if (oy < 0.3 && into < 0.13) { if (noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > -0.05) line(ox * 0.7 + oy < 0 ? lit : dim); }
+          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full * knoll * (into > 0 ? 1 - smoothstep01(into / 0.28) : 1); row = d >= 3 ? 'tall' : 'low';
           if (H > 0.05) {
             const y0 = Math.max(ay, by); // (never down over ground as high as its top, nor over rock)
             for (let z = 0.12; z < H; z += 1 / Q) { const c = at(x, y0 + z); if (k[c] === 1 || (k[c] === 2 && lv[c] > low)) { H = Math.max(0.1, z - 0.02); break; } }
@@ -1355,13 +1397,11 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   if (B.land) ctx.clip(B.land);
   if (B.crag) top(B.crag, LAND.moon[1]);
   if (B.bare) ctx.clip(B.bare, 'evenodd');
-  for (const l of B.levels || []) if (l.C) top(l.C, LAND.moon[2]);
-  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-    const t = tIdx(i, j), d = S.ramp[t] && S.terrain[t] === T_GROUND && !S.road[t] && !(S.rail && S.rail[t]) && slopeDir(i, j); if (!d) continue;
-    ctx.save(); ctx.translate(i + 0.5, j + 0.5); ctx.rotate(Math.atan2(d[1], d[0])); // (along x now, the climb)
-    const g = ctx.createLinearGradient(-0.6, 0, 0.6, 0); g.addColorStop(0, 'rgba(176,190,216,0)'); g.addColorStop(0.2, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(0.85, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(1, 'rgba(176,190,216,0)');
-    ctx.fillStyle = g; for (const w of [0.30, 0.20, 0.10]) for (const y of [-0.19, 0.19]) ctx.fillRect(-0.6, y - w / 2, 1.2, w); ctx.restore();
+  for (const l of B.levels || []) if (l.C) {
+    const on = B.ramps ? B.ramps.filter((r) => r.e + 1 === l.e) : []; if (on.length) { const P = new Path2D(); P.rect(i0 - 1, j0 - 1, i1 - i0 + 2, j1 - j0 + 2); for (const r of on) { const a = r.l ? 0.15 : 0, b = r.r ? 0.15 : 0, [dx, dy] = r.d, x0 = dy ? (dy < 0 ? a : b) : 0, x1 = dy ? (dy < 0 ? b : a) : 0, y0 = dx ? (dx > 0 ? a : b) : 0, y1 = dx ? (dx > 0 ? b : a) : 0; P.rect(r.i + x0, r.j + y0, 1 - x0 - x1, 1 - y0 - y1); } ctx.save(); ctx.clip(P, 'evenodd'); }
+    top(l.C, LAND.moon[2]); if (on.length) ctx.restore(); // (a ramp breaks the ledge's line)
   }
+  ctx.globalAlpha = LAND.moon[3]; for (const r of B.ramps || []) { const t = tIdx(r.i, r.j); if (r.i >= i0 - 1 && r.i <= i1 && r.j >= j0 - 1 && r.j <= j1 && !S.road[t] && !(S.rail && S.rail[t])) landRamp(ctx, r.i, r.j, 32, 1); } ctx.globalAlpha = 1;
   ctx.restore();
 }
 /** The night glow of tiles i0..i1 x j0..j1's ground and water (glowTiles, js/render.js), each inside its own outline. */
