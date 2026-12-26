@@ -7953,8 +7953,8 @@ armoured trains riveted skirts with their guns (`armor-*`); modelled in `rendere
 **The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
-page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Gray
-Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound and
+The Geode keep their own ground (with the new deposits on it, but for The Gray Sound). `js/land-ready.js` has its pictures there before a map is seen:
 - A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
   frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
