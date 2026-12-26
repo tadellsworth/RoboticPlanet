@@ -130,6 +130,12 @@ def scatter(img, F, seed, one):
         if p is not None: stamp(img, p, (a + rng.uniform(0, 1)) * N / F, (q + rng.uniform(0, 1)) * N / F)
 
 
+def warped(F, w):
+    """F read a little way off, by w (px): what runs straight in it wanders."""
+    n = F.shape[0]; ys, xs = np.mgrid[0:n, 0:n]
+    return ndimage.map_coordinates(F, [ys + w[1], xs + w[0]], order=1, mode='grid-wrap')
+
+
 def solid(col): return np.concatenate([col, np.ones(col.shape[:2] + (1,))], -1)
 
 
@@ -143,23 +149,24 @@ def ground(b):
     N = 512
     f = lambda s, lo, hi, beta=1.6, an=(1, 1), ang=0.0: fbm(N, s, lo, hi, beta=beta, aniso=an, angle=ang)
     if b == 'polar':
-        # small sastrugi: sharp little ridges along the wind, and the snow's grain
+        # firm snow, nearly white: its grain, and low soft ridges the wind has drawn over it
         a = 0.14
-        r1, r2 = 1 - np.abs(f(2101, 8, 34, 1.7, (1, 4.2), a)), 1 - np.abs(f(2102, 20, 80, 1.6, (1, 3.6), a + 0.1))
-        H = 1.7 * r1 + 0.6 * r2 + 0.7 * f(2103, 9, 34, 2.0, (1, 3.0), a) + 0.07 * f(2104, 60, 250, 0.8)
-        lit = relief(normals_from_height(blur_wrap(H, 1.0) * 0.8), 225, 46)
-        col = mix(C('#93abc8'), C('#edf2f8'), np.clip(0.62 + 0.95 * (lit - 1), 0, 1))
-        return col * (1 + 0.010 * f(2105, 12, 60, 1.4) + 0.012 * f(2106, 120, 256, 0.3))[..., None]
+        r1, r2 = 1 - np.abs(f(2101, 7, 26, 1.8, (0.8, 2.6), a)), 1 - np.abs(f(2102, 16, 60, 1.7, (1, 2.4), a + 0.1))
+        H = 1.1 * r1 + 0.16 * r2 + 1.5 * f(2103, 4, 16, 2.3, (0.8, 1.9), a) + 0.045 * f(2104, 60, 250, 0.8)
+        lit = relief(normals_from_height(blur_wrap(H, 1.4) * 0.7), 225, 46)
+        col = mix(C('#adb7c1'), C('#dbe1e6'), np.clip(0.60 + 0.80 * (lit - 1), 0, 1))
+        return col * (1 + 0.010 * f(2105, 12, 60, 1.4) + 0.013 * f(2106, 120, 256, 0.3))[..., None]
     if b == 'autumn':
         w = (3 * f(2201, 10, 60, 1.4), 3 * f(2202, 10, 60, 1.4))
         col, H = leaves(N, N, 58, 58, 2210, ['#76502b', '#835a30', '#694524', '#8c5f33', '#614023', '#80492a', '#936a3a'], w)
         col = over(col, C('#51381f'), smoothstep(0.5, 1.7, f(2203, 14, 70, 1.5)) * 0.55)                 # (earth between them)
         H = H + 0.8 * f(2204, 12, 80, 1.6)
-        col = col * (0.66 + 0.34 * relief(normals_from_height(H * 1.4), 225, 48))[..., None]
+        col = mix(col, col.mean((0, 1)), 0.22)
+        col = col * (0.72 + 0.28 * relief(normals_from_height(H * 1.4), 225, 48))[..., None]
         img = solid(col)
 
         def leaf(rng):
-            k = rng.uniform(); c = C((BRIGHT if k > 0.88 else FALL)[rng.integers(6 if k > 0.88 else 8)]) * rng.uniform(0.90, 1.10)
+            k = rng.uniform(); c = mix(C('#7d5028'), C((BRIGHT if k > 0.90 else FALL)[rng.integers(6 if k > 0.90 else 8)]) * rng.uniform(0.92, 1.08), 0.78)
             L = rng.uniform(7, 13)
             return leaf_patch(L, L * rng.uniform(0.42, 0.66), rng.uniform(0, TAU), c, c * 0.68, ss=3, shadow=(0.9, 1.0), sh_op=0.40, curl=rng.uniform(-0.6, 0.6))
         scatter(img, 32, 2220, leaf)
@@ -192,18 +199,18 @@ def ground(b):
         scatter(img, 16, 2420, grit)
         return img[..., :3]
     # springs: sinter, a smooth crust with its grain, crazed here and there
-    col = mix(C('#b09d7a'), C('#cbbb98'), smoothstep(-1.8, 1.8, f(2501, 8, 50, 1.8)))
-    col = over(col, C('#bb9858'), smoothstep(0.6, 2.4, f(2502, 8, 50, 1.7)) * 0.26)
+    col = mix(C('#b5a27f'), C('#c8b894'), smoothstep(-1.8, 1.8, f(2501, 6, 30, 1.9)))
+    col = over(col, C('#bb9858'), smoothstep(0.6, 2.4, f(2502, 8, 50, 1.7)) * 0.16)
     F1, F2, _, _, _ = cells(N, N, 26, 26, 2510, 0.95, (4 * f(2505, 8, 60), 4 * f(2506, 8, 60)))
-    H = 0.42 * f(2503, 8, 30, 2.2) + 0.05 * f(2508, 30, 200, 1.0) - 0.22 * (1 - smoothstep(0.0, 0.06, F2 - F1)) * smoothstep(0.0, 1.2, f(2507, 6, 24))
+    H = 0.62 * f(2503, 5, 20, 2.4) + 0.035 * f(2508, 30, 200, 1.0) - 0.12 * (1 - smoothstep(0.0, 0.06, F2 - F1)) * smoothstep(0.0, 1.2, f(2507, 6, 24))
     col = col * (0.68 + 0.32 * relief(normals_from_height(blur_wrap(H, 0.8) * 1.6), 225, 48))[..., None]
-    col = col * (1 + 0.022 * f(2509, 90, 256, 0.3))[..., None]
+    col = col * (1 + 0.017 * f(2509, 90, 256, 0.3))[..., None]
     img = solid(col)
 
     def nub(rng):
-        c = C(['#ded0a8', '#9a8460', '#efe6cb', '#ab7d49', '#b8a47c'][rng.integers(5)]); L = rng.uniform(1.4, 2.8)
+        c = mix(C('#bfae8a'), C(['#ded0a8', '#9a8460', '#efe6cb', '#ab7d49', '#b8a47c'][rng.integers(5)]), 0.75); L = rng.uniform(1.4, 2.6)
         return leaf_patch(L, L * rng.uniform(0.7, 1.0), rng.uniform(0, 3.1), c, c * 0.8, ss=4, shadow=(0.8, 0.8), sh_op=0.32)
-    scatter(img, 13, 2520, nub)
+    scatter(img, 11, 2520, nub)
     return img[..., :3]
 
 
@@ -215,28 +222,25 @@ def drift(b, A):
     T = np.ones((n, n, 3)) * A
     if b == 'polar':
         a = 0.14
-        # long low drifts, and over them sastrugi in broad fields: ridges cut sharp on the side the wind comes from
-        swell = f(3101, 3, 16, 1.8, (0.7, 1.7), a)
-        m = smoothstep(-0.6, 1.0, f(3102, 2, 9))
-        r = (1 - np.abs(f(3103, 14, 60, 1.5, (0.5, 2.6), a))) + 0.6 * (1 - np.abs(f(3104, 26, 110, 1.4, (0.5, 2.4), a - 0.1)))
-        H = 3.6 * swell + 2.2 * r * (0.25 + 0.75 * m) + 0.8 * f(3105, 10, 50, 1.7, (0.6, 1.8), a)
-        lit = relief(normals_from_height(blur_wrap(H, 0.8) * 0.8), 225, 44)
-        v = np.tanh((lit - 1) / 0.5)
-        T = mix(T, C('#f4f7fb'), np.clip(v, 0, 1) * 0.75)
-        T = mix(T, C('#8fa8c8'), np.clip(-v, 0, 1) * 0.95)
-        T = mix(T, C('#b4c6db'), smoothstep(-0.2, 1.8, -swell) * 0.42)                                        # (the hollows blue)
-        # blue ice where the wind has swept the snow away, its edge a low step in the snow; white cracks run through it
-        e = f(3110, 3, 14, 1.8, (0.8, 1.9), a) + 0.30 * f(3111, 16, 90, 1.4, (0.6, 1.8), a) - 0.22 * r
-        ice = smoothstep(1.32, 1.46, e)
-        ic = mix(C('#86a8c4'), C('#aecbdd'), smoothstep(-1.4, 1.4, f(3112, 6, 60, 1.5, (0.7, 1.4), a)))
-        F1, F2, _, _, _ = cells(n, n, 22, 30, 3113, 0.95, (9 * f(3114, 6, 40), 9 * f(3115, 6, 40)))
-        G1, G2, _, _, _ = cells(n, n, 60, 80, 3116, 0.95, (4 * f(3117, 8, 60), 4 * f(3118, 8, 60)))
-        ic = over(ic, C('#e6f2f8'), (1 - smoothstep(0.0, 0.05, F2 - F1)) * 0.8 + (1 - smoothstep(0.0, 0.06, G2 - G1)) * 0.28)
-        ic = over(ic, C('#6a90b0'), smoothstep(0.5, 1.8, f(3119, 5, 40)) * 0.4)
-        T = over(T, ic, ice * 0.92)
-        lip = ice * (1 - smoothstep(0.0, 0.9, blur_wrap(np.roll(np.roll(ice, 3, 0), 3, 1), 1.6)))              # (the snow's edge shades it from the top left)
-        T = over(T, C('#4f7397'), lip * 0.55)
-        edge = np.clip(blur_wrap(ice, 2.0) - ice, 0, 1); T = over(T, C('#fbfdff'), edge * 1.1)
+        # long low drifts of packed snow, each a soft ridge with a clean lee side, more of them here, hardly any there
+        warp = (18 * f(3106, 2, 8, 2.0), 18 * f(3107, 2, 8, 2.0))
+        swell = f(3101, 2, 9, 2.0, (0.7, 1.5), a)
+        m = smoothstep(-0.3, 1.2, f(3102, 2, 6, 2.0))
+        r = np.abs(warped(f(3103, 2, 9, 2.0, (0.45, 1.9), a), warp)); r = np.exp(-(r / 0.34) ** 1.5)
+        H = 5.5 * swell + 13.0 * blur_wrap(r, 3.0) * (0.10 + 0.90 * m) + 0.5 * f(3105, 8, 40, 1.9, (0.6, 1.7), a)
+        v = np.tanh((relief(normals_from_height(blur_wrap(H, 1.6) * 0.8), 225, 44) - 1) / 0.5)
+        T = mix(T, np.minimum(A * 1.13, 0.985), np.clip(v, 0, 1) * 0.80)
+        T = mix(T, C('#9fb0c2'), np.clip(-v, 0, 1) * 0.62)
+        T = mix(T, C('#b9c5d2'), smoothstep(0.2, 2.0, -swell) * 0.30)                                         # (the hollows a little blue)
+        # blue ice: a few wide sheets where the wind has swept the ground bare, thin snow streaming in over their edges; long cracks run through
+        e = f(3110, 2, 5, 2.2, (0.7, 1.7), a) + 0.42 * f(3121, 4, 14, 1.9, (0.5, 2.4), a) + 0.12 * f(3111, 12, 60, 1.4, (0.35, 2.6), a) - 0.30 * r * m
+        ice = smoothstep(1.18, 1.62, e)
+        ic = mix(C('#96adbf'), C('#b0c4d1'), smoothstep(-1.4, 1.4, f(3112, 4, 30, 1.7, (0.7, 1.4), a)))
+        F1, F2, _, _, _ = cells(n, n, 17, 23, 3113, 0.95, (4 * f(3114, 8, 60, 1.4), 4 * f(3115, 8, 60, 1.4)))
+        ic = over(ic, C('#e4edf2'), (1 - smoothstep(0.0, 0.045, F2 - F1)) * 0.50 * smoothstep(-0.8, 0.6, f(3122, 6, 30)))
+        veil = smoothstep(0.3, 1.6, f(3119, 6, 40, 1.6, (0.4, 2.6), a)); ic = mix(ic, C('#cdd7e0'), veil * 0.55)   # (snow blown over it)
+        T = over(T, ic, ice * 0.95)
+        rim = np.clip(ice - blur_wrap(np.roll(np.roll(ice, 4, 0), 4, 1), 2.5), 0, 1); T = over(T, C('#8398ac'), rim * 0.55)   # (the snow's edge stands over it to the top left)
         return laid(T, A)
     if b == 'autumn':
         # leaves blown into long soft drifts, each tree's own colour, lying leaf by leaf thicker and thinner; grass where they are thin
@@ -251,7 +255,7 @@ def drift(b, A):
         for s, d, pal, wash, g in ((3240, O, ['#a9632c', '#b87433', '#94532a', '#c08644'], '#9c6130', 150), (3250, G, ['#c08f3c', '#ad7c2c', '#cb9f4c', '#9c6e2a', '#b98f46'], '#a07434', 140), (3260, R, ['#a8452a', '#963820', '#bb5c30', '#83301c', '#c4733a'], '#8f4528', 145)):
             k = smoothstep(0.1, 2.3, d) * (1 - 0.6 * gr); T = over(T, C(wash), k * 0.42)                                        # (seen from far off: its tint; near by: its leaves)
             for q in range(2):
-                c, m = strewn(n, n, g - 14 * q, g - 14 * q, s + 7 * q, pal, (0.05 + 0.62 * smoothstep(0.1, 2.2, d)) * (1 - 0.72 * gr), 1.1); T = over(T, c, m * 0.42); H = H + 0.5 * m * (0.5 + 0.5 * k)
+                c, m = strewn(n, n, g - 14 * q, g - 14 * q, s + 7 * q, pal, (0.05 + 0.62 * smoothstep(0.1, 2.2, d)) * (1 - 0.72 * gr), 1.1); T = over(T, c, m * 0.32); H = H + 0.5 * m * (0.5 + 0.5 * k)
             H = H + 1.6 * k
         T = T * (0.72 + 0.28 * relief(normals_from_height(H * 0.9), 225, 46))[..., None]
         T = T * (np.asarray(A) / T.mean((0, 1)))[None, None] ** 0.7
@@ -272,10 +276,10 @@ def drift(b, A):
         F1, F2, ID, _, _ = cells(n, n, 58, 58, 3312, 0.95, (4 * f(3313, 10, 60), 4 * f(3314, 10, 60)))
         G1, G2, _, _, _ = cells(n, n, 150, 150, 3315, 0.95)
         pl = np.random.default_rng(3316).uniform(-1, 1, 58 * 58)[ID]
-        ec = mix(C('#a87449'), C('#c4976a'), np.clip(0.5 + 0.25 * f(3317, 8, 60) + 0.12 * pl, 0, 1))
+        ec = mix(C('#a07547'), C('#bf9866'), np.clip(0.5 + 0.25 * f(3317, 8, 60) + 0.12 * pl, 0, 1))
         ec = ec * (0.90 + 0.10 * smoothstep(0.02, 0.35, F2 - F1))[..., None]
         ec = over(ec, C('#6b4a2e'), (1 - smoothstep(0.015, 0.10, F2 - F1)) * 0.75 + (1 - smoothstep(0.02, 0.14, G2 - G1)) * 0.12)
-        T = over(T, ec, m * 0.88)
+        T = over(T, mix(ec, T, 0.25), m * 0.62)
         T = T * (np.asarray(A) / T.mean((0, 1)))[None, None] ** 0.45
         return laid(T, A)
     if b == 'tropical':
@@ -298,28 +302,26 @@ def drift(b, A):
         for q in range(2):
             c, m = strewn(n, n, 170 - 18 * q, 170 - 18 * q, 3440 + 9 * q, ['#7c8a45', '#939c55', '#68773a', '#a8a868'], 0.70 * g, 1.1); T = over(T, c, m * 0.62)
         return laid(T, A)
-    # springs: the crust stained in broad fans; and on its slopes shallow round basins, each a step below the last
+    # springs: what the water leaves as it runs off and cools, in broad soft fans: rust in the middle, ochre round it, white sinter
+    # beyond. A few shallow basins show inside the fans alone; the open ground lies plain
+    warp = (26 * f(3506, 2, 8, 2.0), 26 * f(3508, 2, 8, 2.0))
+    fan = warped(f(3509, 2, 9, 1.9, (0.6, 1.5), 1.0), warp) + 0.30 * f(3515, 8, 70, 1.5, (0.5, 2.0), 1.0)
+    wh = f(3510, 2, 8, 1.9)
     slope = 9.0 * f(3504, 2, 6, 2.3) + 0.8 * f(3505, 6, 24, 1.9)
-    where = smoothstep(0.3, 1.1, f(3506, 2, 9, 1.9))
-    H, ID, D = basins(slope, 3507, 900, 18, 62, where, 0.35)
-    on = ID >= 0; tone = np.random.default_rng(3508).uniform(-1, 1, 2600)[np.maximum(ID, 0)]
-    rim = on * np.exp(-(D / 2.6) ** 2); H = H + 0.8 * blur_wrap(rim, 0.9)
+    H, ID, D = basins(slope, 3507, 620, 20, 58, smoothstep(0.7, 1.2, fan), 0.35)
+    on = ID >= 0; tone = np.random.default_rng(3516).uniform(-1, 1, 2600)[np.maximum(ID, 0)]
+    soft = blur_wrap(on.astype(float), 8) * smoothstep(0.6, 1.4, fan)                                            # (how much of a basin shows: none at the fans' edges)
+    rim = on * np.exp(-(D / 2.8) ** 2) * soft; H = blur_wrap(slope, 6) * 0.35 + soft * (0.45 * (blur_wrap(H, 0.8) - slope) + 0.7 * blur_wrap(rim, 0.9))
     under = np.clip(blur_wrap(np.roll(np.roll(rim, 4, 0), 1, 1), 3.0), 0, 1)                                    # (what runs over the lip stains the step below it)
-    st, ru, wh = f(3509, 2, 14, 1.9) + 0.18 * f(3515, 16, 120, 1.3), f(3511, 3, 14, 1.9) + 0.18 * f(3512, 18, 140, 1.1), f(3510, 2, 9, 1.9)
-    T = over(T, C('#e4dabd'), smoothstep(-0.6, 1.7, wh) * 0.72)                                                # white sinter
-    T = over(T, C('#c4943f'), smoothstep(0.2, 1.8, st) * 0.72)                                                 # ochre
-    T = over(T, C('#a5623a'), smoothstep(0.7, 2.1, ru) * 0.66)                                                 # rust
-    T = over(T, C('#998f79'), smoothstep(0.8, 2.3, f(3513, 3, 14, 1.9)) * 0.42)                                # grey mud
-    T = over(T, mix(C('#b19768'), C('#d8cba6'), np.clip(0.5 + 0.5 * tone, 0, 1)), on * 0.55)
-    T = over(T, C('#a9723f'), under * 0.75 * (1 - rim)); T = over(T, C('#f1e8d0'), rim * 0.12)
-    lit = np.tanh((relief(normals_from_height(blur_wrap(H, 1.0)), 225, 45) - 1) / 0.6)
-    T = mix(T, C('#fbf4e2'), np.clip(lit, 0, 1) * 0.50); T = mix(T, C('#735a3b'), np.clip(-lit, 0, 1) * 0.62)
-    where = blur_wrap(on.astype(float), 3)
-    # runnels: threads of water that wander down over the crust, dark and wet with a glint, rust along their banks
-    w = np.abs(f(3520, 2, 7, 2.2) + 0.04 * f(3521, 14, 70, 1.6)) * (1 + 0.4 * f(3524, 4, 20)); on = smoothstep(0.1, 0.8, f(3522, 2, 7)) * (1 - where)
-    T = over(T, C('#a8703f'), (1 - smoothstep(0.02, 0.11, w)) * on * 0.45)
-    T = over(T, C('#5a7f73'), (1 - smoothstep(0.012, 0.030, w)) * on * 0.72)
-    T = over(T, C('#cfe8dc'), (1 - smoothstep(0.0, 0.012, w)) * on * smoothstep(0.0, 1.0, f(3523, 20, 120, 1.0)) * 0.6)
+    T = over(T, C('#e6dcc2'), smoothstep(-0.8, 1.9, wh) * 0.60)                                                # white sinter
+    T = over(T, C('#a39577'), smoothstep(0.3, 2.3, f(3513, 2, 9, 1.9)) * 0.45)                                 # grey mud
+    T = over(T, C('#ece3cb'), smoothstep(-0.5, 0.9, fan) * 0.45)
+    T = over(T, C('#c9a263'), smoothstep(0.35, 1.9, fan) * 0.74)                                              # ochre
+    T = over(T, C('#ad6d44'), smoothstep(1.25, 2.7, fan + 0.30 * f(3511, 6, 40, 1.7)) * 0.66)                 # rust
+    T = over(T, mix(C('#b98f55'), C('#dfcb9c'), np.clip(0.5 + 0.5 * tone, 0, 1)), on * soft * 0.24)
+    T = over(T, C('#a9723f'), under * 0.40 * (1 - rim)); T = over(T, C('#f1e8d0'), rim * 0.16)
+    lit = np.tanh((relief(normals_from_height(blur_wrap(H, 1.2)), 225, 45) - 1) / 0.6)
+    T = mix(T, C('#fbf4e2'), np.clip(lit, 0, 1) * 0.30); T = mix(T, C('#735a3b'), np.clip(-lit, 0, 1) * 0.30)
     T = T * (np.asarray(A) / T.mean((0, 1)))[None, None] ** 0.5
     return laid(T, A)
 
@@ -331,40 +333,51 @@ def crag(b):
     f = lambda s, lo, hi, beta=1.6, an=(1, 1), ang=0.0: fbm(n, s, lo, hi, beta=beta, aniso=an, angle=ang)
     w1 = lambda s, k=7: (k * f(s, 5, 40), k * f(s + 1, 5, 40)); w2 = lambda s, k=1.5: (k * f(s, 14, 120, 1.2), k * f(s + 1, 14, 120, 1.2))
     rng = np.random.default_rng(4000 + BIOMES.index(b))
-    if b in ('polar', 'autumn'):
-        P = b == 'polar'; s0 = 4100 if P else 4200
-        # polar: split by frost along straight joints into plates and splinters; autumn: old stone in worn blocks
-        a, ea, _ = facets(n, n, 6, 7, s0 + 10, 50 if P else 38, 26 if P else 22, w1(s0 + 1, 4 if P else 9))
-        c, ec, ic = facets(n, n, 14, 19, s0 + 11, 30 if P else 20, 13 if P else 12, w1(s0 + 1, 4 if P else 9))
+    if b == 'polar':
+        # grey rock split by frost along straight joints into great blocks, a step between one and the next; snow only where it can
+        # lie, on the ledges and in the hollows (about a third of it)
+        s0 = 4100; w = w1(s0 + 1, 5)
+        a, ea, ia = facets(n, n, 5, 6, s0 + 10, 44, 20, w); c, ec, ic = facets(n, n, 10, 13, s0 + 11, 24, 10, w)
+        d, ed, _ = facets(n, n, 26, 34, s0 + 12, 5.0, 2.6, w2(s0 + 3)); g, _, _ = facets(n, n, 84, 100, s0 + 13, 1.3, 0.7, w2(s0 + 3))
+        H = a + c + d + g + 0.6 * f(s0 + 14, 40, 300, 1.0) + 10 * f(s0 + 15, 2, 8, 1.9)
+        cr = smoothstep(-0.5, 1.0, f(s0 + 16, 4, 20))
+        H -= 5.0 * cr * (1 - smoothstep(0.0, 0.05, ea)) + 2.6 * cr * (1 - smoothstep(0.0, 0.06, ec)) + 0.9 * (1 - smoothstep(0, 0.08, ed))
+        H = blur_wrap(H, 0.8)
+        H2, m = filled(H, 17, -8.6, 4.6 * f(s0 + 17, 3, 12, 1.9) + 0.2 * f(s0 + 18, 20, 90, 1.4), 2.0)
+        base = mix(C('#6c7884'), C('#9ba7b2'), smoothstep(-1.4, 1.4, f(s0 + 20, 4, 60, 1.7)))
+        base = over(base, C('#7d756f'), smoothstep(0.7, 1.9, f(s0 + 21, 5, 60)) * 0.42)
+        base = base * (0.86 + 0.26 * rng.uniform(0, 1, 10 * 13)[ic])[..., None] * (1 + 0.05 * f(s0 + 23, 90, 400, 0.5))[..., None]
+        Nn, lit, sh, ao = lights(H2)
+        ao = ao * (1 - 0.6 * blur_wrap(m, 1.5))
+        col = base * (0.40 + 0.86 * lit * (0.42 + 0.58 * sh))[..., None] * (1 - 0.46 * ao)[..., None]
+        ice = smoothstep(1.3, 1.8, f(s0 + 26, 4, 24)) * (1 - m); col = over(col, C('#8aa9c0') * (0.46 + 0.80 * lit)[..., None], ice * 0.45)   # (blue ice frozen in it)
+        snow = mix(C('#9db0c4'), C('#eef3f7'), np.clip(0.14 + 1.0 * lit * (0.45 + 0.55 * sh), 0, 1)) * (1 - 0.10 * ao)[..., None]
+        flat = smoothstep(0.86, 0.985, blur_wrap(Nn[..., 2], 2)); dust = smoothstep(0.62, 1.10, flat + 0.24 * f(s0 + 25, 6, 40, 1.7) - 0.16) * 0.30          # (dusted where it lies flat)
+        if os.environ.get('SHOW'): print('snow lies on', round(float((np.maximum(m, dust) > 0.5).mean()), 2), 'dusted', round(float(dust.mean()), 2))
+        return over(col, snow, np.clip(np.maximum(m, dust), 0, 1) * 0.95)
+    if b == 'autumn':
+        s0 = 4200                                                                                            # old stone in worn blocks
+        a, ea, _ = facets(n, n, 6, 7, s0 + 10, 38, 22, w1(s0 + 1, 9))
+        c, ec, ic = facets(n, n, 14, 19, s0 + 11, 20, 12, w1(s0 + 1, 9))
         d, ed, _ = facets(n, n, 34, 46, s0 + 12, 6.5, 3.0, w2(s0 + 3))
         g, eg, _ = facets(n, n, 88, 104, s0 + 13, 1.5, 0.7, w2(s0 + 3))
         H = a + c + d + g + 0.7 * f(s0 + 14, 40, 300, 1.0) + 9 * f(s0 + 15, 2, 10, 1.8)
         cr = smoothstep(-0.5, 1.0, f(s0 + 16, 4, 20))
-        ck = 0.42 if P else 1.0
-        H -= ck * 9 * cr * (1 - smoothstep(0.0, 0.08, ea)) + ck * 5 * cr * (1 - smoothstep(0.0, 0.09, ec)) + 1.2 * (1 - smoothstep(0, 0.10, ed))
-        H = blur_wrap(H, 0.8 if P else 1.2)
-        H2, m = filled(H, 15 if P else 11, -3.6 if P else -7.0, (4.2 if P else 3.6) * f(s0 + 17, 3, 14, 1.9) + (0.2 if P else 0.7) * f(s0 + 18, 20, 90, 1.4), 4.5 if P else 0.0)
-        base = mix(C('#5a6878'), C('#8f9fb1'), smoothstep(-1.4, 1.4, f(s0 + 20, 4, 60, 1.7))) if P else mix(C('#686156'), C('#a49a8b'), smoothstep(-1.4, 1.4, f(s0 + 20, 4, 60, 1.7)))
-        if P: base = over(base, C('#6f665f'), smoothstep(0.7, 1.9, f(s0 + 21, 5, 60)) * 0.45)
-        else: base = over(base, C('#6d5640'), smoothstep(0.5, 1.8, f(s0 + 21, 5, 60)) * 0.5)
+        H -= 9 * cr * (1 - smoothstep(0.0, 0.08, ea)) + 5 * cr * (1 - smoothstep(0.0, 0.09, ec)) + 1.2 * (1 - smoothstep(0, 0.10, ed))
+        H = blur_wrap(H, 1.2)
+        H2, m = filled(H, 11, -7.0, 3.6 * f(s0 + 17, 3, 14, 1.9) + 0.7 * f(s0 + 18, 20, 90, 1.4))
+        base = mix(C('#686156'), C('#a49a8b'), smoothstep(-1.4, 1.4, f(s0 + 20, 4, 60, 1.7)))
+        base = over(base, C('#6d5640'), smoothstep(0.5, 1.8, f(s0 + 21, 5, 60)) * 0.5)
         base = base * (0.84 + 0.30 * rng.uniform(0, 1, 14 * 19)[ic])[..., None] * (1 + 0.06 * f(s0 + 23, 90, 400, 0.5))[..., None]
         Nn, lit, sh, ao = lights(H2)
-        if P: ao = ao * (1 - 0.75 * blur_wrap(m, 1.5))
         col = base * (0.24 + 1.04 * lit * (0.34 + 0.66 * sh))[..., None] * (1 - 0.62 * ao)[..., None]
         up = smoothstep(0.82, 0.98, blur_wrap(Nn[..., 2], 2))
-        if P:
-            dust = smoothstep(0.45, 1.05, up + 0.22 * f(s0 + 25, 6, 40, 1.7) - 0.10) * 0.45                     # (dusted where it lies flat)
-            snow = mix(C('#7f97b6'), C('#f3f7fb'), np.clip(0.12 + 1.02 * lit * (0.45 + 0.55 * sh) , 0, 1)) * (1 - 0.10 * ao)[..., None]
-            ice = smoothstep(1.2, 1.7, f(s0 + 26, 4, 24)) * (1 - m); col = over(col, C('#86abc6') * (0.42 + 0.85 * lit)[..., None], ice * 0.55)   # (blue ice frozen in it)
-            col = over(col, snow, np.clip(np.maximum(m, dust), 0, 1) * 0.96)
-        else:
-            mo = smoothstep(0.6, 1.6, f(s0 + 27, 4, 40) + 0.6 * (up - 0.5)) * (1 - m); col = over(col, mix(C('#4d5427'), C('#7d7c3c'), smoothstep(-1, 1.4, f(s0 + 28, 60, 300, 0.8))) * (0.42 + 0.72 * lit * sh)[..., None], mo * 0.66)
-            lc, lh = leaves(n, n, 104, 104, s0 + 30, ['#a9552a', '#8b3a1e', '#c08738', '#7d4a28', '#b5682e', '#6b3d22', '#cf9d48', '#94502a'])
-            ll = 0.50 + 0.52 * lambert(normals_from_height(H2 * 0.4 + lh * 1.2), 225, 46) * (0.45 + 0.55 * sh)
-            col = over(col, lc * ll[..., None] * (1 - 0.35 * ao)[..., None], m * 0.94)
-            c2, on = strewn(n, n, 84, 84, s0 + 33, ['#a5592a', '#b98639', '#8f3d20', '#9a6a38', '#c39a4c'], 0.02 + 0.30 * smoothstep(0.0, 2.0, f(s0 + 34, 3, 20)), 1.0)
-            col = over(col, c2 * (0.45 + 0.68 * lit * sh)[..., None], on * 0.9)                                  # (single leaves on the stone)
-        return col
+        mo = smoothstep(0.6, 1.6, f(s0 + 27, 4, 40) + 0.6 * (up - 0.5)) * (1 - m); col = over(col, mix(C('#4d5427'), C('#7d7c3c'), smoothstep(-1, 1.4, f(s0 + 28, 60, 300, 0.8))) * (0.42 + 0.72 * lit * sh)[..., None], mo * 0.66)
+        lc, lh = leaves(n, n, 104, 104, s0 + 30, ['#a9552a', '#8b3a1e', '#c08738', '#7d4a28', '#b5682e', '#6b3d22', '#cf9d48', '#94502a'])
+        ll = 0.50 + 0.52 * lambert(normals_from_height(H2 * 0.4 + lh * 1.2), 225, 46) * (0.45 + 0.55 * sh)
+        col = over(col, lc * ll[..., None] * (1 - 0.35 * ao)[..., None], m * 0.94)
+        c2, on = strewn(n, n, 84, 84, s0 + 33, ['#a5592a', '#b98639', '#8f3d20', '#9a6a38', '#c39a4c'], 0.02 + 0.30 * smoothstep(0.0, 2.0, f(s0 + 34, 3, 20)), 1.0)
+        return over(col, c2 * (0.45 + 0.68 * lit * sh)[..., None], on * 0.9)                                  # (single leaves on the stone)
     if b == 'savanna':
         # a kopje: boulders weathered round, heaped on one another, dry grass and dark clefts between
         H, who = heap(n, 4310, ((150, 46, 84, 0), (420, 20, 44, 10), (900, 9, 20, 14)))
@@ -406,24 +419,35 @@ def crag(b):
         col = over(col, mix(C('#62693a'), C('#96995a'), smoothstep(-1.2, 1.4, f(4435, 60, 300, 0.8))) * (0.42 + 0.70 * lit * sh)[..., None], gr * 0.62)
         sand = C('#dccba4') * (0.42 + 0.62 * lit * (0.45 + 0.55 * sh))[..., None]
         return over(col, sand, m * 0.92)
-    # springs: travertine built up by the water: heaped terraces of round basins, their fronts hung with stained flowstone
-    h = 46 * f(4501, 2, 5, 2.4) + 13 * f(4502, 5, 16, 2.0)
-    H, i1, D1 = basins(h, 4510, 420, 34, 105, np.ones((n, n)), 1.0)
-    H, i2, D2 = basins(H, 4511, 1900, 9, 34, smoothstep(-0.6, 0.8, f(4503, 3, 12)), 2.2)
-    on = i2 >= 0; D = np.where(on, D2, D1); tone = np.random.default_rng(4512).uniform(-1, 1, 3000)[np.where(on, 600 + i2, i1 + 1)]
-    rim = np.exp(-(D / 3.6) ** 2)
-    H = H + 2.6 * blur_wrap(rim, 0.9); lip = blur_wrap(H, 1.0)
-    H = blur_wrap(H, 1.0) + 0.40 * f(4506, 30, 260, 1.0) + 0.9 * f(4507, 9, 50, 1.6)
-    Nn, lit, sh, ao = lights(H, 0.62, 44, 34, 38, 0.075, 0.12)
-    under = np.clip(blur_wrap(np.roll(rim, 6, 0), 4.0) * 1.6, 0, 1); steep = np.maximum(smoothstep(0.93, 0.66, blur_wrap(Nn[..., 2], 1.4)), under)
-    st = f(4520, 3, 26) + 0.5 * f(4521, 14, 160, 1.1)
-    base = mix(C('#b39d72'), C('#e6d8b4'), np.clip(0.5 + 0.35 * tone + 0.12 * f(4522, 10, 80), 0, 1))
-    base = over(base, C('#8f8574'), smoothstep(0.4, 1.8, f(4523, 4, 40)) * 0.55)
-    run = mix(C('#b9782f'), C('#8a4a27'), smoothstep(-0.9, 1.0, st)); run = over(run, C('#d9c79c'), smoothstep(0.7, 1.7, f(4524, 5, 60)) * 0.6)
-    base = over(base, run, np.clip(0.95 * steep + 0.55 * smoothstep(0.2, 1.6, st), 0, 1) * 0.86)
-    base = over(base, C('#efe6cc'), rim * 0.72)
-    base = base * (1 + 0.05 * f(4525, 90, 400, 0.5))[..., None]
-    return base * (0.28 + 1.02 * lit * (0.36 + 0.64 * sh))[..., None] * (1 - 0.56 * ao)[..., None]
+    # springs: travertine laid down in broad flat terraces, wide ones and narrow ones, one step below the next, their edges broken
+    # off; the fronts stained by the water; and older brown rock standing out between
+    w = (15 * f(4501, 4, 26, 1.8) + 2.2 * f(4528, 20, 110, 1.3), 15 * f(4502, 4, 26, 1.8) + 2.2 * f(4529, 20, 110, 1.3))
+    slope = 1.5 * f(4507, 2, 4, 2.2) + 0.7 * f(4508, 4, 12, 2.0)
+
+    def plates(g, sd, jit, rise):                                                                               # g x g broken plates, each flat, at the height of its own middle; one beside it as high joins on
+        F1, F2, ID, DX, DY = cells(n, n, g, g, sd, 0.98, w); r = np.random.default_rng(sd + 1).uniform(-1, 1, (g * g, 3)); v = ndimage.mean(slope, ID, np.arange(g * g)) + jit * r[:, 0]
+        v = np.floor(v / rise) * rise; Z = v[ID]; return Z, ID, 0.010 * (r[ID, 1] * DX + r[ID, 2] * DY)
+    Z1, I1, t1 = plates(11, 4530, 0.35, 0.62); Z2, I2, t2 = plates(27, 4533, 0.45, 0.42)
+    few = smoothstep(0.30, 0.42, f(4536, 2, 7, 2.0) + 0.05 * f(4528, 20, 110, 1.3))                                       # (where the small ones lie, on the big)
+    Z = Z1 + few * np.maximum(0.0, Z2 - Z1 + 0.30) + 0.5 * (t1 * (1 - few) + t2 * few)
+    r2 = np.random.default_rng(4506).uniform(-1, 1, 27 * 27)[I2]; tone = np.random.default_rng(4510).uniform(-1, 1, 11 * 11)[I1] * (1 - 0.5 * few) + 0.6 * r2 * few
+    H = 13 * blur_wrap(Z, 1.4) + 9 * blur_wrap(Z, 4.5) + 3.4 * f(4512, 4, 24, 1.9) + 0.75 * f(4513, 24, 260, 1.1)
+    D = np.clip((Z - blur_wrap(np.roll(np.roll(Z, -4, 0), -3, 1), 2.0)), 0, 1)                      # (its lip, on the side that falls away from the light)
+    rk = smoothstep(0.35, 0.85, f(4514, 3, 10, 1.9) + 0.22 * r2)                                                                    # where the older rock stands
+    a, ea, _ = facets(n, n, 17, 21, 4515, 15, 8, w1(4516, 6)); d, ed, _ = facets(n, n, 46, 56, 4517, 4.2, 2.2, w2(4518))
+    pit = smoothstep(0.9, 1.9, f(4519, 14, 90, 1.3)) * (1 - rk)                                                          # (the crust eaten through here and there)
+    H = H + rk * (a + d - 5 - 4 * (1 - smoothstep(0.0, 0.07, ea))) + (1 - rk) * (0.62 * d + 0.20 * a - 2.6 * pit)
+    H = blur_wrap(H, 0.9)
+    Nn, lit, sh, ao = lights(H, 0.60, 44, 34, 38, 0.045, 0.09)
+    front = smoothstep(0.90, 0.62, blur_wrap(Nn[..., 2], 1.2)); st = f(4520, 3, 26) + 0.5 * f(4521, 14, 160, 1.1)
+    base = mix(C('#9d835a'), C('#d6c398'), np.clip(0.5 + 0.40 * tone + 0.18 * f(4522, 4, 50), 0, 1))
+    base = over(base, C('#c08d45'), smoothstep(0.1, 1.6, f(4523, 3, 24)) * 0.62); base = over(base, C('#93887a'), smoothstep(0.4, 1.8, f(4524, 4, 40)) * 0.55); base = over(base, C('#6b543c'), pit * 0.6)
+    run = mix(C('#a86f35'), C('#7c4527'), smoothstep(-0.9, 1.0, st)); below = np.clip(blur_wrap(np.roll(np.roll(front, 7, 0), 5, 1), 5.0) * 1.2, 0, 1)
+    base = over(base, run, np.clip(0.95 * front + 0.42 * below, 0, 1) * 0.84)
+    rock = mix(C('#6d543d'), C('#9a7c5a'), smoothstep(-1.4, 1.4, f(4525, 5, 70, 1.6))) * (0.90 + 0.12 * r2)[..., None]; base = over(base, rock, rk * 0.90)
+    rim = smoothstep(0.10, 0.30, D) * (1 - rk) * smoothstep(-0.1, 0.9, f(4526, 3, 14)); base = over(base, C('#efe4c8'), rim * 0.55)     # (a pale lip on some of them)
+    base = base * (1 + 0.05 * f(4527, 90, 400, 0.5))[..., None]
+    return base * (0.33 + 0.94 * lit * (0.40 + 0.60 * sh))[..., None] * (1 - 0.48 * ao)[..., None]
 
 
 # ------------------------------------------------------------------ the cliffs (1536 px over 16 tiles)
@@ -479,6 +503,7 @@ def face(b, h_px, seed, low):
          'autumn': dict(gx=26, bend=(6, 2.2), th=(10, 34), off=0.5, big=7, blk=4.4, hard=8, fa=(76, 5.0, 3.0), crack=8),
          'savanna': dict(gx=17, bend=(3.4, 1.0), th=(16, 46), off=0.6, big=9, blk=3.4, hard=13, fa=(60, 3.4, 1.6), crack=7),
          'tropical': dict(gx=17, bend=(6, 2.4), th=(22, 64), off=0.5, big=15, blk=7.0, hard=7, fa=(56, 4.6, 2.6), crack=7)}[b]
+    if b == 'autumn' and low: k = dict(gx=17, bend=(2.6, 0.8), th=(20, 40), off=0.5, big=4, blk=5.0, hard=4, fa=(40, 3.0, 1.8), crack=8)     # (one step high: whole courses of stone, that still show from far out)
     tc = lambda c, amt, m: over(col, C(c) if isinstance(c, str) else c, np.clip(m, 0, 1) * amt)
     bend = k['bend'][0] * F(1, 3, 16, 1.8) + k['bend'][1] * F(2, 20, 90, 1.4); y = ys + bend
     th = k['th'][0] + (k['th'][1] - k['th'][0]) * rng.uniform(0, 1, 40) ** 1.5
@@ -518,8 +543,8 @@ def face(b, h_px, seed, low):
         base = mix(C('#566576'), C('#93a4b6'), smoothstep(-1.4, 1.5, F(20, 6, 90, 1.5))) * (0.84 + 0.30 * blkt)[..., None]
         col = base; col = tc('#384554', 0.45, streak(21, 0.7, 1.9)); col = tc('#776d66', 0.35, smoothstep(1.0, 2.0, F(22, 8, 80, 1.4)))
     elif b == 'autumn':
-        base = mix(C('#746b5e'), C('#b3a795'), smoothstep(-1.4, 1.5, F(20, 6, 90, 1.5))) * (0.84 + 0.30 * blkt)[..., None]
-        col = base; col = tc('#322a22', 0.48, streak(21, 0.6, 1.8)); col = tc('#7d5b3c', 0.45, smoothstep(0.8, 1.9, F(22, 8, 80, 1.4)))
+        base = mix(C('#8c867b' if low else '#746b5e'), C('#c6bfb0' if low else '#b3a795'), smoothstep(-1.4, 1.5, F(20, 6, 90, 1.5))) * (0.84 + 0.30 * blkt)[..., None]
+        col = base; col = tc('#322a22', 0.20 if low else 0.48, streak(21, 0.6, 1.8)); col = tc('#7d5b3c', 0.22 if low else 0.45, smoothstep(0.8, 1.9, F(22, 8, 80, 1.4)))
     elif b == 'savanna':
         pal = np.array([C(q) for q in ('#b57a48', '#c99259', '#9d6239', '#d6a66c', '#b8814e', '#8c5533', '#c08a54', '#a86d40')])
         base = mix(pal[rng.integers(0, 8, len(th))][lay], C('#bb8450'), 0.40) * (0.90 + 0.2 * blkt)[..., None]
@@ -537,9 +562,9 @@ def face(b, h_px, seed, low):
         rib = np.clip(0.5 + 0.30 * F(41, 60, 260, 0.9, (1, 0.03)) + 0.35 * (lit - 0.55), 0, 1); col = over(col, mix(C('#6d97b7'), C('#e2f0f7'), rib), si * 0.80)
         sm = np.clip(up * smoothstep(-0.9, 0.5, F(42, 8, 60)) * 1.15, 0, 1); col = over(col, mix(C('#9fb4cc'), C('#f4f8fc'), np.clip(0.2 + 0.95 * shine, 0, 1)), sm * 0.95)
     elif b == 'autumn':
-        lc, _ = leaves(w, h, 340, int(340 * h / w), seed + 43, ['#a9552a', '#8b3a1e', '#c08738', '#7d4a28', '#b5682e', '#cf9d48', '#6b3d22']); m = np.clip(up * smoothstep(-0.7, 0.7, F(44, 8, 60)), 0, 1)
+        lc, _ = leaves(w, h, 340, int(340 * h / w), seed + 43, ['#a9552a', '#8b3a1e', '#c08738', '#7d4a28', '#b5682e', '#cf9d48', '#6b3d22']); m = np.clip(up * smoothstep(0.5 if low else -0.7, 1.4 if low else 0.7, F(44, 8, 60)), 0, 1)
         col = over(col, lc * (0.5 + 0.6 * shine)[..., None], m * 0.92)
-        mo = smoothstep(1.0, 1.8, F(45, 5, 50) - 0.5 * down); col = over(col, mix(C('#4a5024'), C('#7f7e3e'), smoothstep(-1.2, 1.5, F(46, 80, 500, 0.8))) * (0.42 + 0.72 * shine)[..., None], mo * 0.62)
+        mo = smoothstep(1.4 if low else 1.0, 1.8, F(45, 5, 50) - 0.5 * down); col = over(col, mix(C('#4a5024'), C('#7f7e3e'), smoothstep(-1.2, 1.5, F(46, 80, 500, 0.8))) * (0.42 + 0.72 * shine)[..., None], mo * 0.62)
     elif b == 'savanna': col = over(col, C('#d2ab75') * (0.55 + 0.55 * shine)[..., None], up * 0.45 * smoothstep(-0.9, 0.8, F(44, 10, 80)))
     elif b == 'tropical':
         col = over(col, C('#e6d8b6') * (0.52 + 0.55 * shine)[..., None], up * 0.50 * smoothstep(-0.6, 0.9, F(44, 10, 80)))
@@ -568,8 +593,8 @@ def face(b, h_px, seed, low):
         stp = rng.uniform(0, 1, 97)[col_id[RIM * SS] % 97] * rag[0] + rag[1] * wave(30, 30, 200, 1.2) + 1.4
         rim = RIM - stp; dy = ys - rim[None]; al = smoothstep(-0.7, 0.7, dy)
         if b == 'autumn':                                                                 # turf and leaves over the edge, roots hanging out
-            drop = 5.5 + 4.2 * np.clip(wave(33, 24, 200, 1.0), -0.8, 2.4); lc, _ = leaves(w, h, 300, int(300 * h / w), seed + 60, ['#a9552a', '#97431f', '#c08738', '#8a5228', '#b5682e', '#cf9d48', '#6b4a26', '#5c5a2a'])
-            for q in range(150):
+            drop = (4.0 if low else 5.5) + (2.0 if low else 4.2) * np.clip(wave(33, 24, 200, 1.0), -0.8, 2.4); lc, _ = leaves(w, h, 300, int(300 * h / w), seed + 60, ['#a9552a', '#97431f', '#c08738', '#8a5228', '#b5682e', '#cf9d48', '#6b4a26', '#5c5a2a'])
+            for q in range(40 if low else 150):
                 x = rng.uniform(0, 1536); L = rng.uniform(8, 24) * (0.7 if low else 1); wob = rng.uniform(-3, 3); dx = (X - x + 768) % 1536 - 768; j = np.nonzero(np.abs(dx) < 6)[0]
                 tt = np.clip(dy[:, j] / L, 0, 1); m = np.clip(0.9 - np.abs(dx[j][None] - wob * tt ** 1.5) * 1.1, 0, 1) * (dy[:, j] > 0) * (dy[:, j] < L); col[:, j] = over(col[:, j], C('#4a3320') if q % 3 else C('#8a6a45'), m * 0.72)
             col = over(col, C('#1a100a'), smoothstep(drop - 0.4, drop + 1.2, dy) * (1 - smoothstep(drop + 1.2, drop + 6, dy)) * 0.5)
@@ -584,6 +609,7 @@ def face(b, h_px, seed, low):
             lc, _ = leaves(w, h, 420, int(420 * h / w), seed + 60, ['#6d7d38', '#8a994a', '#57682c', '#a0a85c', '#77883e']); drop = -6 + 15 * smoothstep(0.7, 2.0, wave(33, 10, 60, 1.4)) * (0.65 + 0.35 * np.clip(wave(36, 60, 300, 0.8), -1.5, 1.5)) * (1.0 if low else 1.7)
             col = over(col, lc * (1.0 - 0.02 * np.clip(dy, 0, 20))[..., None], (1 - smoothstep(-0.9, 0.9, dy - drop)) * (dy > 0) * 0.95)
     if not low: col = col * (1 - 0.36 * smoothstep(0.55, 1.0, down))[..., None]
+    elif b == 'autumn': col = col * (1 - 0.62 * smoothstep(RIM + 17, RIM + 40, ys))[..., None]                     # (its foot in the dark: the painter shows 42 px of it)
     return ds_rgba(np.concatenate([np.clip(col, 0, 1), al[..., None]], -1), SS)
 
 
