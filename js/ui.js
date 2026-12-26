@@ -4678,6 +4678,7 @@ function continueGame() {
 /** Into the game in S: the HUD comes up and (unless `unsaved`: a save still being tried out) it's saved. */
 function enterGame(unsaved) {
   if (S.ocean) ensureSeaArt(); // (before anything else is sent for)
+  if (S.forest) ensureForestArt(); // (likewise: js/forest-ui.js)
   bakeMap();
   { const el = $('sea-alarm'); if (el) { el.hidden = true; el._sig = ''; } } // (a squid's alarm from the last game)
   UI.inGame = true; UI.paused = false; UI.plan = false; UI.overShown = false;
@@ -13587,6 +13588,7 @@ function briefingTick() {
   if (!UI.inGame) { closeBriefing(); return; }
   const b = UI.briefing, now = performance.now();
   if (S.ocean && now - (b.at || (b.at = now)) < 6000 && !seaArtIn()) b.t0 = now; // (The Grey Sound: its time starts once the sea's first pictures are in, or after 6 s; a tap closes it as ever)
+  if (S.forest && now - (b.at || (b.at = now)) < 6000 && !forestArtIn()) b.t0 = now; // (The Giant Forest: likewise)
   const f = (now - b.t0) / 1000 / b.dur;
   if (f >= 1) { closeBriefing(); return; }
   $('br-fill').style.width = ((1 - f) * 100).toFixed(1) + '%';

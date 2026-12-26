@@ -248,6 +248,7 @@ function applyBiome() {
     R.biomeMix[tIdx(i, j)] = S.caves ? (S.cave[tIdx(i, j)] ? 1 : 0) : biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary);
   }
   if (!S.ocean && typeof seaBedDrop === 'function') seaBedDrop(); // (The Grey Sound's light let go: js/ocean-bed-ui.js)
+  if (!S.forest && typeof woodDrop === 'function') woodDrop(); // (likewise the Giant Forest's pictures: js/forest-ui.js)
   if (S.ug && typeof ensureCaveArt === 'function') { R.ugL = null; ensureCaveArt(); } // (caves under the map: the looks its biomes call for, js/caves-ui.js)
 }
 
@@ -812,6 +813,7 @@ function gpuReset() {
   if (typeof _tfSoil !== 'undefined') { empty(_tfSoil); empty(_tfHeap); empty(_tfStake); empty(_graderArt); }
   if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
   if (typeof ORBV === 'object') { zap(ORBV, 'tex', 'stars', 'dk'); ORBV.tint = {}; ORBV.dkVer = -2; }
+  if (typeof woodDrop === 'function') woodDrop();
   if (typeof UI === 'object' && UI.icons) UI.icons = {}; // (the build menu's pictures, drawn from the art)
   // The map, baked again on new canvases (the old ones may not be back yet).
   zap(R, 'map', 'mapCtx', 'glowMap', 'terr', 'terrCtx');
@@ -1604,7 +1606,7 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
-  const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
+  const terr = pillarAt(t) || S.forest ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
   const n = fbm(i / 6, j / 6, 991, 3);
   if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
@@ -1702,7 +1704,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) { if (!ctx.over) drawElevation(ctx, i, j, x, y, t, n); }
+  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j))) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
@@ -1759,6 +1761,7 @@ function paintTile(ctx, i, j, other, blend) {
  */
 function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.ocean && seaBare(tIdx(i, j))) return; // (nothing grows in a sea cave, on a natural bridge or a hot vent)
+  if (S.forest && !forestPlant(i, j)) return; // (js/forest-ui.js)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
   const local0 = R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
@@ -10963,6 +10966,7 @@ function render(dtReal) {
   if (R.void) { ctx.save(); ringClipLand(ctx, ox, oy, z); } // (The Ring: the day's light is on the asteroids only)
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
+  if (S.forest && typeof forestUnder === 'function') forestUnder(ctx, ox, oy, z, v0, v1); // (The Giant Forest: its ravine, trunks, stumps, ferns and mushrooms, graded with the ground: js/forest-ui.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
   if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
@@ -11463,6 +11467,7 @@ function render(dtReal) {
   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
+  if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
   drawGupSignals(ctx, ox, oy, z); // (the Great Uplinks: rim lights at night; transmitting, the dish's glow and its beam)
@@ -14481,6 +14486,7 @@ function drawEffects(ctx, ox, oy, z) {
     const k = f.t / f.life;
     const x = ox + f.x * z, y = oy + f.y * z;
     skyAt(f.x, f.y); // (Moving night: in the light there)
+    if (S.forest && woodFx(ctx, f, x, y, z, k)) continue; // (js/forest-ui.js)
     if (S.ocean && (k >= 1 || suitFx(ctx, f, x, y, ox, oy, z, k) || seaFx(ctx, f, x, y, z, k))) { ctx.globalAlpha = 1; continue; } // (over: it's only waiting to be cleared away. Else as it looks in open water: shots and blasts js/ocean-robots-ui.js, the rest js/ocean-fx-ui.js)
     // A fuel blast (renderer/fx/fuelblast.py): ground zero is 2/3 down its frame; the fireball spans about
     // 0.55 of the frame, so the frame is drawn 3.6 blast radii wide.
@@ -14893,6 +14899,7 @@ function rebuildMinimapBase() {
       const key = c === MM_COLORS.ground ? 'ground' : c === MM_COLORS.water ? 'water' : c === MM_COLORS.rock ? 'rock' : null;
       if (key) c = mixBiomeRGB(c, R.secondRegion.mm[key], blend);
     }
+    if (S.forest && !S.res[t] && typeof woodMiniColor === 'function') c = woodMiniColor(t, c); // (js/forest-ui.js)
     if (terr === T_GROUND && (S.grove || S.wet || S.shift || S.rsvBank) && typeof t2MiniColor === 'function') c = t2MiniColor(t, c); // (groves, irrigated and shifted land: js/terraform2.js)
     if (terr === T_GROUND && (S.ewK || S.fld || S.caveIn) && typeof t4MiniColor === 'function') c = t4MiniColor(t, c); // (earthworks, a flood, a groove: js/terraform4.js)
     if (terr === T_GROUND && (S.seams || S.sbed) && typeof t3MiniColor === 'function') c = t3MiniColor(t, c); // (found seams and Crystal Seedbeds: js/terraform3.js)
