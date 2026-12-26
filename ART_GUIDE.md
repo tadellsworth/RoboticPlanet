@@ -4346,7 +4346,7 @@ open the page with `?oldland`. The old pictures stay in the repository: they are
   finds, and the deposits from the lists above.
 - **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.
 - **The size matters**: a biome's first game downloads 1.4 to 2.2 MB of the biome's own pictures (0.4 to 1.1 MB before). A start
-  waits 3.4 seconds at most for them. Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
+  waits 3.4 seconds at most for them (then the painting, a second or so; on a slow machine more). Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
   Cinderlands, still opened on its new ground.
 
 ### Not swappable yet (ask Claude Code if you want these)
