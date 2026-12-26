@@ -802,7 +802,7 @@ function landGrown(ctx, i0, j0, i1, j1, px) {
   if (S.soil && has(soil)) go(LAND_PATCH.soil, soil, landSoilFill(px, 0.72, `rgba(${T2_COL.humus.join()},0.5)`));
   if ((S.wet || S.rsvBank) && has(wet)) { go({ ...LAND_PATCH.wet, cut: 0.34 }, wet, fill('rgba(26,34,18,0.20)')); go(LAND_PATCH.wet, wet, landOther('jungle', px, 0.5, T2_COL.wet.join())); }
   if (S.green) for (let n = 1; n <= 4; n++) { const f = (t) => (S.green[t] >= n ? 1 : 0); if (!has(f)) break; go(LAND_PATCH.green, f, n === 1 ? fill('rgba(40,46,38,0.12)') : n === 2 ? fill('rgba(52,42,26,0.28)') : landOther('jungle', px, n === 3 ? 0.62 : 0.8, '98,152,60')); }
-  if (S.burnt) { const f = (t) => (S.burnt[t] && !(S.fert && S.fert[t]) ? 1 : 0); if (has(f)) go(LAND_PATCH.burnt, f, landChar); }
+  if (S.burnt) { const f = (t) => (S.burnt[t] && !(S.fert && S.fert[t]) ? 1 : 0); if (has(f)) go(LAND_PATCH.burnt, f, landSoilBurnt(px)); }
 }
 /** The land's own large changes, drier here and richer there, over ten tiles and more and never the same twice on a map (the look's vary: two colours, each with how strong it gets; none: nothing). */
 function landVary(ctx, i0, j0, i1, j1) {

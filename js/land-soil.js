@@ -12,7 +12,7 @@ const LAND_SOIL = {
   per: 12, px: 96,   // the picture: tiles a side, pixels a tile
   row: [[0.42, 1, 1, 0.6], [0.24, 2, -1, 2.1], [0.15, 3, 2, 4.4], [0.09, 5, -3, 1.3]], // the furrows' line, as ROW in land_soil.py: a crest wherever 3 y + this is a whole number
   steep: 1.25, cut: 0.38, // how fast a field gives way to the ground at its tiles' sides (1: over a whole tile), and where the line is drawn
-  row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
+  round: 0.09, row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how much is taken off a field's corners; how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
   art: {}, g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
 };
 
@@ -46,7 +46,8 @@ function landSoilEdge(d, w, x0, y0, i, j, F, M) {
     let o = ((y0 + b) * w + x0) * 4 + 3;
     for (let a = 0; a < M; a++, o += 4) {
       const s = (a + 0.5) / M, gx = s - 0.5, ox = gx < 0 ? 0 : 1, fx = lean(gx < 0 ? gx + 1 : gx), k = oy * 3 + ox;
-      const f = (F[k] * (1 - fx) + F[k + 1] * fx) * (1 - fy) + (F[k + 3] * (1 - fx) + F[k + 4] * fx) * fy;
+      let f = (F[k] * (1 - fx) + F[k + 1] * fx) * (1 - fy) + (F[k + 3] * (1 - fx) + F[k + 4] * fx) * fy;
+      if (F[k] + F[k + 1] + F[k + 3] + F[k + 4] <= 1) f -= C.round * 16 * fx * (1 - fx) * fy * (1 - fy) * f * 4; // (an outward corner, cut back in a curve; nothing at the tiles' middle lines, so the sides stay where they are)
       const u = (i * 64 + a * q) | 0, crest = Math.cos(6.2832 * (r0 + (r1 - r0) * s)), g1 = grit[v * 256 + (u & 255)], g2 = grit[v3 * 256 + ((u * 1.9 | 0) + 37 & 255)];
       const e = f - C.cut + C.row1 * crest + C.wander * soft[v2 * 256 + (((i + s) * 23 | 0) & 255)];
       let A = clamp((e + C.clod * g1) * 9 + 0.5, 0, 1); // the earth, broken off clod by clod
@@ -101,4 +102,12 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
 function landSoilFill(px, a, tint) {
   const pic = landSoilPic(px), n = pic && pic.width / LAND_SOIL.per;
   return (g, i, j) => { if (!pic) { g.fillStyle = tint; g.fillRect(0, 0, TP, TP); return; } g.globalAlpha = a; g.imageSmoothingEnabled = true; g.drawImage(pic, (i % LAND_SOIL.per) * n, (j % LAND_SOIL.per) * n, n, n, 0, 0, TP, TP); g.globalAlpha = 1; };
+}
+/** One tile of a field burnt for good, for landPatches: the same furrows, charred and dusted with pale ash (js/land-look.js landChar until the picture is in). */
+function landSoilBurnt(px) {
+  const pic = landSoilPic(px); if (!pic) return landChar; const fill = landSoilFill(px, 1, '');
+  return (g, i, j) => {
+    const h = (k) => hash2(i * 5 + k, j * 7 - k, 6281); g.fillStyle = 'rgb(19,15,13)'; g.fillRect(0, 0, TP, TP); fill(g, i, j); g.fillStyle = 'rgba(15,12,11,0.66)'; g.fillRect(0, 0, TP, TP);
+    for (let k = 0; k < 14; k++) { const r = k < 3 ? 2.5 + 3 * h(k) : 0.35 + 0.6 * h(k), x = r + h(k + 20) * (TP - 2 * r), y = r + h(k + 40) * (TP - 2 * r); g.fillStyle = k < 3 ? 'rgba(150,142,132,0.08)' : k < 12 ? `rgba(172,164,152,${0.14 + 0.2 * h(k + 60)})` : 'rgba(255,128,48,0.10)'; g.beginPath(); g.ellipse(x, y, r, r * 0.7, 0, 0, 7); g.fill(); }
+  };
 }

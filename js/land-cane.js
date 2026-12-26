@@ -35,7 +35,7 @@ function landCaneArt() {
 function landCaneOf(v) { const L = Object.keys(LAND_CANE.tone); return [L[v >> 3] || L[0], (v & 7) % LAND_CANE.kinds]; }
 /** Which clump stands on tile (i, j), as reedVariant: { v, dx, dy }; v holds the tile's biome too (times 8). */
 function landCaneAt(i, j) {
-  const b = Object.keys(LAND_CANE.tone).indexOf(renderBiomeAt(tIdx(i, j))), r = Math.floor(j / 5), k = Math.floor(i / 5); // (i + 2 j over five: no two alike touch, not even at a corner; shifted from one five to the next so that it is no pattern)
+  const b = Object.keys(LAND_CANE.tone).indexOf(renderBiomeAt(tIdx(i, j))), r = Math.floor(j / 5), k = Math.floor(i / 5); // (i + 2 j over five: no two alike touch, not even at a corner; the rule changes from one five to the next so that it is no pattern, and only across such a border do two alike touch, one pair in a hundred)
   return { v: Math.max(0, b) * 8 + (((hash2(k, r, 6421) < 0.5 ? i + 2 * j : i + 3 * j) % 5) + 5) % 5, dx: (hash2(i, j, 5183) - 0.5) * 0.20, dy: (hash2(i, j, 5189) - 0.5) * 0.14 };
 }
 /** A cell of sheet `key` as a canvas `n` wide, the plant in it (not its shadow) toned for biome b (none: as it is; so too where a page opened from a file may not read a picture). */
