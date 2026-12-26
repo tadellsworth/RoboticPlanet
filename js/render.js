@@ -204,6 +204,7 @@ function biomeRegion(key) {
   ensureBiomeArt(biome);
   if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
   if (typeof ensureLandArt === 'function') ensureLandArt(biome);
+  if (typeof ensureLandMetal === 'function') ensureLandMetal(biome);
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
@@ -4995,7 +4996,7 @@ function resArtScale(type, amt, grow, i, j) {
 function resArt(type, i, j, glow, amt) {
   const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   if (b === 'seafloor' && ART[k + '-seafloor']) return seaDeposit(k, i, j, glow); // (three of each down there: js/ocean-bed-ui.js)
-  const land = typeof landDeposit === 'function' && !u ? landDeposit(k, b, i, j, glow) : undefined; // (the realistic ones, three of each: js/landres.js)
+  const land = u ? (typeof landMetal === 'function' ? landMetal(type, b, i, j, glow, amt) : undefined) : typeof landDeposit === 'function' ? landDeposit(k, b, i, j, glow) : undefined; // (the realistic ones, three of each: js/landres.js, js/landmetal.js)
   if (land !== undefined) return land;
   const own = ART[`${k}-${b}`];
   return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;

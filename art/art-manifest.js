@@ -164,6 +164,23 @@ function landResSet() {
 }
 
 /**
+ * The realistic Uranium and Titanium (js/landmetal.js; renderer/b/land_metals.js) on the biomes that have them, behind the same switch:
+ * <resource>-<quarters left>-<which>-<biome> and its light at night, <resource>-<left>-<which>-glow-<biome>: three of the whole one, one of each
+ * dug-down one. A list of its own, not part of ART_MANIFEST: a biome's Uranium loads only on a map that has it, its Titanium only in a
+ * game with Titanium on (loadLandMetal).
+ */
+const LAND_METALS = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
+const LAND_METAL_ART = (() => {
+  const out = {};
+  if (typeof window === 'undefined' || !window.NEWLAND) return out;
+  for (const b of LAND_METALS) for (const k of ['uranium', 'titanium']) for (const n of ['4-1', '4-2', '4-3', '3-1', '2-1', '1-1']) {
+    out[`${k}-${n}-${b}`] = `biomes/${b}/${k}-${n}.webp`;
+    out[`${k}-${n}-glow-${b}`] = `biomes/${b}/${k}-${n}-glow.webp`;
+  }
+  return out;
+})();
+
+/**
  * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
  * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
