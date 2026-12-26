@@ -35,6 +35,7 @@ const LAND = {
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
   amps: { rag: 0.42, chip: 0.42, rugged: 0.55 }, // (how uneven the edges are on a map of more than one look: one line, whoever's side it's seen from)
   adrift: { rag: 0.3, chip: 0.27, rugged: 0.55 }, // (rock adrift in space, seen against the sky: long worn edges, no frills)
+  surf: [0.05, 0.10, 0.17, 0.25, 0.33, 0.42], // the foam's strength, from where a wave is spent to where it breaks (landFoam)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
   moon: [0.12, 0.13, 0.17, 0.26, 0], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth, and how much more of it lies on each higher level (landMoon; a dark biome's look has a `moon` of its own)
@@ -1334,7 +1335,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
   const at = (x, y) => clamp(Math.round((y - J) * Q), 0, m - 1) * n + clamp(Math.round((x - I) * Q), 0, n - 1);
   const tile = (x, y) => tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1));
   const list = [], G = R.land, NS = landNoise(), nn = NS.n, D = LAND.half, IN = LAND.inn, many = looks.length > 1, n0 = looks.length ? looks[0] : 0; // (lit, dim: the rims' lines, a pair for each look)
-  const lits = [], dims = []; for (const n of many ? looks : [n0]) { lits[n] = new Path2D(); dims[n] = new Path2D(); }
+  const lits = [], dims = [], brims = []; for (const n of many ? looks : [n0]) { lits[n] = new Path2D(); dims[n] = new Path2D(); brims[n] = [0, 1, 2].map(() => new Path2D()); } // (brims: a shore's, faint to bright)
   let n2 = 0, a2 = 0; const skin = (x, y, k) => { if (!many) return n0; const P = landMeet(x, y, k === 1 ? 1 : 2, looks); let a = -1, b = -1; for (const n of looks) if (a < 0 || P[n] > P[a]) { b = a; a = n; } else if (b < 0 || P[n] > P[b]) b = n; n2 = b; a2 = P[b] > 0.04 ? P[b] : 0; return a; }; // (the look its rock has there, and how much shows of the next: n2, a2)
   const noise = (T, x, y) => T[((((y * Q) | 0) % nn + nn) % nn) * nn + (((x * Q) | 0) % nn + nn) % nn];
   for (const mk of A.masks) {
@@ -1352,7 +1353,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         const inn = at(x - ox * IN, y - oy * IN), out = at(x + ox * IN, y + oy * IN);
         const ln = skin(x - ox * 0.12, y - oy * 0.12, k[inn]), an = a2, bn = n2, lit = lits[ln], dim = dims[ln], line = (p) => { p.moveTo(ax, ay); p.lineTo(bx, by); };
         const pit = k[out] === 4; // (a chasm's rim)
-        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (A.pd && A.pd[at(x, y)] < 0.2) continue; if (k[inn] === 2) { if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
+        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (A.pd && A.pd[at(x, y)] < 0.2) continue; if (k[inn] === 2) { if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else { const v = noise(NS.A, x, y); if (k[out] === 5) { if (v > 0.25) line(lit); } else if (v > -0.22) line(brims[ln][v > 0.16 ? 2 : v > -0.04 ? 1 : 0]); } } continue; } // (along water it swells and dies away: a line as bright all along would be an outline)
         const full = smoothstep01(clamp((oy - 0.24) / 0.62, 0, 1)); // (a face thins out where its edge turns away)
         let H = 0, top = 0, row = 'low', foot = 1, pd = 0; // (pd: it goes down into a chasm)
         if (mk.id === 0) { // (a chasm's far side: its face, down into the dark or to the near rim)
@@ -1392,7 +1393,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
   }
   // (from the back to the front, each a slice of the strip, sheared to its piece of the edge)
   list.sort((p, q) => p.ay + p.by - q.ay - q.by);
-  B0.faces = list; B0.lit = lits; B0.dim = dims;
+  B0.faces = list; B0.lit = lits; B0.dim = dims; B0.brim = brims;
 }
 /** The faces along one edge, run by run, tidied into `list`: no scraps, no sudden steps in how far they hang down, and ends that thin out. */
 function landRuns(runs, rock, list, dims, i0, j0, i1, j1) {
@@ -1433,7 +1434,7 @@ function landSlice(ctx, p, dy, row, top, H, shade, n, px, i0, j0, i1, j1) {
 function landHang(ctx, B, px, i0, j0, i1, j1) {
   const list = B.faces, G = R.land;
   ctx.lineCap = 'round';
-  B.lit.forEach((lit, n) => { const L = G.looks[n].L; ctx.lineWidth = 0.055; ctx.strokeStyle = `rgba(${L.shade.join()},0.42)`; ctx.stroke(B.dim[n]); ctx.lineWidth = 0.032; ctx.strokeStyle = `rgba(${L.rim},0.42)`; ctx.stroke(lit); });
+  B.lit.forEach((lit, n) => { const L = G.looks[n].L; ctx.lineWidth = 0.055; ctx.strokeStyle = `rgba(${L.shade.join()},0.42)`; ctx.stroke(B.dim[n]); ctx.lineWidth = 0.032; ctx.strokeStyle = `rgba(${L.rim},0.42)`; ctx.stroke(lit); B.brim[n].forEach((P, k) => { ctx.lineWidth = 0.022 + 0.004 * k; ctx.strokeStyle = `rgba(${L.rim},${0.12 + 0.13 * k})`; ctx.stroke(P); }); });
   const draw = (p, dy, row, top, H, shade) => { slice(p, dy, row, top, H, shade, p.n); if (p.a2) { ctx.globalAlpha = p.a2; slice(p, dy, row, top, H, shade, p.n2); ctx.globalAlpha = 1; } }; // (where two regions meet, the other's rock over it)
   const slice = (p, dy, row, top, H, shade, n) => landSlice(ctx, p, dy, row, top, H, shade, n, px, i0, j0, i1, j1);
   if (B.gloom && !G.void) { // (what goes down into a chasm, and the dark over it: before the rest)
@@ -1544,7 +1545,7 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   if (B.rough || !B.dry || B.one === 1) return; const M = LAND.look[R.biome] && LAND.look[R.biome].moon || LAND.moon; ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip(); ctx.lineJoin = 'round';
   const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
-  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.coast || B.land, M[0], 0.07); if (B.pools) line(B.pools, M[0], 0.05); ctx.restore(); } }
+  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.coast || B.land, M[0], 0.07); if (B.pools) line(B.pools, Math.min(1, M[0] * 1.3), 0.055); ctx.restore(); } }
   if (B.land) ctx.clip(B.land);
   if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels && B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows)
   if (B.crag) top(B.crag, M[1]);
@@ -1776,7 +1777,7 @@ function landFlora(i, j) {
   let n = G.flora[t]; if (n === 255) { n = G.at[t]; if (G.mx[t]) { const P = landMeet(i + 0.5, j + 0.5, G.cls[t]); let r = hash2(i, j, 7204) < 0.08 ? hash2(j, i, 7205) : 0.5; for (const k of G.all) { if (P[k] > 0 && (r -= P[k]) <= 0) { n = k; break; } } if (hash2(i, j, 7206) < 0.07) n = G.ot[t]; } G.flora[t] = n; }
   return G.looks[n].reg;
 }
-/** The shoreline of block (a, b) of 8 x 8 tiles, as lines a player sees foam along: [x, y, ox, oy, ...] (ox, oy: the way out over the water). */
+/** The shoreline of block (a, b) of 8 x 8 tiles, as lines a player sees foam along: [x, y, ox, oy, a, ...] (ox, oy: the way out over the water; a: how much of it there is, less toward an end). */
 function landShore(a, b) {
   const G = R.land, id = b * 4096 + a; let P = G.shores.get(id);
   if (P) return P; if (G.later.has(id) && !G.blocks.has(id)) return []; // (not worked out yet: no foam till then)
@@ -1784,14 +1785,29 @@ function landShore(a, b) {
   let wet = 0, dry = 0; for (let j = Math.max(0, j0 - 1); j <= Math.min(G.H - 1, j1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(G.W - 1, i1); i++) if (S.terrain[j * G.W + i] === T_WATER) wet = 1; else dry = 1;
   const B = wet && dry ? landBlock(a, b) : null, sea = (t) => S.terrain[t] === T_WATER && landOpen(t) !== O_LAVA; // (foam where water that is water now meets what is dry now: the shore, or a bare flat's edge)
   if (B) {
+    const D = 0.09, side = [0, 0]; // (how closely the foam's points lie along it, in tiles)
     for (const l of [...(B.shore || []), ...(B.flat || [])]) {
-      let q = null;
-      for (let k = 0; k + 3 < l.length; k += 2) {
-        const ax = l[k], ay = l[k + 1], bx = l[k + 2], by = l[k + 3], x = (ax + bx) / 2, y = (ay + by) / 2, len = Math.hypot(bx - ax, by - ay) || 1, ox = -(by - ay) / len, oy = (bx - ax) / len;
+      const m = l.length / 2, len = new Float32Array(m); for (let k = 1; k < m; k++) len[k] = len[k - 1] + Math.hypot(l[k * 2] - l[k * 2 - 2], l[k * 2 + 1] - l[k * 2 - 1]);
+      const all = len[m - 1], n = Math.round(all / D); if (n < 4) continue; const X = new Float32Array(n), Y = new Float32Array(n); // (points as far apart all round it: the line is closed)
+      for (let k = 0, e = 1; k < n; k++) { const at = k * all / n; while (e < m - 1 && len[e] < at) e++; const f = (at - len[e - 1]) / (len[e] - len[e - 1] || 1); X[k] = l[e * 2 - 2] + (l[e * 2] - l[e * 2 - 2]) * f; Y[k] = l[e * 2 - 1] + (l[e * 2 + 1] - l[e * 2 - 1]) * f; }
+      // The way out over the water, evened out over a third of a tile each way, so the foam rounds a corner as the shore does and its line neither breaks nor crosses itself.
+      const out = (k) => { let dx = 0, dy = 0; for (let h = 1; h <= 4; h++) { const a = (k + h) % n, b = (k - h + n) % n; dx += X[a] - X[b]; dy += Y[a] - Y[b]; } const w = Math.hypot(dx, dy) || 1; side[0] = -dy / w; side[1] = dx / w; };
+      // Which points have foam, a third of a tile past the block's own edge too; it dies away toward where it ends, and a scrap of it is left out.
+      const E = 5, on = new Uint8Array(n), near = (x, y, e) => x >= i0 - e && x < i1 + e && y >= j0 - e && y < j1 + e;
+      for (let k = 0; k < n; k++) {
+        const x = X[k], y = Y[k]; if (!near(x, y, E * D + 0.1)) { on[k] = 2; continue; } // (2: another block's to say)
+        out(k); const ox = side[0], oy = side[1];
         const t = tIdx(clamp(Math.floor(x + ox * 0.4), 0, G.W - 1), clamp(Math.floor(y + oy * 0.4), 0, G.H - 1)), u = tIdx(clamp(Math.floor(x - ox * 0.3), 0, G.W - 1), clamp(Math.floor(y - oy * 0.3), 0, G.H - 1));
-        if (x < i0 || x >= i1 || y < j0 || y >= j1 || G.pond[t] || !sea(t) || sea(u) || S.road[t] || (S.ford && S.ford[t]) || (oy > 0.3 && S.elev[u] - S.elev[t] >= 1)) { q = null; continue; } // (a bridge, a ford; under a cliff its face is in the way; a pond has no waves)
+        on[k] = G.pond[t] || !sea(t) || sea(u) || S.road[t] || (S.ford && S.ford[t]) || (oy > 0.3 && S.elev[u] - S.elev[t] >= 1) ? 0 : 1; // (a bridge, a ford; under a cliff its face is in the way; a pond has no waves)
+      }
+      let q = null;
+      for (let k = 0; k <= n; k++) {
+        const c = k % n, x = X[c], y = Y[c]; if (on[c] !== 1 || !near(x, y, D)) { q = null; continue; } // (a point past the block's edge, so the lines of two blocks meet)
+        let a = 1, b = 1; while (a <= E && on[(c + a) % n]) a++; while (b <= E && on[(c - b + n) % n]) b++; if (a + b < E) { q = null; continue; }
+        // (in a narrow inlet the ways out meet: there it keeps closer to the shore)
+        out((c + 3) % n); const ax = side[0], ay = side[1]; out((c - 3 + n) % n); const bx = side[0], by = side[1]; out(c); const ox = side[0], oy = side[1], turn = ((ax - bx) * oy - (ay - by) * ox) / (6 * D), r = turn < -2 ? clamp(-2 / turn, 0.3, 1) : 1;
         if (!q) P.push(q = []);
-        q.push(x, y, ox, oy);
+        q.push(x, y, ox * r, oy * r, Math.min(a, b, E) / E);
       }
     }
   }
@@ -1799,23 +1815,23 @@ function landShore(a, b) {
 }
 /** Foam along the natural shores, each frame: thin broken lines that run up the beach and slide back, in the colours of the look they lie by. */
 function landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
-  const G = R.land, sets = [], NS = landNoise(), nn = NS.n, Q = LAND.Q, by4 = 4 * (z < 22 ? 3 : z < 48 ? 2 : 1); // (far out fewer points along it do)
+  const G = R.land, sets = [], NS = landNoise(), nn = NS.n, Q = LAND.Q, step = 5 * (z < 22 ? 3 : z < 48 ? 2 : 1); // (far out fewer points along it do)
   for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let a = i0 >> 3; a <= i1 >> 3; a++) for (const q of landShore(a, b)) {
-    if (!q.length) continue; const l = G.at && !S.caves ? G.at[clamp(q[1] | 0, 0, G.H - 1) * G.W + clamp(q[0] | 0, 0, G.W - 1)] : 0, by = sets[l] || (sets[l] = [new Path2D(), new Path2D(), new Path2D()]);
+    if (!q.length) continue; const l = G.at && !S.caves ? G.at[clamp(q[1] | 0, 0, G.H - 1) * G.W + clamp(q[0] | 0, 0, G.W - 1)] : 0, by = sets[l] || (sets[l] = LAND.surf.map(() => new Path2D()));
     let last = -1;
-    for (let k = 0; k < q.length; k = k + by4 < q.length || k === q.length - 4 ? k + by4 : q.length - 4) {
+    for (let k = 0; k < q.length; k = k + step < q.length || k === q.length - 5 ? k + step : q.length - 5) {
       const x = q[k], y = q[k + 1], ph = T * 0.22 + x * 0.19 + y * 0.27, f = Math.sin((ph - Math.floor(ph)) * Math.PI), v = NS.A[(((y * Q | 0) % nn + nn) % nn) * nn + ((x * Q | 0) % nn + nn) % nn];
-      const s = f * 0.75 + 0.5 * v, c = s > 0.62 ? 2 : s > 0.34 ? 1 : s > 0.06 ? 0 : -1, o = 0.03 + 0.15 * (1 - f), X = ox + (x + q[k + 2] * o) * z, Y = oy + (y + q[k + 3] * o) * z;
+      const s = (f * 0.75 + 0.5 * v) * q[k + 4], c = Math.min(LAND.surf.length - 1, Math.floor((s - 0.04) * 8)), o = 0.03 + 0.15 * (1 - f), X = ox + (x + q[k + 2] * o) * z, Y = oy + (y + q[k + 3] * o) * z;
       if (last >= 0) by[last].lineTo(X, Y);
       if (c !== last && c >= 0) by[c].moveTo(X, Y);
       last = c;
     }
   }
   if (!sets.length) return;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.save(); ctx.lineJoin = 'round'; // (its ends plain: where one strength goes over into the next, round ones would lie over each other as beads)
   sets.forEach((by, l) => {
     const [cd, cn, ad, an] = G.looks[l].L.foam || LAND.foam, c = cd.map((v, k) => Math.round(v + (cn[k] - v) * night)).join(), dim = ad + (an - ad) * night;
-    by.forEach((P, k) => { const a = Math.min(0.85, [0.13, 0.26, 0.42][k] * dim); if (z < 40) { ctx.strokeStyle = `rgba(${c},${a * 0.8})`; ctx.lineWidth = Math.max(1.3, z * 0.06); ctx.stroke(P); return; } /* (far out one line does for its two) */ ctx.strokeStyle = `rgba(${c},${a * 0.4})`; ctx.lineWidth = Math.max(1.5, z * 0.11); ctx.stroke(P); ctx.strokeStyle = `rgba(${c},${a})`; ctx.lineWidth = Math.max(0.8, z * 0.032); ctx.stroke(P); });
+    by.forEach((P, k) => { const a = Math.min(0.85, LAND.surf[k] * dim); if (z < 40) { ctx.strokeStyle = `rgba(${c},${a * 0.8})`; ctx.lineWidth = Math.max(1.3, z * 0.06); ctx.stroke(P); return; } /* (far out one line does for its two) */ ctx.strokeStyle = `rgba(${c},${a * 0.4})`; ctx.lineWidth = Math.max(1.5, z * 0.11); ctx.stroke(P); ctx.strokeStyle = `rgba(${c},${a})`; ctx.lineWidth = Math.max(0.8, z * 0.032); ctx.stroke(P); });
   });
   ctx.restore();
 }
