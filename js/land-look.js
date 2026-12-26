@@ -226,8 +226,8 @@ function landSoft(f, M, rock, A, amps) {
     // (by water the edge is worn smooth, by dry land it breaks in blocks: wet, 1 where any lies round it, and how much of each it is changes over smoothly)
     let wet = 0; if (!rock) for (const u of [q, q - 1, q + 1, q - mw, q + mw, q - mw - 1, q - mw + 1, q + mw - 1, q + mw + 1]) if (near[u]) wet = 1;
     const ampB = rock ? 1.3 * amps.rugged : amps.chip, ampA = amps.rag, bx = (i0 + i) * Q, by = (j0 + j) * Q;
-    // How near the closest tile of the other kind is: beyond LAND.core from it (LAND.coreHard where one of the two is a building) a point is what its tile is.
-    const o9 = (u) => (u >= 0 && u < M.length && M[u] !== own ? (Hd[q] === 1 || Hd[u] === 1 ? LAND.coreHard : LAND.core) : -9), n9 = o9(q - mw), e9 = o9(q + 1), s9 = o9(q + mw), w9 = o9(q - 1), tv = n9 > 0 && s9 > 0 ? LAND.thin : 1, th = e9 > 0 && w9 > 0 ? LAND.thin : 1, sn = Math.min(n9, tv), ss = Math.min(s9, tv), se = Math.min(e9, th), sw = Math.min(w9, th), dne = sn < 0 && se < 0 ? o9(q - mw + 1) : -9, dse = ss < 0 && se < 0 ? o9(q + mw + 1) : -9, dsw = ss < 0 && sw < 0 ? o9(q + mw - 1) : -9, dnw = sn < 0 && sw < 0 ? o9(q - mw - 1) : -9;
+    // How near the closest tile of the other kind is: beyond LAND.core from it (LAND.coreHard where one of the two is a building) a point is what its tile is. (Rock stands close along a ramp's side: no ditch between the two.)
+    const o9 = (u) => (u >= 0 && u < M.length && M[u] !== own ? (Hd[q] === 1 || Hd[u] === 1 ? LAND.coreHard : rock && own && A.Rp[u] ? 0.06 : LAND.core) : -9), n9 = o9(q - mw), e9 = o9(q + 1), s9 = o9(q + mw), w9 = o9(q - 1), tv = n9 > 0 && s9 > 0 ? LAND.thin : 1, th = e9 > 0 && w9 > 0 ? LAND.thin : 1, sn = Math.min(n9, tv), ss = Math.min(s9, tv), se = Math.min(e9, th), sw = Math.min(w9, th), dne = sn < 0 && se < 0 ? o9(q - mw + 1) : -9, dse = ss < 0 && se < 0 ? o9(q + mw + 1) : -9, dsw = ss < 0 && sw < 0 ? o9(q + mw - 1) : -9, dnw = sn < 0 && sw < 0 ? o9(q - mw - 1) : -9;
     const hard = Hd[q] === 1 || Hd[q - 1] === 1 || Hd[q + 1] === 1 || Hd[q - mw] === 1 || Hd[q + mw] === 1, rd = Hd[q] === 1 ? 0.08 : 0.34, edge = j === h || i === w; // (the last row and column belong to the next tile over: worked out as that tile's first)
     // Rock that touches rock at a corner alone is joined there by a low neck (nobody gets through between them).
     let neck = 0; if (rock) for (const [z, a, b, c] of [[1, -1, -mw, -mw - 1], [2, 1, -mw, 1 - mw], [4, -1, mw, mw - 1], [8, 1, mw, mw + 1]]) { const at = (u) => (q + u >= 0 && q + u < M.length ? M[q + u] : own); if (own ? !at(a) && !at(b) && at(c) : at(a) && at(b) && !at(c)) neck |= z; }
@@ -266,20 +266,21 @@ function landSoft(f, M, rock, A, amps) {
  */
 function* landField(i0, j0, i1, j1) {
   const G = R.land, W = G.W, H = G.H, Q = LAND.Q, w = i1 - i0, h = j1 - j0, n = w * Q + 1, m = h * Q + 1, N = n * m;
-  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2)), Rp = new Uint8Array(mw * (h + 2)); // (Rp: a ramp's upper level)
+  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2)), Rp = new Uint8Array(mw * (h + 2)), Rs = new Uint8Array(mw * (h + 2)), beside = []; // (Rp: a ramp's upper level; Rs: that of the ramp a tile of rock stands beside, whose ledge runs on in under the rock)
   let lo = 99, hi = 0, dry = 0, rock = 0, sea = 99, open = 0; // (open: which kinds, as bits)
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
     const t = clamp(j0 + j, 0, H - 1) * W + clamp(i0 + i, 0, W - 1), q = (j + 1) * mw + i + 1, o = O[q] = landOpen(t), k = o ? 0 : landKind(t);
-    K[q] = k > 1 ? 2 : k; Hd[q] = S.ramp[t] ? 2 : landHard(t) ? 1 : 0; if (S.ramp[t] && !o && k > 1) { const d = slopeDir(t % W, (t / W) | 0); if (d) Rp[q] = landFoot(t % W, (t / W) | 0, d) + 1; }
+    K[q] = k > 1 ? 2 : k; Hd[q] = S.ramp[t] ? 2 : landHard(t) ? 1 : 0; if (S.ramp[t] && !o && k > 1) { const d = slopeDir(t % W, (t / W) | 0); if (d) { const p = d[0] ? mw : 1; Rp[q] = landFoot(t % W, (t / W) | 0, d) + 1; beside.push(q - p, Rp[q], q + p, Rp[q]); } }
     if (!o) { const e = Lv[q] = landLevel(t); if (e < lo) lo = e; if (e > hi) hi = e; dry = 1; } else { const e = Lv[q] = S.elev[t]; if (e < sea && o !== O_CHASM) sea = e; open |= 1 << o; }
     if (k === 1) rock = 1;
   }
+  for (let q = 0; q < beside.length; q += 2) if (K[beside[q]] === 1) Rs[beside[q]] = beside[q + 1];
   if (!dry) { lo = hi = 0; } else if (sea < lo) lo = sea; // (land above its lake has a cliff over the water, whether or not there is lower ground near)
   const F = LAND.F && LAND.F.N >= N ? LAND.F : (LAND.F = { N, f: Array.from({ length: 8 + O_FLAT + 1 }, () => new Float32Array(N)), lv: new Int8Array(N), k: new Uint8Array(N), h: new Float32Array(N), c: new Float32Array(N), b: new Float32Array(N), d: new Float32Array(N), e: new Float32Array(N), nx: new Int32Array(N), out: null });
   // the masks: 0 land (or open), 1 .. each level above the lowest, 7 rock; where more than one kind of open ground lies side by side, 8 + each kind
   const masks = [], wet = open ? 1 : 0;
   if (wet) masks.push({ id: 0, is: (q) => K[q] !== 0 });
-  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => K[q] !== 0 && (Rp[q] ? (Rp[q] === e ? 0.5 : Rp[q] > e) : Lv[q] >= e) });
+  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => K[q] !== 0 && (Rp[q] ? (Rp[q] === e ? 0.5 : Rp[q] > e) : Lv[q] >= e || (Rs[q] === e && 0.5)) });
   if (rock) masks.push({ id: 7, rock: 1, is: (q) => K[q] === 1 });
   if (open & (open - 1)) {
     // (under the land each kind runs on as what lies open beside it)
