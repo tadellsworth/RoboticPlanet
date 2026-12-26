@@ -8227,7 +8227,8 @@ open and close on the glow, highlights run with the flow and, zoomed in, bubbles
 and pop with a spark. Small fumaroles (cinder cones crusted with sulphur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
 Batch 58) stand on the banks here and there with steam rising off them on the wind, wisps
 rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
-what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
+what's on screen is drawn (a pattern fill a body a chunk; on the natural land one a body over all the chunks in view, `lavaWhole`, so that no line shows where two
+chunks meet; bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
 Lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
