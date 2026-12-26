@@ -11,6 +11,7 @@
  * rock's natural outline (landSeepOn). Under a road a little of it shows through (landSeepUnder). Drawing only.
  */
 const LAND_SEEP = {
+  px: 64,                        // its picture's finest, pixels a tile (it is smooth: finer shows nothing more, and it is made again at each step it is pumped)
   rise: 0.085, lip: 0.075,       // how high the oil stands and how soon it is that high in from its edge (tiles): what the light plays on
   round: 44, swell: 0.08, wander: 9, lobe: 0.28, wave: 5, hold: 0.55, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how much a side of it bends in and out and how closely, how firmly it keeps to its tiles
   soak: 0.36, film: 0.24,        // how far the ground round it is soaked, how strong the colours of its film
@@ -43,12 +44,13 @@ function landSeepField(sp) {
   const C = LAND_SEEP, G = SEEP_G, nx = sp.W * G + 1, ny = sp.H * G + 1, n = nx * ny, out = new Float32Array(n * 4), [soft] = landGrain(), sx = (sp.seed & 63) + sp.ox * 27, sy = (sp.seed >> 6 & 63) + sp.oy * 27, soften = (v) => { // the field, bent by long waves, its corners rounded off (a tile's own side or corner would show in it)
     let a = new Float32Array(n), b = new Float32Array(n);
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { const u = sx + x * 1.7, w = sy + y * 1.7; a[k] = v[clamp(Math.round(y + C.wander * landSeepSky(soft, u + 131, w + 57)), 0, ny - 1) * nx + clamp(Math.round(x + C.wander * landSeepSky(soft, u, w)), 0, nx - 1)]; }
-    for (let q = 0; q < C.round; q++) { for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x, l = x ? k - 1 : k, r = x < nx - 1 ? k + 1 : k, u = y ? k - nx : k, d = y < ny - 1 ? k + nx : k; b[k] = (a[k] * 2 + a[l] + a[r] + a[u] + a[d]) / 6; } [a, b] = [b, a]; }
+    for (let x = 0; x < nx; x++) a[x] = a[n - 1 - x] = 0; for (let y = 0; y < ny; y++) a[y * nx] = a[y * nx + nx - 1] = 0; // (no oil at the box's own rim)
+    for (let q = 0; q < C.round; q++) { for (let y = 1; y < ny - 1; y++) for (let k = y * nx + 1, z = k + nx - 2; k < z; k++) b[k] = (a[k] * 2 + a[k - 1] + a[k + 1] + a[k - nx] + a[k + nx]) / 6; [a, b] = [b, a]; }
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { // (held to its own tiles, off the free ones: where a pump may stand is read from it)
       const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)), p = 2 * (x / G - i) - 1, q = 2 * (y / G - j) - 1, h = (1 - p * p) * (1 - q * q); a[k] += C.swell + C.lobe * Math.min(1, a[k] * 2.5) * landSeepSky(soft, sx + x * C.wave + 23, sy + y * C.wave + 201) + h * h * (sp.set.has((j + sp.oy) * S.W + i + sp.ox) ? C.hold * (v === sp.wetV ? sp.F : 1) : -C.hold);
     }
     return a; };
-  const w = soften(sp.wetV), f = sp.fullV && sp.fullV !== sp.wetV ? soften(sp.fullV) : w;
+  const w = soften(sp.wetV);
   const far = (of, want) => { // chamfer 3-4, then smoothed: how far from where (of >= 0.5) === want
     const d = new Float32Array(n); for (let k = 0; k < n; k++) d[k] = of[k] >= 0.5 === want ? 0 : 1e4;
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x; let m = d[k]; if (!m) continue; if (x) m = Math.min(m, d[k - 1] + 3); if (y) { m = Math.min(m, d[k - nx] + 3); if (x) m = Math.min(m, d[k - nx - 1] + 4); if (x < nx - 1) m = Math.min(m, d[k - nx + 1] + 4); } d[k] = m; }
@@ -56,7 +58,7 @@ function landSeepField(sp) {
     for (let q = 0; q < 2; q++) for (let y = 1; y < ny - 1; y++) for (let x = 1, k = y * nx + 1; x < nx - 1; x++, k++) d[k] = (d[k] * 4 + d[k - 1] + d[k + 1] + d[k - nx] + d[k + nx]) / 8;
     return d;
   };
-  const a = far(w, false), b = far(w, true), c = f === w ? b : far(f, true), s = 1 / 3 / G;
+  const a = far(w, false), b = far(w, true), s = 1 / 3 / G; let c = b; if (sp.fullV && sp.fullV !== sp.wetV) { if (!sp.lfull || sp.lfull.of !== sp.fullV) sp.lfull = { of: sp.fullV, d: far(soften(sp.fullV), true) }; c = sp.lfull.d; } // (where it lay when it was full never changes: worked out once)
   for (let k = 0; k < n; k++) { out[k * 4] = w[k]; out[k * 4 + 1] = Math.min(9, a[k] * s); out[k * 4 + 2] = Math.min(9, b[k] * s); out[k * 4 + 3] = Math.min(9, c[k] * s); }
   return (sp.lf = { sig: sp.sig, nx, ny, f: out });
 }
@@ -150,7 +152,7 @@ function landSeepTile(ctx, i, j, t, glow) {
   for (const sp of list) {
     const a = i - sp.ox, b = j - sp.oy; if (a < 0 || b < 0 || a >= sp.W || b >= sp.H || !sp.wetV) continue;
     ctx.save(); ctx.beginPath(); ctx.rect(i * TP, j * TP, TP, TP); ctx.clip();
-    if (landSeepOn(ctx, sp, i, j)) { const P = glow ? 32 : clamp((ctx.hdScale || 1) * TP, 32, 96), o = landSeepArt(sp, P); ctx.imageSmoothingEnabled = true;
+    if (landSeepOn(ctx, sp, i, j)) { const P = glow ? 32 : clamp((ctx.hdScale || 1) * TP, 32, LAND_SEEP.px), o = landSeepArt(sp, P); ctx.imageSmoothingEnabled = true;
       if (glow) { ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); ctx.globalCompositeOperation = 'source-over'; } // (nothing in the ground below shines through it: the Bloom's threads, the Hollow's veins)
       ctx.drawImage(glow ? o.night : o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP);
     }
@@ -159,7 +161,7 @@ function landSeepTile(ctx, i, j, t, glow) {
 }
 /** Over a road or a track laid on a seep: the oil below shows through a little, in its own shape. */
 function landSeepUnder(ctx, i, j, t) {
-  const P = clamp((ctx.hdScale || 1) * TP, 32, 96), was = ctx.globalAlpha; ctx.globalAlpha = was * 0.30;
+  const P = clamp((ctx.hdScale || 1) * TP, 32, LAND_SEEP.px), was = ctx.globalAlpha; ctx.globalAlpha = was * 0.30;
   for (const sp of SEEP.byTile.get(t) || []) { const a = i - sp.ox, b = j - sp.oy; if (sp.wetV && a >= 0 && b >= 0 && a < sp.W && b < sp.H && sp.elev === S.elev[t]) ctx.drawImage(landSeepArt(sp, P).day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); }
   ctx.globalAlpha = was;
 }
