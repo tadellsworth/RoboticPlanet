@@ -1796,7 +1796,7 @@ Contingency battle (`js/landmarks.js`, README, Contingency), at true scale (10 w
 57-degree view; the town's ground, Glass Lake and Silent Crater straight down. No ground is drawn: an invisible floor
 hides what's buried, soft stains blend each foot into the map. Every key starts `lm-`, so it all loads only in a battle
 with a landmark (`ensureLandmarkArt`; in the single file, `dist/landmarks.js` beside the page, with its morning,
-evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670 KB in all, and Passenger Town's own
+evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 960 KB in all, and Passenger Town's own
 (`lm-pt-*`, about 520 KB) on top, only in a game with that town.
 
 **The landmarks of nature** (the Spire, the Stone Forest, the Long Falls, the Clock Geyser, Glass Lake, Silent Crater) were
