@@ -34,7 +34,7 @@ const LAND = {
   adrift: { rag: 0.3, chip: 0.27, rugged: 0.55 }, // (rock adrift in space, seen against the sky: long worn edges, no frills)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
-  moon: [0.12, 0.13, 0.17, 0.18], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
+  moon: [0.12, 0.13, 0.17, 0.26], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
   way: 0.5, worn: [0.87, 0.93], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
   look: {
@@ -1099,11 +1099,11 @@ function landRampPic(k, l, r, e, v, px, road, moon) {
       H[q] = -0.034 * lane + 0.012 * lip + 0.030 * no(soft, a * 0.45 + 60, b * 1.5) * calm + 0.012 * s0 + 0.008 * g0;
       U[q] = lane; A[q] = Math.max(earth * clamp(0.92 + 0.22 * s1, 0, 1), 0.9 * lane);
     }
-    const c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), o = im.data, [W0, W1] = L.way, M = [176, 190, 216].map((q, z) => q * 0.5 + (W0[z] * 105) / Math.max(...W0)); // (M: moonlight on this biome's own earth)
+    const c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), o = im.data, [W0, W1] = L.way, M = [176, 190, 216].map((q, z) => q * 0.32 + (W0[z] * 140) / Math.max(...W0)); // (M: moonlight on this biome's own earth)
     for (let y = 0, q = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, q++, p += 4) {
       const al = A[q]; if (al <= 0) continue; const lane = U[q];
-      if (moon) { o[p] = M[0]; o[p + 1] = M[1]; o[p + 2] = M[2]; o[p + 3] = 255 * al ** 1.7 * (1 - 0.5 * lane) * (0.5 + 0.5 * T[q]); continue; }
       const xl = x ? q - 1 : q, xr = x < n - 1 ? q + 1 : q, yt = y ? q - n : q, yb = y < n - 1 ? q + n : q, gx = (H[xr] - H[xl]) * per / 2, gy = (H[yb] - H[yt]) * per / 2, lit = Math.max(0, (0.5 * gx + 0.5 * gy + 0.707) / Math.sqrt(1 + gx * gx + gy * gy)) / 0.707;
+      if (moon) { o[p] = M[0]; o[p + 1] = M[1]; o[p + 2] = M[2]; o[p + 3] = (L.way[2] < 0 ? 255 : 190) * smoothstep01(clamp((al - 0.26 + 0.3 * (T[q] - 1)) / 0.6, 0, 1)) * (1 - 0.62 * lane) * clamp(0.8 + 0.45 * (lit - 1) + 0.3 * (T[q] - 1), 0.12, 1); continue; } // (it catches on what stands up and misses the ruts; more of it where the earth is darker than the land around it)
       const f = (0.45 + 0.55 * T[q]) * (0.46 + 0.54 * Math.min(1.6, lit));
       for (let z = 0; z < 3; z++) o[p + z] = clamp((W0[z] + (W1[z] - W0[z]) * lane) * f, 0, 255); o[p + 3] = 255 * al * (LAND.worn[0] + (LAND.worn[1] - LAND.worn[0]) * lane);
     }
