@@ -8,7 +8,7 @@
 const SPACE_NEW = {
   deck: true, rim: true, hull: true, light: true, dust: true, rock: true, // (each can be turned off to see what it does)
   // The ground's light: [red, green, blue] for each time of day, how far its broad patches go either way, what is thrown back.
-  amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.105, 0.145, 0.235] },
+  amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.145, 0.20, 0.31] },
   high: { morning: [0.65, 0.60, 0.59], evening: [0.57, 0.485, 0.455] }, // (the same out among the Ring's rocks, where no air reddens the low sun: The Ring, The Graveyard, The Void Fleet)
   lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
   hullLit: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
@@ -104,7 +104,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const b = B.getContext('2d'); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;
   b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, w, h);
   // (the lighter patches only as light as the hour allows: at night they'd be grey daylight on a blue deck)
-  const [P, N] = spPatches(), lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.3;
+  const [P, N] = spPatches(), lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.15;
   b.drawImage(N, x0 - 4 * q, y0 - 4 * q, N.width * q, N.height * q); b.globalAlpha = lit; b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q); b.globalAlpha = 1;
   duskLineLight(b, k, ox, oy, z); // (dusk and dawn: the line between day and night sweeping over the land, js/sunset.js)
   b.globalCompositeOperation = 'screen';

@@ -550,7 +550,7 @@ function duskLineLight(b, k, ox, oy, z) {
   duskLine(D, duskClock(), ox, oy, z);
   b.save(); b.setTransform(k, 0, 0, k, 0, 0);
   b.globalCompositeOperation = 'multiply'; b.fillStyle = duskRgb(D.pal.shade);
-  for (let i = 0; i < steps; i++) { b.globalAlpha = (0.95 * a) / steps; duskNightPath(b, D, -soft + (2 * soft * (i + 0.5)) / steps); b.fill(); }
+  for (let i = 0; i < steps; i++) { b.globalAlpha = (0.78 * a) / steps; duskNightPath(b, D, -soft + (2 * soft * (i + 0.5)) / steps); b.fill(); }
   // the last light along it: low, warm from the planet's air it has come through
   b.globalCompositeOperation = 'screen'; b.globalAlpha = 0.5 * a; b.strokeStyle = 'rgb(190,120,84)'; b.lineWidth = soft * 0.8;
   b.beginPath(); for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y) + (D.dawn ? soft : -soft); if (y === 0) b.moveTo(x, y); else b.lineTo(x, y); } b.stroke();
