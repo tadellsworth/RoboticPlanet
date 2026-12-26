@@ -683,12 +683,21 @@ function natWaterMask() {
   const N = NAT;
   if (N.water && R.time - N.waterAt < 8 && N.water.width === S.W * 4) return N.water;
   N.waterAt = R.time;
+  // (on the natural ground the light ends at the shore as it is drawn: what is land of the water's tiles is cut out again; and nothing is made twice)
+  const firm = R.land && R.land.of === S ? [...R.land.blocks.values()].filter((B) => B.firm) : null;
+  if (firm) {
+    let sig = 0; for (let t = 0; t < S.W * S.H; t++) if (natWaterTile(t)) sig = (Math.imul(sig, 31) + t + 1) | 0;
+    const was = N.waterFirm; N.waterFirm = firm;
+    if (was && N.waterSig === sig && N.water.width === S.W * 4 && was.length === firm.length && firm.every((B, k) => B === was[k])) return N.water;
+    N.waterSig = sig;
+  } else N.waterFirm = null;
   const c = N.water || (N.water = document.createElement('canvas'));
   c.width = S.W * 4; c.height = S.H * 4;
   const g = c.getContext('2d');
   g.fillStyle = '#fff';
   let n = 0;
   for (let t = 0; t < S.W * S.H; t++) if (natWaterTile(t)) { g.fillRect((t % S.W) * 4, ((t / S.W) | 0) * 4, 4, 4); n++; }
+  if (firm && n) { g.globalCompositeOperation = 'destination-out'; g.scale(4, 4); for (const B of firm) g.fill(B.firm); }
   N.hasWater = n > 0;
   return c;
 }
