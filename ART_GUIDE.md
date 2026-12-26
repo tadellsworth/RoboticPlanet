@@ -4418,7 +4418,7 @@ goes down (`landBare`; in the one-file game `land-bare.js`). A single pillar of 
 (`LAND_SOIL.thin`); what lies in the furrows is the region's own. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
 on over a cliff hide it. The Grand Canyon's meadow is tufts of grass over the soil (`landMeadow`), and ends at the drawn foot of the cliffs. Oil has no picture:
 `js/land-seep.js` works each seep out as thick wet crude, black in its body from 24 px a tile on, with no outline and no straight side. It ends where the drawn shore,
-rock, cliff or ramp begins, lies over the light picture (dust and shade would turn it grey), leaves a stain only round tiles that still hold oil, and is the same
+rock, cliff or ramp begins, runs down over the bare rock of a rim where it lies on two levels (`landOiled`), lies over the light picture (dust and shade would turn it grey), leaves a stain only round tiles that still hold oil, and is the same
 thin film on the plates of The Graveyard as on a station's deck. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees. A ripe
 crop carries a head of rose-red pods about a quarter of a tile across, so that it is told from a nearly ripe one by day at 24 px.
 
@@ -4997,6 +4997,7 @@ The owner's pick of three looks: **B, the Great Redwood**, a star of dark green 
 
 **How it is drawn** (`js/forest-ui.js`, `WOOD_UI`). The treetops go on after everything on the ground. They thin out over your own robots and buildings and round the
 pointer. The ground under them is darker (`woodShadeDraw` and the light map), with the mushrooms' light added. Moths circle the lit ones.
+The ground itself is Greenreach's natural land like any other map's; the ravine and the trunks are laid over it.
 
 To make the art again: `renderer/tools/render_forest.sh ../art/forest` (about four minutes; `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js`). It also installs it.
 
