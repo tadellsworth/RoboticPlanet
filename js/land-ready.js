@@ -46,10 +46,10 @@ const LANDR = {
 
 /* ------------------------------------------------------------------ the small pictures */
 
-/** (boot, js/main.js) The sheet of small pictures is read: a few ms, and it's there before any map is. */
+/** (boot, js/main.js) The sheet of small pictures is read, a few ms, and then `then` called (it comes to nothing, too): true if it's on its way. */
 function landSmallRead(then) {
-  if (!window.NEWLAND || typeof LAND_SMALL !== 'object') return; const im = new Image(); ART_WAIT.add('land-small');
-  im.onload = () => { ART_WAIT.delete('land-small'); LANDR.small = im; then(); }; im.onerror = () => { ART_WAIT.delete('land-small'); }; im.src = LAND_SMALL.src;
+  if (!window.NEWLAND || typeof LAND_SMALL !== 'object') return false; const im = new Image(); ART_WAIT.add('land-small');
+  im.onload = () => { ART_WAIT.delete('land-small'); LANDR.small = im; then(); }; im.onerror = () => { ART_WAIT.delete('land-small'); then(); }; im.src = LAND_SMALL.src; return true;
 }
 /** How large a small picture is made, where the painter goes by its size: [width, height] by its kind. */
 const LAND_SIZE = { ground: [512, 512], rock: [512, 512], drifts: [512, 512], fertile: [576, 576], water: [512, 512], cliff: [1536, 360], lava: [512, 512], cane: [1152, 960], crop: [384, 288] };

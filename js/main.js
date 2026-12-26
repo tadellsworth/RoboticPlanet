@@ -173,8 +173,12 @@ function boot() {
       R.dirty = true;
     }, mapArt && artPending() ? Math.max(120, baked + bakeGap - performance.now()) : 120);
   });
-  _bakeHold = bakedArtPending() > 0; landSmallRead(() => { if (landNew()) firstBake(); }); if (window.NEWLAND) landPointing(); // (the natural ground is painted with small pictures till its own are in, and shown when it's painted: js/land-ready.js)
-  if (_bakeHold) setTimeout(firstBake, BAKE_WAIT);
+  // The natural ground is painted with small pictures till its own are in, and shown when it's painted (js/land-ready.js): so no map is baked before
+  // those few ms are over, not even where all the other art is in the page itself (the one-file game).
+  const small = landSmallRead(() => { if (LANDR.small && landNew() || !bakedArtPending()) firstBake(); });
+  _bakeHold = small || bakedArtPending() > 0; if (window.NEWLAND) landPointing();
+  const late = () => { if (ART_WAIT.has('land-small')) setTimeout(late, 50); else firstBake(); };
+  if (_bakeHold) setTimeout(late, BAKE_WAIT);
   // The first frame is booked before the demo is set up (and the demo warms up a slice a frame), so the
   // menu answers straight away.
   requestAnimationFrame(frame);
