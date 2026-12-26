@@ -34,7 +34,7 @@ const LAND = {
   adrift: { rag: 0.3, chip: 0.27, rugged: 0.55 }, // (rock adrift in space, seen against the sky: long worn edges, no frills)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
-  moon: [0.12, 0.13, 0.17, 0.22], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
+  moon: [0.12, 0.13, 0.17, 0.18], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth (landMoon)
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
   way: 0.5, worn: [0.87, 0.93], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
   look: {
@@ -638,7 +638,7 @@ function* landSteps(i0, j0, i1, j1) {
   if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
   if (cuts[0]) B.firm = landCut(A, 0, [i0, j0, i1, j1]).path; // (the land in these tiles alone, closed at their sides: landFirmPath)
   if (looks.length > 1) { if (rough) landVeils(B, i0, j0, i1, j1); else landMasks(B, A, i0, j0, i1, j1); if (one >= 0 && B.looks.length < 2) return plain(B.looks); }
-  if (landRamps(A).size) { const G = R.land, at = [G.b, G.L, G.reg]; B.ramps = [...A.ramps.values()].filter((r) => r.i >= i0 && r.i < i1 && r.j >= j0 && r.j < j1); for (const r of B.ramps) r.dark = B.looks.map((l) => { landUse(l.n); return landClimb(r); }); [G.b, G.L, G.reg] = at; }
+  if (landRamps(A).size) { const G = R.land, at = [G.b, G.L, G.reg]; B.ways = [...A.ramps.values()].filter((r) => r.i >= i0 - 1 && r.i <= i1 && r.j >= j0 - 1 && r.j <= j1).map((r) => [r.i, r.j]); B.ramps = [...A.ramps.values()].filter((r) => r.i >= i0 && r.i < i1 && r.j >= j0 && r.j < j1); for (const r of B.ramps) r.dark = B.looks.map((l) => { landUse(l.n); return landClimb(r); }); [G.b, G.L, G.reg] = at; }
   yield; yield* landRelief(B, A, i0, j0, i1, j1);
   yield; yield* landFaces(B, A, cuts, i0, j0, i1, j1, all);
   if (A.open & 1 << O_LAVA && !rough) landFlow(B, A, i0, j0, i1, j1);
@@ -1055,7 +1055,7 @@ function landRampPic(k, l, r, e, v, px, road, moon) {
     const per = px >= 128 ? 128 : px >= 32 ? 64 : 32, m0 = LAND.way; if (px === 32) { // (worked up a little when it's small, so that it's still seen from far out)
       const s = landRampPic(k, l, r, e, v, 64, road, moon), n = Math.round((1 + 2 * m0) * px), c = landCanvas(n, n), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, n, n); return c;
     }
-    const L = R.land.L, n = Math.round((1 + 2 * m0) * per), F = 128 / per, N = n * n, H = new Float32Array(N), A = new Float32Array(N), U = new Float32Array(N), [soft, grit] = landGrain(), T = moon ? null : landStuff(per);
+    const L = R.land.L, n = Math.round((1 + 2 * m0) * per), F = 128 / per, N = n * n, H = new Float32Array(N), A = new Float32Array(N), U = new Float32Array(N), [soft, grit] = landGrain(), T = landStuff(per);
     const ox = 37 * v + 61 * k + 11 * l, oy = 83 * v + 29 * k + 17 * r, no = (a, x, y) => a[((y + oy) & 255) * 256 + ((x + ox) & 255)], P = (z) => (hash2(v * 7 + z, k * 3 + l * 2 + r, 6321) - 0.5) * 2, at = [0.32 + 0.05 * P(1), 0.70 + 0.05 * P(2)], one = P(11) > 0 ? 1 : 0, force = [one ? 1 : 0.62 + 0.25 * P(12), one ? 0.62 + 0.25 * P(12) : 1]; // (at, force: where its two tracks run, and one is worn deeper)
     for (let y = 0, q = 0; y < n; y++) for (let x = 0; x < n; x++, q++) {
       const X = (x + 0.5) / per - m0 - 0.5, Y = (y + 0.5) / per - m0 - 0.5; // (from the tile's middle)
@@ -1078,7 +1078,7 @@ function landRampPic(k, l, r, e, v, px, road, moon) {
     const c = landCanvas(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), o = im.data, [W0, W1] = L.way;
     for (let y = 0, q = 0, p = 0; y < n; y++) for (let x = 0; x < n; x++, q++, p += 4) {
       const al = A[q]; if (al <= 0) continue; const lane = U[q];
-      if (moon) { o[p] = 176; o[p + 1] = 190; o[p + 2] = 216; o[p + 3] = 255 * al * (0.55 + 0.45 * lane); continue; }
+      if (moon) { o[p] = 176; o[p + 1] = 190; o[p + 2] = 216; o[p + 3] = 255 * al ** 1.7 * (1 - 0.5 * lane) * (0.5 + 0.5 * T[q]); continue; }
       const xl = x ? q - 1 : q, xr = x < n - 1 ? q + 1 : q, yt = y ? q - n : q, yb = y < n - 1 ? q + n : q, gx = (H[xr] - H[xl]) * per / 2, gy = (H[yb] - H[yt]) * per / 2, lit = Math.max(0, (0.5 * gx + 0.5 * gy + 0.707) / Math.sqrt(1 + gx * gx + gy * gy)) / 0.707;
       const f = (0.45 + 0.55 * T[q]) * (0.46 + 0.54 * Math.min(1.6, lit));
       for (let z = 0; z < 3; z++) o[p + z] = clamp((W0[z] + (W1[z] - W0[z]) * lane) * f, 0, 255); o[p + 3] = 255 * al * (LAND.worn[0] + (LAND.worn[1] - LAND.worn[0]) * lane);
@@ -1407,7 +1407,7 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
     const on = B.ramps ? B.ramps.filter((r) => r.e + 1 === l.e) : []; if (on.length) { const P = new Path2D(); P.rect(i0 - 1, j0 - 1, i1 - i0 + 2, j1 - j0 + 2); for (const r of on) { const a = r.l ? 0.15 : 0, b = r.r ? 0.15 : 0, [dx, dy] = r.d, x0 = dy ? (dy < 0 ? a : b) : 0, x1 = dy ? (dy < 0 ? b : a) : 0, y0 = dx ? (dx > 0 ? a : b) : 0, y1 = dx ? (dx > 0 ? b : a) : 0; P.rect(r.i + x0, r.j + y0, 1 - x0 - x1, 1 - y0 - y1); } ctx.save(); ctx.clip(P, 'evenodd'); }
     top(l.C, LAND.moon[2]); if (on.length) ctx.restore(); // (a ramp breaks the ledge's line)
   }
-  ctx.globalAlpha = LAND.moon[3]; for (const r of B.ramps || []) { const t = tIdx(r.i, r.j); if (r.i >= i0 - 1 && r.i <= i1 && r.j >= j0 - 1 && r.j <= j1 && !S.road[t] && !(S.rail && S.rail[t])) landRamp(ctx, r.i, r.j, 32, 1); } ctx.globalAlpha = 1;
+  ctx.globalAlpha = LAND.moon[3]; for (const [i, j] of B.ways || []) { const t = tIdx(i, j); if (i >= i0 - 1 && i <= i1 && j >= j0 - 1 && j <= j1 && !S.road[t] && !(S.rail && S.rail[t])) landRamp(ctx, i, j, 32, 1); } // (ways: those just outside too, whose worn earth runs over into it) ctx.globalAlpha = 1;
   ctx.restore();
 }
 /** The night glow of tiles i0..i1 x j0..j1's ground and water (glowTiles, js/render.js), each inside its own outline. */
