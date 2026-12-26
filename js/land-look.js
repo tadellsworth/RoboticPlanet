@@ -396,6 +396,7 @@ function landMake(i0, j0, i1, j1) {
   for (let o = O_WATER; o <= O_FLAT; o++) if (A.open & 1 << o) B.open.push({ o, clip: cuts[8 + o] ? cuts[8 + o].path : null });
   if (cuts[8 + O_FLAT]) B.flat = cuts[8 + O_FLAT].lines;
   if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
+  if (cuts[0]) B.firm = landCut(A, 0, [i0, j0, i1, j1]).path; // (the land in these tiles alone, closed at their sides: landFirmPath)
   if (looks.length > 1) landMasks(B, A, i0, j0, i1, j1);
   landRelief(B, A, i0, j0, i1, j1);
   landFaces(B, A, cuts, i0, j0, i1, j1);
@@ -1101,7 +1102,7 @@ function landChanged(tiles) {
     if (!edge) for (let b = j - 1; b <= j + 1 && !edge; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && landKind(tIdx(a, b)) !== landKind(t)) { edge = 1; break; }
     if (!edge) continue;
     const off = (v) => (v & 31) === 0 || (v & 31) >= 20; if (off(s) !== off(was)) landWaterLevels(G.wl, i - 2, j - 2, i + 2, j + 2);
-    for (let b = Math.max(0, j - 3) >> 3; b <= (j + 5) >> 3; b++) for (let a = Math.max(0, i - 3) >> 3; a <= (i + 5) >> 3; a++) { const id = b * 4096 + a; G.blocks.delete(id); G.caves = null; if (G.shores.has(id)) G.stale.add(id); } // (as far as a tile's shape reaches: landMake's margins)
+    for (let b = Math.max(0, j - 3) >> 3; b <= (j + 5) >> 3; b++) for (let a = Math.max(0, i - 3) >> 3; a <= (i + 5) >> 3; a++) { const id = b * 4096 + a; G.blocks.delete(id); G.caves = G.firm = null; if (G.shores.has(id)) G.stale.add(id); } // (as far as a tile's shape reaches: landMake's margins)
     (A = A || []).push([i - 1, j - 1, i + 2, j + 3]);
     if (G.any & 1 << O_LAVA) for (let b = j - 3; b <= j + 4 && !hot; b++) for (let a = i - 3; a <= i + 4; a++) if (inMap(a, b) && landOpen(tIdx(a, b)) === O_LAVA) { hot = 1; break; }
   }
@@ -1125,6 +1126,19 @@ function landTurn(tiles) {
   const G = R.land; let n = 0;
   for (let k = 0; k < tiles.length; k++) { const t = tiles[k]; if (t < G.sig.length && S.tidal[t] && landSig(t) === G.sig[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.bAt[t]) { const i = t % G.W, j = (t / G.W) | 0; for (const [a, b] of [[i, j], [i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (inMap(a, b)) { G.turn.add((b >> 3) * 4096 + (a >> 3)); G.sea = 1; } } else tiles[n++] = t; } // (sea: the shorelines moved too)
   tiles.length = n;
+}
+/** The land (all but what lies open) in and round tiles i0..i1 x j0..j1 along its drawn outline, for what's laid over it on the screen (the frost: js/nature.js); by tiles where a block isn't made yet. Kept till the view or the land changes. */
+function landFirmPath(i0, j0, i1, j1) {
+  const G = R.land, a0 = i0 >> 3, b0 = j0 >> 3, a1 = Math.min(G.W - 1, i1) >> 3, b1 = Math.min(G.H - 1, j1) >> 3; let n = 0;
+  for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (G.blocks.has(b * 4096 + a)) n++;
+  const key = a0 + ',' + b0 + ',' + a1 + ',' + b1 + ',' + n; if (G.firm && G.firm.key === key) return G.firm.P;
+  const P = new Path2D();
+  for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+    const B = G.blocks.get(b * 4096 + a), x1 = Math.min(G.W, a * 8 + 8), y1 = Math.min(G.H, b * 8 + 8);
+    if (B && B.firm) P.addPath(B.firm); else if (B ? B.dry : 0) P.rect(a * 8, b * 8, x1 - a * 8, y1 - b * 8);
+    else if (!B) for (let j = b * 8; j < y1; j++) for (let i = a * 8, r = -1; i <= x1; i++) { const on = i < x1 && !landOpen(j * G.W + i); if (on && r < 0) r = i; else if (!on && r >= 0) { P.rect(r, j, i - r, 1); r = -1; } }
+  }
+  G.firm = { key, P }; return P;
 }
 /** (window.NEWLAND, for js/planetev.js's seasonRepaint) All the flats again. */
 function landTurnAll() { const L = []; for (let t = 0; t < R.land.sig.length; t++) if (S.tidal[t]) L.push(t); landTurn(L); for (const t of L) repaintTile(t); }
