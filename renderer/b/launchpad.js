@@ -22,12 +22,13 @@ export default function (L) {
 
   // (clamped to the deck it stands on: P.get('gbuf') alone, the space maps' picture)
   if (P.get('gbuf')) for (const a of [-6.2, 0, 6.2]) for (const [x, z, w, d] of [[a, 10.4, 1.9, 1.3], [a, -10.4, 1.9, 1.3], [10.4, a, 1.3, 1.9], [-10.4, a, 1.3, 1.9]]) { B(w, 0.75, d, mat.steel, x, -0.6, z); for (const s of [-0.5, 0.5]) C(0.2, 0.16, mat.rail, x + (w > d ? s : Math.sign(x) * 0.25), 0.15, z + (w > d ? Math.sign(z) * 0.25 : s), { seg: 8 }); }
+  if (P.get('gbuf')) for (const x of [-9.35, 9.35]) for (const z of [-9.35, 9.35]) { C(0.62, 0.35, mat.steel, x, 0, z, { seg: 10 }); S(0.4, mat.glow, x, 0.5, z); } // (a lamp at each corner, its side's colour)
   if (v === 'a') {
     C(8.6, 0.6, M.steel, 0, 0, 0, { seg: 48 }); C(8.0, 0.08, deck, 0, 0.6, 0, { seg: 48 });
     C(4.2, 0.02, scorch, 0, 0.68, 0, { seg: 40, cast: false });
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; strip(Math.cos(a) * 2.4, Math.sin(a) * 2.4, Math.cos(a) * 7.8, Math.sin(a) * 7.8, 0.06, 0.68, 0.02, mat.seam); }
     { const g = new THREE.TorusGeometry(8.25, 0.18, 6, 64); g.rotateX(Math.PI / 2); L.mesh(g, M.hazard, 0, 0.62, 0, { parent: G, dirt: 0 }); }
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + 0.13; S(0.24, k % 3 ? mat.glow : acc, Math.cos(a) * 8.6, 0.72, Math.sin(a) * 8.6); }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + 0.13; S(P.get('gbuf') ? 0.33 : 0.24, k % 3 ? mat.glow : acc, Math.cos(a) * 8.6, 0.72, Math.sin(a) * 8.6); }
     // the service tower, back left: four legs, cross-bracing, a cab, the swing arm reaching over the deck
     const tx = -7.5, tz = -7.5, th = 10;
     B(2.6, th, 2.6, mat.top, tx, 0, tz, { dirt: 0.3 });
