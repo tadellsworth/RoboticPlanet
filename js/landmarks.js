@@ -392,8 +392,17 @@ function lmItems(items, inView) {
       items.push({ ent: 'lm', L, part: 'sign', x: L.x - 4, y: L.y - 0.2 + lmSignAt(L) });
     } else if (k === 'stone' || k === 'breach') L.solid.forEach((t, n) => items.push({ ent: 'lm', L, part: k, n, x: t % S.W, y: ((t / S.W) | 0) + 0.8 }));
     else if (k === 'lake' || k === 'crater') continue; // (flat: lmGround)
-    else if (k === 'geyser') { items.push({ ent: 'lm', L, part: k, x: L.x, y: L.y - 1.2 }); items.push({ ent: 'lm', L, part: 'cone', x: L.x, y: L.y + 0.4 }); } // (robots walk about on its terraces: only the cone and what it throws up can hide one)
+    else if (k === 'geyser') items.push({ ent: 'lm', L, part: 'cone', x: L.x, y: L.y + 0.4 }); // (its terraces: lmLow)
     else items.push({ ent: 'lm', L, part: k, x: L.x, y: L.y + (k === 'hull' || k === 'wreck' ? 0.9 : k === 'falls' ? -0.05 : 1.5) });
+  }
+}
+
+/** What lies low but has its own hours: the geyser and its terraces, under the animals and robots that walk about on them (its cone stands in front again: lmItems). */
+function lmLow(ctx, ox, oy, z, inView) {
+  for (const L of S.landmarks) if (L.id === 'geyser' && inView(L.x, L.y, 8)) {
+    skyAt(L.x + 0.5, L.y + 0.5); // (Moving night: the time it is there)
+    lmDraw(ctx, { ent: 'lm', L, part: 'geyser', x: L.x, y: L.y }, ox, oy, z);
+    skyBack();
   }
 }
 
@@ -572,8 +581,8 @@ function lmJetPic(k) {
   const T = scarNoise(), w = 72, h = 200;
   return _lmFx.pic['j' + k] || (_lmFx.pic['j' + k] = lmPic(w, h, (x, y) => {
     const v = 1 - (y + 0.5) / h, a = T[((y >> 1) + k * 43 & 255) * 256 + ((x * 2 + k * 89) & 255)], b = T[(((y / 5) | 0) + k * 71 & 255) * 256 + ((x * 7 + k * 29) & 255)];
-    const wide = 0.15 + 0.5 * v * v + 0.3 * v, u = Math.abs((x + 0.5) / w * 2 - 1 + (a - 0.5) * 0.9 * v) / wide;
-    return clamp((1.05 - u - (b - 0.5) * 1.9 * (0.25 + v)) * 1.5, 0, 1) * clamp((0.95 - v - (a - 0.5) * 1.1) * 1.7, 0, 1) * (0.35 + 0.9 * b);
+    const wide = 0.17 + 0.5 * v * v + 0.3 * v, u = Math.abs((x + 0.5) / w * 2 - 1 - (k - 0.6) * 0.3 * v * v + (a - 0.5) * (0.12 + 1.0 * v)) / wide; // (each leans a little its own way)
+    return clamp((1.0 - u - (b - 0.5) * 1.7 * (0.55 + v)) * 1.3, 0, 1) * clamp((0.95 - v - (a - 0.5) * 1.1) * 1.7, 0, 1) * clamp((v - 0.05 * u * u) * 16, 0, 1) * (0.25 + 1.1 * b);
   }));
 }
 /**
@@ -598,8 +607,8 @@ function lmGeyserPlume(ctx, L, x, y, z) {
   }
   const H = z * 3.1;
   for (let pass = 0; pass < 2 && hang > 0; pass++) { // the steam: its shaded side, then what the sun is on
-    for (let i = 0; i < 12; i++) {
-      const life = now * 0.2 + i / 12, ph = life % 1, n = Math.floor(life), q = z * (0.6 + 1.5 * ph) * (0.75 + 0.5 * hash2(i, n, 828)), up = 0.15 + 0.85 * hash2(i, n, 829);
+    for (let i = 0; i < 9; i++) {
+      const life = now * 0.2 + i / 9, ph = life % 1, n = Math.floor(life), q = z * (0.6 + 1.5 * ph) * (0.75 + 0.5 * hash2(i, n, 828)), up = 0.15 + 0.85 * hash2(i, n, 829);
       const px = x + z * (0.1 + 1.7 * ph * (0.4 + 0.6 * ph) * (0.6 + 0.5 * up) + (hash2(i, n, 830) - 0.5) * 0.4), py = vy - H * up * (on ? Math.max(0.35, k) : 1) - z * 0.5 * ph, a = hang * Math.min(1, ph * 7) * (1 - ph * ph);
       if (pass) put(puff(i + n, lit), a * 0.8, px - q * 0.1, py - q * 0.12, q * 0.86, q * 0.82); else put(puff(i + n, dim), a * 0.75, px + q * 0.05, py + q * 0.07, q, q * 0.95);
     }
@@ -608,8 +617,8 @@ function lmGeyserPlume(ctx, L, x, y, z) {
       const n = Math.floor(now * 5 + i * 0.37), f = (now * 5 + i * 0.37) % 1, w = z * (1.05 + 0.5 * hash2(i, n, 831)), h = H * k * (0.55 + 0.2 * i + 0.25 * hash2(i, n, 832)) * (0.92 + 0.12 * f);
       put(lmTinted(lmJetPic(n % 3), 'j' + (n % 3), i ? lit : dim), 0.95 * Math.min(1, 4 * f * (1 - f) + 0.45), x + z * (hash2(i, n, 835) - 0.5) * 0.06, vy + z * 0.13 - h / 2, w, h);
     }
-    for (let i = 0; i < 26; i++) { // gouts of water, up and over and down
-      const life = now * 0.8 + i / 26, ph = life % 1, n = Math.floor(life), top = H * k * (0.35 + 0.65 * hash2(i, n, 833)), q = z * (0.1 + 0.34 * ph), out = hash2(i, n, 834) - 0.5;
+    for (let i = 0; i < 18; i++) { // gouts of water, up and over and down
+      const life = now * 0.8 + i / 18, ph = life % 1, n = Math.floor(life), top = H * k * (0.35 + 0.65 * hash2(i, n, 833)), q = z * (0.1 + 0.34 * ph), out = hash2(i, n, 834) - 0.5;
       put(puff(i, i % 3 ? lit : dim), 0.9 * (1 - ph * ph), x + z * out * 1.9 * ph, vy - top * 4 * ph * (1 - ph) + z * 0.5 * ph * ph, q, q * (1.9 - 1.1 * ph));
     }
   }

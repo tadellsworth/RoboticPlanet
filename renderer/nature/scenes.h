@@ -109,7 +109,7 @@ static void geyser_mat(V p, V n, M *m) {
   c = mul(c, 1 - 0.38f * sm(0.93f, 0.75f, n.z) * (r > 0.55f ? 1 : 0.3f) * (0.6f + 0.8f * fabsf(n3(atan2f(y, x) * 14, r * 2, 29))));  /* the risers, darker and streaked */
   /* mats of living colour where the warm water runs: pale by the vent, then ochre, rust, brown, drawn out along the flow */
   float an = atan2f(y, x), st = 0.55f + 0.9f * n3(an * 13, r * 2.4f, 21) + 0.6f * n3(an * 30, r * 5, 22) + 0.4f * g, t = cl(age * 1.25f + 0.30f * n3(x * 3, y * 3, 23), 0, 1);
-  V mt = mxv(mxv(hex(0xa88c4c), hex(0x80552f), sm(0.24f, 0.56f, t)), hex(0x4a3324), sm(0.55f, 0.95f, t)); float ma = cl(run * 1.7f * st + 0.40f * run, 0, 1) * sm(0.24f, 0.48f, r); c = mxv(c, mt, 0.90f * ma); m->f0 = 0.035f * sm(0.2f, 0.7f, run); m->rough = 0.25f;
+  V mt = mxv(mxv(hex(0xb4903f), hex(0x8e5729), sm(0.24f, 0.56f, t)), hex(0x4c3222), sm(0.55f, 0.95f, t)); float ma = cl(run * 1.8f * st + 0.55f * run, 0, 1) * sm(0.24f, 0.48f, r); c = mxv(c, mt, 0.90f * ma); m->f0 = 0.035f * sm(0.2f, 0.7f, run); m->rough = 0.25f;
   /* pools held behind the rims: clear and blue-green, darker where deep, a stained edge */
   float pool = gpool(x, y, f, lv);
   if (pool > 0.01f) { float dp = sm(0.15f, 1.0f, pool); V w = mxv(hex(0x8f9778), hex(0x24606a), dp * (0.85f + 0.35f * a)); w = mxv(w, hex(0x8b6330), 0.70f * (1 - sm(0.05f, 0.40f, pool))); c = mxv(c, w, 0.95f * sm(0.0f, 0.22f, pool)); if (pool > 0.2f) { m->f0 = 0.03f; m->rough = 0.10f; } }
@@ -119,7 +119,7 @@ static void geyser_mat(V p, V n, M *m) {
 }
 static V geyser_gnd(float x, float y, float *a, float *aux) { /* the crust and the stain it leaves on the ground about it */
   float age, run = grun(x, y, &age), r = hypotf(x, y), o = r - gout(x, y), g = fbm(v3(x * 7, y * 7, 31), 4), k = fbm(v3(x * 2.2f, y * 2.2f, 32), 3); *aux = 0;
-  float pale = 0.62f * sm(0.34f, -0.04f, o + 0.50f * g + 0.25f * k + 0.18f * n3(x * 24, y * 24, 33)), t = cl(age * 1.15f + 0.22f * n3(x * 3, y * 3, 23), 0, 1), ma = 0.80f * run * cl(0.7f + 0.9f * g, 0, 1) * sm(0.50f, 0.02f, o); V mt = mxv(hex(0x7d532e), hex(0x46301f), sm(0.55f, 0.95f, t));
+  float pale = 0.62f * sm(0.34f, -0.04f, o + 0.50f * g + 0.25f * k + 0.08f * n3(x * 18, y * 18, 33)), t = cl(age * 1.15f + 0.22f * n3(x * 3, y * 3, 23), 0, 1), ma = 0.80f * run * cl(0.7f + 0.9f * g, 0, 1) * sm(0.50f, 0.02f, o); V mt = mxv(hex(0x7d532e), hex(0x46301f), sm(0.55f, 0.95f, t));
   *a = 1 - (1 - pale) * (1 - ma); return mxv(mul(hex(0xa39680), 1 + 0.30f * g), mt, *a > 0.01f ? cl(ma / *a, 0, 1) : 0);
 }
 
