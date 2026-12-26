@@ -1970,6 +1970,21 @@ function goTo(u, x, y, arrivalComps) {
   return true;
 }
 
+/**
+ * Could Worker u walk to tile `goal` if its job were `task`? 1: yes; 0: there is no way; -1: only through enemy guns. As
+ * goTo would find it, but nothing changes: asked before a robot is taken off the job it has (callBuilder, callWorker).
+ * It is the new job that counts: Work under fire there lets it through, and at its old one doesn't (braveTask).
+ */
+function wayFor(u, task, goal) {
+  const was = u.task, deck = deckEnds(u), x = goal % S.W, y = (goal / S.W) | 0;
+  const st = u.ride >= 0 && u.path && u.path[u.pi] === u.ride ? u.ride : deck ? deck[0] : tIdx(Math.floor(u.x), Math.floor(u.y)); // (on a Ropeway or a Viaduct's deck: from its far or nearer end)
+  const sx = st % S.W, sy = (st / S.W) | 0;
+  u.task = task;
+  const p = findPath(sx, sy, x, y, u.owner, routeOpts(u)), safe = safeRoute(u, sx, sy, x, y, p, false);
+  u.task = was;
+  return safe ? 1 : p ? -1 : 0;
+}
+
 /*
  * Traffic: every tick, the bots travelling on road tiles are listed per tile (a linked list through
  * TRAFFIC.next) and counted per tile by heading (east, south, west, north). Only the entries
@@ -4870,6 +4885,12 @@ function nearSoon(u, b) {
   return false;
 }
 
+/** The tile Worker u builds `site` from, or -1 if it can't get to one (stands: wallStands). */
+function buildTile(u, site, stands) {
+  const def = BDEFS[site.type], W0 = siteWorkAt(site);
+  return def.earthwork ? tfApproach(u, site) : def.ramp ? rampApproach(u, site)?.tile ?? -1 : stands && stands.at.has(site.id) ? stands.at.get(site.id) : tIdx(W0.x, W0.y);
+}
+
 function assignBuild(u, site, stands) {
   if (!u) return;
   cancelTask(u);
@@ -4878,7 +4899,7 @@ function assignBuild(u, site, stands) {
   if (back) u.task.back = back; // (the charge it needs to walk back to a charger: walkPick)
   delete site.walkFar;
   site.builder = u.id;
-  const at = BDEFS[site.type].earthwork ? tfApproach(u, site) : BDEFS[site.type].ramp ? rampApproach(u, site)?.tile ?? -1 : stands && stands.at.has(site.id) ? stands.at.get(site.id) : site.magFrom ? tIdx(siteWorkAt(site).x, siteWorkAt(site).y) : tIdx(site.x, site.y);
+  const at = buildTile(u, site, stands);
   if (at < 0 || !goTo(u, at % S.W, (at / S.W) | 0)) cancelTask(u);
 }
 
@@ -4918,16 +4939,17 @@ function wallStands(p) {
   return { at, wait };
 }
 
-/** Shortest safe route by step count to the Ramp tile or the work tile across its cliff. */
-function rampApproach(u, b) {
+/** Shortest safe route by step count to the Ramp tile or the work tile across its cliff (hot.guns is set if enemy guns shut one). */
+function rampApproach(u, b, hot) {
   const t = tIdx(b.x, b.y), sx = Math.floor(u.x), sy = Math.floor(u.y), start = tIdx(sx, sy);
   const opts = routeOpts(u), danger = dangerMap(u.owner);
   let best = null;
   for (const c of [t, ...rampSides(t)]) {
-    if ((danger[c] & 1) || (c !== t && S.bAt[c])) continue;
+    if (c !== t && S.bAt[c]) continue;
+    if (danger[c] & 1) { if (hot) hot.guns = true; continue; }
     const x = c % S.W, y = (c / S.W) | 0;
     let p = findPath(sx, sy, x, y, u.owner, opts);
-    if (p && hotStep(danger, start, p, 0) >= 0) p = findPath(sx, sy, x, y, u.owner, { ...opts, safe: danger });
+    if (p && hotStep(danger, start, p, 0) >= 0) { p = findPath(sx, sy, x, y, u.owner, { ...opts, safe: danger }); if (!p && hot) hot.guns = true; }
     if (p && (!best || p.length < best.steps)) best = { tile: c, steps: p.length };
   }
   return best;
@@ -4984,14 +5006,15 @@ function roadToSites(p, blds) {
 /**
  * Call a builder to construction site b now (its panel's Call a builder): the nearest Worker that can get there, a free
  * one first, else one off paving, carrying or running a building, even past the few the colony keeps free. Its goods
- * must be in (or enough of them to build on with). Returns { u } (the worker), or { why } it can't.
+ * must be in (or enough of them to build on with). Only the one who goes leaves its job: its way is looked for first
+ * (wayFor). Returns { u } (the worker), or { why } it can't.
  */
 function callBuilder(owner, b) {
   if (b.builder) { const v = getE(b.builder); if (v && !v.dead && v.task && v.task.type === 'build' && v.task.site === b.id) return { u: v, already: true }; b.builder = 0; }
   if (!siteReady(b)) return { why: 'Its goods aren\'t in yet: a builder can only build with what has been delivered.' };
   if (S.players[owner].danger && dangerAt(owner, b.x, b.y) && !braveB(b)) return { why: 'Enemies nearby: workers keep away until they\'ve gone.' };
-  const at = siteWorkAt(b), zone = S.zone[tIdx(at.x, at.y)], ramp = !!BDEFS[b.type].ramp;
-  const cands = [];
+  const at = siteWorkAt(b), zone = S.zone[tIdx(at.x, at.y)], ramp = !!BDEFS[b.type].ramp, job = { type: 'build', site: b.id, phase: 'go' };
+  const cands = [], hot = { guns: false };
   for (const u of S.bots) {
     if (u.dead || u.owner !== owner || u.type !== 'worker' || u.dropping || u.ferryWait || recycling(u)) continue;
     const here = u.inside ? getE(u.inside) : null, ux = here ? here.x : Math.floor(u.x), uy = here ? here.y : Math.floor(u.y);
@@ -4999,19 +5022,23 @@ function callBuilder(owner, b) {
     const t = u.task, tt = t && t.type;
     if (tt === 'build' && !(getE(t.site) || {}).built && t.site !== b.id) continue; // (not off another site)
     const cost = !tt ? 0 : tt === 'staff' ? 30 : tt === 'charge' || tt === 'refuel' || tt === 'repair' ? 60 : 8;
-    const steps = ramp ? rampApproach(u, b)?.steps : dist(ux, uy, at.x, at.y);
+    const steps = ramp ? rampApproach(u, b, hot)?.steps : dist(ux, uy, at.x, at.y);
     if (steps === undefined) continue;
-    cands.push({ u, ux, uy, s: steps + cost });
+    cands.push({ u, s: steps + cost });
   }
   cands.sort((a, c) => a.s - c.s || a.u.id - c.u.id);
-  for (const { u, ux, uy } of cands) {
-    if (!ramp && !findPath(ux, uy, at.x, at.y, owner, routeOpts(u))) continue;
-    if (u.failGoal === tIdx(at.x, at.y)) u.failGoal = -1;
+  for (const { u } of cands) {
+    const goal = buildTile(u, b), way = goal < 0 ? 0 : wayFor(u, job, goal);
+    if (way < 1) { if (way < 0) hot.guns = true; continue; }
+    if (u.failGoal === goal) u.failGoal = -1; // (this way is usable now)
     assignBuild(u, b);
     if (b.builder === u.id && u.task && u.task.type === 'build') return { u };
   }
-  return { why: 'None of your workers can walk there: it needs a way in from the rest of your colony (a road, a ramp or a bridge).' };
+  return { why: hot.guns ? callGuns(!ramp) : CALL_NO_WAY };
 }
+const CALL_NO_WAY = 'None of your workers can walk there: it needs a way in from the rest of your colony (a road, a ramp or a bridge).';
+/** Why nobody was sent, when enemy guns are what stops them (uf: Work under fire would send one through). */
+function callGuns(uf) { return `Enemy guns cover the way there. Destroy them${uf ? ', or turn on Work under fire to send a worker anyway' : ' first'}.`; }
 
 function assignStaff(u, b) {
   if (!u) return false;
@@ -5029,7 +5056,8 @@ function assignStaff(u, b) {
 /**
  * Call a worker to run building b now (its panel's Call a worker): the nearest Worker that can get there, a
  * free one first, else one off building, paving or carrying (or, if none, one running something else),
- * even past the few the colony keeps free. Returns { u } (the worker), or { why } it can't.
+ * even past the few the colony keeps free. As with callBuilder, only the one who goes leaves its job. Returns { u } (the
+ * worker), or { why } it can't.
  */
 function callWorker(owner, b) {
   const def = BDEFS[b.type];
@@ -5048,8 +5076,9 @@ function callWorker(owner, b) {
     if (v && !v.dead && v.task && v.task.type === 'staff' && v.task.bld === b.id) return { u: v, already: true };
     b.staffInc = 0;
   }
-  const zone = S.zone[tIdx(b.x, b.y)];
+  const goal = tIdx(b.x, b.y), zone = S.zone[goal], job = { type: 'staff', bld: b.id, phase: 'go' };
   const cands = [];
+  let guns = false;
   for (const u of S.bots) {
     if (u.dead || u.owner !== owner || u.type !== 'worker' || u.dropping || u.ferryWait || recycling(u)) continue;
     const here = u.inside ? getE(u.inside) : null, ux = here ? here.x : Math.floor(u.x), uy = here ? here.y : Math.floor(u.y);
@@ -5058,15 +5087,16 @@ function callWorker(owner, b) {
     if (tt === 'staff' && t.bld === b.id) return { u, already: true };
     const cost = !tt ? 0 : tt === 'staff' ? 40 + prioRank(getE(t.bld) || b) * -10 : tt === 'charge' || tt === 'refuel' || tt === 'repair' ? 60 : 8;
     const s = dist(ux, uy, b.x, b.y) + cost;
-    cands.push({u, ux, uy, s});
+    cands.push({ u, s });
   }
   cands.sort((a, b) => a.s - b.s || a.u.id - b.u.id);
-  for (const {u, ux, uy} of cands) {
-    if (!findPath(ux, uy, b.x, b.y, owner, routeOpts(u))) continue;
-    if (u.failGoal === tIdx(b.x, b.y)) u.failGoal = -1; // this path is usable now
+  for (const { u } of cands) {
+    const way = wayFor(u, job, goal);
+    if (way < 1) { guns = guns || way < 0; continue; }
+    if (u.failGoal === goal) u.failGoal = -1; // this path is usable now
     if (assignStaff(u, b)) return { u };
   }
-  return { why: 'None of your workers can walk there: it needs a way in from the rest of your colony (a road, a ramp or a bridge).' };
+  return { why: guns ? callGuns(true) : CALL_NO_WAY };
 }
 
 /* ------------------------------------------------------------------ workers */
