@@ -785,7 +785,7 @@ function lavaLife() {
   // and the dark rims at its banks, round the curves too. (The shapes as baked: R.lavaRnd, kept by lavaCorners.)
   // (window.NEWLAND: its shape is the natural outline's, a chunk at a time as it's seen: landMolten, js/land-look.js.)
   L.land = !!R.land;
-  if (L.land) for (let t = 0; t < N; t++) if (lava[t]) { const i = t % W, j = (t / W) | 0, ch = lavaChunk(L, i, j); ch.c = Math.floor(i / LAVA_CHUNK); ch.r = Math.floor(j / LAVA_CHUNK); if (isLava(i, j - 1) && S.elev[t - W] <= S.elev[t] && !S.road[t] && !(S.rail && S.rail[t])) L.clear[t] = 1; }
+  if (L.land) for (let t = 0; t < N; t++) if (lava[t]) { const i = t % W, j = (t / W) | 0, ch = lavaChunk(L, i, j); ch.c = Math.floor(i / LAVA_CHUNK); ch.r = Math.floor(j / LAVA_CHUNK); if (isLava(i, j - 1) && S.elev[t - W] <= S.elev[t] && !S.road[t] && !(S.rail && S.rail[t]) && !(S.ford && S.ford[t])) L.clear[t] = 1; }
   const rimW = LAVA_RIM_PX / TP, rnd = L.land ? () => 0 : (i, j) => R.lavaRnd && R.lavaRnd.length === N ? R.lavaRnd[tIdx(i, j)] : lavaRounds(i, j);
   for (let j = 0; j < H && !L.land; j++) {
     let run = -1, runG = -1;

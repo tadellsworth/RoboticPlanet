@@ -26,7 +26,7 @@ const LAKE = {
     desert: { near: [128, 184, 170, 0.38, 1.8], deep: [10, 56, 90, 0.40, 4.2], wind: [160, 214, 216, 0.15], calm: [10, 58, 80, 0.18], hue: [44, 150, 138, 0.20] },
     jungle: { near: [128, 176, 132, 0.32, 1.9], deep: [10, 50, 58, 0.38, 3.8], wind: [160, 200, 182, 0.12], calm: [12, 46, 44, 0.18], hue: [74, 120, 70, 0.26] },
     autumn: { near: [124, 152, 140, 0.30, 1.9], deep: [10, 40, 64, 0.36, 3.8], wind: [160, 190, 202, 0.13], calm: [14, 38, 54, 0.18], hue: [92, 96, 74, 0.22] },
-    savanna: { near: [176, 160, 104, 0.34, 1.9], deep: [42, 48, 30, 0.34, 4.0], wind: [196, 188, 140, 0.12], calm: [44, 46, 26, 0.18], hue: [92, 104, 58, 0.26] },
+    savanna: { near: [140, 130, 96, 0.34, 1.1], deep: [14, 34, 44, 0.42, 3.4], wind: [172, 200, 206, 0.20], calm: [16, 34, 42, 0.24], hue: [64, 86, 74, 0.24] },
     tropical: { near: [158, 226, 200, 0.58, 2.1], deep: [4, 74, 126, 0.46, 4.0], wind: [188, 240, 236, 0.13], calm: [8, 92, 124, 0.18], hue: [60, 196, 172, 0.26] },
     springs: { near: [190, 222, 190, 0.48, 1.8], deep: [8, 100, 126, 0.40, 3.4], wind: [206, 246, 234, 0.12], calm: [10, 104, 112, 0.16], hue: [120, 206, 150, 0.24] },
     swamp: { near: [104, 96, 62, 0.30, 1.8], deep: [14, 20, 24, 0.32, 3.6], wind: [130, 146, 144, 0.16], calm: [12, 18, 20, 0.24], hue: [66, 62, 34, 0.26] },
@@ -121,7 +121,7 @@ function lakeDeep(b) {
       const n1 = mix(A, sw, j * sw + i), n2 = mix(B, sw, j * sw + i), at = (k, ax) => NS.A[(((Y * k * LAND.Q) | 0) % nn) * nn + (((X * k * ax * LAND.Q + 211 * k) | 0) % nn)];
       const n3 = at(0.41, 0.62), n4 = at(1.13, 0.7); // (-1 .. 1; about two tiles and half a tile across, drawn out along the wind)
       const z = Math.max(0, mix(F, W, t) * (1 + 0.9 * n1) + 0.30 * n3), out = 1 - Math.exp(-Math.max(0, z - 0.7) / deep[4]);
-      r = e = l = a = 0;
+      r = e = l = a = 0; const P = G.pond; if (P[t] || P[t + 1] || P[t + W] || P[t + W + 1]) { lay(deep, deep[3] * 0.45); d[o] = r; d[o + 1] = e; d[o + 2] = l; d[o + 3] = 255 * a + 0.5; continue; } // (a pond is all near its shore: it would be nothing but shallows. Its bank and its middle are in the light's picture: landRelief)
       lay(hue, hue[3] * smoothstep01(clamp((n2 - 0.01) / 0.22, 0, 1)));
       lay(deep, deep[3] * out * (1 + 0.7 * n2));
       const g2 = n1 * 0.9 + 0.20 * n3 + 0.05 * n4;
@@ -163,9 +163,11 @@ function lakeAfloat(b) {
     for (let j = 0, t = 0; j < H; j++) for (let i = 0; i < W; i++, t++) if (F[t] > 0.6 && D[t] > 0.02 && h(i, j, 7) < 0.45) { const x = i + h(i, j, 5), y = j + h(i, j, 6); if (lakeAt(x, y) > 0.6 && free(x, y, 0.16)) put(x, y, 0.55 + 0.35 * h(i, j, 8), 3, h(i, j, 9)); } // (the broken ice between them)
     return M;
   }
+  // (on Ithaca I the wide water is the sea: weed and lilies keep to its rivers, creeks and ponds, where no water within a few tiles is far from land)
+  const sea = R.world && b !== 'autumn' ? (t) => { const x = t % W, y = (t / W) | 0; for (let j = Math.max(0, y - 4); j <= Math.min(H - 1, y + 4); j++) for (let i = Math.max(0, x - 4); i <= Math.min(W - 1, x + 4); i++) if (F[j * W + i] > 2) return true; return false; } : null;
   const leaf = b === 'autumn', lily = b === 'jungle' ? 0.30 : 0.14, sparse = leaf ? 0.10 : b === 'swamp' ? 0.13 : 0.17;
   for (let j = 0, t = 0; j < H; j++) for (let i = 0; i < W; i++, t++) {
-    if (F[t] < 0) continue;
+    if (F[t] < 0 || (sea && (G.at && G.looks[G.at[t]].b !== b || sea(t)))) continue;
     for (let q = 0; q < 2; q++) {
       const x = i + h(i, j, 20 + q * 10), y = j + h(i, j, 21 + q * 10), u = h(i, j, 22 + q * 10), v = h(i, j, 23 + q * 10), s = h(i, j, 24 + q * 10), k = D[t] + 0.13 * Math.exp(-Math.max(0, F[t] - 0.5) / 2.2) - sparse;
       if (leaf) { if (u < 3.2 * k) put(x, y, 0.9 + 0.5 * s, k > 0.17 ? (u < 0.3 ? 0 : 1) : 2, v); else if (u > 0.93) put(x, y, 1, 3, v); continue; }
@@ -174,6 +176,81 @@ function lakeAfloat(b) {
     }
   }
   return M;
+}
+
+/* ------------------------------------------------------------------ Flood season */
+
+/*
+ * Flood season's water (pevFlood, js/planetev.js) over the natural ground. Each block of 8 x 8 tiles that gets any has one picture of it, made
+ * when it is first seen and kept till the water goes: the region's own water, brown with silt and thin enough to see the drowned grass
+ * through. It joins the river without an edge, ends on the open ground in a bent line of its own with the wash along it, and against rock and higher
+ * ground at their drawn outlines, at the foot of their faces. The warning is the same shape as a pale blue film, a little brighter along its edge.
+ */
+const SPATE = { q: 16, ms: 4, deep: 0.76, silt: [122, 102, 68], muddy: 0.46, wash: [222, 226, 206], film: [96, 172, 220] };
+
+/** Draw the flood F (S.fs), up by `up` (0 to 1), or the warning of it (up 0). */
+function lakeSpate(ctx, ox, oy, z, F, up) {
+  const G = R.land, W = G.W, H = G.H; let M = R.spate;
+  if (!M || M.of !== S || M.G !== G || (M.tiles !== F.tiles && (M.tiles.length !== F.tiles.length || M.tiles.some((t, k) => t !== F.tiles[k])))) { const on = new Uint8Array(W * H); for (const t of F.tiles) on[t] = 1; M = R.spate = { of: S, G, tiles: F.tiles, on, up: 0, film: new Map(), pics: new Map() }; }
+  M.tiles = F.tiles; M.up = up; M.late = 0; const kept = up ? M.pics : M.film, d = R.dpr || 1, at = (v) => Math.round(v * d) / d;
+  // (a few a frame, and always one, however long it takes to draw those that are there; late: some are still to come)
+  let left = SPATE.ms; const make = (to, id, a, b, film) => { const t = performance.now(); let c; if (landReady(a, b, t + left)) to.set(id, c = lakeSpatePic(M, a, b, film)); left -= performance.now() - t; return c; };
+  const a0 = Math.max(0, Math.floor(-ox / z)) >> 3, b0 = Math.max(0, Math.floor(-oy / z)) >> 3, a1 = Math.min(W - 1, Math.floor((R.w - ox) / z)) >> 3, b1 = Math.min(H - 1, Math.floor((R.h - oy) / z)) >> 3;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = up ? smoothstep01(up) : 0.62 + 0.3 * Math.sin(R.time * 3);
+  for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+    const id = b * 4096 + a; let c = kept.get(id);
+    if (c === undefined && left > 0) c = make(kept, id, a, b, !up); if (c === undefined) { M.late = 1; continue; }
+    if (!up && !M.late && left > 0 && !M.pics.has(id)) make(M.pics, id, a, b, false); // (while it is only a warning the flood's own pictures are made ready)
+    if (!c) continue; const x = at(ox + a * 8 * z), y = at(oy + b * 8 * z), w = c.width - 2, h = c.height - 2;
+    ctx.drawImage(c, 1, 1, w, h, x, y, at(ox + (a * 8 + w / SPATE.q) * z) - x, at(oy + (b * 8 + h / SPATE.q) * z) - y);
+  }
+  // A few ripples, drifting along and dying away.
+  if (up && z >= 14) {
+    const L = [new Path2D(), new Path2D(), new Path2D()], i0 = Math.max(0, Math.floor(-ox / z)), i1 = Math.min(W - 2, Math.ceil((R.w - ox) / z)), j1 = Math.min(H - 1, Math.ceil((R.h - oy) / z));
+    for (let j = Math.max(0, Math.floor(-oy / z)); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const t = j * W + i; if (!M.on[t] || !M.on[t + 1]) continue;
+      const n = R.time * 0.16 + hash2(t, 7, 41), turn = Math.floor(n), f = n - turn, u = hash2(t, turn, 42), v = hash2(turn, t, 43), s = Math.sin(f * Math.PI); if (u > 0.55) continue;
+      const x = ox + (i + 0.2 + u + f * 0.3) * z, y = oy + (j + 0.2 + 0.6 * v) * z, w = z * (0.16 + 0.2 * v); const P = L[Math.min(2, (s * 3) | 0)]; P.moveTo(x, y); P.quadraticCurveTo(x + w / 2, y - z * 0.03, x + w, y);
+    }
+    ctx.strokeStyle = 'rgb(206,216,206)'; ctx.lineWidth = Math.max(1, z * 0.03); ctx.lineCap = 'round'; L.forEach((P, k) => { ctx.globalAlpha = up * (0.08 + 0.1 * k); ctx.stroke(P); });
+  }
+  ctx.restore();
+}
+/** How far the flood is up at point (x, y), where the shore's own foam goes under with it: 0 to 1. */
+function lakeSpateAt(x, y) { const M = R.spate; return M && M.of === S && M.up ? M.up * (M.on[clamp(y | 0, 0, M.G.H - 1) * M.G.W + clamp(x | 0, 0, M.G.W - 1)] || 0) : 0; }
+/** The picture of the flood over block (a, b), or the warning's film; null where there's none. */
+function lakeSpatePic(M, a, b, film) {
+  const G = M.G, W = G.W, H = G.H, Q = SPATE.q, B = G.blocks.get(b * 4096 + a), i0 = a * 8, j0 = b * 8, bw = Math.min(8, W - i0), bh = Math.min(8, H - j0), mw = bw + 4;
+  // Each tile round about: under the flood, water already, and what only its own outline may keep the flood from (rock, higher ground: 1).
+  let any = 0, top = 0; const on = new Float32Array(mw * (bh + 4)), sea = new Float32Array(on.length), wet = new Float32Array(on.length), each = (f) => { for (let j = 0, k = 0; j < bh + 4; j++) for (let i = 0; i < mw; i++, k++) f(k, clamp(j0 + j - 2, 0, H - 1) * W + clamp(i0 + i - 2, 0, W - 1)); };
+  each((k, t) => { if (M.on[t]) { on[k] = 1; any = 1; top = Math.max(top, S.elev[t]); } else if (S.terrain[t] === T_WATER && landOpen(t) !== O_LAVA) sea[k] = 1; }); if (!any) return null;
+  each((k, t) => { wet[k] = on[k] || sea[k] || S.terrain[t] === T_ROCK || (S.terrain[t] === T_GROUND && S.elev[t] > top && !S.ramp[t]) ? 1 : 0; });
+  const w = bw * Q + 2, h = bh * Q + 2, c = landCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, how = film ? null : g.createImageData(w, h), NS = landNoise(), nn = NS.n, u = nn / 32; // (how: how much of it covers the ground)
+  const noise = (x, y) => NS.A[((Math.floor(y * u) % nn + nn) % nn) * nn + (Math.floor(x * u) % nn + nn) % nn];
+  // (each tile's say reaches over its neighbours, so the line between two kinds bends round every corner: x, y in tiles from the first)
+  const of = [0, 0, 0], look = (x, y) => { const i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, X = [0.5 * (1 - p) * (1 - p), 0.5 + p * (1 - p), 0.5 * p * p], Y = [0.5 * (1 - q) * (1 - q), 0.5 + q * (1 - q), 0.5 * q * q]; of[0] = of[1] = of[2] = 0;
+    for (let v = 0; v < 3; v++) for (let n = 0; n < 3; n++) { const k = clamp(j + v - 1, 0, bh + 3) * mw + clamp(i + n - 1, 0, mw - 1), e = X[n] * Y[v]; of[0] += on[k] * e; of[1] += sea[k] * e; of[2] += wet[k] * e; } };
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    const X = i0 + (x - 0.5) / Q, Y = j0 + (y - 0.5) / Q, n1 = noise(X * 0.7 + 3.3, Y * 0.7 + 9.1), n2 = noise(X * 0.7 + 17.9, Y * 0.7 + 23.7), n3 = noise(X * 2.1 + 5.5, Y * 2.1 + 1.3);
+    look(X - i0 + 2 + 0.52 * n1, Y - j0 + 2 + 0.52 * n2); const v = of[2] + 0.06 * n3, near = smoothstep01(clamp((of[0] - 0.02) / 0.16, 0, 1)), river = 1 - smoothstep01(clamp((of[1] - 0.42 + 0.1 * n1) / 0.42, 0, 1));
+    const depth = clamp((v - 0.5) / 0.42, 0, 1), edge = clamp((v - 0.5) / 0.05, 0, 1) * near * river; if (edge <= 0) continue;
+    const line = Math.max(0, 1 - Math.abs(v - 0.545) / 0.05) * clamp(0.62 + 0.9 * n3, 0, 1);
+    if (film) { d[o] = SPATE.film[0]; d[o + 1] = SPATE.film[1]; d[o + 2] = SPATE.film[2]; d[o + 3] = 255 * edge * (0.24 + 0.42 * line); continue; }
+    // (what is laid over the water itself: silt in clouds, thickest in the shallows, and the wash)
+    const m = SPATE.muddy * (0.78 + 0.5 * n1) * (1.2 - 0.4 * depth), k = 0.55 * line; for (let q = 0; q < 3; q++) d[o + q] = SPATE.silt[q] + (SPATE.wash[q] - SPATE.silt[q]) * k; d[o + 3] = 255 * clamp(m + k, 0, 0.9);
+    how.data[o + 3] = 255 * edge * (0.42 + (SPATE.deep - 0.42) * Math.min(1, depth * 1.5) + 0.2 * line);
+  }
+  g.putImageData(im, 0, 0);
+  if (!film) {
+    const l = landCanvas(w, h), e = l.getContext('2d'), look = G.at ? G.looks[G.at[clamp(j0 + 4, 0, H - 1) * W + clamp(i0 + 4, 0, W - 1)]].b : G.b, key = 'water-nl-' + look, per = LAKE.wide[look] || 8;
+    if (ART[key]) { const s = per * Q, P = e.createPattern(lakeScaled(key, s), 'repeat'); P.setTransform(new DOMMatrix([1, 0, 0, 1, 1 - (i0 * Q) % s, 1 - (j0 * Q) % s])); e.fillStyle = P; } else e.fillStyle = '#4f7f96';
+    e.fillRect(0, 0, w, h); e.drawImage(c, 0, 0); g.putImageData(how, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(l, 0, 0);
+  }
+  // Out of it: the rock, the higher ground and the faces that hang down from both.
+  g.globalCompositeOperation = 'destination-out'; g.setTransform(Q, 0, 0, Q, 1 - i0 * Q, 1 - j0 * Q); g.fillStyle = '#000';
+  if (B.crag) g.fill(B.crag); for (const v of B.levels || []) if (v.C && v.e > top) g.fill(v.C);
+  if (B.faces) { const P = new Path2D(); for (const f of B.faces) if (!f.pd) { const y = Math.max(0.04, f.H - 0.05); P.moveTo(f.ax, f.ay); P.lineTo(f.bx, f.by); P.lineTo(f.bx, f.by + y); P.lineTo(f.ax, f.ay + y); P.closePath(); } g.fill(P); }
+  return c;
 }
 
 /* ------------------------------------------------------------------ lava */

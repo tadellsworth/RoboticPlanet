@@ -214,7 +214,7 @@ function biomeRegion(key) {
   for (const k of ['ground', 'water', 'rock']) {
     tex[k] = (nl && landTexture(biome, k)) || biomeTexture(biome, k);
     const rgb = tex[k] && avgColor(tex[k]);
-    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
+    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + ((LAND.look[biome] || {}).sea || mm.water)[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture; its own colour there: LAND.look's sea)
   }
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }
@@ -1825,7 +1825,7 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
     const k = ((v - 1) % n) + 1, ps = local?.look.plantScale?.[k - 1] || 1;
     const ax = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.1, ay = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.1;
     const art = ART[`plant-${b}-${k}${glow ? '-glow' : ''}`]; // (glow: just the parts of it that glow at night, if any)
-    if (art && R.land) { const q = landPlant(i, j, _landAt); if (q[2]) drawArt(ctx, art, ax + q[0] * TP, ay + q[1] * TP, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14) * q[2]); }
+    if (art && R.land) { const q = landPlant(i, j, _landAt); if (q[2]) drawArt(ctx, landDry(art), ax + q[0] * TP, ay + q[1] * TP, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14) * q[2]); }
     else if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
     return;
   }

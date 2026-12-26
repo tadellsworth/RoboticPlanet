@@ -8184,7 +8184,8 @@ which tiles are lava, the map and the game are unchanged.
 
 Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has sulfur-stained
 limestone textures, mineral bands along lake shores, and six terrain decorations, including steaming
-vents and periodic geysers. The mini pools are decorations cleared by construction. The selected
+vents and periodic geysers. The mini pools are decorations cleared by construction; on the natural land look they have run
+dry (rust, ochre and cream crust: `landDry` in `js/land-look.js`), so that blue there always means water that blocks. The selected
 map type still determines water crossings and resource placement. The terrain and Sky islands
 cliffs are rendered by `renderer/terrain/terrain_springs.py` and load in their own biome bundle.
 
