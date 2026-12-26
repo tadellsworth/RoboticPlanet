@@ -7979,21 +7979,30 @@ armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/
 **The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
-page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound and
-The Geode keep their own ground (with the new deposits on it, but for The Gray Sound). `js/land-ready.js` has its pictures there before a map is seen:
-- A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
-  frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard, The Gray Sound, Under the Ice,
+The Geode and The Salt Mirror keep their own ground (with the new deposits on it, but for the two on the sea bed). `js/land-ready.js` has its pictures there before a map is seen:
+- **The old look is never seen**, not for a moment. Every picture has a very small one that comes with the game's code (`js/land-small.js`, 251 KB
+  for all twelve biomes, made by `tools/land-small.py`), and stands in for it from the first (`landStandIn`): the same land in its own colors and shapes, only softer.
+- A map is painted a piece of 8 by 8 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
+  frames, the nearest first. Until a piece is painted its colors are there (`landWash`), or, where whoever plays is looking, a draft.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
-  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on.
-- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 3.4
-  seconds at most (`LANDR.most`), then the map is painted with what is there. The cover goes once the ground in view is
-  finished and the rest of the map is painted too, at least as a draft (`landFinish`). A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
-- What comes later is changed over once: the whole map is painted anew beside the one on the screen, a few ms a frame
-  (`landChangeStart`, `landChangeStep`), takes over what changed on the map meanwhile, and then takes its place.
-- A picture that never comes has a stand-in (`landLost`, `landGot`): the biome's old ground, rock or water, another look's cliffs.
-- The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
-  load with the page and stand in for any biome.
+  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on. And before that, when the pointer rests for a moment, or the keys
+  stop, on something that starts a game (`landPoint`): the Daily or the Weekly Planet, a mission, a map type or a biome, a saved game, Continue, Play. For
+  the Global War they are those around its landing sites (`landWantWorld`). In the menus' idle moments the likeliest map's ground, rock,
+  cliffs and beds are made ahead too, a few ms at a time (`landIdle`).
+- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 2.6
+  seconds at most (`LANDR.most`), less where nothing comes in. The land's outlines, which need no pictures, are worked out meanwhile. Then what is in view is painted and finished,
+  with the small pictures where the own ones aren't in, and the cover goes (`landFinish`); what is out of view follows. A game for one stands still meanwhile
+  (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is painted in where it belongs, a region at a time once all of that region's are in (`landRenew`): what is in view is made anew
+  beside what is on the screen and changes in one go, so the land only gets crisper.
+- A picture that never comes (offline, a broken download) leaves its small one standing for the whole game (`landLost`, `landGot`); the next start asks for it again.
+- The main menu's backdrop is painted out of sight and fades in when it is done (`landMenu`).
+- The old pictures the new ones replace are fetched only for a map that keeps the old ground (`landSpare`, `landOld`), except the Desert's, which
+  load with the page.
 - On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+- `node tools/land-start-e2e.js` starts games in the real page, on a first visit and on a second one, as fast as this machine goes or at a given line's speed, and says
+  when each came into view, when it was sharp, and whether the old look was ever seen.
 - What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
   `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
 - Beyond the map's edge its colors sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
@@ -8276,7 +8285,8 @@ open and close on the glow, highlights run with the flow and, zoomed in, bubbles
 and pop with a spark. Small fumaroles (cinder cones crusted with sulfur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
 Batch 58) stand on the banks here and there with steam rising off them on the wind, wisps
 rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
-what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
+what's on screen is drawn (a pattern fill a body a chunk; on the natural land one a body over all the chunks in view, `lavaWhole`, so that no line shows where two
+chunks meet; bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
 On the natural land lava's banks wander like every other edge, under a broken black crust lit from below (`js/land-look.js`). With the old look (`?oldland`)
@@ -8320,7 +8330,8 @@ clouds' drift (`natureCloudTime`).
   buildings (`natWetNight`). The spells are the weather's (`weatherAt`), so it needs no state.
 - **Frost** (`natureFrost`): on the Polar Caps and Argos, and lightly on Emberwood (toned down: the owner, Nov 21), rime creeps over the land in the last of the night,
   is thickest at dawn and melts by midday, following the time of day as shown. Four layers of crystals, each with more
-  than the last; not on open water, not on Saver.
+  than the last; not on open water, not on Saver. On the natural land it is one film of ice instead (`lakeFrost`, js/land-water.js), from the
+  region's `land-frost` picture, or its small copy until that is in; those crystals belong to the old look alone.
 - **The night sky** (`natNightSky`): the Ring's faint silver light on the land, its strength, angle and tint by planet
   (`natRing`), and on the Polar Caps, Argos and the Bloom a slow aurora's light drifting over the ground (not on Saver).
   Without an aurora (and outside Hollowgate's caves and The Ring) the Ring's light is folded into the ground's grade

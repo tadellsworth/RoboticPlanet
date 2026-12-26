@@ -221,7 +221,7 @@ const MM_DESERT = {};
 /** The textures, palette and overview colours for one region of a mixed planet. */
 function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[key] || BIOME_LOOK[biome] || BIOME_LOOK.desert;
-  const nl = typeof landNew === 'function' && landNew(); // (the natural ground: js/land-ready.js)
+  const nl = typeof landNew === 'function' && landNew(); if (nl) landStandIn(biome); // (the natural ground: js/land-ready.js)
   if (!nl || !landFar(biome)) { // (Ithaca I: a region far from the first view is sent for later)
     ensureBiomeArt(biome);
     if (nl) { ensureLandArt(biome); ensureLandMetal(biome); landFetch('ground-nl-' + biome, `biomes/${biome}/land-ground.webp`); } else {
@@ -536,7 +536,7 @@ function loadArtKey(key, entry) {
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
-    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); if (typeof landLost === 'function') landLost(key); } console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
+    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); } if (typeof landLost === 'function') landLost(key, entry.src); console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
   }
 }
 
@@ -1048,7 +1048,7 @@ function bakeMap() {
     drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
     drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
   }
-  bakeGlow();
+  bakeGlow(!!R.land && Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0) < 0.02); // (by day a piece's follows its ground: landStep)
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
   if (!R.terr) R.terr = document.createElement('canvas');
   R.terr.width = S.W; R.terr.height = mapRows();
@@ -1077,7 +1077,6 @@ function flushTiles() {
   }
   if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
-  if (R.land) S.dirtyTiles.forEach(landSeen); // (js/land-ready.js)
   const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
   const many = R.land && S.dirtyTiles.length > 4 ? [] : null; // (many at once: landMany)
   for (const t of S.dirtyTiles) {
@@ -1114,7 +1113,6 @@ function roadsRepaint(seen) {
 
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
-  if (typeof landSeen === 'function') landSeen(t); // (js/land-ready.js)
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const ch of R.hd.chunks.values()) if (ch.j0 >= S.H + 16 && i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; } // (below ground; a chunk that begins above that is the land's own bottom edge: hdBake)
   if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
@@ -1153,7 +1151,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
   const g = alone ? 0 : 1;
   i0 = Math.max(0, i0 - g); j0 = Math.max(0, j0 - g); i1 = Math.min(S.W - 1, i1 + g); j1 = Math.min(S.H - 1, j1 + g);
   const ctxs = [R.mapCtx];
-  if (R.hd && !alone) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
+  if (R.hd && !alone) for (const ch of [...R.hd.chunks.values(), ...(R.land && LANDR.job ? LANDR.job.made.values() : [])]) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
   for (const ctx of ctxs) {
     if (R.land) landBake(ctx, i0, j0, i1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, ctx);
@@ -1165,7 +1163,6 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
     ctx.restore();
   }
   if (alone) return;
-  if (typeof LANDR === 'object' && LANDR.change) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) landSeen(tIdx(i, j));
   if (R.glowMap) glowTiles(i0, j0, i1, j1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i0, j0, i1, j1);
   MM.dirty = true;
@@ -1177,7 +1174,7 @@ function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on t
  * map of its own, GLOW_PX a tile, which is added on at night (drawBiomeGlow).
  */
 const GLOW_PX = 16;
-function bakeGlow(bare) { // (bare: nothing painted yet, js/land-ready.js)
+function bakeGlow(bare) { // (bare: nothing painted yet)
   const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
   const biomes = R.world ? R.world.reg.filter(Boolean).map((g) => g.biome) : R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
@@ -1548,7 +1545,7 @@ function drawMapLayer(ctx, ox, oy, z) {
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
-  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what is about to be shown is painted first: js/land-look.js)
+  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what isn't painted yet of what is shown comes first: js/land-look.js)
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;

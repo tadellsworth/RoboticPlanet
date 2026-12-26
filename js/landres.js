@@ -29,7 +29,7 @@ function landVariant(i, j) {
 }
 
 /** Of the three pictures <k>-<v>-<b>, number v; or, if that one could not be fetched, one that is there. */
-function landThere(k, v, b) { return ART[`${k}-${v}-${b}`] || !LANDR.lost.has(`${k}-${v}-${b}`) ? v : [1, 2, 3].find((n) => ART[`${k}-${n}-${b}`]) || v; }
+function landThere(k, v, b) { return landIn(`${k}-${v}-${b}`) || !LANDR.lost.has(`${k}-${v}-${b}`) ? v : [1, 2, 3].find((n) => landIn(`${k}-${n}-${b}`)) || v; }
 
 /**
  * Below ground no sand, snow or moss lies round a deposit. What lies in a cave or in The Underway is drawn from Argos' set, the one whose
@@ -41,7 +41,7 @@ function landBare() {
   const B = LAND_BARE, n = S.W * S.H; if (B.of === S && B.in) return;
   if (B.of !== S) {
     B.of = S; B.in = false; B.keys = Object.keys(ART_MANIFEST).filter((k) => LAND_DEP_KEY.test(k) && k.endsWith('-' + B.b));
-    const L = B.keys.filter((k) => !ART[k] && !LANDR.sent.has(k)), src = (k) => ART_MANIFEST[k].src || ART_MANIFEST[k];
+    const L = B.keys.filter((k) => !landIn(k) && !LANDR.sent.has(k)), src = (k) => ART_MANIFEST[k].src || ART_MANIFEST[k];
     if (!window.BIOME_BUNDLE) for (const k of L) landFetch(k, src(k));
     else if (L.length) { for (const k of L) LANDR.sent.add(k); landBundle('land-bare.js', B.b, () => { const D = (window.LAND_DATA && window.LAND_DATA.bare) || {}; for (const k of L) if (D[src(k)]) loadArtKey(k, { src: D[src(k)] }); else landLost(k); }); }
     for (let t = n; t < S.res.length; t++) if (S.res[t] === R_URANIUM || S.res[t] === R_TITANIUM) { // (these: only what lies there, as far dug down as it is)
@@ -49,7 +49,7 @@ function landBare() {
       if (!B.keys.some((q) => q.startsWith(one))) B.keys.push(...Object.keys(LAND_METAL_ART).filter((q) => q.startsWith(one) && q.endsWith('-' + B.b)));
     }
   }
-  if (B.keys.some((k) => !ART[k] && !LANDR.lost.has(k))) return;
+  if (B.keys.some((k) => !landGot(k))) return;
   B.in = true; R.ugBase = null; hdReset(); R.dirty = true;
   for (let t = n; t < S.res.length; t++) if (S.res[t]) dlRepaint(t % S.W, (t / S.W) | 0); // (js/deep-look.js: only what is The Underway's)
 }
