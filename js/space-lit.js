@@ -14,13 +14,14 @@ const SPACE_LIT = {
   on: true, turns: 24, ms: 4, keep: 420, steps: 10, // (keep: pictures kept; steps: how finely a change of light is followed)
   sun: [-0.62, -0.58, 0.53], // (as SUN in renderer/terrain/space_hf.py: across, down, out of the screen)
   // How high the tallest point of each picture stands, as a share of its width (space_things.py writes them).
-  tall: { flagship: 0.0489, 'flagship-launch': 0.0543, line: 0.0695, 'line-fireL': 0.0724, 'line-fireR': 0.0722, 'flagship-gun': 0.12, shuttle: 0.0852, 'shuttle-park': 0.1111, dropship: 0.1224, 'dropship-park': 0.2057, 'dropship-ramp1': 0.2057, 'dropship-ramp2': 0.2108, gunship: 0.081, 'gunship-park': 0.081, 'mod-solar': 0.0628, 'mod-dock': 0.0786, 'mod-hulk': 0.1622, 'mod-hulk-held': 0.1817, 'grave-salvage-0': 0.3358, 'grave-salvage-0-tow': 0.2874, 'grave-salvage-1': 0.2938, 'grave-salvage-1-tow': 0.2536, 'grave-junk': 0.1806, 'grave-arb': 0.3917 },
+  tall: { flagship: 0.0489, 'flagship-launch': 0.0543, line: 0.0695, 'line-fireL': 0.0724, 'line-fireR': 0.0722, 'flagship-gun': 0.12, shuttle: 0.0852, 'shuttle-park': 0.1111, dropship: 0.1224, 'dropship-park': 0.2057, 'dropship-ramp1': 0.2057, 'dropship-ramp2': 0.2108, gunship: 0.081, 'gunship-park': 0.081, 'mod-solar': 0.0628, 'mod-dock': 0.0786, 'mod-hulk': 0.1622, 'mod-hulk-held': 0.1817, 'grave-salvage-0': 0.3358, 'grave-salvage-0-tow': 0.2874, 'grave-salvage-1': 0.2938, 'grave-salvage-1-tow': 0.2536, 'grave-junk': 0.1806, 'grave-arb': 0.3917, 'rock-tow': 0.0198 },
   // The light at each hour: the sun's, the soft light from everywhere else, how strongly the lamps shine (HOUR in space_lit.py is the same).
   hour: {
     morning: [1.04, 0.80, 0.64, 0.37, 0.41, 0.53, 0.65], day: [1.10, 1.08, 1.04, 0.40, 0.47, 0.60, 0.62],
     evening: [1.00, 0.71, 0.52, 0.35, 0.37, 0.49, 0.8], night: [0.27, 0.33, 0.47, 0.33, 0.41, 0.57, 1.0],
   },
-  small: [1.16, 1.3], // the little spacecraft: this much more light by day, and with their lamps at night, so they stand out against the dark
+  // More light by day, and more again with their lamps by night, on what is small and mustn't be lost against the dark: the spacecraft, then what drifts and stands.
+  small: [1.16, 1.5], stands: [1.06, 1.1],
   sizes: [40, 56, 80, 112, 160, 224, 320, 448, 640, 900],
 };
 const SLIT = { src: new Map(), light: new Map(), pics: new Map(), spent: 0, resets: 0, tick: 0 };
@@ -71,14 +72,14 @@ function litHour() {
 /** Picture s of `key` at heading n in the light H, its team's lamps in `col` ([r, g, b] of 255; null: dead). */
 function litMake(key, s, n, col, H) {
   const { w, h, paint, form } = s, N = w * h, d = litLight(key, s, n).d, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), im = g.createImageData(w, h), q = im.data, k = H[6], spill = k * 4.6, small = /^(shuttle|dropship|gunship)/.test(key), more = small ? SPACE_LIT.small[0] + (k - 0.62) * SPACE_LIT.small[1] : 1, own = (0.80 + 0.35 * k) * (small ? 1.12 : 1), W = [255, 199, 128], C = col || [0, 0, 0];
+  const g = c.getContext('2d'), im = g.createImageData(w, h), q = im.data, k = H[6], spill = k * 4.6, small = /^(shuttle|dropship|gunship)/.test(key), M = small ? SPACE_LIT.small : /^(flagship|line)/.test(key) ? [1, 0] : SPACE_LIT.stands, more = M[0] + (k - 0.62) * M[1], own = (0.80 + 0.35 * k) * (small ? 1.12 : 1), W = [255, 199, 128], C = col || [0, 0, 0];
   for (let o = 0, p = 0, e = 0; o < N; o++, p += 4, e += 3) {
     const a = paint[p + 3]; if (a < 4) continue;
     const dif = d[e] * 0.60 / 110, sp = d[e + 1] * 0.10 / 255, am = d[e + 2] / 255, t = col ? form[N * 3 + o] : 0, m = form[N * 4 + o];
     const ta = Math.min(t / 255, 0.25) * spill / 255, la = Math.min(m / 255, 0.25) * spill / 255; let tc = clamp((t - 64) / 153, 0, 1), lc = clamp((m - 64) / 153, 0, 1); tc *= tc * (3 - 2 * tc); lc *= lc * (3 - 2 * lc);
     for (let i = 0; i < 3; i++) {
       const b = paint[p + i]; let v = b * ((H[i] * dif + H[3 + i] * am) * more + C[i] * ta + W[i] * la) + H[i] * sp * 255;
-      if (tc) v = v * (1 - tc) + (C[i] * own + 25 * k) * tc; if (lc) v = v * (1 - lc) + (b * own + 25 * k) * lc;
+      if (tc) v = v * (1 - tc) + (C[i] * own + 6 * k) * tc; if (lc) v = v * (1 - lc) + (b * own + 25 * k) * lc;
       q[p + i] = v;
     }
     q[p + 3] = a;

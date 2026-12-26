@@ -95,12 +95,12 @@ T['mod-dock'] = dict(W=26, out=384, band=288, sheet='craft', tones=WRECK, off=(5
 for v in ('', '-held'): T['mod-hulk' + v] = dict(W=26, out=384, band=160, sheet='craft', tones={**WRECK, **BOXES}, off=(-6.0, 11.0), scorch=[(1.6, 0, 3.6, 1.0), (-3.6, 0.6, 2.8, 0.9), (8.6, 1.4, 1.5, 0.7)], how=dict(wear=1.6, rust=0.9, frost=0.6, torn=(0.35, 0.9), crumple=0.10), old=('space', 384), dead=True)
 for v in (0, 1):
     for t in ('', '-tow'): T[f'grave-salvage-{v}{t}'] = dict(W=14 if t else 12, out=256, band=208 if t else (208 if v == 0 else 240), sheet='craft', tones={**WRECK, '#23272b': (0.30, 0.315, 0.34), '#7a5a36': (0.34, 0.27, 0.185)}, off=(3.0 + 7 * v, 2.0), scorch=[(0.6, 0.4, 2.6, 0.9), (4.6, -2.6, 1.6, 0.5)], how=dict(wear=1.7, rust=1.0, frost=0.6, torn=(0.62, 0.8), crumple=0.16, lampthin=0.35), old=('space', 256), dead=True)
-T['grave-junk'] = dict(W=24, out=256, band=160, sheet='craft', tones=WRECK, off=(-3.0, -12.0), how=dict(wear=1.7, rust=1.0, frost=0.5, torn=(0.9, 1.0), crumple=0.20), post=shards, old=('space', 256), dead=True)
-T['grave-arb'] = dict(W=46, out=448, band=256, sheet='arb', tones=WRECK, off=(12.0, 5.0), scorch=[(3, -3, 2.2, 0.8), (-4, 2, 2.4, 0.9), (-15.5, 0, 2.5, 0.6)], how=dict(wear=1.5, rust=0.8, frost=0.7, thin=0.5, lampthin=0.45), old=('space', 448), dead=True)
+T['grave-junk'] = dict(W=24, out=256, band=160, sheet='craft', tones={**WRECK, '#b9b6ad': (0.74, 0.725, 0.69), '#8c8a84': (0.55, 0.54, 0.52)}, off=(-3.0, -12.0), how=dict(wear=1.5, rust=0.9, frost=0.5, torn=(0.5, 1.0), crumple=0.20), post=lambda c: shards(c, big=1.35), old=('space', 256), dead=True)
+T['grave-arb'] = dict(W=46, out=448, band=256, sheet='arb', tones={**WRECK, '#b9b6ad': (0.76, 0.745, 0.705), '#33393f': (0.34, 0.365, 0.40), '#23272b': (0.27, 0.29, 0.32)}, off=(12.0, 5.0), scorch=[(3, -3, 1.8, 0.7), (-4, 2, 2.0, 0.7), (-15.5, 0, 2.0, 0.5)], how=dict(wear=1.35, rust=0.6, frost=0.7, thin=0.5, lampthin=0.1), old=('space', 448), dead=True)
 T['rock-tow'] = dict(W=16, out=256, band=192, sheet='craft', tones=NAVY, how=dict(lampthin=0.3), post=lambda c: c['on'].__iand__(c['g']['kind'] != sl.KIND['rough']), old=None, dead=True)   # (the harness alone: the rock in it is drawn as any other)
-SLAB = {**CRAFT, '#857e73': (0.455, 0.485, 0.525), '#9a9285': (0.43, 0.46, 0.50), '#3f4449': (0.33, 0.355, 0.385), '#5a5d60': (0.37, 0.39, 0.42), '#c7c2b6': (0.62, 0.61, 0.585), '#c9c4b8': (0.62, 0.61, 0.585), '#1c1814': (0.085, 0.08, 0.078)}
-P3 = {'launchpad': dict(W=11.6, out=512, sheet='slab', tones={**SLAB, '#ff8a1e': (0.85, 0.78, 1.0)}, scorch=[(0, 0, 4.4, 0.75), (-3.7, -3.4, 1.4, 0.4)], how=dict(wear=1.3, rust=0.6, frost=0.3))}
-for k in range(8): P3[f'pdturret-{k}'] = dict(W=11.6, out=256, sheet='slab', tones={**SLAB, '#ff8a1e': (1.0, 0.72, 1.0)}, scorch=[(3.4 * np.cos(k * np.pi / 4), 3.4 * np.sin(k * np.pi / 4), 1.6, 0.5)], how=dict(wear=1.3, rust=0.6, frost=0.3, grow=1))
+SLAB = {**CRAFT, '#857e73': (0.455, 0.485, 0.525), '#9a9285': (0.43, 0.46, 0.50), '#3f4449': (0.33, 0.355, 0.385), '#5a5d60': (0.37, 0.39, 0.42), '#c7c2b6': (0.62, 0.61, 0.585), '#c9c4b8': (0.62, 0.61, 0.585), '#1c1814': (0.17, 0.162, 0.158), '#434a52': (0.42, 0.45, 0.49), '#33393f': (0.36, 0.39, 0.43), '#23272b': (0.22, 0.24, 0.27), '#4a4f55': (0.42, 0.45, 0.49), '#101214': (0.10, 0.11, 0.12)}
+P3 = {'launchpad': dict(W=11.6, out=512, sheet='slab', tones={**SLAB, '#ff8a1e': (0.85, 0.78, 1.0)}, scorch=[(0, 0, 4.4, 0.55), (-3.7, -3.4, 1.4, 0.3)], how=dict(wear=1.3, rust=0.6, frost=0.3, flow=0.0))}
+for k in range(8): P3[f'pdturret-{k}'] = dict(W=11.6, out=256, sheet='slab', tones={**SLAB, '#ff8a1e': (1.0, 0.72, 1.0)}, scorch=[(3.4 * np.cos(k * np.pi / 4), 3.4 * np.sin(k * np.pi / 4), 1.6, 0.4)], how=dict(wear=1.3, rust=0.6, frost=0.3, grow=1, flow=0.0))
 HELD = ('mod-solar', 'mod-dock', 'grave-arb')                 # (one picture serves both: with no holder its team's lamps are dark)
 T['flagship-launch'] = T['flagship']; T['line-fireL'] = T['line-fireR'] = T['line']
 
@@ -113,14 +113,14 @@ def make(work, name):
 
 
 def stand(work, name, only=False):
-    """A building: finished pictures at four hours, in both teams' colours (art/buildings and art/tod/<hour>/buildings; pdturret without a number is the one facing right)."""
+    """A building: finished pictures at four hours, in both teams' colours (art/buildings and art/tod/<hour>/buildings)."""
     t = P3[name]; n = Image.open(f'{work}/{name}.base.png').width; c = sl.scene(work, name, sheet(t['sheet']), t['tones'], scorch=t['scorch'], **t['how']); c['unit'] = n / t['W'] * 0.88; b, row = 0, []
     for hour in ('day', 'evening', 'night') if only else ('day', 'morning', 'evening', 'night'):
         for m in (0, 1):
             p, a = sl.photo(c, hour, m, n // t['out'])
             if only: row.append(p * a[..., None] + 0.2 * (1 - a[..., None])); continue
             im = Image.fromarray((np.dstack([np.clip(sl.fill_out(p, a), 0, 1), np.clip(a, 0, 1)]) * 255 + 0.5).astype(np.uint8), 'RGBA')
-            for k in (name, 'pdturret') if name == 'pdturret-0' else (name,):
+            for k in (name,):
                 q = f"{ART}/{'' if hour == 'day' else 'tod/' + hour + '/'}buildings/{k}@{m}.webp"; assert os.path.exists(q), q; im.save(q, quality=80, alpha_quality=88, method=6); b += os.path.getsize(q)
     if only: Image.fromarray((np.concatenate([np.concatenate(row[0::2], 1), np.concatenate(row[1::2], 1)], 0) * 255).astype(np.uint8)).save(f'{work}/look-{name}.jpg', quality=90)
     return b

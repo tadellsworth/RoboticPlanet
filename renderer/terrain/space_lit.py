@@ -206,7 +206,7 @@ def photo(c, hour, team=0, scale=4, accent=None):
     g = c['g']; sc, fc, k = HOUR[hour]; sc, fc = np.array(sc), np.array(fc); L = np.array([SUN[0], SUN[2], SUN[1]]); dot = lambda N: np.clip((N * L).sum(2), 0, None)
     flat = dot(g['N']); own = dot(c['N']); sun = np.where(flat > 0.02, g['sun'] * own / np.maximum(flat, 0.02), 0) / SUN[2]
     V = np.array([0, np.sin(np.radians(57)), np.cos(np.radians(57))]); h = L + V; h /= np.linalg.norm(h); sp = np.clip((c['N'] * h).sum(2), 0, 1) ** 22 * 0.16 * c['gloss'] * (g['sun'] > 0.05)
-    up = 0.5 + 0.5 * g['N'][..., 1]; soft = 0.70 * np.clip(c['sky'], 0, 1.1) ** 0.8 * (0.55 + 0.45 * up)
+    up = 0.5 + 0.5 * g['N'][..., 1]; soft = 0.88 * np.clip(c['sky'], 0, 1.1) ** 0.7 * (0.62 + 0.38 * up)
     P = c['P'] * (sc * (sun * 0.60)[..., None] + fc * soft[..., None]) + sc * sp[..., None]
     n = c['on'].shape[0]; u = c['unit']
     for m, col in ((c['team'], TEAMS[team]), (c['lamp'], None)):

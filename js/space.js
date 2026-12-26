@@ -223,16 +223,14 @@ function drawLaserFx(ctx, f, ox, oy, z) {
   if (k < fly) {
     const q = k / fly, hx = x0 + (x1 - x0) * q, hy = y0 + (y1 - y0) * q, len = Math.hypot(x1 - x0, y1 - y0) || 1, bl = Math.min(len * q, z * 0.8);
     const tx = hx - ((x1 - x0) / len) * bl, ty = hy - ((y1 - y0) / len) * bl;
-    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(3, z * 0.16); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(2, z * 0.08); ctx.stroke();
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.3; ctx.lineWidth = Math.max(2.5, z * 0.12); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.stroke();
     ctx.strokeStyle = L.core; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, z * 0.03); ctx.stroke();
     // the muzzle's flash, a moment
-    if (q < 0.4) { const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, z * 0.3); g.addColorStop(0, 'rgba(243,238,255,0.9)'); g.addColorStop(1, 'rgba(125,92,255,0)'); ctx.fillStyle = g; ctx.globalAlpha = 1 - q / 0.4; ctx.beginPath(); ctx.arc(x0, y0, z * 0.3, 0, Math.PI * 2); ctx.fill(); }
+    if (q < 0.4) { const e = z * 0.24; ctx.globalAlpha = 1 - q / 0.4; ctx.drawImage(spPool([190, 170, 255]), x0 - e, y0 - e, 2 * e, 2 * e); }
   } else {
-    const q = (k - fly) / (1 - fly), r = z * (0.25 + 0.35 * q);
-    const g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
-    g.addColorStop(0, `rgba(243,238,255,${1 - q})`); g.addColorStop(0.35, `rgba(184,164,255,${0.8 * (1 - q)})`); g.addColorStop(1, 'rgba(125,92,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill();
+    const q = (k - fly) / (1 - fly), r = z * (0.22 + 0.28 * q), h = r * 0.45;
+    ctx.globalAlpha = 1 - q; ctx.drawImage(spPool([150, 122, 255]), x1 - r, y1 - r, 2 * r, 2 * r); ctx.globalAlpha = (1 - q) ** 2; ctx.drawImage(spPool([243, 238, 255]), x1 - h, y1 - h, 2 * h, 2 * h);
     ctx.strokeStyle = L.flare; ctx.globalAlpha = 0.8 * (1 - q); ctx.lineWidth = Math.max(1, z * 0.025);
     for (let n = 0; n < 4; n++) { const a = n * Math.PI / 2 + (f.side || 1) * 0.4, rr = r * (0.9 + 0.5 * q); ctx.beginPath(); ctx.moveTo(x1 + Math.cos(a) * rr * 0.3, y1 + Math.sin(a) * rr * 0.3); ctx.lineTo(x1 + Math.cos(a) * rr, y1 + Math.sin(a) * rr); ctx.stroke(); }
   }

@@ -12,11 +12,11 @@
  *     two twin turrets, a spinal gun). Extra frames: the Flagship's launch rails lit (flagship-launch) while a Gunship goes
  *     up off its deck, the Line Ship's turrets trained to port or starboard and firing (line-fireL, line-fireR).
  *   - In code: the Flagship's main battery (two heavy turrets fore and aft, trained on what they fire at, a flash and smoke
- *     at the muzzles, the barrels kicking back: drawCapBattery), the engines' glow (brighter under way), the shadow far below, the shield (the Shield Dome's pale blue
- *     drawn round the hull: a faint fill, a crisp rim, a hexagon lattice with a shimmer over it; panels flash and a ring
- *     spreads where a shot lands; it flickers and breaks up as it fails; it draws back round from the stern as it
- *     recharges; a soft blue spill under it at night), the broadsides' muzzle flashes and shells, the launch rail's
- *     streak, the ship breaking up, the two bars over it (shield, then hull). With no art everything is drawn in code.
+ *     at the muzzles, the barrels kicking back: drawCapBattery), the engines' small flames (longer under way: spaceFlame), its
+ *     shadow on whatever plates or rock it flies over (spaceCast), the shield (a soft pale-blue bubble round the hull, clearer
+ *     in the middle, brighter toward the sun, no line: capSkin; the panels round the place a shot lands light up; it flickers
+ *     and breaks up as it fails; it draws back round from the stern as it recharges), the broadsides' muzzle flashes and
+ *     shells, the launch rail's streak, the ship breaking up, the two bars over it (shield, then hull). With no art everything is drawn in code.
  *   - The home stations' decks are painted as Orbital platforms' decks (orbDeckPaint), the rocks as The Ring's.
  *   - Panels: a capital ship's rows, buttons and orders (capRows, capButtons), the Flagship's deck (its yard), the Army
  *     panel's capital ships, the map pick (tapping its hull), the minimap's marks.
@@ -77,11 +77,10 @@ function drawCapital(ctx, u, sx, sy, z) {
     const k = L.t / L.life, Rl = FLEET_LOOK.rails, off = L.rail > 0 ? Rl.off[1] : Rl.off[0], q = clamp(k / 0.6, 0, 1);
     const [ax, ay] = capPt(u, sx, y, F, Rl.from, off), [bx, by] = capPt(u, sx, y, F, Rl.from + (Rl.to - Rl.from) * q, off);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#9fe8ff'; ctx.globalAlpha = 0.8 * (1 - k); ctx.lineWidth = Math.max(2, z * 0.12);
+    ctx.strokeStyle = PLAYER_COLORS[u.owner] || '#9fe8ff'; ctx.globalAlpha = 0.8 * (1 - k); ctx.lineWidth = Math.max(1.5, z * 0.08);
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, z * 0.04); ctx.stroke();
-    const g = ctx.createRadialGradient(bx, by, 0, bx, by, z * 0.5); g.addColorStop(0, `rgba(255,255,255,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(160,230,255,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, z * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, z * 0.025); ctx.stroke();
+    ctx.globalAlpha = 0.8 * (1 - k); ctx.drawImage(spPool([214, 240, 255]), bx - z * 0.4, by - z * 0.4, z * 0.8, z * 0.8);
     ctx.restore();
   }
   // The Flagship's main battery: two heavy turrets, fore and aft, trained on what they fire at (forward when quiet), a flash
@@ -89,21 +88,7 @@ function drawCapital(ctx, u, sx, sy, z) {
   if (u.type === 'flagship') drawCapBattery(ctx, u, sx, y, z, F);
   // A broadside: flashes and smoke at the turrets on that side.
   const B = u.type === 'line' && capFxOf(u, 'broadside');
-  if (B) {
-    const k = B.t / B.life;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy] of FLEET_LOOK.guns.line) {
-      const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2), out = f + B.side * Math.PI / 2, r = z * (0.35 + 0.5 * k);
-      const px = mx + Math.cos(out) * z * 0.35 * (0.5 + k), py = my + Math.sin(out) * z * 0.35 * (0.5 + k);
-      const g = ctx.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - k)})`); g.addColorStop(0.4, `rgba(255,174,74,${0.7 * (1 - k)})`); g.addColorStop(1, 'rgba(255,110,40,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha *= 0.35 * (1 - k); ctx.fillStyle = 'rgba(170,170,175,1)';
-    for (const [gx, gy] of FLEET_LOOK.guns.line) { const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2), out = f + B.side * Math.PI / 2; ctx.beginPath(); ctx.arc(mx + Math.cos(out) * z * (0.5 + 0.8 * k), my + Math.sin(out) * z * (0.5 + 0.8 * k), z * (0.18 + 0.35 * k), 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
+  if (B) for (const [gx, gy] of FLEET_LOOK.guns.line) { const [mx, my] = capPt(u, sx, y, F, gx, gy * B.side * 2.2); capMuzzle(ctx, mx, my, f + B.side * Math.PI / 2, z, B.t / B.life); }
   drawCapShield(ctx, u, sx, y, z);
   if (R.clean) return;
   // Its two bars: the shield (pale blue) over the hull.
@@ -158,15 +143,11 @@ function drawCapBattery(ctx, u, sx, sy, z, F) {
 
 /** The battery's muzzle flash and smoke at (mx, my), fired toward aim, q from 0 (the shot) to 1 (gone): as the broadsides'. */
 function capMuzzle(ctx, mx, my, aim, z, q) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const rr = z * (0.4 + 0.6 * q), px = mx + Math.cos(aim) * z * 0.3 * (0.5 + q), py = my + Math.sin(aim) * z * 0.3 * (0.5 + q);
-  const fg = ctx.createRadialGradient(px, py, 0, px, py, rr);
-  fg.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - q)})`); fg.addColorStop(0.4, `rgba(255,174,74,${0.75 * (1 - q)})`); fg.addColorStop(1, 'rgba(255,110,40,0)');
-  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha *= 0.35 * (1 - q); ctx.fillStyle = 'rgba(170,170,175,1)';
-  ctx.beginPath(); ctx.arc(mx + Math.cos(aim) * z * (0.6 + 0.9 * q), my + Math.sin(aim) * z * (0.6 + 0.9 * q), z * (0.22 + 0.4 * q), 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  const c = Math.cos(aim), sn = Math.sin(aim), puff = spPool([150, 156, 168]), hot = spPool([255, 206, 140]), r = z * (0.30 + 0.25 * q), s = z * (0.28 + 0.55 * q);
+  ctx.save(); ctx.globalAlpha *= 0.42 * (1 - q); ctx.drawImage(puff, mx + c * z * (0.35 + 0.8 * q) - s, my + sn * z * (0.35 + 0.8 * q) - s, 2 * s, 2 * s); ctx.restore();
+  if (q > 0.55) return;
+  const k = 1 - q / 0.55; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(hot, mx + c * z * 0.12 - r, my + sn * z * 0.12 - r, 2 * r, 2 * r); ctx.restore();
+  spaceFlame(ctx, mx, my, aim + Math.PI, z * (0.5 + 0.5 * k), z * 0.34, k, 1); // (the flash, a tongue out of the muzzle)
 }
 
 /** Capital ship u drawn plainly in code (no art yet): a faceted hull in gunmetal, its team strips, deck or turrets. */
@@ -281,17 +262,18 @@ function drawCapShell(ctx, f, ox, oy, z) {
     const q = k / fly, hx = x0 + (x1 - x0) * q, hy = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * z * 0.3, len = Math.hypot(x1 - x0, y1 - y0) || 1, tl = Math.min(len * q, z * 0.9);
     const tx = hx - ((x1 - x0) / len) * tl, ty = hy - ((y1 - y0) / len) * tl;
     const big = f.big ? 1.5 : 1; // (the Flagship's battery: a heavier shell)
-    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(2, z * 0.14 * big); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.4; ctx.lineWidth = Math.max(2, z * 0.11 * big); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.strokeStyle = L.core; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, z * 0.05 * big); ctx.stroke();
   } else {
-    const q = (k - fly) / (1 - fly), r = z * (0.3 + 0.6 * q) * (f.big ? 1.4 : 1), g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
-    g.addColorStop(0, `rgba(255,246,224,${1 - q})`); g.addColorStop(0.4, `rgba(255,174,74,${0.8 * (1 - q)})`); g.addColorStop(1, 'rgba(255,110,40,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x1, y1, r, 0, Math.PI * 2); ctx.fill();
+    const q = (k - fly) / (1 - fly), r = z * (0.28 + 0.42 * q) * (f.big ? 1.4 : 1), P = spPool([255, 178, 92]), W = spPool([255, 244, 220]), h = r * 0.5;
+    ctx.globalAlpha = 1 - q; ctx.drawImage(P, x1 - r, y1 - r, 2 * r, 2 * r); ctx.globalAlpha = (1 - q) ** 2; ctx.drawImage(W, x1 - h, y1 - h, 2 * h, 2 * h);
+    ctx.strokeStyle = L.glow; ctx.globalAlpha = 0.9 * (1 - q); ctx.lineWidth = Math.max(1, z * 0.02); // (sparks off the plates)
+    ctx.beginPath(); for (let n = 0; n < 7; n++) { const a = n * 0.9 + f.x2 * 3, e = r * (0.5 + 0.9 * q) * (0.6 + 0.5 * ((n * 0.37) % 1)); ctx.moveTo(x1 + Math.cos(a) * e * 0.7, y1 + Math.sin(a) * e * 0.7); ctx.lineTo(x1 + Math.cos(a) * e, y1 + Math.sin(a) * e); } ctx.stroke();
   }
   ctx.restore();
 }
 
-/** A capital ship breaking up (fx 'capdie'): its hull drifting apart in two, dark and burning, fading out. */
+/** A capital ship breaking up (capDown's effect, which carries the ship's own type for its name): its hull drifting apart in two, dark and burning, fading out. */
 function drawCapDie(ctx, f, ox, oy, z) {
   const k = f.t / f.life, x = ox + f.x * z, y = oy + f.y * z - z * 0.35, F = z * FLEET_LOOK.frame[f.type], art = artFor(f.type, f.owner);
   ctx.save(); ctx.globalAlpha *= Math.max(0, 1 - k * k);
@@ -300,23 +282,23 @@ function drawCapDie(ctx, f, ox, oy, z) {
     const c = Math.cos(f.face), sn = Math.sin(f.face), n = z * 0.4 * k * s;
     ctx.translate(x + c * n, y + sn * n); ctx.rotate(f.face + s * 0.12 * k);
     ctx.beginPath(); ctx.rect(s > 0 ? 0 : -F, -F, F, F * 2); ctx.clip();
-    ctx.filter = 'brightness(0.55)';
-    if (art) drawArtRaw(ctx, art, 0, 0, F, 0); else { ctx.fillStyle = '#2a2d31'; ctx.fillRect(-F * 0.4, -F * 0.08, F * 0.8, F * 0.16); }
-    ctx.filter = 'none';
+    // (turned back by its own heading: the light on it stays where it is)
+    ctx.rotate(-f.face);
+    if (drawLit(ctx, f.type, -1, 0, 0, F, f.face)); else if (art) drawArtRaw(ctx, art, 0, 0, F, f.face); else { ctx.rotate(f.face); ctx.fillStyle = '#2a2d31'; ctx.fillRect(-F * 0.4, -F * 0.08, F * 0.8, F * 0.16); ctx.rotate(-f.face); }
+    ctx.globalAlpha *= 0.2 + 0.4 * k; litShadow(ctx, f.type, 0, 0, F, f.face); // (burnt dark)
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let q = 0; q < 6; q++) {
-    const an = q * 1.3 + f.x, r = F * 0.3 * ((q * 0.37) % 1), px = x + Math.cos(an) * r, py = y + Math.sin(an) * r * 0.4, rr = z * (0.3 + 0.4 * Math.abs(Math.sin(R.time * 9 + q)));
-    const g = ctx.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(255,220,160,0.8)'); g.addColorStop(1, 'rgba(255,90,30,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
+    const l = F * (0.36 - 0.14 * q) * (q % 2 ? 1 : -0.8), w = F * 0.05 * Math.sin(q * 2.3), c = Math.cos(f.face), sn = Math.sin(f.face), px = x + c * l - sn * w, py = y + sn * l + c * w, rr = z * (0.22 + 0.3 * Math.abs(Math.sin(R.time * 9 + q)));
+    ctx.drawImage(spPool([255, 160, 80]), px - rr, py - rr, 2 * rr, 2 * rr); ctx.drawImage(spPool([255, 236, 200]), px - rr * 0.4, py - rr * 0.4, rr * 0.8, rr * 0.8);
   }
   ctx.restore();
 }
 
 /** From spaceDrawAir (js/space.js), before the small craft: the capital ships in view, and their dying hulks. */
 function fleetDrawAir(ctx, ox, oy, z, inView) {
-  for (const f of S.fx) if (f.type === 'capdie' && f.t >= 0 && inView(f.x, f.y, 6)) drawCapDie(ctx, f, ox, oy, z);
+  for (const f of S.fx) if ((f.type === 'flagship' || f.type === 'line') && f.t >= 0 && inView(f.x, f.y, 6)) drawCapDie(ctx, f, ox, oy, z);
   for (const u of S.bots) if (!u.dead && BOTS[u.type].capital && inView(u.x, u.y, 6)) drawCapital(ctx, u, ox + u.x * z, oy + u.y * z, z);
 }
 /** From spaceDrawAir's effects: a Line Ship's shells. True if it drew `f`. */
