@@ -4320,6 +4320,33 @@ those marks, and when the two show.
 **Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
 in it (`partsCart`, in code now).
 
+### The natural land's pictures: how they load and are bundled (Dec 26 2026)
+
+The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
+open the page with `?oldland`. The old pictures stay in the repository: they are the stand-ins, and `?oldland` draws them.
+
+| Files, in `art/biomes/<b>/` | What for | Fetched |
+| --- | --- | --- |
+| `land-ground`, `-drift`, `-crag`, `-cliff`, `-bits` (small things lying about) and `-water`; where a biome has them also `-float` (what drifts on its water), `-frost`, `-ice`, `-glow` and `-water-glow` (light at night), `-lava-life` | the land itself | with the biome's map |
+| `boulder-<1..3>`, `ore-<1..3>`, `crystal-<1..3>`, with `-glow` (light at night) and `-rich` (the glints of a rich one); the Desert's are in `art/resources/` | Stone, Ore and Crystal, three shapes of each | with the biome's map |
+| `uranium-<left>-<1..3>`, `titanium-<left>-<1..3>`, with `-glow` | the metals, three shapes, with 4, 3, 2 or 1 quarters left | only on a map that has the metal, and only the stages lying in it now: the next one is sent for when digging gets there |
+
+- **To replace a picture**, save the new one under the same name. A new kind of file has to be asked for by the code as well:
+  `LAND.pic` in `js/land-look.js` (what every biome has), `js/land-water.js` (water, frost, ice and light), `landResSet` or
+  `LAND_METAL_ART` in `art/art-manifest.js` (the deposits).
+- **If one is missing** nothing breaks: the old ground, rock and water of that biome, another look's cliffs, or another of the
+  three shapes stands in, and the browser's console says which file it was.
+- **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:
+  `land-<b>.js` (`LAND_DATA`: the land and the Stone, Ore and Crystal, 1.2 to 2.4 MB), `metal-<uranium|titanium>-<b>-<left>.js`
+  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only as a
+  stand-in or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
+  biomes show it; the Desert's is in `art-other.js`. The build takes every `land-*.webp` it
+  finds, and the deposits from the lists above.
+- **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.
+- **The size matters**: a biome's first game downloads 1.4 to 2.2 MB of the biome's own pictures (0.4 to 1.1 MB before). A start
+  waits 3.4 seconds at most for them. Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
+  Cinderlands, still opened on its new ground.
+
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo
