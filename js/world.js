@@ -4890,7 +4890,7 @@ function spaceOff(type) {
   const def = BDEFS[type];
   if (!def || !S || !S.settings) return '';
   if (S.ocean) return seaOff(type); // (The Grey Sound: what doesn't work under the sea: js/ocean.js)
-  if (def.sea) return `The ${def.name} is for the ocean floor: The Grey Sound.`;
+  if (def.sea) return `The ${def.name} is for the ocean floor maps.`;
   if (spaceMap()) {
     if (def.airfield || def.mast) return 'Nothing flies on wings out in space: spacecraft fly from a Launch Pad.';
     if (def.flak) return 'No Flak Gun out in space: the Point-Defence Turret takes its place.';
@@ -8928,6 +8928,7 @@ function deserializeGame(json) {
   }
   o.fx = []; o.decals = []; o.msgs = []; o.dirtyTiles = [];
   o.rallies = o.rallies || [];
+  { const U = new Set(o.bots.map((u) => u.id)); for (const r of o.rallies) if (r && r.first && U.has(r.first)) r.first = 0; } // (a flag's first target is a building: a robot's id there, in a damaged save, stopped the game at every step)
   o.loot = o.loot || [];
   o.missiles = o.missiles || [];
   o.cans = o.cans || []; // (saves from before the Mass Driver: no canisters in flight)

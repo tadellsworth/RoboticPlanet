@@ -162,6 +162,7 @@ function showSpaceBanner(problem) {
   const A = UI.spaceAct, u = A && getE(A.uid);
   if (!u || u.dead) { setMode('normal'); return; }
   const err = problem ? `<span class="err">${problem}</span> ` : '';
+  if (A.kind === 'ice') { iceBanner(err); return; } // (Shoot the Ice: js/ocean-ice-ui.js)
   if (capBanner(A, err)) return; // (a capital ship's pick: js/fleet.js)
   if (A.kind === 'tow') { showBanner(err + (S.grave ? 'Tap <b>salvage</b> drifting through the void: the Shuttle tows it home to its pad, where it is broken down for Alloy and Chips.' : 'Tap an <b>Ore or Crystal asteroid</b> drifting through the void: the Shuttle tows it home to its pad.'), null, 'Cancel'); return; }
   if (A.kind === 'post') { showBanner(err + (R.spaceAt ? 'Land the Drop Outpost here?' : `Tap where the Shuttle lands a <b>Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): open ground on a deck or hulk nobody holds.`), R.spaceAt ? 'Land' : null, 'Cancel'); return; }
@@ -170,11 +171,11 @@ function showSpaceBanner(problem) {
   showBanner(err + (R.spaceAt ? `Land ${what} here?` : `Tap where the Dropship lands ${what}: flat, free ground anywhere.`), R.spaceAt ? 'Land' : null, 'Cancel');
 }
 /** Is a landing spot being picked (a Drop Outpost's or a squad's)? */
-function spaceLands() { return !!UI.spaceAct && (UI.spaceAct.kind === 'post' || UI.spaceAct.kind === 'squad'); }
+function spaceLands() { return !!UI.spaceAct && (UI.spaceAct.kind === 'post' || UI.spaceAct.kind === 'squad' || UI.spaceAct.kind === 'ice'); }
 /** The landing spot under the pointer, and the one picked: a ring on the tile the outpost, or the craft, will really come down on (render.js). */
 function drawSpaceSpot(ctx, ox, oy, z) {
   const A = UI.spaceAct, u = A && spaceLands() ? getE(A.uid) : null;
-  if (!u || u.dead) return;
+  if (!u || u.dead || A.kind === 'ice') return; // (the ice: iceAimDraw)
   for (const [s, picked] of [[R.aimHover, false], [R.spaceAt, true]]) {
     if (!s || (!picked && R.spaceAt && s.i === R.spaceAt.i && s.j === R.spaceAt.j)) continue;
     const ok = !(A.kind === 'post' ? shuttleOutpostBlocked(ME, u, s.i, s.j) : squadBlocked(ME, u, s.i, s.j)), t = !ok ? -1 : A.kind === 'post' ? shuttleOutpostSpot(ME, s.i, s.j) : craftLandSpot(u, s.i, s.j, 3);
@@ -211,6 +212,7 @@ function modAtTap(wx, wy) {
 function spaceTap(i, j, wx, wy) {
   const A = UI.spaceAct, u = A && getE(A.uid);
   if (!u || u.dead) { setMode('normal'); return; }
+  if (A.kind === 'ice') { iceAimTap(A, i, j); return; }
   if (capSpaceTap(A, u, i, j, wx, wy)) return; // (a capital ship's pick: js/fleet.js)
   if (A.kind === 'tow') {
     const r = rockAtTap(wx, wy);

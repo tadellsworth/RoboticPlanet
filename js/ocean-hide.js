@@ -19,7 +19,7 @@ const HIDE = {
 function hideOn(u) {
   if (u.dead || u.inside || u.dropping || u.under || u.owner < 0) return false;
   const B = BOTS[u.type], i = Math.floor(u.x), j = Math.floor(u.y);
-  return !B.wild && !B.air && !B.craft && !B.sea && !B.rail && !B.magpod && inMap(i, j) && seaAt(tIdx(i, j)) === SEA_HIDE;
+  return !B.wild && !B.air && !B.craft && !B.sea && !B.rail && !B.magpod && inMap(i, j) && seaAt(tIdx(i, j)) === SEA_HIDE && !(S.ice && iceDay(tIdx(i, j))); // (Under the Ice: nor in the daylight of a hole)
 }
 /** Is robot u hidden from its enemies? */
 function seaHid(u) { return u.kh === 1; }

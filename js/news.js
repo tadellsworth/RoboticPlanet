@@ -18,6 +18,12 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
+  { at: '2026-12-26', when: 'December 26', title: 'Under the Ice', items: [
+    ['Under the Ice', 'A new ocean map for two, under a ceiling of ice. Explosions crack it, and it falls on whatever is below: robots, buildings and glass domes.', { card: 'under-ice', name: 'Under the Ice', line: 'A new ocean map, under ice that falls' }],
+    ['Shoot the Ice', 'Pikes and Mortar Pits have a Shoot the Ice button. Explosions open the walls of ice on the sea bed, and Torches cut through them.', 'small'],
+    ['A mission for it', 'Under the Ice is also a new mission: cut through the ice wall, bring the ice down on two Mortar Pits, and take the base.', 'small'],
+    ['Native and sown', 'The Lore guide now says which plants and animals came from Earth and which were on Ithaca I first. Every region has its own mixture.', 'small'],
+  ] },
   { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.', { card: 'underway', name: 'The Underway', line: 'A vast cavern under the caves, and it hums' }],
     ['What\'s new, in pictures', 'The latest big additions stand in a row over Play on the main menu. Click one to read about it here.', 'small'],

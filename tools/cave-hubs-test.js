@@ -19,7 +19,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
-const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves'];
+const CORE = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves'];
 const load = (files, dir = process.env.HUBS_JS || path.join(__dirname, '..', 'js')) => new vm.Script(files.map((f) => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n'), { filename: 'terrafall.js' });
 const script = load([...CORE, 'hubs', 'deep']);
 const mk = (s = script) => { const c = { console, sfx: () => {}, performance, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream }; vm.createContext(c); s.runInContext(c); return c; };

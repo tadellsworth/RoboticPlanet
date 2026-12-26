@@ -11,13 +11,15 @@
 //  7. Terraforming on ground of level 5 and 6, on Sky islands, and Flatten taking a lone pillar there down more than four
 //     levels in one job.
 //  8. A cave under a big map that reaches more than 60 tiles from its middle (that whole game could not be opened, ever).
+//  9. (Dec 26 2026) A damaged save: a flag's first target (rally.first, a gun a rival's band breaks first) is a robot. It opened
+//     and stopped at its first step.
 //  Saves already made in those states open too.
 // Run: node tools/saves-open-test.js
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'deep', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'caves', 'hubs', 'deep', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
 const source = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
 const mk = () => { const c = { console, sfx: () => {} }; vm.createContext(c); vm.runInContext(source, c); return c; };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
@@ -150,6 +152,20 @@ for (const n of [6, 10]) {
   const r = run(c, `${GAME({ seed: 42, shape: 35, size: 4, biome: 'desert', biome2: 'polar', caves: true, victory: 'territories' })}
     return { ug: !!S.ug, far: S.ug ? Math.max(...S.ug.c.map((q) => q.r)) : 0, name: SHAPE_PRESETS[35].name, size: [S.W, S.H] };`);
   check('a cave that reaches more than 60 tiles: the game opens again and plays on the same', r.far > 60 && same(c, 60).ok, r);
+}
+
+// ---- 9. A flag whose first target is a robot
+{
+  const c = mk();
+  const r = run(c, `${GAME({ players: 2 })}
+    const L = getE(S.players[1].lander), E = getE(S.players[0].lander), r = { id: S.nextId++, owner: 1, x: E.x + 2.5, y: E.y + 1.5, first: E.id, sweep: 1 }; S.rallies.push(r);
+    for (let k = 0; k < 4; k++) { const u = addBot(1, 'warbot', E.x + 1, E.y + 1); u.ammo = 6; u.task = { type: 'hold', rally: r.id, slot: k }; }
+    return { base: E.id, bot: S.bots.find((u) => u.owner === 0).id, kind: S.bots.find((u) => u.owner === 0).type };`);
+  const good = run(c, 'return serializeGame();'), bad = run(c, `S.rallies[S.rallies.length - 1].first = ${r.bot}; return serializeGame();`);
+  const after = 'const f = S.rallies.map((r) => r.first || 0); for (let k = 0; k < 120; k++) simStep(SIM_STEP); return { ok: true, f };';
+  let a, b; try { a = load(good, after); } catch (e) { a = { err: e.message }; } try { b = load(bad, after); } catch (e) { b = { err: e.message }; }
+  check('a damaged save, a flag\'s first target a robot: it opens and plays on', b.ok && b.f.every((x) => x !== r.bot), b);
+  check('... and a flag set at a building keeps it', a.ok && a.f.includes(r.base), a);
 }
 
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');

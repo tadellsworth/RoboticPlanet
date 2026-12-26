@@ -7,13 +7,14 @@
 // squid comes at every crossing. Halfway the second device reloads: a fresh one asks for the game, takes the host's
 // snapshot and plays on. Every whole second the two games' fingerprints (hashState) must match, and neither device may see
 // a mismatch (MP.desyncs).
-// Usage: node tools/ocean-lockstep-test.js [minutes]
+// Usage: node tools/ocean-lockstep-test.js [minutes] [ice]      ice: the same on Under the Ice (js/ocean-ice.js), with Pikes told to shoot the ice
+// and Torches cutting a wall, in place of the squid.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves', 'hubs', 'lockstep'];
 const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') + `
-;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID };`;
-const minutes = +(process.argv[2] || 6);
+;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, addBuilding, canPlace, enterBuilding, seaBreak, seaHid, walkable, SHAPE_PRESETS, BOTS, BDEFS, SQUID, iceWallAt, iceMid };`;
+const ICE_MAP = process.argv.includes('ice'), minutes = +(process.argv[2] > 0 ? process.argv[2] : 6);
 
 function device(send) {
   const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
@@ -28,7 +29,7 @@ function device(send) {
 }
 
 const pre = device(() => {});
-pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => p.ocean) });
+pre.newGame({ seed: 42, size: 1, rich: 2, players: 2, difficulty: 'hard', autoplay: true, mode: 'versus', victory: 'capture', shape: pre.SHAPE_PRESETS.findIndex((p) => p.ocean && !!p.ice === ICE_MAP) });
 while (pre.getS().time < 540 && pre.getS().winner < 0) pre.simStep(1 / 30);
 for (const P of pre.getS().players) { P.ai = false; delete P.triage; }
 while (pre.getS().time < 545 && pre.getS().winner < 0) pre.simStep(1 / 30);
@@ -52,6 +53,7 @@ for (const p of [0, 1]) {
     for (const k of kinds) { const u = pre.addBot(p, k, pen.x + 0.5, pen.y + 0.5); u.home = pen.id; u.gas = 100; if (k === 'pike') u.torp = 6; pre.enterBuilding(u, pen); }
   }
   for (let k = 0; k < 6; k++) { const u = pre.addBot(p, 'warbot', L.x + 0.5, L.y + 0.5); u.bat = 100; }
+  if (ICE_MAP) for (let k = 0; k < 2; k++) pre.enterBuilding(pre.addBot(p, 'torch', L.x + 0.5, L.y + 0.5), L);
   pre.seaBreak(L, 0);
 }
 const snap = pre.serializeGame();
@@ -88,7 +90,10 @@ const changes = [
   (d, col) => { const b = d.getS().buildings.find((e) => !e.dead && e.owner === col && e.type === 'subpen'), us = [...mineOf(d, col, 'pike'), ...mineOf(d, col, 'troopsub')].map((u) => u.id); return b && us.length ? ['command', [us, { b: b.id }]] : null; },
   (d, col) => { const L = lander(d, col); return ['seaGlass', [L.id, false]]; },
 ];
-const prints = [new Map(), new Map()], seen = { squid: 0, hidden: 0, raised: 0, torp: 0, quiet: 0 };
+if (ICE_MAP) changes.splice(2, 0,
+  (d, col) => { const S = d.getS(), L = lander(d, 1 - col), I = S.ocean.ice.plate, k = [...new Set(I)].filter((q) => q && !S.ice.st[q] && S.ice.th[q] < 3).sort((a, b) => { const A = d.iceMid(a), B = d.iceMid(b); return (A.x - L.x) ** 2 + (A.y - L.y) ** 2 - (B.x - L.x) ** 2 - (B.y - L.y) ** 2; })[0], c = d.iceMid(k), us = mineOf(d, col, 'pike').map((u) => u.id); return us.length ? ['iceShot', [us, Math.floor(c.x), Math.floor(c.y)]] : null; },
+  (d, col) => { const S = d.getS(), L = lander(d, col), t = S.ocean.ice.wall.filter((q) => d.iceWallAt(q)).sort((a, b) => (a % S.W - L.x) ** 2 + (((a / S.W) | 0) - L.y) ** 2 - (b % S.W - L.x) ** 2 - (((b / S.W) | 0) - L.y) ** 2)[0]; return ['iceCut', [mineOf(d, col, 'torch').map((u) => u.id), t % S.W, (t / S.W) | 0]]; });
+const prints = [new Map(), new Map()], seen = { ...(ICE_MAP ? { cracks: 0, falls: 0, wall: 0 } : { squid: 0 }), hidden: 0, raised: 0, torp: 0, quiet: 0 };
 let checks = 0, bad = 0, reloaded = -1, orders = 0, rejoined = false;
 const t0 = devs[0].getS().tick, ticks = minutes * 60 * 30, turn = [0, 0];
 for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step++) {
@@ -113,7 +118,7 @@ for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick - t0 < ticks; step+
   if (devs[1].fresh && devs[1].MP.on && !rejoined && !devs[1].MP.ctl.get(1).slice(-1)[0].ai) { rejoined = true; console.log(`  t=${(devs[0].getS().time / 60).toFixed(2)}m: device 2 is back`); }
   const S0 = devs[0].getS();
   if (S0.tick % 15 === 0) {
-    if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
+    if (ICE_MAP) { if (S0.ice.cr.some((n) => n > 0)) seen.cracks++; if (S0.ice.falls) seen.falls++; if (S0.ice.dug.length) seen.wall++; } else if ((S0.sea.sq || []).some((q) => q.ph === 'hold')) seen.squid++;
     if (S0.bots.some((u) => !u.dead && devs[0].seaHid(u))) seen.hidden++;
     if (S0.bots.some((u) => !u.dead && u.quiet && u.sf)) seen.quiet++;
     if (S0.sea.tp.length) seen.torp++;

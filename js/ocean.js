@@ -72,6 +72,7 @@ const OCEAN = {
 
 /** The Grey Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
 function oceanMap(seed, W, H, cfg) {
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ice) return iceMap(seed, W, H, cfg); // (Under the Ice: js/ocean-ice.js)
   const O = OCEAN, N = W * H, RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const terrain = new Uint8Array(N).fill(T_GROUND), res = new Uint8Array(N), amt = new Uint8Array(N), elev = new Uint8Array(N);
   const ramp = new Uint8Array(N), fert = new Uint8Array(N), grow = new Float32Array(N).fill(1), cave = new Uint8Array(N);
@@ -191,6 +192,7 @@ function oceanStart(m) {
   S.cave = m.cave;
   S.ocean = m.ocean;
   S.sea = { tp: [] }; // (what changes: js/ocean-subs.js)
+  if (S.ocean.ice) iceStart(); // (Under the Ice: js/ocean-ice.js)
   for (const L of S.ocean.br) for (const t of L) setRoad(t % S.W, (t / S.W) | 0, true, -1);
 }
 
@@ -203,6 +205,7 @@ function oceanCheckSave(o, bad) {
   if (!tiles(O.vents, 64) || o.cave == null) bad();
   for (const b of o.buildings || []) if (b && !b.dead && b.gl == null && (b.type === 'lander' || (b.type === 'pdome' && b.built))) bad();
   subCheckSave(o, bad); // (the submarines: js/ocean-subs.js)
+  if (O.ice != null || o.ice != null || SHAPE_PRESETS[o.settings.shape].ice) iceCheckSave(o, bad); // (Under the Ice: js/ocean-ice.js)
 }
 
 /* ------------------------------------------------------------------ what is on a tile */
@@ -228,7 +231,8 @@ function seaVent(t) { return seaAt(t) === SEA_VENT; }
 /** Why nothing is built, and no road, track or pipe laid, on tile t ('' if it can be): a bridge, a vent, hiding kelp, the rock round a cave. */
 function seaKeepWhy(t) {
   if (S.cave[t] === 2) return 'The rock round a sea cave: nothing cuts it.';
-  const k = seaAt(t);
+  const k = seaAt(t), ice = S.ice ? iceKeepWhy(t) : '';
+  if (ice) return ice;
   return k === SEA_BRIDGE ? 'A natural bridge: it carries its road and nothing else.'
     : k === SEA_VENT ? 'A hot vent: build a Thermal Plant right beside it.'
     : k === SEA_HIDE ? 'Hiding kelp: it can\'t be cut, so nothing is built in it.' : '';
@@ -249,6 +253,7 @@ function seaOff(type) {
   if (d.space) return `The ${d.name} is for space: The Ring and Orbital platforms.`;
   if (d.saphead || d.sapexit || d.portal) return 'Nothing digs under the sea bed.';
   if (d.t2 || d.seamdrill || d.seedmast || d.sluice || d.earthwork) return 'No terraforming under the sea.';
+  if (type === 'viaduct' && S && S.ice) return 'No Viaducts under the ice: there is no trench to cross.';
   return '';
 }
 /** Is robot type `kind` not on the ocean floor (spaceBotOff asks)? */

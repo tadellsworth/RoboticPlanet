@@ -14,6 +14,10 @@
  *   - It doesn't know of robots hidden in the kelp: seaHid, asked where js/ai.js counts the enemies near a place.
  *   - An ambush of its own from Commander up (AI_SEA.hide, seaAmbush): now and then a few warbots lie in a kelp patch its
  *     enemies walk past, let a bigger band go by, and go for what they can beat; then they come home.
+ *   - Under the Ice (AI_SEA.ice): it builds nothing under a plate that is well cracked, and its robots step out from under
+ *     one about to fall (js/ocean-ice.js). From Commander up its Pikes bring the ice down on what they can't get at any
+ *     other way, or what one fall does more to than their torpedoes would (seaIcePick), and it opens a way of its own
+ *     through an ice wall where none of the enemy's guns reach (seaBreach).
  * It uses no sea cave.
  */
 const AI_SEA = {
@@ -49,6 +53,11 @@ const AI_SEA = {
     spring: 3.5, close: 2.2, fast: [1.3, 0.8], band: 11, reach: 6, more: 1, linger: 5, fight: 60,
     again: 300, // s before one lies in a patch again where one was seen
   },
+  // Under the Ice. `keep`: how far gone a plate is before it builds nothing there. `most`: the most of what a building is worth
+  // that a fall counts for when it lives through one; `bot`: each enemy robot under it. A way through a wall: the first from
+  // `from` s, `gap` s between looks, for one that takes `gain` tiles off the way to the enemy (so its army goes that way, and not by the gaps the enemy watches), no more than `deep` tiles of ice,
+  // with no enemy gun within its reach and `clear` tiles more; `army` and as many robots that fight as it needs to use it.
+  ice: { from: { hard: 540, warlord: 420, sovereign: 360 }, keep: 0.3, bot: 0.4, gap: 60, gain: 3, deep: 5, clear: 2, army: 10, torches: 2, close: 2 },
 };
 /** What a raid is worth on each kind of building outside a dome (the rest: 2). A dome: `dome`, and `dry` for each factory under it. */
 const AI_SEA_VALUE = { dome: 6, dry: 2.5, subpen: 8, torpturret: 5, mine: 5, tap: 5, pump: 4, charger: 4, harvester: 4, farm: 4, quarry: 3, depot: 3, outpost: 3 };
@@ -77,6 +86,7 @@ function seaAi(p, me, lander, lvl) {
   }
   seaSquidAi(p);
   if (AI_SEA.pikes[S.difficulty] && warOn()) seaRaid(p, me, lander);
+  if (S.ice && AI_SEA.ice.from[S.difficulty] && warOn() && !P.passive) seaBreach(p, lander);
   if ((AI_SEA.hide.from[S.difficulty] || (P.seaHide && P.seaHide.on)) && warOn() && !P.passive) seaAmbush(p, lander);
 }
 
@@ -191,11 +201,84 @@ function seaRaidPick(p, L, n) {
     const side = seaSide(p, b, L.x + 0.5, L.y + 0.5);
     if (!side || side.n > (n >= 3 ? 1 : 0)) continue;
     const s = most - side.n * 5;
-    if (s > bs) { bs = s; best = { b, side }; }
+    if (s > bs) { bs = s; best = { b, side, s }; }
   }
   return best;
 }
-/** Rival p's Pikes: ordered, loaded, and sent out together (P.seaRaid: { ids, tgt, a, ph: 'gather' | 'go', x, y, t }). */
+/**
+ * Under the Ice: what `n` Pikes of rival p's bring the ice down on: { b (the best thing under it), t (a tile to shoot at),
+ * a, x, y (where they gather), s (its worth, on seaRaidPick's scale) }, or null. Nothing with a building of its own or an
+ * ally's under it, nor more ice than their `shots` torpedoes bring down, with AI_SEA.ice.close cracks closed again on the way.
+ */
+function seaIcePick(p, L, n, shots = n * SUB.pike.tubes) {
+  const I = S.ice, plate = S.ocean.ice.plate, on = new Map(), A = AI_SEA.ice, no = new Set(), worth = (k, v, b) => { const q = on.get(k) || { v: 0, b: null, bv: 0 }; q.v += v; if (b && v > q.bv) { q.b = b; q.bv = v; } on.set(k, q); };
+  const dry = new Map();
+  for (const b of S.buildings) if (!b.dead && b.built && SEA_DRY.has(b.type) && !b.sunk) { const d = seaOver(b); if (d) dry.set(d.id, (dry.get(d.id) || 0) + 1); }
+  for (const b of S.buildings) {
+    if (b.dead || b.owner < 0 || isWild(b.owner)) continue;
+    const under = new Set();
+    if (b.gl && b.gl.up) seaDisc(tIdx(b.x, b.y), seaRing(b).r, (t) => { if (seaGlass(t) === b) under.add(plate[t]); });
+    else if (!seaOver(b) && !BDEFS[b.type].glass && !BDEFS[b.type].viaduct) { if (!S.cave[tIdx(b.x, b.y)]) under.add(plate[tIdx(b.x, b.y)]); } else continue;
+    for (const k of under) {
+      if (!k) continue;
+      if (!foes(b.owner, p)) { no.add(k); continue; }
+      if (!b.built || BDEFS[b.type].barrier) continue;
+      if (b.gl && b.gl.up) worth(k, (AI_SEA_VALUE.dome + AI_SEA_VALUE.dry * (dry.get(b.id) || 0)) * Math.min(1, sq(ICE.glass / b.gl.hp)), b); // (one fall breaks it, or gets it part of the way)
+      else worth(k, (AI_SEA_VALUE[b.type] || 2) * Math.min(1, ICE.hurt / Math.max(1, b.armor)), b);
+    }
+  }
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && !BOTS[u.type].craft && !seaHid(u)) { const k = iceOver(u); if (on.has(k)) worth(k, A.bot); }
+  let best = null, bs = 0.5;
+  for (const [k, q] of on) {
+    if (no.has(k) || !q.b || I.st[k] || Math.ceil((ICE.need[I.th[k]] - Math.max(0, I.cr[k] - A.close)) / ICE.aimed) > shots) continue;
+    const c = iceMid(k), most = q.v - dist(c.x, c.y, L.x, L.y) * 0.04;
+    if (most <= bs) continue;
+    const H = iceHang(p, k, L.x + 0.5, L.y + 0.5);
+    if (!H || H.n > (n >= 3 ? 1 : 0) || most - H.n * 5 <= bs) continue;
+    bs = most - H.n * 5; best = { b: q.b, t: H.t, a: 0, x: H.x, y: H.y, s: bs };
+  }
+  return best;
+}
+/** Is tile t under ice too far gone to build there (aiSearchSpot)? */
+function iceWeak(t) { const I = S.ice, k = S.ocean.ice.plate[t]; return !!k && !S.cave[t] && (I.st[k] === 1 || (!I.st[k] && I.cr[k] >= ICE.need[I.th[k]] * AI_SEA.ice.keep)); }
+/**
+ * Under the Ice, every think, from Commander up: a way of rival p's own through an ice wall, the one that takes the most off
+ * its army's way to the enemy's Command Base (AI_SEA.ice), where no enemy gun reaches. Its Torches at home cut it, or two
+ * Pikes lying loaded in their pens shoot it.
+ */
+function seaBreach(p, L) {
+  const P = S.players[p], A = AI_SEA.ice;
+  if (S.time < (P.iceNext ?? A.from[S.difficulty])) return;
+  P.iceNext = S.time + A.gap;
+  const foe = rivalOf(p), E = foe >= 0 ? getE(S.players[foe].lander) : null;
+  if (!E || E.dead || aiArmyOf(p) < A.army || P.homeCall > S.time || S.bots.some((u) => !u.dead && u.owner === p && u.task && ((u.task.type === 'tideburn' && u.task.ice) || (u.task.type === 'ice' && (u.task.line || iceWallAt(u.task.t)))))) return;
+  const torches = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].flame && (!u.task || u.inside) && (u.bat ?? 100) > 60 && u.hp > u.maxHp * 0.7).sort((a, b) => a.id - b.id).slice(0, A.torches);
+  const pikes = torches.length || P.seaRaid ? [] : S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'pike' && !u.sf && !u.task && pikeReady(u, getE(u.home))).slice(0, 2);
+  if (!torches.length && !pikes.length) return;
+  const open = (t) => S.terrain[t] !== T_ROCK && S.terrain[t] !== T_CHASM, W = S.W, N = W * S.H;
+  const far = (from) => { const D = new Int32Array(N).fill(-1), q = [from]; D[from] = 0; for (let h = 0; h < q.length; h++) { const a = q[h], i = a % W, j = (a / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!inMap(i + dx, j + dy)) continue; const b = a + dx + dy * W; if (D[b] < 0 && open(b)) { D[b] = D[a] + 1; q.push(b); } } } return D; };
+  const a = tIdx(L.x, L.y), b = tIdx(E.x, E.y), from = far(a), to = far(b), now = from[b] < 0 ? 999 : from[b];
+  let best = null, bs = A.gain - 0.5;
+  for (const t of S.ocean.ice.wall) {
+    if (!iceWallAt(t)) continue;
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      let i = t % W, j = (t / W) | 0, n = 0; const s = inMap(i - dx, j - dy) ? t - dx - dy * W : -1;
+      if (s < 0 || !open(s)) continue; // (from its first tile only)
+      while (inMap(i, j) && iceWallAt(tIdx(i, j))) { i += dx; j += dy; n++; }
+      if (!inMap(i, j) || n > A.deep) continue;
+      const e = tIdx(i, j); if (!open(e) || from[s] < 0 || from[e] < 0 || to[s] < 0 || to[e] < 0) continue;
+      const back = from[e] + to[s] < from[s] + to[e], gain = now - (back ? from[e] + to[s] : from[s] + to[e]) - n - 1;
+      if (gain <= bs) continue;
+      const near = back ? e : s, x = (near % W) + 0.5, y = ((near / W) | 0) + 0.5;
+      if (S.buildings.some((g) => !g.dead && g.built && g.owner >= 0 && !isWild(g.owner) && foes(g.owner, p) && ((BDEFS[g.type].range && dist2(g.x + 0.5, g.y + 0.5, x, y) <= sq(BDEFS[g.type].range + A.clear)) || (g.garrison && g.garrison.length && dist2(g.x + 0.5, g.y + 0.5, x, y) <= sq(AI_SEA.hide.fort))))) continue;
+      bs = gain; best = { t: back ? tIdx(i - dx, j - dy) : t };
+    }
+  }
+  if (!best) return;
+  if (torches.length) iceCutOrder(p, torches.map((u) => u.id), best.t % W, (best.t / W) | 0);
+  else iceShot(p, pikes.map((u) => u.id), best.t % W, (best.t / W) | 0);
+}
+/** Rival p's Pikes: ordered, loaded, and sent out together (P.seaRaid: { ids, tgt, a, ph: 'gather' | 'go', x, y, t, ice?: the tile of ice they shoot at }). */
 function seaRaid(p, me, L) {
   const P = S.players[p], A = AI_SEA.raid, lv = S.difficulty, want = AI_SEA.pikes[lv];
   if (aiCraftCount(p, me, 'pike') < want && S.time - (P.seaPikeT ?? -999) >= 15 && aiArmyOf(p) >= A.army) { P.seaPikeT = S.time; aiOrderCraft(p, me, 'pike'); }
@@ -219,9 +302,16 @@ function seaRaid(p, me, L) {
       orderGunships(p, us.filter((u) => !u.task || u.task.type === 'hold').map((u) => u.id), 'home');
       return;
     }
+    if (R.ice !== undefined && R.ph === 'go' && !us.some((u) => u.task && u.task.type === 'ice')) { // (the ice is down, or about to be: what they have left goes into what it fell on, if no turret can stop them)
+      const side = S.ice.st[S.ocean.ice.plate[R.ice]] === 2 && us.some((u) => (u.torp ?? 0) > 1) ? seaSide(p, T, us[0].x, us[0].y) : null;
+      if (S.ice.st[S.ocean.ice.plate[R.ice]] === 1) return;
+      delete R.ice;
+      if (side && !side.n) { R.a = side.a; seaStrike(p, us, T, R.a); } else R.t = S.time - A.until - 1;
+      return;
+    }
     if (R.ph !== 'gather' || (S.time - R.t < A.gather + dist(R.x, R.y, L.x, L.y) / 2 && us.some((u) => dist2(u.x, u.y, R.x, R.y) > 4))) return;
     R.ph = 'go';
-    seaStrike(p, us, T, R.a);
+    if (R.ice !== undefined) iceShot(p, us.map((u) => u.id), R.ice % S.W, (R.ice / S.W) | 0); else seaStrike(p, us, T, R.a);
     return;
   }
   if (S.time < (A.from[lv] ?? 900) || S.time < (P.seaNext || 0)) return;
@@ -229,7 +319,13 @@ function seaRaid(p, me, L) {
   if (!set.length) { P.seaWait = 0; return; }
   if (!P.seaWait) P.seaWait = S.time;
   if (set.length < Math.max(2, all.length) && (set.length < 2 || S.time - P.seaWait < A.ready)) return; // (together: they wait for one another to load)
-  const G = seaRaidPick(p, L, set.length);
+  const G = seaRaidPick(p, L, set.length), K = S.ice && AI_SEA.ice.from[lv] ? seaIcePick(p, L, set.length, set.reduce((n, u) => n + (u.torp || 0), 0)) : null;
+  if (K && (!G || K.s > G.s)) {
+    P.seaWait = 0;
+    P.seaRaid = { ids: set.map((u) => u.id), tgt: K.b.id, a: 0, ph: 'go', x: K.x, y: K.y, t: S.time, ice: K.t };
+    iceShot(p, P.seaRaid.ids, K.t % S.W, (K.t / S.W) | 0);
+    return;
+  }
   if (!G) { P.seaNext = S.time + 20; return; }
   P.seaWait = 0;
   const ids = set.map((u) => u.id), sd = G.side;

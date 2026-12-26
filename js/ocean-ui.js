@@ -42,6 +42,7 @@ function ensureSeaArt() {
       const st = !b.dead && b.gl ? domeLook(b) : 'whole', t = artTeam(b.owner) & 1;
       if (st !== 'whole') for (const n of [`dome-${st === 'worse' ? 'crack' : st}@${t}`, `glass-${st}`, ...(st === 'flood' ? 'ewsn' : '').split('').map((d) => `gateoff-${d}@${t}`)]) if (window.SEA_ART[n]) { seaImg(n); _seaArt.first.push(n); }
     }
+    if (S && S.ice) for (const name in window.SEA_ART) if (name.startsWith('ice-')) { seaImg(name); _seaArt.first.push(name); } // (Under the Ice)
     SEA_FIRST.forEach((r, k) => { for (const name in window.SEA_ART) if (r.test(name) && !name.endsWith('-back')) { seaImg(name); if (k < 4) _seaArt.first.push(name); } }); // (the rest as it's wanted)
   };
   if (window.SEA_ART) { go(); return; }
@@ -439,9 +440,11 @@ function seaCardNote(type) { return SEA_DRY.has(type) ? ': it needs whole glass 
 const SEA_WHY = [['A Thermal Plant goes right beside', 'A Thermal Plant goes right beside a hot vent.'], ['The far end needs clear, open ground', 'The far end needs clear, open ground on the other edge of the trench.'],
   ['Too close: there has to be a valley', 'Too close: there has to be a trench between the ends.'], ['The ground between has to be lower', 'A Viaduct only spans a trench: there is open floor or rock between these ends.'], ['There is no valley here', 'There is no trench here to span.'],
   ['Track can only bridge out', 'No track crosses a trench on its own: lay it over a Viaduct.'], ['Pipe can\'t cross open water', 'No pipe crosses a trench.'], ['No way to build a road there', 'No way to build a road there from your network: a trench or a rival\'s land is in the way. A natural bridge or a Viaduct crosses a trench.']];
-function seaWhy(s) { const w = SEA_WHY.find(([a]) => s.startsWith(a)); return w ? w[1] : s; }
+function seaWhy(s) { const w = SEA_WHY.find(([a]) => s.startsWith(a)); return iceWords(w ? w[1] : s); }
 /** The Paths tools with no use down here, and why: the sea bed has no water to bridge, no cliffs and no rock to cut (openPaths, pathsSeg). */
 const SEA_NO_PATHS = { ropeway: seaOff('ropeway'), maglev: seaOff('magterm'), bridge: 'Nothing to bridge on The Grey Sound: a Viaduct crosses a trench.', ramp: 'No Ramps on The Grey Sound: the sea bed is flat.' };
+/** Why Paths tool v has no use on this ocean map ('' if it has). */
+function seaNoPath(v) { return S.ice && v === 'viaduct' ? seaOff(v) : iceWords(SEA_NO_PATHS[v] || ''); }
 /** Why a road stops at a trench, or at the rock round a sea cave (the Roads tool, js/ui.js). */
 const SEA_NO_ROAD = 'No road crosses a trench, or the rock round a sea cave: take it over a natural bridge, or build a Viaduct.';
 // What a building, an upgrade or a refit says of itself down here, where its own words are about the land, the air or ships.
@@ -455,7 +458,7 @@ const SEA_DESC = new Map([
   [TECHS.motors.desc, 'Ground and rail bots move 15% faster (submarines do not).'],
 ]);
 /** A building's, a good's or an upgrade's own words, as they are down here: with the plant that grows here, and nothing that flies or sails. */
-function seaDesc(s) { return (SEA_DESC.get(s) || s).replace(/new stalk groves/g, 'new Lantern Kelp').replace(/stalk groves/g, 'Lantern Kelp').replace('Mortar Pits and Flak Guns', 'Mortar Pits'); }
+function seaDesc(s) { return iceWords((SEA_DESC.get(s) || s).replace(/new stalk groves/g, 'new Lantern Kelp').replace(/stalk groves/g, 'Lantern Kelp').replace('Mortar Pits and Flak Guns', 'Mortar Pits')); }
 /** Is good g of any use down here? (No Missiles.) */
 function seaGood(g) { return !(S && S.ocean && g === 'warhead'); }
 /** The Paths texts without the cliffs, the water and the tunnels there are none of down here (showRoadBanner). */
@@ -475,11 +478,12 @@ function seaGlassTap(i, j) {
   const b = S.ocean && inMap(i, j) ? seaGlass(tIdx(i, j)) : null, u = b && foes(b.owner, ME) ? enemyBotAtTap(i, j) : null;
   return b && foes(b.owner, ME) && !(u && !seaMiss(u)) ? b : null;
 }
-function seaWays(s) { for (const [a, b] of SEA_WAYS) s = s.replace(a, b); return s; }
+function seaWays(s) { for (const [a, b] of SEA_WAYS) s = s.replace(a, b); return iceWords(s); }
 /** What lies on tile t of the sea floor, for the hover text (updateMapTip): [key, name, a few words], or null. */
 function seaTip(t) {
-  const k = seaAt(t);
-  return k === SEA_HIDE ? ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
+  const k = seaAt(t), ice = S.ice && !k ? iceTip(t) : null;
+  if (ice) return ice; // (Under the Ice: what is overhead, or lies there)
+  return k === SEA_HIDE ? S.ice && iceDay(t) ? ['hideday', 'Hiding kelp', 'In daylight it hides nothing'] : ['hide', 'Hiding kelp', 'A robot standing still in it is out of sight']
     : k === SEA_VENT ? ['vent', 'Hot vent', 'A Thermal Plant right beside it speeds up factories, with no Fuel']
     : k === SEA_BRIDGE ? ['bridge', 'Natural bridge', 'Its road is anyone\'s; nothing breaks it']
     : S.terrain[t] === T_CHASM ? ['trench', 'Trench', 'Only submarines cross it, or a Viaduct']
