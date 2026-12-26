@@ -1,10 +1,11 @@
 // The land's Uranium and Titanium as real rock (js/landmetal.js draws them; tools/render_land_metals.sh), of one family with the
 // new Stone, Ore and Crystal (b/land_deposits.js) and made with its tools (its noise, `add`, `rock`, `rubble`, `settle`, `strips`, `solid`
 // and `bake` are written out here again, for that file keeps them to itself; what is said of them there holds here too).
-//   Uranium: black pitchblende broken open, its cracks full of a yellow-green crust, and out of them sharp crystals of every size,
-//   clear, with their light inside; splinters of them on scorched ground.
-//   Titanium: heavy plates and blocks of pale silver metal, split along flat faces, leaning out of a dark rock with silver seams.
-//   ?c=uranium|titanium  &bio=<one of BIO below>  &v=1..3 (three whole ones)  &n=4..1 how much is left, in quarters (3 to 1: v=1 as it is dug)
+//   Uranium: black pitchblende broken open, its cracks full of a yellow-green crust, and out of them, from several places, a few stout crystals
+//   with flat sides and cut tips, clear, with their light inside; black rock round and between them, on scorched ground.
+//   Titanium: three broad slabs of pale silver metal, split along flat faces, one clearly the tallest, each leaning its own way out of a dark
+//   rock with silver seams, and one fallen flat in front.
+//   ?c=uranium|titanium  &bio=<one of BIO below>  &v=1..3 (three shapes)  &n=4..1 how much is left, in quarters
 //   [&q=0.5 a quick rough look]
 // Framed as b/land_deposits.js: from above at 70 degrees, sun at the upper left, one tile = the frame (W). One model for every biome:
 // what changes with it is the rock's colour, what lies on it and what grows at its foot (BIO, `DRESS`).
@@ -33,23 +34,24 @@ export default async function (L) {
   // ------------------------------------------------------------------ the biomes
   // ground: the open ground's colour; bank, bankH, wide, wind: what is banked at the foot, how high, how far out, where it drifts; rock: the dark
   // rock of both [its colour, its deep parts, a stain]; dust: what is rubbed into it and lies in its hollows, how much; dress: DRESS below;
-  // silver: how light the metal is (deeper where the ground is as pale as it is), steel: a tint of it; foot: the broken dark rock strewn round it, how much (else a pale dust); wet: how it shines
+  // silver: how light the metal is (deeper where the ground is as pale as it is), steel: a tint of it; edge, rim: how bright its edges are, how broad; foot: the broken dark rock strewn round it, how much (else a pale dust); wet: how it shines
   const BIO = {
-    desert: { ground: '#a07148', bank: ['#c39462', '#ab7a4f'], bankH: 0.5, wide: 0.9, wind: [0.5, 0.25], bounce: '#b06a38', rock: ['#2c2623', '#151211', '#4a3228'], dust: ['#b37d4e', 0.55], dress: 'sand', silver: 0.96 },
-    jungle: { ground: '#537430', bank: ['#4a4426', '#51662c'], bankH: 0.26, wide: 0.7, wind: [0, 0.1], bounce: '#4d6a2a', rock: ['#2c2f2a', '#161816', '#45402f'], dust: ['#5d6640', 0.4], dress: 'moss', silver: 1 },
-    polar: { ground: '#d8e4ee', bank: ['#e9f1f8', '#dbe7f2'], bankH: 0.42, wide: 1.0, wind: [0.45, 0.3], bounce: '#c9daea', rock: ['#262a34', '#12141a', '#3b3d48'], dust: ['#dfe8f2', 0.35], dress: 'snow', silver: 0.66, steel: [0.90, 0.985, 1.12], foot: ['#2b2f38', 0.78] },
-    autumn: { ground: '#735b2d', bank: ['#5a4222', '#7a5a2c'], bankH: 0.26, wide: 0.75, wind: [0, 0.1], bounce: '#7a5526', rock: ['#2f2a26', '#171412', '#4c3a2a'], dust: ['#7a5c34', 0.45], dress: 'leaves', silver: 1 },
-    savanna: { ground: '#aa8d57', bank: ['#c0a067', '#a58449'], bankH: 0.34, wide: 0.85, wind: [0.3, 0.2], bounce: '#a07c44', rock: ['#2e2722', '#161210', '#55392a'], dust: ['#b08f58', 0.5], dress: 'straw', silver: 0.95 },
-    tropical: { ground: '#c8bb93', bank: ['#eadfbf', '#d8cba4'], bankH: 0.46, wide: 0.95, wind: [0.35, 0.3], bounce: '#cbb98a', rock: ['#2c2a28', '#141312', '#46403a'], dust: ['#d9cca6', 0.5], dress: 'coral', silver: 0.74, steel: [0.93, 0.99, 1.08], foot: ['#57514a', 0.62] },
-    springs: { ground: '#b2a27e', bank: ['#d8ceb0', '#c29a52'], bankH: 0.36, wide: 0.9, wind: [0, 0.1], bounce: '#b59a62', rock: ['#2e2a26', '#161412', '#574126'], dust: ['#c7a85e', 0.45], dress: 'crust', silver: 0.9 },
-    swamp: { ground: '#4b5631', bank: ['#2e2619', '#3a3a20'], bankH: 0.32, wide: 0.85, wind: [0, 0.1], bounce: '#3c4526', rock: ['#282922', '#121310', '#3d3a24'], dust: ['#40381f', 0.6], dress: 'slime', silver: 0.96, wet: 1 },
-    volcanic: { ground: '#524d48', bank: ['#6d6761', '#4b4642'], bankH: 0.4, wide: 0.95, wind: [0.4, 0.2], bounce: '#4d3a30', rock: ['#241f1e', '#100d0d', '#472a20'], dust: ['#8b857e', 0.4], dress: 'ash', silver: 1 },
-    lunar: { ground: '#78797e', bank: ['#8f9095', '#76777c'], bankH: 0.4, wide: 0.9, wind: [0, 0], bounce: '#77787d', rock: ['#2a2928', '#131313', '#403a36'], dust: ['#85868b', 0.22], dress: 'none', silver: 1.06 },
-    alien: { ground: '#604982', bank: ['#4a3468', '#6a4f90'], bankH: 0.28, wide: 0.75, wind: [0, 0.1], bounce: '#6a4a92', rock: ['#28232e', '#131018', '#43305a'], dust: ['#5c4380', 0.4], dress: 'bloom', silver: 1 },
-    hollow: { ground: '#4f485a', bank: ['#3b3346', '#544a60'], bankH: 0.3, wide: 0.8, wind: [0, 0.1], bounce: '#45385a', rock: ['#26232b', '#121016', '#3a2c48'], dust: ['#4a4058', 0.35], dress: 'pale', silver: 0.96, wet: 1 },
+    desert: { ground: '#a07148', bank: ['#c39462', '#ab7a4f'], bankH: 0.5, wide: 0.9, wind: [0.5, 0.25], bounce: '#b06a38', rock: ['#2c2623', '#151211', '#4a3228'], dust: ['#b37d4e', 0.55], dress: 'sand', silver: 1.12 },
+    jungle: { ground: '#537430', bank: ['#4a4426', '#51662c'], bankH: 0.26, wide: 0.7, wind: [0, 0.1], bounce: '#4d6a2a', rock: ['#2c2f2a', '#161816', '#45402f'], dust: ['#5d6640', 0.4], dress: 'moss', silver: 1.16 },
+    polar: { ground: '#d8e4ee', bank: ['#e9f1f8', '#dbe7f2'], bankH: 0.42, wide: 1.0, wind: [0.45, 0.3], bounce: '#c9daea', rock: ['#262a34', '#12141a', '#3b3d48'], dust: ['#dfe8f2', 0.35], dress: 'snow', silver: 0.66, steel: [0.87, 0.98, 1.14], foot: ['#2b2f38', 0.78], edge: 0.95, rim: 0.16 },
+    autumn: { ground: '#735b2d', bank: ['#5a4222', '#7a5a2c'], bankH: 0.26, wide: 0.75, wind: [0, 0.1], bounce: '#7a5526', rock: ['#2f2a26', '#171412', '#4c3a2a'], dust: ['#7a5c34', 0.45], dress: 'leaves', silver: 1.16 },
+    savanna: { ground: '#aa8d57', bank: ['#c0a067', '#a58449'], bankH: 0.34, wide: 0.85, wind: [0.3, 0.2], bounce: '#a07c44', rock: ['#2e2722', '#161210', '#55392a'], dust: ['#b08f58', 0.5], dress: 'straw', silver: 1.1 },
+    tropical: { ground: '#c8bb93', bank: ['#eadfbf', '#d8cba4'], bankH: 0.46, wide: 0.95, wind: [0.35, 0.3], bounce: '#cbb98a', rock: ['#2c2a28', '#141312', '#46403a'], dust: ['#d9cca6', 0.5], dress: 'coral', silver: 0.86, steel: [0.93, 0.99, 1.08], foot: ['#57514a', 0.62] },
+    springs: { ground: '#b2a27e', bank: ['#d8ceb0', '#c29a52'], bankH: 0.36, wide: 0.9, wind: [0, 0.1], bounce: '#b59a62', rock: ['#2e2a26', '#161412', '#574126'], dust: ['#c7a85e', 0.45], dress: 'crust', silver: 1.06 },
+    swamp: { ground: '#4b5631', bank: ['#2e2619', '#3a3a20'], bankH: 0.32, wide: 0.85, wind: [0, 0.1], bounce: '#3c4526', rock: ['#282922', '#121310', '#3d3a24'], dust: ['#40381f', 0.6], dress: 'slime', silver: 1.12, wet: 1 },
+    volcanic: { ground: '#524d48', bank: ['#6d6761', '#4b4642'], bankH: 0.4, wide: 0.95, wind: [0.4, 0.2], bounce: '#4d3a30', rock: ['#241f1e', '#100d0d', '#472a20'], dust: ['#8b857e', 0.4], dress: 'ash', silver: 1.16 },
+    lunar: { ground: '#78797e', bank: ['#8f9095', '#76777c'], bankH: 0.4, wide: 0.9, wind: [0, 0], bounce: '#77787d', rock: ['#2a2928', '#131313', '#403a36'], dust: ['#85868b', 0.22], dress: 'none', silver: 1.22 },
+    alien: { ground: '#604982', bank: ['#4a3468', '#6a4f90'], bankH: 0.28, wide: 0.75, wind: [0, 0.1], bounce: '#6a4a92', rock: ['#28232e', '#131018', '#43305a'], dust: ['#5c4380', 0.4], dress: 'bloom', silver: 1.16 },
+    hollow: { ground: '#4f485a', bank: ['#3b3346', '#544a60'], bankH: 0.3, wide: 0.8, wind: [0, 0.1], bounce: '#45385a', rock: ['#26232b', '#121016', '#3a2c48'], dust: ['#4a4058', 0.35], dress: 'pale', silver: 1.12, wet: 1 },
   }[B];
   for (const k of ['ground', 'bounce']) BIO[k] = lin(BIO[k]);
   for (const k of ['rock', 'bank']) BIO[k] = BIO[k].map(lin);
+  BIO.edge ??= 0.5; BIO.rim ??= 0.10;
   const dust = lin(BIO.dust[0]), dustK = BIO.dust[1], pale = 0.3 * BIO.ground[0] + 0.6 * BIO.ground[1] + 0.1 * BIO.ground[2] > 0.3; // (pale ground: snow, coral sand)
 
   // ------------------------------------------------------------------ meshes: position, normal, colour (linear), emit (day), glow (night), gloss
@@ -238,36 +240,37 @@ export default async function (L) {
   const [K0, K1, K2] = BIO.rock;
   const lie = (q, k = 1) => sm(0.55, 0.92, q.ny) * sm(-0.15, 0.3, fb(q.x * 1.1 + 3, 1, q.z * 1.1 + 9, 3)) * k;                 // (dust in the hollows of what faces up)
   const low = (q, h) => sm(h * (0.5 + 0.9 * (0.5 + fb(q.x * 1.6, 2, q.z * 1.6, 3))), 0, q.y);                                   // (and rubbed up from the ground)
-  const darkTone = (q) => { const f = fb(q.x * 0.8 + q.s, q.y, q.z * 0.8, 4), g = fb(q.x * 2.6 + 9, q.y * 2.6 + q.s, q.z * 2.6, 4); let c = mix3(K0, K1, cl(0.35 + g * 1.3)); c = mix3(c, K2, sm(0.05, 0.35, f + 0.3 * g) * 0.6); c = mul3(c, 0.45 + 0.8 * q.d); c = mix3(c, dust, dustK * 0.7 * lie(q)); return mix3(c, dust, dustK * low(q, 0.4)); };
+  const darkTone = (q, du = 1) => { const f = fb(q.x * 0.8 + q.s, q.y, q.z * 0.8, 4), g = fb(q.x * 2.6 + 9, q.y * 2.6 + q.s, q.z * 2.6, 4); let c = mix3(K0, K1, cl(0.35 + g * 1.3)); c = mix3(c, K2, sm(0.05, 0.35, f + 0.3 * g) * 0.6); c = mul3(c, 0.45 + 0.8 * q.d); c = mix3(c, dust, dustK * 0.7 * du * lie(q)); return mix3(c, dust, dustK * low(q, 0.4) * (0.4 + 0.6 * du)); };
   const wetS = BIO.wet ? 0.13 : 0;
 
   // =================================================================== Uranium
   const lamps = []; // what throws the green light: [x, y, z, how much]
   if (U) {
-    // the outcrop: blocks broken apart round a hollow; the cracks between them (lines on the ground plan) are where it all grows
+    // the outcrop: black blocks broken apart, as wide as the tile; the cracks between them (lines on the ground plan); and the crystals, stout ones, standing up
+    // out of the cracks in two or three places, black rock between them: [x, z of its root, half its width, length, lean to the right (degrees), how steeply
+    // it rises, gone once this many quarters are left]
     const plan = [
-      { blocks: [[-1.55, 1.25, [1.45, 0.72, 0.95], 0.3], [1.45, 1.35, [1.5, 0.66, 0.9], 2.7], [-2.25, -0.45, [1.15, 0.85, 1.1], 1.2], [2.25, -0.35, [1.2, 0.92, 1.15], 0.6], [0.1, -1.35, [1.7, 0.72, 0.9], 0.1], [0, 0.25, [1.5, 0.55, 1.0], 0.9]],
+      { blocks: [[-1.6, 1.5, [1.65, 0.9, 1.0], 0.3], [1.55, 1.6, [1.65, 0.82, 0.95], 2.7], [-2.3, -0.4, [1.35, 1.25, 1.3], 1.2], [2.3, -0.35, [1.4, 1.3, 1.3], 0.6], [0.1, -1.45, [1.95, 1.35, 1.1], 0.1], [0, 0.3, [1.6, 0.7, 1.1], 0.9]],
         cracks: [[-3.0, 0.45, -1.2, 0.35], [-1.2, 0.35, 0.1, 0.15], [0.1, 0.15, 1.3, 0.5], [1.3, 0.5, 3.0, 0.6], [0.1, 0.15, -0.1, 2.0], [-1.2, 0.35, -1.3, -1.5], [1.3, 0.5, 1.2, -1.4]],
-        fans: [[0.0, 0.2, 7, 3.75, 0.52, 74, 0]] },
-      { blocks: [[-1.1, 1.3, [1.5, 0.7, 0.9], 1.9], [1.7, 1.45, [1.25, 0.6, 0.8], 0.4], [-2.5, -0.1, [1.0, 0.8, 1.05], 0.2], [0.95, -1.0, [1.35, 0.95, 1.05], 2.2], [2.75, 0.1, [0.95, 0.75, 0.95], 1.0], [-0.9, -1.4, [1.4, 0.75, 0.85], 0.4], [-0.6, 0.15, [1.3, 0.5, 0.85], 0.7], [1.7, 0.5, [0.9, 0.42, 0.6], 0.2]],
+        shards: [[-0.5, 0.35, 0.68, 3.0, -7, 0.95, 2], [0.62, 0.35, 0.56, 2.2, 10, 0.9, 3], [0.1, 1.15, 0.42, 1.4, -14, 0.9, 0], [-2.15, 0.7, 0.54, 1.9, -22, 0.9, 1], [2.05, 0.75, 0.58, 2.2, 20, 0.9, 1], [2.65, 1.25, 0.36, 1.2, 38, 0.9, 2]] },
+      { blocks: [[-1.2, 1.55, [1.7, 0.86, 0.95], 1.9], [1.8, 1.6, [1.5, 0.76, 0.9], 0.4], [-2.5, -0.1, [1.3, 1.2, 1.3], 0.2], [0.95, -1.2, [1.65, 1.4, 1.25], 2.2], [2.6, 0.0, [1.25, 1.15, 1.2], 1.0], [-0.95, -1.45, [1.6, 1.25, 1.05], 0.4], [-0.6, 0.2, [1.4, 0.62, 0.95], 0.7], [1.7, 0.5, [1.0, 0.52, 0.7], 0.2]],
         cracks: [[-3.0, 0.85, -1.6, 0.35], [-1.6, 0.35, -0.6, 0.1], [-0.6, 0.1, 0.4, 0.6], [0.4, 0.6, 1.8, 0.55], [1.8, 0.55, 3.2, 1.1], [0.4, 0.6, 0.5, 2.1], [-0.6, 0.1, 0.1, -1.6]],
-        fans: [[-0.75, 0.15, 6, 3.45, 0.49, 64, -9], [1.85, 0.5, 4, 2.15, 0.35, 58, 14]] },
-      { blocks: [[1.25, 1.35, [1.55, 0.7, 0.9], 1.2], [-1.75, 1.4, [1.2, 0.62, 0.85], 2.5], [2.45, -0.4, [1.1, 0.88, 1.1], 0.9], [-0.95, -1.05, [1.3, 0.9, 1.0], 0.3], [-2.75, 0.0, [0.95, 0.7, 0.95], 1.6], [1.0, -1.45, [1.35, 0.75, 0.85], 2.0], [0.6, 0.2, [1.35, 0.5, 0.9], 0.5], [-1.75, 0.5, [0.9, 0.4, 0.6], 0.2]],
+        shards: [[-1.35, 0.45, 0.70, 2.9, -14, 0.9, 2], [-0.3, 0.6, 0.50, 1.9, 12, 0.95, 3], [-2.35, 1.0, 0.42, 1.4, -32, 0.9, 1], [1.45, 0.7, 0.62, 2.4, -4, 0.95, 1], [2.4, 0.9, 0.46, 1.7, 26, 0.9, 3], [0.55, 1.75, 0.38, 1.1, 10, 0.9, 0]] },
+      { blocks: [[1.35, 1.55, [1.75, 0.86, 1.0], 1.2], [-1.85, 1.55, [1.5, 0.8, 0.95], 2.5], [2.4, -0.35, [1.35, 1.25, 1.3], 0.9], [-1.0, -1.2, [1.6, 1.35, 1.2], 0.3], [-2.6, -0.05, [1.25, 1.1, 1.2], 1.6], [1.0, -1.45, [1.65, 1.25, 1.05], 2.0], [0.6, 0.25, [1.45, 0.62, 1.0], 0.5], [-1.75, 0.5, [1.0, 0.5, 0.7], 0.2]],
         cracks: [[3.1, 0.7, 1.7, 0.4], [1.7, 0.4, 0.6, 0.1], [0.6, 0.1, -0.5, 0.6], [-0.5, 0.6, -1.8, 0.55], [-1.8, 0.55, -3.2, 1.0], [-0.5, 0.6, -0.3, 2.1], [0.6, 0.1, 0.0, -1.5]],
-        fans: [[0.75, 0.15, 6, 3.6, 0.5, 66, 8], [-1.85, 0.5, 4, 2.3, 0.36, 60, -14]] },
+        shards: [[1.15, 0.45, 0.72, 2.8, 14, 0.9, 1], [0.1, 0.45, 0.54, 2.3, -8, 0.95, 3], [2.25, 0.95, 0.44, 1.6, 34, 0.9, 2], [-1.75, 0.75, 0.60, 2.2, -16, 0.9, 2], [-2.65, 1.1, 0.38, 1.2, -36, 0.9, 3], [-0.6, 1.65, 0.40, 1.2, -14, 0.9, 0]] },
     ][V - 1];
     const seam = (x, z) => { let d = 9; for (const [a, b, c, e] of plan.cracks) { const ux = c - a, uz = e - b, t = cl(((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz)); d = Math.min(d, Math.hypot(x - a - ux * t, z - b - uz * t)); } return d; };
-    const S1 = 40 + V * 23, ya = lin('#cfd62e'), yb = lin('#86b41c'), yc = lin('#3f5c10'), yd = lin('#e2c445');
+    const S1 = 40 + V * 23, ya = lin('#a8e02a'), yb = lin('#4f9c12'), yc = lin('#1f3a0a'), yd = lin('#d6f060');
     // how thick the crust lies: fat along the cracks, in scabs farther out
-    const crust = (x, y, z) => sm(0.62, 0.05, seam(x + 0.3 * fb(x * 1.3, y, z * 1.3 + S1, 2), z + 0.3 * fb(x * 1.3 + 9, y, z * 1.3 + S1, 2)) - 0.42 * fb(x * 1.7 + S1, y * 1.7, z * 1.7, 3)) - 0.35 * sm(0.3, 0.9, y) ;
+    const crust = (x, y, z) => sm(0.27, 0.03, seam(x + 0.3 * fb(x * 1.3, y, z * 1.3 + S1, 2), z + 0.3 * fb(x * 1.3 + 9, y, z * 1.3 + S1, 2)) - 0.28 * fb(x * 1.7 + S1, y * 1.7, z * 1.7, 3)) - 0.35 * sm(0.4, 1.0, y) ;
     plan.blocks.forEach(([x, z, s, rot], i) => { reseed(10 + i); const y = -0.03, S2 = s.map((k) => k * 1.16), ct = Math.cos(rot), st = Math.sin(rot);
       rock({ x, z, y, s: S2, rot, tilt: 0.16, d: 26 + s[0] * 30, crack: 1.1, sides: 5, corners: 8, rough: 1.1,
         shape: (px, py, pz) => { const X = px * ct - pz * st + x, Z = px * st + pz * ct + z, k = crust(X, py, Z), on = sm(0.12, 0.45, k), g = cell(X * 5.2, py * 5.2 + S1, Z * 5.2), kid = 0.35 * fb(X * 2.2, py * 2.2 + 4, Z * 2.2, 3); return { k, on, g, push: on * (0.10 * (0.75 - g[0]) + 0.05 * (g[2] - 0.5)) + 0.10 * Math.max(0, kid) * (1 - on) }; }, // (the rock itself in kidneys, as pitchblende grows)
-        tone: (q) => { const c0 = mul3(darkTone(q), 0.46), m = q.m, stain = sm(-0.25, 0.25, m.k) * (1 - m.on); let c = mix3(yb, ya, cl(0.35 + 1.4 * fb(q.x * 2.3, q.y * 2.3, q.z * 2.3 + 7, 3) + 0.5 * (m.g[2] - 0.5))); c = mix3(c, yd, sm(0.75, 0.95, m.g[2]) * 0.5); c = mix3(c, yc, sm(0.10, 0.0, m.g[1] - m.g[0]) * 0.75); c = mul3(c, 0.45 + 0.62 * q.d); return mix3(mix3(c0, yc, stain * 0.6), c, m.on * 0.92); },
+        tone: (q) => { const c0 = mul3(darkTone(q, 0.6), 0.36), m = q.m, stain = sm(-0.25, 0.25, m.k) * (1 - m.on); let c = mix3(yb, ya, cl(0.35 + 1.4 * fb(q.x * 2.3, q.y * 2.3, q.z * 2.3 + 7, 3) + 0.5 * (m.g[2] - 0.5))); c = mix3(c, yd, sm(0.75, 0.95, m.g[2]) * 0.5); c = mix3(c, yc, sm(0.10, 0.0, m.g[1] - m.g[0]) * 0.75); c = mul3(c, 0.45 + 0.62 * q.d); return mix3(mix3(c0, yc, stain * 0.6), c, m.on * 0.92); },
         emit: (q) => { const e = q.m.on * (0.5 + 0.8 * sm(0.2, 0.0, seam(q.x, q.z))); return [mul3([0.30, 0.52, 0.03], e * 0.20), mul3([0.30, 0.62, 0.04], e * 0.42)]; },
-        specAt: (q) => (q.m.on > 0.5 ? [0.10, 26, 0] : [0.07 + wetS * 0.6, 26, 0]) }); });
-    reseed(40); rubble(9, darkTone, 0.09, 0.32);
-    reseed(41); rubble(4, (q) => mul3(mix3(yb, yc, cl(0.3 + fb(q.x * 3, q.y * 3, q.z * 3, 3) * 1.5)), 0.5 + 0.6 * q.d), 0.08, 0.16, { d1: 3.2 });
+        specAt: (q) => (q.m.on > 0.5 ? [0.10, 26, 0] : [0.05 + wetS * 0.12, 26, 0]) }); });
+    reseed(40); rubble(9, (q) => darkTone(q), 0.09, 0.32);
 
     // ---- the crystals: each a sharp splinter of four to six unequal sides drawn out to a point, no two alike
     const H = heights(), P = [], NR = [], K = [], E = [], G = [], SP = [], sunD = v3(...SUN).normalize(), view = v3(0, -Math.sin(EL * PI / 180), -Math.cos(EL * PI / 180));
@@ -279,6 +282,7 @@ export default async function (L) {
       for (let i = 0; i < k; i++) { const a = tw + (i + R(-0.16, 0.16)) * 2 * PI / k, rr = r * R(0.82, 1.05) * Math.hypot(Math.cos(a - fa), flat * Math.sin(a - fa)); side.push([nw(a, taper), rr * Math.cos(taper) + 0, a, rr]); }
       const all = side.map(([n, d]) => [n, d]), nSide = k;
       if (cut) { all.push([nw(R(0, 6.28), R(0.75, 1.1)), 0]); const n = all[all.length - 1][0]; all[all.length - 1][1] = up.dot(n) * total * cut; const m = nw(R(0, 6.28), R(0.9, 1.3)); all.push([m, up.dot(m) * total * cut * 1.05]); }
+      else if (o.blunt) { const a0 = R(0, 6.28); all.push([nw(a0, R(0.72, 0.9)), 0], [nw(a0 + R(1.7, 2.4), R(0.85, 1.05)), 0], [nw(a0 - R(1.7, 2.4), R(0.95, 1.15)), 0]); for (const [n, m] of [[k, 0.93], [k + 1, 0.97], [k + 2, 1]]) all[n][1] = up.dot(all[n][0]) * total * m; } // (a stout one: its tip cut off by a broad slanting face and two lesser ones)
       else for (let i = 0; i < k; i++) { const [, , a] = side[i], e = sharp * R(0.8, 1.25), n = nw(a + R(-0.12, 0.12), e); all.push([n, up.dot(n) * total * (i % 2 ? R(0.86, 1.05) : R(0.97, 1.03))]); }
       const bev = r * 0.03; for (let i = 0; i < k; i++) { const a = side[i], b = side[(i + 1) % k], n = a[0].clone().add(b[0]), l = n.length(); all.push([n.divideScalar(l), (a[1] + b[1]) / l - bev]); } // (worn edges: narrow faces that catch the light)
       const bevel0 = all.length - k; for (const [n, d] of all) pl.push([n.x, n.y, n.z, d]); pl.push([-up.x, -up.y, -up.z, 0.02]);
@@ -297,26 +301,20 @@ export default async function (L) {
             const tipK = sm(0.4, 1.0, y), body = mul3(mix3(mix3([0.16, 0.42, 0.015], [0.07, 0.33, 0.03], deep), [0.52, 0.92, 0.12], tipK * tipK * 0.8), age), milk = mul3([0.40, 0.62, 0.10], 0.8 + 0.7 * N1);
             const hue = mix3(mix3([0.13, 0.58, 0.0], [0.03, 0.46, 0.03], deep), [0.56, 1.12, 0.10], cl(thin * 0.85 + rib * 0.8 + tipK * 0.45)), k2 = (1 - cloud * 0.55) * (0.62 + 0.45 * clear + 0.45 * tipK), alb = mix3(body, milk, cloud * 0.85), ed = bevel ? 0.3 : 0.0;
             const heart = 0.55 * Math.exp(-((y - 0.16) ** 2) * 14); // (and by day too, a light low inside it)
-            const fe = (0.36 + 0.80 * facet[f.id]) * (1 + 0.5 * stri); K.push(...mul3(mix3(alb, [0.86, 1.0, 0.52], ed), mix(0.5, 0.85, cloud) * fe)); const lk = lum ** 1.35 * k2 * 4.4 * fe; E.push(hue[0] * lk + 0.36 * heart * fe, hue[1] * lk + 0.75 * heart * fe, hue[2] * lk + 0.03 * heart); SP.push(bevel ? 0.5 : 0.28 - 0.16 * cloud, bevel ? 20 : 70, 0);
+            const fe = (0.36 + 0.80 * facet[f.id]) * (1 + 0.5 * stri); K.push(...mul3(mix3(alb, [0.86, 1.0, 0.52], ed), mix(0.5, 0.85, cloud) * fe)); const lk = Math.min(lum ** 1.35 * k2 * 4.4 * fe, o.blunt && f.id >= nSide ? 0.95 : 9); E.push(hue[0] * lk + 0.36 * heart * fe, hue[1] * lk + 0.75 * heart * fe, hue[2] * lk + 0.03 * heart); SP.push(bevel ? 0.5 : (o.blunt && f.id >= nSide ? 0.10 : 0.28) - 0.16 * cloud * (o.blunt && f.id >= nSide ? 0.4 : 1), bevel ? 20 : 70, 0);
             // at night: brightest in the root, running up through it, held by the clouds, caught by the edges and the point
             const run = 1.0 * Math.exp(-((y - 0.12) ** 2) * 8) + 0.16 + 0.42 * tipK ** 3, gl = run * (0.24 + 1.0 * lum + 0.30 * cloud) * (0.8 + (facet[f.id] - 1) * 2.0 + (bevel ? 0.35 : 0)) * (0.6 + 0.6 * clear), gc = mix3([0.22, 0.72, 0.02], [0.72, 1.0, 0.12], cl(tipK * 0.6 + 0.5 * lum)); G.push(gc[0] * gl, gc[1] * gl, gc[2] * gl);
           } }
       }
       const g = r * r * len * (cut ? cut * 0.8 : 1); if (r > 0.12) { lamps.push([base.x + up.x * len * 0.25, base.y + up.y * len * 0.25 + 0.25, base.z + up.z * len * 0.25 + r, g * 0.6]); lamps.push([base.x + up.x * len * 0.7, base.y + up.y * len * 0.7 + 0.2, base.z + up.z * len * 0.7 + r, g * 0.4]); }
     }
-    // the fans: long ones side by side, leaning back and out from one root; as it is dug they go from the outside in, each leaving its stump
+    // the big ones, each from its own root; as it is dug they go one by one, each leaving its stump
     const DEG = PI / 180;
-    plan.fans.forEach(([x, z, n, len, r, open, turn], f) => {
-      const gone = LEFT >= 4 ? [] : [5, 4, 1, 0, 3, 6].slice(0, { 3: 2, 2: 4, 1: 6 }[LEFT]); // (which of v=1's seven are dug)
-      for (let i = 0; i < n; i++) { reseed(100 + f * 40 + i); const t = n > 1 ? i / (n - 1) * 2 - 1 : 0, a = (t * open + turn + R(-13, 13)) * DEG, mid = 1 - Math.abs(t), l = len * (0.5 + 0.5 * mid ** 0.8) * R(0.72, 1.08), rr = r * (0.62 + 0.38 * mid) * R(0.62, 1.18), up = R(0.6, 1.05), cut = gone.includes(i) ? R(0.12, 0.2) : 0;
-        shard(x + Math.sin(a) * 0.62 * (0.7 + 0.5 * Math.abs(t)) + t * 0.35, z - 0.28 * Math.cos(a) + R(-0.12, 0.2), rr, l, v3(Math.sin(a), up, -Math.cos(a) * 0.95), { cut, clear: R(0.6, 1), deep: i % 2 ? R(0.55, 1) : R(0, 0.35) }); }
-      // a second rank before them, shorter, leaning out toward the camera and to the sides
-      const m = Math.round(n * 1.4); for (let i = 0; i < m; i++) { reseed(200 + f * 40 + i); const t = (i + 0.5) / m * 2 - 1, a = (t * (open + 34) + turn + R(-10, 10)) * DEG, l = len * R(0.24, 0.5), rr = r * R(0.34, 0.62), cut = LEFT < 4 && hsh(i, f, 5) > { 3: 0.72, 2: 0.42, 1: 0.12 }[LEFT] ? R(0.2, 0.3) : 0; shard(x + Math.sin(a) * 0.95 + R(-0.15, 0.15), z + 0.42 - 0.3 * Math.cos(a) + R(-0.1, 0.2), rr, l, v3(Math.sin(a) * 1.05, R(0.6, 1.1), 0.25 - Math.cos(a) * 0.55), { cut }); }
-    });
-    // small ones along every crack, thick where it is widest
-    reseed(300); for (const [a, b, c, e] of plan.cracks) { const len = Math.hypot(c - a, e - b), n = Math.round(len * 7); for (let i = 0; i < n; i++) { const t = rnd(), x = mix(a, c, t) + R(-0.24, 0.24), z = mix(b, e, t) + R(-0.24, 0.24), rr = mix(0.045, 0.19, rnd() ** 1.8), l = rr * R(3, 6.5), an = R(0, 6.28), keep = rnd() < { 4: 1, 3: 0.8, 2: 0.55, 1: 0.3 }[LEFT], h = H.at(x, z); const s0 = [R(0, 1)]; if (!keep || h < 0.06 || h > 0.95) continue; shard(x, z, rr, l, v3(Math.cos(an) * R(0.2, 0.9), 1, Math.sin(an) * 0.6 - 0.35), { sides: pick([4, 5]) }); } }
-    // and splinters fallen on the ground round it
-    reseed(400); for (let k = 0, t = 0; k < 13 && t < 400; t++) { const an = R(0, 6.28), d = R(2.0, 3.5), x = Math.cos(an) * d, z = Math.sin(an) * d * 0.85 + 0.55; if (H.at(x, z) > 0.05 || Math.abs(x) > 3.6 || z > 3.35 || z < -2.7) continue; k++; const rr = R(0.05, 0.13), b = R(0, 6.28); shard(x, z, rr, rr * R(2.6, 4.8), v3(Math.cos(b), R(0.05, 0.3), Math.sin(b)), { y: 0.05, sink: 0, sides: pick([4, 5]) }); }
+    plan.shards.forEach(([x, z, r, len, lean, up, gone], i) => { reseed(100 + i); const a = lean * DEG, dug = LEFT <= gone; shard(x, z, r * R(0.95, 1.05), len, v3(Math.sin(a), up, -Math.cos(a) * 0.9), { cut: dug ? cl(0.55 / len, 0.12, 0.4) : 0, blunt: true, clear: R(0.6, 1), deep: i % 2 ? R(0.55, 1) : R(0, 0.35), sides: pick([5, 6]), sink: 0.8 }); });
+    // a few small ones along every crack
+    reseed(300); for (const [a, b, c, e] of plan.cracks) { const len = Math.hypot(c - a, e - b), n = Math.round(len * 1.7); for (let i = 0; i < n; i++) { const t = rnd(), x = mix(a, c, t) + R(-0.24, 0.24), z = mix(b, e, t) + R(-0.24, 0.24), rr = mix(0.13, 0.24, rnd() ** 1.4), l = rr * R(2.4, 4), an = R(0, 6.28), keep = rnd() < { 4: 1, 3: 0.8, 2: 0.55, 1: 0.3 }[LEFT], h = H.at(x, z); const s0 = [R(0, 1)]; if (!keep || h < 0.06 || h > 0.95) continue; shard(x, z, rr, l, v3(Math.cos(an) * R(0.2, 0.9), 1, Math.sin(an) * 0.6 - 0.35), { sides: pick([4, 5]), blunt: true }); } }
+    // and a splinter or two fallen on the ground at its foot
+    reseed(400); for (let k = 0, t = 0; k < 2 && t < 400; t++) { const an = R(0, 6.28), d = R(2.0, 3.5), x = Math.cos(an) * d, z = Math.sin(an) * d * 0.85 + 0.55; if (H.at(x, z) > 0.05 || Math.abs(x) > 3.6 || z > 3.35 || z < -2.7) continue; k++; const rr = R(0.10, 0.17), b = R(0, 6.28); shard(x, z, rr, rr * R(2.4, 3.6), v3(Math.cos(b), R(0.05, 0.2), Math.sin(b)), { y: 0.08, sink: 0, blunt: true, sides: pick([4, 5]) }); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NR, 3));
     add(g, new Float32Array(K), { normals: true, emit: new Float32Array(E), glow: new Float32Array(G), specA: new Float32Array(SP), name: 'crystal' });
   }
@@ -332,7 +330,7 @@ export default async function (L) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(o.back || 0) * D, 0, (o.dip || 0) * D, 'ZXY')).multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), (o.yaw || 0) * D)); if (o.along) { const [X, Y] = o.along; q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, X.clone().cross(Y))); }
     const cuts = [[v3(R(-0.03, 0.03), 1, R(-0.03, 0.03)).normalize(), 0.56], [v3(R(-0.04, 0.04), -1, R(-0.04, 0.04)).normalize(), 0.56]], k = o.sides ?? pick([4, 5, 5, 6]), a0 = R(0, 6.28);
     // (a long slab: two sides nearly along it, its far end broken off at a slant, a corner or two gone)
-    if (o.slab) { const e = R(0.08, 0.30) * (rnd() < 0.6 ? -1 : 1); for (const [a, h] of [[e, R(0.66, 0.72)], [-Math.sign(e) * R(0.35, 0.75), R(0.74, 0.82)], [PI + R(-0.2, 0.2), 0.68], [PI / 2 + R(-0.07, 0.07), R(0.68, 0.74)], [-PI / 2 + R(-0.07, 0.07), R(0.68, 0.74)]]) cuts.push([v3(Math.cos(a), R(-0.10, 0.10), Math.sin(a)).normalize(), h]); }
+    if (o.slab || o.broad) { const e = R(0.08, 0.30) * (rnd() < 0.6 ? -1 : 1); for (const [a, h] of [[e, R(0.66, 0.72)], [-Math.sign(e) * R(0.35, 0.75), R(0.74, 0.82)], [PI + R(-0.2, 0.2), 0.68], [PI / 2 + R(-0.07, 0.07), R(0.68, 0.74)], [-PI / 2 + R(-0.07, 0.07), R(0.68, 0.74)]]) cuts.push([v3(Math.cos(a), R(-0.10, 0.10), Math.sin(a)).normalize(), h]); }
     else for (let i = 0; i < k; i++) { const a = a0 + (i + R(-0.34, 0.34)) / k * 2 * PI; cuts.push([v3(Math.cos(a), R(-0.14, 0.14), Math.sin(a)).normalize(), R(0.52, 0.82)]); }
     for (let i = 0; i < 3; i++) { const a = R(0, 6.28); cuts.push([v3(Math.cos(a), R(0.5, 0.9), Math.sin(a)).normalize(), R(0.74, 0.82)]); }
     const big = Math.max(sx, sz), info = new Float32Array(N * 3), P0 = new Float32Array(N * 3), leafy = o.leaf ?? 1, la = R(0, 6.28), lx = Math.cos(la), lz = Math.sin(la);
@@ -340,13 +338,13 @@ export default async function (L) {
       n.fromBufferAttribute(p, i).normalize(); let e = 9, e2 = 9, f = cuts[0][0]; for (const [c, h] of cuts) { const t = n.dot(c); if (t > 0.03) { const v = h / t; if (v < e) { e2 = e; e = v; f = c; } else if (v < e2) e2 = v; } }
       const nearE = sm(0.0, 0.07, e2 - e); { const w = 0.045, h = cl(0.5 + 0.5 * (e2 - e) / w); e = mix(e2, e, h) - w * h * (1 - h); } // (its edges a little round, so they catch the light along their length)
       P.set(n.x * e * sx, n.y * e * sy, n.z * e * sz); F.set(f.x / sx, f.y / sy, f.z / sz).normalize();
-      const X = P.x + s, Y = P.y, Z = P.z + s * 0.7, flat = Math.abs(f.y) > 0.85 ? 1 : 0, edge = 1 - sm(0, 0.10, e2 - e + 0.012);
+      const X = P.x + s, Y = P.y, Z = P.z + s * 0.7, flat = Math.abs(f.y) > 0.85 ? 1 : 0, edge = 1 - sm(0, BIO.rim, e2 - e + 0.012);
       // split along its flat: straight-edged leaves of it gone, one a little deeper than the next
       const l1 = cell((P.x * lx + P.z * lz) * 0.45 + s, 1.5, (P.z * lx - P.x * lz) * 0.7 + s), l2 = cell((P.x * lx + P.z * lz) * 1.2 + s, 4.5, (P.z * lx - P.x * lz) * 2.4 + s), rim = sm(0.55, 0.95, Math.max(Math.abs(P.x) / sx, Math.abs(P.z) / sz) / 0.75);
       const drop = flat * leafy * (0.012 * Math.round(l1[2] * 2.4) / 2.4 * sm(0, 0.10, l1[1] - l1[0]) + 0.045 * (l2[2] > 0.66 ? sm(0, 0.10, l2[1] - l2[0]) : 0) * rim), joint = flat * leafy * Math.max(sm(0.035, 0.0, l1[1] - l1[0]), 0.5 * sm(0.03, 0.0, l2[1] - l2[0]) * rim);
       // its broken edges: ribbed along the leaves (thin lines all round it), chipped here and there
       const lay = (1 - flat) * (0.045 * fb(Y * 13 + s, X * 0.5, Z * 0.5, 2) + 0.03 * fb(X * 2.5, Y * 2.5, Z * 2.5, 3)), chip = edge * sm(-0.02, 0.3, fb(X * 2.4, Y * 2.4, Z * 2.4, 3));
-      const dq = (lay * 1.5 - drop) * nearE - 0.075 * chip * Math.min(1, sy * 2.2) + 0.008 * fb(X * 5, Y * 5, Z * 5, 3);
+      const dq = (lay * 1.5 - drop) * nearE - (o.slab || o.broad ? 0.045 : 0.075) * chip * Math.min(1, sy * 2.2) + 0.008 * fb(X * 5, Y * 5, Z * 5, 3);
       P0[i * 3] = P.x; P0[i * 3 + 2] = P.z; P.addScaledVector(F, dq).applyQuaternion(q); p.setXYZ(i, P.x + o.at[0], P.y + o.at[1], P.z + o.at[2]); info[i * 3] = flat; info[i * 3 + 1] = edge * (1 - chip); info[i * 3 + 2] = joint + 10 * Math.floor(l1[2] * 9) + (l2[2] > 0.62 ? 0 : 0);
     }
     g.computeVertexNormals(); const nr = g.attributes.normal, col = new Float32Array(N * 3), sp = new Float32Array(N * 3), seams = Array.from({ length: big > 1 ? 3 : big > 0.5 ? 1 : 0 }, () => { const a = R(0, 6.28); return [Math.cos(a), Math.sin(a), R(-0.6, 0.6) * big, R(0.012, 0.045)]; }), tint = R(0.93, 1.05), ax = v3(1, 0, 0).applyQuaternion(q);
@@ -354,44 +352,44 @@ export default async function (L) {
     for (let i = 0; i < N; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = nr.getY(i), flat = info[i * 3], edge = info[i * 3 + 1], leaf = Math.floor(info[i * 3 + 2] / 10), joint = info[i * 3 + 2] - leaf * 10, f = fb(x * 1.1 + s, y * 1.1, z * 1.1, 4), h = fb(x * 4.2, y * 4.2 + s, z * 4.2, 4);
       let vein = 0; for (const [i0, k0, d0, w0] of seams) { const a = Math.abs(P0[i * 3] * i0 + P0[i * 3 + 2] * k0 - d0 + 0.10 * f + 0.05 * h); if (a < w0) vein = Math.max(vein, sm(w0, w0 * 0.3, a)); }
-      const up1 = o.slab ? cl(0.5 + 0.5 * P0[i * 3] / (0.7 * sx)) : 0.75, scab = sm(0.26, 0.42, f + 0.6 * h + 0.10 * info[i * 3 + 1] + 0.16 * (0.5 - up1)) * 0.8; // (seams and scabs of the dark rock still in it)
+      const up1 = o.slab ? cl(0.5 + 0.5 * P0[i * 3] / (0.7 * sx)) : 0.75, scab = sm(0.30, 0.52, f + 0.6 * h + 0.10 * info[i * 3 + 1] + 0.22 * (0.45 - up1)) * 0.7; // (seams and scabs of the dark rock still in it)
       let c = mul3(mix3(ma, mb, cl(0.25 + 1.0 * f + 0.5 * h + 0.22 * ((leaf % 4) / 1.5 - 1))), tint * BIO.silver * mix(0.70, 1.04, sm(0.1, 0.8, up1))), m = 1; const dirt = cl(Math.max(vein * 0.85, scab * 0.75) + (1 - flat) * 0.75 * sm(0.0, 0.22, fb(y * 9 + s, x * 0.8, z * 0.8, 2) + 0.25 * h)); c = mix3(c, mv, dirt); m -= dirt * 0.85; // (dark rock between the leaves of its broken sides)
       // the lattice of a metal that cooled slowly: fine straight blades in three directions, a little lighter or darker as each lies
       const pu = P0[i * 3], pw = P0[i * 3 + 2], cg = cell(pu * 0.9 + s, 2.5, pw * 0.9 + s)[2], an = (Math.floor(cg * 3) * 60 + 17) * PI / 180, bl = vn((pu * Math.cos(an) + pw * Math.sin(an)) * 9 + s, (pw * Math.cos(an) - pu * Math.sin(an)) * 0.9, 3) - 0.5; c = mul3(c, 1 + 0.42 * bl * flat * m);
       const du = dustK * (0.5 * sm(0.8, 0.97, ny) * sm(0.02, 0.3, fb(x * 1.3 + 3, 1, z * 1.3 + 9, 3)) * (pale ? 0.3 : 0.8) + 0.8 * sm(0.45 * (1 + fb(x * 1.6, 2, z * 1.6, 3)), 0, y)); c = mix3(c, dust, du); m *= 1 - du;
-      c = mix3(c, [0.95, 0.97, 1.0], 0.5 * edge * m); // (worn bright along its edges)
-      const w1 = 0.40 * fb(x * 0.6 + s, y * 0.6, z * 0.6 + 7, 2) * m, w2 = 0.40 * fb(x * 0.6 + 31, y * 0.6 + s, z * 0.6, 2) * m, br = 0.07 * fb((x * ax.z - z * ax.x) * 11 + s, y * 11, 0.7 * (x * ax.x + z * ax.z), 2) * m; nr.setXYZ(i, nr.getX(i) + br * ax.z + w1, nr.getY(i), nr.getZ(i) - br * ax.x + w2); // (a fine grain along it and a slow wave in its faces, seen in the sheen)
+      c = mix3(c, [0.95, 0.97, 1.0], BIO.edge * edge * m); // (worn bright along its edges)
+      const wv = o.slab || o.broad ? 0.17 : 0.40, w1 = wv * fb(x * 0.6 + s, y * 0.6, z * 0.6 + 7, 2) * m, w2 = wv * fb(x * 0.6 + 31, y * 0.6 + s, z * 0.6, 2) * m, br = 0.07 * fb((x * ax.z - z * ax.x) * 11 + s, y * 11, 0.7 * (x * ax.x + z * ax.z), 2) * m; nr.setXYZ(i, nr.getX(i) + br * ax.z + w1, nr.getY(i), nr.getZ(i) - br * ax.x + w2); // (a fine grain along it and a slow wave in its faces, seen in the sheen)
       const k3 = 0.86 + 0.14 * cl(1 - joint); col[i * 3] = c[0] * k3; col[i * 3 + 1] = c[1] * k3; col[i * 3 + 2] = c[2] * k3; sp[i * 3] = 0.10 + 0.1 * m; sp[i * 3 + 1] = 34; sp[i * 3 + 2] = cl(m);
     }
     return add(g, col, { normals: true, specA: sp, name: 'metal' });
   }
   if (!U) {
-    // host: the dark rock it stands in [x, z, half sizes, turn]; slabs: long plates of it standing out of the rock, one beside the next, all leaning much the
-    // same way [x, z of its root, length, half its width, half its thickness, lean to the right (degrees), how steeply it rises, a turn about its length, gone once
-    // this many quarters are left]; flats: plates fallen flat [x, y, z, half sizes, dip, back, yaw, gone]
+    // host: the dark rock it stands in, as wide as the tile [x, z, half sizes, turn]; slabs: three broad ones standing out of it, each leaning its own way, one
+    // clearly the tallest [x, z of its root, length, half its width, half its thickness, lean to the right (degrees), how steeply it rises, a turn about its
+    // length, gone once this many quarters are left]; flats: one fallen flat in front [x, y, z, half sizes, dip, back, yaw, gone]
     const plan = [
-      { host: [[-1.45, 1.0, [1.75, 0.8, 1.05], 0.3], [1.35, 1.1, [1.8, 0.74, 1.0], 2.5], [0.1, -0.3, [2.3, 0.75, 1.15], 0.1]],
-        slabs: [[-2.35, 0.55, 2.7, 0.64, 0.27, 2, 0.75, 6, 1], [-1.2, 0.3, 3.7, 0.80, 0.33, 12, 0.8, -6, 0], [0.2, 0.25, 4.3, 0.88, 0.36, 20, 0.85, 3, 1], [1.5, 0.5, 3.4, 0.74, 0.30, 29, 0.7, -8, 2], [2.45, 0.95, 2.3, 0.56, 0.25, 40, 0.6, 10, 3], [-0.45, 1.25, 1.7, 0.50, 0.24, -4, 0.85, 12, 3], [0.95, 1.45, 1.6, 0.52, 0.22, 34, 0.6, -14, 2]],
-        flats: [[-2.6, 0.14, 2.15, [0.78, 0.19, 0.5], 5, -6, 60, 3], [2.5, 0.13, 2.25, [0.7, 0.17, 0.46], -7, 4, 20, 2]] },
-      { host: [[-1.2, 1.1, [1.85, 0.74, 1.0], 1.9], [1.75, 0.95, [1.6, 0.8, 1.05], 0.6], [-0.2, -0.35, [2.35, 0.75, 1.1], 3.0]],
-        slabs: [[-1.75, 0.35, 3.9, 0.92, 0.36, 10, 0.8, 2, 0], [-0.3, 0.2, 3.5, 0.70, 0.30, 17, 0.9, -8, 0], [1.55, 0.3, 3.9, 0.84, 0.34, 24, 0.8, 4, 0], [2.55, 0.75, 2.3, 0.6, 0.26, 33, 0.65, -6, 0], [-2.75, 0.95, 1.8, 0.52, 0.24, -8, 0.75, 8, 0], [0.45, 1.2, 1.9, 0.58, 0.25, 22, 0.75, 14, 0]],
-        flats: [[-0.95, 0.14, 2.35, [0.85, 0.18, 0.52], 3, -5, 75, 0], [1.6, 0.13, 2.4, [0.66, 0.16, 0.44], 6, 4, 10, 0]] },
-      { host: [[1.3, 1.0, [1.8, 0.78, 1.05], 1.1], [-1.55, 1.05, [1.6, 0.76, 1.0], 2.2], [0.2, -0.35, [2.3, 0.78, 1.15], 0.7]],
-        slabs: [[-2.05, 0.55, 3.0, 0.70, 0.29, 5, 0.75, -4, 0], [-0.8, 0.3, 3.9, 0.86, 0.36, 16, 0.85, 4, 0], [0.75, 0.4, 3.0, 0.92, 0.42, 22, 0.75, -5, 0], [1.95, 0.55, 3.2, 0.68, 0.29, 29, 0.75, 9, 0], [-1.35, 1.35, 1.6, 0.52, 0.23, -2, 0.8, 14, 0], [2.55, 1.4, 1.6, 0.48, 0.22, 44, 0.55, -4, 0]],
-        flats: [[0.55, 0.14, 2.35, [0.9, 0.19, 0.54], -5, -6, 5, 0], [-2.55, 0.13, 2.35, [0.6, 0.15, 0.42], 6, 4, 50, 0]] },
+      { host: [[-1.75, 1.05, [2.05, 0.95, 1.6], 0.3], [1.8, 1.1, [2.05, 0.9, 1.55], 2.5], [0.05, -0.55, [2.7, 1.1, 1.4], 0.1]],
+        slabs: [[-2.05, 0.95, 2.7, 1.02, 0.30, -26, 0.8, 8, 2], [-0.2, 0.55, 4.4, 1.32, 0.36, 11, 0.85, -4, 1], [2.0, 0.9, 3.0, 1.08, 0.32, 34, 0.7, -10, 3]],
+        flats: [[-0.2, 0.52, 2.2, [1.55, 0.26, 0.95], 5, -9, 12, 1]] },
+      { host: [[-1.75, 1.1, [2.1, 0.9, 1.55], 2.9], [1.8, 1.0, [2.05, 0.98, 1.6], 0.4], [-0.1, -0.55, [2.75, 1.1, 1.35], 3.0]],
+        slabs: [[-1.25, 0.6, 4.2, 1.28, 0.35, -10, 0.85, 4, 1], [1.05, 0.65, 3.3, 1.20, 0.36, 18, 0.8, -6, 3], [2.5, 1.2, 2.2, 0.90, 0.30, 46, 0.7, 6, 2]],
+        flats: [[0.75, 0.5, 2.25, [1.5, 0.25, 0.9], 4, -8, -14, 1]] },
+      { host: [[1.75, 1.05, [2.05, 0.94, 1.6], 0.3], [-1.8, 1.1, [2.05, 0.92, 1.55], 2.7], [0.1, -0.55, [2.7, 1.12, 1.4], 0.2]],
+        slabs: [[-1.85, 0.75, 3.1, 1.12, 0.32, -30, 0.75, -6, 3], [0.65, 0.55, 4.3, 1.42, 0.36, -4, 0.85, 6, 1], [2.45, 1.1, 2.5, 0.96, 0.30, 30, 0.75, -8, 2]],
+        flats: [[-0.55, 0.5, 2.25, [1.5, 0.26, 0.95], 6, -9, 20, 1]] },
     ][V - 1];
     const sv = 60 + V * 31, runs = Array.from({ length: 7 }, (_, k) => { const a = (k % 2 ? 0.5 : -0.9) + R(-0.3, 0.3); return [Math.cos(a), R(-0.5, 0.5), Math.sin(a), (k - 3) * 0.8 + R(-0.3, 0.3), R(5, 90), R(0.02, 0.06)]; });
     const seamT = (x, y, z) => { let b = 0; for (const [i, j, k, d, s, w] of runs) { const a = Math.abs(x * i + y * j + z * k - d + 0.30 * fb(x * 0.6 + s, y * 0.6, z * 0.6, 2) + 0.05 * fb(x * 4 + s, y * 4, z * 4, 2)); if (a < w) b = Math.max(b, sm(w, w * 0.4, a) * sm(-0.12, 0.05, fb(x * 0.8 + s, y * 0.8, z * 0.8 + s, 2))); } return b; }; // (its silver seams, along the cracks)
     plan.host.forEach(([x, z, s, rot], i) => { reseed(10 + i); const ct = Math.cos(rot), st = Math.sin(rot); rock({ x, z, y: -0.03, s: s.map((k) => k * 1.14), rot, tilt: 0.1, d: 26 + s[0] * 28, crack: 1.3, sides: 5, corners: 8, beds: 1.8, bedK: 0.6, rough: 1.1,
       shape: (px, py, pz) => { const k = seamT(px * ct - pz * st + x, py, px * st + pz * ct + z); return { k, push: 0.015 * k }; }, emit: () => [[0, 0, 0], [0, 0, 0]],
-      tone: (q) => mix3(darkTone(q), mul3([0.66, 0.70, 0.77], BIO.silver * (0.6 + 0.5 * q.d)), q.m.k * 0.9), specAt: (q) => [0.08 + wetS * 0.7, 18, q.m.k * 0.8] }); });
-    plan.slabs.forEach(([x0, z0, len0, w0, t0, lean, rise, turn, gone], i) => { reseed(50 + i); const D = PI / 180, x = x0 * 0.93 - 0.12, z = z0 * 0.93 + 0.3, len = len0 * 0.88, w = w0 * 0.93, t = t0 * 0.93, dir = v3(Math.sin(lean * D), rise, -Math.cos(lean * D)).normalize(), face = v3(-0.45, 0.85, 0.30); face.addScaledVector(dir, -face.dot(dir)).normalize().applyAxisAngle(dir, (turn + R(-4, 4)) * D);
-      const dug = LEFT <= gone, l = dug ? len * R(0.22, 0.3) : len, sink = 0.55, mid = v3(x, 0.25, z).addScaledVector(dir, l * 0.5 - sink * (dug ? 0.5 : 1)); // (dug: a broken stump of it left in the rock)
-      plate({ at: [mid.x, mid.y, mid.z], s: [l * 0.72, t * 1.75, w * 1.36], along: [dir, face], d: dug ? 26 : 34 + len * 15, slab: true, dug }); });
-    plan.flats.forEach(([x, y, z, s, dip, back, yaw, gone], i) => { reseed(80 + i); if (LEFT > gone) plate({ at: [x, y, z], s: s.map((k) => k * 1.2), dip, back, yaw, d: 44, leaf: 0.4 }); });
-    reseed(40); rubble(8, darkTone, 0.09, 0.3);
+      tone: (q) => mix3(mul3(darkTone(q, 0.3), 0.44), mul3([0.66, 0.70, 0.77], BIO.silver * (0.6 + 0.5 * q.d)), q.m.k * 0.9), specAt: (q) => [0.06 + wetS * 0.2, 18, q.m.k * 0.8] }); });
+    plan.slabs.forEach(([x0, z0, len0, w0, t0, lean, rise, turn, gone], i) => { reseed(50 + i + (V === 1 ? 50 : 0)); const D = PI / 180, x = x0, z = z0, len = len0 * 0.9, w = w0, t = t0, dir = v3(Math.sin(lean * D), rise, -Math.cos(lean * D)).normalize(), face = v3(-0.45, 0.85, 0.30); face.addScaledVector(dir, -face.dot(dir)).normalize().applyAxisAngle(dir, (turn + R(-4, 4)) * D);
+      const dug = LEFT <= gone, l = dug ? 1.15 + 0.07 * len : LEFT === 2 && gone === 1 ? len * 0.72 : len, sink = 0.55, mid = v3(x, 0.25, z).addScaledVector(dir, l * 0.5 - sink * (dug ? 0.5 : 1)); // (dug: a broken stump of it left in the rock; the tallest is broken off part way first)
+      plate({ at: [mid.x, mid.y, mid.z], s: [l * 0.72, t * 1.75, w * 1.36], along: [dir, face], d: dug ? 30 : 50 + len * 14, slab: true, dug }); });
+    plan.flats.forEach(([x, y, z, s, dip, back, yaw, gone], i) => { reseed(80 + i); if (LEFT > gone) plate({ at: [x, y, z], s: s.map((k) => k * 1.2), dip: BIO.dress === 'snow' ? -dip : dip, back, yaw, d: 70, leaf: 0.4, broad: true }); });
+    reseed(40); rubble(8, (q) => darkTone(q), 0.09, 0.3);
     // chips of it on the ground
-    const H = heights(); reseed(41); for (let k = 0, t = 0; k < 9 + 3 * (4 - LEFT) && t < 500; t++) { const an = R(0, 6.28), d = R(2.0, 3.6), x = Math.cos(an) * d, z = Math.sin(an) * d * 0.85 + 0.5, h = H.at(x, z); if (h > 0.05 || Math.abs(x) > 3.7 || z > 3.4 || z < -2.9) continue; k++; const r = mix(0.08, 0.26, rnd() ** 2); plate({ at: [x, r * 0.25, z], s: [r * R(1, 1.5), r * 0.36, r], dip: R(-14, 24), back: R(-14, 14), yaw: R(0, 180), d: 12, leaf: 0, sides: pick([4, 5]) }); }
+    const H = heights(); reseed(41); for (let k = 0, t = 0; k < 4 + 2 * (4 - LEFT) && t < 500; t++) { const an = R(0, 6.28), d = R(2.0, 3.6), x = Math.cos(an) * d, z = Math.sin(an) * d * 0.85 + 0.5, h = H.at(x, z); if (h > 0.05 || Math.abs(x) > 3.7 || z > 3.4 || z < -2.9) continue; k++; const r = mix(0.12, 0.30, rnd() ** 2); plate({ at: [x, r * 0.25, z], s: [r * R(1, 1.5), r * 0.36, r], dip: R(-14, 24), back: R(-14, 14), yaw: R(0, 180), d: 12, leaf: 0, sides: pick([4, 5]) }); }
   }
 
   // =================================================================== what the biome lays on it (on the dark rock only: what a player looks for stays bare)
@@ -409,14 +407,14 @@ export default async function (L) {
   const south = (x, z) => z > -1.5 && Math.abs(x) < 3.1 && z < 2.9;
   const DRESS = {
     sand() {},
-    moss() { growth(lin('#5f7424'), lin('#33481a'), lin('#8c9636'), kSet - 0.06); reseed(500); feet(2, south).slice(0, 1).forEach(([x, z, a]) => fern(x, 0.05, z, 0.95, 7, a - 1.7, a + 1.7)); reseed(501); grass(feet(8).map(([x, z]) => [x, 0, z]), 9, 0.4, lin('#3f5a1e'), lin('#86a544')); },
-    snow() { fall(lin('#f3f8fc'), lin('#dfeaf4'), U ? -0.10 : -0.22); },
+    moss() { if (U) return; growth(lin('#5f7424'), lin('#33481a'), lin('#8c9636'), kSet - 0.06); reseed(500); feet(2, south).slice(0, 1).forEach(([x, z, a]) => fern(x, 0.05, z, 0.95, 7, a - 1.7, a + 1.7)); reseed(501); grass(feet(8).map(([x, z]) => [x, 0, z]), 9, 0.4, lin('#3f5a1e'), lin('#86a544')); },
+    snow() { fall(lin('#f3f8fc'), lin('#dfeaf4'), U ? -0.30 : -0.6); },
     leaves() { growth(lin('#6d6a2a'), lin('#3f3d1a'), lin('#94833c'), kSet - 0.22); reseed(502); leaves(U ? 26 : 30, ['#b8481c', '#d0761f', '#d9a02c', '#9c3417', '#7a4a20', '#c98a2a'], 0.19); grass(feet(4).map(([x, z]) => [x, 0, z]), 7, 0.36, lin('#5a5226'), lin('#a08a42')); },
     straw() { reseed(503); const f = feet(9).map(([x, z]) => [x, 0, z]); grass(f, 13, 0.52, lin('#7a5f2c'), lin('#dfc37c')); },
     coral() { reseed(504); rubble(12, (q) => mul3(mix3(lin('#f6efdc'), lin('#e6b9a0'), cl(hsh(q.s * 99, 1, 2) * 1.6 - 0.8)), 0.6 + 0.45 * q.d), 0.06, 0.13); grass(feet(3).map(([x, z]) => [x, 0, z]), 8, 0.38, lin('#4f6b34'), lin('#a3b765')); },
-    crust() { growth(lin('#d9b437'), lin('#b3742a'), lin('#efe3b4'), kSet - 0.12, { spec: 0.06 }); },
-    slime() { growth(lin('#5d6b1e'), lin('#2f3812'), lin('#8a8f3a'), kSet - 0.04, { spec: 0.16, gloss: 30 }); reseed(505); grass(feet(5).map(([x, z]) => [x, 0, z]), 7, 0.75, lin('#39401c'), lin('#8a8c46')); },
-    ash() { fall(lin('#a49d96'), lin('#7f7973'), U ? -0.02 : 0.0, 0.8); reseed(506); rubble(12, (q) => mul3(mix3(lin('#2a2322'), lin('#5a2e20'), cl(hsh(q.s * 99, 1, 2) * 1.5 - 0.7)), 0.55 + 0.6 * q.d), 0.05, 0.12); },
+    crust() { growth(lin('#d9b437'), lin('#b3742a'), lin('#efe3b4'), kSet - 0.18, { spec: 0.06 }); },
+    slime() { if (U) return; growth(lin('#5d6b1e'), lin('#2f3812'), lin('#8a8f3a'), kSet - 0.04, { spec: 0.16, gloss: 30 }); reseed(505); grass(feet(5).map(([x, z]) => [x, 0, z]), 7, 0.75, lin('#39401c'), lin('#8a8c46')); },
+    ash() { fall(lin('#a49d96'), lin('#7f7973'), U ? -0.24 : -0.08, 0.8); reseed(506); rubble(12, (q) => mul3(mix3(lin('#2a2322'), lin('#5a2e20'), cl(hsh(q.s * 99, 1, 2) * 1.5 - 0.7)), 0.55 + 0.6 * q.d), 0.05, 0.12); },
     none() {},
     bloom() { growth(lin('#8a4fb4'), lin('#4b2a6c'), lin('#c06fc0'), kSet - 0.05); reseed(507); caps(6, lin('#4fbdb4'), [0.12, 0.95, 0.80], 0.045, 0.125); },
     pale() { growth(lin('#5b4580'), lin('#2e2444'), lin('#86709c'), kSet - 0.08, { spec: 0.12, gloss: 28 }); reseed(508); caps(6, lin('#86bdb4'), [0.30, 0.95, 0.80], 0.045, 0.12); },
@@ -428,20 +426,20 @@ export default async function (L) {
   const bankAt = (x, z) => { const [wx, wz] = BIO.wind, a = near.at(x, z), b = far.at(x - wx, z - wz); const b2 = BIO.bankH * (0.62 * a + 0.55 * b) * (0.85 + 1.1 * fb(x * 0.9 + V * 9, 4, z * 0.9, 3)); return Math.min(b2, 0.02 + 0.5 * Math.max(a, b) * 1.6); };
   const stands = HF.h.map((h) => (h > 0.14 ? 1 : 0)), by = field(blur(stands, 0.34)), round = field(blur(stands, 0.95)); // (how close the rock is: for the scorched ground, the metal dust)
   const RIP = { sand: 0.02, coral: 0.015 }[BIO.dress] || 0, SOFT = { snow: 0.25, none: 0.6, coral: 0.6 }[BIO.dress] ?? 1, CLOD = { moss: 0.05, slime: 0.04, leaves: 0.05, bloom: 0.05 }[BIO.dress] || 0.02, OPEN = { moss: 0.85, leaves: 0.8, bloom: 0.8, straw: 0.85 }[BIO.dress] ?? 1;
-  const burnt = mix3(mul3(BIO.ground, 0.16), [0.014, 0.011, 0.009], 0.6), sick = lin('#8f9a2a'), grey = lin(BIO.foot ? BIO.foot[0] : pale ? '#8d949c' : '#a9aeb4');
+  const burnt = mix3(mul3(BIO.ground, 0.16), [0.014, 0.011, 0.009], 0.6), grey = lin(BIO.foot ? BIO.foot[0] : pale ? '#8d949c' : '#a9aeb4');
   { const st = 0.032 / Math.sqrt(QL), n = Math.ceil(2 * 4.62 / st), P = new Float32Array((n + 1) ** 2 * 3), K = new Float32Array(P.length), A = new Float32Array((n + 1) ** 2), idx = [];
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = -4.62 + i * st, z = -4.62 + j * st, k = j * (n + 1) + i, b = bankAt(x, z), rip = RIP ? RIP * Math.sin(x * 9 + z * 4 + 3 * fb(x * 0.8, 1, z * 0.8, 3)) * sm(0.03, 0.2, b) : CLOD * fb(x * 5, 2, z * 5, 3) * sm(0.02, 0.1, b);
       P[k * 3] = x; P[k * 3 + 1] = Math.max(0, b - 0.03) + (b > 0.03 ? rip : 0); P[k * 3 + 2] = z; let a = sm(0.03, 0.16, b + 0.08 * fb(x * 3.2, 7, z * 3.2, 4)) * OPEN;
       let c = mul3(mix3(BIO.bank[0], BIO.bank[1], cl(0.5 + 1.2 * fb(x * 1.7, 2, z * 1.7, 4) + (CLOD > 0.03 ? 0.75 - 4 * b : 0))), 0.94 + 0.5 * fb(x * 9, 6, z * 9, 3) * SOFT);
       const nr2 = by.at(x, z), fr = round.at(x, z), g = fb(x * 1.5 + 30, 8, z * 1.5 + V, 4), h = fb(x * 6 + 5, 9, z * 6, 3);
-      if (U) { const sc = sm(0.18, 0.50, 0.6 * nr2 + 0.9 * fr + 0.65 * g + 0.25 * h + (OPEN < 1 ? 0.10 : 0)) * (OPEN < 1 ? 0.93 : 0.86) * sm(0.03, 0.2, fr); c = mix3(c, mul3(burnt, 1 + 0.8 * h), sc); c = mix3(c, sick, sc * sm(0.05, 0.5, fb(x * 9, 3, z * 9, 4) + 0.35 * g + 0.25 * (nr2 - 0.3)) * 0.38); a = Math.max(a, sc * 0.95); } // (scorched: black at the foot, in tongues farther out, sown with yellow-green)
+      if (U) { const sc = sm(0.18, 0.50, 0.6 * nr2 + 0.9 * fr + 0.65 * g + 0.25 * h + (OPEN < 1 ? 0.10 : 0)) * (OPEN < 1 ? 0.93 : 0.86) * sm(0.03, 0.2, fr); c = mix3(c, mul3(burnt, 1 + 0.8 * h), sc); a = Math.max(a, sc * 0.95); } // (scorched: black at the foot, in tongues farther out, black)
       else { const sc = sm(0.2, 0.7, 0.6 * nr2 + 0.6 * fr + 0.7 * g + 0.25 * h) * (BIO.foot ? BIO.foot[1] : 0.5); c = mix3(c, mul3(grey, 0.8 + 0.7 * h), sc); a = Math.max(a, sc * 0.9); }                                                                               // (a pale metal dust)
       A[k] = a; K.set(c, k * 3); if (i < n && j < n) idx.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx); const p = add(g, K, { spec: 0, name: 'ground' }); g.setAttribute('aBank', new THREE.BufferAttribute(A, 1)); p.ground = true; }
 
   // =================================================================== sun and sky to every corner
   function bake() {
-    const res = QL < 1 ? 640 : 1024, half = 6.6, nSky = QL < 1 ? 40 : 110, nSun = QL < 1 ? 8 : 20, dirs = [], S0 = v3(...SUN).normalize(), a = v3(0, 1, 0).cross(S0).normalize(), b = S0.clone().cross(a);
+    const res = QL < 0.5 ? 512 : QL < 1 ? 640 : 1024, half = 6.6, nSky = QL < 1 ? 40 : 110, nSun = QL < 1 ? 8 : 20, dirs = [], S0 = v3(...SUN).normalize(), a = v3(0, 1, 0).cross(S0).normalize(), b = S0.clone().cross(a);
     for (let k = 0; k < nSky; k++) { const y = (k + 0.5) / nSky, r = Math.sqrt(1 - y * y), t = k * 2.39996; dirs.push([v3(Math.cos(t) * r, y, Math.sin(t) * r), 0]); }
     for (let k = 0; k < nSun; k++) { const r = Math.sqrt((k + 0.5) / nSun) * 0.075, t = k * 2.39996; dirs.push([S0.clone().addScaledVector(a, Math.cos(t) * r).addScaledVector(b, Math.sin(t) * r).normalize(), 1]); }
     for (const p of parts) { p.sky = new Float32Array(p.n); p.sun = new Float32Array(p.n); p.w = new Float32Array(p.n); }
@@ -479,7 +477,7 @@ export default async function (L) {
       vec3 h=normalize(sunD+eye); float sp=pow(max(dot(n,h),0.),vS.y)*sun*(1.5+vS.y*.02), fr=.08+.92*pow(1.-max(dot(n,eye),0.),5.);
       vec3 r=reflect(-eye,n), c=vC*lit + vE*(.55+.45*ao) + vS.x*sp*vec3(1.,.95,.86) + vS.x*(.06+fr)*.42*sky(r)*ao + vG*.12*(1.-step(.001,vE.g));
       if (vS.z>.002) { vec3 m=vC*(.20*lit + mirror(r)*(.18+.82*ao)*mix(.60,1.,sun)) + vS.x*sp*.5*vec3(1.,.97,.92); c=mix(c,m,vS.z); }
-      if (ground>.5) { vec3 g=vC*(nl*sun*.70+ao*.30)+vG*.10; float s=.50*(1.-sun)+.62*(1.-ao); s=clamp(s,0.,.80); vec3 dk=vec3(.012,.012,.02); vec3 o=mix(vec3(0.),enc(soft(g)),vB)+enc(dk)*s*(1.-vB); gl_FragColor=vec4(o, vB+(1.-vB)*s); return; }
+      if (ground>.5) { vec3 g=vC*(nl*sun*.70+ao*.30)+vG*.10; float s=.50*(1.-sun)+.70*max(0.,.88-ao); s=clamp(s,0.,.80); vec3 dk=vec3(.012,.012,.02); vec3 o=mix(vec3(0.),enc(soft(g)),vB)+enc(dk)*s*(1.-vB); gl_FragColor=vec4(o, vB+(1.-vB)*s); return; }
       gl_FragColor=vec4(enc(soft(c)),1.);
     }`;
   const meshes = [];

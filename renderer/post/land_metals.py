@@ -13,11 +13,12 @@ from scipy import ndimage as nd
 GLOW = '--glow' in sys.argv
 d, *names = [a for a in sys.argv[1:] if a != '--glow']
 HALO = {'uranium': (.08, .20), 'titanium': (.03, .03)}   # the near and the wide halo's strength
-GAIN = {'uranium': 1.90, 'titanium': .50}                # (as strong as the game adds it at midnight)
-SHEEN = {'titanium-polar': .65, 'titanium-tropical': .40}  # on snow and coral sand Titanium is darker: its lit faces shine more
+GAIN = {'uranium': 1.90, 'titanium': .60, 'titanium-polar': .95}   # (as strong as the game adds it at midnight; the darker steel of the snow gives less back)
+SHEEN = {'titanium-polar': .18, 'titanium-tropical': .40}  # on snow and coral sand Titanium is darker: its lit faces shine more
 
 
-def lin(a): return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
+BYTE = np.arange(256, dtype=np.float32) / 255
+LIN = np.where(BYTE <= .04045, BYTE / 12.92, ((BYTE + .055) / 1.055) ** 2.4).astype(np.float32)  # (a byte of a picture as light)
 def enc(a): return np.where(a <= .0031308, a * 12.92, 1.055 * np.maximum(a, 0) ** (1 / 2.4) - .055)
 
 
@@ -46,9 +47,9 @@ def faint(v, a, b, far):
 
 for n in names:
     k = n.split('-')[0]
-    b = np.asarray(Image.open(f'{d}/{n}.beauty.png').convert('RGBA')).astype(np.float32) / 255
-    al = b[..., 3:]
-    p = down(np.concatenate([lin(b[..., :3]) * al, al], -1))
+    b = np.asarray(Image.open(f'{d}/{n}.beauty.png').convert('RGBA'))
+    al = BYTE[b[..., 3:]]
+    p = down(np.concatenate([LIN[b[..., :3]] * al, al], -1))
     a = p[..., 3:]
     c = enc(np.where(a > 1e-4, p[..., :3] / np.maximum(a, 1e-4), 0))
     solid = nd.gaussian_filter(a[..., 0], 1.2)[..., None]
@@ -59,14 +60,14 @@ for n in names:
         t = step(.38, .80, L)
         c = np.clip(c * (L * (1 - .10 * (1 - t)) + SHEEN['-'.join(n.split('-')[:2])] * t * (1 - L)) / np.maximum(L, 1e-3), 0, 1)
     a = a * faint(a, .55, .85, 34)
-    Image.fromarray((np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}.webp', quality=88, method=6)
+    Image.fromarray((np.concatenate([c, a * RIM], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}.webp', quality=88, method=5, alpha_quality=90)
     if GLOW:
-        g = down(lin(np.asarray(Image.open(f'{d}/{n}.light.png').convert('RGB')).astype(np.float32) / 255))
+        g = down(LIN[np.asarray(Image.open(f'{d}/{n}.light.png').convert('RGB'))])
         near, wide = HALO[k]
         h = np.stack([nd.gaussian_filter(g[..., q], 3) * near + nd.gaussian_filter(g[..., q], 12) * wide for q in range(3)], -1)
-        g = (g + h) * GAIN[k]
+        g = (g + h) * GAIN.get('-'.join(n.split('-')[:2]), GAIN[k])
         g = enc(np.clip(g * faint(g.max(-1, keepdims=True), .02, .14, 52), 0, 1)) * RIM
         ga = g.max(-1, keepdims=True)
         rgb = np.where(ga > 1e-3, g / np.maximum(ga, 1e-3), 0)
-        Image.fromarray((np.concatenate([rgb, ga], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}-glow.webp', quality=86, method=6)
+        Image.fromarray((np.concatenate([rgb, ga], -1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{d}/{n}-glow.webp', quality=86, method=5, alpha_quality=90)
     print('finished', n, flush=True)

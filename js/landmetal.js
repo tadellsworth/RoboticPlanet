@@ -2,22 +2,22 @@
 /*
  * The realistic Uranium and Titanium of the land (renderer/b/land_metals.js; LAND_METAL_ART in art/art-manifest.js), one family with
  * the new Stone, Ore and Crystal (js/landres.js) and behind the same switch, window.NEWLAND: without it nothing here does anything.
- * A whole deposit has three pictures; as it is dug it goes through three more, a quarter less in each. Looks only: which
- * picture lies on a tile comes from where the tile is and how much is left in it.
+ * There are three shapes of each, and every shape has four pictures: whole, and dug down to three, two and one quarter. Looks only: which
+ * shape lies on a tile comes from where the tile is, which of its four from how much is left in it.
  */
 const LAND_METAL = { in: {} };
 
 /**
- * Biome b's pictures of Uranium ('uranium') or Titanium ('titanium'), the first time they are wanted. Not part of the biome's set: a game
- * without Uranium, or with Titanium off, never loads them.
+ * Biome b's pictures of Uranium ('uranium') or Titanium ('titanium'), the first time they are wanted: the whole ones, or with `dug` the
+ * dug-down ones. Not part of the biome's set: a game without Uranium, or with Titanium off, never loads them.
  */
-function loadLandMetal(k, b) {
-  const id = k + '-' + b;
-  if (LAND_METAL.in[id]) return;
-  LAND_METAL.in[id] = true;
-  const go = (D) => { for (const key of Object.keys(LAND_METAL_ART)) if (key.startsWith(k + '-') && key.endsWith('-' + b)) { const src = D ? D[key] : LAND_METAL_ART[key]; if (src) loadArtKey(key, { src }); } };
-  if (!window.BIOME_BUNDLE) { go(); return; }
-  // (the one-file game: a bundle beside the page, metal-<resource>-<biome>.js)
+function loadLandMetal(k, b, dug) {
+  const id = k + '-' + b, one = window.BIOME_BUNDLE, at = id + (dug && !one ? '-dug' : '');
+  if (LAND_METAL.in[at]) return;
+  LAND_METAL.in[at] = true;
+  const go = (D) => { for (const key of Object.keys(LAND_METAL_ART)) if (key.startsWith(k + '-') && key.endsWith('-' + b) && (D || key.startsWith(k + '-4') !== !!dug)) { const src = D ? D[key] : LAND_METAL_ART[key]; if (src) loadArtKey(key, { src }); } };
+  if (!one) { go(); return; }
+  // (the one-file game: a bundle beside the page, metal-<resource>-<biome>.js, whole and dug down together)
   const s = document.createElement('script');
   s.src = `metal-${id}.js`;
   s.onload = () => { const d = window.METAL_DATA && window.METAL_DATA[id]; if (d) go(d); };
@@ -32,13 +32,15 @@ function ensureLandMetal(b) {
 }
 
 /**
- * The picture of Uranium or Titanium (`type`) of biome b on tile (i, j) with `amt` left; with `glow`, its light at night. Whole, one of
- * three (landVariant: never the same one side by side); dug down to three, two or one quarter, that one. Without a tile (a sign, an icon) the
- * first. Undefined: this biome has none, or it isn't in yet, and the old one is drawn (resArt).
+ * The picture of Uranium or Titanium (`type`) of biome b on tile (i, j) with `amt` left; with `glow`, its light at night. One of three
+ * shapes (landVariant: never the same one side by side), which it keeps as it is dug. Without a tile (a sign, an icon) the first. While its
+ * dug-down pictures are on their way it is drawn whole; undefined: this biome has none, or they aren't in yet, and the old one is drawn (resArt).
  */
 function landMetal(type, b, i, j, glow, amt) {
   if (!window.NEWLAND || !LAND_METALS.includes(b)) return undefined;
-  const k = RES[type].key, left = amt == null ? 4 : clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4), v = left === 4 && i != null && (i || j) ? landVariant(i, j) + 1 : 1;
-  if (!ART[`${k}-${left}-${v}-${b}`]) { loadLandMetal(k, b); return undefined; }
-  return glow ? ART[`${k}-${left}-${v}-glow-${b}`] || null : ART[`${k}-${left}-${v}-${b}`];
+  const k = RES[type].key, v = i != null && (i || j) ? landVariant(i, j) + 1 : 1;
+  if (!ART[`${k}-4-${v}-${b}`]) { loadLandMetal(k, b); return undefined; }
+  let left = amt == null ? 4 : clamp(Math.ceil(amt * 4 / RES[type].amount), 1, 4);
+  if (left < 4 && !ART[`${k}-${left}-${v}-${b}`]) { loadLandMetal(k, b, true); left = 4; }
+  return ART[`${k}-${left}-${v}${glow ? '-glow' : ''}-${b}`] || null;
 }
