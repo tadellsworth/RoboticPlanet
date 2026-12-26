@@ -2,8 +2,8 @@
 /* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, fertDrawn, hash2, inMap, landCanvas, landDeck, landScaled, natStill, orbBridgeAt, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
- * hull below it, rubble under what lies on the plates, one light over it all (Corvane's by day, lamps by night), dust and ice
- * in the sun. Pictures: renderer/terrain/space_deck.py, space_hull.py, space_rock.py. Looks only: nothing here touches the game.
+ * hull below it, rubble under what lies on the plates, the broken underside of every asteroid, one light over it
+ * all (Corvane's by day, lamps by night), dust and ice in the sun. Pictures: renderer/terrain/space_*.py. Looks only: nothing here touches the game.
  */
 const SPACE_NEW = {
   deck: true, rim: true, hull: true, light: true, dust: true, rock: true, keel: true, // (each can be turned off to see what it does)
@@ -51,7 +51,7 @@ function spRim(ctx, i, j, x, y, open) {
 function spRubble(ctx, i0, j0, i1, j1) {
   const A = ART['orb-rubble']; if (!A || !SPACE_NEW.deck) return;
   for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) {
-    const t = tIdx(i, j); if (!S.res[t] || S.terrain[t] !== T_GROUND) continue;
+    const t = tIdx(i, j); if (!S.res[t] || S.res[t] === R_OIL || S.terrain[t] !== T_GROUND) continue; // (oil lies clean on the plates)
     spRubbleAt(ctx, A, i, j, (i + 0.5) * TP, (j + 0.5) * TP, ctx.hdScale || 1);
   }
 }
@@ -76,8 +76,8 @@ function spSoil(ctx, i, j, x, y) {
 }
 /** The rubble of tile (i, j)'s deposit about (c, d), px. */
 function spRubbleAt(ctx, A, i, j, c, d, k) {
-  const n = Math.floor(hash2(i, j, 41) * 4);
-  ctx.save(); ctx.globalAlpha = 0.9; if (hash2(i, j, 42) < 0.5) { ctx.translate(2 * c, 0); ctx.scale(-1, 1); } spPiece(ctx, A, n / 4, 0, 1 / 4, 1, c - TP, d - TP, 2 * TP, 2 * TP, 8 * TP * k); ctx.restore();
+  const n = Math.floor(hash2(i, j, 41) * 4); let r = TP; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inMap(i + a, j + b) && S.res[tIdx(i + a, j + b)] === R_OIL) r = 0.62 * TP; // (beside a seep it keeps close round its deposit)
+  ctx.save(); ctx.globalAlpha = 0.9; if (hash2(i, j, 42) < 0.5) { ctx.translate(2 * c, 0); ctx.scale(-1, 1); } spPiece(ctx, A, n / 4, 0, 1 / 4, 1, c - r, d - r, 2 * r, 2 * r, 8 * TP * k); ctx.restore();
 }
 
 /* ------------------------------------------------------------------ the light */

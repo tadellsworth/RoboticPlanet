@@ -14,9 +14,9 @@
  *     north end of the map the sky opens, toward the south the planet fills the view), the near cloud more. The pictures load
  *     only for this map (ensureOrbArt: art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js); till
  *     they're in, the sky is drawn in code (orbSkyCode: space, the limb, ocean and land, two layers of cloud).
- *   - orbDeckPaint (baked with the ground): Accord station plating in 2 × 2 tile panels, seams, rivets, a kerb and railing along
- *     every edge that has space beyond it (a bridge's head has none while the bridge is down), hazard plating on the bridges.
- *   - orbVoidPaint (baked): the station's hull showing under a deck's southern edge, fading into the dark, instead of rock.
+ *   - orbDeckPaint (baked with the ground): the station's worn plates and the coaming along every edge that has space beyond it (a
+ *     bridge's head has none while the bridge is down), by js/space-look.js; a lowered bridge's own deck (orb-seg). In code till they're in.
+ *   - orbVoidPaint (baked): the hull below a deck's southern edge, in code, only till its pictures are in: then spaceHull (js/space-look.js) hangs it there.
  *   - orbitalBridges (every frame): the drawbridge leaves. A raised bridge stands up at its hinge; one being raised flashes amber
  *     (the warning), then the leaf swings up; one being lowered swings down; lamps at its corners show red (up or moving) or green.
  *   - drawOrbBox: a control box, a console lit in the colour of the colony that holds it.
@@ -286,16 +286,11 @@ function orbSkyCode(ctx, ox, oy, z) {
 /** A tile of a deck (ground on an orbital map), painted over the ground's own texture when the map is baked: plating, seams, rivets, railing. */
 function orbDeckPaint(ctx, i, j, x, y, t) {
   const h = hash2(i, j, 311), h2 = hash2(i + 5, j * 3, 17), bridge = orbTile(t);
-  // The art (ART_GUIDE Batch 68): a bridge's tile is a cell of the Armoured ramp's deck (its own kerbs and lamps: no railing
-  // here); any other a cell of the Station panels sheet, whole 2 x 2 panels kept together, then the wash and the railing.
-  const seg = bridge && ART['orb-seg'], deck = !bridge && ART['orb-deck'];
+  // The art (ART_GUIDE "Space: the shared look"): a bridge's tile is a cell of its own deck (its kerbs and lamps with it: no railing here); any other the
+  // station's plates with their wear, soil, rubble and rim (js/space-look.js). In code till it's in.
+  const seg = bridge && ART['orb-seg'];
   if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg, B, i, j, x, y, TP, TP, TP * (ctx.hdScale || 1)); return; }
-  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else
-  if (deck) {
-    const pick = Math.floor(hash2(i >> 1, j >> 1, 4419) * 4), img = deck.img, sw = img.width / 4, sh = img.height / 4;
-    ctx.drawImage(img, ((pick & 1) * 2 + (i & 1)) * sw, ((pick >> 1) * 2 + (j & 1)) * sh, sw, sh, x, y, TP, TP);
-    ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.04 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
-  } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
+  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
   // A kerb and railing along every side that has space beyond it.
   const void_ = orbVoidAt;
   for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
@@ -361,15 +356,11 @@ function orbVoidPaint(ctx, i, j, x, y) {
   const one = terrAt(i, j - 1) === T_GROUND, two = !one && terrAt(i, j - 1) === T_CHASM && terrAt(i, j - 2) === T_GROUND;
   if (!one && !two) return;
   if (SPACE_NEW.hull && ART['hull-orb-face']) return; // (spaceHull draws it each frame, js/space-look.js)
-  const art = ART['hull-orb-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)]; // (the Ribbed hull's face, ART_GUIDE Batch 68: its column, first or second tile down)
-  if (art) ctx.drawImage(art.img, x, y, TP, TP);
-  else {
-    const g = ctx.createLinearGradient(0, y, 0, y + TP);
-    if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
-    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
-  }
-  if (one && !art) {
+  const g = ctx.createLinearGradient(0, y, 0, y + TP);
+  if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
+  ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
+  if (one) {
     const h = hash2(i, j, 71);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, TP, 2);
     if (h > 0.55) { ctx.fillStyle = h > 0.8 ? 'rgba(255,214,140,0.85)' : 'rgba(150,215,255,0.7)'; ctx.fillRect(x + 6 + h * 12, y + 10, 3, 2); ctx.fillRect(x + 20 - h * 6, y + 18, 3, 2); }
@@ -505,10 +496,11 @@ function drawOrbBox(ctx, cx, cy, z, b) {
   if (art) {
     const s = z / 0.7504, pulse = 0.7 + 0.3 * Math.sin(t * 3 + b.id);
     drawArt(ctx, art, cx, cy, s);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const lr = z * 0.5; ctx.globalAlpha = 0.85; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.307 - 0.5) * s - lr / 2, cy + (0.395 - 0.6145) * s - lr / 2, lr, lr);
-    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
-    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.42; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.025 * s - sr / 2, cy - 0.135 * s - sr / 2, sr, sr); }
+    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0; ctx.save();
+    if (lit > 0.02) { ctx.globalAlpha = 0.5 * lit; drawArtRaw(ctx, art, cx, cy, s); } // (its own work light: it stays plain to see at night)
+    ctx.globalCompositeOperation = 'lighter';
+    const lr = z * 0.42; ctx.globalAlpha = 0.9; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.211 - 0.5) * s - lr / 2, cy + (0.280 - 0.6145) * s - lr / 2, lr, lr);
+    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.7; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.048 * s - sr / 2, cy - 0.205 * s - sr / 2, sr, sr); }
     ctx.restore();
     if (z >= 30) {
       const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';
