@@ -1038,7 +1038,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
   let n2 = 0, a2 = 0; const skin = (x, y, k) => { if (!many) return n0; const P = landMeet(x, y, k === 1 ? 1 : 2, looks); let a = -1, b = -1; for (const n of looks) if (a < 0 || P[n] > P[a]) { b = a; a = n; } else if (b < 0 || P[n] > P[b]) b = n; n2 = b; a2 = P[b] > 0.04 ? P[b] : 0; return a; }; // (the look its rock has there, and how much shows of the next: n2, a2)
   const noise = (T, x, y) => T[((((y * Q) | 0) % nn + nn) % nn) * nn + (((x * Q) | 0) % nn + nn) % nn];
   for (const mk of A.masks) {
-    if (!cuts[mk.id]) continue; yield;
+    if (!cuts[mk.id] || mk.open) continue; yield; // (where two kinds of open ground meet is no edge of the land: that border runs on under it)
     for (const P of cuts[mk.id].lines) {
       const e = P.length / 2 - 1; // (closed: point e is point 0)
       const knoll = !mk.rock && mk.id && e < 5.2 * Q / LAND.D ? 0.62 : 1; // (a ledge a tile across is a knoll: a face as tall as a cliff's made a barrel of it)
@@ -1316,11 +1316,11 @@ function landChanged(tiles) {
     }
     const s = landSig(t), was = G.sig[t]; let edge = 0;
     if (s !== was) {
-      if (G.at) { G.cls[t] = landClass(t); if (G.mx[t]) landSkin(G, t); }
+      if (G.at) { G.cls[t] = landClass(t); if (!S.caves) for (let b = Math.max(0, j - 1); b <= Math.min(H - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(W - 1, i + 1); a++) { const u = b * W + a; if (G.flora) G.flora[u] = 255; if (G.mx[u]) landSkin(G, u); } } // (what shows on the tiles round it goes by what it is, too)
       G.sig[t] = s; edge = (s ^ was) & 223; // (only its being built on changed: that matters by an edge alone)
       if (!edge) for (let b = j - 1; b <= j + 1 && !edge; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && landKind(tIdx(a, b)) !== landKind(t)) { edge = 1; break; }
     }
-    if (!edge) { if (moved) { done.add(t); F.push([i - 2, j - 2, i + 3, j + 2]); } continue; }
+    if (!edge) { if (moved) { done.add(t); F.push([i - 2, j - 2, i + 3, j + 3]); } continue; }
     const off = (v) => (v & 31) === 0 || (v & 31) >= 20; if (off(s) !== off(was)) landWaterLevels(G.wl, i - 2, j - 2, i + 2, j + 2);
     for (let b = Math.max(0, j - 3) >> 3; b <= Math.min(H - 1, j + 5) >> 3; b++) for (let a = Math.max(0, i - 3) >> 3; a <= Math.min(W - 1, i + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) G.redo.add(id); } // (as far as a tile's shape reaches: landMake's margins)
     for (const J of G.jobs) if (J.make && G.making2 && G.making2.id === J && i >= J.make[0] - 4 && i < J.make[2] + 4 && j >= J.make[1] - 5 && j < J.make[3] + 4) G.making2 = null; // (begun with the land as it was: from the start again)
