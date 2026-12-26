@@ -84,6 +84,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - War on the ocean floor: The Grey Sound is in the game (Dec 24 2026). Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
+- Under the Ice: a second underwater map, a dark sea beneath a frozen ceiling that blasts break open. The owner wants it, later (*War on the ocean floor*, at its end).
 - An asymmetric Dam (*The Dam*).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
@@ -498,6 +499,13 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   and big blue fish swim anywhere; the lantern fish keep to the dark along the trenches. The game never reads them.
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
+
+**Next map: Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on". Not started; ask before building).**
+A second underwater map: a dark sea beneath a frozen ceiling.
+- Blasts crack holes in the ice. A hole lets light in, and drops ice on whatever is below it.
+- So the ceiling changes how you fight: what you shoot, and what you build under, matters.
+- Open: how much a blast cracks, how long the warning is before ice falls, what it does to a dome's glass, whether a hole freezes
+  over again, and how rivals use it. Setting: LORE.md's Polar Caps cover both poles.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
