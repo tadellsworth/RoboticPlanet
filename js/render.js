@@ -333,11 +333,11 @@ const ART_WAIT = new Set(); // (which those are, by key: js/land-ready.js)
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
  * glow, plants, resources and their glow, the pieces of roads, bridges, track and tunnels, the war's scars and leftovers): only these arriving call for the map to be
- * baked again.
+ * baked again. (-nl: the natural land's own, js/land-ready.js; its frost and the cracks in its lava are drawn each frame.)
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^(?!frost|lava-life).*-nl(-|$)|^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -1012,12 +1012,14 @@ function bakeMap() {
   R.reedAt = null;
   R.shoreAt = shorePrep();
   meadowLay();
-  if (typeof landStart === 'function') landStart(); // (the natural ground, painted a block at a time: js/land-look.js)
-  if (R.land) landBake(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
-  try { for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; R.mapCtx.landDone = false; }
+  const land = R.land; if (typeof landStart === 'function') landStart(); // (the natural ground: js/land-look.js)
+  if (land && land !== R.land) landLetGo(land, !!R.land && R.land.blocks === land.blocks);
+  try { if (R.land) landWhole(); /* (painted with all that lies on it, a piece at a time, as it's wanted) */ else for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
   R.lavaRndBaked = true;
-  drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
-  drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+  if (!R.land) {
+    drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
+    drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+  }
   bakeGlow();
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
   if (!R.terr) R.terr = document.createElement('canvas');
@@ -1047,12 +1049,12 @@ function flushTiles() {
   }
   if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
+  if (R.land) S.dirtyTiles.forEach(landSeen); // (js/land-ready.js)
   const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
   const many = R.land && S.dirtyTiles.length > 4 ? [] : null; // (many at once: landMany)
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
-    if (R.land) landSeen(t);
     if (!done || !done.has(t)) many && t < S.W * S.H ? many.push(t) : repaintTile(t);
   }
   if (many) many.length > 4 ? landMany(many) : many.forEach(repaintTile);
@@ -1524,7 +1526,6 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
   hd.frame++;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
-  if (R.land && !under) landShown(v0.x, v0.y, v1.x, v1.y); // (what is about to be shown is painted first: js/land-look.js)
   const nx = Math.ceil(S.W / C), ny = Math.ceil(rows / C);
   const cx0 = Math.floor(v0.x / C), cx1 = Math.floor(v1.x / C), cy0 = Math.floor(v0.y / C), cy1 = Math.floor(v1.y / C);
   const key = (lv, cx, cy) => (lv * 4096 + cy) * 4096 + cx;
@@ -1558,7 +1559,7 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
       if (!bare) continue;
       const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, rows - j0);
       const x0 = edge(ox + i0 * z), y0 = edge(oy + j0 * z);
-      const px = R.mapPx;
+      const px = R.mapPx; if (R.land && !under) landShown(i0, j0, i0 + w, j0 + h); // (js/land-look.js)
       ctx.drawImage(base, i0 * px, (j0 - (under ? S.ug.k : 0)) * px, w * px, h * px, x0, y0, edge(ox + (i0 + w) * z) - x0, edge(oy + (j0 + h) * z) - y0);
       continue;
     }
