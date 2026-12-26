@@ -28,7 +28,7 @@ TONE = {'desert': (1.00, 1.01, 1.03, 1.20, .03), 'jungle': (1.03, 1.00, .95, 1.1
 # And after that, where it wasn't enough: (its own colour kept, red, green, blue, contrast, lift, more light and dark in its detail, and in its broad shapes, the
 # lightness from which it is let be: the sand round it). Argos' came out cream, like sandstone: it is a neutral grey, paler than its ground, neither sand nor
 # Titanium's cool silver. The Shoals' was one dull grey-brown: its sunny faces are lit now, and its shaded ones dark.
-AGAIN = {'lunar': (.07, 1.0, 1.0, 1.0, 1.25, -.13, 0, 0, 9), 'tropical': (1.0, 1.0, 1.0, 1.0, 1.0, -.005, .22, 1.15, .62)}
+AGAIN = {'lunar': (.07, 1.0, 1.0, 1.0, 1.25, -.09, 0, 0, 9), 'tropical': (1.0, 1.0, 1.0, 1.0, 1.0, -.005, .22, 1.15, .62)}
 # How strong the moonlight on the Stone is, by how light its ground lies at night: found as easily as the rest in every biome.
 MOON = {'desert': 1.45, 'jungle': 1.6, 'polar': 1.35, 'autumn': 1.6, 'savanna': 1.7, 'tropical': 2.0, 'springs': 1.60, 'swamp': 1.6, 'volcanic': 0.62, 'lunar': 1.8}
 
