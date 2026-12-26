@@ -891,6 +891,7 @@ function aiThink(p) {
   if (S.terr) ttyAi(p, lander); // (Territories: its bands at the relay masts, js/territories.js)
   if (S.ocean) seaAi(p, me, lander, lvl); // (The Grey Sound: its domes, its submarines, js/ocean-ai.js)
   if (S.forest) woodAi(p, lander); // (The Giant Forest: its ambushes, its Torches at the trees, js/forest-ai.js)
+  if (S.geode) geodeAi(p, lander); // (The Geode: its light, the Heart, blasts, js/geode-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -9062,6 +9063,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       }
       s -= Math.min(rc, 30) * (far ? 0.05 : 0.35);
       if (S.ice && iceWeak(tIdx(i, j))) s -= 30; // (Under the Ice: the ice over it is well cracked)
+      if (S.geode) s += gemSpotAi(type, i, j); // (The Geode: in the light)
       // Feed links: a factory beside the building that makes its input (or uses its output) is worth a few tiles.
       if (AI_FEED.has(type)) s += Math.min(2, feedPreview(p, type, i, j).length) * 3;
       s += jitter;

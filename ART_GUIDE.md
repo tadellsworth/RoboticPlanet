@@ -4819,6 +4819,26 @@ pointer. The ground under them is darker (`woodShadeDraw` and the light map), wi
 
 To make the art again: `renderer/tools/render_forest.sh ../art/forest` (about four minutes; `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js`). It also installs it.
 
+### The Geode: Amethyst (installed, Dec 26 2026)
+
+The owner's pick of three looks: **A, Amethyst**, violet points with white feet on grey-violet stone, orange heaps against them. Loaded for this map alone (`ensureGeodeArt`).
+
+| Picture (`art/geode/`) | Size | What it is |
+|---|---|---|
+| `floor`, `druse`, `rock` | 1024 px over 8 × 8 tiles, seamless | Stone dust, a carpet of tiny points where the light falls, and the rind round the hollow. |
+| `ridge-1`…`6`, `bits-1`…`4` | over 5 × 6 and 2 × 2 tiles, alpha | A wall of points, and small ones on the floor, their shadows in them. |
+| `facet-0`…`7`, `burst-1`…`3`, `left-1`…`3` | over 4 × 4 tiles, alpha | A crystal set in the rock (eight ways), an orange heap, and what is left of one. |
+| `turn-0`…`7` | 640 px over 5 × 5 tiles, alpha | The big crystal that turns, eight ways. |
+| `heart-0`…`8` | over 8 × 8 tiles, alpha | The Heart, eight ways and (`8`) at the roof. |
+| `<any>-light`, `<any>-shade` | half and a quarter as large | What it gives off with a beam in it, added on top, and its shadow. |
+| `swing`, `hswing`, `hrise`, `grow` | sheets | A crystal turning (5° a picture), the Heart turning (7.5°) and rising to stand, and a crystal growing back. |
+| `shard` | 6 × 2 pictures | Splinters of a crystal, and of a heap. |
+
+**How it is drawn** (`js/geode-ui.js`). The floor and the rind are baked into the ground, the walls stand up tile by tile, and the big crystals are drawn over it. The light goes
+on last: a soft pool on the ground, a beam with a thin bright core, and orange where two meet. Dust and glints drift in it. War scars are in the stone's own colours.
+
+To make the art again: `renderer/tools/render_geode.sh ../art/geode` (about twenty minutes; `renderer/b/crystal.js`, `renderer/terrain/terrain_geode.py`). It also installs it.
+
 ### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

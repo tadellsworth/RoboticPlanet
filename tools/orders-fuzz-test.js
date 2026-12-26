@@ -22,7 +22,7 @@
 // 11. The whole map asked for as building sites (`sites`): MAX_OPEN at once, and no slower for it.
 // 12. An Express lane marked in the second the game is paused in, and a device that comes back then (`pause`): both play on alike.
 //
-// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,forest,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
+// Usage: node tools/orders-fuzz-test.js [--js DIR] [--only versus,world,caves,sea,void,titan,battle,ice,forest,geode,deep,fmode,air,flood,odd,packets,post,names,sites,pause] [--share N] [--slow]
 //   (about 3 minutes; --js DIR: the js/ in DIR, another version of the game; --share N: each game does one wrong value in N,
 //   another one in each game: 6, so that the six games do them all between them; 1: every game does all; --slow: a save after
 //   every order, to say which one spoils it; --log: how far it is, and what the orders cost)
@@ -30,7 +30,7 @@
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.indexOf('--' + k); return a < 0 ? d : process.argv[a + 1]; };
 const JS = path.resolve(arg('js', path.join(__dirname, '..', 'js'))), ONLY = (arg('only', '') || '').split(',').filter(Boolean), SHARE = +arg('share', 6), SLOW = process.argv.includes('--slow');
-const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
+const FILES = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'world', 'path', 'sim', 'titanium', 'plate', 'parts', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'hubs', 'deep', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units', 'insight', 'lockstep'].filter((f) => fs.existsSync(path.join(JS, f + '.js')));
 
 /* In each copy: the setting up, what an honest page sends, the wrong values, and the look at everybody else's things. */
 const LIB = `
@@ -106,6 +106,7 @@ const top_ = () => { // (goods and robots again, so that orders keep finding som
     gunships: (p) => { const k = pick(['attack', 'hunt', 'hold', 'home']); return [US(p, (d) => d.gunship), k, k === 'hunt' ? EU(p) : EB(p), ...at(p, 20)]; }, outpost: (p) => [U(p, (d) => d.craft), ...at(p, 25)], craftHome: (p) => [U(p, (d) => d.craft)], subQuiet: (p) => [US(p, (d) => d.sub), on()],
     iceShot: (p) => { const t = S.ice ? pick(rnd() < 0.3 ? S.ocean.ice.wall : iceTiles(1 + ((rnd() * (S.ice.st.length - 1)) | 0))) : 0; return [US(p, (d) => d.gunship), t % S.W, (t / S.W) | 0]; }, iceCut: (p) => { const t = S.ice ? pick(S.ocean.ice.wall) : 0; return [US(p, (d) => d.flame), t % S.W, (t / S.W) | 0]; },
     treeCut: (p) => [US(p, (d) => d.flame), TREE(p), (rnd() * 64) | 0], treeBurn: (p) => [US(p, (d) => d.flame), TREE(p)], trunkCut: (p) => [US(p, (d) => d.flame), LOGT()], trunkClear: () => [LOGT()],
+    gemTurn: (p) => [rnd() < 0.2 ? [] : US(p, (d) => !d.sea && !d.air), S.geode ? pick([0, 1, 2, 6, 7, 8, 12, 12, 3]) : 0, ((rnd() * 9) | 0) - 1], gemShoot: (p) => { const m = pick(mine(p).filter((q) => BDEFS[q.type].mortar)); return [[...US(p, (d) => d.army), ...(m ? [m.id] : [])], S.geode ? pick([100, 101, 102, 103, 104, 105, 0, 1, 2, 6]) : 0]; },
     treeShoot: (p) => { const b = pick(mine(p).filter((q) => BDEFS[q.type].mortar)); return [b ? [b.id] : [], b && S.forest ? S.forest.trees.map((t, k) => [dist2(t[0], t[1], b.x + 1, b.y + 1), k]).sort((a, c) => a[0] - c[0])[(rnd() * 3) | 0][1] : 0]; },
     navy: (p) => { const k = pick(['move', 'hold', 'attack', 'escort', 'patrol', 'home']); return [US(p, (d) => d.destroyer), k, k === 'escort' ? U(p, (d) => d.sea) : pick([EB(p), EU(p)]), ...at(p, 25)]; },
     sail: (p) => [U(p, ferry), ...at(p, 25)], ferryBack: (p) => [U(p, ferry)], sailOut: (p) => [U(p, ferry)], embark: (p) => [U(p, ferry)], disembark: (p) => [U(p, ferry)], foundPort: (p) => [U(p, ferry), ...at(p, 30)], landing: (p) => [U(p, ferry), ...at(p, 30), 4], airdrop: (p) => { const m = on(); return [U(p, (d) => (m ? d.airship : d.air && !d.airship)), m ? 'mast' : pick(['outpost', 'warbot', 'worker']), ...at(p, 25)]; }, mastDropOff: (p) => [U(p, (d) => d.airship)],
@@ -176,6 +177,8 @@ const GAMES = {
     `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (let k = 0; k < 2; k++) { addBot(p, 'torch', L.x, L.y).bat = 100; const u = addBot(p, 'pike', L.x + 1, L.y + 1); u.bat = 100; u.torp = 6; } preBuild(p, 'subpen', L.x, L.y, { reach: 20 }); preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); } for (const b of S.buildings) if (BDEFS[b.type].glass && !b.gl) seaUp(b);`],
   forest: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.forest), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full' });`,
     `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (let k = 0; k < 4; k++) { const u = addBot(p, 'torch', L.x, L.y); u.bat = 100; u.fuel = 100; } preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); } [3, 8, 15].forEach((k) => { woodFell(k, 0.4 + k, 0); }); step(100);`],
+  geode: [`newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.geode), size: 1, seed: 11, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', upgrades: 'full' });`,
+    `for (const p of PEOPLE) { const L = getE(S.players[p].lander); for (let k = 0; k < 4; k++) { const u = addBot(p, 'warbot', L.x, L.y); u.bat = 100; u.ammo = botMag('warbot', p); } preBuild(p, 'mortar', L.x, L.y, { reach: 20 }); } S.geode.a[12] = 2; S.geode.n++; gemFuse(106, 0, 0); step(100);`],
   deep: [`newGame({ shape: 0, size: 2, seed: 11, rich: 2, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'active', caves: true, upgrades: 'full', nuke: true });`, 'deepen();'],
 };
 
@@ -184,7 +187,7 @@ const make = new Function('sfx', 'console', 'WARN', `'use strict';\n${FILES.map(
 /* Orders that find nothing to do but in one kind of game: every wrong value there. */
 const HOME = {};
 const HOME_OF = (game) => Object.keys(HOME).filter((name) => HOME[name] === game);
-for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet', forest: 'treeCut treeBurn trunkCut treeShoot trunkClear' })) for (const name of list.split(' ')) HOME[name] = game;
+for (const [game, list] of Object.entries({ void: 'tow squad capital fyard wing gunships outpost craftHome', sea: 'sail ferryBack sailOut embark disembark foundPort landing navy ferryLine', caves: 'bore survey boreStop hubLink hubOff tunBack tunLay', deep: 'ucDig ucHush ucRoad ucMend', battle: 'contCard contQuit', ice: 'iceShot iceCut seaGlass seaMendAll subQuiet', forest: 'treeCut treeBurn trunkCut treeShoot trunkClear', geode: 'gemTurn gemShoot' })) for (const name of list.split(' ')) HOME[name] = game;
 const JOIN = 'ME = PEOPLE[MY]; MP.on = true; MP.humans = PEOPLE.slice(); MP.ctl = new Map();'; // (each copy is one person's page in a multiplayer game)
 const mk = (me) => { const warn = [], c = make(() => {}, { log() {}, error() {}, warn(...a) { warn.push(a.join(' ')); } }, warn); c(`MY = ${me};`); return c; };
 const run = (c, code) => { const r = c(code); return r === undefined ? null : JSON.parse(JSON.stringify(r)); };

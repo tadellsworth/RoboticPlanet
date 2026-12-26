@@ -18,7 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'The Giant Forest and Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'The Geode, The Giant Forest and Under the Ice', items: [
+    ['The Geode', 'A new map for two, inside a hollow crystal. Buildings in a beam of light work 1.5 times as fast. Where two beams meet, everything burns.', { card: 'geode', name: 'The Geode', line: 'A new map, where robots turn the light' }],
+    ['Turn Crystal and Shoot Crystal', 'Workers and Warbots turn the big crystals to send the light elsewhere, onto a rival base too. Orange heaps blow up when shot.', 'small'],
+    ['A crystal mission', 'The Geode is also a new mission: build in a beam, turn a crystal, blow up a heap, and burn a line of Warbots with the Heart.', 'small'],
     ['The Giant Forest', 'A new map for two, under giant trees that hide your robots and buildings. Mushrooms light up where robots move, for both sides to see.', { card: 'giant-forest', name: 'The Giant Forest', line: 'A new map, under trees you can cut down' }],
     ['Cut Tree and Burn Tree', 'Torches cut a giant tree down the way you choose. It crushes what it lands on, blocks the way, or bridges the ravine. Fire goes from tree to tree.', 'small'],
     ['A forest mission', 'The Giant Forest is also a new mission: hide an army, stop a fire, and drop a tree across a ravine and another on a Turret.', 'small'],

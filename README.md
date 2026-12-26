@@ -451,7 +451,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -505,7 +505,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode has a look of its own, biome `geode`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1460,6 +1460,31 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
 - **What it draws**: roughly 1.3 to 2 times as long a frame as The Grey Sound (measured with slow software drawing).
 - **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
+
+**The Geode** (`SHAPE_PRESETS` `geode`, under Heights and depths, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
+pick, rules and look (Amethyst), Dec 26 2026) is the inside of a hollow crystal, where beams of daylight speed up work and burn. js/geode.js (`GEODE`, its
+numbers; asked behind `S.geode`) holds the map and the rules, js/geode-ai.js the rival (`AI_GEM`), js/geode-ui.js what is drawn, js/geode-orders-ui.js the
+buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way it points at first, kind]: `src` under a crack, `wall`, `turn`, `heart`) and
+`burst` (the heaps) never change; `a` (the way each points now, in eighths: 0 right, 2 down, 4 left, 6 up; -1 at the roof), `hp`, `gone` (when it broke), `hhp`,
+`open` and `due` do. `geodeOpts` forces what a closed roof does to a new game, `gemOff` says which buildings it rules out.
+- **The map** (`geodeMap`): 48 × 72 at Medium, 60 × 92 at Large, half a turn round, a hollow with a wall of crystal. A base stands as far from its first beam
+  at either size. Little Ore, most of it by the Heart; plenty of Crystal (`rich`).
+- **Light** (`gemLight`, `gemRays`, `gemAt`): what reaches a crystal leaves it the way it points. Only rock, crystals and heaps stop it. A beam reaches `wide`
+  (1.05) tiles to each side, the Heart's `broad` (1.8). A tile's light is one bit for each crack (`gemCount`).
+- **In one beam** (`gemSpeed`, `gemGrows`): work, guns and crops go `speed` (1.5) times as fast, and batteries gain `charge` (8) a second.
+- **In two**: `burn` (3) damage a second to every robot and building but a Command Base (`gemLightTick`). Idle robots walk out (`gemClear`), and paths go round
+  it where they can (`gemCost`). Nothing can be built there (`gemPlaceWhy`).
+- **Turning** (order `gemTurn` [ids, k, a]; a `tideburn` task with `gem: 'turn'`): `turn` (8) s, the Heart `heart` (40) s, by any Worker or Warbot. The robots of
+  either side can turn any of them. `gemWarn` tells whoever it concerns.
+- **Blowing up** (`gemHurt`, `gemBlow`; order `gemShoot` [ids, c], a heap's number is 100 more; Warbots shoot from `far` tiles, Mortar Pits as `b.iceT`): a heap takes
+  `heaphp` (40), a crystal `gemhp` (150); `hurt` (30) within `reach` (3) tiles, and the next one goes `fuse` (0.35) s later. Each leaves `crystal` (20). A crystal
+  grows back after `grow` (240) s (`gemGrow`).
+- **The rival**: it builds in the light (`gemSpotAi`) and points its crystals where its buildings gain the most (`gemMindOwn`). Commander and up: a party to the
+  Heart or to one of yours (`gemRaid`), and a blast beside your robots (`gemAmbush`).
+- **Practice games** (rival against rival, Commander, 49 of them, 18 with the sides swapped): Medium 12 won by the colony at the bottom, 7 by the one at the
+  top, 7 with no winner by minute 25; Large 9, 7 and 7. The map is the same for both, turned half round: no sign that either side has an edge.
+- **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
+  Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
   `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
@@ -8650,6 +8675,10 @@ js/forest.js              The Giant Forest: the map, hiding under the treetops, 
 js/forest-ai.js           ...how a rival plays it (part of the simulation)
 js/forest-ui.js           ...and how it looks: treetops, mushrooms, falling and burning trees, moths
 js/forest-orders-ui.js    ...its orders: Cut Tree, Burn Tree, Shoot a Tree Down, the panels of trees and trunks, the tips
+js/geode.js               The Geode: the map, its light, what a beam does, turning, blowing up and growing back (part of the simulation)
+js/geode-ai.js            ...how a rival plays it (part of the simulation)
+js/geode-ui.js            ...and how it looks: the floor, the walls of crystal, the crystals and their beams, the light on the ground
+js/geode-orders-ui.js     ...its orders: Turn Crystal, Shoot Crystal, the ring of arrows, the panels of crystals and heaps, the tips
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
 js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
@@ -8736,10 +8765,12 @@ tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submari
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
 tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mushrooms, cutting and falling, trunks, fire, rivals, the mission, saves (the same way)
 tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: Cut Tree, Clear the Trunk, Burn Tree, Shoot a Tree Down, a road onto a tree
+tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam, two, turning, blowing up, rivals, the mission, saves (the same way)
+tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)
-tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls, with `forest` The Giant Forest's trees), a reload halfway
+tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid (or with `ice` Under the Ice's cracks, falls and walls, with `forest` The Giant Forest's trees, with `geode` The Geode's crystals), a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
 tools/deep-*.js           The Underway: deep-test.js (the rules), deep-lockstep-test.js, deep-e2e.js (the browser, real clicks), deep-scene.js (pictures); deep-setup.js puts a page there without an hour's play
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
@@ -9835,7 +9866,7 @@ hash, playing on the same; the same ridge twice the same.
 
 ```bash
 node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.g. rivals 0/3: a third of it, so three can run side by side
-node tools/ocean-lockstep-test.js [game minutes] [ice|forest]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest
+node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode
 ```
 
 The Grey Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
@@ -9853,6 +9884,10 @@ at every level (mission); saves and the same game twice (saves).
 The Giant Forest (`node tools/forest-test.js [part] [share]`): both halves alike at every size (map); who can be seen, shot and aimed at (hide); mushrooms
 (caps); cutting, what a fall does and who walks out (fall); trunks as walls and bridges (trunk); fire, its spread and gaps (fire); what a rival does
 with it all (rivals); the mission played through at every level (mission); saves and the same game twice (saves).
+
+The Geode (`node tools/geode-test.js [part] [share]`): both halves alike and the light at the start (map); where light goes and what stops it (light); what
+one beam does (beam) and two (burn); Turn Crystal (turn); heaps and crystals blown up, one setting off the next, and growing back (blow); what a rival does with
+it all (rivals); the mission played through at every level (mission); saves and the same game twice (saves).
 
 ```bash
 node tools/smoke-test.js http://localhost:8000/ .

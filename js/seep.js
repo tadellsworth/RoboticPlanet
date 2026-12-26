@@ -50,9 +50,10 @@ const SEEP_LOOK = {
   swamp: { hl: 1.08, top: 0.38, sheen: 1.1, stain: [60, 52, 36], stainK: 0.9, body: [12, 12, 15], dry: [20, 17, 14], gleam: [184, 200, 255], gleamK: 1.1 },
   lunar: { hl: 0.95, top: 0.3, sheen: 0.95, stain: [26, 24, 24], stainK: 1, body: [14, 14, 17], dry: [22, 20, 18], gleam: [184, 200, 255], gleamK: 1 },
   seafloor: { hl: 1.05, top: 0.36, sheen: 1.1, stain: [14, 20, 20], stainK: 1, body: [11, 13, 15], dry: [19, 21, 20], gleam: [150, 214, 220], gleamK: 1.3 },
+  geode: { hl: 1.05, top: 0.34, sheen: 1.1, stain: [30, 22, 38], stainK: 1, body: [13, 12, 17], dry: [22, 19, 23], gleam: [226, 206, 255], gleamK: 1.2 },
   hollow: { hl: 1.15, top: 0.4, sheen: 1.25, stain: [12, 8, 20], stainK: 1, body: [12, 11, 16], dry: [20, 17, 18], gleam: [205, 140, 255], gleamK: 1.7 },
 };
-function seepLook() { return SEEP_LOOK[R.biome] || SEEP_LOOK.desert; }
+function seepLook() { return SEEP_LOOK[S.geode ? 'geode' : R.biome] || SEEP_LOOK.desert; }
 
 /** Is tile t an oil tile a puddle is drawn on (not one under a road or track: the oil stays below)? */
 function seepOilTile(t) { return S.res[t] === R_OIL && !S.road[t] && !(S.rail && S.rail[t]); }

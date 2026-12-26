@@ -21,7 +21,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'forest-ai', 'geode', 'geode-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
 const script = new vm.Script(source, { filename: 'terrafall.js' });
 const mk = () => {
@@ -125,6 +125,12 @@ const SCENARIOS = [
       woodFell(k[1], datan2(T[k[1]][1] - L.y, T[k[1]][0] - L.x), 1); woodLight(k[4], 1); for (let n = 0; n < 3; n++) { const t = by(k[2], n - 1), u = put('warbot', t); u.task = { type: 'stand', i: t % S.W, j: (t / S.W) | 0 }; }
       woodCutOrder(0, [put('torch', by(k[0], 0)).id, put('torch', by(k[0], 1)).id], k[0], Math.round(datan2(T[k[0]][1] - L.y, T[k[0]][0] - L.x) * 32 / Math.PI) & 63);`,
     at: [0.03, 0.12, 1.93], fork: 0.12, on: 2, has: 'const F = S.forest; return S.tick < 100 ? F.st.includes(1) && F.fire.some((v) => v > 0) ? "" : "nothing falls or burns" : S.tick < 400 ? F.cut.some((v) => v > 0) && F.falls ? "" : "nobody cuts" : F.falls > 1 && Object.keys(F.log).length ? "" : "no second fall: " + F.falls;' },
+  // (A crystal being turned, one blown up and growing back, the Heart burning, warbots shooting a heap.)
+  { name: 'The Geode (a turn, a blast, burning light)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.geode), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+      const G = S.geode, put = (type, x, y) => { const t = nearestTile(tIdx(Math.floor(x), Math.floor(y)), walkable), u = addBot(0, type, t % S.W, (t / S.W) | 0); u.bat = 100; if (isArmy(u)) u.ammo = botMag(type, 0); return u.id; };
+      gemTurnOrder(0, [put('worker', G.gems[1][0] + 2, G.gems[1][1] + 1)], 1, 6); gemFuse(0, 0.5, 1); G.a[12] = 3; G.n++; gemShootOrder(0, [0, 1, 2].map((k) => put('warbot', G.burst[2][0] + k, G.burst[2][1] + 5)), 102);`,
+    // (by the last one the rival may have turned its crystal back)
+    at: [0.05, 0.6, 1.93], fork: 0.05, on: 2, has: 'const G = S.geode; return S.tick < 200 ? G.gone[0] && S.bots.some((u) => u.task && u.task.gem === "turn") ? "" : "nothing blew up, or no one turns one" : (G.a[1] === 6 || S.tick > 2000) && G.open[2] ? "" : "not turned or no heap gone: " + G.a[1] + " " + G.open[2];' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
       const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
       preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,
