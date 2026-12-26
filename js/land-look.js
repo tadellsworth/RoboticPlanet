@@ -1821,7 +1821,7 @@ function landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
     let last = -1;
     for (let k = 0; k < q.length; k = k + step < q.length || k === q.length - 5 ? k + step : q.length - 5) {
       const x = q[k], y = q[k + 1], ph = T * 0.22 + x * 0.19 + y * 0.27, f = Math.sin((ph - Math.floor(ph)) * Math.PI), v = NS.A[(((y * Q | 0) % nn + nn) % nn) * nn + ((x * Q | 0) % nn + nn) % nn];
-      const s = (f * 0.75 + 0.5 * v) * q[k + 4], c = Math.min(LAND.surf.length - 1, Math.floor((s - 0.04) * 8)), o = 0.03 + 0.15 * (1 - f), X = ox + (x + q[k + 2] * o) * z, Y = oy + (y + q[k + 3] * o) * z;
+      const s = (f * 0.75 + 0.5 * v) * q[k + 4] * (R.spate ? 1 - lakeSpateAt(x - q[k + 2] * 0.3, y - q[k + 3] * 0.3) : 1), c = Math.min(LAND.surf.length - 1, Math.floor((s - 0.04) * 8)), o = 0.03 + 0.15 * (1 - f), X = ox + (x + q[k + 2] * o) * z, Y = oy + (y + q[k + 3] * o) * z;
       if (last >= 0) by[last].lineTo(X, Y);
       if (c !== last && c >= 0) by[c].moveTo(X, Y);
       last = c;

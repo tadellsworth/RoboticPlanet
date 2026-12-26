@@ -9,7 +9,7 @@
 function pevDraw(ctx, ox, oy, z, sky) {
   if (S.cd && S.cd.pod) pevPod(ctx, ox, oy, z, S.cd.pod, sky);
   if (sky && S.ecl) pevEclipse(ctx);
-  if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z);
+  if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z); else if (!sky && R.spate) R.spate = null; // (the natural land's pictures of it: js/land-water.js)
   if (!sky && S.sn && S.tidal) pevSeason(ctx, ox, oy, z);
 }
 
@@ -141,10 +141,11 @@ function pevEclipse(ctx) {
 /**
  * Flood season (FLOOD): while it's coming, a faint dashed blue edge round the ground the water will take; while it's up,
  * shallow brown-blue water over it, rising in over the first few seconds and draining back over the last, with
- * ripples and a pale wash line at its edge (graded with the ground, so it darkens at night).
+ * ripples and a pale wash line at its edge (graded with the ground, so it darkens at night). On the natural land look: lakeSpate, js/land-water.js.
  */
 function pevFlood(ctx, ox, oy, z) {
   const F = S.fs, now = S.time, W = S.W;
+  if (R.land) { const up = F.on ? clamp(Math.min((now - F.t0) / 5, (F.t1 - now) / 8), 0, 1) : 0; if (F.on ? up > 0 : now >= F.t0 - FLOOD.warn) lakeSpate(ctx, ox, oy, z, F, up); return; } // (window.NEWLAND: along the land's own outlines)
   const i0 = Math.max(0, Math.floor(-ox / z) - 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), i1 = Math.min(W - 1, Math.ceil((R.w - ox) / z) + 1), j1 = Math.min(S.H - 1, Math.ceil((R.h - oy) / z) + 1);
   const seen = (t) => { const i = t % W, j = (t / W) | 0; return i >= i0 && i <= i1 && j >= j0 && j <= j1; };
   ctx.save();
