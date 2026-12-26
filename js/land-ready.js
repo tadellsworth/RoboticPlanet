@@ -15,7 +15,7 @@
  *   What is out of view follows over the next frames, the nearest first; until then its colours are there (landWash, js/land-look.js).
  * - What comes later (landLate) is painted in where it belongs, a region at a time once all of that region's are in (landRenew): the sharp
  *   chunks in view are made beside those on the screen and change places with them in one go, the rest follows a block at a time.
- * - The old pictures that these replace (landSpare) are fetched only for a map that keeps the old ground (landOld): The Graveyard. (The Gray Sound and The Geode have ground of their own.)
+ * - The old pictures that these replace (landSpare) are fetched only for a map that keeps the old ground (landOld): The Graveyard. (The Gray Sound, Under the Ice, The Geode and The Salt Mirror have ground of their own.)
  *
  * A NEW KIND OF LAND PICTURE takes three steps, and all of the above holds for it too:
  *   1. The file is art/biomes/<biome>/land-<name>.webp. (The one-file game: tools/build-single.js puts every land-*.webp in the biome's bundle.)
