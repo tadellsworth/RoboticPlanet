@@ -521,6 +521,8 @@
         <button type="button" id="m-multi" class="m-tile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="16.5" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M2.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5M13.5 15.2c.9-.8 2-1.2 3-1.2 2.1 0 3.9 1.5 4.6 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="mt-name">Multiplayer</span><span class="mt-sub">2 to 4 players, any device</span><span class="mt-ro m-online" id="m-online" hidden></span></button>
         </div>
       </nav>
+      <!-- What's new (js/whatsnew.js): the newest big additions, a picture each, in a row on top of the dock. Made from the cards in NEWS (js/news.js). -->
+      <section class="wnew" id="m-wnew" aria-labelledby="m-wnew-h" hidden><h2 class="wnew-h" id="m-wnew-h">What’s new</h2></section>
       <!-- How many are online (js/online.js): on a phone, where the tiles are names alone, a line of its own under them. -->
       <p class="m-online ph" id="m-online-ph" hidden></p>
       <!-- The rail: the Daily Planet (js/polish3.js: one planet a day, UTC, the same for everyone; its best time kept on this
@@ -2636,7 +2638,7 @@
           <li>The loading screen shows a different line each time.</li>
           <li><b>Lore</b>, the small button at the foot of the main menu, opens the colony's archive: the whole story, a page at a time, with pictures of Ithaca I, its regions, the four vanguards' Command Bases, the neutral ground and the Murmur. Pick a page in the list at the top or turn them with Previous and Next (or <kbd>←</kbd> <kbd>→</kbd>); <b>Back</b> closes it (or <kbd>Esc</kbd>). While it's open the music is the campaign theme, <i>The Long Silence</i>.</li>
           <li><b>About · Credits</b>, the small link at the very foot of the main menu's rail (on a phone, <b>More</b>, then <b>About</b>), shows the build and who and what made the game. <b>Back</b> closes it (or <kbd>Esc</kbd>).</li>
-          <li><b>Recent updates</b>, the link beside it (or the tab on the same screen), lists what is new in the game, newest first. A small dot on the link means there is something you haven't seen yet.</li>
+          <li><b>Recent updates</b>, the link beside it (or the tab on the same screen), lists what is new in the game, newest first. The latest big additions also stand as a row of pictures over <b>Play</b> on the main menu, under <b>What's new</b>: click one to read about it. A small dot means you haven't seen it yet.</li>
         </ul>
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
@@ -3477,6 +3479,7 @@
 <script src="js/contingency.js"></script>
 <script src="js/contingency-mp.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/whatsnew.js"></script>
 <script src="js/fronts.js"></script>
 <script src="js/armies.js"></script>
 <script src="js/warmap.js"></script>

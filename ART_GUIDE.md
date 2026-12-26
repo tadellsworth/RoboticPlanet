@@ -4079,6 +4079,28 @@ order: the Command Base on the red ground, a Worker and a dashed route to a glow
 sprites. Both are made by `python3 tools/menu_icons.py . art/menu` (the owner asked for them, Nov 23 2026); the Main
 Campaign's picture is unchanged.
 
+### The What's new pictures (`art/news/`)
+
+The row of pictures over Play on the main menu (js/whatsnew.js) shows the newest five big additions, one 720×450 WebP
+each, 70 KB at most, the same file for the large tile and the small ones. Each belongs to a card in js/news.js, whose
+header says how a card is added, and is made from any screenshot of the game, photo mode's best (1400 px wide or more):
+
+`node tools/news-card.js shot.png caves 60,45,1.5`
+
+cuts it so that what matters (here 60% across and 45% down the screenshot, seen 1.5 times nearer) lies a little right of and
+below the middle, writes `art/news/caves.webp`, and draws the menu's row with it as the newest, the second and an older
+picture in `dist/news-card.jpg`. Look at that before you commit. What works:
+
+- One subject, large: a building, a creature, one move of an army. A whole base turns to crumbs in a tile 180 px wide.
+- Dark and calm at the top left, where the name stands (the tile shades it a little too). At night or at dusk reads best,
+  with the lamps and the glow on the subject.
+- The real game as it looks on High, at that moment: no interface, no lettering, no frame, nothing that isn't in it. (A few percent of light
+  or colour more or less, so five stand well side by side, is fine: the first five have that.)
+- Unlike its neighbours in colour, so the five tell apart at a glance.
+- A narrow tile keeps the part a little right of the middle; `focus: '90% 50%'` on the card moves that.
+
+`tools/help-coverage-test.js` checks each picture's size and weight, and names an old one to delete.
+
 ### The Colony at night menu background (`art/menu/colony-night.webp`)
 
 The main menu's default backdrop (js/menucolony.js) is one 3840×2160 WebP (650 KB): the core of a big

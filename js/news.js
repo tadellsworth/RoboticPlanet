@@ -6,10 +6,18 @@
  * fixes don't need one. Only what is live goes in, never what is planned.
  *
  * Each entry: at (the day, or the last day of a stretch, YYYY-MM-DD: the order, and what counts as new to this device),
- * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
+ * when (as shown), title, and items: [name, a sentence or two, mark]. tools/help-coverage-test.js checks it all.
+ *
+ * The mark (every item from Dec 26 2026 on has one) is 'small', or for a big addition its card in What's new, the row of
+ * pictures over Play on the main menu: { card: 'caves', name: 'Caves', line: 'A few words, and more where there is room' }.
+ * A new card goes in at the top of the list, its picture (art/news/caves.webp) cut from any screenshot of the game with
+ *   node tools/news-card.js shot.png caves 60,45,1.5     (what matters is 60% across and 45% down; 1.5 times nearer)
+ * That is all: the menu shows the newest five cards of this list (newsCards), the first one large, and the oldest drops off.
+ * (An early version says so in its line. focus: '80% 50%', seldom needed, is the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['What\'s new, in pictures', 'The latest big additions stand in a row over Play on the main menu. Click one to read about it here.', 'small'],
     ['Ropeways on The Graveyard', 'Ropeways can be built on The Graveyard now: a cheap way from ship to ship for Workers, Haulers and warbots.'],
     ['Buttons that count', 'A Dropship\'s and a Troop Sub\'s Land buttons say how many robots can go right now, and with spacecraft selected the tip on screen is about them.'],
     ['Titanium runs smoother', 'Big games with Titanium on run faster. Haulers take Plate where your warbots can put it on, and no longer leave it lying in a Rail Station.'],
@@ -26,8 +34,8 @@ const NEWS = [
     ['Softer shores', 'In the Shoals, Blackwater and the Rust the water fades softly into the ground and its edge follows every bend.'],
   ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
-    ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.'],
-    ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.'],
+    ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.', { card: 'titanium', name: 'Titanium', line: 'Early version: armored warbots, mines with no Worker', focus: '95% 50%' }],
+    ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.', { card: 'grey-sound', name: 'The Grey Sound', line: 'War on the ocean floor', focus: '90% 50%' }],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.'],
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.'],
@@ -39,14 +47,14 @@ const NEWS = [
     ['A crash mended', 'An Ammo Plant or Refinery set to Supply by air could stop the game when its Airfield, Launch Pad or Sub Pen held the same good.'],
   ] },
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
+    ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.', { card: 'global-war', name: 'Global War', line: 'Early version: the whole planet' }],
+    ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.', { card: 'caves', name: 'Caves', line: 'Bore in for Ore and Crystal' }],
+    ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.', { card: 'armies', name: 'Armies', line: 'A commander can run one for you', focus: '40% 50%' }],
     ['Draw your own attack path', 'Pick Push at a target, then hold the mouse on the army and drag to the target: it goes the way you drew. A plain click still lets the commander choose.'],
-    ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.'],
     ['Orders drawn on the map', 'See each commander\'s front and arrows on the ground. Lines bend round lakes and cliffs, and Push to a line moves the whole front up. Shift+Q hides them.'],
-    ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['All of Passenger Town in a Global War', 'The empty town now stands in Greenreach on every planet, nearly always the whole of it.'],
     ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
-    ['Caves under the map', 'On in new games. Survey with a Tunneler to find one, bore in and mine: their Ore and Crystal run deep. Guard the way in. U looks below ground.'],
     ['Caves linked by rail', 'Click a cave\'s name, Link by rail, then another cave: the tunnel, the track, the stations and the train are planned and built for you, out of reach of any bomb.'],
     ['The four special units, tidied', 'Contingency\'s own units show their price, and wait for the army instead of driving at the enemy unarmed. No robot gets stuck over a gorge on a Ropeway any more.'],
     ['What happened to Earth', 'The war ravaged it. Whether Earth survived, or anyone on it, is not on file: see The Arrival clock in the Lore guide.'],
@@ -126,3 +134,10 @@ const NEWS = [
     ['Army Groups, the Barracks and terraforming', 'And the Walking Factory, The Dam and Passenger Town to fight over.'],
   ] },
 ];
+
+/** The cards of What's new: how many show; a picture's size and weight (KB); and how long the words may be to fit the tiles in a window 900 wide (word: the longest word of a name; first: a line up to its first comma). */
+const NEWS_CARD = { n: 5, w: 720, h: 450, kb: 70, name: 16, word: 10, line: 56, first: 32 };
+/** The newest items with a card, newest first: the card, its day (at), its title, and its place in NEWS (day, item). */
+function newsCards(list = NEWS) {
+  return list.flatMap((d, day) => d.items.map(([title, , c], item) => ({ ...(c && c.card ? c : null), at: d.at, title, day, item }))).filter((c) => c.card).slice(0, NEWS_CARD.n);
+}

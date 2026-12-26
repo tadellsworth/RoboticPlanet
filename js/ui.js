@@ -132,6 +132,7 @@ function initUI() {
   helpPagerInit();
   initLore();
   initAbout();
+  initWhatsNew(); // (the newest big additions, a row of pictures on the main menu's dock: js/whatsnew.js)
   initWelcome();
   initFeedback(); // (Send feedback: main menu and pause menu, js/feedback.js)
   initQol(); // (camera spots, recent alerts, goods a minute, save slots: js/qol.js)
@@ -2521,7 +2522,7 @@ function initDialogs() {
     if (a && a.closest && a.closest('[aria-modal="true"]:not(.screen)')) return; // (a dialog of its own, such as the menu's pickers, keeps its Tab)
     if (!f.length) { e.preventDefault(); return; }
     if (!scr.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-    else if (e.shiftKey ? a === first || !f.includes(a) : a === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey ? a === first || !f.includes(a) : !f.some((el) => a.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
   }, true);
 }
 
@@ -4869,9 +4870,10 @@ function initLore() {
  * About (#screen-about): the title, a line, the build (index.html's terrafall-build tag), Recent updates, the credits and, when
  * ABOUT.tipUrl (js/defs.js) is set, a Support the game button that opens it in a new tab. With no URL the button isn't
  * made at all. Opened by the small link at the foot of the menu's rail (or More's About row on a phone); Back or Esc
- * closes it and the focus goes back to what opened it.
+ * closes it and the focus goes back to what opened it. With `line` ({ day, item }: a card of What's new, js/whatsnew.js) it
+ * opens Recent updates at that line of it.
  */
-function openAbout(from) {
+function openAbout(from, line) {
   const scr = $('screen-about');
   const abc = $('ab-creator');
   abc.textContent = (ABOUT.creator || 'the Terrafall team').replace(/^./, (c) => c.toUpperCase());
@@ -4889,9 +4891,10 @@ function openAbout(from) {
   }
   UI.aboutFrom = from || null;
   $('ab-news').innerHTML = newsHtml();
-  aboutTab(from && from.id === 'm-news' ? 'news' : 'credits');
+  aboutTab(line || (from && from.id === 'm-news') ? 'news' : 'credits');
   scr.hidden = false;
   $('ab-close').focus();
+  if (line) newsShow(line);
 }
 
 /* Recent updates (NEWS in js/news.js): the About screen's other tab. What this device has seen is the last entry's day
@@ -4901,11 +4904,20 @@ function newsHtml() {
   const seen = newsSeen();
   return NEWS.map((n) => `<section class="nw"><p class="nw-when">${n.when}${seen && n.at > seen ? '<b class="nw-new">New</b>' : ''}</p><h3>${n.title}</h3><ul>${n.items.map(([h, t]) => `<li><b>${h}</b> ${t}</li>`).join('')}</ul></section>`).join('');
 }
-/** The dot on the main menu's Recent updates link: something new since this device last looked. */
+/** One line of Recent updates at the top of the list, under its day's name if both fit, lit for a moment (style.css .nw-at) and focused, so a screen reader reads it. */
+function newsShow({ day, item }) {
+  const box = $('ab-news'), sec = box.children[day], li = sec.querySelectorAll('li')[item];
+  const top = (el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  li.classList.add('nw-at'); li.tabIndex = -1;
+  box.scrollTop = top(top(li) + li.offsetHeight - top(sec) < box.clientHeight - 24 ? sec : li) - 8;
+  setTimeout(() => li.focus({ preventScroll: true }), 0); // (after initDialogs' watcher has moved the focus to the dialog itself)
+}
+/** The dots on the main menu's Recent updates link and What's new (js/whatsnew.js): something new since this device last looked. */
 function newsMark() {
   const seen = newsSeen() >= NEWS[0].at;
   $('m-newdot').hidden = seen;
   if (seen) $('m-news').removeAttribute('aria-label'); else $('m-news').setAttribute('aria-label', 'Recent updates (something new)');
+  wnewMark();
 }
 /** The About screen's tab: 'news' (seen from now on) or 'credits'. */
 function aboutTab(k) {

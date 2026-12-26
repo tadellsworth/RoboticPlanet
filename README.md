@@ -8119,10 +8119,12 @@ clouds' drift (`natureCloudTime`).
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
   the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
-  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue: `.m-games`);
+  screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue, or the restore points beside
+  Saved games: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
-  `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
+  `#m-customise` and **Multiplayer** `#m-multi`), with **What's new**, the newest big additions as a row of pictures, on top
+  of it (`#m-wnew`, below under Recent updates); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
   `#m-daily` and the **Weekly** `#m-weekly`, two halves of one amber card, then **How to play** `#m-help`, **Lore** `#m-lore`, **Settings** `#m-settings`, **Feedback**
   `#m-feedback` and **More** `#m-extras`, and at its foot, under the status line, the small **About · Credits** text link
   `#m-about`). Below 900 px wide the rail is a column of icons (the About link hides; More has an About row, `#m-about-row`); on an upright screen
@@ -8160,6 +8162,23 @@ clouds' drift (`natureCloudTime`).
   rail, or the tab on About. A small dot on the link (`newsMark`) and a New mark on each entry show what has come since
   this device last looked (`terrafall.news` in localStorage, the last entry's day). No popup. A change players will notice
   adds its line in the same commit; `tools/help-coverage-test.js` checks the list's shape.
+- **What's new** (`#m-wnew`, js/whatsnew.js; the owner's pick of three looks, Dec 26 2026, "as long as we have a way to keep
+  it up to date as we continue to develop things"): the newest five big additions as a row of pictures on top of the main
+  menu's dock, the newest large over Play with its line, the others with theirs under the mouse. A click opens Recent
+  updates at that very line, lit for a moment (`openAbout(from, line)`, `newsShow`); Back or Esc returns to the picture. The
+  coral dot means what the link's does: not seen on this device. No popup, nothing that moves by itself, nothing to close.
+  - **Keeping it current.** It has no list of its own: it shows the cards in `NEWS` (`newsCards`). An item's third part is
+    its mark: `'small'`, or for a big addition a card, `{ card: 'caves', name: 'Caves', line: '...' }`, whose picture
+    `node tools/news-card.js <screenshot> caves 60,45,1.5` cuts from any screenshot of the game (ART_GUIDE.md, The What's new
+    pictures). A new card goes in at the top, the oldest of the five drops off, and its picture is deleted.
+  - **It can't be forgotten.** `tools/help-coverage-test.js` fails, and says in a sentence what to do, when an item dated
+    Dec 26 2026 or later has no mark, a card has no picture or one of the wrong size or weight, its words don't fit the
+    tiles (`NEWS_CARD` holds the limits), an early version doesn't say so, or an old picture is left behind. The
+    publishing workflow runs it too, so the site doesn't publish until it is put right.
+  - **Its place.** As tall as the space the buttons under the title leave (`wnewFit`, `--wnew`): in a low window its lines
+    go first, then it is one row of names, and with under 40 px left it stays away. In a window under 1,181 px wide it shows
+    four; on a phone it isn't there and its pictures aren't fetched. They are asked for once the row is on screen; a
+    tile is its name on navy until its picture is in, and stays that if it never comes.
 - **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
   the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and
   development, sound and music (made live in code with Web Audio, no recordings), art, type (Chakra Petch by Cadson
@@ -8486,6 +8505,8 @@ js/warfx.js               the war on the land: smoke columns, creeping fires, as
 js/ruins.js               buildings' ruins (S.bruin): their art among the buildings, the soot and rubble round them, smoke and embers (looks only)
 js/input.js               touch and mouse controls
 js/ui.js                  HUD, build menu, info panels, objectives
+js/news.js                Recent updates: what is new, newest first, and which of it has a card on the main menu (its header says how to add to it)
+js/whatsnew.js            What's new: those cards as a row of pictures on the main menu's dock
 js/audio.js               synthesized sound effects
 js/main.js                boot and main loop
 art/art-manifest.js       register custom art here
@@ -8494,6 +8515,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
@@ -8546,7 +8568,10 @@ tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown
 tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, rivals, saves (one part at a time if you like)
 tools/ocean-lockstep-test.js  ...and over the lockstep: two devices, the sea's own orders, the squid, a reload halfway
 tools/caves-*-test.js     Caves under the map: the rules (caves-test.js), rivals, saves, two devices in step; caves-e2e.js in the browser
-tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
+tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return; What's new: its pictures come from
+                          js/news.js, open the right line and are in nothing's way at any size (Playwright)
+tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
+tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
@@ -8555,7 +8580,7 @@ tools/build-single.js     bundles the code into dist/terrafall.html, and every p
                           about 4 MB of code, stays far under its host's 16 MB a file): art-{buildings,bots,effects,other}.js
                           (loaded as the page starts: loadArt), biome-<b>.js (every biome's art but the Desert's, when
                           played: LAZY_BIOMES), biome-titanium.js (the Titanium deposit's, in a game with it), murmur.js (the Murmur's, in a game with them), town.js (Passenger Town's buildings, on that map), orbital-art.js (Orbital platforms' backdrop, on that map), ring-art.js (The Ring's backdrop, on that map), tod-<time>.js (each time of
-                          day's re-lit set) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
+                          day's re-lit set), news-art.js (What's new's, once the menu is up) and lore.js (the Lore guide's pictures); cave-<look>.js (the caves' three looks, those a map needs). Copied without its folder, the page
                           still runs, drawn in code.
 relay/                    the multiplayer relay, the list of open games and player feedback: a Cloudflare Worker (deployed by .github/workflows/relay.yml)
 ```
