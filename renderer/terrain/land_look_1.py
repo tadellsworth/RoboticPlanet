@@ -10,7 +10,7 @@ pictures as land_look.py makes for the Rust and Greenreach, in the same sizes (i
 
 The drifts are painted as the colours they should come out as and turned into the "overlay" that makes them (laid): so a
 drift may be a thing of its own (ice, leaves, cracked earth, a terrace's rim) and not a shade alone.
-Run from renderer/:  PYTHONPATH=terrain python3 terrain/land_look_1.py <out> [biomes] [ground drift crag cliff bits ramp]
+Run from renderer/:  PYTHONPATH=terrain python3 terrain/land_look_1.py <out> [biomes] [ground drift crag cliff bits]
 writes <out>/<biome>/land-<picture>.webp (the drift needs land-ground.webp there: its mean colour).
 """
 import os
@@ -24,7 +24,7 @@ from land_look import cells, facets, occlusion, put, CLIFF_ROWS, RIM
 
 C = hexrgb
 BIOMES = ('polar', 'autumn', 'savanna', 'tropical', 'springs')
-QUALITY = {'ground': 84, 'drift': 80, 'crag': 82, 'cliff': 84, 'bits': 88, 'ramp': 86}
+QUALITY = {'ground': 84, 'drift': 80, 'crag': 82, 'cliff': 84, 'bits': 88}
 
 
 # ------------------------------------------------------------------ tools
@@ -748,68 +748,7 @@ def bits(b):
     return img
 
 
-# ------------------------------------------------------------------ the way up (4 x 4 cells of 120 px: land_look.py says which is which)
-
-WAY = {  # bed: the trodden ground, dark and light; bar: what holds each step (kind, dark, light); bank: what is thrown up along the open sides
-    'polar': dict(bed=('#59687a', '#8d9cad'), bar=('log', '#3c3a3b', '#8b8078'), bank=('#a9bdd6', '#fbfdff'), high=5.5),
-    'autumn': dict(bed=('#957048', '#c9a271'), bar=('log', '#3d2817', '#8f6740'), bank=('#6b3f1e', '#b8702f'), high=3.0),
-    'savanna': dict(bed=('#8a4a2a', '#b56e43'), bar=('slab', '#a57f55', '#efd5a6'), bank=('#8f6d38', '#d9bb79'), high=2.6),
-    'tropical': dict(bed=('#8a7350', '#b69c73'), bar=('log', '#6f6656', '#e6dcc6'), bank=('#cdbb93', '#f6edd6'), high=3.6),
-    'springs': dict(bed=('#6f5136', '#9c7750'), bar=('slab', '#a88f66', '#f3ead0'), bank=('#a9824c', '#e6d8b2'), high=3.0)}
-STEPS = 5
-
-
-def ramp(b):
-    T, Z, S = 96, 120, 3; W = WAY[b]; img = np.zeros((4 * Z, 4 * Z, 4)); n = Z * S; pad = (Z - T) / 2 * S; i0 = 8000 + 100 * BIOMES.index(b)
-    f = lambda s, lo, hi, beta: fbm(512, i0 + s, lo, hi, beta)[:n, :n]
-    ys, xs = np.mgrid[0:n, 0:n].astype(float) + 0.5; u = (xs - pad) / (T * S); v = 1 - (ys - pad) / (T * S)          # across, and the way up (0 foot .. 1 top)
-    for row in range(4):
-        L, Rt = row & 1, row >> 1; rng = np.random.default_rng(i0 + row); no, fi, lo = f(1 + row, 6, 60, 1.3), f(11, 40, 200, 0.7), f(12, 2, 9, 1.4)
-        w = 0.012 * np.sin(v * TAU + 0.8); rut = lambda c: np.exp(-((u - c - w) / 0.065) ** 2)
-        # the bed, worn hollow between the bars and along the wheels' two lines
-        s = v * STEPS; fr = s - np.floor(s); H = S * (2.2 * fr - 1.5 * (rut(0.29) + rut(0.71)) + 0.45 * no + 0.22 * fi)
-        bed = mix(C(W['bed'][0]), C(W['bed'][1]), np.clip(0.42 + 0.17 * no + 0.12 * lo + 0.22 * (rut(0.29) + rut(0.71)), 0, 1))
-        kind, d0, d1 = W['bar']; col = bed; bar = np.zeros((n, n))
-        for q in range(-1, STEPS + 1):
-            r2 = np.random.default_rng(i0 + 40 + q % STEPS); g0, g1 = (-9 if L else 0.10 + r2.uniform(-0.02, 0.03)), (9 if Rt else 0.90 + r2.uniform(-0.03, 0.02)); tilt = r2.uniform(-0.02, 0.02) * (0 if L or Rt else 1)
-            dv = (v - (q + 0.5) / STEPS - tilt * (u - 0.5) - 0.006 * np.sin(u * TAU + q)) * T * S; on = smoothstep(g0 - 0.008, g0 + 0.008, u) * smoothstep(g1 + 0.008, g1 - 0.008, u)
-            if kind == 'log':
-                R = (3.5 + 0.7 * r2.uniform(-1, 1)) * S; e = np.clip(1 - (dv / R) ** 2, 0, 1); m = np.clip(e * 5, 0, 1) * on; z = np.sqrt(e) * R * 1.15
-                g = np.clip(0.5 + 0.20 * fi + 0.35 * r2.uniform(-1, 1) + 0.25 * np.sin(dv * 0.9 / S + 0.8 * np.sin(u * 9 + q)), 0, 1); c = mix(C(d0), C(d1), g)
-            else:
-                R = 4.6 * S
-                m = np.clip((R - np.abs(dv) + 1.2 * no) / (0.8 * S), 0, 1) * on * (0.25 + 0.75 * np.clip(((np.minimum((u * 3 + 0.37 * (q % 3)) % 1, 1 - (u * 3 + 0.37 * (q % 3)) % 1)) - 0.012) * 60, 0, 1)); z = m * 3.4 * S + 0.35 * S * no
-                c = mix(C(d0), C(d1), np.clip(0.62 + 0.16 * no + 0.16 * fi + 0.2 * r2.uniform(-1, 1), 0, 1))
-            H = np.where(m > 0.4, np.maximum(H, H * 0.3 + z), H); col = over(col, c, m); bar = np.maximum(bar, m)
-        # the banks: what was cut out of the way, thrown up to either side
-        edge = np.minimum(9 if L else u, 9 if Rt else 1 - u) + 0.020 * no + 0.012 * lo; bank = smoothstep(0.135, 0.055, edge)
-        H = np.where(bank > 0.02, np.maximum(H * (1 - bank), 0) + S * W['high'] * np.exp(-((edge - 0.030) / 0.055) ** 2) + 0.35 * S * no * bank, H)
-        bc = mix(C(W['bank'][0]), C(W['bank'][1]), np.clip(0.5 + 0.22 * no + 0.16 * fi, 0, 1))
-        if b == 'autumn': lc, _ = leaves(n, n, 40, 40, i0 + 60, ['#a9552a', '#8b3a1e', '#c08738', '#7d4a28', '#b5682e', '#cf9d48']); bc = mix(bc, lc, 0.75)
-        if b == 'savanna': bc = over(bc, C('#ecd9a4'), smoothstep(0.6, 1.6, f(13, 60, 220, 0.6)) * 0.6)
-        col = over(col, bc, bank)
-        a = smoothstep(-0.115, 0.02, v + 0.030 * no) * smoothstep(1.115, 0.98, v + 0.030 * no)
-        if not L: a = a * smoothstep(-0.055, 0.035, u + 0.020 * no)
-        if not Rt: a = a * smoothstep(1.055, 0.965, u + 0.020 * no)
-        du = np.maximum(0, np.where(u < 0.5, 0 if L else 0.5 - u, 0 if Rt else u - 0.5) - 0.24) / 0.33; dv = np.maximum(0, np.abs(v - 0.5) - 0.32) / 0.30
-        a = a * smoothstep(1.08, 0.82, np.hypot(du, dv) + 0.05 * no); a = np.where(((u < 0) & bool(L)) | ((u >= 1) & bool(Rt)), 0, a)
-        for k in range(4):
-            H2, c2, a2, b2 = (np.rot90(q, -k) for q in (H, col, a, bar)); Hs = ndimage.gaussian_filter(H2, 0.8 * S)
-            lam = relief(normals_from_height(Hs * 0.62 / S * 1.6), 225, 45); sh = ndimage.gaussian_filter(np.roll(np.roll(b2, int(3.2 * S), 0), int(2.4 * S), 1), 1.3 * S) * (1 - b2)
-            occ = np.clip((ndimage.gaussian_filter(H2, 4 * S) - H2) * 0.16 / S, 0, 0.6)
-            lgt = np.clip(0.30 + 0.70 * lam, 0.28, 1.45) * (1 - 0.50 * sh) * (1 - 0.55 * occ) * [0.97, 1.03, 1.05, 0.99][k]
-            cell = ds_rgba(np.concatenate([np.clip(c2 * lgt[..., None], 0, 1), a2[..., None]], -1), S); rng = np.random.default_rng(i0 + 20 + 5 * row + k)
-            for side, open_ in ((0.035, not L), (0.965, not Rt)):                                                              # stones pushed to its open sides
-                if not open_: continue
-                for q in range(6):
-                    uu, vv = side + rng.normal(0, 0.022), (q + rng.uniform(0.1, 0.9)) / 6; x, y = (pad / S + uu * T), pad / S + (1 - vv) * T
-                    for _ in range(k): x, y = Z - y, x
-                    put(cell, lump(rng.choice([1.9, 2.5, 3.2, 4.2]), i0 + 60 + (q + 7 * k + int(side * 20)) % 30, b, 0.9 if b == 'polar' else 0.5 * (q % 2)), x, y, False)
-            img[row * Z:row * Z + Z, k * Z:k * Z + Z] = cell
-    return img
-
-
-JOBS = {'ground': ground, 'drift': drift, 'crag': crag, 'cliff': cliff, 'bits': bits, 'ramp': ramp}
+JOBS = {'ground': ground, 'drift': drift, 'crag': crag, 'cliff': cliff, 'bits': bits}
 
 if __name__ == '__main__':
     out = sys.argv[1]; a = sys.argv[2:]

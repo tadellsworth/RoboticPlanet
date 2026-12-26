@@ -530,8 +530,9 @@ function natFrost(ctx, ox, oy, z, f) {
   // Only the land: a rectangle for each run of land tiles along each row in view.
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
   const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
-  const land = new Path2D();
-  for (let j = j0; j <= j1; j++) {
+  const land = new Path2D(), drawn = R.land && landFirmPath(i0, j0, i1, j1); // (window.NEWLAND: along the drawn outline, js/land-look.js)
+  if (drawn) land.addPath(drawn, new DOMMatrix([z, 0, 0, z, ox, oy]));
+  else for (let j = j0; j <= j1; j++) {
     let run = -1;
     for (let i = i0; i <= i1 + 1; i++) {
       const ok = i <= i1 && S.terrain[j * S.W + i] !== T_WATER;

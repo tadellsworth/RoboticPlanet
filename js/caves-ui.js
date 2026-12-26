@@ -200,6 +200,7 @@ function ugShapes() {
     for (const t of tiles) { const i = t % W, j = (t / W) | 0; x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) near[t + b * W + a] = 1; }
     const loops = ugTrace(floor, W, 0.26);
     list.push({ c, L: ugLookOf(c), know: ugView(c), floor, path: ugPathOf(loops), rim: ugPathOf(loops.slice().sort((a, b) => b.length - a.length).slice(0, 1)), x0, y0, x1, y1 }); // (rim: round the whole of it, without the pillars)
+    if (R.land && !c.deep) { const q = list[list.length - 1], b = landBroken(loops); q.soft = q.path; q.path = landLine(b); q.rim = landLine(b.slice().sort((a, d) => d.length - a.length).slice(0, 1)); q.loops = b; } // (window.NEWLAND: the wall as rock breaks, js/land-look.js; soft: the smooth line, for the wide strokes of the dark)
   }
   const looks = [...new Set([ugMain(), ...list.filter((q) => !q.c.deep).map((q) => q.L)])]; // (the deep cavern is painted by js/deep-look.js, its own rows and nothing else)
   let at = null, areas = null;
@@ -267,6 +268,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
     ctx.save(); T(-L.h * f); ctx.fill(all, 'evenodd'); ctx.restore();
   }
   if (rk && L.bands !== 1) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.55; ctx.scale(1 / TP, 1 / TP); tiles((i, j, px, py, t) => { if (V.near[t]) drawTexture(ctx, rk, i, j, px, py); }); ctx.restore(); }
+  if (R.land) for (const q of caves) if (q.loops) landWall(ctx, q.loops, L.h, i0, j0, i1 + 1, j1 + 1);
   // its top, back from the edge by the wall's height, darker the further into the rock
   ctx.save(); T(-L.h);
   ctx.clip(all, 'evenodd'); T(L.h);
@@ -285,7 +287,7 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   ctx.save(); ctx.scale(1 / TP, 1 / TP); ctx.drawImage(D, 0, 0, dw, dh, x, y, dw / sc, dh / sc); ctx.restore();
   // the lit edge
   T(-L.h); ctx.lineJoin = 'round';
-  ctx.strokeStyle = L.rim; ctx.lineWidth = 0.1; ctx.stroke(floor);
+  ctx.strokeStyle = L.rim; ctx.lineWidth = 0.1; if (R.land) { ctx.lineWidth = 0.045; ctx.setLineDash([0.7, 0.24, 1.3, 0.4, 0.5, 0.3]); } ctx.stroke(floor); // (window.NEWLAND: a worn edge, lit here and there)
   ctx.restore();
   ctx.restore();
   // the wall's shade on the floor under it, crisp at the foot

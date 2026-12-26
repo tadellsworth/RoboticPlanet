@@ -1071,6 +1071,7 @@ function roadsRepaint(seen) {
 function repaintTile(t) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const [k, ch] of R.hd.chunks) if (i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; }
+  if (R.land && !R.mapCtx) return; // (nothing is baked yet: the bake will paint it)
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i - 1, j - 1, i + 1, j + 1); // (the plants' sunset silhouettes)
@@ -1161,10 +1162,10 @@ function glowTiles(i0, j0, i1, j1) {
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(S.W - 1, i1); j1 = Math.min(S.H - 1, j1);
   ctx.clearRect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP);
   R.inMap = true;
-  const nl = !!R.land && typeof lakeGlow === 'function' && lakeGlow(ctx, i0, j0, i1, j1); // (the natural ground's own light: js/land-water.js)
+  if (R.land) landGlow(ctx, i0, j0, i1, j1); // (window.NEWLAND: each inside its own outline)
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = tIdx(i, j), b = renderBiomeAt(t);
-    const gArt = nl ? null : ART['ground-glow-' + b], wArt = nl ? null : ART['water-glow-' + b];
+    const gArt = R.land ? null : ART['ground-glow-' + b], wArt = R.land ? null : ART['water-glow-' + b];
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
@@ -1174,9 +1175,10 @@ function glowTiles(i0, j0, i1, j1) {
     else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
-    if (S.hollow) hollowTileGlow(ctx, i, j, t);
+    if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
-    if (!nl) for (const { fill, dx, dy } of shoreRounds(i, j)) {
+    if (R.land) continue;
+    for (const { fill, dx, dy } of shoreRounds(i, j)) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
       const nb = R.world ? renderBiomeAt(tIdx(i + dx, j)) : b, art = R.world ? ART[(fill === 'land' ? 'ground-glow-' : 'water-glow-') + nb] : fill === 'land' ? gArt : wArt;
@@ -1184,7 +1186,7 @@ function glowTiles(i0, j0, i1, j1) {
       ctx.restore();
     }
     // (rounded lava shores, the same: a lava tile's corner glows as the ground or water there, a bank's as the lava)
-    const lm = R.lavaRnd && !nl ? lavaRounds(i, j) : 0;
+    const lm = R.lavaRnd ? lavaRounds(i, j) : 0;
     for (let k = 0; lm && k < 4; k++) {
       if (!(lm & (1 << k))) continue;
       const [dx, dy] = LAVA_CORNERS[k], b2 = renderBiomeAt(tIdx(i + dx, j + dy));
@@ -1625,9 +1627,9 @@ function paintTile(ctx, i, j, other, blend) {
   const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
   const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
-  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
+  if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER && !R.land) drawFord(ctx, i, j, x, y); // (R.land: landFords)
-  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
+  if (S.tidal && S.tidal[t] && !R.land) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
   if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
@@ -3107,14 +3109,15 @@ function drawRoadArt(ctx, i, j, x, y, t) {
 
 /** Piece `key` darkened toward the foot of a slope climbing toward d ([di, dj]), at px pixels (kept in R.roadTint). */
 function roadSloped(key, d, px) {
-  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px;
+  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px + (R.land ? 'n' : '');
   let c = T.get(ck);
   if (c) return c;
   const n = Math.max(8, Math.round(px)), g = (c = document.createElement('canvas')).getContext('2d');
   c.width = c.height = n;
   g.drawImage(artMip(ART[key], n), 0, 0, n, n);
   const gr = g.createLinearGradient(n / 2 - d[0] * n / 2, n / 2 - d[1] * n / 2, n / 2 + d[0] * n / 2, n / 2 + d[1] * n / 2);
-  gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)');
+  if (R.land) for (const [f, a] of [[0, 0], [0.3, 0.25], [0.75, 0.09], [1, 0]]) gr.addColorStop(f, `rgba(20,12,6,${a})`); // (window.NEWLAND: in shade on the way up, and no step at either end)
+  else { gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)'); }
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, n, n);
   T.set(ck, c);
   return c;
@@ -4661,6 +4664,7 @@ function drawCrossing(ctx, i, j, x, y, t) {
       const pa = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k]];
       if (pa) ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP);
     });
+    if (R.land) landRoof(ctx, i, j, nb, sides.map(([di, dj], k) => nb[k] && terrAt(i + di, j + dj) !== T_ROCK)); // (window.NEWLAND)
   } else {
     ctx.fillStyle = 'rgba(8,5,3,0.78)'; shape(18, 0, 0);                // the bore
     ctx.fillStyle = asphalt ? '#26282d' : '#4b4e54'; shape(10, 0, 0);   // roadway
@@ -11640,7 +11644,8 @@ function render(dtReal) {
  * Hollowgate, S.cave's tiles; the wall between them (S.cave 2) draws as the caves' rock. The path is kept for the game.
  */
 function caveClip(ctx, ox, oy, z, inside) {
-  if (RSP.caveFor !== S.cave || !RSP.cave) {
+  if (R.land && R.land.at) { const C = landCaves(); RSP.cave = C.cave; RSP.surface = C.surface; RSP.caveFor = null; } // (window.NEWLAND: along the rock's own outline)
+  else if (RSP.caveFor !== S.cave || !RSP.cave) {
     RSP.caveFor = S.cave;
     const p = new Path2D(), W = S.W, H = S.H;
     for (let j = 0; j < H; j++) {

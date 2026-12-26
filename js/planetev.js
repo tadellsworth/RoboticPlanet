@@ -183,6 +183,7 @@ function seasonRepaint() {
   if (!F || !S.tidal || !R.mapCtx) return;
   let Q = R.snQ;
   if (!Q || Q.of !== S) { R.snQ = { of: S, w: F.w, list: null, k: 0 }; return; }
+  if (Q.w !== F.w && R.land) { Q.w = F.w; Q.list = null; landTurnAll(); return; } // (window.NEWLAND: a block at a time, js/land-look.js)
   if (Q.w !== F.w) {
     Q.w = F.w; Q.k = 0;
     const W = S.W, H = S.H, on = new Uint8Array(W * H), list = [];
@@ -230,14 +231,23 @@ function pevSeason(ctx, ox, oy, z) {
   if (!vis.length) return;
   const X = (t) => ox + (t % W) * z, Y = (t) => oy + ((t / W) | 0) * z;
   ctx.save();
+  // (window.NEWLAND: all of it lies within the river's drawn outline, which runs a little way onto the banks' tiles: js/land-look.js)
+  let shore = null, river = null;
+  if (R.land) {
+    shore = new Path2D(); shore.addPath(landFirmPath(i0, j0, i1, j1), new DOMMatrix([z, 0, 0, z, ox, oy])); river = new Path2D();
+    const on = new Set(); for (const t of vis) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = t + b * W + a, i = t % W + a; if (i >= 0 && i < W && u >= 0 && u < W * S.H && (S.tidal[u] || (S.terrain[u] !== T_WATER && !(S.ford && (S.ford[u - W] || S.ford[u + W] || S.ford[u - 1] || S.ford[u + 1]))))) on.add(u); }
+    for (const t of on) river.rect(X(t), Y(t), z, z);
+    const open = new Path2D(); open.rect(-9, -9, R.w + 18, R.h + 18); open.addPath(shore); ctx.clip(open, 'evenodd');
+  }
+  const cover = () => { if (river) ctx.fill(river); else for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1); };
   if (F.w) {
     if (since < 4) { // the freeze: rime over the new ice
       ctx.fillStyle = `rgba(240,248,255,${0.55 * (1 - since / 4)})`;
-      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+      cover();
     }
     if (warn) { // before the thaw: cracks spreading, water welling up at the last
       const k = 1 - left / FROST.warn, late = clamp(1 - left / FROST.closing, 0, 1);
-      if (late > 0) { ctx.fillStyle = `rgba(30,70,96,${0.35 * late})`; for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1); }
+      if (late > 0) { ctx.fillStyle = `rgba(30,70,96,${0.35 * late})`; cover(); }
       // (a crack runs into a tile where one ran out of the tile above, so they join up into long ones down the river)
       ctx.strokeStyle = `rgba(22,44,60,${0.4 + 0.3 * k})`; ctx.lineWidth = Math.max(1, z * (0.02 + 0.025 * k)); ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -264,7 +274,8 @@ function pevSeason(ctx, ox, oy, z) {
     if (warn) { // before the freeze: a skim of ice, and frost creeping out from the banks
       const k = 1 - left / FROST.warn;
       ctx.fillStyle = `rgba(214,232,244,${0.28 * k})`;
-      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+      cover();
+      if (river) { ctx.clip(river); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * 0.24})`; for (let q = 1; q <= 8; q++) { ctx.lineWidth = 2 * z * (0.06 + 0.2 * k) * 3 * (q / 8) ** 1.4; ctx.stroke(shore); } ctx.restore(); return; } // (thick at the bank, thinning out)
       // (three bands, fainter out from the bank)
       for (let band = 0; band < 3; band++) {
         ctx.fillStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * (1 - band * 0.3)})`;

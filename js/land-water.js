@@ -53,8 +53,6 @@ function lakeArt(b) {
   const water = landWater; landWater = (px) => { const b = R.land.b; return ART['water-nl-' + b] ? { lake: b, px } : water(px); };
   if (typeof landLavaPic === 'function') { const lava = landLavaPic; landLavaPic = (px) => (ART['water-nl-volcanic'] ? { lake: 'volcanic', px } : lava(px)); }
   const tiles = landTiles; landTiles = (ctx, c, per, i0, j0, i1, j1) => { if (c.lake) lakePaint(ctx, c.lake, c.px, i0, j0, i1, j1, tiles); else tiles(ctx, c, per, i0, j0, i1, j1); };
-  const later = landLater; landLater = () => { later(); lakeLater(); };
-  const settle = landSettle; landSettle = () => { settle(); while (R.land && R.land.of === S && R.land.dim && R.land.dim.size) lakeLater(); };
 }
 
 /* ------------------------------------------------------------------ the lake */
@@ -75,8 +73,8 @@ function lakePaint(ctx, b, px, i0, j0, i1, j1, tiles) {
 /** How far each tile lies from the land, in tiles (its middle to the shore; land less than 0), as the map was when it was baked. */
 function lakeFar() {
   const G = R.land; if (G.far) return G.far;
-  const W = G.W, H = G.H, N = W * H, F = G.far = new Float32Array(N), D = 1, E = 1.414;
-  for (let t = 0; t < N; t++) F[t] = S.terrain[t] === T_WATER && !(S.tidal && S.tidal[t]) ? LAKE.far + 0.5 : 0;
+  const W = G.W, H = G.H, N = W * H, F = G.far = new Float32Array(N), D = 1, E = 1.414, tide = S.tidal && !frostMap(S.settings), ice = S.tidal && !tide; // (flats count as land; a river that freezes, as the river it is)
+  for (let t = 0; t < N; t++) F[t] = (S.terrain[t] === T_WATER && !(tide && S.tidal[t])) || (ice && S.tidal[t]) ? LAKE.far + 0.5 : 0;
   for (let j = 0, t = 0; j < H; j++) for (let i = 0; i < W; i++, t++) { if (!F[t]) continue; let v = F[t]; if (i) v = Math.min(v, F[t - 1] + D); if (j) { v = Math.min(v, F[t - W] + D); if (i) v = Math.min(v, F[t - W - 1] + E); if (i < W - 1) v = Math.min(v, F[t - W + 1] + E); } F[t] = v; }
   for (let j = H - 1, t = N - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--, t--) { if (!F[t]) continue; let v = F[t]; if (i < W - 1) v = Math.min(v, F[t + 1] + D); if (j < H - 1) { v = Math.min(v, F[t + W] + D); if (i < W - 1) v = Math.min(v, F[t + W + 1] + E); if (i) v = Math.min(v, F[t + W - 1] + E); } F[t] = v; }
   for (let t = 0; t < N; t++) F[t] -= 0.5;
@@ -193,33 +191,11 @@ function lakeLavaLife(A, life) {
 
 /* ------------------------------------------------------------------ the light of the ground at night */
 
-/** The glow of the natural ground and water under tiles i0..i1 x j0..j1 (as in glowTiles, whose own is left out then), cut along their outlines. False: this ground has none of its own. */
-function lakeGlow(ctx, i0, j0, i1, j1) {
-  const G = R.land; if (!G || G.of !== S || !LAKE.glow.some((b) => ART['ground-glow-nl-' + b])) return false;
-  const names = G.looks ? G.looks.map((l) => l.b) : [G.b], live = lavaLive(); if (!names.some((b) => ART['ground-glow-nl-' + b])) return false;
-  if (!G.dim) G.dim = new Set();
-  const M = G.glowK || (G.glowK = lakeGlowMask()), blank = (i, j) => { const t = tIdx(i, j); return S.road[t] || (S.terrain[t] === T_WATER ? live && lavaSurface(t) : S.terrain[t] !== T_GROUND || S.bAt[t]); };
-  ctx.save(); ctx.scale(TP, TP); ctx.imageSmoothingEnabled = true;
-  for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let a = i0 >> 3; a <= i1 >> 3; a++) {
-    const x0 = Math.max(i0, a * 8), y0 = Math.max(j0, b * 8), x1 = Math.min(i1, a * 8 + 7) + 1, y1 = Math.min(j1, b * 8 + 7) + 1, id = b * 4096 + a, B = G.blocks.get(id), rough = !B || G.later.has(id);
-    if (rough) G.dim.add(id);
-    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
-    names.forEach((nm, n) => { // (each look on its own tiles)
-      const gr = ART['ground-glow-nl-' + nm], wa = ART['water-glow-nl-' + nm];
-      ctx.save(); if (n || names.length > 1) { ctx.beginPath(); for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if ((G.at ? G.at[tIdx(i, j)] : 0) === n) ctx.rect(i, j, 1, 1); ctx.clip(); }
-      const wet = () => { if (wa) landTiles(ctx, wa.img, 16, x0, y0, x1, y1); }, dry = () => { if (gr) landTiles(ctx, gr.img, 16, x0, y0, x1, y1); };
-      if (!rough && B.one >= 0) { if (B.one === 0 || B.one >= 20) wet(); else if (B.one !== 1) dry(); }
-      else if (rough || !B.water) { dry(); if (rough) { ctx.beginPath(); let any = 0; for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if (S.terrain[tIdx(i, j)] === T_WATER) { ctx.rect(i, j, 1, 1); any = 1; } if (any) { ctx.save(); ctx.clip(); ctx.clearRect(x0, y0, x1 - x0, y1 - y0); wet(); ctx.restore(); } } }
-      else { dry(); ctx.save(); ctx.clip(B.water, 'evenodd'); ctx.clearRect(x0, y0, x1 - x0, y1 - y0); wet(); ctx.restore(); }
-      ctx.restore();
-    });
-    if (!rough && B.crag) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.fill(B.crag); }
-    ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(M, -0.5, -0.5, M.width, M.height); // (strong here, faint there, never the same twice)
-    ctx.restore();
-    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if (blank(i, j) && (rough || S.road[tIdx(i, j)] || S.bAt[tIdx(i, j)] || S.terrain[tIdx(i, j)] === T_CHASM || (live && lavaSurface(tIdx(i, j))))) ctx.clearRect(i, j, 1, 1);
-  }
-  ctx.restore();
-  return true;
+/** The large picture for the glow picture `key` (ground-glow-<biome>, water-glow-<biome>), 16 tiles wide, or null (landGlow, js/land-look.js). */
+function lakeGlowArt(key) { return ART[key.replace('-glow-', '-glow-nl-')] || null; }
+/** The light just laid down (landGlow's clip still set): strong here, faint there, never the same twice. */
+function lakeGlowVary(ctx) {
+  const G = R.land, M = G.glowK || (G.glowK = lakeGlowMask()); ctx.globalCompositeOperation = 'destination-in'; ctx.imageSmoothingEnabled = true; ctx.drawImage(M, -0.5, -0.5, M.width, M.height);
 }
 /** How strong the light is over the whole map, one pixel a tile: about a third of it dim, and beds of it bright. */
 function lakeGlowMask() {
@@ -227,12 +203,6 @@ function lakeGlowMask() {
   for (let j = 0, o = 3; j < h; j++) for (let i = 0; i < w; i++, o += 4) im.data[o] = 255 * (0.18 + 0.82 * smoothstep01(clamp((fbm(i / 8.5 + 3.1, j / 7 + 1.7, 6420, 3) - 0.40) / 0.26, 0, 1)));
   g.putImageData(im, 0, 0); return c;
 }
-/** Each frame, till it's done: the light of a block whose outlines weren't made yet when it was laid. */
-function lakeLater() {
-  const G = R.land, D = G && G.dim; if (!D || !D.size || G.of !== S || !R.glowMap) return;
-  for (const id of D) { if (G.later.has(id)) continue; const a = id % 4096, b = id >> 12; D.delete(id); landBlock(a, b); glowTiles(a * 8, b * 8, a * 8 + 7, b * 8 + 7); return; }
-}
-
 /* ------------------------------------------------------------------ frost */
 
 /**
@@ -241,7 +211,7 @@ function lakeLater() {
  * down one ready picture. False: not here (no natural ground, or its picture isn't in yet).
  */
 function lakeFrost(ctx, ox, oy, z, f) {
-  const G = R.land; if (!G || G.of !== S || !ART['frost-nl-' + G.b]) return false;
+  const G = R.land; if (!G || G.of !== S || !ART['frost-nl-' + R.biome]) return false;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), d = R.dpr, n = z * d; let F = G.rime;
   const x0 = Math.max(0, v0.x), y0 = Math.max(0, v0.y), x1 = Math.min(G.W, v1.x), y1 = Math.min(G.H, v1.y); if (x1 <= x0 || y1 <= y0) return true;
   if (!F || F.z !== n || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F);
@@ -258,17 +228,17 @@ function lakeRime(x0, y0, x1, y1, n, old) {
   for (let b = j0 >> 3; b <= (j1 - 1) >> 3; b++) for (let a = i0 >> 3; a <= (i1 - 1) >> 3; a++) {
     const id = b * 4096 + a, bw = Math.min(8, W - a * 8), bh = Math.min(8, H - b * 8); let B = G.blocks.get(id); if (!B && !made && !G.later.has(id)) { B = landBlock(a, b); made = 1; }
     F.ids.push(id); F.of.push(B); // (so a shore that has moved since is seen)
-    if (B && !B.wet) Q.rect(a * 8, b * 8, bw, bh);
-    else if (B) { if (B.land) Q.addPath(B.land); }
-    else { F.rough = true; for (let j = b * 8; j < b * 8 + bh; j++) for (let i = a * 8; i < a * 8 + bw; i++) if (S.terrain[j * W + i] !== T_WATER) Q.rect(i, j, 1, 1); }
+    if (B && B.firm) Q.addPath(B.firm);
+    else if (B) { if (B.dry || B.rock) Q.rect(a * 8, b * 8, bw, bh); }
+    else { F.rough = true; for (let j = b * 8; j < b * 8 + bh; j++) for (let i = a * 8; i < a * 8 + bw; i++) if (!landOpen(j * W + i)) Q.rect(i, j, 1, 1); }
   }
   const at = new DOMMatrix([n, 0, 0, n, -i0 * n, -j0 * n]); P.addPath(Q, at);
-  const m = G.frost || (G.frost = lakeFrostBeds()), im = ART['frost-nl-' + G.b].img; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= n) k++;
-  const t = landPic('frost' + k, () => {
+  const m = G.frost || (G.frost = lakeFrostBeds()), im = ART['frost-nl-' + R.biome].img; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= n) k++;
+  const t = G['rime' + k] || (G['rime' + k] = (() => {
     const s = im.width >> k, q = landCanvas(s, s), e = q.getContext('2d', { willReadFrequently: true }); e.imageSmoothingQuality = 'high'; e.drawImage(im, 0, 0, s, s);
     const D = e.getImageData(0, 0, s, s), p = D.data; for (let o = 0; o < p.length; o += 4) { const v = p[o + 1], w = v > 150 ? 1 : 0; p[o + 3] = v; p[o] = 200 + 30 * w; p[o + 1] = 216 + 24 * w; p[o + 2] = 236 + 16 * w; }
     e.putImageData(D, 0, 0); return q; // (thickness becomes clearness)
-  });
+  })());
   const pat = g.createPattern(t, 'repeat'), s = n * 16 / t.width; pat.setTransform(new DOMMatrix([s, 0, 0, s, -i0 * n, -j0 * n]));
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.clip(P); g.fillStyle = pat; g.fillRect(0, 0, w, h);
   g.globalAlpha = 0.75; g.drawImage(m, -i0 * n - n / 4, -j0 * n - n / 4, m.width * n / 2, m.height * n / 2); g.restore();

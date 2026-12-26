@@ -635,7 +635,8 @@ function drawLavaGlow(ctx, ox, oy, z, v0, v1) {
     const sg = shape.getContext('2d');
     sg.scale(k, k);
     sg.fillStyle = 'rgb(255,120,30)';
-    for (const ch of L.chunks) if (ch) for (const path of ch.parts.values()) sg.fill(path);
+    if (L.land) { for (let t = 0; t < L.body.length; t++) if (L.body[t] >= 0) sg.fillRect(t % S.W + 0.1, ((t / S.W) | 0) + 0.1, 0.8, 0.8); } // (window.NEWLAND: the halo is soft enough for the tiles' own shape)
+    else for (const ch of L.chunks) if (ch) for (const path of ch.parts.values()) sg.fill(path);
     let c = shape;
     const blur = document.createElement('canvas'), bg = blur.getContext('2d');
     if (typeof bg.filter === 'string') { // (blurred in one pass; where the canvas can't blur, the shape alone, softened a little by scaling up)
@@ -655,7 +656,7 @@ function drawLavaGlow(ctx, ox, oy, z, v0, v1) {
   ctx.translate(ox, oy); ctx.scale(z, z);
   ctx.globalAlpha = (0.08 + (lavaLive() ? 0.05 : 0.35) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife; with the halo, as bright out on the lava as before)
   ctx.fillStyle = 'rgb(255,120,30)';
-  lavaChunksInView(L, v0, v1, (ch) => { for (const path of ch.parts.values()) ctx.fill(path); });
+  lavaChunksInView(L, v0, v1, (ch) => { for (const [g, path] of ch.parts) lavaFillPart(ctx, ch, g, path); });
   ctx.restore();
   // The halo: the shape blurred, fainter, spilling light onto the banks.
   ctx.globalAlpha = (0.07 + 0.5 * night) * flick; // (brighter than the old square halo: the glow itself no longer spills)
@@ -737,7 +738,7 @@ function lavaInset(i, j, t) {
  * where it meets water.
  */
 function lavaLife() {
-  const key = [S.roadVer, S.railVer, S.tide?.high, R.world ? 'world' : R.biome, R.secondRegion?.biome, R.lavaRndVer].join(':');
+  const key = [S.roadVer, S.railVer, S.tide?.high, R.world ? 'world' : R.biome, R.secondRegion?.biome, R.lavaRndVer, R.land ? 'n' : ''].join(':');
   if (R.lavaLife && R.lavaLife.S === S && R.lavaLife.key === key) return R.lavaLife;
   const W = S.W, H = S.H, N = W * H, V = S.volcano, seed = S.seed | 0;
   const lava = new Uint8Array(N);
@@ -782,8 +783,11 @@ function lavaLife() {
   // Each chunk's paths: a body's lava to fill (a row's run of tiles one rect; a tile under a cliff only below its face; a
   // tile with rounded corners its own shape, and a bank's corners filled with lava theirs: lavaRounds, js/render.js),
   // and the dark rims at its banks, round the curves too. (The shapes as baked: R.lavaRnd, kept by lavaCorners.)
-  const rimW = LAVA_RIM_PX / TP, rnd = (i, j) => R.lavaRnd && R.lavaRnd.length === N ? R.lavaRnd[tIdx(i, j)] : lavaRounds(i, j);
-  for (let j = 0; j < H; j++) {
+  // (window.NEWLAND: its shape is the natural outline's, a chunk at a time as it's seen: landMolten, js/land-look.js.)
+  L.land = !!R.land;
+  if (L.land) for (let t = 0; t < N; t++) if (lava[t]) { const i = t % W, j = (t / W) | 0, ch = lavaChunk(L, i, j); ch.c = Math.floor(i / LAVA_CHUNK); ch.r = Math.floor(j / LAVA_CHUNK); if (isLava(i, j - 1) && S.elev[t - W] <= S.elev[t] && !S.road[t] && !(S.rail && S.rail[t])) L.clear[t] = 1; }
+  const rimW = LAVA_RIM_PX / TP, rnd = L.land ? () => 0 : (i, j) => R.lavaRnd && R.lavaRnd.length === N ? R.lavaRnd[tIdx(i, j)] : lavaRounds(i, j);
+  for (let j = 0; j < H && !L.land; j++) {
     let run = -1, runG = -1;
     const flush = (end) => { if (run >= 0) { lavaPart(L, run, j, runG).rect(run, j, end - run, 1); run = -1; } };
     for (let i = 0; i < W; i++) {
@@ -880,7 +884,7 @@ function lavaBox(v0, v1) {
 function lavaChunksInView(L, v0, v1, fn) {
   const c0 = Math.max(0, Math.floor(v0.x / LAVA_CHUNK)), c1 = Math.min(L.CW - 1, Math.floor(v1.x / LAVA_CHUNK));
   const r0 = Math.max(0, Math.floor(v0.y / LAVA_CHUNK)), r1 = Math.min(L.CH - 1, Math.floor(v1.y / LAVA_CHUNK));
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const ch = L.chunks[c + r * L.CW]; if (ch) fn(ch); }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const ch = L.chunks[c + r * L.CW]; if (ch) { if (L.land) landMolten(L, ch); fn(ch); } }
 }
 
 /**
@@ -970,12 +974,14 @@ function lavaMatrix(g, T, s, period, speed) {
   else { const d = g.v * T * speed; m.translateSelf((g.dx * d) % period, (g.dy * d) % period); }
   return m.scaleSelf(s, s);
 }
+/** Fill what body g has in chunk ch (path), and no more than its own tiles where others lie in it too, or a bridge crosses (ch.clip: js/land-look.js). */
+function lavaFillPart(ctx, ch, g, path) { if (!ch.clip) { ctx.fill(path); return; } ctx.save(); ctx.clip(ch.clip.get(g)); ctx.fill(path); ctx.restore(); }
 /** Fill each body's lava in view with pattern p, moved as the body moves. */
 function lavaFill(ctx, L, v0, v1, p, T, s, period, speed) {
   if (!p || !p.setTransform) return;
   const mats = L.groups.map((g) => lavaMatrix(g, T, s, period, speed));
   lavaChunksInView(L, v0, v1, (ch) => {
-    for (const [g, path] of ch.parts) { p.setTransform(mats[g]); ctx.fillStyle = p; ctx.fill(path); }
+    for (const [g, path] of ch.parts) { p.setTransform(mats[g]); ctx.fillStyle = p; lavaFillPart(ctx, ch, g, path); }
   });
 }
 
@@ -1025,7 +1031,7 @@ function drawLavaFlow(ctx, ox, oy, z, v0, v1) {
   ctx.translate(ox, oy); ctx.scale(z, z);
   lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, mip), R.time, A.per / mip.width, A.per, 1);
   ctx.fillStyle = 'rgba(28,12,8,0.75)'; // (the banks' dark rims, as baked: drawLava)
-  lavaChunksInView(L, v0, v1, (ch) => { if (ch.rim) ctx.fill(ch.rim); });
+  lavaChunksInView(L, v0, v1, (ch) => { if (ch.rim) { if (L.land) { ctx.save(); if (ch.clip) { const P = new Path2D(); for (const c of ch.clip.values()) P.addPath(c); ctx.clip(P); } landChill(ctx, ch.rim); ctx.restore(); } else ctx.fill(ch.rim); } });
   ctx.restore();
   if (z < 8) return;
   const vent = lavaVentSprite();
