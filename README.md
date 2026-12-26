@@ -1685,7 +1685,8 @@ any other game.
   ```
 
 - **Single file:** `node tools/build-single.js` writes `dist/terrafall.html`, the whole game in one file you
-  can open directly or send to someone.
+  can open directly or send to someone, with the bigger pictures in bundles beside it (keep them in the same folder), each
+  loaded only when a game needs it.
 
 In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander, Warlord and
 Sovereign (with its bonuses, `P.boon`, from then on) apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
@@ -1713,7 +1714,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 |---|---|
 | Harvester | A worker cuts teal stalk groves into **Fiber** |
 | Quarry | A worker breaks boulders into **Stone**; with none left it cuts Stone from a rock face in reach, or digs it (never runs out) |
-| Ore Mine | A worker digs **Ore** from dark veins, two at a time (`dig`) |
+| Ore Mine | A worker digs **Ore** from dark rocks with bright orange veins, two at a time (`dig`) |
 | Crystal Tap | A worker taps violet clusters for **Crystal** |
 | Grove Planter | A worker plants new stalk groves |
 | Smelter | 2 Ore + 2 Fiber → 3 **Alloy** (15 s; it keeps 6 of each on hand, `hopper`) |
@@ -7932,7 +7933,7 @@ the tile's own region's version (two-biome maps pick per tile), else the Desert'
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own gray one not loaded (the owner,
 Dec 21 2026: the resources there were gray and hard to see); through Argos's colorless dawn and dusk grade the deposits
 in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colors, and Argos's
-minimap Boulder dots are warm sandstone.
+minimap Boulder dots are warm sandstone (pale gray on the natural land, whose Stone there is a neutral gray).
 Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
 every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
@@ -7972,6 +7973,31 @@ the good's color (`loot-crate` + `-team`), loose cargo per good (`load-<good>`),
 (`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
 armored trains riveted skirts with their guns (`armor-*`); modeled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
 `dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
+**The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
+`landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
+`js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Gray
+Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
+- A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
+  frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
+- The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
+  Continue's save, the lobby, a Contingency battle, Watch, or the planet New game would land on.
+- A start waits for what is still on its way under a cover, "Surveying the landing site…" (`landEnter`, `#land-cover`): 3.4
+  seconds at most (`LANDR.most`), then the map is painted with what is there. The cover goes once the ground in view is
+  finished and the rest of the map is painted too, at least as a draft (`landFinish`). A game for one stands still meanwhile (`landHolds`); a multiplayer game never does, its clock is everyone's.
+- What comes later is changed over once: the whole map is painted anew beside the one on the screen, a few ms a frame
+  (`landChangeStart`, `landChangeStep`), takes over what changed on the map meanwhile, and then takes its place.
+- A picture that never comes has a stand-in (`landLost`, `landGot`): the biome's old ground, rock or water, another look's cliffs.
+- The old pictures the new ones replace are fetched only when wanted (`landSpare`, `landOld`), except the Desert's, which
+  load with the page and stand in for any biome.
+- On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
+- What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
+  `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
+- Beyond the map's edge its colors sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
+  colors of its own (`LAND_MINI`, `js/land-ready.js`).
+
+ART_GUIDE.md, "The natural land's pictures", has the file names and the one-file game's bundles.
+
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -8262,7 +8288,8 @@ which tiles are lava, the map and the game are unchanged.
 
 Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has sulfur-stained
 limestone textures, mineral bands along lake shores, and six terrain decorations, including steaming
-vents and periodic geysers. The mini pools are decorations cleared by construction. The selected
+vents and periodic geysers. The mini pools are decorations cleared by construction; on the natural land look they have run
+dry (rust, ochre and cream crust: `landDry` in `js/land-look.js`), so that blue there always means water that blocks. The selected
 map type still determines water crossings and resource placement. The terrain and Sky islands
 cliffs are rendered by `renderer/terrain/terrain_springs.py` and load in their own biome bundle.
 
@@ -8298,7 +8325,7 @@ clouds' drift (`natureCloudTime`).
 - **Water** (`natWater`): the sun's sparkle by day (thickest up the view, toward the sun), the Ring's band and Argos
   mirrored by night with stars on clear nights (fixed on the view, as reflections are), and small waves lapping along
   the shores (`natShores`). Not on lava or Argos; none of the sky in the Hollow.
-- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on, mirrored, faded and
+- **The planet view** (`natureOffMap`, `natureView`): past the map's edge its own ground carries on (the natural land: `natFarPic`, above), mirrored, faded and
   sinking into a haze of the biome's color (`NATFX.haze`) that thickens outward. Zoomed far out (below
   `NATFX.tilt.from` times the furthest zoom) the camera tilts a little (`natureTiltAt`, at most `NATFX.tilt.most`): the
   finished frame is redrawn in strips, each row as wide as its distance makes it (a true perspective: straight lines stay

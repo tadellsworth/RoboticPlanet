@@ -2440,7 +2440,7 @@ Murmur's art). The code drawing stays the fallback for every one; drawing only, 
 |---|---|---|
 | `maw-mound`, `maw-mound-glow` | `buildings/`, 768×768; re-lit in `tod/<time>/buildings/` | B "Geode cage": the level-3 Burrow with seven colossal two-stage spires bowing in over its throat, clusters at their feet, glowing fissures through the cracked ground. `drawMaw`: 8.42 tiles across (`scale`), the mound's middle on the Maw's tile (`anchor` [0.5, 0.56]); the pulse on the ground and the dashed danger ring first (so the spires stand over it), the sprite, then its crystal light added with the pulse, (0.18 + 0.62 night) × (0.55 + 0.45 pulse + 0.2 while a wave is out), and the violet glow. Murmur art (`MURMUR_ART`, `MURMUR_TOD_KEYS`): loaded with them, as the Maw only stands in a game with them |
 | `murmur-dead-swarmer`, `-brute` | `bots/`, 256×256; re-lit in `tod/<time>/bots/` | A "Fallen": the game's own Scuttler (keyed swarmer, as in the renderer) and Brute rolled onto their side, whole (LORE: they take their dead), spade hands limp, crystal dark. `drawMurmurBody`: 1.2 × the living one's size (`MURMUR_LOOK`), turned by the body's turn, faded as before; lying where they fell and dragged off |
-| `tunnel-road-<e\|ew\|es\|esw\|x>`, `tunnel-road-portal-<n\|e\|s\|w>` (+ `-glow`) | `roads/`, 128×128 (glow 64×64) | A "Cut-and-cover lid": a concrete lid laid flush in the rock in slabs, gravel verges, vent grilles and amber lamp housings; concrete headwalls with hazard chevrons, two lamps and splayed wing walls at the portals. `drawCrossing` (rock): the piece for the tile's arms turned clockwise to fit (`tunnelPiece`: one arm `e`, straight `ew`, bend `es`, tee `esw`, cross `x`), then the portal for each side opening onto open ground (not turned). Baked with the ground. The lamps' light in the night glow map (`roadTunnelGlow`, from `glowTiles`); brightened at install (twice as strong, with a soft halo) so they read at 16 px a tile |
+| `tunnel-road-<e\|ew\|es\|esw\|x>`, `tunnel-road-portal-<n\|e\|s\|w>` (+ `-glow`) | `roads/`, 128×128 (glow 64×64) | A "Cut-and-cover lid": a concrete lid laid flush in the rock in slabs, gravel verges, vent grilles and amber lamp housings; concrete headwalls with hazard chevrons, two lamps and splayed wing walls at the portals. `drawCrossing` (rock): the piece for the tile's arms turned clockwise to fit (`tunnelPiece`: one arm `e`, straight `ew`, bend `es`, tee `esw`, cross `x`), then the portal for each side opening onto open ground (not turned). Baked with the ground; on natural land `landRoof` lays the crags' broken rock along both its sides. The lamps' light in the night glow map (`roadTunnelGlow`, from `glowTiles`); brightened at install (twice as strong, with a soft halo) so they read at 16 px a tile |
 | `tunnel-rail-vent`, `tunnel-rail-portal-<n\|e\|s\|w>` (+ `-glow`) | `rail/`, 128×128 (glow 64×64) | The same lid's vent cap (0.4 tile at `railVent`'s point) and headwalls for rail tunnels (`drawRailTunnel`; the rock over the track and its cut lines stay code); their lamps in `railTunnelGlow` (the owner-colored dashed strip stays) |
 | `runway-end`, `-aim`, `-mid` | `buildings/`, 256×256 | "Asphalt airstrip": dark grooved asphalt on a pale shoulder, threshold bars, aiming blocks, center dashes, rubber at the touchdown zones, inset light fittings every half tile. `drawRunway`: end, aim, mid, aim, end along the strip (the far two turned around), graded for the time of day; the edge lights over the fittings and the pegged-out plan stay code |
 | `missile@0/@1`, `missile-flame-glow`, `bomb@0/@1`, `bomb-napalm`, `shell@0/@1` | `effects/`, 128×128 | A "Strike missile / iron bomb": a slim white missile with the colony's nose cone, gray bands and clipped fins; an olive teardrop iron bomb with a team band and box tail; a napalm canister; a finned shell with a team cap. `drawMissiles`: the missile as before (`artFor`, nose +x, turned along its arc) over its flame (added, flickering 0.9–1.1); bombs turned along their drop; shells now turned along their arc too. Shadows, trails and the target ring stay code |
@@ -2530,7 +2530,7 @@ it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bl
 code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the color out of the
 ground; the deposits in view are drawn again over it in `color` blend at the grade's strength (`duskResColour` in
 `js/sunset.js`; Boulders at about half), so they keep their colors while the ground goes gray; on the minimap Argos's
-Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not gray.
+Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not gray (on the natural land pale gray, as its Stone is there: `LAND_MINI`).
 
 ### Batch 63: the heron (installed; its rings and shadow drawn in code)
 
@@ -3409,7 +3409,8 @@ fades the lip's ends into the cheeks, crops each and prints `MOUTH_ART` (the cro
 Every layer is drawn cut at the middle and closed up: the strip's left part up to w/2 tiles past the left cheek's face, its
 right part from w/2 tiles before the right one, so a gap of any width (1 to 13 tiles) gets the same art. Drawn in code: **the
 throat** (a dark gradient over the floor under the span and into the caves), a shade over a column whose surface ground runs
-on past the mouth's line (the wall's middle wanders a row across a wide mouth; the mouth's line is the one furthest out),
+on past the mouth's line (the wall's middle wanders a row across a wide mouth; the mouth's line is the one furthest out;
+on the natural land one deep, even shadow under the whole arch instead),
 **daylight** falling in onto the cave floor by day and **the caves' violet glow** spilling out onto the surface after dark (both
 off on Graphics Saver), and on the **minimap** a pale violet bar across the wall at each mouth. Looks only: `cavesMap`, `S.cave`
 and what can pass are untouched. All of it ends `-hollow`, so it loads only with the Hollow's art (`LAZY_BIOMES`).
@@ -4054,7 +4055,7 @@ redrawn as images:
   Bloom, pale blue and teal on Argos.
 - **The planet view.** Past the map's edge, the map's own ground carries on, mirrored and faded into a haze in the biome's
   color (`NATFX.haze`: ochre for the Rust, gray-green for Greenreach, pale blue for the Polar Caps, near-black for Argos
-  and the Hollow), thickening outward; a soft dark line marks where the usable land ends. Zoomed right out the camera
+  and the Hollow), thickening outward (the natural land has soft haze alone there: "Beyond the map" in its section); a soft dark line marks where the usable land ends. Zoomed right out the camera
   tilts a little and the far side is a little lost in haze.
 - **The main menu: Corvane's system** (only what LORE.md has in the sky). Beside the card (across the top on a phone),
   Corvane glows orange-white with a breathing corona, a thin anamorphic streak and faint lens rings, flaring now and then.
@@ -4320,6 +4321,192 @@ those marks, and when the two show.
 **Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
 in it (`partsCart`, in code now).
 
+### The natural land: how it is drawn and made (Dec 26 2026)
+
+Every region on land has natural ground, coasts, cliffs and rock, and realistic deposits, soil, oil, stalks and crops.
+`js/land-look.js` paints it, `js/land-looks.js` holds one entry a biome, `js/land-water.js` does the water. All of it goes into the
+baked map once; only what moves or glows costs anything a frame. **Judge everything in the game**, on its own ground, at 24 and 40 px a
+tile first, then close up and at midnight; never from the picture alone.
+
+**What makes it look natural.** A picture that comes around again gives the tiles away. So the pictures that repeat are calm and hold
+nothing the eye can find twice, and everything large (drifts, depth, shallows, wind) is laid over them by the game from the place itself.
+The ground is always quieter than what stands on it.
+
+**Outlines.** The rules know square tiles; the drawing lays a natural outline through them.
+- An edge wanders well under half a tile (`LAND.core`, `LAND.wander`; a biome's roughness is `amps`). The middle of a tile always shows
+  what the tile is: a blocked one never looks open, or the other way around.
+- Anything new that follows the land's edge uses that outline and never the tiles' squares: `landCut` in the baked ground, `landFirmPath`
+  for something laid over the screen. A rectangle clipped together with it is wound the same way (negative height), or the two cancel out.
+- Open ground is water, lava, chasm or flat (what the tide covers), each painted its own way inside the same outline. Lava has a broken
+  black crust along its banks, lit from below. A chasm shows a rim, a wall going down and broken ledges in the dark below, never a flat
+  color (`landDeep`, `landPit`), and nowhere is it lighter than the ground around it.
+- A cliff that falls away to the north or the west shows no face from above. Its rim is bare rock with a dark line on the low side
+  (`LAND.lip`, `landLip`), and it must be found at a glance at 32 px a tile. A drift must never look like one: where the two are mixed up,
+  the drift gets calmer (`drift` in the biome's entry).
+- An edge that goes down slantwise is a stair of tiles in the rules. It wanders more than a straight one (`LAND.stair`), or it runs like a ruled line.
+- Light and shade that follow a height or a rim are worked out from the place alone, the same on every piece of the painter's work
+  (8 x 8 tiles), whatever else the piece holds. Anything that is only drawn where a piece has something in it shows as a square.
+- Caves and knolls follow the same outlines. Metal decks, hulls and plating keep their straight edges.
+- A road tunnel's lid lies open to the sky, sunk between the crags, with a little broken rock come down over its sides, and its mouths show
+  (`landRoof`). It must read as a way through at 24 px a tile by day; rock laid over it, however thin, hides it.
+
+**A biome's entry** (`js/land-looks.js`): `step` (how much darker the ground is, for each level below the highest) with `lift` (brightness, which makes
+up for the steps; pale ground clips to white much above 0.2), `drift` (how strongly the drifts show), `vary` (two faint tints in very large
+patches, under a quarter strength), `flat` (wet sand: damp, drying, wet through), `foam` (the shore line by day and night), `mass` (how solid the
+rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where they need their own, `moon`. Its rock and
+water on the small map: `LAND_MINI`.
+
+| What | Made by (from `renderer/`, `PYTHONPATH=terrain python3 …`) |
+| --- | --- |
+| Ground, drift, crag, cliff, bits: The Rust, Greenreach | `terrain/land_look.py` |
+| The same: Polar Caps, Emberwood, Long Grass, Shoals, Steamwells | `terrain/land_look_1.py` |
+| The same: Blackwater, Cinderlands, Argos, Bloom, Hollow | `terrain/land_look_2.py` |
+| Water, floats, ice, frost, the ground's and the water's glow, lava's life | `terrain/land_water.py` |
+| Fertile soil | `terrain/land_soil.py` |
+| Stone, Ore, Crystal | `b/land_deposits.js`, `post/land_deposits.py` (`tools/render_land_deposits.sh`, then `tools/install_land_deposits.py`) |
+| Uranium, Titanium | `b/land_metals.js`, `post/land_metals.py` (`tools/render_land_metals.sh`, then `tools/install_land_metals.py`) |
+| Stalks and energy crops | `cane/` (`cane.js`, `run.js`), `post/land_cane.py` |
+
+Each takes an output folder, then the biomes, then the kinds; the head of the file says more. Save as WebP, method 6, alpha 90: ground and bits at
+quality 84, cliff 82, crag 79, drift 76. **After changing a ground picture, make its drift again; after changing a drift, run `land_water.py`** for the
+Hollow, the Bloom, Cinderlands (glow), Argos, the Polar Caps and Emberwood (frost), or the light no longer lies in the cracks.
+
+**The ground.** Marks between an eighth and half a tile wide stay near 2 to 4 percent of its brightness, or it turns into snake skin from far out.
+Snow is painted a little darker than it should look and `lift` brightens it; small flecks of blue on it read as open water. Each biome's rock is a
+shape of its own, not a recolor: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
+columns, dripstone. The crag picture is 8 tiles across and would show as a grid on a broad massif: always draw rock with `landRock`, which lays
+slabs from elsewhere in the picture over it, each in its own place and ending along its own cracks. A slab may be turned over along the light's way
+(across the line from the north-west), never otherwise, or its light comes from the wrong side.
+
+**Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
+sky on it. A dry land's water is no exception (the Long Grass: dark blue-gray waterholes with a damp bank, never olive or straw).
+- A pond of up to six tiles (`LAND.pond`) lies on one level, the one most of the ground beside its sides has (`landPonds`; a corner tile lower down never
+  sinks it), and that ground goes all the way round it: no cliff crosses it or comes up out of it. It has the lakes' shore line, by day and by night, or it is lost.
+  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`); in any other shape each straight side of three tiles or more gets one of each, or it looks like a hat or a stair.
+  - One tile wide all along (a pool, `landPool`): an outline of its own (`landPondCut`), a hollow for each tile, each side reaching out by chance. Hollows that meet
+    side to side or at a corner are one water, never a row of puddles. It covers most of each of its tiles, for they are blocked.
+  - What lies on the water ends at the shore as it is drawn, not at the tile's side: Argos and the Ring, mirrored in it at night, are cut there (`natWaterMask`, `js/nature.js`).
+- The foam and the bright rim run along the shore as it is drawn (`landShore`), swell and die away, and never end hard or cross themselves.
+- What floats (`land-float`) fits whole inside its cell of the picture, clear of the sides, or it is cut off straight (`floe` in `land_water.py`). On Ithaca I
+  weed and lilies keep to rivers and ponds, off the open sea.
+- A ford takes its stones and gravel from its region (`LAND.ford`: two colors a look; of `ford.webp` only the light and dark are used), lighter than the
+  water, and its sides wander and thin out. Over lava the crust has closed (`landFlow`) and slabs lie on it.
+- Flood season's water (`lakeSpate`) is the region's own water with silt in it. It joins the river, ends in a bent line on open ground and stops at rock and
+  higher ground. Its warning has the same shape.
+- Dry tidal flats lie a little paler than the marsh and the water at night (the last number of `moon`), for they are often the only way across.
+
+**Ramps** have no picture. A ramp is the ground itself, worn into a slope: half-clear earth, two uneven tracks that fade out, crumbling sides, loose
+stones at the head. `way` is `[earth, track, 1 or -1]`; -1 where worn earth is darker than the ground (Polar Caps, Shoals, Steamwells). Take the earth
+from the biome's own soil and keep the two colors close: strong contrast between them looks like striped cloth. Every ramp must be found at 24 px a tile,
+by day and by night.
+
+**Night.** `LAND.moon` holds the moonlight on shores, rock, cliff edges and ramps, and how much more each higher level gets, so that high ground reads
+lighter than low. It is faint, and there so that a player can read the land. The light of high ground lies on open ground alone, never on rock. The
+night layer has 16 px a tile: no fine grain in it.
+
+**The five deposits tell apart at a glance.** Ore is near-black rock with bright orange, Crystal violet, Uranium green, Titanium the *cool* one (pale
+silver slabs with dark sides), Stone the broken, rounded boulders of the land's own rock: cream to gray, on Argos and the space maps (which use its set) a
+neutral gray, never blue. The others keep their colors in every region; only the rock at the foot takes the region's touch.
+- Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`, and `AGAIN` for what that left too warm or too flat:
+  Argos' and the Shoals' were toned once more from the finished pictures, `--again`). Each boulder has a lit side and a dark one. No Ore fills its tile as a square.
+- Where the land itself is orange, Ore must part from it by more than its color. Emberwood's lies in a black patch of its own, wider from far out (`bed`, its fifth
+  number), and its veins are a bright amber, paler than any red or orange crown, on blacker rock (`VEIN` in `post/land_deposits.py`). Judge it at 24 px a tile among the trees.
+- Uranium stands from several places in black rock: one fan reads as a plant. Titanium is three broad slabs, one clearly the tallest; thin ones turn into stripes.
+- None sits exactly in its tile (`landShift`, `landSize`: from its place on the map, never from the game's dice).
+- Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
+
+**Below ground** no sand, snow or fern lies around a deposit: caves and The Underway draw Argos' set, the one whose stones lie bare, fetched when the view first
+goes down (`landBare`; in the one-file game `land-bare.js`). A single pillar of rock is a standing stone of the cave's own rock with a lit and a dark side
+(`landPillarPic`), never a square tile of wall. Pillars and what lies on the floor are painted row by row from the back to the front (`ugPaintAs`), so that a pillar's
+top stands before the deposit behind it.
+
+**Soil, oil, stalks, crops.** Soil is dark and brown with furrows running across, for that is how players know it, and lets a little of the ground through
+(`LAND_SOIL.thin`); what lies in the furrows is the region's own. A field beside a crag runs on under it (`landSoilAt`), for the crag stands back from its tile's
+side here and there and a bare strip with a straight edge would show. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
+on over a cliff hide it. The Grand Canyon's meadow is tufts of grass over the soil (`landMeadow`), and ends at the drawn foot of the cliffs. Oil has no picture:
+`js/land-seep.js` works each seep out as thick wet crude, black in its body from 24 px a tile on, with no outline and no straight side. It ends where the drawn shore,
+rock, cliff or ramp begins, runs down over the bare rock of a rim where it lies on two levels (`landOiled`), lies over the light picture (dust and shade would turn it gray), leaves a stain only round tiles that still hold oil, and is the same
+thin film on the plates of The Graveyard as on a station's deck. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees. A ripe
+crop carries a head of rose-red pods about a quarter of a tile across, so that it is told from a nearly ripe one by day at 24 px.
+
+**Where two regions meet** the ground changes over in patches and tongues (`landMeet`), never a straight fade; rock changes from crag to crag; only water
+fades. Close up (64 px a tile and more) the border breaks into ragged crumbs (`landGrains`), for the mask it is made of is coarse and would show as
+blurry squares. Plants, stones and beds follow the ground drawn there. **Ground a game changes** grows in soft patches (`landPatches`, `landGrown`): never lay a square
+fill over it. War scars are part of the ground and lie under cliffs, ramps, water and light. `js/land-scar.js` paints them: scorched ground is the ground itself made
+darker (multiplied, never a brown laid over it), as one soft field across all its tiles; a crater or a shell hole shows the region's own earth (`LAND_SCAR.look`).
+
+**What lies on the land** follows its own line too, never its tiles. After rain a road shines as far as its own piece reaches (`natWetGround`); a bridge's shadow is a
+few soft strokes along its deck, around a bend with it (`bridgeShade`). What is drawn over the baked map each frame (a planned or unfinished road or track) is not
+darkened with it: draw it through `withTod`, or it lies in daylight at night.
+
+**Beyond the map** lies nothing to look at: the edge's own colors in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
+is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black. A patch shows only where the map's edge is of its kind (a river runs on a
+little way; no island lies off a sea's edge, no dark pool off dry land), rock hardly shows, and clouds cast no shadow there (`AMB.cloud.past`): on plain air every dark
+patch is a smudge of smoke. The air has a color for each region (`NAT_FAR.air`), a little dimmer than its ground and as warm or cold: pale over snow, never a dull gray.
+
+**The small map** has colors of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
+distance between their colors, CIE Lab), most of them over 25; a new ground color is checked against both.
+
+**Long shadows** at dusk come only from what stands up. A plant's picture that lies flat (a hot pool, a crust) is listed in `LAND_LOW` (`js/land-look.js`).
+
+**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
+through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.
+
+### The realistic plants (Dec 26 2026; the owner's yes the same day)
+
+Eighteen of the decorative plants look like real ones seen from above. **Sown from Earth:** Emberwood 1 (red maple), 2 (yellow birches), 3 (brown oak) and
+6 (crimson barberry), Greenreach 3 (dark tree), 4 (pale tree) and 5 (mossy log), the Shoals 6 (sword fern). **Native:** all six of The Bloom with their glows, the
+Cinderlands 4 (ember flower), Blackwater 4 (bush on stilt roots) and 6 (red-podded plant), the Shoals 3 (great star-leaf). They stand in both looks of the land.
+
+**For all of them:**
+- 256 x 256, see-through, the sun from the upper left, the shadow to the lower right and part of the picture, the foot at the same spot as the plant before
+  it, and at most about 1.5 times that one's bytes.
+- **Judge it in the game first**, on the region's own ground, several together, at 24 to 60 px a tile, and only then close up.
+- **Quieter than any deposit or robot.** By day the brightest twentieth of an Earth plant stays at or below about 160 of 255; no pink, no pure yellow, no orange near Ore's.
+- **Fewer, bigger parts** of clearly different size, with a light side and a dark side: fine detail alone turns to noise from far out.
+- The game never turns or mirrors a plant: no even rings, no evenly spaced dots, no odd one-off mark, for each comes back on every tile.
+- Uneven growth, a few dead, torn or eaten leaves, dark insides; no outlines and no plastic shine.
+- **By night** only the parts that would glow do (lips, ribs, berries, a thin edge), in one family of color, below Crystal and no brighter than Ore, measured in a
+  night picture of the game: the game lays the glow over the dimmed day picture and lets it pulse.
+
+**Earth plants:** `python3 plants_real_earth.py <outDir> [name ...] [quick]` in `renderer/terrain/`, then `python3 plants_real_earth.py install <outDir>`; the light, leaves and wood are
+in `plants_real_light.py`. A tree is a crown of separate boughs with gaps between them, made of thousands of small leaves, never one ball of big ones. Each plant sets how
+dark (`op`) and how soft (`soft`) its shadow is. Install `cwebp` first (Debian's `webp`): plain WebP saving turns gold leaves beside dark gaps gray. `MOST` holds each file's size limit.
+
+**Native plants:** `python3 plants_real_native.py <outDir> [names] spp=324` (one to three minutes a plant; `spp=49` for a quick look), then copy them to
+`art/biomes/<biome>/plant-<n>.webp` and `-glow.webp`. Fine meshes, lit by a small path tracer (`plants_real_studio.py`, `plants_real_trace.c`; it needs scipy and a C
+compiler); day and glow come out of the same pass. Each is based on a real living thing (toadstool, pipe sponge, sundew, winter cherry, coleus, pitcher plant,
+mangrove, giant taro), named in its note in the script. `NIGHT` holds how strongly each glows.
+
+### The natural land's pictures: how they load and are bundled (Dec 26 2026)
+
+The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
+open the page with `?oldland`. The old pictures stay in the repository: they are the stand-ins, and `?oldland` draws them.
+
+| Files, in `art/biomes/<b>/` | What for | Fetched |
+| --- | --- | --- |
+| `land-ground`, `-drift`, `-crag`, `-cliff`, `-bits` (small things lying about) and `-water`; where a biome has them also `-float` (what drifts on its water), `-frost`, `-ice`, `-glow` and `-water-glow` (light at night), `-lava-life` | the land itself | with the biome's map |
+| `boulder-<1..3>`, `ore-<1..3>`, `crystal-<1..3>`, with `-glow` (light at night) and `-rich` (the glints of a rich one); the Desert's are in `art/resources/` | Stone, Ore and Crystal, three shapes of each | with the biome's map |
+| `uranium-<left>-<1..3>`, `titanium-<left>-<1..3>`, with `-glow` | the metals, three shapes, with 4, 3, 2 or 1 quarters left | only on a map that has the metal, and only the stages lying in it now: the next one is sent for when digging gets there |
+
+- **To replace a picture**, save the new one under the same name. A new kind of file `land-<name>.webp` has to be
+  asked for by the code as well: one line, `landMore('<kind>', '<name>', ['jungle', …])`, beside the code that draws it (the
+  comment at the top of `js/land-ready.js` has the three steps). It is then fetched, waited for and changed over to like the
+  others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
+  `LAND_METAL_ART` in `art/art-manifest.js`.)
+- **If one is missing** nothing breaks: the old ground, rock and water of that biome, another look's cliffs, or another of the
+  three shapes stands in, and the browser's console says which file it was.
+- **The one-file game** (`node tools/build-single.js`) writes them beside the page, each loaded only with its biome:
+  `land-<b>.js` (`LAND_DATA`: the land and the Stone, Ore and Crystal, 1.2 to 2.4 MB), `metal-<uranium|titanium>-<b>-<left>.js`
+  (`METAL_DATA`: one stage, about 0.2 MB) and `biome-<b>-old.js` (the old ground and deposits, 0.3 to 0.5 MB, asked for only as a
+  stand-in or with the look off). A biome's new ground is in `biome-<b>.js` with its plants, because the menus' pictures of the
+  biomes show it; the Desert's is in `art-other.js`. The build takes every `land-*.webp` it
+  finds, and the deposits from the lists above.
+- **Offline play** needs nothing added: `sw.js` keeps whatever the page has fetched.
+- **The size matters**: a biome's first game downloads 1.4 to 2.2 MB of the biome's own pictures (0.4 to 1.1 MB before). A start
+  waits 3.4 seconds at most for them (then the painting, a second or so; on a slow machine more). Measured with nothing fetched ahead in the menus: on a 6 Mbit/s line the heaviest, the
+  Cinderlands, still opened on its new ground.
+
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo
@@ -4404,6 +4591,9 @@ terraces have bright carbonate lips and darker seams, with the same upper-left l
 other terrain. The 512 px textures tile seamlessly. The six centered transparent scenery sprites
 show baths, stacked pools, a geyser cone, a dry sulfur shelf and vents. The geyser and vents use
 the same tile offsets for their animated steam. The Sky islands use layered limestone canyon art.
+On the natural land look the baths, the stacked pools and the vents' eyes have fallen dry: `landDry` (`js/land-look.js`) turns
+whatever is blue or green in those sprites to cream, sulfur and rust with cracks in it (plates of all sizes, no two alike: cracks at even steps look like a chessboard), once, as the picture is first drawn. Nothing
+that may be walked on or built on shows open water there: the only blue on Steamwells is water that blocks.
 The bison are rendered sheets (Batch 71); the code shapes in `js/wildlife.js`, drawn until they load, have a tall shoulder hump, a low bearded head and short
 upswept horns. Those shapes carry the silhouette at game zoom. The fur accents appear only closer in.
 
@@ -4816,6 +5006,7 @@ The owner's pick of three looks: **B, the Great Redwood**, a star of dark green 
 
 **How it is drawn** (`js/forest-ui.js`, `WOOD_UI`). The treetops go on after everything on the ground. They thin out over your own robots and buildings and round the
 pointer. The ground under them is darker (`woodShadeDraw` and the light map), with the mushrooms' light added. Moths circle the lit ones.
+The ground itself is Greenreach's natural land like any other map's; the ravine and the trunks are laid over it.
 
 To make the art again: `renderer/tools/render_forest.sh ../art/forest` (about four minutes; `renderer/b/bigtree.js`, `bigtrunk.js` and `glowcap.js`). It also installs it.
 

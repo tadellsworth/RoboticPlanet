@@ -28,7 +28,7 @@ const AMB = {
   // Cloud shadows. cell: tiles of sky per cloud; cover: the share of cells with a cloud (more by `coverWx` in a spell of
   // weather); alpha: how dark a shadow is (darker by `alphaWx`); speed: tiles a second the wind carries them (`speedWx`
   // in a stretch with a spell of weather); turn: seconds either side of a stretch's start over which the wind veers.
-  cloud: { cell: 14, cover: 0.42, coverWx: 0.45, alpha: 0.2, alphaWx: 0.16, speed: 0.3, speedWx: 0.6, turn: 25, tint: '14,20,34' },
+  cloud: { cell: 14, cover: 0.42, coverWx: 0.45, alpha: 0.2, alphaWx: 0.16, speed: 0.3, speedWx: 0.6, turn: 25, tint: '14,20,34', past: 5 }, // (past: how many tiles beyond the map's edge the last of a shadow lies, with the new land's look)
   // How much each kind of weather thickens the sky (dust devils and the aurora come under clear skies).
   thick: { rain: 1, snow: 1, fog: 0.9, ash: 0.9, sand: 0.75, leaves: 0.6, dust: 0.3, aurora: 0.3, meteors: 0 },
   // The light at each time of day: the clouds' shadows (none at night), the beacons (from evening until dawn).
@@ -171,6 +171,7 @@ function drawCloudShadows(ctx, ox, oy, z) {
         const h1 = hash2(ci * 7 + p, cj, seed + 605), h2 = hash2(ci, cj * 7 + p, seed + 606), h3 = hash2(ci + p, cj - p, seed + 607);
         const r = cell * (0.16 + 0.17 * h3) * (1 + 0.08 * Math.sin(S.time * 0.05 + p + ci * 1.7 + cj)) * (1 + 0.2 * wx); // (slowly changing shape)
         const px = cx + (h1 - 0.5) * cell * 0.62, py = cy + (h2 - 0.5) * cell * 0.36;
+        if (R.land) { const out = Math.hypot(Math.max(0, -px, px - S.W), Math.max(0, -py, py - S.H)); if (out >= C.past) continue; g.globalAlpha = a * (1 - out / C.past); } // (the new land's look: gone a few tiles past the map's edge, for on the plain air there a shadow is a smudge of smoke)
         const sx = (ox + px * z) * k, sy = (oy + py * z) * k, rw = r * z * k * 1.35, rh = r * z * k;
         if (sx + rw < 0 || sx - rw > bw || sy + rh < 0 || sy - rh > bh) continue;
         g.drawImage(puff, sx - rw, sy - rh, rw * 2, rh * 2);

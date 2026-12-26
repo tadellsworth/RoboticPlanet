@@ -9,7 +9,7 @@
 function pevDraw(ctx, ox, oy, z, sky) {
   if (S.cd && S.cd.pod) pevPod(ctx, ox, oy, z, S.cd.pod, sky);
   if (sky && S.ecl) pevEclipse(ctx);
-  if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z);
+  if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z); else if (!sky && R.spate) R.spate = null; // (the natural land's pictures of it: js/land-water.js)
   if (!sky && S.sn && S.tidal) pevSeason(ctx, ox, oy, z);
 }
 
@@ -141,10 +141,11 @@ function pevEclipse(ctx) {
 /**
  * Flood season (FLOOD): while it's coming, a faint dashed blue edge round the ground the water will take; while it's up,
  * shallow brown-blue water over it, rising in over the first few seconds and draining back over the last, with
- * ripples and a pale wash line at its edge (graded with the ground, so it darkens at night).
+ * ripples and a pale wash line at its edge (graded with the ground, so it darkens at night). On the natural land look: lakeSpate, js/land-water.js.
  */
 function pevFlood(ctx, ox, oy, z) {
   const F = S.fs, now = S.time, W = S.W;
+  if (R.land) { const up = F.on ? clamp(Math.min((now - F.t0) / 5, (F.t1 - now) / 8), 0, 1) : 0; if (F.on ? up > 0 : now >= F.t0 - FLOOD.warn) lakeSpate(ctx, ox, oy, z, F, up); else if (!F.on) R.spate = null; return; } // (window.NEWLAND: along the land's own outlines)
   const i0 = Math.max(0, Math.floor(-ox / z) - 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), i1 = Math.min(W - 1, Math.ceil((R.w - ox) / z) + 1), j1 = Math.min(S.H - 1, Math.ceil((R.h - oy) / z) + 1);
   const seen = (t) => { const i = t % W, j = (t / W) | 0; return i >= i0 && i <= i1 && j >= j0 && j <= j1; };
   ctx.save();
@@ -183,6 +184,7 @@ function seasonRepaint() {
   if (!F || !S.tidal || !R.mapCtx) return;
   let Q = R.snQ;
   if (!Q || Q.of !== S) { R.snQ = { of: S, w: F.w, list: null, k: 0 }; return; }
+  if (Q.w !== F.w && R.land) { Q.w = F.w; Q.list = null; landTurnAll(); return; } // (window.NEWLAND: a block at a time, js/land-look.js)
   if (Q.w !== F.w) {
     Q.w = F.w; Q.k = 0;
     const W = S.W, H = S.H, on = new Uint8Array(W * H), list = [];
@@ -230,14 +232,24 @@ function pevSeason(ctx, ox, oy, z) {
   if (!vis.length) return;
   const X = (t) => ox + (t % W) * z, Y = (t) => oy + ((t / W) | 0) * z;
   ctx.save();
+  // (window.NEWLAND: all of it lies within the river's drawn outline, which runs a little way onto the banks' tiles: js/land-look.js)
+  let shore = null, river = null;
+  if (R.land) {
+    shore = new Path2D(); shore.addPath(landFirmPath(i0, j0, i1, j1), new DOMMatrix([z, 0, 0, z, ox, oy])); river = new Path2D();
+    const on = new Set(), wet = vis.slice(); if (S.ford) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (S.ford[j * W + i]) wet.push(j * W + i); // (the fords are skinned over with the rest: their drawn edges wander into the river's tiles and back)
+    for (const t of wet) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = t + b * W + a, i = t % W + a; if (i >= 0 && i < W && u >= 0 && u < W * S.H && (S.tidal[u] || (S.ford && S.ford[u]) || S.terrain[u] !== T_WATER)) on.add(u); }
+    for (const t of on) river.rect(X(t), Y(t), z, z);
+    const open = new Path2D(); open.rect(-9, -9, R.w + 18, R.h + 18); open.addPath(shore); ctx.clip(open, 'evenodd');
+  }
+  const cover = () => { if (river) ctx.fill(river); else for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1); };
   if (F.w) {
     if (since < 4) { // the freeze: rime over the new ice
       ctx.fillStyle = `rgba(240,248,255,${0.55 * (1 - since / 4)})`;
-      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+      cover();
     }
     if (warn) { // before the thaw: cracks spreading, water welling up at the last
       const k = 1 - left / FROST.warn, late = clamp(1 - left / FROST.closing, 0, 1);
-      if (late > 0) { ctx.fillStyle = `rgba(30,70,96,${0.35 * late})`; for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1); }
+      if (late > 0) { ctx.fillStyle = `rgba(30,70,96,${0.35 * late})`; cover(); }
       // (a crack runs into a tile where one ran out of the tile above, so they join up into long ones down the river)
       ctx.strokeStyle = `rgba(22,44,60,${0.4 + 0.3 * k})`; ctx.lineWidth = Math.max(1, z * (0.02 + 0.025 * k)); ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -264,7 +276,8 @@ function pevSeason(ctx, ox, oy, z) {
     if (warn) { // before the freeze: a skim of ice, and frost creeping out from the banks
       const k = 1 - left / FROST.warn;
       ctx.fillStyle = `rgba(214,232,244,${0.28 * k})`;
-      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+      cover();
+      if (river) { ctx.clip(river); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * 0.14})`; for (let q = 1; q <= 14; q++) { ctx.lineWidth = 2 * z * (0.06 + 0.2 * k) * 3 * (q / 14) ** 1.4; ctx.stroke(shore); } ctx.restore(); return; } // (thick at the bank, thinning out)
       // (three bands, fainter out from the bank)
       for (let band = 0; band < 3; band++) {
         ctx.fillStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * (1 - band * 0.3)})`;

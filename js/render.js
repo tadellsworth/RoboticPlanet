@@ -221,15 +221,22 @@ const MM_DESERT = {};
 /** The textures, palette and overview colours for one region of a mixed planet. */
 function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[key] || BIOME_LOOK[biome] || BIOME_LOOK.desert;
-  ensureBiomeArt(biome);
-  if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
+  const nl = typeof landNew === 'function' && landNew(); // (the natural ground: js/land-ready.js)
+  if (!nl || !landFar(biome)) { // (Ithaca I: a region far from the first view is sent for later)
+    ensureBiomeArt(biome);
+    if (nl) { ensureLandArt(biome); ensureLandMetal(biome); landFetch('ground-nl-' + biome, `biomes/${biome}/land-ground.webp`); } else {
+      if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
+      if (typeof landOld === 'function' && window.NEWLAND) { landOld(biome); ensureLandArt(biome); ensureLandMetal(biome); } // (a map that keeps the old ground; what lies on it is the new)
+    }
+  }
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
-    tex[k] = biomeTexture(biome, k);
+    tex[k] = (nl && landTexture(biome, k)) || biomeTexture(biome, k);
     const rgb = tex[k] && avgColor(tex[k]);
-    if (rgb && !look.mmOwn) mm[k] = rgb;
+    if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
   }
+  if (nl) Object.assign(mm, LAND_MINI[biome]); // (js/land-ready.js)
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }
 
@@ -345,15 +352,16 @@ let artLoaded = 0, artTotal = 0, artFailed = 0, artBakedLeft = 0;
 function artPending() { return artTotal - artLoaded - artFailed; }
 /** How much of the art the map is baked from (bakedArt) is still on its way: it's asked for first, and the map is baked when it's in. */
 function bakedArtPending() { return artBakedLeft; }
+const ART_WAIT = new Set(); // (which those are, by key: js/land-ready.js)
 
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
  * glow, plants, resources and their glow, the pieces of roads, bridges, track and tunnels, the war's scars and leftovers): only these arriving call for the map to be
- * baked again.
+ * baked again. (-nl: the natural land's own, js/land-ready.js; its frost and the cracks in its lava are drawn each frame.)
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^(?!frost|lava-life).*-nl(-|$)|^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice|drifts|bits)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|(uranium|titanium)-\d)(-\d)?(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -368,23 +376,29 @@ function lazyBiomeOf(key) {
   for (const b of LAZY_BIOMES) if (key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) return b;
   return null;
 }
-const _biomeArt = {};
+const _biomeArt = {}, _biomeKeys = new Set();
+/** One picture of a biome's set (all but the Desert's), the first time it's asked for. */
+function ensureBiomeKey(k) {
+  if (_biomeKeys.has(k) || !lazyBiomeOf(k) || !ART_MANIFEST[k]) return;
+  _biomeKeys.add(k); loadArtKey(k, typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
+}
 function ensureBiomeArt(b) {
   if (!LAZY_BIOMES.includes(b) || _biomeArt[b] || typeof ART_MANIFEST !== 'object') return;
   _biomeArt[b] = 'loading';
-  const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b);
+  const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b && !(typeof landSpare === 'function' && landSpare(k))); // (landSpare: what the natural ground replaces is fetched only where it's wanted, js/land-ready.js)
   const entryOf = (k) => (typeof ART_MANIFEST[k] === 'string' ? { src: ART_MANIFEST[k] } : ART_MANIFEST[k]);
   if (typeof window !== 'undefined' && window.BIOME_BUNDLE) {
-    const go = () => { const d = window.BIOME_DATA && window.BIOME_DATA[b]; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); };
+    const nl = 'ground-nl-' + b, go = () => { const d = window.BIOME_DATA && window.BIOME_DATA[b]; if (d) for (const k of keys) if (d[k]) loadArtKey(k, { ...entryOf(k), src: d[k] }); if (d && d[nl] && window.NEWLAND) loadArtKey(nl, { src: d[nl] }); ART_WAIT.delete('bundle-' + b); }; // (nl: the natural ground, js/land-ready.js)
+    if (!window.NEWLAND && typeof landOld === 'function') landOld(b); // (the old ground is in a bundle of its own)
     if (window.BIOME_DATA && window.BIOME_DATA[b]) { go(); return; }
     const s = document.createElement('script');
     s.src = `biome-${b}.js`;
     s.onload = go;
-    s.onerror = () => { _biomeArt[b] = 'failed'; }; // no bundle: the biome's palette stands in
+    s.onerror = () => { _biomeArt[b] = 'failed'; ART_WAIT.delete('bundle-' + b); if (typeof landLost === 'function') landLost(nl); }; ART_WAIT.add('bundle-' + b); // no bundle: the biome's palette stands in
     document.head.appendChild(s);
     return;
   }
-  for (const k of keys) loadArtKey(k, entryOf(k));
+  for (const k of keys) ensureBiomeKey(k);
 }
 
 /*
@@ -470,7 +484,7 @@ function loadArt(onChange) {
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
   // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandmarkArt and ensureSpaceArt)
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !(typeof landArtKey === 'function' && landArtKey(key)) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
@@ -506,12 +520,12 @@ function loadImg(src, ok, fail, soon) {
 function loadArtKey(key, entry) {
   const onChange = R.artChange, baked = bakedArt(key);
   artTotal++;
-  if (baked) artBakedLeft++;
+  if (baked) { artBakedLeft++; ART_WAIT.add(key); }
   {
     loadImg(/^(data:|https?:)/.test(entry.src) ? entry.src : 'art/' + entry.src, (img) => {
       ART[key] = { img, scale: entry.scale || 0, anchor: entry.anchor || '', shadow: !!entry.shadow, key, frames: entry.frames || 0, cols: entry.cols || 0, slice: !!entry.slice };
       artLoaded++;
-      if (baked) artBakedLeft--;
+      if (baked) { artBakedLeft--; ART_WAIT.delete(key); }
       // The third and fourth teams (green, purple) get the rival's red art recoloured, made the first
       // time it's asked for.
       if (key.includes('@1')) {
@@ -522,7 +536,7 @@ function loadArtKey(key, entry) {
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
-    }, () => { artFailed++; if (baked) artBakedLeft--; console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
+    }, () => { artFailed++; if (baked) { artBakedLeft--; ART_WAIT.delete(key); if (typeof landLost === 'function') landLost(key); } console.warn('Terrafall: could not load art for', key, entry.src); }, lazyBiomeOf(key) === 'seafloor' || (typeof window !== 'undefined' && window.NEWLAND && landSoon(key)) || /^(lander|worker|hauler|warbot)@/.test(key)); // (first: the Command Base and the robots every game starts with; and The Gray Sound's ground, with its own pictures: ensureSeaArt)
   }
 }
 
@@ -613,7 +627,7 @@ function artFor(key, owner) {
 
 /** Draw part of a seamless texture so one image spans 4×4 tiles (less visible repetition). */
 function drawTexture(ctx, art, i, j, x, y) {
-  const span = 4, img = art.img;
+  const span = art.wide || 4, img = art.img; // (wide: the natural ground's rock and water, landTexture in js/land-ready.js)
   const sw = img.width / span, sh = img.height / span;
   ctx.drawImage(img, (i % span) * sw, (j % span) * sh, sw, sh, x, y, TP, TP);
 }
@@ -991,6 +1005,7 @@ function worldToScreen(wx, wy) { const x = (wx - R.cam.x) * R.cam.z + R.w / 2, y
 /* ------------------------------------------------------------------ baked map */
 
 function bakeMap() {
+  if (typeof landBaked === 'function') landBaked(); // (js/land-ready.js)
   R.roadPc.clear();
   R.ugS = R.ugBase = null; // (the caves under the map: js/caves-ui.js)
   R.seaFloors = null; // (the floors of the Gray Sound's domes, which show the roads as baked: js/ocean-ui.js)
@@ -1024,10 +1039,14 @@ function bakeMap() {
   R.reedAt = null;
   R.shoreAt = shorePrep();
   meadowLay();
-  try { for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
+  const land = R.land; if (typeof landStart === 'function') landStart(); // (the natural ground: js/land-look.js)
+  if (land && land !== R.land) landLetGo(land, !!R.land && R.land.blocks === land.blocks);
+  try { if (R.land) landWhole(); /* (painted with all that lies on it, a piece at a time, as it's wanted) */ else for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
   R.lavaRndBaked = true;
-  drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
-  drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+  if (!R.land) {
+    drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
+    drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+  }
   bakeGlow();
   if (typeof duskSilReset === 'function') duskSilReset(); // (the plants' sunset silhouettes are made again for the new map)
   if (!R.terr) R.terr = document.createElement('canvas');
@@ -1036,6 +1055,7 @@ function bakeMap() {
   R.terrVer = -1;
   S.dirtyTiles.length = 0;
   MM.dirty = true;
+  R.hdRush = R.land ? performance.now() + 500 : 0; // (the sharp chunks in view first: drawMapPart)
 }
 
 function flushDirtyTiles() {
@@ -1051,16 +1071,20 @@ function flushTiles() {
   if (typeof seasonRepaint === 'function') seasonRepaint(); // (The Hard Crossing's river after a change of season, a few ms a frame: js/planetev.js)
   if (R.scarLater && R.scarLater.q.size) {
     const t0 = performance.now(), L = R.scarLater.q;
+    if (R.land) { landMany(L); L.clear(); }
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
   }
-  if (!S.dirtyTiles.length) return;
+  if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
-  const seen = new Set();
+  if (R.land) S.dirtyTiles.forEach(landSeen); // (js/land-ready.js)
+  const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
+  const many = R.land && S.dirtyTiles.length > 4 ? [] : null; // (many at once: landMany)
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
-    repaintTile(t);
+    if (!done || !done.has(t)) many && t < S.W * S.H ? many.push(t) : repaintTile(t);
   }
+  if (many) many.length > 4 ? landMany(many) : many.forEach(repaintTile);
   roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
@@ -1071,6 +1095,7 @@ function flushTiles() {
     }
   }
   S.dirtyTiles.length = 0;
+  if (R.land) landLater(true);
 }
 
 /** The bends near changed tiles whose piece is now another (a road going on a diagonal shows it up to three tiles back: roadPiece), painted again. */
@@ -1088,8 +1113,10 @@ function roadsRepaint(seen) {
 
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
 function repaintTile(t) {
+  if (typeof landSeen === 'function') landSeen(t); // (js/land-ready.js)
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.ug && j >= S.H) { if (typeof ugRepaint === 'function') ugRepaint(i, j); if (R.hd) for (const ch of R.hd.chunks.values()) if (ch.j0 >= S.H + 16 && i >= ch.i0 - 1 && i <= ch.i0 + HD_CHUNK && j >= ch.j0 - 1 && j <= ch.j0 + HD_CHUNK) ugPaintChunk(ch); return; } // (below ground; a chunk that begins above that is the land's own bottom edge: hdBake)
+  if (R.land && (!R.mapCtx || landTouch(i, j))) return; // (nothing is baked yet: the bake will paint it; or it's painted a little at a time: js/land-look.js)
   redrawAround(R.mapCtx, i, j);
   if (R.glowMap) glowTiles(i - 1, j - 1, i + 1, j + 1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i - 1, j - 1, i + 1, j + 1); // (the plants' sunset silhouettes)
@@ -1102,9 +1129,11 @@ function repaintTile(t) {
  * drawn again, clipped to those 9 tiles: no crown is cut off, and a cleared plant leaves nothing behind.
  */
 function redrawAround(ctx, i, j) {
-  if (!groundSpills() && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j) && !shoreNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear; a soft shore the land: shoreNear)
+  if (!R.land && !groundSpills() && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j) && !shoreNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear; a soft shore the land: shoreNear)
   if (R.meadow) meadowLay(i, j);
+  if (R.land) landBake(ctx, i - 1, j - 1, i + 1, j + 1);
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && b < S.H) drawTile(a, b, ctx); // (rows from S.H on are below ground)
+  ctx.landDone = false;
   ctx.save();
   ctx.beginPath();
   ctx.rect((i - 1) * TP, (j - 1) * TP, 3 * TP, 3 * TP);
@@ -1118,19 +1147,24 @@ function redrawAround(ctx, i, j) {
  * Repaint the tiles i0..i1 × j0..j1 (and one round them) in the ground bakes: the whole-map bake, the night glow map
  * and any sharp chunk they touch, the plants over them drawn again (a seep's puddle made again as it is pumped: seepFrame).
  */
-function redrawRegion(i0, j0, i1, j1) {
+function redrawRegion(i0, j0, i1, j1, alone) { // (alone: these tiles only, on the whole-map picture only: nothing about them changed, landLater)
   if (!R.mapCtx) return;
-  i0 = Math.max(0, i0 - 1); j0 = Math.max(0, j0 - 1); i1 = Math.min(S.W - 1, i1 + 1); j1 = Math.min(S.H - 1, j1 + 1);
+  const g = alone ? 0 : 1;
+  i0 = Math.max(0, i0 - g); j0 = Math.max(0, j0 - g); i1 = Math.min(S.W - 1, i1 + g); j1 = Math.min(S.H - 1, j1 + g);
   const ctxs = [R.mapCtx];
-  if (R.hd) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
+  if (R.hd && !alone) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
   for (const ctx of ctxs) {
+    if (R.land) landBake(ctx, i0, j0, i1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, ctx);
+    ctx.landDone = false;
     ctx.save();
     ctx.beginPath(); ctx.rect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP); ctx.clip();
     drawStalks(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
     drawPlants(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
     ctx.restore();
   }
+  if (alone) return;
+  if (typeof LANDR === 'object' && LANDR.change) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) landSeen(tIdx(i, j));
   if (R.glowMap) glowTiles(i0, j0, i1, j1);
   if (typeof duskSilTiles === 'function') duskSilTiles(i0, j0, i1, j1);
   MM.dirty = true;
@@ -1142,7 +1176,7 @@ function redrawRegion(i0, j0, i1, j1) {
  * map of its own, GLOW_PX a tile, which is added on at night (drawBiomeGlow).
  */
 const GLOW_PX = 16;
-function bakeGlow() {
+function bakeGlow(bare) { // (bare: nothing painted yet, js/land-ready.js)
   const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
   const biomes = R.world ? R.world.reg.filter(Boolean).map((g) => g.biome) : R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
@@ -1163,7 +1197,7 @@ function bakeGlow() {
   if (g) { g.width = c.width; g.height = c.height; } else if (oldG) oldG.width = oldG.height = 0;
   R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H), g, gctx: g && g.getContext('2d') };
   if (g && R.biome === 'seafloor') R.glowMap.bare = { ctx: R.glowMap.gctx, occ: new Uint8Array(S.W * S.H) }; // (the Gray Sound: which tiles glow without their plants, so close up next to nothing is laid over the screen)
-  glowTiles(0, 0, S.W - 1, S.H - 1);
+  if (!bare) glowTiles(0, 0, S.W - 1, S.H - 1);
 }
 
 /** Redraw the night glow of tiles i0..i1 × j0..j1 (ground, water, and any plant's glow reaching them). */
@@ -1174,9 +1208,10 @@ function glowTiles(i0, j0, i1, j1) {
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(S.W - 1, i1); j1 = Math.min(S.H - 1, j1);
   ctx.clearRect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP);
   R.inMap = true;
+  if (R.land) landGlow(ctx, i0, j0, i1, j1); // (window.NEWLAND: each inside its own outline)
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = tIdx(i, j), b = renderBiomeAt(t);
-    const gArt = ART['ground-glow-' + b], wArt = ART['water-glow-' + b];
+    const gArt = R.land ? null : ART['ground-glow-' + b], wArt = R.land ? null : ART['water-glow-' + b];
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
@@ -1186,8 +1221,9 @@ function glowTiles(i0, j0, i1, j1) {
     else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
-    if (S.hollow) hollowTileGlow(ctx, i, j, t);
+    if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
+    if (R.land) continue;
     for (const { fill, dx, dy } of shoreRounds(i, j)) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
@@ -1248,7 +1284,7 @@ function glowOcc(G, i0, j0, i1, j1) {
  * drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
  */
 function resGlowArt(type, amt, i, j) {
-  if (type === R_CROP) return (ART.crop && ART['crop-glow']) || null;
+  if (type === R_CROP) return landCropOn() ? landCrop(S.grow[tIdx(i, j)], i, j, true) : (ART.crop && ART['crop-glow']) || null;
   if (type === R_VEIN) return ART['vein-glow-hollow'] || null;
   return biomeRes(type) ? resArt(type, i, j, true, amt) : null;
 }
@@ -1272,7 +1308,7 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i, type = S.res[t];
     if (!type && !bed) continue;
-    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = a0 * k; // (Moving night: as dark as it is there)
+    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = (typeof landMoonlit === 'function' && landMoonlit(type, i, j) * n || a0) * k; // (Moving night: as dark as it is there. window.NEWLAND: the moonlight on Stone and Titanium holds still)
     if (k < 0.02) continue;
     const cx = ox + (i + 0.5) * z, cy = oy + (j + 0.5) * z;
     if (bed) { const g = t3BedGlow(t); if (g) { ctx.globalAlpha = a; drawArtRaw(ctx, g, cx, cy, z * 1.25); } }
@@ -1281,7 +1317,9 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
     if (!g) continue;
     const grow = S.grow[t];
     ctx.globalAlpha = type === R_CROP && grow < 1 ? a * (0.2 + 0.5 * grow) : a; // (a crop's pods glow dimmer until it is ripe)
-    drawArtRaw(ctx, g, cx, cy, z * resArtScale(type, S.amt[t], grow, i, j));
+    const at = typeof landShift === 'function' ? landShift(type, i, j) : null, s = z * resArtScale(type, S.amt[t], grow, i, j), more = typeof landGlowMore === 'function' ? landGlowMore(type, i, j) : 0;
+    drawArtRaw(ctx, g, cx + (at ? at[0] * z : 0), cy + (at ? at[1] * z : 0), s);
+    if (more) { ctx.globalAlpha = a * more; drawArtRaw(ctx, g, cx + at[0] * z, cy + at[1] * z, s); }
   }
   ctx.restore();
 }
@@ -1458,8 +1496,10 @@ function hdBake(level, cx, cy) {
   ctx.setTransform(k, 0, 0, k, -cx * n, -cy * n);
   const i0 = cx * HD_CHUNK, j0 = cy * HD_CHUNK;
   if (S.ug && j0 >= S.H + 16) { ugPaint(ctx, i0, j0, i0 + HD_CHUNK - 1, j0 + HD_CHUNK - 1); return { c, ctx, level, i0, j0, used: 0 }; } // (below ground: js/caves-ui.js)
+  if (R.land) landBake(ctx, i0, j0, i0 + HD_CHUNK - 1, j0 + HD_CHUNK - 1);
   // One tile of margin, so plants and resources leaning over the chunk's edge aren't cut off.
   for (let j = j0 - 1; j <= j0 + HD_CHUNK; j++) for (let i = i0 - 1; i <= i0 + HD_CHUNK; i++) if (inMap(i, j) && j < S.H) drawTile(i, j, ctx);
+  ctx.landDone = false;
   drawStalks(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   drawPlants(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   return { c, ctx, level, i0, j0, used: 0 };
@@ -1507,6 +1547,7 @@ function drawMapLayer(ctx, ox, oy, z) {
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
+  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what is about to be shown is painted first: js/land-look.js)
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
@@ -1537,13 +1578,15 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const mx = R.cam.x / C - 0.5, my = R.cam.y / C - 0.5;
   const near = (a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my);
   todo.sort(near); ring.sort(near);
-  const t0 = performance.now(), size = (C * level) ** 2;
+  const t0 = performance.now(), size = (C * level) ** 2, may = R.hdRush > t0 ? 22 : HD_BAKE_MS; // (just after a bake: what is in view at once, rather than square by square)
+  // (window.NEWLAND: a chunk's ground is worked out first, a little a frame: js/land-look.js)
+  const wait = (cx, cy) => R.land && !under && (!landReady(cx, cy, t0 + may * 0.6) || performance.now() - t0 > may * 0.6);
   for (const [cx, cy, bare] of todo) {
-    if (performance.now() - t0 > HD_BAKE_MS) {
+    if (performance.now() - t0 > may || wait(cx, cy)) {
       if (!bare) continue;
       const i0 = cx * C, j0 = cy * C, w = Math.min(C, S.W - i0), h = Math.min(C, rows - j0);
       const x0 = edge(ox + i0 * z), y0 = edge(oy + j0 * z);
-      const px = R.mapPx;
+      const px = R.mapPx; if (R.land && !under) landShown(i0, j0, i0 + w, j0 + h); // (js/land-look.js)
       ctx.drawImage(base, i0 * px, (j0 - (under ? S.ug.k : 0)) * px, w * px, h * px, x0, y0, edge(ox + (i0 + w) * z) - x0, edge(oy + (j0 + h) * z) - y0);
       continue;
     }
@@ -1560,7 +1603,7 @@ function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
   const mem = gfx().hdMem, allow = Math.max(0, Math.min(HD_SPARE * mem, 4 * R.canvas.width * R.canvas.height, HD_TOTAL * mem - on));
   // Spare time: get the chunks just off screen ready for panning.
   for (const [cx, cy] of ring) {
-    if (performance.now() - t0 > HD_BAKE_MS || spare + size > allow) break;
+    if (performance.now() - t0 > HD_BAKE_MS || spare + size > allow || wait(cx, cy)) break;
     const ch = hdBake(level, cx, cy);
     ch.used = hd.frame - 1;
     hd.chunks.set(key(level, cx, cy), ch);
@@ -1632,7 +1675,59 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
   const terr = pillarAt(t) || S.forest || S.geode || S.salt ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js; and the Salt Mirror's rocks, brine and holes: js/salt-ui.js)
-  if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
+  if (terr === T_CHASM && R.void) { if (R.land) landTile(ctx, i, j); else drawVoidTile(ctx, i, j, x, y); return; }
+  const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
+  if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
+  if (S.ford && S.ford[t] && terr === T_WATER && !R.land) drawFord(ctx, i, j, x, y); // (R.land: landFords)
+  if (S.tidal && S.tidal[t] && !R.land) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
+  if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
+  const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
+  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
+  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) { if (!R.land) drawBurnt(ctx, i, j, x, y); } // (R.land: landGrown)
+  if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
+  if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
+  if (R.meadow && !R.land && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y); // (R.land: landMeadow)
+  if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
+  if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
+  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Gray Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
+  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t) && !(R.land && !ctx.over && landScarred())) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
+  if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
+  if (R.land) drawSeepTile(ctx, i, j, x, y, t, false); // (window.NEWLAND: under everything that is built or grows there; on open land it is in the ground's own picture already)
+  if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
+  if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
+  if (S.rail && S.rail[t]) {
+    if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); }
+    if (!S.road[t] && bridgeable(t)) drawBridge(ctx, i, j, x, y, t, true);
+    else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
+    if (!R.land || S.road[t] || terr !== T_ROCK) drawRail(ctx, i, j, x, y, t); // (js/land-look.js: under the crag nothing of the line shows, its masts least of all)
+    if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
+    if (rock) ctx.restore();
+  } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
+  // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
+  // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
+  if (!R.land) drawSeepTile(ctx, i, j, x, y, t, false);
+  else if (terr === T_GROUND && (S.road[t] || (S.rail && S.rail[t]))) landSeepUnder(ctx, i, j, t);
+  if (S.res[t]) {
+    // An oil seep under a road or track stays underground: it shows through faintly, a stain on the surface.
+    const under = S.road[t] || (S.rail && S.rail[t]);
+    if (S.res[t] === R_OIL) {
+      if (under && !R.land) {
+        ctx.fillStyle = 'rgba(20,14,10,0.3)';
+        ctx.beginPath(); ctx.ellipse(x + TP / 2, y + TP / 2, TP * 0.38, TP * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      return; // (no glint on a rich seep: the puddle's sheen is its shine)
+    }
+    if (S.res[t] === R_STALK) return; // (a clump of cane stands up over the tiles round it: drawn after their ground, drawStalks)
+    if (under) { ctx.save(); ctx.globalAlpha = 0.4; }
+    const at = typeof landShift === 'function' ? landShift(S.res[t], i, j) : null; // (window.NEWLAND: a little off the middle)
+    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP * (0.5 + (at ? at[0] : 0)), y + TP * (0.5 + (at ? at[1] : 0)), TP, i, j);
+    if (under) ctx.restore();
+    else if (richRes(t)) drawGlint(ctx, x, y, i, j);
+  }
+}
+
+/** (paintTile, first part) The bare ground of tile (i, j): its texture, water, rock, cliffs and shores. True where its fertile soil is painted. */
+function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   const n = fbm(i / 6, j / 6, 991, 3);
   if (!ctx.over && !S.salt) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
@@ -1734,50 +1829,7 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
-  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
-  if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
-  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
-  if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
-  const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
-  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
-  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
-  if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
-  if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
-  if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
-  if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
-  if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
-  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Gray Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
-  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t)) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
-  if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
-  if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
-  if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
-  if (S.rail && S.rail[t]) {
-    if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); }
-    if (!S.road[t] && bridgeable(t)) drawBridge(ctx, i, j, x, y, t, true);
-    else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
-    drawRail(ctx, i, j, x, y, t);
-    if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
-    if (rock) ctx.restore();
-  } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
-  // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
-  // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
-  drawSeepTile(ctx, i, j, x, y, t, false);
-  if (S.res[t]) {
-    // An oil seep under a road or track stays underground: it shows through faintly, a stain on the surface.
-    const under = S.road[t] || (S.rail && S.rail[t]);
-    if (S.res[t] === R_OIL) {
-      if (under) {
-        ctx.fillStyle = 'rgba(20,14,10,0.3)';
-        ctx.beginPath(); ctx.ellipse(x + TP / 2, y + TP / 2, TP * 0.38, TP * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
-      }
-      return; // (no glint on a rich seep: the puddle's sheen is its shine)
-    }
-    if (S.res[t] === R_STALK) return; // (a clump of cane stands up over the tiles round it: drawn after their ground, drawStalks)
-    if (under) { ctx.save(); ctx.globalAlpha = 0.4; }
-    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP / 2, y + TP / 2, TP, i, j);
-    if (under) ctx.restore();
-    else if (richRes(t)) drawGlint(ctx, x, y, i, j);
-  }
+  return fertArt;
 }
 
 /**
@@ -1790,7 +1842,7 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.forest && !forestPlant(i, j)) return; // (js/forest-ui.js)
   if (S.salt && !saltPlant(i, j)) return; // (nothing grows on the salt: js/salt-ui.js)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
-  const local0 = R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
+  const local0 = (R.land && landFlora(i, j)) || (R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion); // (landFlora: window.NEWLAND, as the ground is drawn)
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
   const sb = S.shift && S.shift[tIdx(i, j)] && typeof t2ArtBiome === 'function' ? t2ArtBiome(tIdx(i, j)) : null;
   const local = sb ? { biome: sb, look: BIOME_LOOK[sb] || BIOME_LOOK.desert } : local0;
@@ -1804,7 +1856,9 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
     const k = ((v - 1) % n) + 1, ps = local?.look.plantScale?.[k - 1] || 1;
     const ax = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.1, ay = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.1;
     const art = ART[`plant-${b}-${k}${glow ? '-glow' : ''}`]; // (glow: just the parts of it that glow at night, if any)
-    if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
+    if (R.land && ctx.casts && LAND_LOW[b] && LAND_LOW[b].includes(k)) return; // (it lies flat: no long shadow of it at dusk)
+    if (art && R.land) { const q = landPlant(i, j, _landAt); if (q[2]) drawArt(ctx, landDry(art), ax + q[0] * TP, ay + q[1] * TP, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14) * q[2]); }
+    else if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
     return;
   }
   const cx = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.22, cy = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.22;
@@ -2080,6 +2134,7 @@ function drawGrain(ctx, i, j, x, y) {
 
 /** A rich deposit sparkles: two little four-pointed stars. */
 function drawGlint(ctx, x, y, i, j) {
+  if (typeof landGlint === 'function' && landGlint(ctx, x, y, i, j)) return; // (window.NEWLAND: js/landres.js)
   ctx.fillStyle = 'rgba(255,250,215,0.95)';
   for (let k = 0; k < 2; k++) {
     const cx = x + 6 + hash2(i, j, 70 + k) * (TP - 12), cy = y + 5 + hash2(j, i, 80 + k) * (TP - 14), r = k ? 2.5 : 3.5;
@@ -2962,7 +3017,7 @@ function railSoon(a, b) {
  */
 function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) {
   if (!ART[K.rail ? 'rail-straight-0' : 'road-straight-0']) return false;
-  const px = z * (R.dpr || 1), W = S.W, near = new Map();
+  const px = z * (R.dpr || 1), W = S.W, near = new Map(), lit = R.land ? withTod : (_, art, draw) => draw(art); // (on the natural land in the light of the hour, as the ground under it is: by night it shone in full daylight)
   ctx.save();
   R.sketch = K;
   try {
@@ -2978,7 +3033,10 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
     }
     if (!S.ocean) for (const [t] of near) { // (the end of the laid road, opening onto the sketch)
       const pc = at(t);
-      if (pc && (K.rail || R.roadPc.get(t) !== roadPcId(pc))) { ctx.globalAlpha = 0.9; ctx.drawImage(artMip(ART[pc.key], px), ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z); }
+      if (!pc || (!K.rail && R.roadPc.get(t) === roadPcId(pc))) continue;
+      const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z, on = R.land && !K.rail && TOD.active ? TOD.state.lights : 0;
+      ctx.globalAlpha = 0.9; lit(ctx, ART[pc.key], (a) => ctx.drawImage(artMip(a, px), x, y, z, z));
+      if (on > 0.01) { const o = wayOwner(t), line = roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', px); if (line) { ctx.globalAlpha = on * 0.7; ctx.drawImage(line, x, y, z, z); } } // (and its kerbs lit again, as drawRoadGlow lit them)
     }
     for (const t of S.ocean ? [...list, ...near.keys()] : list) { // (The Gray Sound: its floor is dark, a laid tile painted afresh shows as a pale square: just the sketch's own end, as far as the laid road)
       const i = t % W, j = (t / W) | 0;
@@ -2986,7 +3044,7 @@ function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) 
       const pc = at(t), x = ox + i * z, y = oy + j * z, by = near.get(t), c = typeof col === 'function' ? col(by ?? t) : col, end = S.ocean && by !== undefined && pc ? seaSketchEnd(pc, t, K, px) : null;
       if (!pc || (S.ocean && by !== undefined && !end)) continue;
       const as = (img) => (end ? end(img) : S.ocean && pc.nb ? seaRunOut(img, pc) : img);
-      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); ctx.drawImage(as(artMip(ART[pc.key], px)), x, y, z, z);
+      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); lit(ctx, ART[pc.key], (a) => ctx.drawImage(as(artMip(a, px)), x, y, z, z));
       const tint = K.rail ? railStripTint : roadTint, mk = K.rail ? pc.mask : pc.mask + '-strip', halo = as(tint(mk, c, px, 0.03));
       if (halo) { ctx.globalAlpha = edge * 0.9; ctx.drawImage(halo, x, y, z, z); }
       const line = as(tint(mk, c, px));
@@ -3110,14 +3168,15 @@ function drawRoadArt(ctx, i, j, x, y, t) {
 
 /** Piece `key` darkened toward the foot of a slope climbing toward d ([di, dj]), at px pixels (kept in R.roadTint). */
 function roadSloped(key, d, px) {
-  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px;
+  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px + (R.land ? 'n' : '');
   let c = T.get(ck);
   if (c) return c;
   const n = Math.max(8, Math.round(px)), g = (c = document.createElement('canvas')).getContext('2d');
   c.width = c.height = n;
   g.drawImage(artMip(ART[key], n), 0, 0, n, n);
   const gr = g.createLinearGradient(n / 2 - d[0] * n / 2, n / 2 - d[1] * n / 2, n / 2 + d[0] * n / 2, n / 2 + d[1] * n / 2);
-  gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)');
+  if (R.land) for (const [f, a] of [[0, 0], [0.3, 0.25], [0.75, 0.09], [1, 0]]) gr.addColorStop(f, `rgba(20,12,6,${a})`); // (window.NEWLAND: in shade on the way up, and no step at either end)
+  else { gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)'); }
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, n, n);
   T.set(ck, c);
   return c;
@@ -3632,6 +3691,24 @@ function bridgePiece(i, j, arms, lv) {
 const BRIDGE_ARMS = Array.from({ length: 16 }, (_, m) => 'nesw'.split('').filter((_c, k) => m & (1 << k)).join(''));
 
 /**
+ * (The natural land) The shadow of the bridge tile at (x, y), to the south-east: the deck's own line, sweeping round a bend with it and running on into the
+ * next tile's, with a soft edge (a few strokes, each a little narrower) and a rounded end where the deck comes down on to the land.
+ */
+function bridgeShade(ctx, i, j, x, y, arms, hw, deep) {
+  const c = TP / 2, to = ARM_DIRS.map(([di, dj], k) => (!arms[k] ? 0 : inMap(i + di, j + dj) && S.terrain[tIdx(i + di, j + dj)] === T_GROUND ? c - hw * 0.8 : c + 9)), n = arms.filter(Boolean).length;
+  ctx.save(); ctx.translate(x + c + (deep ? 5 : 2.5), y + c + (deep ? 6 : 5)); ctx.beginPath();
+  const k = n === 2 ? [0, 1, 2, 3].find((a) => arms[a] && arms[(a + 1) % 4]) : undefined;
+  if (k !== undefined) { // a bend: a quarter ring about the corner between its arms
+    const l = (k + 1) % 4, [ax, ay] = ARM_DIRS[k], [bx, by] = ARM_DIRS[l], u = to[k] < c ? 0.7 : 1, v = to[l] < c ? 0.7 : 1; // (short of the side that comes down on land)
+    const px = (ax + bx) * c, py = (ay + by) * c, a0 = Math.atan2(ay * c - py, ax * c - px), a1 = Math.atan2(by * c - py, bx * c - px), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), m = a0 + d / 2;
+    if (u === 1) ctx.moveTo(ax * (c + 9), ay * (c + 9)); ctx.arc(px, py, c, m - d / 2 * u, m + d / 2 * v, d < 0); if (v === 1) ctx.lineTo(bx * (c + 9), by * (c + 9));
+  } else ARM_DIRS.forEach(([dx, dy], a) => { if (arms[a]) { ctx.moveTo(0, 0); ctx.lineTo(dx * to[a], dy * to[a]); } });
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = deep ? 'rgba(0,0,0,0.12)' : 'rgba(0,16,26,0.13)';
+  for (let q = 0; q < 4; q++) { ctx.lineWidth = 2 * hw + 3.6 - 1.7 * q; ctx.stroke(); }
+  ctx.restore();
+}
+
+/**
  * A bridge tile, lit like the cliffs (from the top-left): a level deck at clifftop height with
  * railings on both edges, the deck slab and its girders showing along the south side, and the
  * bridge's shadow far below on a canyon floor (or close by on water). A rail bridge carries
@@ -3654,7 +3731,8 @@ function drawBridge(ctx, i, j, x, y, t, rail) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   // Shadow: soft and far off to the south-east on a canyon floor, close by on water.
-  if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
+  if (R.land) bridgeShade(ctx, i, j, x, y, arms, hw, deep); // (window.NEWLAND: soft, and along the deck's own line)
+  else if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
   else fill('rgba(0,18,28,0.4)', rects(hw + 1, 2, 5));
   // The bridge art, for straight runs and their ends, bends and junctions (without it, drawn).
   // (Batch 65, "Curved deck": a bend or junction has a piece of its own for its arms, n e s w in that order)
@@ -4664,6 +4742,7 @@ function drawCrossing(ctx, i, j, x, y, t) {
       const pa = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k]];
       if (pa) ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP);
     });
+    if (R.land) landRoof(ctx, i, j, nb, sides.map(([di, dj], k) => nb[k] && terrAt(i + di, j + dj) !== T_ROCK)); // (window.NEWLAND)
   } else {
     ctx.fillStyle = 'rgba(8,5,3,0.78)'; shape(18, 0, 0);                // the bore
     ctx.fillStyle = asphalt ? '#26282d' : '#4b4e54'; shape(10, 0, 0);   // roadway
@@ -4744,7 +4823,8 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   if (!over) { ctx.fillStyle = 'rgba(8,5,3,0.8)'; shape(20); ctx.fillStyle = '#3d342c'; shape(13); return; } // bore, ballast
   // The crag over the track (its texture, mostly opaque), so the line runs under the rock.
   const rock = R.tex && R.tex.rock;
-  if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
+  if (R.land) { landLid(ctx, i, j, nb); ctx.fillStyle = 'rgba(10,7,5,0.1)'; shape(22); } // (js/land-look.js: over the bore alone, so the crag keeps its outline)
+  else if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
   else { ctx.fillStyle = 'rgba(10,7,5,0.55)'; shape(TP); }
   // The route read through the rock, a touch: a faint darker band over the bore, a pale cut line along each side, and
   // every fifth tile a concrete vent-shaft cap (their lamps and the dim strip along the route at night: railTunnelGlow).
@@ -4769,7 +4849,10 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
     const pa = ART['tunnel-rail-portal-' + SIDE_NAMES[k]]; // (Batch 65, "Cut-and-cover lid": a headwall with its lamps)
-    if (pa) { ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); return; }
+    if (pa) {
+      if (R.land) { ctx.save(); ctx.beginPath(); ctx.rect(x + (di > 0 ? TP * 0.45 : 0), y + (dj > 0 ? TP * 0.45 : 0), di ? TP * 0.55 : TP, dj ? TP * 0.55 : TP); ctx.clip(); } // (its headwall alone: behind it the crag itself is the roof)
+      ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); if (R.land) ctx.restore(); return;
+    }
     // A concrete portal across the mouth, with a dark arch line under it.
     ctx.fillStyle = '#c4bcae';
     if (dj) ctx.fillRect(x + 1, y + (dj < 0 ? 0 : TP - 5), TP - 2, 5);
@@ -4889,8 +4972,8 @@ function paintFertile(ctx, i, j, x, y, t, other, blend) {
 }
 
 /** The soft-edge mask of tile (i, j) for paintFertile (F: its 3 × 3 farmland), or null where no soil shows. */
-function fertMask(i, j, F) {
-  const E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE, M = E.m; // (the sea's ooze thins out into the silt)
+function fertMask(i, j, F, E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE) {
+  const M = E.m; // (the sea's ooze thins out into the silt)
   let c = R.fertMaskC;
   if (!c) { c = R.fertMaskC = document.createElement('canvas'); c.width = c.height = M; R.fertMaskX = c.getContext('2d'); R.fertMaskD = R.fertMaskX.createImageData(M, M); }
   const px = R.fertMaskD.data, seed = (S.seed % 100000) + 4211;
@@ -4942,19 +5025,19 @@ function drawGreen(ctx, i, j, x, y, t, lv) {
   const n = 0.75 + fbm(i / 3.5, j / 3.5, (S.seed % 100000) + 77, 2) * 0.5, h = (k) => hash2(i * 7 + k, j * 13 - k, 9101);
   const edge = [G(-1, 0), G(1, 0), G(0, -1), G(0, 1)].filter((v) => v < Math.min(lv, 3)).length;
   const k = edge ? 0.7 : 1;
-  if (lv === 1) { ctx.fillStyle = `rgba(40,46,38,${0.1 * n * k})`; ctx.fillRect(x, y, TP, TP); return; }
+  if (R.land) { if (lv === 1) return; } // (its ground is in the land's own: landGrown; here only what stands on it)
+  else if (lv === 1) { ctx.fillStyle = `rgba(40,46,38,${0.1 * n * k})`; ctx.fillRect(x, y, TP, TP); return; }
   // Rain: damp, darker earth; the first sprouts
-  ctx.fillStyle = `rgba(52,42,26,${0.32 * n * k})`; ctx.fillRect(x, y, TP, TP);
+  if (!R.land) { ctx.fillStyle = `rgba(52,42,26,${0.32 * n * k})`; ctx.fillRect(x, y, TP, TP); }
   if (lv === 2) {
     ctx.fillStyle = `rgba(110,170,70,${0.55 * k})`;
     for (let q = 0; q < 5; q++) if (h(q) < 0.6) ctx.fillRect(x + 2 + h(q + 10) * (TP - 4), y + 2 + h(q + 20) * (TP - 4), 2, 2);
     return;
   }
   // Green and Garden: grass, mottled, with blades
-  ctx.fillStyle = lv >= 4 ? `rgba(74,140,52,${0.66 * n * k})` : `rgba(98,152,60,${0.5 * n * k})`;
-  ctx.fillRect(x, y, TP, TP);
+  if (!R.land) { ctx.fillStyle = lv >= 4 ? `rgba(74,140,52,${0.66 * n * k})` : `rgba(98,152,60,${0.5 * n * k})`; ctx.fillRect(x, y, TP, TP); }
   ctx.fillStyle = lv >= 4 ? 'rgba(40,92,30,0.5)' : 'rgba(60,110,40,0.42)';
-  for (let q = 0; q < 9; q++) { const bx = x + 1 + h(q + 30) * (TP - 3), by = y + 2 + h(q + 40) * (TP - 5); ctx.fillRect(bx, by, 1.5, 3); }
+  if (!R.land) for (let q = 0; q < 9; q++) { const bx = x + 1 + h(q + 30) * (TP - 3), by = y + 2 + h(q + 40) * (TP - 5); ctx.fillRect(bx, by, 1.5, 3); }
   if (lv < 4) return;
   // the Garden: flowers, and now and then a young tree (its shade, its crown)
   const fl = ['#f4e46a', '#ffffff', '#e48ab0', '#a8c8ff'];
@@ -5006,9 +5089,9 @@ const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in
 
 /** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards and Titanium slabs instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
-  if (type === R_URANIUM || type === R_TITANIUM) return 1;
+  if (type === R_URANIUM || type === R_TITANIUM) return typeof landSize === 'function' ? landSize(type, i, j) : 1; // (window.NEWLAND: a little apart from tile to tile)
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
-  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
+  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? (landCropOn() ? 1 : 0.35 + 0.65 * grow) : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv) * (typeof landSize === 'function' ? landSize(type, i, j) : 1);
 }
 
 /**
@@ -5022,8 +5105,10 @@ function resArtScale(type, amt, grow, i, j) {
  * for every biome, Argos too (the space maps' silver-veined chunk).
  */
 function resArt(type, i, j, glow, amt) {
-  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+  const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? (typeof landDepAt === 'function' ? landDepAt : renderBiomeAt)(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   if (b === 'seafloor' && ART[k + '-seafloor']) return seaDeposit(k, i, j, glow); // (three of each down there: js/ocean-bed-ui.js)
+  const land = u ? (typeof landMetal === 'function' ? landMetal(type, b, i, j, glow, amt) : undefined) : typeof landDeposit === 'function' ? landDeposit(k, b, i, j, glow) : undefined; // (the realistic ones, three of each: js/landres.js, js/landmetal.js)
+  if (land !== undefined) return land;
   const own = ART[`${k}-${b}`];
   return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
 }
@@ -5035,10 +5120,11 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
   if (type === R_STALK && S.ocean && typeof kelpIcon === 'function' && kelpIcon(ctx, cx, cy, s)) return; // (The Gray Sound's is Lantern Kelp)
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
-  const art = (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
+  const crop = type === R_CROP && landCropOn() ? landCrop(grow, i, j) : null; // (window.NEWLAND: js/land-cane.js)
+  const art = crop || (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
     (type === R_VEIN ? ART['vein-hollow'] : null); // (each biome's own deposits; the Bloom veins' art comes with the Hollow's)
   if (art) {
-    ctx.globalAlpha = (type === R_STALK || type === R_CROP || type === R_VEIN) && grow < 1 ? 0.85 : 1;
+    ctx.globalAlpha = (type === R_STALK || (type === R_CROP && !crop) || type === R_VEIN) && grow < 1 ? 0.85 : 1;
     drawArt(ctx, art, cx, cy, s * resArtScale(type, amt, grow, i, j));
     ctx.globalAlpha = 1;
     return;
@@ -11646,7 +11732,8 @@ function render(dtReal) {
  * Hollowgate, S.cave's tiles; the wall between them (S.cave 2) draws as the caves' rock. The path is kept for the game.
  */
 function caveClip(ctx, ox, oy, z, inside) {
-  if (RSP.caveFor !== S.cave || !RSP.cave) {
+  if (R.land && R.land.at) { const C = landCaves(); RSP.cave = C.cave; RSP.surface = C.surface; RSP.caveFor = null; } // (window.NEWLAND: along the rock's own outline)
+  else if (RSP.caveFor !== S.cave || !RSP.cave) {
     RSP.caveFor = S.cave;
     const p = new Path2D(), W = S.W, H = S.H;
     for (let j = 0; j < H; j++) {
@@ -11803,6 +11890,7 @@ function drawBreachLight(ctx, ox, oy, z) {
  */
 function drawDayGround(g, ox, oy, z, x0, y0, x1, y1) {
   g.imageSmoothingEnabled = true;
+  if (R.land) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z);
   g.drawImage(R.map, ox, oy, S.W * z, S.H * z);
   const level = hdLevel(z), C = HD_CHUNK;
   if (level && R.hd) {
@@ -18252,10 +18340,7 @@ function paintScars(ctx, i, j, x, y, t) {
   // and end in ragged, organic edges (paintScarGround).
   if (!ctx.holes) paintScarGround(ctx, i, j, x, y); // (ctx.holes: only what is over it, for The Gray Sound: seaScars)
   // Shell holes: each a dark bowl with a lighter lip of thrown earth (light from the upper left).
-  for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
-    const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
-    scarHole(ctx, px, py, r);
-  }
+  scarHoles(ctx, i, j, x, y, lo);
   // The big craters reaching this tile (its own and its neighbours'), clipped to it.
   let clip = false;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -18270,6 +18355,17 @@ function paintScars(ctx, i, j, x, y, t) {
   if (clip) ctx.restore();
   if (heal) { ctx.globalAlpha = ga; paintScarHeal(ctx, i, j, x, y, t, heal); } // (grass and flowers coming up, on the old craters too)
 }
+
+/** Tile (i, j)'s `lo` shell holes (seven at most). */
+function scarHoles(ctx, i, j, x, y, lo, art) {
+  for (let n = 0, m = Math.min(lo, 7); n < m; n++) {
+    const r = TP * (0.09 + 0.07 * hash2(i, j, 600 + n)), px = x + r + 2 + hash2(i, j, 610 + n) * (TP - 2 * r - 4), py = y + r + 2 + hash2(i, j, 620 + n) * (TP - 2 * r - 4);
+    scarHole(ctx, px, py, r, art);
+  }
+}
+
+/** Is a tile beside (i, j) painted with scars? */
+function scarBeside(i, j) { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && scarPainted(tIdx(a, b))) return true; return false; }
 
 /**
  * Fill tile (x, y) with `fill`, flush to each side whose neighbour is the same (same(u)), ragged and pulled in where it
@@ -18342,14 +18438,19 @@ function scarNz(T, x, y) {
 /** Is tile u painted with scars (the test drawTile uses)? */
 function scarPainted(u) {
   const i = u % S.W, j = (u / S.W) | 0;
-  return (S.terrain[u] === T_GROUND || S.geode || S.salt) && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[u] && !pillarAt(u);
+  return (S.terrain[u] === T_GROUND || S.geode || S.salt) && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && (!S.ramp[u] || (R.land && landScarred())) && !pillarAt(u);
 }
 
 /** The scar fields at tile (i, j)'s middle: [painted, blight, scorch, ash, mud, glass (0/1), churned (0/1)]. */
-function scarFieldsAt(i, j) {
+function scarFieldsAt(i, j, edge) {
   if (!inMap(i, j)) return [0, 0, 0, 0, 0, 0, 0];
   const u = tIdx(i, j);
-  if (!scarPainted(u)) return [0, 0, 0, 0, 0, 0, 0];
+  if (!scarPainted(u)) {
+    if (!edge || S.terrain[u] === T_GROUND) return [0, 0, 0, 0, 0, 0, 0];
+    const F = [0, 0, 0, 0, 0, 0, 0]; let n = 0; // (the new land, a tile of rock or water: as the scarred ones beside it, up to the drawn outline)
+    for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const f = scarFieldsAt(a, b); if (f[0]) { n++; for (let k = 0; k < 7; k++) F[k] += f[k]; } }
+    return n ? F.map((v) => v / n) : F;
+  }
   const heal = typeof warHeal === 'function' ? warHeal(u) : 0, a = S.ash[u], lo = S.crater[u] & 15, heavy = a > SCARS.light, glass = a >= SCARS.glass;
   const bl = scarBlight(i, j);
   let churn = lo >= 4 ? 1 : 0;
@@ -18367,8 +18468,8 @@ function scarFieldsAt(i, j) {
 /** Paint tile (i, j)'s scarred ground at (x, y) in the bake (see above). */
 function paintScarGround(ctx, i, j, x, y) {
   const m = ctx.getTransform(), sc = Math.hypot(m.a, m.b) || 1, res = clamp(Math.round(TP * sc), 8, 48); // (48 px a tile at most: the fields and the noise are soft, and drawn up smoothly)
-  const F = [];
-  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) F.push(scarFieldsAt(i + di, j + dj));
+  const F = [], edge = R.land && landScarred();
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) F.push(scarFieldsAt(i + di, j + dj, edge));
   if (!F[4][1] && !F[4][2] && !F[4][3] && !F[4][4]) { let any = false; for (const f of F) if (f[1] || f[2] || f[3] || f[4]) any = true; if (!any) return; }
   // (while the changed tiles are painted again, a tile painted once at a size is kept for the sharp chunks that need it
   // too: R.scarKeep, made and dropped by flushDirtyTiles)
@@ -18434,9 +18535,8 @@ function paintScarGround(ctx, i, j, x, y) {
   if (keep) { const c = document.createElement('canvas'); c.width = c.height = res; c.getContext('2d').drawImage(C.c, 0, 0); keep.set(kk, c); }
 }
 
-/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side. */
-function scarHole(ctx, x, y, r) {
-  const art = ART['scar-hole'];
+/** A shell hole of radius r (px) at (x, y): the lip, the bowl, its shadowed far side (art: its sheet; the natural land has one in each biome's earth, landScarArt). */
+function scarHole(ctx, x, y, r, art = ART['scar-hole']) {
   if (art) { drawSheetFrame(ctx, art, Math.floor(hash2(Math.round(x * 3), Math.round(y * 3), 913) * art.frames), x, y, r * 2 / 0.32 * 1.15, 0, 0); return; }
   ctx.fillStyle = 'rgba(122,98,68,0.75)';
   ctx.beginPath(); ctx.ellipse(x - r * 0.1, y - r * 0.12, r * 1.3, r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -18446,9 +18546,8 @@ function scarHole(ctx, x, y, r) {
   ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.12, r * 0.6, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 }
 
-/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade. */
-function scarBigCrater(ctx, x, y, r, s) {
-  const art = ART['scar-crater'];
+/** A big crater of radius r (px) at (x, y), seeded by its tile s: thrown earth round it in clods, a deep bowl, the shade (art: as for scarHole). */
+function scarBigCrater(ctx, x, y, r, s, art = ART['scar-crater']) {
   if (art) { drawSheetFrame(ctx, art, s % art.frames, x, y, r * 2 / 0.3 * 1.08, 0, 0); return; } // (the rim at 0.3 of the frame)
   const h = (k) => hash2(s, k, 701);
   // the spray of earth thrown out, then the raised rim

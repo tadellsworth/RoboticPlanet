@@ -147,6 +147,42 @@ function titaniumSet(b) {
 }
 
 /**
+ * The realistic Stone, Ore and Crystal (js/landres.js; renderer/b/land_deposits.js): three of each on every biome on land, beside
+ * the old ones: <key>-<v>-<biome>, its light at night, <key>-<v>-glow-<biome> (the Stone's: the moonlight on it), and the
+ * glints of a rich Ore or Crystal, <key>-<v>-rich-<biome>. Behind the switch window.NEWLAND (js/land-on.js,
+ * the script before this one: on unless turned off): without it none of them is listed, so none is loaded and all is as it was.
+ */
+const LAND_RES = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
+function landResSet() {
+  const out = {};
+  if (typeof window === 'undefined' || !window.NEWLAND) return out;
+  for (const b of LAND_RES) for (const v of [1, 2, 3]) for (const k of ['boulder', 'ore', 'crystal']) {
+    const f = `${b === 'desert' ? 'resources' : 'biomes/' + b}/${k}-${v}`;
+    out[`${k}-${v}-${b}`] = f + '.webp';
+    if (k !== 'boulder') out[`${k}-${v}-rich-${b}`] = f + '-rich.webp';
+    out[`${k}-${v}-glow-${b}`] = f + '-glow.webp';
+  }
+  return out;
+}
+
+/**
+ * The realistic Uranium and Titanium (js/landmetal.js; renderer/b/land_metals.js) on the biomes that have them, behind the same switch:
+ * <resource>-<quarters left>-<which>-<biome> and its light at night, <resource>-<left>-<which>-glow-<biome>: three shapes, each whole and
+ * dug down to three, two and one quarter. A list of its own, not part of ART_MANIFEST: a biome's Uranium loads only on a map that has it, its Titanium only in a
+ * game with Titanium on (loadLandMetal).
+ */
+const LAND_METALS = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'volcanic', 'lunar', 'alien', 'hollow'];
+const LAND_METAL_ART = (() => {
+  const out = {};
+  if (typeof window === 'undefined' || !window.NEWLAND) return out;
+  for (const b of LAND_METALS) for (const k of ['uranium', 'titanium']) for (const n of [4, 3, 2, 1]) for (const v of [1, 2, 3]) {
+    out[`${k}-${n}-${v}-${b}`] = `biomes/${b}/${k}-${n}-${v}.webp`;
+    out[`${k}-${n}-${v}-glow-${b}`] = `biomes/${b}/${k}-${n}-${v}-glow.webp`;
+  }
+  return out;
+})();
+
+/**
  * The Gray Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Gray Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
  * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
@@ -258,6 +294,7 @@ const ART_MANIFEST = {
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
   ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
+  ...landResSet(), // (the realistic ones, unless js/land-on.js says no)
 
   // Priority 2: production buildings
   'harvester@0': B3D('buildings/harvester@0.webp'), 'harvester@1': B3D('buildings/harvester@1.webp'),
