@@ -12,7 +12,7 @@ const AI_GEM = {
   // A building spot in the light, for what works faster there; for anything else.
   spot: { work: 5, gun: 2, other: -3 },
   // Its own crystals: seconds between looks; what turning one has to gain; what pointing the way it did at the start counts for; each lit tile of its land.
-  own: { gap: 6, gain: 1.5, start: 1.5, land: 0.02, foe: 5 },
+  own: { gap: 6, gain: 1.5, start: 2, land: 0.02, foe: 5 },
   // What light does (gemWorth): to a building that works, a gun, anything else; burning one that is no fort, a fort, a robot standing there. `theirs`: taking theirs counts for this much.
   worth: { work: 1, gun: 0.6, other: 0.05, burn: 2.5, fort: 0.7, bot: 0.4, theirs: 0.5, mine: 1.5 },
   // A party to a crystal: the first from `from` s, `gap` s between looks; `n` robots, `least` at least, with `army` that fight; what turning the Heart or theirs has to gain; it goes home after `until` s, or with `more` times as many of theirs about.

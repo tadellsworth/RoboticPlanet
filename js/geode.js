@@ -54,7 +54,7 @@ function geodeMap(seed, W, H, cfg) {
     const x = (t % W) + 0.5, y = ((t / W) | 0) + 0.5;
     if (gemEdge(seed, W, H, x, y) > 0 && !ridges.some((r) => gemSeg(x, y, r[0][0], r[0][1], r[1][0], r[1][1]) < O.wall)) both(t, (q) => { terrain[q] = T_GROUND; });
   }
-  const stands = gemFeet(gems, burst, W, H), bx = Math.round(O.base[0] * kx), by = Math.round(O.base[1] * ky);
+  const stands = gemFeet(gems, burst, W, H), bx = Math.round(gems[0][0] - O.gems[0][0] + O.base[0]), by = Math.round(gems[0][1] - O.gems[0][1] + O.base[1]); // (as far from its first beam on any size)
   for (let t = 0; t < N; t++) if (stands[t]) terrain[t] = T_ROCK;
   // (Pockets no robot could ever walk to, even with the heaps gone, are rock.)
   const seen = new Uint8Array(N), q = [by * W + bx];

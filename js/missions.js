@@ -372,6 +372,11 @@ function woodTurretSpot(S, E) {
   return best;
 }
 
+/** The Geode: player 0's buildings in one beam that work faster for it. */
+function litWorks(S) { return S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && gemWorks(b.type) && gemOn(b) === 1).length; }
+/** The Geode: where a goal points once a robot that can do it is selected and `act` ('turn', 'shoot') is being picked: the marked crystal or heap; or null. */
+function gemMarked(S, act) { const A = UI.spaceAct, c = S.mission.gemMark; if (!A || A.kind !== 'gem' || A.act !== act || A.k !== undefined || !(c >= 0)) return null; const [x, y] = gemPlace(c); return { e: { x: x - 0.5, y: y - 0.5 }, ui: '' }; }
+
 /** Under the Ice: the plate nearest (x, y) with nothing but open floor under it, no dome and no building (`th`: only one this thick). */
 function icePlateBy(S, x, y, th) {
   let best = 0, bd = Infinity;
@@ -3439,6 +3444,74 @@ const MISSIONS = [
         now(S) { return S.mission.fell >= 0 && S.forest.st[S.mission.fell] === 2 ? 'That tree is down, and the Turret stands: pick another tree in reach of it (10 tiles), or attack it with warbots.' : ''; },
         hint: 'Send your <b>Torches</b> over your bridge → <b>Cut Tree</b>, click the marked tree by the Turret, then click the Turret.',
         ui: '#btn-attack, #sel-cut' },
+    ],
+  },
+  // The Geode (js/geode.js): factories in the light, a crystal turned, an orange heap blown up, and a line of Warbots burned
+  // with the Heart, against a rival that only defends itself. (setup: S.mission.lit, the buildings in the light that work faster for
+  // it at the start; line, the rival's Warbots; gemMark, the crystal or heap the map marks: js/geode-orders-ui.js.)
+  {
+    id: 'geode', name: 'The Geode', chapter: 'War',
+    brief: 'A rival colony shares the inside of a hollow crystal with you. Build in the light, turn a crystal, blow up an orange heap, then burn a line of rival Warbots with the Heart.',
+    intro: [
+      '<b>Beams of light</b>: a building in one works 1.5 times as fast, and robots in it recharge.',
+      '<b>Two beams in one place burn</b> everything there, yours too: 3 damage a second.',
+      'A <b>Worker</b> or a <b>Warbot</b> turns a big crystal, and the light goes where it points. That takes 8 seconds.',
+      '<b>Orange heaps</b> blow up when shot: 30 damage within 3 tiles. They leave a gap that robots and light can pass.',
+      '<b>The Heart</b> is the biggest crystal, in the middle. Two beams reach it, so whatever it points at burns. Turning it takes 40 seconds.',
+    ],
+    mode: 'versus', seed: 5, size: 1, rough: 1, rich: 3, biome: 'desert', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((s) => s.geode),
+    rival: ['easy', 'easy', 'easy', 'medium', 'medium'], passive: [true, true, true], limit: [0, 0, 40],
+    setup(S, diff) {
+      kit(S, KIT8, 4);
+      const L = getE(S.players[0].lander), M = S.mission, heart = S.geode.gems.length - 1;
+      L.stock.stone += 20; L.stock.cement += 20; L.stock.alloy += mPick([44, 34, 28], diff); L.stock.chip += mPick([36, 28, 22], diff); L.stock.fuel += 24; L.stock.ammo = (L.stock.ammo || 0) + 30;
+      // Warbots on a flag in front of the base.
+      const f = nearestTile(tIdx(L.x + 1, L.y - 4), (t) => walkable(t) && !S.road[t] && !S.bAt[t] && !S.res[t]), r = { id: S.nextId++, owner: 0, x: (f % S.W) + 0.5, y: ((f / S.W) | 0) + 0.5 };
+      S.rallies.push(r);
+      for (let n = 0; n < mPick([7, 6, 5], diff); n++) { const u = addBot(0, 'warbot', (f % S.W) + 0.2 + 0.3 * (n % 3), ((f / S.W) | 0) + 0.3 + 0.35 * ((n / 3) | 0)); u.ammo = botMag('warbot', 0); u.task = { type: 'hold', rally: r.id, slot: n }; }
+      // The rival's line of Warbots, where the light goes when the Heart points up the map.
+      const on = gemSpread(gemLight(heart, 6)), x = S.geode.gems[heart][0]; M.line = [];
+      for (let n = 0, j = Math.floor(S.geode.gems[heart][1]) - 9; n < mPick([4, 5, 6], diff) && j > 4; j--) {
+        let at = -1;
+        for (let i = 0; i < S.W; i++) { const t = tIdx(i, j); if (gemCount(on[t]) > 1 && Math.abs(i + 0.5 - x) <= 1.1 && walkable(t) && !S.res[t] && !S.bAt[t] && (at < 0 || Math.abs(i + 0.5 - x) < Math.abs((at % S.W) + 0.5 - x))) at = t; }
+        if (at < 0) continue;
+        const u = addBot(1, 'warbot', (at % S.W) + 0.5, j + 0.5); u.ammo = botMag('warbot', 1); u.task = { type: 'stand', i: at % S.W, j }; M.line.push([u.id, at]); n++;
+      }
+      computeTerritory();
+      M.lit = litWorks(S); M.gemMark = -1;
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    /** The line stands where it was told to, in burning light too; and what the map marks next. */
+    tick(S, M) {
+      const s = S.players[0].stats, G = S.geode, up = M.line.filter(([id]) => { const u = getE(id); return u && !u.dead; });
+      for (const [id, t] of up) { const u = getE(id); if (!u.inside && (!u.task || u.task.type !== 'stand')) { u.path = null; u.task = { type: 'stand', i: t % S.W, j: (t / S.W) | 0 }; } }
+      const own = G.gems.findIndex((g, k) => g[3] === 'turn' && gemHome(k) === 0 && G.a[k] === 6), heap = G.burst.findIndex((q, h) => !G.open[h] && own >= 0 && Math.abs(q[0] - G.gems[own][0]) < 1 && q[1] < G.gems[own][1]);
+      M.gemMark = !s.gemTurns ? own : !s.gemBlown ? (heap >= 0 ? heap + 100 : 101) : up.length ? G.gems.length - 1 : -1;
+    },
+    goals: [
+      { kind: 'litworks', n: [2, 2, 3], text: 'Build {n} factories, mines or farms in a beam of light',
+        count: (P, S) => Math.max(0, litWorks(S) - S.mission.lit),
+        now(S) { return S.buildings.some((b) => !b.dead && b.owner === 0 && !b.built && gemWorks(b.type) && gemOn(b) === 1) ? 'It is going up in the light. <b>1×</b> (<kbd>]</kbd>) speeds time up.' : ''; },
+        hint: '<b>Build</b> (<kbd>B</kbd>): put a <b>Smelter</b>, a <b>Cement Works</b> or a <b>Bio Farm</b> in the beam north of your base.',
+        ui: '#btn-build' },
+      { kind: 'turngem', n: 1, text: 'Turn the marked crystal',
+        count: (P) => P.stats.gemTurns || 0,
+        focus: (S) => gemMarked(S, 'turn'),
+        now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.gem === 'turn') ? 'Your robot is on it. When it is done, the light goes the new way.' : ''; },
+        hint: 'Select a <b>Warbot</b> → <b>Turn Crystal</b>, click the marked crystal, then an arrow.',
+        ui: '#btn-attack, #sel-turn' },
+      { kind: 'blowheap', n: 1, text: 'Blow up an orange heap',
+        count: (P) => P.stats.gemBlown || 0,
+        focus: (S) => gemMarked(S, 'shoot'),
+        now(S) { return S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.gem === 'shoot') ? 'Your Warbots shoot it from outside its blast.' : ''; },
+        hint: 'Select your <b>Warbots</b> → <b>Shoot Crystal</b>, then click the marked heap.',
+        ui: '#btn-attack, #sel-shoot' },
+      { kind: 'burnline', n: [4, 5, 6], text: 'Burn {n} rival Warbots with the Heart',
+        count: (P, S) => S.mission.line.filter(([id]) => { const u = getE(id); return !u || u.dead; }).length,
+        focus: (S) => gemMarked(S, 'turn'),
+        now(S) { const k = S.geode.gems.length - 1; return S.geode.a[k] === 6 ? 'The Heart burns them: a Warbot lasts 4 seconds.' : S.bots.some((u) => u.owner === 0 && !u.dead && u.task && u.task.gem === 'turn' && u.task.k === k && u.task.on) ? 'Your robot is turning the Heart: 40 seconds. Keep it alive.' : ''; },
+        hint: 'Select your <b>Warbots</b> → <b>Turn Crystal</b>, click <b>the Heart</b>, then the arrow that points up.',
+        ui: '#btn-attack, #sel-turn' },
     ],
   },
   {
