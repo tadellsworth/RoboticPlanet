@@ -135,7 +135,8 @@ def rubble(cell=192):
             for m in range(6): b = t + m * 1.05 + r.uniform(-0.3, 0.3); e = r.uniform(0.6, 1.25); h = np.minimum(h, (s * 0.8 - ((xx - cx) * np.cos(b) + (yy - cy) * np.sin(b)) * np.sin(e)) / np.cos(e))
             h = np.minimum(h, s * 0.9); j = (h > 0); z = h + H * 0.6; on = j & (z > H); H = np.where(on, z, H); S = np.where(on, 1, S); C = np.where(on[..., None], ROCK * r.uniform(1.2, 1.9), C)
         f = hf.fbm(n, n, 4, 90 + k, 2, wrap=False); p = hf.lit(H, C * (0.85 + 0.3 * f)[..., None], reach=24, wrap=False, sheen=0.01)
-        sh = 1 - hf.shadow(H, 20, wrap=False); a = np.maximum(np.maximum(S, np.clip(bed * (0.75 + 1.4 * (f - 0.4)), 0, 0.92)), 0.5 * sh * (q < 1.2)); dark = (S < 0.5) & (bed < 0.15); p = np.where(dark[..., None], 0.03, p)
+        sh = 1 - hf.shadow(H, 20, wrap=False); a = np.maximum(np.maximum(S, np.clip(bed * (0.75 + 1.4 * (f - 0.4)), 0, 0.92)), 0.5 * sh * (q < 1.2)); a = a * (1 - hf.smooth(0.74, 0.96, np.maximum(np.maximum(abs(X), abs(Y)), np.hypot(X, Y) * 0.92))); dark = (S < 0.5) & (bed < 0.15);  # (nothing reaches the cell's edge, or a pale deck shows the cut)
+        p = np.where(dark[..., None], 0.03, p)
         out.append(p); oa.append(np.clip(ndi.gaussian_filter(a, 0.5), 0, 1))
     return np.concatenate(out, 1), np.concatenate(oa, 1)
 

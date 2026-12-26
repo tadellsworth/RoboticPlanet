@@ -10,7 +10,7 @@ const SPACE_NEW = {
   // The ground's light: [red, green, blue] for each time of day, how far its broad patches go either way, what is thrown back.
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.145, 0.20, 0.31] },
   high: { morning: [0.65, 0.60, 0.59], evening: [0.57, 0.485, 0.455] }, // (the same out among the Ring's rocks, where no air reddens the low sun: The Ring, The Graveyard, The Void Fleet)
-  lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 1, evening: 0.7, night: 0.3 },
+  lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.55, day: 1, evening: 0.4, night: 0.24 },
   // What hangs below the plates and rocks: the same light, by the same two rules (or a rust-red hull would hang under a grey deck).
   hullLow: { morning: [0.92, 0.75, 0.67], day: [1, 1, 1], evening: [0.74, 0.58, 0.50], night: [0.20, 0.25, 0.38] },
   hullHigh: { morning: [0.88, 0.80, 0.77], day: [1, 1, 1], evening: [0.72, 0.60, 0.56], night: [0.20, 0.25, 0.38] },
@@ -190,7 +190,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   }
   for (let j = Math.max(0, Math.floor(v0.y) - 2); j < Math.min(S.H, v1.y + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i < Math.min(S.W, v1.x + 2); i++) {
     const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) put(i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
-    b.globalAlpha = r === R_OIL ? own * (1 - dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
+    b.globalAlpha = r === R_OIL ? own * Math.max(0, 1 - 3 * dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
   }
   b.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
