@@ -112,13 +112,15 @@ function torpTick(dt) {
 }
 
 /** Torpedo m goes off on the floor: a shell hole and a small scorch, and what lives there dies (War scars). Not over a trench or on a dome. */
-function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inMap(i, j) && !seaDome(tIdx(i, j))) scarBlast(m.x1, m.y1, SUB.pike.scar); }
+function torpScar(m) { const i = Math.floor(m.x1), j = Math.floor(m.y1); if (inMap(i, j) && !seaDome(tIdx(i, j))) scarBlast(m.x1, m.y1, SUB.pike.scar, { ice: false }); }
 
 /** Torpedo m has got where it was going: at e, if that is still there to hit. */
 function torpHit(m, e) {
   addFx('torphit', m.x1, m.y1, { life: 0.9, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
   sfx('torphit', m.x1, m.y1);
+  if (m.k > 2) { iceTorp(m); return; } // (fired at the ice on purpose: Under the Ice)
   if (m.tgt < 0) { squidHit(m.tgt, m.k === 2 ? SUB.turret.dmg : SUB.pike.sub); return; }
+  if (S.ice) iceBlast(m.x1, m.y1, SUB.pike.scar, m.o);
   if (!e || e.dead || e.owner < 0 || !foes(e.owner, m.o) || e.inside || (e.ent !== 'b' && (e.dropping || e.under))) { torpScar(m); return; } // (nothing left to hit: into the floor)
   const P = SUB.pike;
   if (e.ent !== 'b' && BOTS[e.type].sub) { craftHit(e, m.k === 2 ? SUB.turret.dmg : P.sub, m.o, m.x0, m.y0); return; }
@@ -213,7 +215,7 @@ function pikeApart(u, T) {
 function pikeTick(u, dt) {
   const K = SUB.pike, base = craftPad(u);
   u.cd = (u.cd || 0) - dt;
-  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold') u.task = null; // (nothing else is an order it can carry out)
+  if (u.task && u.task.type !== 'attack' && u.task.type !== 'hunt' && u.task.type !== 'hold' && !(S.ice && u.task.type === 'ice')) u.task = null; // (nothing else is an order it can carry out)
   if (u.torp === undefined) u.torp = K.tubes; // (new from the yard: loaded)
   if (!u.sf) {
     if (!base || u.inside !== base.id) {
@@ -267,7 +269,8 @@ function pikeTick(u, dt) {
     u.task = nb ? { type: 'attack', target: nb.id } : was.guard ? null : { type: 'hold', x: u.x, y: u.y };
     goal = nb;
   }
-  const T = u.rl ? null : u.task;
+  let T = u.rl ? null : u.task;
+  if (T && T.type === 'ice' && !icePike(u, T)) T = u.task = { type: 'hold', x: u.x, y: u.y }; // (down, or through: it hangs where it is)
   if (!T) { if (!u.sf.land || !u.sf.pad) craftHome(u); }
   else if (T.type === 'hold') { if (S.tick % 15 === u.id % 15) pikeApart(u, T); u.sf.tx = T.x; u.sf.ty = T.y; u.sf.land = false; u.sf.pad = 0; if (u.sf.ph === 'down') u.sf.ph = 'up'; }
   else if (goal) {
@@ -287,6 +290,7 @@ function pikeTick(u, dt) {
   if (ev === 'down') { const b = u.sf.pad ? getE(u.sf.pad) : null; if (b && !b.dead && b.owner === u.owner && BDEFS[b.type].pad) { parkCraft(u, b); u.ldT = 0; } else u.sf.ph = 'ground'; return; }
   // Fire: at what it was sent at and nothing else; holding a spot, at what is in reach; on its way anywhere, at subs alone.
   if ((u.alt || 0) < 0.9 || !warOn() || u.torp <= 0 || u.rl) return;
+  if (T && T.type === 'ice') { icePikeFire(u, T, dt); return; }
   const tg = goal || squidFoe(u.owner, u.x, u.y, K.range) || (T && T.type !== 'hold' ? null : pikePick(u, !!T && u.sf.ph === 'hold')); // (a squid with a sub of its side before anything but its order)
   if (!tg) return;
   const a = torpAim(tg, u.x, u.y);
@@ -378,6 +382,7 @@ function seaHash(int, num, str) {
     num(u.cd); int(u.home || 0); int(u.torp ?? -1); num(u.ldT || 0); num(u.quiet || 0); int(u.rl || 0);
     for (const id of u.aboard || []) int(id);
   }
+  if (S.ice) iceHash(int, num);
   squidHash(int, num, str);
   hideHash(int, num);
   ambushHash(int, num); // (a rival's ambush: js/ocean-ai.js)
@@ -389,7 +394,7 @@ function subCheckSave(o, bad) {
   const num = (v, a, z) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= z, P = o.players.length;
   if (o.sea != null) {
     if (typeof o.sea !== 'object' || !Array.isArray(o.sea.tp) || o.sea.tp.length > 2000) bad();
-    for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
+    for (const m of o.sea.tp) if (!m || !(m.k === 1 || m.k === 2 || (o.ice != null && (m.k === 3 || m.k === 4))) || !Number.isInteger(m.o) || m.o < 0 || m.o >= P || !Number.isSafeInteger(m.tgt) || !Number.isSafeInteger(m.from) || !num(m.t, 0, 60) || !num(m.dur, 0, 60) || !['x0', 'y0', 'x1', 'y1'].every((k) => num(m[k], -4, 1e4))) bad();
   }
   squidCheckSave(o, bad);
   hideCheckSave(o, bad);

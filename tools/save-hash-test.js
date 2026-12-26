@@ -21,7 +21,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
 const script = new vm.Script(source, { filename: 'terrafall.js' });
 const mk = () => {
