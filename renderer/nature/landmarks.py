@@ -10,6 +10,7 @@ comes with the next step), and each hour is then brought to the light the game p
 """
 import ctypes, os, subprocess, sys, time
 import numpy as np
+import flat
 from PIL import Image
 from scipy import ndimage
 
@@ -27,6 +28,7 @@ P = {
     'pillar-1': dict(sc=2, par=[2.15, 0.235, 0.00, 11, 0.03], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 2.32), gc=(0.38, 0.20, 0.10), shade=0.82),
     'pillar-2': dict(sc=2, par=[1.70, 0.275, 0.03, 23, -0.04], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 1.88), gc=(0.38, 0.20, 0.10), shade=0.82),
     'pillar-3': dict(sc=2, par=[1.55, 0.190, 0.13, 37, 0.02], px=384, scale=3.5716, anchor=(0.5, 0.58), lo=(-0.62, -0.62, -0.03), hi=(0.66, 0.64, 1.72), gc=(0.38, 0.20, 0.10), shade=0.82),
+    'spire': dict(sc=3, par=[], px=768, scale=5.5432, anchor=(0.46, 0.66), lo=(-1.95, -1.75, -0.05), hi=(1.95, 1.75, 4.40), gc=(0.05, 0.045, 0.04), pitch=0.017, shade=0.85),
 }
 
 
@@ -111,6 +113,15 @@ def flow(o, n):
     return img(np.concatenate([np.ones((n, n, 3)), m[..., None]], -1))
 
 
+def glow(o, p):
+    """Its own light alone, laid over the picture by the game after dark (added to it): the crystals, what they throw on the rock, the haze round them."""
+    e = np.maximum(o[..., 14:17], 0); n = e.shape[0]; x, y = xy(n, p); lum = e.max(-1, keepdims=True); e = e * (1 + 2.2 * np.exp(-lum * 5))   # (what is thrown on the rock, brought up: the eye opens to it)
+    foot = np.exp(-(((x - 0.05) / 1.9) ** 2 + ((y - 0.15) / 1.7) ** 2)); e = e + (o[..., 2:5].mean(-1) * foot * 0.50)[..., None] * np.array((0.50, 0.34, 0.92))   # (the light pool the game lays on the ground round it goes on over its rubble)
+    e = e + sum(k * ndimage.gaussian_filter(e, (n * s, n * s, 0)) for s, k in ((0.006, 0.40), (0.022, 0.35), (0.055, 0.30)))
+    v = np.arange(n) / n; w = smooth(0, 0.06, v) * smooth(0, 0.06, 1 - v); e *= (w[:, None] * w[None])[..., None]; c = srgb(1 - np.exp(-0.80 * e)); a = np.where(c.max(-1) < 0.012, 0, c.max(-1))
+    return img(np.concatenate([c / np.maximum(a, 1e-3)[..., None], a[..., None]], -1))
+
+
 EXTRA = {'falls': falls_extra}
 
 
@@ -141,11 +152,13 @@ def install(out, names):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'install': install(sys.argv[2], sys.argv[3:] or list(P)); sys.exit()
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); args = sys.argv[2:]; opt = dict(a.split('=') for a in args if '=' in a); names = [a for a in args if '=' not in a and a != 'day'] or list(P)
+    if sys.argv[1] == 'install': install(sys.argv[2], sys.argv[3:] or list(P) + ['lake', 'crater']); sys.exit()
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); args = sys.argv[2:]; opt = dict(a.split('=') for a in args if '=' in a); names = [a for a in args if '=' not in a and a != 'day'] or list(P) + ['lake', 'crater']
     for name in names:
+        if name not in P: img({'lake': flat.lake, 'crater': flat.crater}[name]()).save(f'{out}/{name}.png'); continue   # (flat in the ground: by day only)
         p = P[name]; o = trace(name, int(opt.get('spp', 64)), float(opt.get('size', 1))); np.save(f'{out}/{name}.npy', o)
         if name == 'falls': flow(o, 256).save(f'{out}/falls-flow.png')
+        if name == 'spire': glow(o, p).save(f'{out}/spire-glow.png')
         d, day = compose(o, 'day', p, extra=EXTRA.get(name)); img(d).save(f'{out}/{name}.png')
         if 'day' not in args:
             for h in ('morning', 'evening', 'night'): img(compose(o, h, p, day=day, extra=EXTRA.get(name))[0]).save(f'{out}/{name}-{h}.png')
