@@ -4494,7 +4494,7 @@ open the page with `?oldland`. The old pictures stay in the repository: `?oldlan
   others. (Those there are: `landArt` in `js/land-look.js`, `js/land-water.js`; the deposits: `landResSet` and
   `LAND_METAL_ART` in `art/art-manifest.js`.)
 - **After replacing one, run `python3 tools/land-small.py`** and commit `js/land-small.js` with it. That is one sheet with a very small copy of each picture the land
-  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40; 225 KB in
+  can't do without (the ground 112 pixels a side, rock 96, soil 72, water and drifts 48, a quarter of the cliffs' strip, plants 36, one shape of each deposit 40; 246 KB in
   all). It comes with the code, so it is there before anything is fetched, and stands in until the picture itself is in: a map opens in its own look at once,
   only softer. `--check` says whether the sheet is up to date, `--see sheet.png` saves it to look at.
 - **If one is missing** nothing breaks: its small copy stands in for the whole game, or another of the

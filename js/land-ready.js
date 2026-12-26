@@ -53,13 +53,13 @@ function landSmallRead(then) {
 }
 /** How large a small picture is made, where the painter goes by its size: [width, height] by its kind. */
 const LAND_SIZE = { ground: [512, 512], rock: [512, 512], drifts: [512, 512], fertile: [576, 576], water: [512, 512], cliff: [1536, 360], lava: [512, 512], cane: [1152, 960], crop: [384, 288] };
-/** The small picture `key` of the sheet, drawn as large as its own would be: a joined-up one runs on past its sides, the cliffs' strip is laid end to end, turned round each time. */
+/** The small picture `key` of the sheet, drawn as large as its own would be: a joined-up one runs on past its sides (lava: a quarter of it each way, four times over), the cliffs' strip is laid end to end, turned round each time. */
 function landSmallPic(key) {
   const [x, y, w, h] = LAND_SMALL.at[key], kind = key.split('-')[0], size = LAND_SIZE[kind] && (key === 'crop-nl-light' ? [384, 312] : LAND_SIZE[kind]), im = LANDR.small; if (!size) { const c = landCanvas(w, h); c.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); return c; }
   const [W, H] = size, c = landCanvas(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
   if (kind === 'cane' || kind === 'crop') { g.drawImage(im, x, y, w, h, 0, 0, W, H); return c; }
   if (kind === 'cliff') { const k = h / H; for (let n = 0; n < 4; n++) { g.setTransform(n & 1 ? -1 : 1, 0, 0, 1, (n + (n & 1)) * W / 4, 0); for (const r of Object.values(LAND.rows)) g.drawImage(im, x, y + r[0] * k, w, r[1] * k, 0, r[0], W / 4, r[1]); } return c; }
-  const one = landCanvas(w, h); one.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); const p = g.createPattern(one, 'repeat'); p.setTransform(new DOMMatrix([W / w, 0, 0, H / h, 0, 0])); g.fillStyle = p; g.fillRect(0, 0, W, H);
+  const one = landCanvas(w, h); one.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); const p = g.createPattern(one, 'repeat'); const k = key === 'water-nl-volcanic' ? 4 : 1; p.setTransform(new DOMMatrix([W / w / k, 0, 0, H / h / k, 0, 0])); g.fillStyle = p; g.fillRect(0, 0, W, H);
   if (kind === 'ground' || kind === 'rock' || kind === 'fertile') { g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(landGrit(), 'repeat'); g.globalAlpha = kind === 'ground' ? 0.5 : 1; g.fillRect(0, 0, W, H); } // (a fine grain, or it would look out of focus)
   return c;
 }
@@ -73,7 +73,7 @@ function landIn(key) { return !!ART[key] && !ART[key].small; }
 /** Until biome b's own pictures are in, the small ones stand in their place in ART, for whatever draws them (each made when it's first drawn); what comes in takes its place from them. */
 function landStandIn(b) {
   if (!LANDR.small || LANDR.stood.has(b)) return; LANDR.stood.add(b);
-  const put = (key, from = key) => { if (ART[key]) return; let c = null; const c0 = LAND_SMALL.at[from]; ART[key] = { get img() { return c || (c = landSmallPic(from)); }, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false, small: true }; if (c0.length > 4) ART[key].avg = c0.slice(4); }; // (avg: avgColor, worked out beforehand)
+  const put = (key, from = key) => { if (ART[key]) return; let c = null; const c0 = LAND_SMALL.at[from]; ART[key] = { get img() { if (!c) { c = landSmallPic(from); c.kept = true; } return c; }, scale: 0, anchor: '', shadow: false, key, frames: 0, cols: 0, slice: false, small: true }; if (c0.length > 4) ART[key].avg = c0.slice(4); }; // (avg: avgColor, worked out beforehand)
   for (const key in LAND_SMALL.at) if (key.endsWith('-' + b) || key.startsWith(`plant-${b}-`)) { put(key); const m = /^(.+)-1-([a-z]+)$/.exec(key); if (m) for (const n of [2, 3]) put(`${m[1]}-${n}-${m[2]}`, key); } // (one shape of a deposit for all three)
   for (const key of ['cane-nl', 'crop-nl', 'crop-nl-light']) put(key); if (b === 'volcanic') put('lava-life-nl'); if (b === 'polar') put('water-nl-ice');
 }

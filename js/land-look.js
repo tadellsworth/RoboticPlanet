@@ -494,11 +494,11 @@ function landCanvas(w, h) { const c = document.createElement('canvas'); c.width 
 /** Kept pictures of the look in hand, made when they're first wanted. Each look has a set of its own; on a map of many looks the sets used longest ago go once there are more than LAND.hold megapixels in all (landPicsFit). */
 function landPic(id, make) {
   const G = R.land, all = LAND.pics || (LAND.pics = new Map()); let M = all.get(G.b); if (!M) { all.set(G.b, M = new Map()); M.px = 0; }
-  M.at = LAND.now; let c = M.get(id); if (!c) { M.set(id, c = make()); if (c && c.getContext) M.px += c.width * c.height; if (!landFull(G.b)) M.half = true; } return c; // (half: made while small pictures stood in for some of its own)
+  M.at = LAND.now; let c = M.get(id); if (!c) { M.set(id, c = make()); if (c && c.getContext && !c.kept) M.px += c.width * c.height; if (!landFull(G.b)) M.half = true; } return c; // (half: made while small pictures stood in for some of its own)
 }
 /** Are all of biome b's own pictures of the land in? */
 function landFull(b) { const F = LAND.full; return F.has(b) || LAND.pic.every((k) => landIn(`${k}-nl-${b}`)) && ['fertile', 'water'].every((k) => !LANDR.sent.has(`${k}-nl-${b}`) || landIn(`${k}-nl-${b}`)) && !!F.add(b); } // (sent: a look may have none of those two)
-function landPicsDrop(b) { const M = LAND.pics.get(b); if (!M) return; for (const c of M.values()) if (c && c.getContext) c.width = 0; LAND.pics.delete(b); }
+function landPicsDrop(b) { const M = LAND.pics.get(b); if (!M) return; for (const c of M.values()) if (c && c.getContext && !c.kept) c.width = 0; LAND.pics.delete(b); } // (kept: a small picture as it stands in ART)
 function landPicsFit() {
   LAND.now++; if (!LAND.pics || LAND.pics.size < 2) return; let px = 0; for (const M of LAND.pics.values()) px += M.px;
   while (px > LAND.hold * 1e6) { let old = null; for (const [b, M] of LAND.pics) if (!old || M.at < LAND.pics.get(old).at) old = b; if (LAND.pics.get(old).at >= LAND.now - 16) return; px -= LAND.pics.get(old).px; landPicsDrop(old); }

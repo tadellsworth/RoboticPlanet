@@ -22,6 +22,7 @@ THINGS = [(f'{k}-1-{{b}}', f'{k}-1', 40, 40, 0) for k in ('boulder', 'ore', 'cry
 ONE = [('cane-nl', 'cane', 'art/resources/land-cane.webp', 216, 180), ('crop-nl', 'crop', 'art/resources/land-crop.webp', 96, 72), ('crop-nl-light', 'crop', 'art/resources/land-crop-light.webp', 96, 78)]
 ALONE = [('water-nl-ice', 'polar', 'art/biomes/polar/land-ice.webp', 48, 48, 1), ('lava-life-nl', 'volcanic', 'art/biomes/volcanic/land-lava-life.webp', 48, 48, 1)]
 WIDE = 368 # the width of a region's column of cells
+PAD = 4 # round each picture in the sheet its own edge goes on a little (one joined up: from its other side), so that the neighbour's colour doesn't bleed into it
 QUALITY, ALPHA = 48, 50
 
 
@@ -31,18 +32,30 @@ def sources():
         for key, f, w, h, wrap in LAND + THINGS:
             path = f'art/biomes/{b}/{f}.webp'
             if b == 'desert' and not os.path.exists(os.path.join(ROOT, path)): path = f'art/resources/{f}.webp' # (the Desert's Stone, Ore and Crystal)
+            if key + b == 'water-nl-{b}volcanic': w = h = 128
             if os.path.exists(os.path.join(ROOT, path)): out.append((key.format(b=b), b, path, w, h, wrap))
     return out + ALONE + [(k, 'one', p, w, h, 0) for k, _, p, w, h in ONE]
 
 
 def mark(src):
-    h = hashlib.sha1(repr([(k, w, x) for k, _, _, w, x, _ in src]).encode() + f'{QUALITY},{ALPHA}'.encode())
+    h = hashlib.sha1(repr([(k, w, x) for k, _, _, w, x, _ in src]).encode() + f'{QUALITY},{ALPHA},{PAD}'.encode())
     for _, _, p, *_ in src: h.update(hashlib.sha1(open(os.path.join(ROOT, p), 'rb').read()).digest())
     return h.hexdigest()[:12]
 
 
+def piece(im, n, m=64):
+    """A piece of n x n pixels out of a joined-up picture, joined up at its own sides: over its first m pixels it goes over into what follows it."""
+    im = im.crop((0, 0, n + m, n + m))
+    for size, turn, back in ((n + m, Image.ROTATE_90, Image.ROTATE_270), (n + m, None, None)): # (down, then across)
+        if turn is not None: im = im.transpose(turn)
+        wide, high = im.size; fade = Image.linear_gradient('L').rotate(90).resize((m, high)); out = im.crop((0, 0, n, high)); out.paste(Image.composite(im.crop((0, 0, m, high)), im.crop((n, 0, n + m, high)), fade), (0, 0)); im = out
+        if back is not None: im = im.transpose(back)
+    return im
+
+
 def small(path, w, h, wrap):
     im = Image.open(os.path.join(ROOT, path)); im = im.convert('RGBA')
+    if 'volcanic/land-water' in path: im = piece(im, im.width // 4) # (lava: its cracks would be gone, so a quarter of it each way)
     if 'land-cliff' in path: im = im.crop((0, 0, im.width // 4, im.height))
     if not wrap: # (what lies outside a see-through picture has no colour of its own: shrunk with its alpha laid in, then taken out again)
         return im.convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
@@ -50,6 +63,17 @@ def small(path, w, h, wrap):
     for y in (-1, 0, 1):
         for x in (-1, 0, 1): big.paste(im, (x * W + W // 4, y * H + H // 4))
     return big.resize((w * 3 // 2, h * 3 // 2), Image.LANCZOS).crop((w // 4, h // 4, w // 4 + w, h // 4 + h))
+
+
+def padded(im, wrap):
+    w, h = im.size; out = Image.new('RGBA', (w + 2 * PAD, h + 2 * PAD))
+    if wrap:
+        for y in (-1, 0, 1):
+            for x in (-1, 0, 1): out.paste(im, (x * w + PAD, y * h + PAD))
+        return out
+    wide = im.crop((0, 0, 1, h)).resize((PAD, h)), im.crop((w - 1, 0, w, h)).resize((PAD, h)); out.paste(im, (PAD, PAD)); out.paste(wide[0], (0, PAD)); out.paste(wide[1], (w + PAD, PAD))
+    out.paste(out.crop((0, PAD, w + 2 * PAD, PAD + 1)).resize((w + 2 * PAD, PAD)), (0, 0)); out.paste(out.crop((0, h + PAD - 1, w + 2 * PAD, h + PAD)).resize((w + 2 * PAD, PAD)), (0, h + PAD))
+    return out
 
 
 def main():
@@ -60,11 +84,12 @@ def main():
     at, cells, col = {}, [], {}
     for key, b, path, w, h, wrap in src:
         c = col.setdefault(b, {'x': 0, 'y': 0, 'h': 0, 'n': len(col)})
-        if c['x'] + w > WIDE: c['x'], c['y'], c['h'] = 0, c['y'] + c['h'], 0
-        cells.append((key, b, path, c['x'], c['y'], w, h, wrap)); c['x'] += w; c['h'] = max(c['h'], h)
+        W1, H1 = w + 2 * PAD, h + 2 * PAD
+        if c['x'] + W1 > WIDE: c['x'], c['y'], c['h'] = 0, c['y'] + c['h'], 0
+        cells.append((key, b, path, c['x'], c['y'], w, h, wrap)); c['x'] += W1; c['h'] = max(c['h'], H1)
     rows = max(c['y'] + c['h'] for c in col.values()); per = 4; W, H = WIDE * per, rows * -(-len(col) // per); sheet = Image.new('RGBA', (W, H))
     for key, b, path, x, y, w, h, wrap in cells:
-        n = col[b]['n']; X, Y = n % per * WIDE + x, n // per * rows + y; im = small(path, w, h, wrap); sheet.paste(im, (X, Y)); at[key] = [X, Y, w, h]
+        n = col[b]['n']; X, Y = n % per * WIDE + x, n // per * rows + y; im = small(path, w, h, wrap); sheet.paste(padded(im, wrap), (X, Y)); at[key] = [X + PAD, Y + PAD, w, h]
         if key.split('-')[0] in ('ground', 'rock', 'water'): at[key] += im.convert('RGB').resize((1, 1), Image.BOX).getpixel((0, 0)) # (its mean colour)
     f = io.BytesIO(); sheet.save(f, 'WEBP', quality=QUALITY, method=6, alpha_quality=ALPHA); data = f.getvalue()
     if '--see' in sys.argv: sheet.save(sys.argv[sys.argv.index('--see') + 1])
