@@ -157,11 +157,12 @@ made*). It settles two older questions: rock no longer stands in squares, and la
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
 - **The Graveyard, The Gray Sound and The Geode** keep their own ground, and so do the metal decks of the space maps.
-- **`?oldland`** and the old ground, rock, water and deposit pictures stay for now: they stand in when a new one can't be fetched. If the stand-ins
-  prove never to be needed, both can go.
+- **`?oldland`** and the old ground, rock, water and deposit pictures stay for now, to compare with. When a new picture can't be fetched its small copy
+  stands in (`js/land-small.js`), not the old one, so only `?oldland` and the maps that keep their own ground still need them. Once nobody compares
+  any more, the switch can go, and with it every old picture those maps don't use.
 - **The size**: a first visit downloads 24.7 MB (22.7 before), and each region's own pictures are 1.2 to 2.5 MB (0.2 to 1.1 before;
-  counted Dec 26 2026; ART_GUIDE.md, *The natural land's pictures*). If players on slow lines see the old ground first, make the crags and
-  drifts smaller before anything else.
+  counted Dec 26 2026, without the 0.25 MB of small copies; ART_GUIDE.md, *The natural land's pictures*). If the land stays soft for long on slow
+  lines, make the crags and drifts smaller before anything else.
 
 ## High Relay (built Dec 18 2026)
 

@@ -7877,8 +7877,8 @@ it on screen: `drawResGlow`). Fertile fields have soft, natural edges
 (`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 round a changed one are painted again when farmland comes or goes (`fertNear`).
-What this and the next paragraphs say of the look of farmland, fords, flats, Stone, Ore, Crystal, Uranium and Titanium is the old look's (`?oldland`,
-and what stands in while the new pictures load); how they are drawn now is under *The natural land* below.
+What this and the next paragraphs say of the look of farmland, fords, flats, Stone, Ore, Crystal, Uranium and Titanium is the old look's, which is
+only seen with `?oldland` and on the maps that keep their own ground; how they are drawn now is under *The natural land* below.
 Batch 58 (the owner's picks): a River delta's fords are "stepping stones" on a gravel bar seen through the shallows
 (`ford`, see-through: `drawFord`), the Tidal flats wet sand with weed, shells and pools (`flat`: `drawFlat`; at high tide
 the same image at 40% under the water, in place of the old pale tint), both edged with the fertile soil's soft mask built
