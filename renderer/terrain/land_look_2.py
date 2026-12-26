@@ -11,7 +11,7 @@
 Where a biome's ground lights up at night (ground-glow.webp, kept as it is), its cracks or threads are laid into the new ground
 at the very same places, so the light comes out of something.
 
-Run from renderer/:  PYTHONPATH=terrain python3 terrain/land_look_2.py <out> [swamp volcanic lunar alien hollow] [ground drift crag cliff bits ramp]
+Run from renderer/:  PYTHONPATH=terrain python3 terrain/land_look_2.py <out> [swamp volcanic lunar alien hollow] [ground drift crag cliff bits]
 """
 import os
 import sys
@@ -536,57 +536,7 @@ def bits(b):
     return img
 
 
-# ------------------------------------------------------------------ ramps: 4 ways up across, 4 kinds down (land_look.ramp says which), 120 px each
-
-RAMP = {  # the worn way (dark, light), what its ruts hold, its banks (dark, light), how deep the ruts, how high the banks
-    'swamp': dict(way=('#7d6f50', '#a5946c'), rut='#463b27', bank=('#3a301e', '#5d5133'), deep=4.2, high=5.0, wet=0.20),
-    'volcanic': dict(way=('#8f8378', '#bdb0a2'), rut='#6a5d54', bank=('#352f2d', '#5c524c'), deep=3.0, high=5.6, wet=0.0),
-    'lunar': dict(way=('#a4a5aa', '#c8c9ce'), rut='#8f9095', bank=('#85868b', '#b6b7bc'), deep=3.0, high=5.2, wet=0.0),
-    'alien': dict(way=('#937f9f', '#bcaac0'), rut='#725e80', bank=('#3d3057', '#664f86'), deep=3.2, high=5.0, wet=0.05),
-    'hollow': dict(way=('#988da9', '#c6bbd3'), rut='#80758f', bank=('#4a4459', '#756c88'), deep=1.6, high=4.6, wet=0.30)}
-
-
-def ramp(b):
-    """The way up: a pale worn track down the middle of a cutting, spilling out wide at its foot and pinched at its head, with
-    raised banks where it has no neighbour. What repeats, repeats every tile, so ramps side by side are one broad way."""
-    T, Z, SS = 96, 120, 2; img = np.zeros((4 * Z, 4 * Z, 4)); D = RAMP[b]; s = SEED[b] + 900; n = T * SS; pad = (Z - T) // 2 * SS; w = Z * SS
-    til = lambda a: np.tile(a, (3, 3))[n - pad:n - pad + w, n - pad:n - pad + w]; F = lambda k, lo, hi, be, **o: til(fbm(n, s + k, lo, hi, be, **o))
-    no, fi, lo, st = F(1, 3, 20, 1.7), F(2, 14, 90, 0.9), F(3, 1, 5, 1.4), F(4, 3, 22, 1.3, aniso=(1, 0.22)); ys, xs = np.mgrid[0:w, 0:w] + 0.5; u, v = (xs - pad) / n, 1 - (ys - pad) / n   # (st: streaks along the way)
-    for row in range(4):
-        L, Rt = row & 1, row >> 1
-        for k in range(4):
-            sway = 0.016 * np.sin(v * TAU + 0.8) + 0.008 * np.sin(2 * v * TAU + 0.3); g = lambda c, q: np.exp(-(((u % 1) - c - sway) / q) ** 2); rut = g(0.33, 0.055) + g(0.67, 0.055); lip = g(0.44, 0.04) + g(0.56, 0.04) + g(0.22, 0.04) + g(0.78, 0.04)
-            H = -D['deep'] * rut * (0.8 + 0.2 * no) + 0.8 * lip + 0.9 * no + 0.35 * st + 0.22 * fi
-            if b == 'lunar': H = H + 0.55 * np.sin(v * TAU * 13) * ss_(0.35, 0.9, rut) * ss_(-0.9, 0.6, lo)        # (tread marks)
-            if b in ('hollow', 'volcanic', 'alien'):                                                       # low worn steps, bowed downhill
-                q = v * 4 + 0.35 * np.sin(u * np.pi) ** 2 + 0.22 * lo + 0.10 * no; f = q - np.floor(q); H = H + (2.6 if b == 'hollow' else 1.2) * (1 - ss_(0.0, 0.42, f) + ss_(0.42, 1.0, f)) * ss_(-1.3, 0.5, no + 0.6)
-            e = 0.085 + 0.115 * ss_(-0.1, 0.9, v) + 0.026 * no + 0.022 * lo; dl, dr = u - e, 1 - e - u                         # (how far inside its own edge, each side)
-            side = np.minimum(9 if L else dl, 9 if Rt else dr); top = 0.35 + 0.65 * ss_(-0.02, 0.45, v) * ss_(1.15, 0.85, v)
-            H = np.where(side < 0.5, H * ss_(-0.01, 0.09, side) + D['high'] * SS * 0.5 * top * np.exp(-(np.clip(side + 0.045, -9, 9) / np.where(side > -0.045, 0.040, 0.060)) ** 2), H)
-            R_ = lambda a: np.rot90(a, -k); Hr = ndimage.gaussian_filter(R_(H), 1.5) * 1.45; big = np.pad(Hr, 40, mode='edge'); lit, sh, li, Nn = shade(big, 0.55, sh_el=36, sh_n=30, dark=0.42 if b != 'lunar' else 0.20); cut = lambda a: a[40:-40, 40:-40]
-            way = mix(C(D['way'][0]), C(D['way'][1]), np.clip(0.50 + 0.15 * no + 0.14 * lo + 0.05 * st + 0.05 * fi + 0.25 * (1 - ss_(0.0, 0.3, np.abs(u - 0.5))) * (1 - L) * (1 - Rt), 0, 1)); way = over(way, C(D['rut']), ss_(0.35, 0.95, rut) * 0.42)
-            col = over(way, mix(C(D['bank'][0]), C(D['bank'][1]), ss_(-1.3, 1.4, fi + 0.5 * no)), ss_(0.055, -0.03, side) * 0.94)
-            col = R_(col) * np.clip(cut(li), 0.10, 1.7)[..., None]
-            if D['wet']: col = col + (cut(gloss(Nn, 34)) * R_(ss_(0.4, 1.0, rut)) * D['wet'] + (cut(gloss(Nn, 30)) * 0.10 if b == 'hollow' else 0))[..., None] * V3(0.85, 0.9, 1.05)
-            # its ends run out in tongues along the way; its banks sink into the ground
-            ed_ = 0.055 * no + 0.03 * lo + 0.045 * st + 0.028 * fi; a = ss_(-0.12, 0.42, v + ed_) * ss_(1.13, 0.80, v + ed_) * 0.94
-            a = a * ss_(-0.165, -0.04, side + 0.016 * fi + 0.01 * no) * (1 - 0.35 * ss_(-0.02, -0.08, side))
-            for o, un in ((not L, 0.5 - u), (not Rt, u - 0.5)):                                                  # (round corners where it stands open)
-                if o: a = a * ss_(1.08, 0.74, np.hypot(np.maximum(0, un - 0.14) / 0.44, np.maximum(0, np.abs(v - 0.5) - 0.16) / 0.44) + 0.05 * no + 0.04 * lo)
-            if L: a = a * (u >= 0)
-            if Rt: a = a * (u < 1)
-            c = np.zeros((w, w, 4)); c[..., :3] = np.clip(col, 0, 1); c[..., 3] = R_(a); cell = ds_rgba(c, SS); rng = np.random.default_rng(s + 5 * row + k)
-            for at, open_ in ((0, not L), (1, not Rt)):                                                       # stones fallen from its open banks
-                if not open_: continue
-                for q in range(8):
-                    vv = rng.uniform(0.02, 0.98); ed = 0.055 + 0.10 * vv + rng.normal(0, 0.030); uu = 1 - ed if at else ed; x, y = 12 + uu * T, 12 + (1 - vv) * T
-                    for _ in range(k): x, y = Z - y, x
-                    put(cell, rock(b, rng.choice([1.4, 1.9, 2.5, 3.3, 4.6]), s + 40 * k + q + at * 100, q, 0.7 if b in ('swamp', 'alien') and q % 3 == 0 else 0), x, y, False)
-            img[row * Z:row * Z + Z, k * Z:k * Z + Z] = cell
-    return img
-
-
-JOBS = {'ground': ground, 'drift': drift, 'crag': crag, 'cliff': cliff, 'bits': bits, 'ramp': ramp}
+JOBS = {'ground': ground, 'drift': drift, 'crag': crag, 'cliff': cliff, 'bits': bits}
 
 if __name__ == '__main__':
     out = sys.argv[1]; a = sys.argv[2:]

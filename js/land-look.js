@@ -843,6 +843,7 @@ function landFaces(B0, A, cuts, i0, j0, i1, j1) {
     if (!cuts[mk.id]) continue;
     for (const P of cuts[mk.id].lines) {
       const e = P.length / 2 - 1; // (closed: point e is point 0)
+      const knoll = !mk.rock && mk.id && e < 5.2 * Q / 2 ? 0.62 : 1; // (a ledge a tile across is a knoll: a face as tall as a cliff's made a barrel of it)
       const runs = []; let run = null, cut = 1; // (cut: a run stops short here, against nothing: its end thins out. Against a crag, a ramp or the next face it stays whole)
       const end = (c = 1) => { if (run) { run.end = c; runs.push(run); } run = null; cut = c; };
       for (let q = 0; q < e; q++) {
@@ -872,7 +873,7 @@ function landFaces(B0, A, cuts, i0, j0, i1, j1) {
           const tIn = tile(x - ox * 0.35, y - oy * 0.35), tOut = tile(x + ox * 0.35, y + oy * 0.35);
           if (d === 1 && (S.ramp[tIn] || S.ramp[tOut]) && canStep(tIn, tOut)) { end(0); continue; } // (a ramp joins them)
           if (oy < 0.3) { if (noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > -0.05) line(ox * 0.7 + oy < 0 ? lit : dim); }
-          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full; row = d >= 3 ? 'tall' : 'low';
+          H = (d >= 3 ? Math.min(2, 1 + (10 * d + 8 - TP) / TP) : Math.min(0.62, (14 / TP) * d)) * full * knoll; row = d >= 3 ? 'tall' : 'low';
           if (H > 0.05) {
             const y0 = Math.max(ay, by); // (never down over ground as high as its top, nor over rock)
             for (let z = 0.12; z < H; z += 1 / Q) { const c = at(x, y0 + z); if (k[c] === 1 || (k[c] === 2 && lv[c] > low)) { H = Math.max(0.1, z - 0.02); break; } }
