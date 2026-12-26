@@ -24,6 +24,12 @@ const LAND = {
   beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
   pond: 6,       // water of so many tiles or fewer is a pond (landPonds)
+  /* a ford's stepping stones and the gravel round them under the water, per look (landFordPic) */
+  ford: {
+    desert: [[168, 120, 84], [98, 116, 104]], jungle: [[122, 126, 108], [74, 116, 90]], polar: [[204, 215, 226], [104, 132, 154]], autumn: [[146, 134, 114], [84, 98, 92]],
+    savanna: [[184, 140, 98], [104, 104, 80]], swamp: [[106, 108, 84], [72, 80, 60]], volcanic: [[102, 95, 92], [56, 51, 49]], lunar: [[142, 144, 148], [116, 130, 146]],
+    alien: [[128, 111, 155], [118, 62, 118]], springs: [[204, 182, 140], [126, 170, 148]], tropical: [[216, 207, 184], [122, 176, 168]], hollow: [[104, 97, 125], [52, 53, 76]],
+  },
   dry: [[92, 57, 36], [146, 88, 47], [190, 141, 76], [212, 189, 139]], // a dried bath of Steamwells, from its middle to its edge (landDry)
   piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
@@ -38,7 +44,7 @@ const LAND = {
   surf: [0.05, 0.10, 0.17, 0.25, 0.33, 0.42], // the foam's strength, from where a wave is spent to where it breaks (landFoam)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
   meet: [null, [0.10, 0.16, 0.22], [0.40, 0.20, 0.30]], // where two regions meet (landMeet), for rock and for ground: how far the noise carries it, broad and fine, and how soft its edge is
-  moon: [0.12, 0.13, 0.17, 0.26, 0], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth, and how much more of it lies on each higher level (landMoon; a dark biome's look has a `moon` of its own)
+  moon: [0.12, 0.13, 0.17, 0.26, 0, 0.06], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's bare earth, how much more of it lies on each higher level, and how much on a dry tidal flat (landMoon; a dark biome's look has a `moon` of its own)
   slope: 0.50,   // how much light or shade a ramp's slope has for the way it faces
   feel: [[0, 0], [0.35, 0], [-0.35, 0], [0.6, 0], [0, 0.24], [0, -0.24]], // where a ledge looks for a ramp: out from its edge and along it
   way: 0.5, worn: [0.87, 0.93], // a ramp: how far its trodden way runs out past its tile, and how strong its earth and its wheel tracks are over the ground (in a look's way: [earth, tracks, 1 where its earth is paler than the ground, -1 where it is darker])
@@ -1074,20 +1080,32 @@ function landClimb(r) {
 }
 /** The level at the foot of ramp (i, j), which climbs toward d. */
 function landFoot(i, j, d) { const e = S.elev[tIdx(i, j)], up = groundElev(i + d[0], j + d[1]); return up !== null && up > e ? e : e - 1; }
-/** The fords in the water of tiles x0..x1 x y0..y1: their gravel and stepping stones run up to the shore as it's drawn, and out into the deeper water unevenly. */
+/** A ford's gravel and stepping stones, n pixels a side, in the stone of the look in hand (LAND.ford): of the one picture only its light and dark are taken, and which of it is stone. */
+function landFordPic(n) {
+  return landPic('ford' + n, () => {
+    const c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), T = LAND.ford[R.land.b] || LAND.ford.jungle; g.imageSmoothingQuality = 'high'; g.drawImage(ART.ford.img, 0, 0, n, n);
+    let im; try { im = g.getImageData(0, 0, n, n); } catch (e) { return c; } // (as it is, where a picture can't be read: a page opened from a file)
+    const d = im.data; for (let o = 0; o < d.length; o += 4) { const l = 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2], s = clamp((d[o] - d[o + 1] + 6) / 14, 0, 1); for (let k = 0; k < 3; k++) d[o + k] = T[0][k] * l / 146 * s + T[1][k] * l / 112 * (1 - s); }
+    g.putImageData(im, 0, 0); return c;
+  });
+}
+/** The fords in the water of tiles x0..x1 x y0..y1: their gravel and stepping stones run up to the shore as it's drawn, and thin out unevenly along sides that bend into the deeper water. */
 function landFords(ctx, x0, y0, x1, y1, px) {
   const is = (i, j) => inMap(i, j) && S.ford[tIdx(i, j)]; let a0 = 1e9, b0 = 1e9, a1 = -1, b1 = -1; if (!ART.ford) return;
   for (let j = y0 - 1; j <= y1; j++) for (let i = x0 - 1; i <= x1; i++) if (is(i, j)) { if (i < a0) a0 = i; if (i > a1) a1 = i; if (j < b0) b0 = j; if (j > b1) b1 = j; }
   if (a1 < 0) return; x0 = Math.max(x0, a0 - 1); y0 = Math.max(y0, b0 - 1); x1 = Math.min(x1, a1 + 2); y1 = Math.min(y1, b1 + 2); if (x0 >= x1 || y0 >= y1) return; // (no further than they are)
-  const u = Math.min(px, 64), v0 = (ctx.hdScale || 1) * TP < 24 ? 16 : u, w = x1 - x0, h = y1 - y0, q = 6, g = landSheet(3, w * v0, h * v0), f = landSheet(4, (w + 2) * q, (h + 2) * q), c = g.canvas, m = f.canvas, N = landNoise().A, nn = LAND.noise.n;
-  f.fillStyle = '#000'; g.setTransform(v0, 0, 0, v0, -x0 * v0, -y0 * v0); landTiles(g, landPic('ford' + u, () => ART.ford.img), 4, x0, y0, x1, y1);
-  for (let j = y0 - 1; j <= y1; j++) for (let i = x0 - 1; i <= x1; i++) {
-    let on = is(i, j); if (!on && inMap(i, j) && S.terrain[tIdx(i, j)] !== T_WATER) for (let b = -1; b <= 1 && !on; b++) for (let a = -1; a <= 1; a++) if (is(i + a, j + b)) { on = 1; break; } // (under the shore's own outline)
-    if (!on) continue;
-    const X = (i - x0 + 1) * q, Y = (j - y0 + 1) * q, out = (a, b) => !is(i + a, j + b) && inMap(i + a, j + b) && S.terrain[tIdx(i + a, j + b)] === T_WATER, L = out(-1, 0), Rt = out(1, 0), T = out(0, -1), B = out(0, 1);
-    for (let b = 0; b < q; b++) for (let a = 0; a < q; a++) { const d = Math.min(L ? a : 9, Rt ? q - 1 - a : 9, T ? b : 9, B ? q - 1 - b : 9), v = N[(((j * LAND.Q + (b * LAND.Q / q | 0)) % nn + nn) % nn) * nn + ((i * LAND.Q + (a * LAND.Q / q | 0)) % nn + nn) % nn]; if (d + 1.6 * v > 0.2) f.fillRect(X + a, Y + b, 1, 1); }
+  const u = Math.min(px, 64), v0 = (ctx.hdScale || 1) * TP < 24 ? 16 : u, w = x1 - x0, h = y1 - y0, q = 12, mw = w + 5, mh = h + 5, g = landSheet(3, w * v0, h * v0), c = g.canvas, m = landCanvas(w * q + 2, h * q + 2), f = m.getContext('2d'), im = f.createImageData(m.width, m.height), N = landNoise().A, nn = LAND.noise.n, grit = landGrain()[1];
+  // Its tiles, and the shore beside them (under the shore's own outline). Each tile's say reaches over its neighbours, so the sides run on in one bent line.
+  const on = new Uint8Array(mw * mh); for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const x = x0 + i - 2, y = y0 + j - 2; let v = is(x, y) ? 1 : 0; if (!v && inMap(x, y) ? S.terrain[tIdx(x, y)] !== T_WATER : 0) for (let b = -1; b <= 1 && !v; b++) for (let a = -1; a <= 1; a++) if (is(x + a, y + b)) { v = 1; break; } if (!v && !inMap(x, y) && is(clamp(x, 0, S.W - 1), clamp(y, 0, S.H - 1))) v = 1; on[j * mw + i] = v; }
+  const at = (x, y) => N[((Math.floor(y * LAND.Q) % nn + nn) % nn) * nn + (Math.floor(x * LAND.Q) % nn + nn) % nn];
+  for (let b = 0, o = 3; b < m.height; b++) for (let a = 0; a < m.width; a++, o += 4) {
+    const X = x0 + (a - 0.5) / q, Y = y0 + (b - 0.5) / q, x = X - x0 + 2 + 0.42 * at(X * 0.8 + 7.7, Y * 0.8 + 2.9), y = Y - y0 + 2 + 0.42 * at(X * 0.8 + 21.3, Y * 0.8 + 12.1), i = Math.floor(x), j = Math.floor(y), p = x - i, r = y - j;
+    const A = 0.5 * (1 - p) * (1 - p), B = 0.5 + p * (1 - p), C = 0.5 * p * p, row = (k) => (k < 0 || k >= mh ? 0 : A * (on[k * mw + i - 1] || 0) + B * (on[k * mw + i] || 0) + C * (on[k * mw + i + 1] || 0));
+    const v = 0.5 * (1 - r) * (1 - r) * row(j - 1) + (0.5 + r * (1 - r)) * row(j) + 0.5 * r * r * row(j + 1); im.data[o] = 255 * smoothstep01(clamp((v - 0.40) / 0.22 + 0.45 * grit[((Math.floor(Y * 24) & 255) << 8) + (Math.floor(X * 24) & 255)] * (v < 0.7 ? 1 : 0), 0, 1));
   }
-  g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, q, q, w * q, h * q, x0, y0, w, h);
+  f.putImageData(im, 0, 0);
+  g.setTransform(v0, 0, 0, v0, -x0 * v0, -y0 * v0); const P = g.createPattern(landFordPic(4 * u), 'repeat'); P.setTransform(new DOMMatrix().rotate(24).scale(1 / u)); g.fillStyle = P; g.fillRect(x0, y0, w, h); // (askew: its stones lie in rows)
+  g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(m, 1, 1, w * q, h * q, x0, y0, w, h);
   ctx.drawImage(c, 0, 0, w * v0, h * v0, x0, y0, w, h);
 }
 /**
@@ -1546,6 +1564,9 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
   if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.coast || B.land, M[0], 0.07); if (B.pools) line(B.pools, Math.min(1, M[0] * 1.3), 0.055); ctx.restore(); } }
+  // (a tidal flat while it is dry: often the only way across, so it lies paler than the marsh and the water beside it)
+  const fl = B.open.find((v) => v.o === O_FLAT); if (fl && !frostMap(S.settings)) { const P = new Path2D(); let n = 0; for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const t = tIdx(i, j); if (S.tidal && S.tidal[t] && S.terrain[t] !== T_WATER) { P.rect(i - 0.5, j - 0.5, 2, 2); n++; } }
+    if (n) { ctx.save(); ctx.clip(P); if (fl.clip) ctx.clip(fl.clip); if (B.land) { const L = new Path2D(); L.rect(i0 - 9, j0 - 9, i1 - i0 + 18, j1 - j0 + 18); L.addPath(B.land); ctx.clip(L, 'evenodd'); } ctx.fillStyle = `rgba(150,172,212,${M[5]})`; ctx.fillRect(i0, j0, i1 - i0, j1 - j0); ctx.restore(); } }
   if (B.land) ctx.clip(B.land);
   if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels && B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows)
   if (B.crag) top(B.crag, M[1]);
