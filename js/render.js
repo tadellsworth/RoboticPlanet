@@ -11351,9 +11351,11 @@ function render(dtReal) {
   sortItemsBy(items, sortY);
   // At dusk and night, every finished building's lights spill onto the ground round its pad.
   // Walls glow a little along their live rail, Gates more; Pulse Turrets sweep searchlights.
-  // (The Grey Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.)
-  if (SKY.mixed ? SKY.pools > 0.01 : TOD.active && TOD.state.pools > 0.01 && !((S.ocean || (R.void && SPACE_NEW.light)) && gfxStep() !== 'saver')) {
-    drawCityGlow(ctx, ox, oy, z, items);
+  // (The Grey Sound's are in the sea bed's own light, seaBedLamps; on Saver, which hasn't that, they are laid on here.
+  // On the space maps the buildings' and robots' are in the decks' own light, spaceBedLight; all the others' are laid on here.)
+  const spaceLit = R.void && SPACE_NEW.light && gfxStep() !== 'saver';
+  if (SKY.mixed ? SKY.pools > 0.01 : TOD.active && TOD.state.pools > 0.01 && !(S.ocean && gfxStep() !== 'saver')) {
+    if (!spaceLit) drawCityGlow(ctx, ox, oy, z, items);
     // (All of it light added to the ground, so the pools go down together: one change of blending for the lot.)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -11380,7 +11382,7 @@ function render(dtReal) {
         }
         continue;
       }
-      if (!buildingNightOn(e)) continue;
+      if (spaceLit || !buildingNightOn(e)) continue;
       const def = BDEFS[e.type], pc = bCentre(e);
       if (S.ocean && def.sea && typeof penPool === 'function' && penPool(ctx, e, ox + pc.x * z, oy + pc.y * z, z, pool)) continue; // (The Grey Sound's pens and turrets: js/ocean-pen-ui.js)
       const size = def.foot ? def.foot * 1.05 : def.long ? 1.55 : e.type === 'lander' ? 1.7 : e.type === 'wall' ? 0.45 : e.type === 'gate' ? 0.8 : 1.2;
@@ -11402,7 +11404,7 @@ function render(dtReal) {
       if (S.landmarks && S.landmarks.length && typeof lmLights === 'function') lmLights(pool, ox, oy, z, inView); // (the landmarks' own: js/landmarks.js)
       if (S.town && typeof townLights === 'function') townLights(pool, ox, oy, z, inView); // (the city map's: js/city.js)
       if (S.walker && typeof walkerLights === 'function') walkerLights(pool, ox, oy, z); // (the Walking Factory's lamps: js/walker.js)
-      if (gfx().night > 1 && !S.ocean) drawUnitLights(ctx, ox, oy, z, items.filter((e) => e.ent === 'u' && !BOTS[e.type].sea)); // (Graphics on Ultra: robots carry lights too; the sea bed has them in its own light)
+      if (gfx().night > 1 && !S.ocean && !spaceLit) drawUnitLights(ctx, ox, oy, z, items.filter((e) => e.ent === 'u' && !BOTS[e.type].sea)); // (Graphics on Ultra: robots carry lights too; the sea bed has them in its own light)
     }, 4);
     ctx.restore();
     if (!S.ocean) for (const e of items) if ((e.type === 'turret' || e.type === 'minigun') && buildingNightOn(e) && !e.paused) { skyAt(e.x + 0.5, e.y + 0.5); if (TOD.active) drawSearchlight(ctx, e, ox, oy, z); }
