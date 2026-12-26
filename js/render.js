@@ -1787,7 +1787,7 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
 function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.ocean && seaBare(tIdx(i, j))) return; // (nothing grows in a sea cave, on a natural bridge or a hot vent)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
-  const local0 = R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
+  const local0 = (R.land && landFlora(i, j)) || (R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion); // (landFlora: window.NEWLAND, as the ground is drawn)
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
   const sb = S.shift && S.shift[tIdx(i, j)] && typeof t2ArtBiome === 'function' ? t2ArtBiome(tIdx(i, j)) : null;
   const local = sb ? { biome: sb, look: BIOME_LOOK[sb] || BIOME_LOOK.desert } : local0;
