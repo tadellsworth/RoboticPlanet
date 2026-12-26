@@ -26,6 +26,7 @@ const LAND = {
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
   amps: { rag: 0.42, chip: 0.42, rugged: 0.55 }, // (how uneven the edges are on a map of more than one look: one line, whoever's side it's seen from)
   foam: [[240, 248, 244], [214, 230, 240], 1, 1.35], // the foam's colour by day and by night, and how strong it is then (before the night's own dimming); a look's own: foam
+  moon: [0.12, 0.13, 0.17, 0.075], // how strongly the moonlight picks out a shore, rock, a level's edge and a ramp's lanes (landMoon)
   rockGain: 1.6, // (how much a ramp's rock sides may be brightened)
   look: {
     desert: { flat: [[152, 106, 72], [200, 150, 106], [86, 55, 36]], drift: 0.85, dark: '62,30,14', step: [0, 0.27, 0.12, 0.085, 0.05, 0.04, 0.035], lift: 0.18, pale: 'rgba(255,236,208,0.09)', deep: [0.34, 0.32], shade: [38, 16, 8], shadeA: 0.52, sun: [255, 226, 184], sunA: 0.34,
@@ -350,7 +351,7 @@ function landLater() {
   if (G.stale.size) { const id = G.stale.values().next().value; G.stale.delete(id); G.shores.delete(id); if (id % 4096 * 8 < G.W && (id >> 12) * 8 < G.H) landShore(id % 4096, id >> 12); }
   while (G.later.size && performance.now() - t0 < 4) {
     const best = next(G.later), i = best % 4096 * 8, j = (best >> 12) * 8; redrawRegion(i, j, i + 7, j + 7, true);
-    if (R.glowMap && (S.hollow || G.looks.some((l) => ART['ground-glow-' + l.b] || ART['water-glow-' + l.b]))) glowTiles(i, j, i + 7, j + 7);
+    if (R.glowMap) glowTiles(i, j, i + 7, j + 7);
   }
 }
 /** Tiles i0..i1 x j0..j1 painted again as they stand, on the whole-map picture and on the sharp chunk that shows them. */
@@ -494,6 +495,12 @@ function landLid(ctx, i, j, nb) {
   ctx.save(); ctx.scale(TP, TP); at(a, a, b, b);
   if (nb[0]) at(a, 0, b, a); if (nb[1]) at(b, a, 1, b); if (nb[2]) at(a, b, b, 1); if (nb[3]) at(0, a, a, b);
   ctx.restore();
+}
+/** The roof of a road's tunnel through tile (i, j) (nb: the sides it runs out by; out: those where it comes to the open): the crag's broken rock laid over the lid between its kerbs, so it is one with the crag and still reads as the way through. */
+function landRoof(ctx, i, j, nb, out) {
+  landUseAt(tIdx(i, j)); const px = landPx(ctx.hdScale || 1), c = landScaled('rock-nl-' + R.land.b, 8 * px, 8 * px), a = 0.235, b = 0.765, lo = (k) => (out[k] ? 0.5 : nb[k] ? 0 : a), hi = (k) => 1 - lo(k);
+  ctx.save(); ctx.scale(TP, TP); ctx.beginPath(); if (nb[1] || nb[3]) ctx.rect(i + lo(3), j + a, hi(1) - lo(3), b - a); if (nb[0] || nb[2] || !(nb[1] || nb[3])) ctx.rect(i + a, j + lo(0), b - a, hi(2) - lo(0));
+  ctx.clip(); ctx.globalAlpha = 0.66; landTiles(ctx, c, 8, i, j, i + 1, j + 1); ctx.restore();
 }
 /** The lakes' own picture, at the size it's painted. */
 function landTex() { const G = R.land; return (G.b !== R.biome && R.secondRegion && R.secondRegion.biome === G.b && R.secondRegion.tex) || R.tex || {}; }
@@ -1009,12 +1016,29 @@ function landLips(ctx, B, i0, j0, i1, j1) {
   if (B.crag && B.one !== 1) { ctx.save(); if (B.land) ctx.clip(B.land); ctx.clip(B.bare, 'evenodd'); ctx.translate(0, LAND.crag); soft(B.crag, '120,80,200', 0.24, 0.22); ctx.restore(); }
   ctx.restore();
 }
+/** What the moonlight picks out after dark, so that the lie of the land can still be read: the edge of each level, the outline of rock, a shore, and the worn lanes up a ramp. */
+function landMoon(ctx, B, i0, j0, i1, j1) {
+  if (B.rough || !B.dry || B.one === 1) return; ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip(); ctx.lineJoin = 'round';
+  const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
+  const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
+  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, LAND.moon[0], 0.07); ctx.restore(); } }
+  if (B.land) ctx.clip(B.land);
+  if (B.crag) top(B.crag, LAND.moon[1]);
+  if (B.bare) ctx.clip(B.bare, 'evenodd');
+  for (const l of B.levels || []) if (l.C) top(l.C, LAND.moon[2]);
+  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    const t = tIdx(i, j), d = S.ramp[t] && S.terrain[t] === T_GROUND && !S.road[t] && !(S.rail && S.rail[t]) && slopeDir(i, j); if (!d) continue;
+    ctx.save(); ctx.translate(i + 0.5, j + 0.5); ctx.rotate(Math.atan2(d[1], d[0])); // (along x now, the climb)
+    const g = ctx.createLinearGradient(-0.6, 0, 0.6, 0); g.addColorStop(0, 'rgba(176,190,216,0)'); g.addColorStop(0.2, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(0.85, `rgba(176,190,216,${LAND.moon[3]})`); g.addColorStop(1, 'rgba(176,190,216,0)');
+    ctx.fillStyle = g; for (const w of [0.30, 0.20, 0.10]) for (const y of [-0.19, 0.19]) ctx.fillRect(-0.6, y - w / 2, 1.2, w); ctx.restore();
+  }
+  ctx.restore();
+}
 /** The night glow of tiles i0..i1 x j0..j1's ground and water (glowTiles, js/render.js), each inside its own outline. */
 function landGlow(ctx, i0, j0, i1, j1) {
   const G = R.land; ctx.save(); ctx.scale(TP, TP);
   for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let a = i0 >> 3; a <= i1 >> 3; a++) {
-    const x0 = Math.max(i0, a * 8), y0 = Math.max(j0, b * 8), x1 = Math.min(i1 + 1, a * 8 + 8), y1 = Math.min(j1 + 1, b * 8 + 8); let on = 0;
-    for (const l of G.looks) if (ART['ground-glow-' + l.b] || ART['water-glow-' + l.b]) on = 1; if (!on && !S.hollow) continue;
+    const x0 = Math.max(i0, a * 8), y0 = Math.max(j0, b * 8), x1 = Math.min(i1 + 1, a * 8 + 8), y1 = Math.min(j1 + 1, b * 8 + 8);
     const id = b * 4096 + a, B = G.blocks.get(id) || landRough(x0, y0, x1, y1);
     for (const l of B.looks) {
       const look = G.looks[l.n].b, own = (t) => !G.at || G.at[t] === l.n, lay = (key, path, not, skip) => {
@@ -1026,6 +1050,7 @@ function landGlow(ctx, i0, j0, i1, j1) {
       if (B.open.some((v) => v.o === O_WATER || v.o === O_LAVA) && !(look === 'volcanic' && lavaLive())) lay('water-glow-' + look, B.water, true, (t) => S.road[t] || (lavaLive() && lavaSurface(t)) || (S.terrain[t] !== T_WATER && landOpen(t)));
     }
     if (S.hollow) { landDecor(ctx, B, x0, y0, x1, y1, true); landLips(ctx, B, x0, y0, x1, y1); }
+    landMoon(ctx, B, x0, y0, x1, y1);
   }
   ctx.restore();
 }

@@ -3108,14 +3108,15 @@ function drawRoadArt(ctx, i, j, x, y, t) {
 
 /** Piece `key` darkened toward the foot of a slope climbing toward d ([di, dj]), at px pixels (kept in R.roadTint). */
 function roadSloped(key, d, px) {
-  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px;
+  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px + (R.land ? 'n' : '');
   let c = T.get(ck);
   if (c) return c;
   const n = Math.max(8, Math.round(px)), g = (c = document.createElement('canvas')).getContext('2d');
   c.width = c.height = n;
   g.drawImage(artMip(ART[key], n), 0, 0, n, n);
   const gr = g.createLinearGradient(n / 2 - d[0] * n / 2, n / 2 - d[1] * n / 2, n / 2 + d[0] * n / 2, n / 2 + d[1] * n / 2);
-  gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)');
+  if (R.land) for (const [f, a] of [[0, 0], [0.3, 0.25], [0.75, 0.09], [1, 0]]) gr.addColorStop(f, `rgba(20,12,6,${a})`); // (window.NEWLAND: in shade on the way up, and no step at either end)
+  else { gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)'); }
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, n, n);
   T.set(ck, c);
   return c;
@@ -4662,6 +4663,7 @@ function drawCrossing(ctx, i, j, x, y, t) {
       const pa = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k]];
       if (pa) ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP);
     });
+    if (R.land) landRoof(ctx, i, j, nb, sides.map(([di, dj], k) => nb[k] && terrAt(i + di, j + dj) !== T_ROCK)); // (window.NEWLAND)
   } else {
     ctx.fillStyle = 'rgba(8,5,3,0.78)'; shape(18, 0, 0);                // the bore
     ctx.fillStyle = asphalt ? '#26282d' : '#4b4e54'; shape(10, 0, 0);   // roadway
