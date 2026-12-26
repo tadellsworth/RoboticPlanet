@@ -926,7 +926,7 @@ function natureOffMap(ctx, ox, oy, z) {
   const d = R.dpr, haze = natHaze(), last = NAT.offZ;
   NAT.offZ = z;
   let C = NAT.off;
-  const pad = Math.round(NAT_OFF.pad * Math.max(R.w, R.h)), key = [z, R.w, R.h, d, haze, S.W, S.H].join('|');
+  const pad = Math.round(NAT_OFF.pad * Math.max(R.w, R.h)), key = [z, R.w, R.h, d, R.land ? '' : haze, S.W, S.H].join('|'); // (natOffAir: the same wherever the camera is)
   const fits = C && C.key === key && C.of === S && C.map === R.map && !C.stale && Math.abs(ox - C.ox) <= pad && Math.abs(oy - C.oy) <= pad;
   if (!fits) {
     if (last !== z) { natOffDraw(ctx, ox, oy, z, R.w, R.h, d, haze); return true; } // (zooming: straight onto the screen)
@@ -1023,15 +1023,58 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
     g.addColorStop(0, `rgba(${haze},0.3)`); g.addColorStop(0.55, `rgba(${haze},0.66)`); g.addColorStop(1, `rgba(${haze},0.95)`);
     ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
   };
+  if (R.land) natOffAir(ctx, ox, oy, z, vw, vh, D); // (the new land: the air there is that of the land it lies over)
+  else {
   if (ox > 0) band(ox, 0, ox - D, 0, 0, 0, ox, vh);
   if (ox + mw < vw) band(ox + mw, 0, ox + mw + D, 0, ox + mw, 0, vw - ox - mw, vh);
   if (oy > 0) band(0, oy, 0, oy - D, 0, 0, vw, oy);
   if (oy + mh < vh) band(0, oy + mh, 0, oy + mh + D, 0, oy + mh, vw, vh - oy - mh);
+  }
   // A soft shadow along the edge marks where the land you can use ends.
   ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.max(2, z * 0.14);
   ctx.strokeRect(ox - ctx.lineWidth / 2, oy - ctx.lineWidth / 2, mw + ctx.lineWidth, mh + ctx.lineWidth);
   ctx.restore();
 }
+
+/**
+ * (natOffDraw, with the new land's look, js/land-look.js.) The haze over the land beyond the map: each place in the colour of the air of the land that
+ * lies there (snow's by the ice of Ithaca I, whatever the camera is over), paler blue over open water, and round a corner without a seam.
+ */
+function natOffAir(ctx, ox, oy, z, vw, vh, D) {
+  const mw = S.W * z, mh = S.H * z, k = 8, w = Math.ceil(vw / k) + 1, h = Math.ceil(vh / k) + 1;
+  let A = NAT.air; if (!A) A = NAT.air = { of: null, pic: document.createElement('canvas'), c: document.createElement('canvas') };
+  if (A.of !== S) { // (a picture of the air over the whole map, a pixel for 4 x 4 tiles)
+    A.of = S; const pw = Math.ceil(S.W / 4), ph = Math.ceil(S.H / 4); A.pic.width = pw; A.pic.height = ph; const g = A.pic.getContext('2d'), im = g.createImageData(pw, ph), C = {};
+    for (let y = 0, q = 0; y < ph; y++) for (let x = 0; x < pw; x++, q += 4) {
+      let r = 0, v = 0, b = 0, n = 0;
+      for (let j = y * 4 + 1; j < Math.min(S.H, y * 4 + 4); j += 2) for (let i = x * 4 + 1; i < Math.min(S.W, x * 4 + 4); i += 2) {
+        const t = j * S.W + i, bio = biomeAt(t), c = C[bio] || (C[bio] = (NATFX.haze[bio] || NATFX.haze.desert).split(',').map(Number)), wet = S.terrain[t] === T_WATER && !NAT_AIR_DRY.has(bio) ? 0.5 : 0;
+        r += c[0] + (NAT_AIR_SEA[0] - c[0]) * wet; v += c[1] + (NAT_AIR_SEA[1] - c[1]) * wet; b += c[2] + (NAT_AIR_SEA[2] - c[2]) * wet; n++;
+      }
+      if (!n) { const c = natHaze().split(','); r = +c[0]; v = +c[1]; b = +c[2]; n = 1; }
+      im.data[q] = r / n; im.data[q + 1] = v / n; im.data[q + 2] = b / n; im.data[q + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  // how thick: from the map's edge outward, round its corners in an arc
+  const c = A.c; if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.setTransform(1 / k, 0, 0, 1 / k, 0, 0);
+  const put = (G, x, y, a, b) => { if (a <= 0 || b <= 0 || x > vw || y > vh || x + a < 0 || y + b < 0) return; G.addColorStop(0, 'rgba(0,0,0,0.3)'); G.addColorStop(0.55, 'rgba(0,0,0,0.66)'); G.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = G; g.fillRect(x, y, a, b); };
+  const X = ox + mw, Y = oy + mh;
+  put(g.createLinearGradient(ox, 0, ox - D, 0), 0, oy, ox, mh); put(g.createLinearGradient(X, 0, X + D, 0), X, oy, vw + k - X, mh);
+  put(g.createLinearGradient(0, oy, 0, oy - D), ox, 0, mw, oy); put(g.createLinearGradient(0, Y, 0, Y + D), ox, Y, mw, vh + k - Y);
+  put(g.createRadialGradient(ox, oy, 0, ox, oy, D), 0, 0, ox, oy); put(g.createRadialGradient(X, oy, 0, X, oy, D), X, 0, vw + k - X, oy);
+  put(g.createRadialGradient(ox, Y, 0, ox, Y, D), 0, Y, ox, vh + k - Y); put(g.createRadialGradient(X, Y, 0, X, Y, D), X, Y, vw + k - X, vh + k - Y);
+  // its colour: the same mirrored copies
+  g.globalCompositeOperation = 'source-atop'; g.imageSmoothingEnabled = true;
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+    if (!a && !b) continue; const x = ox + a * mw, y = oy + b * mh, fx = a && !S.region; if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
+    g.setTransform((fx ? -1 : 1) / k, 0, 0, (b ? -1 : 1) / k, (fx ? x + mw : x) / k, (b ? y + mh : y) / k); g.drawImage(A.pic, 0, 0, S.W / 4, S.H / 4, 0, 0, mw, mh);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, vw, vh); ctx.rect(ox, oy, mw, mh); ctx.clip('evenodd'); ctx.imageSmoothingEnabled = true; ctx.drawImage(c, 0, 0, w, h, 0, 0, w * k, h * k); ctx.restore();
+}
+/** The air over open water, and where what lies in the hollows is no water. */
+const NAT_AIR_SEA = [120, 168, 186], NAT_AIR_DRY = new Set(['volcanic', 'alien', 'lunar', 'hollow', 'swamp']);
 
 /**
  * How far the camera is tilted at zoom z (0 up close; up to NATFX.tilt.most zoomed right out). A pure function of the
@@ -1094,7 +1137,7 @@ function natureView(ctx, ox, oy, z) {
   }
   ctx.restore();
   // The depth haze: the far side a little lost in the air.
-  const f = a / NATFX.tilt.most, night = fxNight(), haze = natHaze();
+  const f = a / NATFX.tilt.most, night = fxNight(), haze = R.land && S.region ? '188,204,220' : natHaze(); // (Ithaca I shows many lands at once: plain air, not that of the one in the middle)
   const dark = (v) => Math.round(v * (1 - 0.82 * night));
   const rgb = haze.split(',').map((v) => dark(+v)).join(',');
   const g = ctx.createLinearGradient(0, 0, 0, R.h * 0.62);
