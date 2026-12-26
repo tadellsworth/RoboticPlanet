@@ -25,10 +25,10 @@
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
-const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^rock-(plain|ore|crystal)-turn$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/;
+const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(seg|hinge|truss|soil|tray|plate|wear|rim|cap|rubble)$|^hull-orb-(face|lamps)$|^grave-(hulk|arbdeck|rim|skirt|heap)$|^hull-grave-(face|lamps)$|^rock-(plain|ore|crystal)-turn$/;
 // (of these, the ones the map is baked from: the station deck, the drawbridge's deck, the hull under a south edge, the
 // Graveyard's wreckage piles. bakedArt takes them, so their arriving bakes the map again: ART_GUIDE Batch 68.)
-const SPACE_BAKED = /^(orb-(deck|seg|plate|wear|rim|cap|rubble)$|hull-(orb|grave)-(?!lamps)|grave-wreck-)/;
+const SPACE_BAKED = /^(orb-(seg|soil|tray|plate|wear|rim|cap|rubble)$|grave-(hulk|arbdeck|rim|skirt|heap)$|hull-(orb|grave)-face$)/;
 const _spaceArt = { state: '' };
 function spaceArtKey(key) { return SPACE_ART.test(key); }
 function spaceBakedKey(key) { return SPACE_BAKED.test(key); }

@@ -15,9 +15,9 @@
  *     planet fills the view), the wisps a little more. The pictures load
  *     only for this map (ensureOrbArt: art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js); till
  *     they're in, the sky is drawn in code (orbSkyCode: space, the limb, ocean and land, two layers of cloud).
- *   - orbDeckPaint (baked with the ground): Accord station plating in 2 × 2 tile panels, seams, rivets, a kerb and railing along
- *     every edge that has space beyond it (a bridge's head has none while the bridge is down), hazard plating on the bridges.
- *   - orbVoidPaint (baked): the station's hull showing under a deck's southern edge, fading into the dark, instead of rock.
+ *   - orbDeckPaint (baked with the ground): the station's worn plates and the coaming along every edge that has space beyond it (a
+ *     bridge's head has none while the bridge is down), by js/space-look.js; a lowered bridge's own deck (orb-seg). In code till they're in.
+ *   - orbVoidPaint (baked): the hull below a deck's southern edge, in code, only till its pictures are in: then spaceHull (js/space-look.js) hangs it there.
  *   - orbitalBridges (every frame): the drawbridge leaves. A raised bridge stands up at its hinge; one being raised flashes amber
  *     (the warning), then the leaf swings up; one being lowered swings down; lamps at its corners show red (up or moving) or green.
  *   - drawOrbBox: a control box, a console lit in the colour of the colony that holds it.
@@ -270,16 +270,11 @@ function orbSkyCode(ctx, ox, oy, z) {
 /** A tile of a deck (ground on an orbital map), painted over the ground's own texture when the map is baked: plating, seams, rivets, railing. */
 function orbDeckPaint(ctx, i, j, x, y, t) {
   const h = hash2(i, j, 311), h2 = hash2(i + 5, j * 3, 17), bridge = orbTile(t);
-  // The art (ART_GUIDE Batch 68): a bridge's tile is a cell of the Armoured ramp's deck (its own kerbs and lamps: no railing
-  // here); any other a cell of the Station panels sheet, whole 2 x 2 panels kept together, then the wash and the railing.
-  const seg = bridge && ART['orb-seg'], deck = !bridge && ART['orb-deck'];
-  if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg.img, B, i, j, x, y, TP, TP); return; }
-  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else
-  if (deck) {
-    const pick = Math.floor(hash2(i >> 1, j >> 1, 4419) * 4), img = deck.img, sw = img.width / 4, sh = img.height / 4;
-    ctx.drawImage(img, ((pick & 1) * 2 + (i & 1)) * sw, ((pick >> 1) * 2 + (j & 1)) * sh, sw, sh, x, y, TP, TP);
-    ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.04 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
-  } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
+  // The art (ART_GUIDE "Space: the shared look"): a bridge's tile is a cell of its own deck (its kerbs and lamps with it: no railing here); any other the
+  // station's plates with their wear, soil, rubble and rim (js/space-look.js). In code till it's in.
+  const seg = bridge && ART['orb-seg'];
+  if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg, B, i, j, x, y, TP, TP, TP * (ctx.hdScale || 1)); return; }
+  if (!bridge && SPACE_NEW.deck && ART['orb-plate']) { spDeck(ctx, i, j, x, y); if (SPACE_NEW.rim && ART['orb-rim'] && ART['orb-cap']) { spRim(ctx, i, j, x, y, orbVoidAt); return; } } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
   // A kerb and railing along every side that has space beyond it.
   const void_ = orbVoidAt;
   for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
@@ -297,16 +292,17 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
 function orbVoidAt(a, b) { return inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM; }
 
 /**
- * One tile of bridge B's deck art (orb-seg: 3 tiles along its length by 3 across, tileable along) for tile (i, j), into the
- * box (x, y, w, h): along is the tile's place down the strip (mod 3), across its edge or middle row; turned a quarter for a
- * north-south bridge. The baked plates and the leaf as it swings both use it.
+ * One tile of bridge B's deck (orb-seg, renderer/terrain/space_bridge.py: 9 tiles along by 3 across, joining up along it, once lit
+ * for a west-east bridge and once for a north-south one) for tile (i, j), into the box (x, y, w, h): along is the tile's place down
+ * the strip, across its edge or a middle row; turned a quarter for a north-south bridge. The baked plates and the leaf as it swings
+ * both use it. px: how wide a tile of it is drawn.
  */
-function orbSegCell(ctx, img, B, i, j, x, y, w, h) {
-  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0;
-  const along = ((vert ? j - B.y0 : i - B.x0) % 3 + 3) % 3, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = img.width / 3, sh = img.height / 3;
-  if (!vert) { ctx.drawImage(img, along * sw, across * sh, sw, sh, x, y, w, h); return; }
+function orbSegCell(ctx, img, B, i, j, x, y, w, h, px) {
+  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0, m = px ? spCalm(img, 9 * px) : img;
+  const along = (((vert ? j - B.y0 : i - B.x0) + B.x0 + 2 * B.y0) % 9 + 9) % 9, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = m.width / 9, sh = m.height / 6;
+  if (!vert) { ctx.drawImage(m, along * sw, across * sh, sw, sh, x, y, w, h); return; }
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(Math.PI / 2);
-  ctx.drawImage(img, along * sw, across * sh, sw, sh, -h / 2, -w / 2, h, w); ctx.restore();
+  ctx.drawImage(m, along * sw, (3 + across) * sh, sw, sh, -h / 2, -w / 2, h, w); ctx.restore();
 }
 
 /** The deck's plating drawn in code (no art yet): the tile's plate, seams, rivets, a scuff or hatch, a bridge's hazard plates. */
@@ -344,15 +340,11 @@ function orbVoidPaint(ctx, i, j, x, y) {
   const one = terrAt(i, j - 1) === T_GROUND, two = !one && terrAt(i, j - 1) === T_CHASM && terrAt(i, j - 2) === T_GROUND;
   if (!one && !two) return;
   if (SPACE_NEW.hull && ART['hull-orb-face']) return; // (spaceHull draws it each frame, js/space-look.js)
-  const art = ART['hull-orb-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)]; // (the Ribbed hull's face, ART_GUIDE Batch 68: its column, first or second tile down)
-  if (art) ctx.drawImage(art.img, x, y, TP, TP);
-  else {
-    const g = ctx.createLinearGradient(0, y, 0, y + TP);
-    if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
-    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
-  }
-  if (one && !art) {
+  const g = ctx.createLinearGradient(0, y, 0, y + TP);
+  if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
+  ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
+  if (one) {
     const h = hash2(i, j, 71);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, TP, 2);
     if (h > 0.55) { ctx.fillStyle = h > 0.8 ? 'rgba(255,214,140,0.85)' : 'rgba(150,215,255,0.7)'; ctx.fillRect(x + 6 + h * 12, y + 10, 3, 2); ctx.fillRect(x + 20 - h * 6, y + 18, 3, 2); }
@@ -396,19 +388,25 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.save();
     // The leaf, hinged at the strip's low end (north or west), foreshortened as it rises, its far end lifted up the screen.
-    // With the art (ART_GUIDE Batch 68: the Armoured ramp) its deck cells squeezed along its length, darker as its underside
-    // turns toward us.
+    // With the art it's one leaf from its hinge to its far end: a north-south one folds up the screen till its underside faces us, a
+    // west-east one leans up as it narrows; its far edge and its side have their own thickness, and it stands in the hour's light.
     const seg = ART['orb-seg'];
     if (L.p < 1 && seg) {
-      const th = (1 - L.p) * Math.PI / 2, shown = Math.max(z * 0.28, Math.cos(th) * len * z), lift = Math.sin(th) * len * z * 0.34, step = shown / len;
-      ctx.translate(0, -lift);
-      withTod(ctx, seg, (a) => {
-        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) {
-          if (vert) orbSegCell(ctx, a.img, B, B.x0 + n, B.y0 + k, X + n * z, Y + k * step, z, step);
-          else orbSegCell(ctx, a.img, B, B.x0 + k, B.y0 + n, X + k * step, Y + n * z, step, z);
+      const th = (1 - L.p) * Math.PI / 2, cos = Math.cos(th), rise = Math.sin(th) * 0.30, a = spTinted('orb-seg', '', 9 * z * (R.dpr || 1)), T = Math.max(1.5, z * 0.13), cell = (i, j, x, y, cw, ch) => orbSegCell(ctx, a, B, i, j, x, y, cw, ch);
+      if (vert) {
+        const s = cos - rise, face = s < 0 ? -1 : 1, end = Math.abs(s) * len * z, step = end / len; ctx.translate(X, Y); if (face < 0) ctx.scale(1, -1);
+        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) cell(B.x0 + n, B.y0 + k, n * z, k * step, z, step + 0.6);
+        if (face < 0) { // (its underside: dark, with the girders across it)
+          ctx.fillStyle = 'rgba(8,12,20,0.55)'; ctx.fillRect(0, 0, w, end); ctx.fillStyle = 'rgba(120,136,160,0.28)';
+          for (let k = 1; k < len * 2; k++) ctx.fillRect(0.1 * z, k * end / len / 2 - z * 0.03, w - 0.2 * z, Math.max(1, z * 0.055)); for (let n = 0; n <= wid; n++) ctx.fillRect(clamp(n * z, z * 0.05, w - z * 0.12), 0, Math.max(1, z * 0.07), end);
         }
-      });
-      ctx.fillStyle = `rgba(6,10,18,${0.45 * (1 - L.p)})`; ctx.fillRect(X, Y, vert ? w : shown, vert ? shown : h);
+        ctx.fillStyle = '#2a313c'; ctx.fillRect(0, end - (face < 0 ? T : 0), w, T); ctx.fillStyle = 'rgba(206,218,234,0.75)'; ctx.fillRect(0, end + (face < 0 ? -T * 0.25 : 0), w, Math.max(1, T * 0.28));
+      } else {
+        const wide = Math.max(z * 0.72, cos * len * z), step = wide / len, up = -rise * 0.72 * len * z / wide;
+        ctx.transform(1, up, 0, 1, X, Y); ctx.fillStyle = '#1c222b'; ctx.fillRect(0, h, wide, T * 1.3); // (its near side, seen from the south)
+        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) cell(B.x0 + k, B.y0 + n, k * step, n * z, step + 0.6, z);
+        ctx.fillStyle = `rgba(6,10,18,${0.5 * (1 - L.p)})`; ctx.fillRect(0, 0, wide, h); ctx.fillStyle = 'rgba(206,218,234,0.8)'; ctx.fillRect(wide - Math.max(1, T * 0.4), 0, Math.max(1, T * 0.4), h);
+      }
     } else if (L.p < 1) {
       const th = (1 - L.p) * Math.PI / 2, shown = Math.cos(th) * len * z, lift = Math.sin(th) * len * z * 0.34;
       ctx.translate(0, -lift);
@@ -438,20 +436,18 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.restore();
     // Pylons at the four corners of the strip (lamps), the hinge's housing, the catch at the far end. With the art: the hinge
-    // housing across the low end and the corner posts, their lamps lit in code.
-    const hinge = ART['orb-hinge'], pst = ART['orb-post'];
-    if (hinge && pst) {
-      const H = wid * z;
-      withTod(ctx, hinge, (a) => {
-        ctx.save();
-        if (vert) { ctx.translate(X + w / 2, Y); ctx.rotate(Math.PI / 2); } else ctx.translate(X, Y + h / 2);
-        ctx.drawImage(a.img, -H / 6, -H / 2, H, H); ctx.restore();
-      });
-      const s57 = z / 0.7504, glow = glowDisc(lampCol), gr = z * 0.6;
+    // barrel across the low end and the coaming's own corner blocks, their lamps lit in code.
+    const hinge = ART['orb-hinge'], cap = ART['orb-cap'], dpr = R.dpr || 1;
+    if (hinge && cap) {
+      const H = wid * z, m = artMip(hinge, 2 * H * dpr), hw = m.width / 2; // (two pictures side by side: its light for each way it lies)
+      ctx.save();
+      if (vert) { ctx.translate(X + w / 2, Y); ctx.rotate(Math.PI / 2); } else ctx.translate(X, Y + h / 2);
+      const part = L.p < 1 ? 0.262 : 1; // (its rams lie along a lowered leaf only)
+      ctx.drawImage(m, vert ? hw : 0, 0, hw * part, m.height, -H / 6, -H / 2, H * part, H); ctx.restore();
+      const s = z * 0.62, pm = artMip(cap, s * dpr), glow = glowDisc(lampCol), gr = z * 0.7;
       for (const [px, py] of [[X, Y], [X + w, Y], [X, Y + h], [X + w, Y + h]]) {
-        drawArt(ctx, pst, px, py, s57);
-        const ly = py + (0.5002 - 0.6145) * s57; // (its lamp: the art's lamp mark)
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(glow, px - gr / 2, ly - gr / 2, gr, gr); ctx.restore();
+        ctx.drawImage(pm, px - s / 2, py - s / 2, s, s); ctx.fillStyle = lampCol; ctx.beginPath(); ctx.arc(px, py, z * 0.075, 0, 7); ctx.fill();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(glow, px - gr / 2, py - gr / 2, gr, gr); ctx.restore();
       }
     } else {
       const post = (px, py, col) => {
@@ -484,10 +480,11 @@ function drawOrbBox(ctx, cx, cy, z, b) {
   if (art) {
     const s = z / 0.7504, pulse = 0.7 + 0.3 * Math.sin(t * 3 + b.id);
     drawArt(ctx, art, cx, cy, s);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const lr = z * 0.5; ctx.globalAlpha = 0.85; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.307 - 0.5) * s - lr / 2, cy + (0.395 - 0.6145) * s - lr / 2, lr, lr);
-    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
-    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.42; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.025 * s - sr / 2, cy - 0.135 * s - sr / 2, sr, sr); }
+    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0; ctx.save();
+    if (lit > 0.02) { ctx.globalAlpha = 0.5 * lit; drawArtRaw(ctx, art, cx, cy, s); } // (its own work light: it stays plain to see at night)
+    ctx.globalCompositeOperation = 'lighter';
+    const lr = z * 0.42; ctx.globalAlpha = 0.9; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.211 - 0.5) * s - lr / 2, cy + (0.280 - 0.6145) * s - lr / 2, lr, lr);
+    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.7; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.048 * s - sr / 2, cy - 0.205 * s - sr / 2, sr, sr); }
     ctx.restore();
     if (z >= 30) {
       const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';

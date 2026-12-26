@@ -1194,7 +1194,7 @@ function glowTiles(i0, j0, i1, j1) {
     if (S.res[t] === R_VEIN && !ART['vein-glow-hollow'] && !S.road[t] && !(S.rail && S.rail[t])) veinGlow(ctx, i, j, S.grow[t]); // (a Bloom vein without its art; every other resource's light is drawn sharp on the screen: drawResGlow)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
-    else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
+    else if (S.road[t] && S.terrain[t] === T_GROUND && !(S.orb && orbBridgeAt(t) >= 0)) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);
@@ -1796,10 +1796,10 @@ function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   }
 
   // Fine grain stands in for detail the ground texture lacks (none needed with 512 px art).
-  if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
+  if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(R.grave && gvReady()) && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j))) drawElevation(ctx, i, j, x, y, t, n); }
+  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(R.grave && gvReady())) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
@@ -4971,6 +4971,7 @@ function fertMask(i, j, F, E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE
 
 /** Fertile soil without art: dark tilled earth with furrows, where a Bio Farm can plant energy crops. */
 function drawFertile(ctx, i, j, x, y) {
+  if (R.void && spSoil(ctx, i, j, x, y)) return; // (on a station's or a wreck's deck: js/space-look.js)
   const fert = (di, dj) => inMap(i + di, j + dj) && S.fert[tIdx(i + di, j + dj)];
   const l = fert(-1, 0) ? 0 : 2, r = fert(1, 0) ? 0 : 2, tp = fert(0, -1) ? 0 : 2, b = fert(0, 1) ? 0 : 2;
   ctx.fillStyle = 'rgba(52,40,22,0.62)';

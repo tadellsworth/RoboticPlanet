@@ -930,7 +930,8 @@ streak and ghosts, up to seven rock sprites and the ringfall. The pictures (abou
 `dist/ring-art.js` in the one-file build); till they're in, a plain deep sky. The asteroids stay put. The land is clipped
 (`ringClipLand`) when its own light is laid over it (`spaceBedLight`, js/space-look.js; at dusk and dawn the line between day and night sweeps over it, `duskLineLight`), so the space keeps its own light. From dusk to morning every robot and building throws a pool of its side's color on the ground. A void tile is left clear in
 the map's bake (`drawVoidTile`) but for the canyon-wall art of Argos under an asteroid's southern rim, two tiles of it fading into
-the dark; the other sides have the canyon's crumbled lip art. Graphics Saver: no drifting rocks, lens ghosts or ringfall; reduced
+the dark, and, drawn each frame below the map, the asteroid's own broken underside (`spKeels`, js/space-look.js: its outline let down step by step, lit
+from the left); broken rock catches the sun along its upper left edge (`landAdrift`, js/land-look.js). Graphics Saver: no drifting rocks, lens ghosts or ringfall; reduced
 motion holds everything still (the rocks, the flare, the ringfall); no planet tilt,
 frost or night sky on the land (`R.void` in js/nature.js). The map picker's card is a schematic from the flags; Custom Game and Observer
 list it like any map. State: none beyond the map (`S.settings.shape`). Measured (rival vs rival, Normal, Balanced both, Medium and Large, four seeds each, 45-minute cap): 5 of 8 games undecided, against 8 of 8 on Sky islands; Domination and Uplinks both play out (Domination won at 34 minutes, an Uplink held and its clock run).
@@ -969,12 +970,12 @@ plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only
 a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a few
 wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map,
 `ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
-pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (the Station panels art, `orb-deck`, a cell of its 4 by 4 sheet a tile with
-whole 2 by 2 panels kept together, then the kerb and railing in code, baked with the ground; a bridge's tiles the Armoured ramp's deck, `orb-seg`,
-`orbSegCell`), `orbVoidPaint` (the Ribbed hull, `hull-orb-<1|2>-<column>`, under a deck's southern edge, fading and tapering in code),
-`orbitalBridges` (the swinging leaves of `orb-seg` cells, the hinge housing `orb-hinge`, the corner posts `orb-post` with their lamps lit in code,
-the RAISING / LOWERING word) and `drawOrbBox` (the Lever console, `obox` / `obox-up`, held `@T`, its state lamp and night screen light in code);
-ART_GUIDE.md, Batch 68, each drawn in code as before while its art is missing. **Economy**: as The Ring's: the standard colony's starter fields (Stalk, fertile
+pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (worn plates, `spDeck`, with soil in
+trays, rubble round the deposits and a pale coaming along every edge, js/space-look.js, baked with the ground; a bridge's tiles its ribbed deck, `orb-seg`,
+`orbSegCell`), `spaceHull` (the hull below every southern edge and the girders under a bridge, drawn each frame before the map),
+`orbitalBridges` (the swinging leaves of `orb-seg` cells hanging from the hinge housing `orb-hinge`, the corner posts, `orb-cap`, with their lamps lit in code,
+the RAISING / LOWERING word) and `drawOrbBox` (the Lever console, `obox` / `obox-up`, held `@T`, its state lamp and night light in code);
+ART_GUIDE.md, "Space: the shared look", each drawn in code while its art is missing. **Economy**: as The Ring's: the standard colony's starter fields (Stalk, fertile
 soil for a Bio Farm, Stone, Ore, Crystal) and three oil fields on each home deck, more fields on the other decks the bigger they are (`scatter`: Ore,
 Crystal and Stone in turn, the first Ore and Crystal always placed) with an oil seep or two each (`ORBITAL.oil`), Ore, Crystal, Stalk and Stone
 `ORBITAL.mul` (1.25) richer, each home deck topped up to `ORBITAL.stone` Stone. The home deck is short and its top edge carries the bridge heads, so
@@ -1196,11 +1197,10 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   this map, so every other map's hash is as it was. Tests: `tools/graveyard-test.js` (the map at every size, symmetric and fair, landing on and
   building on a wreck, the relay kept clear, salvage towed in, the Arbiter taken, its salvage, jammed, Hold the Arbiter won, a debris lane's hits,
   a save made mid-tow and two runs alike, the mission's setup, a Ropeway from hulk to hulk); `map-audit` and `map-symmetry` take it in with every map.
-- **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the renderer's plating (`ground-grave-0` the dead hulls,
-  `-1` torn up, `-2` the Arbiter's Accord white: one plate of a 4 by 4 sheet picked per tile), with a torn lip of buckled plate, rib ends and now
-  and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
-  (`graveVoidPaint`) shows snapped ribs, and under a southern edge the ship's flank going down (the Ribbed hull's wreck, `hull-grave-<1|2>-<column>`),
-  fading out. Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
+- **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the dead ships' own plating (`grave-hulk`; the Arbiter's pale,
+  `grave-arbdeck`), with a torn, burnt edge wherever space lies beyond (`gvRim`), rubble under the deposits and heaps of wreckage for its crags (`gvStrewn`, `grave-heap`);
+  what hangs from the torn edges and the ship's flank below a southern one are drawn each frame before the map (`spaceHull`, `grave-skirt`, `hull-grave-face`).
+  Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
   (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring round the relay in its holder's colour,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
   panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.

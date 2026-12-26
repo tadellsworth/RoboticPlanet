@@ -1,17 +1,19 @@
 'use strict';
+/* global ART, R_OIL, S, SPACE_NEW, T_CHASM, T_GROUND, T_ROCK, TP, graveCoreAt, graveHulkAt, hash2, inMap, orbVoidAt, spDeck, spPiece, spRim, spRubbleAt, tIdx */
 /*
  * Terrafall — The Graveyard's look (space expansion, phase 2: SHAPE_PRESETS graveyard, graveMap in js/world.js, the rules in
  * js/sim.js: graveTick, salvageIn, the Shuttle's Drop Outpost). Looks only: nothing here reads or changes anything the game
  * decides, so it may use Math.random and the real clock.
  *
  *   - The backdrop is The Ring's (R.void: ringSpace in js/ring.js), the wreck field adrift in its shadow pass.
- *   - graveDeckPaint (baked with the ground): a hulk's deck plating, the renderer's plates (renderer/b/grave.js c=plate:
- *     ground-grave-0 the dead hulls, -1 torn up, -2 the Arbiter's Accord white; each image 4 by 4 plates, one a tile, picked
- *     per tile so nothing repeats), then in code the
- *     wreck's edges: a torn lip of buckled plate along every side with space beyond, rib stubs, and now and then a dead
- *     running light. Piles of wreckage (the hulks' crags) are drawn as heaped, twisted plates.
- *   - graveVoidPaint (baked): the tile of space beside a hulk: rib ends sticking out past the torn edge, and under a hulk's
- *     southern edge the ship's flank going down, ribs bare, ports dark, fading into the void (Orbital's hull, wrecked).
+ *   - graveDeckPaint (baked with the ground): a hulk's plates (art/space: grave-hulk, 16 x 16 tiles of dead ship's steel; the
+ *     Arbiter's grave-arbdeck, the Accord's white come off in flakes), the same old stains over them as on the stations (spDeck,
+ *     js/space-look.js), what lies on them (gvStrewn: rubble under a deposit, heaps of torn plate for the crags, grave-heap)
+ *     and the edge: gvRim lays the torn lip along a wreck's sides and cuts the plates away beyond it (grave-rim); the Arbiter
+ *     has a station's coaming (spRim).
+ *   - gvTorn, gvLamps: what stands out from under the torn sides (frames and hanging plate: grave-skirt; the ship's flank going
+ *     down under a south side: hull-grave-face) and the few lamps still lit. spaceHull draws them each frame, under the map.
+ *   - graveVoidPaint and the painting in code: only till those are loaded.
  *   - drawArb (every frame, among the buildings): the Arbiter's relay over its core tiles (art: grave-arb derelict, grave-arb@T
  *     its holder's), a ring in the holder's colour (flashing red while jammed), its beacon's slow pulse.
  *   - drawGraveRock (from space.js's drawRock): the towable salvage (grave-salvage-0/1, slowly tumbling; in tow, grave-salvage-K-tow,
@@ -26,19 +28,65 @@ const GRAVE_LOOK = {
   lip: '#20242a', rib: '#5d646c', ribD: '#2c3036', dead: ['#3a2a22', '#24303a', '#3b3020'], beacon: '#ffc860',
 };
 
+/** Are the wrecks' own pictures in (ART_GUIDE.md, "Space: the shared look")? Without them the hulks are painted as they were. */
+function gvReady() { return !!(SPACE_NEW.deck && ART['grave-hulk'] && ART['grave-rim'] && ART['grave-skirt'] && ART['hull-grave-face'] && ART['hull-grave-lamps']); }
+/** Is (i, j) a tile of the Arbiter, the one ship here that is whole? */
+function gvArb(i, j) { const h = graveHulkAt(i, j); return !!h && h.kind === 'arb'; }
+/** What still answers on tile (i, j) (spFixed): the Arbiter's deck lights, sunk in its plates; along a wreck's torn edge, now and then, one last lamp. */
+function gvLamps(L, i, j, arb, o) {
+  if (arb) { if (i % 4 === 1 && j % 4 === 2 && hash2(i, j, 5) > 0.3 && !graveCoreAt(tIdx(i, j))) L.push([i, j, 2.0, 0.42, SPACE_NEW.amber, 0.14]); return; }
+  const k = o.indexOf(true); if (k < 0 || hash2(i, j, 1217) > 0.11) return;
+  L.push([i + (k === 2 ? 0.42 : k === 3 ? 0.58 : 0.5), j + (k === 0 ? 0.42 : k === 1 ? 0.58 : 0.5), 2.6, 0.5, SPACE_NEW.amber, 0.16]);
+}
+/**
+ * What hangs from tile (i, j)'s torn sides o (north, south, west, east), for spaceHull: [i, j, side, shape, di, dj]. Where a side ends at the hulk's own corner
+ * its strip isn't cut off square: it runs on round the corner to the slant between the two sides (shape: what of it is seen, in tiles; di, dj: which tile's
+ * piece of the strip), and the flank under a south side ends in a broken line of its own.
+ */
+function gvTorn(L, i, j, o) {
+  const at = (P) => { const p = new Path2D(); P.forEach(([u, v], n) => (n ? p.lineTo(i + u, j + v) : p.moveTo(i + u, j + v))); p.closePath(); return p; }, h = (n) => hash2(i * 7 + n, j * 5 + n * 3, 1303);
+  const zig = (x, d, y0, y1, n) => Array.from({ length: n + 1 }, (_, k) => [x + d * (0.06 + 0.36 * (k / n) ** 1.6 + 0.16 * (h(k) - 0.5) + (k % 2 ? 0.07 : 0)), y0 + (y1 - y0) * (k / n)]);
+  for (let s = 0; s < 4; s++) {
+    if (!o[s]) continue;
+    const a = s < 2 ? o[2] : o[0], b = s < 2 ? o[3] : o[1];
+    if (s === 1 && (a || b)) L.push([i, j, 1, at([...(a ? zig(0, 1, 0.65, 3, 9) : [[0, 0.65], [0, 3]]), ...(b ? zig(1, -1, 0.65, 3, 9) : [[1, 0.65], [1, 3]]).reverse()]), 0, 0]); else L.push([i, j, s, null, 0, 0]);
+    if (s === 0) { if (a) L.push([i, j, 0, at([[0.01, 0.4], [0.01, -0.6], [-0.6 * h(20) - 0.05, -0.6], [-0.3, -0.27], [0.01, 0]]), -1, 0]); if (b) L.push([i, j, 0, at([[0.99, 0.4], [0.99, -0.6], [1.05 + 0.6 * h(21), -0.6], [1.3, -0.27], [0.99, 0]]), 1, 0]); }
+    if (s > 1) {
+      const x = s === 2 ? 0 : 1, d = s === 2 ? -1 : 1;
+      if (a) L.push([i, j, s, at([[x - 0.12 * d, 0.01], [x + 0.6 * d, 0.01], [x + 0.6 * d, -0.55 * h(22)], [x + 0.27 * d, -0.3], [x, 0.01]]), 0, -1]);
+      if (b) L.push([i, j, s, at([[x - 0.12 * d, 0.99], [x + 0.6 * d, 0.99], [x + (0.42 + 0.15 * h(23)) * d, 1.3], [x + 0.3 * d, 1.42], [x + 0.17 * d, 1.75 + 0.2 * h(24)], [x - 0.12 * d, 1.9]]), 0, 1]);
+    }
+  }
+}
+/** A torn edge along a hulk tile's sides with space beyond: its bent, burnt lip, and what is gone of the tile cut out of the deck, so what hangs below it (spaceHull) and the sky are seen past it. */
+function gvRim(ctx, i, j, x, y) {
+  const A = ART['grave-rim'], k = ctx.hdScale || 1, px = 16 * TP * k, h = TP / 2, sp = orbVoidAt, o = [sp(i, j - 1), sp(i, j + 1), sp(i - 1, j), sp(i + 1, j)], at = (n, l) => ((((n + Math.floor(hash2(l, 9, 313) * 16)) % 16) + 16) % 16) / 16;
+  const strip = (c, s, v) => {
+    if (s < 2) spPiece(c, A, at(i, j), (v + s) / 8, 1 / 16, 1 / 8, x, s ? y + h : y, TP, h, px);
+    else { c.save(); c.transform(0, 1, 1, 0, s === 2 ? x : x + h, y); spPiece(c, A, at(j, i), (v + s) / 8, 1 / 16, 1 / 8, 0, 0, TP, h, px); c.restore(); }
+  };
+  for (let s = 0; s < 4; s++) if (o[s]) { // (where two sides meet each is laid as far as the slant between them)
+    const a = s < 2 ? o[2] : o[0], b = s < 2 ? o[3] : o[1], P = s === 0 ? [[0, 0], [1, 0], [b ? 0.5 : 1, 0.5], [a ? 0.5 : 0, 0.5]] : s === 1 ? [[0, 1], [1, 1], [b ? 0.5 : 1, 0.5], [a ? 0.5 : 0, 0.5]] : s === 2 ? [[0, 0], [0, 1], [0.5, b ? 0.5 : 1], [0.5, a ? 0.5 : 0]] : [[1, 0], [1, 1], [0.5, b ? 0.5 : 1], [0.5, a ? 0.5 : 0]];
+    ctx.save(); ctx.beginPath(); for (const [u, v] of P) ctx.lineTo(x + u * TP, y + v * TP); ctx.closePath(); ctx.clip(); strip(ctx, s, 0); ctx.restore();
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out'; for (let s = 0; s < 4; s++) if (o[s]) strip(ctx, s, 4); ctx.restore();
+}
+
 /** A tile of a hulk's deck, painted over the ground when the map is baked: plating, then the torn edges and wreckage. */
 function graveDeckPaint(ctx, i, j, x, y, t) {
-  const h = graveHulkAt(i, j), arb = h && h.kind === 'arb', bi = Math.floor(i / 4), bj = Math.floor(j / 4);
-  const v = arb ? 2 : hash2(bi, bj, 4417) < 0.22 ? 1 : 0, art = ART['ground-grave-' + v] || ART['ground-grave-0'];
-  if (art) { // (one plate of the 4 by 4 sheet, picked per tile: every plate ends on the tile's edges, so they mix without a seam or a repeat)
-    const k = Math.floor(hash2(i * 7 + 3, j * 13 + 1, 977) * 16), img = art.img, sw = img.width / 4, sh = img.height / 4;
-    ctx.drawImage(img, (k % 4) * sw, (k >> 2) * sh, sw, sh, x, y, TP, TP);
-  } else {
-    const n = hash2(i, j, 311);
-    ctx.fillStyle = arb ? `rgb(${160 + n * 14 | 0},${157 + n * 14 | 0},${148 + n * 12 | 0})` : `rgb(${66 + n * 10 | 0},${70 + n * 10 | 0},${76 + n * 10 | 0})`;
-    ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(8,10,14,0.5)'; ctx.fillRect(x, y, TP, i % 2 ? 1 : 2); ctx.fillRect(x, y, j % 2 ? 1 : 2, TP);
+  if (gvReady()) {
+    const arb = gvArb(i, j), sheet = arb && ART['grave-arbdeck'] ? ART['grave-arbdeck'] : ART['grave-hulk'];
+    spDeck(ctx, i, j, x, y, sheet, arb ? 0.35 : 0.6);
+    if (S.terrain[t] === T_ROCK && !ART['grave-heap']) graveWreckage(ctx, i, j, x, y);
+    gvStrewn(ctx, i, j, x, y);
+    if (!arb) gvRim(ctx, i, j, x, y); else if (ART['orb-rim'] && ART['orb-cap']) spRim(ctx, i, j, x, y, orbVoidAt);
+    return;
   }
+  const h = graveHulkAt(i, j), arb = h && h.kind === 'arb';
+  const n = hash2(i, j, 311);
+  ctx.fillStyle = arb ? `rgb(${160 + n * 14 | 0},${157 + n * 14 | 0},${148 + n * 12 | 0})` : `rgb(${66 + n * 10 | 0},${70 + n * 10 | 0},${76 + n * 10 | 0})`;
+  ctx.fillRect(x, y, TP, TP);
+  ctx.fillStyle = 'rgba(8,10,14,0.5)'; ctx.fillRect(x, y, TP, i % 2 ? 1 : 2); ctx.fillRect(x, y, j % 2 ? 1 : 2, TP);
   // (no two plates quite the same shade: a faint wash, and old scorch here and there)
   const h2 = hash2(i + 7, j * 3, 29);
   ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.05 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
@@ -77,14 +125,20 @@ function graveDeckPaint(ctx, i, j, x, y, t) {
   }
 }
 
+/** What lies on tile (i, j)'s plates and on the eight round it, as far as it reaches this tile: crushed rock under a deposit, the wrecks' heaps (one 2.5 tiles across on every tile of a crag, so they run together). */
+function gvStrewn(ctx, i, j, x, y) {
+  const A = ART['orb-rubble'], W = ART['grave-heap'], k = ctx.hdScale || 1; let on = false;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+    if (!inMap(a, b)) continue;
+    const t = tIdx(a, b), heap = W && S.terrain[t] === T_ROCK; if (!heap && !(A && S.res[t] && S.res[t] !== R_OIL && S.terrain[t] === T_GROUND)) continue;
+    if (!on) { on = true; ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); }
+    const cx = x + (a - i + 0.5) * TP, cy = y + (b - j + 0.5) * TP;
+    if (heap) { const n = Math.floor(hash2(a, b, 5501) * 6), s = 1.25 * TP, u = cx + (hash2(a, b, 5503) - 0.5) * 0.3 * TP, v = cy + (hash2(a, b, 5504) - 0.5) * 0.3 * TP; spPiece(ctx, W, (n % 3) / 3, (n > 2 ? 1 : 0) / 2, 1 / 3, 1 / 2, u - s, v - s, 2 * s, 2 * s, 7.5 * TP * k); } else spRubbleAt(ctx, A, a, b, cx, cy, k);
+  }
+  if (on) ctx.restore();
+}
 /** A pile of wreckage on a hulk (a crag): buckled plates heaped up, a beam or two across, in shadow. */
 function graveWreckage(ctx, i, j, x, y) {
-  const art = ART['grave-wreck-' + (1 + Math.floor(hash2(i, j, 5501) * 3))]; // (the Plate heap, ART_GUIDE Batch 68: one of three, turned by a quarter)
-  if (art) {
-    const s = TP * 1.25, q = Math.floor(hash2(j, i, 5502) * 4);
-    ctx.save(); ctx.translate(x + TP / 2, y + TP / 2); ctx.rotate(q * Math.PI / 2); ctx.drawImage(art.img, -s / 2, -s / 2, s, s); ctx.restore();
-    return;
-  }
   const r = (k) => hash2(i * 13 + k, j * 7 - k, 557);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 2, y + 4, TP - 2, TP - 4);
   for (let k = 0; k < 4; k++) {
@@ -101,19 +155,16 @@ function graveWreckage(ctx, i, j, x, y) {
 
 /** A tile of space beside a hulk (left clear over the backdrop): rib ends past the torn edge, and under a southern edge the ship's flank going down. */
 function graveVoidPaint(ctx, i, j, x, y) {
+  if (gvReady() && SPACE_NEW.hull) return; // (spaceHull draws what hangs there each frame, in the light of the hour)
   const g0 = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] !== T_CHASM;
   const one = g0(i, j - 1), two = !one && inMap(i, j - 1) && S.terrain[tIdx(i, j - 1)] === T_CHASM && g0(i, j - 2);
   if (one || two) {
-    // the flank: dark hull plating with ribs, a row of dead ports, fading out below (the Ribbed hull's wreck, ART_GUIDE Batch 68)
-    const art = ART['hull-grave-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)];
-    if (art) ctx.drawImage(art.img, x, y, TP, TP);
-    else {
-      const g = ctx.createLinearGradient(0, y, 0, y + TP);
-      if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
-      ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
-    }
-    if (one && !art) {
+    // the flank: dark hull plating with ribs, a row of dead ports, fading out below
+    const g = ctx.createLinearGradient(0, y, 0, y + TP);
+    if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
+    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
+    if (one) {
       const h = hash2(i, j, 81);
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x, y, TP, 2);
       for (let k = 0; k < 3; k++) { ctx.fillStyle = h > 0.85 && k === 1 ? 'rgba(255,170,90,0.55)' : 'rgba(8,10,14,0.85)'; ctx.fillRect(x + 4 + k * 9, y + 10, 4, 3); } // (dead ports, one still glowing)
