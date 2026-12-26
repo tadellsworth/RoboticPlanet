@@ -1666,6 +1666,9 @@ function landPlant(i, j, out) {
   return out;
 }
 
+/** What grows or lies on the ground of a biome but doesn't stand up from it, by the number of its picture: Steamwells' hot pools and the crust round them, the Rust's lichen. At dusk it throws no long shadow (duskSilBake, js/sunset.js). */
+const LAND_LOW = { springs: [1, 2, 3, 4, 5, 6], desert: [1] };
+
 /** The region whose plants grow on tile (i, j) where two meet: that of the ground as it's drawn (landMeet), with a few strays; null on a map of one look. */
 function landFlora(i, j) {
   const G = R.land, t = tIdx(i, j); if (!G || !G.at || S.caves || t >= G.sig.length) return null;
