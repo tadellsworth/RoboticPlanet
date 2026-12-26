@@ -55,17 +55,18 @@ function spRubble(ctx, i0, j0, i1, j1) {
 /* ------------------------------------------------------------------ the light */
 
 const SPL = { buf: null, pat: null, pool: new Map(), at: null };
-/** Broad patches of light and shade over the whole map, a quarter pixel a tile: warmer where it's brighter, bluer where it's dark. */
+/** Broad patches over the whole map, a pixel a tile: [the lighter ones, a little warm; the darker ones, a little blue]. */
 function spPatches() {
   if (SPL.patFor === S) return SPL.pat;
-  const W = S.W + 8, H = S.H + 8, c = SPL.pat = document.createElement('canvas'); c.width = W; c.height = H; SPL.patFor = S;
-  const g = c.getContext('2d'), im = g.createImageData(W, H), C = SPACE_NEW.cell;
+  const W = S.W + 8, H = S.H + 8, C = SPACE_NEW.cell, two = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }), [ga, gb] = two.map((c) => c.getContext('2d')), im = ga.createImageData(W, H), id = gb.createImageData(W, H);
+  SPL.pat = two; SPL.patFor = S;
   const n1 = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e); return (hash2(i, j, s) * (1 - u) + hash2(i + 1, j, s) * u) * (1 - v) + (hash2(i, j + 1, s) * (1 - u) + hash2(i + 1, j + 1, s) * u) * v; };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const a = (i + j * 0.35) / C, b = (j - i * 0.35) / (C * 0.7), v = n1(a, b, 801) * 0.62 + n1(a * 2.1, b * 2.1, 802) * 0.27 + n1(a * 4.3, b * 4.3, 803) * 0.11, k = clamp((v - 0.5) * 3.4, -1, 1), o = (j * W + i) * 4;
-    if (k > 0) { im.data[o] = 255; im.data[o + 1] = 246; im.data[o + 2] = 226; im.data[o + 3] = 104 * k; } else { im.data[o] = 10; im.data[o + 1] = 18; im.data[o + 2] = 44; im.data[o + 3] = -135 * k; }
+    im.data[o] = 255; im.data[o + 1] = 246; im.data[o + 2] = 226; im.data[o + 3] = 96 * Math.max(0, k);
+    id.data[o] = 10; id.data[o + 1] = 18; id.data[o + 2] = 44; id.data[o + 3] = 112 * Math.max(0, -k);
   }
-  g.putImageData(im, 0, 0); return c;
+  ga.putImageData(im, 0, 0); gb.putImageData(id, 0, 0); return two;
 }
 /** A lamp's pool of light in one colour. */
 function spPool(rgb) {
@@ -102,7 +103,9 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const B = SPL.buf || (SPL.buf = document.createElement('canvas')); if (B.width !== w || B.height !== h) { B.width = w; B.height = h; }
   const b = B.getContext('2d'); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;
   b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, w, h);
-  const P = spPatches(); b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q);
+  // (the lighter patches only as light as the hour allows: at night they'd be grey daylight on a blue deck)
+  const [P, N] = spPatches(), lit = Math.min(1, (amb[0] * 0.3 + amb[1] * 0.59 + amb[2] * 0.11) / 0.635) ** 1.3;
+  b.drawImage(N, x0 - 4 * q, y0 - 4 * q, N.width * q, N.height * q); b.globalAlpha = lit; b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q); b.globalAlpha = 1;
   duskLineLight(b, k, ox, oy, z); // (dusk and dawn: the line between day and night sweeping over the land, js/sunset.js)
   b.globalCompositeOperation = 'screen';
   const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
