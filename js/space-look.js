@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, hash2, inMap, landCanvas, natStill, orbBridgeAt, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
+/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, fertDrawn, hash2, inMap, landCanvas, landDeck, natStill, orbBridgeAt, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
  * hull below it, rubble under what lies on the plates, one light over it all (Corvane's by day, lamps by night), dust and ice
@@ -22,10 +22,16 @@ function spPiece(ctx, art, u, v, w, h, x, y, dw, dh, px) {
   const m = artMip(art, px), W = m.width, H = m.height;
   ctx.drawImage(m, u * W, v * H, w * W, h * H, x, y, dw, dh);
 }
+/** A sheet of plates for the ground's own sharpness (32 px a tile, what shows from far off): its seams let up toward the plates beside them, or they'd be a net of dark lines. */
+function spCalm(art, px) {
+  const m = artMip(art, px); if (m.width > 800 || (art.calm && art.calm.width === m.width)) return m.width > 800 ? m : art.calm;
+  const c = art.calm = document.createElement('canvas'); c.width = m.width; c.height = m.height; const g = c.getContext('2d'); g.drawImage(m, 0, 0);
+  g.globalCompositeOperation = 'lighten'; g.globalAlpha = 0.62; g.drawImage(artMip(art, m.width / 8), 0, 0, c.width, c.height); return c;
+}
 /** The plates of a deck's tile: a quarter of the sheet for each 8 x 8 tiles, never the one beside it, each row of them set over by half; then the wear, over 24 tiles. */
 function spDeck(ctx, i, j, x, y, sheet = ART['orb-plate'], worn = 1) {
   const k = ctx.hdScale || 1, bj = j >> 3, a = i + (bj & 1) * 4, bi = a >> 3, n = (((bi + 2 * bj) % 4) + 4 + Math.floor(hash2(bj >> 1, 3, 77) * 4)) % 4;
-  spPiece(ctx, sheet, ((n & 1) * 8 + (a & 7)) / 16, ((n >> 1) * 8 + (j & 7)) / 16, 1 / 16, 1 / 16, x, y, TP, TP, 16 * TP * k);
+  const m = spCalm(sheet, 16 * TP * k), q = m.width / 16; ctx.drawImage(m, ((n & 1) * 8 + (a & 7)) * q, ((n >> 1) * 8 + (j & 7)) * q, q, q, x, y, TP, TP);
   const w = ART['orb-wear']; if (!w) return;
   ctx.save(); ctx.globalAlpha = worn; ctx.globalCompositeOperation = 'overlay'; spPiece(ctx, w, (((i * 1 + 7) % 24) + 24) % 24 / 24, (((j + 5) % 24) + 24) % 24 / 24, 1 / 24, 1 / 24, x, y, TP, TP, 24 * TP * k); ctx.restore();
 }
@@ -50,6 +56,24 @@ function spRubble(ctx, i0, j0, i1, j1) {
   }
 }
 
+/** Fertile soil on a deck (drawFertile, js/render.js): a tray let into the plates, its sides where the soil ends. False: no picture of it here. */
+function spSoil(ctx, i, j, x, y) {
+  const A = ART['orb-soil'], E = ART['orb-tray']; if (!A || !E || !(landDeck(tIdx(i, j)) || R.grave)) return false;
+  const k = ctx.hdScale || 1, no = (a, b) => !fertDrawn(a, b), o = [no(i, j - 1), no(i, j + 1), no(i - 1, j), no(i + 1, j)], m = 0.17 * TP, h = TP / 2, px = 8 * TP * k, at = (n) => (((n % 8) + 8) % 8) / 8;
+  const cut = (P, f) => { ctx.save(); ctx.beginPath(); for (const [u, v] of P) ctx.lineTo(x + u * TP, y + v * TP); ctx.closePath(); ctx.clip(); f(); ctx.restore(); };
+  const l = o[2] ? m : 0, t = o[0] ? m : 0, w = TP - l - (o[3] ? m : 0), d = TP - t - (o[1] ? m : 0), u = (((i % 6) + 6) % 6) / 6, v = (((j % 6) + 6) % 6) / 6, q = 1 / 6 / TP;
+  spPiece(ctx, A, u + l * q, v + t * q, w * q, d * q, x + l, y + t, w, d, 6 * TP * k);
+  const strip = (s) => { if (s < 2) spPiece(ctx, E, at(i + 3 * j), s / 4, 1 / 8, 1 / 4, x, s ? y + h : y, TP, h, px); else { ctx.save(); ctx.transform(0, 1, 1, 0, s === 2 ? x : x + h, y); spPiece(ctx, E, at(j + 3 * i), s / 4, 1 / 8, 1 / 4, 0, 0, TP, h, px); ctx.restore(); } };
+  for (let s = 0; s < 4; s++) if (o[s]) {
+    const a = (s < 2 ? o[2] : o[0]) ? 0.5 : 0, b = (s < 2 ? o[3] : o[1]) ? 0.5 : 1, e = s & 1;
+    cut(s < 2 ? [[0, e], [1, e], [b, 0.5], [a, 0.5]] : [[e, 0], [e, 1], [0.5, b], [0.5, a]], () => strip(s));
+  }
+  for (const [a, b, s, r] of [[0, 0, 0, 2], [1, 0, 0, 3], [0, 1, 1, 2], [1, 1, 1, 3]]) { // (a corner of bare deck reaching in between two sides that run on)
+    if (o[b] || o[2 + a] || !no(i + (a ? 1 : -1), j + (b ? 1 : -1))) continue;
+    const g = 0.2; cut([[a, b], [a ? 1 - g : g, b], [a ? 1 - g : g, b ? 1 - g : g]], () => strip(r)); cut([[a, b], [a, b ? 1 - g : g], [a ? 1 - g : g, b ? 1 - g : g]], () => strip(s));
+  }
+  return true;
+}
 /** The rubble of tile (i, j)'s deposit about (c, d), px. */
 function spRubbleAt(ctx, A, i, j, c, d, k) {
   const n = Math.floor(hash2(i, j, 41) * 4);

@@ -319,7 +319,7 @@ function orbVoidAt(a, b) { return inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHA
  * both use it. px: how wide a tile of it is drawn.
  */
 function orbSegCell(ctx, img, B, i, j, x, y, w, h, px) {
-  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0, m = px ? artMip(img, 9 * px) : img;
+  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0, m = px ? spCalm(img, 9 * px) : img;
   const along = (((vert ? j - B.y0 : i - B.x0) + B.x0 + 2 * B.y0) % 9 + 9) % 9, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = m.width / 9, sh = m.height / 6;
   if (!vert) { ctx.drawImage(m, along * sw, across * sh, sw, sh, x, y, w, h); return; }
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(Math.PI / 2);

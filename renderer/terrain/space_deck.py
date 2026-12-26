@@ -248,7 +248,7 @@ def wear(n, tiles, seed):
             e = ((W - c - o * T + n / 2) % n - n / 2) / (0.055 * T); v += 0.055 * np.exp(-e * e) * fade * (1 if r.random() < 0.5 else -1)
     fr = hf.smooth(0.63, 0.82, hf.fbm(n, n, 3.2 * T, seed + 9, 6))   # frost: pale, crystalline
     v += 0.16 * fr * (0.5 + 1.0 * hf.fbm(n, n, 6, seed + 10, 2))
-    return np.clip(v, 0.08, 0.92)
+    return np.clip(np.where(v < 0.42, 0.42 - 0.20 * np.tanh((0.42 - v) / 0.20), v), 0.08, 0.92)      # (the darkest let up: a stain, not a hole)
 
 
 if __name__ == '__main__':

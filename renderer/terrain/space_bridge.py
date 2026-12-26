@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import space_hf as hf  # noqa: E402
 
-STEEL = np.array([0.535, 0.565, 0.600])
+STEEL = np.array([0.575, 0.605, 0.640])
 PALE = np.array([0.70, 0.735, 0.775])         # the kerbs: the decks' own coaming
 SUN = hf.SUN.copy()
 TURNED = np.array([SUN[1], -SUN[0], SUN[2]])  # the same light, for a picture that will be turned a quarter clockwise
@@ -46,7 +46,7 @@ def seg(T):
             tone = STEEL * (1 + r.normal(0, 0.075)) * np.array([1, 1 + r.normal(0, 0.012), 1 + r.normal(0, 0.02)]); lift = r.normal(0, 0.5) * k; u = ((xx - x0) / (0.15 * T)) % 1
             rib = np.clip(1 - (np.abs(u - 0.5) / 0.26) ** 2, 0, 1) * hf.smooth(5 * k, 11 * k, d); H[m] = np.where(d < 1.5 * k, -4.0 * k, lift + 1.5 * k * np.clip((d - 1.5 * k) / (3 * k), 0, 1) + 2.2 * k * rib)[m]; C[m] = tone
             bare[m] = np.maximum(0.30 * (rib > 0.75), 0.55 * np.exp(-((d - 3 * k) / (1.4 * k)) ** 2))[m]; dirt[m] = np.maximum(0.55 * np.exp(-np.maximum(d, 0) / (4 * k)), 0.14 * (rib < 0.1))[m]
-            if r.random() < 0.17:                               # open grating, a girder under it
+            if r.random() < 0.09:                               # open grating, a girder under it
                 g = d > 9 * k; a, b = ((xx - x0) / (6 * k)) % 1, ((yy - y0) / (21 * k)) % 1; bar = (a < 0.36) | (b < 0.14); hole = g & ~bar; H[g] = np.where(bar, 0.8 * k, -18 * k)[g]; C[hole] = STEEL * 0.15; C[g & bar] = STEEL * 0.92; bare[g] = 0.25 * bar[g]; dirt[g] = 0
     m = np.abs(yy - 1.5 * T) < 0.075 * T; d = np.minimum(0.075 * T - np.abs(yy - 1.5 * T), np.abs((xx / (1.5 * T) + 0.5) % 1 - 0.5) * 1.5 * T); H[m] = (np.where(d < 1.2 * k, -4 * k, 2.4 * k * np.clip((d - 1.2 * k) / (2.5 * k), 0, 1)))[m]; C[m] = STEEL * 0.96; bare[m] = (0.5 * np.exp(-((d - 3 * k) / (1.3 * k)) ** 2))[m]; dirt[m] = (0.3 * np.exp(-d / (3 * k)))[m]
     # what's driven over it, the lane's worn paint down the spine between the plates

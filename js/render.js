@@ -4971,6 +4971,7 @@ function fertMask(i, j, F, E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE
 
 /** Fertile soil without art: dark tilled earth with furrows, where a Bio Farm can plant energy crops. */
 function drawFertile(ctx, i, j, x, y) {
+  if (R.void && spSoil(ctx, i, j, x, y)) return; // (on a station's or a wreck's deck: js/space-look.js)
   const fert = (di, dj) => inMap(i + di, j + dj) && S.fert[tIdx(i + di, j + dj)];
   const l = fert(-1, 0) ? 0 : 2, r = fert(1, 0) ? 0 : 2, tp = fert(0, -1) ? 0 : 2, b = fert(0, 1) ? 0 : 2;
   ctx.fillStyle = 'rgba(52,40,22,0.62)';

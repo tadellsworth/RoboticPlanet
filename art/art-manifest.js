@@ -439,7 +439,7 @@ const ART_MANIFEST = {
   'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp', 'orb-truss': 'space/orb-truss.webp',
   // The space maps' shared look (js/space-look.js; renderer/terrain/space_deck.py, space_hull.py, space_rock.py): worn plates (16 by 16
   // tiles) and their wear (grey, over 24), the coaming and its corner block, the hull below (16 by 2) and its lamps, rubble, a rock at 16 turns.
-  'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp',
+  'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp', 'orb-soil': 'space/orb-soil.webp', 'orb-tray': 'space/orb-tray.webp',
   'grave-hulk': 'space/grave-hulk.webp', 'grave-arbdeck': 'space/grave-arbdeck.webp', 'grave-rim': 'space/grave-rim.webp', 'grave-skirt': 'space/grave-skirt.webp', 'grave-heap': 'space/grave-heap.webp', 'hull-grave-face': 'space/hull-grave-face.webp', 'hull-grave-lamps': 'space/hull-grave-lamps.webp',
   'hull-orb-face': 'space/hull-orb-face.webp', 'hull-orb-lamps': 'space/hull-orb-lamps.webp',
   ...Object.fromEntries(['plain', 'ore', 'crystal'].map((k) => [`rock-${k}-turn`, `space/rock-${k}-turn.webp`])),
