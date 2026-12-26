@@ -1194,7 +1194,7 @@ function glowTiles(i0, j0, i1, j1) {
     if (S.res[t] === R_VEIN && !ART['vein-glow-hollow'] && !S.road[t] && !(S.rail && S.rail[t])) veinGlow(ctx, i, j, S.grow[t]); // (a Bloom vein without its art; every other resource's light is drawn sharp on the screen: drawResGlow)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
-    else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
+    else if (S.road[t] && S.terrain[t] === T_GROUND && !(S.orb && orbBridgeAt(t) >= 0)) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);

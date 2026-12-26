@@ -434,10 +434,9 @@ const ART_MANIFEST = {
   // The space maps' last code-drawn parts (ART_GUIDE Batch 68; renderer/b/spaceparts.js, renderer/tools/render_spaceparts.sh,
   // install_spaceparts.py), loaded with the space art: baked with the ground, the station deck plating (orb-deck, 4 by 4
   // tiles), the hull under a south deck edge (a station's and a Graveyard wreck's, first and second tile, four columns),
-  // the drawbridge deck (orb-seg, 3 by 3 tiles) and the Graveyard's wreckage piles; every frame, the drawbridge's hinge and
-  // corner posts, the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up).
-  'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp',
-  'orb-post': { src: 'space/orb-post.webp', anchor: [0.5, 0.6145] },
+  // the drawbridge deck (orb-seg, 9 by 3 tiles for each way it lies: renderer/terrain/space_bridge.py) and the Graveyard's wreckage piles; every frame, the drawbridge's hinge (orb-hinge) and
+  // girders (orb-truss), the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up).
+  'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp', 'orb-truss': 'space/orb-truss.webp',
   // The space maps' shared look (js/space-look.js; renderer/terrain/space_deck.py, space_hull.py, space_rock.py): worn plates (16 by 16
   // tiles) and their wear (grey, over 24), the coaming and its corner block, the hull below (16 by 2) and its lamps, rubble, a rock at 16 turns.
   'orb-plate': 'space/orb-plate.webp', 'orb-wear': 'space/orb-wear.webp', 'orb-rim': 'space/orb-rim.webp', 'orb-cap': 'space/orb-cap.webp', 'orb-rubble': 'space/orb-rubble.webp',

@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, hash2, inMap, landCanvas, natStill, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
+/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, gvArb, gvLamps, gvReady, gvTorn, hash2, inMap, landCanvas, natStill, orbBridgeAt, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
  * hull below it, rubble under what lies on the plates, one light over it all (Corvane's by day, lamps by night), dust and ice
@@ -58,7 +58,7 @@ function spRubbleAt(ctx, A, i, j, c, d, k) {
 
 /* ------------------------------------------------------------------ the light */
 
-const SPL = { buf: null, pat: null, pool: new Map(), at: null };
+const SPL = { hull: [], torn: [], truss: [], buf: null, pat: null, pool: new Map(), at: null };
 /** Broad patches of light and shade over the whole map, a quarter pixel a tile: warmer where it's brighter, bluer where it's dark. */
 function spPatches() {
   if (SPL.patFor === S) return SPL.pat;
@@ -91,8 +91,9 @@ function spCone() {
  * station's; SPL.torn: the wrecks' torn sides, gvTorn).
  */
 function spFixed() {
-  if (SPL.at === S) return SPL.lamps;
-  SPL.at = S; const L = SPL.lamps = [], hull = SPL.hull = [], torn = SPL.torn = [], open = (i, j) => orbVoidAt(i, j), deck = (i, j) => inMap(i, j) && S.terrain[tIdx(i, j)] !== T_CHASM && !S.ramp[tIdx(i, j)];
+  const O = S.orb, was = O ? O.br.reduce((a, B) => a * 2 + (B.up || B.mv > 1 ? 1 : 0), 1) : 0; if (SPL.at === S && SPL.was === was) return SPL.lamps;
+  SPL.at = S; SPL.was = was; const L = SPL.lamps = [], hull = SPL.hull = [], torn = SPL.torn = [], T = SPL.truss = [], span = (i, j) => !!O && inMap(i, j) && orbBridgeAt(tIdx(i, j)) >= 0; // (a bridge counts as open space here: the station's hull goes on behind it, and shows when it lifts)
+  const open = (i, j) => orbVoidAt(i, j) || span(i, j), deck = (i, j) => inMap(i, j) && S.terrain[tIdx(i, j)] !== T_CHASM && !S.ramp[tIdx(i, j)] && !span(i, j);
   if (!R.orbital && !R.vf && !R.grave) return L;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     if (!deck(i, j) || (R.vf && !vfStationAt(i, j))) continue;
@@ -100,6 +101,10 @@ function spFixed() {
     if (whole && (n || s) && (w || e)) L.push([i + (w ? 0.15 : 0.85), j + (n ? 0.15 : 0.85), 3.1, 0.66, R.grave ? SPACE_NEW.amber : SPACE_NEW.warm, 0.3]);
     if (whole) { if (s) hull.push([i, j + 1]); } else gvTorn(torn, i, j, [n, s, w, e]);
     if (R.grave) gvLamps(L, i, j, whole, [n, s, w, e]);
+  }
+  if (O) for (const B of O.br) if (!B.up && B.mv < 2) { // (a bridge that is down: its girders under a south side, small lamps along both kerbs)
+    const v = B.ax === 'v'; if (!v) for (let i = B.x0; i <= B.x1; i++) T.push([i, B.y1 + 1]);
+    for (let q = (v ? B.y0 : B.x0) + 1, e = v ? B.y1 : B.x1; q <= e; q += 1.5) for (const o of v ? [B.x0 + 0.075, B.x1 + 0.925] : [B.y0 + 0.075, B.y1 + 0.925]) L.push([v ? o : q, v ? q : o, 1.9, 0.42, SPACE_NEW.warm, 0.15]);
   }
   return L;
 }
@@ -149,6 +154,7 @@ function spaceHull(ctx, ox, oy, z, v0, v1) {
   spFixed(); const px = 16 * z * (R.dpr || 1), wreck = R.grave && gvReady(), at = (i, l, s) => (((i + Math.floor(hash2(l, 5, s) * 16)) % 16) + 16) % 16;
   const H = SPL.hull.length ? spTinted('hull-orb-face', 'hull-orb-lamps', px) : null, W = H ? H.width / 16 : 0;
   for (const [i, j] of SPL.hull) if (i > v0.x - 1 && i < v1.x && j > v0.y - 2 && j < v1.y) { const x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(H, at(i, j - 1, 97) * W, 0, W, H.height, x, y, Math.round(ox + (i + 1) * z) - x, Math.round(oy + (j + 2) * z) - y); }
+  if (SPL.truss.length && ART['orb-truss']) { const G = spTinted('orb-truss', '', px / 2), u = G.width / 8; for (const [i, j] of SPL.truss) if (i > v0.x - 1 && i < v1.x && j > v0.y - 2 && j < v1.y) { const x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(G, (i & 7) * u, 0, u, G.height, x, y, Math.round(ox + (i + 1) * z) - x, z); } }
   if (!wreck || !SPL.torn.length) return;
   const K = spTinted('grave-skirt', '', px), F = spTinted('hull-grave-face', 'hull-grave-lamps', px), q = K.width / 16, d = K.height / 3, u = F.width / 16, D = 0.95, I = 0.35;
   const hang = (i, j, s, e) => { // (side s of tile (i, j), and as much of the strip past its low end as e: a corner's)
