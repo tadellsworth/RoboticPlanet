@@ -1681,7 +1681,7 @@ minutes on 4 cores (numpy, scipy, Pillow, gcc); or one step at a time:
 | `make.py check` | The land borders on the ground are the rules' own, and every marker and landmark stands on its territory. |
 
 `node tools/contingency-atlas-test.js` checks the same from the game's side. After a change to the planet also remake what is
-drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2560`, `python3 tools/ringsky/ringsky.py`,
+drawn from its picture: `python3 renderer/post/orbital_sky.py art/orbital A 2048 deep`, `python3 tools/ringsky/ringsky.py`,
 `python3 tools/menu_icons.py . art/menu`, then `python3 tools/atlas/make.py orbit thennow`. The light, halo, glint, haze and tints are the shader's (`CGL_FS` in
 `js/contingency-draw.js`; the per-pixel globe in `cglShade2d` mirrors it: change both). In the one-file build the pictures
 are `dist/globe.js` (2048, clouds and lights) and `dist/globe-hd.js` (4096), fetched when Contingency first opens.
@@ -3423,37 +3423,43 @@ concepts (https://claude.ai/artifact/TtNr58yaFT34Bdfby21YnX), installed while th
 **A, "Shadow pass"**. The rocks go round through Ithaca I's shadow once a day, so the backdrop keeps time with the map's
 day: by day Corvane stands clear in the upper left and the planet is lit gibbous from the top-left (the one key light);
 at dusk the star sinks to its left limb and the planet thins to a crescent; at night Corvane is behind it, a black disc
-ringed with lit air, the colonies' lights on its face, the Ring glowing with the light it lets through and the drifting
+edged with thin lit air, the colonies' lights on its face, the Ring glowing with the light it lets through and the drifting
 rocks dark; at dawn the star comes out on the right limb. The asteroids keep the game's own day and night grade
-(`ringClipLand`; the Argos terminator's shade at dusk is clipped to them too).
+(`ringClipLand`; the line between day and night that sweeps over them at dusk and dawn is drawn into that light:
+`duskLineLight`).
+
+Painted again in Dec 2026 ("Space: the shared look"), same layout, names and sizes: everything out there is now darker, softer
+and greyer than the ground in front of it.
 
 | File (`art/ring/`) | Size | What |
 |---|---|---|
-| `sky.webp` | 2048×1280, opaque | The deep sky: navy to near-black, the galaxy's band from upper right to lower left (mottled, crossed by dust lanes), violet, blue, teal and a faint coral wash of nebula, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1804×1100, alpha | Ithaca I (radius 420 px, its middle at `cx`, `cy` in `ring-art.js`) with the Ring round it, for each time of day: the face is the Contingency globe's (`art/globe/ithaca-2048.webp`, the Rust toward you) under its clouds, lit as the menu planet is (soft terminator with a warm band, the seas' glint, blue haze toward the limb), the atlas's colonies' lights (`art/lore/ithaca-map.webp`'s alpha) on the night side, the Ring's shadow on the planet and the planet's on the Ring, the air's halo (backlit: a thin bright ring with a red foot). The Ring: nine bands with ringlets and one gap, grey dust inside and coral-cream outside, slanted −0.32 rad as everywhere else; lit face by day, glowing by the light it lets through at night. 150 to 190 KB each |
-| `argos-day.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110), the menu planet's recipe (`mplMoonMap`, at 1024 × 512): pale highlands, darker maria, craters with bright rims, a few rayed; lit, and backlit as a thin crescent with coral planetshine. 8 and 3 KB |
-| `corvane.webp` | 384×384, additive | The star: white core, orange corona, six thin spikes, a faint anamorphic streak and halo ring. Drawn with `lighter`. 15 KB |
-| `rocks.webp` | 1024×128, alpha | Eight drifting Ring rocks (128 px cells): lumpy, grey and coral-grey regolith, lit from Corvane's side. 9 KB |
+| `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one colour (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
+| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1804×1100, alpha | Ithaca I (radius 420 px, its middle at `cx`, `cy` in `ring-art.js`) with the Ring round it, for each time of day: the face is the Contingency globe's (`art/globe/ithaca-2048.webp`, the Rust toward you), its colours at half strength and its hard ranges taken down, under cloud drawn out in bands and wound up round nine storms, with its own light, dark side and shadow; a warm band where the light comes in low; on the night side just enough light from the Ring to show the cloud's shape, and the atlas's towns as a few uneven hearts with strings of small round lights; the Ring's shadow on the planet and the planet's on the Ring; a thin dim blue rim of air, gone on the far side. The Ring: nine bands with ringlets and one gap, grey dust inside and coral-cream outside, slanted −0.32 rad as everywhere else; lit face by day, glowing by the light it lets through at night. About 100 KB each |
+| `argos-day.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark grey; lit, and backlit as a thin crescent with coral planetshine. 5 and 3 KB |
+| `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
+| `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighbouring turns, one fading into the other. 52 KB |
 | `ring-art.js` | | `window.RING_ART`: each picture's size (and the planet's and Argos's middle and radius) and the layout: where the planet and Argos sit and how big (a share of the view's shorter side; `wide` and `tall` for an upright phone), Corvane's place for each time of day in the planet's radii from its middle (night: behind it), its size, how many rocks |
 
 How they're drawn (`js/ring.js`): the sky, two tiles of crisp code-drawn stars, Corvane, the planet (the time of day's
 picture crossfaded into the next, by `todNow`) and Argos make one far layer (`rspFar`), a canvas 4% bigger than the view
 each side, made again only when the view's size or the backdrop's day changes (1/24 steps of a crossfade); each picture is
 scaled once to the size it shows at (`rspFit`, halving first). A frame draws that layer once, slid 2% of the pan against
-it (clamped to its margin), then while Corvane is out its flare (it flares often, LORE.md) and the lens (a long thin streak
-and four faint ghosts toward the middle of the view), seven rocks drifting and turning slowly (sliding 8 to 30% of the
+it (clamped to its margin, and always by whole pixels: a layer this size costs twenty times as much laid down a fraction of a
+pixel off), then while Corvane is out its flare (it flares often, LORE.md) and the lens (a thin streak
+and four faint ghosts toward the middle of the view), now and then lightning in the planet's night (`skyFlashes`), seven rocks drifting and turning slowly (sliding 8 to 30% of the
 pan, darkened as the rocks go into the shadow) and the ringfall streaks. Graphics Saver: no rocks, ghosts or ringfall;
 reduced motion: nothing moves. Loaded only for The Ring (`ensureRingArt`); in the one-file build `dist/ring-art.js`. Till
 they're in (or if they fail), a plain deep sky.
 
-To change it: `python3 tools/ringsky/ringsky.py [look]` (numpy, scipy, Pillow; a minute or two) paints every picture and
-writes `ring-art.js` into `art/ring/`. The look's light directions, the planet's turn, the Ring's tilt and opening, the
+To change it: `python3 tools/ringsky/ringsky.py [look] [folder] [names]` (numpy, scipy, Pillow; a minute a planet) paints every
+picture, or only the ones named, and writes `ring-art.js` into `art/ring/`; `DRAFT=1` before it paints the planet at half size,
+to try things. How bright each planet is comes last in its line of `LOOK`; keep its lit side's middle value at 50 or less. The look's light directions, the planet's turn, the Ring's tilt and opening, the
 layout and Corvane's places are in its `LOOK` blocks at the end; the Ring's bands in `RING_BANDS`; the sky's band and
 nebulae in `sky_layer`. The other two concepts are looks of their own: `crescent` (one still view, a big crescent low in
 the corner with Corvane just off its limb, the Ring thrown wide) and `ringplane` (the Ring nearly edge-on, a bright blade
 across the sky, more rocks); either drops into the game with no code change.
 
-### Batch 39: Orbital platforms' backdrop, Ithaca I from the decks (installed; stars, near cloud and deck shadows drawn in code)
+### Batch 39: Orbital platforms' backdrop, Ithaca I from the decks (installed; stars drawn in code)
 
 The owner asked for "a nice background" on Orbital platforms (Nov 27 2026). It went through Claude Design: the canvas
 https://claude.ai/artifact/TtwzU6nmnCU3uTq9GH32ZQ showed three concepts, each in the game over the decks, bridges and
@@ -3478,20 +3484,24 @@ coasts, grain), two decks of cloud from `art/globe/ithaca-clouds.webp` and noise
 atmosphere shell (haze thickening toward the limb, warm along the terminator), the Ring as a ray-plane hit with
 `rspRing`'s five bands (lit unless in the planet's shadow; its shadow on the ground the same way), Corvane's disc and glare,
 and the night lights as streets in a town's glow. Fixed seeds: the same command makes the same pictures.
-`python3 renderer/post/orbital_sky.py art/orbital A 2560` writes them; `B` and `C` make the other concepts.
+`python3 renderer/post/orbital_sky.py art/orbital A 2048 deep` writes them (a few minutes; name `day`, `dusk` or `night` for only
+that one); `B` and `C` make the other concepts. `deep` is the look the game has since Dec 2026 ("Space: the shared look"): a low
+sun, the land's colours at 0.62, cloud folded twice and wound up round two storms, towns as a few uneven hearts with thin strings
+of round lights, a black sky, the Ring dimmed, all of it kept under the decks' brightness (its middle value about 40 by day).
 
 | File | What | How it's drawn |
 |---|---|---|
-| `art/orbital/orb-day.webp` (2560 × 1600) | The whole view by day, opaque: space, the limb, the planet | Behind the decks, drawn to cover the screen 1.24 × over (`ORB_SKY.cover`), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
+| `art/orbital/orb-day.webp` (2048 × 1280) | The whole view by day, opaque: space, the limb, the planet | Behind the decks, drawn to cover the screen 1.24 × over (`ORB_SKY.cover`), slid by where the view is on the map, at most a tenth of the screen's longer side (`ORB_SKY.slide`): toward the north end of the map the sky opens, toward the south the planet fills the view |
 | `orb-dusk.webp` | Dusk: the terminator across the planet, Corvane on the limb | Evening; mirrored for morning (the sun rises on the other side) |
 | `orb-night.webp` | Night: the colonies' lights, the Ring still sunlit overhead | Night; the game's time of day crossfades between them (`todNow`) |
-| `orb-cloud.webp` (1024², tileable, RGBA) | The near deck of cloud | Drifting under the decks over the planet (not above the limb), ramped in below the limb in five bands, its shadow multiplied down and right; tinted for dusk and night once (`orbCloudTint`); faster parallax than the picture (`ORB_SKY.cloud`) |
+| `orb-cloud.webp` (512², tileable, RGBA) | Cloud | Three soft-edged wisps are cut from it and tinted for each light (`orbWisps`); five of them drift over the planet, a little faster than the picture (`ORB_SKY.wisps`), faint near the limb |
 | `orbital-art.js` | `window.ORBITAL_ART`: the size, the limb circle (as fractions of the width) and the names | The stars are clipped above the limb with it |
 
-Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light
-goes), and **the decks' shadow** on the air below them: the decks as a soft mask (two pixels a tile, drawn up smoothly,
-made again when a bridge moves), offset 0.35 tile right and 0.7 down, as every shadow falls. **Graphics Saver** draws the
-picture and the stars only (no near cloud, no drift); **reduced motion** holds everything still. The pictures load only for
+Drawn in code (`js/orbital.js`): **the stars** above the limb (`rspStarTile`, sharp at any size, brighter as the light goes), and
+in the dark **lightning** far below (`skyFlashes`). The picture for the light, crossfaded, and the stars are one ready-made layer
+(`orbFar`), made again only when the size or the light changes and laid down by whole pixels: 1 ms a frame without a graphics chip,
+where the picture, a sheet of near cloud and the decks' shadow on the air used to take about 40. **Graphics Saver** draws the
+picture and the stars only (no wisps, no lightning, no drift); **reduced motion** holds everything still. The pictures load only for
 an Orbital platforms map (`ensureOrbArt`: `art/orbital/orbital-art.js`; in the one-file build a bundle beside the page,
 `dist/orbital-art.js`, `window.ORBITAL_BUNDLE`); till they're in, the old sky is drawn in code (`orbSkyCode`).
 The Ring map's space (js/ring.js) is a different place in the same sky: out among the asteroids with Ithaca I whole
@@ -5062,8 +5072,18 @@ tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (
 outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbours cross-faded, so the
 light stays put as it turns), the solar array and rubble (`orb-rubble`). Run each with a folder, look, then copy into `art/space/`
 under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
-(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: `python3 renderer/post/orbital_sky.py
-<out> A 2048 deep`.
+(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: Batches 39 and 40.
+
+**The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
+out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
+deposit's colours. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. At dusk and dawn
+the line between day and night sweeps over the land from east to west: `duskLineLight` (`js/sunset.js`) draws the night behind it
+into that picture before the lamps, so a lamp still opens the dark; what stands there gets a little of the same shade
+(`duskSky`). The sunset's other passes are not drawn on these maps.
+
+**Behind the ground** everything is darker, softer and greyer than in front: open space at most about 45 of 255 by day and 22 at night,
+never brighter than the deck beside it. What moves there is small and slow: wisps, lightning, rocks, a streak of ringfall; with
+reduced motion it all stands still.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

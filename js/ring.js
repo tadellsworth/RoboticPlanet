@@ -10,11 +10,13 @@
  *       stars drawn crisp in code; Corvane, its glare and spikes; Ithaca I with the Ring round it, and Argos. The rocks go
  *       round through the planet's shadow once a day, so the backdrop follows the day: by day Corvane stands clear and
  *       the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night
- *       Corvane is behind it, a black disc ringed with lit air and the colonies' lights, the Ring glowing with the light
+ *       Corvane is behind it, a dark disc with a thin edge of lit air and the colonies' lights, the Ring glowing with the light
  *       it lets through; at dawn the star comes out on the other limb. Each time of day has its picture of the planet,
  *       crossfaded as the day turns. It slides a little as the view pans (2 %, within its margin);
- *       over it, each frame: Corvane's flare and the lens (a streak and a few ghosts) while it's out, a few of the
- *       Ring's rocks drifting by (nearer: they slide more, and darken at night), and now and then a streak of ringfall.
+ *       over it, each frame: Corvane's flare and the lens (a streak and a few ghosts) while it's out, lightning in the
+ *       planet's night, a few of the Ring's rocks drifting by (nearer: they slide more, darken at night, and keep the
+ *       light on one side as they turn), and now and then a streak of ringfall. All of it is darker and softer than what
+ *       stands in front (ART_GUIDE.md, "Space: the shared look").
  *     The asteroids themselves stay put.
  *   - ringClipLand: the day's light and the dusk are graded over the ground only (space is lit by the backdrop's own day).
  *   - Cheap: the far layer is one canvas made again only when the view's size or the backdrop's day changes (rspFar: in
@@ -238,7 +240,8 @@ function ringSpace(ctx, ox, oy, z) {
   }
   const day = rspDay(), F = rspFar(A, day, W, H, d), Lo = F.Lo;
   // the far layer, slid a little against the pan (the asteroids move with the view, it hardly at all)
-  const fx = clamp(-camx * 0.02, -F.m, F.m), fy = clamp(-camy * 0.02, -F.m, F.m);
+  // (by whole pixels of the screen: laid down so, a layer this size costs a twentieth of what it does a fraction of a pixel off)
+  const fx = Math.round(clamp(-camx * 0.02, -F.m, F.m) * d) / d, fy = Math.round(clamp(-camy * 0.02, -F.m, F.m) * d) / d;
   ctx.drawImage(F.c, fx - F.m, fy - F.m, W + 2 * F.m, H + 2 * F.m);
   const sx = Lo.sx + fx, sy = Lo.sy + fy;
   // Corvane flares now and then (LORE.md), and when it's out the lens catches it: a long thin streak and a few faint ghosts toward the middle
@@ -255,6 +258,9 @@ function ringSpace(ctx, ox, oy, z) {
     }
     ctx.restore();
   }
+  // lightning in the cloud of the planet's dark side
+  const side = day.evening - day.morning, nightly = day.night + 0.7 * (day.evening + day.morning);
+  if (!calm && nightly > 0.4) skyFlashes(ctx, T, nightly, 2, (a, b) => { const u = a * 1.6 - 0.8, v = b * 1.6 - 0.8; return Math.hypot(u, v) < 0.85 && u * side >= 0.1 * Math.abs(side) ? [Lo.px + fx + u * Lo.pr, Lo.py + fy + v * Lo.pr, Lo.pr * 0.075] : null; });
   // a few of the Ring's rocks drifting by, nearer than the rest, in the planet's shadow at night
   const n = saver ? 0 : (A.layout.rocks || 7), rk = n && rspRockSheets(A);
   if (rk) {

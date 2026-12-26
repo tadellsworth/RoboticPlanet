@@ -9,6 +9,7 @@ const SPACE_NEW = {
   deck: true, rim: true, hull: true, light: true, dust: true, rock: true, // (each can be turned off to see what it does)
   // The ground's light: [red, green, blue] for each time of day, how far its broad patches go either way, what is thrown back.
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.105, 0.145, 0.235] },
+  high: { morning: [0.65, 0.60, 0.59], evening: [0.57, 0.485, 0.455] }, // (the same out among the Ring's rocks, where no air reddens the low sun: The Ring, The Graveyard, The Void Fleet)
   lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
   hullLit: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
   warm: [255, 214, 160], cool: [150, 200, 255], crystal: [150, 120, 255],
@@ -96,7 +97,7 @@ function spFixed() {
 /** The light over the decks and all that lies on them, in one small picture: the hour's own times the patches, then every lamp; multiplied over the ground. */
 function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   const C = SPACE_NEW, st = typeof todNow === 'function' && TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, mix = (T) => { const a = T[st.a], b = T[st.b]; return Array.isArray(a) ? a.map((v, n) => v + (b[n] - v) * st.f) : a + (b - a) * st.f; };
-  const amb = mix(C.amb), lamp = mix(C.lamps), own = mix(C.own), k = 0.25, w = Math.ceil(R.w * k), h = Math.ceil(R.h * k), q = z * k, x0 = ox * k, y0 = oy * k;
+  const amb = mix(R.orbital ? C.amb : { ...C.amb, ...C.high }), lamp = mix(C.lamps), own = mix(C.own), k = 0.25, w = Math.ceil(R.w * k), h = Math.ceil(R.h * k), q = z * k, x0 = ox * k, y0 = oy * k;
   if (gfxStep() === 'saver') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; ctx.fillRect(0, 0, R.w, R.h); ctx.restore(); return; }
   const B = SPL.buf || (SPL.buf = document.createElement('canvas')); if (B.width !== w || B.height !== h) { B.width = w; B.height = h; }
   const b = B.getContext('2d'); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.imageSmoothingEnabled = true;

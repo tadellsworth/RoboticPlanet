@@ -8,10 +8,11 @@
  *     planet's curved limb and its thin blue air with the Ring arcing up out of the sky, the continents of the atlas (the Rust's
  *     coast, the archipelago, Greenreach) under two decks of cloud, one picture for each light: by day lit from the upper left
  *     (the game's key light); at dusk the terminator across it and Corvane on the limb (mirrored at morning, the sun rising on the
- *     other side); at night the colonies' lights. The game's time of day crossfades them. Over the picture: the stars above the
- *     limb (drawn in code, sharp at any size), a near deck of cloud drifting under the decks, and the decks' own shadow on the air
- *     below them (down and right, as every shadow falls). Slow parallax: the picture slides a little as the view pans (toward the
- *     north end of the map the sky opens, toward the south the planet fills the view), the near cloud more. The pictures load
+ *     other side); at night the colonies' lights. The game's time of day crossfades them. With the stars above the limb (drawn in
+ *     code, sharp at any size) they are one ready-made layer (orbFar), laid down once a frame by whole pixels; over it a few
+ *     wisps of nearer cloud and, in the dark, lightning far below (skyWeather). All of it darker and softer than the decks. Slow
+ *     parallax: the layer slides a little as the view pans (toward the north end of the map the sky opens, toward the south the
+ *     planet fills the view), the wisps a little more. The pictures load
  *     only for this map (ensureOrbArt: art/orbital/orbital-art.js, in the one-file build the bundle dist/orbital-art.js); till
  *     they're in, the sky is drawn in code (orbSkyCode: space, the limb, ocean and land, two layers of cloud).
  *   - orbDeckPaint (baked with the ground): Accord station plating in 2 × 2 tile panels, seams, rivets, a kerb and railing along
@@ -20,11 +21,11 @@
  *   - orbitalBridges (every frame): the drawbridge leaves. A raised bridge stands up at its hinge; one being raised flashes amber
  *     (the warning), then the leaf swings up; one being lowered swings down; lamps at its corners show red (up or moving) or green.
  *   - drawOrbBox: a control box, a console lit in the colour of the colony that holds it.
- * Graphics Saver draws the picture and the stars only (no near cloud, no motion; in code, one cloud layer); reduced motion holds
+ * Graphics Saver draws the picture and the stars only (no wisps, no lightning, no motion; in code, one cloud layer); reduced motion holds
  * everything still.
  */
 
-const ORBV = { of: null, stars: null, tex: null, last: 0, t: 0, ver: -1, art: '', img: {}, tint: {}, dk: null, dkVer: -2, dkFor: null };
+const ORBV = { of: null, stars: null, tex: null, last: 0, t: 0, ver: -1, art: '', img: {}, tint: {}, far: null };
 
 /** A tileable noise texture (size × size): fbm of value noise whose lattice wraps, white-blue clouds over transparent (kind 'cloud') or colour patches (kind 'land'). */
 function orbTexture(kind, size, cells, seed) {
@@ -63,16 +64,14 @@ function orbitalFrame() {
 
 /*
  * The painted backdrop's numbers. cover: how much bigger than the screen the picture is drawn (the room it slides in);
- * slide: the most it slides as the view pans across the whole map, as a share of the screen's longer side; cloud: the near
- * cloud's size (of the screen's longer side), its slide with the view (px per px the view moves), drift (px a second) and
- * strength by each light; stars: how bright the stars over the limb show by each light; shadow: the decks' shadow on the
- * air below them (its offset in tiles, down and right, and its darkness).
+ * slide: the most it slides as the view pans across the whole map, as a share of the screen's longer side; wisps: how many wisps
+ * of nearer cloud, their slide with the view (px per px it moves), their drift (px a second) and their strength; stars: how
+ * bright the stars over the limb show by each light.
  */
 const ORB_SKY = {
   cover: 1.24, slide: 0.1,
   wisps: { n: 5, par: 0.05, vx: 3.4, vy: 0.5, alpha: 0.4 },
   stars: { day: 0.45, dusk: 0.8, night: 1 },
-  shadow: { dx: 0.35, dy: 0.7, alpha: 0.42 },
 };
 /** Which picture each time of day shows (morning is dusk's, mirrored: the sun rises on the other side). */
 const ORB_TOD = { day: 'orb-day', morning: 'orb-dusk', evening: 'orb-dusk', night: 'orb-night' };
@@ -144,26 +143,6 @@ function skyFlashes(ctx, T, k, n, at) {
   ctx.restore();
 }
 
-/** The decks as a small soft mask (two pixels a tile, drawn up smoothly), made again when a bridge moves: their shadow on the air. */
-function orbDeckMask() {
-  const ver = S.orb ? S.orb.ver : 0;
-  if (ORBV.dk && ORBV.dkVer === ver && ORBV.dkFor === S) return ORBV.dk;
-  ORBV.dkVer = ver; ORBV.dkFor = S;
-  const k = 2, c = ORBV.dk || document.createElement('canvas');
-  c.width = S.W * k + 4; c.height = S.H * k + 4; // (sizing it empties it)
-  const g = c.getContext('2d');
-  g.fillStyle = '#000';
-  for (let j = 0; j < S.H; j++) {
-    let i0 = -1;
-    for (let i = 0; i <= S.W; i++) {
-      const on = i < S.W && S.terrain[j * S.W + i] !== T_CHASM;
-      if (on && i0 < 0) i0 = i;
-      else if (!on && i0 >= 0) { g.fillRect(2 + i0 * k, 2 + j * k, (i - i0) * k, k); i0 = -1; }
-    }
-  }
-  return (ORBV.dk = c);
-}
-
 /** How much of the day's light is in the sky (1 by day, 0 at night) for time of day st (todNow). */
 function orbDaylight(st) {
   const v = (n) => (n === 'day' ? 1 : n === 'night' ? 0 : 0.5);
@@ -177,13 +156,6 @@ function orbitalSky(ctx, ox, oy, z) {
   const ia = A && ORBV.img[ORB_TOD[st.a] || 'orb-day'], ib = A && ORBV.img[ORB_TOD[st.b] || 'orb-day'];
   if (ia && (ib || st.f < 0.5)) orbSkyArt(ctx, z, A, st);
   else orbSkyCode(ctx, ox, oy, z);
-  // The decks' shadow on the air below them: down and right, as every shadow falls.
-  const m = orbDeckMask(), k = 2, sh = ORB_SKY.shadow;
-  ctx.save();
-  ctx.globalAlpha = sh.alpha * (0.6 + 0.4 * orbDaylight(st));
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(m, ox + (sh.dx - 2 / k) * z, oy + (sh.dy - 2 / k) * z, (m.width / k) * z, (m.height / k) * z);
-  ctx.restore();
 }
 
 /**

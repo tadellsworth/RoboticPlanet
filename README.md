@@ -916,19 +916,19 @@ the middle rock and the two side rocks (three Posts) and on the middle rock and 
 crosses with Viaducts (`aiBridge` → `aiViaductSpot`; the void is no sea to bridge) and, Medium and up, flies warbots over in a Dropship (`aiAir` with `aiSpace`, see **Space** below); the map is laid out so every gap on the way is
 short enough (the longest span the sides' chain needs is 4 to 7 tiles, `RING.gap`). **The look** (js/ring.js, display only; ART_GUIDE.md, Batch 40): the space
 behind the map (`ringSpace`, drawn instead of the off-map land, `R.void`) is high orbit round Ithaca I, painted as pictures
-(`art/ring/`, made by `tools/ringsky/ringsky.py`): the deep sky (the galaxy's band, faint nebulae, a grain of far stars) with two
-tiles of brighter stars over it, Corvane with its glare and spikes, Ithaca I with the Ring round it (its face the Contingency
-globe's, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by and a streak of ringfall now and then.
+(`art/ring/`, made by `tools/ringsky/ringsky.py`): the deep sky (dark and quiet: the galaxy's band as faint cloud, the Ring's far rubble, a grain of far stars) with two
+tiles of brighter stars over it, Corvane with a small glare, Ithaca I with the Ring round it (its face the Contingency
+globe's, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by, lightning in the planet's night and a streak of ringfall now and then.
 The backdrop follows the day (**Shadow pass**: the rocks go through the planet's shadow once a cycle): by day Corvane stands clear and
 the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night Corvane is behind it, a
-black disc ringed with lit air and the colonies' lights, the Ring glowing with the light it lets through and the drifting rocks
+dark disc edged with thin lit air and the colonies' lights, the Ring glowing with the light it lets through and the drifting rocks
 dark; at dawn the star comes out on the other limb. Each time of day has its picture of the planet (`planet-<time>`), crossfaded as
 the day turns (`rspDay`, from `todNow`). Cheap: the sky, stars, Corvane, planet and Argos are one far layer made again only when
 the view's size or the backdrop's day changes (in 1/24 steps of a crossfade: `rspFar`), each picture scaled once to the size it
-shows at (`rspFit`); a frame draws that layer once, slid a little against the pan (2 %, clamped to its margin), then the lens
-streak and ghosts, up to seven rock sprites and the ringfall. The pictures (about 0.7 MB) load only for The Ring (`ensureRingArt`;
+shows at (`rspFit`); a frame draws that layer once, slid a little against the pan (2 %, clamped to its margin, by whole pixels), then the lens
+streak and ghosts, up to seven rock sprites and the ringfall. The pictures (about 0.6 MB) load only for The Ring (`ensureRingArt`;
 `dist/ring-art.js` in the one-file build); till they're in, a plain deep sky. The asteroids stay put. The land is clipped
-(`ringClipLand`) when the day and night light is graded over it, so the space keeps its own light. A void tile is left clear in
+(`ringClipLand`) when its own light is laid over it (`spaceBedLight`, js/space-look.js; at dusk and dawn the line between day and night sweeps over it, `duskLineLight`), so the space keeps its own light. A void tile is left clear in
 the map's bake (`drawVoidTile`) but for the canyon-wall art of Argos under an asteroid's southern rim, two tiles of it fading into
 the dark; the other sides have the canyon's crumbled lip art. Graphics Saver: no drifting rocks, lens ghosts or ringfall; reduced
 motion holds everything still (the rocks, the flare, the ringfall); no planet tilt,
@@ -966,8 +966,8 @@ and a red stripe on a raised bridge; a message says when a bridge moves or a box
 **Look and rules**: `newGame` sets the biome to Lunar (Argos's rules: no Murmur, no weather, no Arrival City or Atmosphere Engine), no dust storm, no
 plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only): `orbitalSky` (Ithaca I far below, painted: art/orbital, made by
 `renderer/post/orbital_sky.py` from the Contingency globe's surface; the Rust's coast, the curved limb and its blue air, the Ring in the sky;
-a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a near
-cloud drifting under the decks and the decks' shadow on the air drawn in code; slow parallax as the view pans; loaded only for this map,
+a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a few
+wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map,
 `ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
 pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (the Station panels art, `orb-deck`, a cell of its 4 by 4 sheet a tile with
 whole 2 by 2 panels kept together, then the kerb and railing in code, baked with the ground; a bridge's tiles the Armoured ramp's deck, `orb-seg`,
@@ -8041,7 +8041,7 @@ pause menu's line under the button says so, as does Night in Custom Game's Advan
   its palette and touches (`DUSK_BIOMES`): glints on water, motes (dust, spores, embers, pollen, ice), light shafts (off for now: the owner, Nov 21 2026),
   plant silhouettes (a map of every plant at a few pixels a tile, made a few rows a frame and kept up with the ground:
   `duskSilTiles`), pink fog, heat haze easing off; the Bloom's glow and the Cinderlands' lava wake early (`duskWake`),
-  Steamwells' steam is lit gold (`duskSteamRgb`), the tops of the war's smoke columns catch the low sun (`duskSmokeRgb`, read by `wfxSmoke` in js/warfx.js), Argos has a hard terminator sweeping east to west instead (bowed, its middle leading, as on a round world: `D.lineAt`, `duskNightPath`), and the
+  Steamwells' steam is lit gold (`duskSteamRgb`), the tops of the war's smoke columns catch the low sun (`duskSmokeRgb`, read by `wfxSmoke` in js/warfx.js), Argos has a hard terminator sweeping east to west instead (bowed, its middle leading, as on a round world: `D.lineAt`, `duskNightPath`; on the space maps it is drawn into their own light instead, `duskLineLight`), and the
   Hollow has none. The Ring shows as a faint arc over the top of the view zoomed out. A storm, fog or dust storm mutes
   it. Two passes: `duskGround` after `todGradeGround` (under the buildings, so team colours keep their light) and
   `duskSky` after the sky's beacons (lighter, and fainter zoomed far in). Graphics Saver keeps just the colour grade;
