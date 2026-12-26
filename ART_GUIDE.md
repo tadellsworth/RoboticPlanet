@@ -4320,6 +4320,77 @@ those marks, and when the two show.
 **Still wanted, no choice needed:** a Hauler's load of each of the three goods, and the drill cart that goes out from a Mine or a Quarry with nobody
 in it (`partsCart`, in code now).
 
+### The natural land: how it is drawn and made (Dec 26 2026)
+
+Every region on land has natural ground, coasts, cliffs and rock, and realistic deposits, soil, oil, stalks and crops.
+`js/land-look.js` paints it, `js/land-looks.js` holds one entry a biome, `js/land-water.js` does the water. All of it goes into the
+baked map once; only what moves or glows costs anything a frame. **Judge everything in the game**, on its own ground, at 24 and 40 px a
+tile first, then close up and at midnight; never from the picture alone.
+
+**What makes it look natural.** A picture that comes round again gives the tiles away. So the pictures that repeat are calm and hold
+nothing the eye can find twice, and everything large (drifts, depth, shallows, wind) is laid over them by the game from the place itself.
+The ground is always quieter than what stands on it.
+
+**Outlines.** The rules know square tiles; the drawing lays a natural outline through them.
+- An edge wanders well under half a tile (`LAND.core`, `LAND.wander`; a biome's roughness is `amps`). The middle of a tile always shows
+  what the tile is: a blocked one never looks open, or the other way round.
+- Anything new that follows the land's edge uses that outline and never the tiles' squares: `landCut` in the baked ground, `landFirmPath`
+  for something laid over the screen. A rectangle clipped together with it is wound the same way (negative height), or the two cancel out.
+- Open ground is water, lava, chasm or flat (what the tide covers), each painted its own way inside the same outline. Lava has a broken
+  black crust along its banks, lit from below. A chasm shows a rim, a wall and the dark, never a flat colour.
+- Caves, tunnel roofs and knolls follow the same outlines. Metal decks, hulls and plating keep their straight edges.
+
+**A biome's entry** (`js/land-looks.js`): `lift` (brightness; pale ground clips to white much above 0.2), `vary` (two faint tints in very large
+patches, under a quarter strength), `flat` (wet sand: damp, drying, wet through), `foam` (the shore line by day and night), `mass` (how solid the
+rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where it needs its own, `moon`.
+
+| What | Made by (from `renderer/`, `PYTHONPATH=terrain python3 …`) |
+| --- | --- |
+| Ground, drift, crag, cliff, bits: The Rust, Greenreach | `terrain/land_look.py` |
+| The same: Polar Caps, Emberwood, Long Grass, Shoals, Steamwells | `terrain/land_look_1.py` |
+| The same: Blackwater, Cinderlands, Argos, Bloom, Hollow | `terrain/land_look_2.py` |
+| Water, floats, ice, frost, the ground's and the water's glow, lava's life | `terrain/land_water.py` |
+| Fertile soil | `terrain/land_soil.py` |
+| Stone, Ore, Crystal | `b/land_deposits.js`, `post/land_deposits.py` (`tools/render_land_deposits.sh`, then `tools/install_land_deposits.py`) |
+| Uranium, Titanium | `b/land_metals.js`, `post/land_metals.py` (`tools/render_land_metals.sh`, then `tools/install_land_metals.py`) |
+| Stalks and energy crops | `cane/` (`cane.js`, `run.js`), `post/land_cane.py` |
+
+Each takes an output folder, then the biomes, then the kinds; the head of the file says more. Save as WebP, method 6, alpha 90: ground and bits at
+quality 84, cliff 82, crag 79, drift 76. **After changing a ground picture, make its drift again; after changing a drift, run `land_water.py`** for the
+Hollow, the Bloom, Cinderlands (glow), Argos, the Polar Caps and Emberwood (frost), or the light no longer lies in the cracks.
+
+**The ground.** Marks between an eighth and half a tile wide stay near 2 to 4 percent of its brightness, or it turns into snake skin from far out.
+Snow is painted a little darker than it should look and `lift` brightens it; small flecks of blue on it read as open water. Each biome's rock is a
+shape of its own, not a recolour: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
+columns, dripstone.
+
+**Ramps** have no picture. A ramp is the ground itself, worn into a slope: half-clear earth, two uneven tracks that fade out, crumbling sides, loose
+stones at the head. `way` is `[earth, track, 1 or -1]`; -1 where worn earth is darker than the ground (Polar Caps, Shoals, Steamwells). Take the earth
+from the biome's own soil and keep the two colours close: strong contrast between them looks like striped cloth. Every ramp must be found at 24 px a tile,
+by day and by night.
+
+**Night.** `LAND.moon` holds the moonlight on shores, rock, cliff edges and ramps, and how much more each higher level gets, so that high ground reads
+lighter than low. It is faint, and there so that a player can read the land. The night layer has 16 px a tile: no fine grain in it.
+
+**The five deposits tell apart at a glance.** Ore is near-black rock with bright orange, Crystal violet, Uranium green, Titanium the *cool* one (pale
+silver slabs with dark sides), Stone the *warm* grey one (broken, rounded boulders). They keep these colours in every region and on the space maps, which use
+Argos's set; only the rock at the foot takes the region's touch.
+- Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`). No Ore fills its tile as a square.
+- Uranium stands from several places in black rock: one fan reads as a plant. Titanium is three broad slabs, one clearly the tallest; thin ones turn into stripes.
+- None sits exactly in its tile (`landShift`, `landSize`: from its place on the map, never from the game's dice).
+- Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
+
+**Soil, oil, stalks, crops.** Soil is dark and brown with furrows running across, for that is how players know it, and lets a little of the ground through
+(`LAND_SOIL.thin`); what lies in the furrows is the region's own. Oil has no picture: `js/land-seep.js` works each seep out, black in its body, with no outline
+and no straight side. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees.
+
+**Where two regions meet** the ground changes over in patches and tongues (`landMeet`), never a straight fade; rock changes from crag to crag; only water
+fades. Plants, stones and beds follow the ground drawn there. **Ground a game changes** grows in soft patches (`landPatches`, `landGrown`): never lay a square
+fill over it. War scars are part of the ground and lie under cliffs, ramps, water and light.
+
+**Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
+through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.
+
 ### The natural land's pictures: how they load and are bundled (Dec 26 2026)
 
 The look that is on for everyone in the twelve biomes on land (README, "The natural land"). To see the old one for comparing,
