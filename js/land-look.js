@@ -76,7 +76,7 @@ function landStart() {
   const looks = regs.map((reg) => ({ b: reg.biome, L: LAND.look[reg.biome], reg, in: !landFar(reg.biome) && landArt(reg.biome) })); // (each is sent for, in that order; on Ithaca I the far ones later: js/land-ready.js)
   if (!looks.some((l) => l.in)) return; // (one is enough to begin: landImg)
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
-  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, old: false, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
+  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, old: false, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null, tops: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (M.half || !looks.some((l) => l.b === b)) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
   for (let t = 0; t < N; t++) { if (S.elev[t] > G.top) G.top = S.elev[t]; G.any |= 1 << landOpen(t); } // (any: which kinds of open ground there are)
@@ -1162,6 +1162,32 @@ function landBox(a, o, n, m, r, across) {
 }
 
 /**
+ * How high the ground lies that the rock on each tile stands on, for its light (G.tops): along a rock's rim the level it borders on (landLevel), and
+ * within it what comes in from the rims, evened out. The map's own levels go on in steps under a great mass of rock, where nobody sees them: with
+ * those a band of light ran across it, a tile in from its rim. Worked out once; rock dug away takes nothing from what is left.
+ */
+function landTops() {
+  const G = R.land; if (G.tops) return G.tops;
+  const W = G.W, H = G.H, N = W * H, T = G.tops = new Float32Array(N).fill(-1), rock = (t) => S.terrain[t] === T_ROCK; let Q = [];
+  for (let t = 0; t < N; t++) if (rock(t)) { const i = t % W; if ((i && landFirm(t - 1)) || (i < W - 1 && landFirm(t + 1)) || (t >= W && landFirm(t - W)) || (t < N - W && landFirm(t + W))) { T[t] = landLevel(t); Q.push(t); } }
+  const near = (t, f) => { const i = t % W; if (i && rock(t - 1)) f(t - 1); if (i < W - 1 && rock(t + 1)) f(t + 1); if (t >= W && rock(t - W)) f(t - W); if (t < N - W && rock(t + W)) f(t + W); }, all = [];
+  while (Q.length) { const next = new Set(); for (const t of Q) near(t, (u) => { if (T[u] < 0) next.add(u); }); const V = []; for (const t of next) { let v = 0, n = 0; near(t, (u) => { if (T[u] >= 0) { v += T[u]; n++; } }); V.push(v / n); } Q = [...next]; Q.forEach((t, k) => { T[t] = V[k]; all.push(t); }); }
+  for (let k = 0; k < 8; k++) for (const t of all) { let v = T[t], n = 1; near(t, (u) => { if (T[u] >= 0) { v += T[u]; n++; } }); T[t] = v / n; }
+  for (let t = 0; t < N; t++) if (T[t] < 0 && rock(t)) T[t] = S.elev[t]; // (no open ground anywhere round it)
+  return T;
+}
+/** (landTops) for each sample of field A that is rock, between the middles of the tiles of rock round it, in its Z: as high as that and its crag. */
+function landTopsIn(A, Z, k, rk, st) {
+  const { n, m, i0: I, j0: J } = A, Q = LAND.Q, G = R.land, T = landTops(), at = (i, j) => { i = clamp(i, 0, G.W - 1); j = clamp(j, 0, G.H - 1); const t = j * G.W + i; return S.terrain[t] === T_ROCK ? T[t] >= 0 ? T[t] : landLevel(t) : -1; };
+  let a = -1e9, b = -1e9, v0 = 0, v1 = 0, v2 = 0, v3 = 0;
+  for (let y = 0, q = 0; y < m; y++) { const v = J + y / Q - 0.5, j = Math.floor(v), fy = v - j; a = -1e9; for (let x = 0; x < n; x++, q++) {
+    if (k[q] !== 1) continue; const u = I + x / Q - 0.5, i = Math.floor(u), fx = u - i; if (i !== a || j !== b) { a = i; b = j; v0 = at(i, j); v1 = at(i + 1, j); v2 = at(i, j + 1); v3 = at(i + 1, j + 1); }
+    let s = 0, w = 0, f = (1 - fx) * (1 - fy); if (v0 >= 0) { s += v0 * f; w += f; } f = fx * (1 - fy); if (v1 >= 0) { s += v1 * f; w += f; } f = (1 - fx) * fy; if (v2 >= 0) { s += v2 * f; w += f; } f = fx * fy; if (v3 >= 0) { s += v3 * f; w += f; }
+    if (w > 0.001) Z[q] = (s / w - A.lo) * st + LAND.crag * clamp((rk[q] - 0.5) * 3.2, 0.55, 1);
+  } }
+}
+
+/**
  * The light on the land's shape, as one small see-through picture: cliffs and crags throw their shade to the lower right,
  * darken the ground at their feet and catch the light along their upper left; water shows its bed by the shore, and wets it.
  */
@@ -1169,6 +1195,7 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
   const { n, m, F, i0: I, j0: J, w, h } = A, Q = LAND.Q, N = n * m, { lv, k, h: Z, c: C, b: B, d: D, e: E } = F, st = LAND.step, NS = landNoise(), R1 = (r) => Math.max(1, Math.round(r * Q / 16)), e2 = R1(2), lean2 = 2 / (16 / Q) / e2; // (R1: so many sixteenths of a tile, in samples)
   const rk = F.f[7], OFF = [0.1, 0, 0, 0.05, 0.9, 0.04]; // (how far below its shore each kind lies: water, -, -, lava, a chasm, a flat)
   for (let q = 0; q < N; q++) Z[q] = (lv[q] - A.lo) * st + (k[q] === 1 ? LAND.crag * clamp((rk[q] - 0.5) * 3.2, 0.55, 1) : k[q] === 4 ? -OFF[4] : 0);
+  if (A.rock && !R.land.deck) landTopsIn(A, Z, k, rk, st);
   if (A.open & ~(1 << O_CHASM)) { const G = R.land, wl = (i, j) => G.wl[clamp(j, 0, G.H - 1) * G.W + clamp(i, 0, G.W - 1)];
     for (let y = 0, q = 0; y < m; y++) for (let x = 0; x < n; x++, q++) { if (k[q] === 1 || k[q] === 2 || k[q] === 4) continue; const u = I + x / Q - 0.5, v = J + y / Q - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; Z[q] = ((wl(i, j) * (1 - a) + wl(i + 1, j) * a) * (1 - b) + (wl(i, j + 1) * (1 - a) + wl(i + 1, j + 1) * a) * b - A.lo) * st - OFF[k[q]]; } }
   // (a ramp climbs; it is never a step. rp: where one is, 0 at its head and foot .. 1)
