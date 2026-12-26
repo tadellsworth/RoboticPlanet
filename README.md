@@ -1460,6 +1460,7 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
 - **What it draws**: roughly 1.3 to 2 times as long a frame as The Grey Sound (measured with slow software drawing).
 - **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
+  `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
 
 **The Geode** (`SHAPE_PRESETS` `geode`, under Heights and depths, two players, Medium or Large (`maxSize`), flat, `noMurmur`, `noRandom`, no caves; the owner's
 pick, rules and look (Amethyst), Dec 26 2026) is the inside of a hollow crystal, where beams of daylight speed up work and burn. js/geode.js (`GEODE`, its
@@ -1483,9 +1484,13 @@ buttons, the ring of arrows, panels and tips. `S.geode`: `gems` ([x, y, the way 
   Heart or to one of yours (`gemRaid`), and a blast beside your robots (`gemAmbush`).
 - **Practice games** (rival against rival, Commander, 49 of them, 18 with the sides swapped): Medium 12 won by the colony at the bottom, 7 by the one at the
   top, 7 with no winner by minute 25; Large 9, 7 and 7. The map is the same for both, turned half round: no sign that either side has an edge.
+- **Its animals** (js/geode-life-ui.js, `GEM_LIFE`; looks only, not on Saver): silk moths, one to 150 tiles of map, in swarms of three to six that keep to the
+  beams, go to the nearest other one when theirs goes out, keep out of burning light, and settle on a crystal now and then; and glass crabs, one to 270 tiles,
+  that eat at heaps, Crystal deposits and small points, most of all where something has blown up (`gemLifeFood`), walk sideways from one to the next and get
+  out of a robot's way. Explosions and shots send both off. `node tools/geode-life-e2e.js`.
 - **Where it is played**: Versus and two people online (Capture, Domination), Colony (Free play), Observer. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Geode (War) teaches it. Saves: `geodeCheckSave`; `geodeHash` is in `hashState` on this map alone.
-  `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
+  `node tools/geode-test.js [part] [share]`, and `node tools/geode-e2e.js` (the buttons, in a browser). Art: `art/geode`, loaded for this map alone (`ensureGeodeArt`), the owner's pick, Amethyst (ART_GUIDE.md).
 
 **Hollowgate** (`SHAPE_PRESETS` `caves`, under Heights and depths, two or four players, never three: `evenOnly`, see `snapPlayers`; flat; the owner's idea from IDEAS.md) is half caves
 and half surface. `cavesMap` (js/world.js, called first by `generateMap`, as `ringMap` and `hollowMap` are) lays it out. The map is 1.2 × 1.5 times
@@ -8679,6 +8684,7 @@ js/geode.js               The Geode: the map, its light, what a beam does, turni
 js/geode-ai.js            ...how a rival plays it (part of the simulation)
 js/geode-ui.js            ...and how it looks: the floor, the walls of crystal, the crystals and their beams, the light on the ground
 js/geode-orders-ui.js     ...its orders: Turn Crystal, Shoot Crystal, the ring of arrows, the panels of crystals and heaps, the tips
+js/geode-life-ui.js       ...and its own animals: silk moths in the beams, glass crabs at the crystals (looks only)
 js/ocean-fx-ui.js         ...and what moves in its water: the currents, and bubbles, silt and ink where land has smoke, dust and fire
 js/ocean-robots-ui.js     ...its robots in their Dry Suits, their headlamps, silt and bubbles, their loads and tools, shots and blasts under water, wrecks on the floor and the Carrier's pod (looks only)
 js/ocean-freight-ui.js    ...and its Cargo Sub's and Troop Sub's pictures, and how a lost submarine sinks
@@ -8767,6 +8773,7 @@ tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mush
 tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: Cut Tree, Clear the Trunk, Burn Tree, Shoot a Tree Down, a road onto a tree
 tools/geode-test.js       The Geode (js/geode.js): the map, its light, one beam, two, turning, blowing up, rivals, the mission, saves (the same way)
 tools/geode-e2e.js        The Geode's buttons, clicked in the real game: Turn Crystal, Shoot Crystal, the panels of a crystal and the Heart, a road onto a crystal
+tools/geode-life-e2e.js   ...and its moths and crabs: where they go, and that they never touch the game (Playwright)
 tools/sea-first-e2e.js    ...a first visit on a slow link: the map's own pictures are sent for ahead of the rest of the game's (Playwright)
 tools/sea-scars-e2e.js    ...its War scars on screen: fish die and leave bones, kelp is torn and grows back, none of it with the setting Off (Playwright)
 tools/ice-life-e2e.js     ...and Under the Ice's seals and jellyfish: where they go, and that they never touch the game (Playwright)

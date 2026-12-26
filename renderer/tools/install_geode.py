@@ -49,5 +49,7 @@ for r, h in enumerate(('', 'hot-')):
     for k in range(6): c, m, s, l = parts(f'shard-{h}{k + 1}'); A[r * 154:r * 154 + 154, k * 154:k * 154 + 154] = np.dstack([c, m])[:154, :154]
 put('shard', A)
 for n in ('floor', 'druse', 'rock'): save(n, Image.open(f'{D}/{n}.png').convert('RGB'), 78)
+for n in ('life-moth', 'life-walk', 'life-eat'): # (its animals: install_geode_life.py)
+    if os.path.exists(f'{OUT}/{n}.webp'): names[n] = names[n + '-shade'] = 1
 open(f'{OUT}/geode-art.js', 'w').write("'use strict';\n/* The Geode's pictures (renderer/tools/install_geode.py writes this list; js/geode-ui.js reads it). */\nwindow.GEODE_ART = " + json.dumps({n: names[n] for n in sorted(names)}) + ';\n')
 print({n: os.path.getsize(f'{OUT}/{n}.webp') // 1024 for n in names}, sum(os.path.getsize(f'{OUT}/{n}.webp') for n in names) // 1024, 'KB')

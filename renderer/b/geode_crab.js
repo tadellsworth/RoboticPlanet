@@ -3,26 +3,32 @@
 //   ?v=a  Glass Crab   close to Earth: a round clear shell, pale pink, what is inside it showing through
 //   ?v=b  Geode Crab   carries half a geode for a shell: grey stone, banded at its rim, violet points inside
 //   ?v=c  Amber Crab   Ithaca's own: a shell cut like a gem, orange as the heaps it feeds on, on long thin legs
-//   ?f=0..15           a step to the side, a loop      ?rest=1  standing      ?px=768  the picture's width (8 x 8 units, straight down, head to the right)
+//   ?f=0..15           a step to the side (the way its right hand is not: up the picture), a loop      ?do=eat  scraping up dust, a loop      ?rest=1  standing      ?px=768  the picture's width (8 x 8 units, straight down, head to the right)
 // One distance field, ray marched; its glass is looked into with a second march inside the shell. Passes: col, mask.
-const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', PX = +(Q.get('px') || 768), F = +(Q.get('f') || 0), REST = Q.get('rest') === '1', SS = +(Q.get('ss') || 2);
+const Q = new URLSearchParams(location.search), V = Q.get('v') || 'a', PX = +(Q.get('px') || 768), F = +(Q.get('f') || 0), EAT = Q.get('do') === 'eat', REST = Q.get('rest') === '1', SS = +(Q.get('ss') || 2);
 export const config = { pad: false, lights: false, w: PX, h: PX };
 export default async function (L) {
   const THREE = L.THREE, ph = REST ? 0 : F / 16 * 6.28318, C = []; // capsules: [ax, ay, az, ra, bx, by, bz, rb], what each is
   const cap = (a, ra, b, rb, k) => C.push([a, ra, b, rb, k]);
   const K = { a: { hip: [.42, .40, 1.18], dx: .36, out: 2.05, knee: .95, up: .95, r: [.135, .115, .085, .018], yaw: [.74, .30, -.12, -.52], n: 4 }, b: { hip: [.62, .34, .92], dx: .34, out: 2.0, knee: .95, up: .80, r: [.17, .15, .11, .025], yaw: [.72, .24, -.30], n: 3 }, c: { hip: [.36, .55, .92], dx: .34, out: 2.75, knee: 1.30, up: 1.55, r: [.085, .075, .055, .012], yaw: [.74, .20, -.38], n: 3 } }[V];
+  const STRIDE = .50; // (a foot goes so far out and in: the crab goes 4 x that in a loop)
   for (const s of [1, -1]) {
     for (let i = 0; i < K.n; i++) {
-      const p = ph + i * 3.14159 * .9 + (s < 0 ? 1.2 : 0), step = REST ? 0 : .20 * Math.cos(p), lift = REST ? 0 : .26 * Math.max(0, Math.sin(p)), y = K.yaw[i], d = [Math.sin(y), Math.cos(y)];
+      const p = ph + i * 3.14159 * .9 + (s < 0 ? 1.2 : 0), still = REST || EAT, step = still ? 0 : STRIDE * Math.cos(p), lift = still ? 0 : .30 * Math.max(0, Math.sin(p)), y = K.yaw[i], d = [Math.sin(y), Math.cos(y)];
       const h = [K.hip[0] - K.dx * i, K.hip[1], (K.hip[2] - .06 * Math.abs(i - 1)) * s], at = (o, yy) => [h[0] + d[0] * o + (.16 - .20 * i) * Math.sin(o / K.out * 3.14159) * .9 - .34 * (o / K.out) ** 2.4, yy, h[2] + s * (d[1] * o) + step * (o / K.out)], len = 1 - .08 * Math.abs(i - 1.2);
       const kn = at(K.knee * len, h[1] + K.up * .55 + lift), an = at(K.knee * 1.62 * len, h[1] + K.up * .28 + lift), ft = at(K.out * len, .02 + lift * .8);
       cap(h, K.r[0], kn, K.r[1], 1); cap(kn, K.r[1] * 1.02, an, K.r[2], 1); cap(an, K.r[2], ft, K.r[3], 2);
     }
-    const g = REST ? 0 : .10 * Math.sin(ph + (s > 0 ? 0 : 2)), big = V === 'b' ? (s > 0 ? 1.28 : .82) : V === 'c' ? .80 : 1, w = (x, y, z) => [x + g * .4, y, z * s], X = V === 'b' ? .30 : V === 'c' ? .12 : 0;
-    const e = w(1.32 + X, .52, 1.32), pr = w(1.78 + X, .50, 1.12); cap(w(.80, .42, .88), .13 * big, e, .15 * big, 1); cap(e, .15 * big, pr, .14 * big, 1);
-    const pa = w(1.98 + X, .52, 1.02), pb = w(2.28 + X * 1.1, .52, .92); cap(pa, .24 * big, pb, .23 * big, 3); // the palm
-    const t1 = w(2.62 + X * 1.2, .50, .98 + g * .3), t2 = w(2.94 + X * 1.3, .48, .78 + g * .3), u1 = w(2.58 + X * 1.2, .50, .74), u2 = w(2.86 + X * 1.3, .48, .66);
-    cap(w(2.40 + X * 1.1, .52, 1.02), .135 * big, t1, .10 * big, 4); cap(t1, .10 * big, t2, .025, 4); cap(w(2.40 + X * 1.1, .50, .82), .11 * big, u1, .08 * big, 4); cap(u1, .08 * big, u2, .02, 4);
+    // The claws: how far out each wrist is, and which way the claw points from it. Eating: one reaches to the floor while the other is at the mouth.
+    const g = REST || EAT ? 0 : .10 * Math.sin(ph + (s > 0 ? 0 : 2)), big = V === 'b' ? (s > 0 ? 1.28 : .82) : V === 'c' ? .80 : 1, X = V === 'b' ? .30 : V === 'c' ? .12 : 0;
+    const u = EAT ? .5 + .5 * Math.cos(ph + (s > 0 ? 0 : 3.14159)) : 0, k = u * u * (3 - 2 * u), pick = EAT ? .10 * Math.sin(ph * 2) : 0; // (k: 1 at the mouth)
+    const w = (x, y, z) => [x + g * .4, y, z * s], e = w(1.32 + X, .52, 1.32), wr = [1.80 + X - .12 * k, .50 - (EAT ? .16 : 0) * (1 - k), 1.12 + .02 * k], an = -.38 - 1.42 * k, c = Math.cos(an), n = Math.sin(an);
+    const at = (f, side, y) => w(wr[0] + (f * c - side * n), wr[1] + y, wr[2] + (f * n + side * c)); // (f along the claw, side away from the middle)
+    cap(w(.80, .42, .88), .13 * big, e, .15 * big, 1); cap(e, .15 * big, at(0, 0, 0), .14 * big, 1);
+    cap(at(.22, 0, .02), .24 * big, at(.53, .02, .02), .23 * big, 3); // the palm
+    const o = .5 * g + pick;
+    cap(at(.62, .15, .02), .135 * big, at(.84, .20 + o * .6, 0), .10 * big, 4); cap(at(.84, .20 + o * .6, 0), .10 * big, at(1.22, .13 + o, -.02), .025, 4);
+    cap(at(.66, -.05, 0), .11 * big, at(.88, -.06, 0), .08 * big, 4); cap(at(.88, -.06, 0), .08 * big, at(1.17, -.02, -.02), .02, 4);
     if (V !== 'c') cap([1.02, .62, .30 * s], .05, [1.24, .82, .36 * s], .055, 5); else cap([.92, .82, .22 * s], .035, [1.16, 1.02, .30 * s], .04, 5);
   }
   const N = C.length, D = new Float32Array(N * 3 * 4); C.forEach(([a, ra, b, rb, k], i) => { D.set([...a, ra], i * 12); D.set([...b, rb], i * 12 + 4); D.set([k, 0, 0, 0], i * 12 + 8); });

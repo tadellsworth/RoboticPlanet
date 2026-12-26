@@ -4839,6 +4839,24 @@ on last: a soft pool on the ground, a beam with a thin bright core, and orange w
 
 To make the art again: `renderer/tools/render_geode.sh ../art/geode` (about twenty minutes; `renderer/b/crystal.js`, `renderer/terrain/terrain_geode.py`). It also installs it.
 
+### The Geode: the animals (Dec 26 2026)
+
+The owner's picks, one of three looks for each: the **Silk Moth** (`renderer/b/geode_moth.js`, look A) and the **Glass Crab** (`renderer/b/geode_crab.js`, look A), whose
+shell is clear, with its gills, its heart and the violet dust it has eaten inside.
+
+| Picture (`art/geode/`) | Size | What it is |
+|---|---|---|
+| `life-moth` | 4 × 4 pictures of 192 × 192, alpha | One beat of its wings, seen from above, heading right. |
+| `life-walk` | the same | The crab's step, to the side (up the picture): its legs on one side reach while the other side's push, every second one off the ground. |
+| `life-eat` | the same | The crab standing, one claw at the floor and the other at its mouth, turn about. |
+| `<any>-shade` | 4 × 4 pictures of 96 × 96 | Its shadow, soft. |
+
+**How they are drawn** (`js/geode-life-ui.js`, `GEM_LIFE`). The crabs and all the shadows go under the map's light, with a little light of their own round each crab so its glass
+shows on the dark floor; the moths go over it, dim and violet away from the beams and warm in them (`gemMothPic`), their shadows further off the higher they fly. The crab's legs
+keep step with how far it goes.
+
+To make the art again: `renderer/tools/render_geode_life.sh ../art/geode` (about five minutes). It also installs it.
+
 ### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,

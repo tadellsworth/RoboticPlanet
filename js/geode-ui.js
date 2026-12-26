@@ -334,6 +334,7 @@ function gemShake(k) { if (natStill() || !S.bots.some((u) => !u.dead && u.task &
 function geodeUnder(ctx, ox, oy, z, v0, v1) {
   const V = gemFrame(), G = S.geode; ctx.save(); ctx.imageSmoothingEnabled = true; V.in = [];
   G.gems.forEach(([x, y, , kind], k) => { if ((kind === 'turn' || kind === 'heart') && x > v0.x - 5 && x < v1.x + 5 && y > v0.y - 5 && y < v1.y + 6) V.in.push(k); });
+  if (typeof gemLifeUnder === 'function') gemLifeUnder(ctx, ox, oy, z, v0, v1); // (its crabs: js/geode-life-ui.js)
   for (const k of V.in) { const [a, b] = gemShake(k); gemDraw(ctx, k, '-shade', ox, oy, z); gemDraw(ctx, k, '', ox + a * z, oy + b * z, z); }
   ctx.restore();
 }
@@ -348,6 +349,7 @@ function geodeOver(ctx, ox, oy, z, v0, v1) {
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgb(${U.amb})`; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(big, ...at); g.globalCompositeOperation = 'lighter';
   for (const b of S.buildings) if (!b.dead && inV(b.x, b.y, 4)) gemPut(g, '255,226,190', X(b.x + 0.5), Y(b.y + 0.4), (b.type === 'lander' ? 4.6 : 3.2) * Z, 0.42);
   for (const u of S.bots) if (!u.dead && !u.inside && !u.under && inV(u.x, u.y, 2)) gemPut(g, '236,232,255', X(u.x), Y(u.y), 1.7 * Z, 0.34);
+  if (typeof gemLifeGlow === 'function') gemLifeGlow(g, X, Y, Z, inV);
   for (const f of S.fx) if (inV(f.x, f.y, 8) && (f.type === 'gemblow' || f.type === 'boom' || f.type === 'gemgrow')) { const k = f.t / f.life; if (k >= 0 && k < 1) gemPut(g, f.type === 'gemblow' && f.c < 100 || f.type === 'gemgrow' ? '214,190,255' : '255,176,96', X(f.x), Y(f.y), (f.type === 'boom' ? 3 + 2 * (f.r || 1) : 8) * Z, Math.pow(1 - k, 1.6)); }
   g.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
@@ -377,6 +379,7 @@ function geodeOver(ctx, ox, oy, z, v0, v1) {
   }
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
   if (z >= 16 && !few) for (const b of V.list) gemGlints(ctx, b, ox, oy, z, T, inV);
+  if (typeof gemLifeOver === 'function') gemLifeOver(ctx, ox, oy, z, inV); // (and its moths)
   gemFires(ctx, ox, oy, z, T, inV);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (typeof gemAimDraw === 'function' && !R.clean) gemAimDraw(ctx, ox, oy, z); // (an order being aimed: js/geode-orders-ui.js)
