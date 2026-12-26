@@ -369,8 +369,11 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   cost both sides theirs: a Destroyer shot one unfinished Mine from the sea, and the other was given up, its road over ground its Workers wouldn't
   pave with five enemy warbots by it. Two sides wore Plate (16:10 and 36:10). On The Long Sea both waited for a Mill's 8 Cement: one had it at
   39:00, the other never had more than 5 at once. Nobody went for the three spots between or overseas: rivals only ever go for their own
-  (`aiTiSpot`), so those are a person's to take. Three games are too few to say which landing gains by it. A step takes as long as with the switch off
+  (`aiTiSpot`), so those are a person's to take. (On 9 of 84 planets with the neck of land the Delta's could take the one on Palm Keys for its own, once a
+  road went over the channel, and end up with none; mended the same day.) Three games are too few to say which landing gains by it. A step takes as long as with the switch off
   (the first 15 minutes of two of these games, five at a time: 4.1, 5.6 and 7.4 ms with it, 4.1, 5.7 and 7.4 without).
+- **The Global War, an ocean apart: the west can walk to the three rich spots** (70 to 200 tiles, over the neck at Tallpine), the east needs ships. Told in How to play, not weighed in the choice of spots; games would have to show whether it is an edge.
+- **The Global War, the road to one's own spot:** the walks are even, the Cement isn't (27% apart on average, 3 times as much at most, 230 maps). Evening that out too needs a search for the cheapest road for each pair of spots; not tried.
 - **A march that can't get there** (seen Dec 25 2026 in one of those games, in code Titanium doesn't touch): a rival sent 30 warbots at an Outpost on
   Palm Keys, an island, on foot. Its choice of a target goes by `S.zone`, which counts any ferry line as a way across, whoever runs it; their searches
   for a way failed one after the other (3 or 4 a step), and a step went from 11 to 33 ms in the game's last five minutes. `walkZones()` would tell. Not

@@ -6407,7 +6407,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   wins; a save without it reads as before (Colony on, Versus off). Custom Game keeps one per mode (`UI.menu.upgrades`
   `{versus, colony}`: `menuUpgrades`), Observer its own (`WATCH.setup.upgrades`, default Off), multiplayer sends the
   host's (`mpSettings` → `mpGameOpts`). `TECHS` and `REFITS` are part of `gameVersion` (js/net.js), so builds whose
-  upgrade tables differ show as different versions in the lobby.
+  upgrade tables differ show as different versions in the lobby. (So do those that place Titanium differently: `tiVersion`, js/titanium.js.)
 - **The Refit Works** (`BDEFS.works`, Defend tab after the Repair Station, key `E`; 8 Cement, 6 Alloy, 3 Chips; staffed;
   `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full with `warOn()`, or in a mission its own
   `refit` flag (`S.mission.refit`: War's *Standing Orders*, whose last two goals build a Works and refit the Warbots to
@@ -6517,7 +6517,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     least a quarter nearer to its own side than to the other, by the walk and as the crow flies (a computer colony tells its own by that, `aiTiSpot`). The two
     are chosen together, for walks as even as the ground allows. **Three more**, of two deposits, for whoever takes them: where the two sites are joined by
     land one lies half way, if there is ground for it; the others are on a continent (or the Shoals) that is home to neither side, by the sea ways there
-    (`worldTravel`), and together favor neither. None on the ice, on a landmark or within 2 tiles of one. Over 24 planets, each pair both ways round:
+    (`worldTravel`), and together favor neither. By the straight line too each of the three is nobody's (`nobodys`: further off than a colony's own, or no
+    nearer to it than to the other), or a computer colony would take it for its own once a road, a bridge or a ferry leads there (with the first version,
+    Dec 25 2026, the Delta's could with Palm Keys, on 9 planets of 84 with the neck of land). None lies on the ice, on a landmark or within 2 tiles of one.
+    Over 24 planets, each pair both ways round:
 
     | Landing sites | Walk to one's own (least, median, most) | The two apart (average, most) | Spots between the two homes | Overseas |
     |---|---|---|---|---|
@@ -6529,7 +6532,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     | Rust and ember | 21.2, 25.8, 33.4 | 1.7%, 5.0% | 1 on 37 of 48 | 2, or 3 without it |
 
     The one between is as fair as the ground lets it be, not even: one side walks 4% further than the other on average on the neck of land, 10 to 11% on the
-    other three pairs, up to 30% on single planets. One overseas can be up to 35% further by sea for one side, but together they differ by 2.5 tiles a spot at most.
+    other three pairs, up to 30% on single planets. One overseas can be up to 35% further by sea for one side, but
+    together they differ by 2.5 tiles a spot at most (4 on one planet of 204 others).
+    **The land way is not in that:** on The Long Sea and Corner to corner the western colony can walk to the three overseas, over the neck at Tallpine
+    (70 to 200 tiles), and the eastern one needs ships. And the two own spots are even by steps, **not by the road there**: with a river or a cliff before one
+    of them, the cheapest road to it, bridges counted, took 27% more Cement than the other's on average (median 15%, at most three times as much; 230 maps).
     `node tools/titanium-maps-test.js "global war" [seeds=12]` measures the walks with a search of its own and checks every spot.
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.

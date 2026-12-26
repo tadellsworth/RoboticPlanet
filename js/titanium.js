@@ -12,6 +12,7 @@
  *   tiText(t)                a deposit's panel (openResourceSheet): what it is and what digs it
  *   tiRest, tiWait, tiShut   when an Ore Mine leaves it in the ground, and what it says then (digPick, stallWhy, updateDepleted)
  *   tiPanel(b, mine)         rows for a building's panel, the Ore Mine's say ([html], advPanel)
+ *   tiVersion()              its part of the game's version (gameVersion, js/net.js)
  */
 
 /* ------------------------------------------------------------------ where it lies */
@@ -409,7 +410,9 @@ function tiWorld(G) {
   if (!own) return [];
   const out = seats.map((q, k) => ({ p: q.p, own: 1, q, ts: [own[k].t] })), taken = own.map((x) => x.t);
 
-  // 2) The ones for the taking: two tiles side by side.
+  // 2) The ones for the taking: two tiles side by side. Nobody's by the straight line either: for each colony further off than its own, or no
+  // nearer than to the other. Else a rival takes it for its own (aiTiSpot), over the sea too, once a road, a ferry or a bridge joins the two.
+  const nobodys = (t) => seats.every((q, k) => dst(t, q.t) > dst(own[k].t, q.t) + 1 || dst(t, q.t) > dst(t, seats[1 - k].t) * 0.87);
   const twos = (ore, most, rate) => {
     const c = [], l = [];
     for (let t = 0; t < N; t++) { if (!will(t, ore) || taken.some((u) => dst(u, t) < TITANIUM.mid.apart * 1.5)) continue; const r = rate(t); if (r) c.push([r.s + plain(t) + h(t, 2) * 5, t, r.lean]); }
@@ -417,14 +420,12 @@ function tiWorld(G) {
     for (const [s, t, lean] of c) {
       if (l.length >= most) break;
       if (l.some((x) => dst(x.t, t) < 4)) continue;
-      const p = [t + 1, t + W, t - 1, t - W].find((u) => will(u, ore) && S.elev[u] === S.elev[t] && S.zone[u] === S.zone[t]);
+      const p = [t + 1, t + W, t - 1, t - W].find((u) => will(u, ore) && S.elev[u] === S.elev[t] && S.zone[u] === S.zone[t] && nobodys(u));
       if (p !== undefined && tiRoom(G, t, 3) && tiRoom(G, p, 3)) l.push({ s, t, ts: [t, p], lean });
     }
     return l;
   };
   const spots = [], put = (x) => { spots.push(x); taken.push(x.t); };
-  // (Half way: as the crow flies too, or further off than its own, so that no rival takes it for its own.)
-  const nobodys = (t) => seats.every((q, k) => dst(t, q.t) > dst(own[k].t, q.t) + 1 || dst(t, q.t) > dst(t, seats[1 - k].t) * 0.87);
   if (G.joined) for (const [ore, even, round] of [[TITANIUM.oreTight, K.ground, 1.5], [3, K.ground, 1.5], [3, K.ground * 2, 1.8], [3, K.ground * 2, 2.4]]) {
     const far = Math.max(own[0].d, own[1].d) + K.home * 10, l = twos(ore, 40, (t) => {
       const a = P.walk[t], b = Q.walk[t], lo = Math.min(a, b);
@@ -438,7 +439,7 @@ function tiWorld(G) {
   const cont = (t) => A.list[A.terr[t]].cont, open = worldWalk(), want = K.spots - spots.length;
   for (const [ore, lean] of [[TITANIUM.oreTight, K.lean], [3, K.lean], [3, K.lean * 2]]) {
     const l = twos(ore, 48, (t) => {
-      if (!open[t] || cont(t) === cont(P.t) || cont(t) === cont(Q.t) || (P.walk[t] < 1e9 && Q.walk[t] < 1e9)) return null;
+      if (!open[t] || cont(t) === cont(P.t) || cont(t) === cont(Q.t) || (P.walk[t] < 1e9 && Q.walk[t] < 1e9) || !nobodys(t)) return null;
       const a = P.sea[t], b = Q.sea[t];
       return Math.abs(a - b) > Math.min(a, b) * lean ? null : { s: -(a + b) * 0.12 - Math.abs(a - b) * 0.15, lean: b - a };
     });
@@ -513,6 +514,15 @@ function tiStep(dt) {
     if (P.ai || P.out || isWild(P.id)) continue;
     postMsg(P.id, `The ${BDEFS.platemill.name} and the ${BDEFS.machineshop.name} can be built now (Build, Make): Plate for your warbots, Machine Parts for your mines and factories. Both take Titanium.`, undefined, undefined, 'info');
   }
+}
+
+/**
+ * This file's code and the switch's numbers, as text: part of the game's version (gameVersion, js/net.js), as every device
+ * puts the Titanium on its own map. All of its functions, by name, so that none can be left out.
+ */
+function tiVersion() {
+  const all = Object.getOwnPropertyNames(globalThis).filter((n) => /^ti[A-Z]/.test(n) && typeof globalThis[n] === 'function').sort();
+  return all.map((n) => String(globalThis[n])).join('|') + JSON.stringify([ADV, TITANIUM, PLATE, PARTS]);
 }
 
 /* ------------------------------------------------------------------ keeping it, digging it */

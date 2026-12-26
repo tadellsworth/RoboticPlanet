@@ -7,8 +7,8 @@
 // them be; and nothing else on the map has moved: the same game with the switch off is the same but for those tiles.
 // The Global War, all of Ithaca I, where nothing is alike: its six pairs of landing sites, both ways round. Each colony walks
 // to a spot of its own, 20 tiles or more, the two walks within 15% of each other; two to four more are for the taking,
-// between the homes or over the sea, and together lean to neither side; the computer takes the right one for its own; the
-// same seed has the same; and a game saved from before there was any opens without.
+// between the homes or over the sea, and together lean to neither side; the computer takes the right one for its own, then and
+// once roads, bridges or ferries join all the land; the same seed has the same; and a game saved from before there was any opens without.
 // Then, on one map, that they last: no building, road, track, pylon, clearing, Terraform job, Leveller, Reservoir or
 // flood takes one. Then the digging: Titanium before Ore, one Mine to a deposit, rest at 40, a rival's border.
 //
@@ -169,7 +169,7 @@ function war(v, s) {
       if (at(t).ice) out.bad.push([s.x, s.y, 'on the ice']);
       (s.ts.length === 1 ? out.own : out.more).push(v);
     }
-    out.ai = L.map((q) => aiTiSpot(q.p, q.b)); out.named = L.map((q) => tiNearest(q.b).ts[0]);
+    out.ai = L.map((q) => aiTiSpot(q.p, q.b)); const Z = S.zone; S.zone = new Z.constructor(Z.length).fill(1); out.aiAll = L.map((q) => aiTiSpot(q.p, q.b)); S.zone = Z; out.named = L.map((q) => tiNearest(q.b).ts[0]);
     const all = () => JSON.stringify(tiSpots().map((s) => [s.ts, s.n])), a = all(), h = hashState() >>> 0;
     newGame(${JSON.stringify({ ...opts, advanced: true })}); out.same = all() === a && hashState() >>> 0 === h;
     const o = serializeGame(); deserializeGame(o); out.kept = advOn() && all() === a && hashState() >>> 0 === h;
@@ -185,6 +185,7 @@ function war(v, s) {
     check(name + ': the two walks are within 15% of each other', off <= 0.15, w);
     check(name + ': its rival has a third as far again to walk, if it can', near.every((x, p) => x.w[1 - p] >= w[p] * 1.33), near.map((x) => x.w));
     check(name + ': a computer colony takes its own for its own', r.ai.every((t, p) => near[p].ts.includes(t)), r.ai);
+    check(name + ': and still does once roads, bridges or ferries join all the land', r.aiAll.every((t, p) => near[p].ts.includes(t)), r.aiAll);
     check(name + ': the briefing names its own', r.named.every((t, p) => near[p].ts.includes(t)), r.named);
   }
   check(name + ': two to four more, two tiles each', r.more.length >= 2 && r.more.length <= 4 && r.more.every((x) => x.ts.length === 2 && x.n === 480), r.more);
@@ -202,6 +203,8 @@ if (WAR) {
   const f0 = fails;
   for (let s = 1; s <= SEEDS; s++) for (const v of [1, 2, 3, 4, 5, 6]) { war(v, s); war(-v, s); }
   for (let s = 1; s <= Math.max(2, SEEDS); s++) war(0, s);
+  // (Two planets where the Delta's colony, once a road went over the channel, took the rich spot on Palm Keys for its own, up to Dec 25 2026.)
+  for (const s of [12, 17]) if (s > SEEDS) { war(3, s); war(-3, s); }
   // To oneself (Colony): one's own, and as many to go for. And a game from before there was any: no switch in its settings.
   const alone = JSON.parse(run(`newGame({ mode: 'colony', shape: ${WORLD}, size: 5, seed: 12, players: 1, humans: [0], landing: 3, advanced: true }); const L = getE(S.players[0].lander), D = footFrom(tIdx(L.x, L.y)); return JSON.stringify([advOn(), tiSpots().map((s) => s.ts.length).sort(), Math.min(...tiSpots().map((s) => D[s.ts[0]]))]);`));
   check('Ithaca I to oneself (Colony) has them too, one a walk away', alone[0] && alone[1].length >= 4 && alone[1][0] === 1 && alone[2] >= 19.9 && alone[2] < 50, alone);
