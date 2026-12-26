@@ -6886,7 +6886,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   9 px, twenty under a fingertip): tap to drop the crosshair, drag it to adjust (`mapGrab`, a drag that starts on it;
   elsewhere a drag moves the map), and only Fire launches (a second tap on the spot fires only with a mouse). A bomber's
   strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
-- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green, each a dark rock with one shard more than the Uranium left in it (up to five). An Ore Mine within 4 tiles
+- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green: shards in black rock, fewer as it is dug. An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
   Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
@@ -7821,15 +7821,15 @@ light pools at dusk and night) and the Pulse Turret's twin violet laser and hit 
 posts along the top with live arcs crackling over it now and then, and steel blast-door Gates that slide open into
 the towers, layered per tile), the
 Viaduct's abutment tiles (`viaduct-abut-*`) and the working loops of the Oil Pump (its beam nodding over `pump-base`),
-Refinery and Smelter, the Hollow's own set and the Murmur's tunnel exits (ART_GUIDE Batch 16). Hollowgate's cave mouths are the Rock Arch (`js/mouths.js`, `renderer/b/cavemouth.js`, ART_GUIDE Batch 41): one wall section in the terrain's projection for each way the map faces, cut and closed up to each mouth's width, its cheeks under the robots and its span over them, with the throat's shadow, the light through it and the minimap's mouth bars drawn in code. Fiber's Stalks have no art: each is a clump
+Refinery and Smelter, the Hollow's own set and the Murmur's tunnel exits (ART_GUIDE Batch 16). Hollowgate's cave mouths are the Rock Arch (`js/mouths.js`, `renderer/b/cavemouth.js`, ART_GUIDE Batch 41): one wall section in the terrain's projection for each way the map faces, cut and closed up to each mouth's width, its cheeks under the robots and its span over them, with the throat's shadow, the light through it and the minimap's mouth bars drawn in code. Fiber's Stalks have no art (on the natural land they do, and so do the energy crops: `js/land-cane.js`, *The natural land* below; the growth stages are these): each is a clump
 of **Lantern Cane** drawn in code (`js/reedcane.js`; ART_GUIDE Batch 34): tall jointed mint-teal canes, 1.5 tiles tall,
 a look for each growth stage (`reedState`: a quarter grown mostly pale stumps, then canes regrowing a joint at a time,
 then ripe with mint rings; a ripe clump being cut shows a third, then two thirds of its canes as stumps, from `S.amt`),
 one of three clumps a tile by its position (`reedVariant`), each look drawn once and cached (`REED.cache`) and baked with
 the ground after the tiles round it (`drawStalks`); at night the rings glow, a halo in the night glow map and, zoomed in,
 each ring's own light (`drawReedLights`), dimmer the less grown. An oil seep
-has no art at all: it is a puddle of crude made in code from its tiles (`js/seep.js`: one glossy black shape across the
-seep with a white rim light, sheen and droplets, baked with the ground and gleaming faintly at night; it recedes from a
+has no art at all: it is a puddle of crude made in code from its tiles (`js/seep.js` holds its shape, `js/land-seep.js` paints it on the natural land as thick wet crude
+with no outline; with the old look, one glossy black shape with a white rim light; baked with the ground and gleaming faintly at night; it recedes from a
 pump as it is pumped and breaks into pools) (ART_GUIDE Batch 20). The crash sites aircraft leave when they're shot down are rendered too: the broken,
 burnt airframes of the Cargo Plane, the Vulcan Bomber and the Airship (`wreck-cargoplane`, `wreck-bomber`,
 `wreck-airship`, every time of day, from `renderer/b/wreck.js`; ART_GUIDE Batch 19). The **Grader** is the owner's
@@ -7847,6 +7847,8 @@ it on screen: `drawResGlow`). Fertile fields have soft, natural edges
 (`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 round a changed one are painted again when farmland comes or goes (`fertNear`).
+What this and the next paragraphs say of the look of farmland, fords, flats, Stone, Ore, Crystal, Uranium and Titanium is the old look's (`?oldland`,
+and what stands in while the new pictures load); how they are drawn now is under *The natural land* below.
 Batch 58 (the owner's picks): a River delta's fords are "stepping stones" on a gravel bar seen through the shallows
 (`ford`, see-through: `drawFord`), the Tidal flats wet sand with weed, shells and pools (`flat`: `drawFlat`; at high tide
 the same image at 40% under the water, in place of the old pale tint), both edged with the fertile soil's soft mask built
@@ -8208,7 +8210,7 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 ### The Shoals (tropical coasts) and lava effects
 
 Choose a naval map to enable **the Shoals** (tropical islands) in the biome picker. It uses coral sand, palms,
-reef water and pale shallows. Gulls bank on broad, black-tipped wings and tuck in to land. Red crabs sidestep along the beaches. Small waves drift across open water. On naval maps, dolphins arch out of open water and leave a splash where they dive back in. Fish leap and
+reef water and pale shallows (how its ground and water are drawn: *The natural land*, above). Gulls bank on broad, black-tipped wings and tuck in to land. Red crabs sidestep along the beaches. Small waves drift across open water. On naval maps, dolphins arch out of open water and leave a splash where they dive back in. Fish leap and
 whales sometimes surface to blow. Frozen water and lava have their own scenery.
 **Living lava** (Nov 2026; `js/fx.js`, ART_GUIDE Batch 46): on the Volcano and in the Cinderlands the lava moves. The
 crater turns slowly, the rivers run down the flanks away from it, a long lake or river elsewhere drifts along its length
@@ -8221,7 +8223,8 @@ rise off the lava's edges, and where lava meets water a bank of steam hisses alo
 what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
-Lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
+On the natural land lava's banks wander like every other edge, under a broken black crust lit from below (`js/land-look.js`). With the old look (`?oldland`)
+lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
 ground, or water, on both sides and beyond is filled with it, and a bank's corner with lava on both sides and beyond is
 filled with lava, in the same quarter circles as water's shores. The baked tiles, the dark crust at the banks, the moving
 lava and its light (clipped to the rounded shape), the glow and its halo, the steam where lava meets water and the night
@@ -8231,9 +8234,9 @@ which tiles are lava, the map and the game are unchanged.
 
 ### Steamwells (geothermal basin)
 
-Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has sulfur-stained
-limestone textures, mineral bands along lake shores, and six terrain decorations, including steaming
-vents and periodic geysers. The mini pools are decorations cleared by construction; on the natural land look they have run
+Select **Steamwells** under **Custom Game → Biome**. The geothermal basin has layered, sulfur-stained
+limestone, turquoise lakes, and six terrain decorations, including steaming
+vents and periodic geysers. The mini pools are decorations cleared by construction; they have run
 dry (rust, ochre and cream crust: `landDry` in `js/land-look.js`), so that blue there always means water that blocks. The selected
 map type still determines water crossings and resource placement. The terrain and Sky islands
 cliffs are rendered by `renderer/terrain/terrain_springs.py` and load in their own biome bundle.
@@ -8708,7 +8711,7 @@ art/lore/                 the Lore guide's pictures (the planet, the atlas, the 
                           face (ithaca-map.webp, the atlas made small)
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/contingency/          the four callsigns' emblems (renderer/post/contingency_emblems.py), 512 px and 128 px (-s) (inline in the one-file build)
-art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Contingency; tools/retake-pictures.js: Missions, Co-op scenarios; the Main Campaign's a crop of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/news/                 the pictures of What's new on the main menu, one a card in js/news.js (made by tools/news-card.js)
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
@@ -8773,6 +8776,8 @@ tools/menu-test.js        the main menu: every destination opens (two taps at mo
                           js/news.js, open the right line and are in nothing's way at any size (Playwright)
 tools/help-coverage-test.js  How to play names every building and robot; Recent updates and its What's new cards are in order (run it before pushing)
 tools/news-card.js        cuts the picture of a What's new card from a screenshot and shows it on the menu's row (dist/news-card.jpg; Playwright)
+tools/retake-pictures.js  takes the pictures of the game again, a part at a time, when the land or the buildings are drawn anew: the regions, the menu's
+                          cards, the link preview, the guide's screenshots (ART_GUIDE.md, Taking the pictures of the game again; Playwright)
 tools/paused-bar-e2e.js   the Paused bar and the messages stand clear of each other, the cards and the panels, at nine sizes, stand
                           still, and can be read under a long goal card and beside the widest panels (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
