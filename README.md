@@ -451,7 +451,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Grey Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), The Gray Sound (two players, Medium or bigger; `oceanMap` in js/ocean.js), Under the Ice (two players, Medium or bigger; `iceMap` in js/ocean-ice.js), The Giant Forest (two players, Medium or bigger; `forestMap` in js/forest.js), The Geode (two players, Medium or Large; `geodeMap` in js/geode.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below), Ithaca I (two players; js/worldmap.js, see Global War) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -505,7 +505,7 @@ With Planetary events enabled, Immense Ringfall targets up to nine sites per col
 eleven (six at smaller sizes). On Immense and Planetary, rivals allow extra time for long marches. With a fixed map
 type and surface biome, the optional **Second biome** blends ground textures and plants along a winding transition.
 The primary biome covers about 65% of the land and sets weather and world rules. Argos and the Hollow use their own
-scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Grey Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode has a look of its own, biome `geode`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
+scenery (The Ring is always on Argos's, whatever the Biome setting; Hollowgate has the Biome on its surface and the Hollow's look in its caves, and no second biome; The Gray Sound and Under the Ice have a sea bed of their own; The Giant Forest is always Greenreach's; The Geode has a look of its own, biome `geode`). The second biome also travels with saved planets and multiplayer setups. Oases has five oases per side at
 Immense and seven at Planetary. Immense Four Isles has larger home and central islands. The Hollow has richer Ore
 and Oil deposits at the two largest sizes, and up to ten nest sites per side at Planetary. **More settings** (a collapsible section, its summary listing whatever isn't the default) holds the planet
 number, the **biome** (named for its region of Ithaca I, `BIOMES[k].name`, with its kind of ground under it, `kind`: the
@@ -1320,7 +1320,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   Ship's Attack and Escort), the Army panel's Space tab (`capArmyRows`), tapping anywhere on a hull (`capAtTap`), a bar on the minimap
   (`fleetMinimap`). Art: ART_GUIDE.md, Batch 45, in the lazy space-art bundle (`SPACE_ART`, `spaceArtKey`).
 
-**The Grey Sound** (`SHAPE_PRESETS` `ocean`, under Heights and depths, two players; flat, `noMurmur`, `alwaysNight`, `noRandom`;
+**The Gray Sound** (`SHAPE_PRESETS` `ocean`, under Heights and depths, two players; flat, `noMurmur`, `alwaysNight`, `noRandom`;
 the owner's idea and rules, Dec 23 2026: IDEAS.md, War on the ocean floor) is war on the ocean floor: the southern sea's bed, always dark, with
 factories under glass and submarines in place of planes. Its rules are files of their own (`js/ocean*.js`, below); every other file asks `S.ocean`
 first, so no other map runs any of it. `S.ocean` (the bridges, vents and hiding kelp, lists of tiles) never changes in a game; what does is `S.sea`
@@ -1391,18 +1391,18 @@ Capture and drops the Endless dust storm. The biome is its own (`BIOMES.seafloor
   don't count, and one driving fast is left alone unless its way comes within 2.2 (`seaCatch`). They go home after it, when no one comes for 3.5
   minutes, when only one is left, or when the base or the army needs them. An army more than 5 behind its enemy's sends none. It uses no caves.
 - **Where it is played:** Versus, two people online, Colony (Free play), Observer. Not in Random (`noRandom`), the Daily and Weekly Planets or Contingency. The missions
-  Under Glass (Sea and Sky) and The Grey Sound (War) teach it.
+  Under Glass (Sea and Sky) and The Gray Sound (War) teach it.
 - **State, saves and tests.** `oceanCheckSave`, `seaCheckB`, `subCheckSave`, `squidCheckSave` and `hideCheckSave` check a save; `seaHash`, `squidHash`
   and `hideHash` are in `hashState` on this map alone. `node tools/ocean-test.js [part] [share]` (see Testing); `map-audit` and `map-symmetry`.
 - **The look and panels** (display only): js/ocean-ui.js the glass, the flood and a dome's panel (`seaPanel`), js/ocean-subs-ui.js the submarines and
   the Army panel's Subs tab (`refreshSubTab`), js/ocean-squid-ui.js the currents, the squid and its alarm card (`#sea-alarm`), js/ocean-hide-ui.js the
   kelp. Art: `art/sea`, loaded for this map alone (`ensureSeaArt`), in the owner's picks: the Geodesic dome, Dry Suit robots, the Pike, the Barge
   (Cargo Sub) and the Sledge (Troop Sub), the Slipway (Sub Pen), the Twin Tube (Torpedo Turret), Lantern Kelp, the Red Giant squid, silver shoals with
-  some lantern fish, and two lantern sharks (animals are only drawn: no rule knows of them). ART_GUIDE.md, The Grey Sound.
-- **War scars down here** (js/ocean-scars-ui.js): fish die, kelp is torn, torpedoes leave shell holes. See War scars, On The Grey Sound.
+  some lantern fish, and two lantern sharks (animals are only drawn: no rule knows of them). ART_GUIDE.md, The Gray Sound.
+- **War scars down here** (js/ocean-scars-ui.js): fish die, kelp is torn, torpedoes leave shell holes. See War scars, On The Gray Sound.
 
 **Under the Ice** (`SHAPE_PRESETS` `ocean` and `ice`, two players, Medium or bigger; the owner's pick and rules, Dec 26 2026) is the ocean floor at the
-poles under a ceiling of ice. Everything of The Grey Sound but the trenches, bridges, Viaducts and squid runs on it as it is; what is new is js/ocean-ice.js
+poles under a ceiling of ice. Everything of The Gray Sound but the trenches, bridges, Viaducts and squid runs on it as it is; what is new is js/ocean-ice.js
 (`ICE`, its numbers; asked behind `S.ice`), js/ocean-ice-ui.js (what is drawn, the tips, the aiming) and the ice part of js/ocean-ai.js.
 `S.ocean.ice` (`plate` a plate's number for each tile, 0 under the lead; `thick`, `wall`, `lead`) never changes in a game; `S.ice` does: `cr` the
 cracks, `th` how thick (1 thin, 2 ordinary, 3 thick), `st` (0 whole, 1 about to fall, 2 a hole), `t` when the next thing happens to it, `by` who
@@ -1429,8 +1429,8 @@ cracked it last, `melt`, `dug` the tiles of wall opened, `cut` those half cut, `
 - **Its animals** (js/ocean-ice-life-ui.js, `ICE_LIFE`; looks only, not on Saver): ringed seals, one to 1,150 tiles of map, that swim after shoals under the ice, come
   up in the nearest daylight every 38 to 70 s and float there 5 to 9 s; and moon lanterns, glowing jellyfish, one to 300 tiles, in groups of two to five in
   the dark. Seals swim off from an explosion, jellyfish go dim.
-- **Its words:** `iceWords` turns The Grey Sound's lines about trenches, bridges and the squid into this map's.
-- **Where it is played:** as The Grey Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
+- **Its words:** `iceWords` turns The Gray Sound's lines about trenches, bridges and the squid into this map's.
+- **Where it is played:** as The Gray Sound. The mission Under the Ice (War) teaches it. Saves: `iceCheckSave`; `iceHash` is in `hashState` on this map alone.
   `node tools/ocean-ice-test.js [part] [share]`. Art: `art/sea/ice-*.webp`, the owner's pick, Blue Glacier (ART_GUIDE.md, Under the Ice).
 
 **The Giant Forest** (`SHAPE_PRESETS` `forest`, under Heights and depths, two players, Medium or bigger, flat, `noMurmur`, `noRandom`, no caves; the owner's
@@ -1457,7 +1457,7 @@ buttons, aiming, panels and tips. `S.forest`: `trees` ([x, y, crown, seed]), `ch
   near its buildings, or at Torches cutting a tree by them (`woodLook`); its Workers clear trunks in its way. Commander and up: ambushes under the trees
   (`seaAmbush`), a tree dropped on guns (`woodDropPick`) or across the ravine (`woodBridgePick`, one bridge at a time), fire over a big army it has
   seen there (`woodBurnPick`).
-- **What it draws**: roughly 1.3 to 2 times as long a frame as The Grey Sound (measured with slow software drawing).
+- **What it draws**: roughly 1.3 to 2 times as long a frame as The Gray Sound (measured with slow software drawing).
 - **Where it is played**: Versus, two people online, Colony (Free play), Observer, with every way to win. Not in Random, the Daily and Weekly Planets or
   Contingency. The mission The Giant Forest (War) teaches it. Saves: `forestCheckSave`; `forestHash` is in `hashState` on this map alone.
   `node tools/forest-test.js [part] [share]`, and `node tools/forest-e2e.js` (the buttons, in a browser). Art: `art/forest`, loaded for this map alone (`ensureForestArt`), the owner's pick, the Great Redwood (ART_GUIDE.md).
@@ -1745,9 +1745,9 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Research Lab | Researches colony-wide upgrades with Chips, Crystal and Alloy (Colony) |
 | Ropeway | Placed in Paths: two stations joined by a cable straight across cliffs, water or rock; light bots ride it |
 | Viaduct | Placed in Paths: a level bridge straight across a valley between two clifftops; every bot crosses it |
-| Pressure Dome | The Grey Sound and Under the Ice only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) round a one-tile Airlock, for factories to stand under |
-| Sub Pen | The Grey Sound and Under the Ice only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
-| Torpedo Turret | The Grey Sound and Under the Ice only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
+| Pressure Dome | The Gray Sound and Under the Ice only: 16 Stone from storage, 25 s; a glass dome 3.2 tiles out (strength 120) round a one-tile Airlock, for factories to stand under |
+| Sub Pen | The Gray Sound and Under the Ice only: 8 Cement, 4 Alloy, 2 Chips, 2 × 2 tiles; storage that builds **Cargo Subs** (4 Alloy, 4 Chips), **Troop Subs** (5 and 5) and **Pikes** (12 and 12) and is home to two of them |
+| Torpedo Turret | The Gray Sound and Under the Ice only: 4 Cement, 3 Alloy, armor 28; fires at enemy submarines within 7 tiles, 7 damage every 4.8 s, 3 torpedoes per Ammo; never at robots |
 
 **Aiming a defence** (focus fire: the `focus` order, `ORDERS.focus` in `js/orders.js`; `focusWhy`, `setFocus`,
 `updateFocus`, `focusTarget` in `js/sim.js`). A Pulse Turret, Minigun Nest, Mortar Pit, Flak Gun, Bunker or Keep
@@ -6624,7 +6624,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
 - **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
-  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and Under the Ice; two factories on the Make tab turn it into
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Gray Sound and Under the Ice; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
@@ -7730,7 +7730,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   nest or tunnel exit, now and then (more at night), a low sound in the ground (`groundMurmur`), and at night (while
   they're up: `murmurNight`) over their tunnels too, more often the more of them are on screen (`WORLD.tun`); on an
   always-night map it goes silent in the lull before a surge (`murmurLull`). Argos is near-silent: only the
-  faintest rumble for a wind, no calls, and its frozen pools make no water sounds; The Grey Sound has no wind, weather or wildlife calls but
+  faintest rumble for a wind, no calls, and its frozen pools make no water sounds; The Gray Sound has no wind, weather or wildlife calls but
   a low swell, bubbles, creaks and a far call (`seaSounds`) and the submarines' hum (`subHum`), all of it heard through one lowpass
   (`AUDIO.waterLP`, `SEA_HEARD`); the Cinderlands' lakes sound like the
   lava they look like. The mix, measured against the build music at the default volumes (a tap on the music bus and one
@@ -8585,7 +8585,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   blast are killed (`faunaKilled`: gone at once), the ground the game counts as heavily scarred (`scarDead`) is no
   habitat (`faunaBusy`), and the birdsong and insects thin out as the view fills with battlefield (`faunaScarred`, read by
   `biomeCall` and the drone in `js/audio.js`).
-- **On The Grey Sound** (`js/ocean-scars-ui.js`, looks only but for two things in the rules). In the rules: a blast leaves bones there too
+- **On The Gray Sound** (`js/ocean-scars-ui.js`, looks only but for two things in the rules). In the rules: a blast leaves bones there too
   (`scarFauna` lets the Sound through, though its biome is `silent`), and a torpedo scars the floor (`torpScar` in `js/ocean-subs.js`, reach
   `SUB.pike.scar` 0.4: a shell hole on Full) where it hits a robot, a building outside a dome or nothing, not a submarine, the squid, a dome
   or a trench. On screen: the fish a blast catches die (`seaKills`: a `boom` 1.3 times its size, a torpedo 0.75 tiles; `seaDie`), are thrown,
@@ -8690,7 +8690,7 @@ js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
 js/skies-draw.js          ...and their looks, the card and the countdown under the clock
-js/ocean.js               The Grey Sound, the ocean floor map: the map, its domes and the flood (part of the simulation)
+js/ocean.js               The Gray Sound, the ocean floor map: the map, its domes and the flood (part of the simulation)
 js/ocean-ui.js            ...and its screen: the domes' glass, a flooded factory, their panels
 js/ocean-subs.js          ...its submarines, Sub Pen and Torpedo Turret: the rules (part of the simulation)
 js/ocean-subs-ui.js       ...and how they look, their panels and orders
@@ -8797,7 +8797,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
-tools/ocean-test.js       The Grey Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
+tools/ocean-test.js       The Gray Sound (js/ocean*.js): the map, domes, submarines, the squid, hiding kelp, War scars, rivals, saves (one part at a time if you like)
 tools/ocean-ice-test.js   Under the Ice (js/ocean-ice.js): the map, the fall, the walls, Shoot the Ice, rivals, the mission, saves (the same way)
 tools/forest-test.js      The Giant Forest (js/forest.js): the map, hiding, mushrooms, cutting and falling, trunks, fire, rivals, the mission, saves (the same way)
 tools/forest-e2e.js       The Giant Forest's buttons, clicked in the real game: Cut Tree, Clear the Trunk, Burn Tree, Shoot a Tree Down, a road onto a tree
@@ -9908,7 +9908,7 @@ node tools/ocean-test.js [map|domes|subs|squid|hide|scars|rivals] [share]   # e.
 node tools/ocean-lockstep-test.js [game minutes] [ice|forest|geode]   # the same map on two devices at once (6 by default; 4 take about a minute); ice: Under the Ice; forest: The Giant Forest; geode: The Geode
 ```
 
-The Grey Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
+The Gray Sound: both halves alike at every size, the trenches, bridges, caves, vents, kelp and fields, and what can't be built (map);
 what breaks the glass and what it stops, the flood, raising and mending, where things go, taking one down (domes); what Pikes and
 Torpedo Turrets do, the pen, orders, engines off, squads, Drop Outposts and supplies (subs); the currents, how often the squid comes,
 its warning, what it does and what drives it off (squid); nothing picking a hidden robot, when it shows and when it fires (hide); a

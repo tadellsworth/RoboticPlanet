@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's deep places (looks only: js/ocean.js has the rules): its two trenches and the natural bridges over them,
+ * The Gray Sound's deep places (looks only: js/ocean.js has the rules): its two trenches and the natural bridges over them,
  * the dry sea caves, and the hot vents. The art is art/sea's (renderer/b/seadeep.js, tools/render_deep.sh).
  *
  * - Shapes. The rules know tiles; what is drawn is an outline laid through them, smooth and a little ragged (seaOutline),

@@ -72,7 +72,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).forest) return forestMap(seed, W, H, cfg); // (The Giant Forest: see js/forest.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
-  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Grey Sound: the ocean floor, see js/ocean.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
   const N = W * H;
@@ -4426,7 +4426,7 @@ function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings
  * it was before.
  */
 function advOn() { return !!S && (S.mission ? !!S.mission.advanced : !!S.settings && S.settings.advanced === true); }
-/** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): The Grey Sound's (oceanOpts). */
+/** Why there is no Titanium on map type `shape`, in a few words ('' if there can be): The Gray Sound's (oceanOpts). */
 function advWhyNot(shape) { const P = SHAPE_PRESETS[shape] || {}; return P.ocean ? 'Not on this map' : ''; }
 /** Can the Plate Mill and the Machine Shop be built yet (ADV.at s into a free-play game; at once in a mission that teaches them)? */
 function advOpen() { return !!S && (!!S.mission || S.time >= ADV.at); }
@@ -4563,7 +4563,7 @@ function layGame(opts) {
   const pair = !!(horde && horde.pair);
   settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
   if (SHAPE_PRESETS[settings.shape].geode) opts = geodeOpts(opts); // (The Geode: a closed roof, so no events or missiles)
-  if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Grey Sound: no events, missiles or megastructures down there)
+  if (SHAPE_PRESETS[settings.shape].ocean) opts = oceanOpts(opts); // (The Gray Sound: no events, missiles or megastructures down there)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
@@ -4583,7 +4583,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].caves) delete settings.biome2; // (Hollowgate: the surface's biome is one, the caves' look is the Hollow's)
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; if (worldLandingOk(opts.landing)) settings.landing = opts.landing; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
-  if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Grey Sound: its own sea bed)
+  if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Gray Sound: its own sea bed)
   if (SHAPE_PRESETS[settings.shape].forest) { settings.biome = 'jungle'; delete settings.biome2; } // (The Giant Forest: Greenreach)
   if (SHAPE_PRESETS[settings.shape].geode) { settings.biome = 'geode'; delete settings.biome2; } // (The Geode: its own look)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
@@ -4652,7 +4652,7 @@ function layGame(opts) {
   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
   if (m.forest) forestStart(m.forest); // (The Giant Forest: its trees, ravine and mushrooms: js/forest.js)
   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
-  if (m.ocean) oceanStart(m); // (The Grey Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
+  if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
   // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
@@ -4732,7 +4732,7 @@ function layGame(opts) {
     }
     S.players[p].stats.startBots = S.players[p].stats.bots;
   }
-  if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Grey Sound: a Command Base comes down with its dome)
+  if (S.ocean) for (const b of S.buildings) if (b.type === 'lander') seaUp(b); // (The Gray Sound: a Command Base comes down with its dome)
   modsSetup(humans);
   computeZones();
   computeTerritory();
@@ -4965,7 +4965,7 @@ function hollowOn() { return !!(S && S.hollow); }
 function spaceOff(type) {
   const def = BDEFS[type];
   if (!def || !S || !S.settings) return '';
-  if (S.ocean) return seaOff(type); // (The Grey Sound: what doesn't work under the sea: js/ocean.js)
+  if (S.ocean) return seaOff(type); // (The Gray Sound: what doesn't work under the sea: js/ocean.js)
   if (S.geode && gemOff(type)) return gemOff(type); // (The Geode: what a closed roof rules out: js/geode.js)
   if (def.sea) return `The ${def.name} is for the ocean floor maps.`;
   if (spaceMap()) {
@@ -5716,7 +5716,7 @@ function computeTerritory() {
       }
     }
   }
-  if (ringShape() || S.ocean) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land, nor a trench of The Grey Sound)
+  if (ringShape() || S.ocean) for (let t = 0; t < N; t++) if (S.terrain[t] === T_CHASM) S.owner[t] = -1; // (the void of The Ring is no one's land, nor a trench of The Gray Sound)
   S.territoryVer++;
   // Roads, track and pipe a rival left inside our military ring (an Outpost, Keep or the Command Base
   // took the ground) are ours now: we can use them, change them or rip them up, and the rival can't.
@@ -6001,7 +6001,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   // (A rival keeps its buildings off its own Orbital Lift's fall line: aiOnLiftLine.)
   if (!def.lift && S.players[owner] && S.players[owner].ai && typeof aiOnLiftLine === 'function' && aiOnLiftLine(owner, t)) return { ok: false, reason: 'That is on its Orbital Lift\'s fall line.' };
   if (def.nuke && !nukeOn()) return { ok: false, reason: 'Only in a Nuclear race.' };
-  const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Grey Sound: what needs air, and what can't be under glass)
+  const ban = worldBan(type, t) || (S.ocean ? seaPlaceWhy(owner, type, t) : ''); // (The Gray Sound: what needs air, and what can't be under glass)
   if (ban) return { ok: false, reason: ban };
   if (def.wpump && !tfSides(t).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]))) return { ok: false, reason: 'A Water Pump goes on the shore, right beside water (a lake, the sea or a canal).' };
   // (Terraforming stage 3: a Thermal Plant beside hot ground; a Seed Mast clear of another's beds.)
@@ -7998,7 +7998,7 @@ function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefi
 /** A message for player `player`: shown on their device only (the others' messages aren't kept here). `ask`: a commander's request, with its own buttons (cmdAsk). */
 function postMsg(player, text, x, y, kind, ask) {
   if (player !== ME) return;
-  if (S.ocean) text = seaWords(text); // (The Grey Sound: its submarines are spacecraft to the shared code)
+  if (S.ocean) text = seaWords(text); // (The Gray Sound: its submarines are spacecraft to the shared code)
   S.msgs.push(ask ? { text, x, y, kind: kind || 'info', t: S.time, ask } : { text, x, y, kind: kind || 'info', t: S.time });
 }
 
@@ -8308,7 +8308,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
   if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.geode != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).geode) geodeCheckSave(o, bad); // (The Geode: its crystals)
-  if (o.ocean != null) oceanCheckSave(o, bad); // (The Grey Sound: its bridges, vents and hiding kelp)
+  if (o.ocean != null) oceanCheckSave(o, bad); // (The Gray Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }
   // Passenger Town (townSetup): its rectangle, its blocks' spans, signs and plazas, and its buildings.
@@ -9359,7 +9359,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (S.uc && ucHard(t)) return 'This rock is too hard for a tunnel.'; // (the great cavern's walls, its pillars, the mound: js/deep.js)
   if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.geode) { const why = gemKeepWhy(t); if (why) return why; }
-  if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? 'No track under a dome or through its wall.' : ''); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
+  if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? 'No track under a dome or through its wall.' : ''); if (why) return why; } // (The Gray Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';

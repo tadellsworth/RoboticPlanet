@@ -82,7 +82,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: The Grey Sound is in the game (Dec 24 2026). Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
+- War on the ocean floor: The Gray Sound is in the game (Dec 24 2026). Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
 - Under the Ice: a second underwater map, a dark sea beneath a frozen ceiling that blasts break open. The owner wants it, later (*War on the ocean floor*, at its end).
 - An asymmetric Dam (*The Dam*).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -156,7 +156,7 @@ made*). It settles two older questions: rock no longer stands in squares, and la
   ground, at noon and at midnight.
 - **Pictures of the game** come from one script, `node tools/retake-pictures.js` (it lists them): run it again, a part at a time, whenever the land,
   the roads or the buildings change their look.
-- **The Graveyard and The Grey Sound** keep their own ground, and so do the metal decks of the space maps.
+- **The Graveyard and The Gray Sound** keep their own ground, and so do the metal decks of the space maps.
 - **`?oldland`** and the old ground, rock, water and deposit pictures stay for now: they stand in when a new one can't be fetched. If the stand-ins
   prove never to be needed, both can go.
 - **The size**: a region's first game downloads more than before (ART_GUIDE.md, *The natural land's pictures*). If players on slow lines see the
@@ -407,7 +407,7 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
   Palm Keys, an island, on foot. Its choice of a target goes by `S.zone`, which counts any ferry line as a way across, whoever runs it; their searches
   for a way failed one after the other (3 or 4 a step), and a step went from 11 to 33 ms in the game's last five minutes. `walkZones()` would tell. Not
   mended here: that would change games without Titanium too.
-- **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
+- **The Gray Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
 - **On for everyone?** On by default, off by default, or on only in Versus: their call once they have played it. With it off, nothing changes for anybody.
@@ -429,7 +429,7 @@ units redesigned for it, underwater domes to build in, and whatever else the sea
 owner moved it ahead of the air war (Dec 23 2026).
 
 **Built:** the map, the domes and the flood, sea caves, submarines, the Torpedo Turret, currents, the squid, hiding kelp, hot vents
-and rivals that play it, with two missions (Under Glass, The Grey Sound). The rules as they are now: README, *The Grey Sound*, and How
+and rivals that play it, with two missions (Under Glass, The Gray Sound). The rules as they are now: README, *The Gray Sound*, and How
 to play. Where the game differs from the plan below:
 - A Torpedo Turret has armor 28 and does 7 damage every 4.8 s, three torpedoes to an Ammo: two that cover the same side stop three
   Pikes, and one doesn't (`tools/ocean-test.js subs`).
@@ -464,7 +464,7 @@ to play. Where the game differs from the plan below:
   **C, Lantern Kelp**; the sharks **B, Lantern Hunter**; the giant squid **A, Red Giant**; the fish
   **mostly A, Silver and Blue, with some of B, Lantern Dark** among them, as the more realistic mix; and, picked on Dec 24,
   the Sub Pen **A, Slipway**, the Torpedo Turret **A, Twin Tube**, the Cargo Sub **B, Barge** and the Troop Sub **C, Sledge**. All are in
-  the game (ART_GUIDE.md, The Grey Sound); the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
+  the game (ART_GUIDE.md, The Gray Sound); the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js`, `attacksub.js`, `kelp.js`,
   `sea_fish.js`, `sea_shark.js` and `sea_squid.js`, with the sea laid over them by `renderer/post/ocean/`
   (`renderer/tools/render_ocean.sh`).
 - **Animals live down there:** fish, a few sharks, and a giant squid or two.
@@ -473,7 +473,7 @@ to play. Where the game differs from the plan below:
 
 **The rules and the layout, as the owner said yes to them (Dec 23 2026).** The page with the labelled map:
 https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a first draft; their finds are worked in.
-- **The map, The Grey Sound** (the southern sea already in LORE.md): Medium 48x72 and Large 60x92, one half the other turned
+- **The map, The Gray Sound** (the southern sea already in LORE.md): Medium 48x72 and Large 60x92, one half the other turned
   half a turn. A shelf at each end with a base; two trenches 6 to 7 tiles wide (about 10 at the ends) from edge to edge; the
   Middle Ground between them with nearly four times the Ore near each base. Each trench has two stone bridges, 5 and 3 tiles
   wide, that can't be broken, carry a road from the start and take nothing else; a Viaduct works at today's price.
@@ -542,7 +542,7 @@ Still open:
 - **What the practice games showed** (rival against rival, 24 to 26 minutes, Medium, one game each): a wall is opened in every game, a plate falls in most, and none ended
   by minute 26. Commander shoots the ice least. A person's games would have to show whether the ice should fall sooner.
 - Rivals that lure an army under cracked ice, or cut kelp faster under a hole.
-- Random, the Daily and Weekly Planets, Contingency and four players: as for The Grey Sound.
+- Random, the Daily and Weekly Planets, Contingency and four players: as for The Gray Sound.
 
 **Six more places for a map (Dec 26 2026, after the owner asked for other locales as striking as the undersea maps: "All sound good. Let's do giant forest first after this", after Under the Ice. The first is built; for the rest a plan to look at comes before building).**
 Each is dark or lit from within, with one big thing that changes how you fight. All numbers are open.
@@ -562,7 +562,7 @@ Each is dark or lit from within, with one big thing that changes how you fight. 
   trail that anyone can follow back to where it came from. The crust breaks under heavy traffic, so roads and spread-out armies matter.
 - **The Storm Deck.** Platforms high in thunderclouds, joined by bridges. Lightning strikes tall buildings: a rod near by turns it into power, and
   without one it knocks them out for a while. Cloud banks drift across on a course you can see, and hide what is in them.
-- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Grey Sound. The tide goes out and
+- **The Sunlit Reef** (from the first three undersea ideas). Bright, shallow and full of colour, with the rules of The Gray Sound. The tide goes out and
   comes back on a clock: reefs that are walls at low water are open to submarines at high water.
 - **The Smoker Ridge** (from the same three). A chain of vents down the middle of a black sea floor. They erupt in turn, with a warning, and leave rich
   Ore where they did. Factories beside one work faster until it goes off.
@@ -1118,7 +1118,7 @@ time lending its Agribot; and **for every colony, a person's too**, a far factor
   - *Its own asphalt* (an Asphalt Plant and a Roadworks from minute 6): what it cost ate the gain, -2.8 +/- 4.1 Alloy from minute 10
     to 16 and robots level (10 maps). Surfacing only the road from Mine to Smelter is untried.
   - How often a Smelter waits is a poor measure: one eats 12.8 Ore a minute, so three wait often even with plenty. Count Alloy.
-- *On The Grey Sound* (4 maps, two Warlords, 14 minutes, before and after): 260 and 279 Alloy (+19 +/- 13), 38 and 39 warbots made. No
+- *On The Gray Sound* (4 maps, two Warlords, 14 minutes, before and after): 260 and 279 Alloy (+19 +/- 13), 38 and 39 warbots made. No
   harm there, and no slower.
 - **The bench's turtler is too weak now**: 46 of 48 leaves no room for a better rival to show. The tougher test is two full
   Warlords (`BENCH_OPP=rival:balanced`) with the change kept off for colony 0, on the first 24 maps.

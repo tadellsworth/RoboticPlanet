@@ -164,7 +164,7 @@ function insLostRecently(types) {
 /** Why maker p (yours, built) isn't making anything: { text, at, build, ok, dry } or null (nothing wrong seen). */
 function makerWhy(p, depth, seen) {
   const def = BDEFS[p.type], name = `your ${def.name}`, st = p.status || '';
-  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Grey Sound)
+  if (p.sunk) return { text: `${name} is flooded`, at: p.id }; // (The Gray Sound)
   if (p.paused) return { text: `${name} is paused`, at: p.id };
   if (p.cut) return { text: `${name} is cut off on a rival's ground`, at: p.id };
   if (underGuns(p)) { const gun = gunOver(ME, p.x, p.y); return { text: `an enemy ${gun ? BDEFS[gun.type].name : 'gun'} covers ${name}, so your robots keep clear`, at: gun ? gun.id : p.id, now: true }; }

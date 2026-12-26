@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's Sub Pen (the Slipway) and Torpedo Turret (the Twin Tube) in their own pictures (renderer/tools/
+ * The Gray Sound's Sub Pen (the Slipway) and Torpedo Turret (the Twin Tube) in their own pictures (renderer/tools/
  * render_pen.sh and render_torpturret.sh, art/sea/pen-…, torp-…): the pen in layers, with the submarines lying between them
  * and the hull its yard is building, and the turret's head, turned to sixteen headings, on its emplacement. seaDrawBuilding
  * (js/ocean-subs-ui.js) asks here first; while a picture isn't in there's a soft shade, and they're drawn in code only if one is lost.

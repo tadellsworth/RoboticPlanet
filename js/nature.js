@@ -70,7 +70,7 @@ function natState() {
 /** Reduced motion: the sway, gusts, twinkles and waves hold still. */
 function natStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
 function natSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
-/** The biome's look outdoors (the Hollow and the Geode are underground, the Grey Sound under the sea: no sky). */
+/** The biome's look outdoors (the Hollow and the Geode are underground, the Gray Sound under the sea: no sky). */
 function natSky() { return !(S.hollow || S.ocean || S.geode || viewBiome() === 'hollow'); }
 
 /* ------------------------------------------------------------------ the wind */

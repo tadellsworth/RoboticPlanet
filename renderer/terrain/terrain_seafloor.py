@@ -1,4 +1,4 @@
-"""The sea floor of the Grey Sound: ground (512 seamless over 4 x 4 tiles), its drifts and ripples (1024 seamless over
+"""The sea floor of the Gray Sound: ground (512 seamless over 4 x 4 tiles), its drifts and ripples (1024 seamless over
 16 x 16 tiles, laid over the ground), rock (512), fertile ooze (512) and cliff (128 x 48, tiles left-right).
 
 Ground: dark grey silt, fine and plain, with only grit and shell dust in it. Nothing in it is big enough to be seen

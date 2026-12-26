@@ -1,4 +1,4 @@
-// The Grey Sound, war on the ocean floor (js/ocean.js), with the real game code and no browser. Run: node tools/ocean-test.js [part] [share, as 0/3]
+// The Gray Sound, war on the ocean floor (js/ocean.js), with the real game code and no browser. Run: node tools/ocean-test.js [part] [share, as 0/3]
 // Parts (all of them when none is named):
 //   map    both halves the same, the trenches and their bridges, the sea caves, vents and hiding kelp, the fields, what can't be built, saves
 //   domes  what breaks the glass and what it stops, the flood, raising and mending, where things go, taking one down, saves

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's giant squid on screen (its rules: js/ocean-squid.js), and the squid's alarm: a card with
+ * The Gray Sound's giant squid on screen (its rules: js/ocean-squid.js), and the squid's alarm: a card with
  * what is happening to the submarine, the seconds left, and the one button that helps. Looks and orders only: nothing here
  * is part of the simulation. The squid's pictures (art/sea, squid-…: renderer/tools/render_squid.sh) are three moves that run into
  * each other: swimming, the strike (out of the swimming: its arms flung open, then shut round the sub) and the squeeze.

@@ -6,7 +6,7 @@
  *   wall     heaps of old ice on the sea bed (S.ocean.ice.wall): rock to every robot, until a blast opens them.
  *   plate    the ceiling in plates: which one is over each tile (S.ocean.ice.plate), 0 where there is none (the lead).
  *   thick    how much a plate takes: 1 thin (along the lead), 2 ordinary, 3 thick (over a Command Base).
- * One half of the map is the other turned half a turn, as on The Grey Sound.
+ * One half of the map is the other turned half a turn, as on The Gray Sound.
  *
  * And its rules, part of the simulation (S.ice, below): blasts crack the plate over them, a cracked-through plate comes
  * down ICE.warn seconds later on everything under it, and leaves a hole that lets daylight in till it freezes over.
@@ -80,7 +80,7 @@ function iceMap(seed, W, H, cfg) {
     if ((p * p) / (a * a) + (q * q) / (b * b) <= e) both(id(i, j), heap);
   }
 
-  // 3) The sea caves, as on The Grey Sound: a floor, the rock round it, and the mouths through it.
+  // 3) The sea caves, as on The Gray Sound: a floor, the rock round it, and the mouths through it.
   for (const c of I.caves) {
     const cx = X(c.u), cy = Y(c.v), rx = c.rx, ry = c.ry, m = OCEAN.rock;
     for (let j = Math.floor(cy - ry - 4); j <= Math.ceil(cy + ry + 4); j++) for (let i = Math.floor(cx - rx - 4); i <= Math.ceil(cx + rx + 4); i++) {
@@ -206,18 +206,18 @@ function iceSlow(u) {
 function iceCost(t) { return iceDue(t) && !S.cave[t] ? 40 : iceSlab(t) ? 1 / ICE.slow : 0; }
 /** Is the ice over tile t about to fall? */
 function iceDue(t) { return S.ice.st[S.ocean.ice.plate[t]] === 1; }
-// The ocean maps' words that are about The Grey Sound's trenches, bridges and squid, as they are under the ice.
+// The ocean maps' words that are about The Gray Sound's trenches, bridges and squid, as they are under the ice.
 const ICE_WORDS = [
   ['No road crosses a trench, or the rock round a sea cave: take it over a natural bridge, or build a Viaduct.', 'No road goes through an ice wall or rock: go round, or open the ice wall with Torches or explosions.'],
   ['No way to build a road there from your network: a trench or a rival\'s land is in the way. A natural bridge or a Viaduct crosses a trench.', 'No way to build a road there from your network: an ice wall, rock or a rival\'s land is in the way.'],
   ['. No road crosses a trench on its own: take it over a natural bridge, or build a <b>Viaduct</b>.', '. No road goes through an ice wall: open it with Torches or explosions.'],
-  ['Nothing to bridge on The Grey Sound: a Viaduct crosses a trench.', 'Nothing to bridge under the ice.'], ['No pipe crosses a trench.', 'No pipe goes through an ice wall.'],
+  ['Nothing to bridge on The Gray Sound: a Viaduct crosses a trench.', 'Nothing to bridge under the ice.'], ['No pipe crosses a trench.', 'No pipe goes through an ice wall.'],
   ['No track crosses a trench on its own: lay it over a Viaduct.', 'No track goes through an ice wall.'],
   ['Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.', 'Lay a road to it round the ice walls or through one you open, or supply it by sub.'],
   [' It crosses a trench over a Viaduct (never a natural bridge).', ''], [', and over the natural bridges', ''],
   [', Pikes first, and at a giant squid that has one of yours.', ', Pikes first.'], ['open floor or a trench, and they hold there', 'open floor, and they hold there'],
   ['a trench or rock', 'an ice wall or rock'], ['over trenches, Walls and rock', 'over ice walls, Walls and rock'], ['over the trenches', 'over the ice walls'], ['Roads, railway, pipes and Viaducts', 'Roads, railway and pipes'],
-  ['the floor of the Grey Sound', 'the sea floor under the ice'], ['on The Grey Sound', 'under the ice'], ['The Grey Sound', 'Under the Ice'],
+  ['the floor of the Gray Sound', 'the sea floor under the ice'], ['on The Gray Sound', 'under the ice'], ['The Gray Sound', 'Under the Ice'],
 ];
 /** An ocean map's text as it is on this one: under the ice, without the trenches, the natural bridges and the squid. */
 function iceWords(s) { if (S && S.ice && typeof s === 'string') for (const [a, b] of ICE_WORDS) if (s.includes(a)) s = s.split(a).join(b); return s; }

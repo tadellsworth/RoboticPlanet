@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's Cargo Sub (the Barge) and Troop Sub (the Sledge) in their own pictures (renderer/tools/render_subs.sh,
+ * The Gray Sound's Cargo Sub (the Barge) and Troop Sub (the Sledge) in their own pictures (renderer/tools/render_subs.sh,
  * art/sea/barge…, sledge…): their lamps, screws, holds, berths and ramp, how any submarine sinks when it's lost, and the
  * small pictures of the three in the panels. js/ocean-subs-ui.js draws the rest of them (the Pike, bars, marks, orders).
  * Looks only: nothing here is part of the simulation, and nothing is written to a submarine. What a picture needs to

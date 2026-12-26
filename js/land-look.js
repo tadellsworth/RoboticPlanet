@@ -81,7 +81,7 @@ function landImg(kind) {
 function landStart() {
   const old = R.land; R.land = null;
   if (typeof window === 'undefined' || !window.NEWLAND || !S) return;
-  if (S.ocean || S.geode || R.grave) return; // (The Grey Sound and The Geode have a natural floor of their own; The Graveyard is all plating and wreckage)
+  if (S.ocean || S.geode || R.grave) return; // (The Gray Sound and The Geode have a natural floor of their own; The Graveyard is all plating and wreckage)
   // The looks on this map, each with its region (biomeRegion): most have one; one with a second biome two; Ithaca I ten, the nearest the landing site first.
   const regs = R.world ? R.world.order.map((k) => R.world.reg[k]) : R.secondRegion ? [R.primaryRegion, R.secondRegion] : [R.primaryRegion];
   if (regs.some((g) => !LAND.look[g.biome])) return;

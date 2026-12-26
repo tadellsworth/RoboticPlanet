@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's submarines on screen (their rules: js/ocean-subs.js): how the subs, their pen, the Torpedo Turret and
+ * The Gray Sound's submarines on screen (their rules: js/ocean-subs.js): how the subs, their pen, the Torpedo Turret and
  * torpedoes look, and their panels. The orders are the spacecraft's own (js/space-ui.js: the same pick-a-spot mode and the
  * same buttons), with the sea's words; Engines off is theirs alone (ORDERS.subQuiet).
  * Looks and panels only: nothing here is part of the simulation. They are pictures: the Pike and its torpedoes here

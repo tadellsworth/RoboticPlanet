@@ -39,8 +39,8 @@ const NEWS = [
   { at: '2026-12-25', when: 'December 25', title: 'The Underway', items: [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.', { card: 'underway', name: 'The Underway', line: 'A vast cavern under the caves, and it hums' }],
     ['What\'s new, in pictures', 'The latest big additions stand in a row over Play on the main menu. Click one to read about it here.', 'small'],
-    ['War scars on The Grey Sound', 'Blasts kill fish, which sink and leave their bones on the sea bed. Kelp is torn and goes dark, then grows back. Torpedoes leave small craters.', 'small'],
-    ['Faster start', 'On a first visit, the Command Base and the first robots show sooner on every map. On The Grey Sound, so do the dome, the kelp and the fish.', 'small'],
+    ['War scars on The Gray Sound', 'Blasts kill fish, which sink and leave their bones on the sea bed. Kelp is torn and goes dark, then grows back. Torpedoes leave small craters.', 'small'],
+    ['Faster start', 'On a first visit, the Command Base and the first robots show sooner on every map. On The Gray Sound, so do the dome, the kelp and the fish.', 'small'],
     ['Titanium in the Global War', 'With Titanium on, each side has a deposit of its own. Three richer ones, overseas or between you, are for whoever takes them.', 'small'],
     ['Ropeways on The Graveyard', 'Ropeways can be built on The Graveyard now: a cheap way from ship to ship for Workers, Haulers and warbots.', 'small'],
     ['Buttons that count', 'A Dropship\'s and a Troop Sub\'s Land buttons say how many robots can go right now, and with spacecraft selected the tip on screen is about them.', 'small'],
@@ -59,7 +59,7 @@ const NEWS = [
   ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
     ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.', { card: 'titanium', name: 'Titanium', line: 'Early version: armored warbots, mines with no Worker', focus: '95% 50%' }],
-    ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.', 'small'],
+    ['The Gray Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.', 'small'],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.', 'small'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.', 'small'],
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.', 'small'],

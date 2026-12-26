@@ -43,7 +43,7 @@ const artGroupOf = (src) => { const d = src.split('/')[0]; return ART_GROUPS.inc
 // (landFetch in js/land-ready.js). Its Uranium and its Titanium are four each, metal-<resource>-<biome>-<quarters left>.js, one for how
 // far a deposit is dug down (4: whole), each loaded when the first deposit is that far (js/landmetal.js). The old pictures they all replace are in
 // biome-<biome>-old.js, loaded only by a map that keeps the old ground (landOld).
-const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/landres.js: LAND_DEP_KEY; The Grey Sound's are its own)
+const landDepOf = (key) => { const m = /^(?:boulder|ore|crystal)-[123](?:-glow|-rich)?-([a-z]+)$/.exec(key); return m && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/landres.js: LAND_DEP_KEY; The Gray Sound's are its own)
 const landOldOf = (key) => { const m = /^(?:ground|water|rock|cliff|(?:boulder|ore|crystal|uranium-[1-4])(?:-glow)?)-([a-z]+)$/.exec(key); return m && m[1] !== 'desert' && sandbox.LAND.LAND_RES.includes(m[1]) ? m[1] : null; }; // (as js/land-ready.js: LAND_SPARE)
 const landData = {}, webp = (src) => `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art', src)).toString('base64')}`;
 const inlined = {}, biomeData = {}, murmurData = { day: {}, morning: {}, evening: {}, night: {} }, lmData = { day: {}, morning: {}, evening: {}, night: {} }, spaceData = { day: {}, morning: {}, evening: {}, night: {} }, advData = { day: {}, morning: {}, evening: {}, night: {} }, artData = {};
@@ -191,7 +191,7 @@ let walkerBytes = 0;
 }
 
 // The ocean floor's pictures (art/sea: the list, sea-art.js, and the pictures) go in a bundle of their own beside the page
-// (dist/sea-art.js, loaded for a game on The Grey Sound: see ensureSeaArt in js/ocean-ui.js).
+// (dist/sea-art.js, loaded for a game on The Gray Sound: see ensureSeaArt in js/ocean-ui.js).
 let seaBytes = 0;
 {
   const sb = { window: {} }, dir = path.join(root, 'art/sea'), data = {};

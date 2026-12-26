@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's sea bed and its light (looks only: nothing here changes a game, js/ocean.js has the rules).
+ * The Gray Sound's sea bed and its light (looks only: nothing here changes a game, js/ocean.js has the rules).
  *
  * - The bed. The silt, rock, ooze, plants and deposits are a biome's own art (art/biomes/seafloor, made by
  *   renderer/tools/render_seabed.sh) and are painted by paintTile like any biome's. Three things are added here: the drifts
@@ -601,7 +601,7 @@ function seaSwatch(ctx, w, h) {
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore();
 }
 
-/** The map picker's little picture of The Grey Sound: a shelf at each end, the two trenches with their bridges, kelp and fields, and each base under its dome (`D`: drawShapeThumb's own tools). */
+/** The map picker's little picture of The Gray Sound: a shelf at each end, the two trenches with their bridges, kelp and fields, and each base under its dome (`D`: drawShapeThumb's own tools). */
 function seaThumb(D) {
   const { P, ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd } = D, rgb = (c, k = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join(',')})`, M = BIOME_LOOK.seafloor.mm;
   const dot = (u, v, r, c) => { for (const [a, b] of [[u, v], [1 - u, 1 - v]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(a), Y(b), Math.max(1, U * r), 0, 7); ctx.fill(); } };

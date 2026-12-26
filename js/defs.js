@@ -71,10 +71,10 @@ const BIOMES = {
   // The Hollow's own underground look: forced by its map type (SHAPE_PRESETS hollow), never offered by the biome picker
   // (it isn't in BIOME_ORDER). Its own art (art/biomes/hollow) loads only when it is played (LAZY_BIOMES in render.js).
   hollow: { name: 'The Hollow', kind: 'Underground caverns', region: 'the Hollow', plants: 0.1, desc: 'Caverns under the Bloom, always night: violet Bloom on the walls, black lakes, chasms, and daylight only down the breach shafts; now and then the ceiling trembles.' },
-  // The Grey Sound's sea bed (js/ocean.js): forced by its map type (SHAPE_PRESETS ocean), never offered by the biome picker.
+  // The Gray Sound's sea bed (js/ocean.js): forced by its map type (SHAPE_PRESETS ocean), never offered by the biome picker.
   // The Geode's own look (js/geode.js): forced by its map type (SHAPE_PRESETS geode), never offered by the biome picker.
   geode: { name: 'The Geode', kind: 'Hollow crystal', region: 'the Geode', plants: 0, silent: true, desc: 'The inside of a hollow stone, lined with purple crystal. Daylight comes in through cracks in the roof, and big crystals pass it on.' },
-  seafloor: { name: 'The Grey Sound', kind: 'Ocean floor', region: 'the Grey Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: grey sand, kelp that glows, sea caves and hot vents, and trenches the Pathfinder never sounded.' },
+  seafloor: { name: 'The Gray Sound', kind: 'Ocean floor', region: 'the Gray Sound', plants: 0.08, silent: true, desc: 'The floor of the southern sea, always dark: grey sand, kelp that glows, sea caves and hot vents, and trenches the Pathfinder never sounded.' },
 };
 /**
  * Biomes drawn with another biome's art (ground, water, rock, plants, cliffs, glow) until their own is installed: one
@@ -1356,10 +1356,10 @@ const SHAPE_PRESETS = [
   // everything on it). Two colonies, on different continents. Always its own size; every region keeps its own biome (biomeAt).
   { name: 'Ithaca I', group: 'water', blurb: 'The whole planet on one map: three continents, the Shoals and the ice at both poles, twenty-five named territories, every region its own ground. Your colony lands on one continent, your rival on another. Early version.', w: 1, h: 1, world: true, naval: true, minSize: PLANETARY_SIZE, noRandom: true,
     tip: 'Ithaca I: you hold one landing site on one continent, and your rival holds one across the sea. Settle your own continent first; its territories are named on the map. No bridge spans the deep water: build a Port on the shore, then a Ferry for robots and a Container Ship for goods. The continent between you is the one both of you want.' },
-  // The Grey Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
+  // The Gray Sound (war on the ocean floor: js/ocean.js, OCEAN): a shelf at each end, a trench in front of each and the
   // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark.
-  { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
-    tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
+  { name: 'The Gray Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
+    tip: 'The Gray Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
   // Under the Ice (js/ocean-ice.js, ICE): the same sea floor rules with no trenches, under a ceiling of ice that explosions
   // bring down. Two colonies; Medium or bigger. (`look`: what the menus say of its look in place of BIOMES.seafloor.desc.)
   { name: 'Under the Ice', group: 'heights', blurb: 'War on the ocean floor under a ceiling of ice. Explosions crack the ice until it falls on what is under it, and the hole lets in daylight. Walls of ice cross the sea bed: Torches cut through them, and submarines go over them. Factories stand under glass domes.', w: 1.2, h: 1.3, ocean: true, ice: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
@@ -1394,7 +1394,7 @@ function graveShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (type
 function voidShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && P.vfleet); }
 /** Is this game (or map type `shape`) out in space, The Ring or Orbital platforms? There spacecraft fly and nothing flies on wings (see SPACE). */
 function spaceMap(shape) { return ringShape(shape); }
-/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? (Or a trench of The Grey Sound.) */
+/** Is tile t space on The Ring: empty void that nothing can cross or build on (T_CHASM there, never a Sky bridge)? (Or a trench of The Gray Sound.) */
 function voidTile(t) { return S.terrain[t] === T_CHASM && (ringShape() || !!S.ocean); }
 /**
  * The Walking Factory (SHAPE_PRESETS walker: walkerSetup in world.js, the rules in sim.js, the look in js/walker.js).
@@ -2767,7 +2767,7 @@ const BDEFS = {
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, adv: true, inp: { chip: 1, titanium: 4 }, make: { mparts: 6 }, out: { mparts: 12 },
     work: 120, hopper: 4, armor: 10, buildTime: 24, limit: 20,
   },
-  // The Grey Sound's own (js/ocean.js, OCEAN.dome): `sea`, on the ocean floor alone (spaceOff); `glass`, it puts up a dome.
+  // The Gray Sound's own (js/ocean.js, OCEAN.dome): `sea`, on the ocean floor alone (spaceOff); `glass`, it puts up a dome.
   pdome: {
     name: 'Pressure Dome', desc: 'An Airlock that raises a glass dome about 3 tiles out all round it. Factories under it work as they do on dry ground, and while the glass is whole no enemy robot gets in and no shot gets through, either way. Broken, it floods the factories under it until you raise it again. Paid straight from storage; it needs open floor, clear of other domes, bridges, cave mouths and hiding kelp.',
     cost: { stone: 16 }, prepaid: true, sea: true, glass: true, armor: 14, buildTime: 25,

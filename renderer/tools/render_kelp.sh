@@ -1,5 +1,5 @@
 #!/bin/bash
-# The Grey Sound's Lantern Kelp in the game (js/ocean-kelp-ui.js, js/ocean-hide-ui.js; b/kelp.js look c, the owner's pick):
+# The Gray Sound's Lantern Kelp in the game (js/ocean-kelp-ui.js, js/ocean-hide-ui.js; b/kelp.js look c, the owner's pick):
 # tools/render_kelp.sh [../art/sea]    Three clumps at every stage and as they are cut, and three of the hiding kelp.
 # About five minutes. Then tools/install_kelp.py puts them in the folder.
 set -e

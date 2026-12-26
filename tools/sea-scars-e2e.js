@@ -1,4 +1,4 @@
-// The Grey Sound's War scars as its sea life shows them (js/ocean-scars-ui.js), in a real browser: fish a blast catches die,
+// The Gray Sound's War scars as its sea life shows them (js/ocean-scars-ui.js), in a real browser: fish a blast catches die,
 // sink and leave bones, their shoal fills up again; kelp is torn, then whole again; nothing of it with War scars Off, nor
 // changes the game. Usage: node tools/sea-scars-e2e.js (needs Playwright and Chromium).
 const { chromium } = require('playwright');
@@ -7,7 +7,7 @@ const page0 = 'file://' + path.join(__dirname, '..', 'index.html');
 let bad = 0;
 const check = (name, ok, more) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || more === undefined ? '' : ': ' + JSON.stringify(more)}`); if (!ok) bad++; };
 
-/** A game on The Grey Sound with War scars at `level`, stopped, a shoal and a kelp field in view, and blasts let off in both. */
+/** A game on The Gray Sound with War scars at `level`, stopped, a shoal and a kelp field in view, and blasts let off in both. */
 async function war(b, level) {
   const p = await (await b.newContext({ viewport: { width: 1100, height: 700 } })).newPage(), errs = [];
   p.setDefaultTimeout(60000); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });

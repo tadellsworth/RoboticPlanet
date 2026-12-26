@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's hiding kelp: part of the simulation (no DOM, no drawing). Four dark patches (S.ocean.hide, js/ocean.js)
+ * The Gray Sound's hiding kelp: part of the simulation (no DOM, no drawing). Four dark patches (S.ocean.hide, js/ocean.js)
  * that no one can cut. A robot standing still in one is hidden from its enemies: nothing picks it as a target, and their
  * screens don't show it (seaUnseen, js/ocean-hide-ui.js). What still lands there hurts it: a shell, a torch's flame, an arc.
  *

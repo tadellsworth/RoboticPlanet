@@ -1,4 +1,4 @@
-// What grows and lies on the sea floor of the Grey Sound (art/biomes/seafloor; tools/render_seabed.sh, install_seabed.py).
+// What grows and lies on the sea floor of the Gray Sound (art/biomes/seafloor; tools/render_seabed.sh, install_seabed.py).
 // Framed like the deposits (b/deposits.js): from straight above but for 20 degrees, light from the top-left, on a
 // transparent shadow catcher, in plain daylight: the game's own sea light darkens them (js/ocean-bed-ui.js).
 //   ?c=plant&v=1..6   1 tube worms, 2 sponges, 3 sea fans, 4 anemones, 5 sea pens, 6 a clump of dead coral; a frame of 9
