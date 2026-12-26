@@ -570,7 +570,7 @@ Battle size: Small or Medium, and Large for home territories (35-minute cap). No
 | --- | --- | --- |
 | Dustgate, Passenger Town | Palm Keys | the Warm Sea |
 | Windsweep, Ledger Post | Geyser Field, Ringfall Basin | the Narrows |
-| Heron Reach | Cinder Rift | the Grey Sound |
+| Heron Reach | Cinder Rift | the Gray Sound |
 | Bloom Edge, Violet Reach | Goldleaf, Redwash Flats, Ironbluff | the Long Sea, where the map wraps |
 
 **Orbit links:** Pathfinder's Landing (and any Orbital Lift) reaches Argos.

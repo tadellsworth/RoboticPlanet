@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's currents and its giant squid (the map's own rules are in js/ocean.js, the submarines' in
+ * The Gray Sound's currents and its giant squid (the map's own rules are in js/ocean.js, the submarines' in
  * js/ocean-subs.js; how these look, and the squid's alarm, in js/ocean-squid-ui.js). Part of the simulation.
  *
  * The currents (OCEAN.current): a strip down each side of the map, up the left edge and down the right one. They carry

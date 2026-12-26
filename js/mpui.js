@@ -500,7 +500,7 @@ function mpPlanet(st, places) {
   const war = !!P.world && st.mode === 'versus' && !scen; // (the Global War: js/worldview.js)
   $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', own === 'seafloor' ? B.kind : own ? B.name : st.biomeRnd ? 'Random region' : B.name, !own && !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k] && (k !== 'dust' || own !== 'seafloor')).map((k) => MODS[k].name) : [];
-  const sea = own === 'seafloor'; // (The Grey Sound: none of these: oceanOpts, js/ocean.js)
+  const sea = own === 'seafloor'; // (The Gray Sound: none of these: oceanOpts, js/ocean.js)
   const extra = [st.nuke && !sea ? 'Nuclear race' : '', st.mega && !scen && !sea ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events && !sea ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : '', st.advanced === true && !scen && !sea ? 'Titanium' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : war ? (st.coop || []).length ? 'Global War, co-op' : 'Global War' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],

@@ -1,6 +1,6 @@
 // Headless checks for what a Dropship's and a Troop Sub's Land buttons say (squadReady and squadSays in js/space-ui.js): the number
 // on the button is the number of robots that board when it is pressed (orderSquad in js/sim.js), over many colonies made at random on
-// the Orbital platforms and The Grey Sound: warbots spread over garrisons, some out of Ammo, some stationed, some in an Army Group, a Keep
+// the Orbital platforms and The Gray Sound: warbots spread over garrisons, some out of Ammo, some stationed, some in an Army Group, a Keep
 // to stay at home, Workers busy, carrying or on other ground. Also the selection bar's tip with nothing but spacecraft selected
 // (spaceSelHint), and the Drop Outpost's words out in space.
 // Run: node tools/squad-buttons-test.js   (JS_DIR picks the js folder)
@@ -17,7 +17,7 @@ const run = (code) => JSON.parse(vm.runInContext(`(() => JSON.stringify((() => {
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 
-for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', 'launchpad', 'dropship'], ['The Grey Sound', 'ocean', 'subpen', 'troopsub']]) {
+for (const [map, key, padType, craftType] of [['Orbital platforms', 'orbital', 'launchpad', 'dropship'], ['The Gray Sound', 'ocean', 'subpen', 'troopsub']]) {
   const r = run(`
     const shape = SHAPE_PRESETS.findIndex((s) => s.${key}), out = [], said = new Set();
     newGame({ seed: 5, mode: 'versus', shape, size: 1 }); for (const P of S.players) P.ai = false;

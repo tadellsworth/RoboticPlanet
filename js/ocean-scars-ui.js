@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's War scars, as its sea life shows them (the owner's ask, Dec 25 2026; ART_GUIDE, The Grey Sound). Pictures
+ * The Gray Sound's War scars, as its sea life shows them (the owner's ask, Dec 25 2026; ART_GUIDE, The Gray Sound). Pictures
  * from the same models as the living (renderer/tools/render_scars.sh, art/sea/life-…-dead, sea-bones-…, kelp-…t and -…r).
  *
  * - The dead (seaDie, drawSeaDead): a small fish or one of the big ones caught in a blast is thrown by it, rolls belly up,

@@ -61,7 +61,7 @@ function dailySetup(date) {
     events: r('events', 3) === 0, murmur: 'active', unlimited: false, victory: 'capture', teams: false, mods: [], scars: scarsPref(),
   };
 }
-/** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, The Grey Sound, the space maps). */
+/** The biome setup `o` is really played in, as newGame has it: '' on a map type with a look of its own (the Hollow, The Gray Sound, the space maps). */
 function planetBiome(o) {
   const SH = SHAPE_PRESETS[liveShape(o.shape)];
   if (SH.hollow || SH.ocean || SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet || SH.world || SH.geode) return '';

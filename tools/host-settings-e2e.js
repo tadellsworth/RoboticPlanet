@@ -98,7 +98,7 @@ function guest(list) {
   };
   const p = await page(), { sent, n, modes, shapes } = await p.evaluate(walk);
   console.log(`     ${sent.length} different settings: ${modes.join(', ')}; ${n.controls} presses in the menu, ${shapes.length} map types, ${n.sites} landings, ${n.scens} scenarios with their levels`);
-  check('the walk saw the whole menu', modes.length >= 4 && n.controls > 200 && shapes.length > 25 && shapes.includes('The Grey Sound') && sent.length > 1000, [modes, n, shapes.length, sent.length]);
+  check('the walk saw the whole menu', modes.length >= 4 && n.controls > 200 && shapes.length > 25 && shapes.includes('The Gray Sound') && sent.length > 1000, [modes, n, shapes.length, sent.length]);
 
   // The relay: a room for each, public, somebody else in it.
   const env = { BOARD: { idFromName: (c) => c, get: () => ({ fetch: async () => ({ json: async () => ({ ok: true }) }) }) } }, refused = [], changed = [], unlisted = [], seen = new Map();
@@ -151,8 +151,8 @@ function guest(list) {
   check('Teams, and as many colonies as the host\'s menu has', !n4.length, some(n4));
   const pics = [...new Set(got.map((o) => o.pic).filter(Boolean))], gone = pics.filter((f) => !fs.existsSync(path.join(root, f)));
   check('every line has its picture', pics.length > 10 && !gone.length && !bad((s, o) => !o.pic && !s.card.anyBiome).length && got.every((o, k) => !all[k].card || o.error || o.thumb), [gone, ...some(bad((s, o) => !o.pic && !s.card.anyBiome))]);
-  const sea = all.map((s, k) => [s, got[k]]).filter(([s, o]) => s.card && o.map === 'The Grey Sound');
-  check('The Grey Sound: the ocean floor, and its own picture', sea.length > 3 && sea.every(([, o]) => /^Ocean floor · /.test(o.sub) && /region-seafloor/.test(o.pic)), sea.slice(0, 3).map(([s, o]) => [s.how, o.map, o.sub, o.pic]));
+  const sea = all.map((s, k) => [s, got[k]]).filter(([s, o]) => s.card && o.map === 'The Gray Sound');
+  check('The Gray Sound: the ocean floor, and its own picture', sea.length > 3 && sea.every(([, o]) => /^Ocean floor · /.test(o.sub) && /region-seafloor/.test(o.pic)), sea.slice(0, 3).map(([s, o]) => [s.how, o.map, o.sub, o.pic]));
   if (process.argv.includes('-v')) for (const l of [...new Set(got.filter((o) => o.map).map((o) => `${o.map} | ${o.sub} | ${o.mode} | ${o.pic}`))]) console.log('     ' + l);
   check('no page errors', !errors.length, errors.slice(0, 5));
   await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 4000))]);

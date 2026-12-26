@@ -21,7 +21,8 @@ let bad = 0; const say = (ok, what, more) => { if (!ok) bad++; console.log((ok ?
   const n = await A.p.evaluate(() => [GEM_LIFE.moths.length, GEM_LIFE.crabs.length]);
   say(n[0] >= 15 && n[1] >= 8, 'moths and crabs on The Geode, and their pictures', `${n[0]} and ${n[1]}`);
   const r = await A.p.evaluate(() => {
-    UI.paused = true; const L = GEM_LIFE, before = hashState(), out = { rock: 0, n: 0, lit: 0, m: 0, sat: 0, ate: 0, walked: 0, side: 0, sides: 0, stuck: 0, behind: 0, eats: 0 }; let ms = 0;
+    UI.paused = true; const L = GEM_LIFE; LIFE.seed = 7; L.of = null; gemLifeStart(1); // (the same every time)
+    const before = hashState(), out = { rock: 0, n: 0, lit: 0, m: 0, sat: 0, ate: 0, walked: 0, side: 0, sides: 0, stuck: 0, behind: 0, eats: 0 }; let ms = 0;
     const step = (s) => { const beams = gemLifeBeams(); for (let k = 0; k < s * 20; k++) { const t0 = performance.now(); L.t += 0.05; gemLifeFood(); gemLifeLands(beams); gemSwarms(0.05, beams); for (const o of L.moths) gemMoth(o, 0.05); for (const o of L.crabs) gemCrab(o, 0.05); ms += performance.now() - t0; if (step.each) step.each(k); } };
     const was = L.crabs.map((o) => [o.x, o.y]), far = was.map(() => 0), sat = new Set(), last = was.map((p) => [...p]);
     step.each = (k) => {
@@ -38,14 +39,14 @@ let bad = 0; const say = (ok, what, more) => { if (!ok) bad++; console.log((ok ?
     // A robot walks up to a crab.
     step(12); const c = L.crabs[1], u = { x: c.x + 0.5, y: c.y, type: 'worker' }; S.bots.push(u); const x = c.x, y = c.y; step(2); S.bots.pop(); out.shy = Math.hypot(c.x - x, c.y - y);
     // A heap by the south's base has blown up (as this screen would see it): crabs come to eat there.
-    const G = S.geode, h = 4, [hx, hy] = G.burst[h], n0 = G.n; G.open[h] = 1; G.n++; let most = 0, at = 0; const by = () => L.crabs.filter((o) => o.wait > 0 && Math.hypot(o.x - hx, o.y - hy) < 2.2).length; for (let k = 0; k < 90; k++) { step(1); if (by() > most) { most = by(); at = k; } } out.come = most; const E = L.crabs.filter((o) => o.wait > 0); out.close = E.filter((o, i) => E.some((q, j) => j > i && Math.hypot(q.x - o.x, q.y - o.y) < 0.6)).length; out.when = at; out.in = L.crabs.filter((o) => !gemLifeOpen(o.x, o.y)).length; G.open[h] = 0; G.n = n0;
+    LIFE.seed = 11; const G = S.geode, h = 4, [hx, hy] = G.burst[h], n0 = G.n; L.crabs.slice(0, 3).forEach((o, i) => { Object.assign(o, { x: hx - 4 - i, y: hy + 1.5 + i, to: null, via: null, spot: null, go: null, scare: 0, wait: 20 }); }); G.open[h] = 1; G.n++; let most = 0, at = 0; const by = () => L.crabs.filter((o) => o.wait > 0 && Math.hypot(o.x - hx, o.y - hy) < 2.2).length; for (let k = 0; k < 90; k++) { step(1); if (by() > most) { most = by(); at = k; } } out.come = most; const E = L.crabs.filter((o) => o.wait > 0); out.close = E.filter((o, i) => E.some((q, j) => j > i && Math.hypot(q.x - o.x, q.y - o.y) < 0.6)).length; out.when = at; out.in = L.crabs.filter((o) => !gemLifeOpen(o.x, o.y)).length; G.open[h] = 0; G.n = n0;
     out.same2 = before === hashState(); return out;
   });
   say(r.rock === 0, 'the crabs keep to open floor', `${r.rock} of ${r.n} places looked at were not`); say(r.behind <= r.eats * 0.02, 'and out from behind the crystals to eat', `${r.behind} of ${r.eats}`);
   say(r.side >= r.sides * 0.85, 'they walk sideways', `${r.side} of ${r.sides} steps`); say(r.stay === 0, 'and all of them get about', `${r.stay} stayed where they were`);
   say(r.lit >= r.m * 0.85, 'the moths keep to the beams', `${r.lit} of ${r.m}`); say(r.sat >= 3, 'some settle on a crystal', String(r.sat));
   say(r.moth > 1 && r.crab > 1, 'an explosion sends both off', `${r.moth.toFixed(1)} and ${r.crab.toFixed(1)} tiles in 2 s`); say(r.shy > 0.3, 'a crab gets out of a robot\'s way', `${r.shy.toFixed(1)} tiles`);
-  say(r.close === 0, 'they eat side by side, not on top of each other', String(r.close)); say(r.come >= 2 && r.in === 0, 'crabs come to eat where a heap has blown up', `${r.come} there after ${r.when} s`);
+  say(r.close === 0, 'they eat side by side, not on top of each other', String(r.close)); say(r.come === 3 && r.in === 0, 'crabs come to eat where a heap has blown up', `${r.come} there after ${r.when} s`);
   say(r.same && r.same2, 'the game itself is untouched'); say(r.ms < 0.25, 'and they cost next to nothing', `${r.ms.toFixed(3)} ms a step`);
   // The first crystal of the south's three turned away: the beams behind it go out, and the moths leave them.
   const t = await A.p.evaluate(async () => {

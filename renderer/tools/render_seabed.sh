@@ -1,5 +1,5 @@
 #!/bin/bash
-# The sea floor of the Grey Sound (ART_GUIDE.md, The Grey Sound): everything in art/biomes/seafloor.
+# The sea floor of the Gray Sound (ART_GUIDE.md, The Gray Sound): everything in art/biomes/seafloor.
 #   tools/render_seabed.sh [<out>] [ground|plants|deposits|bits ...]   then: python3 tools/install_seabed.py <out>
 # ground: the five textures, in Python alone (terrain/terrain_seafloor.py); plants, bits: b/seabed.js; deposits: three of
 # each, b/sea_deposits.js, once in plain light and once in the deep's.

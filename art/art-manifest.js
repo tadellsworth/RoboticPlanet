@@ -147,7 +147,7 @@ function titaniumSet(b) {
 }
 
 /**
- * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
+ * The Gray Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Gray Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
  * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
  */

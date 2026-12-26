@@ -100,7 +100,7 @@ the Lore guide.
   - **the Warm Sea,** with the Shoals in it, between the west and middle continents;
   - **the Narrows,** between the middle and east;
   - **the Long Sea,** between the east and west;
-  - **the Grey Sound** in the south;
+  - **the Gray Sound** in the south;
   - **the Cold Sea** in the north.
 
   The Polar Caps cover both poles. The sea there is roofed with ice, and much of the Polar Caps' Ore lies under it. The
@@ -198,7 +198,7 @@ The owner's call, Dec 26, 2026: Earth's plants and animals were brought here, bu
 | Cinderlands | Lizards, crows, a hawk | Ember flowers, ash beetles, ember moths, Stalk | Mostly native |
 | The Bloom | Nothing that lasted | The Bloom, and the hinge-backs, switchtails and sailwings that live in it | All native |
 | The Hollow | Nothing | Blind crawlers, hinge-backs, cave sailwings, glow-worms, fungus | All native |
-| The Grey Sound | Fish and kelp, changed by seventy years in the dark | Not surveyed | Not on file |
+| The Gray Sound | Fish and kelp, changed by seventy years in the dark | Not surveyed | Not on file |
 | Argos | Nothing | Nothing | None |
 
 - **Only the Bloom was cleared on purpose.** Other native life burned where the Bloom burned. Where nothing was sown over it, it came back.

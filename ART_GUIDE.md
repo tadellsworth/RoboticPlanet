@@ -4189,7 +4189,7 @@ shoulder and its foot, as Batches 64 and 70 do.
   in the moonlight: a soft white, never a lamp. Keys `titanium-<left>`, `titanium-<left>-glow`, and with `-<b>` (`titaniumSet` in
   `art/art-manifest.js`).
 - **Argos and the space maps** have a set of their own, `biomes/lunar/`: the same slabs on a chunk of rock with silver veins across it
-  and no dust. (The other deposits draw the Desert's there.) The Grey Sound has no Titanium.
+  and no dust. (The other deposits draw the Desert's there.) The Gray Sound has no Titanium.
 - **In the game** (`resArt`): picked by the tile's own region and by what is left, at full size, as Uranium is. The pictures load only
   in a game with Titanium on (`ensureTiArt`; in the one-file copy they are a bundle beside it, `biome-titanium.js`). Without them, a
   drawing in code of the same look (`drawResource`).
@@ -4502,7 +4502,7 @@ branching root-vein across each tile (`#a066ee`) lit by a pulse running out from
 five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
 its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.
 
-### The Grey Sound: the giant squid and the Pike (art in, Dec 24 2026)
+### The Gray Sound: the giant squid and the Pike (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the squid **A, Red Giant** (model `renderer/b/sea_squid.js`) and the attack
 submarine **B, Pike** (model `renderer/b/attacksub.js`). Both point right.
@@ -4522,7 +4522,7 @@ Two neighboring pictures of the squid are blended, so it moves smoothly at any s
 squid's units from the middle of the submarine it holds, and in tiles from the middle for the Pike. To make them again:
 `renderer/tools/render_squid.sh` (about ten minutes) and `renderer/tools/render_pike.sh ../art/sea` (about three).
 
-### The Grey Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026)
+### The Gray Sound: Lantern Kelp and the hiding kelp (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **C, Lantern Kelp** (model `renderer/b/kelp.js`, `v=c`): tall ribbons of olive and
 gold-green leaves with glowing yellow lanterns. On this map only it takes the place of Lantern Cane as Fiber's Stalks. The hiding
@@ -4544,7 +4544,7 @@ in front of a robot once more over it, thinly.
 The hiding kelp stands two clumps a tile, one behind the robots there and one before them (`js/ocean-hide-ui.js`). In all about 363 KB.
 To make them again: `renderer/tools/render_kelp.sh ../art/sea` (about five minutes), which ends with `renderer/tools/install_kelp.py`.
 
-### The Grey Sound: fish and sharks (installed, Dec 24 2026)
+### The Gray Sound: fish and sharks (installed, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: fish mostly **A, Silver and Blue**, with some **B, Lantern Dark** (model
 `renderer/b/sea_fish.js`, `v=a` and `v=b`), and the shark **B, Lantern Hunter** (model `renderer/b/sea_shark.js`, `v=b`), with its line of green
@@ -4565,7 +4565,7 @@ the pictures). They are lit once, in the deep's own light, never by the time of 
 `renderer/tools/render_life.sh ../art/sea` (about forty minutes: the shark takes over a minute a picture), which ends with
 `renderer/tools/install_life.py`.
 
-### The Grey Sound: War scars (installed, Dec 25 2026)
+### The Gray Sound: War scars (installed, Dec 25 2026)
 
 The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` (`amp`, `turn`, `sag`, `out`; `who=bones` and `who=bigbones`) and
 `renderer/b/kelp.js` (`torn=1`, `torn=2`).
@@ -4583,7 +4583,7 @@ The same fish and kelp as above, dead and torn: models `renderer/b/sea_fish.js` 
 other. The torn kelp is sent for at the first blast. In all about 328 KB. To make them again: `renderer/tools/render_scars.sh ../art/sea`
 (about two minutes), which ends with `renderer/tools/install_scars.py`.
 
-### The Grey Sound: the Airlock (installed, Dec 24 2026)
+### The Gray Sound: the Airlock (installed, Dec 24 2026)
 
 The small building in the middle of a built Pressure Dome, in the dome's own style (model `renderer/b/airlock.js`): a ring with eight
 buttresses and its team's strips, a round dogged hatch with its handwheel, the pump house, two air bottles and a lamp.
@@ -4596,7 +4596,7 @@ Places in `sea-art.js` are in tiles from the middle of its tile. `drawAirlock` (
 (green, amber, out) is drawn in code over the glass (`airlockLamp`), so that it shows at any zoom. About 60 KB. To make it again:
 `renderer/tools/render_airlock.sh ../art/sea` (half a minute).
 
-### The Grey Sound: the Barge and the Sledge (art in, Dec 24 2026)
+### The Gray Sound: the Barge and the Sledge (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Cargo Sub **B, Barge** (model `renderer/b/cargosub.js`) and the Troop Sub
 **C, Sledge** (model `renderer/b/troopsub.js`; each model still holds the two looks not picked). Both point right, and are drawn
@@ -4630,7 +4630,7 @@ darkened, torn `-still` picture, made in code (`sunkPicture`), and lies on the f
 (`drawPenFloor`) go into the sea bed's one light like every other lamp there (`seaShine`, `js/ocean-bed-ui.js`), so they show the ground
 instead of lying over it; over a trench there is nothing for them to fall on.
 
-### The Grey Sound: the Slipway and the Twin Tube (art in, Dec 24 2026)
+### The Gray Sound: the Slipway and the Twin Tube (art in, Dec 24 2026)
 
 The owner's picks on the ocean floor's design page: the Sub Pen **A, Slipway** (model `renderer/b/subpen.js`) and the Torpedo
 Turret **A, Twin Tube** (model `renderer/b/torpturret.js`; each model still holds the two looks not picked). Both are seen from the
@@ -4676,7 +4676,7 @@ the shapes drawn in code (`seaDrawBuilding`) are for a picture that can't be had
 To make them again: `renderer/tools/render_pen.sh ../art/sea` (about ten minutes) and `renderer/tools/render_torpturret.sh ../art/sea`
 (about eight).
 
-### The Grey Sound: the Pressure Dome (installed, Dec 24 2026)
+### The Gray Sound: the Pressure Dome (installed, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **A, Geodesic** (model `renderer/b/pdome.js`). The starting dome and a built
 Pressure Dome use the same pictures at their own sizes (radius 4 and 3.2 tiles).
@@ -4693,7 +4693,7 @@ What stands under whole glass uses its day picture, warmed (`TOD_TIMES.dome`); a
 (`seaBreakFx`). Loaded only for this map (`ensureSeaArt`), what a game starts with first (`SEA_FIRST`), and all of it ahead of the rest of the game's pictures (`tools/sea-first-e2e.js`); in the one-file build `dist/sea-art.js`. To make them again:
 `renderer/tools/render_pdome.sh` (about three minutes).
 
-### The Grey Sound: the sea bed and its light (installed, Dec 24 2026)
+### The Gray Sound: the sea bed and its light (installed, Dec 24 2026)
 
 The map's own ground, plants and deposits, in the look of the sea floor under the owner's picks on the design page (the dome
 **A, Geodesic**, the robots **B, Dry Suit**, the submarine **B, Pike**; their sea bed is `renderer/post/ocean/sea.py`). A biome
@@ -4733,7 +4733,7 @@ keep glows cool, and add its lamps to `seaBedLamps`.
 To make them again: `renderer/tools/render_seabed.sh` (about four minutes; the textures need SciPy), then
 `python3 renderer/tools/install_seabed.py`.
 
-### The Grey Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026)
+### The Gray Sound: trenches, sea caves, hot vents, currents and bubbles (installed, Dec 24 2026)
 
 | File (`art/sea/`) | Size | What |
 |---|---|---|
@@ -4768,7 +4768,7 @@ To make the art again: `sh renderer/tools/render_deep.sh` (about three minutes; 
 
 ### Under the Ice: Blue Glacier (installed, Dec 26 2026)
 
-The owner's pick of three looks: **a, Blue Glacier**, old blue ice, clear at the edges, lit from inside. The rest of the map is The Grey Sound's art.
+The owner's pick of three looks: **a, Blue Glacier**, old blue ice, clear at the edges, lit from inside. The rest of the map is The Gray Sound's art.
 
 | Picture (`art/sea/`) | Size | What it is |
 |---|---|---|
@@ -4857,7 +4857,7 @@ keep step with how far it goes.
 
 To make the art again: `renderer/tools/render_geode_life.sh ../art/geode` (about five minutes). It also installs it.
 
-### The Grey Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
+### The Gray Sound: the robots in their Dry Suits (all of them in, Dec 24 2026)
 
 The owner's pick on the ocean floor's design page: **B, Dry Suit**: the plain robot dressed for the sea. The parts of the suit are a kit,
 `renderer/b/drykit.js` (pleated rubber skirts, bellows round every joint, orange sealing bands, strapped-on air bottles, clip-on lamps,

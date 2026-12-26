@@ -377,7 +377,7 @@ function todGradeGround(ctx, sky) {
  * centred on the vehicle and turned with it, added on top.
  */
 function drawHeadlights(ctx, kind, x, y, spritePx, angle) {
-  if (typeof S !== 'undefined' && S && S.ocean) return; // (The Grey Sound: every robot's lamps are in the sea bed's own light, js/ocean-bed-ui.js)
+  if (typeof S !== 'undefined' && S && S.ocean) return; // (The Gray Sound: every robot's lamps are in the sea bed's own light, js/ocean-bed-ui.js)
   if (!TOD.active || !(TOD.state.headlights > 0.01)) return;
   const img = TOD.shared[kind + '-headlights'];
   if (!img) return;
@@ -577,7 +577,7 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  if (S.ocean) { for (const k of kerbs) k.push(seaRoofAt(k[0])); kerbs.sort((a, b) => (a[2] ? a[2].i0 * W + a[2].j0 + 1 : 0) - (b[2] ? b[2].i0 * W + b[2].j0 + 1 : 0)); } // (The Grey Sound: those by a cave's mouth last, cave by cave, under its rock: js/ocean-deep-ui.js)
+  if (S.ocean) { for (const k of kerbs) k.push(seaRoofAt(k[0])); kerbs.sort((a, b) => (a[2] ? a[2].i0 * W + a[2].j0 + 1 : 0) - (b[2] ? b[2].i0 * W + b[2].j0 + 1 : 0)); } // (The Gray Sound: those by a cave's mouth last, cave by cave, under its rock: js/ocean-deep-ui.js)
   let under = null;
   for (const [t, on, rock] of kerbs) {
     if (rock && rock !== under) { if (under) ctx.restore(); ctx.save(); seaUnderRock(ctx, rock, ox, oy, z); under = rock; }

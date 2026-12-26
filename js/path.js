@@ -103,7 +103,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const safe = (opts && opts.safe) || null, level = !!(opts && opts.level);
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
-  const sea = !!S.ocean && who !== undefined; // (The Grey Sound: a foe's whole dome is shut, js/ocean.js)
+  const sea = !!S.ocean && who !== undefined; // (The Gray Sound: a foe's whole dome is shut, js/ocean.js)
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = mapRows(), N = W * H, ov = anyOverpass();
   _pf.work = 0;

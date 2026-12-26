@@ -2,7 +2,7 @@
 // Rejoin is offered:
 //  - The Orbital platforms: with a Gunship selected the bar's tip is a Gunship's; a warbot's as ever. A Drop Outpost's panel has a Shuttle
 //    land it (on Crossroads a Cargo Plane, as ever).
-//  - A Dropship there and a Troop Sub on The Grey Sound: the Land buttons say how many can go, by themselves as warbots come and go, on the
+//  - A Dropship there and a Troop Sub on The Gray Sound: the Land buttons say how many can go, by themselves as warbots come and go, on the
 //    panel, in the Army panel's tab and in the banner; a press with nobody to go says why; a real press and landing takes that many.
 //  - A multiplayer game (a stand-in for the relay and the other device): Rejoin is remembered while it goes on, forgotten once its end is
 //    shown, and stays forgotten when the line comes back (a shared campaign's only once the campaign is over); a restore point taken after all remembers it again.
@@ -140,7 +140,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const menu = await page.evaluate(() => { const b = document.getElementById('m-rejoin'); return { hidden: b.hidden, info: netRejoinInfo() }; });
     check('The page reloaded from the end screen: the main menu has no Rejoin button', menu.hidden && !menu.info, menu);
   };
-  await Promise.all([craft('orbital', 'launchpad', 'dropship', 'Orbital platforms, Dropship'), craft('ocean', 'subpen', 'troopsub', 'The Grey Sound, Troop Sub'), rejoin()]); // (three pages side by side)
+  await Promise.all([craft('orbital', 'launchpad', 'dropship', 'Orbital platforms, Dropship'), craft('ocean', 'subpen', 'troopsub', 'The Gray Sound, Troop Sub'), rejoin()]); // (three pages side by side)
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

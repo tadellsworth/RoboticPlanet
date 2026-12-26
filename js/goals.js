@@ -161,7 +161,7 @@ const COLONY_GOALS = [
     hint: 'An Outpost near a nest, filled with armed Warbots; then tap the nest and attack it.', nest: true,
     count: (P) => P.stats.captured || 0 },
 
-  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Grey Sound: seaOff)
+  { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Gray Sound: seaOff)
     hint: 'Paths → Ropeways: a station by your roads, then a far end up to 14 tiles off, across cliffs, water or rock.', paths: 'ropeway',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far).length },
   { id: 'viaduct', tier: 2, name: 'Level span', get text() { return S && S.ocean ? 'Span a trench with a Viaduct.' : 'Span a valley with a Viaduct.'; }, n: 1, when: () => metaCliffs() || (!!S.ocean && !S.ice),

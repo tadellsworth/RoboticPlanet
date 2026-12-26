@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound's Lantern Kelp (the owner's pick of three looks, Dec 2026; ART_GUIDE, The Grey Sound): on this map Fiber's
+ * The Gray Sound's Lantern Kelp (the owner's pick of three looks, Dec 2026; ART_GUIDE, The Gray Sound): on this map Fiber's
  * Stalks are clumps of tall ribbons of olive and gold-green leaves hung with glowing yellow lanterns, in place of Lantern
  * Cane (js/reedcane.js). Pictures rendered from a model (renderer/tools/render_kelp.sh, art/sea/kelp-…): three clumps, each
  * at the cane's own stages (reedState): cut stumps, shoots, half grown, full grown, and full grown with a third and with two

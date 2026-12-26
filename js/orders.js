@@ -328,7 +328,7 @@ const ORDERS = {
   },
   demolish(p, id) { const b = ownB(p, id); return b && b.type !== 'lander' ? demolish(b) : null; },
   repair(p, id) { const b = ownB(p, id); return b ? requestRepair(p, b) : 'That building is gone.'; },
-  /** A dome's glass (The Grey Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
+  /** A dome's glass (The Gray Sound): mend it for Cement, or (`raise`) put it up again once broken. Mend every flooded factory under it. */
   seaGlass(p, id, raise) { const b = ownB(p, id); return b ? seaGlassWork(p, b, !!raise) : 'That building is gone.'; },
   seaMendAll(p, id) { const b = ownB(p, id); return b ? seaMendAll(p, b) : 'That building is gone.'; },
   /** Lay the shortest road from storage to building `id` (its panel's Lay road). */
@@ -674,7 +674,7 @@ const ORDERS = {
   outpost(p, uid, i, j) { const u = ownU(p, uid, 'craft'); return u ? orderShuttleOutpost(p, u, i | 0, j | 0) : 'That Shuttle is gone.'; },
   /** Craft uid back to its pad (a job not yet under way called off). */
   craftHome(p, uid) { const u = ownU(p, uid, 'craft'); return !!u && recallCraft(u); },
-  /** Submarines `ids` turn their engines off (`off`), or on again (The Grey Sound). How many did. */
+  /** Submarines `ids` turn their engines off (`off`), or on again (The Gray Sound). How many did. */
   subQuiet(p, ids, off) { return S.ocean ? subQuiet(p, ownIds(p, Array.isArray(ids) ? ids : []), !!off) : 0; },
   /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
   navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },

@@ -1,4 +1,4 @@
-"""Writes the art of the Grey Sound's deep places (tools/render_deep.sh) into the game as WebP. Run from renderer/:
+"""Writes the art of the Gray Sound's deep places (tools/render_deep.sh) into the game as WebP. Run from renderer/:
     python3 tools/install_deep.py [<rendered dir>] [<game>/art]
   sea/deep-wall, deep-face, deep-top, bridge-5, bridge-3, cave-floor, cave-drip-1..3, cave-lamp, vent, vent-glow; sea/sea-art.js lists them.
 """

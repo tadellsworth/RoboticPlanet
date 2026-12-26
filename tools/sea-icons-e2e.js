@@ -1,4 +1,4 @@
-// The Build menu's pictures on The Grey Sound, in a real browser: every card has its own, none is a broken link, whatever
+// The Build menu's pictures on The Gray Sound, in a real browser: every card has its own, none is a broken link, whatever
 // happens to the downloads. Usage: node tools/sea-icons-e2e.js (needs Playwright and Chromium).
 const { chromium } = require('playwright');
 const path = require('path');
@@ -13,7 +13,7 @@ const cards = (p) => p.evaluate(async () => {
   for (const i of document.querySelectorAll('#sheet-body .bcard img')) { const c = i.closest('.bcard'), src = i.getAttribute('src'); await i.decode().catch(() => {}); out[c.dataset.t || c.id] = { ok: i.naturalWidth > 0, src }; }
   return out;
 });
-/** A game on The Grey Sound with its Build menu open; `route` decides what happens to art/sea's small pictures. */
+/** A game on The Gray Sound with its Build menu open; `route` decides what happens to art/sea's small pictures. */
 async function game(b, route) {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), errs = [];
   p.setDefaultTimeout(40000); p.on('pageerror', (e) => errs.push(e.message));

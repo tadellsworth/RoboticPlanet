@@ -159,7 +159,7 @@ let walkerBytes = 0;
 }
 
 // The ocean floor's pictures (art/sea: the list, sea-art.js, and the pictures) go in a bundle of their own beside the page
-// (dist/sea-art.js, loaded for a game on The Grey Sound: see ensureSeaArt in js/ocean-ui.js).
+// (dist/sea-art.js, loaded for a game on The Gray Sound: see ensureSeaArt in js/ocean-ui.js).
 let seaBytes = 0;
 {
   const sb = { window: {} }, dir = path.join(root, 'art/sea'), data = {};

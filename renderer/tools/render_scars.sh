@@ -1,5 +1,5 @@
 #!/bin/bash
-# The war scars of the Grey Sound's sea life (js/ocean-scars-ui.js), from the same models as the living (b/sea_fish.js looks A
+# The war scars of the Gray Sound's sea life (js/ocean-scars-ui.js), from the same models as the living (b/sea_fish.js looks A
 # and B, b/kelp.js look c): tools/render_scars.sh [../art/sea]
 #   silverdead0..7, lanterndead0..7, bigdead00..11   a fish rolling over, from as it swims to belly up; it comes to rest on its side
 #   bones-a1.., bones-b1.., bones-g1..               the skeletons of the three

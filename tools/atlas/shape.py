@@ -32,7 +32,7 @@ BORDERS = {
 SEA = [('dustgate', 'palmkeys'), ('passenger', 'palmkeys'), ('windsweep', 'geyser'), ('windsweep', 'ringfall'), ('ledger', 'geyser'), ('ledger', 'ringfall'),
   ('heron', 'cinderrift'), ('bloomedge', 'goldleaf'), ('bloomedge', 'redwash'), ('bloomedge', 'ironbluff'), ('violet', 'goldleaf'), ('violet', 'redwash'),
   ('violet', 'ironbluff'), ('palmkeys', 'lantern')]
-SEAS = [('THE WARM SEA', -88, -52), ('THE NARROWS', 37, 0), ('THE LONG SEA', -157, -59), ('THE COLD SEA', 78, 60), ('THE GREY SOUND', -8, -62)]
+SEAS = [('THE WARM SEA', -88, -52), ('THE NARROWS', 37, 0), ('THE LONG SEA', -157, -59), ('THE COLD SEA', 78, 60), ('THE GRAY SOUND', -8, -62)]
 
 # The atlas's landmarks (LORE.md: The atlas): kind, name, longitude, latitude, the territory each stands in.
 LANDMARKS = [

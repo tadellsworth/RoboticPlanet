@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The Grey Sound: war on the ocean floor (SHAPE_PRESETS ocean; the owner's idea and rules, Dec 23 2026, in IDEAS.md
+ * The Gray Sound: war on the ocean floor (SHAPE_PRESETS ocean; the owner's idea and rules, Dec 23 2026, in IDEAS.md
  * "War on the ocean floor"). Two colonies on the sea bed, always in the dark: a shelf at each end, a trench across the
  * planet in front of each, and the Middle Ground between the two trenches. One half of the map is the other turned half
  * a turn. This file holds the map (oceanMap), what a game keeps of it (S.ocean) and the readers the rest of the game
@@ -70,7 +70,7 @@ const OCEAN = {
 
 /* ------------------------------------------------------------------ the map */
 
-/** The Grey Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
+/** The Gray Sound (generateMap): what generateMap returns, with `cave` and `ocean`. */
 function oceanMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ice) return iceMap(seed, W, H, cfg); // (Under the Ice: js/ocean-ice.js)
   const O = OCEAN, N = W * H, RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -179,7 +179,7 @@ function oceanMap(seed, W, H, cfg) {
 /* ------------------------------------------------------------------ a new game, and a save */
 
 /**
- * What a new game on The Grey Sound may ask for: no planetary events, moving night or storms (nothing of the sky gets down
+ * What a new game on The Gray Sound may ask for: no planetary events, moving night or storms (nothing of the sky gets down
  * there but the Ring's small pieces), no Murmur logged there, no missiles or megastructures, nothing under the sea bed, no Titanium, and Capture or Domination.
  */
 function oceanOpts(o) {

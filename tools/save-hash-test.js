@@ -8,7 +8,7 @@
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
 // Scenarios: Standard; Standard at Sovereign (its income banked: P.boonAcc); Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
-// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); The Redoubt; High Relay (the peak's Uplink feeding); The Grey Sound (a flooded factory, submarines, warbots hidden in the kelp); a setup with buildings
+// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); The Redoubt; High Relay (the peak's Uplink feeding); The Gray Sound (a flooded factory, submarines, warbots hidden in the kelp); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
 // (loadSaveText), the save slots, the autosave and Continue, and the multiplayer snapshot all go through serializeGame
@@ -103,7 +103,7 @@ const SCENARIOS = [
     has: 'return S.scen && S.players.length === 4 && S.scen.res.warbot >= 1 && S.scen.resT ? "" : "no reserve";' },
   // (Its first minutes are quiet: colony 0 is given a Sub Pen, three submarines, a factory under glass that is then broken, and warbots in the
   // dark kelp. Saves with the squid up are in ocean-test.js.)
-  { name: 'The Grey Sound (flooded, subs, hidden)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.ocean), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+  { name: 'The Gray Sound (flooded, subs, hidden)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((q) => q.ocean), seed: 12, size: 1, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
       const L = getE(S.players[0].lander), near = (type, x, y) => { let b = -1, bd = Infinity; for (let t = 0; t < S.W * S.H; t++) { const i = t % S.W, j = (t / S.W) | 0, d = dist2(i, j, x, y); if (d < bd && canPlace(0, type, i, j, true).ok) { bd = d; b = t; } } return addBuilding(0, type, b % S.W, (b / S.W) | 0, true); };
       L.stock.fuel = 40; L.stock.ammo = 40; near('kiln', L.x, L.y); const pen = near('subpen', L.x, L.y + (L.y < S.H / 2 ? 7 : -7));
       for (const k of ['pike', 'pike', 'troopsub']) { const u = addBot(0, k, pen.x + 1, pen.y + 1); u.bat = 100; }
