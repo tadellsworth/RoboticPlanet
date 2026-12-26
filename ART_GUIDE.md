@@ -5067,7 +5067,9 @@ Still the land's: loot crates, a stripped frame, an armored train's plates and g
 
 **How it works.** The ground is painted pale and seamless; one small light picture (`spaceBedLight`, `js/space-look.js`) makes it
 dark and lights it again with lamps, as The Grey Sound does. Behind it the sky is darker, softer and greyer than what stands
-in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what each does.
+in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what each does. The night light of everything
+that is neither a building nor a robot (trade posts, bridge boxes, masts, uplinks, the Arbiter, the Murmur) and the turrets'
+searchlights are laid on after it (`spaceLit`, `js/render.js`).
 
 **The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
 `space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, grey, laid in
