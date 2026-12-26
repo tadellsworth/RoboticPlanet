@@ -23,6 +23,7 @@ function simStep(dt) {
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
+  if (S.forest) forestTick(); // (The Giant Forest: trees fall and burn, and hide what is under them: js/forest.js)
   if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
@@ -161,7 +162,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (S.ice && iceDay(t) ? ICE.grow : 1) * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (S.ice && iceDay(t) ? ICE.grow : 1) * (S.forest && woodCov(t) ? FOREST.shade : 1) * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -1788,6 +1789,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
     if (u.dead || !foes(u.owner, owner) || u.inside || u.dropping || u.under || BOTS[u.type].air || (BOTS[u.type].craft && (u.alt || 0) > 0.3)) continue; // nothing shoots aircraft yet (nor a Sapper underground; spacecraft in flight: Point-Defence and Gunships, craftNear)
     if (land && BOTS[u.type].sea) continue; // warbots can't go after ships (guns on the shore can)
     if (S.ocean && seaMiss(u)) continue; // (The Grey Sound: safe under glass, or hidden in the kelp)
+    if (S.forest && leafMiss(u, x, y)) continue; // (The Giant Forest: out of sight under the trees)
     if (ownLand && !isArmy(u) && foes(S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], owner)) continue;
     const br = BOTS[u.type].behemoth ? HARROW.r : 0, d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
     if (d > bd && !(preferWar && d <= bwd)) continue;
@@ -5162,6 +5164,7 @@ function updateWorker(u, dt) {
   else if (t.type === 'build') doBuild(u, t, dt);
   else if (t.type === 'pave') doPave(u, t, dt);
   else if (t.type === 'clear') doClear(u, t, dt); // (Paths → Clear: clearing a resource off the ground)
+  else if (t.type === 'logclear') woodClearWork(u, t, dt); // (The Giant Forest: clearing a fallen trunk)
   else if (t.type === 'tunlay') doTunLay(u, t, dt); // (road or rail laid through a tunnel: TUNNEL)
   else if (t.type === 'fix') doFix(u, t, dt);
   else if (t.type === 'magfix') doMagFix(u, t, dt);
@@ -10055,7 +10058,7 @@ function updateTurret(b, def, dt) {
   const cx = b.x + 0.5, cy = b.y + 0.5, range = turretRange(b), r2 = range * range;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
   // (A Keep taken, or a turret handed over with its colony, drops the target it was tracking: it's on its side now.)
-  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || (S.forest && leafMiss(target, cx, cy)) || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
   if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = b.shots + (b.stock.crystal || 0) * shotsPer(b);
@@ -10144,6 +10147,7 @@ function focusWhy(b, t) {
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
     if (S.ocean && seaMiss(t)) return seaMissWhy(t);
   }
+  if (S.forest) { const why = leafWhy(b, t); if (why) return why; } // (The Giant Forest: out of sight under the trees)
   const R = focusReach(b), d = focusDist(b, t);
   if (d > R.max) return `Out of range: the ${nm} reaches ${Math.round(R.max * 10) / 10} tiles.`;
   if (S.mn && !def.flak && !def.pd && !BDEFS[t.type] && darkMiss(t.x, t.y, d * d, R.max)) return `Too dark to see it: at night the ${nm} reaches one tile less, unless a building lights the ground there.`;
@@ -10216,7 +10220,7 @@ function updateDisruptor(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (b.cd > 0) return;
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr;
-  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
+  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !(S.forest && leafMiss(u, cx, cy)) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
   if (!hit.length) { b.status = (b.pulses || 0) + (b.stock.fuel || 0) > 0 ? 'Watching for enemy robots' : 'No Fuel: a Tanker brings it from storage'; b.cd = 0.5; return; }
   if (!(b.pulses > 0)) {
     if (!((b.stock.fuel || 0) > 0)) { b.status = 'No Fuel to pulse with: a Tanker brings it from storage'; b.cd = 1; return; }
@@ -10251,9 +10255,9 @@ function updateMortar(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (shorted(b)) { b.status = shortWhy(b); return; }
   if (b.cd > 0) return;
-  if (b.iceT !== undefined && iceMortar(b, def)) return; // (told to shoot the ice: Under the Ice)
+  if (b.iceT !== undefined && (S.forest ? woodMortar(b, def) : iceMortar(b, def))) return; // (told to shoot the ice: Under the Ice; or a tree down: The Giant Forest)
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
-  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
+  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !(S.forest && leafRoof(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
@@ -10326,7 +10330,7 @@ function garrisonDefense(b, dt) {
   for (const u of S.bots) {
     if (u.dead || u.inside) continue;
     if (foes(u.owner, b.owner)) {
-      if ((isArmy(u) || BOTS[u.type].wild) && dist2(u.x, u.y, cx, cy) < 42 && !(S.ocean && seaMiss(u))) threats++;
+      if ((isArmy(u) || BOTS[u.type].wild) && dist2(u.x, u.y, cx, cy) < 42 && !(S.ocean && seaMiss(u)) && !(S.forest && leafMiss(u, cx, cy))) threats++;
     } else if (u.task && u.task.type === 'defend' && u.task.home === b.id) out++;
   }
   // Guards go out against enemy warbots (one more than there are), not to patrol; when the walls are
@@ -10538,7 +10542,7 @@ function bulwarkTick(u, dt) {
     if (!th || th.dead) {
       th = null;
       for (const v of S.bots) {
-        if (v.dead || v.inside || !foes(v.owner, u.owner) || v.owner < 0 || !isArmy(v) || !botArmed(v) || (S.ocean && seaMiss(v))) continue;
+        if (v.dead || v.inside || !foes(v.owner, u.owner) || v.owner < 0 || !isArmy(v) || !botArmed(v) || (S.ocean && seaMiss(v)) || (S.forest && leafMiss(v, u.x, u.y))) continue;
         const d = dist2(v.x, v.y, u.x, u.y);
         if (d < bd) { bd = d; th = v; }
       }
@@ -10660,7 +10664,7 @@ function armyPick(u, foe) {
   const R = bt.flank ? SKIRM.huntR : botRange(u) + 0.3;
   let best = foe, bs = -Infinity;
   for (const v of S.bots) {
-    if (v.dead || v.inside || v.dropping || v.under || BOTS[v.type].air || BOTS[v.type].sea || !foes(v.owner, u.owner) || v.owner < 0 || (S.ocean && seaMiss(v))) continue;
+    if (v.dead || v.inside || v.dropping || v.under || BOTS[v.type].air || BOTS[v.type].sea || !foes(v.owner, u.owner) || v.owner < 0 || (S.ocean && seaMiss(v)) || (S.forest && leafMiss(v, u.x, u.y))) continue;
     const d2 = dist2(u.x, u.y, v.x, v.y);
     if (d2 > R * R) continue;
     let sc;
@@ -11537,7 +11541,7 @@ function unclaimCrate(l, g, n) {
 
 /** Is anything hostile to player p about: an enemy robot within r tiles of (x, y), or an enemy gun in range of it? */
 function foesNear(p, x, y, r) {
-  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r && !(S.ocean && seaHid(u))) return true; // (The Grey Sound: no one knows of a robot hidden in the kelp)
+  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, p) && dist2(u.x, u.y, x, y) <= r * r && u.kh !== 1) return true; // (The Grey Sound: no one knows of a robot hidden in the kelp; nor under the trees of The Giant Forest)
   for (const b of S.buildings) {
     if (b.dead || !b.built || !foes(b.owner, p) || !BDEFS[b.type].range) continue;
     const rr = BDEFS[b.type].range + 1;
@@ -11836,7 +11840,7 @@ function dangerAt(p, i, j) {
 function foeReach(v) {
   if (v.dead || v.dropping || v.owner < 0) return 0;
   if (v.armored) return TRAIN_ARMOR.pulse.range + 1; // an armored train's pulse cannon (it fires from a station too)
-  if (v.inside || v.under || (S.ocean && seaHid(v))) return 0; // (hidden in the kelp: no one keeps clear of it)
+  if (v.inside || v.under || v.kh === 1) return 0; // (hidden in the kelp: no one keeps clear of it)
   if (BOTS[v.type].wild) return v.task && v.task.type === 'guard' ? (S.mode === 'colony' ? FOE_SHY : GUARD_VERSUS) : FOE_SHY_WILD; // (a nest's guards only go for what comes near it)
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
@@ -13026,6 +13030,7 @@ function startReload(u, t) {
 /** Can this unit use its weapon from here? Torches need to close to flame range. */
 function armyInRange(u, foe) {
   if (S.ocean && (seaHid(foe) || seaApart(u.x, u.y, foe.x, foe.y))) return false; // (hidden in the kelp; or no shot goes through whole glass)
+  if (S.forest && leafMiss(foe, u.x, u.y)) return false; // (The Giant Forest: out of sight under the trees)
   const bt = BOTS[u.type], br = botBodyR(foe), d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, foe.x, foe.y)) - br)) : dist2(u.x, u.y, foe.x, foe.y);
   if (d <= sq(botRange(u) || WARBOT_RANGE) && !(S.mn && bt.railgun && darkMiss(foe.x, foe.y, d, botRange(u)))) return true;
   return !bt.flame && ((d <= sq(WARBOT_RANGE_BLOCKED) && !clearLine(u.x, u.y, foe.x, foe.y)) ||
@@ -13134,14 +13139,14 @@ function warbotAct(u, dt) {
   // Hunting a robot (a flag that follows it): that's the one to shoot, once it's close enough.
   if (armed && !calm && !holdFire && rally && rally.follow) {
     const tg = getE(rally.follow);
-    if (tg && !tg.dead && !tg.inside && !tg.under && !(S.ocean && seaMiss(tg)) && dist2(tg.x, tg.y, u.x, u.y) <= 30) { foe = tg; u.fight = tg.id; }
+    if (tg && !tg.dead && !tg.inside && !tg.under && !(S.ocean && seaMiss(tg)) && !(S.forest && leafMiss(tg, u.x, u.y)) && dist2(tg.x, tg.y, u.x, u.y) <= 30) { foe = tg; u.fight = tg.id; }
   }
   // A squad on a flag that isn't in a rival's land guards the ground round it, as a garrison does round its fort.
   const flagO = rally ? S.owner[tIdx(Math.floor(rally.x), Math.floor(rally.y))] : -1;
   const guardFlag = !!rally && !(flagO >= 0 && flagO !== u.owner);
   // (Aggressive: AGROUP.aggLeash tiles further, from the unit and from the flag.)
   const leash = (defending || guardFlag ? Math.max(9, rally?.rad ? rally.rad + 2 : 0) : rally || escort ? 6 : 4) + (agg ? AGROUP.aggLeash : 0);
-  if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea || (S.ocean && seaMiss(foe)) ||
+  if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea || (S.ocean && seaMiss(foe)) || (S.forest && leafMiss(foe, u.x, u.y)) ||
       dist2(foe.x, foe.y, u.x, u.y) > leash * leash ||
       (rally && !(rally.col && t.wait > S.time && (S.time - (u.hurtT ?? -99) < 3 || armyInRange(u, foe))) && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
   // A guard's leash is measured from its fort as well: a foe that walks away is let go (and left alone a while)
@@ -14290,7 +14295,7 @@ function sendHunt(owner, e, count) {
 function huntNext(r) {
   let best = null, bd = HUNT_CHAIN * HUNT_CHAIN;
   for (const v of S.bots) {
-    if (v.dead || v.inside || !foes(v.owner, r.owner) || BOTS[v.type].air || (S.ocean && seaMiss(v))) continue;
+    if (v.dead || v.inside || !foes(v.owner, r.owner) || BOTS[v.type].air || (S.ocean && seaMiss(v)) || v.kh === 1) continue;
     const i = Math.floor(v.x), j = Math.floor(v.y);
     if (!inMap(i, j) || !walkable(tIdx(i, j))) continue;
     const d = dist2(r.x, r.y, v.x, v.y);
@@ -14323,7 +14328,7 @@ function followRallies() {
       if (n) postMsg(r.owner, `Target destroyed: ${n} warbot${n > 1 ? 's are' : ' is'} coming back.`, Math.floor(r.x), Math.floor(r.y), 'good');
       continue;
     }
-    if (e.inside || (S.ocean && seaHid(e))) continue; // gone into a building, or out of sight in the kelp: the flag waits where it was
+    if (e.inside || e.kh === 1) continue; // gone into a building, or out of sight in the kelp or under the trees: the flag waits where it was
     const i = Math.floor(e.x), j = Math.floor(e.y);
     if (dist2(r.x, r.y, e.x, e.y) > 2.25 && inMap(i, j) && walkable(tIdx(i, j))) { r.x = i + 0.5; r.y = j + 0.5; }
   }
@@ -15364,7 +15369,7 @@ function agRaidValue(b) {
 /** Armed enemy army robots (and creatures) of `owner`'s within r tiles of (x, y), out in the open. */
 function agFoesNear(owner, x, y, r) {
   let n = 0;
-  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && foes(v.owner, owner) && isArmy(v) && botArmed(v) && dist2(v.x, v.y, x, y) <= r * r && !(S.ocean && seaHid(v))) n++;
+  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && foes(v.owner, owner) && isArmy(v) && botArmed(v) && dist2(v.x, v.y, x, y) <= r * r && v.kh !== 1) n++;
   return n;
 }
 /** Is the tile at (x, y) safe for group g's raiders: in the map and out of every enemy gun's reach? */
@@ -15391,7 +15396,7 @@ function agRaidPick(g, n) {
   for (const u of S.bots) {
     if (u.dead || u.inside || u.dropping || u.under || u.owner < 0 || !foes(u.owner, g.owner)) continue;
     const bt = BOTS[u.type];
-    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.rail || (S.ocean && seaHid(u))) continue;
+    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.rail || u.kh === 1) continue;
     if (!inMap(Math.floor(u.x), Math.floor(u.y)) || !walkable(tIdx(Math.floor(u.x), Math.floor(u.y)))) continue;
     consider('u', u.id, u.x, u.y, u.type === 'worker' ? 3 : 5, (u.maxHp || 5) * 2);
   }
@@ -15569,7 +15574,7 @@ function cmdGunPow(b) {
 }
 /** Is v an enemy robot that could fight owner's army, out where it can be seen and shot? */
 function cmdFoe(owner, v) {
-  return !v.dead && !v.inside && !v.dropping && !v.under && v.owner !== owner && foes(v.owner, owner) && (isArmy(v) || !!BOTS[v.type].wild) && !BOTS[v.type].air && !BOTS[v.type].sea && !((v.alt || 0) > 0.3) && !(S.ocean && seaHid(v));
+  return !v.dead && !v.inside && !v.dropping && !v.under && v.owner !== owner && foes(v.owner, owner) && (isArmy(v) || !!BOTS[v.type].wild) && !BOTS[v.type].air && !BOTS[v.type].sea && !((v.alt || 0) > 0.3) && v.kh !== 1;
 }
 /** The enemy robots able to fight within r tiles of (x, y): { n, p (their strength) }. */
 function cmdFoesAt(owner, x, y, r) {
@@ -19442,6 +19447,7 @@ function safeSpot(u) {
 function doFlee(u, dt) {
   u.busy = 0;
   if (u.task.ice) { iceWalk(u, u.task, dt); return; } // (out from under falling ice)
+  if (u.task.wood) { woodWalk(u, u.task, dt); return; } // (or a falling tree, or one on fire)
   if (!evacZones(u.owner)) { u.task = null; u.path = null; return; } // all clear: back to work
   if (u.path) { if (moveAlong(u, dt)) { u.path = null; u.vel = 0; } }
   else { u.vel = 0; u.moved = 0; }
@@ -19562,6 +19568,7 @@ function nukeImpact(m) {
   addFx('nukeglow', cx, cy, { life: 55, r: NUKE.radius }); // the eerie green afterglow and haze (js/fx.js)
   radAdd(cx, cy, 'nuke', m.owner); // (its fallout: a radiation zone a tile past the blast, shrinking over minutes; RAD)
   scarNuke(cx, cy, NUKE.radius); // (a glassed crater field: see War scars)
+  if (S.forest) { woodBlast(cx, cy, NUKE.radius, m.owner); woodIgnite(cx, cy, NUKE.radius, m.owner); } // (The Giant Forest: the trees round it fall and burn)
   sfx('nuke', cx, cy);
   const lost = S.players.map(() => 0), direct = [];
   const ci = Math.floor(cx), cj = Math.floor(cy), R0 = NUKE.radius;
@@ -21953,6 +21960,7 @@ function tideNearest(P, x, y) {
  */
 function doTideBurn(u, t, dt) {
   if (t.ice) { iceCutWork(u, t, dt); return; } // (Under the Ice: cutting a way through a wall of ice)
+  if (t.wood) { woodWork(u, t, dt); return; } // (The Giant Forest: cutting a tree, setting it alight, or cutting through a fallen trunk)
   const P = S.bt && S.bt.ps.find((q) => q.id === t.patch);
   if (!(t.spray > 0)) {
     if (!P || !tideAt(t.tile)) {
@@ -22251,6 +22259,7 @@ function drizzleOk(t) {
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
+  if (S.forest && woodKeepWhy(t)) return false;
   if (S.ocean && (S.cave[t] || seaKeepWhy(t) || seaWall(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
@@ -23805,7 +23814,7 @@ function orbBridgeAt(t) {
   return _orbIdx.idx[t];
 }
 /** Is tile t on a drawbridge's strip, up or down (nothing is built, laid or dropped on it)? */
-function orbTile(t) { return !!(S && S.orb ? orbBridgeAt(t) >= 0 : S && S.ocean && seaBridge(t)); } // (The Grey Sound's natural bridges keep the same rules: js/ocean.js)
+function orbTile(t) { return !!(S && S.orb ? orbBridgeAt(t) >= 0 : S && S.ocean ? seaBridge(t) : S && S.forest && woodSpan(t)); } // (The Grey Sound's natural bridges keep the same rules: js/ocean.js; and a trunk across The Giant Forest's ravine: js/forest.js)
 /** The deck's name for messages: South, North, West, East, South-west..., Middle. */
 function orbDeckName(i) {
   const P = S.orb.plats[i], cx = (P.x0 + P.x1 + 1) / 2 / S.W, cy = (P.y0 + P.y1 + 1) / 2 / S.H;
@@ -26715,6 +26724,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   if (n > VIA_MAX) return `Too far: a Viaduct spans up to ${VIA_MAX} tiles.`;
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
+  if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? SEA_WALL : ''); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp, nor through a dome's wall)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
@@ -31647,6 +31657,7 @@ function landed(u, b) {
 /** Can bomber u strike `t`: an enemy building, or an enemy vehicle, ship or robot out in the open (not in the air)? */
 function strikeTarget(u, t) {
   if (!t || t.dead || !foes(t.owner, u.owner) || t.owner < 0) return false;
+  if (S.forest && leafRoof(t)) return false; // (The Giant Forest: the treetops hide it)
   if (BDEFS[t.type]) return !BDEFS[t.type].wild;
   const bt = BOTS[t.type];
   return !!bt && !bt.air && !bt.wild && !t.inside && !t.dropping;
@@ -31658,6 +31669,7 @@ function strikeBlocked(owner, u, t, deck) {
   const base = planeBase(u);
   if (!base || u.inside !== base.id) return 'The bomber must be parked at its Airfield.';
   if (u.mission) return 'That bomber already has a target.';
+  if (S.forest && t && leafRoof(t)) return 'It\'s under the trees: a bomber can\'t aim there.';
   if (!strikeTarget(u, t)) return 'Pick an enemy building, or an enemy vehicle or robot out in the open.';
   const [tx, ty] = strikeAim(t, deck);
   if (caveAt(tx, ty)) return CAVE_ROOF;
@@ -31869,6 +31881,7 @@ function napalmImpact(m) {
   else { blastFx(m.x1, m.y1, 0.9); blastFx(m.x1 + 0.3, m.y1 - 0.2, 0.6, { small: true, delay: 0.15 }); }
   addFx('smoke', m.x1, m.y1 - 0.3, { r: 1.1, life: NAPALM.burn + 2, dark: true });
   scarNapalm(ci, cj);
+  if (S.forest) woodIgnite(m.x1, m.y1, NAPALM.radius, m.owner); // (The Giant Forest: the trees catch fire)
   sfx('fireball', m.x1, m.y1);
   const lost = new Map(); // farm owner → patches of their soil burned
   let n = 0;
@@ -33831,7 +33844,7 @@ function updateMinigun(b, def, dt) {
   const g = def.minigun, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), r2 = range * range;
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
-  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (target && (target.dead || target.inside || target.under || (S.ocean && seaMiss(target)) || (S.forest && leafMiss(target, cx, cy)) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
   if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = (b.rounds || 0) + (b.stock.ammo || 0) * g.rounds;
@@ -34204,6 +34217,7 @@ function hashState() {
     for (const u of S.bots) if (!u.dead && (BOTS[u.type].capital || u.wing)) { int(u.id); int(u.wing || 0); num(u.cs); num(u.csT); num(u.mag); int(u.rearm || 0); num(u.pdCd); num(u.batCd); num(u.yardT); obj(u.yard); obj(u.yardParts); str(u.task && u.task.type); num(u.task && u.task.x); num(u.task && u.task.y); num(u.sf && u.sf.face); } // (The Void Fleet: capital ships, Flagships' wings)
     if (S.vf) for (const P of S.players) int(P.flag || 0);
   }
+  if (S.forest) forestHash(int, num); // (The Giant Forest: its trees, js/forest.js)
   if (S.ocean) seaHash(int, num, str); // (The Grey Sound: submarines, torpedoes, Torpedo Turrets: js/ocean-subs.js)
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
@@ -36040,6 +36054,7 @@ function scarDirty(i, j, wide) {
 function scarBlast(x, y, r, o) {
   const lv = scarLevel();
   if (S.ice && o?.ice !== false) iceBlast(x, y, r, o?.by); // (Under the Ice: it cracks the ice)
+  if (S.forest && o?.ice !== false && o?.crater !== false) woodBlast(x, y, r, o?.by); // (The Giant Forest: it hurts the trunks beside it)
   if (S.ewK && o?.crater !== false) ewBlast(x, y, r); // (stage 4: the blast wears the earthworks in it)
   if (!lv || !S.crater) return;
   o = o || {};

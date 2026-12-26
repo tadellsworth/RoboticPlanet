@@ -70,6 +70,7 @@ function generateMap(seed, W, H, cfg) {
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).vfleet) return voidMap(seed, W, H, cfg); // (The Void Fleet: two home stations and open void, see voidMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caves) return cavesMap(seed, W, H, cfg); // (Hollowgate: caves and surface, see cavesMap)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
+  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).forest) return forestMap(seed, W, H, cfg); // (The Giant Forest: see js/forest.js)
   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Grey Sound: the ocean floor, see js/ocean.js)
   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
   const RPR = RESOURCE_PRESETS[cfg.rich ?? DEFAULT_RICH];
@@ -4512,6 +4513,7 @@ function layGame(opts) {
   if (SHAPE_PRESETS[settings.shape].asteroids || SHAPE_PRESETS[settings.shape].orbital || SHAPE_PRESETS[settings.shape].graveyard || SHAPE_PRESETS[settings.shape].vfleet) { settings.biome = 'lunar'; delete settings.biome2; } // (The Ring, Orbital platforms and The Graveyard have Argos's look and rules, whatever the Biome setting)
   if (SHAPE_PRESETS[settings.shape].world) { settings.biome = 'desert'; delete settings.biome2; settings.worldV = PLANET.ver; if (worldLandingOk(opts.landing)) settings.landing = opts.landing; } // (Ithaca I: a biome for every region, S.region: this one is only what asks for the game's own)
   if (SHAPE_PRESETS[settings.shape].ocean) { settings.biome = 'seafloor'; delete settings.biome2; } // (The Grey Sound: its own sea bed)
+  if (SHAPE_PRESETS[settings.shape].forest) { settings.biome = 'jungle'; delete settings.biome2; } // (The Giant Forest: Greenreach)
   if (modList(opts.mods, mode).length) settings.mods = modList(opts.mods, mode); // challenge modifiers (MODS; see modsSetup)
   settings.scars = scarsOk(opts.scars) ? opts.scars : 'full'; // War scars (SCARS: the Settings menu's, fixed for the game)
   const { W, H } = mapDims(settings);
@@ -4576,6 +4578,7 @@ function layGame(opts) {
   if (m.caves) { S.cave = m.cave; S.caves = { south: m.caves.south, seats: m.caves.seats, entrances: m.caves.entrances, nests: m.caves.nests, nestsOut: m.caves.nestsOut, variant: m.caves.variant }; }
   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
+  if (m.forest) forestStart(m.forest); // (The Giant Forest: its trees, ravine and mushrooms: js/forest.js)
   if (m.ocean) oceanStart(m); // (The Grey Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
@@ -5901,6 +5904,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.terr && ttyClear(i, j)) return { ok: false, reason: 'A relay mast stands here: the ground right round it stays clear.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
+  if (S.forest) { const why = woodKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a tree, or a fallen trunk)
   if (S.ocean) { const why = seaKeepWhy(t); if (why) return { ok: false, reason: why }; } // (a natural bridge, a hot vent, hiding kelp)
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -6043,7 +6047,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
   for (const [a, c] of tiles) {
     const t = tIdx(a, c);
     if (a === i && c === j) continue;
-    const why = S.ocean && (seaWall(t) || S.cave[t] || seaKeepWhy(t)) ? 'part of it would be under a dome or in its wall, in a sea cave, or on a bridge, a vent or hiding kelp' : S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
+    const why = S.ocean && (seaWall(t) || S.cave[t] || seaKeepWhy(t)) ? 'part of it would be under a dome or in its wall, in a sea cave, or on a bridge, a vent or hiding kelp' : S.terrain[t] !== T_GROUND ? (S.forest && woodKeepWhy(t) ? 'part of it would be on a tree or a fallen trunk' : 'the ground there is not buildable') : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
@@ -6274,6 +6278,7 @@ function canRoad(owner, i, j, extra) {
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
+  if (S.forest && woodKeepWhy(t)) return false; // (The Giant Forest: no road through a tree or a fallen trunk)
   if (S.ocean && (seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner)))) return false; // (a natural bridge has its road; none through a hot vent, hiding kelp or a rival's dome)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
   if (S.cave && S.cave[t] === 2) return false; // (Hollowgate: the wall between the caves and the surface is solid, no road tunnels through it)
@@ -6657,6 +6662,7 @@ function setPipe(t, v) {
 /** Why `owner` can't run pipe over tile t ('' if it can): its own ground, open or carrying a road or track. */
 function pipeBlocked(owner, t) {
   if (t < 0 || t >= S.W * mapRows()) return 'That\'s off the map.';
+  if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaDome(t) && foes(seaDome(t).owner, owner) ? 'That is under a rival\'s dome.' : ''); if (why) return why; }
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
@@ -8223,6 +8229,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
   if (o.space != null) spaceCheckSave(o, bad);
   if (o.grave != null) graveCheckSave(o, bad); // (The Graveyard: its hulks and the Arbiter)
   if (o.vf != null) vfCheckSave(o, bad); // (The Void Fleet: its stations and rocks)
+  if (o.forest != null || (SHAPE_PRESETS[(o.settings && o.settings.shape) || 0] || {}).forest) forestCheckSave(o, bad); // (The Giant Forest: its trees)
   if (o.ocean != null) oceanCheckSave(o, bad); // (The Grey Sound: its bridges, vents and hiding kelp)
   // A Contingency battle's landmark (js/landmarks.js): its tiles and its state.
   if (o.landmarks != null) { if (typeof lmCheckSave === 'function') lmCheckSave(o, bad); else bad(); }
@@ -9272,6 +9279,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
   if (S.uc && ucHard(t)) return 'This rock is too hard for a tunnel.'; // (the great cavern's walls, its pillars, the mound: js/deep.js)
+  if (S.forest) { const why = woodKeepWhy(t); if (why) return why; }
   if (S.ocean) { const why = seaKeepWhy(t) || (seaWall(t) ? 'No track under a dome or through its wall.' : ''); if (why) return why; } // (The Grey Sound: nor on a natural bridge, a vent, hiding kelp or a cave's rock)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;

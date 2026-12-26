@@ -13,7 +13,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
-const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map(js).join('\n');
+const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'forest', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map(js).join('\n');
 const mk = () => new Function('sfx', src + '\nreturn (code) => eval(code);')(() => {});
 const seeds = +process.argv[2] || 20, report = process.argv.includes('report=1');
 let fails = 0;
