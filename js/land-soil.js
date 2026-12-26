@@ -13,6 +13,7 @@ const LAND_SOIL = {
   row: [[0.42, 1, 1, 0.6], [0.24, 2, -1, 2.1], [0.15, 3, 2, 4.4], [0.09, 5, -3, 1.3]], // the furrows' line, as ROW in land_soil.py: a crest wherever 3 y + this is a whole number
   steep: 1.25, cut: 0.38, // how fast a field gives way to the ground at its tiles' sides (1: over a whole tile), and where the line is drawn
   round: 0.09, row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how much is taken off a field's corners; how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
+  thin: 0.84, // how much of it covers the ground: the land's own colour comes through a little, so that a field isn't a black patch on sand or snow
   g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
 };
 
@@ -78,7 +79,7 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
   }
   if (x1 < 0) return true;
   ctx.imageSmoothingEnabled = true;
-  if (all) { landTiles(ctx, pic, LAND_SOIL.per, i0, j0, i1, j1); return true; }
+  if (all) { ctx.save(); ctx.globalAlpha = LAND_SOIL.thin; landTiles(ctx, pic, LAND_SOIL.per, i0, j0, i1, j1); ctx.restore(); return true; }
   const W = x1 + 1 - x0, H = y1 + 1 - y0, m = landSoilSheet(1, W * M + 2, H * M + 2), im = m.createImageData(W * M + 2, H * M + 2), d = im.data, S1 = W * M + 2;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const n = at[(y + y0) * w + x + x0], i = i0 + x0 + x, j = j0 + y0 + y; if (!n) continue;
@@ -93,7 +94,7 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
   g.save(); g.beginPath(); g.rect(0, 0, W * px, H * px); g.clip(); g.imageSmoothingEnabled = true; g.setTransform(px, 0, 0, px, -(i0 + x0) * px, -(j0 + y0) * px);
   landTiles(g, pic, LAND_SOIL.per, i0 + x0, j0 + y0, i0 + x0 + W, j0 + y0 + H);
   g.setTransform(px / M, 0, 0, px / M, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(m.canvas, 1, 1, W * M, H * M, 0, 0, W * M, H * M); g.restore();
-  ctx.drawImage(g.canvas, 0, 0, W * px, H * px, i0 + x0, j0 + y0, W, H);
+  ctx.save(); ctx.globalAlpha = LAND_SOIL.thin; ctx.drawImage(g.canvas, 0, 0, W * px, H * px, i0 + x0, j0 + y0, W, H); ctx.restore();
   return true;
 }
 /** One tile of the look's soil at strength a, for landPatches (soil a game is making, a burnt field's old furrows); `tint` stands in for it till its picture is in. */
