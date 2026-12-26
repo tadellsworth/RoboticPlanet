@@ -26,8 +26,8 @@ const LAND = {
   pond: 6,       // water of so many tiles or fewer is a pond (landPonds)
   /* a ford's stepping stones and the gravel round them under the water, per look (landFordPic) */
   ford: {
-    desert: [[168, 120, 84], [98, 116, 104]], jungle: [[122, 126, 108], [74, 116, 90]], polar: [[204, 215, 226], [104, 132, 154]], autumn: [[146, 134, 114], [84, 98, 92]],
-    savanna: [[184, 140, 98], [104, 104, 80]], swamp: [[106, 108, 84], [72, 80, 60]], volcanic: [[102, 95, 92], [56, 51, 49]], lunar: [[142, 144, 148], [116, 130, 146]],
+    desert: [[168, 120, 84], [98, 116, 104]], jungle: [[142, 143, 124], [102, 114, 86]], polar: [[204, 215, 226], [104, 132, 154]], autumn: [[146, 134, 114], [84, 98, 92]],
+    savanna: [[184, 140, 98], [104, 104, 80]], swamp: [[134, 134, 106], [90, 94, 70]], volcanic: [[104, 97, 94], [50, 45, 43]], lunar: [[142, 144, 148], [116, 130, 146]],
     alien: [[128, 111, 155], [118, 62, 118]], springs: [[204, 182, 140], [126, 170, 148]], tropical: [[216, 207, 184], [122, 176, 168]], hollow: [[104, 97, 125], [52, 53, 76]],
   },
   dry: [[92, 57, 36], [146, 88, 47], [190, 141, 76], [212, 189, 139]], // a dried bath of Steamwells, from its middle to its edge (landDry)
@@ -742,7 +742,7 @@ function* landSteps(i0, j0, i1, j1) {
   for (let j = Math.max(0, j0 - 4); j < Math.min(G.H, j1 + 2); j++) for (let i = Math.max(0, i0 - 4); i < Math.min(G.W, i1 + 2); i++) { const t = j * G.W + i, v = landKind(t), e = S.elev[t]; if (one === -1) one = v; else if (v !== one) one = -2; if (e < e0) e0 = e; if (e > e1) e1 = e; if (G.at) { const q = i >= i0 - 1 && i <= i1 && j >= j0 - 1 && j <= j1 ? 2 : 1; seen[G.at[t]] |= q; if (G.mx[t]) seen[G.ot[t]] |= q; } }
   const looks = [], all = []; if (G.at) seen.forEach((v, n) => { all.push(n); if (v & 2) looks.push({ n }); }); else looks.push({ n: 0 }); // (all: those further round it too, whose cliffs may hang into it)
   const o1 = one === 0 ? O_WATER : one >= 20 ? one - 20 : 0;
-  const plain = (looks) => ({ one, looks, x: i0, y: j0, q: q0, draft: rough, open: o1 ? [{ o: o1, clip: null }] : [], dry: one >= 2 && one < 20, rock: one === 1, hi: one > 1 && one < 20 ? one - 2 : 0, flow: o1 === O_LAVA ? 1 : null }); if (one >= 0 && looks.length < 2) return plain(looks); // (all of a kind as far as anything reaches)
+  const plain = (looks) => ({ one, looks, x: i0, y: j0, q: q0, draft: rough, open: o1 ? [{ o: o1, clip: null }] : [], dry: one >= 2 && one < 20, rock: one === 1, hi: one > 1 && one < 20 ? one - 2 : 0, flow: o1 === O_LAVA ? 1 : null }), cross = o1 === O_LAVA && landFordBox(i0, j0, i1, j1); if (one >= 0 && looks.length < 2 && !cross) return plain(looks); // (all of a kind as far as anything reaches)
   // (a drop of three levels or more hangs further down and throws a longer shade; a chasm's sides go down the furthest)
   let far = e1 - e0 >= 2 ? 1 : 0; if (!far && G.any & 1 << O_CHASM) for (let j = Math.max(0, j0 - 2); j < Math.min(G.H, j1 + 1) && !far; j++) for (let i = Math.max(0, i0 - 1); i < Math.min(G.W, i1 + 1); i++) if (S.terrain[j * G.W + i] === T_CHASM) { far = 1; break; }
   const A = yield* landField(i0 - LAND.side - 2 * far, j0 - LAND.up - far, i1 + LAND.down + far, j1 + LAND.down + far), cuts = {}; yield;
@@ -755,7 +755,7 @@ function* landSteps(i0, j0, i1, j1) {
   if (cuts[8 + O_FLAT]) B.flat = cuts[8 + O_FLAT].lines;
   if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
   if (cuts[0]) B.firm = landCut(A, 0, [i0, j0, i1, j1]).path; // (the land in these tiles alone, closed at their sides: landFirmPath)
-  if (looks.length > 1) { if (rough) landVeils(B, i0, j0, i1, j1); else landMasks(B, A, i0, j0, i1, j1); if (one >= 0 && B.looks.length < 2) return plain(B.looks); }
+  if (looks.length > 1) { if (rough) landVeils(B, i0, j0, i1, j1); else landMasks(B, A, i0, j0, i1, j1); if (one >= 0 && B.looks.length < 2 && !cross) return plain(B.looks); }
   if (landRamps(A).size) { const G = R.land, at = [G.b, G.L, G.reg]; B.ways = [...A.ramps.values()].filter((r) => r.i >= i0 - 1 && r.i <= i1 && r.j >= j0 - 1 && r.j <= j1).map((r) => [r.i, r.j, r.e, r.d]); B.ramps = [...A.ramps.values()].filter((r) => r.i >= i0 && r.i < i1 && r.j >= j0 && r.j < j1); for (const r of B.ramps) r.dark = B.looks.map((l) => { landUse(l.n); return landClimb(r); }); [G.b, G.L, G.reg] = at; }
   yield; yield* landRelief(B, A, i0, j0, i1, j1);
   yield; yield* landFaces(B, A, cuts, i0, j0, i1, j1, all);
@@ -876,7 +876,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
       landTiles(ctx, landWater(px), 4, i0, j0, i1, j1);
       if (S.ford) landFords(ctx, i0, j0, i1, j1, px);
       if (B.one === 0 && !l.light) { ctx.fillStyle = `rgba(${L.abyss.join()},${L.abyssA})`; ctx.fillRect(i0, j0, w, h); } // (elsewhere it's in the light's picture)
-    } else if (v.o === O_LAVA) landLava(ctx, B, i0, j0, i1, j1, px);
+    } else if (v.o === O_LAVA) { landLava(ctx, B, i0, j0, i1, j1, px); if (S.ford && !B.draft) landFords(ctx, i0, j0, i1, j1, px); }
     else if (v.o === O_CHASM) landTiles(ctx, landDeep(px), 8, i0, j0, i1, j1);
     else landFlat(ctx, B, i0, j0, i1, j1, px);
     ctx.restore();
@@ -1089,19 +1089,28 @@ function landFordPic(n) {
     g.putImageData(im, 0, 0); return c;
   });
 }
-/** The fords in the water of tiles x0..x1 x y0..y1: their gravel and stepping stones run up to the shore as it's drawn, and thin out unevenly along sides that bend into the deeper water. */
-function landFords(ctx, x0, y0, x1, y1, px) {
-  const is = (i, j) => inMap(i, j) && S.ford[tIdx(i, j)]; let a0 = 1e9, b0 = 1e9, a1 = -1, b1 = -1; if (!ART.ford) return;
-  for (let j = y0 - 1; j <= y1; j++) for (let i = x0 - 1; i <= x1; i++) if (is(i, j)) { if (i < a0) a0 = i; if (i > a1) a1 = i; if (j < b0) b0 = j; if (j > b1) b1 = j; }
-  if (a1 < 0) return; x0 = Math.max(x0, a0 - 1); y0 = Math.max(y0, b0 - 1); x1 = Math.min(x1, a1 + 2); y1 = Math.min(y1, b1 + 2); if (x0 >= x1 || y0 >= y1) return; // (no further than they are)
-  const u = Math.min(px, 64), v0 = (ctx.hdScale || 1) * TP < 24 ? 16 : u, w = x1 - x0, h = y1 - y0, q = 12, mw = w + 5, mh = h + 5, g = landSheet(3, w * v0, h * v0), c = g.canvas, m = landCanvas(w * q + 2, h * q + 2), f = m.getContext('2d'), im = f.createImageData(m.width, m.height), N = landNoise().A, nn = LAND.noise.n, grit = landGrain()[1];
-  // Its tiles, and the shore beside them (under the shore's own outline). Each tile's say reaches over its neighbours, so the sides run on in one bent line.
+/** Where fords lie among tiles x0..x1 x y0..y1 and those beside them: [x0, y0, x1, y1], a tile more each way; null: none. */
+function landFordBox(x0, y0, x1, y1) {
+  let a0 = 1e9, b0 = 1e9, a1 = -1, b1 = -1; if (!S.ford) return null;
+  for (let j = Math.max(0, y0 - 1); j <= Math.min(S.H - 1, y1); j++) for (let i = Math.max(0, x0 - 1); i <= Math.min(S.W - 1, x1); i++) if (S.ford[tIdx(i, j)]) { if (i < a0) a0 = i; if (i > a1) a1 = i; if (j < b0) b0 = j; if (j > b1) b1 = j; }
+  return a1 < 0 ? null : [Math.max(x0, a0 - 1), Math.max(y0, b0 - 1), Math.min(x1, a1 + 2), Math.min(y1, b1 + 2)];
+}
+/** How much of a ford lies at any point (X, Y) of the tiles in box: 1 in its middle, 0 away from it. Each tile's say reaches over its neighbours and wanders, so a ford's sides run on in one bent line; it reaches in under the shore beside it. */
+function landFordOn([x0, y0, x1, y1]) {
+  const mw = x1 - x0 + 5, mh = y1 - y0 + 5, N = landNoise().A, nn = LAND.noise.n, is = (i, j) => inMap(i, j) && S.ford[tIdx(i, j)], at = (x, y) => N[((Math.floor(y * LAND.Q) % nn + nn) % nn) * nn + (Math.floor(x * LAND.Q) % nn + nn) % nn];
   const on = new Uint8Array(mw * mh); for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const x = x0 + i - 2, y = y0 + j - 2; let v = is(x, y) ? 1 : 0; if (!v && inMap(x, y) ? S.terrain[tIdx(x, y)] !== T_WATER : 0) for (let b = -1; b <= 1 && !v; b++) for (let a = -1; a <= 1; a++) if (is(x + a, y + b)) { v = 1; break; } if (!v && !inMap(x, y) && is(clamp(x, 0, S.W - 1), clamp(y, 0, S.H - 1))) v = 1; on[j * mw + i] = v; }
-  const at = (x, y) => N[((Math.floor(y * LAND.Q) % nn + nn) % nn) * nn + (Math.floor(x * LAND.Q) % nn + nn) % nn];
-  for (let b = 0, o = 3; b < m.height; b++) for (let a = 0; a < m.width; a++, o += 4) {
-    const X = x0 + (a - 0.5) / q, Y = y0 + (b - 0.5) / q, x = X - x0 + 2 + 0.42 * at(X * 0.8 + 7.7, Y * 0.8 + 2.9), y = Y - y0 + 2 + 0.42 * at(X * 0.8 + 21.3, Y * 0.8 + 12.1), i = Math.floor(x), j = Math.floor(y), p = x - i, r = y - j;
+  return (X, Y) => {
+    const x = X - x0 + 2 + 0.42 * at(X * 0.8 + 7.7, Y * 0.8 + 2.9), y = Y - y0 + 2 + 0.42 * at(X * 0.8 + 21.3, Y * 0.8 + 12.1), i = Math.floor(x), j = Math.floor(y), p = x - i, r = y - j; if (i < 0 || j < 0 || i >= mw || j >= mh) return 0;
     const A = 0.5 * (1 - p) * (1 - p), B = 0.5 + p * (1 - p), C = 0.5 * p * p, row = (k) => (k < 0 || k >= mh ? 0 : A * (on[k * mw + i - 1] || 0) + B * (on[k * mw + i] || 0) + C * (on[k * mw + i + 1] || 0));
-    const v = 0.5 * (1 - r) * (1 - r) * row(j - 1) + (0.5 + r * (1 - r)) * row(j) + 0.5 * r * r * row(j + 1); im.data[o] = 255 * smoothstep01(clamp((v - 0.40) / 0.22 + 0.45 * grit[((Math.floor(Y * 24) & 255) << 8) + (Math.floor(X * 24) & 255)] * (v < 0.7 ? 1 : 0), 0, 1));
+    return 0.5 * (1 - r) * (1 - r) * row(j - 1) + (0.5 + r * (1 - r)) * row(j) + 0.5 * r * r * row(j + 1);
+  };
+}
+/** The fords in the water of tiles x0..x1 x y0..y1: their gravel and stepping stones run up to the shore as it's drawn, and thin out unevenly along sides that bend into the deeper water. (Over lava: slabs on the crust that has closed there, landFlow.) */
+function landFords(ctx, x0, y0, x1, y1, px) {
+  const box = ART.ford && landFordBox(x0, y0, x1, y1); if (!box) return; [x0, y0, x1, y1] = box; if (x0 >= x1 || y0 >= y1) return; // (no further than they are)
+  const u = Math.min(px, 64), v0 = (ctx.hdScale || 1) * TP < 24 ? 16 : u, w = x1 - x0, h = y1 - y0, q = 12, g = landSheet(3, w * v0, h * v0), c = g.canvas, m = landCanvas(w * q + 2, h * q + 2), f = m.getContext('2d'), im = f.createImageData(m.width, m.height), grit = landGrain()[1], on = landFordOn(box);
+  for (let b = 0, o = 3; b < m.height; b++) for (let a = 0; a < m.width; a++, o += 4) {
+    const X = x0 + (a - 0.5) / q, Y = y0 + (b - 0.5) / q, v = on(X, Y); im.data[o] = 255 * smoothstep01(clamp((v - 0.40) / 0.22 + 0.45 * grit[((Math.floor(Y * 24) & 255) << 8) + (Math.floor(X * 24) & 255)] * (v < 0.7 ? 1 : 0), 0, 1));
   }
   f.putImageData(im, 0, 0);
   g.setTransform(v0, 0, 0, v0, -x0 * v0, -y0 * v0); const P = g.createPattern(landFordPic(4 * u), 'repeat'); P.setTransform(new DOMMatrix().rotate(24).scale(1 / u)); g.fillStyle = P; g.fillRect(x0, y0, w, h); // (askew: its stones lie in rows)
@@ -1474,6 +1483,8 @@ function landFlow(B0, A, i0, j0, i1, j1) {
     let g = 1 - f0[q]; if (fl && fl[q] < g) g = fl[q]; if (g < 0.5) { f[q] = 0; continue; }
     const z = ny + (((I * Q + x) % nn) + nn) % nn; f[q] = g - 0.17 - 0.20 * NS.B[z] - 0.07 * NS.A[z] - 0.05 * (hash2(((x + I * Q) >> 1) % 512, ((y + J * Q) >> 1) % 512, 7301) - 0.5);
   } }
+  const box = landFordBox(A.i0, A.j0, A.i0 + A.w, A.j0 + A.h); // (at a ford the crust has closed over it: a dark way across, which bears a robot)
+  if (box) { const on = landFordOn(box); for (let y = Math.max(0, (box[1] - J) * Q); y <= Math.min(m - 1, (box[3] - J) * Q); y++) for (let x = Math.max(0, (box[0] - I) * Q); x <= Math.min(n - 1, (box[2] - I) * Q); x++) { const q = y * n + x; if (f[q] > 0) f[q] -= 1.5 * clamp(on(I + x / Q, J + y / Q) - 0.12, 0, 1); } }
   for (const p of B0.faces) { // (under the faces, and a little crust at their feet)
     const x0 = Math.max(0, Math.floor((p.ax - I) * Q)), x1 = Math.min(n - 1, Math.ceil((p.bx - I) * Q));
     for (let x = x0; x <= x1; x++) { const u = clamp((x / Q + I - p.ax) / (p.bx - p.ax), 0, 1), t = p.ay + (p.by - p.ay) * u, y0 = Math.max(0, Math.floor((t - J) * Q)), y1 = Math.min(m - 1, Math.ceil((t + p.H + 0.10 - J) * Q)); for (let y = y0; y <= y1; y++) f[y * n + x] = Math.min(f[y * n + x], 0.3); }
