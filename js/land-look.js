@@ -901,6 +901,14 @@ function landDecks(ctx, i0, j0, i1, j1) {
 function landAdrift(ctx, B, i0, j0, i1, j1, px) {
   const w = i1 - i0, h = j1 - j0, k = ctx.hdScale || 1, u = TP * k;
   ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.fill(B.water, 'evenodd'); ctx.restore();
+  if (SPACE_NEW.keel) { // (its shoulders: broken rock in the sun along its upper left; the lower right turns from the light, softly: that shade is drawn small and laid on large)
+    const on = (g, a, W, H, x, y, X, Y) => { ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = a; ctx.imageSmoothingEnabled = true; ctx.drawImage(g.canvas, 0, 0, W, H, x, y, X, Y); ctx.restore(); };
+    const s = 6, g0 = landSheet(1, (w + 4) * s, (h + 4) * s); g0.fillStyle = `rgba(${R.land.L.shade.join()},0.17)`; for (const v of [0.12, 0.26, 0.42, 0.6]) { g0.setTransform(s, 0, 0, s, (2 - i0 - v) * s, (2 - j0 - v * 0.94) * s); g0.fill(B.water, 'evenodd'); } on(g0, 1, (w + 4) * s, (h + 4) * s, i0 - 2, j0 - 2, w + 4, h + 4);
+    for (const [a, v] of [[0.6, 0.25], [0.85, 0.13]]) {
+      const g = landSheet(1, w * u, h * u); g.setTransform(u, 0, 0, u, (v - i0) * u, (v * 0.9 - j0) * u); g.fill(B.water, 'evenodd'); g.setTransform(u, 0, 0, u, -i0 * u, -j0 * u); g.globalCompositeOperation = 'source-in'; landTiles(g, landScaled('rock', 8 * px, 8 * px), 8, i0, j0, i1, j1);
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(${R.land.L.sun.join()},0.42)`; g.fillRect(i0, j0, w, h); on(g, a, w * u, h * u, i0, j0, w, h);
+    }
+  }
   if (B.faces && B.gloom && B.faces.some((p) => p.pd)) {
     const g = landSheet(1, w * u, h * u), c = g.canvas, q = B.q; g.setTransform(u, 0, 0, u, -i0 * u, -j0 * u);
     for (const p of B.faces) if (p.pd) landSlice(g, p, 0, p.row, LAND.rim, p.H, p.lit, p.n, px, i0, j0, i1, j1);
