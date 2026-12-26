@@ -461,7 +461,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     if (S.fert) { ctx.save(); ctx.scale(1 / TP, 1 / TP); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (S.terrain[tIdx(i, j)] !== T_ROCK && fertNear(i, j)) paintFertile(ctx, i, j, i * TP, j * TP, tIdx(i, j), null, 0); ctx.restore(); }
   }
   for (const v of B.open) {
-    ctx.save(); if (B.water) ctx.clip(B.water, 'evenodd'); if (v.clip) ctx.clip(v.clip);
+    ctx.save(); if (B.water) ctx.clip(B.water, 'evenodd'); if (v.clip && v !== B.open[0]) ctx.clip(v.clip); // (the first runs on under the rest)
     if (v.o === O_WATER) {
       landTiles(ctx, landWater(px), 4, i0, j0, i1, j1);
       if (S.ford) landFords(ctx, i0, j0, i1, j1, px);
@@ -1097,7 +1097,7 @@ function landChanged(tiles) {
  */
 function landTurn(tiles) {
   const G = R.land; let n = 0;
-  for (let k = 0; k < tiles.length; k++) { const t = tiles[k]; if (t < G.sig.length && S.tidal[t] && landSig(t) === G.sig[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.bAt[t]) { const i = t % G.W, j = (t / G.W) | 0; for (const [a, b] of [[i, j], [i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (inMap(a, b)) G.turn.add((b >> 3) * 4096 + (a >> 3)); } else tiles[n++] = t; }
+  for (let k = 0; k < tiles.length; k++) { const t = tiles[k]; if (t < G.sig.length && S.tidal[t] && landSig(t) === G.sig[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.bAt[t]) { const i = t % G.W, j = (t / G.W) | 0; for (const [a, b] of [[i, j], [i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (inMap(a, b)) { G.turn.add((b >> 3) * 4096 + (a >> 3)); G.sea = 1; } } else tiles[n++] = t; } // (sea: the shorelines moved too)
   tiles.length = n;
 }
 /** (window.NEWLAND, for js/planetev.js's seasonRepaint) All the flats again. */

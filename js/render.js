@@ -1174,7 +1174,7 @@ function glowTiles(i0, j0, i1, j1) {
     else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
-    if (S.hollow) hollowTileGlow(ctx, i, j, t);
+    if (S.hollow && !R.land) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
     if (R.land) continue;
     for (const { fill, dx, dy } of shoreRounds(i, j)) {
