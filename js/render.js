@@ -216,6 +216,7 @@ function biomeRegion(key) {
     const rgb = tex[k] && avgColor(tex[k]);
     if (rgb && !look.mmOwn) mm[k] = k === 'water' && tex[k].wide ? rgb.map((v, n) => (v + mm.water[n]) / 2) : rgb; // (the natural ground's water lies darker on the map than in its picture)
   }
+  if (nl) Object.assign(mm, LAND_MINI[biome]); // (js/land-ready.js)
   return { biome, look, tex, mm, theme: { ...THEME_DESERT, ...look.theme } };
 }
 

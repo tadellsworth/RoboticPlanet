@@ -108,6 +108,17 @@ function landTexture(b, kind) {
   if (!a.wide) a.wide = kind === 'ground' ? 4 : kind === 'rock' ? 8 : LAKE.wide[b] || 8; // (how many tiles one picture covers: drawTexture)
   return a;
 }
+/**
+ * Rock and water on the small map (biomeRegion), for they are what stops a robot and must part from the ground, and from each other, at a glance. The
+ * mean colours of their pictures don't: the new rock lies in so much light that it averages out near its ground. So these are its own colours, deeper: the
+ * rock darker than any ground, the water bluer. (Measured, they part at least as well as the old look's in every biome but the Polar Caps, and there nearly.)
+ */
+const LAND_MINI = {
+  desert: { rock: [56, 39, 29], water: [36, 98, 116] }, jungle: { rock: [36, 42, 37], water: [44, 92, 106] }, polar: { rock: [74, 82, 92], water: [25, 59, 86] },
+  autumn: { rock: [52, 51, 50], water: [46, 88, 108] }, savanna: { rock: [84, 50, 33], water: [58, 80, 72] }, swamp: { rock: [32, 32, 26], water: [44, 68, 74] },
+  volcanic: { rock: [32, 29, 29] }, lunar: { rock: [58, 59, 61], water: [96, 128, 158] }, alien: { rock: [31, 28, 46], water: [140, 44, 114] },
+  springs: { rock: [100, 80, 58], water: [40, 152, 148] }, tropical: { rock: [110, 104, 92], water: [30, 142, 162] }, hollow: { rock: [33, 28, 42], water: [16, 24, 58] },
+};
 /** What the swatch of biome b shows (ui.js, biomeGround): its ground and a few plants, and no more of it till it's chosen. */
 function swatchArt(b) {
   if (!window.NEWLAND || !LAND.look[artBiome(b)]) { ensureBiomeArt(b); return; }
