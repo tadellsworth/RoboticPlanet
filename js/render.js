@@ -11031,7 +11031,7 @@ function render(dtReal) {
   const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
   if (ug) ugOffMap(ctx, ox, oy, z);
-  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) ringSpace(ctx, ox, oy, z); else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else if (R.void) { ringSpace(ctx, ox, oy, z); spaceHull(ctx, ox, oy, z, v0, v1); } else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
@@ -11058,7 +11058,7 @@ function render(dtReal) {
   if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
   else if (S.caves) caveGrade(ctx, ox, oy, z); else if (S.ocean && typeof seaBedLight === 'function') seaBedLight(ctx, ox, oy, z, v0, v1); else if (R.void && SPACE_NEW.light) spaceBedLight(ctx, ox, oy, z, v0, v1); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
-  if (!ug && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
+  if (!ug && !(R.void && SPACE_NEW.light) && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
   if (S.ug) { ugOpenLight(ctx, ox, oy, z, v0, v1); if (ug) { dlGlow(ctx, ox, oy, z, v0, v1); ugThrough(ctx, ox, oy, z, v0, v1); } ugPatches(ctx, ox, oy, z, v0, v1); }
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
@@ -11567,7 +11567,7 @@ function render(dtReal) {
   drawAirLayer(ctx, ox, oy, z, inView);
   skyBack();
   if (!ug && typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
-  if (!ug && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
+  if (!ug && !(R.void && SPACE_NEW.light) && typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
   if (S.ug && typeof linkPlanDraw === 'function') linkPlanDraw(ctx, ox, oy, z, v0, v1); // (caves linked by rail: the plan, and what is still to bore; js/hubs-ui.js)
   if (typeof tunView === 'function' && tunView()) tunUnderView(ctx, ox, oy, z, v0, v1); // (the Underground view: the surface faded, your tunnels lit, js/tunnel.js)
   if (z >= 14 && R.clean < 2) for (const t of hangarTags) drawHangarTag(ctx, ox + (t.b.x + 0.5) * z, oy + (t.b.y + 0.08) * z, z, t.n);

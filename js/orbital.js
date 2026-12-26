@@ -70,7 +70,7 @@ function orbitalFrame() {
  */
 const ORB_SKY = {
   cover: 1.24, slide: 0.1,
-  cloud: { size: 0.95, par: 0.06, vx: 3.2, vy: 1.1, alpha: { day: 0.3, dusk: 0.24, night: 0.16 } },
+  cloud: { size: 0.95, par: 0.06, vx: 3.2, vy: 1.1, alpha: { day: 0.24, dusk: 0.18, night: 0.12 } },
   stars: { day: 0.45, dusk: 0.8, night: 1 },
   shadow: { dx: 0.35, dy: 0.7, alpha: 0.42 },
 };
@@ -107,9 +107,9 @@ function orbCloudTint(key) {
   c.width = src.width; c.height = src.height;
   const g = c.getContext('2d');
   g.drawImage(src, 0, 0);
-  if (key !== 'day') {
+  {
     g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = key === 'dusk' ? 'rgba(150,92,70,0.62)' : 'rgba(22,30,52,0.86)';
+    g.fillStyle = key === 'day' ? 'rgba(62,72,98,0.66)' : key === 'dusk' ? 'rgba(150,92,70,0.62)' : 'rgba(22,30,52,0.86)';
     g.fillRect(0, 0, c.width, c.height);
   }
   return (ORBV.tint[key] = c);
@@ -211,10 +211,7 @@ function orbSkyArt(ctx, z, A, st) {
       if (yb <= 0 || ya >= H) continue;
       const a = ca * (k < bands ? (k + 0.5) / bands : 1);
       ctx.save(); ctx.beginPath(); ctx.rect(0, ya, W, yb - ya); ctx.clip();
-      // (its shadow first, down and right on what's below, then the cloud)
-      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = a * 0.35;
-      for (let y = offy - size; y < yb; y += size) { if (y + size * 1.04 < ya) continue; for (let x = offx - size; x < W; x += size) ctx.drawImage(tile, x + size * 0.03, y + size * 0.04, size, size); }
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+      ctx.globalAlpha = a;
       for (let y = offy - size; y < yb; y += size) { if (y + size < ya) continue; for (let x = offx - size; x < W; x += size) ctx.drawImage(tile, x, y, size, size); }
       ctx.restore();
     }

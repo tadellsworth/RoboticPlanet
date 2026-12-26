@@ -5049,6 +5049,22 @@ ground before that's graded, so the headlamps light it, and once more over it fo
 bubbles, silt, no fire). Without their pictures all of these are drawn as on land.
 Still the land's: loot crates, a stripped frame, an armored train's plates and guns (lit by the train's lamps).
 
+### Space: the shared look (trial on Orbital platforms, Dec 26 2026)
+
+**How it works.** The ground is painted pale and seamless; one small light picture (`spaceBedLight`, `js/space-look.js`) makes it
+dark and lights it again with lamps, as The Grey Sound does. Behind it the sky is darker, softer and greyer than what stands
+in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what each does.
+
+**The pictures.** Everything seen from straight above is a height map (`renderer/terrain/space_hf.py`), lit from the upper left:
+`space_deck.py` the plates (`orb-plate`, 16 x 16 tiles in four blocks laid in any order) and their wear (`orb-wear`, grey, laid in
+`overlay` over 24 tiles, so it never comes round with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
+tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (`hull-orb-face`, 16 x 2 tiles, ending in its own
+outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbours cross-faded, so the
+light stays put as it turns), the solar array and rubble (`orb-rubble`). Run each with a folder, look, then copy into `art/space/`
+under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
+(`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: `python3 renderer/post/orbital_sky.py
+<out> A 2048 deep`.
+
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 
 The first version draws the whole planet (js/worldmap.js, js/worldview.js) with the ten biomes' own art as it is: ground, crags, water, plants,

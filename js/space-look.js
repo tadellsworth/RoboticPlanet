@@ -1,5 +1,5 @@
 'use strict';
-/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, hash2, inMap, landCanvas, natStill, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, weatherOn */
+/* global R, S, ART, TP, T_CHASM, T_GROUND, RES, LESS_MOTION, PLAYER_COLORS, TOD, SPACE_LOOK, artMip, bdef, clamp, drawArtRaw, gfxStep, hash2, inMap, landCanvas, natStill, orbTile, orbVoidAt, tIdx, terrAt, todNow, todGradeGround, vfStationAt, weatherOn */
 /*
  * The space maps' look (ART_GUIDE.md, "Space: the shared look"): worn plates that never repeat, a coaming round every deck, the
  * hull below it, rubble under what lies on the plates, one light over it all (Corvane's by day, lamps by night), dust and ice
@@ -62,7 +62,7 @@ function spPatches() {
   const n1 = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e); return (hash2(i, j, s) * (1 - u) + hash2(i + 1, j, s) * u) * (1 - v) + (hash2(i, j + 1, s) * (1 - u) + hash2(i + 1, j + 1, s) * u) * v; };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const a = (i + j * 0.35) / C, b = (j - i * 0.35) / (C * 0.7), v = n1(a, b, 801) * 0.62 + n1(a * 2.1, b * 2.1, 802) * 0.27 + n1(a * 4.3, b * 4.3, 803) * 0.11, k = clamp((v - 0.5) * 3.4, -1, 1), o = (j * W + i) * 4;
-    if (k > 0) { im.data[o] = 255; im.data[o + 1] = 246; im.data[o + 2] = 226; im.data[o + 3] = 104 * k; } else { im.data[o] = 10; im.data[o + 1] = 18; im.data[o + 2] = 44; im.data[o + 3] = -165 * k; }
+    if (k > 0) { im.data[o] = 255; im.data[o + 1] = 246; im.data[o + 2] = 226; im.data[o + 3] = 104 * k; } else { im.data[o] = 10; im.data[o + 1] = 18; im.data[o + 2] = 44; im.data[o + 3] = -135 * k; }
   }
   g.putImageData(im, 0, 0); return c;
 }
@@ -84,9 +84,9 @@ function spCone() {
 function spFixed() {
   if (SPL.at === S) return SPL.lamps;
   SPL.at = S; const L = SPL.lamps = [], hull = SPL.hull = [], open = (i, j) => orbVoidAt(i, j), deck = (i, j) => inMap(i, j) && S.terrain[tIdx(i, j)] !== T_CHASM && !S.ramp[tIdx(i, j)];
-  if (!R.orbital) return L;
+  if (!R.orbital && !R.vf) return L;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
-    if (!deck(i, j)) continue;
+    if (!deck(i, j) || (R.vf && !vfStationAt(i, j))) continue;
     const n = open(i, j - 1), s = open(i, j + 1), w = open(i - 1, j), e = open(i + 1, j);
     if ((n || s) && (w || e)) L.push([i + (w ? 0.15 : 0.85), j + (n ? 0.15 : 0.85), 3.1, 0.66]);
     if (s) hull.push([i, j + 1]);
@@ -117,12 +117,12 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   }
   b.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
-  if (lamp > 0.3) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); }
+  if (lamp > 0.9 && gfxStep() !== 'auto') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); } // (a little of it back as haze round the lamps, not on Auto: a second pass over the whole screen)
   ctx.restore();
 }
 /** The hull under every south edge, before the map is laid over the sky: in the planet's light at this hour (its picture tinted once per change of light), its own lamps on it. */
 function spaceHull(ctx, ox, oy, z, v0, v1) {
-  const A = ART['hull-orb-face'], G = ART['hull-orb-lamps']; if (!SPACE_NEW.hull || !R.orbital || !A || !G) return;
+  const A = ART['hull-orb-face'], G = ART['hull-orb-lamps']; if (!SPACE_NEW.hull || !(R.orbital || R.vf) || !A || !G) return;
   const st = TOD.active ? todNow() : { a: 'day', b: 'day', f: 0 }, C = SPACE_NEW, a = C.hullLit[st.a], b = C.hullLit[st.b], c = a.map((v, n) => Math.round((v + (b[n] - v) * st.f) * 32) * 8 - 1).map((v) => clamp(v, 0, 255)), k = Math.round((C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f) * 16) / 16;
   const m = artMip(A, 16 * z * (R.dpr || 1)), id = c.join() + k + '|' + m.width;
   if (SPL.hullId !== id) {
@@ -135,7 +135,7 @@ function spaceHull(ctx, ox, oy, z, v0, v1) {
 }
 /** What shines by itself on the coaming (drawn over the light, outside its clip). */
 function spaceLamps(ctx, ox, oy, z, v0, v1) {
-  if (!R.orbital || !SPACE_NEW.hull) return;
+  if (!SPACE_NEW.hull) return;
   const st = TOD.active ? todNow() : null, T = SPACE_NEW.lamps, k = st ? T[st.a] + (T[st.b] - T[st.a]) * st.f : T.day, L = spFixed();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const P = spPool(SPACE_NEW.warm);

@@ -6,7 +6,9 @@ Violet Reach and the rest), with detail made up where the map runs out of pixels
 decks of cloud and their shadows, the sea's glint, the thin blue air (as the menu planet's and the globe's halo),
 the Ring in the sky and its shadow bands on the ground, and the colonies' lights on the night side.
 
-  python3 renderer/post/orbital_sky.py <out dir> [concept A|B|C] [width]
+  python3 renderer/post/orbital_sky.py <out dir> [concept A|B|C] [width] [deep] [day] [dusk] [night]
+
+(deep: the dark, quiet look the game shows; with no times named, all three)
 
 writes, for each time of day, orb-day.webp, orb-dusk.webp and orb-night.webp (the whole view, opaque), the drifting
 cloud tile orb-cloud.webp (tileable, RGBA), and orbital.json (the limb circle in the picture, as fractions of its
