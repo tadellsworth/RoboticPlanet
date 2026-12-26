@@ -347,7 +347,8 @@ function lazyBiomeOf(key) {
   return null;
 }
 const _biomeArt = {};
-function ensureBiomeArt(b) {
+function ensureBiomeArt(b, swatch) { // (swatch: only shown among all the others: js/ui.js)
+  if (!swatch && typeof landArt === 'function' && window.NEWLAND && LAND.look[b]) landArt(b); // (its natural ground: js/land-look.js)
   if (!LAZY_BIOMES.includes(b) || _biomeArt[b] || typeof ART_MANIFEST !== 'object') return;
   _biomeArt[b] = 'loading';
   const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b);
@@ -1498,11 +1499,13 @@ function drawMapLayer(ctx, ox, oy, z) {
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
+  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what is about to be shown is painted first: js/land-look.js)
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
   hd.frame++;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
+  if (R.land && !under) landShown(v0.x, v0.y, v1.x, v1.y); // (what is about to be shown is painted first: js/land-look.js)
   const nx = Math.ceil(S.W / C), ny = Math.ceil(rows / C);
   const cx0 = Math.floor(v0.x / C), cx1 = Math.floor(v1.x / C), cy0 = Math.floor(v0.y / C), cy1 = Math.floor(v1.y / C);
   const key = (lv, cx, cy) => (lv * 4096 + cy) * 4096 + cx;
@@ -11801,6 +11804,7 @@ function drawBreachLight(ctx, ox, oy, z) {
  */
 function drawDayGround(g, ox, oy, z, x0, y0, x1, y1) {
   g.imageSmoothingEnabled = true;
+  if (R.land) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z);
   g.drawImage(R.map, ox, oy, S.W * z, S.H * z);
   const level = hdLevel(z), C = HD_CHUNK;
   if (level && R.hd) {

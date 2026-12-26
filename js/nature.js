@@ -1009,6 +1009,7 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
     const x = ox + a * mw, y = oy + b * mh;
     if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
     const fx = a && !S.region; // (Ithaca I: past its east edge comes its west one, as the planet is round; the ice still mirrors)
+    if (R.land) { const u0 = -x / z, u1 = (vw - x) / z, w0 = -y / z, w1 = (vh - y) / z; landShown(fx ? S.W - u1 : u0, b ? S.H - w1 : w0, fx ? S.W - u0 : u1, b ? S.H - w0 : w1); } // (js/land-look.js: painted first, where it isn't yet)
     ctx.setTransform(d * (fx ? -1 : 1), 0, 0, d * (b ? -1 : 1), d * (fx ? x + mw : x), d * (b ? y + mh : y));
     ctx.drawImage(R.map, 0, 0, mw, mh);
   }

@@ -21,11 +21,11 @@ const LAND = {
   step: 0.42,    // how high a level stands, for the shade (tiles)
   crag: 0.5,     // how high rock stands over its ground (tiles)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
-  piece: 32, draftPx: 16, // tiles a side of a draft's pieces, and pixels a tile (landWhole)
+  piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
   draft: { Q: 4, D: 1, half: 2, inn: 0.2 }, // how coarsely a draft is worked out
-  hold: 26, now: 0, // megapixels of pictures kept for all the looks together (one look close up: about eight)
+  hold: 16, now: 0, // megapixels of pictures kept for all the looks together (one look close up: about six); more while more are in view
   keep: 420,     // blocks of 8 x 8 tiles whose outlines and light are kept (about 80 KB each)
   up: 3, side: 2, down: 1, // tiles looked at round what is painted (a tall face hangs two tiles down)
   face: 96, rim: 12 / 96, rows: { tall: [0, 224], low: [224, 84], foot: [308, 52] }, footLine: 0.36, // the strips: CLIFF_ROWS in land_look.py
@@ -68,7 +68,7 @@ function landStart() {
   const looks = regs.map((reg) => ({ b: reg.biome, L: LAND.look[reg.biome], reg, in: landArt(reg.biome) })); // (each is sent for, in that order)
   if (!looks.some((l) => l.in)) return; // (one is enough to begin: landImg)
   const N = S.W * S.H, names = looks.map((l) => l.b).join();
-  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), jobs: [], rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
+  const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), draft: null, warm: null, jobs: [], rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (!looks.some((l) => l.b === b) || M.half && looks.find((l) => l.b === b).in) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
   for (let t = 0; t < N; t++) { if (S.elev[t] > G.top) G.top = S.elev[t]; G.any |= 1 << landOpen(t); } // (any: which kinds of open ground there are)
@@ -341,7 +341,13 @@ function landPic(id, make) {
 function landPicsDrop(b) { const M = LAND.pics.get(b); if (!M) return; for (const c of M.values()) if (c && c.getContext) c.width = 0; LAND.pics.delete(b); }
 function landPicsFit() {
   LAND.now++; if (!LAND.pics || LAND.pics.size < 2) return; let px = 0; for (const M of LAND.pics.values()) px += M.px;
-  while (px > LAND.hold * 1e6) { let old = null; for (const [b, M] of LAND.pics) if (!old || M.at < LAND.pics.get(old).at) old = b; if (LAND.pics.get(old).at >= LAND.now - 1) return; px -= LAND.pics.get(old).px; landPicsDrop(old); }
+  while (px > LAND.hold * 1e6) { let old = null; for (const [b, M] of LAND.pics) if (!old || M.at < LAND.pics.get(old).at) old = b; if (LAND.pics.get(old).at >= LAND.now - 40) return; px -= LAND.pics.get(old).px; landPicsDrop(old); }
+}
+/** The start is done (Ithaca I has ten looks): the pictures of the looks nowhere near the view are let go, till they're wanted. */
+function landPicsNear() {
+  const G = R.land, on = new Set([G.looks[0].b]), x = R.cam.x | 0, y = R.cam.y | 0; if (!G.at || !LAND.pics) return;
+  for (let j = Math.max(0, y - 20); j < Math.min(G.H, y + 20); j++) for (let i = Math.max(0, x - 32); i < Math.min(G.W, x + 32); i++) on.add(G.looks[G.at[j * G.W + i]].b);
+  for (const b of [...LAND.pics.keys()]) if (!on.has(b)) landPicsDrop(b);
 }
 /** The pixels a tile the pictures come in: 32, 64 or 128. */
 function landPx(k) { return k <= 1.01 ? 32 : k <= 2.01 ? 64 : 128; }
@@ -382,7 +388,12 @@ function landTiles(ctx, c, per, i0, j0, i1, j1) {
 function landBake(ctx, i0, j0, i1, j1) {
   const G = R.land; ctx.landDone = true; landPicsFit();
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(i1, G.W - 1); j1 = Math.min(j1, G.H - 1);
-  if (ctx === R.mapCtx && !i0 && !j0 && i1 === G.W - 1 && j1 === G.H - 1) { landWhole(ctx); return; }
+  if (ctx === R.mapCtx && !i0 && !j0 && i1 === G.W - 1 && j1 === G.H - 1) { landWhole(); return; }
+  if (G.draft) { // (a draft: painted small, and enlarged; what is finished of it goes on top: landPiece)
+    const w = i1 + 1 - i0, h = j1 + 1 - j0, u = LAND.draftPx, g = landSheet(2, w * u, h * u); g.hdScale = u / TP; g.setTransform(u / TP, 0, 0, u / TP, -i0 * u, -j0 * u);
+    landPaint(g, G.draft, i0, j0, i1 + 1, j1 + 1); if (G.void) ctx.clearRect(i0 * TP, j0 * TP, w * TP, h * TP); ctx.imageSmoothingEnabled = true; ctx.drawImage(g.canvas, 0, 0, w * u, h * u, i0 * TP, j0 * TP, w * TP, h * TP);
+    for (let j = j0; j <= j1; j += 8) for (let i = i0; i <= i1; i += 8) { const B = G.blocks.get((j >> 3) * 4096 + (i >> 3)); if (B) landPaint(ctx, B, i, j, Math.min(i1, i | 7) + 1, Math.min(j1, j | 7) + 1); } return;
+  }
   for (let j = j0; j <= j1; j = (j | 7) + 1) for (let i = i0; i <= i1; i = (i | 7) + 1) for (const [B, a, b, c, d] of landParts(i >> 3, j >> 3, i, j, Math.min(i1, i | 7) + 1, Math.min(j1, j | 7) + 1)) landPaint(ctx, B, a, b, c, d);
 }
 /** What tiles i0..i1 x j0..j1 (i1, j1 not included), all in block (a, b), are painted from, one over the other: the block, and over it the pieces of it that changed since it was worked out (landChanged), the newest last. */
@@ -397,24 +408,28 @@ function landHere(i, j) {
   return G.blocks.get(id) || null;
 }
 /**
- * The whole map: outlines and light take a few ms for every 8 x 8 tiles, too long for a big map at one go. So what is nearest the view is
- * worked out for LAND.budget ms, and all the rest is drafted: the same shapes and light, a quarter as fine, LAND.piece tiles at a time.
- * Over the next frames each block takes its finished form, the nearest first (landLater); a sharp chunk is never painted from a draft.
+ * The whole map: outlines and light take a few ms for every 8 x 8 tiles, too long for a big map at one go. So the bake works out no more than
+ * what is nearest the view, for LAND.budget ms, and paints no ground at all: what is about to be shown is painted first (landShown), the
+ * rest over the next frames, the nearest first (landLater), LAND.piece tiles at a time (landPiece). Where a piece isn't worked out yet it is
+ * drafted: the same shapes and light, a quarter as fine; its blocks take their finished form after. A sharp chunk is never painted from a draft.
  */
-function landWhole(ctx) {
-  const G = R.land, t0 = performance.now(), L = [], fine = []; G.later.clear();
+function landWhole() {
+  const G = R.land, t0 = performance.now(), L = [], n = LAND.piece; G.later.clear(); G.bare.clear();
   for (let b = 0; b * 8 < G.H; b++) for (let a = 0; a * 8 < G.W; a++) L.push([a, b, landAway(a, b)]);
   L.sort((p, q) => p[2] - q[2]);
-  for (const [a, b] of L) { const id = b * 4096 + a; if (G.blocks.has(id) || performance.now() - t0 < LAND.budget) { landBlock(a, b); fine.push([a, b]); } else G.later.add(id); }
-  const n = LAND.piece; if (G.later.size) for (let j = 0; j < G.H; j += n) for (let i = 0; i < G.W; i += n) {
-    const i1 = Math.min(G.W, i + n), j1 = Math.min(G.H, j + n); let any = 0; for (let b = j >> 3; b * 8 < j1 && !any; b++) for (let a = i >> 3; a * 8 < i1; a++) if (G.later.has(b * 4096 + a)) { any = 1; break; }
-    if (any) { // (painted small, and enlarged)
-      const B = landDraft(i, j, i1, j1), u = LAND.draftPx, w = i1 - i, h = j1 - j, g = landSheet(2, w * u, h * u); g.hdScale = u / TP; g.setTransform(u / TP, 0, 0, u / TP, -i * u, -j * u);
-      landPaint(g, B, i, j, i1, j1); landFree(B); if (G.void) ctx.clearRect(i * TP, j * TP, w * TP, h * TP); ctx.imageSmoothingEnabled = true; ctx.drawImage(g.canvas, 0, 0, w * u, h * u, i * TP, j * TP, w * TP, h * TP);
-    }
-  }
-  for (const [a, b] of fine) landPaint(ctx, landBlock(a, b), a * 8, b * 8, Math.min(G.W, a * 8 + 8), Math.min(G.H, b * 8 + 8));
-  if (LAND.kit) LAND.kit.F = null; if (LAND.sheets) for (const [id, g] of LAND.sheets) if (g.canvas.width > 1024) { g.canvas.width = 0; LAND.sheets.delete(id); }
+  for (const [a, b] of L) { const id = b * 4096 + a; if (!G.blocks.has(id)) { if (performance.now() - t0 < LAND.budget) landBlock(a, b); else G.later.add(id); } }
+  for (let b = 0; b * n < G.H; b++) for (let a = 0; a * n < G.W; a++) G.bare.add(b * 4096 + a);
+}
+/** Paint piece `id` of the whole-map picture: its ground, and all that is baked on it. */
+function landPiece(id) {
+  const G = R.land, n = LAND.piece, i = id % 4096 * n, j = (id >> 12) * n, i1 = Math.min(G.W, i + n), j1 = Math.min(G.H, j + n); let all = 1; G.bare.delete(id);
+  for (let b = j >> 3; b * 8 < j1 && all; b++) for (let a = i >> 3; a * 8 < i1; a++) if (!G.blocks.has(b * 4096 + a)) { all = 0; break; }
+  if (!all) G.draft = landDraft(i, j, i1, j1); try { landOn(R.mapCtx, [i, j, i1, j1]); } finally { if (G.draft) landFree(G.draft); G.draft = null; }
+}
+/** Tiles x0..x1 x y0..y1 (in tiles, and parts of them) of the whole-map picture are about to be shown, or painted on: what isn't painted yet of it is, now. */
+function landShown(x0, y0, x1, y1) {
+  const G = R.land; if (!G || !G.bare.size || G.of !== S || !R.mapCtx) return; const n = LAND.piece;
+  for (let b = Math.max(0, Math.floor(y0 / n)); b * n < Math.min(G.H, y1); b++) for (let a = Math.max(0, Math.floor(x0 / n)); a * n < Math.min(G.W, x1); a++) if (G.bare.has(b * 4096 + a)) landPiece(b * 4096 + a);
 }
 /** Tiles i0..i1 x j0..j1 worked out a quarter as fine as a block is (landMake, with LAND.draft's settings). */
 function landDraft(i0, j0, i1, j1) {
@@ -453,7 +468,7 @@ function landLater(busy) { // (busy: other tiles were painted in this frame: the
 function landSettle() { const G = R.land; if (G && G.of === S && R.mapCtx) while (landStep()); }
 /** One step of the work that waits; false when there is none. */
 function landStep() {
-  const G = R.land, next = (Q) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096, id >> 12); if (d < far) { far = d; best = id; } } Q.delete(best); return best; };
+  const G = R.land, next = (Q, k = 1) => { let best = -1, far = 1e9; for (const id of Q) { const d = landAway(id % 4096 * k, (id >> 12) * k); if (d < far) { far = d; best = id; } } Q.delete(best); return best; };
   if (G.jobs.length) {
     const J = G.jobs[0];
     if (J.make) { const B = landAhead('making2', J, J.make); if (!B) return true; landOver(J.make, B); J.make = null; if (!J.paint) { G.jobs.shift(); return true; } }
@@ -474,10 +489,11 @@ function landStep() {
     const ch = landSharp(P).find((c) => !J.done.has(c)); if (ch) { landOn(ch.ctx, P, ch); J.done.add(ch); return true; }
     G.rest.shift(); return true;
   }
+  if (G.bare.size) { const id = next(G.bare, LAND.piece / 8); G.bare.add(id); if (!landWarm(id)) landPiece(id); return true; }
   if (G.making) { landMaking(G.making.id); return true; }
   if (G.redo.size) { const id = next(G.redo); G.redo.add(id); landMaking(id); return true; }
   if (G.fresh !== undefined && G.fresh !== null) { const id = G.fresh, i = id % 4096 * 8, j = (id >> 12) * 8; G.fresh = null; if (R.glowMap) glowTiles(i, j, Math.min(G.W, i + 8) - 1, Math.min(G.H, j + 8) - 1); return true; }
-  if (G.later.size) { const id = next(G.later), i = id % 4096 * 8, j = (id >> 12) * 8; if (!G.blocks.has(id)) { G.later.add(id); landMaking(id); return true; } landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.fresh = id; return true; }
+  if (G.later.size) { const id = next(G.later), i = id % 4096 * 8, j = (id >> 12) * 8; if (!G.blocks.has(id)) { G.later.add(id); landMaking(id); return true; } landOn(R.mapCtx, [i, j, Math.min(G.W, i + 8), Math.min(G.H, j + 8)]); G.fresh = id; if (!G.later.size) landPicsNear(); return true; }
   return false;
 }
 /** Tile (i, j) changed, though not the land's shape: it is painted at once where a player sees it, and everywhere else over the next frames. False where so much waits already that it's all done now (repaintTile). */
@@ -491,7 +507,11 @@ function landTouch(i, j) {
 function landSharp(P, view) { const L = []; if (R.hd && (!view || hdLevel(R.cam.z))) for (const ch of R.hd.chunks.values()) if (ch.c.width && ch.j0 < R.land.H && (!view || ch.used === R.hd.frame) && (!P || (P[2] > ch.i0 && P[0] < ch.i0 + HD_CHUNK && P[3] > ch.j0 && P[1] < ch.j0 + HD_CHUNK))) L.push(ch); return L; }
 /** Paint tiles P again as they stand, on one bake (a sharp chunk's: no more than it shows). */
 function landOn(ctx, P, ch) {
-  const [i0, j0, i1, j1] = ch ? [Math.max(P[0], ch.i0), Math.max(P[1], ch.j0), Math.min(P[2], ch.i0 + HD_CHUNK), Math.min(P[3], ch.j0 + HD_CHUNK)] : P, m = R.mapCtx;
+  const G = R.land, [i0, j0, i1, j1] = ch ? [Math.max(P[0], ch.i0), Math.max(P[1], ch.j0), Math.min(P[2], ch.i0 + HD_CHUNK), Math.min(P[3], ch.j0 + HD_CHUNK)] : P, m = R.mapCtx;
+  if (ctx === m && G.bare.size) { // (what isn't painted yet will be, as it is then)
+    const n = LAND.piece; let some = 0; for (let b = Math.floor(j0 / n); b * n < j1 && !some; b++) for (let a = Math.floor(i0 / n); a * n < i1; a++) if (!G.bare.has(b * 4096 + a)) { some = 1; break; }
+    if (!some) return; if (!G.draft) landShown(i0, j0, i1, j1);
+  }
   R.mapCtx = ctx; try { redrawRegion(i0, j0, i1 - 1, j1 - 1, true); } finally { R.mapCtx = m; }
 }
 /** One step (landSteps) of what job `key` needs worked out, tiles r, in its own set of arrays (slot: G's making, blocks; making2, changed pieces); the finished thing when it's done, else null. */
@@ -499,6 +519,17 @@ function landAhead(slot, key, r) {
   const G = R.land; let M = G[slot]; if (!M || M.id !== key) M = G[slot] = { id: key, it: landSteps(...r) };
   const f = LAND.F; LAND.F = LAND[slot]; let v; try { v = M.it.next(); } finally { LAND[slot] = LAND.F; LAND.F = f; }
   if (!v.done) return null; G[slot] = null; return v.value;
+}
+/** Before piece `id` is painted (landPiece): one of the pictures its looks are painted with, a few ms each (all of Ithaca I's together take a second). False when they're all there. */
+function landWarm(id) {
+  const G = R.land, W = G.warm || (G.warm = G.looks.map((l) => (l.in ? 0 : 99))), n = LAND.piece, on = new Set(); if (W.every((k) => k > 22)) return false; // (W: how many each look has; what stands in for pictures on their way is made as it's needed)
+  for (let j = (id >> 12) * n; j < Math.min(G.H, (id >> 12) * n + n); j++) for (let i = id % 4096 * n; i < Math.min(G.W, id % 4096 * n + n); i++) if (G.at) { const t = j * G.W + i; on.add(G.at[t]); if (G.mx[t]) on.add(G.ot[t]); } else on.add(0);
+  for (const l of on) while (W[l] < 23) {
+    const k = W[l]++, at = [G.b, G.L, G.reg]; landUse(l); const M = LAND.pics && LAND.pics.get(G.b), had = M ? M.size : 0;
+    if (k === 0) landGround(32); else if (k === 1) landScaled('rock', 256, 256); else if (k < 6) landCliff(32, k - 2); else if (k === 6) landScaled('bits', 160, 80); else if (k === 7) { if (G.any & 1 << O_WATER) landWater(32); } else { const z = 2 + Math.floor((k - 8) / 5); if (landBedOf(z)) landBed(z, (k - 8) % 5, 32); }
+    [G.b, G.L, G.reg] = at; if (LAND.pics.get(G.looks[l].b).size > had) return true;
+  }
+  return false;
 }
 /** One step towards block `id` (or whichever is begun: that is finished first). True once `id` is there. */
 function landMaking(id) {
@@ -812,7 +843,8 @@ function landBed(k, v, px) {
     }
     g.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high';
     // its rubble, in its own rock's colour: thick by the deposit, thin farther out
-    const tint = landPic(`dust${k}`, () => { const s = landImg('bits'), q = landCanvas(s.width, s.height), f = q.getContext('2d'); f.drawImage(s, 0, 0); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = da; f.fillStyle = dust; f.fillRect(0, 0, q.width, q.height); return q; }), Z = tint.width / 8;
+    const im1 = landImg('bits'), D = LAND.dust || (LAND.dust = {}); if (D.k !== k || D.of !== im1 || D.rgb !== dust) { D.k = k; D.of = im1; D.rgb = dust; const q = D.c || (D.c = landCanvas(1, 1)); q.width = im1.width; q.height = im1.height; const f = q.getContext('2d'); f.drawImage(im1, 0, 0); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = da; f.fillStyle = dust; f.fillRect(0, 0, q.width, q.height); } // (the last one tinted is kept)
+    const tint = D.c, Z = tint.width / 8;
     for (let q = 0; q < 26; q++) {
       const h = (z) => hash2(q * 7 + v, k * 31 + z, 6270), th = (q + h(1)) * 2.4, rr = 0.26 + 0.50 * h(2) ** 1.3, row = q < 3 ? 0 : q % 3 ? 2 : 1, s = (row ? 0.20 + 0.30 * h(3) ** 1.6 : 0.16 + 0.16 * h(3)) * (1.2 - 0.6 * rr);
       g.drawImage(tint, Math.floor(h(4) * 8) * Z, row * Z, Z, Z, (0.95 + Math.cos(th) * rr - s / 2) * px, (0.95 + Math.sin(th) * rr * 0.86 - s / 2) * px, s * px, s * px);
