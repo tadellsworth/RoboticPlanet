@@ -181,12 +181,13 @@ function lakeLavaLife(A, life) {
   const hot = g.createImageData(n, n), D = hot.data;
   for (let p = 0; p < D.length; p += 4) { const r = P[p], e = P[p + 1], b = P[p + 2], k = clamp(((0.3 * r + 0.59 * e + 0.11 * b) / 255 - 0.36) / 0.42, 0, 1), s = k * k * (3 - 2 * k); D[p] = r * s; D[p + 1] = e * s * 0.9; D[p + 2] = b * s * 0.55; D[p + 3] = 255; }
   const H = landCanvas(n, n); H.getContext('2d').putImageData(hot, 0, 0);
-  const small = landCanvas(n / 4, n / 4), sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(H, 0, 0, n / 4, n / 4); A.hot.push(H, small);
+  const less = (c, m) => { const q = landCanvas(m, m), e = q.getContext('2d'); e.imageSmoothingQuality = 'high'; e.drawImage(c, 0, 0, m, m); return q; };
+  A.hot.push(H, less(H, n / 4), less(H, n / 2)); A.small = []; // (half as large for the far zooms: cheaper to lay down)
   for (let f = 0; f < 4; f++) {
     const o = landCanvas(n, n), q = o.getContext('2d'), im = q.createImageData(n, n), E = im.data, w = [0, 1, 2].map((k) => clamp(Math.sin(2 * Math.PI * (k / 3 + f / 4)) * 1.5 - 0.5, 0, 1) / 255);
     // (a quarter of the melt's light in each, as lavaArt lays it)
     for (let p = 0; p < E.length; p += 4) { const v = K[p] * w[0] + K[p + 1] * w[1] + K[p + 2] * w[2]; E[p] = 255 * v + D[p] * 0.25; E[p + 1] = 180 * v + D[p + 1] * 0.25; E[p + 2] = 70 * v + D[p + 2] * 0.25; E[p + 3] = 255; }
-    q.putImageData(im, 0, 0); A.cracks.push(o);
+    q.putImageData(im, 0, 0); A.cracks.push(o); A.small.push(less(o, n / 2));
   }
 }
 
@@ -234,26 +235,44 @@ function lakeLater() {
 
 /* ------------------------------------------------------------------ frost */
 
-/** Frost on the natural ground, as heavy as f (0 .. 1): its own picture on the lit side of every clod and leaf, thick in the hollows, up to the shore's own line. False: none here. */
+/**
+ * The morning's frost over the land in view, as heavy as `f` (natFrost): one film of ice over everything, thick in some reaches of the map
+ * and gone in others, cut along the shores as they are drawn. The film is painted a little wider than the view and kept (lakeRime): a frame lays
+ * down one ready picture. False: not here (no natural ground, or its picture isn't in yet).
+ */
 function lakeFrost(ctx, ox, oy, z, f) {
-  const G = R.land, a = G && G.of === S && ART['frost-nl-' + G.b]; if (!a) return false;
-  const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), W = G.W, H = G.H, P = new Path2D();
-  const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(H - 1, Math.ceil(v1.y)), at = new DOMMatrix([z, 0, 0, z, ox, oy]), Q = new Path2D();
-  let made = 0;
-  for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let c = i0 >> 3; c <= i1 >> 3; c++) {
-    const id = b * 4096 + c, w = Math.min(8, W - c * 8), h = Math.min(8, H - b * 8); let B = G.blocks.get(id); if (!B && !made && !G.later.has(id)) { B = landBlock(c, b); made = 1; }
-    if (B && !B.wet) Q.rect(c * 8, b * 8, w, h);
-    else if (B) { if (B.land) Q.addPath(B.land); }
-    else for (let j = b * 8; j < b * 8 + h; j++) for (let i = c * 8; i < c * 8 + w; i++) if (S.terrain[j * W + i] !== T_WATER) Q.rect(i, j, 1, 1);
-  }
-  P.addPath(Q, at);
-  const m = G.frost || (G.frost = lakeFrostBeds()), im = a.img, n = im.width / 16, d = z * R.dpr; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= d) k++;
-  const c = landPic('frost' + k, () => { if (!k) return im; const s = im.width >> k, q = landCanvas(s, s), g = q.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, s, s); return q; });
-  const pat = ctx.createPattern(c, 'repeat'), s = z / (n / (1 << k)); pat.setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
-  ctx.save(); ctx.clip(P); ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = Math.min(1, f * 1.4); ctx.fillStyle = pat; ctx.fillRect(0, 0, R.w, R.h);
-  ctx.globalAlpha = Math.min(1, f * 1.05); ctx.drawImage(m, ox - z / 4, oy - z / 4, m.width * z / 2, m.height * z / 2);
+  const G = R.land; if (!G || G.of !== S || !ART['frost-nl-' + G.b]) return false;
+  const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h), d = R.dpr, n = z * d; let F = G.rime;
+  const x0 = Math.max(0, v0.x), y0 = Math.max(0, v0.y), x1 = Math.min(G.W, v1.x), y1 = Math.min(G.H, v1.y); if (x1 <= x0 || y1 <= y0) return true;
+  if (!F || F.z !== n || F.rough || x0 < F.x0 || y0 < F.y0 || x1 > F.x1 || y1 > F.y1 || F.of.some((B, k) => B !== G.blocks.get(F.ids[k]))) F = G.rime = lakeRime(x0, y0, x1, y1, n, F);
+  ctx.save(); ctx.globalAlpha = Math.min(1, f * 1.9); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(F.c, 0, 0, F.w, F.h, Math.round((ox + F.x0 * z) * d) / d, Math.round((oy + F.y0 * z) * d) / d, F.w / d, F.h / d);
   ctx.restore(); return true;
+}
+/** Paint the film for the tiles x0..x1, y0..y1 and some way round them, n pixels a tile (into the last one's canvas, if it is large enough). */
+function lakeRime(x0, y0, x1, y1, n, old) {
+  const G = R.land, W = G.W, H = G.H, more = old && old.z !== n ? 0 : 4; // (while the view is being zoomed, only what is seen)
+  const i0 = Math.max(0, Math.floor(x0) - more), j0 = Math.max(0, Math.floor(y0) - more), i1 = Math.min(W, Math.ceil(x1) + more), j1 = Math.min(H, Math.ceil(y1) + more);
+  const w = Math.ceil((i1 - i0) * n), h = Math.ceil((j1 - j0) * n), c = old && old.c.width >= w && old.c.height >= h ? old.c : landCanvas(w, h), g = c.getContext('2d');
+  const F = { c, w, h, z: n, x0: i0, y0: j0, x1: i1, y1: j1, rough: false, ids: [], of: [] }, Q = new Path2D(), P = new Path2D(); let made = 0;
+  for (let b = j0 >> 3; b <= (j1 - 1) >> 3; b++) for (let a = i0 >> 3; a <= (i1 - 1) >> 3; a++) {
+    const id = b * 4096 + a, bw = Math.min(8, W - a * 8), bh = Math.min(8, H - b * 8); let B = G.blocks.get(id); if (!B && !made && !G.later.has(id)) { B = landBlock(a, b); made = 1; }
+    F.ids.push(id); F.of.push(B); // (so a shore that has moved since is seen)
+    if (B && !B.wet) Q.rect(a * 8, b * 8, bw, bh);
+    else if (B) { if (B.land) Q.addPath(B.land); }
+    else { F.rough = true; for (let j = b * 8; j < b * 8 + bh; j++) for (let i = a * 8; i < a * 8 + bw; i++) if (S.terrain[j * W + i] !== T_WATER) Q.rect(i, j, 1, 1); }
+  }
+  const at = new DOMMatrix([n, 0, 0, n, -i0 * n, -j0 * n]); P.addPath(Q, at);
+  const m = G.frost || (G.frost = lakeFrostBeds()), im = ART['frost-nl-' + G.b].img; let k = 0; while (k < 3 && (im.width >> (k + 1)) / 16 >= n) k++;
+  const t = landPic('frost' + k, () => {
+    const s = im.width >> k, q = landCanvas(s, s), e = q.getContext('2d', { willReadFrequently: true }); e.imageSmoothingQuality = 'high'; e.drawImage(im, 0, 0, s, s);
+    const D = e.getImageData(0, 0, s, s), p = D.data; for (let o = 0; o < p.length; o += 4) { const v = p[o + 1], w = v > 150 ? 1 : 0; p[o + 3] = v; p[o] = 200 + 30 * w; p[o + 1] = 216 + 24 * w; p[o + 2] = 236 + 16 * w; }
+    e.putImageData(D, 0, 0); return q; // (thickness becomes clearness)
+  });
+  const pat = g.createPattern(t, 'repeat'), s = n * 16 / t.width; pat.setTransform(new DOMMatrix([s, 0, 0, s, -i0 * n, -j0 * n]));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.clip(P); g.fillStyle = pat; g.fillRect(0, 0, w, h);
+  g.globalAlpha = 0.75; g.drawImage(m, -i0 * n - n / 4, -j0 * n - n / 4, m.width * n / 2, m.height * n / 2); g.restore();
+  return F;
 }
 /** The beds the frost lies thickest in, over the whole map, two samples a tile. */
 function lakeFrostBeds() {

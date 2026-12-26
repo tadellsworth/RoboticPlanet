@@ -329,13 +329,13 @@ def water_glow(b):
 
 
 def frost(b):
-    """Rime on biome b's own ground, 16 tiles a side on black (laid on with 'screen'): on the lit side of every clod, leaf and grain, thick in beds, thin between."""
+    """Rime on biome b's own ground, 16 tiles a side, brighter where it is thicker (the game makes it clear ice, lakeRime): on the lit side of every clod, leaf and grain, thick in beds, thin between."""
     n = 1024; T = n / 16; s = 38000 + sum(map(ord, b)); L = lambda f, z: np.asarray(Image.open(f'{ART}/{b}/{f}.webp').convert('L').resize((z, z), Image.LANCZOS), float) / 255
     g = np.tile(L('land-ground', n // 4), (4, 4)) + 0.8 * L('land-drift', n); g = even(g, 14)
     bed = even(fbm(n, s, 10, 90, beta=1.6), T * 2); mid = even(fbm(n, s + 1, 50, 260, beta=1.1), T); fine = fbm(n, s + 2, 180, 460, beta=0.3)
     kg, km, kb, lo = {'lunar': (0.20, 0.10, 0.80, -1.3), 'autumn': (0.45, 0.20, 0.65, -0.8), 'polar': (0.62, 0.40, 0.55, -0.5)}[b]  # (Argos: a film of ice on dust, no clods to catch it)
     v = kg * g + km * mid + kb * bed; rime = smoothstep(lo, 2.3, v) * (0.80 + 0.20 * np.clip(fine, -1, 1.5)); spark = smoothstep(2.5, 3.3, fine) * smoothstep(0, 1.2, v)
-    return C('#c3d4ea') * (rime * 0.62)[..., None] + C('#eef5ff') * (spark * 0.5)[..., None]
+    return np.repeat(np.clip(rime * 0.60 + spark * 0.45, 0, 1)[..., None], 3, 2)
 
 
 JOBS = {'frost': (frost, ('polar', 'lunar', 'autumn')), 'lava-life': (lambda b: downsample(lava()[2], 2), ('volcanic',)), 'water': (water, None), 'float': (floats, ('polar', 'swamp', 'jungle', 'autumn')), 'glow': (glow, ('alien', 'volcanic', 'hollow')), 'water-glow': (water_glow, ('alien', 'volcanic', 'hollow'))}

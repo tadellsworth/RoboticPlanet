@@ -1051,14 +1051,14 @@ function drawLavaLife(ctx, ox, oy, z, v0, v1) {
   if (A.cracks.length && dpp >= 22) {
     // (each frame holds for two seconds, then fades into the next over one: a second fill only while it fades)
     const f = T / 3, k = Math.floor(f) % 4, q = clamp((f - Math.floor(f) - 0.62) / 0.38, 0, 1), u = q * q * (3 - 2 * q);
-    const a = (0.45 + 0.3 * night) * pulse, c = A.cracks;
+    const a = (0.45 + 0.3 * night) * pulse, small = dpp < 44 && A.small, c = small || A.cracks, hot = small ? A.hot[2] : A.hot[0];
     ctx.globalAlpha = a * (1 - u);
     if (u < 1) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[k]), T, A.per / c[k].width, A.per, 1);
     ctx.globalAlpha = a * u;
     if (u > 0) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[(k + 1) % 4]), T, A.per / c[k].width, A.per, 1);
     if (night > 0.02) {
       ctx.globalAlpha = 0.72 * night * pulse;
-      lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, A.hot[0]), T, A.per / A.hot[0].width, A.per, 1);
+      lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, hot), T, A.per / hot.width, A.per, 1);
     }
   } else if (A.hot.length) {
     const hot = dpp < 20 ? A.hot[1] : A.hot[0];
