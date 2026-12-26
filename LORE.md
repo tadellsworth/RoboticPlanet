@@ -47,7 +47,7 @@ The robots keep time by the Arrival clock. Zero was the day the colony ships wer
 
 Ithaca I is a coral-red world with a bright ring, circling a restless orange star called Corvane. It is being terraformed, by robots, for people who have not come. From orbit its face looks stitched together: desert, forest, ice and ash, side by side. Climate, the ring's falling pieces and the work so far have shaped each one.
 
-When the orbital survey found it, most of it was bare rock. Much of the rest was violet with the Bloom. The Pathfinder, a robot lander, and the four vanguards after it burned the Bloom back, sowed Earth's grass and trees in the ash and let Earth's animals loose on them. The plan stopped half done when the Accord fell and the war began again. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
+When the orbital survey found it, most of it was bare rock. Much of the rest was violet with the Bloom, and small native life held on where it could. The Pathfinder, a robot lander, and the four vanguards after it burned the Bloom back, sowed Earth's grass and trees in the ash and let Earth's animals loose on them. What lives there now is a mixture of the two, and the mix is different in every region (see Native and sown). The plan stopped half done when the Accord fell and the war began again. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
 
 The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The "I" is its place on that list, not its place round its star. The vanguards sent to Ithaca II and beyond have not reported.
 
@@ -171,6 +171,8 @@ The owner's call, Dec 23, 2026: why a world of its own has Earth's animals on it
 
 Ithaca I had air, water and almost nothing else that Earth would have known. Most of it was bare: coral rock, dust and ice. Much of the rest was violet. The Bloom ran in wide bands over all three continents, wherever the ringfall had left Crystal for it to feed on. The orbital survey saw it, took it for a plant, and filed it as ground cover, to be cleared before sowing. Nobody asked what was growing it.
 
+The planet was never empty, though. In between lived small, hardy native things, low to the ground: crusts of red lichen on the Rust's rocks, frost flowers on the ice, beetles in the ash, and groves of Stalk wherever there was soil and light. The survey filed all of it under the same heading, ground cover, and moved on.
+
 - **The clearing.** The Pathfinder burned the first valleys clear and sowed the garden in the ash. Through the Accord years the vanguards' Torches carried on, a valley at a time: burn, rake, sow, release. Much of what is green now was violet once.
 - **A kit for every climate.** The seed vaults were packed by region. Grass came first, then bees, then birds, then whatever grazes. Each kit went where the climate suited it, which is why deer have the forest, bison the hot springs and turtles the warm sand.
 - **The Preserve.** The plan's name for the planted land: Earth's animals, kept for Earth's people. The robots' logs call them colony stock.
@@ -178,10 +180,36 @@ Ithaca I had air, water and almost nothing else that Earth would have known. Mos
 - **It comes back.** The Bloom was burned, not killed: the fire never reached the roots. In the east, where the ringfall feeds it, it still stands. Everywhere else it comes up again along the tunnels.
 - **Never said outright.** The first "acoustic anomaly" was logged in the season after the first valley burned. Both records are on file. No robot has put them side by side.
 
+### Native and sown
+
+The owner's call, Dec 26, 2026: Earth's plants and animals were brought here, but some species are native, so each region has its own mixture.
+
+| Region | From Earth | Native | The mix |
+| --- | --- | --- | --- |
+| Greenreach | Trees and ferns, deer, foxes, songbirds, owls | Stalk | Almost all Earth's |
+| Emberwood | Red and gold trees, deer, foxes, geese | Stalk | Almost all Earth's |
+| The Long Grass | Grass and thorn trees, herds, hares, vultures | Stalk | Almost all Earth's |
+| Blackwater | Willows and reeds, alligators, turtles, herons | Red-podded plants, bushes on stilt roots, Stalk | Mostly Earth's |
+| The Shoals | Palms, crabs, gulls, sea turtles | Star-leaves as wide as a road, Stalk | Mostly Earth's |
+| Steamwells | Bison, turtles, gulls | The bright mats that ring the hot springs, Stalk | About half and half |
+| The Polar Caps | Dwarf firs, hares, foxes, owls | Frost flowers, lilac lichen, Stalk | About half and half |
+| The Rust | Tufts of grass, lizards, a hawk | Red lichen, spined rosettes, fans of dry red branches, Stalk | Mostly native: the sowing had barely begun |
+| Cinderlands | Lizards, crows, a hawk | Ember flowers, ash beetles, ember moths, Stalk | Mostly native |
+| The Bloom | Nothing that lasted | The Bloom, and the hinge-backs, switchtails and sailwings that live in it | All native |
+| The Hollow | Nothing | Blind crawlers, hinge-backs, cave sailwings, glow-worms, fungus | All native |
+| The Grey Sound | Fish and kelp, changed by seventy years in the dark | Not surveyed | Not on file |
+| Argos | Nothing | Nothing | None |
+
+- **Only the Bloom was cleared on purpose.** Other native life burned where the Bloom burned. Where nothing was sown over it, it came back.
+- **The Stalk.** The one native plant the plan had a use for: cut, it makes good Fiber. It grows in nearly every region, and Grove Planters set out more of it.
+- **They have got used to each other.** Earth's bees work the ember flowers. Crows and lizards that nobody released in Cinderlands live on ash beetles there. The survey has no heading for a place that is both, so each valley is still filed as one or the other.
+- **What the orders say.** Earth's animals are on the robots' lists as colony stock. Native life is on no list. No vanguard harms it on purpose, and no order says to spare it.
+- **Most of it isn't the Murmur's.** The Bloom, and what lives in the Bloom and the Hollow, goes with the Murmur. The Stalk, the lichens and the beetles were only ever neighbours.
+
 ### The garden now
 
 - **Where it took.** The green and temperate regions are mostly Earth's now: deer and songbirds in Greenreach, geese and foxes in Emberwood, herds on the Long Grass, herons in Blackwater, hares and owls in the Polar Caps, bison among the springs of Steamwells, and gulls and sea turtles on the beaches of the Shoals. Only the hardiest Earth life holds on in the Rust: lizards, a hawk.
-- **Where it didn't.** The land the ringfall made strange keeps small native creatures of its own: ash beetles and ember moths in the Cinderlands, hinge-backs, switchtails and sailwings in the Bloom, and blind crawlers, hinge-backs, cave sailwings and glow-worms in the Hollow. Argos has nothing.
+- **Where it didn't.** The land the ringfall made strange still belongs to small native creatures: ash beetles and ember moths in the Cinderlands, hinge-backs, switchtails and sailwings in the Bloom, and blind crawlers, hinge-backs, cave sailwings and glow-worms in the Hollow. Argos has nothing.
 - **On the sea floor.** The Accord counted the sea floor as claimable land, so the Carriers drop Command Bases there too. The Pathfinder let Earth's fish and kelp go in every sea it charted, but it never sounded the trenches. What went down there has had seventy years in the dark. The kelp has learned to glow, and some of the animals have grown very large. No vanguard has them on file, so no order says to spare them.
 - **What the robots make of it.** Their orders file the animals as colony stock, held for the colonists, so no vanguard harms them on purpose. Flocks lift at the first shot and herds scatter from convoys. Even in quiet stretches, roads and outposts break up the places where they feed. The survey still counts the acres made ready for Arrival. (No birds come to the wrecks: a robot leaves nothing to eat.)
 - **The animals know first.** Before the Murmur come up, the birds stop singing and the herds move off. A colony that listens learns to read the quiet. At dawn they come back.
@@ -189,7 +217,7 @@ Ithaca I had air, water and almost nothing else that Earth would have known. Mos
 
 ## Native life: the Murmur
 
-The orbital survey saw the Bloom and took it for a plant. It missed what grows it: the Murmur live underground and surface mostly after ringfall, to feed on fresh Crystal. (The animals on the surface are mostly Earth's: see The Pathfinder's garden.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
+The orbital survey saw the Bloom and took it for a plant. It missed what grows it: the Murmur live underground and surface mostly after ringfall, to feed on fresh Crystal. (What lives on the surface is part Earth's and part native: see Native and sown.) The robots heard it before they ever saw it: a low sound in the ground, logged as an acoustic anomaly. The log called it a murmur, and the name stuck.
 
 No robot has ever logged one alone. The Murmur is always plural, and it is the threat that outlasts every war.
 
@@ -479,7 +507,9 @@ game never confirms them.
 - [x] Are the Murmur only animals? Never answered: it stays ambiguous (decided).
 - [x] Where do the surface animals come from? The Pathfinder's garden: Earth life sown from its seed vaults where it
   could take, small native creatures where the land is strange, nothing on Argos (decided by the owner, Nov 17 2026).
-- [x] What was here before the animals? Bare rock and the Bloom, burned back valley by valley and sown from the vaults,
+- [x] Is all the life on the surface Earth's? No: some species are native, and how much of each depends on the region
+  (the owner, Dec 26 2026; see Native and sown).
+- [x] What was here before the animals? Bare rock and the Bloom, with small native life between them, burned back valley by valley and sown from the vaults,
   a work still half done (the owner, Dec 23 2026; see Before the garden). The word for it is terraforming, and the game uses it
   (the owner, Dec 23 2026; see Ithaca I).
 - [ ] Should the Pathfinder wreck appear as a map landmark? (Held for a later expansion; see IDEAS.md.)
