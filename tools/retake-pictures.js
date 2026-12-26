@@ -209,12 +209,11 @@ const pic = (part, name, o) => PICS.push({ part, name, n: 1, kind: o.key ? 'jpeg
 /* The regions: tools/region-shots.js has the places. */
 const REGION_KB = { alien: 93, autumn: 146, desert: 90, jungle: 163, lunar: 62, polar: 47, savanna: 163, springs: 88, swamp: 139, tropical: 106, volcanic: 162 };
 const land = (m) => startNewGame({ seed: m.seed, difficulty: 'easy', mode: 'colony', size: m.size, rough: m.rough, rich: m.rich, shape: SHAPE_PRESETS.findIndex((s) => s.name === m.shape), nuke: false, mega: false, biome: m.biome, players: 2, style: 'balanced', murmur: 'off', victory: 'capture', scars: 'off', caves: false });
+/** The land as it lies at m, a row like region-shots' SHOTS: nothing on it, photo mode. */
+const bare = async (P, m) => { await P.run(`(${land})(${JSON.stringify(m)}); if (UI.briefing) closeBriefing(); photoEnter(); $('photo-bar').hidden = true;`); await P.settle(); };
 Object.keys(REGION_KB).forEach((biome, k) => pic(k < 6 ? 'regions-1' : 'regions-2', `region-${biome}`, {
   file: `art/lore/region-${biome}.webp`, w: 1280, h: 720, kb: REGION_KB[biome], q: 70,
-  async shoot(P, take) {
-    await P.run(`(${land})(${JSON.stringify({ ...SHOTS[biome], biome })}); if (UI.briefing) closeBriefing(); photoEnter(); $('photo-bar').hidden = true;`); await P.settle();
-    await take(0, SHOTS[biome], 1280, 720);
-  },
+  async shoot(P, take) { await bare(P, { ...SHOTS[biome], biome }); await take(0, SHOTS[biome], 1280, 720); },
 }));
 
 /* The guide: roads. Each is laid out round the Command Base (L) on ground cleared for it. */
@@ -471,6 +470,11 @@ pic('menu', 'menu-coop', { file: 'art/menu/coop.webp', w: 320, h: 320, kb: 27, n
   } });
 
 /* What's new. (The pictures of later entries are made as the head of js/news.js says.) */
+pic('news', 'news-land', { file: 'art/news/land.webp', w: 720, h: 450, kb: 70,
+  async shoot(P, take) {
+    const m = { biome: 'savanna', seed: 108, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 59.04, y: 97.93, z: 96, hour: 330, wx: 0, run: 2, dice: 1 };
+    await bare(P, m); await take(0, m, 823, 514);
+  } });
 pic('news', 'news-titanium', { file: 'art/news/titanium.webp', w: 720, h: 450, kb: 39.1, near: true,
   async shoot(P, take) {
     await P.stage({ biome: 'desert', seed: 12, advanced: true, mode: 'versus' }, (L, G) => {

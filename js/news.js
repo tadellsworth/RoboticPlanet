@@ -18,7 +18,9 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'The Giant Forest and Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'A new land, the Giant Forest and Under the Ice', items: [
+    ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The Land Redrawn', line: 'All twelve regions, with real-looking cliffs and shores' }],
+    ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
     ['The Giant Forest', 'A new map for two, under giant trees that hide your robots and buildings. Mushrooms light up where robots move, for both sides to see.', { card: 'giant-forest', name: 'The Giant Forest', line: 'A new map, under trees you can cut down' }],
     ['Cut Tree and Burn Tree', 'Torches cut a giant tree down the way you choose. It crushes what it lands on, blocks the way, or bridges the ravine. Fire goes from tree to tree.', 'small'],
     ['A forest mission', 'The Giant Forest is also a new mission: hide an army, stop a fire, and drop a tree across a ravine and another on a Turret.', 'small'],
@@ -53,7 +55,7 @@ const NEWS = [
   ] },
   { at: '2026-12-24', when: 'December 24', title: 'War on the ocean floor', items: [
     ['Titanium (early version)', 'A switch in Custom Game, under Advanced: dig a rare metal far from base, put armor on your warbots, and run mines and factories with no Worker.', { card: 'titanium', name: 'Titanium', line: 'Early version: armored warbots, mines with no Worker', focus: '95% 50%' }],
-    ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.', { card: 'grey-sound', name: 'The Grey Sound', line: 'War on the ocean floor', focus: '90% 50%' }],
+    ['The Grey Sound', 'War on the ocean floor, a new map for two: factories under glass domes that flood when they break, submarines, kelp to hide in, and a giant squid in the trenches.', 'small'],
     ['High priority reaches further', 'Set a far factory to High and your Haulers help the Freight Trucks feed it as soon as it runs low, up to half of them.', 'small'],
     ['Warlords run a better economy', 'Their Smelters stand waiting for Ore far less, a new Ore Mine goes up before the old ones are dug out, and they build more robots in a long war.', 'small'],
     ['In step, whatever you look at', 'Multiplayer games stay in step whatever each player looks at, and when one who dropped out comes back. A building\'s panel keeps saying when an enemy gun covers it.', 'small'],

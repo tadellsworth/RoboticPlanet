@@ -4120,7 +4120,7 @@ two are the game itself with the marks drawn over it, `node tools/retake-picture
 ### Taking the pictures of the game again (`tools/retake-pictures.js`, Dec 26 2026)
 
 Most still pictures of the game's ground come from one script: the regions' (`art/lore/`), the Campaigns cards, the link preview
-(`icons/og-image.jpg`), Titanium's card in What's new, and the screenshots and the deposits' little pictures in the how-to-play guide
+(`icons/og-image.jpg`), two cards in What's new (Titanium's and the land's), and the screenshots and the deposits' little pictures in the how-to-play guide
 (`tools/guide/assets.json`). Run it when the land, the water, the plants, the deposits, the roads or the buildings are drawn anew.
 
 - `node tools/retake-pictures.js` lists the pictures, by part, with each one's size and the most it may weigh.
