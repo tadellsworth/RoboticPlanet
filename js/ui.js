@@ -4898,11 +4898,17 @@ function openAbout(from, line) {
 }
 
 /* Recent updates (NEWS in js/news.js): the About screen's other tab. What this device has seen is the last entry's day
-   (terrafall.news): a dot on the menu's link until then, and a New mark on each entry since. No popup (the owner's call). */
+   and the names of the cards there were (terrafall.news, "2026-12-25 titanium caves"): a dot on the menu's link until then,
+   and a New mark on each entry since. No popup (the owner's call). */
 function newsSeen() { try { return localStorage.getItem('terrafall.news') || ''; } catch (e) { return NEWS[0].at; } }
+/** Is it new to this device: an entry by its day, or a card of What's new, which may join a day already looked at, by its name too? */
+function newsFresh(at, card) {
+  const [day, ...known] = newsSeen().split(' ');
+  return at > day || !!card && known.length > 0 && !known.includes(card);
+}
 function newsHtml() {
   const seen = newsSeen();
-  return NEWS.map((n) => `<section class="nw"><p class="nw-when">${n.when}${seen && n.at > seen ? '<b class="nw-new">New</b>' : ''}</p><h3>${n.title}</h3><ul>${n.items.map(([h, t]) => `<li><b>${h}</b> ${t}</li>`).join('')}</ul></section>`).join('');
+  return NEWS.map((n) => `<section class="nw"><p class="nw-when">${n.when}${seen && (newsFresh(n.at) || n.items.some(([, , c]) => c && c.card && newsFresh(n.at, c.card))) ? '<b class="nw-new">New</b>' : ''}</p><h3>${n.title}</h3><ul>${n.items.map(([h, t]) => `<li><b>${h}</b> ${t}</li>`).join('')}</ul></section>`).join('');
 }
 /** One line of Recent updates at the top of the list, under its day's name if both fit, lit for a moment (style.css .nw-at) and focused, so a screen reader reads it. */
 function newsShow({ day, item }) {
@@ -4914,7 +4920,7 @@ function newsShow({ day, item }) {
 }
 /** The dots on the main menu's Recent updates link and What's new (js/whatsnew.js): something new since this device last looked. */
 function newsMark() {
-  const seen = newsSeen() >= NEWS[0].at;
+  const seen = !newsFresh(NEWS[0].at) && !newsCards().some((c) => newsFresh(c.at, c.card));
   $('m-newdot').hidden = seen;
   if (seen) $('m-news').removeAttribute('aria-label'); else $('m-news').setAttribute('aria-label', 'Recent updates (something new)');
   wnewMark();
@@ -4927,7 +4933,7 @@ function aboutTab(k) {
     $('ab-' + t).hidden = !on;
   }
   $('ab-news').scrollTop = 0;
-  if (k === 'news') { try { localStorage.setItem('terrafall.news', NEWS[0].at); } catch (e) { /* not kept: the dot stays away anyway */ } newsMark(); }
+  if (k === 'news') { try { localStorage.setItem('terrafall.news', [NEWS[0].at, ...newsCards(Infinity).map((c) => c.card)].join(' ')); } catch (e) { /* not kept: the dot stays away anyway */ } newsMark(); }
 }
 
 function closeAbout() {

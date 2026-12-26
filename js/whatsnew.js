@@ -3,7 +3,7 @@
  * What's new: the newest big additions as a row of pictures on top of the main menu's dock (#m-wnew; the owner's pick,
  * Dec 26 2026: "as long as we have a way to keep it up to date"). It has no list of its own: it shows the cards of Recent
  * updates (newsCards in js/news.js, whose header says how to add one), the newest large over Play. A click opens Recent
- * updates at that very line. The coral dot is the one of the Recent updates link: not seen on this device yet (newsSeen).
+ * updates at that very line. The coral dot is the one of the Recent updates link: not seen on this device yet (newsFresh).
  * No popup, nothing that moves by itself, nothing to close. On a phone it isn't there (style.css), nor are its pictures asked for.
  */
 const WNEW = { cards: [], tiles: [], asked: false };
@@ -34,9 +34,8 @@ function initWhatsNew() {
 
 /** What this device hasn't seen yet: a dot, and "new" for a screen reader (from newsMark, js/ui.js: Recent updates opened). */
 function wnewMark() {
-  const seen = newsSeen();
   WNEW.tiles.forEach((b, i) => {
-    const c = WNEW.cards[i], fresh = c.at > seen;
+    const c = WNEW.cards[i], fresh = newsFresh(c.at, c.card);
     b.classList.toggle('new', fresh);
     b.setAttribute('aria-label', `${c.name}${fresh ? ', new' : ''}. ${c.line}`);
   });
@@ -56,6 +55,7 @@ function wnewFit() {
   box.classList.toggle('tight', h < (innerWidth > 1800 ? 140 : 112)); // (a line less, the words closer; then names alone; then one row of them)
   box.classList.toggle('low', h < 88);
   box.classList.toggle('slim', h < 58);
+  WNEW.tiles.forEach((b, i) => { b.title = h < 88 ? WNEW.cards[i].line : ''; }); // (its line under the mouse still, "Early version" with it)
   if (!box.hidden) wnewPictures();
 }
 

@@ -8149,7 +8149,7 @@ clouds' drift (`natureCloudTime`).
   **TERRA/FALL** title top left (`.logo`, the coral gradient clipped to the text, a soft glow; a status line over it and
   the tagline under it), **Continue** / **Saved games** / restore points / **Rejoin** under the title when they apply (on a wide
   screen less than 1,000 px high, multiplayer's **Rejoin** and **Resume** stand beside Continue, or the restore points beside
-  Saved games: `.m-games`);
+  Saved games, on dark plates where they lie over the Planet background's planet: `.m-games`);
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`), with **What's new**, the newest big additions as a row of pictures, on top
@@ -8189,24 +8189,29 @@ clouds' drift (`natureCloudTime`).
   `NEWS` in js/news.js (its header says how to write an entry); it shows on the About screen's first tab (`#ab-news`;
   `newsHtml`, `aboutTab` in js/ui.js), opened by the **Recent updates** link (`#m-news`) at the foot of the main menu's
   rail, or the tab on About. A small dot on the link (`newsMark`) and a New mark on each entry show what has come since
-  this device last looked (`terrafall.news` in localStorage, the last entry's day). No popup. A change players will notice
+  this device last looked (`newsFresh`; `terrafall.news` in localStorage, the last entry's day and the names of the cards there
+  were, so a card that joins a day already looked at shows too). No popup. A change players will notice
   adds its line in the same commit; `tools/help-coverage-test.js` checks the list's shape.
 - **What's new** (`#m-wnew`, js/whatsnew.js; the owner's pick of three looks, Dec 26 2026, "as long as we have a way to keep
   it up to date as we continue to develop things"): the newest five big additions as a row of pictures on top of the main
   menu's dock, the newest large over Play with its line, the others with theirs under the mouse. A click opens Recent
   updates at that very line, lit for a moment (`openAbout(from, line)`, `newsShow`); Back or Esc returns to the picture. The
   coral dot means what the link's does: not seen on this device. No popup, nothing that moves by itself, nothing to close.
-  - **Keeping it current.** It has no list of its own: it shows the cards in `NEWS` (`newsCards`). An item's third part is
+  - **Keeping it current.** It has no list of its own: it shows the cards in `NEWS` (`newsCards`). Every item's third part is
     its mark: `'small'`, or for a big addition a card, `{ card: 'caves', name: 'Caves', line: '...' }`, whose picture
     `node tools/news-card.js <screenshot> caves 60,45,1.5` cuts from any screenshot of the game (ART_GUIDE.md, The What's new
-    pictures). A new card goes in at the top, the oldest of the five drops off, and its picture is deleted.
-  - **It can't be forgotten.** `tools/help-coverage-test.js` fails, and says in a sentence what to do, when an item dated
-    Dec 26 2026 or later has no mark, a card has no picture or one of the wrong size or weight, its words don't fit the
-    tiles (`NEWS_CARD` holds the limits), an early version doesn't say so, or an old picture is left behind. The
-    publishing workflow runs it too, so the site doesn't publish until it is put right.
+    pictures). A new card goes in at the top, the oldest of the five drops off, and its picture is deleted. Big news about a
+    thing already up there: its card moves to the new item and the older one becomes `'small'`.
+  - **It can't be forgotten.** `tools/help-coverage-test.js` fails, and says in a sentence what to do, when an item under any
+    day has no mark, a card has no picture or one of the wrong size or weight, its words don't fit the tiles (`NEWS_CARD`
+    holds the limits), item and line don't agree that it is an early version, two cards have one name or one picture, an old
+    picture is left behind, or a picture has no card (its item was lost in a join). The publishing workflow runs it too, so
+    the site doesn't publish until it is put right. What is big is for whoever writes the line to say: the check ends, passed
+    or not, with what the menu shows now and what has been marked small since.
   - **Its place.** As tall as the space the buttons under the title leave (`wnewFit`, `--wnew`): in a low window its lines
     go first, then it is one row of names, and with under 40 px left it stays away. In a window under 1,181 px wide it shows
-    four; on a phone it isn't there and its pictures aren't fetched. They are asked for once the row is on screen; a
+    four, and under 1,280 px that one row leaves out the words What's new; a tile too thin for its line says it under the
+    mouse. On a phone the row isn't there and its pictures aren't fetched. They are asked for once the row is on screen; a
     tile is its name on navy until its picture is in, and stays that if it never comes.
 - **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
   the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and

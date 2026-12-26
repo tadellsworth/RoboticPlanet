@@ -76,6 +76,11 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       check('desktop: What\'s new shows the newest cards of NEWS in order, the first one large, each with its picture and, unseen, its dot', nw.want.length === 5 && String(nw.want) === String(nw.got) && nw.lines && nw.big && nw.pics && nw.dots === 5, nw);
       const dots = await p.evaluate(() => { localStorage.setItem('terrafall.news', '2026-12-23'); newsMark(); const r = WNEW.tiles.every((b, i) => b.classList.contains('new') === (WNEW.cards[i].at > '2026-12-23')); localStorage.removeItem('terrafall.news'); newsMark(); return r; });
       check('desktop: a dot only on what this device has not seen', dots);
+      const late = await p.evaluate(() => { // (a card added to a day already looked at: known by its name)
+        const all = WNEW.cards.map((c) => c.card), say = (v) => { localStorage.setItem('terrafall.news', [NEWS[0].at, ...v].join(' ')); newsMark(); return [WNEW.tiles.map((b) => b.classList.contains('new')).lastIndexOf(true), $('m-newdot').hidden, (newsHtml().match(/nw-new/g) || []).length]; };
+        const r = [say(all.slice(1)), say(all), say([])]; localStorage.removeItem('terrafall.news'); newsMark(); return String(r);
+      });
+      check('desktop: ...and on a card that joined a day already looked at, with the link\'s dot and the day\'s New', late === '0,false,1,-1,true,0,-1,true,0', late);
       // Each tile opens Recent updates at its own line, lit and in sight; Esc and Back come back to the tile.
       const bad = [];
       for (let i = 0; i < nw.want.length; i++) {
@@ -101,7 +106,19 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
         if (box.hidden) { if (R($('m-dock')).top - R($('m-home')).bottom - (msg ? $('m-import-msg').offsetHeight + 8 : 0) > 52) out.push(at + ': not there'); } else { // (with no room left it stays away)
           if (Math.abs(a.bottom - R($('m-dock')).top) > 1.5 || a.height < 40) out.push(at + `: ${a.height} high, not on the dock`);
           for (const e of [...document.querySelectorAll('#screen-menu .m-status, #screen-menu .logo, #screen-menu .tagline'), ...kids.map($), $('m-rail')]) { const q = R(e); if (q.width && q.left < a.right && q.right > a.left && q.top < a.bottom - 0.5 && q.bottom > a.top) out.push(`${at}: over ${e.id || e.className}`); }
-          for (const b of WNEW.tiles) for (const e of b.querySelectorAll('.wnew-n, .wnew-l')) { if (!e.getClientRects().length) continue; const g = document.createRange(); g.selectNodeContents(e); const q = R(g), t = R(b); if (q.right > t.right - 2 || q.bottom > t.bottom - 2) out.push(`${at}: "${e.textContent}" sticks out`); }
+          const words = (e) => { const g = document.createRange(); g.selectNodeContents(e); return R(g); }, h = words(box.querySelector('.wnew-h')), n = words(WNEW.tiles[0].querySelector('.wnew-n'));
+          for (const b of WNEW.tiles) for (const e of b.querySelectorAll('.wnew-n, .wnew-l')) { if (!e.getClientRects().length) continue; const q = words(e), t = R(b); if (q.right > t.right - 2 || q.bottom > t.bottom - 2) out.push(`${at}: "${e.textContent}" sticks out`); }
+          if (h.right > n.left && h.bottom > n.top + 6) out.push(`${at}: "What's new" lies on the first name`);
+          WNEW.tiles.forEach((b, i) => { if (b.offsetParent && !b.querySelector('.wnew-l').offsetParent && b.title !== WNEW.cards[i].line) out.push(`${at}: a thin tile keeps its line to itself`); });
+        }
+        // The restore points beside Saved games: the button as wide as its word, and on the Planet background everything in that column read over a white cloud.
+        const rb = $('m-checkpoint-restore'), g = document.createRange(); g.selectNodeContents(rb);
+        if (on.includes('m-checkpoint-row') && (R(g).left < R(rb).left + 4 || R(g).right > R(rb).right - 4)) out.push(`${at}: "Restore" sticks out of its button`);
+        if (menuBg() === 'planet') for (const [w, bg] of [['m-checkpoint-game', 'm-checkpoint-row'], ['m-checkpoint-restore', 'm-checkpoint-row'], ['m-rejoin', 'm-rejoin'], ['m-mpresume-go', 'm-mpresume-go'], ['m-mpresume-sum', 0]]) {
+          const e = $(w), q = R(e); if (!q.width || q.left < R($('m-home')).left + 99) continue; // (in the first column: on the dark sky)
+          const num = (c) => c.match(/[\d.]+/g).map(Number), [r, gr, b, al = 1] = num(getComputedStyle(bg ? $(bg) : e.closest('.hint')).backgroundColor), lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((x, v, i) => x + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (lum(num(getComputedStyle(e).color)) + 0.05) / (lum([r, gr, b].map((v) => v * al + 255 * (1 - al))) + 0.05);
+          if (ratio < 4.5) out.push(`${at}: ${w} reads ${ratio.toFixed(1)} to 1 over the planet`);
         }
         kids.forEach((i, k) => { $(i).hidden = was[k]; }); $('m-import-msg').textContent = said; wnewMark();
         return out;
@@ -109,9 +126,9 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
       const bg = await p.evaluate(() => menuBg());
       for (const b of ['classic', 'planet', 'colony']) {
         await p.evaluate((b) => setMenuBg(b), b); await p.waitForTimeout(600);
-        for (const [width, height] of [[900, 650], [1024, 700], [1280, 600], [1280, 720], [1366, 768], [1600, 900], [1920, 1080]]) {
+        for (const [width, height] of [[900, 650], [1000, 700], [1024, 700], [1280, 600], [1280, 720], [1366, 768], [1600, 900], [1920, 1080]]) {
           await p.setViewportSize({ width, height });
-          for (const [on, msg] of [[[], false], [all, false], [all.slice(0, 4), false], [all.slice(0, 3), true], [all.slice(3), true]]) over.push(...await place(on, msg));
+          for (const [on, msg] of [[[], false], [all, false], [all.slice(0, 4), false], [all.slice(0, 3), false], [all.slice(0, 3), true], [all.slice(3), true]]) over.push(...await place(on, msg));
         }
       }
       await p.evaluate((b) => setMenuBg(b), bg); await p.setViewportSize(opt.viewport); await p.waitForTimeout(400);
@@ -134,6 +151,13 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
         odd.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more')); odd.push(...await deal(5, 'no-such-picture-'));
       }
       check('desktop: fewer cards, the longest words allowed and a missing picture all leave a whole row', !odd.length && real === 5, [odd, real]);
+      const thin = []; let slim = 0; // (the thin forms of the row, in a low or a narrow window)
+      await p.setViewportSize({ width: 1280, height: 720 }); thin.push(...await deal(5, null, ['Moving Mountains', 'Commanders Wait'], 'Early version: moving mountains, and more'));
+      for (const width of [900, 960, 1024, 1100, 1180, 1280, 1366]) for (const height of [600, 640, 680, 720, 768]) {
+        await p.setViewportSize({ width, height });
+        for (const on of [all.slice(0, 2), all.slice(0, 4), all]) { thin.push(...await place(on, false)); if (await p.evaluate(() => !$('m-wnew').hidden && $('m-wnew').classList.contains('low'))) slim++; }
+      }
+      check('desktop: ...and the longest names fit in its thin forms too', !thin.length && slim > 5, [slim, thin]);
       await p.setViewportSize(opt.viewport); await deal(5);
       check('desktop: ...and the row is as it was', await p.evaluate(() => WNEW.tiles.length === 5 && !$('m-wnew').hidden));
       await p.emulateMedia({ reducedMotion: 'reduce' });

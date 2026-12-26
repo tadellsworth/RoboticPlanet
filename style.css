@@ -3886,10 +3886,13 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-games { flex-direction: row; align-items: flex-start; gap: 16px; width: min(776px, calc(100vw - 2 * var(--gx) - 264px)); }
   #screen-menu :is(.m-solo, .m-mpgames) { flex: 0 1 380px; min-width: 0; }
   #screen-menu :is(.m-solo, .m-mpgames):not(:has(> :not([hidden]))) { display: none; }
+  /* (over the Planet background the second column lies on the planet, its rings or the moon: dark under each thing in it; the restore points' plate is below) */
+  #screen-menu.has-planet .m-mpgames .m-cont { background: linear-gradient(rgba(255, 107, 74, 0.16) 0 0), rgba(6, 9, 17, 0.86); }
+  #screen-menu.has-planet .m-mpresume .hint { margin: 0; padding: 6px 10px; background: rgba(6, 9, 17, 0.86); }
 }
-/* (Recent restore points on such a screen: beside your own games too, level with Saved games, its words over it, or, with a game to rejoin
+/* (Recent restore points on such a screen, 1000 px wide or more: beside your own games too, level with Saved games, its words over it, or, with a game to rejoin
    there, under that and its words under it; What's new keeps its place. With a multiplayer restore point there as well, seldom: under Saved games.) */
-@media (min-width: 900px) and (min-aspect-ratio: 23/20) and (max-height: 999px) {
+@media (min-width: 1000px) and (min-aspect-ratio: 23/20) and (max-height: 999px) {
   #screen-menu .m-games:has(.m-solo > button:not([hidden])):has(#m-checkpoint-row:not([hidden])):not(:has(#m-mpresume:not([hidden]))) {
     position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); align-items: start; gap: 0 16px;
     & :is(.m-solo, .m-mpgames) { display: contents; }
@@ -3899,6 +3902,8 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
     & #m-checkpoint-game { font-size: 13px; line-height: 18px; margin: 0 0 4px; }
     &:has(#m-rejoin:not([hidden])) #m-checkpoint-row { grid-area: 2 / 2; align-self: start; margin: 8px 0 0; display: flex; flex-direction: column-reverse; }
     &:has(#m-rejoin:not([hidden])) #m-checkpoint-game { margin: 4px 0 0; }
+    .has-planet & #m-checkpoint-row { box-sizing: border-box; padding: 6px 9px 9px; background: rgba(6, 9, 17, 0.86); border: 1px solid rgba(241, 228, 211, 0.16); }
+    & #m-checkpoint { font-size: clamp(13px, 1.25vw, 16px); } & #m-checkpoint-restore { min-width: 84px; }
   }
   /* (over the colony the title's dark panel takes a step to the right with it, as wide as the second column: the city is too bright to read on) */
   #screen-menu.has-colony .m-games:has(.m-solo > button:not([hidden])):has(#m-checkpoint-row:not([hidden])):not(:has(#m-mpresume:not([hidden])))::before {
@@ -4004,9 +4009,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 /* less height (a low window, or many buttons under the title: wnewFit): the words closer; then a band of names, no lines; then one row of them */
 #screen-menu .wnew.tight .wnew-h { top: 10px; } #screen-menu .wnew.tight .wnew-w { top: 9px; } #screen-menu .wnew.tight .lead .wnew-w { top: 24px; }
 #screen-menu .wnew.tight .wnew-l { margin-top: 3px; } #screen-menu .wnew.tight .wnew-l span { display: none; }
-#screen-menu .wnew.low .wnew-l { display: none; } #screen-menu .wnew.low .lead .wnew-w { top: 26px; } #screen-menu .wnew.low .lead .wnew-n { font-size: 20px; } #screen-menu .wnew.low .wnew-t:not(.lead) .wnew-n { font-size: 12px; }
+#screen-menu .wnew.low .wnew-l { display: none; } #screen-menu .wnew.low .lead .wnew-w { top: 26px; } #screen-menu .wnew.low .lead .wnew-n { font-size: min(20px, calc(14px + (100vw - 900px) * 0.03)); } #screen-menu .wnew.low .wnew-t:not(.lead) .wnew-n { font-size: 12px; }
 #screen-menu .wnew.slim .wnew-h { top: 0; bottom: 0; display: flex; align-items: center; }
 #screen-menu .wnew.slim .wnew-w { top: 50%; transform: translateY(-50%); } #screen-menu .wnew.slim .lead .wnew-w { top: 50%; left: 142px; } #screen-menu .wnew.slim .lead .wnew-n { font-size: 14px; }
+@media (max-width: 1279px) { #screen-menu .wnew.slim .wnew-h { display: none; } #screen-menu .wnew.slim .lead .wnew-w { left: 24px; } } /* (no room for both: the name is worth more) */
 /* (the Planet background: the planet's name and its pointer stand where the row does, so they go; a tall screen has room for both) */
 @media (max-height: 1250px) { #screen-menu.is-home:has(.wnew:not([hidden])) :is(.m-lead, .m-pin, .m-callout) { display: none; } }
 /* a phone: the menu as it was */
