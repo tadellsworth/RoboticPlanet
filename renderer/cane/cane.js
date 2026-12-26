@@ -102,7 +102,7 @@ function paint([lo, hi], k, one) { const w = 0.75 + 0.5 * hash(one, 71); return 
 
 // ------------------------------------------------------------------ the energy crops
 /** Six plants in two rows: a rosette of broad leaves close to the ground, and over it, ripe, a head of swollen rose-red pods full of oil. */
-const GREENS = [['#2f5f34', '#86a862'], ['#3a672f', '#9cb268'], ['#2a573a', '#74a068']].map((p) => p.map(lin)), POD = [lin('#5e1a34'), lin('#dd5a7c'), lin('#ffc4c6')], UNRIPE = [lin('#6d7a3e'), lin('#b9b070'), lin('#e2d79c')];
+const GREENS = [['#2f5f34', '#86a862'], ['#3a672f', '#9cb268'], ['#2a573a', '#74a068']].map((p) => p.map(lin)), POD = [lin('#661a38'), lin('#ec5f88'), lin('#ffd0d4')], UNRIPE = [lin('#6d7a3e'), lin('#b9b070'), lin('#e2d79c')];
 function crop(v, s) {
   seed(9900 + v * 977); start(); const size = [0.42, 0.74, 0.94, 1][s];
   for (let k = 0; k < 6; k++) {
@@ -111,7 +111,7 @@ function crop(v, s) {
     if (s) stem([foot, v3(x + 0.004, h * 0.5, z), v3(x + 0.008, h, z)], (t) => 0.013 * (1 - 0.3 * t), () => mul(pal[0], 0.8), { sides: 7 });
     for (let q = 0; q < n; q++) { const ring = q / n, a = a0 + q * 2.39996 + R(-0.2, 0.2), L = 0.190 * S * mix(1.0, 0.50, ring) * R(0.80, 1.14), y = h * (0.15 + 0.75 * ring);
       leaf(v3(x, y + 0.006, z), v3(Math.cos(a), mix(0.45, 1.5, ring), Math.sin(a)), L, L * R(0.27, 0.38), mix(0.9, 1.5, ring), R(-0.35, 0.35), paint(pal, mix(0.86, 1.12, ring), one + q), { fold: 0.45, thru: 0.38, gloss: 0.35, shape: (t) => Math.pow(Math.sin(PI * Math.pow(cl(t * 0.97 + 0.03), 0.8)), 0.7) }); }
-    if (s >= 2) { const m = s === 3 ? 10 : 6, rr = s === 3 ? 0.0295 : 0.0165, C = s === 3 ? POD : UNRIPE; for (let q = 0; q < m; q++) { const a = a0 + q * 2.39996, f = Math.sqrt(q / m), e = f * rr * 2.0, p = v3(x + 0.008 + Math.cos(a) * e, h + rr * (0.55 + 1.75 * (1 - f * f)), z + Math.sin(a) * e), r = rr * R(0.72, 1.12) * big, w = hash(q, one);
+    if (s >= 2) { const m = s === 3 ? 17 : 6, rr = s === 3 ? 0.034 : 0.0165, C = s === 3 ? POD : UNRIPE; for (let q = 0; q < m; q++) { const a = a0 + q * 2.39996, f = Math.sqrt(q / m), e = f * rr * (s === 3 ? 2.35 : 2.0), p = v3(x + 0.008 + Math.cos(a) * e, h + rr * (0.55 + 1.75 * (1 - f * f)), z + Math.sin(a) * e), r = rr * R(0.72, 1.12) * big, w = hash(q, one);
       ball(p, r, (n0) => mix3(mix3(C[0], C[1], sm(-0.6, 0.7, n0.y) * (0.75 + 0.5 * w)), C[2], 0.28 * sm(0.75, 1, n0.y)), { gloss: 0.9, thru: 0.35, tall: 1.12, lit: s === 3 ? () => [1.0, 0.36, 0.56] : () => [0.62, 0.32, 0.26] }); } }
   }
 }
