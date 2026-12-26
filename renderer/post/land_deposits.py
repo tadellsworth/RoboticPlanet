@@ -19,9 +19,9 @@ GAIN = {'ore': .92, 'crystal': 1.0, 'boulder': .9}                         # (as
 LIT = ('alien', 'hollow')                                                  # (whose Stone has growth on it that shines)
 # The Stone by day, told apart from far out: (red, green, blue, contrast, lift). It is the warm grey one, Titanium the cool one; on dark ground
 # it is paler than as rendered, on pale ground darker, and there is more between its sunny and its shaded faces.
-TONE = {'desert': (1.00, 1.02, 1.06, 1.22, .05), 'jungle': (1.03, 1.00, .95, 1.12, .05), 'polar': (1.02, .99, .94, 1.18, -.07), 'autumn': (1.00, 1.01, 1.00, 1.14, .06),
-        'savanna': (1.00, 1.02, 1.08, 1.22, .06), 'tropical': (1.04, .99, .92, 1.15, -.04), 'springs': (1.04, .99, .92, 1.10, .01), 'swamp': (1.06, 1.00, .92, 1.12, .10),
-        'volcanic': (1.03, 1.00, .95, 1.15, .13), 'lunar': (1.02, 1.00, .96, 1.10, .02), 'alien': (1.04, 1.12, .92, 1.16, .07), 'hollow': (1.05, 1.13, .94, 1.16, .08)}
+TONE = {'desert': (1.00, 1.01, 1.03, 1.20, .03), 'jungle': (1.03, 1.00, .95, 1.12, .05), 'polar': (1.02, .99, .94, 1.18, -.07), 'autumn': (1.00, 1.01, 1.00, 1.14, .04),
+        'savanna': (1.00, 1.02, 1.06, 1.20, .05), 'tropical': (1.04, .99, .92, 1.15, -.04), 'springs': (1.04, .99, .92, 1.10, .01), 'swamp': (1.06, 1.00, .92, 1.12, .10),
+        'volcanic': (1.03, 1.00, .95, 1.13, .09), 'lunar': (1.02, 1.00, .96, 1.10, .02), 'alien': (1.04, 1.12, .92, 1.16, .07), 'hollow': (1.05, 1.13, .94, 1.16, .08)}
 # How strong the moonlight on the Stone is, by how light its ground lies at night: found as easily as the rest in every biome.
 MOON = {'desert': 1.45, 'jungle': 1.6, 'polar': 1.35, 'autumn': 1.6, 'savanna': 1.7, 'tropical': 2.0, 'springs': 1.60, 'swamp': 1.6, 'volcanic': 0.62, 'lunar': 1.8}
 

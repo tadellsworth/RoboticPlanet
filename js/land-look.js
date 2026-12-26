@@ -1488,8 +1488,8 @@ function landFirmPath(i0, j0, i1, j1) {
   const P = new Path2D();
   for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
     const B = G.blocks.get(b * 4096 + a), x1 = Math.min(G.W, a * 8 + 8), y1 = Math.min(G.H, b * 8 + 8);
-    if (B && B.firm) P.addPath(B.firm); else if (B ? B.dry : 0) P.rect(a * 8, b * 8, x1 - a * 8, y1 - b * 8);
-    else if (!B) for (let j = b * 8; j < y1; j++) for (let i = a * 8, r = -1; i <= x1; i++) { const on = i < x1 && !landOpen(j * G.W + i); if (on && r < 0) r = i; else if (!on && r >= 0) { P.rect(r, j, i - r, 1); r = -1; } }
+    if (B && B.firm) P.addPath(B.firm); else if (B ? B.dry : 0) P.rect(a * 8, y1, x1 - a * 8, b * 8 - y1); // (squares run round the way the outlines do: laid over each other they add up, ringClipLand in js/ring.js)
+    else if (!B) for (let j = b * 8; j < y1; j++) for (let i = a * 8, r = -1; i <= x1; i++) { const on = i < x1 && !landOpen(j * G.W + i); if (on && r < 0) r = i; else if (!on && r >= 0) { P.rect(r, j + 1, i - r, -1); r = -1; } }
   }
   G.firm = { key, P }; return P;
 }
