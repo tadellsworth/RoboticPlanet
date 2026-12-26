@@ -214,8 +214,8 @@ def wide(A, sig, s=4):
     h, w = A.shape[:2]; q = half(A.astype(np.float32), s); q = ndi.gaussian_filter(q, (sig / s, sig / s, 0)); return np.dstack([ndi.zoom(q[..., k], s, order=1, mode='nearest', grid_mode=True) for k in range(3)])
 
 
-def photo(c, hour, team=0, scale=4, accent=None):
-    """A building's finished picture at `hour`, seen as its scene's camera sees it (it never turns): (h, w, 3), alpha."""
+def photo(c, hour, team=0, scale=4, spill=1.0):
+    """A building's finished picture at `hour`, seen as its scene's camera sees it (it never turns): (h, w, 3), alpha. spill: how much its lamps light its plates after dark."""
     g = c['g']; sc, fc, k = HOUR[hour]; sc, fc = np.array(sc), np.array(fc); L = np.array([SUN[0], SUN[2], SUN[1]]); dot = lambda N: np.clip((N * L).sum(2), 0, None)
     flat = dot(g['N']); own = dot(c['N']); sun = np.where(flat > 0.02, g['sun'] * own / np.maximum(flat, 0.02), 0) / SUN[2]
     # what lies flat takes the tower's shadow with a soft edge, and some light back from the sunlit plates round it: deep, never a black bar
@@ -229,8 +229,8 @@ def photo(c, hour, team=0, scale=4, accent=None):
     for m, col in ((c['team'], TEAMS[team]), (c['lamp'], None)):
         m = m * c['on']; q = int(0.07 * u) | 1; own = ndi.maximum_filter(c['P'] * (m > 0.5)[..., None], (q, q, 1)) if col is None else np.broadcast_to(col, c['P'].shape); m = ndi.gaussian_filter(ndi.maximum_filter(m, q), 0.02 * u) * c['on']
         # its light on the plates: small and bright close by, wide and faint; after dark much of what lights the foot of a building is its own
-        dark = np.clip((k - 0.62) / 0.38, 0, 1); w = ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2 + wide(own * m[..., None], 0.55 * u) * (1.6 + 4.2 * dark) + wide(own * m[..., None], 1.3 * u) * 1.8 * dark; w = 0.85 * (1 - np.exp(-w / 0.85))
-        P = P + (c['P'] * 0.9 + 0.05) * w * (0.9 + 0.5 * dark); core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
+        dark = np.clip((k - 0.62) / 0.25, 0, 1) * spill; w = ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2 + wide(own * m[..., None], 0.55 * u) * (1.6 + 4.2 * dark) + wide(own * m[..., None], 1.3 * u) * 1.8 * dark; w = 0.85 * (1 - np.exp(-w / 0.85))
+        P = P + (c['P'] * 0.9 + 0.05) * w * (0.9 + 0.5 * min(dark, 1.4)); core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
     a = half(c['on'].astype(np.float32), scale); p = np.clip(half(P * c['on'][..., None], scale) / np.maximum(a, 1e-3)[..., None], 0, 1)
     q = u / scale; s = np.clip(ndi.shift(ndi.gaussian_filter(a, 0.22 * q), (0.24 * q, 0.26 * q), order=1) * 0.55 + ndi.gaussian_filter(a, 0.14 * q) * 0.45, 0, 1) * 0.62 * (0.45 if hour == 'night' else 1)     # its shadow and its foot's dark on the plates round it
     A = a + s * (1 - a); return (p * a[..., None] + np.array([0.012, 0.016, 0.028]) * (s * (1 - a))[..., None]) / np.maximum(A, 1e-3)[..., None], A

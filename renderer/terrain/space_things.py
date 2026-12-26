@@ -130,8 +130,8 @@ for v in (0, 1):
 T['grave-junk'] = dict(W=24, out=256, band=160, sheet='craft', tones={**WRECK, '#b9b6ad': (0.42, 0.415, 0.40), '#8c8a84': (0.32, 0.315, 0.305)}, off=(-3.0, -12.0), how=dict(wear=1.5, rust=0.9, frost=0.5, torn=(0.5, 1.0), crumple=0.20), post=shards, old=('space', 256), dead=True)
 T['grave-arb'] = dict(W=46, out=448, band=256, sheet='arb', tones={**WRECK, '#b9b6ad': (0.56, 0.55, 0.52), '#33393f': (0.38, 0.405, 0.44), '#23272b': (0.41, 0.435, 0.475)}, off=(12.0, 5.0), scorch=[(3, -3, 1.8, 0.7), (-4, 2, 2.0, 0.7), (-15.5, 0, 2.0, 0.5)], how=dict(glass=(0.22, 0.24, 0.265), wear=1.6, rust=0.7, frost=0.7, thin=0.5, lampthin=0.1, flow=0.4), post=dish, still=True, old=('space', 448), dead=True)
 T['rock-tow'] = dict(W=16, out=256, band=192, sheet='craft', tones=NAVY, how=dict(lampthin=0.3), post=lambda c: c['on'].__iand__(c['g']['kind'] != sl.KIND['rough']), old=None, dead=True)   # (the harness alone: the rock in it is drawn as any other)
-SLAB = {**CRAFT, '#857e73': (0.55, 0.58, 0.62), '#9a9285': (0.52, 0.55, 0.59), '#3f4449': (0.36, 0.385, 0.415), '#5a5d60': (0.43, 0.45, 0.48), '#c7c2b6': (0.62, 0.61, 0.585), '#c9c4b8': (0.62, 0.61, 0.585), '#1c1814': (0.17, 0.162, 0.158), '#434a52': (0.42, 0.45, 0.49), '#33393f': (0.36, 0.39, 0.43), '#23272b': (0.22, 0.24, 0.27), '#4a4f55': (0.42, 0.45, 0.49), '#101214': (0.10, 0.11, 0.12)}
-P3 = {'launchpad': dict(W=11.6, out=512, sheet='slab', tones={**SLAB, '#ff8a1e': (0.85, 0.78, 1.0)}, scorch=[(0, 0, 4.4, 0.55), (-3.7, -3.4, 1.4, 0.3)], how=dict(wear=1.3, rust=0.6, frost=0.3, flow=0.0), post=edge)}
+SLAB = {**CRAFT, '#857e73': (0.65, 0.675, 0.70), '#9a9285': (0.59, 0.615, 0.645), '#3f4449': (0.36, 0.385, 0.415), '#5a5d60': (0.50, 0.52, 0.55), '#c7c2b6': (0.62, 0.61, 0.585), '#c9c4b8': (0.62, 0.61, 0.585), '#1c1814': (0.17, 0.162, 0.158), '#434a52': (0.42, 0.45, 0.49), '#33393f': (0.36, 0.39, 0.43), '#23272b': (0.22, 0.24, 0.27), '#4a4f55': (0.42, 0.45, 0.49), '#101214': (0.10, 0.11, 0.12)}
+P3 = {'launchpad': dict(W=11.6, out=512, spill=2.6, sheet='slab', tones={**SLAB, '#ff8a1e': (0.85, 0.78, 1.0)}, scorch=[(0, 0, 3.4, 0.55), (-3.7, -3.4, 1.4, 0.3)], how=dict(wear=1.3, rust=0.6, frost=0.3, flow=0.0), post=edge)}
 for k in range(8): P3[f'pdturret-{k}'] = dict(W=11.6, out=256, sheet='slab', tones={**SLAB, '#ff8a1e': (1.0, 0.72, 1.0)}, scorch=[(3.4 * np.cos(k * np.pi / 4), 3.4 * np.sin(k * np.pi / 4), 1.6, 0.4)], how=dict(wear=1.3, rust=0.6, frost=0.3, grow=1, flow=0.0), post=edge)
 HELD = ('mod-solar', 'mod-dock', 'grave-arb')                 # (one picture serves both: with no holder its team's lamps are dark)
 T['flagship-launch'] = T['flagship']; T['line-fireL'] = T['line-fireR'] = T['line']
@@ -149,7 +149,7 @@ def stand(work, name, only=False):
     t = P3[name]; n = Image.open(f'{work}/{name}.base.png').width; c = sl.scene(work, name, sheet(t['sheet']), t['tones'], scorch=t['scorch'], **t['how']); c['unit'] = n / t['W'] * 0.88; t['post'](c); b, row = 0, []
     for hour in ('day', 'evening', 'night') if only else ('day', 'morning', 'evening', 'night'):
         for m in (0, 1):
-            p, a = sl.photo(c, hour, m, n // t['out'])
+            p, a = sl.photo(c, hour, m, n // t['out'], t.get('spill', 1.0))
             if only: row.append(p * a[..., None] + 0.2 * (1 - a[..., None])); continue
             im = Image.fromarray((np.dstack([np.clip(sl.fill_out(p, a), 0, 1), np.clip(a, 0, 1)]) * 255 + 0.5).astype(np.uint8), 'RGBA')
             for k in (name,):
