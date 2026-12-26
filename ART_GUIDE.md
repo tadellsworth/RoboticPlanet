@@ -4408,6 +4408,8 @@ silver slabs with dark sides), Stone the broken, rounded boulders of the land's 
 neutral grey, never blue. The others keep their colours in every region; only the rock at the foot takes the region's touch.
 - Stone is paler than its ground on dark ground and darker on pale ground (`TONE` in `post/land_deposits.py`, and `AGAIN` for what that left too warm or too flat:
   Argos' and the Shoals' were toned once more from the finished pictures, `--again`). Each boulder has a lit side and a dark one. No Ore fills its tile as a square.
+- Where the land itself is orange, Ore must part from it by more than its colour. Emberwood's lies in a black patch of its own, wider from far out (`bed`, its fifth
+  number), and its veins are a bright amber, paler than any red or orange crown, on blacker rock (`VEIN` in `post/land_deposits.py`). Judge it at 24 px a tile among the trees.
 - Uranium stands from several places in black rock: one fan reads as a plant. Titanium is three broad slabs, one clearly the tallest; thin ones turn into stripes.
 - None sits exactly in its tile (`landShift`, `landSize`: from its place on the map, never from the game's dice).
 - Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
