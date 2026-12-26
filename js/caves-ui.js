@@ -295,11 +295,16 @@ function ugPaintAs(ctx, i0, j0, i1, j1, L, deep) {
   for (let k = 1; k <= 7; k++) { ctx.strokeStyle = 'rgba(3,4,8,0.11)'; ctx.lineWidth = 0.13 * k * 1.7; ctx.save(); T(0.05 * k); ctx.stroke(floor); ctx.restore(); }
   ctx.restore();
   ctx.restore();
-  if (R.land) for (const q of caves) if (q.pillars) landPillarsDraw(ctx, q.pillars, L, i0, j0, i1 + 1, j1 + 1);
   // What lies on the floor: pools or rubble, road, track, deposits (of a cave you have been in).
   ctx.over = true;
   const lie = (i, j, t) => { if (V.near[t] && S.cave[t] === 1 && S.terrain[t] === T_GROUND) { const c = ugCaveAt(t); if (c && ugView(c) >= 3) drawTile(i, j, ctx); } };
-  if (R.land) { for (let j = Math.max(0, j0 - 1); j <= Math.min(S.ug.rows - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(W - 1, i1 + 1); i++) lie(i, j, j * W + i); } // (window.NEWLAND: those of the tiles round it too, for they lean over their own tile's edge, and were cut off there)
+  if (R.land) { // (window.NEWLAND: those of the tiles round it too, for they lean over their own tile's edge, and were cut off there; and row by row with the stone pillars, from the back to the front, for a pillar's top stands before what lies behind it)
+    const up = caves.flatMap((q) => q.pillars || []);
+    for (let j = j0 - 2; j <= j1 + 2; j++) {
+      if (j >= Math.max(0, j0 - 1) && j <= Math.min(S.ug.rows - 1, j1 + 1)) for (let i = Math.max(0, i0 - 1); i <= Math.min(W - 1, i1 + 1); i++) lie(i, j, j * W + i);
+      const row = up.filter((p) => Math.floor(p.y) === j); if (row.length) { ctx.over = false; landPillarsDraw(ctx, row, L, i0, j0, i1 + 1, j1 + 1); ctx.over = true; }
+    }
+  }
   else tiles((i, j, px, py, t) => lie(i, j, t));
   ctx.over = false;
   ctx.restore();
