@@ -145,7 +145,7 @@ function pevEclipse(ctx) {
  */
 function pevFlood(ctx, ox, oy, z) {
   const F = S.fs, now = S.time, W = S.W;
-  if (R.land) { const up = F.on ? clamp(Math.min((now - F.t0) / 5, (F.t1 - now) / 8), 0, 1) : 0; if (F.on ? up > 0 : now >= F.t0 - FLOOD.warn) lakeSpate(ctx, ox, oy, z, F, up); return; } // (window.NEWLAND: along the land's own outlines)
+  if (R.land) { const up = F.on ? clamp(Math.min((now - F.t0) / 5, (F.t1 - now) / 8), 0, 1) : 0; if (F.on ? up > 0 : now >= F.t0 - FLOOD.warn) lakeSpate(ctx, ox, oy, z, F, up); else if (!F.on) R.spate = null; return; } // (window.NEWLAND: along the land's own outlines)
   const i0 = Math.max(0, Math.floor(-ox / z) - 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), i1 = Math.min(W - 1, Math.ceil((R.w - ox) / z) + 1), j1 = Math.min(S.H - 1, Math.ceil((R.h - oy) / z) + 1);
   const seen = (t) => { const i = t % W, j = (t / W) | 0; return i >= i0 && i <= i1 && j >= j0 && j <= j1; };
   ctx.save();

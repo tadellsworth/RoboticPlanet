@@ -192,12 +192,15 @@ const SPATE = { q: 16, ms: 4, deep: 0.76, silt: [122, 102, 68], muddy: 0.46, was
 function lakeSpate(ctx, ox, oy, z, F, up) {
   const G = R.land, W = G.W, H = G.H; let M = R.spate;
   if (!M || M.of !== S || M.G !== G || (M.tiles !== F.tiles && (M.tiles.length !== F.tiles.length || M.tiles.some((t, k) => t !== F.tiles[k])))) { const on = new Uint8Array(W * H); for (const t of F.tiles) on[t] = 1; M = R.spate = { of: S, G, tiles: F.tiles, on, up: 0, film: new Map(), pics: new Map() }; }
-  M.tiles = F.tiles; M.up = up; const kept = up ? M.pics : M.film, t0 = performance.now(), d = R.dpr || 1, at = (v) => Math.round(v * d) / d;
+  M.tiles = F.tiles; M.up = up; M.late = 0; const kept = up ? M.pics : M.film, d = R.dpr || 1, at = (v) => Math.round(v * d) / d;
+  // (a few a frame, and always one, however long it takes to draw those that are there; late: some are still to come)
+  let left = SPATE.ms; const make = (to, id, a, b, film) => { const t = performance.now(); let c; if (landReady(a, b, t + left)) to.set(id, c = lakeSpatePic(M, a, b, film)); left -= performance.now() - t; return c; };
   const a0 = Math.max(0, Math.floor(-ox / z)) >> 3, b0 = Math.max(0, Math.floor(-oy / z)) >> 3, a1 = Math.min(W - 1, Math.floor((R.w - ox) / z)) >> 3, b1 = Math.min(H - 1, Math.floor((R.h - oy) / z)) >> 3;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = up ? smoothstep01(up) : 0.62 + 0.3 * Math.sin(R.time * 3);
   for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
     const id = b * 4096 + a; let c = kept.get(id);
-    if (c === undefined) { if (!G.blocks.has(id) || performance.now() - t0 > SPATE.ms) continue; kept.set(id, c = lakeSpatePic(M, a, b, !up)); } // (a few a frame)
+    if (c === undefined && left > 0) c = make(kept, id, a, b, !up); if (c === undefined) { M.late = 1; continue; }
+    if (!up && !M.late && left > 0 && !M.pics.has(id)) make(M.pics, id, a, b, false); // (while it is only a warning the flood's own pictures are made ready)
     if (!c) continue; const x = at(ox + a * 8 * z), y = at(oy + b * 8 * z), w = c.width - 2, h = c.height - 2;
     ctx.drawImage(c, 1, 1, w, h, x, y, at(ox + (a * 8 + w / SPATE.q) * z) - x, at(oy + (b * 8 + h / SPATE.q) * z) - y);
   }
@@ -222,7 +225,7 @@ function lakeSpatePic(M, a, b, film) {
   let any = 0, top = 0; const on = new Float32Array(mw * (bh + 4)), sea = new Float32Array(on.length), wet = new Float32Array(on.length), each = (f) => { for (let j = 0, k = 0; j < bh + 4; j++) for (let i = 0; i < mw; i++, k++) f(k, clamp(j0 + j - 2, 0, H - 1) * W + clamp(i0 + i - 2, 0, W - 1)); };
   each((k, t) => { if (M.on[t]) { on[k] = 1; any = 1; top = Math.max(top, S.elev[t]); } else if (S.terrain[t] === T_WATER && landOpen(t) !== O_LAVA) sea[k] = 1; }); if (!any) return null;
   each((k, t) => { wet[k] = on[k] || sea[k] || S.terrain[t] === T_ROCK || (S.terrain[t] === T_GROUND && S.elev[t] > top && !S.ramp[t]) ? 1 : 0; });
-  const w = bw * Q + 2, h = bh * Q + 2, c = landCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(w, h), d = im.data, how = film ? null : g.createImageData(w, h), NS = landNoise(), nn = NS.n, u = nn / 32; // (how: how much of it covers the ground)
+  const w = bw * Q + 2, h = bh * Q + 2, c = landCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, how = film ? null : g.createImageData(w, h), NS = landNoise(), nn = NS.n, u = nn / 32; // (how: how much of it covers the ground)
   const noise = (x, y) => NS.A[((Math.floor(y * u) % nn + nn) % nn) * nn + (Math.floor(x * u) % nn + nn) % nn];
   // (each tile's say reaches over its neighbours, so the line between two kinds bends round every corner: x, y in tiles from the first)
   const of = [0, 0, 0], look = (x, y) => { const i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, X = [0.5 * (1 - p) * (1 - p), 0.5 + p * (1 - p), 0.5 * p * p], Y = [0.5 * (1 - q) * (1 - q), 0.5 + q * (1 - q), 0.5 * q * q]; of[0] = of[1] = of[2] = 0;

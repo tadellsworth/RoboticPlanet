@@ -318,7 +318,7 @@ function landSeen(t) { if (LANDR.change && !LANDR.in) LANDR.change.seen.add(t); 
 
 /** Each frame, before anything is drawn (main.js). */
 function landTick() {
-  if (!window.NEWLAND) return; const t = performance.now(), gap = Math.min(200, t - (LANDR.tick || t)); LANDR.tick = t;
+  if (!window.NEWLAND) return; const t = performance.now(), gap = Math.min(200, t - (LANDR.tick || t)); LANDR.tick = t; if (R.spate && R.spate.late) R.dirty = true; // (pictures of the flood still to make: lakeSpate)
   if (!UI.inGame && t - LANDR.asked > 300) { LANDR.asked = t; try { landGuess(); } catch (e) { if (typeof frameError === 'function') frameError(e); } }
   if (LANDR.hold) { landHold(LANDR.hold); return; }
   if (LANDR.change) { if (LANDR.far && !landWaits()) landFarNext(); const ms = UI.inGame && !UI.paused ? LANDR.late : LANDR.still; landChangeStep(LANDR.change, t + clamp(gap / 4, ms, 2 * ms)); return; }
