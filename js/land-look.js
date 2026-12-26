@@ -805,6 +805,7 @@ function landUnder(ctx, B, l, i0, j0, i1, j1, px) {
     ctx.drawImage(c, 0.5, 0.5, c.width - 1, c.height - 1, B.x - q, B.y - q, (c.width - 1) * q, (c.height - 1) * q); // (sample x stands at tile B.x + (x - 1) / Q)
     ctx.globalCompositeOperation = 'source-over';
   }
+  if (B.dry && B.one !== 1 && !G.deck) landSeeps(ctx, i0, j0, i1, j1); // (over the light: dust and a slope's pale side would turn the oil grey)
 }
 /** Does the scarred ground of a war lie in the land's own picture (paintScarGround, js/render.js), so that light, cliffs and ramps come on top of it? */
 function landScarred() { return !!(S.crater && S.ash && R.land && !R.land.deck && R.biome !== 'seafloor'); }
