@@ -28,6 +28,7 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
@@ -83,6 +84,19 @@ def fbm3(p, freq, octaves, seed, gain=0.5):
     return tot / norm
 
 
+def heaps(p, fr, seed):
+    """Round heads of cloud packed side by side, about 1 / fr across (p: points, x y z last): 1 on top of each, 0 in the creases between them."""
+    q = p * fr - 0.5
+    c = np.floor(q)
+    f, ci, best = q - c, c.astype(np.int64), np.full(p.shape[:-1], 9.0)
+    for a in (0, 1):
+        for b in (0, 1):
+            for d in (0, 1):
+                r = [hash3(ci[..., 0] + a, ci[..., 1] + b, ci[..., 2] + d, seed + k) for k in range(3)]
+                best = np.minimum(best, sum((s + 0.7 * (r[k] - 0.5) - f[..., k]) ** 2 for k, s in enumerate((a, b, d))))
+    return np.clip(1 - best * 1.45, 0, 1)
+
+
 def ss(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -103,6 +117,43 @@ def basis(lat, lon):
     east = np.array([-np.sin(lo), np.cos(lo), 0.0])
     north = np.cross(up, east)
     return up, north, east
+
+
+def soft_land(g, sg=9.0):
+    """The map's land colours alone, blurred (the sea's kept out of them)."""
+    k = (g[..., 3] > 0.99).astype(np.float32)
+    n = ndimage.gaussian_filter(k, sg, mode='wrap') + 1e-4
+    return np.stack([ndimage.gaussian_filter(g[..., m] * k, sg, mode='wrap') / n for m in range(3)], -1)
+
+
+def worn_country(globe, pn, lat, lon, foot, size, seed):
+    """Relief for ground seen closer than the map was drawn for: a stretch of the Rust's own ranges (its light and shade alone, from the map's upper left), `size`
+    as big as it is, laid three times over with other places of it and chosen between by noise, so it never comes round; softer where a px (foot) covers more."""
+    H, W = globe.shape[:2]
+    lum = dot(globe[int(0.4297 * H):int(0.6006 * H), int(0.0488 * W):int(0.1367 * W), :3], np.array([0.3, 0.55, 0.15]))
+    rel = np.clip(lum / ndimage.gaussian_filter(lum, 16, mode='wrap'), 0.35, 1.9)
+    h, w = rel.shape
+    m = 40                                                                                   # (its edges run into one another)
+    k = np.linspace(0, 1, m)
+    rel[:, :m] = rel[:, :m] * k + rel[:, -m:] * (1 - k)
+    rel[:m] = rel[:m] * k[:, None] + rel[-m:] * (1 - k[:, None])
+    rel = rel[:h - m, :w - m]
+    lev = [rel] + [ndimage.gaussian_filter(rel, sg, mode='wrap') for sg in (1.0, 2.0, 4.0, 8.0)]
+    step = 2 * np.pi / W * size                                                              # (one of its px, on the ground)
+    want = np.clip(np.log2(np.maximum(foot / step, 0.5)) + 0.4, 0, 3.999)
+    x, y = lon * np.cos(np.radians(30)) / step, -lat / step
+    out, tot = 0, 0
+    rng = np.random.default_rng(seed)
+    for c in range(3):
+        ox, oy, sc = rng.random() * w, rng.random() * h, 0.85 + 0.3 * rng.random()
+        pic = 0
+        for n in range(5):
+            wt = np.clip(1 - np.abs(want - n), 0, 1)
+            if wt.max() > 0:
+                pic = pic + wt * ndimage.map_coordinates(lev[n], [(y * sc + oy) % rel.shape[0], (x * sc + ox) % rel.shape[1]], order=1, mode='grid-wrap')
+        a = np.exp(70 * fbm3(pn, 9 / size ** 0.5, 4, seed + 3 + c))
+        out, tot = out + a * pic, tot + a
+    return out / tot
 
 
 # The Ring (as js/ring.js draws it: rspRing's bands, radius in planet radii, width, opacity), round Ithaca I's
@@ -179,6 +230,8 @@ def render(concept, tod, W, H, tex, deep=False):
     v = 0.5 - lat / np.pi + wv
     g = sample(tex['globe'], u, v)
     alb = g[..., :3] ** 2.2 * 0.84                         # (the globe's picture is a little bright for this close)
+    if deep:                                               # (its colours only: its own ranges, this near, would be soft dark blots)
+        alb = alb * (1 - (g[..., 3:] > 0.99)) + (sample(tex['soft'], u, v)[..., :3] ** 2.2 * 0.84) * (g[..., 3:] > 0.99)
     land = np.clip((g[..., 3] - 224 / 255) / (31 / 255), 0, 1)
     sea = 1 - land
 
@@ -188,51 +241,69 @@ def render(concept, tod, W, H, tex, deep=False):
 
     # Relief: a made-up height field, lit from the sun (shade = slope toward the light).
     Lt = norm(L - pn * mu[..., None] + 1e-6)
+
+    def from_sun(im, t):
+        """Picture im of the ground, each px taken from the spot t (planet radii) nearer the sun."""
+        w = pn + Lt * t - o
+        dep = dot(w, f)
+        x, y = (dot(w, right) / dep / tx * 0.5 + 0.5) * W - 0.5, (0.5 - dot(w, upc) / dep / ty * 0.5) * H - 0.5
+        return ndimage.map_coordinates(im.astype(np.float32), [y, x], order=1, mode='nearest')
     hgt = fbm3(pn, 260, 5, 303)
     hgt2 = fbm3(pn + Lt * 0.0016, 260, 5, 303)
     relief = 1 + (hgt - hgt2) * 3.5 * land
-    if deep:                                               # (ridges and valleys worn by water, not a pebbled skin)
-        def ridged(q):
-            w = np.stack([fbm3(q, 30, 3, 311 + k) for k in range(3)], -1) - 0.5
-            a, tot, amp = 0, 0, 1.0
-            for k, fr in enumerate((38, 90, 210, 480)):
-                a = a + amp * (1 - np.abs(2 * vnoise3(*[(q[..., m] + 0.018 * w[..., m]) * fr + 9.1 * k for m in range(3)], 320 + k) - 1)) ** 2; tot += amp; amp *= 0.52
-            return a / tot
-        relief = 1 + (ridged(pn) - ridged(pn + Lt * 0.0022)) * 0.8 * land
+    if deep:                                               # (ranges and gullies finer than the map's own pixels: its own worn country again at a few hundredths the size)
+        foot = th * 2 * tx / W / np.maximum(-dot(pn, d), 0.08)            # (how much ground one px covers)
+        big_, near_, fine_ = (worn_country(tex['globe'], pn, lat, lon, foot, 1 / k, 601 + k) for k in (2, 5, 12))
+        relief = 1 + (big_ ** 1.4 * near_ ** 1.5 * fine_ ** 0.9 - 1) * land
         # (what the ground is made of changes at every size: pale basins, dark flows, dust drawn out by the wind)
         wq = np.stack([fbm3(pn, 9, 3, 371 + k) for k in range(3)], -1) - 0.5
-        bas = fbm3(pn + 0.10 * wq, 15, 6, 381, 0.6); flow = ss(0.42, 0.68, fbm3(pn + 0.03 * wq, 40, 7, 391, 0.62))
-        alb = alb * (1 + land * (1.7 * (bas - 0.5) - 0.34 * flow))[..., None].clip(0.35, 1.9)
+        bas = fbm3(pn + 0.02 * wq, 15, 7, 381, 0.58); flow = ss(0.50, 0.62, fbm3(pn + 0.006 * wq, 30, 8, 391, 0.62))
+        alb = alb * (1 + land * (1.3 * (bas - 0.5) - 0.26 * flow))[..., None].clip(0.35, 2.0)
     grain = 0.9 + 0.2 * fbm3(pn, 900, 3, 404)
-    alb = alb * (1 + (grain[..., None] - 1) * land[..., None]) * relief[..., None].clip(0.5, 1.6)
+    alb = alb * (1 + (grain[..., None] - 1) * land[..., None]) * relief[..., None].clip(*((0.22, 2.1) if deep else (0.5, 1.6)))
 
     # Clouds: the globe's cloud map for where the weather is, detail for its shape; shadows cast toward the sun's away side.
     cmap = sample(tex['clouds'], u, v)[..., 0]
     def cover(q):
-        if deep:                                           # (drawn out and folded by the wind: warped twice; thin veils, then thick heaps; wound up round two storms)
-            q0, heap = q, 0
-            for fa, ra_, rr_, tn in ((0.33, -0.10, 0.10, 2.7), (0.62, 0.42, 0.08, -2.4)):
-                cc = norm(up0 + fwd_h * fa + right * ra_); dd = np.arccos(np.clip(dot(q, cc), -1, 1)); th_ = (tn * np.exp(-(dd / rr_) ** 2))[..., None]
-                q = np.where((dd < rr_ * 3)[..., None], q * np.cos(th_) + np.cross(np.broadcast_to(cc, q.shape), q) * np.sin(th_) + cc * dot(q, cc)[..., None] * (1 - np.cos(th_)), q)
-                heap = heap + 0.13 * np.exp(-(dd / (rr_ * 0.75)) ** 2) - 0.20 * np.exp(-(dd / (rr_ * 0.09)) ** 2)   # (thick round its eye)
-            a = np.stack([fbm3(q, 7, 3, 520 + k) for k in range(3)], -1) - 0.5
-            q1 = q + 0.16 * a
-            e = np.stack([fbm3(q1, 24, 3, 530 + k) for k in range(3)], -1) - 0.5
-            n = fbm3(q1 + 0.035 * e, 17, 7, 505, 0.56) + heap + 0.16 * (fbm3(q0 + 0.02 * e, 85, 5, 541, 0.6) - 0.5)
-            return np.clip(0.34 * ss(0.44, 0.64, n * 0.9 + cmap * 0.24) + 0.74 * ss(0.52, 0.72, n * 0.94 + cmap * 0.26), 0, 1)
         n = fbm3(q, 22, 6, 505)
         return ss(0.46, 0.68, n * 0.74 + cmap * 0.5 + 0.03)
-    cl = cover(pn)
-    csh = cover(norm(pn + Lt * (0.010 if deep else 0.006)))
-    if deep:                                               # (the clouds' own light and dark sides)
-        clit = np.clip(1 + (cl - csh) * 1.0, 0.40, 1.6)
+    if deep:                                               # (how high the cloud stands: arms wound round two storms' eyes, broken into heaps, torn at the edges)
+        a = np.stack([fbm3(pn, 8, 3, 520 + k) for k in range(3)], -1) - 0.5
+        e = np.stack([fbm3(pn, 30, 4, 530 + k, 0.6) for k in range(3)], -1) - 0.5
+        q1 = pn + 0.10 * a
+        n = fbm3(q1 + 0.03 * e, 15, 5, 505, 0.54) + 0.16 * (cmap - 0.3)
+        for fa, ra_, rr_, tn, wt in ((0.33, -0.12, 0.150, 1.15, 1.0), (0.64, 0.42, 0.100, -1.2, 0.8)):
+            cc = norm(up0 + fwd_h * fa + right * ra_); e1 = norm(np.cross(cc, up0)); e2 = np.cross(cc, e1)
+            q = norm(pn + 0.020 * a + 0.022 * e); dd = np.arccos(np.clip(dot(q, cc), -1, 1)); th_ = np.arctan2(dot(q, e2), dot(q, e1))
+            arm = (0.5 + 0.5 * np.cos(2 * th_ + tn * 3.4 * np.log(dd / rr_ + 0.08))) ** 1.4
+            n = n + wt * (np.exp(-(dd / (1.25 * rr_)) ** 4) * 0.85 * (0.40 + 0.46 * arm * (1 - 0.25 * dd / rr_) - n) + 0.12 * np.exp(-(dd / (0.20 * rr_)) ** 2) - 0.5 * np.exp(-(dd / (0.032 * rr_)) ** 2))
+        q = pn + 0.0085 * e
+        torn = fbm3(q, 58, 7, 571, 0.62)
+        head = 0.34 * heaps(q, 150, 541) + 0.38 * heaps(q, 330, 551) + 0.28 * heaps(q, 720, 561)
+        bank = n + 0.62 * (torn - 0.5) + 0.07 * (head - 0.5) - 0.575
+        veil = 0.05 * ss(-0.12, 0.02, bank) * ss(0.35, 0.6, torn)
+        bank = 1 - np.exp(-np.maximum(bank, 0) / 0.12)
+        bank = bank * (0.62 + 0.38 * head * ss(0.05, 0.6, bank) + 0.30 * (torn - 0.35))
+        field = ss(0.40, 0.52, n) * ss(0.45, 0.60, fbm3(pn, 28, 3, 581))      # (fair-weather heads in the clear air beside a bank)
+        small = field * np.clip((heaps(q, 420, 591) * 0.55 + 0.7 * fbm3(q, 200, 4, 595, 0.6) - 0.73) / 0.25, 0, 1) * 0.3
+        high = np.clip(np.maximum(np.maximum(bank, small), veil), 0, 1) * hit
+        # (its light: each head bright toward the low sun and dark behind, the tall ones' shade over the low, and its shadow on the ground)
+        slope = (from_sun(high, 0.0008) - from_sun(high, -0.0008)) * 0.9 + (from_sun(high, 0.0026) - from_sun(high, -0.0026)) * 0.6
+        shade = np.zeros_like(high)
+        for t in (0.0016, 0.0034, 0.0058, 0.0090):
+            shade = np.maximum(shade, from_sun(high, t) - high - t * 55)
+        clit = np.clip(0.80 - 1.9 * slope, 0.30, 1.7) * (1 - 0.6 * ss(0.0, 0.5, shade)) * (0.70 + 0.50 * ss(0.1, 0.9, high) + 0.5 * ss(0.66, 0.95, high))
+        cl = ss(0.012, 0.28, high)
+        csh = ss(0.03, 0.40, np.maximum(from_sun(high, 0.0035), 0.9 * from_sun(high, 0.0065)))
+    else:
+        cl, csh = cover(pn), cover(norm(pn + Lt * 0.006))
     # Ring shadow on the ground.
     den = np.abs(dot(L, RING_AXIS)) + 1e-4
     tr = -dot(pn, RING_AXIS) / np.where(np.abs(dot(L, RING_AXIS)) < 1e-4, 1e-4, dot(L, RING_AXIS))
     qr = pn + L * tr[..., None]
     rshadow = np.clip(ring_density(np.linalg.norm(qr, axis=-1)) * 1.3, 0, 0.9) * (tr > 0)
     _ = den
-    light = lam * (1 - rshadow) * (1 - 0.55 * csh)
+    light = lam * (1 - rshadow) * (1 - (0.70 if deep else 0.55) * csh)
     twi = np.exp(-((mu - 0.02) / 0.09) ** 2)               # the band along the terminator, lit through the most air
     sunc = 1.0 * (1 - twi[..., None]) + DUSK * twi[..., None]
     ground = alb * (light[..., None] * sunc * 1.25 + 0.003)
@@ -245,8 +316,8 @@ def render(concept, tod, W, H, tex, deep=False):
     if deep:
         ccol = ccol * clit[..., None]
         gl0 = dot(ground, np.array([0.3, 0.55, 0.15]))[..., None]
-        ground = gl0 + (ground - gl0) * 0.62                 # (seen through all that air: the land's colours muted)
-    ground = ground * (1 - cl[..., None] * 0.92) + ccol * cl[..., None] * 0.92
+        ground = (gl0 + (ground - gl0) * 0.62) * (0.74 if tod == 'day' else 1)   # (seen through all that air: the land's colours muted)
+    ground = ground * (1 - cl[..., None] * (0.96 if deep else 0.92)) + ccol * cl[..., None] * (0.96 if deep else 0.92)
 
     # Night: the colonies' lights (the atlas's lights for where; small towns and roads for the grain).
     hub = sample(tex['lights'], u, v)
@@ -274,7 +345,11 @@ def render(concept, tod, W, H, tex, deep=False):
     glow = np.asarray(lim.filter(ImageFilter.GaussianBlur(max(2, W / 400))), dtype=np.float32) / 255
     ground = ground + LIGHTS[None, None, :] * (lights * (1.8 if deep else 0.8) + glow * (0.7 if deep else 2.2))[..., None]
     # (the Ring's light on the night side: a faint cool ambient)
-    ground = ground + (alb * 0.5 + cl[..., None] * 0.3) * np.array([0.006, 0.009, 0.016]) * (2.6 if deep else 1) * (1 - day)[..., None]
+    dim = cl * 0.3
+    if deep:                                               # (its heaps and hollows still show, thin cloud thinner)
+        dim = cl * (0.10 + 0.34 * high ** 0.8) * np.clip(clit, 0.35, 1.5) ** 1.3
+        alb = alb * (1 - 0.7 * cl * ss(0.05, 0.5, high))[..., None]
+    ground = ground + (alb * 0.5 + dim[..., None]) * np.array([0.006, 0.009, 0.016]) * (2.6 if deep else 1) * (1 - day)[..., None]
 
     # The air: thicker toward the limb; blue where lit, warm at the terminator.
     ra = 1.035
@@ -332,7 +407,7 @@ def render(concept, tod, W, H, tex, deep=False):
     out = out + np.array([1.0, 0.78, 0.55]) * glare[..., None]
 
     # Tone: a soft shoulder, then back to sRGB.
-    out = 1 - np.exp(-out * ({'day': 0.20, 'dusk': 0.8, 'night': 1.15}[tod] if deep else 1.6))
+    out = 1 - np.exp(-out * ({'day': 0.27, 'dusk': 0.8, 'night': 1.15}[tod] if deep else 1.6))
     out = np.clip(out, 0, 1) ** (1 / 2.2)
     if deep:                                               # (deep blue in its shadows, and nothing pale)
         g = dot(out, np.array([0.3, 0.55, 0.15]))[..., None]
@@ -417,6 +492,8 @@ def main():
         'clouds': load('art/globe/ithaca-clouds.webp', 'RGB'),
         'lights': atlas_lights(),
     }
+    if deep:
+        tex['soft'] = soft_land(tex['globe'])
     meta = None
     for tod in only:
         img, hit = render(concept, tod, W, H, tex, deep)

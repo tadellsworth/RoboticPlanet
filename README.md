@@ -918,7 +918,7 @@ short enough (the longest span the sides' chain needs is 4 to 7 tiles, `RING.gap
 behind the map (`ringSpace`, drawn instead of the off-map land, `R.void`) is high orbit round Ithaca I, painted as pictures
 (`art/ring/`, made by `tools/ringsky/ringsky.py`): the deep sky (dark and quiet: the galaxy's band as faint cloud, the Ring's far rubble, a grain of far stars) with two
 tiles of brighter stars over it, Corvane with a small glare, Ithaca I with the Ring round it (its face the Contingency
-globe's, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by, lightning in the planet's night and a streak of ringfall now and then.
+globe's under banks of cloud that throw shadows, its colonies' lights the atlas's), Argos, a few of the Ring's rocks drifting by, lightning in the planet's night and a streak of ringfall now and then.
 The backdrop follows the day (**Shadow pass**: the rocks go through the planet's shadow once a cycle): by day Corvane stands clear and
 the planet is lit gibbous; at dusk the star sinks to its limb and the planet thins to a crescent; at night Corvane is behind it, a
 dark disc edged with thin lit air and the colonies' lights, the Ring glowing with the light it lets through and the drifting rocks
@@ -926,9 +926,9 @@ dark; at dawn the star comes out on the other limb. Each time of day has its pic
 the day turns (`rspDay`, from `todNow`). Cheap: the sky, stars, Corvane, planet and Argos are one far layer made again only when
 the view's size or the backdrop's day changes (in 1/24 steps of a crossfade: `rspFar`), each picture scaled once to the size it
 shows at (`rspFit`); a frame draws that layer once, slid a little against the pan (2 %, clamped to its margin, by whole pixels), then the lens
-streak and ghosts, up to seven rock sprites and the ringfall. The pictures (about 0.6 MB) load only for The Ring (`ensureRingArt`;
+streak and ghosts, up to seven rock sprites and the ringfall. The pictures (about 0.7 MB) load only for The Ring (`ensureRingArt`;
 `dist/ring-art.js` in the one-file build); till they're in, a plain deep sky. The asteroids stay put. The land is clipped
-(`ringClipLand`) when its own light is laid over it (`spaceBedLight`, js/space-look.js; at dusk and dawn the line between day and night sweeps over it, `duskLineLight`), so the space keeps its own light. A void tile is left clear in
+(`ringClipLand`) when its own light is laid over it (`spaceBedLight`, js/space-look.js; at dusk and dawn the line between day and night sweeps over it, `duskLineLight`), so the space keeps its own light. From dusk to morning every robot and building throws a pool of its side's color on the ground. A void tile is left clear in
 the map's bake (`drawVoidTile`) but for the canyon-wall art of Argos under an asteroid's southern rim, two tiles of it fading into
 the dark; the other sides have the canyon's crumbled lip art. Graphics Saver: no drifting rocks, lens ghosts or ringfall; reduced
 motion holds everything still (the rocks, the flare, the ringfall); no planet tilt,
@@ -965,7 +965,7 @@ each box, and Raise or Lower (disabled with the reason), and Hold a box with war
 and a red stripe on a raised bridge; a message says when a bridge moves or a box changes hands; `sfx('bridge')`.
 **Look and rules**: `newGame` sets the biome to Lunar (Argos's rules: no Murmur, no weather, no Arrival City or Atmosphere Engine), no dust storm, no
 plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only): `orbitalSky` (Ithaca I far below, painted: art/orbital, made by
-`renderer/post/orbital_sky.py` from the Contingency globe's surface; the Rust's coast, the curved limb and its blue air, the Ring in the sky;
+`renderer/post/orbital_sky.py` from the Contingency globe's surface; the Rust's coast, a storm of heaped cloud and its shadow, the curved limb and its blue air, the Ring in the sky;
 a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a few
 wisps of nearer cloud and lightning in the dark drawn in code; slow parallax as the view pans; loaded only for this map,
 `ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
