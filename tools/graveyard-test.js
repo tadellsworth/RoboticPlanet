@@ -270,5 +270,29 @@ const HELP = `
   check('With an enemy building on their ground they go for it instead, and no Dropship is sent', r.attack && !r.fetch, r);
 }
 
+// ---- A Ropeway from wreck to wreck, never onto the relay
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 9, mode: 'versus', shape: SH_GRAVE, size: 1 }); for (const Q of S.players) Q.ai = false; S.space.rocks = [];
+    const L = getE(S.players[0].lander), hz = homeZone(0), C = S.grave.core; for (const g in BDEFS.ropeway.cost) L.stock[g] = 99;
+    // the nearest pair of tiles, one by home and one on another wreck, that a Ropeway spans
+    let best = null, bd = 1e9;
+    for (let j = 2; j < S.H - 2; j++) for (let i = 2; i < S.W - 2; i++) { const t = tIdx(i, j); if (S.zone[t] !== hz || !free(t) || !canPlace(0, 'ropeway', i, j).ok) continue;
+      for (let y = Math.max(2, j - ROPE_MAX); y <= Math.min(S.H - 3, j + ROPE_MAX); y++) for (let x = Math.max(2, i - ROPE_MAX); x <= Math.min(S.W - 3, i + ROPE_MAX); x++) { const q = tIdx(x, y), d = dist(i, j, x, y) + dist(i, j, L.x, L.y) * 0.1; if (S.zone[q] === hz || !free(q) || d >= bd || ropeEndBlocked(0, i, j, x, y)) continue; bd = d; best = [i, j, x, y]; } }
+    if (!best) return { best };
+    const o = applyOrder(0, 'link', ['ropeway', ...best]), b = S.bAt[tIdx(best[0], best[1])] && getE(S.bAt[tIdx(best[0], best[1])]);
+    if (b) { Object.assign(b.stock, BDEFS.ropeway.cost); until(() => b.built && b.link, 240); } // (its goods brought: no road there)
+    const f = b && b.link ? getE(b.link) : null, u = addBot(0, 'warbot', best[0], best[1]), at0 = [u.x, u.y];
+    applyOrder(0, 'command', [[u.id], { i: best[2], j: best[3] }]); const over = until(() => dist(u.x, u.y, best[2] + 0.5, best[3] + 0.5) < 2, 120);
+    // the relay: no far end on it, from ground close by
+    let on = 0, no = 0; for (let y = C.y0; y <= C.y1; y++) for (let x = C.x0; x <= C.x1; x++) { on++; if (ropeEndBlocked(0, C.x0 - 4, y, x, y)) no++; }
+    const near = applyOrder(0, 'link', ['ropeway', C.x0, C.y0, C.x1 + 6, C.y0]);
+    return { best, o, built: !!(b && b.built), over, at0, u: [u.x, u.y], far: f && [f.x, f.y, f.link === b.id], on, no, near };
+  `);
+  check('A Ropeway goes from the home wreck to another: Workers build it, its far station goes up and a warbot rides across', r.best && r.o && r.o.ok && r.built && r.over && r.far && r.far[2] && r.far[0] === r.best[2] && r.far[1] === r.best[3], r);
+  check('Neither end of one may stand on the Arbiter\'s relay', r.on > 0 && r.no === r.on && r.near && !r.near.ok, r);
+}
+
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('graveyard: all passed');

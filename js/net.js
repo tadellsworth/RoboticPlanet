@@ -72,7 +72,7 @@ function relayUrl() {
  */
 function gameVersion() {
   if (NET.ver) return NET.ver;
-  const src = [simStep, dispatch, nextPaveTile, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
+  const src = [simStep, dispatch, nextPaveTile, ropeEndBlocked, newGame, aiSearchSpot, applyOrder, hashState, serializeGame, deserializeGame, mpBeginTurn].map(String).join('|') + Object.keys(ORDERS).join(',') + JSON.stringify([ORDER_ARGS, ORDER_WORK]) + JSON.stringify(BDEFS).length + JSON.stringify(BOTS).length + JSON.stringify(SIZE_PRESETS) + JSON.stringify(TECHS) + JSON.stringify(REFITS) + (typeof cgmVersion === 'function' ? cgmVersion() : ''); // (the upgrade tables: builds that differ in them refuse to pair; and Contingency's rules)
   let h = 2166136261;
   for (let k = 0; k < src.length; k++) h = Math.imul(h ^ src.charCodeAt(k), 16777619);
   NET.ver = (h >>> 0).toString(36);
@@ -328,7 +328,7 @@ function netIn(text) {
       NET.state = 'game'; NET.started = true; NET.startMsg = m;
       NET.players = m.players.map((P) => (P ? P.seat : -1));
       NET.me = m.players.findIndex((p) => p && p.seat === NET.seat);
-      netRemember(true);
+      netRemember(!(MP.on && S && S.winner >= 0 && !S.contingency)); // (the line back on the end screen: that game is over, nothing to rejoin)
       if (NET.onStart) NET.onStart(m);
       return;
     case 'pong':

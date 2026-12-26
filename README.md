@@ -13,8 +13,8 @@ how goods move.
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
   every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every 90 s
   in `RAID_GAP`). `sovereign`, the sixth (the owner's calls, Dec 17 2026, after beating every Warlord by turtling, and
-  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (**+bonuses** on
-  its button, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
+  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (the
+  text about it, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
   numbers and rules (`diffAtLeast('warlord')` counts it) and `SOVEREIGN` in defs.js, only for a player with `P.boon`
   (set by newGame for computer colonies at Sovereign and by the pause menu's `rivalDifficulty`, never a person's):
   **income** 1.25 times at the start, growing evenly to twice by 40 minutes (`incomeMul(p)`, from `S.time` alone),
@@ -1034,11 +1034,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   all are aboard or `SPACE.gather` s pass; then the mission becomes a 'warbot' squad to the spot (landed under a flag as ever),
   or flies home, where they get out at the pad and go back to their posts (`callBack`). `P.stats.fetched` counts them (The
   Graveyard mission's last goal). On its panel, **Fetch the selected** (`#sh-sp-fetch`, `fetchSel`) starts the squad pick with
-  the selected robots. No new order: it is the `squad` and `command` orders as before.
+  the selected robots; its two **Land** buttons say how many would board now (`squadReady`, by `orderSquad`'s own rules), a Troop Sub's too. No new order: it is the `squad` and `command` orders as before.
 - **Gunship** (`BOTS.gunship`: `war`, 6 rounds of 2 Alloy and 2 Chips, 14 hit points). Army orders, not `army` (it is no warbot: no garrison,
   no march): the `command` order (js/orders.js) hands any craft in the selection to `spaceCommand` first: a rival building tapped → `attack`, a
   rival robot or craft → `hunt`, its own Launch Pad → home, any tile (the void too) → `hold` there (`orderGunships`; the panel's buttons and the
-  `gunships` order do the same). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
+  `gunships` order do the same; with nothing but spacecraft selected, the selection bar's tip is about them: `spaceSelHint`). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
@@ -1185,7 +1185,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
   this map, so every other map's hash is as it was. Tests: `tools/graveyard-test.js` (the map at every size, symmetric and fair, landing on and
   building on a wreck, the relay kept clear, salvage towed in, the Arbiter taken, its salvage, jammed, Hold the Arbiter won, a debris lane's hits,
-  a save made mid-tow and two runs alike, the mission's setup); `map-audit` and `map-symmetry` take it in with every map.
+  a save made mid-tow and two runs alike, the mission's setup, a Ropeway from hulk to hulk); `map-audit` and `map-symmetry` take it in with every map.
 - **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the renderer's plating (`ground-grave-0` the dead hulls,
   `-1` torn up, `-2` the Arbiter's Accord white: one plate of a 4 by 4 sheet picked per tile), with a torn lip of buckled plate, rib ends and now
   and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
@@ -8177,7 +8177,7 @@ clouds' drift (`natureCloudTime`).
   2026: "make it look nice and simple but the advanced settings menu lets you see all the advanced tweaks to be made"). The
   **first screen** (`#m-first`): the planet (`#m-pv`; seed, New planet, Save, saved planets) and the choices most people make each
   time: Mode, Players (2, 3, 4 and 2 vs 2 in one row: `#m-players`, and `#m-teams` beside it, whose Free-for-all is hidden), Rival (each
-  button has a line under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
+  button has one word under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
   landing sites in Global War (its map and facts in the planet's place: `drawStartMap`, `gwarFacts`). **Advanced** (`#m-adv-body`,
   by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
   Rivals; The land, Building and research; Events, Murmur, night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
@@ -8682,7 +8682,8 @@ How it plays opens the whole of it) and taps
   typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
   through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
-  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
+  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Once this device has
+  shown the game's end it is no longer offered (`showGameOver`; a campaign's battle aside: its year goes on). Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
 - **Leave the game** hands your colony to the computer for the rest of the game. A multiplayer game isn't saved for
   Continue.
