@@ -210,8 +210,9 @@ def photo(c, hour, team=0, scale=4, accent=None):
     P = c['P'] * (sc * (sun * 0.60)[..., None] + fc * soft[..., None]) + sc * sp[..., None]
     n = c['on'].shape[0]; u = c['unit']
     for m, col in ((c['team'], TEAMS[team]), (c['lamp'], None)):
-        m = m * c['on']; own = c['P'] if col is None else np.broadcast_to(col, c['P'].shape); w = ndi.gaussian_filter(own * m[..., None], (0.55 * u, 0.55 * u, 0)) * 1.6 + ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2
-        P = P + (c['P'] * 0.9 + 0.05) * w * k * 1.5; core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
+        m = m * c['on']; q = int(0.07 * u) | 1; own = ndi.maximum_filter(c['P'] * (m > 0.5)[..., None], (q, q, 1)) if col is None else np.broadcast_to(col, c['P'].shape); m = ndi.gaussian_filter(ndi.maximum_filter(m, q), 0.02 * u) * c['on']
+        w = ndi.gaussian_filter(own * m[..., None], (0.55 * u, 0.55 * u, 0)) * 1.6 + ndi.gaussian_filter(own * m[..., None], (0.16 * u, 0.16 * u, 0)) * 1.2
+        P = P + (c['P'] * 0.9 + 0.05) * w * (0.9 + 1.7 * (k - 0.62) / 0.38 if k > 0.62 else 0.9); core = np.clip(m, 0, 1)[..., None]; P = P * (1 - core) + np.clip(own * (0.80 + 0.35 * k) + 0.14 * k, 0, 1) * core
     a = half(c['on'].astype(np.float32), scale); p = np.clip(half(P * c['on'][..., None], scale) / np.maximum(a, 1e-3)[..., None], 0, 1)
     q = u / scale; s = np.clip(ndi.shift(ndi.gaussian_filter(a, 0.22 * q), (0.24 * q, 0.26 * q), order=1) * 0.55 + ndi.gaussian_filter(a, 0.14 * q) * 0.45, 0, 1) * 0.62 * (0.45 if hour == 'night' else 1)     # its shadow and its foot's dark on the plates round it
     A = a + s * (1 - a); return (p * a[..., None] + np.array([0.012, 0.016, 0.028]) * (s * (1 - a))[..., None]) / np.maximum(A, 1e-3)[..., None], A

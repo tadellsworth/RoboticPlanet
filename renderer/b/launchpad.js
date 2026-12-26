@@ -20,6 +20,8 @@ export default function (L) {
   // the plinth everything stands on: 20 x 20, a low concrete slab with a kerb
   B(20.2, 0.5, 20.2, conc, 0, -0.5, 0, { dirt: 0.4 });
 
+  // (clamped to the deck it stands on: P.get('gbuf') alone, the space maps' picture)
+  if (P.get('gbuf')) for (const a of [-6.2, 0, 6.2]) for (const [x, z, w, d] of [[a, 10.4, 1.9, 1.3], [a, -10.4, 1.9, 1.3], [10.4, a, 1.3, 1.9], [-10.4, a, 1.3, 1.9]]) { B(w, 0.75, d, mat.steel, x, -0.6, z); for (const s of [-0.5, 0.5]) C(0.2, 0.16, mat.rail, x + (w > d ? s : Math.sign(x) * 0.25), 0.15, z + (w > d ? Math.sign(z) * 0.25 : s), { seg: 8 }); }
   if (v === 'a') {
     C(8.6, 0.6, M.steel, 0, 0, 0, { seg: 48 }); C(8.0, 0.08, deck, 0, 0.6, 0, { seg: 48 });
     C(4.2, 0.02, scorch, 0, 0.68, 0, { seg: 40, cast: false });

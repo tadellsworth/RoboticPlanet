@@ -16,6 +16,8 @@ export default function (L) {
   const dir = (l) => [Math.cos(rot) * Math.cos(el) * l, Math.sin(el) * l, -Math.sin(rot) * Math.cos(el) * l];
   // sandbag-free: a space emplacement, a plinth ring of armour plates
   C(4.4, 0.5, M.concrete, 0, 0, 0, { seg: 8, rTop: 4.1 });
+  // (clamped to the deck it stands on: P.get('gbuf') alone, the space maps' picture)
+  if (P.get('gbuf')) for (const a of [-2.7, 2.7]) for (const [x, z, w, d] of [[a, 5.15, 1.1, 0.8], [a, -5.15, 1.1, 0.8], [5.15, a, 0.8, 1.1], [-5.15, a, 0.8, 1.1]]) { B(w, 0.55, d, mat.steel, x, -0.5, z); for (const s of [-0.28, 0.28]) C(0.11, 0.1, mat.rail, x + (w > d ? s : Math.sign(x) * 0.12), 0.05, z + (w > d ? Math.sign(z) * 0.12 : s), { seg: 8 }); }
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; S(0.16, k % 2 ? acc : mat.glow, Math.cos(a) * 4.0, 0.55, Math.sin(a) * 4.0); }
   if (v === 'a') {
     C(2.6, 1.6, mat.armor, 0, 0.5, 0, { seg: 12, rTop: 2.3 }); C(2.35, 0.12, mat.glow, 0, 1.75, 0, { seg: 12, cast: false });

@@ -103,7 +103,9 @@ function drawLit(ctx, key, owner, cx, cy, size, angle) {
     SLIT.pics.set(id + k, { c, hour: SLIT.hourId, seen: SLIT.tick }); return c;
   };
   const near = f < 0.5 ? n : (n + 1) % T, far = f < 0.5 ? (n + 1) % T : n, over = f < 0.5 ? f : 1 - f, sh = size * s.h / s.w;
-  let A = pic(near, false); if (!A) { for (let k = 1; k <= 3 && !A; k++) for (const q of [near - k, near + k]) { const e = SLIT.pics.get(id + ((q % T) + T) % T); if (e) { A = e.c; break; } } if (!A) A = pic(near, true); }
+  let A = pic(near, false); if (!A) { for (let k = 1; k <= 3 && !A; k++) for (const q of [near - k, near + k]) { const e = SLIT.pics.get(id + ((q % T) + T) % T); if (e) { A = e.c; break; } }
+    if (!A) { const who = key + '|' + (owner >= 0 ? PLAYER_COLORS[owner] : '') + '|'; for (const v of Z) { const e = v !== w && SLIT.pics.get(who + v + '|' + near); if (e) A = e.c; } } // (just zoomed: the last size it was drawn at)
+    if (!A) A = pic(near, true); }
   // (whole at its own heading, the next one over it by up to a half, so the light turns without a step)
   const B = over > 0.03 && gfxStep() !== 'saver' ? pic(far, false) : null;
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.drawImage(A, -size / 2, -sh / 2, size, sh);
