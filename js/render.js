@@ -195,6 +195,16 @@ const BIOME_LOOK = {
     mm: { ground: [122, 112, 128], water: [22, 18, 30], rock: [40, 34, 46], ramp: [142, 132, 148] },
     tex: { ground: ['#5a5260', '#8a808e', '#c4b8c8'], water: ['#0a0810', '#16121e', '#30284a'], rock: ['#1a161e', '#2e2832', '#6a5e74'] }, mmOwn: true,
   },
+  // The Salt Mirror: pale salt and desert soil (its own ground is laid in their place: js/salt-ui.js).
+  salt: {
+    level: [['#a08058', '#ac8b62'], ['#ad8d64', '#ba9a70'], ['#b89668', '#c6a578'], ['#c4a478', '#d2b488'], ['#cfb088', '#dcc09a']],
+    theme: { cliffTop: '#a07c52', cliffBottom: '#4e3a26', slope: '#c0a074', water: '#2b98a8', waterEdge: '#f1f6f9',
+      rock: '#80603e', rockTop: '#98764e', rockHi: '#c8a67a', rockShadow: '#382818' },
+    hi: '255,244,222', lo: 'rgba(60,40,20,0)',
+    grain: ['rgba(80,54,30,0.16)', 'rgba(255,240,214,0.18)', 'rgba(170,140,100,0.4)', 'rgba(50,34,20,0.24)'],
+    mm: { ground: [168, 204, 230], water: [30, 136, 150], rock: [128, 96, 62], ramp: [200, 170, 126], chasm: [30, 136, 150] },
+    tex: { ground: ['#8fb4cf', '#a8cce6', '#eaf3f9'], water: ['#0e5670', '#2b98a8', '#8fdce0'], rock: ['#5a4028', '#80603e', '#c8a67a'] }, mmOwn: true,
+  },
   polar: {
     level: [['#9fb0c2', '#aebfd0'], ['#c3d0dd', '#d3dee9'], ['#d6e0ea', '#e4ecf3'], ['#e2eaf2', '#eef3f8'], ['#ecf2f7', '#f8fbfd']],
     theme: { cliffTop: '#7d8b99', cliffBottom: '#4c5866', slope: '#e3eaf1', water: '#132a3f', waterEdge: '#2c5878',
@@ -260,6 +270,7 @@ function applyBiome() {
   if (!S.ocean && typeof seaBedDrop === 'function') seaBedDrop(); // (The Gray Sound's light let go: js/ocean-bed-ui.js)
   if (!S.forest && typeof woodDrop === 'function') woodDrop(); // (likewise the Giant Forest's pictures: js/forest-ui.js)
   if (!S.geode && typeof gemDrop === 'function') gemDrop(); // (and the Geode's: js/geode-ui.js)
+  if (!S.salt && typeof saltDrop === 'function') saltDrop(); // (and the Salt Mirror's: js/salt-ui.js)
   if (S.ug && typeof ensureCaveArt === 'function') { R.ugL = null; ensureCaveArt(); } // (caves under the map: the looks its biomes call for, js/caves-ui.js)
 }
 
@@ -826,6 +837,7 @@ function gpuReset() {
   if (typeof ORBV === 'object') { zap(ORBV, 'tex', 'stars', 'dk'); ORBV.tint = {}; ORBV.dkVer = -2; }
   if (typeof woodDrop === 'function') woodDrop();
   if (typeof gemDrop === 'function') gemDrop();
+  if (typeof saltDrop === 'function') saltDrop();
   if (typeof UI === 'object' && UI.icons) UI.icons = {}; // (the build menu's pictures, drawn from the art)
   // The map, baked again on new canvases (the old ones may not be back yet).
   zap(R, 'map', 'mapCtx', 'glowMap', 'terr', 'terrCtx');
@@ -1619,17 +1631,18 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
 
 function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
-  const terr = pillarAt(t) || S.forest || S.geode ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js)
+  const terr = pillarAt(t) || S.forest || S.geode || S.salt ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js; and the Salt Mirror's rocks, brine and holes: js/salt-ui.js)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
   const n = fbm(i / 6, j / 6, 991, 3);
-  if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
+  if (!ctx.over && !S.salt) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
   let fertArt = false;
   if (ctx.over) { /* (its floor is there already) */ }
   else if (R.grave && (terr === T_GROUND || terr === T_ROCK)) { graveDeckPaint(ctx, i, j, x, y, t); } // (The Graveyard: a hulk's plating, its torn edges and wreckage: js/grave.js)
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
-    if (!(S.geode && gemGround(ctx, i, j, x, y))) drawTexture(ctx, tex.ground, i, j, x, y); // (The Geode's own floor: js/geode-ui.js)
+    if (S.salt) saltGround(ctx, i, j, x, y); // (The Salt Mirror's, clear where the sky shows in the water: js/salt-ui.js)
+    else if (!(S.geode && gemGround(ctx, i, j, x, y))) drawTexture(ctx, tex.ground, i, j, x, y); // (The Geode's own floor: js/geode-ui.js)
     if (blend && terr === T_GROUND && other.tex.ground) blendTexture(ctx, other.tex.ground, blend, i, j, x, y);
     if (R.biome === 'seafloor' && terr === T_GROUND) seaDrifts(ctx, i, j, x, y); // (the silt's drifts and ripples: js/ocean-bed-ui.js)
     if (terr === T_GROUND) fertArt = paintFertile(ctx, i, j, x, y, t, other, blend); // (fertile soil from its art, soft-edged, under the level's tint, the cliffs and the ramps)
@@ -1717,7 +1730,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (terr === T_GROUND && !ctx.over && !S.road[t] && !R.orbital && !(tex.ground && tex.ground.img.width >= 256)) drawGrain(ctx, i, j, x, y);
   // Sky islands: the canyon floor lies far below the mesas, in their shade.
   if (terr !== T_WATER && S.elev[t] <= 1 && R.skyFloor) { ctx.fillStyle = S.elev[t] ? 'rgba(20,10,6,0.2)' : 'rgba(20,10,6,0.32)'; ctx.fillRect(x, y, TP, TP); }
-  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j))) drawElevation(ctx, i, j, x, y, t, n); }
+  if (terr === T_GROUND) { if (!ctx.over && !(S.forest && woodLevel(i, j)) && !(S.salt && saltLevel(i, j))) drawElevation(ctx, i, j, x, y, t, n); }
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   if (!ctx.over) shoreCorners(ctx, i, j, x, y, blend); // (over: only what lies on a cave's floor is wanted)
@@ -1775,6 +1788,7 @@ function paintTile(ctx, i, j, other, blend) {
 function drawPlant(ctx, v, i, j, x, y, glow) {
   if (S.ocean && seaBare(tIdx(i, j))) return; // (nothing grows in a sea cave, on a natural bridge or a hot vent)
   if (S.forest && !forestPlant(i, j)) return; // (js/forest-ui.js)
+  if (S.salt && !saltPlant(i, j)) return; // (nothing grows on the salt: js/salt-ui.js)
   const mix = R.biomeMix?.[tIdx(i, j)] || 0;
   const local0 = R.world ? R.world.reg[BIOME_ORDER.indexOf(worldPlants(i, j))] || R.primaryRegion : secondBiomePlant(i, j, S.seed, mix) ? R.secondRegion : R.primaryRegion;
   // (Ground the biome shift moved on grows its new biome's scenery: js/terraform2.js)
@@ -2886,7 +2900,7 @@ const ROAD_SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
 const ROAD_VERGE = {
   desert: ['#2e2014', 0.34], polar: ['#f4f8fb', 0.6], volcanic: ['#0c0a0a', 0.5], jungle: ['#2a2412', 0.3], forest: ['#2a2214', 0.3],
   autumn: ['#2e2014', 0.32], savanna: ['#3a2a16', 0.32], swamp: ['#1e1a10', 0.34], lunar: ['#2a2a2e', 0.36], alien: ['#1c1424', 0.34],
-  springs: ['#2a2214', 0.3], tropical: ['#3a2c18', 0.3], hollow: ['#141012', 0.4], seafloor: ['#1c2626', 0.36], geode: ['#1e1626', 0.34],
+  springs: ['#2a2214', 0.3], tropical: ['#3a2c18', 0.3], hollow: ['#141012', 0.4], seafloor: ['#1c2626', 0.36], geode: ['#1e1626', 0.34], salt: ['#4a4238', 0.3],
 };
 
 /** Which of road tile t's sides (N E S W) join on to a road it can drive to (as the code's drawRoad finds them). */
@@ -3081,7 +3095,7 @@ function drawRoadArt(ctx, i, j, x, y, t) {
   const pc = roadArt(t);
   if (pc && ctx === R.mapCtx) R.roadPc.set(t, roadPcId(pc)); // (what's painted there: roadsRepaint)
   if (!pc) return false;
-  const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[S.geode ? 'geode' : R.biome] || ROAD_VERGE.desert;
+  const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[S.geode ? 'geode' : S.salt ? 'salt' : R.biome] || ROAD_VERGE.desert;
   const run = S.ocean && pc.nb.run !== undefined, vg = run ? seaRunOut(roadTint(pc.mask + '-verge', vc[0], px), pc) : roadTint(pc.mask + '-verge', vc[0], px); // (run: out into the stone of a natural bridge, js/ocean-deep-ui.js)
   if (vg) { ctx.save(); ctx.globalAlpha = vc[1]; ctx.drawImage(vg, x, y, TP, TP); ctx.restore(); }
   const d = S.ramp[t] ? slopeDir(i, j) : null;
@@ -10958,7 +10972,7 @@ function render(dtReal) {
   const inView = ug ? (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m && ugKnownAt(Math.floor(x), Math.floor(y)) : (x, y, m) => x > v0.x - m && x < v1.x + m && y > v0.y - m && y < v1.y + m;
 
   if (ug) ugOffMap(ctx, ox, oy, z);
-  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
+  else if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else { if (S.salt) saltSky(ctx, ox, oy, z); drawOffMap(ctx, ox, oy, z); } // (The Salt Mirror: the sky in its water, js/salt-ui.js) (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
   if (!ug) drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (!ug && typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
@@ -10980,11 +10994,13 @@ function render(dtReal) {
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
   if (S.geode && typeof geodeUnder === 'function') geodeUnder(ctx, ox, oy, z, v0, v1); // (The Geode: the big crystals that turn: js/geode-ui.js)
+  if (S.salt && typeof saltUnder === 'function') saltUnder(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: trails, cracks, holes, rocks and cacti: js/salt-ui.js)
   if (S.forest && typeof forestUnder === 'function') forestUnder(ctx, ox, oy, z, v0, v1); // (The Giant Forest: its ravine, trunks, stumps, ferns and mushrooms, graded with the ground: js/forest-ui.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
   if (S.ug) ugOpenings(ctx, ox, oy, z, v0, v1); // (the natural openings, and their foot below)
   if (ug) { dlFloor(ctx, ox, oy, z, v0, v1); ugLight(ctx, ox, oy, z, v0, v1); ugMapEdge(ctx, ox, oy, z); } // (the cave's own light)
   else if (S.caves) caveGrade(ctx, ox, oy, z); else if (S.ocean && typeof seaBedLight === 'function') seaBedLight(ctx, ox, oy, z, v0, v1); else if (SKY.on && (SKY.mixed || SKY.dusk)) skyGround(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
+  if (S.salt) saltNight(ctx, ox, oy, z); // (the stars and the Ring in the water: js/salt-ui.js)
   if (S.caves) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
   if (!ug && typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.caves) ctx.restore();
@@ -11447,6 +11463,7 @@ function render(dtReal) {
         if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
         if (S.ocean || S.forest) ctx.globalAlpha *= hideAlpha(e); // (one of yours, hidden in the kelp: js/ocean-hide-ui.js)
         if (S.ocean && typeof suitAt === 'function') suitAt(e, jx, jy); // (its headlamps on the ground and the silt it stirs: js/ocean-robots-ui.js)
+        if (S.salt && e.saltT) saltSunk(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); else // (stuck where the salt broke: half under the brine, js/salt-ui.js)
         drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
         if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
         if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
@@ -11482,6 +11499,7 @@ function render(dtReal) {
   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
+  if (S.salt && typeof saltOver === 'function') saltOver(ctx, ox, oy, z, v0, v1); // (The Salt Mirror: robots stuck in a hole, and the shimmer: js/salt-ui.js)
   if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
@@ -14503,6 +14521,7 @@ function drawEffects(ctx, ox, oy, z) {
     skyAt(f.x, f.y); // (Moving night: in the light there)
     if (S.forest && woodFx(ctx, f, x, y, z, k)) continue; // (js/forest-ui.js)
     if (S.geode && gemFx(ctx, f, x, y, z, k)) continue; // (js/geode-ui.js)
+    if (S.salt && saltFx(ctx, f, x, y, z, k)) continue; // (js/salt-ui.js)
     if (S.ocean && (k >= 1 || suitFx(ctx, f, x, y, ox, oy, z, k) || seaFx(ctx, f, x, y, z, k))) { ctx.globalAlpha = 1; continue; } // (over: it's only waiting to be cleared away. Else as it looks in open water: shots and blasts js/ocean-robots-ui.js, the rest js/ocean-fx-ui.js)
     // A fuel blast (renderer/fx/fuelblast.py): ground zero is 2/3 down its frame; the fireball spans about
     // 0.55 of the frame, so the frame is drawn 3.6 blast radii wide.
@@ -14917,6 +14936,7 @@ function rebuildMinimapBase() {
     }
     if (S.forest && !S.res[t] && typeof woodMiniColor === 'function') c = woodMiniColor(t, c); // (js/forest-ui.js)
     if (S.geode && !S.res[t] && typeof gemMiniColor === 'function') c = gemMiniColor(t, c); // (js/geode-ui.js)
+    if (S.salt && !S.res[t] && typeof saltMiniColor === 'function') c = saltMiniColor(t, c); // (js/salt-ui.js)
     if (terr === T_GROUND && (S.grove || S.wet || S.shift || S.rsvBank) && typeof t2MiniColor === 'function') c = t2MiniColor(t, c); // (groves, irrigated and shifted land: js/terraform2.js)
     if (terr === T_GROUND && (S.ewK || S.fld || S.caveIn) && typeof t4MiniColor === 'function') c = t4MiniColor(t, c); // (earthworks, a flood, a groove: js/terraform4.js)
     if (terr === T_GROUND && (S.seams || S.sbed) && typeof t3MiniColor === 'function') c = t3MiniColor(t, c); // (found seams and Crystal Seedbeds: js/terraform3.js)
@@ -15083,6 +15103,7 @@ function minimapOverlay(ctx, k) {
   ctx.drawImage(MM.base, 0, 0, MM.w, MM.h);
   if (S.mn) skyMinimap(ctx, MM.w, MM.h); // (Moving night: js/skies-draw.js)
   if (S.ls) stormsMinimap(ctx, MM.w, MM.h); // (Local storms)
+  if (S.salt && typeof saltMiniTrails === 'function') saltMiniTrails(ctx, sx); // (The Salt Mirror's trails: js/salt-ui.js)
   ctx.imageSmoothingEnabled = false;
   // The Murmur's tunnels, violet threads (brighter at night).
   const mmT = S.tun ? minimapTunnels() : null;
@@ -18287,6 +18308,7 @@ const SCAR_LAYERS = [
   [85, 64, 43],   // torn earth, churned mud
 ];
 const SCAR_LAYERS_GEM = [[98, 86, 104], [56, 46, 62], [52, 47, 58], [92, 80, 98]]; // (The Geode: stone and crystal dust, no earth)
+const SCAR_LAYERS_SALT = [[196, 204, 208], [96, 100, 104], [74, 76, 80], [206, 200, 188]]; // (The Salt Mirror: dirty salt)
 const SCAR_GLASS = [20, 19, 22];
 
 /** A 256 x 256 tileable value-noise field (0..1, made once): the grain of the scarred ground. */
@@ -18320,7 +18342,7 @@ function scarNz(T, x, y) {
 /** Is tile u painted with scars (the test drawTile uses)? */
 function scarPainted(u) {
   const i = u % S.W, j = (u / S.W) | 0;
-  return (S.terrain[u] === T_GROUND || S.geode) && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[u] && !pillarAt(u);
+  return (S.terrain[u] === T_GROUND || S.geode || S.salt) && (S.ash[u] || S.crater[u] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[u] && !pillarAt(u);
 }
 
 /** The scar fields at tile (i, j)'s middle: [painted, blight, scorch, ash, mud, glass (0/1), churned (0/1)]. */
@@ -18382,7 +18404,7 @@ function paintScarGround(ctx, i, j, x, y) {
         let a = sm((p - 0.5) * 2.4 + (nl - 0.5) * 1.7 + 0.5) * str * e;
         if (a <= 0.003) continue;
         const grain = 0.86 + 0.28 * n2;
-        const C = (S.geode ? SCAR_LAYERS_GEM : SCAR_LAYERS)[L]; let cr = C[0] * grain, cg = C[1] * grain, cb = C[2] * grain;
+        const C = (S.geode ? SCAR_LAYERS_GEM : S.salt && S.salt.firm[tIdx(i, j)] !== 1 ? SCAR_LAYERS_SALT : SCAR_LAYERS)[L]; let cr = C[0] * grain, cg = C[1] * grain, cb = C[2] * grain;
         if (L === 2) {
           const gl = (A[5] * wa + B[5] * wb + Cc[5] * wc + Dd[5] * wd);
           if (gl > 0) { const sheen = sm((scarNz(T, wx * 24 + 11, wy * 200) - 0.68) * 6) * 0.35; cr = cr + (SCAR_GLASS[0] + 100 * sheen - cr) * gl; cg = cg + (SCAR_GLASS[1] + 120 * sheen - cg) * gl; cb = cb + (SCAR_GLASS[2] + 128 * sheen - cb) * gl; }

@@ -1378,7 +1378,7 @@ const SHAPE_PRESETS = [
     look: 'The inside of a purple geode, lit by daylight through cracks in the roof.',
     tip: 'The Geode: a building in a beam of light works 1.5 times as fast, and robots in it recharge. Where two beams meet, everything burns. Send a Worker or a Warbot to a big crystal to turn it. Orange heaps blow up when shot. Nothing flies here.' },
   // The Salt Mirror (js/salt.js, SALT): a salt flat under an inch of water. Two colonies; Medium or Large. Always its own look.
-  { name: 'The Salt Mirror', group: 'open', blurb: 'A salt flat under an inch of water. A shimmer hides robots from a distance, but every robot leaves a trail on the salt. Too much weight over one spot breaks the crust: spread out, build roads, or take the firm ridge up each side.', w: 1.2, h: 1.3, salt: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true, hidden: true,
+  { name: 'The Salt Mirror', group: 'open', blurb: 'A salt flat under an inch of water. A shimmer hides robots from a distance, but every robot leaves a trail on the salt. Too much weight over one spot breaks the crust: spread out, build roads, or take the firm ridge up each side.', w: 1.2, h: 1.3, salt: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true,
     look: 'A salt flat that mirrors the sky, with desert islands.',
     tip: 'The Salt Mirror: a rival\'s robot more than 8 tiles from all your robots and buildings is hidden, and yours are hidden from it the same way. Trails on the salt show where robots went. Too much weight over one spot breaks the crust: the robot there is stuck for 10 seconds. Use Spread Out, build roads, or take the ridge.' },
 ];

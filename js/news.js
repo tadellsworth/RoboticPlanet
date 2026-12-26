@@ -18,7 +18,10 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'The Geode, The Giant Forest and Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'The Salt Mirror, The Geode, The Giant Forest and Under the Ice', items: [
+    ['The Salt Mirror', 'A new map for two, on a salt flat under an inch of water. Robots are hidden from a distance, but every robot leaves a trail.', { card: 'salt-mirror', name: 'The Salt Mirror', line: 'A new map, where every robot leaves a trail' }],
+    ['Follow Trail, Spread Out and Break the Crust', 'On The Salt Mirror, Warbots follow a rival\'s trail, cross the salt side by side so it holds, and break it under a rival\'s army.', 'small'],
+    ['A salt mission', 'The Salt Mirror is also a new mission: follow a trail, cross the salt without breaking it, build a road over it, and break it under a rival column.', 'small'],
     ['The Geode', 'A new map for two, inside a hollow crystal. Buildings in a beam of light work 1.5 times as fast. Where two beams meet, everything burns.', { card: 'geode', name: 'The Geode', line: 'A new map, where robots turn the light' }],
     ['Turn Crystal and Shoot Crystal', 'Workers and Warbots turn the big crystals to send the light elsewhere, onto a rival base too. Orange heaps blow up when shot.', 'small'],
     ['A crystal mission', 'The Geode is also a new mission: build in a beam, turn a crystal, blow up a heap, and burn a line of Warbots with the Heart.', 'small'],

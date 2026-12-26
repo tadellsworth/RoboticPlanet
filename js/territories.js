@@ -51,6 +51,7 @@ function noTerrWhy(shape) {
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}: it is not surveyed ground.`;
   if (SH.ocean) return `No territories on ${SH.name}: the Pathfinder never sounded it.`;
   if (SH.geode) return `No territories in ${SH.name}: the survey listed it as a hill.`;
+  if (SH.salt) return `No territories on ${SH.name}: the salt was never surveyed.`;
   return '';
 }
 
