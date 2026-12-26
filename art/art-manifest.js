@@ -147,6 +147,23 @@ function titaniumSet(b) {
 }
 
 /**
+ * The realistic Stone, Ore and Crystal (js/landres.js; renderer/b/land_deposits.js): three of each on the biomes that have them,
+ * beside the old ones: <key>-<v>-<biome> and its light at night, <key>-<v>-glow-<biome>. Behind the switch window.NEWLAND, set
+ * before the page loads: without it none of them is listed, so none is loaded and all is as it was.
+ */
+const LAND_RES = ['desert', 'jungle', 'polar'];
+function landResSet() {
+  const out = {};
+  if (typeof window === 'undefined' || !window.NEWLAND) return out;
+  for (const b of LAND_RES) for (const v of [1, 2, 3]) for (const k of ['boulder', 'ore', 'crystal']) {
+    const f = `${b === 'desert' ? 'resources' : 'biomes/' + b}/${k}-${v}`;
+    out[`${k}-${v}-${b}`] = f + '.webp';
+    if (k !== 'boulder') out[`${k}-${v}-glow-${b}`] = f + '-glow.webp';
+  }
+  return out;
+}
+
+/**
  * The Grey Sound's sea bed (renderer/tools/render_seabed.sh; ART_GUIDE, The Grey Sound): a biome's terrain, plants and
  * deposits as above, with the drifts that make the silt lie differently from place to place and the stones, shells and
  * sea creatures scattered on it (js/ocean-bed-ui.js). There is no Uranium or Titanium down there and no other water, so none of these.
@@ -258,6 +275,7 @@ const ART_MANIFEST = {
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
   ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
+  ...landResSet(), // (the realistic ones, behind window.NEWLAND)
 
   // Priority 2: production buildings
   'harvester@0': B3D('buildings/harvester@0.webp'), 'harvester@1': B3D('buildings/harvester@1.webp'),

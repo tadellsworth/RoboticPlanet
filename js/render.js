@@ -203,6 +203,7 @@ function biomeRegion(key) {
   const biome = artBiome(key), look = BIOME_LOOK[biome] || BIOME_LOOK.desert;
   ensureBiomeArt(biome);
   if (typeof advOn === 'function' && advOn()) ensureTiArt(biome);
+  if (typeof ensureLandArt === 'function') ensureLandArt(biome);
   const tex = { lava: ART.lava || null, cliff: biome === 'desert' ? ART.cliff || null : ART['cliff-' + biome] || null };
   const mm = { ...MM_DESERT, ...look.mm };
   for (const k of ['ground', 'water', 'rock']) {
@@ -447,7 +448,7 @@ function loadArt(onChange) {
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
   // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandmarkArt and ensureSpaceArt)
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !advArtKey(key) && !(typeof landArtKey === 'function' && landArtKey(key)) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureAdvArt, ensureLandArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
@@ -4961,7 +4962,7 @@ const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in
 function resArtScale(type, amt, grow, i, j) {
   if (type === R_URANIUM || type === R_TITANIUM) return 1;
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
-  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
+  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv) * (typeof landSize === 'function' ? landSize(type, i, j) : 1);
 }
 
 /**
@@ -4977,6 +4978,8 @@ function resArtScale(type, amt, grow, i, j) {
 function resArt(type, i, j, glow, amt) {
   const u = type === R_URANIUM || type === R_TITANIUM, k = u ? `${RES[type].key}-${clamp(amt == null ? 4 : Math.ceil(amt * 4 / RES[type].amount), 1, 4)}` : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   if (b === 'seafloor' && ART[k + '-seafloor']) return seaDeposit(k, i, j, glow); // (three of each down there: js/ocean-bed-ui.js)
+  const land = typeof landDeposit === 'function' && !u ? landDeposit(k, b, i, j, glow) : undefined; // (the realistic ones, three of each: js/landres.js)
+  if (land !== undefined) return land;
   const own = ART[`${k}-${b}`];
   return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
 }
