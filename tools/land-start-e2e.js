@@ -8,6 +8,8 @@
 // `old` is asked two ways: of the game (R.land), and of the pictures (their colours, in patches, against those of the last one).
 // Run: node tools/land-start-e2e.js [port] [--one-file] [--only=jungle,world] [--cold | --warm] [--line=40] [--dir=<folder for the pictures>] [--menu]
 //   regions: BIOME_ORDER's, hollow (Hollowgate) and world (Ithaca I); --one-file: dist/terrafall.html (node tools/build-single.js first);
+//   --offline: with the service worker (sw.js) on, the first region is played twice, then the server stops; the page is opened again and every region of
+//   the list started: the first from what was kept, the others with nothing but the small pictures that come with the code;
 //   --line: a line of so many Mbit/s, 40 ms away (else as fast as this machine goes); --menu: the main menu's backdrop, over the first 12 s, too.
 // Playwright; about 15 s a start, so about a minute for `--only=` four starts. Give each run a machine that isn't busy.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
@@ -53,7 +55,7 @@ function judgeIt() {
 }
 let fails = 0; const s1 = (ms) => (ms / 1000).toFixed(1).padStart(4);
 async function open(ctx, errs) {
-  const p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => errs.push(e.message)); await p.addInitScript(() => { window.BOTFALL_NO_SW = true; });
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000); p.on('pageerror', (e) => errs.push(e.message)); if (!arg('offline')) await p.addInitScript(() => { window.BOTFALL_NO_SW = true; });
   if (LINE) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: LINE * 125000, uploadThroughput: LINE * 25000 }); }
   return p;
 }
@@ -80,6 +82,11 @@ function report(name, how, r, errs, menu) {
   await new Promise((q) => srv.listen(PORT, q));
   const only = arg('only'), all = ['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow', 'world'], list = only ? only.split(',') : all;
   const b = await chromium.launch(), load = () => require('node:os').loadavg()[0].toFixed(1); console.log(`${HOME}${LINE ? `, a line of ${LINE} Mbit/s` : ''}; load ${load()} at the start (times in s after Start)`);
+  const held = new Set(); srv.on('connection', (c) => { held.add(c); c.on('close', () => held.delete(c)); });
+  if (arg('offline')) {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); for (const how of ['1st', '2nd']) await start(ctx, list[0], how, 3000);
+    srv.close(); for (const c of held) c.destroy(); await ctx.setOffline(true); for (const name of list) await start(ctx, name, 'off', 3000); list.length = 0;
+  }
   for (const name of list) {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
     if (!arg('warm')) await start(ctx, name, 'cold', 1000); else { const p = await open(ctx, []); await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => typeof S !== 'undefined' && S); await p.evaluate((b) => { if (b === 'world') BIOME_ORDER.forEach((x) => landWant(x)); else landWant(b); }, name); await p.waitForTimeout(6000); await p.close(); } // (the visit before)
