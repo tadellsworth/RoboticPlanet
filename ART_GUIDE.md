@@ -2440,7 +2440,7 @@ Murmur's art). The code drawing stays the fallback for every one; drawing only, 
 |---|---|---|
 | `maw-mound`, `maw-mound-glow` | `buildings/`, 768×768; re-lit in `tod/<time>/buildings/` | B "Geode cage": the level-3 Burrow with seven colossal two-stage spires bowing in over its throat, clusters at their feet, glowing fissures through the cracked ground. `drawMaw`: 8.42 tiles across (`scale`), the mound's middle on the Maw's tile (`anchor` [0.5, 0.56]); the pulse on the ground and the dashed danger ring first (so the spires stand over it), the sprite, then its crystal light added with the pulse, (0.18 + 0.62 night) × (0.55 + 0.45 pulse + 0.2 while a wave is out), and the violet glow. Murmur art (`MURMUR_ART`, `MURMUR_TOD_KEYS`): loaded with them, as the Maw only stands in a game with them |
 | `murmur-dead-swarmer`, `-brute` | `bots/`, 256×256; re-lit in `tod/<time>/bots/` | A "Fallen": the game's own Scuttler (keyed swarmer, as in the renderer) and Brute rolled onto their side, whole (LORE: they take their dead), spade hands limp, crystal dark. `drawMurmurBody`: 1.2 × the living one's size (`MURMUR_LOOK`), turned by the body's turn, faded as before; lying where they fell and dragged off |
-| `tunnel-road-<e\|ew\|es\|esw\|x>`, `tunnel-road-portal-<n\|e\|s\|w>` (+ `-glow`) | `roads/`, 128×128 (glow 64×64) | A "Cut-and-cover lid": a concrete lid laid flush in the rock in slabs, gravel verges, vent grilles and amber lamp housings; concrete headwalls with hazard chevrons, two lamps and splayed wing walls at the portals. `drawCrossing` (rock): the piece for the tile's arms turned clockwise to fit (`tunnelPiece`: one arm `e`, straight `ew`, bend `es`, tee `esw`, cross `x`), then the portal for each side opening onto open ground (not turned). Baked with the ground. The lamps' light in the night glow map (`roadTunnelGlow`, from `glowTiles`); brightened at install (twice as strong, with a soft halo) so they read at 16 px a tile |
+| `tunnel-road-<e\|ew\|es\|esw\|x>`, `tunnel-road-portal-<n\|e\|s\|w>` (+ `-glow`) | `roads/`, 128×128 (glow 64×64) | A "Cut-and-cover lid": a concrete lid laid flush in the rock in slabs, gravel verges, vent grilles and amber lamp housings; concrete headwalls with hazard chevrons, two lamps and splayed wing walls at the portals. `drawCrossing` (rock): the piece for the tile's arms turned clockwise to fit (`tunnelPiece`: one arm `e`, straight `ew`, bend `es`, tee `esw`, cross `x`), then the portal for each side opening onto open ground (not turned). Baked with the ground; on natural land `landRoof` lays the crags' broken rock along both its sides. The lamps' light in the night glow map (`roadTunnelGlow`, from `glowTiles`); brightened at install (twice as strong, with a soft halo) so they read at 16 px a tile |
 | `tunnel-rail-vent`, `tunnel-rail-portal-<n\|e\|s\|w>` (+ `-glow`) | `rail/`, 128×128 (glow 64×64) | The same lid's vent cap (0.4 tile at `railVent`'s point) and headwalls for rail tunnels (`drawRailTunnel`; the rock over the track and its cut lines stay code); their lamps in `railTunnelGlow` (the owner-coloured dashed strip stays) |
 | `runway-end`, `-aim`, `-mid` | `buildings/`, 256×256 | "Asphalt airstrip": dark grooved asphalt on a pale shoulder, threshold bars, aiming blocks, centre dashes, rubber at the touchdown zones, inset light fittings every half tile. `drawRunway`: end, aim, mid, aim, end along the strip (the far two turned round), graded for the time of day; the edge lights over the fittings and the pegged-out plan stay code |
 | `missile@0/@1`, `missile-flame-glow`, `bomb@0/@1`, `bomb-napalm`, `shell@0/@1` | `effects/`, 128×128 | A "Strike missile / iron bomb": a slim white missile with the colony's nose cone, grey bands and clipped fins; an olive teardrop iron bomb with a team band and box tail; a napalm canister; a finned shell with a team cap. `drawMissiles`: the missile as before (`artFor`, nose +x, turned along its arc) over its flame (added, flickering 0.9–1.1); bombs turned along their drop; shells now turned along their arc too. Shadows, trails and the target ring stay code |
@@ -4337,10 +4337,20 @@ The ground is always quieter than what stands on it.
 - Anything new that follows the land's edge uses that outline and never the tiles' squares: `landCut` in the baked ground, `landFirmPath`
   for something laid over the screen. A rectangle clipped together with it is wound the same way (negative height), or the two cancel out.
 - Open ground is water, lava, chasm or flat (what the tide covers), each painted its own way inside the same outline. Lava has a broken
-  black crust along its banks, lit from below. A chasm shows a rim, a wall and the dark, never a flat colour.
-- Caves, tunnel roofs and knolls follow the same outlines. Metal decks, hulls and plating keep their straight edges.
+  black crust along its banks, lit from below. A chasm shows a rim, a wall going down and broken ledges in the dark below, never a flat
+  colour (`landDeep`, `landPit`), and nowhere is it lighter than the ground round it.
+- A cliff that falls away to the north or the west shows no face from above. Its rim is bare rock with a dark line on the low side
+  (`LAND.lip`, `landLip`), and it must be found at a glance at 32 px a tile. A drift must never look like one: where the two are mixed up,
+  the drift gets calmer (`drift` in the biome's entry).
+- An edge that goes down slantwise is a stair of tiles in the rules. It wanders more than a straight one (`LAND.stair`), or it runs like a ruled line.
+- Light and shade that follow a height or a rim are worked out from the place alone, the same on every piece of the painter's work
+  (8 x 8 tiles), whatever else the piece holds. Anything that is only drawn where a piece has something in it shows as a square.
+- Caves and knolls follow the same outlines. Metal decks, hulls and plating keep their straight edges.
+- A road tunnel's lid lies open to the sky, sunk between the crags, with a little broken rock come down over its sides, and its mouths show
+  (`landRoof`). It must read as a way through at 24 px a tile by day; rock laid over it, however thin, hides it.
 
-**A biome's entry** (`js/land-looks.js`): `lift` (brightness; pale ground clips to white much above 0.2), `vary` (two faint tints in very large
+**A biome's entry** (`js/land-looks.js`): `step` (how much darker the ground is, for each level below the highest) with `lift` (brightness, which makes
+up for the steps; pale ground clips to white much above 0.2), `drift` (how strongly the drifts show), `vary` (two faint tints in very large
 patches, under a quarter strength), `flat` (wet sand: damp, drying, wet through), `foam` (the shore line by day and night), `mass` (how solid the
 rock reads), `rockGain` (1.6 at most), `way` (ramps), `bed` (the disturbed ground under a deposit) and, where it needs its own, `moon`.
 
@@ -4362,7 +4372,9 @@ Hollow, the Bloom, Cinderlands (glow), Argos, the Polar Caps and Emberwood (fros
 **The ground.** Marks between an eighth and half a tile wide stay near 2 to 4 percent of its brightness, or it turns into snake skin from far out.
 Snow is painted a little darker than it should look and `lift` brightens it; small flecks of blue on it read as open water. Each biome's rock is a
 shape of its own, not a recolour: frost-split plates, worn blocks, heaped boulders, pitted limestone, stacked travertine, drowned boulders, basalt
-columns, dripstone.
+columns, dripstone. The crag picture is 8 tiles across and would show as a grid on a broad massif: always draw rock with `landRock`, which lays
+slabs from elsewhere in the picture over it, each in its own place and ending along its own cracks. A slab may be turned over along the light's way
+(across the line from the north-west), never otherwise, or its light comes from the wrong side.
 
 **Ramps** have no picture. A ramp is the ground itself, worn into a slope: half-clear earth, two uneven tracks that fade out, crumbling sides, loose
 stones at the head. `way` is `[earth, track, 1 or -1]`; -1 where worn earth is darker than the ground (Polar Caps, Shoals, Steamwells). Take the earth
@@ -4370,7 +4382,8 @@ from the biome's own soil and keep the two colours close: strong contrast betwee
 by day and by night.
 
 **Night.** `LAND.moon` holds the moonlight on shores, rock, cliff edges and ramps, and how much more each higher level gets, so that high ground reads
-lighter than low. It is faint, and there so that a player can read the land. The night layer has 16 px a tile: no fine grain in it.
+lighter than low. It is faint, and there so that a player can read the land. The light of high ground lies on open ground alone, never on rock. The
+night layer has 16 px a tile: no fine grain in it.
 
 **The five deposits tell apart at a glance.** Ore is near-black rock with bright orange, Crystal violet, Uranium green, Titanium the *cool* one (pale
 silver slabs with dark sides), Stone the *warm* grey one (broken, rounded boulders). They keep these colours in every region and on the space maps, which use
@@ -4385,7 +4398,8 @@ Argos's set; only the rock at the foot takes the region's touch.
 and no straight side. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees.
 
 **Where two regions meet** the ground changes over in patches and tongues (`landMeet`), never a straight fade; rock changes from crag to crag; only water
-fades. Plants, stones and beds follow the ground drawn there. **Ground a game changes** grows in soft patches (`landPatches`, `landGrown`): never lay a square
+fades. Close up (64 px a tile and more) the border breaks into ragged crumbs (`landGrains`), for the mask it is made of is coarse and would show as
+blurry squares. Plants, stones and beds follow the ground drawn there. **Ground a game changes** grows in soft patches (`landPatches`, `landGrown`): never lay a square
 fill over it. War scars are part of the ground and lie under cliffs, ramps, water and light.
 
 **Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
