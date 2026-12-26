@@ -14,6 +14,7 @@ const LAND_SOIL = {
   steep: 1.25, cut: 0.38, // how fast a field gives way to the ground at its tiles' sides (1: over a whole tile), and where the line is drawn
   round: 0.09, row1: 0.07, wander: 0.20, clod: 0.18, crumb: 0.34, dust: [0.24, 0.34], // how much is taken off a field's corners; how far the furrows, the slow wander, the clods and stray crumbs carry it; the dust: how far out, how dark
   thin: 0.84, // how much of it covers the ground: the land's own colour comes through a little, so that a field isn't a black patch on sand or snow
+  brink: { edge: [0.07, 0.14, 0.22], wall: [0.09, 0.19, 0.30] }, // the bare ground at a cliff: how far from the edge of a level, and from its wall, no earth lies, half of it, a last few clods (landBrink)
   g: [null, null], edges: new Map(), keep: 900, // (outlines worked out already, landSoilMask: at most so many, 4 KB each)
 };
 
@@ -68,8 +69,29 @@ function landSoilMask(d, w, x0, y0, i, j, F, M) {
   }
   for (let b = 0, k = 0; b < M; b++) for (let c = 0, o = ((y0 + b) * w + x0) * 4 + 3; c < M; c++, o += 4) d[o] = m.a[k++];
 }
-/** Paint the fertile soil on tiles i0..i1 x j0..j1 in the look in hand (one unit a tile). False while its picture isn't in: paintFertile's stands in. */
-function landSoil(ctx, i0, j0, i1, j1, px) {
+/** Does a cliff run among tiles i0..i1 x j0..j1 or right beside them? */
+function landBrinkNear(i0, j0, i1, j1) {
+  let e = -1; for (let j = Math.max(0, j0 - 1); j < Math.min(S.H, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i < Math.min(S.W, i1 + 1); i++) { const v = S.elev[tIdx(i, j)]; if (e < 0) e = v; else if (v !== e) return true; } return false;
+}
+/**
+ * Take the earth on sheet g (one unit a tile) away along the cliffs of block B: none lies on the brink, nor on the wall or the rubble at its foot. A
+ * furrowed field ran straight on over a cliff before, and its stripes hid the wall. The bare strip's sides crumble like the field's own.
+ */
+function landBrink(g, B) {
+  const [soft, grit] = landGrain(), pat = [0.5, 0.78].map((cut, k) => landPic('brink' + k, () => { // (clods to take away: 4 x 4 tiles of them, joined up at the sides)
+    const c = landCanvas(256, 256), x = c.getContext('2d'), im = x.createImageData(256, 256); for (let q = 0; q < 65536; q++) im.data[q * 4 + 3] = 255 * clamp((0.7 * grit[q] + 0.5 * soft[q] + 0.5 - cut) * 5 + 0.5, 0, 1); x.putImageData(im, 0, 0); return c;
+  })), wall = new Path2D(), D = LAND_SOIL.brink; let any = 0;
+  for (const p of B.faces || []) if (!p.top && !p.pd) { any = 1; wall.moveTo(p.ax, p.ay); wall.lineTo(p.bx, p.by); wall.lineTo(p.bx, p.by + p.H); wall.lineTo(p.ax, p.ay + p.H); wall.closePath(); }
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.lineJoin = g.lineCap = 'round';
+  for (let k = 2; k >= 0; k--) {
+    const f = k ? g.createPattern(pat[k - 1], 'repeat') : '#000'; if (k) f.setTransform(new DOMMatrix([1 / 64, 0, 0, 1 / 64, 0, 0])); g.fillStyle = g.strokeStyle = f;
+    g.lineWidth = 2 * D.edge[k]; for (const v of B.levels) if (v.C) g.stroke(v.C);
+    if (any) { g.lineWidth = 2 * D.wall[k]; g.fill(wall); g.stroke(wall); }
+  }
+  g.restore();
+}
+/** Paint the fertile soil on tiles i0..i1 x j0..j1 of block B in the look in hand (one unit a tile). False while its picture isn't in: paintFertile's stands in. */
+function landSoil(ctx, B, i0, j0, i1, j1, px) {
   const pic = landSoilPic(px); if (!pic) return false;
   const G = R.land, w = i1 - i0, h = j1 - j0, M = Math.min(px, 64), F = LAND_SOIL.F || (LAND_SOIL.F = new Float32Array(9)); let x0 = w, y0 = h, x1 = -1, y1 = -1, all = 1; const at = [];
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
@@ -78,8 +100,8 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
     at.push(n); if (n < 9) all = 0; if (n) { x0 = Math.min(x0, i - i0); y0 = Math.min(y0, j - j0); x1 = Math.max(x1, i - i0); y1 = Math.max(y1, j - j0); }
   }
   if (x1 < 0) return true;
-  ctx.imageSmoothingEnabled = true;
-  if (all) { ctx.save(); ctx.globalAlpha = LAND_SOIL.thin; landTiles(ctx, pic, LAND_SOIL.per, i0, j0, i1, j1); ctx.restore(); return true; }
+  ctx.imageSmoothingEnabled = true; const brink = B.levels && B.levels.length && landBrinkNear(i0 + x0, j0 + y0, i0 + x1 + 1, j0 + y1 + 1);
+  if (all && !brink) { ctx.save(); ctx.globalAlpha = LAND_SOIL.thin; landTiles(ctx, pic, LAND_SOIL.per, i0, j0, i1, j1); ctx.restore(); return true; }
   const W = x1 + 1 - x0, H = y1 + 1 - y0, m = landSoilSheet(1, W * M + 2, H * M + 2), im = m.createImageData(W * M + 2, H * M + 2), d = im.data, S1 = W * M + 2;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const n = at[(y + y0) * w + x + x0], i = i0 + x0 + x, j = j0 + y0 + y; if (!n) continue;
@@ -92,7 +114,7 @@ function landSoil(ctx, i0, j0, i1, j1, px) {
   m.putImageData(im, 0, 0);
   const g = landSoilSheet(0, W * px, H * px); g.clearRect(0, 0, W * px + 1, H * px + 1);
   g.save(); g.beginPath(); g.rect(0, 0, W * px, H * px); g.clip(); g.imageSmoothingEnabled = true; g.setTransform(px, 0, 0, px, -(i0 + x0) * px, -(j0 + y0) * px);
-  landTiles(g, pic, LAND_SOIL.per, i0 + x0, j0 + y0, i0 + x0 + W, j0 + y0 + H);
+  landTiles(g, pic, LAND_SOIL.per, i0 + x0, j0 + y0, i0 + x0 + W, j0 + y0 + H); if (brink) landBrink(g, B);
   g.setTransform(px / M, 0, 0, px / M, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(m.canvas, 1, 1, W * M, H * M, 0, 0, W * M, H * M); g.restore();
   ctx.save(); ctx.globalAlpha = LAND_SOIL.thin; ctx.drawImage(g.canvas, 0, 0, W * px, H * px, i0 + x0, j0 + y0, W, H); ctx.restore();
   return true;
