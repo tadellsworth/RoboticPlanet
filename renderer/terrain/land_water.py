@@ -10,10 +10,11 @@
                    night, taken from the new ground's own pictures, so the light lies on its threads and cracks (alien, volcanic, hollow).
   land-water-glow  the same for the water (alien, hollow); the lava's (volcanic) is 512.
   land-lava-life   768 over the lava's 16 tiles (volcanic): the cracks that open and close in its crust, a third of them in each colour.
+  land-ice         1536 over 16 tiles (polar): the river of The Hard Crossing when it is frozen.
   land-frost       1024 over 16 tiles, on black (polar, lunar, autumn): the rime of early morning, laid on with 'screen'.
 
 Lit from the top left like every ground picture. Run from renderer/:
-  PYTHONPATH=terrain python3 terrain/land_water.py <out> [biomes] [water float glow water-glow lava-life frost]
+  PYTHONPATH=terrain python3 terrain/land_water.py <out> [biomes] [water ice float glow water-glow lava-life frost]
 """
 import os
 import sys
@@ -119,24 +120,29 @@ def fractures(n, seed, count, length, wide, branch=0.0, ss=2):
     return downsample(np.asarray(im, float) / 255, ss)
 
 
-def cryo():
+def cryo(s=32000, dark='#627a90', pale='#7890a6', air='#c4d3df', side='#a9c0d1', shade='#33485d', edge='#dfeaf2', blown='#a3a6ab', lies=0.26, from_=0.7, turn=34, fine_=120, lines=1.0):
     """Argos: water frozen as hard as stone. Dark clear ice, clouded in its depths, healed fractures through it at every size, dust blown over it."""
-    n, per, s = 1536, 16, 32000; T = n / per
+    n, per = 1536, 16; T = n / per
     cloud = even(fbm(n, s, per * 0.8, per * 7, beta=1.5), T * 1.4); fine = fbm(n, s + 1, 60, 400, beta=0.9)
-    col = mix(C('#627a90'), C('#7890a6'), smoothstep(-1.8, 1.8, cloud)) * (1 + 0.018 * fine)[..., None]
+    col = mix(C(dark), C(pale), smoothstep(-1.8, 1.8, cloud)) * (1 + 0.018 * fine)[..., None]
     fl = smoothstep(1.2, 2.6, even(fbm(n, s + 2, per * 2.6, 300, beta=0.7), T)) * smoothstep(-0.2, 1.4, even(fbm(n, s + 3, per * 0.9, per * 4), T * 1.5))
-    col = over(col, C('#c4d3df'), fl * 0.30)                                                       # (air caught in it)
+    col = over(col, C(air), fl * 0.30)                                                       # (air caught in it)
     H = np.zeros((n, n))
-    for k, (cnt, L, w, a, br) in enumerate(((30, 5.0 * T, 2.4, 0.62, 0.050), (120, 2.0 * T, 1.5, 0.46, 0.045), (480, 0.75 * T, 1.0, 0.30, 0.03))):
-        line = fractures(n, s + 10 + k, cnt, L, w, br)
+    for k, (cnt, L, w, a0, br) in enumerate(((30, 5.0 * T, 2.4, 0.62, 0.050), (120, 2.0 * T, 1.5, 0.46, 0.045), (480, 0.75 * T, 1.0, 0.30, 0.03))):
+        line = fractures(n, s + 10 + k, cnt, L, w, br); a = min(1, a0 * lines)
         # (each goes down into the ice at a slant: a paler sheet beside it, fading with depth)
         sheet = np.zeros((n, n)); d = 26 // (k + 1)
         for q in range(1, d): sheet = np.maximum(sheet, np.roll(line, (q, int(q * 0.45)), (0, 1)) * (1 - q / d) ** 1.4)
-        col = over(col, C('#a9c0d1'), blur_wrap(sheet, 1.0) * a * 0.34)
-        col = over(col, C('#33485d'), np.roll(line, (-1, -1), (0, 1)) * a * 0.55)
-        col = over(col, C('#dfeaf2'), line * a); H += line
-    dust = smoothstep(0.7, 2.4, even(warped(fbm(n, s + 60, per * 0.9, 120, beta=1.3, aniso=(1.0, 3.2), angle=0.4), s + 61, 34), T * 1.6))
-    return over(col, C('#a3a6ab'), dust * 0.26)
+        col = over(col, C(side), blur_wrap(sheet, 1.0) * a * 0.34)
+        col = over(col, C(shade), np.roll(line, (-1, -1), (0, 1)) * a * 0.55)
+        col = over(col, C(edge), line * a); H += line
+    dust = smoothstep(from_, 2.4, even(warped(fbm(n, s + 60, per * 0.9, fine_, beta=1.3, aniso=(1.0, 3.2), angle=0.4), s + 61, turn), T * 1.6))
+    return over(col, C(blown), dust * lies)
+
+
+def river_ice(b):
+    """The Hard Crossing's river in winter: pale river ice, cracked by its own weight, snow blown over it in long low drifts."""
+    return cryo(32500, '#6f97b0', '#93b6ca', '#e4eff5', '#c2d9e6', '#4a7590', '#f2f8fb', '#dfe9f0', 0.74, -0.2, 7, 420, 1.45)
 
 
 # ------------------------------------------------------------------ the Bloom: magenta water
@@ -338,7 +344,7 @@ def frost(b):
     return np.repeat(np.clip(rime * 0.60 + spark * 0.45, 0, 1)[..., None], 3, 2)
 
 
-JOBS = {'frost': (frost, ('polar', 'lunar', 'autumn')), 'lava-life': (lambda b: downsample(lava()[2], 2), ('volcanic',)), 'water': (water, None), 'float': (floats, ('polar', 'swamp', 'jungle', 'autumn')), 'glow': (glow, ('alien', 'volcanic', 'hollow')), 'water-glow': (water_glow, ('alien', 'volcanic', 'hollow'))}
+JOBS = {'frost': (frost, ('polar', 'lunar', 'autumn')), 'lava-life': (lambda b: downsample(lava()[2], 2), ('volcanic',)), 'water': (water, None), 'ice': (river_ice, ('polar',)), 'float': (floats, ('polar', 'swamp', 'jungle', 'autumn')), 'glow': (glow, ('alien', 'volcanic', 'hollow')), 'water-glow': (water_glow, ('alien', 'volcanic', 'hollow'))}
 ALL = [*WATER, 'lunar', 'alien', 'volcanic']
 
 if __name__ == '__main__':

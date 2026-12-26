@@ -2,7 +2,7 @@
 /*
  * The water of the natural ground (js/land-look.js), its lava, its light at night and its frost: looks only, and only where that
  * ground is on (R.land). What gave the tiles away beside it was pictures four tiles wide laid over and over. The pictures are
- * art/biomes/<biome>/land-{water,float,glow,water-glow,frost}.webp and land-lava-life (renderer/terrain/land_water.py), sent for with the ground's.
+ * art/biomes/<biome>/land-{water,float,glow,water-glow,frost}.webp, land-lava-life and land-ice (renderer/terrain/land_water.py), sent for with the ground's.
  *
  * - The lake: a face of small waves, joined up, with nothing in it large enough to be known again (lakePaint). Over it lies one small
  *   picture of the whole map (lakeDeep): pale and clear along the shores, dark out in the middle, ruffled here and calm there. It comes
@@ -17,7 +17,7 @@ const LAKE = {
   far: 9,        // how far from land it still gets deeper (tiles)
   water: ['desert', 'jungle', 'autumn', 'savanna', 'tropical', 'springs', 'swamp', 'polar', 'hollow', 'lunar', 'alien', 'volcanic'],
   float: ['polar', 'swamp', 'jungle', 'autumn'], glow: ['alien', 'volcanic', 'hollow'], frost: ['polar', 'lunar', 'autumn'],
-  wide: { lunar: 16, alien: 16, volcanic: 16 }, // tiles a picture is wide (all others 8)
+  wide: { lunar: 16, alien: 16, volcanic: 16, ice: 16 }, // tiles a picture is wide (all others 8)
   /*
    * per biome: near: the colour of the shallows, how strong, how far out it reaches (tiles); deep: the colour of the depths, how strong,
    * how far out it takes to get there; wind: the paler, ruffled reaches; calm: the darker, smooth ones; hue: a second colour of the water, in places.
@@ -34,6 +34,7 @@ const LAKE = {
     hollow: { near: [70, 66, 112, 0.28, 1.6], deep: [8, 9, 24, 0.30, 3.4], wind: [82, 78, 128, 0.14], calm: [5, 6, 14, 0.24], hue: [30, 58, 84, 0.26] },
     lunar: { near: [176, 194, 210, 0.22, 1.1], deep: [30, 60, 100, 0.44, 3.6], wind: [198, 208, 218, 0.22], calm: [44, 66, 90, 0.22], hue: [122, 158, 176, 0.24] },
     alien: { near: [196, 104, 170, 0.28, 1.5], deep: [80, 20, 88, 0.34, 3.8], wind: [226, 148, 206, 0.12], calm: [84, 24, 84, 0.18], hue: [120, 40, 150, 0.30] },
+    ice: { near: [206, 224, 236, 0.22, 0.9], deep: [84, 128, 156, 0.26, 2.6], wind: [234, 242, 248, 0.34], calm: [82, 126, 154, 0.30], hue: [150, 192, 208, 0.22] }, // (the river of The Hard Crossing in winter)
   },
 };
 const _lakeArt = {};
@@ -45,6 +46,7 @@ function lakeArt(b) {
   if (LAKE.glow.includes(b)) { ok = get('ground-glow-nl-' + b, 'land-glow') && ok; ok = get('water-glow-nl-' + b, 'land-water-glow') && ok; }
   if (b === 'volcanic' || lavaAnywhere()) { ok = get('water-nl-volcanic', 'land-water', 'volcanic') && ok; ok = get('lava-life-nl', 'land-lava-life', 'volcanic') && ok; }
   if (LAKE.frost.includes(b)) get('frost-nl-' + b, 'land-frost');
+  if (S && frostMap(S.settings)) ok = get('water-nl-ice', 'land-ice', 'polar') && ok;
   return ok;
 }
 // The ground asks for its pictures (landArt), and for its water's (landWater, landLavaPic) as a picture four tiles wide: it is given these.
@@ -52,6 +54,7 @@ function lakeArt(b) {
   const art = landArt; landArt = (b) => { const mine = lakeArt(b); return art(b) && mine; };
   const water = landWater; landWater = (px) => { const b = R.land.b; return ART['water-nl-' + b] ? { lake: b, px } : water(px); };
   if (typeof landLavaPic === 'function') { const lava = landLavaPic; landLavaPic = (px) => (ART['water-nl-volcanic'] ? { lake: 'volcanic', px } : lava(px)); }
+  if (typeof landIce === 'function') { const ice = landIce; landIce = (px) => (ART['water-nl-ice'] ? { lake: 'ice', px } : ice(px)); }
   const tiles = landTiles; landTiles = (ctx, c, per, i0, j0, i1, j1) => { if (c.lake) lakePaint(ctx, c.lake, c.px, i0, j0, i1, j1, tiles); else tiles(ctx, c, per, i0, j0, i1, j1); };
 }
 
