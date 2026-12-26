@@ -867,6 +867,18 @@ const ART_MANIFEST = {
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
   'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.5, 0.8] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
+  'lm-dam-s': { src: 'landmarks/lm-dam-s.webp', scale: 7, anchor: [0.5, 0.4615] },
+  'lm-dam-s-burst': { src: 'landmarks/lm-dam-s-burst.webp', scale: 7, anchor: [0.5, 0.4615] },
+  'lm-dam-n': { src: 'landmarks/lm-dam-n.webp', scale: 7, anchor: [0.5, 0.5385] },
+  'lm-dam-n-burst': { src: 'landmarks/lm-dam-n-burst.webp', scale: 7, anchor: [0.5, 0.5385] },
+  'lm-dam-e': { src: 'landmarks/lm-dam-e.webp', scale: 3.75, anchor: [0.4, 0.5333] },
+  'lm-dam-e-burst': { src: 'landmarks/lm-dam-e-burst.webp', scale: 3.75, anchor: [0.4, 0.5333] },
+  'lm-dam-w': { src: 'landmarks/lm-dam-w.webp', scale: 3.75, anchor: [0.6, 0.5333] },
+  'lm-dam-w-burst': { src: 'landmarks/lm-dam-w-burst.webp', scale: 3.75, anchor: [0.6, 0.5333] },
+  'lm-dam-ne': { src: 'landmarks/lm-dam-ne.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-ne-burst': { src: 'landmarks/lm-dam-ne-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-nw': { src: 'landmarks/lm-dam-nw.webp', scale: 6.5, anchor: [0.5, 0.4615] },
+  'lm-dam-nw-burst': { src: 'landmarks/lm-dam-nw-burst.webp', scale: 6.5, anchor: [0.5, 0.4615] },
   // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
   // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x
   // zoom), `anchor` the body's centre (the feet, perched). -shadow: the fliers' ground shadow; -glow: a seam's light. A
