@@ -948,9 +948,9 @@ function landChill(ctx, rim) { ctx.lineJoin = 'round'; for (const [w, c] of [[0.
 function landCrust(px) {
   return landPic('crust' + px, () => { const c = landCanvas(8 * px, 8 * px), g = c.getContext('2d'); g.drawImage(landScaled('rock', 8 * px, 8 * px), 0, 0); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.fillRect(0, 0, 8 * px, 8 * px); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(20,14,13,0.58)'; g.fillRect(0, 0, 8 * px, 8 * px); return c; });
 }
-/** How deep the dark is: the rock of a chasm's sides, sinking into the shade's own colour. */
+/** How deep the dark is: the rock of a chasm's sides and floor, sinking into the shade's own colour; drawn at half its size, being far down. */
 function landDeep(px) {
-  return landPic('deep' + px, () => { const s = R.land.L.shade, c = landCanvas(8 * px, 8 * px), g = c.getContext('2d'); g.drawImage(landScaled('rock', 8 * px, 8 * px), 0, 0); g.fillStyle = `rgba(${s.map((v) => Math.round(v * 0.45)).join()},0.62)`; g.fillRect(0, 0, 8 * px, 8 * px); return c; });
+  return landPic('deep' + px, () => { const s = R.land.L.shade, c = landCanvas(8 * px, 8 * px), g = c.getContext('2d'); if (R.void) g.drawImage(landScaled('rock', 8 * px, 8 * px), 0, 0); else { g.imageSmoothingQuality = 'high'; for (let q = 0; q < 4; q++) g.drawImage(landScaled('rock', 8 * px, 8 * px), (q & 1) * 4 * px, (q >> 1) * 4 * px, 4 * px, 4 * px); } g.fillStyle = `rgba(${s.map((v) => Math.round(v * 0.45)).join()},${R.void ? 0.62 : 0.42})`; g.fillRect(0, 0, 8 * px, 8 * px); return c; });
 }
 /** What comes and goes with the tide or the seasons: a flat bare or under the shallows; the river's ice or its water. */
 function landFlat(ctx, B, i0, j0, i1, j1, px) {
@@ -1241,11 +1241,13 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
   const nx = new Int32Array(W), row = new Int32Array(W); for (let x = 0; x < W; x++) { nx[x] = (((I * Q + x0 + x) % nn) + nn) % nn; row[x] = clamp(x0 + x, 2, n - 3); }
   const hot = A.open & 1 << O_LAVA ? kind(O_LAVA) || 1 : null, deep = A.open & 1 << O_CHASM ? kind(O_CHASM) || 1 : null, has = (f, q) => f && (f === 1 || f[q] > 0.5); // (which kind a bank lies by)
   if (deep) { // how the dark gathers in a chasm: laid over its sides once they're hung (landHang). Its far side, whose face is seen, stays in the light the longest
-    const c = B0.gloom = landCanvas(W, H), pen = c.getContext('2d'), im = pen.createImageData(W, H), px = im.data, im2 = R.void ? pen.createImageData(W, H) : null, [sr, sg, sb] = R.land.looks[0].L.shade, a1 = Math.round(0.36 * Q) * n, a2 = Math.round(0.72 * Q) * n, a3 = im2 ? Math.round(1.05 * Q) * n : 0; // (im2, a3: adrift in space its underside goes on down, and ends in broken rock against the sky)
+    const c = B0.gloom = landCanvas(W, H), pen = c.getContext('2d'), im = pen.createImageData(W, H), px = im.data, im2 = R.void ? pen.createImageData(W, H) : null, { shade: [sr, sg, sb], sun: [tr, tg, tb] } = R.land.looks[0].L, a1 = Math.round(0.36 * Q) * n, a2 = Math.round(0.72 * Q) * n, a3 = im2 ? Math.round(1.05 * Q) * n : 0; // (im2, a3: adrift in space its underside goes on down, and ends in broken rock against the sky)
+    const pit = im2 ? null : landPit(I, J, x0, y0, W, H, w, h);
     for (let y = 0, o = 0; y < H; y++) { const Y = clamp(y0 + y, 2, m - 3) * n, ny = ((((J * Q + y0 + y) % nn) + nn) % nn) * nn; for (let x = 0; x < W; x++, o += 4) {
       const q = Y + row[x]; if (k[q] !== 4) continue;
       const v = Math.max(D[q], q >= a1 ? 0.94 * D[q - a1] : 0, q >= a2 ? 0.80 * D[q - a2] : 0, a3 && q >= a3 ? 0.68 * D[q - a3] : 0), d = clamp(1.04 - 1.75 * v + 0.10 * T[ny + nx[x]], 0, 1);
-      px[o] = sr * 0.22; px[o + 1] = sg * 0.22; px[o + 2] = sb * 0.26; px[o + 3] = 255 * (0.16 + 0.82 * smoothstep01(d)); if (im2) im2.data[o + 3] = 255 * smoothstep01(clamp((d + 0.40 * NS.B[ny + nx[x]] - 0.62) / 0.26, 0, 1));
+      const u = smoothstep01(d), f = pit ? pit.lit[o >> 2] * u : 0, g = (0.16 + (pit ? pit.dark[o >> 2] : 0.82) * u) * (1 - f), t = f + g; // (f: the light on a ledge, over the dark, g)
+      px[o] = (tr * f + sr * 0.22 * g) / t; px[o + 1] = (tg * f + sg * 0.22 * g) / t; px[o + 2] = (tb * f + sb * 0.26 * g) / t; px[o + 3] = 255 * t; if (im2) im2.data[o + 3] = 255 * smoothstep01(clamp((d + 0.40 * NS.B[ny + nx[x]] - 0.62) / 0.26, 0, 1));
     } }
     pen.putImageData(im, 0, 0); if (im2) { B0.fray = landCanvas(W, H); B0.fray.getContext('2d').putImageData(im2, 0, 0); }
   }
@@ -1291,6 +1293,25 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
   }
 }
 
+/**
+ * How dark each sample of a chasm's floor lies (W x H of them from x0, y0): it goes down in worn, broken ledges from its walls to its middle, each with
+ * a side that catches a little of the light and one that doesn't, and is darker the deeper it lies. (By the place alone, so it goes on from piece to piece.)
+ */
+function landPit(I, J, x0, y0, W, H, w, h) {
+  const Q = LAND.Q, NS = landNoise(), nn = NS.n, P = new Float32Array(w * h), T = new Float32Array(W * H), dark = new Float32Array(W * H), lit = new Float32Array(W * H), at = (N, x, y) => N[((y % nn + nn) % nn) * nn + (x % nn + nn) % nn];
+  for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q++) { let v = 0, n = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const r = 10 - a * a - b * b; if (r <= 0) continue; const x = clamp(I + i + a, 0, S.W - 1), y = clamp(J + j + b, 0, S.H - 1); n += r; if (S.terrain[y * S.W + x] === T_CHASM) v += r; } P[q] = v / n; }
+  for (let y = 0, q = 0; y < H; y++) { const e = clamp((y0 + y) / Q - 0.5, 0, h - 1.001), j = Math.floor(e), fy = e - j, Y = J * Q + y0 + y; for (let x = 0; x < W; x++, q++) {
+    const u = clamp((x0 + x) / Q - 0.5, 0, w - 1.001), i = Math.floor(u), fx = u - i, p = j * w + i, X = I * Q + x0 + x;
+    const v = ((P[p] * (1 - fx) + P[p + 1] * fx) * (1 - fy) + (P[p + w] * (1 - fx) + P[p + w + 1] * fx) * fy - 0.35) * 4.4 + 0.85 * at(NS.S, X, Y) + 0.62 * at(NS.B, X, Y) + 0.14 * at(NS.A, X, Y), s = Math.floor(v); // (v: how far down, in ledges)
+    T[q] = s + smoothstep01(clamp((v - s - 0.66) / 0.34, 0, 1));
+  } }
+  for (let y = 0, q = 0; y < H; y++) for (let x = 0; x < W; x++, q++) {
+    const l = x ? T[q - 1] : T[q], r = x < W - 1 ? T[q + 1] : T[q], a = y ? T[q - W] : T[q], b = y < H - 1 ? T[q + W] : T[q], lean = ((l - r) * 0.8 + a - b) * Q / 16; // (more than 0: the ground rises away from the light's side)
+    const e = clamp(T[q] / 4, 0, 1); dark[q] = clamp(0.24 + 0.5 * e - (lean > 0 ? Math.min(0.2, lean * 0.4) : Math.max(-0.28, lean * 0.6)), 0.1, 0.82);
+    if (lean > 0) lit[q] = Math.min(1, lean * 1.4) * (0.15 - 0.08 * e) * clamp(0.5 + 1.6 * at(NS.B, I * Q + x0 + x + 40, J * Q + y0 + y), 0, 1.3); // (broken: here a stretch of it, there none)
+  }
+  return { dark, lit };
+}
 /** How much of the 5 x 5 tiles round each of tiles I.., J.. (w x h) is rock (past the map's edge all is). */
 function landMass(I, J, w, h) {
   const o = new Float32Array(w * h), W = w + 4, H = h + 4, a = new Float32Array(W * H);
@@ -1531,6 +1552,7 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
   if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, M[0], 0.07); ctx.restore(); } }
+  if (B.land && !S.hollow && !R.void) { const c = B.open.find((v) => v.o === O_CHASM); if (c) { ctx.save(); if (c.clip) ctx.clip(c.clip); top(B.land, M[2]); ctx.restore(); } } // (a chasm's near rim)
   if (B.land) ctx.clip(B.land);
   if (B.crag) top(B.crag, M[1]);
   if (B.bare) ctx.clip(B.bare, 'evenodd');
