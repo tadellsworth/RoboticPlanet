@@ -46,7 +46,7 @@ function gemLifeFood() {
   G.gems.forEach(([x, y], k) => { if (G.gone[k]) F.push([x, y + 0.2, 1.3, 7]); });
   L.best = F.filter((f) => f[3] >= 5); // (blown up)
   if (news) for (const f of L.best) if (!had.some((h) => h[0] === f[0] && h[1] === f[1])) // the three nearest leave what they eat for it, a little after
-    for (const o of L.crabs.filter((c) => Math.hypot(c.x - f[0], c.y - f[1]) < 16).sort((a, b) => Math.hypot(a.x - f[0], a.y - f[1]) - Math.hypot(b.x - f[0], b.y - f[1])).slice(0, 3)) { o.go = f; o.wait = Math.min(o.wait, 5 + 5 * lifeRnd()); }
+    for (const o of L.crabs.filter((c) => Math.hypot(c.x - f[0], c.y - f[1]) < 16).sort((a, b) => Math.hypot(a.x - f[0], a.y - f[1]) - Math.hypot(b.x - f[0], b.y - f[1])).slice(0, 3)) { o.go = f; o.again = 0; o.wait = Math.min(o.wait, 5 + 5 * lifeRnd()); }
   const lit = [...S.res.keys()].filter((t) => S.res[t] === R_CRYSTAL); for (let q = 0; q < 26 && lit.length; q++) { const t = lit[(lifeRnd() * lit.length) | 0]; F.push([(t % S.W) + 0.5, ((t / S.W) | 0) + 0.6, 0.62, 2]); }
   const B = gemStanding().filter((q) => q[1][0] === 'b' && q[1][1] === 'i'); for (let q = 0; q < 40 && B.length; q++) { const b = B[(lifeRnd() * B.length) | 0]; F.push([b[2], b[3], 0.6, 1.4]); }
 }
@@ -129,10 +129,10 @@ function gemMoth(o, dt) {
 /** Another place to eat for crab o: beside what it's at (now and then), or at something else near. any: anywhere on the map. */
 function gemCrabAim(o, any) {
   const L = GEM_LIFE; let best = null, bs = -1e9;
-  if (o.go && !any) { const f = o.go; for (let q = 0; q < 12; q++) { const g = lifeRnd() * 6.283, x = f[0] + Math.cos(g) * f[2], y = f[1] + Math.sin(g) * f[2] * 0.9; if (!gemLifeOpen(x, y) || gemLifeBehind(x, y) || L.crabs.some((c) => c !== o && (Math.hypot(c.x - x, c.y - y) < 1.1 || (c.spot && Math.hypot(c.spot[0] - x, c.spot[1] - y) < 1.1)))) continue; const w = gemCrabRoute(o, x, y); if (!w) continue; o.at = f; o.go = null; o.spot = [x, y]; o.to = w.shift(); o.via = w; o.stuck = 0; return true; } o.go = null; }
+  if (o.go && !any) { const f = o.go; for (let q = 0, tried = 0; q < 40 && tried < 6; q++) { const g = lifeRnd() * 6.283, x = f[0] + Math.cos(g) * f[2], y = f[1] + Math.sin(g) * f[2] * 0.9; if (!gemLifeOpen(x, y) || gemLifeBehind(x, y) || L.crabs.some((c) => c !== o && (Math.hypot(c.x - x, c.y - y) < 1.1 - q * 0.01 || (c.spot && Math.hypot(c.spot[0] - x, c.spot[1] - y) < 1.1 - q * 0.01)))) continue; const w = gemCrabRoute(o, x, y); tried++; if (!w) continue; o.at = f; o.go = null; o.spot = [x, y]; o.to = w.shift(); o.via = w; o.stuck = 0; return true; } o.go = null; }
   for (let q = 0; q < 16; q++) {
     const same = o.at && !any && q < 6, f = same ? o.at : L.food[(lifeRnd() * L.food.length) | 0]; if (!f) break;
-    const g = same ? Math.atan2(o.y - f[1], o.x - f[0]) + (lifeRnd() < 0.5 ? -1 : 1) * (0.35 + 0.5 * lifeRnd()) : lifeRnd() * 6.283, x = f[0] + Math.cos(g) * f[2], y = f[1] + Math.sin(g) * f[2] * 0.9; if (!gemLifeOpen(x, y) || gemLifeBehind(x, y)) continue;
+    const g = same ? Math.atan2(o.y - f[1], o.x - f[0]) + (lifeRnd() < 0.5 ? -1 : 1) * (0.35 + 0.5 * lifeRnd()) : lifeRnd() * 6.283, x = f[0] + Math.cos(g) * f[2], y = f[1] + Math.sin(g) * f[2] * 0.9; if (!gemLifeOpen(x, y) || gemLifeBehind(x, y) || L.crabs.some((c) => c !== o && (Math.hypot(c.x - x, c.y - y) < 0.85 || (c.spot && Math.hypot(c.spot[0] - x, c.spot[1] - y) < 0.85)))) continue;
     const d = Math.hypot(x - o.x, y - o.y); if (!any && (d > 9 || !gemCrabWay(o.x, o.y, x, y))) continue;
     let s = f[3] * 0.5 + 1.6 * lifeRnd() - (any ? 0 : d * 0.28) + (same ? 0.5 : 0); for (const c of L.crabs) if (c !== o) { for (const e of [[c.x, c.y], c.spot]) { const m = e ? Math.hypot(e[0] - x, e[1] - y) : 9; if (m < 1.3) s -= 4 * (1.3 - m); } }
     for (const u of S.bots) if (!u.dead && !u.inside && !u.under && Math.abs(u.x - x) < 1.6 && Math.abs(u.y - y) < 1.6) s -= 3;
@@ -141,18 +141,18 @@ function gemCrabAim(o, any) {
   if (!best) return false;
   o.at = best[0]; o.to = [best[1], best[2]]; o.spot = [...o.to]; o.via = null; o.stuck = 0; return true;
 }
-/** Crab o's way round what stands between it and (x, y), up to 26 tiles: [[x, y] ...], or null. */
+/** Crab o's way round what stands between it and (x, y), up to 44 tiles: [[x, y] ...], or null. */
 function gemCrabRoute(o, x, y) {
   if (gemCrabWay(o.x, o.y, x, y)) return [[x, y]];
   const W = S.W, from = tIdx(Math.floor(o.x), Math.floor(o.y)), to = tIdx(Math.floor(x), Math.floor(y)), back = new Map([[from, -1]]); let ring = [from];
-  for (let n = 0; n < 26 && ring.length && !back.has(to); n++) { const next = []; for (const t of ring) for (const d of [1, -1, W, -W]) { const u = t + d; if (back.has(u) || !gemLifeOpen((u % W) + 0.5, ((u / W) | 0) + 0.5)) continue; back.set(u, t); next.push(u); } ring = next; }
+  for (let n = 0; n < 44 && ring.length && !back.has(to); n++) { const next = []; for (const t of ring) for (const d of [1, -1, W, -W]) { const u = t + d; if (back.has(u) || !gemLifeOpen((u % W) + 0.5, ((u / W) | 0) + 0.5)) continue; back.set(u, t); next.push(u); } ring = next; }
   if (!back.has(to)) return null;
   const all = [[x, y]]; for (let t = back.get(to); t > 0 && t !== from; t = back.get(t)) all.unshift([(t % W) + 0.5, ((t / W) | 0) + 0.5]);
   const out = []; let at = [o.x, o.y]; for (let k = 0; k < all.length;) { let m = all.length - 1; while (m > k && !gemCrabWay(at[0], at[1], all[m][0], all[m][1])) m--; out.push(all[m]); at = all[m]; k = m + 1; } // (straight on as far as it can)
   return out;
 }
 /** Can a crab go straight from one place to the other? */
-function gemCrabWay(x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.3); for (let k = 1; k <= n; k++) if (!gemLifeOpen(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n)) return false; return true; }
+function gemCrabWay(x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.08); for (let k = 1; k <= n; k++) if (!gemLifeOpen(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n)) return false; return true; }
 /** Crab o goes on by dt. It walks sideways: its head is square to the way it goes. */
 function gemCrab(o, dt) {
   const L = GEM_LIFE, C = L.C; o.scare = Math.max(0, o.scare - dt);
@@ -170,9 +170,9 @@ function gemCrab(o, dt) {
   if (!o.scare && !o.to && !gemCrabAim(o)) { o.wait = o.at ? 3 + 4 * lifeRnd() : 0; if (!o.at) gemCrabAim(o, true); return; }
   o.mix = Math.min(1, o.mix + dt * 6);
   let g = o.scare ? o.fa : Math.atan2(o.to[1] - o.y, o.to[0] - o.x); const l = o.scare ? 9 : Math.hypot(o.to[0] - o.x, o.to[1] - o.y);
-  if (l < 0.07) { if (o.via && o.via.length) { o.to = o.via.shift(); return; } o.to = null; o.wait = 9 + 20 * lifeRnd(); return; }
+  if (l < 0.07) { if (o.via && o.via.length) { o.to = o.via.shift(); o.stuck = 0; return; } o.to = null; o.wait = 9 + 20 * lifeRnd(); return; }
   for (const k of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { const c = Math.cos(g + k * o.side), s = Math.sin(g + k * o.side), m = Math.min(l, 0.5); if (gemLifeOpen(o.x + c * m, o.y + s * m)) { g += k * o.side; if (k) o.stuck += dt; break; } }
-  if (o.stuck > 2.5) { o.to = null; o.stuck = 0; o.side = -o.side; return; }
+  if (o.stuck > 2.5) { if (o.via && !o.again) { o.go = o.at; o.again = 1; } o.to = null; o.stuck = 0; o.side = -o.side; return; }
   const a = [g + Math.PI / 2, g - Math.PI / 2].sort((p, q) => Math.abs(lifeTurn(p - o.a)) - Math.abs(lifeTurn(q - o.a)))[0], e = lifeTurn(a - o.a), way = Math.sin(o.a - g) > 0 ? 1 : -1; // (way 1: to its left, as its pictures go)
   o.a = lifeTurn(o.a + clamp(e * 6, -C.turn, C.turn) * dt); const v = (o.scare ? C.run : C.pace * Math.min(1, 0.35 + l * 2)) * Math.max(0.15, 1 - Math.abs(e) * 1.3); o.v += (v - o.v) * Math.min(1, dt * 7);
   const x = o.x + Math.cos(g) * o.v * dt, y = o.y + Math.sin(g) * o.v * dt; if (gemLifeOpen(x, y)) { o.x = x; o.y = y; } else o.stuck += dt;
