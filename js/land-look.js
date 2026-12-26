@@ -23,7 +23,7 @@ const LAND = {
   crag: 0.5,     // how high rock stands over its ground (tiles)
   beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
-  slab: 6,       // how large the slabs are that keep a massif's rock from repeating, tiles (landRock)
+  slab: 6, slabIn: 0.6, // how large the slabs are that keep a massif's rock from repeating, tiles, and how far in their edge may run (landRock)
   piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
@@ -437,20 +437,27 @@ function landRock(ctx, px, i0, j0, i1, j1) {
     ctx.drawImage(landSlab(px, Math.floor(hash2(a, b, 6353) * 3)), (u - x) * px, (v - y) * px, w * px, z * px, u, v, w, z);
   }
 }
-/** One of three slabs of the rock, LAND.slab tiles across: a piece from elsewhere in it, two of them turned over (along the light's own way, so it still falls right), some a little darker (tone). It ends along its own cracks: its stones hold out furthest. */
-function landSlab(px, k) {
-  return landPic(`slab${px}|${k}`, () => {
-    const n = LAND.slab * px, c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }), im = landScaled('rock', 8 * px, 8 * px), m = 8 * px, [ox, oy, tone] = [[3.25, 5.5, 0.07], [1.5, 6.25, 0.16], [6.75, 2.5, 0.03]][k];
-    if (k) g.setTransform(0, 1, 1, 0, 0, 0); for (let y = -oy; y < LAND.slab; y += 8) for (let x = -ox; x < LAND.slab; x += 8) g.drawImage(im, x * px, y * px, m, m); g.setTransform(1, 0, 0, 1, 0, 0);
-    if (tone) { g.fillStyle = `rgba(0,0,0,${tone})`; g.fillRect(0, 0, n, n); }
-    let L = null, sum = 0; try { L = g.getImageData(0, 0, n, n).data; } catch (e) { L = null; } if (L) { for (let q = 0; q < n * n * 4; q += 4) sum += L[q] + L[q + 1] + L[q + 2]; sum = Math.max(1, sum / (n * n)); }
-    const e = landCanvas(n, n), f = e.getContext('2d'), A = f.createImageData(n, n), d = A.data, N = landNoise(), nn = N.n, s = LAND.Q / px;
-    for (let y = 0, q = 0; y < n; y++) for (let x = 0; x < n; x++, q++) {
-      const u = (x + 0.5) / n * 2 - 1, v = (y + 0.5) / n * 2 - 1, r = Math.sqrt(u * u + v * v); if (r >= 0.99) continue; if (r < 0.4) { d[q * 4 + 3] = 255; continue; }
-      const w = 3.4 * (0.76 - r) + 0.55 * N.A[((y * s | 0) + 40 * k) % nn * nn + ((x * s | 0) + 90 * k) % nn] + (L ? 0.4 * clamp((L[q * 4] + L[q * 4 + 1] + L[q * 4 + 2]) / sum - 1, -0.7, 0.7) : 0);
-      d[q * 4 + 3] = 255 * smoothstep01(clamp(w / 0.36 + 0.5, 0, 1)) * Math.min(1, (0.99 - r) * 12);
-    }
-    f.putImageData(A, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(e, 0, 0); return c;
+/** Where slab k of the rock begins in its picture, and how much darker it is. The second and third are turned over, along the light's own way, so it still falls right. */
+const LAND_SLABS = [[3.25, 5.5, 0], [1.5, 6.25, 0.08], [6.75, 2.5, 0]];
+function landSlabRock(px, k) {
+  const n = LAND.slab * px, c = landCanvas(n, n), g = c.getContext('2d', { willReadFrequently: px === 32 }), im = landScaled('rock', 8 * px, 8 * px), m = 8 * px, [ox, oy, tone] = LAND_SLABS[k];
+  if (k) g.setTransform(0, 1, 1, 0, 0, 0); for (let y = -oy; y < LAND.slab; y += 8) for (let x = -ox; x < LAND.slab; x += 8) g.drawImage(im, x * px, y * px, m, m); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (tone) { g.fillStyle = `rgba(0,0,0,${tone})`; g.fillRect(0, 0, n, n); } return c;
+}
+/** One of three slabs of the rock, LAND.slab tiles across: a piece from elsewhere in it, that ends along its own cracks, so that its stones lie whole on the rock below. */
+function landSlab(px, k) { return landPic(`slab${px}|${k}`, () => { const c = landSlabRock(px, k), g = c.getContext('2d'), P = landSlabRim(k); g.globalCompositeOperation = 'destination-in'; g.setTransform(px, 0, 0, px, 0, 0); g.fill(P); return c; }); }
+/** Slab k's outline, in tiles: the darkest way round it, between LAND.slabIn of its half and its very edge (found at 32 pixels a tile for every size, so it's the same in all). */
+function landSlabRim(k) {
+  return landPic('slabRim' + k, () => {
+    const n = LAND.slab * 32, h = n / 2, A = 384, L = 48, lo = LAND.slabIn * h, st = (h - 3 - lo) / (L - 1), N = landNoise(), cost = new Float32Array(A * L), P = new Path2D(); let d = null;
+    try { d = landSlabRock(32, k).getContext('2d').getImageData(0, 0, n, n).data; } catch (e) { d = null; } // (where a picture can't be read, a page opened from a file: any way round)
+    for (let a = 0; a < A; a++) for (let l = 0; l < L; l++) { const r = lo + l * st, x = h + Math.cos(a / A * Math.PI * 2) * r | 0, y = h + Math.sin(a / A * Math.PI * 2) * r | 0, q = (y * n + x) * 4; cost[a * L + l] = d ? d[q] + d[q + 1] + d[q + 2] : 300 + 300 * N.A[(y >> 1) * N.n + (x >> 1)]; }
+    // (one lap and a half, so that where it began tells no more; then the lap's two ends are brought together)
+    const T = A + (A >> 1), from = new Int8Array(T * L); let was = new Float32Array(L), now = new Float32Array(L);
+    for (let t = 0; t < T; t++) { for (let l = 0; l < L; l++) { let m = 1e9, o = 0; for (let z = -3; z <= 3; z++) { const q = l + z; if (q < 0 || q >= L) continue; const v = was[q] + 9 * Math.abs(z); if (v < m) { m = v; o = z; } } now[l] = m + cost[(t % A) * L + l]; from[t * L + l] = o; } [was, now] = [now, was]; }
+    let l = 0; for (let q = 1; q < L; q++) if (was[q] < was[l]) l = q; const W = new Float32Array(T); for (let t = T - 1; t >= 0; t--) { W[t] = l; l += from[t * L + l]; }
+    const gap = W[T - 1] - W[T - 1 - A]; for (let a = 0; a < A; a++) { const t = T - A + a, r = (lo + (W[t] - (a > A - 24 ? gap * (a - A + 24) / 24 : 0)) * st) / 32, w = (t % A) / A * Math.PI * 2, x = LAND.slab / 2 + Math.cos(w) * r, y = LAND.slab / 2 + Math.sin(w) * r; if (a) P.lineTo(x, y); else P.moveTo(x, y); }
+    P.closePath(); return P;
   });
 }
 
