@@ -3656,6 +3656,24 @@ function bridgePiece(i, j, arms, lv) {
 const BRIDGE_ARMS = Array.from({ length: 16 }, (_, m) => 'nesw'.split('').filter((_c, k) => m & (1 << k)).join(''));
 
 /**
+ * (The natural land) The shadow of the bridge tile at (x, y), to the south-east: the deck's own line, sweeping round a bend with it and running on into the
+ * next tile's, with a soft edge (a few strokes, each a little narrower) and a rounded end where the deck comes down on to the land.
+ */
+function bridgeShade(ctx, i, j, x, y, arms, hw, deep) {
+  const c = TP / 2, to = ARM_DIRS.map(([di, dj], k) => (!arms[k] ? 0 : inMap(i + di, j + dj) && S.terrain[tIdx(i + di, j + dj)] === T_GROUND ? c - hw * 0.8 : c + 9)), n = arms.filter(Boolean).length;
+  ctx.save(); ctx.translate(x + c + (deep ? 5 : 2.5), y + c + (deep ? 6 : 5)); ctx.beginPath();
+  const k = n === 2 ? [0, 1, 2, 3].find((a) => arms[a] && arms[(a + 1) % 4]) : undefined;
+  if (k !== undefined) { // a bend: a quarter ring about the corner between its arms
+    const l = (k + 1) % 4, [ax, ay] = ARM_DIRS[k], [bx, by] = ARM_DIRS[l], u = to[k] < c ? 0.7 : 1, v = to[l] < c ? 0.7 : 1; // (short of the side that comes down on land)
+    const px = (ax + bx) * c, py = (ay + by) * c, a0 = Math.atan2(ay * c - py, ax * c - px), a1 = Math.atan2(by * c - py, bx * c - px), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), m = a0 + d / 2;
+    if (u === 1) ctx.moveTo(ax * (c + 9), ay * (c + 9)); ctx.arc(px, py, c, m - d / 2 * u, m + d / 2 * v, d < 0); if (v === 1) ctx.lineTo(bx * (c + 9), by * (c + 9));
+  } else ARM_DIRS.forEach(([dx, dy], a) => { if (arms[a]) { ctx.moveTo(0, 0); ctx.lineTo(dx * to[a], dy * to[a]); } });
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = deep ? 'rgba(0,0,0,0.12)' : 'rgba(0,16,26,0.13)';
+  for (let q = 0; q < 4; q++) { ctx.lineWidth = 2 * hw + 3.6 - 1.7 * q; ctx.stroke(); }
+  ctx.restore();
+}
+
+/**
  * A bridge tile, lit like the cliffs (from the top-left): a level deck at clifftop height with
  * railings on both edges, the deck slab and its girders showing along the south side, and the
  * bridge's shadow far below on a canyon floor (or close by on water). A rail bridge carries
@@ -3678,7 +3696,8 @@ function drawBridge(ctx, i, j, x, y, t, rail) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   // Shadow: soft and far off to the south-east on a canyon floor, close by on water.
-  if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
+  if (R.land) bridgeShade(ctx, i, j, x, y, arms, hw, deep); // (window.NEWLAND: soft, and along the deck's own line)
+  else if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
   else fill('rgba(0,18,28,0.4)', rects(hw + 1, 2, 5));
   // The bridge art, for straight runs and their ends, bends and junctions (without it, drawn).
   // (Batch 65, "Curved deck": a bend or junction has a piece of its own for its arms, n e s w in that order)
