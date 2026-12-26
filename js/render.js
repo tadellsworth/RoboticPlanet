@@ -1161,9 +1161,10 @@ function glowTiles(i0, j0, i1, j1) {
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(S.W - 1, i1); j1 = Math.min(S.H - 1, j1);
   ctx.clearRect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP);
   R.inMap = true;
+  if (R.land) landGlow(ctx, i0, j0, i1, j1); // (window.NEWLAND: each inside its own outline)
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = tIdx(i, j), b = renderBiomeAt(t);
-    const gArt = ART['ground-glow-' + b], wArt = ART['water-glow-' + b];
+    const gArt = R.land ? null : ART['ground-glow-' + b], wArt = R.land ? null : ART['water-glow-' + b];
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
@@ -1175,6 +1176,7 @@ function glowTiles(i0, j0, i1, j1) {
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
+    if (R.land) continue;
     for (const { fill, dx, dy } of shoreRounds(i, j)) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
@@ -1624,9 +1626,9 @@ function paintTile(ctx, i, j, other, blend) {
   const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
   const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
-  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
+  if (lavaAnywhere() && !R.land) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER && !R.land) drawFord(ctx, i, j, x, y); // (R.land: landFords)
-  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
+  if (S.tidal && S.tidal[t] && !R.land) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
   if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
@@ -11639,7 +11641,8 @@ function render(dtReal) {
  * Hollowgate, S.cave's tiles; the wall between them (S.cave 2) draws as the caves' rock. The path is kept for the game.
  */
 function caveClip(ctx, ox, oy, z, inside) {
-  if (RSP.caveFor !== S.cave || !RSP.cave) {
+  if (R.land && R.land.at) { const C = landCaves(); RSP.cave = C.cave; RSP.surface = C.surface; RSP.caveFor = null; } // (window.NEWLAND: along the rock's own outline)
+  else if (RSP.caveFor !== S.cave || !RSP.cave) {
     RSP.caveFor = S.cave;
     const p = new Path2D(), W = S.W, H = S.H;
     for (let j = 0; j < H; j++) {

@@ -183,6 +183,7 @@ function seasonRepaint() {
   if (!F || !S.tidal || !R.mapCtx) return;
   let Q = R.snQ;
   if (!Q || Q.of !== S) { R.snQ = { of: S, w: F.w, list: null, k: 0 }; return; }
+  if (Q.w !== F.w && R.land) { Q.w = F.w; Q.list = null; landTurnAll(); return; } // (window.NEWLAND: a block at a time, js/land-look.js)
   if (Q.w !== F.w) {
     Q.w = F.w; Q.k = 0;
     const W = S.W, H = S.H, on = new Uint8Array(W * H), list = [];

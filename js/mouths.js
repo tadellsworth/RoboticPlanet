@@ -58,6 +58,17 @@ function cavesMouths() {
 function mouthArt(layer, face, graded) {
   const art = ART[`mouth-${layer}-${face}-hollow`], at = MOUTH_ART[`${layer}-${face}`];
   if (!art || !at) return null;
+  if (typeof R !== 'undefined' && R.land && layer !== 'key' && layer !== 'keyglow') { // (window.NEWLAND: the wall beside a mouth is the land's own rock, so the art keeps to the gap and fades into it: js/land-look.js)
+    if (!art.near) art.near = [];
+    const n = graded ? 1 : 0; if (!art.near[n]) {
+      const was = R.land; let A; R.land = null; try { A = mouthArt(layer, face, graded); } finally { R.land = was; }
+      const c = document.createElement('canvas'); c.width = A.img.width; c.height = A.img.height; const g = c.getContext('2d'), P = MOUTH.ppt; g.drawImage(A.img, 0, 0); g.globalCompositeOperation = 'destination-in';
+      const gr = g.createLinearGradient(-A.x0, 0, MOUTH.w * P - A.x0, 0), m = MOUTH.w / 2, stop = (x, a) => gr.addColorStop(x / MOUTH.w, `rgba(0,0,0,${a})`); // (all of it at the cheeks, none 2.6 tiles behind them)
+      stop(m - MOUTH.half - 2.6, 0); stop(m - MOUTH.half - 1.1, 1); stop(m + MOUTH.half + 1.1, 1); stop(m + MOUTH.half + 2.6, 0); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+      art.near[n] = c;
+    }
+    return { img: art.near[n], x0: at[0], y0: at[1] };
+  }
   if (!graded) return { img: art.img, x0: at[0], y0: at[1] };
   // (in the caves' light, made once: the picture multiplied, its own alpha kept)
   if (!art.caveLit) {
