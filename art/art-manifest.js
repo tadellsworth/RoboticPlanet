@@ -832,7 +832,7 @@ const ART_MANIFEST = {
   'wreck-bomber': { src: 'bots/wreck-bomber.webp', scale: 1.38 },
   'wreck-airship': { src: 'bots/wreck-airship.webp', scale: 3.4 },
 
-  // The atlas landmarks in a Contingency battle (renderer/b/landmark.js, renderer/tools/install_landmarks.py; ART_GUIDE
+  // The atlas landmarks in a Contingency battle (renderer/nature/landmarks.py, renderer/blend/made.py; ART_GUIDE
   // Batch 32): loaded only in a battle with one (ensureLandmarkArt in js/landmarks.js). Scale and anchor from the renders.
   // (The spire, pillars, falls, geyser, lake and crater: renderer/nature/landmarks.py.)
   'lm-hull': { src: 'landmarks/lm-hull.webp', scale: 7.9618, anchor: [0.5, 0.6] },
