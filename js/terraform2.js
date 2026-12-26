@@ -169,7 +169,7 @@ function t2ArtBiome(t) {
  */
 function t2PaintTile(ctx, i, j, x, y, t) {
   const sh = S.shift ? S.shift[t] : 0, tf = S.tform ? S.tform[t] : 0;
-  if (sh || tf > SHIFT.full * 0.12) {
+  if (!R.land && (sh || tf > SHIFT.full * 0.12)) { // (R.land: the ground's own colours are in the land's: landShifts and landGrown in js/land-look.js; here only what lies on it)
     const chain = SHIFT.chain[t2BaseBiome(t)] || [], lvl = sh + tf / SHIFT.full, n = fbm(i / 4, j / 4, 4242, 2);
     for (let k = 0; k < chain.length && k < Math.ceil(lvl); k++) {
       const a = clamp(lvl - k, 0, 1), w = a >= 1 ? 1 : clamp(a * 1.6 - 0.35 + (n - 0.5) * 0.7, 0, 1);
@@ -182,28 +182,30 @@ function t2PaintTile(ctx, i, j, x, y, t) {
   const v = S.soil ? S.soil[t] : 0;
   if (v && !S.fert[t]) {
     const k = Math.min(1, v / SOIL.rich), [r, g, b] = T2_COL.humus;
-    ctx.fillStyle = `rgba(${r},${g},${b},${0.1 + 0.32 * k})`; ctx.fillRect(x, y, TP, TP);
+    if (!R.land) { ctx.fillStyle = `rgba(${r},${g},${b},${0.1 + 0.32 * k})`; ctx.fillRect(x, y, TP, TP); }
     // crumbs of humus, more of them as it enriches
-    const n = 3 + Math.floor(9 * k);
+    const n = 3 + Math.floor(9 * k), u = R.land ? 0.55 : 1; // (u: finer on the natural ground)
     for (let q = 0; q < n; q++) {
       const h = hash2(i * 31 + q, j * 17 - q, 77);
       ctx.fillStyle = h < 0.5 ? 'rgba(30,18,10,0.45)' : 'rgba(96,66,40,0.4)';
-      ctx.fillRect(x + hash2(i, j * 7 + q, 79) * (TP - 4), y + hash2(i * 5 + q, j, 81) * (TP - 4), 3 + (h < 0.2 ? 2 : 0), 2);
+      ctx.fillRect(x + hash2(i, j * 7 + q, 79) * (TP - 4), y + hash2(i * 5 + q, j, 81) * (TP - 4), (3 + (h < 0.2 ? 2 : 0)) * u, 2 * u);
     }
   }
   const w = (S.wet ? S.wet[t] : 0) || (S.rsvBank && S.rsvBank[t] ? 1 : 0); // (a Reservoir's banks are wet too: stage 5)
   if (w) {
-    const [r, g, b] = T2_COL.wet;
-    ctx.fillStyle = `rgba(${r},${g},${b},${w === 2 ? 0.36 : 0.26})`; ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(20,40,16,0.14)'; // (damp: darker where it meets dry ground)
-    const dry = (di, dj) => inMap(i + di, j + dj) && !(S.wet && S.wet[tIdx(i + di, j + dj)]) && !(S.rsvBank && S.rsvBank[tIdx(i + di, j + dj)]) && S.terrain[tIdx(i + di, j + dj)] === T_GROUND;
-    if (dry(0, -1)) ctx.fillRect(x, y, TP, 4);
-    if (dry(0, 1)) ctx.fillRect(x, y + TP - 4, TP, 4);
-    if (dry(-1, 0)) ctx.fillRect(x, y, 4, TP);
-    if (dry(1, 0)) ctx.fillRect(x + TP - 4, y, 4, TP);
+    if (!R.land) {
+      const [r, g, b] = T2_COL.wet;
+      ctx.fillStyle = `rgba(${r},${g},${b},${w === 2 ? 0.36 : 0.26})`; ctx.fillRect(x, y, TP, TP);
+      ctx.fillStyle = 'rgba(20,40,16,0.14)'; // (damp: darker where it meets dry ground)
+      const dry = (di, dj) => inMap(i + di, j + dj) && !(S.wet && S.wet[tIdx(i + di, j + dj)]) && !(S.rsvBank && S.rsvBank[tIdx(i + di, j + dj)]) && S.terrain[tIdx(i + di, j + dj)] === T_GROUND;
+      if (dry(0, -1)) ctx.fillRect(x, y, TP, 4);
+      if (dry(0, 1)) ctx.fillRect(x, y + TP - 4, TP, 4);
+      if (dry(-1, 0)) ctx.fillRect(x, y, 4, TP);
+      if (dry(1, 0)) ctx.fillRect(x + TP - 4, y, 4, TP);
+    }
     for (let q = 0; q < 4; q++) { // tufts of new green
       ctx.fillStyle = 'rgba(120,190,80,0.45)';
-      ctx.fillRect(x + hash2(i * 3 + q, j, 91) * (TP - 3), y + hash2(i, j * 3 + q, 93) * (TP - 5), 2, 4);
+      ctx.fillRect(x + hash2(i * 3 + q, j, 91) * (TP - 3), y + hash2(i, j * 3 + q, 93) * (TP - 5), R.land ? 1 : 2, R.land ? 2.4 : 4);
     }
   }
 }

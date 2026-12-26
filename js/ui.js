@@ -1505,7 +1505,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0
  * pick(kind, v) } (v a number, or 'rnd'); Custom Game's by default (Observer mode passes its own: js/watch.js).
  */
 function openPicker(kind, ctx = menuPickCtx()) {
-  if (kind === 'biome' && typeof ensureBiomeArt === 'function') for (const b of BIOME_ORDER) ensureBiomeArt(b); // their swatches fill in as it arrives
+  if (kind === 'biome' && typeof ensureBiomeArt === 'function') for (const b of BIOME_ORDER) ensureBiomeArt(b, true); // their swatches fill in as it arrives
   const m = ctx, body = $('m-picker-body'), want = ctx.want;
   UI.picker = { kind, ctx, opener: document.activeElement };
   $('m-picker-title').textContent = kind === 'shape' ? 'Map type' : 'Biome';

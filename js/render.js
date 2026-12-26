@@ -348,7 +348,8 @@ function lazyBiomeOf(key) {
   return null;
 }
 const _biomeArt = {};
-function ensureBiomeArt(b) {
+function ensureBiomeArt(b, swatch) { // (swatch: only shown among all the others: js/ui.js)
+  if (!swatch && typeof landArt === 'function' && window.NEWLAND && LAND.look[b]) landArt(b); // (its natural ground: js/land-look.js)
   if (!LAZY_BIOMES.includes(b) || _biomeArt[b] || typeof ART_MANIFEST !== 'object') return;
   _biomeArt[b] = 'loading';
   const keys = Object.keys(ART_MANIFEST).filter((k) => lazyBiomeOf(k) === b);
@@ -1029,16 +1030,19 @@ function flushTiles() {
   if (typeof seasonRepaint === 'function') seasonRepaint(); // (The Hard Crossing's river after a change of season, a few ms a frame: js/planetev.js)
   if (R.scarLater && R.scarLater.q.size) {
     const t0 = performance.now(), L = R.scarLater.q;
+    if (R.land) { landMany(L); L.clear(); }
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
   }
   if (!S.dirtyTiles.length) { if (R.land) landLater(); return; } // (what waits, a little a frame: js/land-look.js)
   MM.dirty = true;
   const seen = new Set(), done = R.land && landChanged(S.dirtyTiles); // (js/land-look.js: these are painted over the next frames)
+  const many = R.land && S.dirtyTiles.length > 4 ? [] : null; // (many at once: landMany)
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
     seen.add(t);
-    if (!done || !done.has(t)) repaintTile(t);
+    if (!done || !done.has(t)) many && t < S.W * S.H ? many.push(t) : repaintTile(t);
   }
+  if (many) many.length > 4 ? landMany(many) : many.forEach(repaintTile);
   roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
@@ -1499,11 +1503,13 @@ function drawMapLayer(ctx, ox, oy, z) {
 }
 /** (drawMapLayer, inside: rows 0 to `rows` of the grid, from the whole bake or in sharp chunks.) */
 function drawMapPart(ctx, ox, oy, z, level, base, rows, under) {
+  if (!level && R.land && !under) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z); // (what is about to be shown is painted first: js/land-look.js)
   if (!level) { ctx.drawImage(base, ox, oy + (under ? S.ug.k * z : 0), S.W * z, S.H * z); return; }
   if (!R.hd) hdReset();
   const hd = R.hd, C = HD_CHUNK, d = R.dpr;
   hd.frame++;
   const v0 = viewToWorld(0, 0), v1 = viewToWorld(R.w, R.h);
+  if (R.land && !under) landShown(v0.x, v0.y, v1.x, v1.y); // (what is about to be shown is painted first: js/land-look.js)
   const nx = Math.ceil(S.W / C), ny = Math.ceil(rows / C);
   const cx0 = Math.floor(v0.x / C), cx1 = Math.floor(v1.x / C), cy0 = Math.floor(v0.y / C), cy1 = Math.floor(v1.y / C);
   const key = (lv, cx, cy) => (lv * 4096 + cy) * 4096 + cx;
@@ -1633,7 +1639,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
   if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
-  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
+  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) { if (!R.land) drawBurnt(ctx, i, j, x, y); } // (R.land: landGrown)
   if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
   if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
   if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
@@ -4894,8 +4900,8 @@ function paintFertile(ctx, i, j, x, y, t, other, blend) {
 }
 
 /** The soft-edge mask of tile (i, j) for paintFertile (F: its 3 × 3 farmland), or null where no soil shows. */
-function fertMask(i, j, F) {
-  const E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE, M = E.m; // (the sea's ooze thins out into the silt)
+function fertMask(i, j, F, E = R.biome === 'seafloor' ? SEA_BED.fert : FERT_EDGE) {
+  const M = E.m; // (the sea's ooze thins out into the silt)
   let c = R.fertMaskC;
   if (!c) { c = R.fertMaskC = document.createElement('canvas'); c.width = c.height = M; R.fertMaskX = c.getContext('2d'); R.fertMaskD = R.fertMaskX.createImageData(M, M); }
   const px = R.fertMaskD.data, seed = (S.seed % 100000) + 4211;
@@ -4947,19 +4953,19 @@ function drawGreen(ctx, i, j, x, y, t, lv) {
   const n = 0.75 + fbm(i / 3.5, j / 3.5, (S.seed % 100000) + 77, 2) * 0.5, h = (k) => hash2(i * 7 + k, j * 13 - k, 9101);
   const edge = [G(-1, 0), G(1, 0), G(0, -1), G(0, 1)].filter((v) => v < Math.min(lv, 3)).length;
   const k = edge ? 0.7 : 1;
-  if (lv === 1) { ctx.fillStyle = `rgba(40,46,38,${0.1 * n * k})`; ctx.fillRect(x, y, TP, TP); return; }
+  if (R.land) { if (lv === 1) return; } // (its ground is in the land's own: landGrown; here only what stands on it)
+  else if (lv === 1) { ctx.fillStyle = `rgba(40,46,38,${0.1 * n * k})`; ctx.fillRect(x, y, TP, TP); return; }
   // Rain: damp, darker earth; the first sprouts
-  ctx.fillStyle = `rgba(52,42,26,${0.32 * n * k})`; ctx.fillRect(x, y, TP, TP);
+  if (!R.land) { ctx.fillStyle = `rgba(52,42,26,${0.32 * n * k})`; ctx.fillRect(x, y, TP, TP); }
   if (lv === 2) {
     ctx.fillStyle = `rgba(110,170,70,${0.55 * k})`;
     for (let q = 0; q < 5; q++) if (h(q) < 0.6) ctx.fillRect(x + 2 + h(q + 10) * (TP - 4), y + 2 + h(q + 20) * (TP - 4), 2, 2);
     return;
   }
   // Green and Garden: grass, mottled, with blades
-  ctx.fillStyle = lv >= 4 ? `rgba(74,140,52,${0.66 * n * k})` : `rgba(98,152,60,${0.5 * n * k})`;
-  ctx.fillRect(x, y, TP, TP);
+  if (!R.land) { ctx.fillStyle = lv >= 4 ? `rgba(74,140,52,${0.66 * n * k})` : `rgba(98,152,60,${0.5 * n * k})`; ctx.fillRect(x, y, TP, TP); }
   ctx.fillStyle = lv >= 4 ? 'rgba(40,92,30,0.5)' : 'rgba(60,110,40,0.42)';
-  for (let q = 0; q < 9; q++) { const bx = x + 1 + h(q + 30) * (TP - 3), by = y + 2 + h(q + 40) * (TP - 5); ctx.fillRect(bx, by, 1.5, 3); }
+  if (!R.land) for (let q = 0; q < 9; q++) { const bx = x + 1 + h(q + 30) * (TP - 3), by = y + 2 + h(q + 40) * (TP - 5); ctx.fillRect(bx, by, 1.5, 3); }
   if (lv < 4) return;
   // the Garden: flowers, and now and then a young tree (its shade, its crown)
   const fl = ['#f4e46a', '#ffffff', '#e48ab0', '#a8c8ff'];
@@ -11803,6 +11809,7 @@ function drawBreachLight(ctx, ox, oy, z) {
  */
 function drawDayGround(g, ox, oy, z, x0, y0, x1, y1) {
   g.imageSmoothingEnabled = true;
+  if (R.land) landShown(-ox / z, -oy / z, (R.w - ox) / z, (R.h - oy) / z);
   g.drawImage(R.map, ox, oy, S.W * z, S.H * z);
   const level = hdLevel(z), C = HD_CHUNK;
   if (level && R.hd) {
