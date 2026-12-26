@@ -108,11 +108,11 @@ function landSeepMake(sp, P, deck) {
       const cl = sat((SK[k] - kx * 1.3 + ky * 1.6 + 0.02) * 1.7), sky = (0.10 + 0.90 * cl * cl * (3 - 2 * cl)) * (0.4 + 0.6 * t) * L.sky * (0.55 + 0.45 * F), sp1 = Math.pow(Math.max(0, (-kx * hx - ky * hy + hz) * m), 110) * sat(0.35 + 1.5 * n2 + 0.5 * n3) * (0.45 + 0.55 * F);
       R1 += 56 * sky + 235 * sp1; G1 += 60 * sky + 232 * sp1; B1 += 67 * sky + 222 * sp1;
       const na = body + a0 * (1 - body); r = (R1 * body + r * a0 * (1 - body)) / na; gr = (G1 * body + gr * a0 * (1 - body)) / na; b = (B1 * body + b * a0 * (1 - body)) / na; a0 = na;
-      lum = body * (0.035 + 0.30 * cl * cl * cl * t + 0.85 * sp1 + 0.36 * Math.exp(-din / 0.032)); // (at night: black still, but for its rim, its glints and the lightest of the sky in it)
+      lum = body * ((0.035 + 0.30 * cl * cl * cl * t + 0.85 * sp1) * (0.55 + 0.45 * F) + 0.40 * Math.exp(-din / 0.045)); // (at night: black still, but for its rim, its glints and the lightest of the sky in it)
     }
     if (fs > 0.004) { r += 255 * fs * (0.55 + 0.45 * Math.sin(ph)); gr += 255 * fs * (0.50 + 0.42 * Math.sin(ph + 2.1)); b += 255 * fs * (0.55 + 0.45 * Math.sin(ph + 4.2)); }
     d[o] = r; d[o + 1] = gr; d[o + 2] = b; d[o + 3] = 255 * a0;
-    if (lum > 0.01) { e[o] = nr; e[o + 1] = ng; e[o + 2] = nb; e[o + 3] = Math.min(255, 255 * lum * 0.62 * L.k * (0.55 + 0.45 * F)); }
+    if (lum > 0.01) { e[o] = nr; e[o + 1] = ng; e[o + 2] = nb; e[o + 3] = Math.min(255, 255 * lum * 0.62 * L.k); }
   } }
   g.putImageData(im, 0, 0); g2.putImageData(im2, 0, 0);
   // spatters: small drops thrown out round it, each soaked in, the bigger ones still shining
@@ -150,7 +150,10 @@ function landSeepTile(ctx, i, j, t, glow) {
   for (const sp of list) {
     const a = i - sp.ox, b = j - sp.oy; if (a < 0 || b < 0 || a >= sp.W || b >= sp.H || !sp.wetV) continue;
     ctx.save(); ctx.beginPath(); ctx.rect(i * TP, j * TP, TP, TP); ctx.clip();
-    if (landSeepOn(ctx, sp, i, j)) { const P = glow ? 32 : clamp((ctx.hdScale || 1) * TP, 32, 96), o = landSeepArt(sp, P); ctx.imageSmoothingEnabled = true; ctx.drawImage(glow ? o.night : o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); }
+    if (landSeepOn(ctx, sp, i, j)) { const P = glow ? 32 : clamp((ctx.hdScale || 1) * TP, 32, 96), o = landSeepArt(sp, P); ctx.imageSmoothingEnabled = true;
+      if (glow) { ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP); ctx.globalCompositeOperation = 'source-over'; } // (nothing in the ground below shines through it: the Bloom's threads, the Hollow's veins)
+      ctx.drawImage(glow ? o.night : o.day, a * P, b * P, P, P, i * TP, j * TP, TP, TP);
+    }
     ctx.restore();
   }
 }
