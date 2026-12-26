@@ -23,7 +23,9 @@
 const GRAVE_LOOK = {
   arbFrame: 5.6, // (tiles the relay's art is drawn across: its 46-unit frame, a little larger than life over the 4-tile relay)
   salvageFrame: 1.2, junkFrame: 1.2, towFrame: 1.4, // (the art's frame over the rock's width: DRIFT.r; in its tow harness, a 14-unit frame)
-  lip: '#20242a', rib: '#5d646c', ribD: '#2c3036', dead: ['#3a2a22', '#24303a', '#3b3020'], beacon: '#ffc860',
+  lip: '#20242a', rib: '#5d646c', ribD: '#2c3036', dead: ['#3a2a22', '#24303a', '#3b3020'],
+  masts: [[-0.458, -0.088], [-0.261, -0.110], [-0.370, 0], [-0.457, 0.085], [-0.261, 0.106]], // (the relay's mastheads: fractions of its frame)
+  beacon: '#ffc860',
 };
 
 /** A tile of a hulk's deck, painted over the ground when the map is baked: plating, then the torn edges and wreckage. */
@@ -164,6 +166,11 @@ function drawArb(ctx, cx, cy, z) {
   // its beacon, still answering: a slow pulse (brighter, in the holder's colour, once held)
   const pulse = 0.5 + 0.5 * Math.sin(spaceTime() * (held >= 0 ? 2.4 : 1.1));
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (held < 0) { // (no one's: the lamps on its five mastheads burn a dim amber)
+    const k = litHour()[6], P = spPool([255, 196, 104]), W = spPool([255, 236, 200]), e = F * 0.022, h = F * 0.009; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= clamp(k, 0, 1);
+    for (const [px, py] of GRAVE_LOOK.masts) { const lx = cx + px * F, ly = cy + py * F; ctx.drawImage(P, lx - e, ly - e, 2 * e, 2 * e); ctx.drawImage(W, lx - h, ly - h, 2 * h, 2 * h); }
+    ctx.restore();
+  }
   const bc = held >= 0 ? PLAYER_COLORS[held] : GRAVE_LOOK.beacon, br = z * (0.42 + 0.2 * pulse), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, br); // (on its own lamp, amidships)
   g.addColorStop(0, `rgba(255,248,230,${0.5 + 0.4 * pulse})`); g.addColorStop(0.3, hexA(bc, 0.45 * pulse)); g.addColorStop(1, hexA(bc, 0));
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, br, 0, Math.PI * 2); ctx.fill();

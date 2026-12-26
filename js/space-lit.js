@@ -79,7 +79,7 @@ function litMake(key, s, n, col, H) {
   for (let o = 0, p = 0, e = 0; o < N; o++, p += 4, e += 3) {
     const a = paint[p + 3]; if (a < 4) continue;
     const dif = d[e] * 0.60 / 110, sp = d[e + 1] * 0.10 / 255, am = d[e + 2] / 255, t = col ? form[N * 3 + o] : 0, m = form[N * 4 + o];
-    const ta = Math.min(t / 255, 0.25) * spill / 255, la = Math.min(m / 255, 0.25) * spill / 255; let tc = clamp((t - 64) / 153, 0, 1), lc = clamp((m - 64) / 153, 0, 1); tc *= tc * (3 - 2 * tc); lc *= lc * (3 - 2 * lc);
+    const ta = Math.min(t / 255, 0.25) * spill / 255, la = Math.min(m / 255, 0.25) * spill / 255; let tc = small ? clamp((t - 34) / 112, 0, 1) : clamp((t - 64) / 153, 0, 1), lc = clamp((m - 64) / 153, 0, 1); tc *= tc * (3 - 2 * tc); lc *= lc * (3 - 2 * lc);
     for (let i = 0; i < 3; i++) {
       const b = paint[p + i]; let v = b * ((H[i] * dif + H[3 + i] * am) * more + C[i] * ta + W[i] * la) + H[i] * sp * 255;
       if (tc) v = v * (1 - tc) + (C[i] * own + 6 * k) * tc; if (lc) v = v * (1 - lc) + (b * own + 25 * k) * lc;
