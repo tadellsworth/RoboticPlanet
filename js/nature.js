@@ -791,6 +791,7 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
 
 /** Small waves lapping along the shores: a line of foam that runs up the beach and slides back, a little apart on each tile. */
 function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
+  if (R.land) { landFoam(ctx, ox, oy, z, i0, i1, j0, j1, T, night); return; } // (along the natural outline: js/land-look.js)
   const land = (i, j) => inMap(i, j) && S.terrain[j * S.W + i] !== T_WATER;
   // (the foam by how strong it is now, and with several lights in view by how dark it is there, in eighths)
   const mix = natMix(), by = new Map(), soft = new Map(), rnd = R.shoreRnd;

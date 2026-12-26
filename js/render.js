@@ -996,7 +996,9 @@ function bakeMap() {
   R.reedAt = null;
   R.shoreAt = shorePrep();
   meadowLay();
-  try { for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; }
+  if (typeof landStart === 'function') landStart(); // (the natural ground, painted a block at a time: js/land-look.js)
+  if (R.land) landBake(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
+  try { for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j); } finally { R.shoreAt = null; R.mapCtx.landDone = false; }
   R.lavaRndBaked = true;
   drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
   drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
@@ -1027,6 +1029,7 @@ function flushTiles() {
   }
   if (!S.dirtyTiles.length) return;
   MM.dirty = true;
+  if (R.land) landChanged(S.dirtyTiles);
   const seen = new Set();
   for (const t of S.dirtyTiles) {
     if (seen.has(t)) continue;
@@ -1074,9 +1077,11 @@ function repaintTile(t) {
  * drawn again, clipped to those 9 tiles: no crown is cut off, and a cleared plant leaves nothing behind.
  */
 function redrawAround(ctx, i, j) {
-  if (!groundSpills() && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j) && !shoreNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear; a soft shore the land: shoreNear)
+  if (!R.land && !groundSpills() && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j) && !shoreNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear; a soft shore the land: shoreNear)
   if (R.meadow) meadowLay(i, j);
+  if (R.land) landBake(ctx, i - 1, j - 1, i + 1, j + 1);
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b)) drawTile(a, b, ctx);
+  ctx.landDone = false;
   ctx.save();
   ctx.beginPath();
   ctx.rect((i - 1) * TP, (j - 1) * TP, 3 * TP, 3 * TP);
@@ -1096,7 +1101,9 @@ function redrawRegion(i0, j0, i1, j1) {
   const ctxs = [R.mapCtx];
   if (R.hd) for (const ch of R.hd.chunks.values()) if (i1 >= ch.i0 - 1 && i0 <= ch.i0 + HD_CHUNK && j1 >= ch.j0 - 1 && j0 <= ch.j0 + HD_CHUNK) ctxs.push(ch.ctx);
   for (const ctx of ctxs) {
+    if (R.land) landBake(ctx, i0, j0, i1, j1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) drawTile(i, j, ctx);
+    ctx.landDone = false;
     ctx.save();
     ctx.beginPath(); ctx.rect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP); ctx.clip();
     drawStalks(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1);
@@ -1430,8 +1437,10 @@ function hdBake(level, cx, cy) {
   ctx.setTransform(k, 0, 0, k, -cx * n, -cy * n);
   const i0 = cx * HD_CHUNK, j0 = cy * HD_CHUNK;
   if (S.ug && j0 >= S.H + 16) { ugPaint(ctx, i0, j0, i0 + HD_CHUNK - 1, j0 + HD_CHUNK - 1); return { c, ctx, level, i0, j0, used: 0 }; } // (below ground: js/caves-ui.js)
+  if (R.land) landBake(ctx, i0, j0, i0 + HD_CHUNK - 1, j0 + HD_CHUNK - 1);
   // One tile of margin, so plants and resources leaning over the chunk's edge aren't cut off.
   for (let j = j0 - 1; j <= j0 + HD_CHUNK; j++) for (let i = i0 - 1; i <= i0 + HD_CHUNK; i++) if (inMap(i, j) && j < S.H) drawTile(i, j, ctx);
+  ctx.landDone = false;
   drawStalks(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   drawPlants(ctx, i0 - 1, j0 - 1, i0 + HD_CHUNK, j0 + HD_CHUNK);
   return { c, ctx, level, i0, j0, used: 0 };
@@ -1589,6 +1598,55 @@ function paintTile(ctx, i, j, other, blend) {
   const x = i * TP, y = j * TP, t = tIdx(i, j);
   const terr = pillarAt(t) ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar)
   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
+  const fertArt = R.land ? landTile(ctx, i, j) : paintGround(ctx, i, j, x, y, t, terr, other, blend); // (window.NEWLAND: js/land-look.js)
+  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
+  if (S.ford && S.ford[t] && terr === T_WATER && !R.land) drawFord(ctx, i, j, x, y); // (R.land: landFords)
+  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
+  if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
+  const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
+  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
+  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
+  if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
+  if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
+  if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
+  if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
+  if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
+  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
+  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t)) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
+  if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
+  if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
+  if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
+  if (S.rail && S.rail[t]) {
+    if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); }
+    if (!S.road[t] && bridgeable(t)) drawBridge(ctx, i, j, x, y, t, true);
+    else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
+    drawRail(ctx, i, j, x, y, t);
+    if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
+    if (rock) ctx.restore();
+  } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
+  // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
+  // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
+  drawSeepTile(ctx, i, j, x, y, t, false);
+  if (S.res[t]) {
+    // An oil seep under a road or track stays underground: it shows through faintly, a stain on the surface.
+    const under = S.road[t] || (S.rail && S.rail[t]);
+    if (S.res[t] === R_OIL) {
+      if (under) {
+        ctx.fillStyle = 'rgba(20,14,10,0.3)';
+        ctx.beginPath(); ctx.ellipse(x + TP / 2, y + TP / 2, TP * 0.38, TP * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      return; // (no glint on a rich seep: the puddle's sheen is its shine)
+    }
+    if (S.res[t] === R_STALK) return; // (a clump of cane stands up over the tiles round it: drawn after their ground, drawStalks)
+    if (under) { ctx.save(); ctx.globalAlpha = 0.4; }
+    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP / 2, y + TP / 2, TP, i, j);
+    if (under) ctx.restore();
+    else if (richRes(t)) drawGlint(ctx, x, y, i, j);
+  }
+}
+
+/** (paintTile, first part) The bare ground of tile (i, j): its texture, water, rock, cliffs and shores. True where its fertile soil is painted. */
+function paintGround(ctx, i, j, x, y, t, terr, other, blend) {
   const n = fbm(i / 6, j / 6, 991, 3);
   if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
@@ -1689,50 +1747,7 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   shoreCorners(ctx, i, j, x, y, blend);
-  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
-  if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
-  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
-  if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
-  const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
-  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
-  else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
-  if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
-  if (R.biome === 'seafloor' && terr === T_GROUND && !ctx.over) { if (!S.ocean || !seaBare(t)) seaBits(ctx, i, j, x, y, t); if (S.ocean) seaDeepTile(ctx, i, j, x, y); } // (stones, shells and small things alive on the sea bed; a trench's rim, a bridge, a cave's floor)
-  if (R.meadow && terr === T_GROUND && S.elev[t] === 0) paintMeadow(ctx, i, j, x, y);
-  if (terr === T_GROUND && (S.soil || S.wet || S.tform || S.shift || S.rsvBank) && !S.ramp[t] && typeof t2PaintTile === 'function') t2PaintTile(ctx, i, j, x, y, t); // (soil, water, the biome shift: js/terraform2.js)
-  if ((S.seams || S.sbed) && typeof t3PaintTile === 'function' && t3PaintTile(ctx, i, j, x, y, t)) return; // (a found seam's cracks, a Crystal Seedbed and its grown Crystal: js/terraform3.js)
-  const rock = S.ocean && terr === T_GROUND ? seaRoofAt(t) : null; // (The Grey Sound: by a cave's mouth, whose rock lies over it all: js/ocean-deep-ui.js)
-  if (terr === T_GROUND && S.crater && (S.ash[t] || S.crater[t] || scarSpill(i, j) || scarBlight(i, j) >= 2) && !S.ramp[t] && !pillarAt(t)) { if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); } (R.biome === 'seafloor' ? seaScars : paintScars)(ctx, i, j, x, y, t); if (rock) ctx.restore(); } // (War scars: craters, scorch and ash)
-  if ((S.ewK || S.caveIn) && typeof t4PaintTile === 'function') t4PaintTile(ctx, i, j, x, y, t); // (an earthwork, a caved-in tunnel's groove: js/terraform4.js)
-  if (S.ocean && (S.road[t] || (S.rail && S.rail[t]))) drawSeepTile(ctx, i, j, x, y, t, false, true); // (the crust round an oil seep, under the road or track: js/seep.js)
-  if (S.road[t] && !(R.orbital && orbTile(t))) { if (S.ocean && seaBridge(t)) drawRoadArt(ctx, i, j, x, y, t); else if (rock) seaMouthRoad(ctx, rock, i, j, x, y); else if (terr === T_GROUND) drawRoad(ctx, i, j, x, y); else drawCrossing(ctx, i, j, x, y, t); } // (a bridge's own plating is its road; a natural bridge's its stone, with the end of a road running out on to it)
-  if (S.rail && S.rail[t]) {
-    if (rock) { ctx.save(); seaUnderRock(ctx, rock, 0, 0, TP); }
-    if (!S.road[t] && bridgeable(t)) drawBridge(ctx, i, j, x, y, t, true);
-    else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
-    drawRail(ctx, i, j, x, y, t);
-    if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
-    if (rock) ctx.restore();
-  } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
-  // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
-  // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
-  drawSeepTile(ctx, i, j, x, y, t, false);
-  if (S.res[t]) {
-    // An oil seep under a road or track stays underground: it shows through faintly, a stain on the surface.
-    const under = S.road[t] || (S.rail && S.rail[t]);
-    if (S.res[t] === R_OIL) {
-      if (under) {
-        ctx.fillStyle = 'rgba(20,14,10,0.3)';
-        ctx.beginPath(); ctx.ellipse(x + TP / 2, y + TP / 2, TP * 0.38, TP * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
-      }
-      return; // (no glint on a rich seep: the puddle's sheen is its shine)
-    }
-    if (S.res[t] === R_STALK) return; // (a clump of cane stands up over the tiles round it: drawn after their ground, drawStalks)
-    if (under) { ctx.save(); ctx.globalAlpha = 0.4; }
-    drawResource(ctx, S.res[t], S.amt[t], S.grow[t], x + TP / 2, y + TP / 2, TP, i, j);
-    if (under) ctx.restore();
-    else if (richRes(t)) drawGlint(ctx, x, y, i, j);
-  }
+  return fertArt;
 }
 
 /**
@@ -1757,7 +1772,8 @@ function drawPlant(ctx, v, i, j, x, y, glow) {
     const k = ((v - 1) % n) + 1, ps = local?.look.plantScale?.[k - 1] || 1;
     const ax = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.1, ay = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.1;
     const art = ART[`plant-${b}-${k}${glow ? '-glow' : ''}`]; // (glow: just the parts of it that glow at night, if any)
-    if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
+    if (art && R.land) { const q = landPlant(i, j, _landAt); if (q[2]) drawArt(ctx, art, ax + q[0] * TP, ay + q[1] * TP, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14) * q[2]); }
+    else if (art) drawArt(ctx, art, ax, ay, TP * ps * (0.84 + hash2(i, j, sd + 2) * 0.14));
     return;
   }
   const cx = x + TP / 2 + (hash2(i, j, sd) - 0.5) * TP * 0.22, cy = y + TP / 2 + (hash2(j, i, sd + 1) - 0.5) * TP * 0.22;
@@ -4697,7 +4713,8 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   if (!over) { ctx.fillStyle = 'rgba(8,5,3,0.8)'; shape(20); ctx.fillStyle = '#3d342c'; shape(13); return; } // bore, ballast
   // The crag over the track (its texture, mostly opaque), so the line runs under the rock.
   const rock = R.tex && R.tex.rock;
-  if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
+  if (R.land) { landLid(ctx, i, j, nb); ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(22); } // (js/land-look.js: over the bore alone, so the crag keeps its outline)
+  else if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
   else { ctx.fillStyle = 'rgba(10,7,5,0.55)'; shape(TP); }
   // The route read through the rock, a touch: a faint darker band over the bore, a pale cut line along each side, and
   // every fifth tile a concrete vent-shaft cap (their lamps and the dim strip along the route at night: railTunnelGlow).
