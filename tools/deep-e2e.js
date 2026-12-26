@@ -110,7 +110,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       check('while the dig runs its ground is painted ahead, at the sharpness you look with', !ahead.open && ahead.ready && Object.keys(ahead.o).length >= 2, ahead);
       await page.evaluate(() => { const d = ucDigBy(ME); d.w = UC.digSecs - 2; d.pd = UC.digSecs / UC.digStep; });
       check('it breaks through', await run(20, 'S.tunnels && S.tunnels.some((T) => T.deep)'), await page.evaluate(() => S.uc));
-      check('the card says that you are through', await says('uc-card', "You are through.*can't be shut again.*Leave guards at home"), await text('uc-card'));
+      check('the card says that you are through', await says('uc-card', "The way down is open.*can't be closed again.*Keep guards at your base"), await text('uc-card'));
 
       // The first look: how long the longest frame of it is.
       await page.evaluate(() => { window._veil = []; const show = dlShow; dlShow = (ready, none) => { const was = DL.veil && DL.veil.of === DL.D ? DL.veil.k : 0; show(ready, none); window._veil.push([was, DL.veil.k, none || 0, DP.want.length, Math.round(performance.now())]); }; });
@@ -240,7 +240,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         for (const e of T.p) { const prev = new Map([[e, -1]]), q = [e]; let to = -1; for (let h = 0; h < q.length && to < 0; h++) for (const d of [1, -1, W, -W]) { const t = q[h] + d; if (prev.has(t) || S.terrain[t] !== T_GROUND || S.cave[t] !== 1 || S.bAt[t] || S.res[t] || S.elev[t] !== S.elev[q[h]]) continue; prev.set(t, q[h]); q.push(t); let n = 0; for (let v = t; v >= 0; v = prev.get(v)) n++; if (n > 5) { to = t; break; } }
           out.push(to); if (to < 0) continue; for (let v = prev.get(to); v >= 0; v = prev.get(v)) { S.road[v] = 0; S.rail[v] = 1; S.wown[v] = ME; S.dirtyTiles.push(v); } addBuilding(ME, 'station', to % W, (to / W) | 0, true); }
         S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; UI.ucQ = null; return out; });
-      await run(3); const on = await says('uc-card', 'Next: rail on to your base.*piles up in the station.*Link .+ by rail.*Later'), ot = await text('uc-card'); await shot('rail-on');
+      await run(3); const on = await says('uc-card', 'Next: rail on to your base.*stay in the station.*Link .+ by rail.*Later'), ot = await text('uc-card'); await shot('rail-on');
       await page.click('#uc-card [data-uclink]').catch(() => {}); await wait(400); const ob = await text('banner'); await page.keyboard.press('Escape'); await wait(300);
       check('with track that ends in the cave above the card says so, and its button starts that cave\'s own link', rl.every((t) => t > 0) && on && /Link Cave \d+ by rail/i.test(ob), { rl, ot, ob });
       await page.evaluate(() => { setMode('normal'); linkStart(linkCaveTile(ucCave(), -1)); }); await wait(400); const lb = await text('banner'); await page.evaluate(() => { setMode('normal'); });
@@ -252,7 +252,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     if (want('next')) {
       await begin({ seed: 29, murmur: 'off' }); const again = () => page.evaluate(() => { const s = serializeGame(), h = hashState(); deserializeGame(s); enterGame(true); UI.paused = true; UI.plan = true; for (const P of S.players) P.aiT = 1e9; return [h === hashState(), !!R.ug]; });
       await page.evaluate(() => { const L = getE(S.players[ME].lander); for (const q in L.stock) L.stock[q] = 400; UCSET.mouth(S.ug.c[window._c - 1]); UCSET.open(window._T); }); const l1 = await again();
-      check('saved right after the break-through and loaded: the card still says that you are through, with Go', l1[0] && await says('uc-card', "You are through.*can't be shut again.*Go", 15000), { l1, t: await text('uc-card') });
+      check('saved right after the break-through and loaded: the card still says that you are through, with Go', l1[0] && await says('uc-card', "The way down is open.*can't be closed again.*Go", 15000), { l1, t: await text('uc-card') });
       // The name of the cavern, on the first look, while messages stand at the top; every frame of it is looked at.
       await page.evaluate(() => {
         window._name = { n: 0, under: 0, at: [], msgs: 0, f: linkTags }; const f = linkTags; linkTags = (...a) => { f(...a); const N = window._name, h = (R.linkHit || []).find((q) => q.c && q.c.deep), m = [...document.querySelectorAll('#toasts .toast:not(.out)')].map((e) => e.getBoundingClientRect()).filter((q) => q.height); if (!h || !dlAt()) return; N.n++; if (m.length) N.msgs++; N.at.push(Math.round(h.y)); if (m.some((q) => h.x < q.right && h.x + h.w > q.left && h.y < q.bottom && h.y + h.h > q.top)) N.under++; };

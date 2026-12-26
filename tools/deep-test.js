@@ -512,7 +512,7 @@ if (want(14)) {
     const r = run(c, `
       const o = {}; mkGame({ size: 3 }); quiet(); stockUp(0); const A = cave(0), B = cave(1), u = hear(0, 0); applyOrder(0, 'ucDig', [u.id]); step(3); hurry(0, 30); const f0 = ucDigBy(0).f; step(1); applyOrder(0, 'boreStop', [u.id]); step(1); const v = digger(0, B, spots(B)[0]);
       const same = ucDigPlan(0, u.id), P = ucDigPlan(0, v.id); o.same = [same.why, same.anew, same.secs < 40, same.from === f0]; o.P = [P.why, P.anew, P.secs, P.cost]; const fuel = L().stock.fuel; applyOrder(0, 'ucDig', [v.id]); step(40); const d = ucDigBy(0); o.d = [ugCaveAt(d.f) === B, d.w > 0 && d.w < 60, !!way(0)]; hurry(0, 1); step(60, () => way(0)); step(31); o.cost = fuel - L().stock.fuel;
-      o.guards = said(0, /broke through.*Leave guards at home/);
+      o.guards = said(0, /broke through.*Keep guards at your base/);
       // A Tunneler lost in a cave, to the Murmur's nest there, before anything is found.
       mkGame(); quiet(); const C = cave(0), t = digger(0, C, spots(C)[0]); step(1); damageBot(t, 9999, null); step(1); o.lost = [t.dead, said(0, /Your Tunneler was lost in a cave/)]; const s = digger(0, C, spots(C)[0]); s.x = L().x + 2.5; s.y = L().y + 2.5; damageBot(s, 9999, null); o.above = said(0, /Your Tunneler was lost/); return o;`);
     check('a dig goes on in the cave it was begun in, and starts from nothing in another, as it says first', r.same[0] === '' && r.same[1] === 0 && r.same[2] && r.same[3] && r.P[0] === '' && r.P[1] === 95 && r.P[2] === 720 && r.P[3].fuel === 48 && r.d.join() === 'true,true,false' && r.cost > 0, r);

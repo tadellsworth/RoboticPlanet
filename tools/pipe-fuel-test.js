@@ -207,7 +207,7 @@ const SETUP = (keep = []) => `
     const after = pipeToFuel(0, st);
     return { fed: fed && fed.type, why: pr.why || '', after: after.why || '' };
   `);
-  check(`a Fuel Station beside a Bio Farm is fed Fuel by conveyor and offers no pipe ("${r.why}"); without the farm it does`, r.fed === 'farm' && /next door/.test(r.why) && !/next door/.test(r.after), r);
+  check(`a Fuel Station beside a Bio Farm is fed Fuel by conveyor and offers no pipe ("${r.why}"); without the farm it does`, r.fed === 'farm' && /by conveyor/.test(r.why) && !/by conveyor/.test(r.after), r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
