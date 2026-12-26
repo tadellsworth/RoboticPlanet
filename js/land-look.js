@@ -1625,12 +1625,18 @@ function landLip(ctx, l, n, px) {
   ctx.fillStyle = `rgba(${L.sun.join()},${tone})`; ctx.fill(l.rock);
   ctx.fillStyle = `rgba(${L.rim},${light})`; ctx.fill(l.lit); ctx.lineCap = 'round';
 }
+/** Where an oil seep runs down over a rim, it lies on the bare rock there as well, which just shows through it: without this a pale strip would run across the oil. */
+function landOiled(ctx, B, i0, j0, i1, j1) {
+  if (!SEEP.list.some((sp) => sp.ox < i1 && sp.ox + sp.W > i0 && sp.oy < j1 && sp.oy + sp.H > j0)) return;
+  B.lips.forEach((l, n) => { if (!l.any) return; if (R.land.at) landUse(n); ctx.save(); ctx.clip(l.rock); ctx.globalAlpha = 0.86; landSeeps(ctx, i0, j0, i1, j1); ctx.restore(); });
+}
 /** Hang block B's cliffs: the rims' lines, the faces and the rubble at their feet. */
 function landHang(ctx, B, px, i0, j0, i1, j1) {
   const list = B.faces, G = R.land;
   ctx.lineCap = 'round';
   B.lips.forEach((l, n) => landLip(ctx, l, n, px));
   B.lit.forEach((lit, n) => { const L = G.looks[n].L; ctx.lineWidth = 0.055; ctx.strokeStyle = `rgba(${L.shade.join()},0.42)`; ctx.stroke(B.dim[n]); ctx.lineWidth = 0.032; ctx.strokeStyle = `rgba(${L.rim},0.42)`; ctx.stroke(lit); B.brim[n].forEach((P, k) => { ctx.lineWidth = 0.022 + 0.004 * k; ctx.strokeStyle = `rgba(${L.rim},${0.12 + 0.13 * k})`; ctx.stroke(P); }); });
+  if (!G.void) landOiled(ctx, B, i0, j0, i1, j1);
   const draw = (p, dy, row, top, H, shade) => { slice(p, dy, row, top, H, shade, p.n); if (p.a2) { ctx.globalAlpha = p.a2; slice(p, dy, row, top, H, shade, p.n2); ctx.globalAlpha = 1; } }; // (where two regions meet, the other's rock over it)
   const slice = (p, dy, row, top, H, shade, n) => landSlice(ctx, p, dy, row, top, H, shade, n, px, i0, j0, i1, j1);
   if (B.gloom && !G.void) { // (what goes down into a chasm, and the dark over it: before the rest)
