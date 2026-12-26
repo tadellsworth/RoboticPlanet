@@ -18,9 +18,13 @@
  * the part of the picture a narrow tile keeps.)
  */
 const NEWS = [
-  { at: '2026-12-26', when: 'December 26', title: 'A new land, the Giant Forest and Under the Ice', items: [
+  { at: '2026-12-26', when: 'December 26', title: 'The new land, The Geode and The Giant Forest', items: [
     ['A new look for the land', 'All twelve regions are redrawn to look like real ground, with cliffs of layered rock, winding shores and new plants. Ore, Crystal and the other deposits look new too.', { card: 'land', name: 'The New Land', line: 'All twelve regions, with real-looking cliffs and shores' }],
     ['New-look landmarks', 'The landmarks are redrawn to match: the Pathfinder\'s hull, the Ring Shard Spire, the Stone Forest, the Clock Geyser, the walls of The Dam and more.', 'small'],
+    ['The Geode', 'A new map for two, inside a hollow crystal. Buildings in a beam of light work 1.5 times as fast. Where two beams meet, everything burns.', { card: 'geode', name: 'The Geode', line: 'A new map, where robots turn the light' }],
+    ['Turn Crystal and Shoot Crystal', 'Workers and Warbots turn the big crystals to send the light elsewhere, onto a rival base too. Orange heaps blow up when shot.', 'small'],
+    ['A crystal mission', 'The Geode is also a new mission: build in a beam, turn a crystal, blow up a heap, and burn a line of Warbots with the Heart.', 'small'],
+    ['Moths and crabs', 'On The Geode, silk moths gather in the beams of light, and glass crabs eat crystal dust. They are only to look at.', 'small'],
     ['The Giant Forest', 'A new map for two, under giant trees that hide your robots and buildings. Mushrooms light up where robots move, for both sides to see.', { card: 'giant-forest', name: 'The Giant Forest', line: 'A new map, under trees you can cut down' }],
     ['Cut Tree and Burn Tree', 'Torches cut a giant tree down the way you choose. It crushes what it lands on, blocks the way, or bridges the ravine. Fire goes from tree to tree.', 'small'],
     ['A forest mission', 'The Giant Forest is also a new mission: hide an army, stop a fire, and drop a tree across a ravine and another on a Turret.', 'small'],

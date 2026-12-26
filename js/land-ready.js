@@ -44,7 +44,7 @@ const LANDR = {
 
 /** Does the map in S wear the natural ground (once its pictures are in: landStart)? */
 function landNew() {
-  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || graveShape()) return false;
+  if (typeof window === 'undefined' || !window.NEWLAND || typeof S === 'undefined' || !S || !S.settings || S.ocean || S.geode || graveShape()) return false; // (S.geode: a floor of its own, js/geode-ui.js)
   return !!S.region || landBiomes().every((b) => LAND.look[b]);
 }
 /** The biomes of the map in S (not Ithaca I's: worldLook's order). */

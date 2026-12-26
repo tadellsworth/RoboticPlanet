@@ -475,15 +475,6 @@ pic('news', 'news-land', { file: 'art/news/land.webp', w: 720, h: 450, kb: 70,
     const m = { biome: 'savanna', seed: 108, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 59.04, y: 97.93, z: 96, hour: 330, wx: 0, run: 2, dice: 1 };
     await bare(P, m); await take(0, m, 823, 514);
   } });
-pic('news', 'news-titanium', { file: 'art/news/titanium.webp', w: 720, h: 450, kb: 39.1, near: true,
-  async shoot(P, take) {
-    await P.stage({ biome: 'desert', seed: 12, advanced: true, mode: 'versus' }, (L, G) => {
-      const x = L.x, y = L.y - 9; G.clear(x - 8, y - 6, x + 9, y + 6); G.noPlants.push([x - 8, y - 6, x + 9, y + 6]);
-      G.put(R_TITANIUM, [[x - 1, y], [x - 1, y + 1]]); const b = G.build('platemill', x, y); b.stock = { titanium: 6 }; b.on = true;
-      for (const [i, j, a] of [[0.95, -0.3, -14], [1.6, 0.1, -16], [1.2, 0.68, -13], [0.45, 0.98, -15]]) { const u = G.bot('warbot', x + 0.5 + i, y + 0.5 + j, a); u.pl = plateFull('warbot'); }
-    });
-    const L = await P.base(); await take(0, { x: L.x + 0.8, y: L.y - 8.08, z: 200, hour: 500 }, 752, 470);
-  } });
 
 /* A colony that has been played for a quarter of an hour. */
 pic('colony', 'region-colony', { file: 'art/lore/region-colony.webp', w: 1600, h: 900, kb: 97.1,

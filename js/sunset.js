@@ -206,7 +206,7 @@ function duskWatch(ms) {
 function duskClock() {
   if (typeof S === 'undefined' || !S || typeof TOD === 'undefined') return null;
   if (S.settings && (S.settings.biome === 'hollow' || S.ocean)) return null;
-  if (TOD.over != null && todForced() !== 'night') return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
+  if (TOD.over != null && !todFixed()) return ((TOD.over % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
   if (todMode() !== 'cycle' || todHeld()) return null;
   if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   return ((S.time % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len;
