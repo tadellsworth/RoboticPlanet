@@ -290,7 +290,7 @@ function ringClipLand(ctx, ox, oy, z) {
       for (let i = 0; i <= W; i++) {
         const on = i < W && (land(i, j) || land(i, j - 1)); // (the ground and the first tile of rock face under it: the fading second tile is left to the sky)
         if (on && i0 < 0) i0 = i;
-        else if (!on && i0 >= 0) { p.rect(i0, j, i - i0 + 0.04, 1.04); i0 = -1; }
+        else if (!on && i0 >= 0) { if (firm) p.rect(i0, j + 1.04, i - i0 + 0.04, -1.04); else p.rect(i0, j, i - i0 + 0.04, 1.04); i0 = -1; } // (round the way the outline runs, or the two would cancel out)
       }
     }
     RSP.land = p;

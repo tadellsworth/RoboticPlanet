@@ -1589,6 +1589,7 @@ function faunaWorms(c) {
     const i = tt % S.W, j = (tt / S.W) | 0, sides = ARM_DIRS.filter(([di, dj]) => inMap(i + di, j + dj) && S.terrain[(j + dj) * S.W + i + di] === T_GROUND);
     for (let k = 0; k < 2 && sides.length; k++) {
       const [di, dj] = sides[(hash2(tt, k, 78) * sides.length) | 0];
+      if (R.land && R.land.of === S) { const in_ = 0.06 + 0.24 * hash2(tt, k, 81), a = (hash2(tt, k, 79) - 0.5) * 0.7; c.worms.push({ h: hash2(tt, k, 77), x: i + 0.5 + di * in_ + (dj ? a : 0), y: j + 0.5 + dj * in_ + (di ? a : 0) }); continue; } // (window.NEWLAND: rock ends at an outline that wanders: a little way in from it, so none hangs in the air beside it)
       c.worms.push({ h: hash2(tt, k, 77), x: i + 0.5 + di * 0.46 + (hash2(tt, k, 79) - 0.5) * (dj ? 0.9 : 0.1), y: j + 0.5 + dj * 0.46 + (hash2(tt, k, 80) - 0.5) * (di ? 0.9 : 0.1) - 0.12 });
     }
   }

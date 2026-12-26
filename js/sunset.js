@@ -592,7 +592,8 @@ function duskResColour(ctx, ox, oy, z, a) {
     if (!art) continue; // (a deposit drawn in code, while its art loads: it comes back once the art is in)
     // (as drawResource; a Boulder's pale sandstone at half: in full it came out salmon over the grey)
     ctx.globalAlpha = a * (under ? 0.4 : 1) * ((r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? 0.85 : 1) * (r === R_BOULDER ? 0.55 : 1);
-    drawArt(ctx, art, ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * resArtScale(r, S.amt[t], S.grow[t], i, j));
+    const at = typeof landShift === 'function' ? landShift(r, i, j) : null; // (window.NEWLAND: where it lies on its tile)
+    drawArt(ctx, art, ox + (i + 0.5 + (at ? at[0] : 0)) * z, oy + (j + 0.5 + (at ? at[1] : 0)) * z, z * resArtScale(r, S.amt[t], S.grow[t], i, j));
   }
   ctx.restore();
 }

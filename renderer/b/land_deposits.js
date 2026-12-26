@@ -522,15 +522,17 @@ export default async function (L) {
       for (let i = 0; i < p.n; i++) { const o = i * 3; let e = 0; for (const s of src) { const x = s[0] - P[o], y = s[1] - P[o + 1], z = s[2] - P[o + 2], q = x * x + y * y + z * z; if (q > 9) continue; const c = (x * N[o] + y * N[o + 1] + z * N[o + 2]) / Math.sqrt(q + 1e-4); e += s[3] * pow * Math.max(0, 0.25 + 0.75 * c) / (q + reach) * (1 - q / 9); } if (e > 0.002) for (let k = 0; k < 3; k++) G[o + k] += Math.min(1.2, e) * colr[k] * (0.25 + 1.3 * K[o + k]); } }
   }
   /**
-   * The Hollow is always dark, and stone gives no light: so its night picture has a faint moon grey on it, from above, by how much of
-   * the sky each place sees, and a thin line of it along its upper edges. That shows it as blocks of rock; far weaker than the Crystal.
-   * (The Bloom's Stone at night too, weaker still: with only its caps alight it was a scatter of blue dots.)
+   * Stone gives no light, and a player looks for it all the time: so its night picture is the moonlight on it, from above, by how much
+   * of the sky each place sees, and a thin line of it along its upper edges. That shows it as blocks of rock, in its own colour; far
+   * weaker than the Crystal. (How strong a biome's is: post/land_deposits.py, MOON. Dark stone is given as much as pale: it is found as easily.)
+   * The Hollow's and the Bloom's is greyer than their rock, and the Bloom's weaker: with only its caps alight it was a scatter of blue dots.
    */
   function moon() {
-    const W0 = stone ? { hollow: 1, alien: 0.80 }[B] : 0, W1 = B === 'alien' ? 0.18 : 0.42; if (!W0) return; const D = v3(-0.42, 0.86, -0.28).normalize(), M = [0.84, 0.93, 1.08];
+    if (!stone) return; const lit = B === 'hollow' || B === 'alien', W0 = B === 'alien' ? 0.80 : 1, W1 = B === 'alien' ? 0.18 : lit ? 0.42 : 0.30, D = v3(-0.42, 0.86, -0.28).normalize(), M = lit ? [0.84, 0.93, 1.08] : [0.98, 0.98, 1.0];
+    const lum3 = (c) => 0.35 * c[0] + 0.45 * c[1] + 0.20 * c[2], own = lit ? 0.3 : 0.75, even = lit ? 1 : 0.33 / (0.6 * lum3(BIO.stone[0]) + 0.4 * lum3(BIO.stone[1]));
     for (const p of parts) { const r = p.o.name === 'rock'; if (p.ground || (!r && p.o.name !== 'settled')) continue; const G = p.g.attributes.aGlow.array, N = p.g.attributes.normal.array, K = p.g.attributes.aCol.array, A = p.g.attributes.aLight.array;
-      for (let i = 0; i < p.n; i++) { const o = i * 3, ao = A[i * 2 + 1], l = Math.max(0, N[o] * D.x + N[o + 1] * D.y + N[o + 2] * D.z), rim = r ? p.o.ridge[i] * sm(0.2, 0.7, N[o + 1]) * sm(0.45, 0.85, ao) : 0, e = ((0.02 + 0.30 * l ** 3) * ao ** 1.8 + W1 * rim) * W0, lum = 0.35 * K[o] + 0.45 * K[o + 1] + 0.20 * K[o + 2]; // (the grey of the rock, hardly its violet)
-        for (let k = 0; k < 3; k++) G[o + k] += e * M[k] * (0.02 + mix(lum, K[o + k], 0.3)) * (r ? 1 : 0.5); } p.g.attributes.aGlow.needsUpdate = true; }
+      for (let i = 0; i < p.n; i++) { const o = i * 3, ao = A[i * 2 + 1], l = Math.max(0, N[o] * D.x + N[o + 1] * D.y + N[o + 2] * D.z), rim = r ? p.o.ridge[i] * sm(0.2, 0.7, N[o + 1]) * sm(0.45, 0.85, ao) : 0, e = ((0.02 + 0.30 * l ** 3) * ao ** 1.8 + W1 * rim) * W0, lum = lum3([K[o], K[o + 1], K[o + 2]]); // (the grey of the rock, some of its colour)
+        for (let k = 0; k < 3; k++) G[o + k] += e * M[k] * (0.02 + even * mix(lum, K[o + k], own)) * (r ? 1 : 0.5); } p.g.attributes.aGlow.needsUpdate = true; }
   }
   spill(); bake(); moon();
 
