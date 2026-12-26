@@ -464,6 +464,11 @@ js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size**
 Planetary). On Standard, Huge is 60×84 tiles, Immense is 84×118, and Planetary is 120×168. Planetary supports up to
 two colonies, including solo Colony play. Long and wide shapes preserve their proportions within the 20,160-tile
 Planetary budget. Matches with three or four colonies can use Immense.
+**Tidal flats' sandbars** (the end of `generateMap`'s Tidal flats part) are laid between the islands like the cheapest set of
+links that joins them all. Where a crag stands in one's way, or one sets off slantwise from a corner of the shore, and that leaves
+no way at all between the two landing sites at low tide, sand about three tiles wide is laid where the least is missing, with its
+twin (before Dec 26 2026 that was one map in forty: 44 of 1800); every other map is as it was. `tools/winter-rivers-test.js`
+checks it on 43 maps.
 **Starter fields** (every map, Nov 27 2026): each colony's starter Ore field and starter Crystal field hold at least
 `HOME_FIELD` (4) tiles. The plain stamp (`field` in `generateMap`, a 1.3-tile radius) comes to one to five tiles, and on maps whose
 richer fields beyond lie over water, down a mesa or out of walking reach (Oases, Crossroads, Ring valley, Lakes, Passenger
@@ -532,10 +537,14 @@ Players can cut additional ramps or build crossings through Paths.
   cross along the middle lines between the corner quarters (Standard's four-corner layout, `std4`), meeting in a pond.
   An arm winds a little (`mid`) and is about 5 to 6.4 tiles wide (`wide`, a little more on a bigger planet). Each has a
   ford two tiles wide halfway out (and a second at 0.82 of the way on an arm 30 tiles long or more), with open ground at
-  both ends. The river is the map's `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every
-  rule the Tidal flats' sandbars have), the fords its `ford` layer (open all year). With two and four colonies a tile is
-  laid with its twins (exactly symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships.
-  Flood season never comes (a `tidal` map).
+  both ends. Every ford leads on: where a lake or crags of the land underneath cut its end off from the ground that
+  side's colony walks to from its landing site, a neck of open ground about three tiles wide is laid between them,
+  through as little lake and rock as can be (before Dec 26 2026 one map in fifty had no way across on foot in summer,
+  one in nine of the Medium and Large ones for two, and one in nine a ford that led nowhere). The river is the map's
+  `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every rule the Tidal flats' sandbars have),
+  the fords its `ford` layer (open all year). With two and four colonies a tile is laid with its twins (exactly
+  symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships. Flood season never comes (a
+  `tidal` map).
 - **The seasons** (`FROST`, `S.sn` { w, next, n, warned, cl }, `updateSeason` in js/sim.js, started by
   `mapEventsStart`): summer until the first freeze, `FROST.first` (630 to 690 s) in, then winter (`FROST.winter`, 195
   to 225 s) and summer (`FROST.summer`, 400 to 440 s) by turns, each length from the seed and the change's number
@@ -553,8 +562,8 @@ Players can cut additional ramps or build crossings through Paths.
   js/planetev.js). A season card beside the clock (`updateSeasonChip`) shows summer or winter and the time to the change.
 - **Rivals** (`aiFrost` in js/ai.js): at the freeze, a rival with an army of its attack threshold or more pushes
   (`P.pushOn`, until the closing), so it uses the ice; in the last 30 s of winter its rally points on the ice move to the
-  nearest bank. `tools/winter-rivers-test.js` covers the map, the clock, a freeze and thaw (the throw ashore) and a save
-  made in winter.
+  nearest bank. `tools/winter-rivers-test.js` covers the map (every ford leading across, on 300 maps), the clock, a freeze
+  and thaw (the throw ashore) and a save made in winter.
 
 **The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
 or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a

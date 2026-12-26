@@ -217,6 +217,17 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const j1 = await seek(2400), j2 = await seek(300);
   await shot('replay');
   check('a replay: U goes below, and jumping about in it leaves the view there', rc.rec && rc.ug && j1.ug === 1 && j1.y && j2.ug === 1 && j2.y && j1.desync < 0 && j2.desync < 0 && j2.all, { rc, j1, j2 });
+  // The land's bottom edge keeps its ground when something changes there (it was painted as rock below ground until Dec 26 2026).
+  await page.evaluate(() => { toMenu(); startNewGame({ ...window._st, seed: 7202, mode: 'colony', shape: 0, size: 2, players: 2, biome: 'jungle', biome2: null, caves: true }); closeBriefing(); UI.paused = true; });
+  await wait(500);
+  const edge = await page.evaluate(() => { // (one sharp piece of the ground, painted by hand, so that no frame comes in between)
+    const i = 34, j = S.H - 1, ch = hdBake(TP, i / HD_CHUNK | 0, j / HD_CHUNK | 0), was = R.hd;
+    const pic = () => { const d = ch.ctx.getImageData(0, 0, ch.c.width, ch.c.height).data, o = [0, 0, 0, 0]; for (let k = 0; k < d.length; k++) o[k & 3] += d[k]; return o.map((v) => Math.round(v * 40 / d.length) / 10); };
+    ugShapes(); R.hd = { ...(was || {}), chunks: new Map([[1, ch]]) };
+    const a = pic(); for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) repaintTile(tIdx(i + x, j + y)); const b = pic();
+    R.hd = was; return { rows: S.H, under: !!S.ug, a, b };
+  });
+  check("the land's bottom edge keeps its ground when a tile there changes", edge.under && edge.a[3] > 100 && edge.a.every((v, n) => Math.abs(v - edge.b[n]) < 1), edge);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll cave interface checks passed');

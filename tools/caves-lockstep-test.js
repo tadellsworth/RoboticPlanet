@@ -5,13 +5,13 @@
 // the other's. Halfway the second device reloads and takes the host's snapshot. Every whole second the two fingerprints
 // (hashState) must match. Then the same sort of game recorded (js/replay.js) and played back, from the start and from its
 // checkpoints, one of them taken while there is traffic in the caves.
-// Usage: node tools/caves-lockstep-test.js [minutes, default 8]
+// Usage: node tools/caves-lockstep-test.js [minutes, default 8, at least 4: the mine below is ordered after three]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies', 'caves', 'deep', 'lockstep', 'replay'];
 const script = new vm.Script(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n') +
   `\n;globalThis.__api = { newGame, simStep, getS: () => S, hashState, serializeGame, deserializeGame, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, tIdx, getE, addBot, boreWhy, ugTiles, ugCaveAt, ugKnows, tunEndWhy, ugFold };`, { filename: 'terrafall.js' });
-const minutes = +(process.argv[2] || 8);
+const minutes = Math.max(4, +(process.argv[2] || 8));
 let fails = 0;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 function device(send) {
