@@ -204,6 +204,8 @@ function landCdf(u) { return u <= -1 ? 0 : u >= 1 ? 1 : u < 0 ? (1 + u) * (1 + u
 function landWeights(r) {
   const Q = LAND.Q, w = new Float32Array(Q * 6), tri = (u) => Math.max(0, 1 - Math.abs(u)) / r;
   for (let k = 0; k < Q; k++) for (let a = -1; a <= 1; a++) { w[k * 3 + a + 1] = landCdf((a + 1 - k / Q) / r) - landCdf((a - k / Q) / r); w[(Q + k) * 3 + a + 1] = tri((a - k / Q) / r) - tri((a + 1 - k / Q) / r); }
+  // (w.bend: for each point of a tile, how freely the edge moves outward round the corner nearest to it)
+  w.bend = new Float32Array(Q * Q); for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) { const u = Math.min(x, Q - x) / Q, v = Math.min(y, Q - y) / Q; w.bend[y * Q + x] = 1 - 0.85 * smoothstep01(clamp(1 - 2 * Math.sqrt(u * u + v * v), 0, 1)); }
   return w;
 }
 
@@ -235,6 +237,14 @@ function landSoft(f, M, rock, A, amps) {
     const even = rock ? 0.4 : wet ? 0.26 : 0, rest = rock ? 0.6 : wet ? 0.52 : 0.9, loose = hard ? 0 : 0.13, rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
     const bend = (sn > 0 || ss > 0) && (sw > 0 || se > 0), slant = dne > 0 || dse > 0 || dsw > 0 || dnw > 0; // (whether it has an outer corner; whether a tile of the other kind lies across a corner)
     const at = (z) => (z >= 0 && z < M.length ? M[z] : own), of = (z) => (z >= 0 && z < near.length ? near[z] : 0);
+    // What is pushed out round an outer corner, or in at an inner one, would meet the square limits of the tiles there: it is held back near the corner,
+    // so corners are worn round. (1: an outer corner, -1: an inner one; not the ends of what is a tile wide, which would come to a point)
+    const nook = (d, v) => {
+      const z = own + at(q + d) + at(q + v) + at(q + d + v); if (z !== 1 && z !== 3) return 0;
+      const k = z === 1 ? 1 : 0, a = own === k || at(q + v) === k ? 0 : 1, b = own === k || at(q + d) === k ? 0 : 1, t = q + a * d + b * v;
+      return at(t + (a ? d : -d)) === k && at(t + (b ? v : -v)) === k ? 2 * k - 1 : 0;
+    };
+    const cnw = nook(-1, -mw), cne = nook(1, -mw), csw = nook(-1, mw), cse = nook(1, mw), nooks = cnw || cne || csw || cse, hw = Q / 2, BW = ww.bend;
     let a0, a1, a2, b0, b1, b2, c0, c1, c2, u0 = 0, u1 = 0, u2 = 0, v0 = 0, v1 = 0, v2 = 0, x0 = 0, x1 = 0, x2 = 0;
     for (let y = 0; y < ye; y++) {
       const wy = (edge && j === h ? Q : y), yk = wy === Q ? 0 : wy, sh = wy === Q ? mw : 0;
@@ -252,7 +262,7 @@ function landSoft(f, M, rock, A, amps) {
           const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2; let g = (s - 0.5) / (gx * gx + gy * gy + 0.08); const ax = Math.abs(gx), ay = Math.abs(gy), far = 2.2 * Math.abs(g) * (ax > ay ? ax : ay); g *= far > 1 ? Q / far : Q;
           const z = ((by + y - g * gy + 65536.5) & mask) * nn + ((bx + x - g * gx + 65536.5) & mask), z0 = ny + bn + x, a = NA[z], uneven = NV[z0];
           let v = ampB * NB[z]; if (wet) { const near = 3 * (w0 * t0 + w1 * t1 + w2 * t2); v = near >= 1 ? ampA * a : v + (ampA * a - v) * near; }
-          v = turn * (v * (even + rest * uneven) + slow * NW[z0]); if (v > 2.8) v = 2.8; else if (v < -2.8) v = -2.8; const by1 = lim * v * (1 - 0.135 * v * v) + fine * a; s += way < 1 ? by1 * way : by1; // (what would carry it too far turns back: held at its furthest it would run straight again)
+          v = turn * (v * (even + rest * uneven) + slow * NW[z0]); if (v > 2.8) v = 2.8; else if (v < -2.8) v = -2.8; let by1 = lim * v * (1 - 0.135 * v * v) + fine * a; if (nooks && by1 * (wy < hw ? (sx || x >= hw ? cne : cnw) : sx || x >= hw ? cse : csw) > 0) by1 *= BW[yk * Q + x]; s += way < 1 ? by1 * way : by1; // (what would carry it too far turns back: held at its furthest it would run straight again)
         }
         if (half) { f[o + x] = s; continue; }
         const fx = x / Q, fy = y / Q, gx = 1 - fx, gy = 1 - fy, u = Math.min(fx - sw, gx - se), v = Math.min(fy - sn, gy - ss);
