@@ -420,11 +420,11 @@ def hull():
         return x, 0 * u, -0.10 * (1 - k), r, r * 0.97, 2.25
 
     def marks(alb, S, T, W):
-        old = np.clip(0.60 + 0.45 * noise(S * 1.7, T * 2.2, 5.0, seed=77, octaves=5), 0.08, 0.85)
-        near = np.maximum(smooth(0.012, 0, np.abs(T - 1.72) - 0.10), smooth(0.012, 0, np.abs(T - 1.90) - 0.022))
-        alb = mix(alb, lin('#6f7475'), near * smooth(0.25, 0.32, S) * smooth(4.55, 4.45, S) * old)
+        old = np.clip(0.72 + 0.42 * noise(S * 1.7, T * 2.2, 5.0, seed=77, octaves=5), 0.25, 0.92)
+        near = np.maximum(smooth(0.012, 0, np.abs(T - 1.68) - 0.12), smooth(0.012, 0, np.abs(T - 1.90) - 0.022))
+        alb = mix(alb, lin('#5f6668'), near * smooth(0.25, 0.32, S) * smooth(4.55, 4.45, S) * old)
         far = np.maximum(smooth(0.012, 0, np.abs(T - 0.48) - 0.10), smooth(0.012, 0, np.abs(T - 0.30) - 0.022))
-        alb = mix(alb, lin('#6f7475'), far * smooth(0.25, 0.32, S) * smooth(4.55, 4.45, S) * old)
+        alb = mix(alb, lin('#5f6668'), far * smooth(0.25, 0.32, S) * smooth(4.55, 4.45, S) * old)
         alb = mix(alb, lin('#3d4142'), W('PATHFINDER', (2.62, 1.36), 0.25, gap=0.16) * np.clip(old + 0.12, 0, 0.9))
         for q in (0.62, 3.62): # (worn walkways round its back)
             alb = mix(alb, lin('#9a958a'), smooth(0.01, 0, np.abs(S - q) - 0.05) * 0.5)
@@ -481,22 +481,22 @@ def hull():
     E.h -= 0.05 * np.exp(-((low - 0.10) / 0.09) ** 2) * smooth(1.2, 2.2, E.x)
     tail = np.exp(-(((E.x + 2.35) / 0.62) ** 2 + ((E.y - 0.32) / 0.75) ** 2)) * (1 + 0.25 * E.N(1.4, 3, 61))
     E.h = np.maximum(E.h, 0.86 * tail)
-    over = np.exp(-(((E.x + 1.55 + 0.35 * (E.y - 0.2)) / 0.34) ** 2)) * smooth(-0.30, 0.45, E.y) * smooth(1.6, 0.9, E.y) * (1 + 0.3 * E.N(2.2, 3, 62))
+    over = np.exp(-(((E.x + 1.55 + 0.35 * (E.y - 0.2)) / 0.34) ** 2)) * smooth(-0.30, 0.45, E.y) * smooth(1.05, 0.55, E.y) * (1 + 0.3 * E.N(2.2, 3, 62))
     E.h = np.maximum(E.h, 0.90 * over * smooth(0.0, 0.5, over))
     E.own = np.clip(np.maximum(1.5 * np.exp(-(np.maximum(low, 0) / (0.66 + 0.12 * E.N(0.8, 3, 63))) ** 2), 1.6 * tail), 0, 1)
     turn = E.x * 0.45 + E.y * 1.0 + 0.10 * E.N(0.9, 3, 64)
     E.h += (0.010 * np.sin(turn * 52 + 2.2 * E.N(1.6, 3, 65)) * smooth(0.0, 0.25, E.own) + 0.030 * E.N(1.7, 4, 66) * E.own) * (1 - 0.5 * way)
     E.tint(sand, 0.65 * smooth(0.02, 0.30, E.h))
     E.shade(np.exp(-(np.maximum(low, 0) / 0.07) ** 2) * (E.y < 0), 0.72)
-    E.lay('sand', relief=0.008, spec=0.15, soft=0.45)
+    E.lay('sand', relief=0.008, spec=0.15, soft=0.48, chance=0.25, border=0.07)
     # what lies about: stones, a few plates the wind took off it, dry grass where the garden's seed got out
     near = lambda x, y: float(np.exp(-((abs(x) - 1.2) ** 2 / 2.6 + (y + 0.3) ** 2 / 1.3)))
     K.stones('stones', K.scatter(110, 7.0, 3.8, near, 5, 0.014, 0.06), K.stuff('stone', '#6d4a31', 0.95, dust=(sand, 0.4), bump=0.006), E.height, 5)
     R = np.random.default_rng(21)
-    for i in range(9):
+    for i in range(4):
         a = R.uniform(0, TAU)
         px, py = 0.2 + 2.6 * math.cos(a) * R.uniform(0.8, 1.15), -0.35 + 1.3 * math.sin(a) * R.uniform(0.9, 1.1)
-        K.plate(f'bit{i}', R.uniform(0.12, 0.30), R.uniform(0.10, 0.22), ramp if i % 2 else side, Place((px, py, E.height(px, py) + 0.012), R.uniform(0, 360), R.uniform(-9, 9), R.uniform(-9, 9)), bend=0.03, seed=i, n=10, ragged=0.2)
+        K.plate(f'bit{i}', R.uniform(0.14, 0.26), R.uniform(0.10, 0.18), ramp, Place((px, py, E.height(px, py) - 0.004), R.uniform(0, 360), R.uniform(-9, 9), R.uniform(-9, 9)), bend=0.03, seed=i, n=10, ragged=0.2)
     roots = []
     for gx, gy, n, w in ((-0.42, -1.02, 60, 0.11), (0.72, -1.06, 70, 0.13), (0.98, -1.28, 34, 0.08), (-0.75, -1.22, 26, 0.08), (2.05, -0.92, 40, 0.12), (1.55, -1.10, 22, 0.07), (0.50, -1.50, 16, 0.06), (2.62, 0.35, 26, 0.10), (-0.20, -1.45, 14, 0.06)):
         roots += [tuple(q) for q in R.normal(0, w, (n, 2)) * [1.2, 0.7] + [gx, gy]]
@@ -532,7 +532,7 @@ def dam(way, burst):
         n = max(30, int((x1 - x0) * 60))
         u = np.linspace(0, 1, n)[:, None]
         jag = lambda k: 0.16 * noise(y * 3.1 + 5 * k, z * 3.1, seed=seed + 60 + k, octaves=4) + 0.05 * noise(y * 12, z * 12, seed=seed + 70 + k, octaves=2)
-        a, b = x0 + (jag(1) if torn[0] else 0), x1 + (jag(2) if torn[1] else 0)
+        a, b = x0 + (jag(1) if torn[0] else 0 * y), x1 + (jag(2) if torn[1] else 0 * y)
         X = a + (b - a) * u
         V = np.stack([X, np.broadcast_to(y, X.shape), np.broadcast_to(z, X.shape) + 0.006 * noise(X * 2, y * 3 + z, seed=seed, octaves=3)], -1)
         U = np.stack([(X - x0 + shift) / maps['L'], np.broadcast_to(1 - q / maps['G'], X.shape)], -1)
@@ -659,7 +659,281 @@ def dam(way, burst):
     return '#5c5a48'
 
 
+# ------------------------------------------------------------------------------------------------- the shafts of the Breach Fields
+
+def shaft(which):
+    """A shaft straight down into the Hollow: the ground broken away in a ragged mouth, slabs of it heaved up round the edge, the rock's
+    layers going down into the dark; a thin violet druse on the lip, roots hanging over it. Three of them (`which`: 1, 2, 3)."""
+    sp = (1.6129, 1.6129 / SL, (0, 0.05 * 1.6129 / SL))
+    E = K.Earth(*sp[:2], 'alien', n=560, seed=80 + which, colour='#38284d', middle=sp[2], off=(0.2 * which, 0.35 * which))
+    R = np.random.default_rng(90 + which)
+    long, wide, turn = ((0.36, 0.30, 0.3), (0.33, 0.34, 1.2), (0.40, 0.27, -0.35))[which - 1]
+    mid = np.array([0.0, 0.02])
+
+    def edge(a, d=0.0):
+        """How far the wall stands from the middle, at angle a, d deep."""
+        c, q = np.cos(a), np.sin(a)
+        r = 1 / np.sqrt((np.cos(a - turn) / long) ** 2 + (np.sin(a - turn) / wide) ** 2)
+        big = 0.16 * noise(c * 1.7, q * 1.7, d * 1.6, seed=70 + which, octaves=3) + 0.07 * noise(c * 6, q * 6, d * 5, seed=71 + which, octaves=3)
+        shelf = np.floor(d * 5.5 + 0.8 * noise(c * 1.3, q * 1.3, seed=72 + which, octaves=2)) / 5.5 # (the layers step in as it goes down)
+        return r * (1 + big) * (1 - 0.13 * np.clip(shelf, -0.2, 2.5))
+    n, m = 150, 170
+    a, t = np.meshgrid(np.linspace(0, TAU, m), np.linspace(0, 1, n) ** 1.5, indexing='xy')
+    d = 2.4 * t
+    r = edge(a, d)
+    layers = noise(a * 0, d * 0, d * 16, seed=5, octaves=2)
+    col = mix(lin('#7a6a92'), lin('#3d3054'), smooth(-0.6, 0.7, layers + 0.5 * noise(np.cos(a) * 4, np.sin(a) * 4, d * 5, seed=6, octaves=4)))
+    col = col * (1 + 0.35 * noise(np.cos(a) * 14, np.sin(a) * 14, d * 14, seed=7, octaves=3))[..., None] * np.exp(-0.5 * d)[..., None]
+    V = np.stack([mid[0] + r * np.cos(a), mid[1] + r * np.sin(a), 0.03 - d], -1)
+    rock = K.stuff('rock', '#808080', 0.9, attr=True, vary=0.2, bump=0.010, grain=30)
+    K.mesh('wall', V.reshape(-1, 3), K.quads(n, m), rock, col=np.clip(col.reshape(-1, 3), 0.002, 0.9), soft=False)
+    # the ground round it: cracked, sunk toward the edge here, heaved there
+    ea = np.arctan2(E.y - mid[1], E.x - mid[0])
+    er = np.hypot(E.x - mid[0], E.y - mid[1])
+    out = er - edge(ea)
+    E.own = smooth(0.34, 0.10, out + 0.13 * E.N(2.6, 4, 1))
+    E.h = 0.075 * np.exp(-(np.maximum(out, 0) / 0.10) ** 2) * np.clip(0.7 + 1.0 * E.N(1.8, 3, 2), 0, 2)
+    ring = 0.5 + 0.5 * np.sin((out + 0.05 * E.N(4, 3, 3)) * 46)
+    crack = smooth(0.10, 0.02, ring) * smooth(0.26, 0.05, out) + smooth(0.05, 0.015, np.abs(E.N(3.4, 3, 4))) * smooth(0.30, 0.04, out)
+    E.h -= 0.03 * np.clip(crack, 0, 1)
+    E.crumbs(0.8, 13)
+    E.tint('#4a3d5c', 0.75 * smooth(0.22, 0.02, out))
+    E.shade(np.clip(crack, 0, 1), 0.45)
+    E.lay('lip', soft=0.35)
+    hole = out < 0.004
+    x, y, al = K.FLOOR['but']
+    K.FLOOR['but'] = (x, y, np.maximum(al, ndimage_grow(hole)))
+    cut_hole('lip', E, hole)
+    # slabs of it tilted up along the lip, and rubble
+    slabs = []
+    for i in range(21):
+        q = TAU * (i + R.uniform(-0.45, 0.45)) / 21
+        r0 = float(edge(np.array(q))) + R.uniform(0.02, 0.09)
+        slabs.append((mid[0] + r0 * math.cos(q), mid[1] + r0 * math.sin(q), R.uniform(0.03, 0.075)))
+    slab = K.stuff('slab', '#4d4160', 0.92, vary=0.55, bump=0.014, grain=30, dust=('#35274a', 0.5))
+    K.stones('slabs', slabs, slab, E.height, 3 + which, flat=0.42, sink=0.45, rough=0.55, detail=3, soft=False)
+    near = lambda x, y: float(np.exp(-((math.hypot(x, y - 0.02) - 0.44) / 0.10) ** 2))
+    K.stones('rubble', K.scatter(110, 1.5, 1.4, near, 5 + which, 0.006, 0.026), slab, E.height, 6, sink=0.4, detail=2, soft=False)
+    # the druse: a crust of dull little points along the inner lip, thick in places, bare in others
+    pts, F, C, k = [], [], [], 0
+    vio = [lin(c) for c in ('#8a63c4', '#9d7fd0', '#6d4aa0', '#b3a0d6')]
+    for i in range(1500):
+        q = R.uniform(0, TAU)
+        if noise(np.array(math.cos(q) * 2.2), np.array(math.sin(q) * 2.2), seed=33 + which, octaves=2) < R.uniform(-0.55, 0.45):
+            continue
+        z = 0.06 - abs(R.normal(0, 0.10))
+        r0 = float(edge(np.array(q), np.array(max(0.0, -z)))) + (R.uniform(0, 0.05) if z > 0.015 else 0.0)
+        base = np.array([mid[0] + r0 * math.cos(q), mid[1] + r0 * math.sin(q), z])
+        dr = np.array([-math.cos(q), -math.sin(q), 0]) * R.uniform(0.2, 1.0) + [0, 0, R.uniform(0.5, 1.2)] + R.normal(0, 0.25, 3)
+        dr /= np.linalg.norm(dr)
+        h, w = R.uniform(0.012, 0.046), R.uniform(0.005, 0.012)
+        u = np.cross(dr, [0.3, 0.8, 0.2])
+        u /= np.linalg.norm(u)
+        v = np.cross(dr, u)
+        ang = np.arange(5) * TAU / 5
+        rr = u[None] * np.cos(ang)[:, None] + v[None] * np.sin(ang)[:, None]
+        P = np.concatenate([base + rr * w, base + dr * h * 0.72 + rr * w * 0.9, (base + dr * h)[None]])
+        f = [[j, (j + 1) % 5, 5 + (j + 1) % 5] for j in range(5)] + [[j, 5 + (j + 1) % 5, 5 + j] for j in range(5)] + [[5 + j, 5 + (j + 1) % 5, 10] for j in range(5)]
+        pts.append(P)
+        F.append(np.array(f) + k)
+        C.append(np.repeat((vio[R.integers(4)] * R.uniform(0.7, 1.15))[None], 11, 0))
+        k += 11
+    dr = K.stuff('druse', '#808080', 0.28, attr=True, vary=0.1, bump=0, spec=0.6, glow=('#8a5cff', {'night': 0.16, 'evening': 0.03}.get(K.HOUR, 0.0)) if K.HOUR in ('night', 'evening') else None)
+    K.mesh('druse', np.concatenate(pts), np.concatenate(F), dr, col=np.clip(np.concatenate(C), 0, 1), soft=False)
+    # roots: out of the ground, over the lip, down
+    root = K.stuff('root', '#4b2f49', 0.75, vary=0.4, bump=0.004)
+    for i in range(8):
+        q = R.uniform(0, TAU)
+        r0 = float(edge(np.array(q)))
+        w = R.uniform(-0.25, 0.25)
+        line = []
+        for j, (dr_, z) in enumerate(((0.30, -0.02), (0.18, 0.02), (0.07, 0.05), (-0.01, 0.045), (-0.035, -0.10), (-0.05, -0.30), (-0.05, -0.55))):
+            g = q + w * (dr_ + 0.05) * 3 + R.normal(0, 0.05)
+            px, py = mid[0] + (r0 + dr_) * math.cos(g), mid[1] + (r0 + dr_) * math.sin(g)
+            line.append([px, py, (E.height(px, py) + 0.004 if dr_ > 0.02 else 0) + (z if dr_ < 0.1 else 0)])
+        L_ = np.array(line)
+        s_ = np.linspace(0, 1, 7)
+        ss = np.linspace(0, 1, 30)
+        K.tube(f'root{i}', np.stack([np.interp(ss, s_, L_[:, c]) for c in range(3)], -1), np.interp(ss, [0, 0.4, 1], [0.003, 0.010, 0.004]) * R.uniform(0.7, 1.3), root, 6)
+    return '#38284d'
+
+
+def ndimage_grow(M):
+    from scipy import ndimage
+    return ndimage.binary_dilation(M, iterations=6).astype(float)
+
+
+def cut_hole(name, E, hole):
+    """The laid earth `name` taken away where `hole` is."""
+    import bpy
+    import bmesh
+    o = bpy.data.objects[name]
+    h = hole.ravel()
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if h[v.index]], context='VERTS')
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+# ------------------------------------------------------------------------------------------------- the welcome sign, the small houses
+
+def leaves_on(name, spots, colours, size=(0.018, 0.04), seed=0, height=None, up=0.004):
+    return K.litter(name, spots, K.stuff(name + 'm', '#808080', 0.6, attr=True, vary=0.2, bump=0), colours, size, seed, height, up=up, tilt=50)
+
+
+GREENS = ['#4c6a2a', '#5d7a34', '#3c5722', '#6d8440', '#48602c']
+
+
+def sign(lit=False):
+    """The first thing a passenger was to see: an enamelled board on two posts over a bed of flowers, WELCOME TO ITHACA; thirty years on the
+    enamel is chipped, a creeper has one corner and the bed has gone wild. lit: its letters' light alone (lm-sign-glow)."""
+    W, H = 1.24, 0.46
+    tilt = Place((0.0, 0.06, 0.52), yaw=2, roll=-14) # (leaning back a little, so that it is read from above)
+    ppt = 420
+    if lit:
+        S = (int(H * ppt), int(W * ppt))
+        t = K.words(S, 'WELCOME TO ITHACA', (W / 2, 0.155), 0.080, ppt) + K.words(S, 'PASSENGER TOWN', (W / 2, 0.315), 0.070, ppt, gap=0.14)
+        A = np.clip(t, 0, 1)
+        P = K.stuff('l', '#000000', 1, bump=0, vary=0)
+        # (each letter's cells as little plates that give the light)
+        ys, xs = np.nonzero(A > 0.5)
+        c = np.array([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) / ppt
+        V = np.stack([(xs[:, None] / ppt - W / 2 + c[None, :, 0]), np.full((len(xs), 4), -0.03), (H / 2 - ys[:, None] / ppt + c[None, :, 1])], -1).reshape(-1, 3)
+        K.mesh('letters', tilt(V), np.arange(len(V)).reshape(-1, 4), K.stuff('light', '#ffd9a0', 1, bump=0, vary=0, glow=('#ffc478', 1.0)), soft=False)
+        return '#000000'
+    E = K.Earth(1.8182, 1.8182 / SL, 'jungle', n=500, seed=61, colour='#576a2d', middle=(0, 0.18 * 1.8182 / SL))
+    steel = K.stuff('steel', '#5b5f5a', 0.6, 0.6, rust=0.5)
+
+    def face(alb, S, T, W_):
+        alb = mix(alb, lin('#cfc7ad'), smooth(0.004, 0, np.abs(np.maximum(np.abs(S - W / 2) - W / 2, np.abs(T - H / 2) - H / 2) + 0.022) - 0.005) * 0.8)
+        a = W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.080) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.070, gap=0.14)
+        return mix(alb, lin('#e4dcc2'), np.clip(a, 0, 1) * 0.94)
+    m = K.skin(W, H, ppt=ppt, seed=62, paint='#3b626c', panel=(0.62, 0.50), marks=face, wear=0.36, rust=0.30, dirt=0.40, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
+    V = np.array([[-W / 2, -0.022, -H / 2], [W / 2, -0.022, -H / 2], [W / 2, -0.022, H / 2], [-W / 2, -0.022, H / 2]])
+    K.mesh('face', tilt(V), [[0, 1, 2, 3]], K.painted('face', m, 0.006, back=None), uv=[[0, 0], [1, 0], [1, 1], [0, 1]], soft=False)
+    K.box('back', (0, 0.0, 0), (W, 0.04, H), steel, tilt)
+    for x, z, w, h in ((0, H / 2 + 0.012, W + 0.05, 0.028), (0, -H / 2 - 0.012, W + 0.05, 0.028), (-W / 2 - 0.012, 0, 0.028, H), (W / 2 + 0.012, 0, 0.028, H)):
+        K.box('frame', (x, -0.01, z), (w, 0.065, h), steel, tilt)
+    for x in (-0.46, 0.46):
+        K.box('post', (x, 0.10, 0.16), (0.065, 0.065, 0.62), K.stuff('post', '#77735f', 0.9, vary=0.4, dust=('#4c5a2c', 0.4)))
+        K.tube('lamp', [tilt([x, -0.02, H / 2]), tilt([x, -0.10, H / 2 + 0.07]), tilt([x, -0.17, H / 2 + 0.05])], 0.009, steel, 5)
+        K.box('head', (x, -0.18, H / 2 + 0.04), (0.10, 0.035, 0.03), steel, tilt)
+    # the bed: a ring of stones round it, dark soil, what still flowers, the grass that has come in
+    q = np.hypot(E.x / 0.80, (E.y + 0.12) / 0.34)
+    E.own = smooth(1.12, 0.80, q + 0.16 * E.N(3, 4, 1))
+    E.h = 0.05 * smooth(1.0, 0.6, q)
+    E.crumbs(0.7, 11)
+    E.tint('#33291a', 0.8 * smooth(1.05, 0.75, q))
+    E.lay('bed', soft=0.35)
+    R = np.random.default_rng(9)
+    ring = [(0.79 * math.cos(a) + R.normal(0, 0.012), -0.12 + 0.335 * math.sin(a) + R.normal(0, 0.010), R.uniform(0.022, 0.042)) for a in np.arange(0, TAU, 0.115) if R.uniform() > 0.16]
+    K.stones('ring', ring, K.stuff('ring', '#7d786a', 0.95, dust=('#4f5d2e', 0.45), bump=0.006), E.height, 4, sink=0.35, detail=2)
+    leaf = K.stuff('leaf', '#808080', 0.6, attr=True, vary=0.15, bump=0)
+    roots = [(x, y) for x, y in R.uniform([-0.78, -0.44], [0.78, 0.14], (900, 2)) if math.hypot(x / 0.74, (y + 0.12) / 0.30) < 1 and noise(np.array(x * 5), np.array(y * 7), seed=12) > -0.25]
+    K.blades('weeds', roots, leaf, GREENS, (0.08, 0.20), 0.010, 0.55, 3, E.height)
+    # (the flowers small, dull and scattered: planted once in rows, seeding themselves since)
+    fl, cols = [], ['#b9a14a', '#8d5a6c', '#c9c3ae', '#a0603c']
+    for x, y in roots[::5]:
+        if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > 0.0:
+            fl += [(x + R.normal(0, 0.008), y + R.normal(0, 0.008), E.height(x, y) + R.uniform(0.10, 0.17)) for _ in range(3)]
+    leaves_on('flowers', fl, cols, (0.010, 0.020), 5)
+    # the creeper over its right corner
+    vine = []
+    for i in range(420):
+        u, w_ = R.uniform(0, 1), R.uniform(0, 1)
+        if w_ > (1 - u) ** 1.2 + 0.05:
+            continue
+        vine.append(tuple(tilt([W / 2 + 0.03 - 0.36 * u, -0.045 - R.uniform(0, 0.02), H / 2 + 0.03 - 0.46 * w_])))
+    for i in range(90):
+        vine.append((0.47 + R.normal(0, 0.05), 0.05 + R.normal(0, 0.03), R.uniform(0.04, 0.35)))
+    leaves_on('vine', vine, GREENS, (0.018, 0.034), 6)
+    return '#576a2d'
+
+
+def house(which):
+    """One of the small shelters put up for the first colonists, and never lived in: a prefab with a pitched roof, a porch, a flue; the paint
+    gone chalky, sheets of the roof rusted or slipped, the glass dark, weeds to the sills. Three: a brick-red roof, a slate one, a green one."""
+    E = K.Earth(1.7241, 1.7241 / SL, 'jungle', n=460, seed=100 + which, colour='#576a2d', middle=(0, 0.18 * 1.7241 / SL))
+    R = np.random.default_rng(110 + which)
+    roofc, wallc = (('#714437', '#b3a992'), ('#59626b', '#a9aca0'), ('#5c6748', '#b5ab8e'))[which - 1]
+    B = Place((0, 0.02, 0), yaw=(3, -4, 2)[which - 1])
+    X, Y, Z, top = 0.36, 0.30, 0.30, 0.56 # (half as wide, half as deep, its walls' height, its ridge)
+    wm = lambda w, sd: K.painted(f'wall{sd}', K.skin(w, Z + 0.3, ppt=360, seed=120 + sd + 7 * which, paint=wallc, panel=(0.10, 0.9), wear=0.34, rust=0.10, dirt=0.85, grime='#3c3a24', top=0.0, seams=0.5, line=0.004, metalled=0.1), 0.006, back=None)
+
+    def slab(name, P, mat, uv):
+        K.mesh(name, B(np.array(P, float)), [list(range(len(P)))] if len(P) in (3, 4) else [[0, 1, 2, 3], [0, 3, 4, 4]], mat, uv=uv, soft=False)
+    fr, sd = wm(2 * X, 1), wm(2 * Y, 2)
+    h = Z / (Z + 0.3)
+    slab('front', [[-X, -Y, 0], [X, -Y, 0], [X, -Y, Z], [-X, -Y, Z]], fr, [[0, 0], [1, 0], [1, h], [0, h]])
+    slab('back', [[X, Y, 0], [-X, Y, 0], [-X, Y, Z], [X, Y, Z]], fr, [[0, 0], [1, 0], [1, h], [0, h]])
+    for s in (-1, 1): # (the sides carry the gable: the ridge runs away from us)
+        slab('side', [[s * X, -s * -Y, 0], [s * X, -s * Y, 0], [s * X, -s * Y, Z], [s * X, s * Y, Z]][:: 1 if s < 0 else -1], sd, [[0, 0], [1, 0], [1, h], [0, h]][:: 1 if s < 0 else -1])
+    for s in (-1, 1):
+        K.mesh('gable', B([[-X, s * Y, Z], [X, s * Y, Z], [0, s * Y, top]]), [[0, 1, 2]] if s < 0 else [[1, 0, 2]], fr, uv=[[0, h], [1, h], [0.5, 1]], soft=False)
+    # the roof: ribbed sheets, one slipped, one gone on one of them
+    long, over = 2 * Y + 0.16, 0.07
+    slope = math.hypot(X + over, (top - Z) * (X + over) / X)
+    gone = {1: [(0.42, 0.60, 0.05, 0.26)], 2: [], 3: [(0.10, 0.26, 0.20, 0.40)]}[which]
+    for s in (-1, 1):
+        rm = K.skin(long, slope, ppt=420, seed=130 + 3 * which + s, paint=roofc, panel=(0.19, 0.27), wear=0.46, rust=0.70, dirt=0.75, grime='#2f2b1c', top=0.0, soot=0.2, dust=('#4a5630', 0.42), ragged=0.03, metalled=0.3, seams=0.6, line=0.005, holes=gone if s > 0 else [])
+        S = (np.arange(rm['hgt'].shape[1]) + 0.5) / 420
+        rm['hgt'] = np.clip(0.35 * rm['hgt'] + 0.45 * (0.5 + 0.5 * np.sin(S * TAU / 0.036))[None], 0, 1) # (its ribs)
+        n = 24
+        u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n), indexing='ij')
+        sag = -0.012 * np.sin(u * math.pi) * v + 0.006 * noise(u * 3, v * 3, seed=which * 5 + s, octaves=3)
+        xx = s * v * (X + over)
+        V = np.stack([xx, -long / 2 + u * long, top + 0.012 - (top - Z) * (X + over) / X * v + sag], -1).reshape(-1, 3)
+        F = K.quads(n, n)
+        K.mesh('roof', B(V), F if s < 0 else F[:, ::-1], K.painted(f'roof{s}', rm, 0.012, back=(0.05, 0.045, 0.04)), uv=np.stack([u, 1 - v], -1).reshape(-1, 2))
+    steel = K.stuff('steel', '#6b6a62', 0.6, 0.5, rust=0.55)
+    K.box('ridge', (0, 0, top + 0.016), (0.05, long + 0.01, 0.018), steel, B)
+    K.box('under', (0, 0, 0.13), (2 * X - 0.02, 2 * Y - 0.02, 0.26), K.stuff('dark', '#100e0b', 1, bump=0, vary=0), B)
+    K.lathe('flue', [0, 0.17], [0.028, 0.028], steel, Place((0.18, 0.12, Z + 0.10), pitch=90, inside=B), 18)
+    K.box('cowl', (0.18, 0.12, Z + 0.285), (0.085, 0.085, 0.012), steel, B)
+    # door, windows, the porch
+    black, frame = K.stuff('glass', '#0d1112', 0.18, bump=0, vary=0, spec=0.7), K.stuff('frame', '#8f8872', 0.9, vary=0.4)
+    dx = (-0.02, 0.10, -0.12)[which - 1]
+    K.box('door', (dx, -Y - 0.004, 0.115), (0.13, 0.012, 0.23), K.stuff('hollow', '#080706', 1, bump=0, vary=0) if which != 2 else K.stuff('doorw', '#5a4634', 0.9, vary=0.5), B)
+    if which != 2:
+        K.box('leaf', (dx - 0.065, -Y - 0.055, 0.115), (0.012, 0.11, 0.22), K.stuff('doorw', '#5f4b38', 0.9, vary=0.5), Place((0, 0, 0), 0, inside=B))
+    for x in ((-0.24, 0.20), (-0.22, 0.27), (0.08, 0.26))[which - 1]:
+        K.box('pane', (x, -Y - 0.004, 0.185), (0.115, 0.010, 0.10), black, B)
+        for a, b, c, d in ((0, 0.055, 0.135, 0.014), (0, -0.055, 0.135, 0.014), (-0.062, 0, 0.012, 0.11), (0.062, 0, 0.012, 0.11), (0, 0, 0.007, 0.10)):
+            K.box('sash', (x + a, -Y - 0.010, 0.185 + b), (c, 0.014, d), frame, B)
+    K.box('step', (dx, -Y - 0.10, 0.02), (0.24, 0.17, 0.05), K.stuff('step', '#87826f', 0.95, vary=0.4, dust=('#4c5a2c', 0.45)), B)
+    porch = K.painted('porch', K.skin(0.36, 0.24, ppt=400, seed=150 + which, paint=roofc, panel=(0.12, 0.3), wear=0.5, rust=0.6, dirt=0.6, grime='#2f2b1c', top=0.0, metalled=0.3), 0.01, back=None)
+    K.plate('porch', 0.34, 0.20, porch, Place(B([dx, -Y - 0.09, 0.285]), yaw=(3, -4, 2)[which - 1], roll=(16, 12, 24)[which - 1]), bend=0.008, ragged=0.03, seed=which, thick=0.012)
+    for s in (-1, 1):
+        K.tube('porch-post', B([[dx + 0.14 * s, -Y - 0.17, 0.0], [dx + 0.14 * s, -Y - 0.17, 0.25]]), 0.009, frame, 5)
+    # the ground: worn at the step, weeds against the walls, a creeper up one corner
+    d = np.maximum(np.abs(E.x) - X, np.abs(E.y - 0.02) - Y)
+    E.own = smooth(0.24, 0.06, d + 0.12 * E.N(3, 4, 1))
+    E.crumbs(0.6, 11)
+    E.h = np.maximum(E.h, 0)
+    E.tint('#4b4327', 0.6 * smooth(0.14, 0.0, d))
+    E.lay('yard', soft=0.4)
+    roots = []
+    for x, y in R.uniform([-0.62, -0.58], [0.62, 0.50], (2600, 2)):
+        q = max(abs(x) - X, abs(y - 0.02) - Y)
+        if q > 0.012 and R.uniform() < 0.75 * math.exp(-(q / 0.075) ** 1.3) * (0.2 if abs(x - dx) < 0.14 and y < 0 else 1) * (1 if noise(np.array(x * 5), np.array(y * 5), seed=which) > -0.3 else 0.15):
+            roots.append((x, y))
+    K.blades('weeds', roots, K.stuff('weed', '#808080', 0.65, attr=True, vary=0.15, bump=0), GREENS + ['#8a8449'], (0.07, 0.19), 0.009, 0.5, 3, E.height)
+    s = (1, -1, 1)[which - 1]
+    vine = [tuple(B([s * (X - 0.22 * R.uniform() ** 1.6) + R.normal(0, 0.012), -Y - 0.02, R.uniform(0, 0.30) * R.uniform(0.4, 1)])) for _ in range(150)] \
+        + [tuple(B([s * (X + 0.06 - 0.26 * q), -Y - 0.06 + 0.40 * R.uniform() ** 1.5, top + 0.02 - (top - Z) * (X + 0.06 - 0.26 * q) / X])) for q in R.uniform(0, 1, 120) ** 1.4]
+    leaves_on('vine', vine, GREENS, (0.014, 0.028), 6 + which)
+    return '#576a2d'
+
+
 PIECES = {'wreck-survey': survey, 'wreck-kestrel': kestrel, 'wreck-halvard': halvard, 'hull': hull}
+for _k in (1, 2, 3):
+    PIECES['shaft' + f'-{_k}' * (_k > 1)] = (lambda k: lambda: shaft(k))(_k)
+    FRAMES['shaft' + f'-{_k}' * (_k > 1)] = FRAMES['shaft']
+    PIECES[f'house-{_k}'] = (lambda k: lambda: house(k))(_k)
+    FRAMES[f'house-{_k}'] = (1.7241, (0.5, 0.68), 256, 'jungle')
+PIECES['sign'], PIECES['sign-glow'], FRAMES['sign-glow'] = sign, lambda: sign(True), FRAMES['sign']
 for _w in DAMS:
     for _b in (0, 1):
         _n = f'dam-{_w}' + '-burst' * _b

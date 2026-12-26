@@ -659,12 +659,12 @@ class Earth:
         """Damp or dry: that much darker (or lighter) there."""
         s.c = s.c * (1 + (k - 1) * np.clip(where, 0, 1))[..., None]
 
-    def lay(s, name='earth', relief=0.02, spec=0.25, edge=0.5, soft=0.22):
-        """Into the scene. The outline: where `own` (with chance in it) passes `edge`, over `soft`."""
+    def lay(s, name='earth', relief=0.02, spec=0.25, edge=0.5, soft=0.22, chance=1.0, border=0.14):
+        """Into the scene. The outline: where `own` (with chance in it, less for sand) passes `edge`, over `soft`; faded out over `border` of the way in."""
         x0, x1, y0, y1 = s.x[0, 0], s.x[0, -1], s.y[0, 0], s.y[-1, 0]
         rim = np.minimum(np.minimum(s.x - x0, x1 - s.x), np.minimum(s.y - y0, y1 - s.y)) # (nothing of it reaches the picture's border)
-        s.own = s.own * smooth(0.02, 0.14 * min(x1 - x0, y1 - y0), rim + 0.10 * s.N(1.5, 3, 14))
-        a = smooth(edge - soft, edge + soft, s.own + 0.20 * s.N(9, 4, 12) + 0.12 * s.N(28, 2, 13))
+        s.own = s.own * smooth(0.02, border * min(x1 - x0, y1 - y0), rim + 0.10 * s.N(1.5, 3, 14))
+        a = smooth(edge - soft, edge + soft, s.own + chance * (0.20 * s.N(9, 4, 12) + 0.12 * s.N(28, 2, 13)))
         a = np.where(s.own <= 0.02, 0, a)
         g = eye(np.median(s.c0.reshape(-1, 3), 0))
         mul, add = map(np.array, GROUND[HOUR])
@@ -733,8 +733,8 @@ class Earth:
         return float(z[0]) if np.ndim(x) == 0 else z
 
 
-def stones(name, xyr, mat, height=None, seed=0, flat=0.7, sink=0.3, rough=0.35, detail=3, cut=True):
-    """Broken stones, clods, rubble: (x, y, size) each, all in one mesh, faceted by chance."""
+def stones(name, xyr, mat, height=None, seed=0, flat=0.7, sink=0.3, rough=0.35, detail=3, cut=True, soft=True):
+    """Broken stones, clods, rubble: (x, y, size) each, all in one mesh, faceted by chance (soft=False: sharp, as if just broken)."""
     me = bpy.data.meshes.new('ico')
     import bmesh
     bm = bmesh.new()
@@ -761,7 +761,7 @@ def stones(name, xyr, mat, height=None, seed=0, flat=0.7, sink=0.3, rough=0.35, 
         Fs.append(F0 + n)
         n += len(V)
     if Vs:
-        return mesh(name, np.concatenate(Vs), np.concatenate(Fs), mat)
+        return mesh(name, np.concatenate(Vs), np.concatenate(Fs), mat, soft=soft)
 
 
 def scatter(n, wide, deep, where, seed=0, small=0.012, big=0.05, power=2.2, middle=(0, 0)):
