@@ -488,7 +488,7 @@ def concrete(w, h, ppt=200, seed=0, base='#918d82', lift=0.3, bay=0.6, stain=0.6
     if wet is not None:
         q = smooth(0.10, 0.0, np.maximum(wet[0] - S, S - wet[1]) + 0.05 * N(3, 3, 12)) * smooth(0.0, 0.7, 1 + 0.5 * N(4, 4, 13, 3, 0.5))
         alb = alb * (1 - 0.62 * q)[..., None] + lin('#1d2317') * (0.10 * q)[..., None]
-        rough = rough * (1 - 0.72 * q)
+        rough = rough * (1 - 0.55 * q)
     hgt = np.clip(0.55 - 0.45 * joint - 0.30 * chip + 0.06 * N(45, 3, 14) + 0.08 * N(6, 3, 15) + 0.05 * tone + 0.12 * m * N(35, 2, 16), 0, 1)
     return dict(alb=np.clip(alb, 0.002, 0.95), rough=rough, metal=np.zeros(S.shape), hgt=hgt, alpha=np.ones(S.shape), L=w, G=h, ppt=ppt)
 

@@ -1,11 +1,12 @@
 """Writes the atlas landmarks' art (b/landmark.js) into the game's art folder as WebP, from the renders
-tools/render_landmarks.sh makes. Run from renderer/:
+tools/render_landmarks.sh makes. (The hull, the wrecks, the shafts, the sign, the houses and their street come from blend/made.py now.)
+Run from renderer/:
     python3 tools/install_landmarks.py [<game>/art]            install (and print LANDMARK_ART for the manifest)
     python3 tools/install_landmarks.py --sheet <out.png>        a review sheet of the day and night renders
 
   landmarks/<key>.webp            the day art (every key starts lm-: it loads only in a battle with a landmark)
   tod/<time>/landmarks/<key>.webp the standing pieces re-lit for morning, evening and night
-  landmarks/lm-spire-glow.webp, lm-sign-glow.webp   the night glow alone (the game adds it, breathing or flickering)
+  landmarks/lm-spire-glow.webp   the night glow alone (the game adds it, breathing)
 
 Each render is bloomed from its glow pass and taken down 2x (as compose.py does, at any size).
 """
@@ -19,13 +20,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'out', 'landmarks')
 # key: (render name, standing: re-lit for each time of day)
 PIECES = {
-    'lm-hull': ('hull', True), 'lm-spire': ('spire', True), 'lm-pillar-1': ('pillar-1', True), 'lm-pillar-2': ('pillar-2', True),
-    'lm-pillar-3': ('pillar-3', True), 'lm-falls': ('falls', True), 'lm-geyser': ('geyser', True), 'lm-house-1': ('house-1', True),
-    'lm-house-2': ('house-2', True), 'lm-house-3': ('house-3', True), 'lm-sign': ('sign', True), 'lm-shaft': ('shaft', True),
-    'lm-wreck-kestrel': ('wreck-kestrel', True), 'lm-wreck-survey': ('wreck-survey', True), 'lm-wreck-halvard': ('wreck-halvard', True),
-    'lm-town': ('town', False), 'lm-town-s': ('town-s', False), 'lm-lake': ('lake', False), 'lm-crater': ('crater', False),
+    'lm-spire': ('spire', True), 'lm-pillar-1': ('pillar-1', True), 'lm-pillar-2': ('pillar-2', True),
+    'lm-pillar-3': ('pillar-3', True), 'lm-falls': ('falls', True), 'lm-geyser': ('geyser', True),
+    'lm-lake': ('lake', False), 'lm-crater': ('crater', False),
 }
-GLOWS = {'lm-spire-glow': 'spire', 'lm-sign-glow': 'sign'}
+GLOWS = {'lm-spire-glow': 'spire'}
 
 
 def load(p): return np.asarray(Image.open(p).convert('RGBA')).astype(np.float32) / 255

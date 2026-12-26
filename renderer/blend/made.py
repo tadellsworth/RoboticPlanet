@@ -1,10 +1,11 @@
 """The landmarks people made, as they lie there now (js/landmarks.js, LORE.md: the atlas): the three wrecks, the Pathfinder's hull, the
-shafts of the Breach Fields, the welcome sign and the small empty houses. Built and lit with kit.py (Blender's Cycles; `pip install bpy`).
+shafts of the Breach Fields, the welcome sign, the small empty houses and their street, and The Dam's walls (js/dam.js), whole and burst, for
+each way they face. Built and lit with kit.py (Blender's Cycles; `pip install bpy`); the street is numpy alone.
 
     python made.py <outDir> [name,name...] [day,morning,evening,night] [quick]
 
 writes <outDir>/<hour>/<name>.png, see-through, with exactly the canvas, scale and anchor js knows (FRAMES; art/art-manifest.js). `quick`:
-a rough one, for looking. Then: python install_made.py <outDir> (WebP, into art/). One to three minutes a picture on three cores.
+a rough one, for looking. Then: python install_made.py <outDir> (WebP, into art/). One to four minutes a picture on three cores.
 """
 import math
 import os
@@ -12,6 +13,7 @@ import sys
 import time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image
 import kit as K
 from kit import Place, mix, noise, smooth, lin, SL, CL, TAU
 
@@ -561,16 +563,17 @@ def dam(way, burst):
     top = H / G # (where on the picture its crest begins)
 
     def signs(alb, S, T, W):
-        alb = mix(alb, lin('#2e3a44'), W('RESERVOIR 4', (0.98, H + 0.44 + 0.38), 0.19, gap=0.10) * np.clip(0.55 + 0.35 * noise(S * 3, T * 3, seed=9, octaves=4), 0, 0.8))
+        alb = mix(alb, lin('#e6dfc8'), W('RESERVOIR 4', (1.08, H + 0.44 + 0.36), 0.20, gap=0.10) * np.clip(0.62 + 0.45 * noise(S * 3, T * 3, seed=9, octaves=4), 0.22, 0.85))
         on = smooth(0.01, 0, np.abs(T - (H + 0.24)) - 0.14)
         alb = mix(alb, lin('#5f5b51'), 0.45 * on * np.clip(0.8 + 0.3 * noise(S * 2, T * 9, seed=10, octaves=4), 0, 1)) # (the road worn into the crest)
         return mix(alb, lin('#b9a24a'), 0.40 * smooth(0.006, 0, np.abs(T - (H + 0.24)) - 0.008) * ((S / 0.24) % 1 < 0.55) * smooth(-0.1, 0.5, noise(S * 4, T, seed=11, octaves=3)))
     cut = 1.02 if burst else 0.76
-    L = K.concrete(3.2, G, seed=71, stain=0.62, moss=0.32, foot=0.5, marks=signs, wear=0.5)
-    Rr = K.concrete(3.2, G, seed=75, stain=0.66, moss=0.36, foot=0.5, marks=lambda a, S, T, W: signs(a, S, T, lambda *q, **k: 0), wear=0.5)
+    L = K.concrete(3.2, G, seed=71, base='#a8a293', stain=0.62, moss=0.32, foot=0.5, marks=signs, wear=0.5)
+    Rr = K.concrete(3.2, G, seed=75, base='#a8a293', stain=0.66, moss=0.36, foot=0.5, marks=lambda a, S, T, W: signs(a, S, T, lambda *q, **k: 0), wear=0.5)
     sweep('left', wing, -3.08, -cut, L, 1, torn=(0, burst))
     sweep('right', wing, cut, 3.08, Rr, 2, torn=(burst, 0))
-    side = lambda x: B([x, 0, 0])
+    for x in (-3.08, 3.08): # (its ends, where no crag stands against them)
+        K.mesh('cap', B([[x, y, z] for y, z in wing]), [[0, i, i + 1] if x < 0 else [0, i + 1, i] for i in range(1, 4)], raw, soft=False)
     par = K.painted('parapet', K.concrete(3.0, 0.4, seed=78, stain=0.7, moss=0.25, lift=0.4, bay=0.4, foot=0.02), 0.01, back=None)
 
     def wall(name, x0, x1, y, high=0.12, wide=0.055):
@@ -646,6 +649,26 @@ def dam(way, burst):
                 continue
             q = [(sgn * 3.0 + R.normal(0, 0.11), face + R.normal(0, 0.10), R.uniform(0.03, 0.12)) for _ in range(20)]
             K.stones('end', [(*B([x, y, 0])[:2], r) for x, y, r in q], K.stuff('endstone', '#5f5d56', 0.95, dust=('#46502c', 0.35), bump=0.01), None, 9 + sgn, sink=0.5)
+    a = math.radians(yaw)
+    here = lambda E: (E.x * math.cos(a) + E.y * math.sin(a), -E.x * math.sin(a) + E.y * math.cos(a)) # (along it, across it)
+    if way != 's': # (tipped stone along the lake's side, down into the water: the shore under a wall is never lawn)
+        band = lambda x, y: float(np.exp(-((y - 0.74) / 0.17) ** 2) * (0.75 + 0.25 * math.sin(x * 5)) * (0.15 if burst and abs(x) < 0.95 else 1))
+        q = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(420, 6.3, 1.1, band, 21, 0.025, 0.105, middle=(0, 0.75))]
+        K.stones('tipped', q, K.stuff('tipped', '#5b5a52', 0.9, vary=0.45, dust=('#3f4630', 0.35), bump=0.01), None, 22, sink=0.45)
+    if way in ('s', 'e', 'w') and not burst: # (where the spillway's water lands: a shallow stony pool scoured in the mud, wet round it)
+        c = B([0, -1.06, 0])
+        E = K.Earth(3.2 if way == 's' else 2.0, 2.0 if way == 's' else 3.2, None, n=300, seed=91, colour='#4a4433', middle=(c[0], c[1]))
+        X, Y = here(E)
+        q = np.hypot(X / 1.02, (Y + 1.02) / 0.40) + 0.20 * E.N(1.9, 4, 1)
+        E.own = smooth(1.25, 0.95, q) + 0.6 * smooth(1.02, 0.85, q)
+        E.h = 0.05 * np.exp(-((q - 1.0) / 0.16) ** 2) - 0.10 * smooth(0.95, 0.55, q)
+        E.crumbs(0.9, 11)
+        E.shade(smooth(1.15, 0.8, q), 0.55)
+        E.lay('pool', soft=0.5, border=0.05)
+        E.water(-0.018, '#33402f', 0.08)
+        near = lambda x, y: float(np.exp(-((math.hypot(x / 1.02, (y + 1.02) / 0.40) - 0.95) / 0.16) ** 2) + 0.10)
+        q = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(150, 2.7, 1.2, near, 23, 0.015, 0.060, middle=(0, -1.02))]
+        K.stones('cobbles', q, K.stuff('cobble', '#6c6859', 0.8, vary=0.4, bump=0.006), E.height, 24, sink=0.45, detail=2)
     if burst:
         lie = lambda x, y: float(np.exp(-(max(abs(x) - 0.75, 0) / 0.35) ** 2 - ((y + 0.35) / 0.62) ** 2) * (0.35 + 0.65 * min(1, abs(x) / 0.9)))
         big = [(*B([x, y, 0])[:2], r) for x, y, r in K.scatter(34, 3.4, 3.4, lie, 11, 0.07, 0.19, 1.6, middle=(0, -0.4))]
@@ -790,11 +813,11 @@ def sign(lit=False):
     """The first thing a passenger was to see: an enamelled board on two posts over a bed of flowers, WELCOME TO ITHACA; thirty years on the
     enamel is chipped, a creeper has one corner and the bed has gone wild. lit: its letters' light alone (lm-sign-glow)."""
     W, H = 1.24, 0.46
-    tilt = Place((0.0, 0.06, 0.52), yaw=2, roll=-14) # (leaning back a little, so that it is read from above)
+    tilt = Place((0.0, 0.06, 0.47), yaw=2, roll=-36) # (leaning back a little, so that it is read from above)
     ppt = 420
     if lit:
         S = (int(H * ppt), int(W * ppt))
-        t = K.words(S, 'WELCOME TO ITHACA', (W / 2, 0.155), 0.080, ppt) + K.words(S, 'PASSENGER TOWN', (W / 2, 0.315), 0.070, ppt, gap=0.14)
+        t = K.words(S, 'WELCOME TO ITHACA', (W / 2, 0.155), 0.075, ppt) + K.words(S, 'PASSENGER TOWN', (W / 2, 0.315), 0.070, ppt, gap=0.14)
         A = np.clip(t, 0, 1)
         P = K.stuff('l', '#000000', 1, bump=0, vary=0)
         # (each letter's cells as little plates that give the light)
@@ -808,18 +831,26 @@ def sign(lit=False):
 
     def face(alb, S, T, W_):
         alb = mix(alb, lin('#cfc7ad'), smooth(0.004, 0, np.abs(np.maximum(np.abs(S - W / 2) - W / 2, np.abs(T - H / 2) - H / 2) + 0.022) - 0.005) * 0.8)
-        a = W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.080) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.070, gap=0.14)
-        return mix(alb, lin('#e4dcc2'), np.clip(a, 0, 1) * 0.94)
-    m = K.skin(W, H, ppt=ppt, seed=62, paint='#3b626c', panel=(0.62, 0.50), marks=face, wear=0.36, rust=0.30, dirt=0.40, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
+        a = W_('WELCOME TO ITHACA', (W / 2, 0.155), 0.075) + W_('PASSENGER TOWN', (W / 2, 0.315), 0.070, gap=0.14)
+        return mix(alb, lin('#f4eed8'), np.clip(a, 0, 1) * 0.94)
+    m = K.skin(W, H, ppt=ppt, seed=62, paint='#4f8390', panel=(0.62, 0.50), marks=face, wear=0.34, rust=0.28, dirt=0.30, grime='#2c2a1c', top=0.0, seams=0.4, line=0.003, ragged=0.03, metalled=0.3)
     V = np.array([[-W / 2, -0.022, -H / 2], [W / 2, -0.022, -H / 2], [W / 2, -0.022, H / 2], [-W / 2, -0.022, H / 2]])
     K.mesh('face', tilt(V), [[0, 1, 2, 3]], K.painted('face', m, 0.006, back=None), uv=[[0, 0], [1, 0], [1, 1], [0, 1]], soft=False)
     K.box('back', (0, 0.0, 0), (W, 0.04, H), steel, tilt)
     for x, z, w, h in ((0, H / 2 + 0.012, W + 0.05, 0.028), (0, -H / 2 - 0.012, W + 0.05, 0.028), (-W / 2 - 0.012, 0, 0.028, H), (W / 2 + 0.012, 0, 0.028, H)):
         K.box('frame', (x, -0.01, z), (w, 0.065, h), steel, tilt)
     for x in (-0.46, 0.46):
-        K.box('post', (x, 0.10, 0.16), (0.065, 0.065, 0.62), K.stuff('post', '#77735f', 0.9, vary=0.4, dust=('#4c5a2c', 0.4)))
+        K.box('post', (x, 0.13, 0.14), (0.065, 0.065, 0.56), K.stuff('post', '#77735f', 0.9, vary=0.4, dust=('#4c5a2c', 0.4)))
         K.tube('lamp', [tilt([x, -0.02, H / 2]), tilt([x, -0.10, H / 2 + 0.07]), tilt([x, -0.17, H / 2 + 0.05])], 0.009, steel, 5)
         K.box('head', (x, -0.18, H / 2 + 0.04), (0.10, 0.035, 0.03), steel, tilt)
+    if K.HOUR in ('evening', 'night'): # (its two lamps still come on)
+        import bpy
+        for x in (-0.46, 0.46):
+            L = bpy.data.lights.new('lamp', 'POINT')
+            L.energy, L.color, L.shadow_soft_size = {'evening': 0.10, 'night': 0.22}[K.HOUR], tuple(lin('#ffcf94')), 0.03
+            o = bpy.data.objects.new('lamp', L)
+            o.location = tilt([x, -0.20, H / 2 - 0.02])
+            bpy.context.scene.collection.objects.link(o)
     # the bed: a ring of stones round it, dark soil, what still flowers, the grass that has come in
     q = np.hypot(E.x / 0.80, (E.y + 0.12) / 0.34)
     E.own = smooth(1.12, 0.80, q + 0.16 * E.N(3, 4, 1))
@@ -834,18 +865,18 @@ def sign(lit=False):
     roots = [(x, y) for x, y in R.uniform([-0.78, -0.44], [0.78, 0.14], (900, 2)) if math.hypot(x / 0.74, (y + 0.12) / 0.30) < 1 and noise(np.array(x * 5), np.array(y * 7), seed=12) > -0.25]
     K.blades('weeds', roots, leaf, GREENS, (0.08, 0.20), 0.010, 0.55, 3, E.height)
     # (the flowers small, dull and scattered: planted once in rows, seeding themselves since)
-    fl, cols = [], ['#b9a14a', '#8d5a6c', '#c9c3ae', '#a0603c']
-    for x, y in roots[::5]:
+    fl, cols = [], ['#d2b248', '#b06a86', '#e0dac4', '#c06f3e']
+    for x, y in roots[::3]:
         if noise(np.array(x * 4), np.array(y * 6 + 9), seed=15) > 0.0:
             fl += [(x + R.normal(0, 0.008), y + R.normal(0, 0.008), E.height(x, y) + R.uniform(0.10, 0.17)) for _ in range(3)]
-    leaves_on('flowers', fl, cols, (0.010, 0.020), 5)
+    leaves_on('flowers', fl, cols, (0.012, 0.024), 5)
     # the creeper over its right corner
     vine = []
-    for i in range(420):
+    for i in range(260):
         u, w_ = R.uniform(0, 1), R.uniform(0, 1)
         if w_ > (1 - u) ** 1.2 + 0.05:
             continue
-        vine.append(tuple(tilt([W / 2 + 0.03 - 0.36 * u, -0.045 - R.uniform(0, 0.02), H / 2 + 0.03 - 0.46 * w_])))
+        vine.append(tuple(tilt([W / 2 + 0.03 - 0.19 * u, -0.045 - R.uniform(0, 0.02), H / 2 + 0.03 - 0.46 * w_])))
     for i in range(90):
         vine.append((0.47 + R.normal(0, 0.05), 0.05 + R.normal(0, 0.03), R.uniform(0.04, 0.35)))
     leaves_on('vine', vine, GREENS, (0.018, 0.034), 6)
@@ -898,8 +929,11 @@ def house(which):
     K.box('door', (dx, -Y - 0.004, 0.115), (0.13, 0.012, 0.23), K.stuff('hollow', '#080706', 1, bump=0, vary=0) if which != 2 else K.stuff('doorw', '#5a4634', 0.9, vary=0.5), B)
     if which != 2:
         K.box('leaf', (dx - 0.065, -Y - 0.055, 0.115), (0.012, 0.11, 0.22), K.stuff('doorw', '#5f4b38', 0.9, vary=0.5), Place((0, 0, 0), 0, inside=B))
-    for x in ((-0.24, 0.20), (-0.22, 0.27), (0.08, 0.26))[which - 1]:
-        K.box('pane', (x, -Y - 0.004, 0.185), (0.115, 0.010, 0.10), black, B)
+    # (nobody has ever lived there, and a lamp still comes on at dusk)
+    lit = K.stuff('lit', '#5a4a30', 0.5, bump=0, vary=0.3, glow=('#ffb765', {'evening': 0.35, 'night': 0.75}[K.HOUR])) if K.HOUR in ('evening', 'night') else black
+    xs = ((-0.24, 0.20), (-0.22, 0.27), (0.08, 0.26))[which - 1]
+    for x in xs:
+        K.box('pane', (x, -Y - 0.004, 0.185), (0.115, 0.010, 0.10), lit if x == max(xs) else black, B)
         for a, b, c, d in ((0, 0.055, 0.135, 0.014), (0, -0.055, 0.135, 0.014), (-0.062, 0, 0.012, 0.11), (0.062, 0, 0.012, 0.11), (0, 0, 0.007, 0.10)):
             K.box('sash', (x + a, -Y - 0.010, 0.185 + b), (c, 0.014, d), frame, B)
     K.box('step', (dx, -Y - 0.10, 0.02), (0.24, 0.17, 0.05), K.stuff('step', '#87826f', 0.95, vary=0.4, dust=('#4c5a2c', 0.45)), B)
@@ -927,12 +961,95 @@ def house(which):
     return '#576a2d'
 
 
+def town(small):
+    """The ground of the first small houses' street, seen from straight above and laid flat (js lmGround grades it with the ground): thirty years of
+    grass through the asphalt, slabs of the pavements heaved and lost, the paths to the doors half gone. The lawns are the game's own ground.
+    small: the north side alone. Returns the picture (it has no blender in it)."""
+    from scipy import ndimage
+    n, Q = 1024, 1024 / 9
+    x, y = np.meshgrid((np.arange(n) + 0.5) / Q - 4.5, (np.arange(n) + 0.5) / Q - 4.5)
+    known = {}
+
+    def N(f, o=4, k=0):
+        if (f, o, k) not in known:
+            known[f, o, k] = noise(x * f + 7, y * f + 3, 0.37 * k, seed=140 + k, octaves=o)
+        return known[f, o, k]
+    big, mid, fine = N(0.8, 4, 1), N(3, 4, 2), N(14, 4, 3)
+    col, a, h = np.zeros((n, n, 3)), np.zeros((n, n)), np.zeros((n, n))
+
+    def put(m, c, z):
+        nonlocal col, a, h
+        col, a, h = mix(col, c, m), np.maximum(a, m), h * (1 - m) + z * m
+    # the lawns gone rough: only a darker, taller growth here and there
+    half = 3.4
+    lawn = smooth(half + 0.1, half - 1.0, np.abs(y) + 0.8 * big) * smooth(4.4, 3.4, np.abs(x) + 0.7 * N(1.1, 3, 4)) * (y < 0.4 if small else 1)
+    put(lawn * smooth(-0.6, 1.6, big + 0.5 * mid) * 0.30, np.broadcast_to(lin('#31461a'), col.shape), 0 * y)
+    # the asphalt
+    ends = smooth(4.25, 3.6, np.abs(x) + 0.5 * N(1.7, 5, 5))
+    road = smooth(0.375, 0.345, np.abs(y) + 0.05 * N(2.2, 5, 6)) * ends
+    tar = lin('#6a675f') * (1 + 0.10 * big + 0.09 * mid + 0.07 * fine + 0.10 * N(45, 2, 7))[..., None]
+    patch = smooth(0.02, 0, np.maximum(np.abs(x - 1.72) - 0.42, np.abs(y + 0.13) - 0.13) + 0.02 * mid) + smooth(0.02, 0, np.maximum(np.abs(x + 2.55) - 0.27, np.abs(y - 0.12) - 0.16) + 0.02 * mid)
+    tar = mix(tar, lin('#4b4945') * (1 + 0.1 * fine)[..., None], np.clip(patch, 0, 1) * 0.8) # (mended once)
+    dash = smooth(0.012, 0, np.abs(y) - 0.020) * smooth(0.02, 0, np.abs((x / 1.05 + 0.25) % 1 - 0.5) * 1.05 - 0.29)
+    tar = mix(tar, lin('#b3a061'), dash * np.clip(0.62 + 0.9 * N(6, 5, 8), 0, 0.85)) # (its yellow line, worn)
+    put(road, tar, 0.03 + 0.003 * big + 0.0010 * N(45, 2, 7))
+    # the pavements and the paths: slabs, no two level, some gone
+    def slabs(u, v, long, wide, seed, c='#8f8a7c', lose=0.12):
+        """u along, v across from its middle"""
+        i = np.floor(u / long).astype(int)
+        R = np.random.default_rng(seed)
+        T, Z, G = R.uniform(-1, 1, 64)[i % 64], R.uniform(0, 1, 64)[i % 64], R.uniform(0, 1, 64)[i % 64] < lose
+        tip = R.uniform(-1, 1, 64)[i % 64] * (u / long - i - 0.5) + R.uniform(-1, 1, 64)[(i + 9) % 64] * v / wide * 0.6
+        e = np.minimum(long / 2 - np.abs(u - (i + 0.5) * long), wide / 2 - np.abs(v)) # (how far in from its edge)
+        m = smooth(0.004, 0.016, e - 0.018 * np.clip(N(5, 5, 9), 0, 1) - 0.05 * G)
+        m = m * np.where(G, smooth(0.1, 0.5, N(4, 5, 10)), 1)
+        put(m * ends, lin(c) * (1 + 0.10 * T + 0.12 * mid + 0.10 * fine + 0.08 * N(45, 2, 7))[..., None], 0.05 + 0.02 * Z + 0.02 * tip)
+    side = (-1,) if small else (-1, 1)
+    for s in (-1, 1):
+        slabs(x + 9, y - s * 0.455, 0.36, 0.145, 3 + s)
+    for q in (-3, -1, 1, 3):
+        for s in side:
+            on = (np.abs(y) > 0.55) & (np.abs(y) < (1.52 if s < 0 else 1.42)) & (np.sign(y) == s)
+            k = a.copy(), h.copy(), col.copy()
+            slabs(np.abs(y) - 0.55 + 20, x - q - 0.03 * np.sin(y * 3 + q), 0.21, 0.17, 20 + q * 3 + s, '#868173', 0.16)
+            a, h, col = np.where(on, a, k[0]), np.where(on, h, k[1]), np.where(on[..., None], col, k[2])
+    # cracks, and the grass that has come up through everything
+    web = np.abs(N(1.5, 5, 11) + 0.25 * N(6, 3, 12))
+    web2 = np.abs(N(3.1, 4, 13) + 0.2 * N(11, 3, 14))
+    crack = np.maximum(smooth(0.030, 0.008, web), 0.7 * smooth(0.026, 0.006, web2))
+    gone = smooth(0.12, 0.30, crack * (0.45 + 0.55 * mid + 0.55 * big) + 0.55 * smooth(0.55, 1.1, big + 0.7 * mid + 0.3 * fine) + 0.30 * smooth(0.10, 0.0, np.abs(np.abs(y) - 0.366) + 0.05 * mid) * (mid + 0.6))
+    built = np.maximum(road, (h > 0.045))
+    gone = gone * built
+    col = col * (1 - 0.62 * crack * (1 - gone) * built)[..., None]
+    soil = smooth(0.0, 1.0, 0.7 * smooth(0.18, 0.36, np.abs(y)) + big * 0.8 + 0.5 * mid - 0.05) * road
+    col = mix(col, lin('#5a5034') * (1 + 0.3 * fine)[..., None], 0.55 * soil * (np.abs(y) < 0.37)) # (earth blown in along the gutters)
+    near = ndimage.gaussian_filter(gone, 4.5)
+    col = col * (1 - 0.40 * np.clip(near * 1.6, 0, 1))[..., None]
+    grass = smooth(0.15, 0.75, near + 0.35 * fine) * built # (tufts in the gaps, darker than the lawn, their tips light)
+    blade = 0.5 + 0.5 * noise(x * 60 + 9 * mid, y * 26, seed=160, octaves=2)
+    col = mix(col, lin('#3c5420') * (0.45 + 1.1 * blade)[..., None], grass)
+    a = np.where(built > 0.02, a * (1 - 0.55 * gone), a)
+    h = h + 0.022 * grass * blade - 0.010 * crack * (1 - gone) * built
+    # the light: from the upper left, and every edge's little shadow to the lower right
+    g = ndimage.gaussian_filter(h, 0.7) * Q
+    lit = 1 + np.clip(1.1 * (np.gradient(g, axis=1) + np.gradient(g, axis=0)), -0.45, 0.35)
+    fall = np.clip(ndimage.gaussian_filter(np.roll(np.roll(h, 3, 0), 3, 1), 1.6) - ndimage.gaussian_filter(h, 1), 0, 0.06) / 0.06
+    col = col * (lit * (1 - 0.35 * fall))[..., None]
+    shade = 0.40 * np.clip(ndimage.gaussian_filter(np.roll(np.roll((h > 0.045) * a, 4, 0), 4, 1), 2), 0, 1) # (and on the grass beside)
+    A = np.maximum(a, shade * (1 - a))
+    col = np.where((a > 0.02)[..., None], col * np.clip(a / np.maximum(A, 1e-3), 0, 1)[..., None], 0)
+    A = np.where(np.minimum(4.5 - np.abs(x), 4.5 - np.abs(y)) < 0.02, 0, A)
+    im = np.dstack([255 * K.eye(np.clip(col, 0, 1)), 255 * np.clip(A, 0, 1)]).round().astype(np.uint8)
+    return Image.fromarray(im, 'RGBA')
+
+
 PIECES = {'wreck-survey': survey, 'wreck-kestrel': kestrel, 'wreck-halvard': halvard, 'hull': hull}
 for _k in (1, 2, 3):
     PIECES['shaft' + f'-{_k}' * (_k > 1)] = (lambda k: lambda: shaft(k))(_k)
     FRAMES['shaft' + f'-{_k}' * (_k > 1)] = FRAMES['shaft']
     PIECES[f'house-{_k}'] = (lambda k: lambda: house(k))(_k)
     FRAMES[f'house-{_k}'] = (1.7241, (0.5, 0.68), 256, 'jungle')
+FLAT = {'town': lambda: town(False), 'town-s': lambda: town(True)} # (laid flat on the ground, by day only)
 PIECES['sign'], PIECES['sign-glow'], FRAMES['sign-glow'] = sign, lambda: sign(True), FRAMES['sign']
 for _w in DAMS:
     for _b in (0, 1):
@@ -940,14 +1057,19 @@ for _w in DAMS:
         PIECES[_n] = (lambda w, b: lambda: dam(w, b))(_w, _b)
         FRAMES[_n] = (8, (0.5, 0.5), 768, None)
 # the part of the picture that is kept (tiles from its middle: left, up, right, down)
-CROP = {'dam-s': (-3.5, -1.5, 3.5, 1.75), 'dam-n': (-3.5, -1.75, 3.5, 1.5), 'dam-e': (-1.5, -4, 2.25, 3.5), 'dam-w': (-2.25, -4, 1.5, 3.5), 'dam-ne': (-3.25, -3, 3.25, 2.5), 'dam-nw': (-3.25, -3, 3.25, 2.5)}
+CROP = {'dam-s': (-3.5, -1.5, 3.5, 1.75), 'dam-n': (-3.5, -1.75, 3.5, 1.5), 'dam-e': (-1.5, -4, 2.25, 3.5), 'dam-w': (-2.25, -4, 1.5, 3.5), 'dam-ne': (-3.25, -3, 3.25, 3.5), 'dam-nw': (-3.25, -3, 3.25, 3.5)}
 
 
 def main():
-    out, names = sys.argv[1], (sys.argv[2].split(',') if len(sys.argv) > 2 else list(PIECES))
+    out, names = sys.argv[1], (sys.argv[2].split(',') if len(sys.argv) > 2 else [*PIECES, *FLAT])
     hours = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] != 'quick' else ['day'] if 'quick' in sys.argv else list(K.HOURS)
     quick = 'quick' in sys.argv
     for n in names:
+        if n in FLAT:
+            os.makedirs(f'{out}/day', exist_ok=True)
+            FLAT[n]().save(f'{out}/day/{n}.png')
+            print(f'{n}: laid', flush=True)
+            continue
         sc, an, px, _ = FRAMES[n]
         for h in hours:
             t = time.time()
@@ -962,6 +1084,19 @@ def main():
                 k = px / sc
                 a, b, c, d = CROP[n.replace('-burst', '')]
                 im = im.crop(tuple(int(round(q * k + px / 2)) for q in (a, b, c, d)))
+                A = np.array(im)
+                y, x = np.mgrid[0:A.shape[0], 0:A.shape[1]]
+                th = math.radians(DAMS[n.split('-')[1]][0])
+                v = np.abs(((x + 0.5) / k + a) * math.cos(th) - ((y + 0.5) / k + b) / SL * math.sin(th))
+                A[..., 3] = np.where(A[..., 3] < 236, A[..., 3] * smooth(3.65, 3.05, v), A[..., 3]).astype(np.uint8) # (its shadow lets go at the ends, where crags stand)
+                im = Image.fromarray(A)
+            if n == 'sign-glow': # (light and nothing else, with a little halo round it)
+                from scipy import ndimage
+                A = np.array(im, float)
+                A[..., 3] *= A[..., :3].max(-1) > 60
+                L = A[..., 3] / 255
+                halo = np.maximum(L, 0.75 * ndimage.gaussian_filter(L, 3) + 0.55 * ndimage.gaussian_filter(L, 9))
+                im = Image.fromarray(np.dstack([np.broadcast_to([255, 204, 132], A.shape[:2] + (3,)), 255 * np.clip(halo, 0, 1)]).astype(np.uint8), 'RGBA')
             os.makedirs(f'{out}/{h}', exist_ok=True)
             im.save(f'{out}/{h}/{n}.png')
             print(f'{n} {h}: built {t1 - t:.0f} s, shot {time.time() - t1:.0f} s', flush=True)

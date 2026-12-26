@@ -9,12 +9,12 @@ import subprocess
 import sys
 
 ART = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'art')
-MOST = {'hull': 36, 'wreck-survey': 28, 'wreck-kestrel': 34, 'wreck-halvard': 40, 'shaft': 12, 'sign': 7, 'house': 6, 'dam': 26}
+MOST = {'hull': 36, 'wreck-survey': 28, 'wreck-kestrel': 34, 'wreck-halvard': 40, 'shaft': 12, 'sign': 7, 'house': 6, 'dam': 26, 'town': 27}
 
 
 def save(png, to, most):
-    for q in range(86, 40, -3): # (reeds and leaves are mostly edge: their alpha gives way first)
-        subprocess.run(['cwebp', '-quiet', '-m', '6', '-pass', '6', '-sharp_yuv', '-q', str(q), '-alpha_q', str(60 if q > 78 else 20), '-metadata', 'none', png, '-o', to], check=True)
+    for q in range(86, 28, -3): # (reeds and leaves are mostly edge: their alpha gives way first)
+        subprocess.run(['cwebp', '-quiet', '-m', '6', '-pass', '6', '-sharp_yuv', '-q', str(q), '-alpha_q', str(60 if q > 78 else 20 if q > 50 else 8), '-metadata', 'none', png, '-o', to], check=True)
         if os.path.getsize(to) <= most * 1024:
             break
     return q, os.path.getsize(to)
