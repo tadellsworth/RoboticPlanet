@@ -246,6 +246,7 @@ function landScarred() { return [S.ash, S.crater].some((A) => A && A.some((v) =>
 /** Art the map is baked from has come in (main.js), or never will: true where this sees to it (else the map is baked again there and then, as ever). */
 function landLate(key) {
   if (!landNew()) return false; if (key && (!landOf(key) || /^(stump|heal)-/.test(key) && !landScarred())) return true;
+  if (key && ART[key] && landTexture(artBiome(key.split('-').pop()), key.split('-')[0]) === ART[key]) avgColor(ART[key]); // (its colour on the overview: worked out now, not all of them at once when the map changes over: biomeRegion)
   LANDR.came = performance.now(); if (!LANDR.hold || LANDR.hold.baked) LANDR.due = LANDR.due || LANDR.came; return true;
 }
 /** The map in S has just been baked, all of it (bakeMap): while the start's cover is up, that's what it now waits for (a game got from the others: js/mpui.js). */
