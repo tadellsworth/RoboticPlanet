@@ -6,7 +6,7 @@
  * all (Corvane's by day, lamps by night), dust and ice in the sun. Pictures: renderer/terrain/space_*.py. Looks only: nothing here touches the game.
  */
 const SPACE_NEW = {
-  deck: true, rim: true, hull: true, light: true, dust: true, rock: true, keel: true, // (each can be turned off to see what it does)
+  deck: true, rim: true, hull: true, light: true, dust: true, rock: true, keel: true, tops: true, // (each can be turned off to see what it does)
   // The ground's light: [red, green, blue] for each time of day, how far its broad patches go either way, what is thrown back.
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.105, 0.145, 0.235] },
   lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
@@ -142,6 +142,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   b.fillStyle = `rgb(${amb.map((v) => Math.round(v * 255)).join()})`; b.fillRect(0, 0, w, h);
   const P = spPatches(); b.drawImage(P, x0 - 4 * q, y0 - 4 * q, P.width * q, P.height * q);
   b.globalCompositeOperation = 'screen';
+  spTops(b, x0, y0, q, amb); // (the rocks' own light and shade)
   const put = (x, y, r, a, c) => { if (x < v0.x - r || x > v1.x + r || y < v0.y - r || y > v1.y + r) return; const s = r * q; b.globalAlpha = Math.min(1, a * lamp); b.drawImage(spPool(c), x0 + x * q - s, y0 + y * q - s, s * 2, s * 2); };
   for (const [x, y, r, a, c] of spFixed()) put(x, y, r, a, c);
   for (const o of S.buildings) if (!o.dead && o.done !== false) { const s = o.size || 1; put(o.x + s / 2, o.y + s / 2, 2.6 + s, 0.62, C.warm); }
@@ -180,7 +181,7 @@ function spTinted(key, lamps, px) {
 /** Every rock adrift on the map: the tiles it's made of (a mask over its own box), found once. */
 function spRocks() {
   if (SPL.isleFor === S) return SPL.isles;
-  SPL.isleFor = S; SPL.isleAt = 0; const L = SPL.isles = [], W = S.W, seen = new Uint8Array(W * S.H), rock = (t) => S.terrain[t] !== T_CHASM && !(R.vf && vfStationAt(t % W, (t / W) | 0));
+  SPL.isleFor = S; SPL.isleAt = 0; SPL.q = 6; SPL.tops = landCanvas(2 * S.W * SPL.q, S.H * SPL.q); const L = SPL.isles = [], W = S.W, seen = new Uint8Array(W * S.H), rock = (t) => S.terrain[t] !== T_CHASM && !(R.vf && vfStationAt(t % W, (t / W) | 0));
   for (let t0 = 0; t0 < seen.length; t0++) {
     if (seen[t0] || !rock(t0)) continue;
     const Q = [t0]; seen[t0] = 1; let x0 = W, y0 = S.H, x1 = 0, y1 = 0;
@@ -190,53 +191,107 @@ function spRocks() {
   return L;
 }
 /**
- * Rock k's underside, 32 px a tile, made a few rows at a time: its own outline (landFirmPath) let down step by step. The first LAP tiles go straight down, behind
- * its drawn face and as far as the ground's light reaches (ringClipLand); from there it draws in to a broken keel, a little to the right. What faces left still
- * has the sun on it, the rest only what the planet throws back, and it goes over into the dark, and out, as it goes down.
+ * Rock k's underside, 32 px a tile, made a few rows at a time: its own outline (landFirmPath) let down step by step. As far as the ground's light reaches below the
+ * rim (LIT tiles: ringClipLand, which would darken bare sky there) its sides break outward, by up to a third of a tile; from there they go in and out as it draws
+ * in to a keel, a little to the right. Nothing hangs straight down. What faces left still has the sun on it, the rest only what the planet throws back, and past
+ * the first LAP tiles it goes over into the dark, and out.
  */
 function* spKeel(k) {
-  const LAP = 1.2, q = 8, ml = 1, mr = 2, mb = 5, w = (k.w + ml + mr) * q, h = (k.h + 1 + mb) * q, d = new Float32Array(w * h), W = S.W;
+  const LAP = 0.8, LIT = 1.15, q = 8, ml = 1, mr = 2, mb = 5, w = (k.w + ml + mr) * q, h = (k.h + 1 + mb) * q, d = new Float32Array(w * h), W = S.W;
   const near = (i, j) => { for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (a >= 0 && a < W && k.on.has(b * W + a)) return true; return false; };
   const m = landCanvas(w, h), mg = m.getContext('2d', { willReadFrequently: true }); mg.setTransform(q, 0, 0, q, (ml - k.x0) * q, (1 - k.y0) * q); mg.fill(landFirmPath(0, 0, W - 1, S.H - 1)); const md = mg.getImageData(0, 0, w, h).data;
   for (let j = 0; j < h / q; j++) for (let i = 0; i < w / q; i++) if (near(i - ml + k.x0, j - 1 + k.y0)) for (let y = j * q; y < j * q + q; y++) for (let x = i * q; x < i * q + q; x++) d[y * w + x] = md[(y * w + x) * 4 + 3] > 127 ? 99 : 0;
+  const far = new Float32Array(w * h); for (let o = 0; o < d.length; o++) far[o] = d[o] ? 0 : 99; // (and how far out from it, for what stands out past the rim)
   const low = (o, a, c) => { if (d[a] + c < d[o]) d[o] = d[a] + c; }; // (how far each sample lies in from the outline)
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x; if (d[o]) { low(o, o - 1, 1); low(o, o - w, 1); low(o, o - w - 1, 1.41); low(o, o - w + 1, 1.41); } }
+  const off = (o, a, c) => { if (far[a] + c < far[o]) far[o] = far[a] + c; };
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x; if (far[o]) { off(o, o - 1, 1); off(o, o - w, 1); off(o, o - w - 1, 1.41); off(o, o - w + 1, 1.41); } }
+  for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const o = y * w + x; if (far[o]) { off(o, o + 1, 1); off(o, o + w, 1); off(o, o + w + 1, 1.41); off(o, o + w - 1, 1.41); } }
   let deep = 0; for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const o = y * w + x; if (d[o]) { low(o, o + 1, 1); low(o, o + w, 1); low(o, o + w + 1, 1.41); low(o, o + w - 1, 1.41); if (d[o] > deep) deep = d[o]; } }
+  for (let o = 0; o < d.length; o++) if (!d[o]) d[o] = -Math.min(far[o], 24);
   yield; deep /= q; const sd = k.x0 * 31 + k.y0 * 17, n1 = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e); return (hash2(i, j, s + sd) * (1 - u) + hash2(i + 1, j, s + sd) * u) * (1 - v) + (hash2(i, j + 1, s + sd) * (1 - u) + hash2(i + 1, j + 1, s + sd) * u) * v; };
   const Q = 12, r = Q / q, cw = w * r, ch = h * r, N = 20, down = Math.min(4.6, 2.0 + 0.7 * deep), s0 = LAP / down, F = (x, y) => { const a = clamp(x * q - 0.5, 0, w - 1.01), b = clamp(y * q - 0.5, 0, h - 1.01), i = a | 0, j = b | 0, f = a - i, e = b - j, o = j * w + i; return ((d[o] * (1 - f) + d[o + 1] * f) * (1 - e) + (d[o + w] * (1 - f) + d[o + w + 1] * f) * e) / q; };
-  const rag = new Float32Array((cw + 1) * (ch + 1)); for (let y = 0; y < ch; y++) { if (y % 24 === 23) yield; for (let x = 0; x < cw; x++) { const a = x / Q, b = y / Q; if (F(a, b) < 0.9) rag[y * cw + x] = 0.95 * (n1(a * 0.8, b * 0.8, 61) - 0.5) + 0.55 * (n1(a * 2.1, b * 2.1, 62) - 0.5) + 0.28 * (n1(a * 5.3, b * 5.3, 63) - 0.5); } }
+  const rag = new Float32Array((cw + 1) * (ch + 1)), last = new Int32Array(cw).fill(-999), most = down * Q + 4; for (let y = 0; y < ch; y++) { if (y % 24 === 23) yield; for (let x = 0; x < cw; x++) { const a = x / Q, b = y / Q, D = F(a, b); if (D > -0.6) last[x] = y; if (D < 0.9 && y - Math.max(last[x], last[Math.max(0, x - 8)]) < most) rag[y * cw + x] = 0.95 * (n1(a * 0.8, b * 0.8, 61) - 0.5) + 0.55 * (n1(a * 2.1, b * 2.1, 62) - 0.5) + 0.28 * (n1(a * 5.3, b * 5.3, 63) - 0.5); } }
   const c = landCanvas(cw, ch), g = c.getContext('2d'), im = g.createImageData(cw, ch), px = im.data, cc = landCanvas(cw, ch), gg = cc.getContext('2d'), ia = gg.createImageData(cw, ch), al = ia.data, L = (v, m) => clamp(Math.round(v), 0, m);
   for (let o = 3; o < px.length; o += 4) px[o] = 255; // (the shade in one picture, how much of it is there in another: a half-clear shade would let the bare rock shine through)
+  last.fill(-999); // (last: the lowest row yet with rock by it, in each column: nothing hangs further below that than `most`)
   for (let y = 0, o = 0; y < ch; y++) { if (y % 12 === 11) yield; for (let x = 0; x < cw; x++, o += 4) {
-    const X = x / Q, Y = y / Q; if (F(X, Y) > 0.75) continue; const rg = rag[y * cw + x]; let s = 0, t = 0, hit = -1; // (the rock itself lies over it here)
-    for (let n = 0; n <= N; n++) { s = n / N; t = Math.max(0, (s - s0) / (1 - s0)); const D = F(X - 0.6 * t, Y - down * s); if (D > 0.03 && D + rg * t > 0.03 + deep * 0.46 * t ** 1.8) { hit = t; break; } }
+    const X = x / Q, Y = y / Q, D0 = F(X, Y); if (D0 > -0.6) last[x] = y; if (D0 > 0.75 || y - Math.max(last[x], last[Math.max(0, x - 8)]) > most) continue; const rg = rag[y * cw + x]; let s = 0, t = 0, hit = -1; // (the rock itself lies over it here)
+    for (let n = 0; n <= N; n++) { s = n / N; t = Math.max(0, (s - s0) / (1 - s0)); const e = s * down, v = Math.max(0, (e - LIT) / (down - LIT)); if (F(X - 0.6 * v, Y - e) > 0.02 - (e < LIT ? Math.max(0, Math.min(1, e / 0.3) * (0.17 + 0.68 * rg) - 0.14 * e) : (0.68 + 0.32 * v) * rg) + deep * 0.46 * v ** 1.8) { hit = t; break; } }
     if (hit < 0) continue;
-    const u = X - 0.6 * hit, v = Y - down * s, e = 0.22, gx = F(u + e, v) - F(u - e, v), gy = F(u, v + e) - F(u, v - e), gl = Math.hypot(gx, gy) + 0.12, ax = -gx / gl, ay = -gy / gl; // (which way it faces)
+    const u = X - 0.6 * Math.max(0, (s * down - LIT) / (down - LIT)), v = Y - down * s, e = 0.22, gx = F(u + e, v) - F(u - e, v), gy = F(u, v + e) - F(u, v - e), gl = Math.hypot(gx, gy) + 0.12, ax = -gx / gl, ay = -gy / gl; // (which way it faces)
     const x2 = L(x + 2, cw - 1), y2 = L(y + 2, ch - 1), bx = (rag[y * cw + x2] - rg) * 1.9, by = (rag[y2 * cw + x] - rg) * 1.9, sun = 0.8 * clamp(-(ax + bx) * 0.72 - (ay + by) * 0.36 + 0.06, 0, 1), sky = clamp((ay + by) * 0.5 + (ax + bx) * 0.35 + 0.35, 0, 1), f = 1 - 0.80 * hit ** 0.8;
     px[o] = L(255 * f * (0.22 + 0.66 * sun + 0.12 * sky), 255); px[o + 1] = L(255 * f * (0.23 + 0.64 * sun + 0.14 * sky), 255); px[o + 2] = L(255 * f * (0.27 + 0.60 * sun + 0.18 * sky), 255);
     al[o + 3] = 255 * (1 - clamp((hit - 0.62 + rg * 0.35) / 0.40, 0, 1) ** 1.3);
   } }
+  k.runs = []; for (let b = 0; b < ch; b += Q) for (let a = 0, r0 = -1; a <= cw; a += Q) { // (the tiles of it that show, in rows: most of its picture lies behind the rock)
+    let on = false; if (a < cw) for (let y = b; y < b + Q && !on; y++) for (let x = a; x < a + Q; x++) if (al[(y * cw + x) * 4 + 3]) { on = true; break; }
+    if (on && r0 < 0) r0 = a; else if (!on && r0 >= 0) { k.runs.push([r0 / Q, b / Q, (a - r0) / Q]); r0 = -1; }
+  }
   g.putImageData(im, 0, 0); gg.putImageData(ia, 0, 0); yield;
   const P = 32, out = landCanvas(w / q * P, h / q * P), t = out.getContext('2d'), rock = landScaled('rock', 256, 256); t.imageSmoothingQuality = 'high';
   for (const op of ['source-over', 'lighter']) { t.globalCompositeOperation = op; t.globalAlpha = op === 'lighter' ? 0.30 : 1; for (let y = -((k.y0 * P) % 256); y < out.height; y += 256) for (let x = -((k.x0 * P) % 256); x < out.width; x += 256) t.drawImage(rock, x, y); }
-  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.cut = cc; k.pic = out;
+  t.globalAlpha = 1; t.globalCompositeOperation = 'multiply'; t.drawImage(c, 0, 0, out.width, out.height); k.cut = cc; k.pic = out; if (SPACE_NEW.tops) yield* spTop(k); k.done = true;
 }
 /** The undersides in view, before the map is laid over them: in the hour's light, but for what lies where the ground's own light falls. They're made while the game goes on, some milliseconds a frame, more of them in a map's first seconds. */
 function spKeels(ctx, ox, oy, z, v0, v1) {
   if (!SPACE_NEW.keel || !R.land || R.land.of !== S || RSP.landFor !== S || !(ART['ground-nl-' + R.land.b] || ART['rock-nl-' + R.land.b])) return;
   const L = spRocks(), t0 = performance.now(), T = spHour(SPACE_NEW.hullLit), id = T.map((v) => Math.round(v * 24)).join(), seen = (k) => !(k.x0 - 1 > v1.x || k.x0 + k.w + 2 < v0.x || k.y0 - 1 > v1.y || k.y0 + k.h + 5 < v0.y); if (!SPL.isleAt) SPL.isleAt = t0;
-  const till = t0 + (t0 - SPL.isleAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].map((t) => ((t / S.W) >> 3) * 4096 + ((t % S.W) >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet)
-  while (performance.now() < till && (k = L.find((o) => !o.pic && seen(o) && made(o)) || L.find((o) => !o.pic && made(o)))) (k.work || (k.work = spKeel(k))).next();
+  const till = t0 + (t0 - SPL.isleAt < 4000 ? 45 : 5); let k; const made = (o) => { if (!o.made) { o.by = o.by || [...new Set([...o.on].flatMap((t) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [t % S.W + a, ((t / S.W) | 0) + b]))).filter(([i, j]) => inMap(i, j)).map(([i, j]) => (j >> 3) * 4096 + (i >> 3)))]; o.made = o.by.every((b) => R.land.blocks.has(b)); } return o.made; }; // (made: its outline runs by plain tiles where a block of the land isn't drawn yet, and bulges into the blocks beside it)
+  while (performance.now() < till && (k = L.find((o) => !o.done && seen(o) && made(o)) || L.find((o) => !o.done && made(o)))) (k.work || (k.work = spKeel(k))).next();
   for (const k of L) {
-    if (!k.pic || !seen(k)) continue; k.work = null;
+    if (k.done) k.work = null; if (!k.pic || !seen(k)) continue;
     if (k.id !== id || k.firm !== RSP.land) {
       const c = k.lit || (k.lit = landCanvas(k.pic.width, k.pic.height)), g = c.getContext('2d'); k.id = id; k.firm = RSP.land;
       g.globalCompositeOperation = 'copy'; g.drawImage(k.pic, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${id.split(',').map((v) => Math.round(v * 255 / 24)).join()})`; g.fillRect(0, 0, c.width, c.height);
       g.save(); g.setTransform(32, 0, 0, 32, (1 - k.x0) * 32, (1 - k.y0) * 32); g.clip(RSP.land); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(k.pic, 0, 0); g.restore();
       g.globalCompositeOperation = 'destination-in'; g.imageSmoothingQuality = 'high'; g.drawImage(k.cut, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
     }
-    ctx.drawImage(k.lit, ox + (k.x0 - 1) * z, oy + (k.y0 - 1) * z, (k.w + 3) * z, (k.h + 6) * z);
+    for (const [a, b, n] of k.runs) {
+      const i = k.x0 - 1 + a, j = k.y0 - 1 + b; if (i > v1.x || i + n < v0.x || j > v1.y || j + 1 < v0.y) continue;
+      const x = Math.round(ox + i * z), y = Math.round(oy + j * z); ctx.drawImage(k.lit, a * 32, b * 32, n * 32, 32, x, y, Math.round(ox + (i + n) * z) - x, Math.round(oy + (j + 1) * z) - y);
+    }
   }
+}
+/**
+ * How rock k's top lies toward the sun, into SPL.tops: the whole map at 6 px a tile, two pictures side by side, what catches the light and what turns from it.
+ * Each rock is rounded off toward its rim, rises and falls in broad swells, and has a few craters and a ridge or two larger than those drawn on the ground,
+ * their hollows full of pale dust, their shade thrown away from the sun. Soft and broad on purpose: robots stand on it. Made a few rows at a time, after its underside.
+ */
+function* spTop(k) {
+  const q = SPL.q, W = S.W, x0 = k.x0 * q, y0 = k.y0 * q, w = k.w * q, h = k.h * q, Z = new Float32Array(w * h), on = (i, j) => i >= 0 && i < W && k.on.has(j * W + i), sd = k.x0 * 13 + k.y0 * 7, T = [...k.on].sort((a, b) => a - b), pit = [], ridge = [];
+  const n1 = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e); return (hash2(i, j, s) * (1 - u) + hash2(i + 1, j, s) * u) * (1 - v) + (hash2(i, j + 1, s) * (1 - u) + hash2(i + 1, j + 1, s) * u) * v; };
+  for (let n = 0, most = Math.round(T.length / 55) + 1; n < 70 && pit.length < most; n++) { // (craters: whole on the rock, clear of each other and of what is built there at the start)
+    const t = T[Math.floor(hash2(n, sd, 821) * T.length)], x = t % W + hash2(n, sd, 822), y = ((t / W) | 0) + hash2(n, sd, 823), r = 0.9 + 1.7 * hash2(n, sd, 824) ** 1.6; let ok = pit.every((p) => Math.hypot(p[0] - x, p[1] - y) > p[2] + r + 0.6) && !S.buildings.some((o) => Math.hypot(o.x + 1 - x, o.y + 1 - y) < r + 2.4);
+    for (let a = 0; a < 8 && ok; a++) ok = on(Math.floor(x + Math.cos(a * 0.785) * r * 1.15), Math.floor(y + Math.sin(a * 0.785) * r * 1.15)); if (ok) pit.push([x, y, r]);
+  }
+  for (let n = 0; n < 1 + Math.floor(T.length / 180); n++) { const a = -0.9 + 1.1 * hash2(n, sd, 831), t = T[Math.floor((0.25 + 0.5 * hash2(n, sd, 832)) * T.length)]; ridge.push([t % W + 0.5, ((t / W) | 0) + 0.5, Math.cos(a), Math.sin(a), 3 + 5 * hash2(n, sd, 833)]); }
+  const edge = new Float32Array((k.w + 2) * (k.h + 2)); for (const t of T) { const i = t % W, j = (t / W) | 0; let e = 3; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (!on(i + a, j + b)) e = Math.min(e, Math.hypot(Math.max(0, Math.abs(a) - 0.5), Math.max(0, Math.abs(b) - 0.5))); edge[(j - k.y0 + 1) * (k.w + 2) + i - k.x0 + 1] = e; }
+  const E = (x, y) => { const u = x - k.x0 + 0.5, v = y - k.y0 + 0.5, i = u | 0, j = v | 0, f = u - i, e = v - j, o = j * (k.w + 2) + i; return (edge[o] * (1 - f) + edge[o + 1] * f) * (1 - e) + (edge[o + k.w + 2] * (1 - f) + edge[o + k.w + 3] * f) * e; };
+  let m = 0; for (const t of T) {
+    if (++m % 24 === 0) yield;
+    for (let b = 0, i = t % W, j = (t / W) | 0; b < q; b++) for (let a = 0; a < q; a++) {
+      const x = i + (a + 0.5) / q, y = j + (b + 0.5) / q, c = n1(x / 1.9, y / 1.9, 844 + sd), wx = x + 0.9 * (c - 0.5), wy = y - 0.8 * (c - 0.5);
+      let v = 1.25 * smoothstep01(Math.min(1, E(x, y) / 2.8)) + 2.3 * n1((0.80 * wx + 0.60 * wy) / 5.2, (0.80 * wy - 0.60 * wx) / 4.6, 843 + sd) + 0.5 * c; // (askew: along the tiles its folds would show)
+      for (const [cx, cy, r] of pit) { const X = wx - cx, Y = wy - cy, d = Math.sqrt(X * X + Y * Y) / r; if (d < 1.7) v += r * (d < 1 ? 0.50 * d * d * d - 0.34 : 0.16 * ((1.7 - d) / 0.7) ** 2); }
+      for (const [cx, cy, ca, sa, l] of ridge) { const u = (wx - cx) * ca + (wy - cy) * sa, z = -(wx - cx) * sa + (wy - cy) * ca + 0.5 * Math.sin(u * 0.9 + sd), f = 1 - Math.abs(2 * u / l); if (f > 0 && z > -0.45 && z < 1.6) v += 0.55 * Math.min(1, f * 2.2) * (z < 0 ? smoothstep01(1 + z / 0.45) : (1 - z / 1.6) ** 2); }
+      Z[((j - k.y0) * q + b) * w + (i - k.x0) * q + a] = v + 0.01;
+    }
+  }
+  const at = (x, y, f) => { if (x < 0 || y < 0 || x >= w || y >= h) return f; const v = Z[y * w + x]; return v || f; }, g = SPL.tops.getContext('2d'), two = [0, 1].map(() => g.createImageData(w, h)), [A, B] = two.map((i) => i.data);
+  for (let y = 0, o = 0; y < h; y++) { if (y % 24 === 23) yield; for (let x = 0; x < w; x++, o++) {
+    const z = Z[o]; if (!z) continue; const gx = (at(x + 1, y, z) - at(x - 1, y, z)) * q / 2, gy = (at(x, y + 1, z) - at(x, y - 1, z)) * q / 2, lean = (gx * 0.62 + gy * 0.58) * 1.18 - 0.20 * ((x / w - 0.5) * 1.3 + (y / h - 0.5) * 1.1); let up = 0; // (up: how far something toward the sun stands over the light's way here)
+    for (let n = 1; n <= 6; n++) { const d = n * 1.5; up = Math.max(up, at(Math.round(x - 0.73 * d), Math.round(y - 0.68 * d), 0) - z - 0.62 * d / q); }
+    const l = clamp(lean, 0, 1) * (1 - Math.min(1, up * 6)), low = clamp(((at(x - 7, y, z) + at(x + 7, y, z) + at(x, y - 7, z) + at(x, y + 7, z)) / 4 - z) * 1.4, 0, 1), p = o * 4; // (low: a hollow, with dust in it)
+    A[p] = 255; A[p + 1] = 247; A[p + 2] = 232; A[p + 3] = 255 * Math.min(0.74, 1.05 * l + 0.14 * low); B[p] = 9; B[p + 1] = 14; B[p + 2] = 32; B[p + 3] = 255 * Math.min(0.60, 0.72 * clamp(-lean, 0, 1) + 0.42 * Math.min(1, up * 4));
+  } }
+  two.forEach((i, n) => { const c = landCanvas(w, h); c.getContext('2d').putImageData(i, 0, 0); g.drawImage(c, x0 + n * W * q, y0); }); // (drawn, not put: a rock's box may reach over its neighbour's)
+}
+/** The same into the light's picture b (spaceBedLight), under the lamps: x0, y0, q: the map's corner and a tile in it. amb: the hour's light (in the dark there is little to catch). */
+function spTops(b, x0, y0, q, amb) {
+  const c = SPL.tops; if (!SPACE_NEW.tops || !c || SPL.isleFor !== S || R.orbital || R.grave) return;
+  const W = c.width / 2, H = c.height, w = S.W * q, h = S.H * q, k = Math.min(1, (amb[0] + amb[1] + amb[2]) / 1.9);
+  b.globalCompositeOperation = 'source-over'; b.globalAlpha = 0.35 + 0.65 * k; b.drawImage(c, W, 0, W, H, x0, y0, w, h); b.globalAlpha = k; b.drawImage(c, 0, 0, W, H, x0, y0, w, h); b.globalAlpha = 1; b.globalCompositeOperation = 'screen';
 }
 /** What hangs below the decks, before the map is laid over the sky: the hull under every south edge, and on The Graveyard the wrecks' frames standing out from under their other torn sides. */
 function spaceHull(ctx, ox, oy, z, v0, v1) {
