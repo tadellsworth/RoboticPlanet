@@ -313,9 +313,9 @@ def glow(b):
     patch = lambda k, lo, hi, a, z: smoothstep(a, z, fbm(n, s + k, lo, hi, beta=1.6))
     if b == 'alien': m, c, k = np.clip(R_ - G_ - 0.06, 0, 1) * 5.0, C('#ff5cb8'), 0.80
     elif b == 'volcanic': m, c, k = 0 * R_, C('#f0521c'), 0                                          # (its drifts are only stained: nothing in them is hot)
-    else: m, c, k = np.clip((B_ + 0.6 * R_) * 0.62 - G_ - 0.025, 0, 1) * 6.5, C('#a05cff'), 0.62
+    else: m, c, k = np.clip((B_ + 0.6 * R_) * 0.62 - G_ - 0.025, 0, 1) * 6.5, C('#a05cff'), 0.90
     m = np.clip(blur_wrap(np.clip(m, 0, 1), 1.6) * 1.25, 0, 1) * patch(3, 3, 14, -1.1, 0.9)
-    old = old * (0.12 + 1.25 * patch(1, 3, 12, -0.7, 1.1) * patch(2, 8, 40, -1.6, 0.6))[..., None] * {'alien': 2.0, 'volcanic': 3.2, 'hollow': 2.3}[b]
+    old = old * (0.12 + 1.25 * patch(1, 3, 12, -0.7, 1.1) * patch(2, 8, 40, -1.6, 0.6))[..., None] * {'alien': 2.0, 'volcanic': 3.2, 'hollow': 3.0}[b]
     o = old + c * (m * k)[..., None] + c * (0.35 * k * blur_wrap(m, 11))[..., None]
     return downsample(np.clip(o, 0, 1), 4)
 
