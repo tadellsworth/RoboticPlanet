@@ -4381,12 +4381,21 @@ Argos's set; only the rock at the foot takes the region's touch.
 - Things that glow by themselves breathe; moonlight (Stone, Titanium) holds still.
 
 **Soil, oil, stalks, crops.** Soil is dark and brown with furrows running across, for that is how players know it, and lets a little of the ground through
-(`LAND_SOIL.thin`); what lies in the furrows is the region's own. Oil has no picture: `js/land-seep.js` works each seep out, black in its body, with no outline
-and no straight side. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees.
+(`LAND_SOIL.thin`); what lies in the furrows is the region's own. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
+on over a cliff hide it. The Grand Canyon's meadow is tufts of grass over the soil (`landMeadow`), and ends at the drawn foot of the cliffs. Oil has no picture:
+`js/land-seep.js` works each seep out as thick wet crude, black in its body from 24 px a tile on, with no outline and no straight side. It ends where the drawn shore,
+rock, cliff or ramp begins, lies over the light picture (dust and shade would turn it grey), leaves a stain only round tiles that still hold oil, and is the same
+thin film on the plates of The Graveyard as on a station's deck. Stalks may shift in tone (`LAND_CANE.tone`) but stay blue-green and lighter than trees. A ripe
+crop carries a head of rose-red pods about a quarter of a tile across, so that it is told from a nearly ripe one by day at 24 px.
 
 **Where two regions meet** the ground changes over in patches and tongues (`landMeet`), never a straight fade; rock changes from crag to crag; only water
 fades. Plants, stones and beds follow the ground drawn there. **Ground a game changes** grows in soft patches (`landPatches`, `landGrown`): never lay a square
-fill over it. War scars are part of the ground and lie under cliffs, ramps, water and light.
+fill over it. War scars are part of the ground and lie under cliffs, ramps, water and light. `js/land-scar.js` paints them: scorched ground is the ground itself made
+darker (multiplied, never a brown laid over it), as one soft field across all its tiles; a crater or a shell hole shows the region's own earth (`LAND_SCAR.look`).
+
+**What lies on the land** follows its own line too, never its tiles. After rain a road shines as far as its own piece reaches (`natWetGround`); a bridge's shadow is a
+few soft strokes along its deck, round a bend with it (`bridgeShade`). What is drawn over the baked map each frame (a planned or unfinished road or track) is not
+darkened with it: draw it through `withTod`, or it lies in daylight at night.
 
 **Costs.** Code that reads the baked map (`R.map`) calls `landShown` for that place first. One changed tile repaints the pieces near it; many at once go
 through `landMany`, a few a frame. Large pictures of regions away from the view are let go, and those of a region coming near are made ahead.

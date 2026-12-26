@@ -7873,11 +7873,11 @@ the good's colour (`loot-crate` + `-team`), loose cargo per good (`load-<good>`)
 (`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
 armoured trains riveted skirts with their guns (`armor-*`); modelled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
 `dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
-**The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `landres.js`, `landmetal.js`; Dec 26 2026) draws the
-ground, rock, cliffs, water and deposits of all twelve biomes on land anew, for looks only. It is on for everyone.
+**The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
+`landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
 page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
-Sound keep their own ground. `js/land-ready.js` has its pictures there before a map is seen:
+Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
 - A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
   frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
 - The pictures are sent for as soon as the menus show which biome comes next (`landGuess`): Custom Game's choice, the mission picked,
