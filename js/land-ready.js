@@ -275,12 +275,12 @@ function landWaitsOn(b) { for (const k of ART_WAIT) if (landWhose(k) === b && la
 /** From enterGame: into the map in S. False: a map with the old ground, baked as ever. */
 function landEnter() {
   landUncover(true); LANDR.back = null; landVeil(false); if (!landNew()) return false; landAskAgain();
-  const L = getE(S.players[ME].lander), H = LANDR.hold = { of: S, t0: performance.now(), baked: false, on: false, done: 0, left: 0, came: performance.now() };
+  const L = getE(S.players[ME].lander), H = LANDR.hold = { of: S, t0: performance.now(), baked: false, up: 0, on: false, done: 0, left: 0, came: performance.now() };
   R.cam.z = landZoom(); if (L) { R.cam.x = L.x + 0.5; R.cam.y = L.y - 1; } // (as enterGame sets it: what is nearest the view is painted first)
   let el = document.getElementById('land-cover');
   if (!el) { el = document.createElement('div'); el.id = 'land-cover'; el.innerHTML = '<p>Surveying the landing site…</p>'; document.body.appendChild(el); }
   el.className = ''; el.hidden = false;
-  if (LANDR.small) landHoldBake(H); else landMapWant(); // (nothing can stand in yet: a moment)
+  landMapWant(); // (its pictures are sent for; the map itself is baked once the cover has been drawn: landHold. Baked here, the menu stood still meanwhile)
   return true;
 }
 /** Everything the map in S needs is on its way: its regions and their pictures, those near the landing site first. */
@@ -307,7 +307,7 @@ function landHold(H, gap) {
   const t = performance.now(), d = t - H.t0; if (H.of !== S || !UI.inGame) { landUncover(true); return; }
   if (d > LANDR.say) { const el = document.getElementById('land-cover'); if (el && !el.className) el.className = 'say'; }
   if (H.done) { if (++H.done > 2) landUncover(); return; } // (drawn once, with all its sprites made)
-  if (!H.baked) { if (LANDR.small || d > LANDR.idle) landHoldBake(H); return; }
+  if (!H.baked) { if (H.up++ && (LANDR.small || d > LANDR.idle)) landHoldBake(H); return; }
   if (S.dirtyTiles.length) flushDirtyTiles(); // (a multiplayer game goes on meanwhile, and nothing is drawn that would see to them)
   const till = t + (MP.on ? LANDR.slice / 2 : clamp(gap, LANDR.slice, 2.5 * LANDR.slice));
   if (!H.on) { const left = landWaits(true); if (left && !landSlow(H, t, left)) { landLines(till); return; } H.on = true; }
