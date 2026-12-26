@@ -49,7 +49,7 @@ def main():
         d = os.path.join(out, hour)
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             n = f[:-4]
-            if not f.endswith('.png') or (only and n not in only):
+            if not f.endswith('.png') or (only and n not in only) or (n == 'sign-glow' and hour != 'day'): # (light needs one hour)
                 continue
             to = os.path.join(ART, 'landmarks' if hour == 'day' else f'tod/{hour}/landmarks', f'lm-{n}.webp')
             q, size = save(os.path.join(d, f), to, next((v for k, v in MOST.items() if n.startswith(k)), 30))

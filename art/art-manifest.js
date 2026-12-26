@@ -846,6 +846,8 @@ const ART_MANIFEST = {
   'lm-house-3': { src: 'landmarks/lm-house-3.webp', scale: 1.7241, anchor: [0.5, 0.68] },
   'lm-sign': { src: 'landmarks/lm-sign.webp', scale: 1.8182, anchor: [0.5, 0.68] },
   'lm-shaft': { src: 'landmarks/lm-shaft.webp', scale: 1.6129, anchor: [0.5, 0.55] },
+  'lm-shaft-2': { src: 'landmarks/lm-shaft-2.webp', scale: 1.6129, anchor: [0.5, 0.55] },
+  'lm-shaft-3': { src: 'landmarks/lm-shaft-3.webp', scale: 1.6129, anchor: [0.5, 0.55] },
   'lm-wreck-kestrel': { src: 'landmarks/lm-wreck-kestrel.webp', scale: 4.9407, anchor: [0.5, 0.58] },
   'lm-wreck-survey': { src: 'landmarks/lm-wreck-survey.webp', scale: 4.9407, anchor: [0.5, 0.58] },
   'lm-wreck-halvard': { src: 'landmarks/lm-wreck-halvard.webp', scale: 4.9407, anchor: [0.5, 0.58] },
