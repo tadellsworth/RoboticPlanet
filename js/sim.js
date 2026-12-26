@@ -26608,7 +26608,7 @@ function ropeEndBlocked(owner, ai, aj, i, j) {
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds the ground at the far end.';
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground.';
   if (S.bAt[t]) return 'There is a building at the far end.';
-  if (S.grave && (graveCoreAt(t) || graveCoreAt(a))) return 'The Arbiter\'s relay stands there.';
+  if (S.grave && (graveCoreAt(t) || graveCoreAt(tIdx(ai, aj)))) return 'The Arbiter\'s relay stands there.';
   return '';
 }
 

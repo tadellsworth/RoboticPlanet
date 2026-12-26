@@ -442,9 +442,9 @@ const HORDE_DIFF_INFO = {
   hard: 'Commander waves: big, fast-growing and close together, with two Harrows in the boss waves from wave 15.',
   warlord: 'Warlord waves: relentless and almost unsurvivable. Always Endless: huge waves that never stop growing, under a minute apart from wave 13 on.',
 };
-/** The line under each level's name on its button (data-sub): a rival's, and Horde's waves. */
-const DIFF_SUB = { easy: 'Gentle', medium: 'Easy going', normal: 'A fair fight', hard: 'Fast and early', warlord: 'Hardest fair one', sovereign: 'Given bonuses' };
-const HORDE_SUB = { easy: 'Small waves', medium: 'A little bigger', normal: 'A fair fight', hard: 'Big, close together', warlord: 'They never end' };
+/** The word under each level's name on its button (data-sub): a rival's, and Horde's waves. One word each (the owner, Dec 25 2026); that Sovereign is given bonuses is said by DIFF_INFO, the summary and the pause menu. */
+const DIFF_SUB = { easy: 'Timid', medium: 'Cautious', normal: 'Capable', hard: 'Aggressive', warlord: 'Relentless', sovereign: 'Unbound' };
+const HORDE_SUB = { easy: 'Light', medium: 'Steady', normal: 'Heavy', hard: 'Brutal', warlord: 'Endless' };
 /** What each Horde goal means (the Goal row). */
 const HORDE_GOAL_INFO = {
   fixed: `Fixed: survive ${HORDE.waves} waves (clear the last one) to win, or destroy the Maw.`,
@@ -3686,7 +3686,7 @@ function refreshSelection() {
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || SEL_MOUSE_HINT;
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || (S.ocean && seaSelHint(UI.sel)) || (!S.ocean && spaceMap() && spaceSelHint(UI.sel)) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -5025,6 +5025,7 @@ function showGameOver() {
     overFlare(cwon ? 'Victory' : 'Defeat', cwon ? 'Battle won' : 'Battle lost', cwon ? 'win' : 'loss', () => { $('screen-over').hidden = true; if (S && S.contingency) contBattleOver(false); });
     return;
   }
+  if (MP.on) netRemember(false); // (over for everyone: a page reloaded from here has no game to rejoin)
   clearSave();
   UI.overNew = null; UI.overMenu = null;
   $('o-new').textContent = 'New game'; $('o-menu').textContent = 'Main menu';
@@ -10045,7 +10046,7 @@ function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
   R.selected = b.id; R.selTile = -1; UI.selBot = 0;
-  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
+  let desc = !mine && b.type === 'lander' ? (nColonies() > 2 ? `${playerName(b.owner)}'s fortified headquarters. Capture it and everything ${playerName(b.owner)} built is yours.` : `${playerName(b.owner)}'s fortified headquarters. Capture it to win.`) : S.ocean ? seaDesc(def.desc) : spaceMap() && b.type === 'dropost' ? SPACE_DROPOST : b.type === 'mine' && advOn() ? TI_MINE : def.desc;
   const style = !mine && b.type === 'lander' && S.players[b.owner] && S.players[b.owner].ai && isDoctrine(S.players[b.owner].style) && S.players[b.owner].style;
   if (style && S.mode !== 'colony' && !S.mission) desc += ` <b>${docLabel(style)}:</b> it ${PERSONALITIES[style].desc}.`;
   if (!mine && b.type === 'lander' && S.mission && captureLocked(b, ME)) desc += ' <b>Finish your other goals first:</b> until then it holds at 1 armor.';
@@ -11091,7 +11092,7 @@ function refreshBuildingSheet(b) {
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
       ? 'Set how much of each good to keep here, and haulers and Freight Trucks bring it from your other storage. Buildings and roads near here then draw on it.'
-      : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? (S.ocean ? `A Cargo Sub brings them, ${BOTS.cargosub.carry} goods a run (see Supply by sub).` : `A Cargo Plane flies them in, ${BOTS.cargoplane.carry} goods a flight (see Supply by air).`)
+      : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? (S.ocean ? `A Cargo Sub brings them, ${BOTS.cargosub.carry} goods a run (see Supply by sub).` : `A ${spaceMap() ? `Shuttle flies them in, ${BOTS.shuttle.carry}` : `Cargo Plane flies them in, ${BOTS.cargoplane.carry}`} goods a flight (see Supply by air).`)
         : b.mdFar && mdFed(b) ? 'Its Mass Driver throws them in by canister, with what the buildings round it need.'
         : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} take the runs; haulers help when they're busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
   }
@@ -11357,7 +11358,7 @@ function unitMoveRows(u) {
   const h = unitHome(u), hb = $('sh-home');
   if (hb) {
     hb.hidden = !h;
-    const txt = h ? `${h.id === u.inside ? 'Open the' : 'Its home: the'} ${BDEFS[h.type].name}` : '';
+    const txt = h ? `${h.id === u.inside ? 'Open' : 'Go to'} ${BDEFS[h.type].name}` : '';
     if (hb.textContent !== txt) hb.textContent = txt;
   }
 }
@@ -12898,6 +12899,7 @@ function refreshSheet() {
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-smast')) refreshShipMast(u);
     if ($('sh-sub-quiet')) refreshSubButton(u); // (a submarine: js/ocean-subs-ui.js)
+    if ($('sh-sp-sq-w')) refreshSquadButtons(u); // (a Dropship or a Troop Sub: js/space-ui.js)
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
     if ($('sh-tassault')) refreshTrainAssault(u);
@@ -13641,7 +13643,7 @@ function uiTick(dt) {
   }
   updateMapTip();
   UI.hudT -= dt;
-  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); refreshSquadPick(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
   if (UI.toastDue) { UI.toastDue = false; placeToasts(); } // (a message came or went: they're in their place in the same frame)
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   statsTick(); // (lifetime stats: time played, robots and buildings built: js/stats.js)

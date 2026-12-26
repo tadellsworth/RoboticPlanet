@@ -13,6 +13,9 @@ const NEWS = [
     ['Something vast under the caves', 'Survey with a Tunneler down in a cave of yours, then dig down: one huge cavern with the richest Crystal and Uranium there is. It hums. When the hum stops, be ready.'],
   ] },
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['Titanium in the Global War', 'With Titanium on, each side has a deposit of its own. Three richer ones, overseas or between you, are for whoever takes them.'],
+    ['Ropeways on The Graveyard', 'Ropeways can be built on The Graveyard now: a cheap way from ship to ship for Workers, Haulers and warbots.'],
+    ['Buttons that count', 'A Dropship\'s and a Troop Sub\'s Land buttons say how many robots can go right now, and with spacecraft selected the tip on screen is about them.'],
     ['Titanium runs smoother', 'Big games with Titanium on run faster. Haulers take Plate where your warbots can put it on, and no longer leave it lying in a Rail Station.'],
     ['Messages you can read', 'Planning while paused, the Paused bar and your messages no longer cover each other. In multiplayer, a try to reconnect that hangs starts over after ten seconds.'],
     ['Warlords defend together', 'March a big army at a Warlord\'s base and its robots gather to meet you as one, instead of walking in one at a time.'],

@@ -175,7 +175,7 @@ const GAMES = [
     UI.menu.mode = 'versus'; UI.menu.shape = SHAPE_PRESETS.findIndex((p) => p.ocean); syncMenu(); l.push(row.querySelector('.m-why').textContent, opts());
     return l;
   });
-  check('Titanium: off unless picked, and then in the game; not in the Global War, Horde or The Grey Sound, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, 'Not in the Global War yet', 'none', 'Not in Horde', 'none', '', true, 'Not on this map', 'none']), ti);
+  check('Titanium: off unless picked, and then in the game, the Global War too; not in Horde or The Grey Sound, and it says so', JSON.stringify(ti) === JSON.stringify(['none', '', true, 1, '', true, 'Not in Horde', 'none', '', true, 'Not on this map', 'none']), ti);
   // By hand, with the mouse and the keys: names, Reset and Undo, Esc and Back.
   await get(() => { UI.menu = JSON.parse(window.fresh); showSetupView('first'); syncMenu(); });
   await p.click('#m-adv-toggle');

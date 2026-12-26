@@ -13,8 +13,8 @@ how goods move.
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
   every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every 90 s
   in `RAID_GAP`). `sovereign`, the sixth (the owner's calls, Dec 17 2026, after beating every Warlord by turtling, and
-  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (**+bonuses** on
-  its button, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
+  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (the
+  text about it, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
   numbers and rules (`diffAtLeast('warlord')` counts it) and `SOVEREIGN` in defs.js, only for a player with `P.boon`
   (set by newGame for computer colonies at Sovereign and by the pause menu's `rivalDifficulty`, never a person's):
   **income** 1.25 times at the start, growing evenly to twice by 40 minutes (`incomeMul(p)`, from `S.time` alone),
@@ -664,6 +664,7 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
 - **Night and storms** (see *Moving night and Local storms*): 200 tiles at 3.6 s each, so the night takes the whole day to cross and about 58 columns
   (a little under a third of the planet) are dark at any time. A storm's kind is its ground's (`biomeAt`), two at once, and it stays on that ground as it drifts; the dusk's colours are each region's own.
 - **The computer colony** plays it as it plays Territories on any naval map, with a second and a third Ferry (`PLANET.ferries`).
+- **Titanium**, with its switch on: one deposit for each side by the walks, three richer spots between them or overseas (`tiWorld`; see *Titanium: Plate and Machine Parts*).
 - **Screen**: the minimap is 320 by 160 with its buttons under it (`mm-world`), the zoom goes out until all of it fits, and past the east
   edge the west coast is drawn (faded, out of reach).
 - Tests: `node tools/world-map-test.js [seeds] [report=1]` (shape against the atlas, fairness over 20 seeds, saves, the landing sites),
@@ -1034,11 +1035,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   all are aboard or `SPACE.gather` s pass; then the mission becomes a 'warbot' squad to the spot (landed under a flag as ever),
   or flies home, where they get out at the pad and go back to their posts (`callBack`). `P.stats.fetched` counts them (The
   Graveyard mission's last goal). On its panel, **Fetch the selected** (`#sh-sp-fetch`, `fetchSel`) starts the squad pick with
-  the selected robots. No new order: it is the `squad` and `command` orders as before.
+  the selected robots; its two **Land** buttons say how many would board now (`squadReady`, by `orderSquad`'s own rules), a Troop Sub's too. No new order: it is the `squad` and `command` orders as before.
 - **Gunship** (`BOTS.gunship`: `war`, 6 rounds of 2 Alloy and 2 Chips, 14 hit points). Army orders, not `army` (it is no warbot: no garrison,
   no march): the `command` order (js/orders.js) hands any craft in the selection to `spaceCommand` first: a rival building tapped → `attack`, a
   rival robot or craft → `hunt`, its own Launch Pad → home, any tile (the void too) → `hold` there (`orderGunships`; the panel's buttons and the
-  `gunships` order do the same). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
+  `gunships` order do the same; with nothing but spacecraft selected, the selection bar's tip is about them: `spaceSelHint`). `updateGunship`: off its pad when it has an order (and a tank and hull to fly on), it keeps `GUNSHIP.hold`
   tiles off its goal; every `GUNSHIP.reload` s it fires a laser bolt (`addFx('laser')`) at what's in `GUNSHIP.range`: enemy craft first,
   then armed robots, then other robots, then its goal, then any enemy building (`gunshipTarget`): `craft` off a craft, `bot` off a robot,
   `bld` off a building (`laserHit`, as a bomb: a Command Base or Keep is held at its `missileFloor`, anything else wrecked at 0). Its goal gone,
@@ -1185,7 +1186,7 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
   this map, so every other map's hash is as it was. Tests: `tools/graveyard-test.js` (the map at every size, symmetric and fair, landing on and
   building on a wreck, the relay kept clear, salvage towed in, the Arbiter taken, its salvage, jammed, Hold the Arbiter won, a debris lane's hits,
-  a save made mid-tow and two runs alike, the mission's setup); `map-audit` and `map-symmetry` take it in with every map.
+  a save made mid-tow and two runs alike, the mission's setup, a Ropeway from hulk to hulk); `map-audit` and `map-symmetry` take it in with every map.
 - **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the renderer's plating (`ground-grave-0` the dead hulls,
   `-1` torn up, `-2` the Arbiter's Accord white: one plate of a 4 by 4 sheet picked per tile), with a torn lip of buckled plate, rib ends and now
   and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
@@ -6444,7 +6445,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   wins; a save without it reads as before (Colony on, Versus off). Custom Game keeps one per mode (`UI.menu.upgrades`
   `{versus, colony}`: `menuUpgrades`), Observer its own (`WATCH.setup.upgrades`, default Off), multiplayer sends the
   host's (`mpSettings` → `mpGameOpts`). `TECHS` and `REFITS` are part of `gameVersion` (js/net.js), so builds whose
-  upgrade tables differ show as different versions in the lobby.
+  upgrade tables differ show as different versions in the lobby. (So do those that place Titanium differently: `tiVersion`, js/titanium.js.)
 - **The Refit Works** (`BDEFS.works`, Defend tab after the Repair Station, key `E`; 8 Cement, 6 Alloy, 3 Chips; staffed;
   `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full with `warOn()`, or in a mission its own
   `refit` flag (`S.mission.refit`: War's *Standing Orders*, whose last two goals build a Works and refit the Warbots to
@@ -6517,12 +6518,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
   refits, yards and Long Trains (`ups`).
 - **Titanium: Plate and Machine Parts** (a new-game option, **off** unless it is turned on; in the update log as an early
-  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound and the Global War; two factories on the Make tab turn it into
+  version since Dec 24 2026). A rare metal, Titanium, in a few rich spots on every map type but The Grey Sound; two factories on the Make tab turn it into
   armor or into machines that need no Worker. **In the code the switch is `advanced`**: `S.settings.advanced`, written only when on, so
   a save, a recording or a room without it has it off. `advOn()` asks it everywhere (in a mission: `S.mission.advanced`, from the
   mission's own `advanced: true`). It is in Custom Game (Advanced → Building and research, `#m-titan`), Observer (`#w-titan`) and
   Multiplayer (the host's, sent like the Great Uplink's); never in Horde, co-op, Contingency or the Daily and Weekly Planets, and
-  greyed for the Global War and The Grey Sound with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
+  greyed for The Grey Sound with the reason (`advWhyNot`; `oceanOpts` in `js/ocean.js` turns it off there too, as that map
   has the switches of the surface off).
   - **Off means unchanged:** the same map, the same fingerprint (`hashState`) and the same save to the last byte as before there was
     any Titanium. New state is written, hashed (`advHash`, after a `-150`) and stepped (`advStep`) only while `advOn()`.
@@ -6548,6 +6549,33 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     are in store (`rest`), digging Ore if any is in reach. Nothing paves, clears, floods or digs a deposit away ("Titanium: too rare to
     pave over."). The briefing card names the one nearest home on foot (`tiNearest`). A Mine stops while the deposit lies on an
     enemy's land, so an Outpost beside it takes it.
+  - **In the Global War** (Ithaca I: `tiWorld`, `TITANIUM.world`; Dec 25 2026) nothing is alike and the six pairs of landing sites are uneven, so the spots
+    are looked for on each planet, for the two sites the game uses (`worldSeats`; in Colony the other one stays empty). **Each side's own**, one deposit,
+    is about 30 tiles' walk from its Command Base, or 0.55 of the way to a rival it can walk to, never under 20 (nor under 16 as the crow flies), and at
+    least a quarter nearer to its own side than to the other, by the walk and as the crow flies (a computer colony tells its own by that, `aiTiSpot`). The two
+    are chosen together, for walks as even as the ground allows. **Three more**, of two deposits, for whoever takes them: where the two sites are joined by
+    land one lies half way, if there is ground for it; the others are on a continent (or the Shoals) that is home to neither side, by the sea ways there
+    (`worldTravel`), and together favor neither. By the straight line too each of the three is nobody's (`nobodys`: further off than a colony's own, or no
+    nearer to it than to the other), or a computer colony would take it for its own once a road, a bridge or a ferry leads there (with the first version,
+    Dec 25 2026, the Delta's could with Palm Keys, on 9 planets of 84 with the neck of land). None lies on the ice, on a landmark or within 2 tiles of one.
+    Over 24 planets, each pair both ways round:
+
+    | Landing sites | Walk to one's own (least, median, most) | The two apart (average, most) | Spots between the two homes | Overseas |
+    |---|---|---|---|---|
+    | The Long Sea | 28.6, 30.0, 31.6 | 1.3%, 3.5% | none (no way by land) | 3 |
+    | Corner to corner | 27.8, 30.0, 31.8 | 1.2%, 4.0% | none (no way by land) | 3 |
+    | The neck of land | 26.2, 29.6, 32.0 | 1.9%, 4.8% | 1 on all 48 maps | 2 |
+    | The middle ground | 23.0, 26.2, 31.2 | 2.3%, 5.8% | 1 on 42 of 48 | 2, or 3 without it |
+    | Ash and steam | 21.0, 28.8, 31.8 | 1.5%, 5.1% | 1 on 46 of 48 | 2, or 3 without it |
+    | Rust and ember | 21.2, 25.8, 33.4 | 1.7%, 5.0% | 1 on 37 of 48 | 2, or 3 without it |
+
+    The one between is as fair as the ground lets it be, not even: one side walks 4% further than the other on average on the neck of land, 10 to 11% on the
+    other three pairs, up to 30% on single planets. One overseas can be up to 35% further by sea for one side, but
+    together they differ by 2.5 tiles a spot at most (4 on one planet of 204 others).
+    **The land way is not in that:** on The Long Sea and Corner to corner the western colony can walk to the three overseas, over the neck at Tallpine
+    (70 to 200 tiles), and the eastern one needs ships. And the two own spots are even by steps, **not by the road there**: with a river or a cliff before one
+    of them, the cheapest road to it, bridges counted, took 27% more Cement than the other's on average (median 15%, at most three times as much; 230 maps).
+    `node tools/titanium-maps-test.js "global war" [seeds=12]` measures the walks with a search of its own and checks every spot.
   - **The Plate Mill** (`BDEFS.platemill`, key `P`) and **the Machine Shop** (`BDEFS.machineshop`, key `E`): flagged `adv`, 8 Cement, 6
     Alloy and 3 Chips each, open `ADV.at` (720 s) into a free-play game (`advBlocked` says how long is left) and at once in a mission.
   - **Plate** (`js/plate.js`, `PLATE`): on a Warbot, Bulwark, Torch, Skirmisher, Arc Caster or Railgunner it takes the first 6 damage, after
@@ -8215,7 +8243,7 @@ clouds' drift (`natureCloudTime`).
   2026: "make it look nice and simple but the advanced settings menu lets you see all the advanced tweaks to be made"). The
   **first screen** (`#m-first`): the planet (`#m-pv`; seed, New planet, Save, saved planets) and the choices most people make each
   time: Mode, Players (2, 3, 4 and 2 vs 2 in one row: `#m-players`, and `#m-teams` beside it, whose Free-for-all is hidden), Rival (each
-  button has a line under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
+  button has one word under its name: `data-sub`, `DIFF_SUB`, `HORDE_SUB`), Map, Biome, Size; a Goal in Colony and Horde, the
   landing sites in Global War (its map and facts in the planet's place: `drawStartMap`, `gwarFacts`). **Advanced** (`#m-adv-body`,
   by `#m-adv-toggle`; `UI.setupView` 'adv') takes its place: every other setting at once in four columns of two groups (Victory,
   Rivals; The land, Building and research; Events, Murmur, night and storms; Challenge, Looks), each a switch (`.tchip`) or a row of
@@ -8724,7 +8752,8 @@ How it plays opens the whole of it) and taps
   typing, a browser puts off what a line brings for a minute and more. `node tools/net-busy-e2e.js`. A try that hasn't got
   through after 10 s (`NET_TRY`) is let go the same way before the next one begins, so there are never two lines at once.
   When the device comes back it catches up and the colony is handed back. A page that reloads (or a phone app that
-  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Rejoining a
+  was closed) offers **Rejoin multiplayer game** on the main menu, and gets the game from the others. Once this device has
+  shown the game's end it is no longer offered (`showGameOver`; a campaign's battle aside: its year goes on). Rejoining a
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
 - **Leave the game** hands your colony to the computer for the rest of the game. A multiplayer game isn't saved for
   Continue.

@@ -143,7 +143,7 @@ const controls = [
   ['liesunder', 4, ['Build (B)', 'Pulse Turret', 'Army (Q)'], [".bcard[data-t='turret']"]],
   ['spacefall', 1, ['Move (3)', 'Launch Pad (L)', 'Lay road (R)'], [".bcard[data-t='launchpad']", '#sh-layroad']],
   ['spacefall', 2, ['Yard', 'Shuttles +1', 'Supply by air', 'On'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", "#sh-airsup [data-v='1']"]],
-  ['spacefall', 3, ['Dropships +1', 'Land 6 Workers'], ["#sh-yard .order-row[data-k='dropship'] [data-d='1']", '#sh-sp-sq-k']],
+  ['spacefall', 3, ['Dropships +1', 'Land Workers'], ["#sh-yard .order-row[data-k='dropship'] [data-d='1']", '#sh-sp-sq-k']],
   ['spacefall', 4, ['Defend (4)', 'Outpost (O)'], [".bcard[data-t='outpost']"]],
   ['graveyard', 1, ['Yard', 'Shuttles +1', 'Tow salvage'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", '#sh-sp-tow']],
   ['graveyard', 2, ['Land a Drop Outpost', 'Land'], ['#sh-sp-post', '#banner-ok']],

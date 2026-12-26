@@ -461,6 +461,7 @@ body.mode-on:not(.mode-road) #sea-alarm { bottom: calc(var(--safe-b) + 210px); }
 .label-note { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .actions .btn { flex: 1 1 auto; }
+#sheet-body .actions + .btn { margin-top: 8px; } /* (a button on its own under a row of them: a submarine's Engines off) */
 .section-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 10px 0 2px; font-weight: 700; }
 
 /* build menu */
