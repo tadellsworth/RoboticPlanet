@@ -163,11 +163,11 @@ function spOverVoid(u) { const i = Math.floor(u.x + 0.35), j = Math.floor(u.y + 
 
 /** The sheet of a rock's 16 turns at this hour, about `px` wide: in the light spaceHull uses, but Ore and Crystal keep more of their own colour, and Crystal shines a little by itself. Made once per change of light. */
 function spRockSheet(kind, A, px) {
-  const m = artMip(A, px), H = litHour() && SLIT.hourId, id = kind + '|' + m.width; let e = SPL.rocks && SPL.rocks.get(id); if (H === 'day') return m;
+  const m = artMip(A, px), H = litHour() && SLIT.hourId, id = kind + '|' + m.width; let e = SPL.rockPic && SPL.rockPic.get(id); if (H === 'day') return m;
   if (e && e.hour === H && e.for === (R.gpuResets || 0)) return e.c;
   if (e && e.for === (R.gpuResets || 0) && SLIT.spent > SPACE_LIT.ms) return e.c;
   const t0 = performance.now(), st = todNow(), C = SPACE_NEW, a = C.hullLit[st.a], b = C.hullLit[st.b], c = a.map((v, n) => (v + (b[n] - v) * st.f) ** 0.8), lamp = C.lamps[st.a] + (C.lamps[st.b] - C.lamps[st.a]) * st.f, W = m.width, h = m.height;
-  if (!e) { e = { c: document.createElement('canvas') }; e.c.width = W; e.c.height = h; (SPL.rocks = SPL.rocks || new Map()).set(id, e); }
+  if (!e) { e = { c: document.createElement('canvas') }; e.c.width = W; e.c.height = h; (SPL.rockPic = SPL.rockPic || new Map()).set(id, e); }
   const g = e.c.getContext('2d', { willReadFrequently: true }); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, h); g.drawImage(m, 0, 0);
   try {
     const im = g.getImageData(0, 0, W, h), q = im.data, shine = kind === 'crystal' ? 0.34 * lamp : 0.10 * lamp;
