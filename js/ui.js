@@ -11345,7 +11345,7 @@ function unitMoveRows(u) {
   const h = unitHome(u), hb = $('sh-home');
   if (hb) {
     hb.hidden = !h;
-    const txt = h ? `${h.id === u.inside ? 'Open the' : 'Its home: the'} ${BDEFS[h.type].name}` : '';
+    const txt = h ? `${h.id === u.inside ? 'Open' : 'Go to'} ${BDEFS[h.type].name}` : '';
     if (hb.textContent !== txt) hb.textContent = txt;
   }
 }

@@ -56,7 +56,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 
 **Units and buildings**
 - Titanium, Plate and Machine Parts are live as an early version behind a switch in Custom Game, off (Dec 24 2026): the owner plays it, then the balance
-  runs, the Global War, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
+  runs, and last the Stevedore, a giant walking war robot (*Titanium, Plate and Machine Parts*).
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Caves under the map are in, with Link by rail (Dec 23 2026): the deep next, a few things to look at after the owner's playtest (*Caves under the map*).
@@ -84,6 +84,7 @@ Waiting: Global War for four players, until the owner has played the two-player 
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - War on the ocean floor: The Grey Sound is in the game (Dec 24 2026). Still ideas: rivals that use the caves, vents that erupt, a bigger map for four, Random, the Daily and Weekly Planets and Contingency, the caves under the map there (*War on the ocean floor*).
+- Under the Ice: a second underwater map, a dark sea beneath a frozen ceiling that blasts break open. The owner wants it, later (*War on the ocean floor*, at its end).
 - An asymmetric Dam (*The Dam*).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards: the Daily Planet's board and the Weekly's (the Weekly Planet itself is built, Dec 23 2026) (*Global leaderboards*, *Polish rounds 1 to 3*).
@@ -334,8 +335,18 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
    - A colony with its own spot and one Mine in the middle beats one with only its own in 70 of 100 at most. If more: 10 buildings, then a smaller middle.
    - The rival with it on wins no fewer games than with it off, and the leader of a free-for-all is no further ahead at 45 minutes.
    - With the Mine lost at the robot limit, no building stands empty for more than 3 minutes while Workers are left in reserve.
+   Measured Dec 25 2026 (nothing changed on it before the owner has said how the armor felt):
+   - *The fort*: 20 in Plate won 12 of 12 under a commander, 16 won 9, 20 bare won 8, 16 bare 3. Above the limits, but this fort (7 guns, 7 robots outside)
+     falls to bare robots too. On one that 20 bare can't take (7 guns, 14 outside, 4 in Bunkers, no new robots, under a commander): 20 in Plate 8 of 12, 16 none,
+     30 bare 10. Use that one from now on. If the owner finds armor too strong: Plate 6 to 5.
+   - *In the open*: 20 in Plate beat 20 bare in 44 of 48 (four mixed armies, both ways round).
+   - *The choice*: 25 in Plate against 31 bare is 50 to 50 in 100. But on the owner's own two saves Machine Parts freed 6, 8, 9 and 9 places, not 6: against
+     32 Plate won 15 of 40, against 34 only 10. If Machine Parts are always the better pick: 10 buildings at most instead of 12.
+   - *The rival* with it on won 20, with it off 18 (19 planets, both sides); armor was worn in 11 of those 38 games.
+   - *The Mine lost*: no building stood empty while Workers were in reserve, in 4 runs of 4 on those saves.
+   - Not measured: one Mine in the middle against none, and the leader of a free-for-all.
 4. **The Mission** *Titanium* is in the list, after *Motor Pool*.
-5. The Global War's spots, and co-op.
+5. Co-op. (The Global War has its spots since Dec 25 2026.)
 
 **Open:**
 - **Rivals and Machine Parts.** Rivals are to use Plate (Commander and up) but no Machine Parts at first: they are short of Chips, not of
@@ -369,8 +380,20 @@ and far from the bases, becomes armor for warbots or lets mines and factories ru
 - **Six factories on High starve the Foundry and the guns** when Haulers are few (2 of them, boxes kept full by hand, no stock limit: 21 warbots for 48 in 12
   minutes; three factories 42; with 6 Haulers no loss). At most half the Haulers for it, as for far factories on High, would mend it; not tried.
 - **A store with a good switched off and a supply order for the same good** is filled and emptied for ever (279 trips in 5 minutes). Any good, Titanium on or off.
-- **The Global War** has none yet and says so. Its six pairs of landing sites are uneven, so each needs a spot placed and checked for it:
-  even walks, one near each landing.
+- **The Global War** has its spots since Dec 25 2026 (README, *In the Global War*). Three games between Warlords with it on, up to 40 minutes: all
+  six sides started a Mine at their own spot, five of them by 24:00 and the sixth at 29:20; four finished it (13:00 to 30:40) and dug. Ash and steam
+  cost both sides theirs: a Destroyer shot one unfinished Mine from the sea, and the other was given up, its road over ground its Workers wouldn't
+  pave with five enemy warbots by it. Two sides wore Plate (16:10 and 36:10). On The Long Sea both waited for a Mill's 8 Cement: one had it at
+  39:00, the other never had more than 5 at once. Nobody went for the three spots between or overseas: rivals only ever go for their own
+  (`aiTiSpot`), so those are a person's to take. (On 9 of 84 planets with the neck of land the Delta's could take the one on Palm Keys for its own, once a
+  road went over the channel, and end up with none; mended the same day.) Three games are too few to say which landing gains by it. A step takes as long as with the switch off
+  (the first 15 minutes of two of these games, five at a time: 4.1, 5.6 and 7.4 ms with it, 4.1, 5.7 and 7.4 without).
+- **The Global War, an ocean apart: the west can walk to the three rich spots** (70 to 200 tiles, over the neck at Tallpine), the east needs ships. Told in How to play, not weighed in the choice of spots; games would have to show whether it is an edge.
+- **The Global War, the road to one's own spot:** the walks are even, the Cement isn't (27% apart on average, 3 times as much at most, 230 maps). Evening that out too needs a search for the cheapest road for each pair of spots; not tried.
+- **A march that can't get there** (seen Dec 25 2026 in one of those games, in code Titanium doesn't touch): a rival sent 30 warbots at an Outpost on
+  Palm Keys, an island, on foot. Its choice of a target goes by `S.zone`, which counts any ferry line as a way across, whoever runs it; their searches
+  for a way failed one after the other (3 or 4 a step), and a step went from 11 to 33 ms in the game's last five minutes. `walkZones()` would tell. Not
+  mended here: that would change games without Titanium too.
 - **The Grey Sound** has none either. Every factory there stands under a Pressure Dome, whose glass has room for a few; two more would change what fits.
 - **Caves under the map** hold none. A cave with some would be a reason to dig; it would also be a spot nobody sees.
 - **Contingency, co-op and Horde** leave it out. Contingency pays Crystal for strike sites already, and could pay Titanium.
@@ -498,6 +521,13 @@ https://claude.ai/artifact/BpSKPgfGAnmK7vzqK8Quou. Four reviewers went over a fi
   and big blue fish swim anywhere; the lantern fish keep to the dark along the trenches. The game never reads them.
 
 **The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
+
+**Next map: Under the Ice (the owner picked it from three, Dec 26 2026: "let's do under the ice later on". Not started; ask before building).**
+A second underwater map: a dark sea beneath a frozen ceiling.
+- Blasts crack holes in the ice. A hole lets light in, and drops ice on whatever is below it.
+- So the ceiling changes how you fight: what you shoot, and what you build under, matters.
+- Open: how much a blast cracks, how long the warning is before ice falls, what it does to a dome's glass, whether a hole freezes
+  over again, and how rivals use it. Setting: LORE.md's Polar Caps cover both poles.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 

@@ -10,6 +10,7 @@
  */
 const NEWS = [
   { at: '2026-12-25', when: 'December 25', title: 'Open games', items: [
+    ['Titanium in the Global War', 'With Titanium on, each side has a deposit of its own. Three richer ones, overseas or between you, are for whoever takes them.'],
     ['Ropeways on The Graveyard', 'Ropeways can be built on The Graveyard now: a cheap way from ship to ship for Workers, Haulers and warbots.'],
     ['Buttons that count', 'A Dropship\'s and a Troop Sub\'s Land buttons say how many robots can go right now, and with spacecraft selected the tip on screen is about them.'],
     ['Titanium runs smoother', 'Big games with Titanium on run faster. Haulers take Plate where your warbots can put it on, and no longer leave it lying in a Rail Station.'],

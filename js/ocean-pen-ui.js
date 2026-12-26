@@ -278,9 +278,29 @@ function torpOff(m) {
   return [o[0] * k, o[1] * k];
 }
 
-/** The picture of a Sub Pen or a Torpedo Turret for the Build menu and the panels, or nothing while the list isn't in. */
+/** The picture of a Pressure Dome (whole, its glass on), a Sub Pen or a Torpedo Turret for the Build menu and the panels, or nothing while its art isn't in (or never comes): drawn from the pictures the game holds, never a link the page may fail to follow. */
 function penIcon(type, owner) {
-  const name = `icon-${type === 'subpen' ? 'pen' : 'torp'}@${artTeam(owner) & 1}`, A = typeof window !== 'undefined' && window.SEA_ART;
-  if (!A) { ensureSeaArt(); return ''; }
-  return !A[name] ? '' : A.data && A.data[name] ? A.data[name] : `art/sea/${name}.webp`;
+  const t = artTeam(owner) & 1;
+  return seaIcon(...(type === 'pdome' ? [`dome-whole@${t}`, 'glass-whole'] : [`icon-${type === 'subpen' ? 'pen' : 'torp'}@${t}`]));
+}
+const _seaIcons = new Map();
+/** Pictures of art/sea laid over one another as one small image's address (data:), or nothing till they are all in. */
+function seaIcon(...names) {
+  const id = names.join('+');
+  if (_seaIcons.has(id)) return _seaIcons.get(id);
+  const pics = names.map((n) => seaImg(n, true));
+  if (!pics.every(Boolean)) return '';
+  const dome = names.length > 1, w = dome ? 192 : pics[0].width, h = dome ? 192 : pics[0].height, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = w; c.height = h; g.imageSmoothingQuality = 'high';
+  names.forEach((n, k) => { // (a dome's pictures lie round its middle: how far, window.SEA_ART)
+    const [l, u, r, b] = window.SEA_ART[n], z = w / 86;
+    if (dome) g.drawImage(pics[k], w / 2 + l * z, h / 2 + u * z, (r - l) * z, (b - u) * z); else g.drawImage(pics[k], 0, 0);
+  });
+  _seaIcons.set(id, c.toDataURL());
+  return _seaIcons.get(id);
+}
+/** A picture for the menus came in after they were drawn: the open cards that wait for it get it (seaImg). */
+function seaIconsIn() {
+  UI.icons = {};
+  for (const el of document.querySelectorAll('#sheet-body .bcard[data-t] > img')) { const t = el.closest('.bcard').dataset.t; if (BDEFS[t] && BDEFS[t].sea) el.src = iconFor(t); }
 }

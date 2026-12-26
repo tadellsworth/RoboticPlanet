@@ -5,6 +5,7 @@
 // colony, High on the Mill and on the Shop, stock limits, a supply order for Plate at a Depot, the army sent out and back, robots
 // into a Barracks, a building on Machine Parts paused and moved, Spare Workers recycled. Halfway the second device reloads: a fresh one asks
 // for the game, takes the host's and plays on. Every whole second both games' fingerprints must be the same, and neither device may see a mismatch.
+// And two builds that place Titanium differently are two versions of the game.
 // Usage: node tools/titanium-lockstep-test.js [minutes]
 'use strict';
 const { game, run, vm } = require('./titanium-colony.js');
@@ -101,5 +102,13 @@ check(back > 0, 'the one that reloaded came back and played on');
 check(['selfRun', 'selfRunAll', 'prio', 'keep', 'limit', 'pause', 'moveBuilding', 'command', 'recycleSpare'].every((k) => used[k] >= 2), `${orders} orders from both, both switches among them`, used);
 check(seen.run >= 2 && seen.plated >= 4 && seen.away >= 1 && seen.off >= 1, 'buildings on Machine Parts, robots in Plate and off for it, a colony switched off', seen);
 check(JSON.stringify(end[0]) === JSON.stringify(end[1]), 'and the two games end alike', end[0]);
+// Two builds that put the Titanium elsewhere are two versions of the game: the lobby says so and doesn't start (gameVersion, js/net.js).
+{
+  const c = game();
+  vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/net.js'), 'utf8'), Object.assign(c, { URLSearchParams, WebSocket: function () {}, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {} }), { filename: 'net.js' });
+  const v = (code) => get(c, `${code}; NET.ver = ''; gameVersion()`), now = v('');
+  const other = { 'tiWorld (Global War)': v('var was = tiWorld; tiWorld = (G) => []'), 'tiMid (the other maps)': v('tiWorld = was; was = tiMid; tiMid = (G, own) => []'), 'a number of TITANIUM': v('tiMid = was; TITANIUM.world.walk++') };
+  check(Object.values(other).every((x) => x !== now) && v('TITANIUM.world.walk--') === now, 'a build that places Titanium by another rule or number is another version', { now, ...other });
+}
 console.log(fails ? `titanium lockstep: ${fails} FAILED (${Math.round((Date.now() - T0) / 1000)} s)` : `titanium lockstep: OK (${Math.round((Date.now() - T0) / 1000)} s)`);
 process.exit(fails ? 1 : 0);

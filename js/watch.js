@@ -98,7 +98,7 @@ function watchCount(w, shape) {
 const watchSize = (w, n = watchCount(w)) => shapeSize(w.shapeRnd ? 0 : w.shape || 0, mapSizeForPlayers(w.size ?? DEFAULT_SIZE.versus, n)); // (a map type's smallest size: shapeSize)
 const watchTeams = (w, n = watchCount(w)) => !!w.teams && n === 4;
 /** The map type is the Hollow (no Uplinks there; it has its own look and Murmur). */
-/** Is Titanium on for this setup (never on the whole planet, nor under the sea: advWhyNot, js/world.js)? */
+/** Is Titanium on for this setup (never under the sea: advWhyNot, js/world.js)? */
 const watchTitan = (w) => !!w.titan && !(!w.shapeRnd && advWhyNot(w.shape || 0));
 const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, Hollowgate's caves, or The Grey Sound)
 /** The map type is The Grey Sound: no Nuclear race, Megastructures or planetary events there (oceanOpts, js/ocean.js). */
@@ -275,7 +275,7 @@ function syncWatch() {
   for (const k of ['nuke', 'mega', 'upwin', 'events', 'moving', 'storms', 'caves', 'titan']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
   for (const k of ['nuke', 'mega', 'upwin', 'events', 'mod-dust']) $('w-' + k + '-row').hidden = watchSea(w);
   $('w-caves-row').hidden = !ugOffered(w.shapeRnd ? -1 : w.shape || 0); // (Caves: every map with ground to dig in)
-  const noTi = w.shapeRnd ? '' : advWhyNot(w.shape || 0); // (Titanium: greyed out in the Global War and under the sea, and says why)
+  const noTi = w.shapeRnd ? '' : advWhyNot(w.shape || 0); // (Titanium: greyed out under the sea, and says why)
   $('w-titan-row').classList.toggle('na', !!noTi); $('w-titan').disabled = !!noTi; if (noTi) { $('w-titan').checked = false; $('w-titan-row').classList.remove('on'); }
   $('w-titan-why').textContent = noTi;
   $('w-moving-row').hidden = $('w-storms-row').hidden = !watchSkies(w); // (Moving night, Local storms: Large maps and up, under the sky)
