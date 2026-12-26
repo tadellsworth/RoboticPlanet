@@ -4380,9 +4380,11 @@ slabs from elsewhere in the picture over it, each in its own place and ending al
 
 **Water** must be taken for water at a glance, at 20 px a tile, at every hour and on the small map: darker and cooler than the ground beside it, with the
 sky on it. A dry land's water is no exception (the Long Grass: dark blue-grey waterholes with a damp bank, never olive or straw).
-- A pond of up to six tiles (`LAND.pond`) has an outline of its own (`landPondCut`): a pool for each tile, each side reaching out by chance, joined softly,
-  with a bay to one side of the smallest, a damp bank and a dark middle. It covers most of each of its tiles, for they are blocked, and higher ground
-  stands back from it.
+- A pond of up to six tiles (`LAND.pond`) lies on one level, the one most of the ground beside its sides has (`landPonds`; a corner tile lower down never
+  sinks it), and that ground goes all the way round it: no cliff crosses it or comes up out of it. It has the lakes' shore line, by day and by night, or it is lost.
+  - Two tiles wide somewhere: the lakes' own outline, shore and foam, with a deep middle. A box of 2 x 2 or 2 x 3 gets bays and points of land (`landPondBays`).
+  - One tile wide all along (a pool, `landPool`): an outline of its own (`landPondCut`), a hollow for each tile, each side reaching out by chance. Hollows that meet
+    side to side or at a corner are one water, never a row of puddles. It covers most of each of its tiles, for they are blocked.
 - The foam and the bright rim run along the shore as it is drawn (`landShore`), swell and die away, and never end hard or cross themselves.
 - What floats (`land-float`) fits whole inside its cell of the picture, clear of the sides, or it is cut off straight (`floe` in `land_water.py`). On Ithaca I
   weed and lilies keep to rivers and ponds, off the open sea.

@@ -121,14 +121,15 @@ function lakeDeep(b) {
       const n1 = mix(A, sw, j * sw + i), n2 = mix(B, sw, j * sw + i), at = (k, ax) => NS.A[(((Y * k * LAND.Q) | 0) % nn) * nn + (((X * k * ax * LAND.Q + 211 * k) | 0) % nn)];
       const n3 = at(0.41, 0.62), n4 = at(1.13, 0.7); // (-1 .. 1; about two tiles and half a tile across, drawn out along the wind)
       const z = Math.max(0, mix(F, W, t) * (1 + 0.9 * n1) + 0.30 * n3), out = 1 - Math.exp(-Math.max(0, z - 0.7) / deep[4]);
-      r = e = l = a = 0; const P = G.pond; if (P[t] || P[t + 1] || P[t + W] || P[t + W + 1]) { lay(deep, deep[3] * 0.45); d[o] = r; d[o + 1] = e; d[o + 2] = l; d[o + 3] = 255 * a + 0.5; continue; } // (a pond is all near its shore: it would be nothing but shallows. Its bank and its middle are in the light's picture: landRelief)
+      r = e = l = a = 0; const P = G.pond; if (landPool(t) || landPool(t + 1) || landPool(t + W) || landPool(t + W + 1)) { lay(near, near[3] * 0.25); lay(deep, deep[3] * 0.32); d[o] = r; d[o + 1] = e; d[o + 2] = l; d[o + 3] = 255 * a + 0.5; continue; } // (a pool is all near its shore: it would be nothing but shallows. Its bank and its middle are in the light's picture: landRelief)
       lay(hue, hue[3] * smoothstep01(clamp((n2 - 0.01) / 0.22, 0, 1)));
-      lay(deep, deep[3] * out * (1 + 0.7 * n2));
+      const tarn = P[t] >= LAND_BROAD || P[t + 1] >= LAND_BROAD || P[t + W] >= LAND_BROAD || P[t + W + 1] >= LAND_BROAD ? smoothstep01(clamp(z / 0.45, 0, 1)) : 0; // (a pond two tiles wide has a deep middle of its own: by a lake's measure it would be a pale shallow from bank to bank)
+      lay(deep, deep[3] * Math.max(out, 0.5 * tarn) * (1 + 0.7 * n2));
       const g2 = n1 * 0.9 + 0.20 * n3 + 0.05 * n4;
       lay(calm, calm[3] * smoothstep01(clamp(-g2 / 0.34, 0, 1)));
       lay(wind, wind[3] * smoothstep01(clamp(g2 / 0.34, 0, 1)) * (0.4 + 0.6 * out));
       const wide = near[4] * (0.55 + 1.5 * clamp(0.5 + 1.3 * n2 + 0.35 * n3, 0, 1)); // (here a beach that shelves far out, there one that drops off)
-      lay(near, near[3] * (0.70 + 0.45 * n3) * Math.exp(-((z / wide) ** 1.3)));
+      lay(near, near[3] * (1 - 0.5 * tarn) * (0.70 + 0.45 * n3) * Math.exp(-((z / wide) ** 1.3)));
       d[o] = r; d[o + 1] = e; d[o + 2] = l; d[o + 3] = 255 * a + 0.5;
     }
   }
