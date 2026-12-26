@@ -216,14 +216,16 @@ function woodHideTick() {
 }
 /** Is e (a robot or a building) under the trees, too far from (x, y) to be shot at from there? */
 function leafMiss(e, x, y) {
+  if (S.salt) return e.kh === 1; // (The Salt Mirror: hidden by the shimmer)
   if (e.khT === undefined || e.khT > S.time) return false;
   const h = BDEFS[e.type] ? 0.5 : 0;
   return dist2(e.x + h, e.y + h, x, y) > FOREST.sight * FOREST.sight;
 }
 /** Is e under the trees, where no Mortar Pit and no plane can aim at it? */
-function leafRoof(e) { return e.khT !== undefined; }
+function leafRoof(e) { return S.salt ? e.kh === 1 : e.khT !== undefined; }
 /** Why gun b can't aim at e for the trees ('' if it can): focusWhy. */
 function leafWhy(b, e) {
+  if (S.salt) return e.kh === 1 ? `It's hidden by the shimmer: a robot or building of yours has to be within ${SALT.sight} tiles of it.` : '';
   if (BDEFS[b.type].mortar && leafRoof(e)) return 'It\'s under the trees: a Mortar Pit can\'t aim there.';
   return leafMiss(e, b.x + 0.5, b.y + 0.5) ? `It's under the trees: only robots and guns within ${FOREST.sight} tiles can hit it.` : '';
 }

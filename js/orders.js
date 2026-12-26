@@ -704,6 +704,10 @@ const ORDERS = {
   treeShoot(p, ids, k) { return S.forest && Array.isArray(ids) ? woodShoot(p, ids, k | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (Mortar Pits shoot tree k down)
   gemTurn(p, ids, k, a) { const l = Array.isArray(ids) ? ids : []; agManual(p, ownIds(p, l).map(getE).filter(isArmy)); return S.geode ? gemTurnOrder(p, l, k, a) : { n: 0, why: 'There are no big crystals here.' }; }, // (The Geode: a Worker or Warbot turns crystal k to point the way a)
   gemShoot(p, ids, c) { agManual(p, ownIds(p, ids).map(getE)); return S.geode ? gemShootOrder(p, Array.isArray(ids) ? ids : [], c) : { n: 0, why: 'There are no big crystals here.' }; }, // (robots with guns and Mortar Pits shoot crystal or heap c till it blows up)
+  /** The Salt Mirror: the army robots `ids` go to (i, j) side by side; follow the enemy's trail on tile (i, j); shoot the crust on tile t till it breaks (Mortar Pits too). { n, why } */
+  saltSpread(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltSpreadOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There is no salt crust here.' }; },
+  saltFollow(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltFollowOrder(p, ownIds(p, ids), i | 0, j | 0) : { n: 0, why: 'There are no trails here.' }; },
+  saltBreak(p, ids, t) { agManual(p, ownIds(p, ids).map(getE)); return S.salt ? saltBreakOrder(p, Array.isArray(ids) ? ids : [], t | 0) : { n: 0, why: 'There is no salt crust here.' }; },
   trunkClear(p, t) { return S.forest ? woodClearOrder(p, t | 0) : { n: 0, why: 'There are no giant trees here.' }; }, // (a Worker clears the fallen trunk on tile t)
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
   /**
@@ -1081,7 +1085,7 @@ const ORDER_ARGS = {
   command: 'ids spec', undoCommand: 'were', tow: 'id id', squad: 'id n n ids? warbot|worker? n?', capital: 'ids attack|hunt|hold|move|home id? n? n?', fyard: 'id BOTS n', wing: 'ids id?',
   gunships: 'ids attack|hunt|hold|home id? n? n?', outpost: 'id n n', craftHome: 'id', subQuiet: 'ids on', navy: 'ids move|hold|attack|escort|patrol|home id? n? n?',
   sail: 'id n n', ferryBack: 'id', sailOut: 'id', embark: 'id', disembark: 'id', foundPort: 'id n n', landing: 'id n n n?', airdrop: 'id outpost|mast|warbot|worker n n', mastDropOff: 'id',
-  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
+  strike: 'id id n? n?', napalm: 'id n n', strikeCancel: 'id', scorch: 'ids n n', tideburn: 'ids n n', iceShot: 'ids n n', iceCut: 'ids n n', treeCut: 'ids n n', treeBurn: 'ids n', trunkCut: 'ids n', treeShoot: 'ids n', trunkClear: 'n', gemTurn: 'ids n n', gemShoot: 'ids n', saltSpread: 'ids n n', saltFollow: 'ids n n', saltBreak: 'ids n', park: 'ids n n', grader: 'ids spec', crawl: 'id n n', deploy: 'id', yardAdd: 'id',
   trainArmor: 'id', trainStream: 'id', trainLong: 'id', trainStrip: 'id TRAIN_UPS', trainAssault: 'id n n ids', trainAssaultOff: 'id', trainCar: 'id CARS', trainDeploy: 'id n n', trainLay: 'id on',
   trains: 'ids stream|long|armor|car|strip|lay upgradeOrOn?', allyCmd: 'n ALLY_KINDS goodOrN? n? id?', sendAttack: 'id n on?', fireMissile: 'id', missileAt: 'id n n', nukeAt: 'id n n',
   lanceAim: 'id n n', lanceReactor: 'id on', lanceStop: 'id', liftCall: 'id DROPS', liftSend: 'id GOOD on', liftReserve: 'id GOOD n', liftDir: 'id n', gupBegin: 'id', gupStop: 'id', mandateAim: 'id n', mandateStop: 'id',

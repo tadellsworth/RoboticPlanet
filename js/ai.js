@@ -892,6 +892,7 @@ function aiThink(p) {
   if (S.ocean) seaAi(p, me, lander, lvl); // (The Gray Sound: its domes, its submarines, js/ocean-ai.js)
   if (S.forest) woodAi(p, lander); // (The Giant Forest: its ambushes, its Torches at the trees, js/forest-ai.js)
   if (S.geode) geodeAi(p, lander); // (The Geode: its light, the Heart, blasts, js/geode-ai.js)
+  if (S.salt) saltAi(p, lander); // (The Salt Mirror: spreading out, trails, breaking the crust, js/salt-ai.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off

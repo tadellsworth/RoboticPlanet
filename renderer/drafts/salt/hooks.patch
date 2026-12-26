@@ -1,0 +1,73 @@
+diff --git a/index.html b/index.html
+index 711f8b75..9f2eadc9 100644
+--- a/index.html
++++ b/index.html
+@@ -3531,6 +3531,7 @@
+ <script src="js/forest.js"></script>
+ <script src="js/forest-ai.js"></script>
+ <script src="js/geode.js"></script>
++<script src="js/salt.js"></script>
+ <script src="js/geode-ai.js"></script>
+ <script src="js/ocean-ice.js"></script>
+ <script src="js/ocean-subs.js"></script>
+diff --git a/js/defs.js b/js/defs.js
+index 8ce88c7b..c9562b5a 100644
+--- a/js/defs.js
++++ b/js/defs.js
+@@ -1370,6 +1370,7 @@ const SHAPE_PRESETS = [
+   { name: 'The Giant Forest', group: 'heights', blurb: 'Giant trees cover most of the ground. Their treetops hide the robots and buildings under them, and glowing mushrooms light up where robots move. Torches cut trees down: a trunk crushes what it lands on, blocks the way, or bridges the ravine. Fires go from tree to tree.', w: 1.2, h: 1.3, forest: true, flat: true, noMurmur: true, minSize: 1, noRandom: true,
+     look: 'Greenreach under giant redwoods, with a ravine across the middle.',
+     tip: 'The Giant Forest: robots and buildings under the trees can\'t be seen or shot from more than 5 tiles away, and planes and Mortar Pits can\'t aim at them. Mushrooms light up where robots move, for both sides to see. Select a Torch to cut a tree: you choose which way it falls. The ravine has a crossing near each end, and a tree that falls over it is a bridge for robots.' },
++  { name: 'The Salt Mirror', group: 'open', blurb: 'x', w: 1.2, h: 1.3, salt: true, flat: true, noMurmur: true, minSize: 1, noRandom: true, look: 'x', tip: 'x' },
+   // The Geode (js/geode.js, GEODE): inside a hollow crystal, daylight passed on by big crystals. Two colonies; Medium
+   // or Large (minSize, maxSize). Always its own look.
+   { name: 'The Geode', group: 'heights', blurb: 'Inside a hollow crystal with a closed roof. Daylight comes in through cracks, and big crystals pass it on. Buildings in a beam work faster. Where two beams meet, everything burns. Workers and Warbots turn the crystals.', w: 1.2, h: 1.3, geode: true, flat: true, noMurmur: true, minSize: 1, maxSize: 2, noRandom: true,
+diff --git a/js/render.js b/js/render.js
+index c82f90eb..85908b64 100644
+--- a/js/render.js
++++ b/js/render.js
+@@ -1619,7 +1619,7 @@ function blendTexture(ctx, art, weight, i, j, x, y) {
+ 
+ function paintTile(ctx, i, j, other, blend) {
+   const x = i * TP, y = j * TP, t = tIdx(i, j);
+-  const terr = pillarAt(t) || S.forest || S.geode ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js)
++  const terr = pillarAt(t) || S.forest || S.geode || S.salt ? T_GROUND : S.terrain[t]; // (a pillar of the Hollow stands on the cavern floor: see drawPillar; the Giant Forest's ravine and trunks are drawn over the ground: js/forest-ui.js; the Geode's walls too: js/geode-ui.js)
+   if (terr === T_CHASM && R.void) { drawVoidTile(ctx, i, j, x, y); return; }
+   const n = fbm(i / 6, j / 6, 991, 3);
+   if (!ctx.over) { ctx.fillStyle = levelColor(S.elev[t], n); ctx.fillRect(x, y, TP, TP); } // (over: what lies on a cave's floor alone, js/caves-ui.js)
+@@ -10979,6 +10979,7 @@ function render(dtReal) {
+   if (R.void) { ctx.save(); ringClipLand(ctx, ox, oy, z); } // (The Ring: the day's light is on the asteroids only)
+   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
+   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
++  if (S.salt && window.saltUnder) saltUnder(ctx, ox, oy, z);
+   if (S.geode && typeof geodeUnder === 'function') geodeUnder(ctx, ox, oy, z, v0, v1); // (The Geode: the big crystals that turn: js/geode-ui.js)
+   if (S.forest && typeof forestUnder === 'function') forestUnder(ctx, ox, oy, z, v0, v1); // (The Giant Forest: its ravine, trunks, stumps, ferns and mushrooms, graded with the ground: js/forest-ui.js)
+   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
+@@ -11481,6 +11482,7 @@ function render(dtReal) {
+   if (S.ocean && typeof drawLife === 'function') drawLife(ctx, ox, oy, z, v0, v1, 2); // (its fish and sharks: js/ocean-life-ui.js)
+   if (S.ocean && typeof iceOn === 'function' && iceOn()) iceShafts(ctx, ox, oy, z); // (Under the Ice: daylight down the holes, js/ocean-ice-ui.js)
+   if (S.ocean && typeof drawSeaSnow === 'function') drawSeaSnow(ctx, ox, oy, z); // (and specks sinking through the water: js/ocean-bed-ui.js)
++  if (S.salt && window.saltOver) saltOver(ctx, ox, oy, z);
+   if (S.geode && typeof geodeOver === 'function') geodeOver(ctx, ox, oy, z, v0, v1); // (The Geode: its light, and the beams: js/geode-ui.js)
+   if (S.forest && typeof forestOver === 'function') forestOver(ctx, ox, oy, z, v0, v1); // (The Giant Forest: the light under the trees, and the treetops: js/forest-ui.js)
+   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
+diff --git a/js/world.js b/js/world.js
+index 4d3e9b56..3841c6a2 100644
+--- a/js/world.js
++++ b/js/world.js
+@@ -71,6 +71,7 @@ function generateMap(seed, W, H, cfg) {
+   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).caves) return cavesMap(seed, W, H, cfg); // (Hollowgate: caves and surface, see cavesMap)
+   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).world) return worldMap(seed, W, H, cfg); // (Ithaca I: the whole planet from the atlas, see js/worldmap.js)
+   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).forest) return forestMap(seed, W, H, cfg); // (The Giant Forest: see js/forest.js)
++  if ((SHAPE_PRESETS[cfg.shape || 0] || {}).salt) return saltMap(seed, W, H, cfg);
+   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).geode) return geodeMap(seed, W, H, cfg); // (The Geode: see js/geode.js)
+   if ((SHAPE_PRESETS[cfg.shape || 0] || {}).ocean) return oceanMap(seed, W, H, cfg); // (The Gray Sound: the ocean floor, see js/ocean.js)
+   const TPR = TERRAIN_PRESETS[cfg.rough ?? DEFAULT_ROUGH];
+@@ -4651,6 +4652,7 @@ function layGame(opts) {
+   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
+   if (m.world) { S.region = m.region; S.world = m.world; } // (Ithaca I: each tile's biome, and the shape it was made with: js/worldmap.js)
+   if (m.forest) forestStart(m.forest); // (The Giant Forest: its trees, ravine and mushrooms: js/forest.js)
++  if (m.salt) S.salt = m.salt;
+   if (m.geode) geodeStart(m.geode); // (The Geode: its crystals: js/geode.js)
+   if (m.ocean) oceanStart(m); // (The Gray Sound: its caves, bridges, vents and hiding kelp: js/ocean.js)
+   mapEventsStart(m);
