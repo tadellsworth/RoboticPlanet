@@ -12,7 +12,7 @@
  */
 const LAND_SEEP = {
   rise: 0.085, lip: 0.075,       // how high the oil stands and how soon it is that high in from its edge (tiles): what the light plays on
-  round: 28, swell: 0.08, wander: 7, hold: 0.45, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how firmly it keeps to its tiles
+  round: 44, swell: 0.08, wander: 9, lobe: 0.28, wave: 5, hold: 0.55, // its outline: how often its field is smoothed, a little added back for that, how far (cells) it wanders, how much a side of it bends in and out and how closely, how firmly it keeps to its tiles
   soak: 0.36, film: 0.24,        // how far the ground round it is soaked, how strong the colours of its film
   sun: [-0.436, -0.303, 0.848],  // toward the sun: right, down (the screen's), up
   // sky: how brightly the sky lies in it; brown: its thin margin; earth, wet: the ground it soaked, dried and still wet, with how dark; gleam: its light at night, and how much
@@ -45,7 +45,7 @@ function landSeepField(sp) {
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { const u = sx + x * 1.7, w = sy + y * 1.7; a[k] = v[clamp(Math.round(y + C.wander * landSeepSky(soft, u + 131, w + 57)), 0, ny - 1) * nx + clamp(Math.round(x + C.wander * landSeepSky(soft, u, w)), 0, nx - 1)]; }
     for (let q = 0; q < C.round; q++) { for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const k = y * nx + x, l = x ? k - 1 : k, r = x < nx - 1 ? k + 1 : k, u = y ? k - nx : k, d = y < ny - 1 ? k + nx : k; b[k] = (a[k] * 2 + a[l] + a[r] + a[u] + a[d]) / 6; } [a, b] = [b, a]; }
     for (let y = 0, k = 0; y < ny; y++) for (let x = 0; x < nx; x++, k++) { // (held to its own tiles, off the free ones: where a pump may stand is read from it)
-      const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)), p = 2 * (x / G - i) - 1, q = 2 * (y / G - j) - 1, h = (1 - p * p) * (1 - q * q); a[k] += C.swell + h * h * (sp.set.has((j + sp.oy) * S.W + i + sp.ox) ? C.hold * (v === sp.wetV ? sp.F : 1) : -C.hold);
+      const i = Math.min(sp.W - 1, Math.floor(x / G)), j = Math.min(sp.H - 1, Math.floor(y / G)), p = 2 * (x / G - i) - 1, q = 2 * (y / G - j) - 1, h = (1 - p * p) * (1 - q * q); a[k] += C.swell + C.lobe * Math.min(1, a[k] * 2.5) * landSeepSky(soft, sx + x * C.wave + 23, sy + y * C.wave + 201) + h * h * (sp.set.has((j + sp.oy) * S.W + i + sp.ox) ? C.hold * (v === sp.wetV ? sp.F : 1) : -C.hold);
     }
     return a; };
   const w = soften(sp.wetV), f = sp.fullV && sp.fullV !== sp.wetV ? soften(sp.fullV) : w;
