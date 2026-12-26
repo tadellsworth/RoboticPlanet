@@ -161,6 +161,8 @@ function landOf(key, near) {
   if (near && landFar(b)) return false;
   return (R.world && R.world.of === S ? R.world.order.some((k) => BIOME_ORDER[k] === b) : landBiomes().includes(b)) || b === 'volcanic' && lavaAnywhere() || !!(R.t2Reg && R.t2Reg[b]);
 }
+/** Are the pictures of the ground itself in, for every region near the landing site (landStart will have it)? */
+function landNearIn() { return (R.world && R.world.of === S ? R.world.order.map((k) => R.world.reg[k].biome) : landBiomes()).every((b) => landFar(b) || landArt(b)); }
 function landWaits(near) { for (const k of ART_WAIT) if (landOf(k, near)) return true; return false; }
 /** From enterGame: into the map in S. False: a map with the old ground, baked as ever. */
 function landEnter() {
@@ -193,7 +195,7 @@ function landHold(H) {
   const t = performance.now(), d = t - H.t0; if (H.of !== S || !UI.inGame) { landUncover(true); return; }
   if (d > LANDR.say) { const el = document.getElementById('land-cover'); if (el && !el.className) el.className = 'say'; }
   if (H.done) { if (++H.done > 2) landUncover(); return; } // (drawn once, with all its sprites made)
-  if (!H.baked) { if (d > LANDR.most || !landWaits(true)) landHoldBake(H); return; }
+  if (!H.baked) { if (d > LANDR.most - S.W * S.H / 25 || !landWaits(true)) landHoldBake(H); return; } // (a big map takes longer to bake: Ithaca I begins 0.8 s sooner)
   if (landFinish(t + LANDR.slice) || d > LANDR.all) H.done = 1;
 }
 /** What is in view brought to its finished form till `till` (performance.now): its blocks that were only drafted, or, close up, its sharp chunks. True when nothing is left. */
@@ -285,8 +287,10 @@ function landTick() {
   if (!window.NEWLAND) return; const t = performance.now();
   if (!UI.inGame && t - LANDR.asked > 300) { LANDR.asked = t; try { landGuess(); } catch (e) { if (typeof frameError === 'function') frameError(e); } }
   if (LANDR.hold) { landHold(LANDR.hold); return; }
-  if (LANDR.change) { landChangeStep(LANDR.change, t + (!UI.inGame ? LANDR.late * 2 : UI.paused ? LANDR.still : LANDR.late)); return; }
+  if (LANDR.change) { if (LANDR.far && !landWaits()) landFarNext(); landChangeStep(LANDR.change, t + (!UI.inGame ? LANDR.late * 2 : UI.paused ? LANDR.still : LANDR.late)); return; }
+  const due = LANDR.due && S && R.map && landNew();
+  if (due && !R.land && !landWaits(true) && landNearIn()) { landChangeStart(); return; } // (begun with the old ground: its own, as soon as what the first view shows is in)
   if (LANDR.far && !landWaits()) landFarNext();
-  if (!LANDR.due || !S || !R.map || !landNew()) return;
+  if (!due) return;
   if (LANDR.far || landWaits() ? t - LANDR.last > LANDR.gap && t - LANDR.came < 60000 : t - LANDR.came > 100) landChangeStart();
 }
