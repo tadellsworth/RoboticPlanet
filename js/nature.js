@@ -1045,18 +1045,21 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
 
 /**
  * (natureOffMap, with the new land's look, js/land-look.js.) Beyond the map the land sinks into the haze, dim and out of focus: only large soft
- * patches of its ground, rock and water, thinning out into plain air within NAT_FAR.reach tiles, so that nothing out there catches the eye.
+ * patches of its ground, rock and water, gone within NAT_FAR.patch tiles, then the ground alone, thinning out into plain air within NAT_FAR.reach tiles, so
+ * that nothing out there catches the eye. A patch shows only where the map's edge is of its kind: no islands off a coast, no dark pools off dry land.
  * It is made from the tiles, not from the painted map: no road, deposit or cliff shows in it. The patches start where the map's own end at the edge,
  * and wander off from their mirror image further out, or two of them would make a face. The air is that of the land lying there (snow's by the ice of
  * Ithaca I, whatever the camera is over), and goes on as far as the screen does, however wide it is.
  */
 const NAT_FAR = {
-  reach: 15,     // tiles from the map's edge to where only the air is left
-  dim: 0.70,     // how bright the land is just past the edge, against the map's own
-  air: 0.62,     // how bright the air is, against the haze over the map (NATFX.haze): the map is always the lightest thing on the screen
-  from: 0.30,    // how thick the air is right at the edge
-  grain: 0.46,   // how much of the ground's own picture shows through there
-  dark: { lunar: [50, 52, 62], hollow: [36, 31, 47] }, // (where the haze itself is nearly black: a dim land's colour, never a hole)
+  reach: 20,     // tiles from the map's edge to where only the air is left
+  patch: 6,      // and to where the last patch of another kind has gone over into the land round it
+  dim: 0.72,     // how bright the land is just past the edge, against the map's own
+  from: 0.22,    // how thick the air is right at the edge
+  grain: 0.48,   // how much of the ground's own picture shows through there
+  soft: 0.16,    // how much lighter and darker the air is from place to place, or it lies there as one flat colour
+  // The air over each land: a little dimmer than its ground, so that the map is always the lightest thing on the screen, and of its kind (pale over snow, never a dull grey).
+  air: { desert: [146, 108, 80], jungle: [86, 106, 92], polar: [170, 183, 198], autumn: [136, 108, 86], savanna: [160, 136, 98], swamp: [80, 90, 72], volcanic: [62, 56, 54], lunar: [50, 52, 62], alien: [84, 64, 114], springs: [152, 144, 124], tropical: [86, 126, 134], hollow: [36, 31, 47] },
 };
 /** The picture of it, a pixel a tile: the map's tiles, clear, and NAT_FAR.reach + 2 more all round. Made once a map. */
 function natFarPic() {
@@ -1064,19 +1067,29 @@ function natFarPic() {
   const W = S.W, H = S.H, m = NAT_FAR.reach + 2, w = W + 2 * m, h = H + 2 * m, px = new Float32Array(w * h * 4), air = {}, ease = (v) => v * v * (3 - 2 * v);
   const noise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j), a = hash2(i, j, s), b = hash2(i, j + 1, s); return (a + (hash2(i + 1, j, s) - a) * u) * (1 - v) + (b + (hash2(i + 1, j + 1, s) - b) * u) * v - 0.5; };
   const fold = (n, N) => { n = ((n % (2 * N)) + 2 * N) % (2 * N); return n < N ? n : 2 * N - 1 - n; }, round = (n, N) => ((n % N) + N) % N;
-  const airOf = (b) => air[b] || (air[b] = NAT_FAR.dark[b] || (NATFX.haze[b] || NATFX.haze.desert).split(',').map((v) => v * NAT_FAR.air));
+  const airOf = (b) => air[b] || (air[b] = NAT_FAR.air[b] || (NATFX.haze[b] || NATFX.haze.desert).split(',').map((v) => v * 0.62));
   // The air: each region's own by its edge, and further out one colour, that of the whole edge taken together (over open sea the water's).
   const plain = [0, 0, 0], edge = []; for (let i = 0; i < W; i++) edge.push(i, (H - 1) * W + i); for (let j = 0; j < H; j++) edge.push(j * W, j * W + W - 1);
   for (const t of edge) { const r = regionAt(t), A = airOf(r.biome), k = S.terrain[t] === T_WATER && !(S.lava && S.lava[t]) ? 0.75 : 0; for (let n = 0; n < 3; n++) plain[n] += (A[n] + (r.mm.water[n] * 0.8 - A[n]) * k) / edge.length; }
+  // The colour of each tile and whether it is water (or a chasm), summed up from the map's corner: the mean of any box of tiles is then four sums.
+  const own = new Float32Array(W * H * 4), sum = new Float64Array((W + 1) * (H + 1) * 4), n4 = (W + 1) * 4;
+  for (let t = 0, o = 0; t < W * H; t++, o += 4) {
+    const T = S.terrain[t], lava = S.lava && S.lava[t], wet = T === T_WATER || T === T_CHASM, M = regionAt(t).mm, c = lava ? [96, 44, 26] : M[T === T_WATER ? 'water' : T === T_ROCK ? 'rock' : T === T_CHASM ? 'chasm' : 'ground'] || M.ground;
+    const lit = NAT_FAR.dim * (wet ? 1 : 0.86 + 0.09 * (S.elev[t] + (R.levelOffset || 0))), k = (((t / W) | 0) + 1) * n4 + (t % W + 1) * 4;
+    for (let n = 0; n < 4; n++) { own[o + n] = n < 3 ? (T === T_ROCK ? M.ground[n] + (c[n] - M.ground[n]) * 0.25 : c[n]) * lit : wet ? 1 : 0; sum[k + n] = own[o + n] + sum[k + n - 4] + sum[k + n - n4] - sum[k + n - n4 - 4]; }
+  }
+  const mean = (i, j, r, u, to) => { const a = Math.max(0, i - r), b = Math.min(W, i + r + 1), c = Math.max(0, j - u) * n4, d = Math.min(H, j + u + 1) * n4, z = 1 / ((b - a) * (d - c) / n4); for (let n = 0; n < 4; n++) to[n] = (sum[d + b * 4 + n] - sum[c + b * 4 + n] - sum[d + a * 4 + n] + sum[c + a * 4 + n]) * z; }, by = [0, 0, 0, 0], at = [0, 0, 0, 0];
   for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
     const i = x - m, j = y - m, dx = i < 0 ? -i : i >= W ? i - W + 1 : 0, dy = j < 0 ? -j : j >= H ? j - H + 1 : 0, out = Math.hypot(dx, dy);
     if (!out && i > 2 && j > 2 && i < W - 3 && j < H - 3) { x = m + W - 4; q = (y * w + x) * 4; continue; } // (well inside the map: never seen)
-    const f = Math.min(1, out / NAT_FAR.reach), away = Math.min(1, out / 5) * 9, wx = noise(x / 5, y / 5, 5101) * away, wy = noise(x / 5, y / 5, 5102) * away;
+    const f = Math.min(1, out / NAT_FAR.reach), away = Math.min(1, out / 5) * 9, wx = noise(x / 5, y / 5, 5101) * away, wy = noise(x / 5, y / 5, 5102) * away, near = (v, N) => clamp(Math.round(v), 0, N - 1);
     const a = S.region ? round(Math.round(i + wx), W) : fold(Math.round(i + wx), W), t = fold(Math.round(j + wy), H) * W + a; // (Ithaca I is round: past its east edge comes its west one)
-    const r = regionAt(t), T = S.terrain[t], lava = S.lava && S.lava[t], wet = T === T_WATER || T === T_CHASM, c = lava ? [96, 44, 26] : r.mm[T === T_WATER ? 'water' : T === T_ROCK ? 'rock' : T === T_CHASM ? 'chasm' : 'ground'] || r.mm.ground;
-    const lit = NAT_FAR.dim * (wet ? 1 : 0.86 + 0.09 * (S.elev[t] + (R.levelOffset || 0))), k = NAT_FAR.from + (1 - NAT_FAR.from) * ease(f), A = airOf(r.biome);
-    for (let n = 0; n < 3; n++) { const v = c[n] * lit; px[q + n] = v + (A[n] + (plain[n] - A[n]) * ease(Math.min(1, f * 1.6)) - v) * k; }
-    px[q + 3] = wet || R.world || R.biomeMix ? 1 : 1 - NAT_FAR.grain * (T === T_ROCK ? 0.3 : 1) * (1 - ease(f));
+    const ex = S.region ? a : near(i + wx, W), ey = near(j + wy, H), side = dx / (dx + dy || 1); mean(ex, ey, side < 0.5 ? 1 : 0, side < 0.5 ? 0 : 1, at); mean(ex, ey, Math.round(5 - 5 * side), Math.round(5 * side), by); // (the map's edge nearest to here, its outermost tiles alone: right there, and some way along it)
+    const A = airOf(regionAt(t).biome), k = NAT_FAR.from + (1 - NAT_FAR.from) * ease(f), o = t * 4, far = ease(Math.min(1, f * 1.6));
+    const mine = (1 - ease(Math.min(1, out / NAT_FAR.patch))) * (1 - Math.min(1, Math.abs(own[o + 3] - at[3]) * Math.min(1, out / 2))), puff = 1 + NAT_FAR.soft * (noise(x / 7, y / 7, 5103) + 0.5 * noise(x / 3.5, y / 3.5, 5104)) * Math.min(1, out / 4) * Math.min(1, (NAT_FAR.reach - out) / 6 < 0 ? 0 : (NAT_FAR.reach - out) / 6);
+    for (let n = 0; n < 3; n++) { const v = by[n] + (own[o + n] - by[n]) * mine; px[q + n] = (v + (A[n] + (plain[n] - A[n]) * far - v) * k) * puff; }
+    const wet = by[3] + (own[o + 3] - by[3]) * mine;
+    px[q + 3] = R.world || R.biomeMix ? 1 : 1 - NAT_FAR.grain * (1 - wet) * (S.terrain[t] === T_ROCK ? 1 - 0.7 * mine : 1) * (1 - ease(f));
   }
   for (let pass = 0; pass < 2; pass++) for (const s of [4, w * 4]) { // (out of focus: each pixel shared with the ones beside it)
     const o = px.slice(); for (let q = s; q < px.length - s; q++) if (o[(q | 3) - s] && o[(q | 3) + s] && o[q | 3]) px[q] = o[q] * 0.4 + (o[q - s] + o[q + s]) * 0.3;
@@ -1084,7 +1097,8 @@ function natFarPic() {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h);
   for (let q = 0; q < px.length; q += 4) { im.data[q] = px[q]; im.data[q + 1] = px[q + 1]; im.data[q + 2] = px[q + 2]; im.data[q + 3] = px[q + 3] * 255; }
   g.putImageData(im, 0, 0);
-  return (NAT.far = { of: S, map: R.map, c, m, w, h });
+  let low = 0; if (R.land) { landUse(0); for (const t of edge) low += landDark(S.elev[t]) / edge.length; } // (how much darker than its own picture the ground lies along the edge, a step for each level below the top: so it goes on)
+  return (NAT.far = { of: S, map: R.map, c, m, w, h, low });
 }
 /** Draw it into ctx, as natOffDraw does (a view vw x vh px, the map's corner at (ox, oy)). */
 function natFarDraw(ctx, ox, oy, z, vw, vh, d) {
@@ -1097,6 +1111,7 @@ function natFarDraw(ctx, ox, oy, z, vw, vh, d) {
   rim(0, 0, F.w, 1, X, t, X + W, Y + z); rim(0, F.h - 1, F.w, 1, X, Y + H - z, X + W, b); rim(0, 0, 1, F.h, l, Y, X + z, Y + H); rim(F.w - 1, 0, 1, F.h, X + W - z, Y, r, Y + H);
   if (!R.world && !R.biomeMix && G) { // (the ground's own picture, lying as it does on the map, under the haze)
     landUse(0); const p = landGround(landPx(1)), P = ctx.createPattern(p, 'repeat'), k = 16 * z / p.width; P.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy])); ctx.fillStyle = P; ctx.fillRect(X + z, Y + z, W - 2 * z, H - 2 * z);
+    if (F.low > 0) { ctx.fillStyle = `rgba(${G.L.dark},${F.low})`; ctx.fillRect(X + z, Y + z, W - 2 * z, H - 2 * z); }
   }
   ctx.drawImage(F.c, X, Y, W, H);
   ctx.restore();

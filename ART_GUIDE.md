@@ -4414,10 +4414,12 @@ neutral grey, never blue. The others keep their colours in every region; only th
 
 **Below ground** no sand, snow or fern lies round a deposit: caves and The Underway draw Argos' set, the one whose stones lie bare, fetched when the view first
 goes down (`landBare`; in the one-file game `land-bare.js`). A single pillar of rock is a standing stone of the cave's own rock with a lit and a dark side
-(`landPillarPic`), never a square tile of wall.
+(`landPillarPic`), never a square tile of wall. Pillars and what lies on the floor are painted row by row from the back to the front (`ugPaintAs`), so that a pillar's
+top stands before the deposit behind it.
 
 **Soil, oil, stalks, crops.** Soil is dark and brown with furrows running across, for that is how players know it, and lets a little of the ground through
-(`LAND_SOIL.thin`); what lies in the furrows is the region's own. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
+(`LAND_SOIL.thin`); what lies in the furrows is the region's own. A field beside a crag runs on under it (`landSoilAt`), for the crag stands back from its tile's
+side here and there and a bare strip with a straight edge would show. No soil lies on a cliff's brink, its wall or the rubble at its foot (`landBrink`): stripes running
 on over a cliff hide it. The Grand Canyon's meadow is tufts of grass over the soil (`landMeadow`), and ends at the drawn foot of the cliffs. Oil has no picture:
 `js/land-seep.js` works each seep out as thick wet crude, black in its body from 24 px a tile on, with no outline and no straight side. It ends where the drawn shore,
 rock, cliff or ramp begins, runs down over the bare rock of a rim where it lies on two levels (`landOiled`), lies over the light picture (dust and shade would turn it grey), leaves a stain only round tiles that still hold oil, and is the same
@@ -4435,7 +4437,9 @@ few soft strokes along its deck, round a bend with it (`bridgeShade`). What is d
 darkened with it: draw it through `withTod`, or it lies in daylight at night.
 
 **Beyond the map** lies nothing to look at: the edge's own colours in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
-is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black.
+is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black. A patch shows only where the map's edge is of its kind (a river runs on a
+little way; no island lies off a sea's edge, no dark pool off dry land), rock hardly shows, and clouds cast no shadow there (`AMB.cloud.past`): on plain air every dark
+patch is a smudge of smoke. The air has a colour for each region (`NAT_FAR.air`), a little dimmer than its ground and as warm or cold: pale over snow, never a dull grey.
 
 **The small map** has colours of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
 distance between their colours, CIE Lab), most of them over 25; a new ground colour is checked against both.
@@ -4585,7 +4589,7 @@ other terrain. The 512 px textures tile seamlessly. The six centered transparent
 show baths, stacked pools, a geyser cone, a dry sulfur shelf and vents. The geyser and vents use
 the same tile offsets for their animated steam. The Sky islands use layered limestone canyon art.
 On the natural land look the baths, the stacked pools and the vents' eyes have fallen dry: `landDry` (`js/land-look.js`) turns
-whatever is blue or green in those sprites to cream, sulfur and rust with cracks in it, once, as the picture is first drawn. Nothing
+whatever is blue or green in those sprites to cream, sulfur and rust with cracks in it (plates of all sizes, no two alike: cracks at even steps look like a chessboard), once, as the picture is first drawn. Nothing
 that may be walked on or built on shows open water there: the only blue on Steamwells is water that blocks.
 The bison are rendered sheets (Batch 71); the code shapes in `js/wildlife.js`, drawn until they load, have a tall shoulder hump, a low bearded head and short
 upswept horns. Those shapes carry the silhouette at game zoom. The fur accents appear only closer in.
