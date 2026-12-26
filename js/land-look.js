@@ -233,6 +233,7 @@ function landSoft(f, M, rock, A, amps) {
     // Rock that touches rock at a corner alone is joined there by a low neck (nobody gets through between them).
     let neck = 0; if (rock) for (const [z, a, b, c] of [[1, -1, -mw, -mw - 1], [2, 1, -mw, 1 - mw], [4, -1, mw, mw - 1], [8, 1, mw, mw + 1]]) { const at = (u) => (q + u >= 0 && q + u < M.length ? M[q + u] : own); if (own ? !at(a) && !at(b) && at(c) : at(a) && at(b) && !at(c)) neck |= z; }
     const even = rock ? 0.4 : wet ? 0.26 : 0, rest = rock ? 0.6 : wet ? 0.52 : 0.9, loose = hard ? 0 : 0.13, rough = own === 1 && !rock && !Hd[q] && s8 <= 4 ? 0.10 : 0; // (what is a tile or two wide has nothing but its own rounding: it is chipped too)
+    const bend = (sn > 0 || ss > 0) && (sw > 0 || se > 0), slant = dne > 0 || dse > 0 || dsw > 0 || dnw > 0; // (whether it has an outer corner; whether a tile of the other kind lies across a corner)
     const at = (z) => (z >= 0 && z < M.length ? M[z] : own), of = (z) => (z >= 0 && z < near.length ? near[z] : 0);
     let a0, a1, a2, b0, b1, b2, c0, c1, c2, u0 = 0, u1 = 0, u2 = 0, v0 = 0, v1 = 0, v2 = 0, x0 = 0, x1 = 0, x2 = 0;
     for (let y = 0; y < ye; y++) {
@@ -248,7 +249,7 @@ function landSoft(f, M, rock, A, amps) {
         const way = 14 * (s * (1 - s) - 0.045); // (nearer to the tiles' middles nothing can carry the edge there)
         if (way > 0) {
           // (the noise is read where this point comes to on the edge itself, straight across: what it does to the edge it does all the way)
-          const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2; let g = (s - 0.5) / (gx * gx + gy * gy + 0.08); const far = 2.2 * Math.max(Math.abs(g * gx), Math.abs(g * gy)); g *= far > 1 ? Q / far : Q;
+          const k = (Q + x) * 3, gx = ww[k] * r0 + ww[k + 1] * r1 + ww[k + 2] * r2, gy = w0 * d0 + w1 * d1 + w2 * d2; let g = (s - 0.5) / (gx * gx + gy * gy + 0.08); const ax = Math.abs(gx), ay = Math.abs(gy), far = 2.2 * Math.abs(g) * (ax > ay ? ax : ay); g *= far > 1 ? Q / far : Q;
           const z = ((by + y - g * gy + 65536.5) & mask) * nn + ((bx + x - g * gx + 65536.5) & mask), z0 = ny + bn + x, a = NA[z], uneven = NV[z0];
           let v = ampB * NB[z]; if (wet) { const near = 3 * (w0 * t0 + w1 * t1 + w2 * t2); v = near >= 1 ? ampA * a : v + (ampA * a - v) * near; }
           v = turn * (v * (even + rest * uneven) + slow * NW[z0]); if (v > 2.8) v = 2.8; else if (v < -2.8) v = -2.8; const by1 = lim * v * (1 - 0.135 * v * v) + fine * a; s += way < 1 ? by1 * way : by1; // (what would carry it too far turns back: held at its furthest it would run straight again)
@@ -256,9 +257,9 @@ function landSoft(f, M, rock, A, amps) {
         if (half) { f[o + x] = s; continue; }
         const fx = x / Q, fy = y / Q, gx = 1 - fx, gy = 1 - fy, u = Math.min(fx - sw, gx - se), v = Math.min(fy - sn, gy - ss);
         // (an outer corner is round, not square; nearly square where it is built on)
-        const c = Math.min(u < rd && v < rd ? rd - Math.hypot(rd - u, rd - v) : Math.min(u, v), Math.max(gx, fy) - dne, Math.max(gx, gy) - dse, Math.max(fx, gy) - dsw, Math.max(fx, fy) - dnw);
+        let c = bend && u < rd && v < rd ? rd - Math.sqrt((rd - u) * (rd - u) + (rd - v) * (rd - v)) : u < v ? u : v; if (slant) c = Math.min(c, Math.max(gx, fy) - dne, Math.max(gx, gy) - dse, Math.max(fx, gy) - dsw, Math.max(fx, fy) - dnw);
         if (own) { const z = 0.5 + (rough ? c - rough * clamp(0.45 + 0.8 * NS.B[ny + bn + x], 0, 1) : c) * 1.3; if (s < z + 0.12) { const y1 = z + loose * NS.A[ny + bn + x]; if (s < y1) s = y1; } } else { const z = 0.5 - c * 1.3; if (s > z - 0.12) { const y1 = z + loose * NS.A[ny + bn + x]; if (s > y1) s = y1; } } // (loose: held there, it still doesn't run straight)
-        if (neck) { const nk = (a, b) => (own && a + b < 1 ? Math.abs(a - b) * 0.707 : Math.hypot(a, b)), d = Math.min(neck & 1 ? nk(fx, fy) : 9, neck & 2 ? nk(gx, fy) : 9, neck & 4 ? nk(fx, gy) : 9, neck & 8 ? nk(gx, gy) : 9), z = 0.5 + (0.21 + 0.05 * NS.B[ny + bn + x] - d) * 1.6; if (s < z) s = z; }
+        if (neck) { const nk = (a, b) => (own && a + b < 1 ? Math.abs(a - b) * 0.707 : Math.sqrt(a * a + b * b)), d = Math.min(neck & 1 ? nk(fx, fy) : 9, neck & 2 ? nk(gx, fy) : 9, neck & 4 ? nk(fx, gy) : 9, neck & 8 ? nk(gx, gy) : 9), z = 0.5 + (0.21 + 0.05 * NS.B[ny + bn + x] - d) * 1.6; if (s < z) s = z; }
         f[o + x] = s;
       }
     }
@@ -1123,16 +1124,21 @@ function landRampPic(k, l, r, e, v, px, road, moon) {
   });
 }
 
-/** One of the passes that blur a field: a box 2r + 1 samples wide, along rows (step 1) or columns (step n). */
+/** One of the passes that blur a field: a box 2r + 1 samples wide, along rows (across) or columns. (Those go a row at a time, a sum for each column: walked down one by one they cost twice as much.) */
 function landBox(a, o, n, m, r, across) {
-  const L = across ? n : m, C = across ? m : n, s = across ? 1 : n, q = across ? n : 1, k = 1 / (2 * r + 1);
-  for (let c = 0; c < C; c++) {
-    let p = c * q, sum = a[p] * (r + 1);
-    for (let x = 1; x <= r; x++) sum += a[p + Math.min(L - 1, x) * s];
-    for (let x = 0; x < L; x++) {
-      o[p + x * s] = sum * k;
-      sum += a[p + Math.min(L - 1, x + r + 1) * s] - a[p + Math.max(0, x - r) * s];
-    }
+  const k = 1 / (2 * r + 1);
+  if (across) for (let c = 0; c < m; c++) {
+    const p = c * n, z = p + n - 1, first = a[p], last = a[z]; let sum = first * (r + 1), q = p;
+    for (let x = 1; x <= r; x++) sum += a[Math.min(z, p + x)];
+    if (n < 2 * r + 2) { for (; q <= z; q++) { o[q] = sum * k; sum += a[Math.min(z, q + r + 1)] - a[Math.max(p, q - r)]; } continue; }
+    for (; q < p + r; q++) { o[q] = sum * k; sum += a[q + r + 1] - first; }
+    for (; q < z - r; q++) { o[q] = sum * k; sum += a[q + r + 1] - a[q - r]; }
+    for (; q <= z; q++) { o[q] = sum * k; sum += last - a[q - r]; }
+  } else {
+    const T = LAND.sums && LAND.sums.length >= n ? LAND.sums : (LAND.sums = new Float64Array(n));
+    for (let x = 0; x < n; x++) T[x] = a[x] * (r + 1);
+    for (let y = 1; y <= r; y++) for (let x = 0, q = Math.min(m - 1, y) * n; x < n; x++, q++) T[x] += a[q];
+    for (let y = 0; y < m; y++) for (let x = 0, q = y * n, u = Math.min(m - 1, y + r + 1) * n, v = Math.max(0, y - r) * n; x < n; x++) { o[q + x] = T[x] * k; T[x] += a[u + x] - a[v + x]; }
   }
 }
 
@@ -1309,7 +1315,7 @@ function landRuns(runs, rock, list, dims, i0, j0, i1, j1) {
       if (o && o.row === p.row && o.lit === p.lit && o.foot === p.foot && o.pd === p.pd && o.n === p.n && !o.a2 && !p.a2 && Math.abs(o.H - p.H) < 0.07 && Math.abs((p.by - p.ay) * (o.bx - o.ax) - (o.by - o.ay) * (p.bx - p.ax)) < 0.004) { p.bx = o.bx; p.by = o.by; p.H = (p.H + o.H) / 2; k++; }
       if (p.bx > i0 - 0.1 && p.ax < i1 + 0.1 && Math.min(p.ay, p.by) - 0.2 < j1 && Math.max(p.ay, p.by) + p.H + 0.6 > j0) {
         // (where its foot climbs or falls fast it is hung in narrower slices, or the foot goes in stairs)
-        const h1 = k + 1 < run.length && Math.abs(run[k + 1].H - p.H) < 0.4 ? hang[k + 1] : p.H, m = Math.min(5, Math.ceil(Math.abs(h1 - h0) / 0.035)); if (m < 2) { list.push(p); continue; }
+        const h1 = k + 1 < run.length && Math.abs(run[k + 1].H - p.H) < 0.4 ? hang[k + 1] : p.H, m = Math.min(4, Math.ceil(Math.abs(h1 - h0) / 0.05)); if (m < 2) { list.push(p); continue; }
         for (let z = 0; z < m; z++) list.push({ ...p, ax: p.ax + (p.bx - p.ax) * z / m, ay: p.ay + (p.by - p.ay) * z / m, bx: p.ax + (p.bx - p.ax) * (z + 1) / m, by: p.ay + (p.by - p.ay) * (z + 1) / m, H: h0 + (h1 - h0) * (z + 0.5) / m });
       }
     }
