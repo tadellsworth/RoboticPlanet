@@ -1,0 +1,35 @@
+// GLOWCAPS: the glowing plants of the Giant Forest's floor (IDEAS.md; a concept, nothing is installed). A clump of
+// mushrooms with lit gills and rims among fern fronds. They light up as robots pass. Seen as the plants are (57 degrees).
+//   ?n=1..4   four clumps, 2.6 x 2.6 tiles of picture each      ?g=1  the ferns alone (dark ground cover)
+// Passes: col, mask, shade, light.
+const Q = new URLSearchParams(location.search), NO = +(Q.get('n') || 1), PPT = +(Q.get('ppt') || 160), G = +(Q.get('g') || 0);
+export const config = { pad: false, lights: false, w: Math.round(2.6 * PPT), h: Math.round(2.6 * PPT) };
+export default async function (L) {
+  const THREE = L.THREE, w = Math.round(2.6 * PPT); L.seed(300 + NO * 17 + G * 5); const R = (a, b) => a + (b - a) * L.rnd(), f = (x) => { const s = x.toFixed(4); return s; };
+  const caps = [], fern = []; const nC = G ? 0 : [7, 5, 9, 6][NO - 1]; for (let k = 0; k < nC; k++) { const a = k * 2.4 + NO, d = k ? R(0.2, 0.62) * Math.sqrt((k + 1) / nC) * 1.2 : 0; const r = k ? R(0.10, 0.24) : R(0.27, 0.36); caps.push([Math.cos(a) * d, R(0.5, 1) * (k ? 0.42 : 0.62) * (0.5 + r * 2), Math.sin(a) * d, r]); }
+  const nF = G ? 15 : 12; for (let k = 0; k < nF; k++) { const a = (k + R(-0.3, 0.3)) / nF * 6.283; fern.push([a, R(0.7, 1.1), R(0.22, 0.42), G ? 0 : R(0.05, 0.25)]); }
+  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uMode: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }', fragmentShader: `
+precision highp float; varying vec2 q; uniform int uMode; const float K = .6494; const vec3 SUN = vec3(-.52, .76, -.40);
+float h1(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float ID; vec4 CP; // what is nearest: 1 a cap, 2 a stem, 3 a frond; the cap's place
+float cap(vec3 p, vec4 c){ vec3 o = p - c.xyz; float a = atan(o.z, o.x), r = length(o.xz) / c.w; float top = c.w * (.52 * sqrt(max(1. - r * r * .92, 0.)) + .03 * sin(a * 9.) * r * r), bot = c.w * (.10 + .10 * r * r) ; float d = max(o.y - top, bot - o.y - c.w * .12 * abs(sin(a * 26.)) * (1. - r)); return max(d * .6, (r - 1. - .035 * sin(a * 7. + c.w * 40.)) * c.w * .7); }
+float map(vec3 p){ float d = 1e3, e; ID = 0.; CP = vec4(0.);
+${caps.map((c) => `  { vec4 c = vec4(${c.map(f).join(',')}); e = cap(p, c); if (e < d) { d = e; ID = 1.; CP = c; } vec3 o = p - c.xyz; float bend = .12 * c.w * sin(p.y * 6.); e = max(length(o.xz + bend) - c.w * (.17 + .10 * smoothstep(c.y, 0., p.y)), p.y - c.y - c.w * .25); if (e * .8 < d) { d = e * .8; ID = 2.; CP = c; } }`).join('\n')}
+${fern.map((c) => `  { float a = ${f(c[0])}, l = ${f(c[1])}, H = ${f(c[2])}; vec2 u = vec2(cos(a), sin(a)); float x = dot(p.xz, u) - ${f(c[3])}, z = dot(p.xz, vec2(-u.y, u.x)); float t = clamp(x / l, 0., 1.); float y = H * sin(t * 2.6) * 1.05 + .02; z += .10 * l * sin(t * 2.5 + a * 7.); float wd = .235 * l * pow(sin(3.1416 * min(1., t * .93 + .06)), .75); float saw = .5 + .5 * cos((x + abs(z) * .55) * 72. / l); float ed = abs(z) - wd * (.16 + .84 * smoothstep(.12, .7, saw)); float sheet = abs(p.y - y + abs(z) * .32) - .011; e = max(max(sheet, ed * .6), max(-x, x - l)); e = min(e, max(length(vec2(z, p.y - y)) - .014, max(-x, x - l))) * .55; if (e < d) { d = e; ID = 3.; CP = vec4(t, a, saw, abs(z)); } }`).join('\n')}
+  return d; }
+void main(){ vec2 s = (q - .5) * 2.6; s.y = -s.y; s.y -= .12; vec3 rd = -normalize(vec3(0., 1., K)); float top = 1.3; vec3 ro = vec3(s.x, top, s.y + K * top); float t = 0., tg = top / -rd.y; bool hit = false;
+  for (int i = 0; i < 150; i++) { float d = map(ro + rd * t); if (d < .0014) { hit = true; break; } t += d * .8; if (t > tg) break; }
+  if (uMode == 2) { vec3 g = ro + rd * tg; float sh = 1., st = .02; for (int i = 0; i < 40; i++) { float d = map(g + SUN * st); sh = min(sh, 7. * d / st); st += clamp(d, .02, .12); if (sh < .02 || st > 1.6) break; } float ao = clamp(map(g + vec3(0., .02, 0.)) / .22, 0., 1.); gl_FragColor = vec4(vec3(1. - (.35 + .65 * clamp(sh, 0., 1.)) * mix(.5, 1., ao)), 1.); return; }
+  if (!hit) { gl_FragColor = vec4(0., 0., 0., 1.); return; } if (uMode == 1) { gl_FragColor = vec4(1.); return; }
+  vec3 p = ro + rd * t; map(p); float id = ID; vec4 c = CP; vec2 e = vec2(.003, 0.); vec3 n = normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx)));
+  vec3 alb, li = vec3(0.); if (id < 1.5) { vec3 o = (p - c.xyz) / c.w; float r = length(o.xz), a = atan(o.z, o.x); float spot = smoothstep(.62, .70, vn(vec3(o.xz * 5., c.w * 90.))); alb = mix(vec3(.010, .050, .070), vec3(.030, .15, .16), r) * (.7 + .6 * vn(p * 40.)); alb = mix(alb, vec3(.30, .62, .58), spot * .7); li = vec3(.05, .85, .80) * (.05 + .85 * smoothstep(.62, 1., r) + .9 * spot * (1. - r * .4)) + vec3(.10, 1.2, 1.05) * step(o.y, .06) * .8; li *= .75 + .5 * abs(sin(a * 13.)) * smoothstep(.3, 1., r); }
+  else if (id < 2.5) { alb = vec3(.20, .25, .23) * (.7 + .5 * vn(p * vec3(60., 9., 60.))); li = vec3(.04, .45, .42) * smoothstep(c.y * .2, c.y, p.y) * .8; }
+  else { alb = mix(vec3(.012, .038, .024), vec3(.032, .088, .040), c.x) * (.7 + .6 * vn(p * 30.)) * (.65 + .5 * c.z); alb = mix(alb, vec3(.11, .17, .07), smoothstep(.014, .004, c.w)); }
+  if (uMode == 3) { gl_FragColor = vec4(li, 1.); return; }
+  float dif = max(dot(n, SUN), 0.), sh = 1., st = .015; for (int i = 0; i < 30; i++) { float d = map(p + n * .006 + SUN * st); sh = min(sh, 9. * d / st); st += clamp(d, .012, .1); if (sh < .02 || st > 1.2) break; } sh = clamp(sh, 0., 1.);
+  float ao = clamp(map(p + n * .06) / .06, 0., 1.) * .6 + .4 * clamp(map(p + n * .16) / .16, 0., 1.); vec3 col = alb * (vec3(1., .93, .80) * 4.2 * dif * sh + mix(vec3(.13, .16, .11), vec3(.62, .82, .95), n.y * .5 + .5) * (.35 + .75 * ao)); col += pow(max(dot(n, normalize(SUN - rd)), 0.), 40.) * sh * (id < 1.5 ? .35 : .06); col += li * .5; col = col / (1. + col * .28); gl_FragColor = vec4(pow(col, vec3(1. / 2.2)), 1.); }` });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); quad.frustumCulled = false; L.getRoot().add(quad); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10); cam.position.z = 1; L.useCamera(cam); const r = L.getRenderer(), k = 6; r.autoClear = false; r.setScissorTest(true);
+  for (const [name, m] of [['col', 0], ['mask', 1], ['shade', 2], ['light', 3]]) { mat.uniforms.uMode.value = m; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { r.setScissor(Math.floor(i * w / k), Math.floor(j * w / k), Math.ceil(w / k) + 1, Math.ceil(w / k) + 1); r.render(L.getScene(), cam); r.getContext().finish(); } L.extra[name] = r.domElement.toDataURL('image/png'); }
+  quad.visible = false; r.setScissorTest(false);
+}
