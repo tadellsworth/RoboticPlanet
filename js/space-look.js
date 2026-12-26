@@ -11,7 +11,11 @@ const SPACE_NEW = {
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.145, 0.20, 0.31] },
   high: { morning: [0.65, 0.60, 0.59], evening: [0.57, 0.485, 0.455] }, // (the same out among the Ring's rocks, where no air reddens the low sun: The Ring, The Graveyard, The Void Fleet)
   lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
-  hullLit: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
+  // What hangs below the plates and rocks: the same light, by the same two rules (or a rust-red hull would hang under a grey deck).
+  hullLow: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
+  hullHigh: { morning: [0.88, 0.80, 0.77], day: [1, 1, 1], evening: [0.72, 0.60, 0.56], night: [0.20, 0.25, 0.38] },
+  get hullLit() { return R.orbital ? this.hullLow : this.hullHigh; },
+  sides: { morning: 0.6, day: 0, evening: 1, night: 1 }, past: [0.4, 0.16], // (how strongly each building throws its own side's color round itself; past: and how far past the ground's own paint, and on The Graveyard's pale hull)
   warm: [255, 214, 160], cool: [150, 200, 255], crystal: [150, 120, 255],
   dust: { auto: 70, high: 110, ultra: 160 },
 };
@@ -75,11 +79,24 @@ function spPool(rgb) {
   for (let k = 0; k <= 12; k++) G.addColorStop(k / 12, `rgba(${rgb.join()},${(1 - k / 12) ** 1.8})`);
   g.fillStyle = G; g.fillRect(0, 0, 96, 96); SPL.pool.set(id, c); return c;
 }
+/** What a building `s` tiles wide throws round itself, in one colour: full as far as its own edge, gone 1.3 tiles beyond it, its corners round. */
+function spSpill(rgb, s) {
+  const id = rgb.join() + '|' + s; let c = SPL.pool.get(id); if (c) return c;
+  const n = Math.round((s + 2.6) * 16); c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const a = Math.max(0, Math.abs((x + 0.5) / 16 - s / 2 - 1.3) - s / 2 + 0.3), b = Math.max(0, Math.abs((y + 0.5) / 16 - s / 2 - 1.3) - s / 2 + 0.3), o = (y * n + x) * 4;
+    im.data[o] = rgb[0]; im.data[o + 1] = rgb[1]; im.data[o + 2] = rgb[2]; im.data[o + 3] = 255 * Math.min(1, Math.max(0, 1 - (Math.hypot(a, b) - 0.3) / 1.3)) ** 1.7;
+  }
+  g.putImageData(im, 0, 0); SPL.pool.set(id, c); return c;
+}
 /** A robot's headlamps: a soft cone of light, its point at the left, a whole length long. */
 function spCone() {
   if (SPL.cone) return SPL.cone;
   const c = SPL.cone = document.createElement('canvas'), W = 128, H = 128; c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W, v = ((y + 0.5) / H * 2 - 1) / (0.10 + 0.80 * u), o = (y * W + x) * 4; im.data[o] = 214; im.data[o + 1] = 232; im.data[o + 2] = 255; im.data[o + 3] = 255 * Math.max(0, 1 - v * v) ** 1.5 * Math.min(1, u * 9) * (1 - u) ** 1.25; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // (it thins out by its distance from the lamp, so its far end is round and has no edge)
+    const u = (x + 0.5) / W, t = (y + 0.5) / H * 2 - 1, v = t / (0.10 + 0.80 * u), far = Math.min(1, Math.hypot(u, t * 0.4)), o = (y * W + x) * 4;
+    im.data[o] = 214; im.data[o + 1] = 232; im.data[o + 2] = 255; im.data[o + 3] = 255 * Math.max(0, 1 - v * v) ** 1.5 * Math.min(1, u * 9) * (1 - far) ** 1.5;
+  }
   g.putImageData(im, 0, 0); return c;
 }
 /** The deck's own lamps, once a map: one at every outer corner of its coaming and every sixth tile of it, and the tiles of hull with lamps of their own. */
@@ -112,13 +129,15 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   for (const [x, y, r, a] of spFixed()) put(x, y, r, a, C.warm);
   // (in the dark each robot and building throws a small pool of its own side's color too, so friend and foe are told apart at a glance)
   const dark = Math.min(1, (1 - lit) * 1.5), side = (p) => { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); };
+  const glow = mix(C.sides), near = []; // (the buildings' own, from dusk on)
   for (const o of S.buildings) {
     if (!buildingNightOn(o)) continue; // (not built yet, cut off or shorted: dark)
-    const s = BDEFS[o.type].foot || 1, c = bCentre(o), w = o.type === 'wall' ? 0.4 : 1;
-    put(c.x, c.y, (2.6 + s) * w, (0.62 - 0.44 * dark) * w, C.warm); if (dark > 0.05) put(c.x, c.y, (1.1 + s * 0.8) * w, dark, side(o.owner)); // (the warm light less in the dark: the two together are white)
+    const s = BDEFS[o.type].foot || 1, c = bCentre(o), w = o.type === 'wall' ? 0.4 : 1, r = s / 2 + 1.3;
+    put(c.x, c.y, (2.6 + s) * w, (0.62 - 0.44 * glow) * w, C.warm); // (less of the warm light as its own comes up: the two together are white)
+    if (glow > 0.03 && c.x > v0.x - r && c.x < v1.x + r && c.y > v0.y - r && c.y < v1.y + r) { const h = side(o.owner); b.globalAlpha = glow * w; b.drawImage(spSpill(h, s), x0 + (c.x - r) * q, y0 + (c.y - r) * q, 2 * r * q, 2 * r * q); near.push([c.x, c.y, s, h, w]); }
   }
   for (const u of S.bots) {
-    if (u.dead || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
+    if (u.dead || u.inside || u.ride >= 0 || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
     put(u.x, u.y, 1.5, 0.42, C.cool); if (dark > 0.05) put(u.x, u.y, 1.25, 0.9 * dark, side(u.owner));
     const a = u.rface === undefined ? u.face || 0 : u.rface, L = 3.4 * q; b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + u.x * q, y0 + u.y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -129,6 +148,8 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   b.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
   if (lamp > 0.9 && gfxStep() !== 'auto') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); } // (a little of it back as haze round the lamps, not on Auto: a second pass over the whole screen)
+  // (close round each building the light is stronger than white paint can show: there the plates come up past their own colour, seams and all)
+  if (glow > 0.03) { const past = C.past[R.grave ? 1 : 0]; ctx.globalCompositeOperation = 'color-dodge'; for (const [x, y, s, c, w] of near) { const r = s / 2 + 1.3; ctx.globalAlpha = glow * w; ctx.drawImage(spSpill(c.map((v) => Math.round(v * past)), s), ox + (x - r) * z, oy + (y - r) * z, 2 * r * z, 2 * r * z); } }
   ctx.restore();
 }
 /** The hull under every south edge, before the map is laid over the sky: in the planet's light at this hour (its picture tinted once per change of light), its own lamps on it. */
