@@ -1041,7 +1041,7 @@ function landGlow(ctx, i0, j0, i1, j1) {
   const G = R.land; ctx.save(); ctx.scale(TP, TP);
   for (let b = j0 >> 3; b <= j1 >> 3; b++) for (let a = i0 >> 3; a <= i1 >> 3; a++) {
     const x0 = Math.max(i0, a * 8), y0 = Math.max(j0, b * 8), x1 = Math.min(i1 + 1, a * 8 + 8), y1 = Math.min(j1 + 1, b * 8 + 8);
-    const id = b * 4096 + a, B = G.blocks.get(id) || landRough(x0, y0, x1, y1);
+    const id = b * 4096 + a, p = G.patch, B = p && x0 >= p.i0 && y0 >= p.j0 && x1 <= p.i1 && y1 <= p.j1 ? p.B : G.blocks.get(id) || (G.later.has(id) ? landRough(x0, y0, x1, y1) : landBlock(a, b)); // (as landBake: a change's own piece first)
     for (const l of B.looks) {
       const look = G.looks[l.n].b, own = (t) => !G.at || G.at[t] === l.n, lay = (key, path, not, skip) => {
         const im = ART[key]; if (!im) return; const p = LAND.glowPat && LAND.glowPat.im === im.img && LAND.glowPat.ctx === ctx ? LAND.glowPat : (LAND.glowPat = { im: im.img, ctx, p: ctx.createPattern(im.img, 'repeat') });
