@@ -8064,7 +8064,7 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
 ### Wildlife
 
 Animals on the map, for looks only (`js/wildlife.js`): the Pathfinder's garden (LORE.md), Earth's animals in the green
-regions and, the hardiest, at their edges; small native creatures where the land is strange; nothing on Argos. Nothing in
+regions and, the hardiest, at their edges; small native creatures where the land is strange (Cinderlands has some of both); nothing on Argos. Nothing in
 the game reads them: they live in `FAUNA` (never in `S`, a save or an order), move by the frame's clock with
 `Math.random`, and two players needn't see the same ones. They can't be selected or tapped and carry no team colours.
 
