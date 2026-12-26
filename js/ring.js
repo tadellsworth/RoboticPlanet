@@ -278,10 +278,13 @@ function ringSpace(ctx, ox, oy, z) {
  * space stays as it is. Call between ctx.save() and ctx.restore(); the map's drawing resumes in screen space after it.
  */
 function ringClipLand(ctx, ox, oy, z) {
-  if (RSP.landFor !== S || !RSP.land) {
-    RSP.landFor = S;
+  // (window.NEWLAND: rock ends at its drawn outline, js/land-look.js; its underside, as far as it's seen, in the same light)
+  const firm = R.land && !R.orbital ? landFirmPath(0, 0, S.W - 1, S.H - 1) : null;
+  if (RSP.landFor !== S || !RSP.land || RSP.firm !== firm) {
+    RSP.landFor = S; RSP.firm = firm;
     const p = new Path2D(), W = S.W, H = S.H;
-    const land = (i, j) => inMap(i, j) && S.terrain[j * W + i] !== T_CHASM;
+    if (firm) for (const d of [0, 0.4, 0.8, 1.15]) p.addPath(firm, new DOMMatrix([1, 0, 0, 1, 0, d]));
+    const land = (i, j) => inMap(i, j) && S.terrain[j * W + i] !== T_CHASM && (!firm || landDeck(j * W + i));
     for (let j = 0; j < H; j++) {
       let i0 = -1;
       for (let i = 0; i <= W; i++) {
