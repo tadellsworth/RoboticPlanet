@@ -24,6 +24,9 @@ function plain(w) {
   return /\p{L}/u.test(s) ? s.replace(/[013457@$!](?=[\d@$!]*[a-z])/g, (c) => LEET[c]).replace(/[^a-z]/g, '') : '';
 }
 const bad = (w) => { const p = plain(w); return !!p && (RE_WHOLE.test(p) || (RE_ANY.test(p) && !FINE.test(p))); };
+/* The same for letters that look alike: i, l and 1 are one, vv is w (a name on the leaderboards: names.js). (One left out: with an i it's a name, Anais.) */
+const alike = (w) => w.replace(/[i1!|]/g, 'l').replace(/vv/g, 'w'), RE_ANY_LOOK = new RegExp(ANY.map(alike).map(stem).join('|')), FINE_LOOK = new RegExp(FINE.source.split('|').map(alike).join('|'));
+const RE_WHOLE_LOOK = new RegExp('^(?:' + WHOLE.concat(EXACT).filter((w) => w !== rot('nany')[0]).map(alike).map(stem).join('|') + ')s?$');
 const hide = (w) => w[0] + '*'.repeat(Math.max(1, w.replace(/[\s._-]/g, '').length - 1));
 
 const WORD = /[\p{L}\p{N}@$!]*[\p{L}\p{N}@$]/gu;
@@ -37,4 +40,11 @@ export function cleanText(s) {
 /** Is this name one nobody should have to read (in a word of it, or run together: x_word_x)? */
 export function badName(s) {
   return cleanText(s) !== s || s.split(/\s+/).some(bad);
+}
+
+/** ...and by what it looks like? `s`: small letters, those that look like others already as those (names.js). A strong word is found across gaps too (fu ck), any of them in a name of scraps (sh it). */
+export function badLook(s) {
+  const words = s.split(/[^a-z0-9]+/).filter(Boolean).map((w) => alike(w.replace(/[03457](?=\d*[a-z])/g, (c) => LEET[c])).replace(/[^a-z]/g, '')), all = words.join('');
+  const strong = (w) => RE_ANY_LOOK.test(w) && !FINE_LOOK.test(w);
+  return words.some((w) => strong(w) || RE_WHOLE_LOOK.test(w)) || strong(all) || (words.every((w) => w.length < 3) && RE_WHOLE_LOOK.test(all));
 }

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import worker from '../src/index.js';
 import { LEAD, boardOf, forgetLeaders } from '../src/leaders.js';
+import { boardName } from '../src/names.js';
 import { objects, person, rec, packed, rows, SITE } from './objects.mjs';
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -86,6 +87,7 @@ test('Joining: signed in only, a name of one\'s own, the word filter, no two ali
   assert.deepEqual((({ ok, on }) => ({ ok, on }))(await call(env, 'POST', '/leaders/me', { token: a })), { ok: true, on: false });
   for (const n of ['', 'M', 'x'.repeat(17), '<b>Bold</b>', 'a"b', '...', ' ', 7]) assert.equal((await join(env, a, n)).why, 'name', String(n));
   assert.equal((await join(env, a, 'sh1thead')).why, 'word');
+  assert.equal((await join(env, a, 'Terrafall')).why, 'word');
   const r = await join(env, a, '  Marlow   K. ');
   assert.equal(r.name, 'Marlow K.');
   assert.match(r.pid, /^[0-9a-f]{32}$/);
@@ -98,6 +100,20 @@ test('Joining: signed in only, a name of one\'s own, the word filter, no two ali
   now += 3 * DAY; await call(env, 'POST', '/leaders/me', { token: a });
   assert.equal(used(), was);
   assert.equal((await join(env, a, 'Marlowe')).pid, r.pid); // (another name: the same person)
+});
+
+test('Names: nobody blank, nobody in another\'s letters, no bad word dressed up, nobody who passes for the game', () => {
+  const c = (...x) => String.fromCodePoint(...x), why = (s) => boardName(s).why, fold = (s) => boardName(s).fold;
+  // People's names in the letters they write them in.
+  for (const n of ['Marlow', 'Bram V.', 'Ana L.', "O'Neill", 'Colonist 104', 'x_Kai_x', 'José', 'Søren', 'Łukasz', 'Işıl', 'Thanh Hằng', 'Anais', 'Scunthorpe', 'Stafford', 'Иван Петров', 'Ελένη', '太郎', 'Taro 太郎', '김민수', 'ひろし', 'עידו', 'محمد', 'สมชาย']) assert.equal(why(n), undefined, n);
+  // Invisible letters, a phrase in one letter, small capitals, wide letters, two scripts in a name.
+  for (const n of [c(0x3164, 0x3164), c(0x115f, 0x1160), 'Marlow' + c(0x3164), 'Mar' + c(0x115f) + 'low', c(0xfdfa).repeat(16), c(0x1242b).repeat(4), c(0x1d0d, 0x1d00, 0x280, 0x29f, 0x1d0f, 0x1d21), c(0xff2d, 0xff41), 'M' + c(0x430) + 'rlow', 'Marl' + c(0x3bf) + 'w', c(0x202e) + 'wolraM', 'Ma\u200brlow']) assert.equal(why(n), 'name', n);
+  // What reads the same is the same name.
+  assert.deepEqual([...new Set(['Marlow', 'MarIow', 'Mar1ow', 'M\u00e0rlow', 'M.A.R.L.O.W', 'marl0w', 'Marlovv', 'Mar low'].map(fold))], ['marlow']);
+  assert.equal(fold(c(0x421, 0x43e, 0x441, 0x43e)), fold('Coco')); // (all in Cyrillic)
+  assert.notEqual(fold('Marlow 2'), fold('Marlow'));
+  for (const n of ['sh it', 's h i t', 'sh\u0131thead', 'bull shit', 'shlthead', 'bull sh1t', 'BuIIshit', 'sh1thead', 'x_shithead_x']) assert.equal(why(n), 'word', n);
+  for (const n of ['Admin', 'Adm1n', '4dmin', 'AdmIn 2', 'The Admin', 'Terrafall', 'TerrafaII', 'T3rrafall', '7err4fa11', 'Terra fall', 'Terrafall Team', 'Moderator', 'System', 'You']) assert.equal(why(n), 'word', n);
 });
 
 test('A win goes on the board: its place, one best a person, and what everyone reads', async () => {
@@ -153,8 +169,12 @@ test('The clock: no more game than fits in the time since the start', async () =
   assert.equal((await send(env, a, rec(TODAY, s.stamp, 760))).why, 'clock');
   assert.equal((await send(env, a, rec(TODAY, s.stamp, 730))).ok, true);
   s = await start(env, TODAY);
+  assert.equal((await send(env, a, rec(TODAY, s.stamp, 40))).why, 'clock'); // (nothing at once, however short)
+  now += 30e3;
+  assert.equal((await send(env, a, rec(TODAY, s.stamp, 108))).ok, true); // (a rush: four Warbots at the Command Base, 1:48, played at 3×)
+  s = await start(env, TODAY);
   now += HOUR;
-  assert.equal((await send(env, a, rec(TODAY, s.stamp, 100))).why, 'time'); // (nobody wins in under three minutes)
+  assert.equal((await send(env, a, rec(TODAY, s.stamp, 29))).why, 'time');
   assert.equal((await send(env, a, rec(TODAY, s.stamp, 13 * 3600, { hashes: [] }))).status, 400);
 });
 
@@ -182,6 +202,25 @@ test('The recording: whole, the player\'s own orders alone, none that don\'t cou
   assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: Buffer.alloc(LEAD.body + 1) })).status, 413);
   assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: gzipSync(Buffer.alloc(LEAD.open + 1, 32)) })).status, 413); // (a small file that unpacks to a big one)
   assert.equal((await send(env, a, rec(TODAY, s.stamp, 600))).ok, true); // (none of those used up the stamp)
+});
+
+test('A recording is measured as it is kept, and by what it takes to open: nothing the check couldn\'t read, nothing that fills the memory', async () => {
+  const env = setup(), a = await person(env, 1);
+  await join(env, a, 'Marlow');
+  const s = await start(env, TODAY);
+  now += HOUR;
+  const raw = (args) => call(env, 'POST', '/leaders/finish', { token: a, raw: gzipSync(JSON.stringify(rec(TODAY, s.stamp, 600)).replace('["quarry",5,6]', args)) });
+  assert.equal((await raw(`["depot",5,6,[${Array(400e3).fill('1e20')}]]`)).why, 'big'); // (2 MB as sent, 8 MB written anew)
+  assert.equal((await raw(`["depot",5,6,[${Array(9000).fill('{}')}]]`)).ok, true);
+  assert.equal((await raw(`["depot",5,6,[${Array(900e3).fill('{}')}]]`)).why, 'big');
+  // The longest game a page records still fits: 20,000 orders, about as the game gives them.
+  const s2 = await start(env, TODAY), run = rec(TODAY, s2.stamp, 500), n = LEAD.orders;
+  let q = 7; const rnd = (k) => { q = (q * 48271) % 2147483647; return q % k; };
+  run.orders = Array.from({ length: n }, (_, i) => { const t = Math.floor(i * run.end / n), x = rnd(180), y = rnd(180); return [[t, 0, 'place', [['depot', 'charger', 'barracks'][rnd(3)], x, y]], [t, 0, 'command', [[rnd(9000), rnd(9000), rnd(9000), rnd(9000)], { i: x, j: y }]], [t, 0, 'cmdSet', [rnd(9000), [rnd(9000), rnd(9000)], 'adv', [[x, y], [rnd(180), rnd(180)]]]]][rnd(3)]; });
+  now += HOUR;
+  const long = packed(run);
+  assert.ok(long.length > 260e3 && long.length < LEAD.body, String(long.length));
+  assert.equal((await call(env, 'POST', '/leaders/finish', { token: a, raw: long })).ok, true, String(long.length));
 });
 
 test('What is kept of a recording: the fields the check needs, no stamp, nothing slipped in', async () => {
@@ -224,6 +263,27 @@ test('Versions: an older page is told so and gets no stamp; the one before the l
   const v = await start(env, TODAY, 'bad7890');
   now += 61 * 60e3;
   assert.equal((await send(env, a, rec(TODAY, v.stamp, 600, { build: 'bad7890' }))).why, 'old');
+});
+
+test('An older version put up again is the one that counts, and the other gets old', async () => {
+  const env = setup(), a = await person(env, 1);
+  await join(env, a, 'Marlow');
+  assert.ok((await start(env, TODAY)).stamp);
+  siteBuild = 'new5678'; now += HOUR;
+  const s = await start(env, TODAY, 'new5678');
+  assert.ok(s.stamp);
+  siteBuild = 'abc1234'; now += HOUR; // (taken back)
+  assert.ok((await start(env, TODAY)).stamp);
+  now += 2 * HOUR;
+  const mine = await start(env, TODAY);
+  assert.ok(mine.stamp, JSON.stringify(mine));
+  assert.equal((await start(env, TODAY, 'new5678')).old, true);
+  forgetLeaders();
+  assert.ok((await start(env, TODAY)).stamp);
+  assert.equal((await send(env, a, rec(TODAY, s.stamp, 1500, { build: 'new5678' }))).ok, true); // (begun while it was served)
+  assert.equal((await send(env, a, rec(TODAY, mine.stamp, 60))).why, 'clock');
+  now += 600e3;
+  assert.equal((await send(env, a, rec(TODAY, mine.stamp, 900))).ok, true);
 });
 
 test('No build.txt on the site: every page counts, and the site is asked once in five minutes', async () => {
@@ -320,6 +380,32 @@ test('Leaving deletes the name, every time and every recording; so does deleting
   }
 });
 
+test('A name joined with while the account is being deleted, on another device, goes too', async () => {
+  const env = setup(), a = await person(env, 1), L = env.LEADERS, get = L.get;
+  await join(env, a, 'Marlow');
+  // The boards are told first: just after that, a join that had been let through arrives.
+  let left = 0;
+  L.get = (n) => { const o = get(n); return { fetch: async (url, init) => { const r = await o.fetch(url, init); if (String(url).endsWith('/leave') && !left++) await o.fetch('https://leaders/join', { method: 'POST', headers: init.headers, body: '{"name":"Marlow again"}' }); return r; } }; };
+  assert.equal((await call(env, 'DELETE', '/account', { token: a })).ok, true);
+  assert.equal(left, 2);
+  assert.equal(db(env).prepare('SELECT COUNT(*) AS n FROM members').get().n, 0);
+  L.get = get;
+  // Or the join, let through while there was an account, arrives after all of that.
+  const b = await person(env, 1), c = await person(env, 1), A = env.ACCOUNTS, ask = A.get;
+  let held = 0;
+  A.get = (n) => { const o = ask(n); return { fetch: async (url, init) => { const r = await o.fetch(url, init); if (String(url).endsWith('/who') && !held++) await call(env, 'DELETE', '/account', { token: c }); return r; } }; };
+  assert.equal((await join(env, b, 'Marlow again')).status, 401);
+  assert.equal(db(env).prepare('SELECT COUNT(*) AS n FROM members').get().n, 0);
+});
+
+test('A made-up session makes nothing: no table, no row, for the boards or for the account', async () => {
+  const env = setup(), t = '777.' + '0'.repeat(32);
+  assert.equal((await call(env, 'POST', '/leaders/me', { token: t })).status, 401);
+  assert.equal((await call(env, 'GET', '/account/sync', { token: t })).status, 401);
+  assert.equal((await call(env, 'DELETE', '/account', { token: t })).status, 401);
+  assert.deepEqual(env.ACCOUNTS.objs.get('google:777').state.db.prepare('SELECT name FROM sqlite_master').all(), []);
+});
+
 test('An account that can\'t be cleared from the boards isn\'t half deleted', async () => {
   const env = setup(), a = await person(env, 1);
   await join(env, a, 'Marlow');
@@ -343,11 +429,16 @@ test('Limits: a person\'s finishes and names a day, everyone\'s times a day, an 
   let r;
   for (let i = 0; i <= LEAD.finishes; i++) r = await send(env, a, { nothing: 1 });
   assert.equal(r.status, 429);
-  assert.equal(db(env).prepare('SELECT COUNT(*) AS n FROM counts').get().n, 0); // (how often a person asks isn't kept)
+  assert.deepEqual(db(env).prepare('SELECT k, n FROM counts').all().map((x) => [/^name:\d+$/.test(x.k), x.n]), [[true, LEAD.joins]]); // (how often a person asks isn't kept: only how much came from their lot of players)
+  // The memory gone (the object rested), over and over: one person still can't use up what everyone shares.
+  let sent = 0;
+  for (let i = 0; i < 150; i++) { env.LEADERS.objs.get('leaders').obj.today.n.clear(); r = await win(env, a, WEEK, 200 - i); if (r.ok) sent++; }
+  assert.deepEqual([sent, r.why], [LEAD.time.lot, 'often']);
   const b = await person(env, 2);
   await join(env, b, 'Ines');
-  db(env).prepare("INSERT INTO counts (k, day, n) VALUES ('all', ?, ?)").run(Math.floor(now / DAY), LEAD.all);
-  assert.equal((await win(env, b, TODAY, 1500)).why, 'full');
+  assert.equal((await win(env, b, TODAY, 1500)).ok, true);
+  db(env).prepare("INSERT INTO counts (k, day, n) VALUES ('time:none', ?, ?)").run(Math.floor(now / DAY), LEAD.time.all);
+  assert.equal((await win(env, b, TODAY, 1400)).why, 'full');
   env.RL_LEADERS = { limit: async () => ({ success: false }) };
   assert.equal((await read(env, 'b=' + TODAY)).why, 'often');
 });
@@ -360,7 +451,7 @@ test('The check and the owner: list, checked, set aside, back, removed, kept off
   assert.equal((await admin(env, { op: 'list', board: TODAY }, '')).status, 403);
   assert.equal((await admin({ ...env, BOARDS_KEY: undefined }, { op: 'list', board: TODAY })).status, 503);
   const todo = (await admin(env, { op: 'todo', n: 3 })).rows;
-  assert.deepEqual(todo.map(({ rid, ...x }) => x), [{ board: TODAY, place: 1, t: 18000, build: 'abc1234' }, { board: TODAY, place: 2, t: 45000, build: 'abc1234' }]); // (no names)
+  assert.deepEqual(todo.map(({ rid, ...x }) => x), [{ board: TODAY, place: 1, t: 18000, build: 'abc1234', run: 1 }, { board: TODAY, place: 2, t: 45000, build: 'abc1234', run: 1 }]); // (no names)
   assert.ok(!/Marlow|Ines/.test(JSON.stringify(await admin(env, { op: 'list', board: TODAY })))); // (nor in a list, unless they're asked for)
   assert.equal(JSON.parse(gunzipSync((await admin(env, { op: 'run', rid: todo[0].rid })).bytes)).end, 18000); // (before the board is over, too)
   assert.equal((await admin(env, { op: 'checked', rid: todo[1].rid })).ok, true);
@@ -368,12 +459,21 @@ test('The check and the owner: list, checked, set aside, back, removed, kept off
   assert.deepEqual((await admin(env, { op: 'todo' })).rows, []);
   let r = (await read(env, `b=${TODAY}&fresh=1&me=${A.pid}`)).boards[TODAY];
   assert.deepEqual([r.n, r.top.map((x) => [x.name, x.c]), r.me], [1, [['Ines', 1]], { aside: 1, t: 18000 }]);
-  // The one set aside plays again: a new time takes the old one's place, to be checked in its turn.
-  assert.equal((await win(env, a, TODAY, 1600)).place, 2);
+  // The one set aside plays again: a new time takes the old one's place, and waits for the check before anyone sees it.
+  const next = await win(env, a, TODAY, 1600);
+  assert.deepEqual([next.ok, next.better, next.waits, next.place, next.n], [true, true, 1, undefined, 1]);
+  assert.deepEqual((({ n, me }) => ({ n, me }))((await read(env, `b=${TODAY}&fresh=1&me=${A.pid}`)).boards[TODAY]), { n: 1, me: { waits: 1, t: 48000 } });
+  const waits = (await admin(env, { op: 'todo' })).rows;
+  assert.deepEqual(waits.map((x) => [x.place, x.t, x.run]), [[0, 48000, 1]]);
+  assert.equal((await win(env, a, WEEK, 3000)).waits, 1); // (on the other boards too)
+  await admin(env, { op: 'remove', rid: (await admin(env, { op: 'list', board: WEEK })).rows[0].rid });
+  await admin(env, { op: 'checked', rid: waits[0].rid });
   const row = (await admin(env, { op: 'list', board: TODAY, names: 1 })).rows.find((x) => x.name === 'Marlow');
-  assert.deepEqual([row.state, row.place, row.note, row.run], [0, 2, null, 1]);
+  assert.deepEqual([row.state, row.place, row.note, row.run], [1, 2, undefined, 1]);
+  assert.equal((await read(env, `b=${TODAY}&fresh=1`)).boards[TODAY].n, 2);
+  assert.equal((await win(env, a, WEEK, 2900)).place, 1); // (one that came out: trusted again)
   await admin(env, { op: 'aside', rid: row.rid });
-  assert.equal(db(env).prepare('SELECT COUNT(*) AS n FROM runs').get().n, 1); // (set aside: not one of the best, so its orders go)
+  assert.equal((await admin(env, { op: 'list', board: TODAY })).rows.filter((x) => x.run).length, 1); // (set aside: not one of the best, so its orders go)
   await admin(env, { op: 'back', rid: row.rid });
   assert.equal((await read(env, `b=${TODAY}&fresh=1`)).boards[TODAY].n, 2);
   assert.equal((await admin(env, { op: 'remove', rid: row.rid })).ok, true);
@@ -388,10 +488,66 @@ test('The check and the owner: list, checked, set aside, back, removed, kept off
   assert.equal((await call(env, 'POST', '/leaders/me', { token: a })).on, false);
   await call(env, 'POST', '/leaders/leave', { token: a });
   assert.equal((await join(env, a, 'Marlow')).why, 'off-board');
-  const off = (await admin(env, { op: 'offs' })).rows;
-  assert.equal(off.length, 1);
-  await admin(env, { op: 'on', who: off[0].who });
-  assert.equal((await join(env, a, 'Marlow')).ok, true);
+  const who = db(env).prepare('SELECT who FROM members WHERE off = 1').get().who, off = (await admin(env, { op: 'offs' })).rows;
+  assert.deepEqual(off.map((x) => [Number.isInteger(x.n), Object.keys(x).join()]), [[true, 'n,used']]);
+  assert.ok(!JSON.stringify(off).includes(who.slice(0, 8))); // (what a run says at GitHub anyone can read: never the scrambled number)
+  // Deleting the account: told that this much stays, for the year.
+  const del = await call(env, 'DELETE', '/account', { token: a });
+  assert.deepEqual([del.ok, del.kept], [true, true]);
+  assert.equal((await admin(env, { op: 'on', n: off[0].n + 1 })).status, 404);
+  assert.equal((await admin(env, { op: 'on', n: off[0].n })).ok, true);
+  assert.equal((await join(env, await person(env, 1), 'Marlow')).ok, true);
+});
+
+test('A false time set aside can\'t come straight back: not sent again, nor by leaving and joining again', async () => {
+  const env = setup(), a = await person(env, 1), b = await person(env, 2);
+  await join(env, a, 'Marlow'); await join(env, b, 'Ines');
+  await win(env, b, TODAY, 1500);
+  const top = async () => (await read(env, `b=${TODAY}&fresh=1`)).boards[TODAY].top.map((x) => x.name).join();
+  await win(env, a, TODAY, 200);
+  assert.equal(await top(), 'Marlow,Ines');
+  for (let i = 0; i < 4; i++) {
+    const { rows } = await admin(env, { op: 'todo' });
+    await admin(env, { op: 'aside', rid: rows.find((x) => x.t < 9000).rid });
+    if (i > 1) { await call(env, 'POST', '/leaders/leave', { token: a }); await join(env, a, 'Marlow'); }
+    now += 6e3;
+    assert.equal((await win(env, a, TODAY, 190 - i)).waits, 1, 'round ' + i);
+    assert.equal(await top(), 'Ines', 'round ' + i);
+  }
+  // Somebody else isn't held up by it, nor the same player far down the board, where nothing is checked.
+  db(env).exec("DELETE FROM counts WHERE k LIKE 'caught:%'"); // (whoever is in the same lot today is: one player in 64)
+  assert.equal((await win(env, b, TODAY, 1400)).place, 1);
+  for (let i = 0; i < 10; i++) { const t = await person(env, 50 + i); await join(env, t, 'Colonist ' + i); await win(env, t, TODAY, 1000 + i); }
+  const rid = (await admin(env, { op: 'list', board: TODAY, names: 1 })).rows.find((x) => x.name === 'Marlow').rid;
+  await admin(env, { op: 'aside', rid });
+  const low = await win(env, a, TODAY, 2000);
+  assert.deepEqual([low.place, low.waits], [12, undefined]);
+  // One that waits among the best ten and is passed by ten others can't be checked any more: it's on the board like those down there.
+  const c = await person(env, 3), C = await join(env, c, 'Okoro');
+  await win(env, c, WEEK, 900);
+  await admin(env, { op: 'aside', rid: (await admin(env, { op: 'list', board: WEEK })).rows[0].rid });
+  assert.equal((await win(env, c, WEEK, 5000)).waits, 1);
+  for (let i = 0; i < 10; i++) await win(env, await person(env, 50 + i), WEEK, 3000 + i);
+  const w = (await read(env, `b=${WEEK}&fresh=1&me=${C.pid}`)).boards[WEEK];
+  assert.deepEqual([w.n, w.me], [11, { place: 11, t: 150000, c: 0 }]);
+});
+
+test('Ten recordings a board, whatever is set aside and put back; one of the best without its recording is still listed to check', async () => {
+  const env = setup(), t = [];
+  for (let i = 0; i < 12; i++) { t.push(await person(env, 10 + i)); await join(env, t[i], 'Colonist ' + i); await win(env, t[i], TODAY, 1000 + 10 * i); }
+  const list = async () => (await admin(env, { op: 'list', board: TODAY })).rows, kept = async () => (await list()).filter((x) => x.run).map((x) => x.place).join();
+  assert.equal(await kept(), '1,2,3,4,5,6,7,8,9,10');
+  const four = (await list())[3].rid;
+  await admin(env, { op: 'aside', rid: four });
+  const sixth = await person(env, 40); await join(env, sixth, 'Juno'); await win(env, sixth, TODAY, 1055); // (another in its place: ten recordings again)
+  assert.equal(await kept(), '1,2,3,4,5,6,7,8,9,10');
+  await admin(env, { op: 'back', rid: four });
+  assert.equal(await kept(), '1,2,3,5,6,7,8,9,10');
+  now = Date.UTC(2026, 11, 24, 7);
+  assert.equal((await read(env, 'b=' + TODAY)).boards[TODAY].top.filter((x) => x.r).length, 9);
+  // Ten ahead of a false time leave: it's among the best three now, and nobody can play it again. The check is told of it.
+  for (const p of [...t.slice(0, 10), sixth]) await call(env, 'POST', '/leaders/leave', { token: p });
+  assert.deepEqual((await admin(env, { op: 'todo' })).rows.map((x) => [x.place, x.run]), [[1, 0], [2, 0]]);
 });
 
 test('Old boards go three weeks after they end, people not seen for 400 days too, and then nothing is left ticking', async () => {

@@ -1,13 +1,15 @@
 # The leaderboards' check, and the owner's way to look after them (tools/boards-check.js; the game's side is js/leaders.js, the
 # server's relay/src/leaders.js). Every six hours it plays the best few games of each board again, from their orders, in the
-# game's own code: one that is won at the tick its time says gets a mark, one that isn't is set aside. It needs the secret
-# BOARDS_KEY (see the top of relay.yml); without it, it does nothing (and doesn't fail). Free on a public repository.
+# game's own code: one that is won at the tick its time says gets a mark, one that isn't is set aside, once the game's own page
+# (in the Chrome that GitHub's computers have) says so too. It needs the secret BOARDS_KEY (see the top of relay.yml); without it,
+# it does nothing (and doesn't fail). Free on a public repository. A run that fails says why on its page, and GitHub writes to
+# the owner: something couldn't be checked, or so many were set aside that a person should look.
 # By hand: Actions -> Leaderboards -> Run workflow, then pick what to do. What came of it is on the run's own page.
 #   list      a board with its entries' ids: today, yesterday, week, lastweek, or by date, d:2026-12-23 or w:2026-12-21 (its Monday)
 #   remove    take one entry off its board, by the board and the place it shows in the game (today 3), or by its id
 #   aside, back   set one aside, or back on the board         off   that entry's player off every board, for good
-#   offs, on      who is kept off, and let one back
-# No player's name is written on these pages, which anyone can read: only places, times and ids.
+#   offs, on      who is kept off, a number each, and let one back by its number
+# No player's name is written on these pages, which anyone can read, nor a scrambled number: only places, times and ids.
 # GitHub runs a schedule from the default branch only, and stops it after 60 days without a commit (it says so by email).
 name: Leaderboards
 on:
@@ -21,7 +23,7 @@ on:
         default: check
         options: [check, list, remove, aside, back, 'off', offs, 'on']
       which:
-        description: 'Which board (today, yesterday, week, lastweek), and, but for list, the place on it: today 3'
+        description: 'Which board (today, yesterday, week, lastweek), and, but for list, the place on it: today 3 (for on: the number offs shows)'
         type: string
         default: ''
 permissions:

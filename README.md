@@ -9415,19 +9415,28 @@ need the account's session token. One SQLite-backed Durable Object for them all 
 form of their Google number (an HMAC with a key made and kept there), when they joined and last played for it; for each board
 their best time, when it came, the page's version, and, for the best ten, the game's orders. A board goes three weeks after it
 ends, a player's name after 400 days unused, all of it at once when they leave or delete their account. *What a time must be:*
-sent with a stamp that is that try's, not faster than the clock since it allows (2.55 game seconds in a real one, a minute and a
-half of slack), with the whole game's orders and a fingerprint a minute, from a version the site served when the try began
-(`build.txt`; the versions of the last days are remembered, as the site is published several times a day), with no Boosts, bans,
-painting or lowered level; one a person a board; at most 30 a person (counted in memory, never written) and 4,000 in all a day.
+sent with a stamp that is that try's, not faster than the clock since it allows (2.55 game seconds in a real one, with a quarter of the
+time as slack, a minute and a half at most), from 30 seconds to 12 hours, with the whole game's orders and a fingerprint a minute, from a
+version the site served when the try began (`build.txt`; the versions of the last days are remembered, by when each was last put up, as
+the site is published several times a day), with no Boosts, bans, painting or lowered level; one a person a board. A day takes 4,000 in
+all, 30 a person (counted in memory, never written) and 100 from a *lot*: players are put in 64 lots by their scrambled number and only
+the lot's count is written, so one person can't use up the day and nothing of any person is noted. *Names* (`relay/src/names.js`): 2 to 16
+letters of one alphabet, digits and a few signs; those that look alike are one name (`MarIow`, `Mar1ow`); bad words however they're
+dressed up (`badLook` in `relay/src/words.js`) and names that pass for the game's own (Admin, Terrafall) are refused.
 A game saved and taken up again, by a newer version too, still counts: the recording says after which order and at which tick
 (`parts`). Army names a player types aren't in it. *Checked:* `.github/workflows/boards.yml` runs `tools/boards-check.js` every
 six hours: the best three of each board are played again from their orders by the game's own code of that version (each part by
-its own), and marked or set aside, which deletes the recording; the owner takes an entry off, or a player, by the same workflow's
-**Run workflow** (`list` there shows places, times and entry numbers, no names). **A new simulation file** goes in `MODULES` in
+its own). One that doesn't come out is played once more by that version's own page in Chrome (GitHub's computers have it), and set aside,
+which deletes the recording, only if it doesn't there either: so a fault of the check costs nobody their time, and any number of
+false ones go. What it can't check for now (a call lost, git or Chrome not answering, after a few tries) stays as it is, the rest is
+checked, and the run fails, so GitHub writes to the owner; so it does when four or more are set aside and few come out. While somebody
+has a time set aside, what they send among a board's best ten *waits*: nobody sees it before the check has played it. (If they leave
+with one, their lot's best times wait for the rest of that day.) The owner takes an entry off, or a player, by the same workflow's
+**Run workflow** (`list` there shows places, times and entry numbers, `offs` a number each; no names, no scrambled numbers). **A new simulation file** goes in `MODULES` in
 `tools/boards-check.js`; `tools/lint.js` and its test say so when it's missing. The check needs the Actions secret
 `BOARDS_KEY` (any long random text; the top of `relay.yml`), handed to the relay by **Deploy multiplayer relay**; without it times
 stand unchecked. *Free plan:* about 7 Worker requests a player a day (four readings, a start or two, a finish), each board read from
-the object at most once a minute, about 9 rows written a win. *Either order:* an older page never asks; this page on a relay
+the object at most once a minute, about a dozen rows written a win. *Either order:* an older page never asks; this page on a relay
 without boards (404), or with none in reach, shows nothing of them. *Taking it back:* delete the `LEADERS` binding alone in
 `relay/wrangler.toml` and deploy; the `v6` migration and the class must stay (that file says how). Tests: `node relay/test/leaders.test.mjs`,
 `node tools/boards-check-test.js`.
