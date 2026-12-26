@@ -1327,6 +1327,33 @@ Better on Long haul 9, 51 and Standard 25, 75 (draws won); worse on Long haul 43
 *Left open:* an army far ahead is held to about 35 warbots by the robot limit (45 to 51 civilians), 11 to 18 of them sit in forts, and storms go in with
 about 20; after a failed storm it marches bands of 5 to 20 at Outposts for minutes though a storm is affordable.
 
+## A march goes for the Disruptor Tower that jams it, Dec 26 2026 (tried, not shipped: no gain on saved positions)
+
+**In short.** Staged fights gain a lot, real ones nothing: marches seldom end up at a working Disruptor Tower. Not shipped by itself.
+
+Found from the worst marches: 37 of 473 attacks by 8 robots or more cost 496 robots for 54 kills. A Disruptor Tower keeps guns dead for two of every two
+and a half seconds, and the band shoots at whatever stands nearest. Staged, on a base with 6 robots inside and two Pulse Turrets: 16 robots take it
+4 times in 4; with one Disruptor Tower in front all 16 die, 4 times in 4, and 20 are needed.
+
+**The rule tried:** a robot of a rival's march or storm that a Tower seen to pulse in the last 3 seconds jams goes for that Tower first.
+
+| form | staged bases taken (15 layouts, 2 sizes, 4 seeds: 120) |
+|---|---|
+| live | 64 |
+| any Tower within 4.6 tiles, pulsing or not | 79 |
+| seen to pulse, within 5 tiles, breaking off a fight too | 72 |
+| the same within 3.5 tiles | **83** (8.8 robots left on average, live 6.4; no layout below live) |
+
+Three refinements of the last form (break off a fight only for a Tower in reach of the guns, and the like) took 22 to 24 of 56 bases on the 7 layouts
+where the forms differ; the plain form took 24.
+
+**Saved positions:** 21 from the long games where the turtler had a Disruptor Tower with Fuel, played on: 4 won in both, 579 robots lost live and 580 with the
+rule, 214 and 218 killed. Only 2 of the 21 play out differently. The mark was clearly fewer losses (2 standard errors) or 3 more wins: failed.
+
+*The ring at home, looked at in the same study (nothing changed).* A base with 4 robots inside and a Mortar Pit, a Bunker and a Mortar Pit, stormed by 14, 18, 22, 26
+and 30 robots, 4 seeds each. Every storm of 22 or more takes it, whatever one gun is added. One more gun of any kind is worth about 3 to 4 attackers.
+A Disruptor Tower in place of the second Pit is worse against an attacker who shoots the Tower first, as a player would: 14 robots are enough then.
+
 ## Marches that arrive together and count again, Dec 24 2026 (shipped: 40 v 34 over 48 games)
 
 Every fight of 29 land games was logged (274 fights, 941 robots lost, 762 killed). Marches cost it most: 128 more lost than killed
