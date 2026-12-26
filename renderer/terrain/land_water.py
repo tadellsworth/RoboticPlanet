@@ -155,7 +155,7 @@ def bloom():
     H = chop(n, per, s + 6); Nn = normals_from_height(H * 1.0)
     col = col * (0.74 + 0.26 * relief(Nn, 245, 45))[..., None]
     col = over(col, C('#f0b4de'), smoothstep(1.8, 3.0, H) * 0.12)
-    g = np.clip(blur_wrap(fil, 2.4) * 1.6 + 0.16 * smoothstep(0.4, 2.2, marb), 0, 1) * smoothstep(-1.0, 1.2, fbm(n, s + 7, per * 0.35, per * 1.5, beta=1.6))
+    g = np.clip(blur_wrap(fil, 2.4) * 1.5 + 0.20 * smoothstep(0.0, 2.2, marb), 0, 1) * (0.45 + 0.55 * smoothstep(-1.2, 1.4, fbm(n, s + 7, per * 0.3, per * 1.0, beta=1.8)))
     glow = C('#ff4cb0') * (g * 0.62)[..., None] + C('#c040a0') * (0.10 * smoothstep(-0.5, 2.0, marb))[..., None]
     return col, glow
 
@@ -299,17 +299,17 @@ def floats(b):
 
 def glow(b):
     """The light of the ground: the old picture's light, on the threads and cracks laid into the new ground at the very same places,
-    strong here and gone there, and with it the new drifts' own roots, joints and Bloom, found in their picture by their colour."""
+    strong here and gone there, and with it the new drifts' own roots (alien) and Bloom (hollow), found in their picture by their colour."""
     q = np.asarray(Image.open(f'{ART}/{b}/ground-glow.webp').convert('RGB').resize((256, 256), Image.LANCZOS), float) / 255      # 4 tiles, 64 px a tile
     n = 1024; old = np.tile(q, (4, 4, 1)); s = 36000 + sum(map(ord, b))
     d = np.asarray(Image.open(f'{ART}/{b}/land-drift.webp').convert('RGB'), float) / 255; d = d - blur_wrap3(d, 60)
     R_, G_, B_ = d[..., 0], d[..., 1], d[..., 2]
     patch = lambda k, lo, hi, a, z: smoothstep(a, z, fbm(n, s + k, lo, hi, beta=1.6))
-    if b == 'alien': m, c, k = np.clip(R_ - G_ - 0.10, 0, 1) * 4.2, C('#ff5cb8'), 0.62
-    elif b == 'volcanic': m, c, k = np.clip(R_ - B_ - 0.055, 0, 1) * 5.0, C('#e2481a'), 0.42
-    else: m, c, k = np.clip((B_ + 0.6 * R_) * 0.62 - G_ - 0.035, 0, 1) * 5.0, C('#a05cff'), 0.40
+    if b == 'alien': m, c, k = np.clip(R_ - G_ - 0.06, 0, 1) * 5.0, C('#ff5cb8'), 0.80
+    elif b == 'volcanic': m, c, k = 0 * R_, C('#f0521c'), 0                                          # (its drifts are only stained: nothing in them is hot)
+    else: m, c, k = np.clip((B_ + 0.6 * R_) * 0.62 - G_ - 0.025, 0, 1) * 6.5, C('#a05cff'), 0.62
     m = np.clip(blur_wrap(np.clip(m, 0, 1), 1.6) * 1.25, 0, 1) * patch(3, 3, 14, -1.1, 0.9)
-    old = old * (0.10 + 1.15 * patch(1, 3, 12, -0.35, 1.5) * patch(2, 8, 40, -1.4, 0.8))[..., None] * {'alien': 1.5, 'volcanic': 1.6, 'hollow': 1.7}[b]
+    old = old * (0.12 + 1.25 * patch(1, 3, 12, -0.7, 1.1) * patch(2, 8, 40, -1.6, 0.6))[..., None] * {'alien': 2.0, 'volcanic': 3.2, 'hollow': 2.3}[b]
     o = old + c * (m * k)[..., None] + c * (0.35 * k * blur_wrap(m, 11))[..., None]
     return downsample(np.clip(o, 0, 1), 4)
 
@@ -333,7 +333,8 @@ def frost(b):
     n = 1024; T = n / 16; s = 38000 + sum(map(ord, b)); L = lambda f, z: np.asarray(Image.open(f'{ART}/{b}/{f}.webp').convert('L').resize((z, z), Image.LANCZOS), float) / 255
     g = np.tile(L('land-ground', n // 4), (4, 4)) + 0.8 * L('land-drift', n); g = even(g, 14)
     bed = even(fbm(n, s, 10, 90, beta=1.6), T * 2); mid = even(fbm(n, s + 1, 50, 260, beta=1.1), T); fine = fbm(n, s + 2, 180, 460, beta=0.3)
-    v = 0.62 * g + 0.40 * mid + 0.55 * bed; rime = smoothstep(-0.5, 2.3, v) * (0.80 + 0.20 * np.clip(fine, -1, 1.5)); spark = smoothstep(2.5, 3.3, fine) * smoothstep(0, 1.2, v)
+    kg, km, kb, lo = {'lunar': (0.20, 0.10, 0.80, -1.3), 'autumn': (0.45, 0.20, 0.65, -0.8), 'polar': (0.62, 0.40, 0.55, -0.5)}[b]  # (Argos: a film of ice on dust, no clods to catch it)
+    v = kg * g + km * mid + kb * bed; rime = smoothstep(lo, 2.3, v) * (0.80 + 0.20 * np.clip(fine, -1, 1.5)); spark = smoothstep(2.5, 3.3, fine) * smoothstep(0, 1.2, v)
     return C('#c3d4ea') * (rime * 0.62)[..., None] + C('#eef5ff') * (spark * 0.5)[..., None]
 
 

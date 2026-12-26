@@ -32,7 +32,7 @@ const LAKE = {
     swamp: { near: [104, 96, 62, 0.40, 1.3], deep: [14, 20, 24, 0.32, 3.6], wind: [130, 146, 144, 0.16], calm: [12, 18, 20, 0.24], hue: [66, 62, 34, 0.26] },
     polar: { near: [110, 176, 198, 0.42, 1.4], deep: [8, 32, 60, 0.50, 4.0], wind: [150, 192, 214, 0.12], calm: [10, 34, 58, 0.18], hue: [40, 110, 130, 0.22] },
     hollow: { near: [70, 66, 112, 0.42, 1.2], deep: [8, 9, 24, 0.30, 3.4], wind: [82, 78, 128, 0.14], calm: [5, 6, 14, 0.24], hue: [30, 58, 84, 0.26] },
-    lunar: { near: [176, 194, 210, 0.26, 1.2], deep: [48, 72, 98, 0.36, 4.2], wind: [198, 208, 218, 0.22], calm: [44, 66, 90, 0.22], hue: [122, 158, 176, 0.24] },
+    lunar: { near: [176, 194, 210, 0.22, 1.1], deep: [30, 60, 100, 0.44, 3.6], wind: [198, 208, 218, 0.22], calm: [44, 66, 90, 0.22], hue: [122, 158, 176, 0.24] },
     alien: { near: [196, 104, 170, 0.28, 1.5], deep: [80, 20, 88, 0.34, 3.8], wind: [226, 148, 206, 0.12], calm: [84, 24, 84, 0.18], hue: [120, 40, 150, 0.30] },
   },
 };
@@ -251,8 +251,8 @@ function lakeFrost(ctx, ox, oy, z, f) {
   const c = landPic('frost' + k, () => { if (!k) return im; const s = im.width >> k, q = landCanvas(s, s), g = q.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, s, s); return q; });
   const pat = ctx.createPattern(c, 'repeat'), s = z / (n / (1 << k)); pat.setTransform(new DOMMatrix([s, 0, 0, s, ox, oy]));
   ctx.save(); ctx.clip(P); ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = Math.min(1, f * 2.2); ctx.fillStyle = pat; ctx.fillRect(0, 0, R.w, R.h);
-  ctx.globalAlpha = Math.min(1, f * 1.5); ctx.drawImage(m, ox - z / 4, oy - z / 4, m.width * z / 2, m.height * z / 2);
+  ctx.globalAlpha = Math.min(1, f * 1.4); ctx.fillStyle = pat; ctx.fillRect(0, 0, R.w, R.h);
+  ctx.globalAlpha = Math.min(1, f * 1.05); ctx.drawImage(m, ox - z / 4, oy - z / 4, m.width * z / 2, m.height * z / 2);
   ctx.restore(); return true;
 }
 /** The beds the frost lies thickest in, over the whole map, two samples a tile. */
