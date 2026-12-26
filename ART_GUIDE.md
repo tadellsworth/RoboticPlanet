@@ -4397,8 +4397,8 @@ fill over it. War scars are part of the ground and lie under cliffs, ramps, wate
 **Beyond the map** lies nothing to look at: the edge's own colours in soft patches that thin into plain air within `NAT_FAR.reach` tiles, as wide as the screen
 is (`natFarPic`, `js/nature.js`). No mirror image, no roads or landmarks, no black.
 
-**The small map** has colours of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay about 20 apart or more there (the
-distance between their colours); a new ground colour is checked against both.
+**The small map** has colours of its own for rock and water (`LAND_MINI`, `js/land-ready.js`). Rock, ground and water stay at least 15 apart there (the
+distance between their colours, CIE Lab), most of them over 25; a new ground colour is checked against both.
 
 **Long shadows** at dusk come only from what stands up. A plant's picture that lies flat (a hot pool, a crust) is listed in `LAND_LOW` (`js/land-look.js`).
 
