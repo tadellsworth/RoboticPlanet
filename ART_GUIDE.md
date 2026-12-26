@@ -2327,14 +2327,13 @@ the sprites drawn each frame are graded copies at dusk and night (`drawArt`, `wi
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `orb-deck` | `space/`, 512×512 | A **"Station panels"** (the toned-down version): blue-grey 2×2-tile panels with rivet rows, the odd hatch, vent, cable tray, hazard stripe and deck light, 4×4 tiles straight down. `orbDeckPaint`: one cell a tile, the 2×2 panel picked by a hash of its block (`hash2(i>>1, j>>1, 4419)`) so whole panels stay together; then the faint per-tile wash and the kerb and railing along every edge with space beyond, in code. Baked |
-| `hull-orb-<1\|2>-<0..3>`, `hull-grave-<1\|2>-<0..3>` | `space/`, 128×128 | A **"Ribbed hull"**: strakes with a row of lit ports and vertical ribs (a station's), and the wreck's with dead ports, holes and bare ribs (the Graveyard's); face on, the first tile under the edge (`-1-`) and the second (`-2-`), four tileable columns (`i mod 4`). `orbVoidPaint` / `graveVoidPaint`: drawn over the tile, then in code the fade into the dark, the side taper, the Graveyard's ragged bottom and its snapped rib ends past the torn edges. Baked |
-| `orb-seg` | `space/`, 384×384 | C **"Armoured ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white kerbs with blue lamps and a yellow centre line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its kerbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip |
-| `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) |
-| `orb-post` | `space/`, 256×256 | A corner post, the buildings' 57° view (anchor 0.5, 0.6145), at the strip's four corners; its lamp's colour (green down, red up, amber while moving) a glow in code at the art's lamp mark |
+| `orb-seg` | `space/`, 384×384 | C **"Armoured ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white kerbs with blue lamps and a yellow centre line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its kerbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
+| `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) Repainted on Dec 26 (`space_bridge.py`), see "Space: the shared look" |
 | `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armoured drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
-| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armoured console on a hazard plinth, its screen in the holder's colour (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's colour at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before |
-| `grave-wreck-1..3` | `space/`, 192×192 | A **"Plate heap"**: buckled hull plates heaped and leaning, beams across, on a scorch. `graveWreckage`: one of three by hash, 1.25 tiles, turned by a hashed quarter. Baked |
+| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armoured console on a hazard plinth, its screen in the holder's colour (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's colour at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before Repainted in the space look on Dec 26 (`renderer/terrain/space_box.py`): same design, files, size and anchor |
+
+The station plating (`orb-deck`), the hull faces (`hull-orb-*`, `hull-grave-*` by column), the corner post (`orb-post`) and the wreckage piles
+(`grave-wreck-1..3`) of this batch were taken out on Dec 26 2026: "Space: the shared look" has what replaced them.
 
 Kept as code: the bridges' warning wash and RAISING / LOWERING word, the road's ghost on a raised strip, the lamps' colours,
 the Graveyard's torn deck lips and dead running lights, the tow cables, every effect and overlay. While a piece's art is
@@ -3241,7 +3240,7 @@ team colour once held. The backdrop is The Ring's ("Shadow pass", Batch 40), the
 
 | Art | What | Sizes |
 |---|---|---|
-| `space/grave-plate-0`, `-1`, `-2` (keys `ground-grave-0..2`, baked with the ground) | a hulk's deck plating, 4 by 4 plates, one a tile: the dead hulls, torn up, the Arbiter's | 256 |
+| (`space/grave-plate-0..2`, the hulks' plating, was replaced on Dec 26: `grave-hulk`, `grave-arbdeck`, "Space: the shared look") | | |
 | `space/grave-salvage-0`, `-1` | the towable wreckage straight down, 12 units | 256 |
 | `space/grave-salvage-0-tow`, `-1-tow` | the same in its tow harness, 14 units (turned to its Shuttle) | 256 |
 | `space/grave-junk` | a debris lane's shards, 24 units | 256 |
@@ -5060,10 +5059,23 @@ in front. `SPACE_NEW` holds the numbers and a switch for each part, to see what 
 `overlay` over 24 tiles, so it never comes round with the plates); `space_hull.py` the coaming (`orb-rim`: four strips of 16
 tiles, north, south, west, east), its corner block (`orb-cap`), the hull below (`hull-orb-face`, 16 x 2 tiles, ending in its own
 outline) and its lamps (`hull-orb-lamps`); `space_rock.py` a rock at 16 turns (`rock-*-turn`: two neighbours cross-faded, so the
-light stays put as it turns), the solar array and rubble (`orb-rubble`). Run each with a folder, look, then copy into `art/space/`
+light stays put as it turns), the solar array and rubble (`orb-rubble`). `space_wreck.py` The Graveyard's: the dead ships' plates
+(`grave-hulk`) and the Arbiter's (`grave-arbdeck`), a hulk's torn edge (`grave-rim`: four strips of lip, then four of what is gone, cut out
+of the deck), what hangs from it (`grave-skirt`), its flank (`hull-grave-face`) and six heaps of wreckage (`grave-heap`). `space_bridge.py` the
+drawbridges (`orb-seg`, 9 x 3 tiles twice: a sheet turned a quarter needs its light turned back, so it's painted once for each way a bridge
+lies; `orb-hinge`; `orb-truss`, the girders below). `space_soil.py` fertile soil and the trays it lies in on a deck. `space_box.py` the control
+boxes. Run each with a folder, look, then copy into `art/space/`
 under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (`js/space.js`) and `spaceArtKey`
 (`tools/build-single.js`), and into `SPACE_BAKED` if the map is baked from it. The planet: `python3 renderer/post/orbital_sky.py
 <out> A 2048 deep`.
+
+**What hangs in space.** Hulls, girders, torn strips and the asteroids' undersides are drawn each frame before the map, since the map's light
+doesn't reach them: `spaceHull` with `spTinted` (a picture in the hour's color, kept till the hour moves on). An asteroid's underside is no
+picture: `spKeel` lets its own outline down step by step in the land's rock, a few milliseconds a frame while the game starts, so a new map
+shape gets its own. Its sunlit shoulder is in the baked land (`landAdrift`, `js/land-look.js`).
+
+**From far off.** A sheet drawn at 24 px a tile shows its seams as a net. `spCalm` gives the ground's own sharpness a copy whose dark lines let up
+toward the plates beside them; close up the seams are as painted.
 
 ### Ithaca I, the Global War's map: art still wanted (Dec 22 2026)
 

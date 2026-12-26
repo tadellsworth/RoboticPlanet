@@ -1,5 +1,5 @@
 'use strict';
-/* global ART, S, SPACE_NEW, T_CHASM, T_GROUND, T_ROCK, TP, graveCoreAt, graveHulkAt, hash2, inMap, orbVoidAt, spDeck, spPiece, spRim, spRubbleAt, tIdx */
+/* global ART, R_OIL, S, SPACE_NEW, T_CHASM, T_GROUND, T_ROCK, TP, graveCoreAt, graveHulkAt, hash2, inMap, orbVoidAt, spDeck, spPiece, spRim, spRubbleAt, tIdx */
 /*
  * Terrafall — The Graveyard's look (space expansion, phase 2: SHAPE_PRESETS graveyard, graveMap in js/world.js, the rules in
  * js/sim.js: graveTick, salvageIn, the Shuttle's Drop Outpost). Looks only: nothing here reads or changes anything the game
@@ -13,7 +13,7 @@
  *     has a station's coaming (spRim).
  *   - gvTorn, gvLamps: what stands out from under the torn sides (frames and hanging plate: grave-skirt; the ship's flank going
  *     down under a south side: hull-grave-face) and the few lamps still lit. spaceHull draws them each frame, under the map.
- *   - graveVoidPaint and the rest of the older painting (ground-grave-*, hull-grave-1/2-*, code): only when those aren't loaded.
+ *   - graveVoidPaint and the painting in code: only till those are loaded.
  *   - drawArb (every frame, among the buildings): the Arbiter's relay over its core tiles (art: grave-arb derelict, grave-arb@T
  *     its holder's), a ring in the holder's colour (flashing red while jammed), its beacon's slow pulse.
  *   - drawGraveRock (from space.js's drawRock): the towable salvage (grave-salvage-0/1, slowly tumbling; in tow, grave-salvage-K-tow,
@@ -82,17 +82,11 @@ function graveDeckPaint(ctx, i, j, x, y, t) {
     if (!arb) gvRim(ctx, i, j, x, y); else if (ART['orb-rim'] && ART['orb-cap']) spRim(ctx, i, j, x, y, orbVoidAt);
     return;
   }
-  const h = graveHulkAt(i, j), arb = h && h.kind === 'arb', bi = Math.floor(i / 4), bj = Math.floor(j / 4);
-  const v = arb ? 2 : hash2(bi, bj, 4417) < 0.22 ? 1 : 0, art = ART['ground-grave-' + v] || ART['ground-grave-0'];
-  if (art) { // (one plate of the 4 by 4 sheet, picked per tile: every plate ends on the tile's edges, so they mix without a seam or a repeat)
-    const k = Math.floor(hash2(i * 7 + 3, j * 13 + 1, 977) * 16), img = art.img, sw = img.width / 4, sh = img.height / 4;
-    ctx.drawImage(img, (k % 4) * sw, (k >> 2) * sh, sw, sh, x, y, TP, TP);
-  } else {
-    const n = hash2(i, j, 311);
-    ctx.fillStyle = arb ? `rgb(${160 + n * 14 | 0},${157 + n * 14 | 0},${148 + n * 12 | 0})` : `rgb(${66 + n * 10 | 0},${70 + n * 10 | 0},${76 + n * 10 | 0})`;
-    ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(8,10,14,0.5)'; ctx.fillRect(x, y, TP, i % 2 ? 1 : 2); ctx.fillRect(x, y, j % 2 ? 1 : 2, TP);
-  }
+  const h = graveHulkAt(i, j), arb = h && h.kind === 'arb';
+  const n = hash2(i, j, 311);
+  ctx.fillStyle = arb ? `rgb(${160 + n * 14 | 0},${157 + n * 14 | 0},${148 + n * 12 | 0})` : `rgb(${66 + n * 10 | 0},${70 + n * 10 | 0},${76 + n * 10 | 0})`;
+  ctx.fillRect(x, y, TP, TP);
+  ctx.fillStyle = 'rgba(8,10,14,0.5)'; ctx.fillRect(x, y, TP, i % 2 ? 1 : 2); ctx.fillRect(x, y, j % 2 ? 1 : 2, TP);
   // (no two plates quite the same shade: a faint wash, and old scorch here and there)
   const h2 = hash2(i + 7, j * 3, 29);
   ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.05 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
@@ -136,7 +130,7 @@ function gvStrewn(ctx, i, j, x, y) {
   const A = ART['orb-rubble'], W = ART['grave-heap'], k = ctx.hdScale || 1; let on = false;
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
     if (!inMap(a, b)) continue;
-    const t = tIdx(a, b), heap = W && S.terrain[t] === T_ROCK; if (!heap && !(A && S.res[t] && S.terrain[t] === T_GROUND)) continue;
+    const t = tIdx(a, b), heap = W && S.terrain[t] === T_ROCK; if (!heap && !(A && S.res[t] && S.res[t] !== R_OIL && S.terrain[t] === T_GROUND)) continue;
     if (!on) { on = true; ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); }
     const cx = x + (a - i + 0.5) * TP, cy = y + (b - j + 0.5) * TP;
     if (heap) { const n = Math.floor(hash2(a, b, 5501) * 6), s = 1.25 * TP, u = cx + (hash2(a, b, 5503) - 0.5) * 0.3 * TP, v = cy + (hash2(a, b, 5504) - 0.5) * 0.3 * TP; spPiece(ctx, W, (n % 3) / 3, (n > 2 ? 1 : 0) / 2, 1 / 3, 1 / 2, u - s, v - s, 2 * s, 2 * s, 7.5 * TP * k); } else spRubbleAt(ctx, A, a, b, cx, cy, k);
@@ -145,12 +139,6 @@ function gvStrewn(ctx, i, j, x, y) {
 }
 /** A pile of wreckage on a hulk (a crag): buckled plates heaped up, a beam or two across, in shadow. */
 function graveWreckage(ctx, i, j, x, y) {
-  const art = ART['grave-wreck-' + (1 + Math.floor(hash2(i, j, 5501) * 3))]; // (the Plate heap, ART_GUIDE Batch 68: one of three, turned by a quarter)
-  if (art) {
-    const s = TP * 1.25, q = Math.floor(hash2(j, i, 5502) * 4);
-    ctx.save(); ctx.translate(x + TP / 2, y + TP / 2); ctx.rotate(q * Math.PI / 2); ctx.drawImage(art.img, -s / 2, -s / 2, s, s); ctx.restore();
-    return;
-  }
   const r = (k) => hash2(i * 13 + k, j * 7 - k, 557);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 2, y + 4, TP - 2, TP - 4);
   for (let k = 0; k < 4; k++) {
@@ -171,16 +159,12 @@ function graveVoidPaint(ctx, i, j, x, y) {
   const g0 = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] !== T_CHASM;
   const one = g0(i, j - 1), two = !one && inMap(i, j - 1) && S.terrain[tIdx(i, j - 1)] === T_CHASM && g0(i, j - 2);
   if (one || two) {
-    // the flank: dark hull plating with ribs, a row of dead ports, fading out below (the Ribbed hull's wreck, ART_GUIDE Batch 68)
-    const art = ART['hull-grave-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)];
-    if (art) ctx.drawImage(art.img, x, y, TP, TP);
-    else {
-      const g = ctx.createLinearGradient(0, y, 0, y + TP);
-      if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
-      ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
-    }
-    if (one && !art) {
+    // the flank: dark hull plating with ribs, a row of dead ports, fading out below
+    const g = ctx.createLinearGradient(0, y, 0, y + TP);
+    if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
+    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
+    if (one) {
       const h = hash2(i, j, 81);
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x, y, TP, 2);
       for (let k = 0; k < 3; k++) { ctx.fillStyle = h > 0.85 && k === 1 ? 'rgba(255,170,90,0.55)' : 'rgba(8,10,14,0.85)'; ctx.fillRect(x + 4 + k * 9, y + 10, 4, 3); } // (dead ports, one still glowing)
