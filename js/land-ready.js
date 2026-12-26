@@ -226,9 +226,11 @@ function landView(till) {
 
 /* ------------------------------------------------------------------ changed over later */
 
+/** Has the war marked this map's ground (S.ash, S.crater)? Until it has, burnt stumps and healing grass are nowhere on it: their pictures coming in change nothing. */
+function landScarred() { return [S.ash, S.crater].some((A) => A && A.some((v) => v > 0)); }
 /** Art the map is baked from has come in (main.js), or never will: true where this sees to it (else the map is baked again there and then, as ever). */
 function landLate(key) {
-  if (!landNew()) return false; if (key && !landOf(key)) return true;
+  if (!landNew()) return false; if (key && (!landOf(key) || /^(stump|heal)-/.test(key) && !landScarred())) return true;
   LANDR.came = performance.now(); if (!LANDR.hold || LANDR.hold.baked) LANDR.due = LANDR.due || LANDR.came; return true;
 }
 /** The map in S has just been baked, all of it (bakeMap). */
