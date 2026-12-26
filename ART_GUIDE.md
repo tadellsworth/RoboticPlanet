@@ -3432,7 +3432,7 @@ and greyer than the ground in front of it.
 | File (`art/ring/`) | Size | What |
 |---|---|---|
 | `sky.webp` | 2048×1280, opaque | The deep sky: a blue-black, nearly one colour (about 20 of 255), the galaxy's band as faint folded cloud with lanes of dust before it, a hint of violet, the Ring's own far rubble strewn across it in drifts, a grain of faint stars. Scaled to cover the view. About 60 KB |
-| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1804×1100, alpha | Ithaca I (radius 420 px, its middle at `cx`, `cy` in `ring-art.js`) with the Ring round it, for each time of day: the face is the Contingency globe's (`art/globe/ithaca-4096.webp`, the Rust toward you), its colors muted, its coasts and ranges sharp, under banks of cloud: packed round heads with torn edges and thick white tops, wound loosely round a few storms, each lit from the sun, dark behind, and throwing its shadow down and to the right; a warm band where the light comes in low; on the night side just enough light from the Ring to show the cloud's shape, and the atlas's towns as a few uneven hearts with strings of small round lights; the Ring's shadow on the planet and the planet's on the Ring; a thin dim blue rim of air, gone on the far side. By day the lit cloud tops reach about 150 to 180 of 255. The Ring: nine bands with ringlets and one gap, grey dust inside and coral-cream outside, slanted −0.32 rad as everywhere else; lit face by day, glowing by the light it lets through at night. 110 to 180 KB each |
+| `planet-day.webp`, `planet-evening.webp`, `planet-night.webp`, `planet-morning.webp` | 1804×1100, alpha | Ithaca I (radius 420 px, its middle at `cx`, `cy` in `ring-art.js`) with the Ring round it, for each time of day: the face is the Contingency globe's (`art/globe/ithaca-4096.webp`, the Rust toward you), its colors muted, its coasts and ranges sharp, under real weather: banks of cloud with torn edges, thick and white in the middle and thinning out, thin sheets drawn out along the wind with the ground showing through, wound loosely round a few storms, each bank lit from the sun, darker behind, and throwing its shadow down and to the right; a warm band where the light comes in low; on the night side just enough light from the Ring to show the cloud's shape, and the atlas's towns as a few uneven hearts with strings of small round lights; the Ring's shadow on the planet and the planet's on the Ring; a thin dim blue rim of air, gone on the far side. By day the lit cloud tops reach about 150 to 180 of 255. The Ring: nine bands with ringlets and one gap, grey dust inside and coral-cream outside, slanted −0.32 rad as everywhere else; lit face by day, glowing by the light it lets through at night. 110 to 180 KB each |
 | `argos-day.webp`, `argos-night.webp` | 224×224, alpha | Argos (radius 110): highlands, darker maria, craters, a few rayed, in a dark grey; lit, and backlit as a thin crescent with coral planetshine. 5 and 3 KB |
 | `corvane.webp` | 384×384, additive | The star: a small white disc too bright to look at, a tight glow going orange outward, short faint threads of glare. Drawn with `lighter`. 7 KB |
 | `rocks.webp` | 960×480, alpha | Six drifting Ring rocks, a row each, at 12 turns (80 px cells) with the light always from the upper left; the near rocks' recipe (`renderer/terrain/space_rock.py`), darker and a step out of focus. The game shows two neighbouring turns, one fading into the other. 52 KB |
@@ -3452,8 +3452,8 @@ they're in (or if they fail), a plain deep sky.
 To change it: `python3 tools/ringsky/ringsky.py [look] [folder] [names]` (numpy, scipy, Pillow; one to three minutes a planet) paints every
 picture, or only the ones named, and writes `ring-art.js` into `art/ring/`; `DRAFT=1` before it paints the planet at half size,
 to try things. How bright each planet is comes last in its line of `LOOK`: by day the lit side averages about 85 of 255, and only cloud tops go over 150.
-The cloud is one height map (`weather`): `COVER` says how much of it there is, `STORMS` where it winds up (latitude, longitude, reach, turn, weight; the side you
-see is centered on longitude 43), `heaps` packs the round heads, and `cloud_light` works out its light and the shadow it casts. Paint all four hours
+The cloud is one height map (`weather`): `COVER` says how much of it there is (lower: more), `drawn` pulls the thin sheets out along the wind (`veil`: how much shows past the banks), `STORMS` where it winds up (latitude, longitude, reach, turn, weight; the side you
+see is centered on longitude 43), `heaps` puts fine heads on the thick banks (much of it, or a cloud that hides the ground all the way to its edge, and it looks like moss from far off), and `cloud_light` works out how much it hides, its light and the shadow it casts. Paint all four hours
 after a change, or the clouds change shape as the day turns. The look's light directions, the planet's turn, the Ring's tilt and opening, the
 layout and Corvane's places are in its `LOOK` blocks at the end; the Ring's bands in `RING_BANDS`; the sky's band and
 nebulae in `sky_layer`. The other two concepts are looks of their own: `crescent` (one still view, a big crescent low in
@@ -5063,7 +5063,7 @@ ground before that's graded, so the headlamps light it, and once more over it fo
 bubbles, silt, no fire). Without their pictures all of these are drawn as on land.
 Still the land's: loot crates, a stripped frame, an armored train's plates and guns (lit by the train's lamps).
 
-### Space: the shared look (trial on Orbital platforms, Dec 26 2026)
+### Space: the shared look (Dec 26 2026)
 
 **How it works.** The ground is painted pale and seamless; one small light picture (`spaceBedLight`, `js/space-look.js`) makes it
 dark and lights it again with lamps, as The Grey Sound does. Behind it the sky is darker, softer and greyer than what stands
@@ -5085,11 +5085,11 @@ under the names in `art/art-manifest.js`. A new key also goes into `SPACE_ART` (
 
 **The light's numbers** (`SPACE_NEW`): `amb` is what the pale ground is multiplied by at each hour (`high`: the same for the three maps
 out among the Ring's rocks, where no air reddens the low sun), `lamps` how strong the lamps are, `own` the white pool that keeps a
-deposit's colours. `hullLow` and `hullHigh` light what hangs below the ground (on Orbital platforms, and on the other three maps): keep
+deposit's colors (`spOwn`: full over the deposit, gone 0.8 tiles from its middle; by day it must be 1, or Ore goes dull; oil gets none after dark, or the haze turns it gray). `hullLow` and `hullHigh` light what hangs below the ground (on Orbital platforms, and on the other three maps): keep
 them close to `amb` and `high`, or the undersides look like another map's. Everything that shines on the ground is drawn into the same quarter-size picture with `screen`. The patches that
 lighten the ground follow the hour (`lit`), or at night they'd be grey daylight on a blue deck. In the dark every robot and building
 throws a pool of its own side's color and its warm lamp is turned down for it (the two together are white): friend and foe
-must be told apart at a glance. A robot's pool is `side`. A building's is `sides`, from dusk to morning: full at its own edge and gone 1.3 tiles
+must be told apart at a glance. A robot's pool is `side`, once in the light and once more added on top (`lighter`), since the plates alone are too dark to show it; by day it stands on slightly paler ground. A building's is `sides`, from dusk to morning: full at its own edge and gone 1.3 tiles
 beyond (`spSpill`), with a last pass in `color-dodge` (`past`: the second number is for The Graveyard's pale hull) that lifts the plates past their own paint. A robot inside a building or riding another
 throws no light. At dusk and dawn
 the line between day and night sweeps over the land from east to west: `duskLineLight` (`js/sunset.js`) draws the night behind it

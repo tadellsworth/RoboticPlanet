@@ -10,13 +10,13 @@ const SPACE_NEW = {
   // The ground's light: [red, green, blue] for each time of day, how far its broad patches go either way, what is thrown back.
   amb: { morning: [0.68, 0.57, 0.54], day: [0.62, 0.635, 0.67], evening: [0.64, 0.46, 0.38], night: [0.145, 0.20, 0.31] },
   high: { morning: [0.65, 0.60, 0.59], evening: [0.57, 0.485, 0.455] }, // (the same out among the Ring's rocks, where no air reddens the low sun: The Ring, The Graveyard, The Void Fleet)
-  lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 0.95, evening: 0.7, night: 0.3 },
+  lamps: { morning: 0.75, day: 0.6, evening: 1.1, night: 1.35 }, scatter: 0.06, cell: 11, own: { morning: 0.85, day: 1, evening: 0.7, night: 0.3 },
   // What hangs below the plates and rocks: the same light, by the same two rules (or a rust-red hull would hang under a grey deck).
-  hullLow: { morning: [0.95, 0.72, 0.62], day: [1, 1, 1], evening: [0.80, 0.52, 0.42], night: [0.20, 0.25, 0.38] },
+  hullLow: { morning: [0.92, 0.75, 0.67], day: [1, 1, 1], evening: [0.74, 0.58, 0.50], night: [0.20, 0.25, 0.38] },
   hullHigh: { morning: [0.88, 0.80, 0.77], day: [1, 1, 1], evening: [0.72, 0.60, 0.56], night: [0.20, 0.25, 0.38] },
   get hullLit() { return R.orbital ? this.hullLow : this.hullHigh; },
   sides: { morning: 0.6, day: 0, evening: 1, night: 1 }, past: [0.4, 0.16], // (how strongly each building throws its own side's color round itself; past: and how far past the ground's own paint, and on The Graveyard's pale hull)
-  warm: [255, 214, 160], cool: [150, 200, 255], amber: [255, 200, 96], crystal: [150, 120, 255],
+  warm: [255, 214, 160], cool: [150, 200, 255], white: [255, 255, 255], amber: [255, 200, 96], crystal: [150, 120, 255],
   dust: { auto: 70, high: 110, ultra: 160 },
 };
 
@@ -108,6 +108,13 @@ function spPool(rgb) {
   for (let k = 0; k <= 12; k++) G.addColorStop(k / 12, `rgba(${rgb.join()},${(1 - k / 12) ** 1.8})`);
   g.fillStyle = G; g.fillRect(0, 0, 96, 96); SPL.pool.set(id, c); return c;
 }
+/** What lets a deposit keep its own colors: full over the deposit itself, gone 0.8 tiles from its middle. */
+function spOwn() {
+  if (SPL.own) return SPL.own;
+  const c = SPL.own = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), G = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (let k = 0; k <= 16; k++) { const t = clamp((k / 16 * 0.85 - 0.34) / 0.46, 0, 1); G.addColorStop(k / 16, `rgba(255,255,255,${1 - t * t * (3 - 2 * t)})`); }
+  g.fillStyle = G; g.fillRect(0, 0, 64, 64); return c;
+}
 /** What a building `s` tiles wide throws round itself, in one colour: full as far as its own edge, gone 1.3 tiles beyond it, its corners round. */
 function spSpill(rgb, s) {
   const id = rgb.join() + '|' + s; let c = SPL.pool.get(id); if (c) return c;
@@ -169,7 +176,7 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   for (const [x, y, r, a, c] of spFixed()) put(x, y, r, a, c);
   // (in the dark each robot and building throws a small pool of its own side's color too, so friend and foe are told apart at a glance)
   const dark = Math.min(1, (1 - lit) * 1.5), side = (p) => { const h = ownerColor(p); return SPL.side[h] || (SPL.side[h] = [1, 3, 5].map((n) => parseInt(h.slice(n, n + 2), 16))); };
-  const glow = mix(C.sides), near = []; // (the buildings' own, from dusk on)
+  const glow = mix(C.sides), near = [], bots = []; // (the buildings' own, from dusk on)
   for (const o of S.buildings) {
     if (!buildingNightOn(o)) continue; // (not built yet, cut off or shorted: dark)
     const s = BDEFS[o.type].foot || 1, c = bCentre(o), w = o.type === 'wall' ? 0.4 : 1, r = s / 2 + 1.3;
@@ -178,16 +185,18 @@ function spaceBedLight(ctx, ox, oy, z, v0, v1) {
   }
   for (const u of S.bots) {
     if (u.dead || u.inside || u.ride >= 0 || u.alt || u.x < v0.x - 4 || u.x > v1.x + 4 || u.y < v0.y - 4 || u.y > v1.y + 4) continue;
-    put(u.x, u.y, 1.5, 0.42, C.cool); if (dark > 0.05) put(u.x, u.y, 1.25, 0.9 * dark, side(u.owner));
+    put(u.x, u.y, 1.5, 0.42, C.cool); if (dark < 0.9) put(u.x, u.y, 1.3, 0.8 * (1 - dark), C.white); if (dark > 0.05) { const h = side(u.owner); put(u.x, u.y, 1.25, 0.9 * dark, h); bots.push([u.x, u.y, h]); } // (by day the ground under a robot is a little lighter, or its dark back would sink into it)
     const a = u.rface === undefined ? u.face || 0 : u.rface, L = 3.4 * q; b.globalAlpha = Math.min(1, 0.72 * lamp); b.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x0 + u.x * q, y0 + u.y * q); b.drawImage(spCone(), 0.2 * q, -L * 0.4, L, L * 0.8); b.setTransform(1, 0, 0, 1, 0, 0);
   }
   for (let j = Math.max(0, Math.floor(v0.y) - 2); j < Math.min(S.H, v1.y + 2); j++) for (let i = Math.max(0, Math.floor(v0.x) - 2); i < Math.min(S.W, v1.x + 2); i++) {
     const r = S.res[tIdx(i, j)]; if (!r) continue; if (r === 4) put(i + 0.5, j + 0.5, 1.6, 0.4, C.crystal);
-    b.globalAlpha = own; b.drawImage(spPool([255, 255, 255]), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colours by day)
+    b.globalAlpha = r === R_OIL ? own * (1 - dark) : own; b.drawImage(spOwn(), x0 + (i - 0.35) * q, y0 + (j - 0.35) * q, 1.7 * q, 1.7 * q); // (a deposit keeps its own colors, by day all of them; oil after dark none, or the haze would turn it gray)
   }
   b.globalAlpha = 1;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k);
   if (lamp > 0.9 && gfxStep() !== 'auto') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.scatter * lamp; ctx.drawImage(B, 0, 0, w, h, 0, 0, w / k, h / k); } // (a little of it back as haze round the lamps, not on Auto: a second pass over the whole screen)
+  // (close round each robot its side's color once more, added: the plates are too dark to show it by themselves, and the robot is darker still)
+  if (bots.length) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.34 * dark; for (const [x, y, c] of bots) ctx.drawImage(spPool(c), ox + (x - 0.95) * z, oy + (y - 0.95) * z, 1.9 * z, 1.9 * z); }
   // (close round each building the light is stronger than white paint can show: there the plates come up past their own colour, seams and all)
   if (glow > 0.03) { const past = C.past[R.grave ? 1 : 0]; ctx.globalCompositeOperation = 'color-dodge'; for (const [x, y, s, c, w] of near) { const r = s / 2 + 1.3; ctx.globalAlpha = glow * w; ctx.drawImage(spSpill(c.map((v) => Math.round(v * past)), s), ox + (x - r) * z, oy + (y - r) * z, 2 * r * z, 2 * r * z); } }
   ctx.restore();

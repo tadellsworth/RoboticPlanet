@@ -107,7 +107,7 @@ STORMS = [  # (latitude, longitude, reach, turn: how far its arms are wound up, 
     (-30, 6, 0.58, 1.3, 0.9), (36, 80, 0.44, -1.3, 0.7), (-52, 74, 0.40, 1.4, 0.8), (-30, 150, 0.3, 1.6, 0.9), (34, 190, 0.3, -1.6, 0.9), (-40, 250, 0.3, 1.6, 0.9), (20, 290, 0.26, -1.6, 0.9),
 ]
 
-COVER = 0.60   # (higher: a clearer sky)
+COVER = 0.572   # (higher: a clearer sky)
 
 def weather(p):
     """How high the cloud stands over the points p of the ground (0 none, 1 the tops of the thickest banks)."""
@@ -125,12 +125,12 @@ def weather(p):
         n[near] += w * (out * (0.36 * arm - 0.15) + 0.10 * np.exp(-(d / (0.20 * r)) ** 2) - 0.30 * np.exp(-(d / (0.035 * r)) ** 2))
     e = np.stack([fbm3(p, 15, 4, 530 + k, 0.6) for k in range(3)], -1) - 0.5
     q = p + 0.055 * e                                                       # (torn by the wind at its edges, heaped up within: heads of every size, down to a dot from here)
-    torn = fbm3(q, 9, 8, 571, 0.63); head = 0.30 * heaps(q, 40, 541) + 0.40 * heaps(q, 90, 551) + 0.30 * heaps(q, 170, 561)
-    bank = n + 0.80 * (torn - 0.5) + 0.08 * (head - 0.5) - COVER; veil = 0.055 * sstep(-0.13, 0.03, bank) * sstep(0.35, 0.6, torn); bank = 1 - np.exp(-np.maximum(bank, 0) / 0.11)
-    bank = bank * (0.62 + 0.38 * head * sstep(0.05, 0.6, bank) + 0.30 * (torn - 0.35))
-    # (fair-weather heads by themselves in the clear air beside a bank, in fields)
-    field = sstep(0.36, 0.48, n) * sstep(0.45, 0.60, fbm3(p, 6, 3, 581)); small = field * clamp((heaps(q, 84, 591) * 0.55 + 0.7 * fbm3(q, 40, 4, 595, 0.6) - 0.73) / 0.25) * 0.32
-    return clamp(np.maximum(np.maximum(bank, small), veil))
+    torn = fbm3(q, 9, 8, 571, 0.60); head = 0.20 * heaps(q, 40, 541) + 0.35 * heaps(q, 90, 551) + 0.45 * heaps(q, 190, 561)
+    drawn = fbm3((p + 0.05 * a + 0.03 * e) * np.array([1.0, 4.2, 1.0]), 6.5, 7, 575, 0.62)   # (drawn out along the wind, east and west: the high thin cloud)
+    w = n + 0.62 * (torn - 0.5) + 0.34 * (drawn - 0.5) + 0.05 * (head - 0.5) - COVER; bank = 1 - np.exp(-np.maximum(w, 0) / 0.17)
+    bank = bank ** 1.25 * (0.74 + 0.26 * head * sstep(0.25, 0.8, bank) + 0.34 * (torn - 0.42))
+    veil = 0.26 * sstep(-0.20, 0.10, w) * sstep(0.40, 0.74, drawn)          # (thin sheets of it reach far out past every bank: the ground shows through)
+    return clamp(np.maximum(bank, veil))
 
 def cloud_light(h, x, y, z, L, R):
     """Banks of height h (an image, the planet R px across its half) in light L: [how much hides the ground, its own light and shade, its
@@ -142,7 +142,7 @@ def cloud_light(h, x, y, z, L, R):
     for t in np.array([0.004, 0.008, 0.013, 0.020, 0.029]) * R: shade = np.maximum(shade, at(h, t) - h - t * fall / hgt)
     own = clamp(0.84 - 1.05 * slope, 0.42, 1.25) * (1 - 0.55 * sstep(0.0, 0.5, shade))
     cast = np.maximum(np.maximum(at(h, 0.007 * R), at(h, 0.012 * R) * 0.9), at(h, 0.018 * R) * 0.6)
-    return sstep(0.012, 0.26, h), own * (0.80 + 0.24 * sstep(0.1, 0.9, h)), sstep(0.03, 0.40, cast)
+    return 0.45 * sstep(0.0, 0.22, h) + 0.55 * sstep(0.12, 0.50, h), own * (0.74 + 0.30 * sstep(0.1, 0.9, h)), sstep(0.10, 0.50, cast)
 
 def skin(p, u, v):
     """The planet's surface at points p (n x 3, on the unit sphere, its own axes), map place u, v: its colour (linear) and how much is sea."""
