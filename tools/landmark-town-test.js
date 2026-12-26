@@ -11,7 +11,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
-const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'].map(js).join('\n');
+const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'ocean-subs', 'ocean-squid', 'ocean-hide', 'ocean-ice', 'ocean-ai', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'].map(js).join('\n');
 const mk = () => new Function('sfx', src + '\nreturn (code) => eval(code);')(() => {});
 const seeds = +process.argv[2] || 8;
 let fails = 0;

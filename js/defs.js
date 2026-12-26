@@ -1358,6 +1358,11 @@ const SHAPE_PRESETS = [
   // Middle Ground between them. Two colonies; Medium or bigger (minSize). Always its own biome and always dark.
   { name: 'The Grey Sound', group: 'heights', blurb: 'War on the ocean floor, always dark. Two trenches cut the sea bed in three: a shelf for each colony, and the rich Middle Ground between them, with a sea cave and hot vents. Factories stand under glass domes, and submarines cross the trenches. Robots walk over natural stone bridges, which can\'t be broken.', w: 1.2, h: 1.3, ocean: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
     tip: 'The Grey Sound: you hold one shelf of the sea bed, your rival the other, with a trench in front of each. Two natural bridges cross each trench, one wide and one narrow, and nothing can break them. Factories work only under whole glass or in a sea cave: start under the dome round your Command Base, then build Pressure Domes. The Middle Ground between the trenches has the most Ore and Crystal, a big sea cave and two hot vents: push an Outpost over a bridge and take it.' },
+  // Under the Ice (js/ocean-ice.js, ICE): the same sea floor rules with no trenches, under a ceiling of ice that explosions
+  // bring down. Two colonies; Medium or bigger. (`look`: what the menus say of its look in place of BIOMES.seafloor.desc.)
+  { name: 'Under the Ice', group: 'heights', blurb: 'War on the ocean floor under a ceiling of ice. Explosions crack the ice until it falls on what is under it, and the hole lets in daylight. Walls of ice cross the sea bed: Torches cut through them, and submarines go over them. Factories stand under glass domes.', w: 1.2, h: 1.3, ocean: true, ice: true, flat: true, noMurmur: true, alwaysNight: true, minSize: 1, noRandom: true,
+    look: 'The sea floor at the poles: dark, under blue ice, with daylight down the long crack across the middle and through every hole.',
+    tip: 'Under the Ice: you hold one end of the sea bed, your rival the other, with an ice wall in front of each. A wide gap and a narrow one go through each wall, and Torches or explosions open more. Factories work only under whole glass or in a sea cave. Explosions crack the ice overhead, and cracked ice falls: keep fights away from your own buildings, and send Pikes to shoot the ice over theirs. No ice hangs over the long crack in the middle.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above; nor one still being built: `hidden: true`, which newGame plays only when a test asks for it by its index)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed && !P.hidden; }
@@ -2703,7 +2708,7 @@ const BDEFS = {
   },
   thermal: {
     name: 'Thermal Plant', short: 'Thermal',
-    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent of The Grey Sound. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
+    desc: 'Power from the heat below, with no Fuel: built right beside lava, the hot water of the Cinderlands or the Steamwells, a Steamwells vent, or a hot vent on the ocean floor. Like a Generator, every factory, Refinery, Oil Pump and Bot Foundry within 3 tiles works a third faster while it runs, and it powers a Seam Drill, a Seed Mast, a Maglev Terminal or a Mass Driver (a shot on it costs no Fuel). It never powers a megastructure: those want a Generator\'s Fuel.',
     cost: { cement: 6, alloy: 3, chip: 1 }, t3: true, burner: { radius: THERMAL.radius, boost: 1 / 3, perFuel: 0, heat: true }, armor: 10, buildTime: 12,
   },
   // Terraforming, stage 4 (SLUICE, SAP): on the Terraform tab too, `t4`; the player's alone. A Sluice is two tiles (long).

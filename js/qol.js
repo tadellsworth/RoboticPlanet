@@ -239,7 +239,7 @@ function slotHas(n) { try { return !!localStorage.getItem(SLOT_PREFIX + n); } ca
 function metaOf(g, name, at) {
   const mis = g.mission && typeof MISSIONS !== 'undefined' ? MISSIONS.find((d) => d.id === g.mission.id) : null;
   const biome = g.settings && g.settings.biome;
-  const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (g.region ? ' · Ithaca I' : biome ? ` · ${regionName(biome, true)}` : '');
+  const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (g.region ? ' · Ithaca I' : biome ? ` · ${(SHAPE_PRESETS[g.settings.shape] || {}).ice ? 'Under the Ice' : regionName(biome, true)}` : '');
   return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : g.weekly ? 'Weekly Planet' : 'Versus', time: +g.time || 0 };
 }
 

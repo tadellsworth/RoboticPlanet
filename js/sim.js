@@ -23,7 +23,7 @@ function simStep(dt) {
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
-  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
+  if (S.ocean) { if (S.tick % 3 === 1) seaTick(); torpTick(dt); squidTick(dt); if (S.ice) iceTick(); hideTick(); } // (The Grey Sound: no foe under whole glass, js/ocean.js; torpedoes on their way, js/ocean-subs.js; its squid, js/ocean-squid.js; who hides in the kelp, js/ocean-hide.js)
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
@@ -161,7 +161,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (S.ice && iceDay(t) ? ICE.grow : 1) * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -10159,7 +10159,7 @@ function setFocus(b, t) {
   if (st) st.aimed = (st.aimed || 0) + 1; // (a mission goal counts it: Hold the Line)
 }
 /** Back to picking its own targets. */
-function clearFocus(b) { delete b.focus; delete b.focusOut; }
+function clearFocus(b) { delete b.focus; delete b.focusOut; if (b.iceT !== undefined) { delete b.iceT; delete b.iceL; } }
 /** Once a tick, before it fires: keep, pause or drop defence b's lock (see above). */
 function updateFocus(b) {
   const t = getE(b.focus);
@@ -10251,6 +10251,7 @@ function updateMortar(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (shorted(b)) { b.status = shortWhy(b); return; }
   if (b.cd > 0) return;
+  if (b.iceT !== undefined && iceMortar(b, def)) return; // (told to shoot the ice: Under the Ice)
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
   const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !(S.ocean && seaMiss(u)) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
@@ -10287,9 +10288,10 @@ function updateMortar(b, def, dt) {
  */
 function shellImpact(m) {
   const md = BDEFS.mortar.mortar;
+  if (m.ice) { iceShell(m); return; }
   if (domeCatch(m.x1, m.y1, m.owner, 'shell', m.x0, m.y0)) return; // (fired from outside a Shield Dome over it)
   blastFx(m.x1, m.y1, md.splash * 0.5, { small: true });
-  scarBlast(m.x1, m.y1, 0.45); // (a shell hole: see War scars)
+  scarBlast(m.x1, m.y1, 0.45, { by: m.owner }); // (a shell hole: see War scars)
   sfx('shellhit', m.x1, m.y1);
   const hit = [];
   for (const u of S.bots) {
@@ -19439,6 +19441,7 @@ function safeSpot(u) {
 /** A robot evacuating: out to its safe spot, then it waits there until the blast. */
 function doFlee(u, dt) {
   u.busy = 0;
+  if (u.task.ice) { iceWalk(u, u.task, dt); return; } // (out from under falling ice)
   if (!evacZones(u.owner)) { u.task = null; u.path = null; return; } // all clear: back to work
   if (u.path) { if (moveAlong(u, dt)) { u.path = null; u.vel = 0; } }
   else { u.vel = 0; u.moved = 0; }
@@ -21949,6 +21952,7 @@ function tideNearest(P, x, y) {
  * of fire, it refills and comes back.
  */
 function doTideBurn(u, t, dt) {
+  if (t.ice) { iceCutWork(u, t, dt); return; } // (Under the Ice: cutting a way through a wall of ice)
   const P = S.bt && S.bt.ps.find((q) => q.id === t.patch);
   if (!(t.spray > 0)) {
     if (!P || !tideAt(t.tile)) {
@@ -22760,7 +22764,7 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 /** Has player p researched upgrade k (see TECHS)? */
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
-function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (S.ls && S.ls.list.length ? stormPace(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
+function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (S.ice ? iceSlow(u) : 1) * (S.ls && S.ls.list.length ? stormPace(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
 /** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
 function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
@@ -36035,6 +36039,7 @@ function scarDirty(i, j, wide) {
  */
 function scarBlast(x, y, r, o) {
   const lv = scarLevel();
+  if (S.ice && o?.ice !== false) iceBlast(x, y, r, o?.by); // (Under the Ice: it cracks the ice)
   if (S.ewK && o?.crater !== false) ewBlast(x, y, r); // (stage 4: the blast wears the earthworks in it)
   if (!lv || !S.crater) return;
   o = o || {};
@@ -36167,21 +36172,23 @@ function scarHeal(i, j) {
  */
 function scarBotDown(u) {
   const bt = BOTS[u.type];
+  if (S.ice) iceBlast(u.x, u.y, 0.3);
   if (!scarLevel() || !bt || bt.wild || bt.sea || bt.air) return;
   const heavy = !!(bt.truck || bt.rail || bt.crawler || bt.magpod || bt.shield);
   const k = heavy ? 2 : bt.army ? 1 : 0;
   const v = heavy ? Math.max(1.5, (bt.parts || 3) / 2) : (bt.parts || 1) > 1 ? 1 : 0.5;
   scrapAdd(u.x, u.y, v, k, u.owner);
-  scarBlast(u.x, u.y, heavy ? 0.55 : 0.3); // (on Full, a hole where it went up)
+  scarBlast(u.x, u.y, heavy ? 0.55 : 0.3, { ice: false }); // (on Full, a hole where it went up)
 }
 
 /** Building b burned down (destroyed by force): its rubble stays, Alloy in it by what it cost, and the ground under it is ash. Returns the pile (or null). */
 function scarBuildingDown(b) {
   const d = BDEFS[b.type];
+  if (S.ice) iceBlast(b.x + 0.5, b.y + 0.5, 0.5);
   if (!scarLevel() || !d || d.wild || d.burrow || d.viaduct || d.barrier || d.pylon) return null;
   const c = d.cost || {}, big = b.type === 'lander' ? 4 : 0;
   const s = scrapAdd(b.x + 0.5, b.y + 0.55, Math.min(6, 1 + (c.alloy || 0) / 2 + big), 3, b.owner);
-  scarBlast(b.x + 0.5, b.y + 0.5, 1.1, { crater: false });
+  scarBlast(b.x + 0.5, b.y + 0.5, 1.1, { crater: false, ice: false });
   return s;
 }
 

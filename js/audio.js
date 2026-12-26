@@ -266,6 +266,7 @@ const SFX_GAP = { survey: 0.8, breakin: 2, ucheard: 3, ucopen: 4, uchush: 6, ucw
   deepstage: 3, atmosstage: 4, stormbolt: 1,
   harrow: 4, harrowslam: 1.5, harrowdown: 4,
   torpfire: 0.12, torphit: 0.12, castoff: 0.5, dock: 0.5, engoff: 0.3, engon: 0.3, subsink: 0.5, seastone: 0.8,
+  icehit: 0.12, icecrack: 0.3, icewarn: 0.8, icefall: 0.6, icebreak: 0.2, // (Under the Ice)
   glasshit: 0.14, glasscrack: 0.6, seabreak: 0.8, domeup: 0.8, squidrise: 3, squidnear: 3, squidgrip: 1, squidsink: 1.5, hullcreak: 1.3, lantern: 0.25,
 };
 
@@ -296,6 +297,7 @@ const BLAST_SIZE = {
   atmosstage: 1.8, // (an Atmosphere Engine reaching a new stage: heard off screen, near by)
   stormbolt: 1.6, // (lightning out of a Storm Front: a crack and a roll, heard off screen near by)
   torpfire: 0.8, subsink: 1.2, seastone: 0.4, // (The Grey Sound: a torpedo's hit is a gun's 1)
+  icecrack: 1.2, icewarn: 2.2, icefall: 2.4, // (the ice overhead cracking, about to fall, and down)
   glasshit: 0.8, glasscrack: 1.4, seabreak: 2.6, domeup: 1, // (a dome breaking is heard some thirty tiles off)
   squidrise: 3, squidnear: 1, squidgrip: 1.6, squidsink: 1.2, // (the squid coming up under your own submarine is heard wherever you look; under anyone else's, near by)
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
@@ -1322,6 +1324,49 @@ function sfx(name, dest, y, dur) {
       _tone(56, 3.8, 'sine', 0.1, 34, 0.35, D);
       bubbles(D, 30, 1.6, 3.4, 0.06, 130, 600);
       duckMusic(0.3, 3.2);
+      break;
+    }
+    // Under the Ice. A crack running through a great sheet of ice sings: the high notes reach you before the low ones, so it
+    // falls away in a quick chirp. A hit up there: a thump through the water, then that.
+    case 'icehit': case 'icecrack': {
+      const list = [], hit = name === 'icehit';
+      if (hit) { _noise(0.05, 0.2 * (1 - 0.5 * far), { freq: 2000, to: 600, attack: 0.001, dest: D }); _tone(96, 0.5, 'sine', 0.15, 38, 0, D); _noise(1.1, 0.26, { freq: 700, to: 110, attack: 0.008, dest: D }); }
+      else { _noise(0.05, 0.42, { type: 'highpass', freq: 1200, attack: 0.001, dest: D }); _tone(74, 0.7, 'sine', 0.1, 40, 0, D); }
+      for (const [f, dl, v] of hit ? [[1900, 0.05, 0.03]] : [[2900, 0, 0.05], [2300, 0.16, 0.035], [2600, 0.41, 0.02]]) _tone(f * (0.92 + 0.16 * Math.random()), 0.42, 'sine', v, 170, dl, D);
+      for (let k = 0; k < (hit ? 8 : 16); k++) list.push({ at: 0.05 + Math.pow(Math.random(), 1.5) * 0.9, len: 0.012 + Math.random() * 0.03, amp: 0.2 + Math.random() * 0.25, f: 1300 + Math.random() * 1900 });
+      grains(D, list, 'bandpass', 5);
+      if (hit) bubbles(D, 8, 0.25, 1, 0.035, 180, 680);
+      break;
+    }
+    // A plate about to fall (five seconds): crack after crack through it, and the whole weight of it groaning.
+    case 'icewarn': {
+      const list = [];
+      for (const [f, dl] of [[3100, 0], [2500, 0.35], [2900, 1.1], [2200, 1.9], [2700, 2.5], [2400, 3.4], [2900, 3.8]]) { _tone(f * (0.92 + 0.16 * Math.random()), 0.5, 'sine', 0.045, 150, dl, D); _noise(0.05, 0.3, { type: 'highpass', freq: 1300, attack: 0.001, delay: dl, dest: D }); }
+      mvRough(D, { type: 'bandpass', freq: 190, to: 330, q: 7, dur: 4.4, rate: 9, rateTo: 21, wave: 'square', depth: 0.5, vol: 0.55, attack: 1.6, delay: 0.2 });
+      _tone(52, 4.4, 'sine', 0.09, 70, 0.2, D);
+      for (let k = 0; k < 30; k++) list.push({ at: Math.pow(Math.random(), 0.7) * 4.2, len: 0.012 + Math.random() * 0.04, amp: 0.2 + Math.random() * 0.3, f: 900 + Math.random() * 2000 });
+      grains(D, list, 'bandpass', 4.5);
+      duckMusic(0.55, 3);
+      break;
+    }
+    // ...and landing: tons of ice on the sea bed, breaking up and grinding to a stop, and the water it shoved aside.
+    case 'icefall': {
+      const list = [];
+      _tone(64, 1.7, 'sine', 0.27, 27, 0, D); _tone(128, 0.7, 'triangle', 0.12, 50, 0, D); _noise(1, 0.8 * (1 - 0.3 * far), { freq: 1300, to: 120, attack: 0.004, dest: D });
+      for (let k = 0; k < 34; k++) list.push({ at: 0.02 + Math.pow(Math.random(), 1.7) * 1.8, len: 0.02 + Math.random() * 0.06, amp: 0.35 + Math.random() * 0.45, f: 420 + Math.random() * 1500 });
+      grains(D, list, 'bandpass', 3.2);
+      _noise(2.8, 0.42, { freq: 560, to: 110, attack: 0.3, delay: 0.1, dest: D });
+      bubbles(D, 22, 0.5, 2.4, 0.05, 140, 620);
+      duckMusic(0.4, 1.8);
+      break;
+    }
+    // A tile of an ice wall giving way: blocks cracking apart and rolling down.
+    case 'icebreak': {
+      const list = [];
+      _noise(0.05, 0.36, { type: 'highpass', freq: 1000, attack: 0.001, dest: D }); _tone(112, 0.35, 'sine', 0.12, 52, 0, D); _tone(2300, 0.3, 'sine', 0.03, 220, 0, D);
+      for (let k = 0; k < 14; k++) list.push({ at: 0.03 + Math.pow(Math.random(), 1.4) * 0.8, len: 0.02 + Math.random() * 0.05, amp: 0.3 + Math.random() * 0.35, f: 500 + Math.random() * 1500 });
+      grains(D, list, 'bandpass', 3.5);
+      bubbles(D, 7, 0.2, 0.9, 0.03, 200, 700);
       break;
     }
     // A dome going up: its panes closing one on the next, the seal pressed home, the water driven out, and the glass's own clear note.

@@ -582,7 +582,7 @@ function noSkyShape(shape) { const P = SHAPE_PRESETS[shape || 0] || {}; return !
 /** Has map type `shape` no Uplinks: the Hollow, Hollowgate, and The Void Fleet (won by Capture or by the Flagship)? */
 function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0); }
 /** Why map type `shape` has no Uplinks: the sentence for the menus. */
-function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return 'No Uplinks on The Grey Sound: the Pathfinder left none on the sea floor.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
+function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; if ((SHAPE_PRESETS[shape || 0] || {}).ocean) return `No Uplinks on ${SHAPE_PRESETS[shape].name}: the Pathfinder left none on the sea floor.`; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 /** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
@@ -1421,7 +1421,7 @@ function syncPickRows() {
   const m = UI.menu;
   shapePickRow($('m-shape'), m.shapeRnd, menuShownShape(), mpHordePair() ? 2 : m.mode === 'colony' ? 1 : menuPlayers());
   if (m.mode === 'horde') $('m-shape').querySelector('.m-pick-meta').textContent = 'The map of every Horde game';
-  biomePickRow($('m-biome'), m.biomeRnd, m.biome || 0, biomeForced(m.shapeRnd, m.shape));
+  biomePickRow($('m-biome'), m.biomeRnd, m.biome || 0, biomeForced(m.shapeRnd, m.shape), undefined, m.shape);
   syncSecondBiome('m', m, menuSize());
 }
 
@@ -1461,7 +1461,7 @@ function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape ||
 /** The biome map type `shape` is drawn and named as, whatever the biome picked (biomeForced): the Hollow's own, the sea floor, Argos for the space maps; '' where the biome picked shows. */
 function mapLook(shape) { const own = biomeForced(false, shape); return !own || own === 'world' ? '' : own === 'hollow' ? 'hollow' : own === 'sea' ? 'seafloor' : 'lunar'; }
 /** A Biome row (.m-pick), shared likewise: Random or BIOME_ORDER[biome] (`forced`: 'hollow' or 'ring', the map type sets its own look). */
-function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
+function biomePickRow(row, rnd, biome, forced, when = 'when you land', shape = 0) {
   if (forced === 'world') { // (Ithaca I: every region its own)
     row.querySelector('.m-pick-name').textContent = 'By region';
     row.querySelector('.m-pick-meta').textContent = 'Set by the map';
@@ -1474,7 +1474,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   if (hollow) { rnd = false; ensureBiomeArt('hollow'); }
   if (sea) { rnd = false; ensureBiomeArt('seafloor'); }
-  const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], name = rnd ? 'Random' : hollow || sea ? BIOMES[bk].name : biomeName(biome);
+  const bk = hollow ? 'hollow' : sea ? 'seafloor' : BIOME_ORDER[biome], seaP = sea && SHAPE_PRESETS[shape] || {}, name = rnd ? 'Random' : seaP.ice ? seaP.name : hollow || sea ? BIOMES[bk].name : biomeName(biome);
   row.querySelector('.m-pick-name').textContent = name;
   row.querySelector('.m-pick-meta').textContent = rnd ? 'Any biome' : (BIOMES[bk] && BIOMES[bk].kind) || '';
   row.dataset.info = rnd ? `Random biome: any of them, picked ${when}.` : `${name} (${((BIOMES[bk] && BIOMES[bk].kind) || '').toLowerCase()}): ${(BIOMES[bk] && BIOMES[bk].desc) || ''}`;
@@ -1487,7 +1487,7 @@ function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
   if (sea) {
     ensureSeaArt(); // (its pictures are in by the time the game starts: js/ocean-ui.js)
     row.querySelector('.m-pick-meta').textContent = 'Set by the map: the sea floor';
-    row.dataset.info = `The Grey Sound has its own look, whatever the biome: ${BIOMES.seafloor.desc} (The biome you pick here is for other maps.)`;
+    row.dataset.info = `${name} has its own look, whatever the biome: ${seaP.look || BIOMES.seafloor.desc} (The biome you pick here is for other maps.)`;
   }
   // (The Ring is on Argos's ground, in space: its look and its rules.)
   if (ring) {
@@ -1673,7 +1673,7 @@ const THUMB = {
 };
 
 /** The Grey Sound's colours in the menus' pictures: the sea bed, its trenches, stone bridges, sea caves and hiding kelp. */
-const SEA_THUMB = { floor: '#4c626c', hi: '#5c747d', lo: '#41555f', trench: '#071722', rim: '#1d4556', stone: '#7b8d92', rock: '#24313a', cave: '#101b22', kelp: '#4fae86' };
+const SEA_THUMB = { floor: '#4c626c', hi: '#5c747d', lo: '#41555f', trench: '#071722', rim: '#1d4556', stone: '#7b8d92', rock: '#24313a', cave: '#101b22', kelp: '#4fae86', ice: '#a9dcf0', lead: '#7fa3b0' }; // (ice, lead: Under the Ice's walls, and the open crack in its ceiling)
 /** A colour's red, green and blue ('#rrggbb'). */
 const hexRGB = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 
@@ -1809,7 +1809,7 @@ function drawShapeThumb(cv, P) {
     line([[0, wy], [0.14, wy]], THUMB.rock, wl); line([[0.26, wy], [0.46, wy]], THUMB.rock, wl); line([[0.54, wy], [0.74, wy]], THUMB.rock, wl); line([[0.86, wy], [1, wy]], THUMB.rock, wl);
     crags = 0;
   } else if (P.ocean) {
-    seaThumb({ ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd }); crags = 0; // (The Grey Sound: js/ocean-bed-ui.js)
+    seaThumb({ P, ctx, x0, y0, mw, mh, U, X, Y, blob, line, rnd }); crags = 0; // (The Grey Sound: js/ocean-bed-ui.js)
   } else if (P.hollow) {
     // The Hollow: solid rock, caverns joined by passages, a chasm with its floating Crystal on each side, the Deep's
     // mound in the middle and the breaches' daylight (gold) over the bases and the flank caverns.
@@ -1846,7 +1846,7 @@ function drawShapeThumb(cv, P) {
     crags = 0;
   }
   // The maps made for three or four: their own layouts, with a base marker for each colony.
-  let marks = null;
+  let marks = P.ice ? [ICE.base, ICE.base.map((a) => 1 - a)] : null; // (Under the Ice: its bases stand off to one side)
   const disc = (fill) => { ctx.fillStyle = THUMB.space; ctx.fillRect(x0, y0, mw, mh); ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.48, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
   const polar = (a, r) => [0.5 + (Math.cos(a) * r * U) / mw, 0.5 + (Math.sin(a) * r * U) / mh];
   const third = (k) => Math.PI / 2 + (k * 2 * Math.PI) / 3; // (the bases: down, then round)
@@ -2245,7 +2245,7 @@ function renderPreview(cv, m, p) {
   if (bio === 'seafloor') { C.chasm = mm.chasm; C.fertile = mm.fertile; } // (The Grey Sound's trenches and ooze)
   if (!look || !look.mm) { const G = biomeGround(bio); const c = G && typeof avgColor === 'function' ? avgColor(G) : null; if (c) C.ground = c; }
   // (The Grey Sound: the sea bed under dark water; its bridges, vents, hiding kelp and cave floors marked.)
-  const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava])].map(([t, c]) => [t, hexRGB(c)])) : null;
+  const sea = m.ocean ? new Map([...m.ocean.br.flat().map((t) => [t, SEA_THUMB.stone]), ...m.ocean.hide.flat().map((t) => [t, SEA_THUMB.kelp]), ...m.ocean.vents.map((t) => [t, THUMB.lava]), ...(m.ocean.ice ? [...m.ocean.ice.lead.map((t) => [t, SEA_THUMB.lead]), ...m.ocean.ice.wall.map((t) => [t, SEA_THUMB.ice])] : [])].map(([t, c]) => [t, hexRGB(c)])) : null;
   if (sea) { C.ground = hexRGB(SEA_THUMB.hi); C.rock = hexRGB(SEA_THUMB.rock); C.chasm = hexRGB(SEA_THUMB.trench); C.fertile = [66, 92, 62]; C.cave = hexRGB(SEA_THUMB.cave); }
   const caveMask = (!sea && m.cave) || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
   const other = caveMask ? biomeLook('hollow')?.mm : p.st.biome2 ? biomeLook(p.st.biome2)?.mm : null;
@@ -2273,7 +2273,7 @@ function renderPreview(cv, m, p) {
       const key = terr === T_GROUND && c === C.ground ? 'ground' : terr === T_WATER ? 'water' : terr === T_ROCK ? 'rock' : null;
       if (key && other[key]) c = mixBiomeRGB(c, other[key], caveMask ? (caveMask[t] ? 1 : 0) : biomeMixAt(i, j, W, H, p.seed, boundary));
     }
-    if (sea && terr === T_GROUND) { if (sea.has(t)) { c = sea.get(t); f = n; } else if (m.cave[t] === 1) c = C.cave; }
+    if (sea && (terr === T_GROUND || (m.ocean.ice && sea.has(t)))) { if (sea.has(t)) { c = sea.get(t); f = n; } else if (m.cave[t] === 1) c = C.cave; }
     const r = terr === T_GROUND && Rs[t] && !reg ? resCol(Rs[t]) : null; // (Ithaca I: too small to make out, and the regions show better)
     // Cliff edges: a dark lip where the ground drops to the tile below or beside, a light one where it rises.
     const below = j < H - 1 ? t + W : -1, right = i < W - 1 ? t + 1 : -1, above = j > 0 ? t - W : -1;
@@ -2797,10 +2797,10 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
-  'sh-seaglass': ['g', 'The Grey Sound: Mend a dome\'s glass'],
-  'sh-searaise': ['g', 'The Grey Sound: Raise a broken dome'],
-  'sh-seadry': ['n', 'The Grey Sound: Mend the flooded factories'],
-  'sh-seafix': ['e', 'The Grey Sound: Mend a flooded factory'],
+  'sh-seaglass': ['g', 'Ocean floor: Mend a dome\'s glass'],
+  'sh-searaise': ['g', 'Ocean floor: Raise a broken dome'],
+  'sh-seadry': ['n', 'Ocean floor: Mend the flooded factories'],
+  'sh-seafix': ['e', 'Ocean floor: Mend a flooded factory'],
   'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (an army)'],
   'ag-order-hold': ['h', 'Hold (an army)'],
@@ -2908,6 +2908,7 @@ const SHEET_KEYS = {
   'sh-damstop': ['d', 'The Dam: Stop demolishing'],
   'sh-dammend': ['u', 'Reinforce the dam'],
   'sh-focus': ['t', 'Aim a defence at an enemy'],
+  'sh-ice': ['i', 'Shoot the Ice (Under the Ice)'],
   'sh-focus-clear': ['x', 'Clear a defence\'s aim'],
   'sh-damunmend': ['u', 'Stop reinforcing the dam'],
 };
@@ -2985,7 +2986,7 @@ function openRoadDraw() {
  * two taps, like a building (enterPlaceMode), with the Paths tools still showing and a plan sketched kept for after.
  */
 function openPaths(v) {
-  if (S.ocean && SEA_NO_PATHS[v]) { sfx('error'); toast(SEA_NO_PATHS[v], 'warn'); return; } // (The Grey Sound)
+  if (S.ocean && seaNoPath(v)) { sfx('error'); toast(seaNoPath(v), 'warn'); return; } // (The Grey Sound)
   if (CROSSING_TOOLS.includes(v)) { enterPlaceMode(v); sfx('click'); return; }
   if (R.mode !== 'road') setMode('road');
   UI.roadMode = v;
@@ -3378,7 +3379,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-quiet" hidden>Engines off</button><button class="btn small" id="sel-ice" hidden>Shoot the Ice</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Put them in an army, or make a new one of them">To an army</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3825,6 +3826,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // Repair Station; warbots go after an enemy robot, attack a building, station in a garrison or
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
+  if (S.ice && !foe && !b && iceWallOrder(rest, i, j, done)) return; // (Under the Ice: Torches cut a way through an ice wall, Pikes shoot one)
   // The Bloom tide under the cursor (BLOOM_TIDE): the Torches in the selection go to burn it back; the rest take the order as always.
   const tideP = !foe && !b && S.bt && inMap(i, j) ? tideAt(tIdx(i, j)) : null;
   const tIds = tideP ? rest.filter((id) => { const v = getE(id); return v && v.owner === ME && BOTS[v.type] && BOTS[v.type].flame; }) : [];
@@ -5255,7 +5257,7 @@ function renderMissions(msg) {
   UI.msChap = missionChapters().findIndex((h) => h.ks.includes(k)); // (All missions goes back to its chapter)
   const land = SHAPE_PRESETS[def.shape || 0] || SHAPE_PRESETS[0], look = mapLook(def.shape || 0) || def.biome, bio = BIOMES[look];
   body.innerHTML = `<div class="ms-brief"><aside class="ms-scan mp-pan"${regionVar(look)}><canvas id="ms-map" role="img" aria-label="A map of the planet this mission lands on"></canvas>
-      <div class="ms-land"><small>Landing scan</small><b>${bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
+      <div class="ms-land"><small>Landing scan</small><b>${land.ice ? BIOMES.polar.name : bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
     <div class="ms-orders"><p class="ms-kick">Mission ${k + 1} of ${MISSIONS.length}${def.chapter ? ` · ${def.chapter}` : ''}</p>
     <h3 class="ms-title">${def.name}</h3>
     <p class="desc">${def.brief}</p>
@@ -9303,7 +9305,7 @@ function pathsSeg(mode) {
     btn.classList.toggle('on', btn.dataset.v === mode);
     if (btn.dataset.v === mode) name = btn.firstChild.textContent;
     if (btn.dataset.v === 'wall') btn.hidden = !warOn();
-    if (SEA_NO_PATHS[btn.dataset.v]) btn.hidden = !!S.ocean; // (not under the sea: js/ocean-ui.js)
+    if (SEA_NO_PATHS[btn.dataset.v] || btn.dataset.v === 'viaduct') btn.hidden = !!S.ocean && !!seaNoPath(btn.dataset.v); // (not under the sea: js/ocean-ui.js)
     btn.onclick = () => { UI.toolPick = false; openPaths(btn.dataset.v); };
   }
   const tb = $('banner-tool');
@@ -9687,7 +9689,7 @@ function openBuildMenu() {
       ${kbd(t)}<img src="${iconFor(t)}" alt=""><div class="bname">${BDEFS[t].name}</div><div class="bcost">${costHTML(BDEFS[t].cost, have)}</div>
       <div class="bhave">${ownedText(t)}</div></button>`; };
   const roads = `<button class="bcard roads" id="build-roads" data-g="move"><kbd data-key="R">R</kbd><svg viewBox="0 0 24 24"><path d="M8 3L5 21M16 3l3 18M12 4v3M12 10.5v3M12 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <div class="bname">Roads</div><div class="bhave">${S.ocean ? 'Roads, railway, pipes and Viaducts' : 'Roads, bridges, ramps, Maglev lines, Viaducts and Ropeways'}</div></button>${bpOn() ? `<button class="bcard roads bp-card" id="build-bp" data-g="any"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7.5h4.5V13M4 15h5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <div class="bname">Roads</div><div class="bhave">${S.ocean ? iceWords('Roads, railway, pipes and Viaducts') : 'Roads, bridges, ramps, Maglev lines, Viaducts and Ropeways'}</div></button>${bpOn() ? `<button class="bcard roads bp-card" id="build-bp" data-g="any"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7zM11 7.5h4.5V13M4 15h5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <div class="bname">Blueprints</div><div class="bhave">${bpCardText()}</div></button>` : ''}`;
   const walls = warOn() ? `<button class="bcard walls" id="build-walls" data-g="defend"><kbd data-tab="${BUILD_TAB_KEYS.defend}" data-key="X">X</kbd><img src="${iconFor('wall')}" alt=""><div class="bname">Walls</div><div class="bcost">${costHTML(BDEFS.wall.cost, have)}</div>
       <div class="bhave">${wallCountText()}</div></button>` : '';
@@ -10234,6 +10236,7 @@ function openBuildingSheet(b) {
     // A defence's aim (ORDERS.focus): lock it onto one enemy in reach, or leave it to pick its own.
     if (canFocus(def) && b.built) html += `<div class="section-label">Aim</div><div class="kv"><span>Aiming at</span><span id="sh-focus-txt"></span></div>
       <div class="btn-row"><button class="btn" id="sh-focus">Aim</button><button class="btn ghost" id="sh-focus-clear">Clear aim</button></div><p class="hint" id="sh-focus-hint"></p>`;
+    if (S.ice && def.mortar && b.built) html += iceMortarSection();
     if (def.lab && b.built) html += '<div class="section-label">Research</div><div id="sh-research"></div>';
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
@@ -10421,6 +10424,7 @@ function openBuildingSheet(b) {
     if ($('sh-keepw')) for (const btn of $('sh-keepw').children) btn.onclick = () => set('keepW', btn.dataset.v === 'auto' ? null : +btn.dataset.v);
     if ($('sh-hold')) for (const btn of $('sh-hold').children) btn.onclick = () => set('hold', btn.dataset.v === '1');
     if ($('sh-focus')) $('sh-focus').onclick = () => startFocusAim(b);
+    if (S.ice) bindIceMortar(b);
     if ($('sh-focus-clear')) $('sh-focus-clear').onclick = () => act('focus', [[b.id], 0], () => { sfx('click'); toast(`The ${def.name} picks its own targets again.`, 'info'); refreshSheet(); });
     if ($('sh-sortie')) $('sh-sortie').onclick = () => {
       sfx('click');
@@ -10591,7 +10595,7 @@ function refreshRoadLink(b) {
     return;
   }
   if (!route) {
-    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? esc(ucRoadWhy(ME, S.tunnels.find((o) => o.deep && o.by === ME) || ucWays()[0]).replace(/^No road can reach it(?: yet)?: /, '').replace(/^./, (c) => c.toUpperCase())) : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? 'Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.' : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
+    el.innerHTML = `<div class="road-warn"><b>No road to storage.</b> ${what}, and no road can reach it. ${S.uc && ucRow(b.y) ? esc(ucRoadWhy(ME, S.tunnels.find((o) => o.deep && o.by === ME) || ucWays()[0]).replace(/^No road can reach it(?: yet)?: /, '').replace(/^./, (c) => c.toUpperCase())) : ugRow(b.y) ? 'Its way up is your tunnel: tap the tunnel\'s portal and <b>Lay road</b> there first.' : S.ocean ? iceWords('Lay a road to it over a natural bridge or a Viaduct, or supply it by sub.') : 'Lay a road to it (round cliffs, or with a Ramp).'}</div>`;
     return;
   }
   R.routePreview = route;
@@ -10965,6 +10969,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-gprio')) for (const btn of $('sh-gprio').children) btn.classList.toggle('on', btn.dataset.v === (b.gprio || 'normal'));
   if ($('sh-rallypost')) { const on = S.players[ME].rallyPost === b.id; $('sh-rallypost').textContent = on ? '⚑ Rally point for new warbots (tap to clear)' : 'Make this the rally point for new warbots'; $('sh-rallypost').classList.toggle('primary', on); }
   if ($('sh-keepw')) for (const btn of $('sh-keepw').children) btn.classList.toggle('on', btn.dataset.v === (b.keepW === undefined ? 'auto' : String(b.keepW)));
+  if (S.ice) refreshIceMortar(b);
   if ($('sh-focus-txt')) {
     const t = b.focus ? getE(b.focus) : null, R2 = focusReach(b);
     $('sh-focus-txt').innerHTML = t && !t.dead ? `<b>${focusName(t)}</b>${b.focusOut !== undefined ? ' (out of reach)' : ''}` : 'Auto: its own pick';
@@ -11391,7 +11396,7 @@ function murmurActivity(u) {
   if (t.type === 'avenge') return 'Hunting whatever attacked its nest';
   if (t.type === 'raid' || t.type === 'rally') return t.night ? 'Out on a night raid' : 'Out on a raid';
   if (t.type === 'home' || t.type === 'back') return 'Going back to its nest';
-  if (t.type === 'flee') return 'Fleeing';
+  if (t.type === 'flee') return t.ice ? 'Getting out from under the ice' : 'Fleeing';
   return 'Prowling';
 }
 
@@ -11425,6 +11430,7 @@ function botActivity(u) {
       if (!t) return u.inside ? 'Standing guard inside' : 'Waiting for orders: no garrison with room';
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
       if (t.type === 'stand') return t.target ? `Holding its ground, firing at the rival ${nm(t.target)}` : 'Holding its ground (Hold)';
+      if (t.type === 'tideburn' && t.ice) return t.on ? 'Cutting through the ice wall' : 'Going to cut through the ice wall'; // (js/ocean-ice.js)
       if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Off to scorch a patch of farmland';
       if (t.wait > S.time) return 'Waiting to set off with its squad'; // (staggered departure: paceSquad)
       if (t.type === 'attack' && t.reload) return u.type === 'torch' ? 'Tank empty: refilling it, then back to the attack' : 'Out of Ammo: reloading, then back to the attack';
@@ -11787,7 +11793,7 @@ function openBotSheet(u) {
   R.selected = 0; R.selTile = -1; UI.selBot = u.id;
   const html = `<div class="sheet-title"><div><h3>${BOTS[u.type].name}</h3>
     <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div>${S.ocean && BOTS[u.type].sub ? subPicture(u.type, u.owner, 'sub-pic big') : ''}</div>
-    <p class="desc">${BOTS[u.type].desc}</p>
+    <p class="desc">${S.ocean ? seaDesc(BOTS[u.type].desc) : BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div><div id="sh-move"></div>
     ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel says what it is and what it's doing; <b>Follow</b> keeps the camera on it.</p>` : ''}
     <div class="actions"><button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button><button class="btn ghost" id="sh-home" hidden></button></div>
@@ -13545,7 +13551,7 @@ function openMsgSheet() {
  * The narrator's first words, for the briefing card of a free game or a multiplayer one (missions keep their own):
  * the terrafall, and the region it came down in (LORE.md's name for the biome).
  */
-function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${regionName(S.settings.biome)}.` : ''; }
+function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${S.ice ? 'the sea under the Polar Caps' : regionName(S.settings.biome)}.` : ''; }
 
 function showBriefing(log) {
   voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)

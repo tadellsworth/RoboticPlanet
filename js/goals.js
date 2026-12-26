@@ -164,7 +164,7 @@ const COLONY_GOALS = [
   { id: 'ropeway', tier: 2, name: 'Cable crossing', text: 'Run a Ropeway.', n: 1, when: () => !S.ocean, // (it doesn't work on The Grey Sound: seaOff)
     hint: 'Paths → Ropeways: a station by your roads, then a far end up to 14 tiles off, across cliffs, water or rock.', paths: 'ropeway',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far).length },
-  { id: 'viaduct', tier: 2, name: 'Level span', get text() { return S && S.ocean ? 'Span a trench with a Viaduct.' : 'Span a valley with a Viaduct.'; }, n: 1, when: () => metaCliffs() || !!S.ocean,
+  { id: 'viaduct', tier: 2, name: 'Level span', get text() { return S && S.ocean ? 'Span a trench with a Viaduct.' : 'Span a valley with a Viaduct.'; }, n: 1, when: () => metaCliffs() || (!!S.ocean && !S.ice),
     get hint() { return S && S.ocean ? 'Paths → Viaducts: tap one edge of a trench, then the other, up to 12 tiles across.' : 'Paths → Viaducts: tap one clifftop, then another up to 12 tiles across.'; }, paths: 'viaduct',
     count: () => S.buildings.filter((b) => !b.dead && b.owner === ME && b.type === 'viaduct' && b.far).length },
   { id: 'port', tier: 2, name: 'Sea lanes', text: 'Build a Port and a Container Ship.', n: 2, when: () => navalMap(),
