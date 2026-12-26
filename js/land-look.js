@@ -257,7 +257,9 @@ function landPond(t) {
   const L = landPondTiles(t) || [t], W = S.W, on = new Set(L), P = { on, e: R.land.pond[t] - 1, discs: [], ways: [], hard: [], x0: 1e9, y0: 1e9, x1: 0, y1: 0 }, h = (u, k) => hash2(u % W, (u / W) | 0, 7300 + k), mid = new Map();
   for (const u of L) {
     const i = u % W, j = (u / W) | 0, up = (v) => !on.has(v) && S.terrain[v] === T_GROUND && S.elev[v] > P.e, far = (v, k) => (on.has(v) ? 0.5 : landHard(v) ? 0.41 : up(v) ? 0.45 : 0.40 + 0.27 * h(u, k)), l = far(u - 1, 1), r = far(u + 1, 2), n = up(u - W) ? 0.34 : far(u - W, 3), s = up(u - W) && !landHard(u + W) ? 0.62 : far(u + W, 4), x = i + 0.5 + (r - l) / 2, y = j + 0.5 + (s - n) / 2;
-    P.discs.push([x, y, (l + r) / 2, (n + s) / 2]); mid.set(u, [x, y]); P.x0 = Math.min(P.x0, i); P.y0 = Math.min(P.y0, j); P.x1 = Math.max(P.x1, i + 1); P.y1 = Math.max(P.y1, j + 1);
+    P.discs.push([x, y, (l + r) / 2, (n + s) / 2]); mid.set(u, [x, y]);
+    if (L.length < 4) { const free = [[-1, -1], [1, -1], [1, 1], [-1, 1]].filter(([a, b]) => [u + a, u + b * W, u + a + b * W].every((v) => !on.has(v) && !landHard(v) && !up(v))); if (free.length) { const [a, b] = free[h(u, 6) * free.length | 0]; P.discs.push([i + 0.5 + a * (0.30 + 0.14 * h(u, 7)), j + 0.5 + b * (0.24 + 0.16 * h(u, 8)), 0.27, 0.22]); } } // (a small one has a bay to one side: a pool alone would be round)
+    P.x0 = Math.min(P.x0, i); P.y0 = Math.min(P.y0, j); P.x1 = Math.max(P.x1, i + 1); P.y1 = Math.max(P.y1, j + 1);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = u + b * W + a; if (!on.has(v) && landHard(v) && !P.hard.some((q) => q[0] === i + a && q[1] === j + b)) P.hard.push([i + a, j + b]); }
   }
   for (const u of L) for (const v of [u + 1, u + W]) if (on.has(v)) P.ways.push([...mid.get(u), ...mid.get(v), 0.36 + 0.12 * h(u, 5)]);
@@ -285,7 +287,7 @@ function landPondCut(A) {
     const add = (v, k) => { const z = Math.max(0, k - Math.abs(d - v)) / k; d = Math.min(d, v) - z * z * k / 4; }; // (they run into each other softly)
     for (const [cx, cy, rx, ry] of P.discs) add((Math.hypot((X - cx) / rx, (Y - cy) / ry) - 1) * Math.min(rx, ry), 0.22);
     for (const [ax, ay, bx, by, r] of P.ways) { const u = bx - ax, v = by - ay, z = clamp(((X - ax) * u + (Y - ay) * v) / (u * u + v * v), 0, 1); add(Math.hypot(X - ax - u * z, Y - ay - v * z) - r, 0.22); }
-    if (d < 0.7) d += 0.24 * at((X * 0.75 + Y * 0.25) * 16 + 77, (Y * 0.75 - X * 0.25) * 16 + 41) + 0.08 * at(X * 16, Y * 16); // (bays and points, and a ragged edge)
+    if (d < 0.7) d += 0.24 * at((X * 0.75 + Y * 0.25) * 16 + 77, (Y * 0.75 - X * 0.25) * 16 + 41) + 0.08 * at(X * 16, Y * 16) + 0.09 * at(X * 41 + 19, Y * 41 + 53); // (bays and points, and a ragged edge)
     for (const [i, j] of P.hard) { const u = Math.max(i - X, X - i - 1, 0), v = Math.max(j - Y, Y - j - 1, 0); d = Math.max(d, 0.05 - Math.sqrt(u * u + v * v)); }
     if (d < D[q]) D[q] = d; const s = clamp(0.5 + 1.25 * d, 0, 1), z = clamp(0.36 + 1.25 * d, 0, 1); if (s < f[q]) f[q] = s;
     if (z < 1) for (const mk of A.masks) if (mk.e > P.e && mk.any && F.f[mk.id][q] > z) F.f[mk.id][q] = z;
