@@ -23,6 +23,7 @@ const LAND = {
   crag: 0.5,     // how high rock stands over its ground (tiles)
   beds: [2, 3, 4, 7, 9], // what lies in a bed of its own (landBeds)
   half: 5,       // how far along an edge it's looked which way it faces (eighths of a tile, each way)
+  pond: 6,       // water of so many tiles or fewer is a pond (landPonds)
   piece: 16, draftPx: 16, // tiles a side of the pieces the whole-map picture is painted in, and a draft's pixels a tile (landWhole)
   budget: 30,    // how long a map's first painting may work on outlines, ms; the rest is drafted (landDraft) and follows over the next frames (landWhole)
   frame: 4,      // and how long the work that waits may take in one frame, ms (landLater: a changed tile's takes less)
@@ -79,6 +80,7 @@ function landStart() {
   const G = R.land = { of: S, b: looks[0].b, L: looks[0].L, reg: looks[0].reg, looks, at: null, ot: null, mx: null, skin: null, cls: null, all: looks.map((l, n) => n), names, W: S.W, H: S.H, sig: new Uint8Array(N), void: !!R.void, deck: !!R.orbital, blocks: new Map(), over: new Map(), redo: new Set(), shores: new Map(), stale: new Set(), later: new Set(), bare: new Set(), dim: new Set(), fine: false, old: false, draft: null, warm: null, jobs: [], cells: new Map(), rest: [], making: null, making2: null, wl: null, plants: new Float32Array(N * 3).fill(-1), top: 6 - (R.levelOffset || 0), any: 0, turn: new Set(), sea: null };
   if (LAND.pics) for (const [b, M] of LAND.pics) if (M.half || !looks.some((l) => l.b === b)) landPicsDrop(b); // (the last map's; and what was made while this look's own pictures were on their way)
   if (looks.length > 1) landRegions(G);
+  G.pond = landPonds();
   for (let t = 0; t < N; t++) { if (S.elev[t] > G.top) G.top = S.elev[t]; G.any |= 1 << landOpen(t); } // (any: which kinds of open ground there are)
   G.wl = landWaterLevels();
   let same = old && old.of === S && old.names === names && old.top === G.top && old.sig.length === N;
@@ -137,7 +139,7 @@ function landMeet(X, Y, c, C = R.land.all) {
 /** How high the water round each tile stands, evened out over 5 x 5 tiles: the shade of a shore falls on it without a step where the map's own levels change under it. */
 function landWaterLevels(o = new Float32Array(S.W * S.H), i0 = 0, j0 = 0, i1 = S.W - 1, j1 = S.H - 1) {
   const W = S.W, H = S.H;
-  for (let j = Math.max(0, j0); j <= Math.min(H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(W - 1, i1); i++) { let n = 0, v = 0; for (let b = Math.max(0, j - 2); b <= Math.min(H - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(W - 1, i + 2); a++) { const k = landOpen(b * W + a); if (k && k !== O_CHASM) { v += S.elev[b * W + a]; n++; } } o[j * W + i] = n ? v / n : 0; }
+  for (let j = Math.max(0, j0); j <= Math.min(H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(W - 1, i1); i++) { let n = 0, v = 0; for (let b = Math.max(0, j - 2); b <= Math.min(H - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(W - 1, i + 2); a++) { const k = landOpen(b * W + a); if (k && k !== O_CHASM) { const u = b * W + a; v += R.land.pond[u] ? R.land.pond[u] - 1 : S.elev[u]; n++; } } o[j * W + i] = n ? v / n : 0; }
   return o;
 }
 
@@ -214,6 +216,74 @@ function landWeights(r) {
   return w;
 }
 
+/* ------------------------------------------------------------------ ponds */
+
+/**
+ * Water of LAND.pond tiles or fewer, with nothing but land round it: cut from its tiles like a lake it came out as a pill of glass, one tile
+ * wide and pale all over. It has an outline of its own (landPondCut), and a bank and a depth on its own small scale (landRelief, js/land-water.js).
+ * Here for each tile 1 + the level its pond's water stands on, that of the lowest ground round it (so a cliff beside it stands behind it, never
+ * across it), or 0: for the whole map, or in place for the tiles i0..i1 x j0..j1 alone.
+ */
+function landPonds(o = new Uint8Array(S.W * S.H), i0 = 0, j0 = 0, i1 = S.W - 1, j1 = S.H - 1) {
+  for (let j = Math.max(0, j0); j <= Math.min(S.H - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S.W - 1, i1); i++) { const t = j * S.W + i, L = S.terrain[t] === T_WATER ? landPondTiles(t) : null; o[t] = 0; if (!L) continue;
+    let e = 99; for (const u of L) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = u + b * S.W + a; if (S.terrain[v] === T_GROUND) e = Math.min(e, S.elev[v]); }
+    o[t] = 1 + (e === 99 ? S.elev[t] : e);
+  }
+  return o;
+}
+/** The tiles of the water tile t belongs to, corners counted; null where it is more than a pond, runs off the map or meets something else that lies open. */
+function landPondTiles(t) {
+  const L = [t], W = S.W; if (landOpen(t) !== O_WATER) return null;
+  for (let k = 0; k < L.length; k++) {
+    const i = L[k] % W, j = (L[k] / W) | 0; if (!i || !j || i === W - 1 || j === S.H - 1) return null;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = L[k] + b * W + a, v = landOpen(u); if (!v || L.includes(u)) continue; if (v !== O_WATER || L.length >= LAND.pond) return null; L.push(u); }
+  }
+  return L.sort((a, b) => a - b);
+}
+/**
+ * The pond tile t lies in: { on: its tiles, e: the level its water stands on, discs: a pool for each of its tiles, [x, y, half as wide, half as high], ways: what joins them, [x, y, x, y, half as wide], hard: tiles it keeps out of, x0 .. y1 }.
+ * Each side of a pool reaches out as far as chance has it, less toward a building or higher ground, so no two are alike and none is round or square. (Under a
+ * cliff to its north, whose face hangs over it, it lies further south.)
+ */
+function landPond(t) {
+  const L = landPondTiles(t) || [t], W = S.W, on = new Set(L), P = { on, e: R.land.pond[t] - 1, discs: [], ways: [], hard: [], x0: 1e9, y0: 1e9, x1: 0, y1: 0 }, h = (u, k) => hash2(u % W, (u / W) | 0, 7300 + k), mid = new Map();
+  for (const u of L) {
+    const i = u % W, j = (u / W) | 0, up = (v) => !on.has(v) && S.terrain[v] === T_GROUND && S.elev[v] > P.e, far = (v, k) => (on.has(v) ? 0.5 : landHard(v) ? 0.41 : up(v) ? 0.45 : 0.40 + 0.27 * h(u, k)), l = far(u - 1, 1), r = far(u + 1, 2), n = up(u - W) ? 0.34 : far(u - W, 3), s = up(u - W) && !landHard(u + W) ? 0.62 : far(u + W, 4), x = i + 0.5 + (r - l) / 2, y = j + 0.5 + (s - n) / 2;
+    P.discs.push([x, y, (l + r) / 2, (n + s) / 2]); mid.set(u, [x, y]); P.x0 = Math.min(P.x0, i); P.y0 = Math.min(P.y0, j); P.x1 = Math.max(P.x1, i + 1); P.y1 = Math.max(P.y1, j + 1);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = u + b * W + a; if (!on.has(v) && landHard(v) && !P.hard.some((q) => q[0] === i + a && q[1] === j + b)) P.hard.push([i + a, j + b]); }
+  }
+  for (const u of L) for (const v of [u + 1, u + W]) if (on.has(v)) P.ways.push([...mid.get(u), ...mid.get(v), 0.36 + 0.12 * h(u, 5)]);
+  for (const u of L) if (on.has(u + 1) && on.has(u + W) && on.has(u + W + 1)) P.discs.push([u % W + 1, ((u / W) | 0) + 1, 0.4, 0.4]);
+  return P;
+}
+/** Tile (i, j) changed: G.pond put right round it, and the box [i0, j0, i1, j1] of the tiles whose pond looks different now (i1 < i0: none). */
+function landPondMoved(i, j) {
+  const o = R.land.pond, W = S.W, n = LAND.pond, i0 = Math.max(0, i - n), j0 = Math.max(0, j - n), i1 = Math.min(W - 1, i + n), j1 = Math.min(S.H - 1, j + n), B = [1e9, 1e9, -1, -1], was = [];
+  const add = (u) => { const a = u % W, b = (u / W) | 0; B[0] = Math.min(B[0], a); B[1] = Math.min(B[1], b); B[2] = Math.max(B[2], a); B[3] = Math.max(B[3], b); };
+  for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) was.push(o[b * W + a]);
+  landPonds(o, i0, j0, i1, j1);
+  for (let b = j0, k = 0; b <= j1; b++) for (let a = i0; a <= i1; a++, k++) { const u = b * W + a; if (o[u] !== was[k]) add(u); else if (o[u] && Math.abs(a - i) < 2 && Math.abs(b - j) < 2) for (const v of landPondTiles(u)) add(v); }
+  return B;
+}
+/**
+ * The ponds in and round what landField looks at, cut out of the land in field 0; higher ground beside one stands back from it (the levels' fields). In A.pd how far each point lies from the nearest pond's edge
+ * (tiles, less than 0 in its water, 9 far off): the light, the bank and the depth are laid by it.
+ */
+function landPondCut(A) {
+  const Q = LAND.Q, { n, m, F, i0, j0 } = A, f = F.f[0], NS = landNoise(), nn = NS.n, NA = NS.A, at = (x, y) => NA[(((y | 0) % nn + nn) % nn) * nn + ((x | 0) % nn + nn) % nn];
+  const D = A.pd = F.pd && F.pd.length >= F.N ? F.pd : (F.pd = new Float32Array(F.N)); D.fill(9, 0, n * m);
+  for (const P of A.ponds) for (let y = Math.max(0, (P.y0 - 1 - j0) * Q); y <= Math.min(m - 1, (P.y1 + 1 - j0) * Q); y++) for (let x = Math.max(0, (P.x0 - 1 - i0) * Q); x <= Math.min(n - 1, (P.x1 + 1 - i0) * Q); x++) {
+    const X = i0 + x / Q, Y = j0 + y / Q, q = y * n + x; let d = 9;
+    const add = (v, k) => { const z = Math.max(0, k - Math.abs(d - v)) / k; d = Math.min(d, v) - z * z * k / 4; }; // (they run into each other softly)
+    for (const [cx, cy, rx, ry] of P.discs) add((Math.hypot((X - cx) / rx, (Y - cy) / ry) - 1) * Math.min(rx, ry), 0.22);
+    for (const [ax, ay, bx, by, r] of P.ways) { const u = bx - ax, v = by - ay, z = clamp(((X - ax) * u + (Y - ay) * v) / (u * u + v * v), 0, 1); add(Math.hypot(X - ax - u * z, Y - ay - v * z) - r, 0.22); }
+    if (d < 0.7) d += 0.24 * at((X * 0.75 + Y * 0.25) * 16 + 77, (Y * 0.75 - X * 0.25) * 16 + 41) + 0.08 * at(X * 16, Y * 16); // (bays and points, and a ragged edge)
+    for (const [i, j] of P.hard) { const u = Math.max(i - X, X - i - 1, 0), v = Math.max(j - Y, Y - j - 1, 0); d = Math.max(d, 0.05 - Math.sqrt(u * u + v * v)); }
+    if (d < D[q]) D[q] = d; const s = clamp(0.5 + 1.25 * d, 0, 1), z = clamp(0.36 + 1.25 * d, 0, 1); if (s < f[q]) f[q] = s;
+    if (z < 1) for (const mk of A.masks) if (mk.e > P.e && mk.any && F.f[mk.id][q] > z) F.f[mk.id][q] = z;
+  }
+}
+
 /* ------------------------------------------------------------------ the outlines */
 
 /**
@@ -286,12 +356,13 @@ function landSoft(f, M, rock, A, amps) {
  */
 function* landField(i0, j0, i1, j1) {
   const G = R.land, W = G.W, H = G.H, Q = LAND.Q, w = i1 - i0, h = j1 - j0, n = w * Q + 1, m = h * Q + 1, N = n * m;
-  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2)), Rp = new Uint8Array(mw * (h + 2)), Rs = new Uint8Array(mw * (h + 2)), beside = []; // (Rp: a ramp's upper level; Rs: that of the ramp a tile of rock stands beside, whose ledge runs on in under the rock)
+  const mw = w + 2, K = new Uint8Array(mw * (h + 2)), Lv = new Uint8Array(mw * (h + 2)), Hd = new Uint8Array(mw * (h + 2)), O = new Uint8Array(mw * (h + 2)), Rp = new Uint8Array(mw * (h + 2)), Rs = new Uint8Array(mw * (h + 2)), Pd = new Uint8Array(mw * (h + 2)), beside = [], ponds = []; // (Rp: a ramp's upper level; Rs: that of the ramp a tile of rock stands beside, whose ledge runs on in under the rock; Pd: a pond, which counts as ground here and is cut out of it after: landPondCut)
   let lo = 99, hi = 0, dry = 0, rock = 0, sea = 99, open = 0; // (open: which kinds, as bits)
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
     const t = clamp(j0 + j, 0, H - 1) * W + clamp(i0 + i, 0, W - 1), q = (j + 1) * mw + i + 1, o = O[q] = landOpen(t), k = o ? 0 : landKind(t);
+    if (o === O_WATER && G.pond[t]) { Pd[q] = 1; if (!ponds.some((P) => P.on.has(t))) ponds.push(landPond(t)); }
     K[q] = k > 1 ? 2 : k; Hd[q] = S.ramp[t] ? 2 : landHard(t) ? 1 : 0; if (S.ramp[t] && !o && k > 1) { const d = slopeDir(t % W, (t / W) | 0); if (d) { const p = d[0] ? mw : 1; Rp[q] = landFoot(t % W, (t / W) | 0, d) + 1; beside.push(q - p, Rp[q], q + p, Rp[q]); } }
-    if (!o) { const e = Lv[q] = landLevel(t); if (e < lo) lo = e; if (e > hi) hi = e; dry = 1; } else { const e = Lv[q] = S.elev[t]; if (e < sea && o !== O_CHASM) sea = e; open |= 1 << o; }
+    if (!o) { const e = Lv[q] = landLevel(t); if (e < lo) lo = e; if (e > hi) hi = e; dry = 1; } else { const e = Lv[q] = Pd[q] ? G.pond[t] - 1 : S.elev[t]; if (e < sea && o !== O_CHASM) sea = e; open |= 1 << o; }
     if (k === 1) rock = 1;
   }
   for (let q = 0; q < beside.length; q += 2) if (K[beside[q]] === 1) Rs[beside[q]] = beside[q + 1];
@@ -299,15 +370,15 @@ function* landField(i0, j0, i1, j1) {
   const F = LAND.F && LAND.F.N >= N ? LAND.F : (LAND.F = { N, f: Array.from({ length: 8 + O_FLAT + 1 }, () => new Float32Array(N)), lv: new Int8Array(N), k: new Uint8Array(N), h: new Float32Array(N), c: new Float32Array(N), b: new Float32Array(N), d: new Float32Array(N), e: new Float32Array(N), nx: new Int32Array(N), out: null });
   // the masks: 0 land (or open), 1 .. each level above the lowest, 7 rock; where more than one kind of open ground lies side by side, 8 + each kind
   const masks = [], wet = open ? 1 : 0;
-  if (wet) masks.push({ id: 0, is: (q) => K[q] !== 0 });
-  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => K[q] !== 0 && (Rp[q] ? (Rp[q] === e ? 0.5 : Rp[q] > e) : Lv[q] >= e || (Rs[q] === e && 0.5)) });
+  if (wet) masks.push({ id: 0, is: (q) => K[q] !== 0 || Pd[q] });
+  for (let e = lo + 1; e <= Math.min(hi, lo + 6); e++) masks.push({ id: e - lo, e, is: (q) => (K[q] !== 0 || Pd[q]) && (Rp[q] ? (Rp[q] === e ? 0.5 : Rp[q] > e) : Lv[q] >= e || (Rs[q] === e && 0.5)) });
   if (rock) masks.push({ id: 7, rock: 1, is: (q) => K[q] === 1 });
   if (open & (open - 1)) {
     // (under the land each kind runs on as what lies open beside it)
     const U = new Uint8Array(O.length); for (let q = 0; q < O.length; q++) { if (O[q]) { U[q] = O[q]; continue; } const c = [0, 0, 0, 0, 0], x = q % mw; let b = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const p = q + v * mw + u; if (x + u < 0 || x + u >= mw || p < 0 || p >= O.length || !O[p]) continue; c[O[p]] += u && v ? 1 : 2; if (c[O[p]] > c[b]) b = O[p]; } U[q] = b; }
     for (let o = O_WATER; o <= O_FLAT; o++) if (open & 1 << o) masks.push({ id: 8 + o, open: o, is: (q) => U[q] === o });
   }
-  const M = new Float32Array(mw * (h + 2)), A = { i0, j0, w, h, n, m, F, masks, lo, hi, wet, open, dry, rock, K, Lv, O, Hd, Rp, mw };
+  const M = new Float32Array(mw * (h + 2)), A = { i0, j0, w, h, n, m, F, masks, lo, hi, wet, open, dry, rock, K, Lv, O, Hd, Rp, mw, ponds, pd: null };
   for (const mk of masks) {
     const f = F.f[mk.id]; let any = 0, all = 1;
     for (let q = 0; q < M.length; q++) { const v = M[q] = +mk.is(q); if (v) any = 1; if (v !== 1) all = 0; }
@@ -315,12 +386,15 @@ function* landField(i0, j0, i1, j1) {
     if (!any || all) { f.fill(any, 0, N); continue; }
     yield; landSoft(f, M, mk.rock, A, G.void ? LAND.adrift : G.looks.length > 1 && !S.caves ? LAND.amps : G.looks[0].L);
   }
+  if (ponds.length) { landPondCut(A); masks[0].any = 1; masks[0].all = 0; }
+  const pd = A.pd;
   // each point: what it is (0 water, 1 rock, 2 ground, 1 + the other open kinds), and its level (what lies open: its tile's own)
   const lv = F.lv, k = F.k; lv.fill(lo, 0, N); k.fill(2, 0, N);
   for (const mk of masks) if (mk.e) { const f = F.f[mk.id]; if (mk.all) lv.fill(mk.e, 0, N); else if (mk.any) for (let q = 0; q < N; q++) if (f[q] > 0.5) lv[q] = mk.e; }
   if (wet) {
     const f = F.f[0], many = open & (open - 1), only = many ? 0 : Math.log2(open);
     for (let q = 0; q < N; q++) if (f[q] <= 0.5) {
+      if (pd && pd[q] < 0.01) { k[q] = 0; continue; }
       let o = only; if (many) { let b = -1; for (let c = O_WATER; c <= O_FLAT; c++) if (open & 1 << c && F.f[8 + c][q] > b) { b = F.f[8 + c][q]; o = c; } }
       k[q] = o === O_WATER ? 0 : 1 + o; if (o === O_CHASM) { lv[q] = lo; continue; }
       let x = Math.min(w - 1, ((q % n) / Q) | 0), y = Math.min(h - 1, (q / n / Q) | 0), t = (y + 1) * mw + x + 1;
@@ -667,8 +741,9 @@ function* landSteps(i0, j0, i1, j1) {
   for (const mk of A.masks) if (mk.any && !mk.all) cuts[mk.id] = landCut(A, mk.id);
   yield;
   const but = (c) => { const P = new Path2D(); P.rect(A.i0 - 1, A.j0 - 1, A.w + 2, A.h + 2); if (c) P.addPath(c.path); return P; }; // (all but what lies inside: filled 'evenodd')
-  const B = { one, looks, x: i0, y: j0, q: q0, draft: rough, open: [], dry: A.dry, rock: A.rock, hi: A.hi, levels: [], water: cuts[0] ? but(cuts[0]) : null, land: cuts[0] ? cuts[0].path : null, bare: cuts[7] ? but(cuts[7]) : null, shore: cuts[0] ? cuts[0].lines : null, crag: cuts[7] ? cuts[7].path : null, flat: null, flow: null };
+  const B = { one, looks, x: i0, y: j0, q: q0, draft: rough, open: [], dry: A.dry, rock: A.rock, hi: A.hi, levels: [], water: cuts[0] ? but(cuts[0]) : null, land: cuts[0] ? cuts[0].path : null, bare: cuts[7] ? but(cuts[7]) : null, shore: cuts[0] ? cuts[0].lines : null, coast: null, pools: null, crag: cuts[7] ? cuts[7].path : null, flat: null, flow: null };
   for (let o = O_WATER; o <= O_FLAT; o++) if (A.open & 1 << o) B.open.push({ o, clip: cuts[8 + o] ? cuts[8 + o].path : null });
+  if (A.ponds.length && cuts[0]) { B.coast = new Path2D(); B.pools = new Path2D(); for (const l of cuts[0].lines) { const P = A.pd[clamp(Math.round((l[1] - A.j0) * LAND.Q), 0, A.m - 1) * A.n + clamp(Math.round((l[0] - A.i0) * LAND.Q), 0, A.n - 1)] < 0.2 ? B.pools : B.coast; for (let k = 0; k < l.length; k += 2) if (k) P.lineTo(l[k], l[k + 1]); else P.moveTo(l[0], l[1]); } } // (its shores without its ponds, and those alone: landMoon)
   if (cuts[8 + O_FLAT]) B.flat = cuts[8 + O_FLAT].lines;
   if (A.dry) for (const mk of A.masks) if (mk.e && !mk.all) B.levels.push({ e: mk.e, P: but(cuts[mk.id]), C: cuts[mk.id] ? cuts[mk.id].path : null });
   if (cuts[0]) B.firm = landCut(A, 0, [i0, j0, i1, j1]).path; // (the land in these tiles alone, closed at their sides: landFirmPath)
@@ -1198,7 +1273,7 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
     } }
     pen.putImageData(im, 0, 0); if (im2) { B0.fray = landCanvas(W, H); B0.fray.getContext('2d').putImageData(im2, 0, 0); }
   }
-  const river = S.tidal && frostMap(S.settings), mass = B0.looks.some((l) => R.land.looks[l.n].L.mass) && A.rock ? landMass(I, J, w, h) : null; // (mass: how far into a great mass of rock each tile lies)
+  const pd = A.pd, river = S.tidal && frostMap(S.settings), mass = B0.looks.some((l) => R.land.looks[l.n].L.mass) && A.rock ? landMass(I, J, w, h) : null; // (mass: how far into a great mass of rock each tile lies)
   for (const look of B0.looks) {
   const L = R.land.looks[look.n].L, c = landCanvas(W, H), pen = c.getContext('2d'), im = pen.createImageData(W, H), px = im.data;
   const [sr, sg, sb] = L.shade, [lr, lg, lb] = L.sun, [hr, hg, hb] = L.shoal, [ar, ag, ab] = L.abyss, [wr, wg, wb] = L.wet;
@@ -1221,7 +1296,11 @@ function* landRelief(B0, A, i0, j0, i1, j1) {
         const t = smoothstep01(clamp((d - 0.60 + 0.06 * nz) / 0.40, 0, 1)); if (t > 0) lay(sr * 0.5, sg * 0.5, sb * 0.6, L.mass * t);
       }
       if (wf) {
-        if (K === 0) { const d = clamp(1 - 2 * v + nz * 0.10, 0, 1), s = 1 - d; if (s > 0) lay(hr, hg, hb, L.shoalA * s * s * s); if (d > 0.55) lay(ar, ag, ab, L.abyssA * Math.min(1, (d - 0.55) * 2.2)); }
+        if (pd && pd[q] < 0.5 && (K === 0 ? pd[q] < 0.01 : K === 2)) { // (a pond: its depth and its damp bank on its own scale, its bank's shade on the side of the light, and light on the far one)
+          const p = pd[q], lean = clamp(((pd[q + e2] - pd[q - e2]) * 0.8 + pd[q + e2 * n] - pd[q - e2 * n]) * Q / (3.6 * e2), -1, 1), rim = 0.4 * clamp(1 - Math.abs(p) / 0.07, 0, 1), m0 = wr + (hr - wr) * rim, m1 = wg + (hg - wg) * rim, m2 = wb + (hb - wb) * rim; // (rim: at its very edge the mud of both sides is one)
+          if (K === 0) { const s = clamp(1 + p / (0.24 + 0.10 * nz), 0, 1), g2 = clamp(1 + p / 0.13, 0, 1), edge = clamp(1 + p / 0.05, 0, 1); const deeper = clamp((-p - 0.05) / 0.28 + nz * 0.12, 0, 1); if (deeper > 0) lay(ar, ag, ab, L.abyssA * 1.2 * deeper); if (s > 0) lay(hr, hg, hb, L.shoalA * 1.1 * s * Math.sqrt(s)); if (lean < 0) lay(sr, sg, sb, Math.min(0.6, -lean * 0.8 * g2)); if (edge > 0) lay(m0, m1, m2, Math.min(0.6, L.wetA * 0.8) * edge); }
+          else { const s = clamp(1 - p / (0.30 + 0.10 * nz), 0, 1); if (s > 0) lay(m0, m1, m2, Math.min(0.8, L.wetA * 1.15) * s * (0.35 + 0.65 * s)); if (lean > 0 && p > 0.04 && p < 0.2) lay(lr, lg, lb, 0.3 * lean * (1 - Math.abs(p - 0.12) / 0.08)); }
+        } else if (K === 0) { const d = clamp(1 - 2 * v + nz * 0.10, 0, 1), s = 1 - d; if (s > 0) lay(hr, hg, hb, L.shoalA * s * s * s); if (d > 0.55) lay(ar, ag, ab, L.abyssA * Math.min(1, (d - 0.55) * 2.2)); }
         else if ((K === 2 || K === 5) && v < 1) { const s = clamp(2 - 2 * v + nz * 0.16, 0, 1); if (s > 0) { if (K === 2 && has(hot, q)) lay(20, 13, 11, 0.74 * s * (0.4 + 0.6 * s)); else if (K === 2 && has(deep, q)) lay(sr, sg, sb, 0.16 * s * s); else lay(wr, wg, wb, L.wetA * s * s); } }
       }
       if (tilt) { tilt *= tilt > 0 === L.way[2] > 0 ? 1.3 : 0.35; if (tilt > 0) lay(lr, lg, lb, Math.min(0.5, tilt * L.sunA)); else lay(sr, sg, sb, Math.min(0.5, -tilt * L.shadeA)); } // (a ramp's slope, toward the light or away from it: more where that adds to its worn earth, or the two would cancel out)
@@ -1272,7 +1351,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         const inn = at(x - ox * IN, y - oy * IN), out = at(x + ox * IN, y + oy * IN);
         const ln = skin(x - ox * 0.12, y - oy * 0.12, k[inn]), an = a2, bn = n2, lit = lits[ln], dim = dims[ln], line = (p) => { p.moveTo(ax, ay); p.lineTo(bx, by); };
         const pit = k[out] === 4; // (a chasm's rim)
-        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (k[inn] === 2) { if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
+        if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (A.pd && A.pd[at(x, y)] < 0.2) continue; if (k[inn] === 2) { if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
         const full = smoothstep01(clamp((oy - 0.24) / 0.62, 0, 1)); // (a face thins out where its edge turns away)
         let H = 0, top = 0, row = 'low', foot = 1, pd = 0; // (pd: it goes down into a chasm)
         if (mk.id === 0) { // (a chasm's far side: its face, down into the dark or to the near rim)
@@ -1464,7 +1543,7 @@ function landMoon(ctx, B, i0, j0, i1, j1) {
   if (B.rough || !B.dry || B.one === 1) return; const M = LAND.look[R.biome] && LAND.look[R.biome].moon || LAND.moon; ctx.save(); ctx.beginPath(); ctx.rect(i0, j0, i1 - i0, j1 - j0); ctx.clip(); ctx.lineJoin = 'round';
   const line = (path, a, w) => { ctx.lineWidth = w * 2.4; ctx.strokeStyle = `rgba(140,164,208,${a * 0.4})`; ctx.stroke(path); ctx.lineWidth = w; ctx.strokeStyle = `rgba(150,172,212,${a})`; ctx.stroke(path); };
   const top = (path, a) => { ctx.save(); ctx.clip(path); ctx.translate(0.035, 0.045); line(path, a, 0.07); ctx.restore(); }; // (from the north-west, as the sun is: along the edges that face it, on the high side)
-  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.land, M[0], 0.07); ctx.restore(); } }
+  if (B.land && !S.hollow) { const w = B.open.find((v) => v.o === O_WATER); if (w) { ctx.save(); if (w.clip) ctx.clip(w.clip); line(B.coast || B.land, M[0], 0.07); if (B.pools) line(B.pools, M[0], 0.05); ctx.restore(); } }
   if (B.land) ctx.clip(B.land);
   if (M[4]) { ctx.fillStyle = `rgba(150,172,212,${M[4]})`; for (let e = 1; e <= B.hi; e++) { const l = B.levels && B.levels.find((v) => v.e === e); if (!l) ctx.fillRect(i0, j0, i1 - i0, j1 - j0); else if (l.C) ctx.fill(l.C); } } // (the open high ground lies in more of it than the hollows)
   if (B.crag) top(B.crag, M[1]);
@@ -1560,12 +1639,13 @@ function landChanged(tiles) {
       if (!edge) for (let b = j - 1; b <= j + 1 && !edge; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && landKind(tIdx(a, b)) !== landKind(t)) { edge = 1; break; }
     }
     if (!edge) { if (moved) { done.add(t); F.push([i - 2, j - 2, i + 3, j + 3]); } continue; }
-    const off = (v) => (v & 31) === 0 || (v & 31) >= 20; if (off(s) !== off(was)) landWaterLevels(G.wl, i - 2, j - 2, i + 2, j + 2);
-    for (let b = Math.max(0, j - 3) >> 3; b <= Math.min(H - 1, j + 5) >> 3; b++) for (let a = Math.max(0, i - 3) >> 3; a <= Math.min(W - 1, i + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) G.redo.add(id); } // (as far as a tile's shape reaches: landMake's margins)
-    for (const J of G.jobs) if (J.make && G.making2 && G.making2.id === J && i >= J.make[0] - 4 && i < J.make[2] + 4 && j >= J.make[1] - 5 && j < J.make[3] + 4) G.making2 = null; // (begun with the land as it was: from the start again)
+    const p = landPondMoved(i, j), x0 = Math.min(i, p[0]), y0 = Math.min(j, p[1]), x1 = Math.max(i, p[2]), y1 = Math.max(j, p[3]); // (a pond changes as a whole)
+    const off = (v) => (v & 31) === 0 || (v & 31) >= 20; if (off(s) !== off(was) || x0 <= x1 && p[0] <= p[2]) landWaterLevels(G.wl, x0 - 2, y0 - 2, x1 + 2, y1 + 2);
+    for (let b = Math.max(0, y0 - 3) >> 3; b <= Math.min(H - 1, y1 + 5) >> 3; b++) for (let a = Math.max(0, x0 - 3) >> 3; a <= Math.min(W - 1, x1 + 5) >> 3; a++) { const id = b * 4096 + a; if (G.making && G.making.id === id) G.making = null; if (G.blocks.has(id)) G.redo.add(id); } // (as far as a tile's shape reaches: landMake's margins)
+    for (const J of G.jobs) if (J.make && G.making2 && G.making2.id === J && x1 >= J.make[0] - 4 && x0 < J.make[2] + 4 && y1 >= J.make[1] - 5 && y0 < J.make[3] + 4) G.making2 = null; // (begun with the land as it was: from the start again)
     // (on level ground a tile's shape reaches one tile round it, and two down; where the land steps, a tall face and its shade reach a tile further)
     let far = 0; for (let b = j - 2; b <= j + 2 && !far; b++) for (let a = i - 2; a <= i + 2; a++) if (inMap(a, b)) { const u = tIdx(a, b); if (S.elev[u] !== S.elev[t] || S.terrain[u] === T_CHASM) { far = 1; break; } }
-    const r = [i - 1 - far, j - 1 - far, i + 2 + far, j + 3 + far]; done.add(t); A.push(r); F.push(moved ? [r[0] - 1, r[1] - 1, r[2] + 1, r[3]] : r.slice());
+    const r = [x0 - 1 - far, y0 - 1 - far, x1 + 2 + far, y1 + 3 + far]; done.add(t); A.push(r); F.push(moved ? [r[0] - 1, r[1] - 1, r[2] + 1, r[3]] : r.slice());
   }
   const join = (L) => { for (const r of L) { r[0] = Math.max(0, r[0]); r[1] = Math.max(0, r[1]); r[2] = Math.min(W, r[2]); r[3] = Math.min(H, r[3]); } for (let k = 0; k < L.length; k++) for (let q = k + 1; q < L.length; q++) { const a = L[k], b = L[q]; if (b[0] <= a[2] && b[2] >= a[0] && b[1] <= a[3] && b[3] >= a[1]) { a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]); L.splice(q, 1); q = k; } } return L; };
   // (a large piece goes a block at a time)
@@ -1686,7 +1766,7 @@ function landShore(a, b) {
       for (let k = 0; k + 3 < l.length; k += 2) {
         const ax = l[k], ay = l[k + 1], bx = l[k + 2], by = l[k + 3], x = (ax + bx) / 2, y = (ay + by) / 2, len = Math.hypot(bx - ax, by - ay) || 1, ox = -(by - ay) / len, oy = (bx - ax) / len;
         const t = tIdx(clamp(Math.floor(x + ox * 0.4), 0, G.W - 1), clamp(Math.floor(y + oy * 0.4), 0, G.H - 1)), u = tIdx(clamp(Math.floor(x - ox * 0.3), 0, G.W - 1), clamp(Math.floor(y - oy * 0.3), 0, G.H - 1));
-        if (x < i0 || x >= i1 || y < j0 || y >= j1 || !sea(t) || sea(u) || S.road[t] || (S.ford && S.ford[t]) || (oy > 0.3 && S.elev[u] - S.elev[t] >= 1)) { q = null; continue; } // (a bridge, a ford; under a cliff its face is in the way)
+        if (x < i0 || x >= i1 || y < j0 || y >= j1 || G.pond[t] || !sea(t) || sea(u) || S.road[t] || (S.ford && S.ford[t]) || (oy > 0.3 && S.elev[u] - S.elev[t] >= 1)) { q = null; continue; } // (a bridge, a ford; under a cliff its face is in the way; a pond has no waves)
         if (!q) P.push(q = []);
         q.push(x, y, ox, oy);
       }
