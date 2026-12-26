@@ -7910,7 +7910,7 @@ the tile's own region's version (two-biome maps pick per tile), else the Desert'
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,
 Dec 21 2026: the resources there were grey and hard to see); through Argos's colourless dawn and dusk grade the deposits
 in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colours, and Argos's
-minimap Boulder dots are warm sandstone (pale grey on the natural land, whose Stone there is a neutral grey).
+minimap Boulder dots are warm sandstone (pale gray on the natural land, whose Stone there is a neutral gray).
 Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
 every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
 finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
@@ -7953,7 +7953,7 @@ armoured trains riveted skirts with their guns (`armor-*`); modelled in `rendere
 **The natural land** (`js/land-look.js`, `land-looks.js`, `land-water.js`, `land-soil.js`, `land-seep.js`, `land-scar.js`, `land-cane.js`, `landres.js`,
 `landmetal.js`; Dec 26 2026) draws the ground, rock, cliffs, water, deposits, soil, oil and war scars of all twelve biomes on land anew, for looks only. It is on for everyone.
 `js/land-on.js`, the first of the page's scripts, is the one place that says so (`window.NEWLAND`): with `?oldland` in the
-page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Grey
+page's address, or `window.NEWLAND = false` set before the scripts, the land is drawn as before. The Graveyard and The Gray
 Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/land-ready.js` has its pictures there before a map is seen:
 - A map is painted a piece of 16 by 16 tiles at a time (`landStep`): what is about to be shown first, the rest over the next
   frames, the nearest first. A piece that has to be shown before its shapes are worked out is drafted, and finished after.
@@ -7970,8 +7970,8 @@ Sound keep their own ground (The Graveyard's oil seeps are the new ones). `js/la
 - On Ithaca I the regions in the first view come first, the others one at a time (`landFar`).
 - What lies in the caves and in The Underway is drawn from Argos' bare set, sent for when the view first goes below ground (`landBare`,
   `js/landres.js`); a single pillar of rock there is a standing stone (`landPillars`).
-- Beyond the map's edge its colours sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
-  colours of its own (`LAND_MINI`, `js/land-ready.js`).
+- Beyond the map's edge its colors sink into haze as wide as the screen is (`natFarPic`, `js/nature.js`), and the minimap has rock and water
+  colors of its own (`LAND_MINI`, `js/land-ready.js`).
 
 ART_GUIDE.md, "The natural land's pictures", has the file names and the one-file game's bundles.
 
