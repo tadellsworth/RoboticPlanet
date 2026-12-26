@@ -1327,7 +1327,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
   const at = (x, y) => clamp(Math.round((y - J) * Q), 0, m - 1) * n + clamp(Math.round((x - I) * Q), 0, n - 1);
   const tile = (x, y) => tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1));
   const list = [], G = R.land, NS = landNoise(), nn = NS.n, D = LAND.half, IN = LAND.inn, many = looks.length > 1, n0 = looks.length ? looks[0] : 0; // (lit, dim: the rims' lines, a pair for each look)
-  const lits = [], dims = [], lips = []; for (const n of many ? looks : [n0]) { lits[n] = new Path2D(); dims[n] = new Path2D(); lips[n] = { edge: new Path2D(), rock: new Path2D(), lit: new Path2D(), x: null, y: 0 }; }
+  const lits = [], dims = [], lips = []; for (const n of many ? looks : [n0]) { lits[n] = new Path2D(); dims[n] = new Path2D(); lips[n] = { edge: new Path2D(), rock: new Path2D(), lit: new Path2D(), any: false }; }
   let n2 = 0, a2 = 0; const skin = (x, y, k) => { if (!many) return n0; const P = landMeet(x, y, k === 1 ? 1 : 2, looks); let a = -1, b = -1; for (const n of looks) if (a < 0 || P[n] > P[a]) { b = a; a = n; } else if (b < 0 || P[n] > P[b]) b = n; n2 = b; a2 = P[b] > 0.04 ? P[b] : 0; return a; }; // (the look its rock has there, and how much shows of the next: n2, a2)
   const noise = (T, x, y) => T[((((y * Q) | 0) % nn + nn) % nn) * nn + (((x * Q) | 0) % nn + nn) % nn];
   for (const mk of A.masks) {
@@ -1335,7 +1335,7 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
     for (const P of cuts[mk.id].lines) {
       const e = P.length / 2 - 1; // (closed: point e is point 0)
       const knoll = !mk.rock && mk.id && e < 5.2 * Q / LAND.D ? 0.62 : 1; // (a ledge a tile across is a knoll: a face as tall as a cliff's made a barrel of it)
-      const runs = []; let run = null, cut = 1; // (cut: a run stops short here, against nothing: its end thins out. Against a crag, a ramp or the next face it stays whole)
+      const runs = [], rims = []; let run = null, cut = 1; // (cut: a run stops short here, against nothing: its end thins out. Against a crag, a ramp or the next face it stays whole)
       const end = (c = 1) => { if (run) { run.end = c; runs.push(run); } run = null; cut = c; };
       for (let q = 0; q < e; q++) {
         const ax = P[q * 2], ay = P[q * 2 + 1], bx = P[q * 2 + 2], by = P[q * 2 + 3], x = (ax + bx) / 2, y = (ay + by) / 2;
@@ -1347,9 +1347,9 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         const pit = k[out] === 4; // (a chasm's rim)
         // The rim of a drop that shows no face (it falls away to the north or the west): bare broken rock along it, wider here and narrower there, that thins out where a face begins.
         const lip = (tall) => {
-          const L = lips[ln], side = (p) => { const u = (p - D + e * 8) % e, v = (p + D) % e, X = P[p * 2], Y = P[p * 2 + 1], dx = P[v * 2] - P[u * 2], dy = P[v * 2 + 1] - P[u * 2 + 1], g = Math.hypot(dx, dy) || 1, w = LAND.lip[0] * tall * clamp(1 + 1.1 * noise(NS.B, X, Y) + 0.7 * noise(NS.A, Y, X), 0.45, 1.7) * smoothstep01(clamp((0.62 - dx / g) / 0.4, 0, 1)); return [X, Y, X + dy / g * w, Y - dx / g * w]; };
-          const a = side(q), b = side((q + 1) % e); if (L.x !== ax || L.y !== ay) L.edge.moveTo(ax, ay); L.edge.lineTo(bx, by); L.x = bx; L.y = by; const sun = ox * 0.7 + oy < 0.1; if (sun && noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > 0) line(lit);
-          for (const p of sun ? [L.rock, L.lit] : [L.rock]) { p.moveTo(a[0], a[1]); p.lineTo(a[2], a[3]); p.lineTo(b[2], b[3]); p.lineTo(b[0], b[1]); p.closePath(); }
+          const side = (p) => { const u = (p - D + e * 8) % e, v = (p + D) % e, X = P[p * 2], Y = P[p * 2 + 1], dx = P[v * 2] - P[u * 2], dy = P[v * 2 + 1] - P[u * 2 + 1], g = Math.hypot(dx, dy) || 1, w = LAND.lip[0] * tall * clamp(1 + 1.1 * noise(NS.B, X, Y) + 0.7 * noise(NS.A, Y, X), 0.45, 1.7) * smoothstep01(clamp((0.62 - dx / g) / 0.4, 0, 1)); return [X, Y, X + dy / g * w, Y - dx / g * w]; };
+          const sun = ox * 0.7 + oy < 0.1; if (sun && noise(NS.B, x, y) + noise(NS.A, y, x) * 0.6 > 0) line(lit);
+          rims.push({ ln, ax, ay, bx, by, sun, deep: oy < 0.4, a: side(q), b: side((q + 1) % e) });
         };
         if (mk.id === 0 && !(pit && k[inn] !== 1 && oy > 0.22)) { end(); if (k[inn] === 2) { if (pit && !G.void) lip(1.25); else if (pit) { if (noise(NS.B, x, y) > -0.35) line(ox * 0.7 + oy < 0 ? lit : dim); } else if (k[out] === 3) line(dim); else if (noise(NS.A, x, y) > (k[out] === 5 ? 0.25 : -0.12)) line(lit); } continue; }
         const full = smoothstep01(clamp((oy - 0.24) / 0.62, 0, 1)); // (a face thins out where its edge turns away)
@@ -1386,12 +1386,28 @@ function* landFaces(B0, A, cuts, i0, j0, i1, j1, looks) {
         run.push({ ax, ay: ay - top, bx, by: by - top, top, H: Math.max(H * 0.7, H + clamp((yy - y) * 0.7, -0.12, 0.12)), lit: ox < -0.35 ? 0 : ox < 0.3 ? 1 : ox < 0.7 ? 2 : 3, turn: ox < -0.35 ? 1 : ox < 0.3 ? 0 : -1, row, foot, pd, n: ln, n2: bn, a2: an });
       }
       end();
+      landRims(rims, lips);
       landRuns(runs, mk.rock, list, dims, i0, j0, i1, j1);
     }
   }
   // (from the back to the front, each a slice of the strip, sheared to its piece of the edge)
   list.sort((p, q) => p.ay + p.by - q.ay - q.by);
   B0.faces = list; B0.lit = lits; B0.dim = dims; B0.lips = lips;
+}
+/** The bare rock along one closed edge (landFaces: lip), stretch by stretch: none for a scrap beside a face, which would be a square patch, and the dark below a stretch is one line, in the look at its middle. */
+function landRims(rims, lips) {
+  const n = rims.length, on = (a, b) => a.bx === b.ax && a.by === b.ay; if (!n) return;
+  let k = 0; if (on(rims[n - 1], rims[0])) { while (k < n - 1 && on(rims[k], rims[k + 1])) k++; k = (k + 1) % n; } // (an edge may begin in the middle of a stretch)
+  for (let q = 0; q < n;) {
+    const run = [rims[(k + q) % n]]; let len = 0; while (++q < n && on(run[run.length - 1], rims[(k + q) % n])) run.push(rims[(k + q) % n]);
+    for (const s of run) len += Math.hypot(s.bx - s.ax, s.by - s.ay); if (len < 0.55) continue;
+    const d = lips[run[run.length >> 1].ln]; let pen = null; d.any = true;
+    for (const s of run) {
+      const L = lips[s.ln], { a, b } = s; L.any = true;
+      if (s.deep) { if (!pen || !on(pen, s)) d.edge.moveTo(s.ax, s.ay); d.edge.lineTo(s.bx, s.by); pen = s; }
+      for (const p of s.sun ? [L.rock, L.lit] : [L.rock]) { p.moveTo(a[0], a[1]); p.lineTo(a[2], a[3]); p.lineTo(b[2], b[3]); p.lineTo(b[0], b[1]); p.closePath(); }
+    }
+  }
 }
 /** The faces along one edge, run by run, tidied into `list`: no scraps, no sudden steps in how far they hang down, and ends that thin out. */
 function landRuns(runs, rock, list, dims, i0, j0, i1, j1) {
@@ -1430,8 +1446,9 @@ function landSlice(ctx, p, dy, row, top, H, shade, n, px, i0, j0, i1, j1) {
 }
 /** The bare rock along the rims in look n (landFaces: lip), at the size they're painted: a dark line below them on the low side, the biome's own rock, and the light along those that face it. */
 function landLip(ctx, l, n, px) {
-  if (l.x === null) return; if (R.land.at) landUse(n); const L = R.land.L, [, dark, tone, light] = LAND.lip, c = landScaled('rock', 8 * px, 8 * px), p = landPic('lip' + px, () => ctx.createPattern(c, 'repeat')); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-  for (const [w, a] of [[0.30, 0.3], [0.17, 0.45], [0.08, 0.6]]) { ctx.lineWidth = w; ctx.strokeStyle = `rgba(${L.shade.join()},${dark * a})`; ctx.stroke(l.edge); }
+  if (!l.any) return; if (R.land.at) landUse(n); const L = R.land.L, [, dark, tone, light] = LAND.lip, c = landScaled('rock', 8 * px, 8 * px), p = landPic('lip' + px, () => ctx.createPattern(c, 'repeat')); ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [w, a] of px < 64 ? [[0.30, 0.3], [0.17, 0.45], [0.08, 0.6]] : [[0.34, 0.10], [0.28, 0.14], [0.22, 0.20], [0.16, 0.26], [0.11, 0.35], [0.06, 0.44]]) { // (close up in finer steps: no line shows in it)
+    ctx.lineWidth = w; ctx.strokeStyle = `rgba(${L.shade.join()},${dark * a})`; ctx.stroke(l.edge); }
   const m = new DOMMatrix(); m.scaleSelf(4 / c.width, 4 / c.width); p.setTransform(m); ctx.fillStyle = p; ctx.fill(l.rock); // (its rock half as large as the crags': it is seen in a hand's breadth)
   ctx.fillStyle = `rgba(${L.sun.join()},${tone})`; ctx.fill(l.rock);
   ctx.fillStyle = `rgba(${L.rim},${light})`; ctx.fill(l.lit); ctx.lineCap = 'round';
